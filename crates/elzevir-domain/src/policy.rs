@@ -527,6 +527,10 @@ pub struct CirculationRow {
     pub notice_email: Option<NoticeEmail>,
     /// `circulation.enrolment.copy_to_guarantors` (Koha: `RedirectGuaranteeEmail`).
     pub copy_to_guarantors: Option<bool>,
+    /// `circulation.holds.tell_waiting_holds_at_checkin` (Koha: `WaitingNotifyAtCheckin`).
+    pub tell_waiting_holds_at_checkin: Option<bool>,
+    /// `circulation.loans.tell_debt_at_checkin` (Koha: `FineNotifyAtCheckin`).
+    pub tell_debt_at_checkin: Option<bool>,
     /// `circulation.enrolment.fee_on_category_change` (Koha: `FeeOnChangePatronCategory`).
     pub fee_on_category_change: Option<bool>,
     /// `circulation.enrolment.category_change_by_age` (Koha: the job
@@ -762,6 +766,8 @@ impl CirculationRow {
         show_patron_first_name: None,
         notice_email: None,
         copy_to_guarantors: None,
+        tell_waiting_holds_at_checkin: None,
+        tell_debt_at_checkin: None,
         fee_on_category_change: None,
         category_change_by_age: None,
         policy_consent: None,
@@ -985,6 +991,8 @@ pub struct CirculationPolicy {
     show_patron_first_name: Resolved<bool>,
     notice_email: Resolved<NoticeEmail>,
     copy_to_guarantors: Resolved<bool>,
+    tell_waiting_holds_at_checkin: Resolved<bool>,
+    tell_debt_at_checkin: Resolved<bool>,
     fee_on_category_change: Resolved<bool>,
     category_change_by_age: Resolved<bool>,
     policy_consent: Resolved<PolicyConsent>,
@@ -1570,6 +1578,14 @@ impl CirculationPolicy {
                 row.saved(row.copy_to_guarantors),
                 koha_boolean(ChoiceKey::CopyToGuarantors),
             ),
+            tell_waiting_holds_at_checkin: saved_or_koha(
+                row.saved(row.tell_waiting_holds_at_checkin),
+                koha_boolean(ChoiceKey::TellWaitingHoldsAtCheckin),
+            ),
+            tell_debt_at_checkin: saved_or_koha(
+                row.saved(row.tell_debt_at_checkin),
+                koha_boolean(ChoiceKey::TellDebtAtCheckin),
+            ),
             fee_on_category_change: saved_or_koha(
                 row.saved(row.fee_on_category_change),
                 koha_boolean(ChoiceKey::FeeOnCategoryChange),
@@ -2027,6 +2043,20 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn copy_to_guarantors(&self) -> Resolved<bool> {
         self.copy_to_guarantors
+    }
+
+    /// Whether a return tells the desk that the patron who had the Item has holds waiting there
+    /// (docs/specs/circulation/check-in.md, item 33).
+    #[must_use]
+    pub const fn tell_waiting_holds_at_checkin(&self) -> Resolved<bool> {
+        self.tell_waiting_holds_at_checkin
+    }
+
+    /// Whether a return tells the desk what the patron who had the Item owes
+    /// (docs/specs/circulation/check-in.md, item 33).
+    #[must_use]
+    pub const fn tell_debt_at_checkin(&self) -> Resolved<bool> {
+        self.tell_debt_at_checkin
     }
 
     /// Whether a patron who changes category owes the enrolment fee of the new one (Koha:

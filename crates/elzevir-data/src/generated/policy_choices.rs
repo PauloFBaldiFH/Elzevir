@@ -3243,6 +3243,28 @@ const SEVERAL_TITLES: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `circulation.holds.tell_waiting_holds_at_checkin`.
+const TELL_WAITING_HOLDS_AT_CHECKIN: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.tell_waiting_holds_at_checkin",
+    domain: ChoiceDomain::Circulation,
+    column: "tell_waiting_holds_at_checkin",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["WaitingNotifyAtCheckin"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-tell-waiting-holds-at-checkin",
+    search_words: "choice-tell-waiting-holds-at-checkin-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.holds.terminal_holds_wait`.
 const TERMINAL_HOLDS_WAIT: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.terminal_holds_wait",
@@ -3657,6 +3679,28 @@ const SWITCH_ON_SITE: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.loans.tell_debt_at_checkin`.
+const TELL_DEBT_AT_CHECKIN: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.tell_debt_at_checkin",
+    domain: ChoiceDomain::Circulation,
+    column: "tell_debt_at_checkin",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["FineNotifyAtCheckin"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-tell-debt-at-checkin",
+    search_words: "choice-tell-debt-at-checkin-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
 };
 
 /// `circulation.lost_items.update_item_lost_status_when_paid`.
@@ -6656,6 +6700,8 @@ pub enum ChoiceKey {
     SeveralItems,
     /// `circulation.holds.several_titles`.
     SeveralTitles,
+    /// `circulation.holds.tell_waiting_holds_at_checkin`.
+    TellWaitingHoldsAtCheckin,
     /// `circulation.holds.terminal_holds_wait`.
     TerminalHoldsWait,
     /// `circulation.holds.title_hold_fee`.
@@ -6694,6 +6740,8 @@ pub enum ChoiceKey {
     StaffSetAutomaticRenewal,
     /// `circulation.loans.switch_on_site`.
     SwitchOnSite,
+    /// `circulation.loans.tell_debt_at_checkin`.
+    TellDebtAtCheckin,
     /// `circulation.lost_items.update_item_lost_status_when_paid`.
     UpdateItemLostStatusWhenPaid,
     /// `circulation.lost_items.update_item_lost_status_when_writeoff`.
@@ -6936,7 +6984,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 270] = [
+    pub const ALL: [Self; 272] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7069,6 +7117,7 @@ impl ChoiceKey {
         Self::RequiredDays,
         Self::SeveralItems,
         Self::SeveralTitles,
+        Self::TellWaitingHoldsAtCheckin,
         Self::TerminalHoldsWait,
         Self::TitleHoldFee,
         Self::TotalHoldsLimit,
@@ -7088,6 +7137,7 @@ impl ChoiceKey {
         Self::RenewalBase,
         Self::StaffSetAutomaticRenewal,
         Self::SwitchOnSite,
+        Self::TellDebtAtCheckin,
         Self::UpdateItemLostStatusWhenPaid,
         Self::UpdateItemLostStatusWhenWriteoff,
         Self::OfflineOldestDays,
@@ -7348,6 +7398,7 @@ impl ChoiceKey {
             Self::RequiredDays => &REQUIRED_DAYS,
             Self::SeveralItems => &SEVERAL_ITEMS,
             Self::SeveralTitles => &SEVERAL_TITLES,
+            Self::TellWaitingHoldsAtCheckin => &TELL_WAITING_HOLDS_AT_CHECKIN,
             Self::TerminalHoldsWait => &TERMINAL_HOLDS_WAIT,
             Self::TitleHoldFee => &TITLE_HOLD_FEE,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
@@ -7367,6 +7418,7 @@ impl ChoiceKey {
             Self::RenewalBase => &RENEWAL_BASE,
             Self::StaffSetAutomaticRenewal => &STAFF_SET_AUTOMATIC_RENEWAL,
             Self::SwitchOnSite => &SWITCH_ON_SITE,
+            Self::TellDebtAtCheckin => &TELL_DEBT_AT_CHECKIN,
             Self::UpdateItemLostStatusWhenPaid => &UPDATE_ITEM_LOST_STATUS_WHEN_PAID,
             Self::UpdateItemLostStatusWhenWriteoff => &UPDATE_ITEM_LOST_STATUS_WHEN_WRITEOFF,
             Self::OfflineOldestDays => &OFFLINE_OLDEST_DAYS,

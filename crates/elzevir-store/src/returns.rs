@@ -6,7 +6,9 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::desk_statuses::{DeskMoment, StatusMove};
 use elzevir_app::holds::{CheckinHold, HoldAside, SetAside};
 use elzevir_app::item_status::LostFound;
-use elzevir_app::loans::{CheckedIn, CheckinRefusal, CheckinRequest, ReturnDate, checked_barcode};
+use elzevir_app::loans::{
+    CheckedIn, CheckinRefusal, CheckinRequest, PatronHas, ReturnDate, checked_barcode,
+};
 use elzevir_app::shelf_rules::ShelfMove;
 use elzevir_domain::account::OverdueStatus;
 use elzevir_domain::branch_group::{BranchGroup, share_returns};
@@ -571,11 +573,11 @@ pub(crate) fn checkin_with(
     let mut suspended_until = None;
     let mut fine = None;
     let mut note = None;
+    let late = (returned, request, circulation);
     if let (LoanOutcome::Ended { overdue }, Some(loan)) = (done.loan, &loan) {
         note = crate::loan_notes::of_loan(connection, loan.id).map_err(storage)?;
-        end_loan(connection, loan, item.id, (returned, request, circulation)).map_err(storage)?;
+        end_loan(connection, loan, item.id, late).map_err(storage)?;
         patron = Some(loan.patron);
-        let late = (returned, request, circulation);
         fine = fine_late(connection, &rules, &item, loan, late).map_err(storage)?;
         if overdue {
             suspended_until =
@@ -589,15 +591,14 @@ pub(crate) fn checkin_with(
     let back = (request.desk, returned);
     let from_partner =
         crate::interlibrary::came_back(connection, ItemId(item.id), back).map_err(storage)?;
-    let (repeats, local_use) = if done.loan == LoanOutcome::NotOnLoan && from_partner.is_none() {
-        not_on_loan(connection, item.id, (returned, request, circulation)).map_err(storage)?
-    } else {
-        (None, false)
-    };
+    let in_house = done.loan == LoanOutcome::NotOnLoan && from_partner.is_none();
+    let (repeats, local_use) =
+        not_on_loan(connection, (item.id, in_house), late).map_err(storage)?;
     let hold = hold
         .map(|found| revert_waiting(connection, found, request.desk, item.instance, circulation))
         .transpose()
         .map_err(storage)?;
+    let patron_has = told_of(connection, patron, request, circulation).map_err(storage)?;
     let set_aside = fill_hold(connection, hold.as_ref(), request, circulation)?;
     let course = course_place(connection, item.id, request).map_err(storage)?;
     let partner_book =
@@ -626,17 +627,50 @@ pub(crate) fn checkin_with(
             course: course.map(Box::new),
             partner_book: partner_book.map(Box::new),
             from_partner: from_partner.map(Box::new),
+            patron_has,
         },
     )))
 }
 
-/// The return this reading of an Item not on loan repeats, or whether it counts as a use
-/// inside the library.
+/// What the library wants the desk told of `patron`, who had the Item: the holds that wait for
+/// them at this branch, and what they owe. A terminal has nobody to tell.
+///
+/// Koha: `circ/returns.pl` (`WaitingNotifyAtCheckin`, `FineNotifyAtCheckin`).
+fn told_of(
+    connection: &Connection,
+    patron: Option<PatronId>,
+    request: &CheckinRequest,
+    circulation: &CirculationPolicy,
+) -> rusqlite::Result<PatronHas> {
+    let mut has = PatronHas::default();
+    let Some(patron) = patron.filter(|_| request.at_desk) else {
+        return Ok(has);
+    };
+    if circulation.tell_waiting_holds_at_checkin().value {
+        has.waiting = connection.query_row(
+            "SELECT count(*) FROM holds
+              WHERE patron_id = ?1 AND found = 'W' AND pickup_id = ?2",
+            [patron.0, request.desk.0],
+            |row| row.get(0),
+        )?;
+    }
+    if circulation.tell_debt_at_checkin().value {
+        // An unused credit leaves nothing to tell.
+        has.owes = Money(crate::renewals::balance(connection, patron)?.0.max(0));
+    }
+    Ok(has)
+}
+
+/// The return this reading repeats, or whether it counts as a use inside the library; neither
+/// unless the Item was `in_house`, with no loan nor partner to come back from.
 fn not_on_loan(
     connection: &Connection,
-    item: i64,
+    (item, in_house): (i64, bool),
     (returned, request, circulation): (&Zoned, &CheckinRequest, &CirculationPolicy),
 ) -> rusqlite::Result<(Option<Zoned>, bool)> {
+    if !in_house {
+        return Ok((None, false));
+    }
     let repeats = repeated(connection, item, (returned, request))?;
     let local_use = repeats.is_none() && circulation.record_local_use().value;
     if local_use {

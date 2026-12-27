@@ -63,12 +63,18 @@
 30. **A refusal has its step too:** an unknown barcode is read again, a withdrawn Item stays at the desk, a transfer limit and a branch that does not take the return name the one that does, and a refused return date says how to correct it (item 24). Setting an Item aside answers with a line as well: set aside, where it goes, and the link to its slip ([holds](holds.md), item 50).
 31. **No patron in the line.** It does not name who returned the Item or who placed the hold, on the desk as on the strip: their names are on the patron's record and on the hold slip. The title is the Item's, read after the check-in; when that reading fails, the line goes without a title and the check-in stands.
 32. The patron record's Return says the same facts, and the step when the Item does not simply go back on the shelf. A line counts as refused in the strip only when nothing was done: a fine or a hold asks for attention, and the return is done.
+33. **What the patron has, when the library wants it told.** Two choices, both off at first as in Koha, add a fact to the line of a return that ended a loan, at the staff's desks:
+    - `circulation.holds.tell_waiting_holds_at_checkin` (Koha: `WaitingNotifyAtCheckin`): how many holds of the patron wait to be picked up at the desk's branch, so that they leave with them;
+    - `circulation.loans.tell_debt_at_checkin` (Koha: `FineNotifyAtCheckin`): what the patron owes in all, the fine of this return included. A credit that covers the debt leaves nothing to tell.
+
+    The facts come after the suspension. They do not name the patron (item 31), and nothing is said when there is nothing to tell. A terminal says neither, since nobody is there to be told, nor does a reading of an Item that was not on loan.
 
 ## 2. Origin in Koha
 
 - `C4::Circulation::AddReturn`, `MarkIssueReturned`, `CanBookBeReturned` (`AllowReturnToBranch`; [which branch supplies the rule](branch-rules.md), item 7).
 - `C4::Circulation::AddReturn` with `RecordLocalUseOnReturn` (`LocalUse` message, `statistics` type `localuse`).
 - `C4::Circulation::AddReturn` with `$return_date`, `_CalculateAndUpdateFine`, `_debar_user_on_return`; `circ/returns.pl` (`SpecifyReturnDate`, `return_date_override`).
+- `circ/returns.pl` (`WaitingNotifyAtCheckin`, `FineNotifyAtCheckin`), which name the patron and link to their record; here the line does not (item 31).
 - `Koha::Checkouts::calculate_dropbox_date`, `Koha::Calendar::addDuration` (`circ/returns.pl`: `dropboxmode`, `return_date_override_remember`).
 - `Koha::CirculationRules::get_return_branch_policy`, `Koha::Item::Transfer::receive`, `ModItemTransfer`.
 

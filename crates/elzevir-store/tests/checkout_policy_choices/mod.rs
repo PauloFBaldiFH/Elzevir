@@ -21,6 +21,7 @@ mod auto_return;
 mod automatic_by_hand;
 mod barcode_filter;
 mod checkin_blocks;
+mod checkin_told;
 mod chosen_due;
 mod closed_days;
 mod course_rules;

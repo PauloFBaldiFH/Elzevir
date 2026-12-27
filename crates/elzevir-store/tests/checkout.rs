@@ -34,7 +34,7 @@ use elzevir_app::item_status::{
 };
 use elzevir_app::loans::{
     CheckedIn, CheckedOut, CheckinRefusal, CheckinRequest, CheckoutRefusal, CheckoutRequest,
-    LoanDesk, RenewRefusal, RenewRequest, Renewed,
+    LoanDesk, PatronHas, RenewRefusal, RenewRequest, Renewed,
 };
 use elzevir_app::opac_rules::OpacSight;
 use elzevir_app::patrons::{
@@ -632,6 +632,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             course: None,
             partner_book: None,
             from_partner: None,
+            patron_has: PatronHas::default(),
         }
     );
     assert_eq!(library.read::<i64>("SELECT count(*) FROM loans"), 0);

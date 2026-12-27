@@ -294,6 +294,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ShowPatronFirstName => "show_patron_first_name",
         ChoiceKey::NoticeEmail => "notice_email",
         ChoiceKey::CopyToGuarantors => "copy_to_guarantors",
+        ChoiceKey::TellWaitingHoldsAtCheckin => "tell_waiting_holds_at_checkin",
+        ChoiceKey::TellDebtAtCheckin => "tell_debt_at_checkin",
         ChoiceKey::FeeOnCategoryChange => "fee_on_category_change",
         ChoiceKey::CategoryChangeByAge => "category_change_by_age",
         ChoiceKey::PatronRequiredFields => "patron_required_fields",

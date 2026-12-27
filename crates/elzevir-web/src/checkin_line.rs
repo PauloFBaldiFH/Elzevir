@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use elzevir_app::item_status::StatusKind;
-use elzevir_app::loans::{CheckedIn, CheckinRefusal};
+use elzevir_app::loans::{CheckedIn, CheckinRefusal, PatronHas};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::hold::{Found, HoldMatch};
@@ -14,7 +14,7 @@ use elzevir_web_templates::{DeskOption, I18n, Notice};
 use jiff::tz::TimeZone;
 
 use crate::AppState;
-use crate::circulation::{fined, found_notices, ok, refused};
+use crate::circulation::{fined, found_notices, money, ok, refused};
 use crate::item_status::generic_key;
 use crate::patrons::{clock, shown};
 
@@ -80,6 +80,20 @@ fn patron_note(t: &I18n, done: &CheckedIn, zone: &TimeZone) -> Option<Notice> {
     )))
 }
 
+/// What the library wants told of who had the Item, without their name (check-in.md, items 31
+/// and 33).
+fn patron_has(t: &I18n, has: PatronHas) -> impl Iterator<Item = Notice> {
+    let owes = (has.owes.0 > 0)
+        .then(|| refused(t.get_with("checkin-patron-owes", "amount", &money(t, has.owes))));
+    let waiting = (has.waiting > 0).then(|| {
+        refused(t.get_numbers(
+            "checkin-patron-holds-waiting",
+            &[("holds", u64::from(has.waiting))],
+        ))
+    });
+    owes.into_iter().chain(waiting)
+}
+
 /// Everything the check-in found, the return first.
 pub(crate) fn facts(
     t: &I18n,
@@ -122,6 +136,7 @@ pub(crate) fn facts(
             &shown(t, until),
         )));
     }
+    notices.extend(patron_has(t, done.patron_has));
     match done.lost {
         LostOutcome::Found => notices.push(ok(t.get("checkin-found"))),
         LostOutcome::StaysLost => notices.push(refused(t.get("checkin-kept-lost"))),
