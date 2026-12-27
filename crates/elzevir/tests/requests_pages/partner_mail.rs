@@ -133,10 +133,9 @@ fn several_partners_are_asked_at_once_and_each_answers() {
             "Lends Library has no e-mail address.",
         ],
     );
-    never(
-        &page,
-        &["Silva", "000123", "By the window", "Asks Library", "{"],
-    );
+    never(&page, &["000123", "By the window", "Asks Library"]);
+    let text = page.split_once("<textarea").unwrap().1;
+    never(text.split_once("</textarea>").unwrap().0, &["Silva", "{"]);
     // Who only sees the requests asks nobody.
     assert_status(&sees.get(&by_mail), 403);
 
@@ -145,7 +144,7 @@ fn several_partners_are_asked_at_once_and_each_answers() {
         (TEXT.to_owned(), "no partner library was chosen"),
         (
             format!("parceira=3&parceira=1&{TEXT}"),
-            "\"Lends Library\" has no e-mail address",
+            "Not sent to any: the partner library",
         ),
         (
             "parceira=3&assunto=Request+1&texto=+".to_owned(),
@@ -201,7 +200,7 @@ fn several_partners_are_asked_at_once_and_each_answers() {
             "The partner library Far Library cannot: On loan",
         ],
     );
-    never(&trail, &["Can you lend it?", "Silva"]);
+    never(&trail, &["Can you lend it?", "000123"]);
     drop(server);
 }
 

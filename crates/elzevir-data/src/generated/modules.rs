@@ -124,6 +124,7 @@ impl Module {
                     "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}",
                     "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/alterar",
                     "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/historico",
+                    "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/pedir-por-email",
                     "/equipe/circulacao/parceiras",
                     "/equipe/circulacao/parceiras/nova",
                     "/equipe/circulacao/parceiras/{partner}",
