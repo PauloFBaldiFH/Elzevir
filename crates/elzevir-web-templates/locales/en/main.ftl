@@ -88,6 +88,7 @@ bar-product = Staff area
 bar-menu = Open main menu
 bar-close = Close
 bar-navigation = Navigation
+screen-trail = Way back
 bar-ai = AI
 help-title = AI · Local help
 help-loading = Looking up instructions…
