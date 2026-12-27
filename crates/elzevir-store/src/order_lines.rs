@@ -39,7 +39,9 @@ use crate::baskets::{Manager, closed_day, day};
 use crate::order_cancellations::cancel;
 use crate::order_line_items::{self, Moment};
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
-use crate::{order_line_funds, order_line_subscriptions, order_line_suggestions};
+use crate::{
+    order_line_branches, order_line_funds, order_line_subscriptions, order_line_suggestions,
+};
 
 type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
 
@@ -171,6 +173,8 @@ fn edit(
     )?;
     check_limits(connection, &priced, order.fund_check, rounding, Some(id))?;
     update(connection, id, &priced)?;
+    let copies = priced.terms.quantity;
+    order_line_branches::save(connection, id, order.branches.as_deref(), copies)?;
     // A line whose record was deleted makes no more Items.
     if let Some(instance) = current.instance {
         let quantity = priced.terms.quantity;
@@ -248,6 +252,7 @@ fn completed(
     from: Option<&FromSuggestion>,
 ) -> Checked<LineOutput> {
     let quantity = priced.terms.quantity;
+    order_line_branches::save(tx.connection(), id, order.branches.as_deref(), quantity)?;
     order_line_items::make(tx, facts.items, id, instance, &order.items, quantity)?;
     let holds = match from {
         Some(from) => order_line_suggestions::order(tx, id, instance, from)?,
@@ -806,6 +811,7 @@ fn line_row(row: &Row<'_>) -> Result<StoredLine, rusqlite::Error> {
         created_on: day(row, 33)?,
         items: row.get(35)?,
         subscription: row.get::<_, Option<i64>>(36)?.map(SubscriptionId),
+        branches: Vec::new(),
     })
 }
 
@@ -816,16 +822,26 @@ pub(crate) fn read_lines(
     let mut statement = connection.prepare(&format!(
         "{SELECT_LINE} WHERE l.basket_id = ?1 ORDER BY l.id"
     ))?;
-    statement.query_map([basket.0], line_row)?.collect()
+    let mut lines = statement
+        .query_map([basket.0], line_row)?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for line in &mut lines {
+        line.branches = order_line_branches::read(connection, line.id)?;
+    }
+    Ok(lines)
 }
 
 pub(crate) fn read_line(
     connection: &Connection,
     id: LineId,
 ) -> Result<Option<StoredLine>, rusqlite::Error> {
-    connection
+    let mut line = connection
         .query_row(&format!("{SELECT_LINE} WHERE l.id = ?1"), [id.0], line_row)
-        .optional()
+        .optional()?;
+    if let Some(line) = &mut line {
+        line.branches = order_line_branches::read(connection, line.id)?;
+    }
+    Ok(line)
 }
 
 /// The funds `staff` may order from in open budgets, keeping `kept`, and the currencies.

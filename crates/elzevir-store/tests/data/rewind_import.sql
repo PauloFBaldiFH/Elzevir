@@ -1,3 +1,5 @@
+-- Undo migration 467 (the copies of an order line shared out among branches).
+DROP TABLE order_line_branches;
 -- Undo migration 466 (the terms to accept and what a request costs): its columns go with
 -- `opac_account_settings` and `interlibrary_requests`, below.
 DROP TABLE interlibrary_charges;

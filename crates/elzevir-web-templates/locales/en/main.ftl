@@ -18860,6 +18860,16 @@ order-line-items-barcode-taken = Another Item has this barcode.
 order-line-items-unknown-branch = A copy from the file names a branch code the library does not have.
 order-line-items-unknown-policy = A copy from the file names a circulation policy code the library does not have.
 order-line-items-kept = An Item of this line cannot be deleted, so the line stays.
+order-line-shares-title = Copies for each branch
+order-line-shares-hint = Say how many copies go to each branch. Leave empty the ones with none; copies beyond the sum are decided when they arrive.
+order-line-shares-summary = Shared: { $shared } of { $copies }.
+order-line-shares-branch = { $branch }: { $copies }
+order-line-shares-undecided = to be decided: { $copies }
+order-line-shares-number = The copies of a branch must be a whole number.
+order-line-shares-too-many = The branches got more copies than there are. Lower some, or raise the number of copies.
+order-line-shares-repeated = A branch appears twice. Give all of its copies in one place.
+order-line-shares-made-elsewhere = This line already made items in a branch, more than it now gets. Change the branch of those items in the title's list of items first.
+receipt-shares-hint = Say which branches the copies that arrived are for. Copies left out go to the branch of the items' fields, when there is one.
 order-line-suggestions = Accepted suggestions
 order-line-suggestion-copies = { $count ->
     [one] { $count } copy

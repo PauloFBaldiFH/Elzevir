@@ -568,8 +568,8 @@ pub use staff_order_file::{
 pub use staff_order_lines::{
     BasketSumsRow, BasketTotalsView, OrderLineCancelling, OrderLineChoice, OrderLineDraft,
     OrderLineDuplicate, OrderLineForm, OrderLineItems, OrderLineMove, OrderLineRemoval,
-    OrderLineRow, OrderLineSource, OrderLineSubscriptionChoice, StaffOrderLine, StaffOrderLinePick,
-    StaffOrderLineTransfer, TransferBasket, TransferVendor,
+    OrderLineRow, OrderLineShare, OrderLineShares, OrderLineSource, OrderLineSubscriptionChoice,
+    StaffOrderLine, StaffOrderLinePick, StaffOrderLineTransfer, TransferBasket, TransferVendor,
 };
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_order_sheets::{

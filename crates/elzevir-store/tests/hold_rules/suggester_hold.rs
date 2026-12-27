@@ -132,6 +132,7 @@ impl Purchase {
             basket: elzevir_app::baskets::BasketId(1),
             instance: self.library.instance,
             order: LineOrder {
+                branches: None,
                 fund: FundId(1),
                 currency: None,
                 fund_check: FundCheck::Confirmed,
@@ -186,6 +187,7 @@ impl Purchase {
             )
             .unwrap();
         let receipt = LineReceipt {
+            branches: None,
             line,
             line_version: version,
             invoice: InvoiceId(1),

@@ -14,6 +14,7 @@ use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::basket_totals::{BasketTotals, LineSum, basket_totals};
 use elzevir_domain::acquisitions::currency::CurrencyCode;
+use elzevir_domain::acquisitions::distribution::BranchCopies;
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::acquisitions::order_price::Taxed;
@@ -97,6 +98,11 @@ pub struct LineReceipt {
     /// makes none and checks nothing.
     #[serde(default)]
     pub made: OrderItems,
+    /// Which branches the copies received are of (item 17a), when the line has no Items
+    /// that say so; `None` takes the first branches of the line's distribution, or the
+    /// branch of the Items made.
+    #[serde(default)]
+    pub branches: Option<Vec<BranchCopies>>,
     /// What the receipt does to the suggestion the line was ordered for (item 18);
     /// `None`, in a command written before receipts made suggestions available, leaves it.
     #[serde(default)]

@@ -59,6 +59,7 @@
         <span class="receive-field-hint" id="receipt-barcode-hint">{{ items.barcode_hint }}</span></label>
     </div>
   </fieldset>{% endif %}
+  {% if let Some(shares) = shares %}{% let shares_refused = refused("branch_copies") %}{% include "staff_order_line_shares.html" %}{% endif %}
   <div class="currency-buttons"><button type="submit">{{ t.get("receipt-save") }}</button></div>
 </form>
 </div>
