@@ -1,0 +1,13 @@
+{# docs/specs/opac/branches.md, items 10 and 11. #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-branches-title") }}{% endblock %}
+{% block content %}
+<div class="content-reading">
+<p class="contents-back"><a href="/">{{ t.get("content-back-home") }}</a></p>
+<h1>{{ t.get("opac-branches-title") }}</h1>
+{% if branches.is_empty() %}<p class="muted">{{ t.get("opac-branches-none") }}</p>{% endif %}
+{% for branch in branches %}<section class="opac-branch" id="unidade-{{ branch.id }}">
+<h2><a href="/unidades/{{ branch.id }}">{{ branch.name }}</a></h2>
+{% include "opac_branch_contact.html" %}</section>
+{% endfor %}</div>
+{% endblock %}

@@ -602,6 +602,7 @@ pub(crate) fn code_lists(c: &Connection) -> Result<CodeLists, rusqlite::Error> {
         registration_branches: crate::self_registration::branches_marked(c)?,
         new_item_places: crate::registries::new_item_places(c)?,
         read_here: crate::desk_statuses::read_here(c)?,
+        not_public: crate::registries::not_public(c)?,
         policies,
         locations: places_of(
             c,

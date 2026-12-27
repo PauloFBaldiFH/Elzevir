@@ -165,5 +165,7 @@ pub(super) fn registry(kind: &str, change: &RegistryChange) -> What {
         RegistryChange::NewItemPlace { place: Some(_), .. }
         | RegistryChange::KohaNewItemPlace { .. } => done("new_item_place"),
         RegistryChange::NewItemPlace { place: None, .. } => done("no_new_item_place"),
+        RegistryChange::InTheOpac { shown: true, .. } => done("in_the_opac"),
+        RegistryChange::InTheOpac { shown: false, .. } => done("not_in_the_opac"),
     }
 }

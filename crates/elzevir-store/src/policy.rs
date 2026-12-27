@@ -159,7 +159,13 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     public_reading_lists, reading_list_instructors,
                     approved_at_once, over_limit_waits,
                     copies_show, branch_facets, request_mails, request_mail_address,
-                    place_looks_at, own_branch_first
+                    place_looks_at, own_branch_first,
+                    branch_pages,
+                    news_of_any_branch,
+                    (SELECT count(*) > 1
+                            OR coalesce(max(coalesce(address, phone, email, url)), '') <> ''
+                       FROM branches
+                      WHERE id NOT IN (SELECT branch_id FROM branches_not_public))
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -211,6 +217,9 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     branch_facets: named(row, 45, ItemPlace::from_name)?,
                     place_looks_at: named(row, 48, ItemPlace::from_name)?,
                     own_branch_first: flag(row, 49)?,
+                    branch_pages: flag(row, 50)?,
+                    news_of_any_branch: flag(row, 51)?,
+                    branches_to_show: row.get(52)?,
                 })
             },
         )

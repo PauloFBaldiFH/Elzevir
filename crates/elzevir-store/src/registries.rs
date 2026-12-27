@@ -5,7 +5,7 @@
 //! of each branch (docs/specs/catalog/automatic-barcodes.md, item 6) and the shelving place
 //! where its new Items start (docs/specs/catalog/items.md, items 44 to 47).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
@@ -181,6 +181,11 @@ pub(crate) fn change_registry(tx: &WriteTx<'_>, change: &RegistryChange) -> Chan
         RegistryChange::NewItemPlace { branch, place } => {
             exists(connection, &BRANCHES, branch.0)?;
             set_new_item_place(connection, branch, place)?;
+            Some(RegistryEntry::Branch(branch))
+        }
+        RegistryChange::InTheOpac { branch, shown } => {
+            exists(connection, &BRANCHES, branch.0)?;
+            show_in_the_opac(connection, branch, shown).map_err(StoreError::from)?;
             Some(RegistryEntry::Branch(branch))
         }
         RegistryChange::KohaNewItemPlace { code } => {
@@ -389,6 +394,28 @@ fn set_new_item_place(
         return Err(refuse(RegistryRefusal::Unknown));
     }
     Ok(())
+}
+
+/// Shows `branch` in the OPAC, or keeps it out of there (docs/specs/opac/branches.md,
+/// item 11).
+fn show_in_the_opac(
+    connection: &Connection,
+    branch: BranchId,
+    shown: bool,
+) -> rusqlite::Result<()> {
+    let sql = if shown {
+        "DELETE FROM branches_not_public WHERE branch_id = ?1"
+    } else {
+        "INSERT OR IGNORE INTO branches_not_public (branch_id) VALUES (?1)"
+    };
+    connection.execute(sql, params![branch.0]).map(drop)
+}
+
+/// The branches the public does not see.
+pub(crate) fn not_public(c: &Connection) -> rusqlite::Result<BTreeSet<BranchId>> {
+    c.prepare("SELECT branch_id FROM branches_not_public")?
+        .query_map([], |row| row.get(0).map(BranchId))?
+        .collect()
 }
 
 /// Koha's one code for every branch: each branch starts its new Items at its own shelving

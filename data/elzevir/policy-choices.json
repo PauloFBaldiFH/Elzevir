@@ -3428,6 +3428,36 @@
       "consumers": ["opac"]
     },
     {
+      "key": "opac.portal.branch_pages",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["OPACShowLibraries"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-portal",
+      "question": "choice-branch-pages",
+      "search_words": "choice-branch-pages-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
+      "key": "opac.portal.news_of_any_branch",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["OpacNewsLibrarySelect"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-portal",
+      "question": "choice-news-of-any-branch",
+      "search_words": "choice-news-of-any-branch-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "opac.reading_lists.public_reading_lists",
       "type": "boolean",
       "koha_default": true,

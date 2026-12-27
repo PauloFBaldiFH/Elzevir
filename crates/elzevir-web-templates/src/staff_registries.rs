@@ -46,6 +46,8 @@ pub struct BranchPart {
     pub registration: bool,
     /// The shelving place where its new Items start; 0 when it chose none.
     pub new_item_place: i64,
+    /// Whether the public sees it in the OPAC.
+    pub in_the_opac: bool,
     /// Its shelving places, in name order.
     pub sublocations: Vec<RegistryRow>,
     /// Its collections, in name order.

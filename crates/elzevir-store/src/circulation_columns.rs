@@ -2507,6 +2507,33 @@ pub(crate) fn add_search_place_columns(connection: &Connection) -> rusqlite::Res
     )
 }
 
+/// Migration 462: the branches in the OPAC (docs/specs/opac/branches.md, items 10 to 13): the
+/// two choices, empty at first, which is Koha's default, and the branches the public does not
+/// see, none at first.
+pub(crate) fn add_branch_page_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[
+            (
+                "branch_pages",
+                "ALTER TABLE opac_account_settings ADD COLUMN branch_pages INTEGER
+                 CHECK (branch_pages IN (0, 1))",
+            ),
+            (
+                "news_of_any_branch",
+                "ALTER TABLE opac_account_settings ADD COLUMN news_of_any_branch INTEGER
+                 CHECK (news_of_any_branch IN (0, 1))",
+            ),
+        ],
+    )?;
+    connection.execute_batch(
+        "CREATE TABLE IF NOT EXISTS branches_not_public (
+             branch_id INTEGER PRIMARY KEY REFERENCES branches (id) ON DELETE CASCADE
+         ) STRICT;",
+    )
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 pub(crate) fn add_missing(
     connection: &Connection,

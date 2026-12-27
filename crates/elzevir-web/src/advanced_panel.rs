@@ -333,6 +333,7 @@ fn places(asked: Asked<'_>, staff: bool, t: &I18n, codes: &CodeLists) -> Option<
         branches: codes
             .branches
             .iter()
+            .filter(|branch| staff || !codes.not_public.contains(&branch.id))
             .map(|branch| option(SearchPlace::Branch(branch.id), &branch.name))
             .collect(),
         groups: codes
