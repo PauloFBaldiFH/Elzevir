@@ -105,6 +105,7 @@ const READ_BY_THE_SWITCH: &[(&str, SwitchStep)] = &[
     ("ILLModule", SwitchStep::InterlibraryLoan),
     ("ILLPartnerCode", SwitchStep::InterlibraryLoan),
     ("ILLHiddenRequestStatuses", SwitchStep::InterlibraryLoan),
+    ("ILLModuleDisclaimerByType", SwitchStep::InterlibraryLoan),
     ("NewItemsDefaultLocation", SwitchStep::NewItems),
     ("finesMode", SwitchStep::FineValues),
     ("useDaysMode", SwitchStep::GeneralRule),

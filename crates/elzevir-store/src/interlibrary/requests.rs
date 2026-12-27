@@ -125,6 +125,11 @@ pub(super) fn apply(
             cost,
             paid,
         } => super::costs::price(tx, (*request, *row_version), (*cost, *paid)),
+        RequestCommand::Name {
+            request,
+            row_version,
+            name,
+        } => super::labels::name(tx, (*request, *row_version), name),
         RequestCommand::Comment { request, text, on } => {
             comment(tx, *request, (text, false), *on).map(|(kept, _)| kept.id)
         }
@@ -481,7 +486,8 @@ fn at_step(
     }
 }
 
-/// Writes the state the step led to, with why it ended when it did.
+/// Writes the state the step led to, with why it ended when it did. The name the library
+/// gave to where it was goes with it (item 97).
 fn now_is(
     connection: &Connection,
     (kept, next): &(Kept, RequestState),
@@ -494,7 +500,7 @@ fn now_is(
         .execute_cached(
             "UPDATE interlibrary_requests
              SET state = ?2, reason = ?3, finished_on = ?4, over_limit = 0,
-                 row_version = row_version + 1
+                 label = '', public_label = '', row_version = row_version + 1
              WHERE id = ?1",
             params![
                 kept.id.0,

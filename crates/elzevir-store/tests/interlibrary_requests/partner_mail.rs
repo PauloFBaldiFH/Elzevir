@@ -16,9 +16,8 @@ use super::*;
 const ORACLE: &str =
     include_str!("../../../elzevir-domain/tests/data/koha-interlibrary-partner-mail-oracle.tsv");
 
-/// The rows with no address of the branch only for requests, which is not here yet, and no
-/// partner without an e-mail, which cannot be chosen (item 74).
-const ASK_ROWS: usize = 24;
+/// The rows with no partner without an e-mail, which cannot be chosen (item 74).
+const ASK_ROWS: usize = 48;
 
 const FIRST_MAIL: &str = "parceira-a@example.org";
 const SECOND_MAIL: &str = "parceira-b@example.org";
@@ -127,11 +126,12 @@ fn the_partners_koha_asks_are_asked_and_answer_at_the_same_address() {
         else {
             panic!("{line}")
         };
-        if *only != "-" || partners.contains('N') {
+        if partners.contains('N') {
             continue;
         }
         rows += 1;
         library.library_wants("", given(general), given(branch));
+        library.branch_has(given(only));
         let chosen: &[PartnerId] = match *partners {
             "nobody" => &[],
             "A" => &[library.first],
