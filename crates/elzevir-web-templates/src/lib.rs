@@ -173,6 +173,7 @@ mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
 mod staff_claims_to_look_for;
+mod staff_configuration;
 mod staff_discharge_class;
 mod staff_discharge_requests;
 mod staff_discharges;
@@ -434,6 +435,7 @@ pub use staff_circulation_rules::{
     Choice, LossPart, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
 pub use staff_claims_to_look_for::{ClaimLookedFor, StaffClaimsToLookFor};
+pub use staff_configuration::{ConfigurationGroup, ConfigurationLine, StaffConfiguration};
 pub use staff_cords::{
     CordLineView, CordListView, CordNotice, CordRoleForm, CordTarget, StaffCords, StaffCordsDialog,
 };
