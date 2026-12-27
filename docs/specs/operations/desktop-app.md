@@ -105,6 +105,10 @@ the index or the configuration itself.
    - If the package does not install after the server stopped, the bar says so
      and asks to start the server again from the panel.
 
+10. **Without a server** the window keeps, encrypted, what the desk does until the server
+    has it ([offline circulation](../circulation/offline.md), section 7). Those are the only
+    data of patrons on this computer besides the library's own.
+
 ## Limits
 
 - Status reports over 64 KiB are ignored.
