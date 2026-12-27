@@ -14,6 +14,7 @@ const COMMANDS: &[&str] = &[
     "close_stop",
     "show_panel",
     "show_web",
+    "show_desk",
     "panel_start",
     "panel_write",
     "panel_resize",
@@ -22,6 +23,8 @@ const COMMANDS: &[&str] = &[
     "journal_record",
     "journal_undo",
     "journal_set_aside",
+    "journal_save",
+    "journal_erase",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {

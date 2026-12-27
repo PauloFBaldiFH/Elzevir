@@ -7,6 +7,7 @@
 <title>Elzevir</title>
 <link rel="stylesheet" href="vendor/xterm/xterm.css">
 <link rel="stylesheet" href="bar.css">
+<link rel="stylesheet" href="desk.css">
 <script type="module" src="bar.js"></script>
 </head>
 <body>
@@ -18,9 +19,64 @@
       <circle cx="12" cy="12" r="2.2" fill="currentColor"/>
     </svg>
   </button>
+  <button id="desk-open" class="action" type="button" hidden></button>
   <p id="notice" class="notice" role="status" aria-live="polite"></p>
   <span id="actions" class="actions" hidden></span>
 </header>
 <main id="panel" class="panel-area" hidden></main>
+<main id="desk" class="desk" aria-labelledby="desk-title" hidden>
+  <h1 id="desk-title" data-text="desk-title"></h1>
+  <p class="desk-hint" data-text="desk-hint"></p>
+  <form id="desk-form" class="desk-form" autocomplete="off" novalidate>
+    <fieldset class="desk-acts">
+      <legend data-text="desk-act"></legend>
+      <label><input type="radio" name="act" value="checkout" checked><span data-text="desk-checkout"></span></label>
+      <label><input type="radio" name="act" value="return"><span data-text="desk-return"></span></label>
+      <label><input type="radio" name="act" value="payment"><span data-text="desk-payment"></span></label>
+    </fieldset>
+    <label id="desk-card-field"><span data-text="desk-card"></span><input id="desk-card" type="text" maxlength="80" spellcheck="false" aria-describedby="desk-said"></label>
+    <label id="desk-barcode-field"><span data-text="desk-barcode"></span><input id="desk-barcode" type="text" maxlength="120" spellcheck="false" aria-describedby="desk-said"></label>
+    <label id="desk-amount-field" hidden><span data-text="desk-amount"></span><input id="desk-amount" type="text" inputmode="decimal" maxlength="20" aria-describedby="desk-said"></label>
+    <div class="desk-buttons">
+      <button type="submit" class="desk-main" data-text="desk-record"></button>
+      <button type="button" id="desk-next" data-text="desk-next-patron"></button>
+      <button type="button" id="desk-leave" data-text="desk-leave"></button>
+    </div>
+  </form>
+  <p id="desk-said" class="desk-said" role="status" aria-live="polite"></p>
+  <div id="desk-failures" role="alert"></div>
+  <p id="desk-unread" class="desk-failure" hidden></p>
+  <section aria-labelledby="desk-send-title">
+    <h2 id="desk-send-title" data-text="desk-send"></h2>
+    <div class="desk-buttons">
+      <button type="button" id="desk-save" data-text="desk-save"></button>
+      <button type="button" id="desk-erase" data-text="desk-erase" hidden></button>
+    </div>
+    <p id="desk-saved" data-text="desk-saved" hidden></p>
+    <p id="desk-send-hint" class="desk-hint" data-text="desk-send-hint" hidden></p>
+    <div id="desk-question" class="desk-question" role="group" aria-labelledby="desk-question-text" hidden>
+      <p id="desk-question-text" data-text="desk-erase-question"></p>
+      <div class="desk-buttons">
+        <button type="button" id="desk-erase-no"></button>
+        <button type="button" id="desk-erase-yes" data-text="desk-erase-yes"></button>
+      </div>
+    </div>
+  </section>
+  <section aria-labelledby="desk-count">
+    <h2 id="desk-count"></h2>
+    <div class="desk-list">
+      <table id="desk-table" aria-labelledby="desk-count" hidden>
+        <thead><tr>
+          <th scope="col" data-text="desk-when"></th>
+          <th scope="col" data-text="desk-act"></th>
+          <th scope="col" data-text="desk-card"></th>
+          <th scope="col" data-text="desk-what"></th>
+          <th scope="col" data-text="desk-undo"></th>
+        </tr></thead>
+        <tbody id="desk-rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
 </body>
 </html>
