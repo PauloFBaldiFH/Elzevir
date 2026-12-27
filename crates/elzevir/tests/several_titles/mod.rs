@@ -53,13 +53,27 @@ pub(super) fn four_titles(data: &Path) -> i64 {
     ana
 }
 
+/// The results of "dom" once the four records are in them: the server answers before its
+/// indexer has read the library.
+fn four_results(address: SocketAddr) -> String {
+    let deadline = Instant::now() + Duration::from_mins(1);
+    loop {
+        let results = request(address, "GET", "/search?q=dom", "", "");
+        if results.contains("data-own-total=\"4\"") {
+            return results;
+        }
+        assert!(Instant::now() < deadline, "{results}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 #[test]
 fn the_titles_selected_are_held_and_the_refused_ones_stay_with_why() {
     let data = tempfile::tempdir().unwrap();
     let ana = four_titles(data.path());
     let (_server, address) = start_with_password(data.path(), ana);
     // The results are the same for everyone: a checkbox on each row and the button.
-    let results = request(address, "GET", "/search?q=dom", "", "");
+    let results = four_results(address);
     assert_status(&results, 200);
     assert!(
         results.contains(BUTTON) && results.matches("form=\"opac-picked\"").count() == 4,
@@ -157,7 +171,7 @@ fn every_hold_placed_leads_to_the_account_and_the_library_may_not_offer_it() {
     );
     store.shutdown().unwrap();
     let (_server, address) = start(data.path());
-    let results = request(address, "GET", "/search?q=dom", "", "");
+    let results = four_results(address);
     assert!(
         results.contains("Dom Quixote") && !results.contains(BUTTON),
         "{results}"
