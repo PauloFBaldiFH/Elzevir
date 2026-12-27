@@ -1012,6 +1012,8 @@ pub struct CategoryLine {
     pub shelf_pickup_allowed: bool,
     /// Whether new patrons who enrol themselves on the OPAC wait here.
     pub registration_waits: bool,
+    /// Whether its patrons suggest purchases on the OPAC.
+    pub may_suggest: bool,
     /// What its patrons' guarantees may owe (`12,50`), empty for no limit.
     pub guarantees_limit: String,
     /// What its patrons' families may owe (`12,50`), empty for no limit.

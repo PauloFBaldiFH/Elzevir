@@ -3,7 +3,7 @@
 
 use super::super::toml_text::{key, string};
 use super::*;
-use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue};
+use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue, OptionName};
 
 #[test]
 fn what_needs_e_mail_is_saved_and_the_file_has_its_address() {
@@ -286,4 +286,46 @@ fn koha_hears_visitors_only_with_a_patron_to_stand_for_them() {
     for nobody in [None, Some(""), Some("0")] {
         assert!(!heard(nobody), "{nobody:?}");
     }
+}
+
+/// docs/specs/acquisitions/suggestions.md, item 4a: Koha's two lists are one choice for each
+/// field, and its limit of zero, which lets nobody suggest, is not no limit here.
+#[test]
+fn the_rules_of_the_suggestions_come_from_koha() {
+    let saved =
+        |written: &[(&str, &str)]| prefs_config(&preferences(written)).report.policy_choices;
+    let rules = saved(&[
+        ("suggestion", "0"),
+        ("OPACSuggestionMandatoryFields", "title,author, note"),
+        ("OPACSuggestionUnwantedFields", "collectiontitle,note"),
+        ("MaxOpenSuggestions", "3"),
+        ("MaxTotalSuggestions", "0"),
+        ("NumberOfSuggestionDays", "30"),
+    ]);
+    let field = |key, name| (Choice(key), ChoiceValue::Option(OptionName(name)));
+    for expected in [
+        (
+            Choice(ChoiceKey::PurchaseSuggestions),
+            ChoiceValue::Boolean(false),
+        ),
+        field(ChoiceKey::SuggestionAuthor, "required"),
+        field(ChoiceKey::SuggestionSeries, "hidden"),
+        field(ChoiceKey::SuggestionNote, "hidden"),
+        (
+            Choice(ChoiceKey::MaxOpenSuggestions),
+            ChoiceValue::WholeNumber(3),
+        ),
+        (
+            Choice(ChoiceKey::SuggestionPeriodDays),
+            ChoiceValue::WholeNumber(30),
+        ),
+    ] {
+        assert!(rules.contains(&expected), "{expected:?} in {rules:?}");
+    }
+    assert!(
+        !rules
+            .iter()
+            .any(|(choice, _)| choice.0 == ChoiceKey::MaxTotalSuggestions),
+        "{rules:?}"
+    );
 }

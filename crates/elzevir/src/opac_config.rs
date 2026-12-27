@@ -98,6 +98,11 @@ impl OpacSection {
             self_registration: self.self_registration,
             self_registration_verify: self.self_registration_verify,
             self_registration_waiting_days: self.self_registration_waiting_days,
+            purchase_suggestions: None,
+            suggestion_fields: [None; 11],
+            max_open_suggestions: None,
+            max_total_suggestions: None,
+            suggestion_period_days: None,
         }
     }
 
@@ -202,6 +207,7 @@ mod tests {
                 self_registration: Some(true),
                 self_registration_verify: Some(false),
                 self_registration_waiting_days: Some(30),
+                ..OpacFile::default()
             }
         );
     }

@@ -630,10 +630,10 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `EnableZotero` | `1` | Interface: "Save record" offers RIS and BibTeX, which Zotero opens (citation-and-interchange.md). |
 | `FineNoRenewalsIncludeCredits` | `1` | Policy choice: `circulation.debt.credits_lower_renewal_debt` of data/elzevir/policy-choices.json (docs/specs/circulation/renewal.md, item 2), set under Administration. |
 | `LibraryName` | (empty) | **`[oai] repository_name`**. The name reported by OAI-PMH Identify (docs/specs/opac/oai-pmh.md, item 2), and the library's name in the OPAC and staff bars, which the switch sets (docs/specs/interface/appearance.md, item 8). |
-| `MaxOpenSuggestions` | (empty) | **`[suggestions] max_open`**, not filled by the import. How many pending suggestions a reader may have (suggestions.md, item 4). The switch does not bring the number. |
-| `MaxTotalSuggestions` | (empty) | **`[suggestions] max_total`**, not filled by the import. How many suggestions a reader may make in the period (suggestions.md, item 4). The switch does not bring the number. |
+| `MaxOpenSuggestions` | (empty) | Policy choice: How many pending suggestions a patron may have, zero for any number (suggestions.md, item 4a). Koha's zero, which lets nobody suggest, is not brought. |
+| `MaxTotalSuggestions` | (empty) | Policy choice: How many suggestions a patron may make in the period, zero for any number (suggestions.md, item 4a). Koha's zero, which lets nobody suggest, is not brought. |
 | `NotHighlightedWords` | `and\|or\|not` | Fixed behavior: The words searched are not marked. A record is also found by the stem of the word, by a variant form of a name and by a subject that shows only on its page, so marking the typed text alone would mislead about why it came. |
-| `NumberOfSuggestionDays` | (empty) | **`[suggestions] period_days`**, not filled by the import. The period of the limit of suggestions (suggestions.md, item 4). The switch does not bring the number. |
+| `NumberOfSuggestionDays` | (empty) | Policy choice: The days of the period of `MaxTotalSuggestions` (suggestions.md, item 4a). |
 | `OPACAcquisitionDetails` | `0` | Policy choice: `catalog.portal.opac_on_order` of data/elzevir/policy-choices.json (docs/specs/acquisitions/orders.md, item 24a), set under Administration > What the public does not see; the switch saves the value Koha had. |
 | `OPACAuthorIdentifiersAndInformation` | (empty) | Planned choice (`W3-13`): Identifiers of a person, such as ORCID or VIAF, are kept and not shown to the public. The card gives the authority its identity on the web. |
 | `OPACBaseURL` | (empty) | **`[oai] base_url, [opac] address`**. With /oai appended, the address reported by OAI-PMH Identify (docs/specs/opac/oai-pmh.md, item 2); without the final /, where e-mailed links point (docs/specs/opac/patron-account.md, item 28). |
@@ -671,8 +671,8 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OPACShowSavings` | (empty) | Policy choice: `opac.account.savings` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 72a), with the three pages of Koha. |
 | `OPACShowUnusedAuthorities` | `1` | Fixed behavior: The mode "browse" lists only headings that lead to a record (advanced-search.md, item 58). One that leads nowhere is work for staff, who have the list of unused ones (authority-merge.md, item 23). |
 | `OPACSuggestionAutoFill` | `0` | Fixed behavior: The form does not ask Google for the data of the book, because the browser of the reader would hand over who is asking. From a record of the catalog it opens filled in (suggestions.md, item 8). |
-| `OPACSuggestionMandatoryFields` | `title` | **`[suggestions] required`**, not filled by the import. The fields a suggestion must have (suggestions.md, item 4). The switch does not bring the list: Koha's names are of its table. |
-| `OPACSuggestionUnwantedFields` | (empty) | **`[suggestions] hidden`**, not filled by the import. The fields the form does not show (suggestions.md, item 4). The switch does not bring the list: Koha's names are of its table. |
+| `OPACSuggestionMandatoryFields` | `title` | Policy choice: The fields a suggestion must have, one choice for each field of the form (suggestions.md, item 4a). The switch brings the list. |
+| `OPACSuggestionUnwantedFields` | (empty) | Policy choice: The fields the form does not show, the same choices as `OPACSuggestionMandatoryFields` (suggestions.md, item 4a). A field in both lists comes hidden. |
 | `OPACTableColExpandedByDefault` | `0` | Interface: There are no wide tables that fold on a small screen. The copies are blocks that follow the width of the page (search-and-record.md, item 19). |
 | `OPACURLOpenInNewWindow` | `0` | Fixed behavior: A link opens in the same tab (search-and-record.md, item 23). The reader can always ask the browser for another one, and a new window opened alone takes away the way back, above all from who uses a screen reader. |
 | `OPACUserCSS` | (empty) | Planned choice (`W7-18`): A style of the library for the public pages of the OPAC, checked by the server, with preview and a way back (ADR 0046). The text of a Koha is shown for review and never applied by itself. |
@@ -765,8 +765,8 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `opacreadinghistory` | `1` | Fixed behavior: The reading history is shown to the patron who chose to keep it, and only to them (patron-account.md, items 54 to 58). The consent of each person decides, in place of one switch for everyone. |
 | `opacthemes` | `bootstrap` | Platform: It chooses a folder of Koha's page templates. Elzevir has one set of pages, with the logo and the color of the library (appearance.md). |
 | `opacuserlogin` | `1` | Policy choice: `opac.portal.patron_accounts` of data/elzevir/policy-choices.json (docs/specs/opac/closed-catalog.md, item 9), set under Administration > Policy choices. |
-| `suggestion` | `1` | **`[suggestions] enabled`**, not filled by the import. Purchase suggestions are on, as in Koha by default (suggestions.md, item 4). The switch does not bring the value: the library writes the key when Koha had it off. |
-| `suggestionPatronCategoryExceptions` | (empty) | **`[suggestions] excluded_categories`**, not filled by the import. The categories whose patrons cannot suggest (suggestions.md, item 4). The switch does not bring the list: the library writes the names of the categories. |
+| `suggestion` | `1` | Policy choice: Whether patrons suggest purchases, on as in Koha (suggestions.md, item 4). The switch brings it. |
+| `suggestionPatronCategoryExceptions` | (empty) | **`[suggestions] excluded_categories`**. The switch marks the categories; the file keeps its names for a library that marked none. See docs/specs/acquisitions/suggestions.md, item 5. |
 
 ## Patrons
 

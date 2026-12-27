@@ -8,8 +8,9 @@
 use std::collections::BTreeSet;
 
 use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::opac_policy::OpacPolicy;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
-use elzevir_domain::suggestion::{LimitRefusal, SuggestionLimits, SuggestionStatus};
+use elzevir_domain::suggestion::{FieldUse, LimitRefusal, SuggestionLimits, SuggestionStatus};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
@@ -303,34 +304,20 @@ impl Default for SuggestionForm {
 }
 
 impl SuggestionForm {
-    /// The form for the names in `elzevir.toml`.
-    ///
-    /// # Errors
-    /// The reason, for an unknown name, a hidden title, or a field both required and
-    /// hidden: the server does not start with it.
-    pub fn new(required: &[String], hidden: &[String]) -> Result<Self, String> {
-        let read = |names: &[String]| -> Result<BTreeSet<SuggestionField>, String> {
-            names
-                .iter()
-                .map(|name| {
-                    SuggestionField::from_name(name.trim())
-                        .ok_or_else(|| format!("[suggestions]: unknown field `{name}`"))
-                })
-                .collect()
-        };
-        let mut required = read(required)?;
-        required.insert(SuggestionField::Title);
-        let hidden = read(hidden)?;
-        if hidden.contains(&SuggestionField::Title) {
-            return Err("[suggestions]: the title cannot be hidden".to_owned());
+    /// The form the library chose: the title always, and each other field as its choice says
+    /// (item 4a).
+    #[must_use]
+    pub fn of(policy: &OpacPolicy) -> Self {
+        let mut form = Self::default();
+        let fields = SuggestionField::ALL.into_iter().skip(1);
+        for (field, chosen) in fields.zip(policy.suggestion_fields()) {
+            match chosen.value {
+                FieldUse::Optional => false,
+                FieldUse::Required => form.required.insert(field),
+                FieldUse::Hidden => form.hidden.insert(field),
+            };
         }
-        if let Some(both) = required.intersection(&hidden).next() {
-            return Err(format!(
-                "[suggestions]: `{}` is both required and hidden",
-                both.name()
-            ));
-        }
-        Ok(Self { required, hidden })
+        form
     }
 
     /// Whether the reader's form shows `field`.
@@ -364,24 +351,23 @@ impl SuggestionForm {
     }
 }
 
-/// `[suggestions]` of `elzevir.toml`, with category names found (item 4).
+/// What the library chose for the reader's form (items 4 and 4a).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SuggestionSettings {
-    /// What the reader's form shows and requires.
+    /// What the form shows and requires.
     pub form: SuggestionForm,
     /// The reader's limits.
     pub limits: SuggestionLimits,
-    /// Categories whose patrons cannot suggest.
-    pub excluded_categories: BTreeSet<PatronCategoryId>,
 }
 
 impl SuggestionSettings {
-    /// Whether a patron in `category` may suggest (item 5).
-    ///
-    /// Koha: `Koha::Patron::Category::can_make_suggestions`.
+    /// The settings in force under `policy`.
     #[must_use]
-    pub fn admits(&self, category: PatronCategoryId) -> bool {
-        !self.excluded_categories.contains(&category)
+    pub fn of(policy: &OpacPolicy) -> Self {
+        Self {
+            form: SuggestionForm::of(policy),
+            limits: policy.suggestion_limits(),
+        }
     }
 }
 
@@ -392,6 +378,21 @@ pub struct ReaderStanding {
     pub category: PatronCategoryId,
     /// The patron's branch, the form's default.
     pub branch: BranchId,
+    /// Whether patrons of the category suggest, as the library marked it; `None` where it
+    /// marked nothing and the server's file decides.
+    pub may_suggest: Option<bool>,
+}
+
+impl ReaderStanding {
+    /// Whether the patron may suggest, given the categories the server's file leaves out
+    /// (item 5).
+    ///
+    /// Koha: `Koha::Patron::Category::can_make_suggestions`.
+    #[must_use]
+    pub fn admitted(&self, left_out: &BTreeSet<PatronCategoryId>) -> bool {
+        self.may_suggest
+            .unwrap_or_else(|| !left_out.contains(&self.category))
+    }
 }
 
 /// The patron a staff member names by card number on the staff form (item 12).
@@ -892,6 +893,8 @@ pub trait PurchaseSuggestions: Send + Sync {
 
 #[cfg(test)]
 mod tests {
+    use elzevir_domain::opac_policy::{OpacFile, OpacRow};
+
     use super::*;
 
     fn titled(title: &str) -> SuggestionFields {
@@ -982,7 +985,20 @@ mod tests {
 
     #[test]
     fn the_form_hides_then_requires() {
-        let form = SuggestionForm::new(&["author".to_owned()], &["note".to_owned()]).unwrap();
+        // The fields in the order of the form, the title apart.
+        let chosen: [Option<FieldUse>; 11] =
+            std::array::from_fn(|at| match SuggestionField::ALL[at + 1] {
+                SuggestionField::Author => Some(FieldUse::Required),
+                SuggestionField::Note => Some(FieldUse::Hidden),
+                _ => None,
+            });
+        let form = SuggestionForm::of(&OpacPolicy::resolve(
+            &OpacFile::default(),
+            &OpacRow {
+                suggestion_fields: chosen,
+                ..OpacRow::EMPTY
+            },
+        ));
         assert!(form.requires(SuggestionField::Title));
         assert!(form.requires(SuggestionField::Author));
         assert!(!form.shows(SuggestionField::Note));
@@ -997,11 +1013,9 @@ mod tests {
             form.reader_fields(titled("Vidas secas")),
             Err(SuggestionRefusal::Missing(SuggestionField::Author))
         );
-        assert!(SuggestionForm::new(&["author".to_owned()], &["author".to_owned()]).is_err());
-        assert!(SuggestionForm::new(&[], &["title".to_owned()]).is_err());
-        assert!(SuggestionForm::new(&["colour".to_owned()], &[]).is_err());
+        let nothing_chosen = OpacPolicy::resolve(&OpacFile::default(), &OpacRow::EMPTY);
         assert_eq!(
-            SuggestionForm::new(&[], &[]).unwrap(),
+            SuggestionForm::of(&nothing_chosen),
             SuggestionForm::default()
         );
     }

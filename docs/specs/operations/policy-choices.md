@@ -1527,6 +1527,24 @@
     address or nothing. They have no key in the file. While the server has no
     mail server the page says so. Their effect is in [purchase
     suggestions](../acquisitions/suggestions.md), item 24b.
+125. **The rules of the patrons' suggestions, in the same group** (evolution roadmap
+    item `W4-18`,
+    third part). Migration 452 adds 15 columns to `opac_account_settings`,
+    empty at first, and one to `patron_categories`.
+    `opac.suggestions.purchase_suggestions` (Koha: `suggestion`, yes) has a
+    preview that counts the suggestions waiting. Eleven choices,
+    `opac.suggestions.suggestion_author` to
+    `opac.suggestions.suggestion_branch`, say what the form does with each
+    field (`optional`, `required`, `hidden`); together they hold Koha's two
+    lists, `OPACSuggestionMandatoryFields` and `OPACSuggestionUnwantedFields`.
+    `opac.suggestions.max_open_suggestions` (Koha: `MaxOpenSuggestions`), whose
+    preview counts the patrons already there,
+    `opac.suggestions.max_total_suggestions` (Koha: `MaxTotalSuggestions`) and
+    `opac.suggestions.suggestion_period_days` (Koha:
+    `NumberOfSuggestionDays`) are whole numbers, zero for no limit; Koha's
+    zero, which lets nobody suggest, is not brought. All have their key in
+    `[suggestions]`, which holds until the library saves its own. Their effect
+    is in [purchase suggestions](../acquisitions/suggestions.md), items 4 to 5.
 
 ## 2. Koha origins
 
