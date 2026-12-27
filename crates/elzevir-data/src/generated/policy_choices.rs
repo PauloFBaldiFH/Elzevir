@@ -6404,6 +6404,29 @@ const PRICE_ROUNDING: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `technical.cataloging.content_warning_field`.
+const CONTENT_WARNING_FIELD: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.content_warning_field",
+    domain: ChoiceDomain::Technical,
+    column: "content_warning_field",
+    value: ChoiceType::Text {
+        format: TextFormat::MarcField,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ContentWarningField"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-content-warning-field",
+    search_words: "choice-content-warning-field-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
 /// `technical.cataloging.existing_headings_only`.
 const EXISTING_HEADINGS_ONLY: ChoiceInfo = ChoiceInfo {
     key: "technical.cataloging.existing_headings_only",
@@ -6421,6 +6444,29 @@ const EXISTING_HEADINGS_ONLY: ChoiceInfo = ChoiceInfo {
     group: "choice-group-cataloging",
     question: "choice-existing-headings-only",
     search_words: "choice-existing-headings-only-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.cataloging.field_help_address`.
+const FIELD_HELP_ADDRESS: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.field_help_address",
+    domain: ChoiceDomain::Technical,
+    column: "field_help_address",
+    value: ChoiceType::Text {
+        format: TextFormat::TermPage,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["MarcFieldDocURL"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-field-help-address",
+    search_words: "choice-field-help-address-search",
     permission: ChoicePermission::CatalogPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Catalog],
@@ -7273,8 +7319,12 @@ pub enum ChoiceKey {
     OrdersReplyTo,
     /// `technical.acquisitions.price_rounding`.
     PriceRounding,
+    /// `technical.cataloging.content_warning_field`.
+    ContentWarningField,
     /// `technical.cataloging.existing_headings_only`.
     ExistingHeadingsOnly,
+    /// `technical.cataloging.field_help_address`.
+    FieldHelpAddress,
     /// `technical.cataloging.unique_inventory_number`.
     UniqueInventoryNumber,
     /// `technical.printing.order_columns`.
@@ -7305,7 +7355,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 283] = [
+    pub const ALL: [Self; 285] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7575,7 +7625,9 @@ impl ChoiceKey {
         Self::OrdersFrom,
         Self::OrdersReplyTo,
         Self::PriceRounding,
+        Self::ContentWarningField,
         Self::ExistingHeadingsOnly,
+        Self::FieldHelpAddress,
         Self::UniqueInventoryNumber,
         Self::OrderColumns,
         Self::OrderText,
@@ -7867,7 +7919,9 @@ impl ChoiceKey {
             Self::OrdersFrom => &ORDERS_FROM,
             Self::OrdersReplyTo => &ORDERS_REPLY_TO,
             Self::PriceRounding => &PRICE_ROUNDING,
+            Self::ContentWarningField => &CONTENT_WARNING_FIELD,
             Self::ExistingHeadingsOnly => &EXISTING_HEADINGS_ONLY,
+            Self::FieldHelpAddress => &FIELD_HELP_ADDRESS,
             Self::UniqueInventoryNumber => &UNIQUE_INVENTORY_NUMBER,
             Self::OrderColumns => &ORDER_COLUMNS,
             Self::OrderText => &ORDER_TEXT,
