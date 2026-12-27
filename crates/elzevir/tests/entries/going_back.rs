@@ -50,7 +50,12 @@ fn a_session_goes_back_to_the_last_patrons_it_opened_and_no_other_does() {
     // Off as in Koha: no menu, and nothing is kept for when it is turned on.
     open(&adm, volta);
     assert!(!get(&adm, "/equipe").contains(MARK));
-    choose(address, &adm, "staff.interface.last_patrons", "2");
+    choose(
+        address,
+        &adm,
+        "staff.interface.last_patrons",
+        "number&amount=2",
+    );
     let page = get(&adm, "/equipe/acervo");
     assert!(page.contains(MARK), "{page}");
     assert!(!page.contains("Volta, Íris"), "{page}");
@@ -103,7 +108,12 @@ fn a_patron_whose_branch_is_no_longer_seen_leaves_the_menu() {
     let [volta, _] = patrons(data.path());
     let (server, address) = start(data.path());
     let (adm, desk) = (sign_in(address, "adm"), sign_in(address, "cir"));
-    choose(address, &adm, "staff.interface.last_patrons", "5");
+    choose(
+        address,
+        &adm,
+        "staff.interface.last_patrons",
+        "number&amount=5",
+    );
     let path = format!("/equipe/leitores/{volta}");
     assert_eq!(status(&request(address, "GET", &path, &desk, "")), "200");
     assert!(request(address, "GET", LAST, &desk, "").contains("Volta"));
