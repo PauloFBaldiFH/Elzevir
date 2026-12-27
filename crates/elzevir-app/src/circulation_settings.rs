@@ -52,6 +52,7 @@ use elzevir_domain::rule_branch::{
     HoldRules, ItemBranch, LoanRules, RenewalCounted, ReturnAt, ReturnRules,
 };
 use elzevir_domain::search_order::Sort;
+use elzevir_domain::serial::history::IssueCount;
 use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
 use elzevir_domain::suggestion::{FieldUse, SuggestionMail};
 use elzevir_domain::suspension::SuspensionsCalendar;
@@ -447,6 +448,9 @@ impl CirculationSettingsCommand {
             Some(ChoiceValue::MoneyLimit(MoneyLimit::Above(amount))) if amount.0 < 0 => {
                 Err(CirculationSettingsRefusal::NegativeAmount(choice))
             }
+            Some(ChoiceValue::WholeNumber(number)) if !number_fits(choice.0, number) => {
+                Err(CirculationSettingsRefusal::IssueCount(choice))
+            }
             _ => Ok(()),
         };
         // The switch from Koha carries Koha's values, not a person's decision.
@@ -582,6 +586,10 @@ pub enum CirculationSettingsRefusal {
     /// A money limit below zero.
     #[error("the amount of {} is below zero", .0.0.key())]
     NegativeAmount(Choice),
+    /// A count of issues that is not one to a hundred
+    /// (docs/specs/serials/history-and-alerts.md, item 5).
+    #[error("{} is not one to a hundred", .0.0.key())]
+    IssueCount(Choice),
     /// The choice moves money or blocks patrons, and the change gives no reason, or one
     /// longer than [`REASON_MAX_CHARS`].
     #[error("changing {} needs a reason", .0.0.key())]
@@ -600,6 +608,16 @@ pub enum CirculationSettingsRefusal {
     /// A change to the register of desk exception reasons was refused.
     #[error(transparent)]
     ExceptionReason(crate::desk_exceptions::ExceptionReasonRefusal),
+}
+
+/// Whether `choice` takes `number`: a count of issues goes from one to a hundred, and any
+/// other whole number does (docs/specs/serials/history-and-alerts.md, item 5).
+#[must_use]
+pub fn number_fits(choice: ChoiceKey, number: u32) -> bool {
+    !matches!(
+        choice,
+        ChoiceKey::StaffIssueCount | ChoiceKey::OpacIssueCount
+    ) || IssueCount::typed(number).is_some()
 }
 
 /// The circulation choices failed or were refused.
@@ -825,6 +843,12 @@ pub enum Impact {
         /// How many.
         baskets: u64,
     },
+    /// Routing lists that staff and patrons would no longer see, kept as they are
+    /// (docs/specs/serials/routing-lists.md, item 7).
+    RoutingListsHidden {
+        /// How many.
+        lists: u64,
+    },
     /// Funds of active budgets, whose sums would change
     /// (docs/specs/acquisitions/budgets.md, item 19).
     FundsInUse {
@@ -1007,6 +1031,14 @@ impl Policies {
     }
 }
 
+/// A count of issues in force as a value of a choice.
+fn issues(count: Resolved<IssueCount>) -> Resolved<ChoiceValue> {
+    Resolved {
+        value: ChoiceValue::WholeNumber(u32::from(count.value.get())),
+        source: count.source,
+    }
+}
+
 /// A text in force as a value of a choice.
 fn written(text: &Resolved<String>) -> Resolved<ChoiceValue> {
     Resolved {
@@ -1029,6 +1061,15 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         }
         ChoiceKey::OrdersFrom => written(policies.technical.orders_from()),
         ChoiceKey::OrdersReplyTo => written(policies.technical.orders_reply_to()),
+        ChoiceKey::CarryNotes => boolean(policies.technical.carry_notes()),
+        ChoiceKey::PreviousIssueLoanable => boolean(policies.technical.previous_issue_loanable()),
+        ChoiceKey::RenewalAddsSuggestion => boolean(policies.technical.renewal_adds_suggestion()),
+        ChoiceKey::RoutingLists => boolean(policies.technical.routing_lists()),
+        ChoiceKey::RoutingAddsHolds => boolean(policies.technical.routing_adds_holds()),
+        ChoiceKey::StaffIssueCount => issues(policies.technical.staff_issue_count()),
+        ChoiceKey::OpacIssueCount => issues(policies.technical.opac_issue_count()),
+        ChoiceKey::ClaimsFrom => written(policies.technical.claims_from()),
+        ChoiceKey::ClaimsReplyTo => written(policies.technical.claims_reply_to()),
         ChoiceKey::PatronDetails => boolean(policies.opac.patron_details()),
         ChoiceKey::PasswordReset => boolean(policies.opac.password_reset()),
         ChoiceKey::ListSharing => boolean(policies.opac.list_sharing()),

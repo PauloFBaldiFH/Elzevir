@@ -398,9 +398,16 @@ pub(super) async fn refused_page(
 }
 
 /// How many issues the page calls its latest: the subscription's `own` count, else
-/// `[serials] staff_issue_count` (receiving.md, item 27; history-and-alerts.md, item 5).
+/// the library's (`technical.serials.staff_issue_count`) (receiving.md, item 27; history-and-alerts.md, item 5).
 fn latest_count(state: &AppState, own: Option<u8>) -> usize {
-    usize::from(state.inner.config.issue_counts.staff.or_own(own).get())
+    usize::from(
+        state
+            .technical()
+            .staff_issue_count()
+            .value
+            .or_own(own)
+            .get(),
+    )
 }
 
 /// The page of subscription `id`, with why a change was refused and what the last one

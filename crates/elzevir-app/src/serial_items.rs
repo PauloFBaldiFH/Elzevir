@@ -47,8 +47,8 @@ pub struct ReceivedItems {
     /// How a copy without a barcode is numbered: the format in force, from the catalog
     /// settings or `[catalog] auto_barcode` (automatic-barcodes.md, item 10).
     pub auto_barcode: AutoBarcode,
-    /// Whether each changed issue makes the one before it loanable (`[serials]
-    /// previous_issue_loanable`).
+    /// Whether each changed issue makes the one before it loanable (the library's
+    /// choice).
     pub previous_loanable: bool,
 }
 

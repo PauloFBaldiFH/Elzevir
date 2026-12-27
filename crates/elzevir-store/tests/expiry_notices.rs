@@ -514,7 +514,11 @@ fn the_migration_keeps_the_notices_the_texts_and_the_preferences() {
     let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
     assert_eq!(
         store.due_notices(DueNoticeOwner::Patron(patron)).unwrap(),
-        had
+        // The message about requests to other libraries starts on (migration 459).
+        DueNotices {
+            request: Some(DueNotice::email(false)),
+            ..had
+        }
     );
     let kept: String = rusqlite::Connection::open(&path)
         .unwrap()

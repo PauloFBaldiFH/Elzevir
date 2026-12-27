@@ -1787,9 +1787,8 @@
       "nota": "`circulation.branches.loss_rules_of` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, item 9), set under Administration."
     },
     "makePreviousSerialAvailable": {
-      "destino": "config",
-      "campo": "[serials] previous_issue_loanable",
-      "nota": "See docs/specs/serials/receiving.md, item 23."
+      "destino": "escolha",
+      "nota": "Whether receiving an issue makes the issue before it loanable (receiving.md, item 23)."
     },
     "Mana": {
       "destino": "plataforma",
@@ -2455,9 +2454,8 @@
       "nota": "The OPAC issues page shows the summary and the full view by year together, and the OPAC record shows its sections one under the other, with no tabs (docs/specs/serials/history-and-alerts.md, item 12)."
     },
     "OPACSerialIssueDisplayCount": {
-      "destino": "config",
-      "campo": "[opac] serial_issue_count",
-      "nota": "Whole numbers from 1 to 100; any other value stays in [koha_legacy]. See docs/specs/serials/history-and-alerts.md, items 5 and 15."
+      "destino": "escolha",
+      "nota": "How many latest issues the OPAC record shows (history-and-alerts.md, item 5)."
     },
     "OPACShelfBrowser": {
       "destino": "escolha",
@@ -2821,9 +2819,8 @@
       "nota": "It organizes groups of items sent to treatment. Until then a status of the item takes it out of circulation, with the name the library gives (items.md)."
     },
     "PreserveSerialNotes": {
-      "destino": "config",
-      "campo": "[serials] carry_notes",
-      "nota": "See docs/specs/serials/receiving.md, item 20."
+      "destino": "escolha",
+      "nota": "Whether the next expected issue takes the note of the one before it (receiving.md, item 20)."
     },
     "PreventWithdrawingItemsStatus": {
       "destino": "escolha",
@@ -2976,9 +2973,8 @@
       "nota": "`circulation.renewal_notices.renewal_notice` of data/elzevir/policy-choices.json, in the group \"Notices of renewals and new holds\" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RenewSerialAddsSuggestion": {
-      "destino": "config",
-      "campo": "[serials] renewal_adds_suggestion",
-      "nota": "See docs/specs/serials/renewal-and-expiry.md, item 10."
+      "destino": "escolha",
+      "nota": "Whether renewing a subscription adds a purchase suggestion (renewal-and-expiry.md, item 10)."
     },
     "RentalFeesCheckoutConfirmation": {
       "destino": "escolha",
@@ -3105,14 +3101,12 @@
       "nota": "Nothing to round: every amount is a whole number of cents, so no debt ever has a fraction left (account.md)."
     },
     "RoutingListAddReserves": {
-      "destino": "config",
-      "campo": "[serials] routing_adds_holds",
-      "nota": "See docs/specs/serials/routing-lists.md, item 14."
+      "destino": "escolha",
+      "nota": "Whether printing a routing slip places holds in the list's order (routing-lists.md, item 14)."
     },
     "RoutingSerials": {
-      "destino": "config",
-      "campo": "[serials] routing_lists",
-      "nota": "See docs/specs/serials/routing-lists.md, item 7."
+      "destino": "escolha",
+      "nota": "Whether staff and patrons see routing lists (routing-lists.md, item 7)."
     },
     "SavedSearchFilters": {
       "destino": "interface",
@@ -3224,14 +3218,12 @@
       "nota": "Each item shows its branch, the facet by branch filters the list, and the count of each branch is on the same page (search-and-record.md)."
     },
     "SerialsDefaultEmailAddress": {
-      "destino": "config",
-      "campo": "[serials] claims_from",
-      "nota": "See docs/specs/serials/late-issues.md, item 18."
+      "destino": "escolha",
+      "nota": "The sender of claims to vendors, empty for the library's own (late-issues.md, item 18)."
     },
     "SerialsDefaultReplyTo": {
-      "destino": "config",
-      "campo": "[serials] claims_reply_to",
-      "nota": "See docs/specs/serials/late-issues.md, item 18."
+      "destino": "escolha",
+      "nota": "Where vendors answer claims, empty for the library's own (late-issues.md, item 18)."
     },
     "SerialsSearchResultsLimit": {
       "destino": "interface",
@@ -3386,9 +3378,8 @@
       "nota": "Search results show the counts of each branch, and the record shows both the home and the current branch of each item, so there is nothing to choose between."
     },
     "StaffSerialIssueDisplayCount": {
-      "destino": "config",
-      "campo": "[serials] staff_issue_count",
-      "nota": "Whole numbers from 1 to 100; any other value stays in [koha_legacy]. See docs/specs/serials/history-and-alerts.md, items 5 and 15."
+      "destino": "escolha",
+      "nota": "How many latest issues the staff record shows (history-and-alerts.md, item 5)."
     },
     "staffShibOnly": {
       "destino": "planejada",

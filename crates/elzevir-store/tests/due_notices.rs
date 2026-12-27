@@ -650,7 +650,7 @@ fn migration_93_turns_the_category_hold_notice_into_preferences() {
         )
         .unwrap();
     // The suggestion, serial and request messages came after migration 93 (migrations 128,
-    // 176, 458).
+    // 176, 459).
     connection
         .execute(
             "DELETE FROM due_notice_preferences WHERE kind IN ('SUGGESTION', 'SERIAL', 'REQUEST')",
@@ -693,7 +693,7 @@ fn migration_128_gives_everyone_the_suggestion_message() {
         )
         .unwrap();
     let connection = rusqlite::Connection::open(library.dir.path().join("elzevir.db")).unwrap();
-    // The serial and request messages came after migration 128 (migrations 176, 458).
+    // The serial and request messages came after migration 128 (migrations 176, 459).
     connection
         .execute(
             "DELETE FROM due_notice_preferences WHERE kind IN ('SERIAL', 'REQUEST')",

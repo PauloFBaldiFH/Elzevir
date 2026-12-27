@@ -3670,6 +3670,30 @@ choice-preview-funds = { $funds ->
     [one] 1 fund of the budgets in use would show other sums. No order or invoice changes.
    *[other] { $funds } funds of the budgets in use would show other sums. No order or invoice changes.
 }
+choice-group-serials = Serials
+choice-carry-notes = Does the next expected issue take the note of the issue received before it?
+choice-carry-notes-search = serial, issue, note, receive, expected, PreserveSerialNotes
+choice-previous-issue-loanable = Does receiving an issue make the issue before it loanable?
+choice-previous-issue-loanable-search = serial, issue, receive, loan, previous, latest, makePreviousSerialAvailable
+choice-renewal-adds-suggestion = Does renewing a subscription add a purchase suggestion for the library to look at?
+choice-renewal-adds-suggestion-search = serial, subscription, renew, suggestion, purchase, RenewSerialAddsSuggestion
+choice-routing-lists = Are routing lists used?
+choice-routing-lists-search = serial, routing list, circulate, patrons, slip, RoutingSerials
+choice-routing-adds-holds = Does printing a routing slip place holds in the order of the list?
+choice-routing-adds-holds-search = serial, routing list, slip, print, hold, RoutingListAddReserves
+choice-staff-issue-count = How many of the latest issues does the staff record show?
+choice-staff-issue-count-search = serial, issue, latest, record, staff, StaffSerialIssueDisplayCount
+choice-opac-issue-count = How many of the latest issues does the OPAC record show?
+choice-opac-issue-count-search = serial, issue, latest, record, OPAC, OPACSerialIssueDisplayCount
+choice-claims-from = Which address do claims of late issues come from? Empty is the library's own.
+choice-claims-from-search = serial, late issue, claim, vendor, e-mail, sender, SerialsDefaultEmailAddress
+choice-claims-reply-to = Which address do vendors answer claims at? Empty is the library's own.
+choice-claims-reply-to-search = serial, late issue, claim, vendor, e-mail, answer, reply, SerialsDefaultReplyTo
+choice-preview-routing-lists = { $lists ->
+    [0] No subscription has a routing list.
+    [one] 1 routing list would no longer be shown to staff and patrons. It is kept, and comes back if you turn this on again.
+   *[other] { $lists } routing lists would no longer be shown to staff and patrons. They are kept, and come back if you turn this on again.
+}
 choice-group-purchase-suggestions = Purchase suggestions
 choice-group-interlibrary = Books from other libraries
 choice-approved-at-once = Is what a patron asks of another library on the OPAC approved at once, without the library deciding first?
@@ -4556,6 +4580,7 @@ choices-error-stale = Someone saved the choices after you opened this page. The 
 choices-error-value = That value does not fit the choice "{ $choice }". Choose yes or no and save again.
 choices-error-amount = "{ $choice }": type an amount of zero or more, with at most two decimals, such as 5.00. A limit of 0.00 stops at any debt; for none, choose "No limit".
 choices-error-number = "{ $choice }": type a whole number of zero or more, such as 3.
+choices-error-issue-count = "{ $choice }": type a whole number from 1 to 100, such as 3.
 choices-error-networks = "{ $choice }": type addresses of computers, such as 10.0.0.7 or 10.0.0.*, at most 16, separated by spaces.
 choices-error-code = "{ $choice }": type a code of up to 40 characters, without parentheses, such as BR-RjBN.
 choices-error-email = "{ $choice }": type one e-mail address, such as acquisitions@library.example, or leave it empty.

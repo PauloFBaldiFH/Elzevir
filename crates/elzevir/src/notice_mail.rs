@@ -211,10 +211,8 @@ impl RecoveryMail {
 /// (docs/specs/acquisitions/orders.md, item 8), each from its own sender, with its own
 /// reply address.
 pub(crate) struct VendorMailer {
-    /// The mail server, its sender already the claims' or the orders' one.
+    /// The mail server, with the library's own addresses.
     pub(crate) settings: MailSettings,
-    /// Where vendors' replies go; the library's reply address when absent.
-    pub(crate) reply_to: Option<Mailbox>,
     /// The instance named in the log.
     pub(crate) instance: String,
     /// What the log says when a message does not go.
@@ -227,43 +225,22 @@ pub(crate) struct VendorMailer {
 pub(crate) type OwnAddresses = fn(&TechnicalPolicy) -> [&str; 2];
 
 impl VendorMailer {
-    /// The claims' mail server when the library has one: `[notices.email]`, with
-    /// `[serials] claims_from` as the sender when set (Koha: `SerialsDefaultEmailAddress`,
-    /// else the library's address).
+    /// The claims' mail server when the library has one: `[notices.email]`. The addresses the
+    /// library chose come with [`Self::of_the_library`].
     pub(crate) fn claims(loaded: &crate::config::Loaded, instance: &str) -> Option<Self> {
-        Self::of(
-            loaded,
-            &loaded.claim_addresses,
-            instance,
-            Event::ClaimMailFailed,
-        )
+        Self::of(loaded, instance, Event::ClaimMailFailed)
     }
 
-    /// The orders' mail server when the library has one: `[notices.email]`, with
-    /// `[acquisitions] orders_from` as the sender when set (Koha:
-    /// `AcquisitionsDefaultEmailAddress`, else the library's address).
+    /// The orders' mail server when the library has one: `[notices.email]`. The addresses the
+    /// library chose come with [`Self::of_the_library`].
     pub(crate) fn orders(loaded: &crate::config::Loaded, instance: &str) -> Option<Self> {
-        Self::of(
-            loaded,
-            &crate::config::SenderAddresses::default(),
-            instance,
-            Event::OrderMailFailed,
-        )
+        Self::of(loaded, instance, Event::OrderMailFailed)
     }
 
-    fn of(
-        loaded: &crate::config::Loaded,
-        addresses: &crate::config::SenderAddresses,
-        instance: &str,
-        failed: Event,
-    ) -> Option<Self> {
-        let mut settings = loaded.mail.clone()?;
-        if let Some(from) = &addresses.from {
-            settings.from = from.clone();
-        }
+    fn of(loaded: &crate::config::Loaded, instance: &str, failed: Event) -> Option<Self> {
+        let settings = loaded.mail.clone()?;
         Some(Self {
             settings,
-            reply_to: addresses.reply_to.clone(),
             instance: instance.to_owned(),
             failed,
             library: None,
@@ -312,10 +289,7 @@ impl VendorMailer {
             let (from, reply_to) = self.chosen()?;
             let message = vendor_message(
                 from.as_ref().unwrap_or(&self.settings.from),
-                reply_to
-                    .as_ref()
-                    .or(self.reply_to.as_ref())
-                    .or(self.settings.reply_to.as_ref()),
+                reply_to.as_ref().or(self.settings.reply_to.as_ref()),
                 (to, copies),
                 subject,
                 body,
@@ -1492,7 +1466,6 @@ pub(crate) mod tests {
                 reply_to: address("atendimento@example.org"),
                 ..settings(port)
             },
-            reply_to: None,
             instance: "test".to_owned(),
             failed: Event::OrderMailFailed,
             library: None,
@@ -1652,15 +1625,30 @@ pub(crate) mod tests {
     #[test]
     fn a_claim_goes_to_its_contacts_from_the_claims_sender() {
         let (port, server) = mail_server(false);
+        let dir = tempfile::tempdir().unwrap();
+        let library = Arc::new(
+            ElzevirStore::open(
+                &dir.path().join("elzevir.db"),
+                &elzevir_store::StoreConfig::default(),
+                elzevir_store::ElzevirHandler,
+            )
+            .unwrap(),
+        );
+        rusqlite::Connection::open(dir.path().join("elzevir.db"))
+            .unwrap()
+            .execute_batch(
+                "UPDATE technical_settings
+                    SET claims_from = 'Periódicos <periodicos@example.org>',
+                        claims_reply_to = 'aquisicao@example.org'",
+            )
+            .unwrap();
         let mailer = VendorMailer {
-            settings: MailSettings {
-                from: "Periódicos <periodicos@example.org>".parse().unwrap(),
-                ..settings(port)
-            },
-            reply_to: Some("aquisicao@example.org".parse().unwrap()),
+            settings: settings(port),
             instance: "test".to_owned(),
             failed: Event::ClaimMailFailed,
-            library: None,
+            library: Some((library, |chosen| {
+                [&chosen.claims_from().value, &chosen.claims_reply_to().value]
+            })),
         };
         let recipient = |name: &str, email: &str| Recipient {
             name: name.to_owned(),
@@ -1700,7 +1688,6 @@ pub(crate) mod tests {
                 from: "Compras <compras@example.org>".parse().unwrap(),
                 ..settings(port)
             },
-            reply_to: None,
             instance: "test".to_owned(),
             failed: Event::OrderMailFailed,
             library: None,

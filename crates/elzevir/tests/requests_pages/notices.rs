@@ -93,7 +93,7 @@ fn the_step_tells_the_patron_and_the_staff_write_to_them() {
         &all.get("/equipe/leitores/1/editar"),
         &["name=\"pedido\" value=\"1\" checked"],
     );
-    step(&all, &two, "reabrir");
+    step(&all, &two, "retomar");
     says(&all.get(&two), &["does not want messages about these"]);
     let center = all.get("/equipe/circulacao/central-de-avisos");
     says(
@@ -140,10 +140,10 @@ fn the_library_chooses_to_be_told_and_where() {
                  &value=ILL_REQUEST_CANCEL&value=ILL_REQUEST_MODIFIED";
     says(
         &choose(mails, "preview"),
-        &["1 of 1 branches have no e-mail address"],
+        &["2 of 2 branches have no e-mail address: nobody"],
     );
     assert_status(&choose(mails, "save"), 303);
-    let address = "choice=opac.interlibrary.request_mail_address&value=";
+    let address = "choice=opac.interlibrary.request_mail_address&value=text&amount=";
     assert_status(&choose(&format!("{address}nowhere"), "save"), 422);
     let one = choose(&format!("{address}requests@library.example"), "save");
     assert_status(&one, 303);

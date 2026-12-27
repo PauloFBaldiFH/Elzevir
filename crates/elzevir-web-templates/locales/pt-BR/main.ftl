@@ -1824,6 +1824,30 @@ choice-preview-funds = { $funds ->
     [one] 1 verba dos orçamentos em uso mostraria outras somas. Nenhum pedido ou nota fiscal muda.
    *[other] { $funds } verbas dos orçamentos em uso mostrariam outras somas. Nenhum pedido ou nota fiscal muda.
 }
+choice-group-serials = Periódicos
+choice-carry-notes = O próximo fascículo esperado leva a nota do fascículo recebido antes dele?
+choice-carry-notes-search = periódico, fascículo, nota, receber, esperado, PreserveSerialNotes
+choice-previous-issue-loanable = Receber um fascículo libera o fascículo anterior para empréstimo?
+choice-previous-issue-loanable-search = periódico, fascículo, receber, empréstimo, anterior, último, makePreviousSerialAvailable
+choice-renewal-adds-suggestion = Renovar uma assinatura cria uma sugestão de compra para a biblioteca avaliar?
+choice-renewal-adds-suggestion-search = periódico, assinatura, renovar, sugestão, compra, RenewSerialAddsSuggestion
+choice-routing-lists = A biblioteca usa listas de circulação de periódicos?
+choice-routing-lists-search = periódico, lista de circulação, circular, leitores, guia, RoutingSerials
+choice-routing-adds-holds = Imprimir a guia de circulação faz as reservas na ordem da lista?
+choice-routing-adds-holds-search = periódico, lista de circulação, guia, imprimir, reserva, RoutingListAddReserves
+choice-staff-issue-count = Quantos dos últimos fascículos o registro da equipe mostra?
+choice-staff-issue-count-search = periódico, fascículo, último, registro, equipe, StaffSerialIssueDisplayCount
+choice-opac-issue-count = Quantos dos últimos fascículos o registro do OPAC mostra?
+choice-opac-issue-count-search = periódico, fascículo, último, registro, OPAC, OPACSerialIssueDisplayCount
+choice-claims-from = De que endereço saem as cobranças de fascículos atrasados? Vazio é o da própria biblioteca.
+choice-claims-from-search = periódico, fascículo atrasado, cobrança, fornecedor, e-mail, remetente, SerialsDefaultEmailAddress
+choice-claims-reply-to = A que endereço os fornecedores respondem as cobranças? Vazio é o da própria biblioteca.
+choice-claims-reply-to-search = periódico, fascículo atrasado, cobrança, fornecedor, e-mail, resposta, SerialsDefaultReplyTo
+choice-preview-routing-lists = { $lists ->
+    [0] Nenhuma assinatura tem lista de circulação.
+    [one] 1 lista de circulação deixaria de aparecer para a equipe e os leitores. Ela fica guardada e volta se você ligar isto de novo.
+   *[other] { $lists } listas de circulação deixariam de aparecer para a equipe e os leitores. Elas ficam guardadas e voltam se você ligar isto de novo.
+}
 choice-group-purchase-suggestions = Sugestões de compra
 choice-group-interlibrary = Livros de outras bibliotecas
 choice-approved-at-once = O que o leitor pede de outra biblioteca pelo OPAC é aprovado na hora, sem a biblioteca decidir antes?
@@ -2712,6 +2736,7 @@ choices-error-stale = Alguém salvou as escolhas depois que você abriu esta pá
 choices-error-value = Esse valor não serve para a escolha "{ $choice }". Escolha sim ou não e salve de novo.
 choices-error-amount = "{ $choice }": digite um valor de zero ou mais, com no máximo duas casas decimais, como 5,00. Um limite de 0,00 para em qualquer dívida; para nenhum, escolha "Sem limite".
 choices-error-number = "{ $choice }": digite um número inteiro de zero ou mais, como 3.
+choices-error-issue-count = "{ $choice }": digite um número inteiro de 1 a 100, como 3.
 choices-error-networks = "{ $choice }": digite endereços de computadores, como 10.0.0.7 ou 10.0.0.*, no máximo 16, separados por espaços.
 choices-error-code = "{ $choice }": digite um código de até 40 caracteres, sem parênteses, como BR-RjBN.
 choices-error-email = "{ $choice }": digite um endereço de e-mail, como aquisicao@biblioteca.example, ou deixe vazio.

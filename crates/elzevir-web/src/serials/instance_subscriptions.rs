@@ -184,12 +184,11 @@ fn view(state: &AppState, found: &Found, read: &Read, links: bool) -> InstanceSu
     let subscription = &read.subscription;
     let draft = &subscription.draft;
     let pattern = found.pattern_of(subscription);
-    // The subscription's own count, else `[serials] staff_issue_count` (item 5).
+    // The subscription's own count, else the library's (`technical.serials.staff_issue_count`) (item 5).
     let count: IssueCount = state
-        .inner
-        .config
-        .issue_counts
-        .staff
+        .technical()
+        .staff_issue_count()
+        .value
         .or_own(draft.history.staff_count);
     let status = SubscriptionState::of(subscription.closed, subscription.end_date, today(state));
     InstanceSubscriptionView {

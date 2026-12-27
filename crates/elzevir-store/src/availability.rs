@@ -3,6 +3,7 @@
 //! filter follows circulation (docs/specs/catalog/advanced-search.md, item 33).
 
 use elzevir_app::search::REINDEX_INSTANCE;
+use elzevir_domain::catalog::InstanceId;
 
 use crate::StoreError;
 use crate::cached::CachedStatements;
@@ -31,5 +32,21 @@ pub(crate) fn announce(tx: &WriteTx<'_>) -> Result<(), StoreError> {
     connection.execute_cached("DELETE FROM availability_changes", [])?;
     connection.execute_cached("DELETE FROM opac_copy_changes", [])?;
     connection.execute_cached("DELETE FROM opac_record_changes", [])?;
+    Ok(())
+}
+
+/// Forgets the notes about `instance`, whose reindex effect the command queued itself: a batch
+/// that moves every Item then queues one effect for each Instance, not two. A copy a rule hid
+/// keeps its note, because its effect says more.
+///
+/// # Errors
+///
+/// Fails if the notes cannot be changed.
+pub(crate) fn already_told(tx: &WriteTx<'_>, instance: InstanceId) -> Result<(), StoreError> {
+    tx.connection().execute_cached(
+        "DELETE FROM availability_changes WHERE instance_id = ?1
+         AND instance_id NOT IN (SELECT instance_id FROM opac_copy_changes)",
+        [instance.0],
+    )?;
     Ok(())
 }

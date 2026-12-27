@@ -95,8 +95,6 @@ pub(crate) struct WorkSettings {
     pub policy_published: bool,
     /// Reads the numbers of issues staff never typed.
     pub numbering: LateNumbering,
-    /// Whether the new expected issue takes the late one's note.
-    pub carry_notes: bool,
     /// Where the staged import batches are.
     pub data_dir: PathBuf,
     /// How long a staged import batch stays.
@@ -273,8 +271,7 @@ impl Works {
                 overdue_run::retain(store, at.date(), periods, instance).await
             }
             Task::LateIssues => {
-                let reading = (&settings.numbering, settings.carry_notes);
-                late_issues_run::mark(store, at.date(), reading, instance).await
+                late_issues_run::mark(store, at.date(), &settings.numbering, instance).await
             }
             Task::SubscriptionBatches => subscription_batch_run::run(store, at, instance).await,
             Task::UnusedImages => overdue_run::forget_images(store, instance).await,

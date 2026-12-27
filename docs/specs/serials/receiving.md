@@ -87,7 +87,7 @@ A subscription's issues are the numbers it expects, receives or misses. Each sub
 
 ## 8. Settings
 
-20. Two settings of the library's serials (`[serials]` in `elzevir.toml`, from Koha's preferences by `import-koha-prefs`): `carry_notes` (Koha: `PreserveSerialNotes`, on by default, as Koha's default; 10.3c) and `previous_issue_loanable` (Koha: `makePreviousSerialAvailable`, off by default, item 23); and `[catalog] auto_barcode` (item 22.5).
+20. Two choices of the library about serials ([policy choices](../operations/policy-choices.md), item 130; `[serials]` in `elzevir.toml` holds while nothing is saved): `carry_notes` (Koha: `PreserveSerialNotes`, on by default, as Koha's default; 10.3c) and `previous_issue_loanable` (Koha: `makePreviousSerialAvailable`, off by default, item 23); and `[catalog] auto_barcode` (item 22.5).
 21. A new permission, **receive issues** (Koha: `serials.receive_serials`), allows every change of items 4 to 17; staff with the subscription permissions alone may only see the issues. The migration that adds it gives it to the staff accounts and profiles that may edit subscriptions, and the Koha switch gives it to holders of `receive_serials`. Every change goes through the writer and the audit log, which names the subscription and the issues, never patron data.
 
 ## 9. Items of arrived issues (10.3d)
