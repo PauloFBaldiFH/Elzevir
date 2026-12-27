@@ -268,8 +268,9 @@ async function check(name, browser, base, dir) {
   await page.getByText("Marked. It is in").waitFor();
   assert.equal(await merging.count(), 0, `${name}: told apart, the two leave the list`);
   await page.getByRole("link", { name: "Marked as not the same" }).click();
-  const again = page.getByRole("button", { name: "List again" });
-  assert.ok(await again.evaluate((button) => button === document.activeElement), `${name}: the first pair has the focus`);
+  // The page gives the focus after it draws the button.
+  const again = page.locator("button:focus", { hasText: "List again" });
+  await again.waitFor({ timeout: 5000 }).catch(() => assert.fail(`${name}: the first pair has the focus`));
   await page.keyboard.press("Enter");
   await page.getByText("Taken back.").waitFor();
   await page.getByRole("link", { name: "To review" }).click();
