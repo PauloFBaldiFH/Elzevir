@@ -28,12 +28,27 @@ A library with one branch needs no group, and nothing here changes for it.
 
 11a. **Where to search.** A group may be marked for the public, for the staff or for both, and then "Where to search" offers it ([the branches in the OPAC](../opac/branches.md), items 5 to 9). The mark says nothing about holds or returns.
 
+## In the work of the staff
+
+11b. **Whose patrons are seen.** An account with a reach sees the patrons of the branches where it works ([staff profiles](staff-profiles.md), item 42b). When a group is marked **sees the patrons of all of them**, an account that works at one of its branches also sees the patrons of the others. It is part of the same one rule, so searches, records, lists and the writer follow it at once, and the pages that say whose patrons the account sees name the added branches. It does not let the account work there. Koha: `ft_hide_patron_info`, without the permission `view_borrower_infos_from_any_libraries`.
+11c. **Whose Items are changed.** Everybody who may change Items changes those of any branch, unless the library keeps its branches apart (item 42e there). A group marked **changes the items of these branches, and of no other** limits the accounts that have a reach with one of its branches to the Items of the group. It says nothing of an account that works at every branch, nor of one with no branch in such a group. Where branches are kept apart, each account keeps to its own, and the mark adds nothing, as `IndependentBranches` comes first in Koha. Suggestions and subscriptions do not follow the mark. Koha: `ft_limit_item_editing`, without the permission `edit_any_item`; there, a branch in no group at all is kept to its own Items as soon as the permission is missing, while here that needs the choice, so that nothing is lost by creating a group elsewhere.
+11d. Migration 465 adds the two marks, off in every group.
+
+## The branches side by side
+
+13. **The page.** `/equipe/relatorios/unidades`, in Reports, shows a line for each branch and a column for each list of work: holds to pull, holds waiting, overdue loans, Items said to be returned, notes about loans, Items sent on no shipment, Items on their way there and those late, and enrolments about to end. The last line is the sum. It needs the desk permission, as the reports of circulation.
+14. **Which branches.** The report branches of the account ([reports](reports.md), "Report branches"): whoever coordinates the network has them granted on the page of the account. An account without any reads who grants them. A group, chosen above the table, shows only its branches; a group with no report branch of the account is not offered.
+15. **Each number opens its list at that branch**, and is counted by what the list itself reads. The lists of overdue loans, of Items said to be returned and of enrolments about to end, which open at the branch of the session, take the branch in their address (`?biblioteca=`) and keep it from page to page. A number whose list the account does not open at that branch stays without a link: the lists that name patrons follow item 42b, and transfers and shipments are of where the account works. The list of enrolments of a branch out of sight is refused.
+16. **A column shows only to who opens its list**: the holds waiting need the permission of holds, and the enrolments that of editing patrons.
+17. The page counts and names nobody. When a count cannot be read the page says so whole, since a sum without a branch would be false. Loans and returns of each day are in the reports of circulation, by branch.
+
 ## Out of scope here
 
-12. What else a Koha group does has its own part: the coordination view of a network, with hiding patrons and limiting the editing of Items (`ft_hide_patron_info`, `ft_limit_item_editing`). `LocalHoldsPriority` by group waits for the priority of local holds itself.
+18. `LocalHoldsPriority` by group waits for the priority of local holds itself.
 
 ## Proof
 
 - `crates/elzevir-domain/tests/branch_groups_oracle.rs`: the 4,800 answers of Koha that `tools/koha-parity/library_groups.pl` recorded, with four fictional branches and eight ways to group them.
 - `crates/elzevir-store/tests/transfers.rs`: the same rules through the commands, and the refusals.
 - `crates/elzevir/tests/holds_to_pull.rs` (`the_groups_of_the_network`): the page.
+- `crates/elzevir/tests/patron_boundary.rs`, `a_coordinator_sees_the_work_of_the_branches_side_by_side`: the page of item 13 with several branches, and the mark of item 11b at the desk; `crates/elzevir-store/tests/items_apart.rs`, `a_group_keeps_its_items_to_who_works_in_it`: the mark of item 11c.

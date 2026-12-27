@@ -1101,6 +1101,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             "/equipe/relatorios/emprestimos",
             get(super::reports::open_loans),
         )
+        .route(crate::network_page::PATH, get(crate::network_page::show))
         .route(
             "/equipe/relatorios/devolucoes",
             get(super::reports::daily_returns),

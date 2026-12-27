@@ -3,7 +3,7 @@
 //! the web boundary: the gate in front of every address of a patron's record, and the words
 //! that say whose patrons a search looked at. The rule itself is the store's.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
@@ -12,6 +12,7 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::catalog::Named;
 use elzevir_app::patrons::{PatronDesk, PatronDeskError};
 use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::staff_profiles::Reach;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::DeskOption;
@@ -184,19 +185,22 @@ pub(crate) async fn work_at(
     chosen: Option<BranchId>,
     permission: Permission,
 ) -> Result<WorkAt, Response> {
-    let within = branches(state, session).await;
-    if session.identity.can(Permission::SeeOtherBranchPatrons)
-        || within.len() == institution_branches(state).await.len()
-    {
+    let Some(seen) = seen(state, session).await else {
         return Ok(WorkAt {
             branch: chosen,
             only: None,
         });
-    }
-    let Some(branch) = chosen.or_else(|| {
+    };
+    let at = || async {
+        let within = branches(state, session).await;
         let at = within.iter().find(|branch| branch.selected);
         at.or(within.first()).map(|branch| BranchId(branch.id))
-    }) else {
+    };
+    let open = match chosen {
+        Some(chosen) => Some(chosen),
+        None => at().await,
+    };
+    let Some(branch) = open else {
         let t = &state.inner.i18n;
         return Err(refusal_page(
             state,
@@ -207,11 +211,35 @@ pub(crate) async fn work_at(
             "/equipe",
         ));
     };
-    within_reach(state, session, branch, permission).await?;
+    if !seen.contains_key(&branch.0) {
+        within_reach(state, session, branch, permission).await?;
+    }
     Ok(WorkAt {
         branch: Some(branch),
-        only: Some(within.iter().map(|branch| branch.id).collect()),
+        only: Some(seen.into_keys().collect()),
     })
+}
+
+/// The branches whose patrons the account sees, by id; `None` for every one. What cannot be
+/// read is none.
+pub(crate) async fn seen(
+    state: &AppState,
+    session: &ActiveSession,
+) -> Option<BTreeMap<i64, String>> {
+    let profiles = state.staff_profiles.clone()?;
+    let staff = session.identity.id;
+    let sight = tokio::task::spawn_blocking(move || profiles.patrons_seen(staff)).await;
+    let sight = match sight {
+        Ok(Ok(sight)) => sight,
+        Ok(Err(_)) | Err(_) => Reach::Only(BTreeSet::new()),
+    };
+    if sight == Reach::Everywhere {
+        return None;
+    }
+    let mut names = institution_branches(state).await;
+    let all = names.len();
+    names.retain(|branch, _| sight.covers(BranchId(*branch)));
+    (names.len() < all).then_some(names)
 }
 
 /// Of the patrons `named` on a list, those `actor` sees, whose names the list shows and its
@@ -232,18 +260,12 @@ pub(crate) fn split(
 /// Whose patrons the account sees, in words; `None` when it sees every branch's. It is said
 /// beside a search whether or not it found anybody, so it tells nothing of who is elsewhere.
 pub(crate) async fn sees_only(state: &AppState, session: &ActiveSession) -> Option<String> {
-    if session.identity.can(Permission::SeeOtherBranchPatrons) {
-        return None;
-    }
-    let within = branches(state, session).await;
-    if within.len() == institution_branches(state).await.len() {
-        return None;
-    }
+    let within = seen(state, session).await?;
     let t = &state.inner.i18n;
     if within.is_empty() {
         return Some(t.get("patron-sight-nobody"));
     }
-    let names: Vec<&str> = within.iter().map(|branch| branch.name.as_str()).collect();
+    let names: Vec<&str> = within.values().map(String::as_str).collect();
     Some(t.get_with("patron-sight-only", "branches", &names.join(", ")))
 }
 

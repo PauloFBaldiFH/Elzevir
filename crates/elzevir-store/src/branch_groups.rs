@@ -57,7 +57,7 @@ pub(crate) fn stored(connection: &Connection) -> rusqlite::Result<Vec<StoredGrou
     let mut groups: Vec<StoredGroup> = Vec::new();
     let mut statement = connection.prepare_cached(
         "SELECT g.id, g.name, g.shares_holds, g.shares_returns, g.public_search,
-                g.staff_search, m.branch_id
+                g.staff_search, g.patrons_seen, g.items_changed, m.branch_id
          FROM branch_groups g LEFT JOIN branch_group_members m ON m.group_id = g.id
          ORDER BY g.name, g.id, m.branch_id",
     )?;
@@ -73,15 +73,38 @@ pub(crate) fn stored(connection: &Connection) -> rusqlite::Result<Vec<StoredGrou
                     returns: row.get(3)?,
                     public_search: row.get(4)?,
                     staff_search: row.get(5)?,
+                    patrons_seen: row.get(6)?,
+                    items_changed: row.get(7)?,
                     branches: Vec::new(),
                 },
             });
         }
-        if let (Some(group), Some(branch)) = (groups.last_mut(), row.get::<_, Option<i64>>(6)?) {
+        if let (Some(group), Some(branch)) = (groups.last_mut(), row.get::<_, Option<i64>>(8)?) {
             group.content.branches.push(BranchId(branch));
         }
     }
     Ok(groups)
+}
+
+/// The branches of each group whose patrons are seen from all of it.
+pub(crate) fn seeing_patrons(connection: &Connection) -> rusqlite::Result<Vec<Vec<BranchId>>> {
+    marked(connection, |content| content.patrons_seen)
+}
+
+/// The branches of each group whose Items are changed only from it.
+pub(crate) fn changing_items(connection: &Connection) -> rusqlite::Result<Vec<Vec<BranchId>>> {
+    marked(connection, |content| content.items_changed)
+}
+
+fn marked(
+    connection: &Connection,
+    mark: fn(&GroupContent) -> bool,
+) -> rusqlite::Result<Vec<Vec<BranchId>>> {
+    Ok(stored(connection)?
+        .into_iter()
+        .filter(|group| mark(&group.content))
+        .map(|group| group.content.branches)
+        .collect())
 }
 
 /// Checks the content against the other groups and the branches on record.
@@ -131,14 +154,17 @@ fn write_members(
 fn create(connection: &Connection, content: &GroupContent) -> rusqlite::Result<BranchGroupId> {
     connection.execute(
         "INSERT INTO branch_groups
-             (name, shares_holds, shares_returns, public_search, staff_search)
-         VALUES (?1, ?2, ?3, ?4, ?5)",
+             (name, shares_holds, shares_returns, public_search, staff_search, patrons_seen,
+              items_changed)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         params![
             content.name,
             content.holds,
             content.returns,
             content.public_search,
             content.staff_search,
+            content.patrons_seen,
+            content.items_changed,
         ],
     )?;
     let group = BranchGroupId(connection.last_insert_rowid());
@@ -172,7 +198,8 @@ fn change(
             };
             connection.execute(
                 "UPDATE branch_groups SET name = ?2, shares_holds = ?3, shares_returns = ?4,
-                        public_search = ?5, staff_search = ?6
+                        public_search = ?5, staff_search = ?6, patrons_seen = ?7,
+                        items_changed = ?8
                  WHERE id = ?1",
                 params![
                     group.0,
@@ -181,6 +208,8 @@ fn change(
                     content.returns,
                     content.public_search,
                     content.staff_search,
+                    content.patrons_seen,
+                    content.items_changed,
                 ],
             )?;
             write_members(connection, *group, &content.branches)?;

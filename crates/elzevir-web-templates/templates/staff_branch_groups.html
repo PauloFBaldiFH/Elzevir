@@ -17,6 +17,8 @@
 <p><label><input type="checkbox" name="devolucoes" value="1"{% if group.returns %} checked{% endif %}> {{ t.get("branch-groups-returns") }}</label></p>
 <p><label><input type="checkbox" name="busca-publico" value="1"{% if group.public_search %} checked{% endif %}> {{ t.get("branch-groups-public-search") }}</label></p>
 <p><label><input type="checkbox" name="busca-equipe" value="1"{% if group.staff_search %} checked{% endif %}> {{ t.get("branch-groups-staff-search") }}</label></p>
+<p><label><input type="checkbox" name="ver-leitores" value="1"{% if group.patrons_seen %} checked{% endif %}> {{ t.get("branch-groups-patrons-seen") }}</label></p>
+<p><label><input type="checkbox" name="mudar-exemplares" value="1"{% if group.items_changed %} checked{% endif %}> {{ t.get("branch-groups-items-changed") }}</label></p>
 <fieldset><legend>{{ t.get("branch-groups-branches") }}</legend>
 {% for branch in group.branches %}<label><input type="checkbox" name="unidade" value="{{ branch.id }}"{% if branch.chosen %} checked{% endif %}> {{ branch.name }}</label>
 {% endfor %}</fieldset>

@@ -201,3 +201,4 @@
 /equipe/relatorios/estudio/modelos: report_studio
 /equipe/relatorios/instituicao: run_reports report_studio
 /equipe/relatorios/painel: run_reports report_studio
+/equipe/relatorios/unidades: operate_desk

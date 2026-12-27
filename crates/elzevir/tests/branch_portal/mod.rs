@@ -94,6 +94,8 @@ fn network(data: &Path) {
             returns: false,
             public_search,
             staff_search: !public_search,
+            patrons_seen: false,
+            items_changed: false,
             branches,
         };
         submit(

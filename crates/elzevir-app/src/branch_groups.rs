@@ -28,6 +28,10 @@ pub struct GroupContent {
     pub public_search: bool,
     /// Whether the staff may.
     pub staff_search: bool,
+    /// Whether who works at one sees the patrons of all.
+    pub patrons_seen: bool,
+    /// Whether who works at one changes the Items of all, and of no other branch.
+    pub items_changed: bool,
     /// Its branches.
     pub branches: Vec<BranchId>,
 }
@@ -137,6 +141,8 @@ mod tests {
             returns: false,
             public_search: true,
             staff_search: false,
+            patrons_seen: false,
+            items_changed: false,
             branches: branches.iter().copied().map(BranchId).collect(),
         }
     }

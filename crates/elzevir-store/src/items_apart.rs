@@ -29,6 +29,34 @@ pub(crate) fn kept_to(tx: &WriteTx<'_>) -> Result<Reach, StoreError> {
     }
 }
 
+/// The branches whose Items the sender of this command changes: those of [`kept_to`] and,
+/// where branches are not kept apart, those of the groups that keep their Items to
+/// themselves, when the account works at one of them (branch-groups.md, item 11c).
+///
+/// Koha: `Koha::Patron::can_edit_items_from`.
+pub(crate) fn items_kept_to(tx: &WriteTx<'_>) -> Result<Reach, StoreError> {
+    let connection = tx.connection();
+    let Some(actor) = tx.actor() else {
+        return Ok(Reach::Everywhere);
+    };
+    let reach = read_reach(connection, actor)?;
+    let Reach::Only(own) = &reach else {
+        return Ok(reach);
+    };
+    if kept_apart(connection)?.value {
+        return Ok(reach);
+    }
+    let groups: Vec<_> = crate::branch_groups::changing_items(connection)?
+        .into_iter()
+        .filter(|group| group.iter().any(|branch| own.contains(branch)))
+        .collect();
+    Ok(if groups.is_empty() {
+        Reach::Everywhere
+    } else {
+        reach.with_groups(groups.iter().map(Vec::as_slice))
+    })
+}
+
 /// The same for the account `actor`, on a list.
 pub(crate) fn kept_to_actor(connection: &Connection, actor: i64) -> Result<Reach, StoreError> {
     let reach = read_reach(connection, actor)?;
@@ -162,7 +190,7 @@ pub(crate) fn check(tx: &WriteTx<'_>, command: &WriteCommand) -> Result<(), Fail
     let connection = tx.connection();
     match command {
         WriteCommand::Catalog(CatalogCommand::MoveItem(change)) => {
-            let reach = kept_to(tx)?;
+            let reach = items_kept_to(tx)?;
             if outside(connection, &reach, change.item).map_err(StoreError::from)? {
                 return Err(rows(vec![RowRefusal {
                     row: 0,
@@ -175,7 +203,7 @@ pub(crate) fn check(tx: &WriteTx<'_>, command: &WriteCommand) -> Result<(), Fail
             let RecordItems::Native { native } = &record.items else {
                 return Ok(());
             };
-            let reach = kept_to(tx)?;
+            let reach = items_kept_to(tx)?;
             let refused: Vec<_> = native
                 .iter()
                 .enumerate()
@@ -191,7 +219,7 @@ pub(crate) fn check(tx: &WriteTx<'_>, command: &WriteCommand) -> Result<(), Fail
             }
         }
         WriteCommand::Circulation(CirculationCommand::SetItemStatus(change)) => {
-            let reach = kept_to(tx)?;
+            let reach = items_kept_to(tx)?;
             if outside(connection, &reach, change.item).map_err(StoreError::from)? {
                 return Err(crate::item_status::refused(ItemStatusRefusal::OtherBranch));
             }

@@ -57,7 +57,7 @@ pub(crate) fn change_items(
         }
     }
     let mut refusals = Vec::new();
-    let reach = crate::items_apart::kept_to(tx)?;
+    let reach = crate::items_apart::items_kept_to(tx)?;
     for item in &mut items {
         let theirs = !reach.covers(item.fields.home_branch);
         for set in &change.set {

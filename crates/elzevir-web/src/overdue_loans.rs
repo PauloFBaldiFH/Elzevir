@@ -32,9 +32,12 @@ pub(crate) struct OverdueParams {
     ordem: String,
     #[serde(default)]
     pagina: String,
+    /// The branch, when it is not the session's.
+    #[serde(default)]
+    biblioteca: String,
 }
 
-/// `GET /equipe/circulacao/atrasados?ordem=&pagina=`.
+/// `GET /equipe/circulacao/atrasados?ordem=&pagina=&biblioteca=`.
 pub(crate) async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -57,10 +60,8 @@ pub(crate) async fn list(
         OverdueOrder::Due
     };
     let page = params.pagina.trim().parse().unwrap_or(1).clamp(1, MAX_PAGE);
-    let branch = crate::active_branch::branches(&state, &session)
-        .await
-        .into_iter()
-        .find(|branch| branch.selected);
+    let named = params.biblioteca.trim().parse().ok();
+    let branch = crate::active_branch::named_or_active(&state, &session, named).await;
     let at = branch
         .as_ref()
         .map(|branch| elzevir_domain::catalog::BranchId(branch.id));
@@ -72,7 +73,7 @@ pub(crate) async fn list(
     };
     let last = pages(read.total);
     if page > last {
-        return Redirect::to(&address(order, last)).into_response();
+        return Redirect::to(&address(order, last, named)).into_response();
     }
     let opens_item = crate::item_status::marks_items(&state, &session);
     let today = now.to_zoned(state.inner.config.time_zone.clone()).date();
@@ -88,12 +89,12 @@ pub(crate) async fn list(
         .into_iter()
         .map(|(one, key)| OverdueSort {
             text: t.get(key),
-            href: address(one, 1),
+            href: address(one, 1, named),
             current: one == order,
         })
         .collect(),
-        previous_url: (page > 1).then(|| address(order, page - 1)),
-        next_url: (page < last).then(|| address(order, page + 1)),
+        previous_url: (page > 1).then(|| address(order, page - 1, named)),
+        next_url: (page < last).then(|| address(order, page + 1, named)),
         rows: read
             .rows
             .iter()
@@ -110,16 +111,17 @@ pub(crate) fn pages(total: u64) -> usize {
         .max(1)
 }
 
-/// The address of `page` of the list in `order`.
-fn address(order: OverdueOrder, page: usize) -> String {
+/// The address of `page` of the list in `order`, at the branch `named`.
+fn address(order: OverdueOrder, page: usize, named: Option<i64>) -> String {
     let order = match order {
         OverdueOrder::Due => BY_DUE,
         OverdueOrder::Title => BY_TITLE,
     };
+    let named = crate::active_branch::naming(named);
     if page > 1 {
-        format!("{PATH}?ordem={order}&pagina={page}")
+        format!("{PATH}?ordem={order}&pagina={page}{named}")
     } else {
-        format!("{PATH}?ordem={order}")
+        format!("{PATH}?ordem={order}{named}")
     }
 }
 
@@ -174,15 +176,15 @@ mod tests {
     #[test]
     fn addresses_always_name_the_order() {
         assert_eq!(
-            address(OverdueOrder::Due, 1),
+            address(OverdueOrder::Due, 1, None),
             format!("{PATH}?ordem=vencimento")
         );
         assert_eq!(
-            address(OverdueOrder::Due, 2),
+            address(OverdueOrder::Due, 2, None),
             format!("{PATH}?ordem=vencimento&pagina=2")
         );
         assert_eq!(
-            address(OverdueOrder::Title, 3),
+            address(OverdueOrder::Title, 3, None),
             format!("{PATH}?ordem=titulo&pagina=3")
         );
         assert_eq!([0, 1, 50, 51].map(pages), [1, 1, 1, 2]);

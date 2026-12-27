@@ -103,6 +103,10 @@ pub struct BranchGroupForm {
     pub public_search: bool,
     /// Whether the staff may.
     pub staff_search: bool,
+    /// Whether their staff see each other's patrons.
+    pub patrons_seen: bool,
+    /// Whether their staff change only their Items.
+    pub items_changed: bool,
     /// Every branch.
     pub branches: Vec<BranchChoice>,
     /// Whether the form is open, as after a refusal.
@@ -120,6 +124,8 @@ impl BranchGroupForm {
                 self.public_search || self.staff_search,
                 "branch-groups-searched",
             ),
+            (self.patrons_seen, "branch-groups-patrons"),
+            (self.items_changed, "branch-groups-items"),
         ]
         .into_iter()
         .filter(|(does, _)| *does)
