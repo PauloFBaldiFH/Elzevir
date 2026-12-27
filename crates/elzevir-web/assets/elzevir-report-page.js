@@ -170,7 +170,7 @@
     // Not when the page starts elsewhere (a name to give, a refusal) or the person went there.
     // The browser gives the focus to what asks for it only when it first draws the page, which may
     // be after this: the blocks would take the focus from a refusal, for good.
-    if (document.activeElement === document.body) {
+    if (document.activeElement === document.body || document.activeElement.matches("[data-started]")) {
       const asks = document.querySelector(".report-studio [autofocus]");
       if (asks) asks.focus();
       else focus(workspace.getTopBlocks(true)[0] ?? workspace);

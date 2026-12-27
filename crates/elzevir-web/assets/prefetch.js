@@ -82,6 +82,7 @@
   // Pages with document-lifetime editors or embedded scripts need a fresh script context, and
   // a form that warns before losing what was typed needs a real navigation to be asked.
   const fullPage = 'main script, .wall, form[data-unsaved], form[data-warn-unsaved], script[src*="elzevir-catalog.js"], script[src*="elzevir-import.js"], script[src*="elzevir-reports.js"], script[src*="elzevir-pages.js"], script[src*="elzevir-markdown.js"], script[src*="elzevir-shelf.js"], script[src*="elzevir-items.js"]';
+  const needsFullPage = () => document.querySelector(fullPage) || window.elzevirTyped?.();
   async function navigate(url, push) {
     navigation?.abort();
     const reuse = pending?.url === url ? pending : null;
@@ -95,7 +96,7 @@
       const main = page.querySelector("main"), header = page.querySelector("body > header");
       const oldHeader = document.querySelector("body > header");
       if (!main || !header || !oldHeader || !page.title || page.querySelector(fullPage) ||
-          document.querySelector(fullPage) || page.documentElement.lang !== document.documentElement.lang ||
+          needsFullPage() || page.documentElement.lang !== document.documentElement.lang ||
           header.matches(".staff-bar") !== oldHeader.matches(".staff-bar")) throw Error("Full page required");
       if (push) history.pushState({elzevir: true}, "", url);
       document.title = page.title;
@@ -112,7 +113,7 @@
   document.addEventListener("click", e => {
     const link = e.target.closest?.("a[href]");
     if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey ||
-        !eligible(link) || mutations || document.querySelector(fullPage)) return;
+        !eligible(link) || mutations || needsFullPage()) return;
     e.preventDefault();
     navigate(link.href, true);
   });
@@ -123,12 +124,53 @@
   });
 })();
 
-// A form marked data-warn-unsaved asks before the page is left with what was typed in it
-// (interaction patterns, "form with unsaved changes"). The value "typed" says the server gave
-// back a form it refused, whose fields hold what was typed already.
+// Every staff page starts with the focus somewhere (interaction patterns, keyboard grammar,
+// rule 5): what the page asks for; else the field or the message that says what was refused or
+// done; else, on an operation, its first field; else the heading, from which Tab enters the page
+// and the letters of the screen still work.
+(() => {
+  "use strict";
+  const inSight = element => element.checkVisibility({visibilityProperty: true});
+  const first = selector => [...document.querySelectorAll(selector)].find(inSight);
+  const typing = ["text", "search", "number", "email", "url", "tel", "date", "password"]
+    .map(type => `main form input[type=${type}]:not([readonly], :disabled)`)
+    .concat("main form input:not([type], [readonly], :disabled)", "main form textarea:not([readonly], :disabled)").join();
+  const start = () => {
+    const header = document.querySelector("body > header.staff-bar");
+    if (!header || document.activeElement !== document.body) return;
+    const said = [...document.querySelectorAll('main [role="alert"], main [role="status"].codes-alert')]
+      .find(message => inSight(message) && message.textContent.trim() !== "");
+    // An address with a fragment starts at that part; the catalog opens its families itself.
+    const part = document.querySelector("main :target:not(#families, #families *)");
+    if (location.hash && !part) return;
+    const chosen = part ?? first("[autofocus]") ?? first('main [aria-invalid="true"]') ?? said ??
+      (header.matches("[data-operation]") ? first(typing) : null) ?? first("main h1");
+    if (!chosen) return;
+    // Except from a refusal or where the person types, a script that is ready later and has a
+    // better place may take the focus.
+    if (!chosen.matches('[autofocus], [aria-invalid="true"], [role="alert"]')) {
+      chosen.dataset.started = "";
+      chosen.addEventListener("input", () => { delete chosen.dataset.started; }, {once: true});
+    }
+    if (chosen.tabIndex < 0) chosen.tabIndex = -1;
+    chosen.focus({preventScroll: chosen === part || chosen.matches("h1")});
+  };
+  // After the scripts of the page, which may give the focus themselves.
+  if (document.readyState === "complete") setTimeout(start);
+  else window.addEventListener("load", () => setTimeout(start));
+  document.addEventListener("elzevir:navigate", () => setTimeout(start));
+})();
+
+// A form asks before the page is left with what was typed in it (interaction patterns, "form
+// with unsaved changes"). Every form of the staff interface that writes and has more than one
+// field does, from the first thing typed. A form marked data-warn-unsaved does so whatever its
+// size, and the value "typed" says the server gave back a form it refused, whose fields hold
+// what was typed already. A form marked data-unsaved asks by a script of its own, and one marked
+// data-keeps-nothing has nothing worth asking for.
 (() => {
   "use strict";
   let sending = null;
+  const typed = new WeakSet();
   const changed = field => {
     if (field instanceof HTMLSelectElement) {
       return [...field.options].some(option => option.selected && !option.defaultSelected && option.index > 0);
@@ -136,12 +178,36 @@
     if (field.type === "checkbox" || field.type === "radio") return field.checked !== field.defaultChecked;
     return field.type !== "hidden" && "defaultValue" in field && field.value !== field.defaultValue;
   };
-  document.addEventListener("submit", (event) => { sending = event.target; });
+  const written = field => !field.disabled && !field.readOnly && field.matches("input, select, textarea") &&
+    !["hidden", "submit", "button", "reset", "image"].includes(field.type);
+  const asks = form => form.getAttribute("method")?.toLowerCase() === "post" &&
+    !form.matches("[data-unsaved], [data-warn-unsaved], [data-keeps-nothing], [hx-post]") &&
+    // The record's own page saves block by block, by its script, which asks for itself.
+    !document.querySelector('script[src*="elzevir-catalog.js"]') &&
+    form.closest("main") !== null && document.querySelector("body > header.staff-bar") !== null &&
+    [...form.elements].filter(written).length > 1;
+  const lost = form => form !== sending && (form.dataset.warnUnsaved === "typed" ||
+    ((form.hasAttribute("data-warn-unsaved") || (typed.has(form) && asks(form))) && [...form.elements].some(changed)));
+  const anyLost = () => [...document.forms].some(lost);
+  // A link of this page then loads the next one whole, so that the browser asks.
+  window.elzevirTyped = anyLost;
+  for (const kind of ["input", "change"]) {
+    document.addEventListener(kind, event => {
+      if (!event.target.form) return;
+      typed.add(event.target.form);
+      // What the form sent was a file to keep: the page stayed, and is being typed in again.
+      if (event.target.form === sending) sending = null;
+    }, true);
+  }
+  // On the window, after the page had its chance to keep the form from being sent: a script that
+  // does so takes what was typed, and sends it itself.
+  window.addEventListener("submit", event => {
+    if (event.defaultPrevented) typed.delete(event.target);
+    else sending = event.target;
+  });
   window.addEventListener("pageshow", () => { sending = null; });
-  window.addEventListener("beforeunload", (event) => {
-    const lost = [...document.querySelectorAll("form[data-warn-unsaved]")].some(form =>
-      form !== sending && (form.dataset.warnUnsaved === "typed" || [...form.elements].some(changed)));
-    if (!lost) return;
+  window.addEventListener("beforeunload", event => {
+    if (!anyLost()) return;
     event.preventDefault();
     // Older browsers show the prompt only when a value is returned.
     event.returnValue = "";

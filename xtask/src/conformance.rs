@@ -12,7 +12,7 @@ pub(crate) const REPORT: &str = "data/elzevir/screen-conformance.tsv";
 
 /// How many answers are "no" today. The number only falls: a change that corrects screens lowers
 /// it here, and no change raises it.
-const LEFT: usize = 529;
+const LEFT: usize = 39;
 
 /// The questions of `CLAUDE.md`, "The ten interaction questions".
 const QUESTIONS: usize = 10;

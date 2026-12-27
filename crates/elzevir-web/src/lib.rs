@@ -361,6 +361,7 @@ mod repository_staff;
 mod return_claims;
 mod return_when;
 mod saved_searches;
+mod screen_trail;
 mod screens;
 mod search_feed;
 mod security;
