@@ -122,6 +122,23 @@ fn form(
     ))
 }
 
+/// The record a reference names in `$3`, and whether it names another besides.
+fn linked(
+    subfields: &[Subfield],
+    agency: &str,
+) -> Result<(Option<ControlKey>, bool), &'static str> {
+    let mut ids = subfields.iter().filter(|s| s.code == b'3');
+    let target = ids
+        .next()
+        .map(|s| text(&s.value))
+        .transpose()?
+        .map(|number| ControlKey {
+            agency: agency.into(),
+            number: number.into(),
+        });
+    Ok((target, ids.next().is_some()))
+}
+
 fn project(
     record: &Record,
     agency: &str,
@@ -174,20 +191,12 @@ fn project(
                     }
                     b'4' => variants.push(value),
                     _ => {
-                        let mut ids = subfields.iter().filter(|s| s.code == b'3');
-                        let target =
-                            ids.next()
-                                .map(|s| text(&s.value))
-                                .transpose()?
-                                .map(|n| ControlKey {
-                                    agency: agency.into(),
-                                    number: n.into(),
-                                });
+                        let (target, several) = linked(subfields, agency)?;
                         relations.push(Reference {
                             form: Some(value),
                             target,
                             field: position,
-                            needs_review: additional || ids.next().is_some(),
+                            needs_review: additional || several,
                             relation: relation.unwrap_or_default(),
                         });
                     }

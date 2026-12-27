@@ -207,6 +207,11 @@ fn says_more(kind: SubjectKind, subfields: &[elzevir_marc::Subfield], read: bool
         .any(|s| !supported.contains(&s.code) && !b"vxyz01".contains(&s.code))
 }
 
+/// A title that ignores no character says nothing more in its second indicator.
+fn second_indicator_says(tag: &[u8], indicator: u8) -> bool {
+    indicator != b' ' && !(tag.ends_with(b"30") && indicator == b'0')
+}
+
 pub(crate) fn project(
     record: &Record,
     original: Vec<u8>,
@@ -260,15 +265,9 @@ pub(crate) fn project(
                     }
                     b'4' => variants.push(heading),
                     _ => {
-                        // A title that ignores no character says nothing more in its indicator.
-                        let title = tag.ends_with(b"30") && indicators[1] == b'0';
-                        let needs_review = additional || !(title || indicators[1] == b' ');
-                        relations.push(reference(
-                            heading,
-                            position,
-                            needs_review,
-                            relation.unwrap_or_default(),
-                        ));
+                        let needs_review = additional || second_indicator_says(tag, indicators[1]);
+                        let relation = relation.unwrap_or_default();
+                        relations.push(reference(heading, position, needs_review, relation));
                     }
                 }
             }

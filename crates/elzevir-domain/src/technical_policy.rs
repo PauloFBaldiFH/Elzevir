@@ -220,14 +220,22 @@ pub struct TechnicalPolicy {
     related_terms_in_search: Resolved<bool>,
 }
 
+/// The value Koha starts with, where neither the library nor its file says another.
+const fn as_koha<T>(value: T) -> Resolved<T>
+where
+    T: Copy,
+{
+    Resolved {
+        value,
+        source: Source::KohaDefault,
+    }
+}
+
 impl TechnicalPolicy {
     /// The first value that is set: the row's, the file's, then Koha's default.
     #[must_use]
     pub fn resolve(file: &TechnicalFile, row: &TechnicalRow) -> Self {
-        let off = Resolved {
-            value: false,
-            source: Source::KohaDefault,
-        };
+        let off = as_koha(false);
         Self {
             create_items: saved_or_file(
                 row.saved(row.create_items),
@@ -309,10 +317,9 @@ impl TechnicalPolicy {
                 file.claims_reply_to.as_ref(),
                 "[serials] claims_reply_to",
             ),
-            order_columns: row.saved(row.order_columns).unwrap_or(Resolved {
-                value: OrderColumns::WithTaxes,
-                source: Source::KohaDefault,
-            }),
+            order_columns: row
+                .saved(row.order_columns)
+                .unwrap_or(as_koha(OrderColumns::WithTaxes)),
             // No key of the file holds these texts.
             content_warning_field: row.text(row.content_warning_field.as_ref(), None, ""),
             field_help_address: row.text(row.field_help_address.as_ref(), None, ""),
@@ -321,10 +328,9 @@ impl TechnicalPolicy {
             authority_hierarchy: row.saved(row.authority_hierarchy).unwrap_or(off),
             related_terms_in_search: row.saved(row.related_terms_in_search).unwrap_or(off),
             existing_headings_only: row.saved(row.existing_headings_only).unwrap_or(off),
-            copy_leaves_empty: row.saved(row.copy_leaves_empty).unwrap_or(Resolved {
-                value: LeftEmpty::default(),
-                source: Source::KohaDefault,
-            }),
+            copy_leaves_empty: row
+                .saved(row.copy_leaves_empty)
+                .unwrap_or(as_koha(LeftEmpty::default())),
         }
     }
 
