@@ -296,16 +296,8 @@ impl TechnicalPolicy {
                 value: OrderColumns::WithTaxes,
                 source: Source::KohaDefault,
             }),
-            order_text: match &row.order_text {
-                Some(saved) => Resolved {
-                    value: saved.clone(),
-                    source: row.source(),
-                },
-                None => Resolved {
-                    value: String::new(),
-                    source: Source::KohaDefault,
-                },
-            },
+            // No key of the file holds this text.
+            order_text: row.text(row.order_text.as_ref(), None, ""),
             unique_inventory_number: row.saved(row.unique_inventory_number).unwrap_or(off),
             existing_headings_only: row.saved(row.existing_headings_only).unwrap_or(off),
             copy_leaves_empty: row.saved(row.copy_leaves_empty).unwrap_or(Resolved {
