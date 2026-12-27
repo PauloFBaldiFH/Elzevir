@@ -6,7 +6,7 @@ use elzevir_app::authority_duplicates::folded;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::interlibrary::partners::{Partner, PartnerId};
 use elzevir_app::interlibrary::requests::{
-    AskMade, AskerSeen, CommentMade, Next, PartnerBook, Portal, Place, Queue, QueueQuery,
+    AskMade, AskerSeen, CommentMade, Next, PartnerBook, Place, Portal, Queue, QueueQuery,
     REQUESTS_PAGE_SIZE, Request, RequestCommand, RequestDetails, RequestError, RequestId,
     RequestRow, Requests, WorkAsked,
 };

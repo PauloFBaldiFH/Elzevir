@@ -4,7 +4,7 @@
 
 ## 1. Behavior
 
-1. A rule is a value of one **kind** (61: Koha's 57 in `$RULE_KINDS` and four of Elzevir's own, `enrolment_fee` and those of the [fees of loans](rental-fees.md), all generated in `elzevir-data`) in a **scope** with three dimensions: branch, patron category, and circulation policy. Each dimension is a registry entry or "any." The policy takes the place of Koha's item type, which Elzevir does not have.
+1. A rule is a value of one **kind** (66: Koha's 57 in `$RULE_KINDS` and nine of Elzevir's own, `enrolment_fee`, those of the [fees of loans](rental-fees.md) and the five of the [requests to other libraries](interlibrary-loan.md), all generated in `elzevir-data`) in a **scope** with three dimensions: branch, patron category, and circulation policy. Each dimension is a registry entry or "any." The policy takes the place of Koha's item type, which Elzevir does not have.
 2. There is at most one rule per kind and scope. The value is text up to 32 characters, and **empty text is a value**. A more specific empty rule hides a number from a less specific rule.
 3. **Resolution.** The effective rule for a branch, category, and policy is selected from rules with a scope that covers the request. A rule dimension covers the request when it is "any" or equals the requested value. If the request says "any," only rules with "any" in that dimension qualify. Among covering rules, a specific branch takes precedence, then a specific category, then a specific policy. Thus a branch rule for any patron and any policy takes precedence over an all-branches rule for the exact category and policy.
 4. Resolution returns the rule itself with its scope, indicating where the value came from. It is a pure domain function (`effective_rule`) and the only one that resolves rules.
@@ -33,11 +33,11 @@
 ### Declared effect of each kind (W1-4)
 
 16. Every kind has a **declared effect**, a pure domain function with an exhaustive `match` (`rule_effect`), so a kind added to `$RULE_KINDS` without one does not compile. The effect is not "some code reads it": it is whether a stored value changes a result (Pass 3, document 10, section 3, and decision D3 of the v7.5 audit).
-    - **Decides** (48 kinds): a value changes a checkout, renewal, fine, suspension, hold, check-in or enrolment.
+    - **Decides** (53 kinds): a value changes a checkout, renewal, fine, suspension, hold, check-in or enrolment.
     - **Note** (1, `note`): the text that goes with a rule line; it decides nothing and promises nothing.
     - **Stored, no effect yet** (none since W2-33): legitimate Koha rules a version keeps but does not apply. Each names the roadmap item that gives it effect.
     - **Hidden** (12): rules of modules this version does not have. Each names the module.
-17. The screen shows the 49 kinds that decide or annotate and does not show the 12 hidden kinds. A stored kind would be shown with an editable value and the mark "Stored, no effect yet", with a line saying that Elzevir keeps the value and does not apply it in this version. A group left with no kind (recalls, bookings, article requests) is not shown. The three fees of loans and their discount are in the group "Fees", with the enrolment fee. 49 + 12 = 61.
+17. The screen shows the 54 kinds that decide or annotate and does not show the 12 hidden kinds. A stored kind would be shown with an editable value and the mark "Stored, no effect yet", with a line saying that Elzevir keeps the value and does not apply it in this version. A group left with no kind (recalls, bookings, article requests) is not shown. The three fees of loans and their discount are in the group "Fees", with the enrolment fee. The five of the requests to other libraries have their own group, shown while that module is on. 54 + 12 = 66.
 18. **No value is lost.** Hidden kinds keep their stored values: the Koha migration still writes them (`patrons.migrate_koha_rules`, decision D3), the overview still counts them, and the cutover report lists them (W1-3). They come back on the screen when their module arrives.
 19. `circ.set_rules` refuses a hidden kind (`HiddenRule`), so a form posted by hand to `/equipe/admin/regras` cannot change one. The refusal says which rule, that its module does not exist in this version, and that its value is kept. The Koha migration does not go through the command's check, so migrated values are still written.
 

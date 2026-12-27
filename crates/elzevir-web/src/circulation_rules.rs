@@ -587,7 +587,14 @@ async fn page(
                 .map(|row| (row.id, row.id.0, row.name.clone())),
             scope.policy,
         ),
-        groups: groups(t, session, &names, &stored, &scope, (shown.typed.as_ref(), state.modules.has_interlibrary_loan())),
+        groups: groups(
+            t,
+            session,
+            &names,
+            &stored,
+            &scope,
+            (shown.typed.as_ref(), state.modules.has_interlibrary_loan()),
+        ),
         loss: charge
             .and_then(|charge| loss_part(t, session, &names, (policy?, charge), shown.loss)),
         saved: shown.saved,

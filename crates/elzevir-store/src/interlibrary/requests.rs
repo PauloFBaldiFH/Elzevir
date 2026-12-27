@@ -498,11 +498,7 @@ fn take(
                 )
                 .map_err(storage)?;
         }
-        Act::Approve
-        | Act::Refuse { .. }
-        | Act::SendBack
-        | Act::Deliver
-        | Act::Cancel { .. } => {}
+        Act::Approve | Act::Refuse { .. } | Act::SendBack | Act::Deliver | Act::Cancel { .. } => {}
     }
     let moved = (kept, next);
     now_is(connection, &moved, &reason, on)?;

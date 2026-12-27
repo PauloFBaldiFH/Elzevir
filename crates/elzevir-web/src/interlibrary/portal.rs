@@ -528,7 +528,9 @@ impl Sent {
             fields.title,
             fields.author.unwrap_or_default(),
             fields.publisher.unwrap_or_default(),
-            fields.year.map_or_else(String::new, |year| year.to_string()),
+            fields
+                .year
+                .map_or_else(String::new, |year| year.to_string()),
             fields.isbn.unwrap_or_default(),
         ])
     }

@@ -127,9 +127,8 @@ pub const fn gives_up(state: RequestState) -> bool {
 #[must_use]
 pub fn asked_already<'a>(own: &'a [OwnRequest], work: &WorkAsked) -> Option<&'a OwnRequest> {
     let number = |text: &str| isbn13(text).unwrap_or_else(|| folded(text));
-    own.iter()
-        .filter(|one| one.state.is_open())
-        .find(|one| match (&*one.work.number, &*work.number) {
+    own.iter().filter(|one| one.state.is_open()).find(|one| {
+        match (&*one.work.number, &*work.number) {
             ("", _) | (_, "") => {
                 folded(&one.work.title) == folded(&work.title)
                     && folded(&one.work.author) == folded(&work.author)
@@ -137,10 +136,10 @@ pub fn asked_already<'a>(own: &'a [OwnRequest], work: &WorkAsked) -> Option<&'a 
             // Two articles of one journal have its number and not the same title.
             (old, new) => {
                 number(old) == number(new)
-                    && (work.container.is_empty()
-                        || folded(&one.work.title) == folded(&work.title))
+                    && (work.container.is_empty() || folded(&one.work.title) == folded(&work.title))
             }
-        })
+        }
+    })
 }
 
 /// Port: the requests of who is signed in on the OPAC. The store implements it.
@@ -208,10 +207,7 @@ mod tests {
         assert!(found(&work("arvores da serra", "")));
         assert!(!found(&work("Árvores da serra", "9788535914849")));
         assert!(!found(&work("Árvores do mar", "")));
-        let ended = [request(
-            RequestState::Refused,
-            work("Árvores da serra", ""),
-        )];
+        let ended = [request(RequestState::Refused, work("Árvores da serra", ""))];
         assert!(asked_already(&ended, &work("Árvores da serra", "")).is_none());
     }
 

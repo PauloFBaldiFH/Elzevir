@@ -70,8 +70,7 @@ fn counted(
     on: Date,
 ) -> rusqlite::Result<Counted> {
     let open = states(RequestState::is_open);
-    let undone =
-        states(|state| matches!(state, RequestState::Refused | RequestState::Cancelled));
+    let undone = states(|state| matches!(state, RequestState::Refused | RequestState::Cancelled));
     let year = format!("{:04}", on.year());
     let count = |whose: &str, id: i64| {
         // `whose` is one of the two columns below, never external text.
@@ -153,10 +152,7 @@ fn portal(connection: &Connection) -> rusqlite::Result<OpacPolicy> {
 }
 
 /// Applies one command.
-pub(super) fn apply(
-    tx: &WriteTx<'_>,
-    command: &OwnCommand,
-) -> Result<InterlibraryOutput, Failed> {
+pub(super) fn apply(tx: &WriteTx<'_>, command: &OwnCommand) -> Result<InterlibraryOutput, Failed> {
     let request = match command {
         OwnCommand::Ask {
             patron,

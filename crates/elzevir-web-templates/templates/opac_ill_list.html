@@ -6,7 +6,7 @@
 <section class="panel" aria-labelledby="ill-own-title">
   <p class="eyebrow"><a href="/conta">{{ t.get("opac-account") }}</a></p>
   <div class="suggestions-head">
-    <h1 id="ill-own-title">{{ t.get("opac-ill-title") }}</h1>
+    <h1 id="ill-own-title"{% if notice.is_some() %} tabindex="-1" autofocus{% endif %}>{{ t.get("opac-ill-title") }}</h1>
     {% if may_ask %}<a class="tool-btn suggestion-new" href="{{ url }}/nova">{{ t.get("opac-ill-new") }}</a>{% endif %}
   </div>
   {% if let Some(notice) = notice %}<p class="codes-alert {% if notice.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}

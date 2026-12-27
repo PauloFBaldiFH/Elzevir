@@ -1517,6 +1517,13 @@
     key in the file; while `[suggestions]` is off there the page says that
     they have no effect. Their effect is in [purchase
     suggestions](../acquisitions/suggestions.md), items 5a and 6a.
+125. **Requests to other libraries, in the group "Books from other libraries"**
+    (evolution roadmap item `W6-03`), shown while the module `interlibrary_loan`
+    is on. Migration 450 adds two columns to `opac_account_settings`, empty at
+    first: `opac.interlibrary.approved_at_once` (Koha: `ILLModuleUnmediated`,
+    no) and `opac.interlibrary.over_limit_waits` (yes, as Koha always does; no
+    Koha origin). They have no key in the file. Their effect is in [interlibrary
+    loan](../circulation/interlibrary-loan.md), item 52.
 
 ## 2. Koha origins
 

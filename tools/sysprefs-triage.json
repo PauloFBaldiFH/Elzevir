@@ -555,7 +555,7 @@
     },
     "BlockExpiredPatronOpacActions": {
       "destino": "escolha",
-      "nota": "`circulation.enrolment.expired_patron_may_not` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 23a), set under Administration. `ill_request` is about interlibrary loans, which Elzevir does not have, and is left out."
+      "nota": "`circulation.enrolment.expired_patron_may_not` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 23a), set under Administration. `ill_request` closes the requests to other libraries (docs/specs/circulation/interlibrary-loan.md, item 48)."
     },
     "BlockReturnOfLostItems": {
       "destino": "escolha",
@@ -1488,9 +1488,8 @@
       "nota": "It asks a French service about authors, and only from UNIMARC records. Outside authorities are searched by staff, by SRU and Z39.50 (authority-sources.md)."
     },
     "ILLCheckAvailability": {
-      "destino": "planejada",
-      "item": "W6-03",
-      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
+      "destino": "regra",
+      "nota": "Before a request is sent, the patron is told of the record the library already has, and sending it again confirms (docs/specs/circulation/interlibrary-loan.md, item 50). It refuses nothing, so there is no switch."
     },
     "ILLDefaultStaffEmail": {
       "destino": "planejada",
@@ -1503,9 +1502,8 @@
       "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
     },
     "ILLHistoryCheck": {
-      "destino": "planejada",
-      "item": "W6-03",
-      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
+      "destino": "regra",
+      "nota": "Before a request is sent, the patron is told of their own open request for the same, and sending it again confirms (docs/specs/circulation/interlibrary-loan.md, item 50). It refuses nothing, so there is no switch."
     },
     "IllLog": {
       "destino": "fixo",
@@ -1522,9 +1520,8 @@
       "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
     },
     "ILLModuleUnmediated": {
-      "destino": "planejada",
-      "item": "W6-03",
-      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
+      "destino": "escolha",
+      "nota": "`opac.interlibrary.approved_at_once` of data/elzevir/policy-choices.json (docs/specs/circulation/interlibrary-loan.md, item 52), set under Administration."
     },
     "ILLOpacbackends": {
       "destino": "plataforma",

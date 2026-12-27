@@ -10,7 +10,7 @@
   {% if !barred %}
   <p class="muted">{{ t.get("opac-ill-hint") }}</p>
   {% if let Some(over) = over %}<p>{{ over }}</p>{% endif %}
-  {% if !found.is_empty() %}<div class="suggestion-duplicate" role="alert">
+  {% if !found.is_empty() %}<div class="suggestion-duplicate" role="alert" tabindex="-1" autofocus>
     {% for one in found %}<p>{{ one.text }}</p>
     <p><a href="{{ one.url }}">{{ one.title }}</a></p>{% endfor %}
     <p>{{ t.get("opac-ill-found-confirm") }}</p>
@@ -23,7 +23,7 @@
         <label><input type="radio" name="tipo" value="livro"{% if !typed.copy %} checked{% endif %}> {{ t.get("ill-kind-loan") }}</label>
         <label><input type="radio" name="tipo" value="copia"{% if typed.copy %} checked{% endif %}> {{ t.get("ill-kind-copy") }}</label>
       </fieldset>
-      <label class="suggestion-field suggestion-title"><span>{{ t.get("ill-work-title") }} <abbr class="required-mark" title="{{ t.get("opac-suggestion-required") }}">*</abbr></span><input type="text" name="titulo" value="{{ typed.title }}" maxlength="500" required></label>
+      <label class="suggestion-field suggestion-title"><span>{{ t.get("ill-work-title") }} <abbr class="required-mark" title="{{ t.get("opac-suggestion-required") }}">*</abbr></span><input type="text" name="titulo" value="{{ typed.title }}" maxlength="500" required{% if found.is_empty() %} autofocus{% endif %}></label>
       <label class="suggestion-field"><span>{{ t.get("ill-author") }}</span><input type="text" name="autor" value="{{ typed.author }}" maxlength="200"></label>
       <label class="suggestion-field"><span>{{ t.get("ill-publisher") }}</span><input type="text" name="editora" value="{{ typed.publisher }}" maxlength="200"></label>
       <label class="suggestion-field"><span>{{ t.get("ill-year") }}</span><input type="text" name="ano" value="{{ typed.year }}" maxlength="50"></label>
