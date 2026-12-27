@@ -5,8 +5,16 @@
 use elzevir_app::branch_groups::{BranchGroupChange, GroupContent};
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::circulation_settings::ChoiceKey;
+use elzevir_app::commands::StaffCommand;
+use elzevir_app::contents::{
+    ContentAudience, ContentBody, ContentCommand, ContentDates, ContentDraft, ContentLibrary as _,
+    ContentOutput, ContentText, ContentTitle,
+};
 use elzevir_app::loans::CheckinRequest;
+use elzevir_app::registries::{BranchContact, RegistryChange};
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::BranchId;
+use jiff::civil::date;
 
 use super::closed_catalog::{choose, choose_option};
 use super::*;
@@ -125,7 +133,7 @@ fn in_place(address: SocketAddr, place: &str) -> Vec<&'static str> {
     by_page
 }
 
-fn looking_at(data: &Path, place: &str) -> (running_server::Server, SocketAddr) {
+fn looking_at(data: &Path, place: &str) -> (impl Drop, SocketAddr) {
     choose_option(data, ChoiceKey::PlaceLooksAt, place);
     let (server, address) = start(data);
     indexed(address, "FAROL-3");
@@ -278,4 +286,122 @@ fn a_copy_says_the_branch_the_library_chose() {
         said.starts_with("Vila (belongs to") && said.contains("Central"),
         "{said}"
     );
+}
+
+/// News of `branch`, or of every branch.
+fn news(store: &ElzevirStore, title: &str, branch: Option<BranchId>) -> i64 {
+    let draft = ContentDraft {
+        dates: ContentDates::news(date(2026, 1, 5), None).unwrap(),
+        title: ContentTitle::new(title).unwrap(),
+        body: ContentBody::Markdown(ContentText::new("Entrada franca.").unwrap()),
+        audience: ContentAudience::Opac,
+        branch,
+        position: None,
+    };
+    let created = store.change(
+        StaffId(1),
+        ContentCommand::Create {
+            draft,
+            slug: None,
+            author: StaffId(1),
+            at: Timestamp::from_second(1_796_000_000).unwrap(),
+        },
+    );
+    let Ok(ContentOutput::Created(id)) = created else {
+        panic!("no news: {created:?}");
+    };
+    id.0
+}
+
+fn registered(store: &ElzevirStore, change: RegistryChange) {
+    submit(
+        store,
+        WriteCommand::Catalog(CatalogCommand::ChangeRegistry(change)),
+    );
+}
+
+#[test]
+fn the_public_reads_where_the_branches_are_and_whose_news_it_chose() {
+    let data = tempfile::tempdir().unwrap();
+    network(data.path());
+    let store = open(data.path());
+    submit(
+        &store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: "ana".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: [Permission::StaffInterface, Permission::NewsAndPages]
+                .into_iter()
+                .collect(),
+        }),
+    );
+    registered(
+        &store,
+        RegistryChange::Contact {
+            branch: BranchId(3),
+            contact: BranchContact {
+                address: Some("Rua das Figueiras, 20".to_owned()),
+                phone: Some("(11) 5555-0100".to_owned()),
+                email: Some("vila@biblioteca.example".to_owned()),
+                url: Some("javascript:alert(1)".to_owned()),
+            },
+        },
+    );
+    registered(
+        &store,
+        RegistryChange::InTheOpac {
+            branch: BranchId(2),
+            shown: false,
+        },
+    );
+    news(&store, "Mutirão de todos", None);
+    let of_vila = news(&store, "Sarau da Vila", Some(BranchId(3)));
+    store.shutdown().unwrap();
+    let get = |address, path: &str, session: &str| request(address, "GET", path, session, "");
+    let (server, address) = start(data.path());
+
+    let page = get(address, "/unidades", "");
+    assert!(page.contains("Rua das Figueiras, 20"), "{page}");
+    assert!(page.contains("href=\"tel:1155550100\""), "{page}");
+    assert!(page.contains("mailto:vila@biblioteca.example"), "{page}");
+    assert!(!page.contains("javascript:"), "{page}");
+    assert!(page.contains(">Central</a>") && !page.contains("Parque"));
+    assert!(get(address, "/", "").contains("href=\"/unidades\""));
+    assert!(get(address, "/unidades/2", "").starts_with("HTTP/1.0 404 "));
+    let search = get(address, "/search?q=farol", "");
+    assert!(!search.contains("value=\"place:2\""), "{search}");
+    // The news of one branch are for its patrons, until the library says otherwise.
+    let vila = get(address, "/unidades/3", "");
+    assert!(vila.contains("name=\"f\" value=\"place:3\""), "{vila}");
+    assert!(vila.contains("Mutirão de todos") && !vila.contains("Sarau"));
+    let list = get(address, "/news?unidade=3", "");
+    assert!(!list.contains("Sarau") && !list.contains("name=\"unidade\""));
+    let item = format!("/news/{of_vila}");
+    assert!(get(address, &item, "").starts_with("HTTP/1.0 404 "));
+    drop(server);
+
+    choose(data.path(), ChoiceKey::NewsOfAnyBranch, true);
+    let (server, address) = start(data.path());
+    assert!(get(address, "/unidades/3", "").contains("Sarau da Vila"));
+    let list = get(address, "/news", "");
+    assert!(!list.contains("Sarau"), "{list}");
+    assert!(list.contains("<option value=\"3\">Vila<"), "{list}");
+    assert!(!list.contains("Parque"), "{list}");
+    let chosen = get(address, "/news?unidade=3", "");
+    assert!(chosen.contains("Sarau da Vila") && chosen.contains("Mutirão de todos"));
+    assert!(chosen.contains("<option value=\"3\" selected>"), "{chosen}");
+    // A branch out of the public's sight is no choice.
+    assert!(!get(address, "/news?unidade=2", "").contains("Sarau"));
+    assert!(get(address, &item, "").contains("Sarau da Vila"));
+    let ana = signed_in(address, "000001");
+    let own = get(address, "/news", &ana);
+    assert!(own.contains("<option value=\"1\" selected>"), "{own}");
+    drop(server);
+
+    choose(data.path(), ChoiceKey::BranchPages, false);
+    let (_server, address) = start(data.path());
+    for path in ["/unidades", "/unidades/3"] {
+        assert!(get(address, path, "").starts_with("HTTP/1.0 404 "));
+    }
+    assert!(!get(address, "/", "").contains("href=\"/unidades\""));
 }

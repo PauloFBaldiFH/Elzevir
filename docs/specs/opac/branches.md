@@ -23,9 +23,18 @@ A network has one catalog and many doors. The visitor needs to know at which doo
 
 A migration adds the two columns of the choices and the two marks of a group.
 
+### The branches and their news
+
+10. **A page of the branches.** `/unidades`, linked at the foot of every page of the OPAC, shows the name, the address, the phone, the e-mail and the web page of each branch, from its registration. With one branch it is the page of that branch, as in Koha. `opac.portal.branch_pages` (Koha: `OPACShowLibraries`, on) turns it off, with its link; the addresses then answer that there is no such page.
+11. **The branches the public sees.** On the page of the registries, each branch has the mark "The public sees this branch in the catalog" (Koha: `branches.public`), on at first. Without it, as suits a storage room, the branch leaves the page of the branches, "Where to search" and the news to choose. Its Items still show in their titles, with where they are, because a reader may ask for them.
+12. **The page of one branch**, `/unidades/3`, has its data, a search box that looks only in it (item 5) and the news. The news of the branch itself are there only when item 13 lets anyone read them; otherwise the ones for every branch are.
+13. **Whose news.** News may be of one branch ([news and pages](../interface/news-and-pages.md)), and until now only its signed-in patrons read them. With `opac.portal.news_of_any_branch` (Koha: `OpacNewsLibrarySelect`, off), the list of news has "News of": a branch, or only the ones for every branch, and each news item opens by its address for anyone. A signed-in patron starts at their own branch. Koha puts the choice on the first page; here it is on the list of news, where all of them are, since the first page is composed by the library.
+
+A migration adds the two columns of the choices and the table `branches_not_public`.
+
 ## 2. Koha origins
 
-`opac-detail.tt` (the column of the branch), `Koha/SearchEngine/Elasticsearch/Search.pm` and `C4/Search.pm` (the facets), `C4::Search::buildQuery` (`branch:` and `multibranchlimit:`), `C4::Auth::get_template_and_user` (the patron's branch), `Koha::Library::Groups::get_search_groups`, and the preferences named in the items above.
+`opac-detail.tt` (the column of the branch), `Koha/SearchEngine/Elasticsearch/Search.pm` and `C4/Search.pm` (the facets), `C4::Search::buildQuery` (`branch:` and `multibranchlimit:`), `C4::Auth::get_template_and_user` (the patron's branch), `Koha::Library::Groups::get_search_groups`, `opac-library.pl`, `opac-main.pl`, and the preferences named in the items above.
 
 ## 3. Tests
 

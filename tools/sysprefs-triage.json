@@ -2336,9 +2336,8 @@
       "nota": "HTML of links beside each loan of the account. Each title there leads to its record, which has \"Search elsewhere\" with the places chosen on the page Appearance (docs/specs/opac/title-elsewhere.md, items 1 and 5, and section 3)."
     },
     "OpacNewsLibrarySelect": {
-      "destino": "planejada",
-      "item": "R-05",
-      "nota": "News may belong to one branch (news-and-pages.md). Choosing whose news to read comes with the voice of each branch."
+      "destino": "escolha",
+      "nota": "`opac.portal.news_of_any_branch` of data/elzevir/policy-choices.json (docs/specs/opac/branches.md, item 13), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OpacNoItemTypeImages": {
       "destino": "interface",
@@ -2474,9 +2473,8 @@
       "nota": "The patron sees the place of each hold in its queue (patron-account.md, item 24), and never who else waits. Without the place nobody can decide between waiting and looking for another edition."
     },
     "OPACShowLibraries": {
-      "destino": "planejada",
-      "item": "R-05",
-      "nota": "A library writes its address and hours in a page of its own (page-builder.md). A page for each branch, from its registration, comes with the voice of each branch."
+      "destino": "escolha",
+      "nota": "`opac.portal.branch_pages` of data/elzevir/policy-choices.json (docs/specs/opac/branches.md, item 10), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OPACShowMusicalInscripts": {
       "destino": "fora-v1",

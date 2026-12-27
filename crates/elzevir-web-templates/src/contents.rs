@@ -704,6 +704,20 @@ pub struct OpacNewsList<'a> {
     pub t: &'a I18n,
     /// The news, in display order.
     pub news: Vec<ReadContent>,
+    /// The branches whose news the visitor may choose; empty where there is no choice
+    /// (docs/specs/opac/branches.md, item 13).
+    pub branches: Vec<NewsBranch>,
+}
+
+/// A branch whose news may be read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewsBranch {
+    /// The branch.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// Whether its news show now.
+    pub chosen: bool,
 }
 
 /// `GET /equipe/noticia/{id}` and `GET /equipe/pagina/{id}`: one news item or page.

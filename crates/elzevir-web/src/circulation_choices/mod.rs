@@ -585,6 +585,8 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::BranchFacets => rows.opac.branch_facets.is_some(),
         ChoiceKey::PlaceLooksAt => rows.opac.place_looks_at.is_some(),
         ChoiceKey::OwnBranchFirst => rows.opac.own_branch_first.is_some(),
+        ChoiceKey::BranchPages => rows.opac.branch_pages.is_some(),
+        ChoiceKey::NewsOfAnyBranch => rows.opac.news_of_any_branch.is_some(),
         ChoiceKey::SignInWith => rows.opac.sign_in_with.is_some(),
         ChoiceKey::VirtualCard => rows.opac.virtual_card.is_some(),
         ChoiceKey::VirtualCardCode => rows.opac.virtual_card_code.is_some(),

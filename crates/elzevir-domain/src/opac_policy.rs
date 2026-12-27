@@ -295,6 +295,10 @@ pub struct OpacRow {
     pub place_looks_at: Option<ItemPlace>,
     /// `opac.portal.own_branch_first` (Koha: `SearchMyLibraryFirst`).
     pub own_branch_first: Option<bool>,
+    /// `opac.portal.branch_pages` (Koha: `OPACShowLibraries`).
+    pub branch_pages: Option<bool>,
+    /// `opac.portal.news_of_any_branch` (Koha: `OpacNewsLibrarySelect`).
+    pub news_of_any_branch: Option<bool>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -341,6 +345,8 @@ impl OpacRow {
         branch_facets: None,
         place_looks_at: None,
         own_branch_first: None,
+        branch_pages: None,
+        news_of_any_branch: None,
         row_version: 0,
     };
 
@@ -474,6 +480,8 @@ pub struct OpacPolicy {
     branch_facets: Resolved<ItemPlace>,
     place_looks_at: Resolved<ItemPlace>,
     own_branch_first: Resolved<bool>,
+    branch_pages: Resolved<bool>,
+    news_of_any_branch: Resolved<bool>,
 }
 
 impl OpacPolicy {
@@ -671,6 +679,9 @@ impl OpacPolicy {
             branch_facets: row.place(row.branch_facets, ItemPlace::Holding),
             place_looks_at: row.place(row.place_looks_at, ItemPlace::Home),
             own_branch_first: row.saved_or_koha(row.own_branch_first, ChoiceKey::OwnBranchFirst),
+            branch_pages: row.saved_or_koha(row.branch_pages, ChoiceKey::BranchPages),
+            news_of_any_branch: row
+                .saved_or_koha(row.news_of_any_branch, ChoiceKey::NewsOfAnyBranch),
         }
     }
 
@@ -963,6 +974,20 @@ impl OpacPolicy {
     #[must_use]
     pub const fn own_branch_first(&self) -> Resolved<bool> {
         self.own_branch_first
+    }
+
+    /// Whether the OPAC has a page of the branches (Koha: `OPACShowLibraries`, on;
+    /// docs/specs/opac/branches.md, item 10).
+    #[must_use]
+    pub const fn branch_pages(&self) -> Resolved<bool> {
+        self.branch_pages
+    }
+
+    /// Whether a visitor chooses whose news to read (Koha: `OpacNewsLibrarySelect`, off;
+    /// docs/specs/opac/branches.md, item 13).
+    #[must_use]
+    pub const fn news_of_any_branch(&self) -> Resolved<bool> {
+        self.news_of_any_branch
     }
 }
 

@@ -1930,6 +1930,8 @@ pub struct CodeLists {
     /// The "not for loan" statuses whose Items are read at the library
     /// (docs/specs/opac/search-and-record.md, item 4a).
     pub read_here: Vec<i64>,
+    /// The branches the public does not see (docs/specs/opac/branches.md, item 11).
+    pub not_public: BTreeSet<BranchId>,
     /// The groups of branches, by name (docs/specs/operations/branch-groups.md).
     pub groups: Vec<crate::branch_groups::StoredGroup>,
     /// Circulation policies.
@@ -1972,6 +1974,13 @@ impl CodeLists {
             .iter()
             .find(|entry| entry.id == id)
             .map_or("", |entry| entry.name.as_str())
+    }
+
+    /// The branches the public sees, in name order.
+    pub fn public_branches(&self) -> impl Iterator<Item = &Named<BranchId>> {
+        self.branches
+            .iter()
+            .filter(|branch| !self.not_public.contains(&branch.id))
     }
 
     /// The name of a circulation policy.

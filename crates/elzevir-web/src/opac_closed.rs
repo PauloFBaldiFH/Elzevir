@@ -201,6 +201,8 @@ pub(crate) async fn gate(
         branch_facets: policy.branch_facets().value,
         place_looks_at: policy.place_looks_at().value,
         own_branch_first: policy.own_branch_first().value,
+        branch_pages: policy.branch_pages().value,
+        news_of_any_branch: policy.news_of_any_branch().value,
     };
     state.inner.i18n.set_portal(offers);
     let order = policy.opac_search_order().value as u8;

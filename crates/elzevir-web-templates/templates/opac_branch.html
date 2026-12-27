@@ -1,0 +1,21 @@
+{# docs/specs/opac/branches.md, item 12. #}
+{% extends "base.html" %}
+{% block title %}{{ branch.name }}{% endblock %}
+{% block content %}
+<div class="content-reading">
+<p class="contents-back">{% if alone %}<a href="/">{{ t.get("content-back-home") }}</a>{% else %}<a href="/unidades">{{ t.get("opac-branches-title") }}</a>{% endif %}</p>
+<h1>{{ branch.name }}</h1>
+{% include "opac_branch_contact.html" %}
+{% if !alone %}<form class="branch-search" method="get" action="/search" role="search">
+<input type="hidden" name="f" value="place:{{ branch.id }}">
+<label>{{ t.get("opac-branch-search") }} <input type="search" name="q" maxlength="256" enterkeyhint="search"></label>
+<button type="submit">{{ t.get("advanced-search") }}</button>
+</form>
+{% endif %}{% if !news.is_empty() %}<h2>{{ t.get("opac-branch-news") }}</h2>
+{% for item in news %}<article class="content-body content-read news-entry"{% if let Some(lang) = item.lang %} lang="{{ lang }}"{% endif %}>
+  <h3 class="content-title"><a href="{{ item.url }}">{{ item.title }}</a></h3>
+  {% if let Some(day) = item.day %}<p class="content-day"{% if item.lang.is_some() %} lang="{{ t.lang() }}"{% endif %}>{{ t.get_with("content-published-on", "day", day) }}</p>{% endif %}
+  {{ item.html|safe }}
+</article>
+{% endfor %}{% endif %}</div>
+{% endblock %}

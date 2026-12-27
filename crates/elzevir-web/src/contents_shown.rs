@@ -29,9 +29,9 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_domain::language::Language;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
-    DrawnBlock, DrawnButton, DrawnCard, DrawnCell, DrawnLink, FoundPage, I18n, NewsCard,
-    OpacContentPage, OpacNewsList, PageBlocks, PageLink, ReadContent, SiteBlocks, StaffContentPage,
-    markdown_excerpt, markdown_html, note_color,
+    DrawnBlock, DrawnButton, DrawnCard, DrawnCell, DrawnLink, FoundPage, I18n, NewsBranch,
+    NewsCard, OpacContentPage, OpacNewsList, PageBlocks, PageLink, ReadContent, SiteBlocks,
+    StaffContentPage, markdown_excerpt, markdown_html, note_color,
 };
 use jiff::civil::Date;
 
@@ -724,7 +724,7 @@ pub(crate) async fn opac_home(state: &AppState, headers: &HeaderMap) -> HomeCont
     let contents = visible(state, reader).await;
     let patron = match reader {
         ContentReader::Opac { patron, .. } => patron,
-        ContentReader::Staff => None,
+        ContentReader::Staff | ContentReader::OpacBranch(_) | ContentReader::OpacAnyBranch => None,
     };
     let blocks = blocks(state, BlockPlace::OpacHome, patron).await;
     let pages = PageAddresses::of(&contents, Side::Opac)
@@ -895,21 +895,94 @@ fn opac_answer(state: &AppState, headers: &HeaderMap, page: Response) -> Respons
 }
 
 /// `GET /news`: every published news item the reader may see (spec, item 13).
-pub(crate) async fn opac_news_list(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    let contents = visible(&state, opac_reader(&state, &headers)).await;
+///
+/// Where the library lets the visitor choose, `unidade` says whose news they read besides
+/// those for every branch: one branch's, or none with `0` (docs/specs/opac/branches.md,
+/// item 13). Without it, those of the signed-in patron's branch, as before.
+///
+/// Koha: `opac-main.pl`, with `OpacNewsLibrarySelect`
+pub(crate) async fn opac_news_list(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(asked): Query<NewsOf>,
+) -> Response {
     let t = &state.inner.i18n;
-    let news = contents
-        .iter()
-        .filter(|content| content.draft.dates.kind() == ContentKind::News)
-        .map(|content| read(t, content, Side::Opac, false, &PageAddresses::default()))
-        .collect();
-    let page = render(&OpacNewsList { t, news });
+    let branches = if t.portal().news_of_any_branch {
+        crate::branch_pages::public_branches(&state).await
+    } else {
+        Vec::new()
+    };
+    let chosen = asked
+        .branch
+        .as_deref()
+        .filter(|_| branches.len() > 1)
+        .and_then(|branch| branch.parse::<i64>().ok())
+        .filter(|id| *id == 0 || branches.iter().any(|branch| branch.id.0 == *id));
+    let reader = match chosen {
+        Some(id) => ContentReader::OpacBranch((id != 0).then_some(BranchId(id))),
+        None => opac_reader(&state, &headers),
+    };
+    let news = news_of(&state, reader).await;
+    // A patron who chose nothing yet reads their own branch's, and the form says so.
+    let shown = match (chosen, reader) {
+        (Some(id), _) => id,
+        (
+            None,
+            ContentReader::Opac {
+                patron: Some(patron),
+                ..
+            },
+        ) if branches.len() > 1 => crate::branch_pages::branch_of(&state, patron)
+            .await
+            .unwrap_or(0),
+        _ => 0,
+    };
+    let page = render(&OpacNewsList {
+        t,
+        news,
+        branches: if branches.len() > 1 {
+            branches
+                .iter()
+                .map(|branch| NewsBranch {
+                    id: branch.id.0,
+                    name: branch.name.clone(),
+                    chosen: branch.id.0 == shown,
+                })
+                .collect()
+        } else {
+            Vec::new()
+        },
+    });
     opac_answer(&state, &headers, page)
 }
 
-async fn opac_one(state: &AppState, headers: &HeaderMap, kind: ContentKind, id: i64) -> Response {
-    let contents = visible(state, opac_reader(state, headers)).await;
+/// Whose news a visitor asks for.
+#[derive(serde::Deserialize)]
+pub(crate) struct NewsOf {
+    #[serde(rename = "unidade")]
+    branch: Option<String>,
+}
+
+/// The news `reader` sees today, whole, in display order.
+pub(crate) async fn news_of(state: &AppState, reader: ContentReader) -> Vec<ReadContent> {
     let t = &state.inner.i18n;
+    visible(state, reader)
+        .await
+        .iter()
+        .filter(|content| content.draft.dates.kind() == ContentKind::News)
+        .map(|content| read(t, content, Side::Opac, false, &PageAddresses::default()))
+        .collect()
+}
+
+async fn opac_one(state: &AppState, headers: &HeaderMap, kind: ContentKind, id: i64) -> Response {
+    let t = &state.inner.i18n;
+    // Where any visitor may read the news of any branch, each opens by its address.
+    let reader = if kind == ContentKind::News && t.portal().news_of_any_branch {
+        ContentReader::OpacAnyBranch
+    } else {
+        opac_reader(state, headers)
+    };
+    let contents = visible(state, reader).await;
     let Some(content) = find(&contents, kind, id) else {
         return StatusCode::NOT_FOUND.into_response();
     };

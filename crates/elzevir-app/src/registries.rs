@@ -113,6 +113,13 @@ pub enum RegistryChange {
         /// One of its shelving places, or `None` for no first place.
         place: Option<SublocationId>,
     },
+    /// Whether the public sees the branch in the OPAC (docs/specs/opac/branches.md, item 11).
+    InTheOpac {
+        /// The branch.
+        branch: BranchId,
+        /// Whether it shows.
+        shown: bool,
+    },
     /// The switch: Koha's `NewItemsDefaultLocation`, one code for every branch (items.md,
     /// item 47).
     KohaNewItemPlace {
@@ -193,7 +200,8 @@ pub fn checked(change: RegistryChange) -> Result<RegistryChange, RegistryRefusal
         // Nothing was typed.
         change @ (RegistryChange::Delete(_)
         | RegistryChange::NewItemPlace { .. }
-        | RegistryChange::Registration { .. }) => change,
+        | RegistryChange::Registration { .. }
+        | RegistryChange::InTheOpac { .. }) => change,
         RegistryChange::KohaNewItemPlace { code } => {
             RegistryChange::KohaNewItemPlace { code: name(code)? }
         }
