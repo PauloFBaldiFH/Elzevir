@@ -1331,11 +1331,11 @@ Koha migration, pull request slices, and lane:
 | `W7-03` | Lines with no patron, as sales; kinds with `can_be_sold` | 3: articles and the optional patron; sale and refund; switch | One, which rebuilds `account_lines` |
 | `W7-07` | `vendor_edi_accounts` without passwords, `edifact_ean`, `edifact_messages` as history | 4: reader and writer; connections and messages; order; response | One |
 | `W7-08` | `file_transports`, without passwords | 4: quote; invoice; collection and automatic application; switch and MARC files | None expected |
-| `H-03` | None | 3: journal; reduced screen; sending | None |
+| `H-03` | None | 3: journal; reduced screen; sending ([offline.md](../specs/circulation/offline.md), section 7) | None |
 
 **Lane M**, one card at a time and one pull request at a time, opened ready. Hot files: `schema.rs`, the `Permission` enumeration, `staff-screens.json`, `policy-choices.json`, both `main.ftl`; besides them, `holds.rs` for `H-01`, `account.rs` for `W7-02` and `W7-03`, the Acquisitions screens for `W7-07`. The turn to create a migration is asked for in the shared queue, and the approved roadmap goes first.
 
-**Milestone.** `W7-01`, `W6-02`, and `W7-02` go before the stable version, which does not wait for them if wave 4 ends first. The rest is `1.x`. The conditions of the stable version do not change.
+**Milestone.** `W7-01`, `W6-02`, and `W7-02` go before the stable version, which does not wait for them if wave 4 ends first. The rest is `1.x`. The conditions of the stable version do not change. On 2026-12-27 Paulo asked to start `H-03` at once, in Rust and with no fork of Koha's desk tool; the stable version does not wait for it.
 
 **Reversal.** Each card goes back by its pull requests and the rewind of its migration. Before that, the gentler way is to switch the module off. `W7-03` is the exception: the rewind has to refuse while there is an anonymous sale.
 
