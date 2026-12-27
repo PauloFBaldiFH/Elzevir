@@ -848,6 +848,23 @@ pub(crate) fn add_label_columns(connection: &Connection) -> rusqlite::Result<()>
     )
 }
 
+/// Migration 472: the batch a request is in (interlibrary-loan.md, section 13).
+pub(crate) fn add_batch_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "interlibrary_requests",
+        &[(
+            "batch_id",
+            "ALTER TABLE interlibrary_requests ADD COLUMN batch_id INTEGER
+               REFERENCES interlibrary_batches(id) ON DELETE SET NULL",
+        )],
+    )?;
+    connection.execute_batch(
+        "CREATE INDEX IF NOT EXISTS interlibrary_requests_by_batch
+             ON interlibrary_requests(batch_id) WHERE batch_id IS NOT NULL;",
+    )
+}
+
 /// For how many days the library usually lends to a partner (migration 449;
 /// interlibrary-loan.md, item 6), said by nobody at first.
 pub(crate) fn add_borrow_days_column(connection: &Connection) -> rusqlite::Result<()> {

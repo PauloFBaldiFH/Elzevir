@@ -117,6 +117,8 @@ pub enum AuditEntity {
     PartnerLibrary,
     /// A request between libraries (item 29 of the same).
     InterlibraryRequest,
+    /// A batch of requests between libraries (item 108 of the same).
+    InterlibraryBatch,
 }
 
 /// The id of the one [`AuditEntity::CirculationRules`] entity.
@@ -144,7 +146,7 @@ pub const SIP_TERMINALS: i64 = 10;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 35] = [
+    pub const ALL: [Self; 36] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -180,6 +182,7 @@ impl AuditEntity {
         Self::CourseOffering,
         Self::PartnerLibrary,
         Self::InterlibraryRequest,
+        Self::InterlibraryBatch,
     ];
 
     /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
@@ -222,6 +225,7 @@ impl AuditEntity {
             Self::CourseOffering => 33,
             Self::PartnerLibrary => 34,
             Self::InterlibraryRequest => 35,
+            Self::InterlibraryBatch => 36,
         }
     }
 
@@ -1000,17 +1004,33 @@ fn course(output: &WriteOutput) -> Touched {
         .or(Untouched::Internal)
 }
 
-/// The partner library, or the request. No line of a request touches its patron: it would say
+/// The partner library, the batch, or the request. No line of a request touches its patron: it would say
 /// what they want to read (docs/specs/circulation/interlibrary-loan.md, item 29).
 fn interlibrary(output: &WriteOutput) -> Touched {
     use crate::interlibrary::InterlibraryOutput;
-    let (partner, request, item) = match as_variant!(output, WriteOutput::Interlibrary) {
+    let output = as_variant!(output, WriteOutput::Interlibrary);
+    let (requests, batches) = match output {
+        Some(InterlibraryOutput::Placed(request, batches)) => (vec![*request], batches.clone()),
+        Some(InterlibraryOutput::Batch(batch, requests)) => (requests.clone(), vec![*batch]),
+        _ => (Vec::new(), Vec::new()),
+    };
+    let (partner, request, item) = match output {
         Some(InterlibraryOutput::Partner(partner)) => (Some(partner.0), None, None),
         Some(InterlibraryOutput::Request(request)) => (None, Some(request.0), None),
         Some(InterlibraryOutput::Ours(request, item, _)) => (None, Some(request.0), Some(item.0)),
-        None => (None, None, None),
+        Some(InterlibraryOutput::Placed(..) | InterlibraryOutput::Batch(..)) | None => {
+            (None, None, None)
+        }
     };
     Touches::default()
+        .ids(
+            AuditEntity::InterlibraryRequest,
+            requests.into_iter().map(|request| request.0),
+        )
+        .ids(
+            AuditEntity::InterlibraryBatch,
+            batches.into_iter().map(|batch| batch.0),
+        )
         .maybe(AuditEntity::PartnerLibrary, partner)
         .maybe(AuditEntity::InterlibraryRequest, request)
         .maybe(AuditEntity::Item, item)
