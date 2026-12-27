@@ -24,6 +24,11 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
   RUSTFLAGS: "-D warnings"
+  # A digest of the profiles of Cargo.toml. rust-cache reads the dependencies there and not
+  # the profiles, but it puts the variables that start with RUST in the key. Without this, a
+  # cache built with older profiles is restored, rebuilt on every run and never replaced.
+  # tools/tests/test_ci_parts.py fails, and says the new value, when it is out of date.
+  RUST_PROFILE_DIGEST: "0028bdc9"
 
 jobs:
   checks:
