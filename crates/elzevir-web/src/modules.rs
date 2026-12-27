@@ -10,6 +10,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse as _, Response};
 use elzevir_app::cash::CashDesk;
 use elzevir_app::courses::CourseDesk;
+use elzevir_app::interlibrary::batches::Batches;
 use elzevir_app::interlibrary::own::OwnRequests;
 use elzevir_app::interlibrary::partners::Partners;
 use elzevir_app::interlibrary::requests::Requests;
@@ -34,6 +35,7 @@ pub(crate) struct Modules {
     reading_lists: Option<Arc<dyn ReadingLists>>,
     partners: Option<Arc<dyn Partners>>,
     requests: Option<Arc<dyn Requests>>,
+    request_batches: Option<Arc<dyn Batches>>,
     own_requests: Option<Arc<dyn OwnRequests>>,
     /// The day the bar of the OPAC was last told whether a reading list is open.
     bar_told: Arc<Mutex<Option<Date>>>,
@@ -86,6 +88,12 @@ impl Modules {
     pub(crate) fn requests(&self) -> Option<&Arc<dyn Requests>> {
         let on = self.switches.is_on(Module::InterlibraryLoan);
         self.requests.as_ref().filter(|_| on)
+    }
+
+    /// The batches of requests between libraries.
+    pub(crate) fn request_batches(&self) -> Option<&Arc<dyn Batches>> {
+        let on = self.switches.is_on(Module::InterlibraryLoan);
+        self.request_batches.as_ref().filter(|_| on)
     }
 
     /// What patrons ask of other libraries on the OPAC.
@@ -209,6 +217,14 @@ impl AppState {
     #[must_use]
     pub fn with_interlibrary_requests(mut self, port: Arc<dyn Requests>) -> Self {
         self.modules.requests = Some(port);
+        self
+    }
+
+    /// Lets the staff follow requests in batches
+    /// (docs/specs/circulation/interlibrary-loan.md, section 13).
+    #[must_use]
+    pub fn with_request_batches(mut self, port: Arc<dyn Batches>) -> Self {
+        self.modules.request_batches = Some(port);
         self
     }
 

@@ -1,0 +1,26 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/interlibrary_batches.pl
+name	[Lote ficticio]	[Lote ficticio]	refused	-
+name	[Lote ficticio]	[LOTE FICTICIO]	refused	-
+name	[Lote ficticio]	[Lote fictício]	refused	-
+name	[Lote ficticio]	[Lote ficticio ]	refused	-
+name	[Lote ficticio]	[Lote ficticio 2]	created	[Lote ficticio 2]
+name	[Lote ficticio]	[]	created	[]
+name	[Lote ficticio]	100 letters	created	100 letters
+name	[Lote ficticio]	101 letters	created	100 letters
+rename	[Lote ficticio]	[Lote ficticio]	refused
+rename	[Lote ficticio]	[LOTE FICTICIO]	refused
+rename	[Lote ficticio]	[Lote fictício]	refused
+rename	[Lote ficticio]	[Lote ficticio ]	refused
+rename	[Lote ficticio]	[Lote ficticio 2]	changed
+rename	[Lote ficticio]	[]	changed
+rename	[Lote ficticio]	100 letters	changed
+rename	[Lote ficticio]	101 letters	changed
+requests	the batch is there	3	3
+requests	the batch is deleted	3	0
+status	a batch is made and filled	NEW
+status	every request of it is completed	NEW
+status	the code of a status written by the library	FICT_ESTADO
+status	the status it has is deleted	UNKNOWN
+status	a status of the system is deleted	COMPLETED
+patron	the patron is deleted	the batch stays	without them
+branch	the branch is deleted	the batch stays	without it

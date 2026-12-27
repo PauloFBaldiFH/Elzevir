@@ -773,6 +773,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "terms_answer",
             "label",
             "public_label",
+            "batch_id",
             "terms_on",
             "cost",
             "paid",

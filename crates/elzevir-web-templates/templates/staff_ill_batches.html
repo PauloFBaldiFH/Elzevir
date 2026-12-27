@@ -1,0 +1,28 @@
+{# The batches of requests between libraries (docs/specs/circulation/interlibrary-loan.md, item 106). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("ill-batches-title") }}{% endblock %}
+{% block content %}
+<div class="registries">
+{% let starts = handles && rows.is_empty() && asked.is_empty() %}
+<p class="back-link"><a href="/equipe/circulacao/emprestimo-entre-bibliotecas">{{ t.get("ill-title") }}</a></p>
+<h1>{{ t.get("ill-batches-title") }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<p class="form-hint">{{ t.get("ill-batches-hint") }}</p>
+<form method="get" action="/equipe/circulacao/emprestimo-entre-bibliotecas/lotes" class="checkout-box" role="search">
+  <label for="ill-batches-query">{{ t.get("ill-batches-search") }}</label>
+  <input type="search" id="ill-batches-query" name="q" value="{{ asked }}" maxlength="200" autocomplete="off"{% if !starts %} autofocus{% endif %}>
+  <button type="submit">{{ t.get("ill-search-button") }}</button>
+</form>
+{% if handles %}<p><a href="/equipe/circulacao/emprestimo-entre-bibliotecas/lotes/novo"{% if starts %} autofocus{% endif %}>{{ t.get("ill-batch-new") }}</a></p>{% endif %}
+<p class="muted" role="status">{{ total }}</p>
+{% if rows.is_empty() %}<p>{% if asked.is_empty() %}{{ t.get("ill-batches-none") }}{% else %}{{ t.get("ill-batches-none-found") }}{% endif %}</p>
+{% else %}
+<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("ill-batch-name") }}</th><th scope="col">{{ t.get("ill-branch") }}</th><th scope="col">{{ t.get("ill-batch-open") }}</th><th scope="col">{{ t.get("ill-tab-finished") }}</th></tr></thead>
+  <tbody>{% for row in rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a></th><td>{{ row.branch }}</td><td>{{ row.open }}</td><td>{{ row.ended }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% if previous.is_some() || next.is_some() %}<nav class="duplicate-pages" aria-label="{{ t.get("ill-batches-pages") }}">{% if let Some(previous) = previous %}<a href="{{ previous }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(next) = next %}<a href="{{ next }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
+</div>
+{% endblock %}

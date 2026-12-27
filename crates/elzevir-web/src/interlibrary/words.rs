@@ -176,6 +176,7 @@ pub(super) fn refusal(t: &I18n, direction: Direction, refusal: &RequestRefusal) 
         RequestRefusal::StillWaits(name) => t.get_with("ill-refused-still-waits", "name", name),
         RequestRefusal::WhichPartner => t.get("ill-refused-which"),
         RequestRefusal::UnknownName(name) => t.get_with("ill-refused-name", "name", name),
+        RequestRefusal::UnknownBatch => t.get("ill-refused-batch"),
         RequestRefusal::NotAsked => t.get("ill-refused-not-asked"),
         RequestRefusal::NobodyChosen => t.get("ill-refused-nobody"),
         RequestRefusal::NoPartnerMail(name) => t.get_with("ill-refused-no-mail", "name", name),
@@ -319,6 +320,16 @@ pub(super) fn logged(t: &I18n, command: &RequestCommand, asked: Option<&str>) ->
         }
         RequestCommand::Name { name, .. } if name.trim().is_empty() => t.get("trail-ill-name-off"),
         RequestCommand::Name { name, .. } => t.get_with("trail-ill-named", "name", name.trim()),
+        RequestCommand::Place { request, batch, .. } => {
+            let number = request.0.to_string();
+            match batch {
+                Some(batch) => t.get_texts(
+                    "trail-ill-placed",
+                    &[("number", &number), ("batch", &batch.0.to_string())],
+                ),
+                None => t.get_with("trail-ill-taken-out", "number", &number),
+            }
+        }
         RequestCommand::Comment { .. } => t.get("trail-ill-commented"),
         RequestCommand::Tell { .. } => t.get("trail-ill-told"),
     }
