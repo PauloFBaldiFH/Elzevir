@@ -18,6 +18,10 @@
     "allow-panel-start",
     "allow-panel-write",
     "allow-panel-resize",
-    "allow-update-install"
+    "allow-update-install",
+    "allow-journal-open",
+    "allow-journal-record",
+    "allow-journal-undo",
+    "allow-journal-set-aside"
   ]
 }
