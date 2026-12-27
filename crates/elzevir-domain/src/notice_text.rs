@@ -93,11 +93,14 @@ pub enum NoticeTextKind {
     /// A message about a request between libraries (Koha: the `ill` module;
     /// docs/specs/circulation/interlibrary-loan.md, item 58).
     Request(RequestNotice),
+    /// A partner library is asked for a book or a copy (Koha: `ILL_PARTNER_REQ` of the `ill`
+    /// module; interlibrary-loan.md, item 71).
+    PartnerRequest,
 }
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 34] = [
+    pub const ALL: [Self; 35] = [
         Self::Checkout,
         Self::Renewed,
         Self::LoanNote,
@@ -132,6 +135,7 @@ impl NoticeTextKind {
         Self::Request(RequestNotice::News),
         Self::Request(RequestNotice::GivenUp),
         Self::Request(RequestNotice::NoteChanged),
+        Self::PartnerRequest,
     ];
 
     /// What a report in SQL has for it, whatever the language.
@@ -172,6 +176,7 @@ impl NoticeTextKind {
             Self::Request(RequestNotice::News) => "request-news",
             Self::Request(RequestNotice::GivenUp) => "request-given-up",
             Self::Request(RequestNotice::NoteChanged) => "request-note-changed",
+            Self::PartnerRequest => "request-to-partner",
         }
     }
 
@@ -209,6 +214,7 @@ impl NoticeTextKind {
             Self::HoldPlacedToLibrary => "HOLDPLACED",
             Self::LoanNote => "CHECKOUT_NOTE",
             Self::Request(notice) => notice.as_str(),
+            Self::PartnerRequest => "ILL_PARTNER_REQ",
         }
     }
 
@@ -250,13 +256,18 @@ impl NoticeTextKind {
             Self::Request(RequestNotice::News) => 32,
             Self::Request(RequestNotice::GivenUp) => 33,
             Self::Request(RequestNotice::NoteChanged) => 34,
+            Self::PartnerRequest => 35,
         }
     }
 
-    /// Whether the message goes to a vendor, and so is no notice of a patron.
+    /// Whether the message goes to a vendor or to a partner library, and so is no notice of a
+    /// patron.
     #[must_use]
-    pub const fn to_vendor(self) -> bool {
-        matches!(self, Self::Claim | Self::Order | Self::OrderClaim)
+    pub const fn to_another(self) -> bool {
+        matches!(
+            self,
+            Self::Claim | Self::Order | Self::OrderClaim | Self::PartnerRequest
+        )
     }
 
     /// The kind with this name, if any.
@@ -345,6 +356,10 @@ impl NoticeTextKind {
                 "library", "address", "phone", "email", "site", "number", "title", "author",
                 "card", "note",
             ],
+            // Never who asked (item 71).
+            Self::PartnerRequest => &[
+                "library", "address", "phone", "email", "site", "number", "kind", "work", "date",
+            ],
         }
     }
 
@@ -363,14 +378,15 @@ impl NoticeTextKind {
     /// nor to a vendor.
     #[must_use]
     pub const fn to_patron(self) -> bool {
-        !self.to_library() && !matches!(self, Self::Claim | Self::Order | Self::OrderClaim)
+        !self.to_library() && !self.to_another()
     }
 
     /// Whether a branch may have a text of its own for it: what goes to a patron or to a
-    /// branch, and not to a vendor (docs/specs/circulation/notices.md, item 56).
+    /// branch, and not to a vendor (docs/specs/circulation/notices.md, item 56). What a branch
+    /// asks of a partner library is signed by it.
     #[must_use]
     pub const fn of_a_branch(self) -> bool {
-        self.to_patron() || self.to_library()
+        self.to_patron() || self.to_library() || matches!(self, Self::PartnerRequest)
     }
 
     /// The placeholders of [`Self::placeholders`] that a notice of this kind may have no
@@ -387,6 +403,7 @@ impl NoticeTextKind {
             Self::Request(RequestNotice::NoteChanged) => &["author", "note"],
             Self::Request(_) => &["author"],
             Self::Claim | Self::Order | Self::OrderClaim => &["contact"],
+            Self::PartnerRequest => &["date"],
             Self::Overdue(_)
             | Self::Hold
             | Self::HoldReminder
@@ -435,6 +452,7 @@ impl NoticeTextKind {
             Self::Claim
                 | Self::Order
                 | Self::OrderClaim
+                | Self::PartnerRequest
                 | Self::Welcome
                 | Self::PasswordChange
                 | Self::Payment
@@ -496,6 +514,19 @@ pub fn checked_text(
     kind: NoticeTextKind,
     text: &NoticeText,
 ) -> Result<NoticeText, NoticeTextError> {
+    let text = checked_message(text)?;
+    for part in [&text.subject, &text.body] {
+        known_placeholders(kind, part)?;
+    }
+    Ok(text)
+}
+
+/// A message that goes as it is, with its ends trimmed: a brace in it is only a brace.
+///
+/// # Errors
+///
+/// The first [`NoticeTextError`] found.
+pub fn checked_message(text: &NoticeText) -> Result<NoticeText, NoticeTextError> {
     let subject = text.subject.trim().to_owned();
     let body = text.body.trim().replace("\r\n", "\n");
     if subject.is_empty() || body.is_empty() {
@@ -506,9 +537,6 @@ pub fn checked_text(
     }
     if subject.contains('\n') {
         return Err(NoticeTextError::SubjectLines);
-    }
-    for part in [&subject, &body] {
-        known_placeholders(kind, part)?;
     }
     Ok(NoticeText { subject, body })
 }

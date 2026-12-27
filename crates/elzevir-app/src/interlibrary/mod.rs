@@ -3,6 +3,7 @@
 //! (docs/specs/circulation/interlibrary-loan.md, ADR 0040).
 
 pub mod own;
+pub mod partner_mail;
 pub mod partners;
 pub mod requests;
 

@@ -1,3 +1,5 @@
+-- Undo migration 460 (how each partner was asked): its columns go with `interlibrary_asks`,
+-- below.
 -- Undo migration 459 (the notices of a request to another library; the kinds of notices,
 -- texts and preferences keep no list, so the older rebuilds take back what they know).
 DROP TABLE notice_requests;

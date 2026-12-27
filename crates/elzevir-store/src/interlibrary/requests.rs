@@ -155,8 +155,8 @@ fn tell(tx: &WriteTx<'_>, request: RequestId, text: &str, at: &Zoned) -> Result<
 pub(super) struct Kept {
     pub(super) id: RequestId,
     direction: Direction,
-    kind: RequestKind,
-    state: RequestState,
+    pub(super) kind: RequestKind,
+    pub(super) state: RequestState,
     patron: Option<PatronId>,
     row_version: i64,
 }
@@ -227,7 +227,7 @@ fn taken(
 }
 
 /// The partner, when it can take a new request (items 9 and 21).
-fn partner(connection: &Connection, partner: PartnerId) -> Result<Partner, Failed> {
+pub(super) fn partner(connection: &Connection, partner: PartnerId) -> Result<Partner, Failed> {
     let found = super::partners::one(connection, partner)
         .map_err(storage)?
         .ok_or_else(|| refused(RequestRefusal::UnknownPartner))?;
@@ -493,7 +493,7 @@ fn take(
 ) -> Result<(RequestId, Option<PatronId>), Failed> {
     let connection = tx.connection();
     let step = act.step();
-    let (kept, next) = at_step(tx, read, step)?;
+    let (kept, mut next) = at_step(tx, read, step)?;
     if kept.direction == Direction::Ours && kept.patron.is_none() && !alone(step) {
         return Err(refused(RequestRefusal::NoPatron));
     }
@@ -504,28 +504,26 @@ fn take(
         .map_err(refused)?
         .unwrap_or_default();
     match act {
-        Act::Ask { partner, reference } => ask(connection, &kept, (*partner, reference), on)?,
-        Act::PartnerAccepts { reference } => {
+        Act::Ask {
+            partner,
+            reference,
+            by_mail,
+        } => super::asks::ask(connection, &kept, (*partner, reference, *by_mail), on)?,
+        Act::PartnerAccepts { reference, partner } => {
+            super::asks::promised(connection, kept.id, *partner, on)?;
             refer(connection, kept.id, reference)?;
-            answered(connection, kept.id, (true, ""), on)?;
         }
-        Act::PartnerRefuses { .. } => {
-            answered(connection, kept.id, (false, &reason), on)?;
-            // The next one is asked under no number of this one.
-            connection
-                .execute_cached(
-                    "UPDATE interlibrary_requests SET partner_id = NULL, reference = ''
-                     WHERE id = ?1",
-                    [kept.id.0],
-                )
-                .map_err(storage)?;
+        Act::PartnerRefuses { partner, .. } => {
+            next = super::asks::cannot(connection, &kept, (*partner, &reason), on)?;
         }
         Act::Deliver if kept.state == RequestState::Sent => {
-            answered(connection, kept.id, (true, ""), on)?;
+            super::asks::promised(connection, kept.id, None, on)?;
         }
         Act::Receive(arrival) => {
+            if kept.state == RequestState::Sent {
+                super::asks::promised(connection, kept.id, None, on)?;
+            }
             refer(connection, kept.id, &arrival.reference)?;
-            answered(connection, kept.id, (true, ""), on)?;
             let asked = described(connection, kept.id)?;
             super::arrivals::receive(tx, &kept, (&asked.0, asked.1), arrival, on)?;
         }
@@ -543,44 +541,12 @@ fn take(
         }
         Act::Approve | Act::Refuse { .. } | Act::SendBack | Act::Deliver | Act::Cancel { .. } => {}
     }
+    if !next.is_open() {
+        super::asks::close(connection, kept.id, on)?;
+    }
     let moved = (kept, next);
     now_is(connection, &moved, &reason, on)?;
     Ok((moved.0.id, moved.0.patron))
-}
-
-/// Asks a partner that supplies this kind, and keeps that it was asked (item 21).
-fn ask(
-    connection: &Connection,
-    kept: &Kept,
-    (asked, reference): (PartnerId, &str),
-    on: Date,
-) -> Result<(), Failed> {
-    let found = partner(connection, asked)?;
-    let supplies = match kept.kind {
-        RequestKind::Loan => found.details.lends_books,
-        RequestKind::Copy => found.details.sends_copies,
-    };
-    if !supplies {
-        return Err(refused(RequestRefusal::PartnerDoesNot {
-            name: found.details.name,
-            kind: kept.kind,
-        }));
-    }
-    connection
-        .execute_cached(
-            "INSERT INTO interlibrary_asks (request_id, position, partner_id, asked_on)
-             SELECT ?1, coalesce(max(position), 0) + 1, ?2, ?3
-             FROM interlibrary_asks WHERE request_id = ?1",
-            params![kept.id.0, found.id.0, on.to_string()],
-        )
-        .map_err(storage)?;
-    connection
-        .execute_cached(
-            "UPDATE interlibrary_requests SET partner_id = ?2 WHERE id = ?1",
-            params![kept.id.0, found.id.0],
-        )
-        .map_err(storage)?;
-    refer(connection, kept.id, reference)
 }
 
 /// Keeps the number the partner gave the request, when it is said.
@@ -596,24 +562,6 @@ fn refer(connection: &Connection, request: RequestId, reference: &str) -> Result
             )
             .map_err(storage)?;
     }
-    Ok(())
-}
-
-/// Keeps the answer of the partner asked last. One that said yes and then no has said no.
-fn answered(
-    connection: &Connection,
-    request: RequestId,
-    (accepted, reason): (bool, &str),
-    on: Date,
-) -> Result<(), Failed> {
-    connection
-        .execute_cached(
-            "UPDATE interlibrary_asks SET answered_on = ?2, accepted = ?3, reason = ?4
-             WHERE request_id = ?1 AND position =
-                 (SELECT max(position) FROM interlibrary_asks WHERE request_id = ?1)",
-            params![request.0, on.to_string(), accepted, reason],
-        )
-        .map_err(storage)?;
     Ok(())
 }
 

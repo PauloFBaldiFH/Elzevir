@@ -1753,6 +1753,9 @@ const MIGRATIONS: &[&str] = &[
     // 459: the notices of a request between libraries (circulation/interlibrary-loan.md,
     // section 7), with columns added by `circulation_columns::add_request_notice_columns`.
     include_str!("request_notices.sql"),
+    // 460: how each partner was asked and the number it gave (circulation/interlibrary-loan.md,
+    // section 8), columns added by `circulation_columns::add_ask_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2170,6 +2173,9 @@ const SERIAL_CHOICES_VERSION: i64 = 458;
 
 /// The migration of the notices of a request between libraries (W6-03).
 const REQUEST_NOTICES_VERSION: i64 = 459;
+
+/// The migration that adds how each partner was asked.
+const ASKS_VERSION: i64 = 460;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2730,6 +2736,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == SERIAL_CHOICES_VERSION {
         crate::circulation_columns::add_serial_choice_columns(connection)?;
+    }
+    if version == ASKS_VERSION {
+        crate::circulation_columns::add_ask_columns(connection)?;
     }
     if version == REQUEST_NOTICES_VERSION {
         crate::circulation_columns::add_request_notice_columns(connection)?;

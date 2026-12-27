@@ -69,6 +69,7 @@ fn asking(partner: PartnerId) -> Act {
     Act::Ask {
         partner,
         reference: String::new(),
+        by_mail: false,
     }
 }
 
@@ -309,10 +310,12 @@ fn a_second_partner_is_asked_when_the_first_cannot() {
     let ask = Act::Ask {
         partner: library.first,
         reference: "P-1".to_owned(),
+        by_mail: false,
     };
     assert_eq!(library.act(request, ask), Ok(RequestState::Sent));
     assert_eq!(library.read(request).reference, "P-1");
     let no = Act::PartnerRefuses {
+        partner: None,
         reason: why("Só para consulta"),
     };
     assert_eq!(library.act(request, no), Ok(RequestState::Approved));
@@ -321,6 +324,7 @@ fn a_second_partner_is_asked_when_the_first_cannot() {
     library.act(request, asking(library.second)).unwrap();
     let yes = Act::PartnerAccepts {
         reference: "S-9".to_owned(),
+        partner: None,
     };
     assert_eq!(library.act(request, yes), Ok(RequestState::Promised));
 
@@ -534,6 +538,7 @@ fn a_partner_with_requests_stays_and_the_module_waits_for_the_open_ones() {
     let request = library.loan("Um livro");
     library.act(request, asking(library.first)).unwrap();
     let no = Act::PartnerRefuses {
+        partner: None,
         reason: why("Não tem"),
     };
     library.act(request, no).unwrap();
