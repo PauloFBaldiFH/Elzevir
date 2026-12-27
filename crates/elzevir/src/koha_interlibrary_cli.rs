@@ -45,6 +45,11 @@ pub(crate) fn run(store: &ElzevirStore, plan: &KohaPlan) -> Result<String, Strin
             "books of partners that are here, which are told from the library's own",
         ),
         (
+            read.records.saturating_sub(done.books),
+            "records Koha made for a request and leaves when it ends, which are in the catalog as \
+             there, hidden from the public",
+        ),
+        (
             read.other_status,
             "requests with a status of a program Koha uses, which go on from the approval, or \
              are ended when they were; their page says the status",

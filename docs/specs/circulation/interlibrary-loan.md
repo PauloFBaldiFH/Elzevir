@@ -208,12 +208,12 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_lendi
 
 85. **When.** After the circulation, for the requests name patrons and Items (`koha.bring_interlibrary`; [cutover](../migration/koha-cutover.md), item 9a2). All of Koha's requests come, whether the module is on there or not. The report counts, and names nobody.
 86. **Partners.** In Koha a partner is a patron of the category in `ILLPartnerCode` (`IL` when it says none). Each comes as a [partner library](#2-partner-libraries-pull-request-1): its name, its card as the code, e-mail, telephone, address and staff note. Two of the same name are told apart by the card. Koha says neither what a partner lends nor for how many days, so each lends books and sends copies, with no days, until somebody says otherwise. A partner is no longer a patron, but for one with loans, holds, an account or a staff login, which comes as both, and the report counts them.
-87. **Requests.** Each keeps its number, so a book labeled `ILL-` and the number still says which it is. An article, a chapter or a conference paper is a copy, and anything else a loan. One asked by a partner is theirs. One whose patron is no longer there names nobody, and one of a branch that did not come is left out, both counted.
+87. **Requests.** Each keeps its number, so a book labeled `ILL-` and the number still says which it is. The type is the one the form of Koha asks (its own column for it is never filled). An article, a chapter or a conference paper is a copy, and anything else a loan. Koha writes its own number as the number of the order when a request is sent by hand, and that one does not come, for it is no partner's. One asked by a partner is theirs. One whose patron is no longer there names nobody, and one of a branch that did not come is left out, both counted.
 88. **Where each stands.**
 
     | Koha | We ask | A partner asks us |
     |---|---|---|
-    | `NEW`, `QUEUED` | asked; the second, over the limit | asked |
+    | `NEW`, `UNAUTH`, `QUEUED` | asked; the last, over the limit | asked |
     | `REQREV`, `CANCREQ` | approved; the second, with the patron asking to give it up | approved |
     | `REQ`, `GENREQ` | sent | approved |
     | `CHK`, `RET` | received; a copy, delivered | approved |
@@ -222,9 +222,10 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_lendi
 
     A book of ours that a partner has is not known in Koha, so none of theirs is sent by the switch: whoever has it in hand says which Item went.
 89. **Whom it was asked of.** Koha keeps one text with the e-mails. Each is looked for among the partners. For one that is of nobody, and for a request that was sent and says no partner, a partner named "Koha" stands, made only when needed and not in use. Koha keeps no answer: with the book here or gone back, the last one said yes; while it waits, all do.
-90. **The book that is here.** The Item with the label `ILL-` and the number, alone in its record, is of the partner: it is told from ours as one received here (items 32 and 33), its record leaves the OPAC, and its day back is the one Koha had. An Item with another label is not guessed, because sending back deletes it: it stays in the catalog as ours, and the request is ended without it.
+90. **The book that is here.** The Item with the label `ILL-` and the number, alone in its record, is of the partner: it is told from ours as one received here (items 32 and 33), its record leaves the OPAC, and its day back is the one Koha had. An Item with another label is not guessed, because sending back deletes it: it stays in the catalog as ours, and the request is ended without it. Koha makes a hidden record for every request of a book, and leaves it in the catalog, with its Item, when the request ends. They come as they are there, hidden from the public, and the report counts them for the library to decide.
 91. **Nothing is lost.** What has no field here is the first comment of the request, one thing in each line with the name Koha gives it: the status, its own name (`ILL_STATUS_ALIAS`), the batch, the program, the type, the note of the staff, an amount that is not one, and any other thing that was asked. The comments of the staff follow, each with its day and, when the person has a login that came, who said it. All of them leave with the patron (item 28).
 92. **The module** is turned on when `ILLModule` is on in Koha.
+93. **What Koha keeps** was recorded on the oracle (`tools/koha-parity/interlibrary_switch.pl`: the eight types of its form and six steps of a book), replayed by the tests of `crates/elzevir-app/src/koha_migration/interlibrary/`, which also check that no value it kept is lost.
 
 ## 11. What comes next
 

@@ -28,19 +28,24 @@ const DESCRIBED: &[&str] = &[
     "title",
     "article_title",
     "chapter",
+    "paper_title",
     "author",
     "article_author",
     "chapter_author",
+    "paper_author",
     "publisher",
     "year",
     "published_date",
-    "edition",
+    "part_edition",
     "isbn",
     "issn",
     "eissn",
+    "doi",
+    "pmid",
     "volume",
     "issue",
     "pages",
+    "pagination",
     "type",
 ];
 
@@ -173,6 +178,8 @@ pub struct KohaInterlibrary {
     pub requests_left: usize,
     /// Requests with a status of another program, which start again from the approval.
     pub other_status: usize,
+    /// Requests for which Koha made a record, which it leaves in the catalog when they end.
+    pub records: usize,
     /// Texts longer than here, cut.
     pub cut: usize,
 }
@@ -404,7 +411,10 @@ fn requests(tables: &BTreeMap<Table, Vec<Row>>, names: Names, read: &mut KohaInt
     let mut beside = Beside::read(tables, names, read);
     for row in rows {
         match request(row, &mut beside, read) {
-            Some(request) => read.requests.push(request),
+            Some(request) => {
+                read.records += usize::from(text(row, "biblio_id").is_some());
+                read.requests.push(request);
+            }
             None => read.requests_left += 1,
         }
     }
@@ -421,7 +431,8 @@ fn state_of(status: &str, asks_us: bool, kind: RequestKind) -> Option<RequestSta
         (false, RequestKind::Loan) => RequestState::SentBack,
     };
     Some(match (status, asks_us) {
-        ("NEW" | "QUEUED", _) => RequestState::Asked,
+        // From somebody the library has not registered.
+        ("NEW" | "QUEUED" | "UNAUTH", _) => RequestState::Asked,
         ("COMP", _) => ended,
         ("REQREV" | "REQ" | "GENREQ" | "CANCREQ" | "CHK" | "RET", true)
         | ("REQREV" | "CANCREQ", false) => RequestState::Approved,
@@ -496,7 +507,10 @@ fn request(row: &Row, beside: &mut Beside, read: &mut KohaInterlibrary) -> Optio
         branch: text(row, "branchcode")?,
         work,
         note: fit("notesopac", RequestField::Note, true),
-        reference: fit("orderid", RequestField::Reference, false),
+        // Koha writes its own number there when a request is sent by hand.
+        reference: Some(fit("orderid", RequestField::Reference, false))
+            .filter(|order| *order != id.to_string())
+            .unwrap_or_default(),
         asked_on,
         finished_on: (!state.is_open()).then(|| day("completed").or(changed).unwrap_or(asked_on)),
         asked: partners,
@@ -558,14 +572,17 @@ fn work(said: &BTreeMap<String, String>, kind: RequestKind, id: u64, cut: &mut u
     };
     let mut work = match kind {
         RequestKind::Copy => WorkAsked {
-            title: first(&["article_title", "chapter", "title"], RequestField::Title),
+            title: first(
+                &["article_title", "chapter", "paper_title", "title"],
+                RequestField::Title,
+            ),
             author: first(
-                &["article_author", "chapter_author", "author"],
+                &["article_author", "chapter_author", "paper_author", "author"],
                 RequestField::Author,
             ),
             container: first(&["title"], RequestField::Container),
             issue: first(&["issue"], RequestField::Issue),
-            pages: first(&["pages"], RequestField::Pages),
+            pages: first(&["pages", "pagination"], RequestField::Pages),
             ..WorkAsked::default()
         },
         RequestKind::Loan => WorkAsked {
@@ -576,8 +593,11 @@ fn work(said: &BTreeMap<String, String>, kind: RequestKind, id: u64, cut: &mut u
     };
     work.publisher = first(&["publisher"], RequestField::Publisher);
     work.year = first(&["year", "published_date"], RequestField::Year);
-    work.edition = first(&["edition"], RequestField::Edition);
-    work.number = first(&["isbn", "issn", "eissn"], RequestField::Number);
+    work.edition = first(&["part_edition"], RequestField::Edition);
+    work.number = first(
+        &["isbn", "issn", "eissn", "doi", "pmid"],
+        RequestField::Number,
+    );
     work.volume = first(&["volume"], RequestField::Volume);
     if work.title == work.container {
         work.container = String::new();

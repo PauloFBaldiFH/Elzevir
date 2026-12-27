@@ -1,0 +1,192 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/interlibrary_switch.pl
+made	article	article	NEW	-	-	yes	no	-	-
+said	article	article_author	article_author of article
+said	article	article_title	article_title of article
+said	article	cor	azul
+said	article	doi	doi of article
+said	article	issn	issn of article
+said	article	issue	issue of article
+said	article	pages	pages of article
+said	article	published_date	published_date of article
+said	article	title	title of article
+said	article	type	article
+said	article	volume	volume of article
+made	book	book	NEW	-	-	yes	no	hidden	-
+said	book	author	author of book
+said	book	cor	azul
+said	book	doi	doi of book
+said	book	editor	editor of book
+said	book	eissn	eissn of book
+said	book	isbn	isbn of book
+said	book	issn	issn of book
+said	book	pages	pages of book
+said	book	part_edition	part_edition of book
+said	book	published_place	published_place of book
+said	book	publisher	publisher of book
+said	book	title	title of book
+said	book	type	book
+said	book	volume	volume of book
+said	book	year	year of book
+made	chapter	chapter	NEW	-	-	yes	no	-	-
+said	chapter	author	author of chapter
+said	chapter	chapter	chapter of chapter
+said	chapter	chapter_author	chapter_author of chapter
+said	chapter	cor	azul
+said	chapter	doi	doi of chapter
+said	chapter	editor	editor of chapter
+said	chapter	eissn	eissn of chapter
+said	chapter	isbn	isbn of chapter
+said	chapter	issn	issn of chapter
+said	chapter	pages	pages of chapter
+said	chapter	part_edition	part_edition of chapter
+said	chapter	published_place	published_place of chapter
+said	chapter	publisher	publisher of chapter
+said	chapter	title	title of chapter
+said	chapter	type	chapter
+said	chapter	volume	volume of chapter
+said	chapter	year	year of chapter
+made	conference	conference	NEW	-	-	yes	no	-	-
+said	conference	conference_date	conference_date of conference
+said	conference	cor	azul
+said	conference	eissn	eissn of conference
+said	conference	isbn	isbn of conference
+said	conference	issn	issn of conference
+said	conference	paper_author	paper_author of conference
+said	conference	paper_title	paper_title of conference
+said	conference	part_edition	part_edition of conference
+said	conference	publication	publication of conference
+said	conference	sponsor	sponsor of conference
+said	conference	title	title of conference
+said	conference	type	conference
+said	conference	venue	venue of conference
+said	conference	volume	volume of conference
+made	dvd	dvd	NEW	-	-	yes	no	-	-
+said	dvd	author	author of dvd
+said	dvd	cor	azul
+said	dvd	format	format of dvd
+said	dvd	genre	genre of dvd
+said	dvd	language	language of dvd
+said	dvd	studio	studio of dvd
+said	dvd	title	title of dvd
+said	dvd	type	dvd
+said	dvd	year	year of dvd
+made	journal	journal	NEW	-	-	yes	no	-	-
+said	journal	cor	azul
+said	journal	doi	doi of journal
+said	journal	issn	issn of journal
+said	journal	issue	issue of journal
+said	journal	title	title of journal
+said	journal	type	journal
+said	journal	volume	volume of journal
+made	other	other	NEW	-	-	yes	no	-	-
+said	other	cor	azul
+said	other	title	title of other
+said	other	type	other
+made	thesis	thesis	NEW	-	-	yes	no	-	-
+said	thesis	author	author of thesis
+said	thesis	cor	azul
+said	thesis	doi	doi of thesis
+said	thesis	institution	institution of thesis
+said	thesis	published_date	published_date of thesis
+said	thesis	title	title of thesis
+said	thesis	type	thesis
+made	sent by hand	book	REQ	-	own	yes	no	hidden	-
+said	sent by hand	author	author of book
+said	sent by hand	cor	azul
+said	sent by hand	doi	doi of book
+said	sent by hand	editor	editor of book
+said	sent by hand	eissn	eissn of book
+said	sent by hand	isbn	isbn of book
+said	sent by hand	issn	issn of book
+said	sent by hand	pages	pages of book
+said	sent by hand	part_edition	part_edition of book
+said	sent by hand	published_place	published_place of book
+said	sent by hand	publisher	publisher of book
+said	sent by hand	title	title of book
+said	sent by hand	type	book
+said	sent by hand	volume	volume of book
+said	sent by hand	year	year of book
+made	reverted	book	REQREV	-	-	yes	no	hidden	-
+said	reverted	author	author of book
+said	reverted	cor	azul
+said	reverted	doi	doi of book
+said	reverted	editor	editor of book
+said	reverted	eissn	eissn of book
+said	reverted	isbn	isbn of book
+said	reverted	issn	issn of book
+said	reverted	pages	pages of book
+said	reverted	part_edition	part_edition of book
+said	reverted	published_place	published_place of book
+said	reverted	publisher	publisher of book
+said	reverted	title	title of book
+said	reverted	type	book
+said	reverted	volume	volume of book
+said	reverted	year	year of book
+made	asked of partners	book	GENREQ	-	-	yes	no	hidden	-
+said	asked of partners	author	author of book
+said	asked of partners	cor	azul
+said	asked of partners	doi	doi of book
+said	asked of partners	editor	editor of book
+said	asked of partners	eissn	eissn of book
+said	asked of partners	isbn	isbn of book
+said	asked of partners	issn	issn of book
+said	asked of partners	pages	pages of book
+said	asked of partners	part_edition	part_edition of book
+said	asked of partners	published_place	published_place of book
+said	asked of partners	publisher	publisher of book
+said	asked of partners	requested_partners	um@example.org; dois@example.org
+said	asked of partners	title	title of book
+said	asked of partners	type	book
+said	asked of partners	volume	volume of book
+said	asked of partners	year	year of book
+made	lent	book	CHK	-	-	yes	no	hidden	ILL-N
+said	lent	author	author of book
+said	lent	cor	azul
+said	lent	doi	doi of book
+said	lent	editor	editor of book
+said	lent	eissn	eissn of book
+said	lent	isbn	isbn of book
+said	lent	issn	issn of book
+said	lent	pages	pages of book
+said	lent	part_edition	part_edition of book
+said	lent	published_place	published_place of book
+said	lent	publisher	publisher of book
+said	lent	requested_partners	um@example.org; dois@example.org
+said	lent	title	title of book
+said	lent	type	book
+said	lent	volume	volume of book
+said	lent	year	year of book
+made	returned	book	RET	-	-	yes	no	hidden	ILL-N
+said	returned	author	author of book
+said	returned	cor	azul
+said	returned	doi	doi of book
+said	returned	editor	editor of book
+said	returned	eissn	eissn of book
+said	returned	isbn	isbn of book
+said	returned	issn	issn of book
+said	returned	pages	pages of book
+said	returned	part_edition	part_edition of book
+said	returned	published_place	published_place of book
+said	returned	publisher	publisher of book
+said	returned	requested_partners	um@example.org; dois@example.org
+said	returned	title	title of book
+said	returned	type	book
+said	returned	volume	volume of book
+said	returned	year	year of book
+made	completed	book	COMP	-	-	yes	yes	hidden	ILL-N
+said	completed	author	author of book
+said	completed	cor	azul
+said	completed	doi	doi of book
+said	completed	editor	editor of book
+said	completed	eissn	eissn of book
+said	completed	isbn	isbn of book
+said	completed	issn	issn of book
+said	completed	pages	pages of book
+said	completed	part_edition	part_edition of book
+said	completed	published_place	published_place of book
+said	completed	publisher	publisher of book
+said	completed	requested_partners	um@example.org; dois@example.org
+said	completed	title	title of book
+said	completed	type	book
+said	completed	volume	volume of book
+said	completed	year	year of book

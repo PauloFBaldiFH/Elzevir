@@ -110,6 +110,7 @@ const CASH_REGISTERS: &[&str] = &[
 const REQUESTS: &[&str] = &[
     "illrequest_id",
     "borrowernumber",
+    "biblio_id",
     "due_date",
     "branchcode",
     "status",
