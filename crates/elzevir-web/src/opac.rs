@@ -27,6 +27,7 @@ use elzevir_app::search::{
     YearRange, file_format,
 };
 use elzevir_app::search_place::{SearchPlace, placed};
+use elzevir_domain::hidden_notes::HiddenNotes;
 use elzevir_domain::catalog::{BranchId, InstanceId, NoteKind, WorkId};
 use elzevir_domain::language::Language;
 use elzevir_domain::opac_policy::ItemPlace;
@@ -38,6 +39,7 @@ use elzevir_web_templates::{
     ResultsPanel, SearchKeeping, url_encode, with_words,
 };
 
+use crate::opac_rules::Viewer;
 use crate::catalog::family_line;
 use crate::contents_shown::LibraryPagesLookup;
 use crate::facets::{self, FILTER_PARAM};
@@ -61,6 +63,8 @@ pub struct OpacPorts {
 
 /// A rendered record: its title, for `<title>`, and its body.
 pub(crate) struct RenderedRecord {
+    /// The kinds of note it was written without.
+    hidden_notes: HiddenNotes,
     title: String,
     /// Its Work, and the fields its canvas block shows.
     work: WorkId,
@@ -106,11 +110,12 @@ impl RecordCache {
         instance: InstanceId,
         language: Language,
         version: i64,
+        hidden_notes: HiddenNotes,
     ) -> Option<Arc<RenderedRecord>> {
         let bodies = self.bodies.lock().unwrap_or_else(PoisonError::into_inner);
         bodies
             .get(&(instance.0, language))
-            .filter(|(cached, _)| *cached == version)
+            .filter(|(cached, body)| *cached == version && body.hidden_notes == hidden_notes)
             .map(|(_, body)| Arc::clone(body))
     }
 
@@ -585,7 +590,7 @@ pub(crate) async fn search(
         .modules
         .repository()
         .map(|access| Arc::clone(&access.port));
-    let patron = crate::opac_rules::signed_in(&state, &headers);
+    let viewer = crate::opac_rules::viewer(&state, &headers);
     let worker_state = state.clone();
     let authorities = state.authority_lookup.clone();
     // The library's pages with the words, on the first page of a catalog search that
@@ -600,9 +605,9 @@ pub(crate) async fn search(
     let slot = state.search_slot().await;
     let found = tokio::task::spawn_blocking(move || {
         let _slot = slot;
-        let sight = crate::opac_rules::sight_of(&worker_state, patron);
+        let sight = crate::opac_rules::sight_of(&worker_state, viewer);
         let mut codes = ports.catalog.codes()?;
-        let own = own_branch(&worker_state, patron);
+        let own = own_branch(&worker_state, viewer.patron);
         let params = params.placed(&codes, worker_state.inner.i18n.portal().place_looks_at, own);
         let reader = repository
             .as_deref()
@@ -726,12 +731,14 @@ fn to_record(record: InstanceId, by_htmx: bool) -> Response {
     Redirect::to(&address).into_response()
 }
 
-/// What a patron the rules do not hold for sees is not the public's: no cache keeps it
+/// What a patron the rules do not hold for sees, or a reader at a computer that shows the
+/// hidden records, is not the public's: no cache keeps it
 /// (docs/specs/catalog/opac-visibility.md, item 28).
 pub(crate) fn kept_by_no_cache(answer: Response, sight: OpacSight) -> Response {
-    match sight {
-        OpacSight::Public => answer,
-        OpacSight::Exempt => crate::patron_login::no_store(answer),
+    if sight == OpacSight::Public {
+        answer
+    } else {
+        crate::patron_login::no_store(answer)
     }
 }
 
@@ -745,7 +752,7 @@ pub(crate) async fn count(
 ) -> Response {
     let index = Arc::clone(&state.inner.opac.index);
     let repository = state.modules.repository().is_some();
-    let patron = crate::opac_rules::signed_in(&state, &headers);
+    let viewer = crate::opac_rules::viewer(&state, &headers);
     let worker_state = state.clone();
     let slot = state.search_slot().await;
     let counted = tokio::task::spawn_blocking(move || {
@@ -753,7 +760,7 @@ pub(crate) async fn count(
         let looks_at = worker_state.inner.i18n.portal().place_looks_at;
         let codes = worker_state.inner.opac.catalog.codes()?;
         let params = SearchParams::from_pairs(&pairs, repository).placed(&codes, looks_at, None);
-        let sight = crate::opac_rules::sight_of(&worker_state, patron);
+        let sight = crate::opac_rules::sight_of(&worker_state, viewer);
         let counts = index.facets(&params.query(), sight.scope())?;
         Ok::<_, opac::OpacError>((counts, sight))
     })
@@ -1030,10 +1037,10 @@ pub(crate) async fn record_page(
 ) -> Response {
     let reader = crate::serials::opac_alerts::Reader::of(&state, headers);
     let signed_in = reader.signed_in();
-    let patron = crate::opac_rules::signed_in(&state, headers);
+    let viewer = crate::opac_rules::viewer(&state, headers);
     let worker_state = state.clone();
     let rendered = tokio::task::spawn_blocking(move || {
-        let sight = crate::opac_rules::sight_of(&worker_state, patron);
+        let sight = crate::opac_rules::sight_of(&worker_state, viewer);
         let Some((record, items, family)) = rendered_record(&worker_state, id, sight)? else {
             return Ok(None);
         };
@@ -1124,7 +1131,7 @@ pub(crate) async fn record_page(
                 kept_by_no_cache(page, sight)
             }
         }
-        Ok(Ok(None)) => missing(&state, id, patron, |kept| format!("/record/{kept}")).await,
+        Ok(Ok(None)) => missing(&state, id, viewer, |kept| format!("/record/{kept}")).await,
         _ => unavailable(),
     }
 }
@@ -1248,7 +1255,7 @@ fn rendered_record(
             Some(version) => Some(version),
             None => return Ok(None),
         },
-        OpacSight::Exempt => None,
+        OpacSight::Exempt | OpacSight::Inside | OpacSight::InsideExempt => None,
     };
     let codes = catalog.codes().map_err(drop)?;
     let t = &state.inner.i18n;
@@ -1278,7 +1285,9 @@ fn rendered_record(
             )
         }))
     };
-    if let Some(record) = version.and_then(|version| cache.get(id, t.language(), version)) {
+    let hidden_notes = t.portal().hidden_notes;
+    let kept = version.and_then(|version| cache.get(id, t.language(), version, hidden_notes));
+    if let Some(record) = kept {
         let mut items = opac::public_items(catalog, id).map_err(drop)?;
         for item in &mut items {
             item.stand_on(today);
@@ -1297,6 +1306,7 @@ fn rendered_record(
     let edition_fields = body.as_edition().render().map_err(drop)?;
     let head = opac::head_of(&page.instance);
     let record = Arc::new(RenderedRecord {
+        hidden_notes,
         title: page.instance.title.clone(),
         work: page.instance.work,
         work_fields,
@@ -1315,6 +1325,7 @@ fn rendered_record(
 
 fn record_body<'a>(state: &'a AppState, page: &'a RecordPage) -> OpacRecordBody<'a> {
     let instance = &page.instance;
+    let hidden = state.inner.i18n.portal().hidden_notes;
     let publisher = match (&instance.publisher, &instance.date) {
         (Some(publisher), Some(date)) => Some(format!("{publisher}, {date}")),
         (Some(only), None) | (None, Some(only)) => Some(only.clone()),
@@ -1363,11 +1374,19 @@ fn record_body<'a>(state: &'a AppState, page: &'a RecordPage) -> OpacRecordBody<
             .collect(),
         summary: instance.summary.as_deref(),
         audience: instance.audience.as_deref(),
-        notes: notes(&instance.notes, |kind| kind != NoteKind::Contents)
-            .into_iter()
-            .chain(instance.typed_notes.iter().map(String::as_str))
-            .collect(),
-        contents: notes(&instance.notes, |kind| kind == NoteKind::Contents),
+        notes: notes(&instance.notes, |kind| {
+            kind != NoteKind::Contents && !hidden.has(note_kind(kind))
+        })
+        .into_iter()
+        .chain(
+            (instance.typed_notes.iter())
+                .filter(|note| note.kind.is_none_or(|kind| !hidden.has(kind)))
+                .map(|note| note.text.as_str()),
+        )
+        .collect(),
+        contents: notes(&instance.notes, |kind| {
+            kind == NoteKind::Contents && !hidden.has(note_kind(kind))
+        }),
         online: online_links(state, &instance.electronic_locations, false),
         related: online_links(state, &instance.electronic_locations, true),
     }
@@ -1400,6 +1419,16 @@ fn online_links<'a>(
             })
         })
         .collect()
+}
+
+/// The name the library's choice gives to the notes of `kind`
+/// (docs/specs/catalog/opac-visibility.md, item 30).
+pub(crate) const fn note_kind(kind: NoteKind) -> &'static str {
+    match kind {
+        NoteKind::General => "general",
+        NoteKind::Contents => "contents",
+        NoteKind::Local => "local",
+    }
 }
 
 /// The texts of the notes whose kind passes `keep`, in order.
@@ -1516,10 +1545,10 @@ pub(crate) fn not_found(state: &AppState) -> Response {
 pub(crate) async fn missing(
     state: &AppState,
     id: InstanceId,
-    patron: Option<PatronId>,
+    viewer: Viewer,
     address: impl FnOnce(i64) -> String,
 ) -> Response {
-    match why_missing(state, id, patron).await {
+    match why_missing(state, id, viewer).await {
         Some(opac::Missing::Merged(kept)) => merged(
             &address(kept.0),
             StatusCode::MOVED_PERMANENTLY.into_response(),
@@ -1542,11 +1571,11 @@ pub(crate) async fn missing(
 pub(crate) async fn why_missing(
     state: &AppState,
     id: InstanceId,
-    patron: Option<PatronId>,
+    viewer: Viewer,
 ) -> Option<opac::Missing> {
     let worker_state = state.clone();
     let read = move || {
-        let sight = crate::opac_rules::sight_of(&worker_state, patron);
+        let sight = crate::opac_rules::sight_of(&worker_state, viewer);
         opac::missing(&*worker_state.inner.opac.catalog, id, sight)
     };
     tokio::task::spawn_blocking(read).await.ok()?.ok()

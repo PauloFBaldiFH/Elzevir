@@ -159,19 +159,45 @@ pub fn original_languages(work: &Description) -> Vec<String> {
     codes
 }
 
-/// The texts of the typed notes of `descriptions`, in order, for search and display
+/// A note with a type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedNote {
+    /// The code of its type in the `mnotetype` list; `None` for a type of its own words.
+    pub kind: Option<&'static str>,
+    /// What it says.
+    pub text: String,
+}
+
+/// The typed notes of `descriptions`, in order, for search and display
 /// (bibframe-completo.md, item 29, part 5b).
 #[must_use]
-pub fn typed_notes(descriptions: &[&Description]) -> Vec<String> {
+pub fn typed_notes(descriptions: &[&Description]) -> Vec<TypedNote> {
     descriptions
         .iter()
         .flat_map(|description| &description.statements)
         .filter(|statement| elzevir_domain::statement::is_typed_note(statement))
         .filter_map(|statement| match &statement.value {
-            Value::Resource(note) if !is_physical(note) => note.label.clone(),
+            Value::Resource(note) if !is_physical(note) => Some(TypedNote {
+                kind: note_kind(note),
+                text: note.label.clone()?,
+            }),
             _ => None,
         })
         .collect()
+}
+
+/// The code of the type of `note`, by its label or as a term of the list.
+fn note_kind(note: &elzevir_domain::statement::Resource) -> Option<&'static str> {
+    note.statements
+        .iter()
+        .filter(|statement| statement.property == "noteType")
+        .find_map(|statement| match &statement.value {
+            Value::Literal { text, .. } => crate::marc_mapping::kind_of_label(text),
+            Value::Concept { scheme, code } => elzevir_data::vocabulary::scheme(scheme)?
+                .concept(code)
+                .map(|concept| concept.code),
+            _ => None,
+        })
 }
 
 /// The labels of the Work's genres and forms (`bf:genreForm`), in order, for display
@@ -525,7 +551,13 @@ mod tests {
             physical_description(Some("195 p."), &instance).as_deref(),
             Some("195 p. : il. ; 19 cm + 1 CD-ROM")
         );
-        assert_eq!(typed_notes(&[&instance]), ["Inclui bibliografia."]);
+        assert_eq!(
+            typed_notes(&[&instance]),
+            [TypedNote {
+                kind: Some("biblio"),
+                text: "Inclui bibliografia.".to_owned(),
+            }]
+        );
         assert_eq!(physical_description(None, &Description::default()), None);
     }
 

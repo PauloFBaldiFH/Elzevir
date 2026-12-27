@@ -36,7 +36,7 @@ use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountField;
 use elzevir_domain::notice::{OverdueNoticeOf, OverdueRestrictionEnd};
 use elzevir_domain::notice_email::NoticeEmail;
-use elzevir_domain::opac_policy::{ItemPlace, SignInWith};
+use elzevir_domain::opac_policy::{ItemPlace, LibraryNetworks, SignInWith};
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
 use elzevir_domain::organization_code::OrganizationCode;
 use elzevir_domain::part_order::PartOrder;
@@ -1293,12 +1293,11 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
             let pages = policies.opac.savings();
             set_of(pages.value.names(), pages.source)
         }
-        ChoiceKey::LibraryNetworks => {
-            let networks = policies.opac.library_networks();
-            Resolved {
-                value: ChoiceValue::Text(networks.value.to_string()),
-                source: networks.source,
-            }
+        ChoiceKey::LibraryNetworks => networks(policies.opac.library_networks()),
+        ChoiceKey::HiddenRecordsNetworks => networks(policies.opac.hidden_records_networks()),
+        ChoiceKey::HiddenNotes => {
+            let hidden = policies.opac.hidden_notes();
+            set_of(hidden.value.names(), hidden.source)
         }
         ChoiceKey::CopiesShow => named_by(policies.opac.copies_show(), ItemPlace::name),
         ChoiceKey::BranchFacets => named_by(policies.opac.branch_facets(), ItemPlace::name),
@@ -1644,6 +1643,14 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             ignored_statuses(policy.decrease_loan_high_holds_ignore_statuses())
         }
+    }
+}
+
+/// The value of a choice that names computers by their networks.
+fn networks(resolved: &Resolved<LibraryNetworks>) -> Resolved<ChoiceValue> {
+    Resolved {
+        value: ChoiceValue::Text(resolved.value.to_string()),
+        source: resolved.source,
     }
 }
 

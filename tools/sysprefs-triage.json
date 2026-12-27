@@ -1942,9 +1942,8 @@
       "nota": "The exact time, as in Koha by default (decision F-01). It moves the earliest renewal by hours, never the due date. It comes back to the table with hourly loans (`U-03`)."
     },
     "NotesToHide": {
-      "destino": "planejada",
-      "item": "W3-16",
-      "nota": "Notes have a type, and those meant for staff never go to the OPAC. Hiding other types comes with the rules of what the public sees."
+      "destino": "escolha",
+      "nota": "The kinds of note that the record in the OPAC and in the public API leaves out, chosen by name (opac-visibility.md, item 30). The staff see every note; Koha hides them there too."
     },
     "NotHighlightedWords": {
       "destino": "fixo",
@@ -2514,9 +2513,8 @@
       "nota": "The mark of a hidden record always applies (opac-visibility.md). Koha's switch lets a library mark records and still show them by mistake."
     },
     "OpacSuppressionByIPRange": {
-      "destino": "planejada",
-      "item": "W3-16",
-      "nota": "A hidden record is hidden for everyone (opac-visibility.md). Showing it only inside the building, as archives and restricted collections do, comes with the rules of what the public sees."
+      "destino": "escolha",
+      "nota": "The computers whose readers see the records hidden from the OPAC by their own flag, such as those of the reading room of an archive (opac-visibility.md, item 31)."
     },
     "OpacSuppressionRedirect": {
       "destino": "fixo",

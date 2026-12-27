@@ -1746,7 +1746,7 @@ pub struct InstanceView {
     /// Notes with their kind, in order.
     pub notes: Vec<(NoteKind, String)>,
     /// The notes with a type from the `mnotetype` list, of the Work and of the Instance.
-    pub typed_notes: Vec<String>,
+    pub typed_notes: Vec<crate::description::TypedNote>,
     /// Language codes, in order.
     pub languages: Vec<String>,
     /// The titles and numbers of its hosts, which search finds it by

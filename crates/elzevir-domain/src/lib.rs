@@ -37,6 +37,7 @@ pub mod expired_patron;
 pub mod expiry_notice;
 pub mod fine;
 pub mod guarantor;
+pub mod hidden_notes;
 pub mod high_holds;
 pub mod hold;
 pub mod hold_days;

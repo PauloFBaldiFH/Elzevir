@@ -48,6 +48,7 @@ use crate::listing::{begins_with, sort_key};
 pub use authority::{AuthorityHeading, authority_heading};
 pub use cancelled::cancelled_numbers;
 pub use export::{authority_to_marc, bibframe_to_marc};
+pub use notes::{kind_of_label, note_kinds};
 
 /// Why a MARC21 record could not be mapped.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

@@ -1787,10 +1787,10 @@ impl CatalogReader for ElzevirStore {
         // One placeholder per Instance: the values are still bound as parameters.
         let placeholders = vec!["?"; instances.len()].join(", ");
         let seen = match sight {
-            OpacSight::Public => {
+            OpacSight::Public | OpacSight::Inside => {
                 "AND NOT EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id)"
             }
-            OpacSight::Exempt => "",
+            OpacSight::Exempt | OpacSight::InsideExempt => "",
         };
         let sql = format!(
             "SELECT items.instance_id, not_for_loan, damaged, lost, withdrawn, restricted,
@@ -2177,7 +2177,7 @@ struct Described {
     /// The Instance's cancelled and wrong numbers (cancelled-numbers.md, item 1).
     cancelled_numbers: Vec<(IdentifierKind, String)>,
     /// The typed notes (item 29, part 5b).
-    typed_notes: Vec<String>,
+    typed_notes: Vec<elzevir_app::description::TypedNote>,
     /// The content and carrier (item 15).
     material: Material,
     /// The Work's genres and forms (item 17b).

@@ -218,6 +218,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::SuggestionMailAddress => "suggestion_mail_address",
         ChoiceKey::SignInWith => "sign_in_with",
         ChoiceKey::LibraryNetworks => "library_networks",
+        ChoiceKey::HiddenRecordsNetworks => "hidden_records_networks",
+        ChoiceKey::HiddenNotes => "hidden_notes",
         ChoiceKey::PasswordReset => "password_reset",
         ChoiceKey::ListSharing => "list_sharing",
         ChoiceKey::SelfRegistration => "self_registration",
@@ -386,7 +388,12 @@ pub(crate) fn write(
         table(choice.0.info().domain),
         column(choice.0)
     );
-    Ok(connection.execute(&sql, params![stored(choice, value), row_version])? == 1)
+    let stored = stored(choice, value);
+    let written = connection.execute(&sql, params![stored, row_version])? == 1;
+    if written && choice.0 == ChoiceKey::HiddenRecordsNetworks && stored != Value::Null {
+        crate::opac_rules::flagged_again(connection)?;
+    }
+    Ok(written)
 }
 
 /// Applies a circulation choices command.

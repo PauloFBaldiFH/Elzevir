@@ -1705,6 +1705,15 @@
     [check-in](../circulation/check-in.md), item 34,
     [checkout](../circulation/checkout.md), item 23j, and
     [SIP2](../circulation/sip2.md), item 53.
+142. **What the public does not see, in the group "Portal"** (evolution
+    roadmap item `W3-16`). Migration 473 adds two choices to
+    `opac_account_settings`, empty at first: `opac.portal.hidden_notes`
+    (Koha: `NotesToHide`, none), a set of kinds of note, and
+    `opac.portal.hidden_records_networks` (Koha:
+    `OpacSuppressionByIPRange`, none), a text of the format `networks`. They
+    have no key in the file, and the switch from Koha saves them. Their
+    effect is in [OPAC visibility](../catalog/opac-visibility.md), items 30
+    to 32.
 
 ## 2. Koha origins
 

@@ -2830,3 +2830,24 @@ pub(crate) fn add_confirm_parts_column(connection: &Connection) -> rusqlite::Res
         )],
     )
 }
+
+/// Migration 473: adds which kinds of note the OPAC leaves out and which computers see the
+/// records hidden from it (docs/specs/operations/policy-choices.md, item 142), empty at first.
+pub(crate) fn add_hidden_from_public_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[
+            (
+                "hidden_records_networks",
+                "ALTER TABLE opac_account_settings ADD COLUMN hidden_records_networks TEXT
+                   CHECK (length(hidden_records_networks) <= 1000)",
+            ),
+            (
+                "hidden_notes",
+                "ALTER TABLE opac_account_settings ADD COLUMN hidden_notes TEXT
+                   CHECK (length(hidden_notes) <= 400)",
+            ),
+        ],
+    )
+}

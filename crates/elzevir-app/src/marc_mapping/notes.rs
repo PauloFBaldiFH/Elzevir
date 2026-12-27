@@ -93,6 +93,36 @@ fn note_type(tag: [u8; 3], first: u8) -> Option<(Owner, &'static str)> {
     Some((Owner::Instance, code))
 }
 
+/// The kinds of note, as the library names them, that the MARC21 field `tag` becomes
+/// (docs/specs/catalog/opac-visibility.md, item 32): none for a field that is no note.
+#[must_use]
+pub fn note_kinds(tag: &str) -> Vec<&'static str> {
+    let Ok(tag) = <[u8; 3]>::try_from(tag.as_bytes()) else {
+        return Vec::new();
+    };
+    match &tag {
+        b"500" => vec!["general"],
+        b"505" => vec!["contents"],
+        b"590" => vec!["local"],
+        // The first indicator tells the two kinds apart, and Koha's list has fields alone.
+        _ => {
+            let mut kinds: Vec<_> = [b'0', b'1', b' ']
+                .into_iter()
+                .filter_map(|first| note_type(tag, first).map(|(_, code)| code))
+                .collect();
+            kinds.sort_unstable();
+            kinds.dedup();
+            kinds
+        }
+    }
+}
+
+/// The kind of a typed note, by the label of its `mnotetype` concept.
+#[must_use]
+pub fn kind_of_label(label: &str) -> Option<&'static str> {
+    note_code(label)
+}
+
 /// A `bf:Note` with its text and the label of its `mnotetype` concept.
 pub(super) fn note(code: &str, text: String) -> Statement {
     let mut statements = Vec::new();

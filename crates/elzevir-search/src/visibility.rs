@@ -20,6 +20,9 @@ pub(crate) const fn audience(finders: Finders) -> u64 {
         Finders::Staff => 1,
         Finders::Public => 2,
         Finders::StaffAndExempt => 3,
+        Finders::StaffAndInside => 4,
+        Finders::StaffAndInsideExempt => 5,
+        Finders::Inside => 6,
     }
 }
 
@@ -29,12 +32,9 @@ pub(crate) const fn audience(finders: Finders) -> u64 {
 pub(crate) enum Seen {
     /// The staff see every Instance, each through its fuller document.
     Everything,
-    /// The public: the documents the index marks hidden, and the Instances the database
-    /// hides whose change the index may not hold yet.
-    Public(Vec<u64>),
-    /// A patron the rules do not hold for: the same, for the Instances hidden by their own
-    /// flag (item 27).
-    Exempt(Vec<u64>),
+    /// A reader of the OPAC: the documents the index marks as not theirs, and the Instances
+    /// the database hides from them whose change the index may not hold yet (item 27).
+    Reader(OpacSight, Vec<u64>),
 }
 
 impl Seen {
@@ -42,10 +42,32 @@ impl Seen {
     pub(crate) fn index_decides(&self) -> bool {
         match self {
             Self::Everything => true,
-            Self::Public(pending) | Self::Exempt(pending) => pending.is_empty(),
+            Self::Reader(_, pending) => pending.is_empty(),
         }
     }
 }
+
+/// The documents that are not for a reader who has this sight.
+const fn left_out(sight: OpacSight) -> &'static [Finders] {
+    use Finders::{
+        Inside, Public, Staff, StaffAndExempt, StaffAndInside, StaffAndInsideExempt,
+    };
+    match sight {
+        OpacSight::Public => &[
+            Staff,
+            StaffAndExempt,
+            StaffAndInside,
+            StaffAndInsideExempt,
+            Inside,
+        ],
+        OpacSight::Exempt => &[Staff, Public, StaffAndInside, StaffAndInsideExempt, Inside],
+        OpacSight::Inside => &[Staff, StaffAndExempt, StaffAndInsideExempt],
+        OpacSight::InsideExempt => &[Staff, Public, Inside],
+    }
+}
+
+/// The documents that are not for the staff, who have a fuller one of the same Instance.
+const REDUCED: [Finders; 2] = [Finders::Public, Finders::Inside];
 
 impl TantivyIndex {
     /// What `scope` leaves out (docs/specs/catalog/opac-visibility.md, item 7). Read it
@@ -57,17 +79,20 @@ impl TantivyIndex {
     /// When the database cannot be read: the public sees nothing rather than a record the
     /// staff hid.
     pub(crate) fn seen(&self, scope: SearchScope) -> Result<Seen, SearchError> {
-        let (sight, seen): (_, fn(Vec<u64>) -> Seen) = match scope {
+        let sight = match scope {
             SearchScope::Staff => return Ok(Seen::Everything),
-            SearchScope::Public => (OpacSight::Public, Seen::Public),
-            SearchScope::Exempt => (OpacSight::Exempt, Seen::Exempt),
+            SearchScope::Public => OpacSight::Public,
+            SearchScope::Exempt => OpacSight::Exempt,
+            SearchScope::Inside => OpacSight::Inside,
+            SearchScope::InsideExempt => OpacSight::InsideExempt,
         };
         let Some(database) = &self.visibility else {
-            return Ok(seen(Vec::new()));
+            return Ok(Seen::Reader(sight, Vec::new()));
         };
         let cursor = self.searchable.load(AtomicOrdering::Acquire);
         let hidden = database.hidden_after(cursor, sight)?;
-        Ok(seen(
+        Ok(Seen::Reader(
+            sight,
             hidden.into_iter().map(|instance| id(instance.0)).collect(),
         ))
     }
@@ -79,31 +104,26 @@ impl TantivyIndex {
             let term = TermQuery::new(of(finders), IndexRecordOption::Basic);
             (Occur::MustNot, Box::new(term))
         };
-        let (pending, other) = match seen {
-            Seen::Public(pending) => (pending, Finders::StaffAndExempt),
-            Seen::Exempt(pending) => (pending, Finders::Public),
+        let (sight, pending) = match seen {
+            Seen::Reader(sight, pending) => (*sight, pending),
             Seen::Everything => {
                 // Few catalogs have such documents; without any, the staff's searches keep
                 // the plain query. A count that fails counts as some.
-                let public_only = self
-                    .reader
-                    .searcher()
-                    .doc_freq(&of(Finders::Public))
-                    .unwrap_or(1);
-                if public_only == 0 {
+                let searcher = self.reader.searcher();
+                let mut clauses: Vec<(Occur, Box<dyn Query>)> = REDUCED
+                    .into_iter()
+                    .filter(|finders| searcher.doc_freq(&of(*finders)).unwrap_or(1) > 0)
+                    .map(without)
+                    .collect();
+                if clauses.is_empty() {
                     return query;
                 }
-                return Box::new(BooleanQuery::new(vec![
-                    (Occur::Must, query),
-                    without(Finders::Public),
-                ]));
+                clauses.push((Occur::Must, query));
+                return Box::new(BooleanQuery::new(clauses));
             }
         };
-        let mut clauses: Vec<(Occur, Box<dyn Query>)> = vec![
-            (Occur::Must, query),
-            without(Finders::Staff),
-            without(other),
-        ];
+        let mut clauses: Vec<(Occur, Box<dyn Query>)> = vec![(Occur::Must, query)];
+        clauses.extend(left_out(sight).iter().copied().map(without));
         if !pending.is_empty() {
             let pending = TermSetQuery::new(
                 pending

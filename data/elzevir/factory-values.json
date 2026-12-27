@@ -220,6 +220,8 @@
     "opac.portal.branch_facets": "holding",
     "opac.portal.branch_pages": true,
     "opac.portal.copies_show": "holding",
+    "opac.portal.hidden_notes": "",
+    "opac.portal.hidden_records_networks": "",
     "opac.portal.library_networks": "",
     "opac.portal.maintenance": false,
     "opac.portal.news_of_any_branch": false,

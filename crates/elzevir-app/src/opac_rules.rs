@@ -129,6 +129,11 @@ pub enum OpacSight {
     /// A signed-in patron of a category the library lets see what the rules hide. A
     /// record hidden by its own flag stays hidden from them too.
     Exempt,
+    /// A reader at a computer where the library shows the records hidden by their own flag
+    /// (item 31): the rules about Items hold.
+    Inside,
+    /// Both: an exempt patron at one of those computers.
+    InsideExempt,
 }
 
 impl OpacSight {
@@ -138,13 +143,38 @@ impl OpacSight {
         match self {
             Self::Public => SearchScope::Public,
             Self::Exempt => SearchScope::Exempt,
+            Self::Inside => SearchScope::Inside,
+            Self::InsideExempt => SearchScope::InsideExempt,
         }
+    }
+
+    /// The same reader at a computer that shows the records hidden by their flag, or not.
+    #[must_use]
+    pub const fn at(self, inside: bool) -> Self {
+        match (self, inside) {
+            (Self::Public | Self::Inside, true) => Self::Inside,
+            (Self::Exempt | Self::InsideExempt, true) => Self::InsideExempt,
+            (Self::Public | Self::Inside, false) => Self::Public,
+            (Self::Exempt | Self::InsideExempt, false) => Self::Exempt,
+        }
+    }
+
+    /// Whether the rules about Items do not hold for them.
+    #[must_use]
+    pub const fn is_exempt(self) -> bool {
+        matches!(self, Self::Exempt | Self::InsideExempt)
+    }
+
+    /// Whether they see the records hidden by their own flag.
+    #[must_use]
+    pub const fn is_inside(self) -> bool {
+        matches!(self, Self::Inside | Self::InsideExempt)
     }
 
     /// Whether they see an Item, `hidden` by a rule or not.
     #[must_use]
     pub const fn sees_item(self, hidden: bool) -> bool {
-        !hidden || matches!(self, Self::Exempt)
+        !hidden || self.is_exempt()
     }
 
     /// Whether they see an Instance that `hiding` keeps out of the public catalogue.
@@ -152,8 +182,8 @@ impl OpacSight {
     pub const fn sees_instance(self, hiding: Option<Hiding>) -> bool {
         match hiding {
             None => true,
-            Some(Hiding::Rule) => matches!(self, Self::Exempt),
-            Some(Hiding::Flag) => false,
+            Some(Hiding::Rule) => self.is_exempt(),
+            Some(Hiding::Flag) => self.is_inside(),
         }
     }
 }

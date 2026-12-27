@@ -3037,6 +3037,38 @@
       "consumers": ["opac"]
     },
     {
+      "key": "opac.portal.hidden_records_networks",
+      "type": "text",
+      "format": "networks",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["OpacSuppressionByIPRange"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-portal",
+      "question": "choice-hidden-records-networks",
+      "search_words": "choice-hidden-records-networks-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
+      "key": "opac.portal.hidden_notes",
+      "type": "option_set",
+      "options": ["general", "contents", "local", "with", "biblio", "report", "issuance", "computer", "addphys", "repro", "orig", "fundinfo", "related", "adminhist", "biogdata", "lang", "issuing", "finding", "index", "doc", "exhibit", "descsource"],
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["NotesToHide"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-portal",
+      "question": "choice-hidden-notes",
+      "search_words": "choice-hidden-notes-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac", "api"]
+    },
+    {
       "key": "opac.account.sign_in_with",
       "type": "options",
       "options": ["cardnumber", "cardnumber_or_email", "cardnumber_or_id_number", "any"],

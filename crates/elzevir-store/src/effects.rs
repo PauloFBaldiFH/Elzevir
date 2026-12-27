@@ -195,6 +195,9 @@ fn hidden_after(
     sight: OpacSight,
     window: i64,
 ) -> rusqlite::Result<Vec<InstanceId>> {
+    if sight == OpacSight::InsideExempt {
+        return Ok(Vec::new());
+    }
     let waiting: i64 = connection.query_row(
         "SELECT count(*) FROM (SELECT 1 FROM effect_outbox WHERE id > ?1 LIMIT ?2)",
         params![cursor, window.saturating_add(1)],
@@ -207,7 +210,14 @@ fn hidden_after(
                     "SELECT id FROM opac_hidden_instances UNION
                      SELECT instance_id FROM opac_hidden_items ORDER BY 1"
                 }
-                OpacSight::Exempt => "SELECT id FROM instances WHERE opac_hidden = 1 ORDER BY id",
+                OpacSight::Exempt | OpacSight::InsideExempt => {
+                    "SELECT id FROM instances WHERE opac_hidden = 1 ORDER BY id"
+                }
+                OpacSight::Inside => {
+                    "SELECT h.id FROM opac_hidden_instances h
+                     JOIN instances i ON i.id = h.id AND i.opac_hidden = 0 UNION
+                     SELECT instance_id FROM opac_hidden_items ORDER BY 1"
+                }
             })?
             .query_map([], |row| row.get(0))?
             .collect::<Result<_, _>>()?
@@ -222,7 +232,16 @@ fn hidden_after(
                             OR EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = i.id))
                      ORDER BY i.id"
                 }
-                OpacSight::Exempt => {
+                OpacSight::Inside => {
+                    "SELECT DISTINCT i.id FROM effect_outbox o
+                     JOIN instances i ON i.id = json_extract(o.payload, '$.instance')
+                     WHERE o.id > ?1 AND o.kind = ?2
+                       AND (json_extract(o.payload, '$.hid_copy') = 1
+                            OR (i.opac_hidden = 0 AND EXISTS
+                                (SELECT 1 FROM opac_hidden_instances h WHERE h.id = i.id)))
+                     ORDER BY i.id"
+                }
+                OpacSight::Exempt | OpacSight::InsideExempt => {
                     "SELECT DISTINCT i.id FROM effect_outbox o
                      JOIN instances i ON i.id = json_extract(o.payload, '$.instance')
                      WHERE o.id > ?1 AND o.kind = ?2 AND i.opac_hidden = 1

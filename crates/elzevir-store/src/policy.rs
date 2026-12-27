@@ -35,6 +35,7 @@ use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice::{OverdueNoticeOf, OverdueRestrictionEnd};
 use elzevir_domain::notice_email::NoticeEmail;
+use elzevir_domain::hidden_notes::HiddenNotes;
 use elzevir_domain::opac_policy::{ItemPlace, LibraryNetworks, OpacRow, SavingsPages, SignInWith};
 use elzevir_domain::organization_code::OrganizationCode;
 use elzevir_domain::part_order::PartOrder;
@@ -169,7 +170,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                       WHERE id NOT IN (SELECT branch_id FROM branches_not_public)),
                     loan_terms, loan_terms_answers, copy_terms, copy_terms_answers,
                     self_registration_unique_email, registration_mail,
-                    registration_mail_address
+                    registration_mail_address, hidden_records_networks, hidden_notes
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -209,6 +210,9 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     self_registration_unique_email: flag(row, 57)?,
                     registration_mail: named(row, 58, RegistrationMail::from_name)?,
                     registration_mail_address: text(row, 59)?,
+                    hidden_records_networks: text(row, 60)?
+                        .map(|saved| LibraryNetworks::read(&saved)),
+                    hidden_notes: text(row, 61)?.as_deref().map(HiddenNotes::from_text),
                     others_suggestions: flag(row, 21)?,
                     visitor_suggestions: flag(row, 22)?,
                     new_suggestion_mail: named(row, 23, SuggestionMail::from_name)?,

@@ -790,6 +790,8 @@ pub struct PortalOffers {
     pub registration_category: bool,
     /// Which branch the copies of a record show (docs/specs/opac/branches.md, item 1).
     pub copies_show: ItemPlace,
+    /// The kinds of note a record leaves out (docs/specs/catalog/opac-visibility.md, item 30).
+    pub hidden_notes: elzevir_domain::hidden_notes::HiddenNotes,
     /// Which branches narrow a search (item 2 of the same).
     pub branch_facets: ItemPlace,
     /// Which Items a branch stands for when a search looks there (item 7 of the same).
@@ -848,6 +850,7 @@ impl Default for PortalOffers {
             verify_registration: false,
             registration_category: false,
             copies_show: ItemPlace::Holding,
+            hidden_notes: elzevir_domain::hidden_notes::HiddenNotes::default(),
             branch_facets: ItemPlace::Holding,
             place_looks_at: ItemPlace::Home,
             own_branch_first: false,

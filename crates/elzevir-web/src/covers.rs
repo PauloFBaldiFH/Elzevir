@@ -417,7 +417,7 @@ async fn serve(state: &AppState, headers: &HeaderMap, cover: CoverId, size: Cove
     let Some(covers) = state.covers.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let patron = crate::opac_rules::signed_in(state, headers);
+    let viewer = crate::opac_rules::viewer(state, headers);
     let worker_state = state.clone();
     let read = tokio::task::spawn_blocking(move || {
         let Some((file, hiding)) = covers.file(cover, size)? else {
@@ -425,7 +425,7 @@ async fn serve(state: &AppState, headers: &HeaderMap, cover: CoverId, size: Cove
         };
         // Whether the rules let this patron see it is asked for a hidden record alone.
         let shown = hiding.is_some()
-            && crate::opac_rules::sight_of(&worker_state, patron).sees_instance(hiding);
+            && crate::opac_rules::sight_of(&worker_state, viewer).sees_instance(hiding);
         Ok::<_, CoverError>(Some((file, hiding, shown)))
     });
     let (file, cache) = match read.await {

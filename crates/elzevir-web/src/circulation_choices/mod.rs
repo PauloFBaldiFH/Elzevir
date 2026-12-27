@@ -601,6 +601,8 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::VirtualCardCode => rows.opac.virtual_card_code.is_some(),
         ChoiceKey::Savings => rows.opac.savings.is_some(),
         ChoiceKey::LibraryNetworks => rows.opac.library_networks.is_some(),
+        ChoiceKey::HiddenRecordsNetworks => rows.opac.hidden_records_networks.is_some(),
+        ChoiceKey::HiddenNotes => rows.opac.hidden_notes.is_some(),
         ChoiceKey::PasswordReset => rows.opac.password_reset.is_some(),
         ChoiceKey::ListSharing => rows.opac.list_sharing.is_some(),
         ChoiceKey::SelfRegistration => rows.opac.self_registration.is_some(),

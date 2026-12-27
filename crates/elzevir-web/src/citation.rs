@@ -12,10 +12,10 @@ use elzevir_app::export::{
     ExportOptions, MarcRecord, RecordExportError, marc_record, public_marc_record,
 };
 use elzevir_domain::catalog::InstanceId;
-use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{CardDialog, CardView};
 use serde::Deserialize;
 
+use crate::opac_rules::Viewer;
 use crate::AppState;
 use crate::staff::current_session;
 
@@ -218,14 +218,14 @@ pub(crate) async fn opac(
     let Some(format) = params.format.as_deref().and_then(CitationFormat::of) else {
         return (StatusCode::BAD_REQUEST, "unknown format").into_response();
     };
-    let patron = crate::opac_rules::signed_in(&state, &headers);
-    let reader = Reader::Opac(patron);
+    let viewer = crate::opac_rules::viewer(&state, &headers);
+    let reader = Reader::Opac(viewer);
     match written(&state, &headers, InstanceId(id), format, reader).await {
         Ok(text) => attachment(id, format, text),
         Err(Refusal::Missing | Refusal::Unwritable(_)) => {
             let name = params.format.unwrap_or_default();
             let address = |kept| format!("/record/{kept}/export?format={name}");
-            crate::opac::missing(&state, InstanceId(id), patron, address).await
+            crate::opac::missing(&state, InstanceId(id), viewer, address).await
         }
         Err(Refusal::Unavailable) => crate::opac::unavailable(),
     }
@@ -236,8 +236,8 @@ pub(crate) async fn opac(
 pub(crate) enum Reader {
     /// The staff, for any record.
     Staff,
-    /// The OPAC, with the patron signed in, if any: only what it shows them.
-    Opac(Option<PatronId>),
+    /// The OPAC, with who reads it: only what it shows them.
+    Opac(Viewer),
 }
 
 /// The record in `format`, when `reader` sees it.
@@ -268,8 +268,8 @@ pub(crate) fn record_for(
 ) -> Result<MarcRecord, Refusal> {
     let records = &*state.inner.staff_ports.records;
     let limits = &ExportOptions::default().limits;
-    let read = if let Reader::Opac(patron) = reader {
-        let sight = crate::opac_rules::sight_of(state, patron);
+    let read = if let Reader::Opac(viewer) = reader {
+        let sight = crate::opac_rules::sight_of(state, viewer);
         let visible = state
             .inner
             .opac

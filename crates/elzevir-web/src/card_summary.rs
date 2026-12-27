@@ -332,7 +332,11 @@ pub(crate) fn instance_rows(t: &I18n, record: &NewRecord) -> Vec<SummaryRow> {
         row(
             11,
             label("staff-summary-notes"),
-            texts(&typed_notes(&[&instance.description])),
+            texts(
+                &(typed_notes(&[&instance.description]).into_iter())
+                    .map(|note| note.text)
+                    .collect::<Vec<_>>(),
+            ),
             SummaryShape::Text,
         ),
     ]

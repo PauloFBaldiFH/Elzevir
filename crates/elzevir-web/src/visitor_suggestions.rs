@@ -22,6 +22,7 @@ use elzevir_web_templates::{OpacTitlesAsked, TitleAsked};
 use serde::Deserialize;
 
 use crate::circulation::{ok, refused};
+use crate::opac_rules::Viewer;
 use crate::opac_suggestions::{
     FormPage, TypedSuggestion, draw_form, duplicate, from_record, offers, record_of, refusal_text,
     settings, status_class, status_key,
@@ -194,7 +195,7 @@ async fn new_form(
         Err(response) => return response,
     };
     let fields = match record {
-        Some(id) => match from_record(&state, None, id).await {
+        Some(id) => match from_record(&state, Viewer::of(None, &headers), id).await {
             Ok(fields) => fields,
             Err(response) => return response,
         },

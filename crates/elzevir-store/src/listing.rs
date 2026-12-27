@@ -197,6 +197,18 @@ fn members_seen(
              LEFT JOIN instances ON instances.work_id = works.id AND instances.opac_hidden = 0
              WHERE works.hub_id = ?1 ORDER BY works.id, instances.id"
         }
+        OpacSight::Inside => {
+            "SELECT works.id, instances.id FROM works
+             LEFT JOIN instances ON instances.work_id = works.id
+                 AND (instances.opac_hidden = 1 OR NOT EXISTS
+                      (SELECT 1 FROM opac_hidden_instances h WHERE h.id = instances.id))
+             WHERE works.hub_id = ?1 ORDER BY works.id, instances.id"
+        }
+        OpacSight::InsideExempt => {
+            "SELECT works.id, instances.id FROM works
+             LEFT JOIN instances ON instances.work_id = works.id
+             WHERE works.hub_id = ?1 ORDER BY works.id, instances.id"
+        }
     })?;
     let mut rows = statement.query(params![hub.0])?;
     let mut members: Vec<(WorkId, Vec<InstanceId>)> = Vec::new();

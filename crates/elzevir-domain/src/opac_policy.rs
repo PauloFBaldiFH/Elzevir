@@ -7,6 +7,7 @@ use std::net::IpAddr;
 
 use elzevir_data::policy_choice::ChoiceKey;
 
+use crate::hidden_notes::HiddenNotes;
 use crate::interlibrary::RequestKind;
 use crate::interlibrary_notices::RequestMails;
 use crate::interlibrary_terms::Terms;
@@ -281,6 +282,10 @@ pub struct OpacRow {
     pub reading_list_instructors: Option<bool>,
     /// `opac.portal.library_networks` (Koha: `RestrictedPageLocalIPs`).
     pub library_networks: Option<LibraryNetworks>,
+    /// `opac.portal.hidden_records_networks` (Koha: `OpacSuppressionByIPRange`).
+    pub hidden_records_networks: Option<LibraryNetworks>,
+    /// `opac.portal.hidden_notes` (Koha: `NotesToHide`).
+    pub hidden_notes: Option<HiddenNotes>,
     /// `opac.account.password_reset` (Koha: `OpacResetPassword`).
     pub password_reset: Option<bool>,
     /// `opac.catalog.opac_search_order` (Koha: `OPACdefaultSortField`,
@@ -359,6 +364,8 @@ impl OpacRow {
         public_reading_lists: None,
         reading_list_instructors: None,
         library_networks: None,
+        hidden_records_networks: None,
+        hidden_notes: None,
         password_reset: None,
         opac_search_order: None,
         list_sharing: None,
@@ -418,6 +425,17 @@ impl OpacRow {
                 value: koha,
                 source: Source::KohaDefault,
             },
+        }
+    }
+
+    /// The networks saved in a column, or none, which is Koha's default too.
+    fn networks(&self, column: Option<&LibraryNetworks>) -> Resolved<LibraryNetworks> {
+        match column {
+            Some(value) => Resolved {
+                value: value.clone(),
+                source: self.source(),
+            },
+            None => Resolved::koha_default(LibraryNetworks::default()),
         }
     }
 
@@ -513,6 +531,8 @@ pub struct OpacPolicy {
     public_reading_lists: Resolved<bool>,
     reading_list_instructors: Resolved<bool>,
     library_networks: Resolved<LibraryNetworks>,
+    hidden_records_networks: Resolved<LibraryNetworks>,
+    hidden_notes: Resolved<HiddenNotes>,
     password_reset: Resolved<bool>,
     opac_search_order: Resolved<Sort>,
     list_sharing: Resolved<bool>,
@@ -723,13 +743,15 @@ impl OpacPolicy {
                     source: Source::KohaDefault,
                 },
             },
-            library_networks: match &row.library_networks {
+            library_networks: row.networks(row.library_networks.as_ref()),
+            hidden_records_networks: row.networks(row.hidden_records_networks.as_ref()),
+            hidden_notes: match row.hidden_notes {
                 Some(value) => Resolved {
-                    value: value.clone(),
+                    value,
                     source: row.source(),
                 },
                 None => Resolved {
-                    value: LibraryNetworks::default(),
+                    value: HiddenNotes::default(),
                     source: Source::KohaDefault,
                 },
             },
@@ -1064,6 +1086,21 @@ impl OpacPolicy {
     #[must_use]
     pub const fn library_networks(&self) -> &Resolved<LibraryNetworks> {
         &self.library_networks
+    }
+
+    /// The computers whose readers see the records hidden from the OPAC by their own flag
+    /// (Koha: `OpacSuppressionByIPRange`, none; docs/specs/catalog/opac-visibility.md, item
+    /// 31).
+    #[must_use]
+    pub const fn hidden_records_networks(&self) -> &Resolved<LibraryNetworks> {
+        &self.hidden_records_networks
+    }
+
+    /// The kinds of note the record in the OPAC leaves out (Koha: `NotesToHide`, none; same
+    /// document, item 30).
+    #[must_use]
+    pub const fn hidden_notes(&self) -> Resolved<HiddenNotes> {
+        self.hidden_notes
     }
 
     /// Which branch the copies of a record show in the OPAC (Koha:

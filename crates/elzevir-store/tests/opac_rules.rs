@@ -15,6 +15,9 @@ use elzevir_app::catalog::{
     ItemNotes, ItemStatus, NewInstance, NewItem, NewRecord, RecordItems,
 };
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand,
+};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::export::{RecordSource, marc_record, public_marc_record};
@@ -899,6 +902,49 @@ fn a_change_is_refused_whole() {
     // The same rule twice is one rule.
     library.save(&[ANY_LOST, ANY_LOST], None).unwrap();
     assert_eq!(library.store.opac_rules().unwrap().rules, [ANY_LOST]);
+}
+
+#[test]
+fn a_computer_that_shows_the_hidden_records_still_keeps_the_rules() {
+    // docs/specs/catalog/opac-visibility.md, item 31.
+    let library = Library::new();
+    let emptied = library.record("Cartas do cais", &[("E1", |item| item.status.lost = 1)]);
+    let flagged = library.record(
+        "O farol de vidro",
+        &[("H1", |item| item.status.lost = 1), ("K1", |_| ())],
+    );
+    library.run(WriteCommand::Catalog(CatalogCommand::UpdateInstance(
+        Box::new(InstanceUpdate {
+            instance: flagged,
+            row_version: library.store.instance(flagged).unwrap().unwrap().version,
+            changes: vec![InstanceChange::OpacHidden(true)],
+        }),
+    )));
+    library.save(&[ANY_LOST], None).unwrap();
+    let left_out = |sight| library.store.hidden_after(0, sight).unwrap();
+    assert_eq!(left_out(OpacSight::Public), [emptied, flagged]);
+    assert_eq!(left_out(OpacSight::Exempt), [flagged]);
+    // The record comes back when the index drops the copy the rule hid.
+    assert_eq!(left_out(OpacSight::Inside), [emptied, flagged]);
+    assert!(left_out(OpacSight::InsideExempt).is_empty());
+    let copies = |sight| {
+        let found = library.store.item_statuses(&[emptied, flagged], sight);
+        found.unwrap().len()
+    };
+    assert_eq!(copies(OpacSight::Inside), 1);
+    assert_eq!(copies(OpacSight::InsideExempt), 3);
+
+    // Naming the computers writes again the documents of the flagged records alone.
+    let before = library.cursor();
+    library.run(WriteCommand::CirculationSettings(
+        CirculationSettingsCommand::MigrateKoha {
+            values: vec![(
+                Choice(ChoiceKey::HiddenRecordsNetworks),
+                ChoiceValue::Text("192.0.2.0/24".to_owned()),
+            )],
+        },
+    ));
+    assert_eq!(library.cursor() - before, 1);
 }
 
 #[test]

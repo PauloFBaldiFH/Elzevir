@@ -20,6 +20,7 @@ use elzevir_web_templates::{OpacReport, OpacReportStep, RecordReportRow, StaffRe
 use jiff::Timestamp;
 use serde::Deserialize;
 
+use crate::opac_rules::Viewer;
 use crate::patron_login::{current_patron, form_token, form_token_matches, with_panel_cookie};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -89,7 +90,7 @@ struct Reported {
 async fn reported(
     state: &AppState,
     id: &str,
-    patron: Option<PatronId>,
+    viewer: Viewer,
 ) -> Result<(Arc<dyn RecordReports>, Reported), Box<Response>> {
     let (Some(reports), Ok(id)) = (state.record_reports().cloned(), id.parse().map(InstanceId))
     else {
@@ -97,7 +98,7 @@ async fn reported(
     };
     let (worker, asked) = (state.clone(), Arc::clone(&reports));
     let read = tokio::task::spawn_blocking(move || {
-        let sight = crate::opac_rules::sight_of(&worker, patron);
+        let sight = crate::opac_rules::sight_of(&worker, viewer);
         let record = worker.inner.opac.catalog.instance(id).map_err(drop)?;
         let who = asked.who_reports().map_err(drop)?;
         let title = record
@@ -113,7 +114,7 @@ async fn reported(
         Some(title) => Ok((reports, Reported { id, title, who })),
         None => {
             let address = |kept| address(InstanceId(kept));
-            let missing = crate::opac::missing(state, id, patron, address).await;
+            let missing = crate::opac::missing(state, id, viewer, address).await;
             Err(Box::new(missing))
         }
     }
@@ -177,7 +178,7 @@ async fn form(
     Query(query): Query<FormQuery>,
 ) -> Response {
     let patron = current_patron(&state, &headers).map(|session| session.identity.id);
-    let record = match reported(&state, &id, patron).await {
+    let record = match reported(&state, &id, Viewer::of(patron, &headers)).await {
         Ok((_, record)) => record,
         Err(response) => return *response,
     };
@@ -225,7 +226,7 @@ async fn send(
     Form(fields): Form<ReportFields>,
 ) -> Response {
     let patron = current_patron(&state, &headers).map(|session| session.identity.id);
-    let (reports, record) = match reported(&state, &id, patron).await {
+    let (reports, record) = match reported(&state, &id, Viewer::of(patron, &headers)).await {
         Ok(found) => found,
         Err(response) => return *response,
     };
