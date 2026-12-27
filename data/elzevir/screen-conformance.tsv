@@ -87,7 +87,7 @@
 /equipe/importar/leitores	no	yes	no	n/a	?	?	yes	no	?	yes
 /equipe/acervo	no	yes	no	n/a	?	?	n/a	yes	?	yes
 /equipe/acervo/cordas/{block}	yes	yes	no	n/a	n/a	?	n/a	?	?	yes
-/equipe/acervo/nova	no	yes	no	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/acervo/nova	no	yes	?	n/a	n/a	?	yes	yes	?	yes
 /equipe/acervo/importar	yes	yes	no	n/a	n/a	?	yes	no	?	yes
 /equipe/acervo/inventario	no	yes	no	n/a	n/a	?	yes	no	?	yes
 /equipe/acervo/inventario/estante	yes	yes	no	n/a	?	?	yes	no	?	yes

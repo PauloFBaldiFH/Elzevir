@@ -4179,6 +4179,13 @@ async function openWaiting() {
     return;
   }
   if (document.getElementById("families")?.dataset.scan) return openScanned();
+  // "New → New record", from any screen (record-creation.md, item 21a).
+  const address = new URL(location.href);
+  if (address.searchParams.get("novo") === "registro") {
+    address.searchParams.delete("novo");
+    history.replaceState(history.state, "", address);
+    if (document.querySelector('[data-action="new-family"]')) return newFamily();
+  }
   resumePile();
 }
 openWaiting();
