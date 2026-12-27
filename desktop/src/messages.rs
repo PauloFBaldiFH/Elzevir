@@ -7,6 +7,8 @@ use fluent_bundle::{FluentArgs, FluentResource};
 use serde::Serialize;
 use unic_langid::langid;
 
+use crate::journal::JournalError;
+use crate::journal::act::Fault;
 use crate::panel::PanelError;
 
 /// A language of the window.
@@ -222,6 +224,31 @@ impl Messages {
         }
     }
 
+    /// Why the journal of the desk did not do what was asked.
+    pub(crate) fn journal_error(&self, error: &JournalError) -> String {
+        let because = |key, reason: &dyn std::fmt::Display| {
+            self.format(key, &[("reason", reason.to_string())])
+        };
+        match error {
+            JournalError::Keychain(reason) => because("offline-error-keychain", reason),
+            JournalError::Unreadable => self.format("offline-error-unreadable", &[]),
+            JournalError::InUse => self.format("offline-error-in-use", &[]),
+            JournalError::Full => self.format("offline-error-full", &[]),
+            JournalError::Disk(reason) => because("offline-error-disk", reason),
+            JournalError::Seal(reason) => because("offline-error-disk", reason),
+        }
+    }
+
+    /// The field that keeps an act from being recorded.
+    pub(crate) fn fault(&self, fault: Fault) -> String {
+        let key = match fault {
+            Fault::Card => "offline-fault-card",
+            Fault::Barcode => "offline-fault-barcode",
+            Fault::Amount => "offline-fault-amount",
+        };
+        self.format(key, &[])
+    }
+
     /// A failure of the window itself, such as placing a webview.
     pub(crate) fn window_error(&self, error: &tauri::Error) -> String {
         self.format("error-window", &[("reason", error.to_string())])
@@ -232,7 +259,15 @@ impl Messages {
 mod tests {
     use super::*;
 
-    const KEYS: [&str; 35] = [
+    const KEYS: [&str; 43] = [
+        "offline-error-keychain",
+        "offline-error-unreadable",
+        "offline-error-in-use",
+        "offline-error-full",
+        "offline-error-disk",
+        "offline-fault-card",
+        "offline-fault-barcode",
+        "offline-fault-amount",
         "update-available",
         "update-install",
         "update-later",
