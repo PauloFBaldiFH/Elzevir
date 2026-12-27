@@ -686,7 +686,10 @@ fn a_computer_the_library_names_shows_the_records_hidden_by_their_own_flag() {
         // Between two readings of everyone else, so that nothing rendered or counted for
         // that computer is served to another.
         for _ in 0..2 {
-            assert_eq!(said(address, forwarded, &asked, &[FLAGGED]), BTreeMap::new());
+            assert_eq!(
+                said(address, forwarded, &asked, &[FLAGGED]),
+                BTreeMap::new()
+            );
             let page = request(address, "GET", "/record/3", forwarded, "");
             assert!(page.starts_with("HTTP/1.0 404 "), "{page}");
 
@@ -715,7 +718,13 @@ fn a_computer_the_library_names_shows_the_records_hidden_by_their_own_flag() {
     choose(&store, networks("10.1.0.0/16"));
     store.shutdown().unwrap();
     let (_server, address) = start(data.path());
-    let page = request(address, "GET", "/record/3", "X-Elzevir-Sees-Hidden: 1\r\n", "");
+    let page = request(
+        address,
+        "GET",
+        "/record/3",
+        "X-Elzevir-Sees-Hidden: 1\r\n",
+        "",
+    );
     assert!(page.starts_with("HTTP/1.0 404 "), "{page}");
 }
 

@@ -49,9 +49,7 @@ impl Seen {
 
 /// The documents that are not for a reader who has this sight.
 const fn left_out(sight: OpacSight) -> &'static [Finders] {
-    use Finders::{
-        Inside, Public, Staff, StaffAndExempt, StaffAndInside, StaffAndInsideExempt,
-    };
+    use Finders::{Inside, Public, Staff, StaffAndExempt, StaffAndInside, StaffAndInsideExempt};
     match sight {
         OpacSight::Public => &[
             Staff,

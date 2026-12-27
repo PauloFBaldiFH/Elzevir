@@ -73,6 +73,9 @@ mod tests {
         assert_eq!(hidden.names().collect::<Vec<_>>(), ["local", "biblio"]);
         assert!(hidden.has("biblio") && !hidden.has("general") && !hidden.has("no such kind"));
         assert_eq!(HiddenNotes::from_text("").names().count(), 0);
-        assert_eq!(HiddenNotes::of(NOTE_KINDS).names().count(), NOTE_KINDS.len());
+        assert_eq!(
+            HiddenNotes::of(NOTE_KINDS).names().count(),
+            NOTE_KINDS.len()
+        );
     }
 }

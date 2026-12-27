@@ -392,7 +392,10 @@ pub(crate) fn write(
     );
     let stored = stored(choice, value);
     let written = connection.execute(&sql, params![stored, row_version])? == 1;
-    if written && choice.0 == ChoiceKey::HiddenRecordsNetworks && stored != rusqlite::types::Value::Null {
+    if written
+        && choice.0 == ChoiceKey::HiddenRecordsNetworks
+        && stored != rusqlite::types::Value::Null
+    {
         crate::opac_rules::flagged_again(connection)?;
     }
     Ok(written)

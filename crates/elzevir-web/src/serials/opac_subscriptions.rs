@@ -177,7 +177,10 @@ pub(crate) async fn issues_page(
     let (found, offers) = match found {
         Ok(Ok(Some(found))) => found,
         Ok(Ok(None)) => {
-            return missing(&state, id, crate::opac_rules::Viewer::default(), |kept| format!("/record/{kept}/issues")).await;
+            return missing(&state, id, crate::opac_rules::Viewer::default(), |kept| {
+                format!("/record/{kept}/issues")
+            })
+            .await;
         }
         _ => return unavailable(),
     };
