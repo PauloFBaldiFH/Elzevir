@@ -107,7 +107,7 @@ mod tests {
             marc_to_bibframe(&followed, None).unwrap()
         };
         let plain = read(None);
-        assert_eq!(plain.summary.as_deref(), Some("Uma família no sertão."));
+        assert_eq!(plain.summary.as_deref(), Some("Uma família no sertão"));
         assert_eq!(
             content_warnings(&[&plain.work_description]),
             ["Cenas de violência."]
