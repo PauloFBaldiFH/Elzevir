@@ -264,6 +264,12 @@ pub(super) static ITEM: Entity = Entity {
             target: EntityId::CourseItem,
             column: "item_id",
         },
+        Many {
+            name: "partner_requests",
+            label: "studio-many-item-requests",
+            target: EntityId::InterlibraryRequest,
+            column: "item_id",
+        },
     ],
 };
 

@@ -13,6 +13,29 @@ pub enum Direction {
     Theirs,
 }
 
+impl Direction {
+    /// Both.
+    pub const ALL: [Self; 2] = [Self::Ours, Self::Theirs];
+
+    /// Its name where it is stored.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Ours => "ours",
+            Self::Theirs => "theirs",
+        }
+    }
+
+    /// Its number in a report.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Ours => 1,
+            Self::Theirs => 2,
+        }
+    }
+}
+
 /// What is asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum RequestKind {
@@ -20,6 +43,29 @@ pub enum RequestKind {
     Loan,
     /// A copy of an article or chapter.
     Copy,
+}
+
+impl RequestKind {
+    /// Both.
+    pub const ALL: [Self; 2] = [Self::Loan, Self::Copy];
+
+    /// Its name where it is stored.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Loan => "loan",
+            Self::Copy => "copy",
+        }
+    }
+
+    /// Its number in a report.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Loan => 1,
+            Self::Copy => 2,
+        }
+    }
 }
 
 /// Where a request is.
@@ -80,6 +126,35 @@ impl RequestState {
             Self::Delivered => "delivered",
             Self::Refused => "refused",
             Self::Cancelled => "cancelled",
+        }
+    }
+
+    /// Its number in a report.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Asked => 1,
+            Self::Approved => 2,
+            Self::Sent => 3,
+            Self::Promised => 4,
+            Self::Received => 5,
+            Self::SentBack => 6,
+            Self::AtPartner => 7,
+            Self::CameBack => 8,
+            Self::Delivered => 9,
+            Self::Refused => 10,
+            Self::Cancelled => 11,
+        }
+    }
+
+    /// Its name in a report.
+    #[must_use]
+    pub const fn term(self) -> &'static str {
+        match self {
+            Self::SentBack => "sent-back",
+            Self::AtPartner => "at-partner",
+            Self::CameBack => "came-back",
+            _ => self.as_str(),
         }
     }
 

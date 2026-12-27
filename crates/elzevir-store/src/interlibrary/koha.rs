@@ -12,7 +12,7 @@ use elzevir_domain::interlibrary::{Direction, RequestState};
 use rusqlite::{Connection, OptionalExtension as _, params};
 
 use super::partners;
-use super::requests::{Failed, direction_name, kind_name, storage};
+use super::requests::{Failed, storage};
 use crate::WriteTx;
 use crate::cached::CachedStatements;
 use crate::koha_circulation::{branch, patron};
@@ -115,8 +115,8 @@ fn request(
                      (SELECT id FROM interlibrary_batches WHERE id = ?29))",
             params![
                 id.0,
-                direction_name(direction),
-                kind_name(koha.kind),
+                direction.as_str(),
+                koha.kind.as_str(),
                 koha.state.as_str(),
                 patron_id,
                 partner_id.map(|partner| partner.0),

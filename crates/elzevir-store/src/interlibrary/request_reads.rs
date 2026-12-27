@@ -606,7 +606,6 @@ fn write(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interlibrary::requests::direction_name;
 
     #[test]
     fn the_queue_and_the_rule_place_each_request_alike() {
@@ -625,7 +624,7 @@ mod tests {
                             "SELECT {NEXT} FROM
                              (SELECT 1 AS id, 1 AS patron_id, ?1 AS direction, ?2 AS state) r"
                         ),
-                        [direction_name(direction), state.as_str()],
+                        [direction.as_str(), state.as_str()],
                         |row| row.get(0),
                     )
                     .unwrap();

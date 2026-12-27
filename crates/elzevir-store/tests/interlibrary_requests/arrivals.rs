@@ -122,7 +122,7 @@ impl Library {
         chosen_due: Option<Date>,
         confirmed: bool,
     ) -> Result<String, CheckoutRefusal> {
-        let request = CheckoutRequest {
+        self.check_out(CheckoutRequest {
             patron,
             barcode: barcode.to_owned(),
             desk: self.central,
@@ -134,7 +134,10 @@ impl Library {
             chosen_due,
             automatic_renewal: false,
             at: at(0),
-        };
+        })
+    }
+
+    pub(super) fn check_out(&self, request: CheckoutRequest) -> Result<String, CheckoutRefusal> {
         let command = WriteCommand::Circulation(CirculationCommand::Checkout(request));
         match self.store.submit(command).unwrap().wait() {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedOut(done))) => {
@@ -560,8 +563,24 @@ fn a_hold_does_not_keep_the_book_and_one_with_nobody_goes_back() {
         at: at(0),
         by_patron: false,
     };
-    let command = CirculationCommand::PlaceHold(hold);
-    submit(&library.store, WriteCommand::Circulation(command));
+    let command = WriteCommand::Circulation(CirculationCommand::PlaceHold(hold));
+    let answer = library.store.submit(command).unwrap().wait();
+    let Err(CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Hold(refused)))) =
+        answer
+    else {
+        panic!("{answer:?}")
+    };
+    assert_eq!(refused, elzevir_app::holds::HoldRefused::OfPartner);
+    // One placed before this was refused still does not keep the book, nor lets it go.
+    library.run(&format!(
+        "INSERT INTO holds (patron_id, instance_id, pickup_id, priority, placed_on, created_at,
+                            item_level, channel)
+         SELECT {}, instance_id, {}, 1, '{}', '{}', 0, 1 FROM items",
+        library.bia.0,
+        library.central.0,
+        day(0),
+        at(0)
+    ));
     let back = library.give_back("ILL-1", library.central);
     assert_eq!((back.hold, back.set_aside), (None, None));
     assert_eq!(

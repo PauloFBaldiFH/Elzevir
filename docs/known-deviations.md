@@ -697,3 +697,16 @@ date: 2026-12-27
 ```
 
 Koha answers a renewal with the first reason against it, and its pages renew once that reason is overridden. A loan of a patron who owes over the limit, on an Item another patron waits for, is refused for the debt; with the override of the debt it is renewed, and nobody at the desk hears of the hold. The same happens to a renewal asked too early. In Elzevir an exception goes past every row the library opened, and the first reason that no open row covers still refuses: the desk is told of the hold, and renews past it only where the library lets an exception do so. The patron in the queue is not made to wait longer by an oversight, and a library that wants Koha's result turns it on with the choice `circulation.desk_blocks.renewal_exception_passes_rest` (Paulo, 2026-12-27; [desk exceptions](specs/circulation/desk-exceptions.md), items 44 to 47).
+
+## DEV-0052: The book of a partner library serves only the patron it came for
+
+```deviation
+id: DEV-0052
+area: reservas
+koha: C4::Circulation::CanBookBeIssued, C4::Circulation::AddReturn, C4::Reserves::CanItemBeReserved
+scenarios: crates/elzevir-domain/tests/data/koha-interlibrary-item-oracle.tsv, crates/elzevir-store/tests/interlibrary_requests.rs
+decided_by: awaiting Paulo's confirmation (provisional choice of the coordination)
+date: 2026-12-27
+```
+
+Koha lends the book of another library to any patron, takes holds on it, and keeps it for the next hold when it is returned, so it stays past what was agreed and the partner is not told. In Elzevir the desk lends it only to who asked and takes no hold on it, each time with the reason, and the return says to send it back. It is no choice of the library, for the book is not its own ([interlibrary loan](specs/circulation/interlibrary-loan.md), items 35, 38 and 113).

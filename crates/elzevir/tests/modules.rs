@@ -563,6 +563,29 @@ async fn the_studio_says_nothing_of_courses_that_are_off() {
     }
 }
 
+/// As above, for the requests between libraries and their partners.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_studio_says_nothing_of_requests_that_are_off() {
+    let site = site().await;
+    let pages = [
+        ("/equipe/relatorios/estudio/blocos", "interlibrary_"),
+        ("/equipe/relatorios/estudio/blocos", "partner_"),
+        (
+            "/equipe/relatorios/estudio/modelos",
+            "interlibrary-partners",
+        ),
+        ("/equipe/relatorios/estudio/sql", "partner_library"),
+    ];
+    for on in [false, true] {
+        site.modules.set(Module::InterlibraryLoan, on);
+        for (page, mark) in pages {
+            let answer = site.get(page).await;
+            assert_eq!(answer.status, StatusCode::OK, "{page}");
+            assert_eq!(answer.body.contains(mark), on, "{mark} in {page}");
+        }
+    }
+}
+
 /// What only the repository puts in a page.
 const MARKS: [&str; 6] = [
     "/repository",

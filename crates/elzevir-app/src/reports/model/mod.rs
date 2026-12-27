@@ -9,12 +9,14 @@
 mod acquisitions;
 mod courses;
 mod entities;
+mod interlibrary;
 
 use std::collections::BTreeSet;
 
 use elzevir_data::module::Module;
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, SubjectKind, WorkRelationKind};
+use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState};
 use elzevir_domain::notice::Transport;
 use elzevir_domain::notice_text::NoticeTextKind;
 use elzevir_domain::serial::receiving::IssueState;
@@ -106,11 +108,17 @@ pub enum EntityId {
     CourseItem,
     /// One title of the reading list of a period.
     CourseEntry,
+    /// One request between libraries.
+    InterlibraryRequest,
+    /// One time one partner was asked for one request.
+    InterlibraryAsk,
+    /// A library outside this installation.
+    PartnerLibrary,
 }
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 35] = [
+    pub const ALL: [Self; 38] = [
         Self::Item,
         Self::Instance,
         Self::Work,
@@ -146,6 +154,9 @@ impl EntityId {
         Self::CoursePeriod,
         Self::CourseItem,
         Self::CourseEntry,
+        Self::InterlibraryRequest,
+        Self::InterlibraryAsk,
+        Self::PartnerLibrary,
     ];
 
     /// The declaration of this entity.
@@ -187,6 +198,9 @@ impl EntityId {
             Self::CoursePeriod => &courses::COURSE_PERIOD,
             Self::CourseItem => &courses::COURSE_ITEM,
             Self::CourseEntry => &courses::COURSE_ENTRY,
+            Self::InterlibraryRequest => &interlibrary::INTERLIBRARY_REQUEST,
+            Self::InterlibraryAsk => &interlibrary::INTERLIBRARY_ASK,
+            Self::PartnerLibrary => &interlibrary::PARTNER_LIBRARY,
         }
     }
 
@@ -197,6 +211,9 @@ impl EntityId {
         match self {
             Self::CoursePeriod | Self::CourseItem | Self::CourseEntry => {
                 Some(Module::CourseReserves)
+            }
+            Self::InterlibraryRequest | Self::InterlibraryAsk | Self::PartnerLibrary => {
+                Some(Module::InterlibraryLoan)
             }
             _ => None,
         }
@@ -404,6 +421,12 @@ pub enum FixedList {
     LineStatus,
     /// `elzevir_domain::suggestion::SuggestionStatus`.
     SuggestionStatus,
+    /// `elzevir_domain::interlibrary::Direction`.
+    RequestDirection,
+    /// `elzevir_domain::interlibrary::RequestKind`.
+    RequestKind,
+    /// `elzevir_domain::interlibrary::RequestState`.
+    RequestState,
     /// The days of the week, from 0 for Sunday, as the calendar of the library numbers them.
     Weekday,
     /// The months of a year, from 1.
@@ -464,6 +487,15 @@ impl FixedList {
             Self::SuggestionStatus => (SuggestionStatus::ALL.iter())
                 .find(|status| status.code() == code)
                 .map(|status| status.as_str()),
+            Self::RequestDirection => (Direction::ALL.iter())
+                .find(|direction| direction.code() == code)
+                .map(|direction| direction.as_str()),
+            Self::RequestKind => (RequestKind::ALL.iter())
+                .find(|kind| kind.code() == code)
+                .map(|kind| kind.as_str()),
+            Self::RequestState => (RequestState::ALL.iter())
+                .find(|state| state.code() == code)
+                .map(|state| state.term()),
             Self::MovementKind => (MovementKind::ALL.iter())
                 .find(|kind| kind.code() == code)
                 .map(|kind| kind.term()),

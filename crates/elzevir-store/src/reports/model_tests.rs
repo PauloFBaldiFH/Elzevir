@@ -355,6 +355,77 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "auto_renew_result",
         "what the last automatic run answered, a code of the desk",
     ),
+    ("interlibrary_requests", "row_version", "edit control"),
+    (
+        "interlibrary_requests",
+        "searched",
+        "the words the queue finds it by",
+    ),
+    (
+        "interlibrary_requests",
+        "note",
+        "what the staff wrote of the request, in free words",
+    ),
+    (
+        "interlibrary_requests",
+        "patron_note",
+        "what the patron wrote to the library",
+    ),
+    (
+        "interlibrary_requests",
+        "edition",
+        "part of the description, on the page of the request",
+    ),
+    (
+        "interlibrary_requests",
+        "volume",
+        "part of the description, on the page of the request",
+    ),
+    (
+        "interlibrary_requests",
+        "issue",
+        "part of the description, on the page of the request",
+    ),
+    (
+        "interlibrary_requests",
+        "pages",
+        "part of the description, on the page of the request",
+    ),
+    (
+        "interlibrary_requests",
+        "public_label",
+        "what the patron reads of the name the library gave",
+    ),
+    (
+        "interlibrary_requests",
+        "cancel_asked_on",
+        "a step of the queue, which ends with the request",
+    ),
+    (
+        "interlibrary_requests",
+        "terms_id",
+        "the text the patron accepted, on the page of the request",
+    ),
+    (
+        "interlibrary_requests",
+        "terms_answer",
+        "what the patron answered to the text",
+    ),
+    (
+        "interlibrary_requests",
+        "terms_on",
+        "when the patron accepted the text",
+    ),
+    ("partner_libraries", "row_version", "edit control"),
+    ("partner_libraries", "contact", "whom to talk to there"),
+    ("partner_libraries", "email", "whom to talk to there"),
+    ("partner_libraries", "phone", "whom to talk to there"),
+    ("partner_libraries", "address", "on the page of the partner"),
+    (
+        "partner_libraries",
+        "note",
+        "what the staff wrote of the partner, in free words",
+    ),
     ("course_offerings", "row_version", "edit control"),
     (
         "course_offerings",
@@ -699,7 +770,19 @@ const KEPT_NUMBERS: [(&str, &str); 8] = [
 ];
 
 /// Links that are in another table, with its column.
-const OF_ANOTHER: [(&str, &str, &str); 6] = [
+const OF_ANOTHER: [(&str, &str, &str); 8] = [
+    (
+        "(SELECT s.item_id FROM interlibrary_sendings s \
+         WHERE s.request_id = interlibrary_requests.id)",
+        "interlibrary_sendings",
+        "item_id",
+    ),
+    (
+        "(SELECT r.branch_id FROM interlibrary_requests r \
+         WHERE r.id = interlibrary_asks.request_id)",
+        "interlibrary_requests",
+        "branch_id",
+    ),
     (
         "coalesce((SELECT l.patron_id FROM loans l WHERE l.id = loan_renewals.loan_id), \
          (SELECT r.patron_id FROM returned_loans r WHERE r.item_id = loan_renewals.item_id \

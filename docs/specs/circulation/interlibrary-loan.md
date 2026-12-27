@@ -94,7 +94,7 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_loan.
 35. **Lending** is the ordinary checkout, with every rule of the desk, and only to the patron who asked: another one is refused, with nothing said of who asked. **The loan is due on the day the partner wants it back**, at 23:59, whatever the policy says and whatever date the desk chose, as in Koha (item 1). A day that has passed asks to be confirmed, which Koha does not do. With no day, the policy decides.
 36. **Renewing never goes past that day.** A renewal that would is cut to it, and one that would gain nothing is refused with the day, at the desk, in the portal, by SIP2, and in the automatic renewal. It is a deviation from Koha (item 2, DEV-0049), where the book would be late at the partner with nobody told.
 37. **The partner gives more time**, or asks for it sooner: the day is changed on the request, with the History saying from which to which. A loan under way keeps its due date until it is renewed, and the page says so.
-38. **At the return**, the desk is told to send the book back, and to whom. A hold does not keep it. Read before the patron took it, the page says for which request it came.
+38. **At the return**, the desk is told to send the book back, and to whom. A hold does not keep it, and none is placed on it: the desk is told why, and to ask a partner for another one (DEV-0052). Read before the patron took it, the page says for which request it came.
 39. **Sending back** ends the request. It is refused while the book is lent or on the way between branches, and while a hold or another record names it. The Item and its record go to the bin, as any other deleted one, and the request keeps its description, its days, and its partner.
 40. **A book that will not go back**, because it was lost here, ends by cancelling the request with the reason, which is possible only while the book is not lent. What the patron owes for it is of the loan. An open request with a book here is not cancelled in any other way.
 
@@ -119,7 +119,7 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_lendi
 46. **Another day.** The day we want it back is changed on the request while the book is away, as often as needed (Koha: a renewal), with the History saying to which.
 47. **The partner will not give it back**: a step with the reason marks the Item as lost, unless it already is, and ends the request as cancelled. A book found later and read at the desk is one that was lost, and changes no request. While the book is away, the request is cancelled in no other way.
 
-**Not in Koha, or not the same.** Koha lends to a partner as to a patron, so the book counts in the loans of a card nobody holds, receives the notices of a reader, and can be blocked by their limits. Here none of this exists, and the day is of each request, not of a policy. What a partner had is not yet in the reports of loans, and no cost is charged: these come with pull requests 8 and 9.
+**Not in Koha, or not the same.** Koha lends to a partner as to a patron, so the book counts in the loans of a card nobody holds, receives the notices of a reader, and can be blocked by their limits. Here none of this exists, and the day is of each request, not of a policy. What a partner had is in the reports of requests (section 14), and what it costs is on the request (section 9).
 
 ## 6. What the patron asks for on the OPAC (pull request 5)
 
@@ -258,11 +258,35 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_lendi
 109. **From Koha** come the batches (`illbatches`), with their numbers and their requests. A status other than the one of a new batch is in the note, by its name. The patron of the batch is on its requests, and does not come with it: the report counts the batches that had a patron and no request. One of no branch, or of a branch that did not come, takes the branch of its first request that came; with none, it is left out and counted. A name that is empty, or is another's here, gets the number of the batch.
 110. What Koha does with the names, with the requests of a batch that goes, and with its status was recorded on the oracle (`tools/koha-parity/interlibrary_batches.pl`). `crates/elzevir-store/tests/interlibrary_requests/batches.rs` replays it with the differences above.
 
-## 14. What comes next
+## 14. The reports, and what Koha does with the Item (pull request 13)
 
-The ninth pull request was planned with what is now in five, the last two of them below. It was divided, because each is a subject of its own and together they pass what can be reviewed at once.
+111. **The reports** are those of the [report studio](../operations/reports.md), section "Requests between libraries in a report": three ready ones, on the requests of a period, their totals, and what each partner answered, and three subjects from which the library makes its own.
+112. **What Koha does with the Item** was recorded on the oracle, from the lending to the return (`tools/koha-parity/interlibrary_item.pl`, `crates/elzevir-domain/tests/data/koha-interlibrary-item-oracle.tsv`), and `crates/elzevir-store/tests/interlibrary_requests/koha_item.rs` compares every row:
+
+    | | Koha | Here |
+    |---|---|---|
+    | When the Item is made | at the lending, from the page of the request | at the arrival, so the book is on the shelf of those that wait before anybody comes for it (item 31) |
+    | Its barcode | `ILL-` and the number of the request, always | the same, proposed; or the label of the partner |
+    | Its branches | the one the desk chose | that of the request, where it is picked up |
+    | Its place on the shelves | the code of the branch, which names no place | none |
+    | Its record | hidden from the public | the same, and nobody shows it (item 32) |
+    | Too many loans, a debt over the limit, an ended enrolment, an Item not for loan, a day of return that has passed | the lending stops on the page of the request, and is made again at the desk | the desk's own checkout stops it, for the same reasons, with its confirmations and exceptions |
+    | Used only in the library | the form offers a patron that stands for the use, and the checkout then refuses that patron | an on-site loan to who asked |
+    | A record with two Items | refused | there is none: each arrival has a record of its own |
+    | Returned, and lent again | yes | yes, to who asked |
+    | Lent at the desk to another patron | yes, with nothing said | refused (item 35, DEV-0052) |
+    | A hold of another patron | taken, and the book is kept for it at the return | refused, with the reason (item 38, DEV-0052) |
+    | Returned at another branch | it stays there, and has to go home | the same |
+    | Lost while lent | the request stays as lent | the same, until it is ended with the reason (item 40) |
+    | Deleted from the catalog | refused while it is lent, possible after | refused: it leaves by its request (item 33) |
+    | The request is finished | the Item and its record stay in the catalog | both go to the bin (item 39) |
+
+113. **Why the book serves only who asked, with no choice for the library.** A partner lends a book for one request and until one day. Lent or held for somebody else, it stays past what was agreed, and the partner is not told. This is not a policy that a library may want for its own books; it is somebody else's book. Whoever else wants the title asks for it, and the partner decides.
+
+## 15. What comes next
+
+The ninth pull request was planned with what is now in six, the last of them below. It was divided, because each is a subject of its own and together they pass what can be reviewed at once.
 
 | Pull request | What it brings |
 |---|---|
-| 13 | The reports, and what Koha does with the Item compared rule by rule |
 | 14 | ISO 18626, the side that asks |
