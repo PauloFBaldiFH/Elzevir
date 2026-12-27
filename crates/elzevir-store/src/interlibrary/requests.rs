@@ -58,7 +58,8 @@ pub(super) fn apply(
             kind,
             details,
             on,
-        } => create(tx, (*asker, *kind), details, *on),
+            past_limit,
+        } => create(tx, (*asker, *kind), details, (*on, *past_limit)),
         RequestCommand::Change {
             request,
             row_version,
@@ -194,35 +195,76 @@ fn partner(connection: &Connection, partner: PartnerId) -> Result<Partner, Faile
     }
 }
 
+/// A request that is about to exist.
+pub(super) struct New {
+    /// Who asks.
+    pub(super) asker: Asker,
+    /// What for.
+    pub(super) kind: RequestKind,
+    /// Where it starts.
+    pub(super) state: RequestState,
+    /// For one asked on the OPAC, whether it is over a limit (item 51).
+    pub(super) portal: Option<bool>,
+}
+
 fn create(
     tx: &WriteTx<'_>,
     (asker, kind): (Asker, RequestKind),
     details: &RequestDetails,
+    (on, past_limit): (Date, bool),
+) -> Result<RequestId, Failed> {
+    if let Asker::Patron(Some(patron)) = asker
+        && !past_limit
+    {
+        known_patron(tx, Some(patron))?;
+        let over = super::own::reached(tx.connection(), patron, details.branch, on);
+        if let Some(limit) = over.map_err(storage)? {
+            return Err(refused(RequestRefusal::OverLimit(limit)));
+        }
+    }
+    let new = New {
+        asker,
+        kind,
+        state: first_state(asker.direction()),
+        portal: None,
+    };
+    insert(tx, &new, details, on)
+}
+
+/// Writes a new request. What its patron says on the OPAC is theirs, and not a note of the
+/// staff.
+pub(super) fn insert(
+    tx: &WriteTx<'_>,
+    new: &New,
+    details: &RequestDetails,
     on: Date,
 ) -> Result<RequestId, Failed> {
     let connection = tx.connection();
-    let details = taken(tx, kind, details)?;
+    let details = taken(tx, new.kind, details)?;
     if let Some(day) = details.needed_by.filter(|day| *day < on) {
         return Err(refused(RequestRefusal::PastDay(day)));
     }
-    let (patron_id, partner_id) = match asker {
+    let (patron_id, partner_id) = match new.asker {
         Asker::Patron(patron) => (Some(known_patron(tx, patron)?), None),
         Asker::Partner(asks) => (None, Some(partner(connection, asks)?.id.0)),
     };
-    let direction = asker.direction();
+    let (note, patron_note) = match new.portal {
+        None => (details.note.as_str(), ""),
+        Some(_) => ("", details.note.as_str()),
+    };
     let work = &details.work;
     connection
         .execute_cached(
             "INSERT INTO interlibrary_requests
                  (direction, kind, state, patron_id, partner_id, branch_id, title, author,
                   publisher, year, edition, number, container, volume, issue, pages, searched,
-                  needed_by, note, asked_on)
+                  needed_by, note, asked_on, patron_note, from_portal, over_limit)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
-                     ?17, ?18, ?19, ?20)",
+                     ?17, ?18, ?19, ?20, ?21, ?22, ?23)",
             params![
-                direction_name(direction),
-                kind_name(kind),
-                first_state(direction).as_str(),
+                direction_name(new.asker.direction()),
+                kind_name(new.kind),
+                new.state.as_str(),
                 patron_id,
                 partner_id,
                 details.branch.0,
@@ -238,8 +280,11 @@ fn create(
                 work.pages,
                 work.searched(),
                 details.needed_by.map(|day| day.to_string()),
-                details.note,
-                on.to_string()
+                note,
+                on.to_string(),
+                patron_note,
+                new.portal.is_some(),
+                new.portal.unwrap_or_default()
             ],
         )
         .map_err(storage)?;
@@ -382,7 +427,8 @@ fn now_is(
     connection
         .execute_cached(
             "UPDATE interlibrary_requests
-             SET state = ?2, reason = ?3, finished_on = ?4, row_version = row_version + 1
+             SET state = ?2, reason = ?3, finished_on = ?4, over_limit = 0,
+                 row_version = row_version + 1
              WHERE id = ?1",
             params![
                 kept.id.0,
@@ -443,12 +489,20 @@ fn take(
         Act::SendBack | Act::Cancel { .. } if kept.state == RequestState::Received => {
             super::arrivals::take_off(tx, kept.id)?;
         }
+        // Taken up again, the patron wants it once more.
+        Act::Reopen => {
+            connection
+                .execute_cached(
+                    "UPDATE interlibrary_requests SET cancel_asked_on = NULL WHERE id = ?1",
+                    [kept.id.0],
+                )
+                .map_err(storage)?;
+        }
         Act::Approve
         | Act::Refuse { .. }
         | Act::SendBack
         | Act::Deliver
-        | Act::Cancel { .. }
-        | Act::Reopen => {}
+        | Act::Cancel { .. } => {}
     }
     let moved = (kept, next);
     now_is(connection, &moved, &reason, on)?;

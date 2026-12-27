@@ -163,6 +163,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PatronAccounts => "patron_accounts",
         ChoiceKey::Renewals => "renewals",
         ChoiceKey::HoldRequests => "hold_requests",
+        ChoiceKey::ApprovedAtOnce => "approved_at_once",
+        ChoiceKey::OverLimitWaits => "over_limit_waits",
         ChoiceKey::OthersSuggestions => "others_suggestions",
         ChoiceKey::VisitorSuggestions => "visitor_suggestions",
         ChoiceKey::SignInWith => "sign_in_with",

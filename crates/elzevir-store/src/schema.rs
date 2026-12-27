@@ -1726,6 +1726,9 @@ const MIGRATIONS: &[&str] = &[
     // 449: our books that go to a partner (circulation/interlibrary-loan.md, section 5), with
     // a column added by `circulation_columns::add_borrow_days_column`.
     include_str!("interlibrary_sendings.sql"),
+    // 450: what patrons ask of other libraries on the OPAC (circulation/interlibrary-loan.md,
+    // section 6): columns added by `circulation_columns::add_portal_request_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2127,6 +2130,9 @@ const SUGGESTION_CHOICES_VERSION: i64 = 448;
 
 /// The migration that adds for how many days the library lends to a partner.
 const BORROW_DAYS_VERSION: i64 = 449;
+
+/// The migration that adds what patrons ask of other libraries on the OPAC.
+const PORTAL_REQUESTS_VERSION: i64 = 450;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2668,6 +2674,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == BORROW_DAYS_VERSION {
         crate::circulation_columns::add_borrow_days_column(connection)?;
+    }
+    if version == PORTAL_REQUESTS_VERSION {
+        crate::circulation_columns::add_portal_request_columns(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

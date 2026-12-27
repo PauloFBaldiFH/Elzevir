@@ -144,7 +144,7 @@ const LISTS: &[(&str, &str)] = &[
         "interlibrary_requests",
         "SELECT r.id, r.kind, r.state, r.title, r.author, r.publisher, r.year, r.edition,
                 r.number, r.container, r.volume, r.issue, r.pages, r.needed_by, r.note,
-                r.reason, r.asked_on, r.finished_on, b.name AS branch, l.name AS partner,
+                r.patron_note, r.cancel_asked_on, r.reason, r.asked_on, r.finished_on, b.name AS branch, l.name AS partner,
                 (SELECT group_concat(c.said_on || ': ' || c.text, char(10))
                  FROM interlibrary_comments c WHERE c.request_id = r.id) AS comments
          FROM interlibrary_requests r JOIN branches b ON b.id = r.branch_id

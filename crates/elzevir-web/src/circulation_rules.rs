@@ -131,6 +131,16 @@ const GROUPS: [(&str, &[&str]); 9] = [
         ],
     ),
     (
+        "rules-group-interlibrary",
+        &[
+            "interlibrary_requests",
+            "interlibrary_patron_open",
+            "interlibrary_patron_year",
+            "interlibrary_branch_open",
+            "interlibrary_branch_year",
+        ],
+    ),
+    (
         "rules-group-recalls",
         &[
             "recalls_allowed",

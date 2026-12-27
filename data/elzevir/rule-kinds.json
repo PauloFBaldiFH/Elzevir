@@ -9,6 +9,41 @@
       "is_monetary": true
     },
     {
+      "name": "interlibrary_requests",
+      "koha": "categories.can_place_ill_in_opac",
+      "scope": ["categorycode"],
+      "can_be_blank": false,
+      "is_monetary": false
+    },
+    {
+      "name": "interlibrary_patron_open",
+      "koha": "koha-conf.xml interlibrary_loans.borrower_category.count, active",
+      "scope": ["categorycode"],
+      "can_be_blank": true,
+      "is_monetary": false
+    },
+    {
+      "name": "interlibrary_patron_year",
+      "koha": "koha-conf.xml interlibrary_loans.borrower_category.count, annual",
+      "scope": ["categorycode"],
+      "can_be_blank": true,
+      "is_monetary": false
+    },
+    {
+      "name": "interlibrary_branch_open",
+      "koha": "koha-conf.xml interlibrary_loans.branch.count, active",
+      "scope": ["branchcode"],
+      "can_be_blank": true,
+      "is_monetary": false
+    },
+    {
+      "name": "interlibrary_branch_year",
+      "koha": "koha-conf.xml interlibrary_loans.branch.count, annual",
+      "scope": ["branchcode"],
+      "can_be_blank": true,
+      "is_monetary": false
+    },
+    {
       "name": "rental_fee",
       "koha": "itemtypes.rentalcharge",
       "scope": ["branchcode", "categorycode", "itemtype"],

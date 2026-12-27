@@ -145,7 +145,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     self_registration, self_registration_verify, self_registration_waiting_days,
                     EXISTS (SELECT 1 FROM patron_categories WHERE registration_waits = 1),
     opac_search_order, others_suggestions, visitor_suggestions,
-                    public_reading_lists, reading_list_instructors
+                    public_reading_lists, reading_list_instructors,
+                    approved_at_once, over_limit_waits
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -174,6 +175,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     self_registration_waiting_days: row.get(18)?,
                     registration_category_marked: row.get(19)?,
                     opac_search_order: named(row, 20, Sort::from_name)?,
+                    approved_at_once: flag(row, 25)?,
+                    over_limit_waits: flag(row, 26)?,
                     others_suggestions: flag(row, 21)?,
                     visitor_suggestions: flag(row, 22)?,
                 })

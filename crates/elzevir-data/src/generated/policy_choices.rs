@@ -1920,7 +1920,7 @@ const EXPIRED_PATRON_MAY_NOT: ChoiceInfo = ChoiceInfo {
     domain: ChoiceDomain::Circulation,
     column: "expired_patron_may_not",
     value: ChoiceType::OptionSet {
-        values: &["hold", "renew"],
+        values: &["hold", "renew", "ill_request"],
         koha_default: &[],
     },
     exceptions: NO_EXCEPTION,
@@ -4458,6 +4458,48 @@ const OPAC_SEARCH_ORDER: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `opac.interlibrary.approved_at_once`.
+const APPROVED_AT_ONCE: ChoiceInfo = ChoiceInfo {
+    key: "opac.interlibrary.approved_at_once",
+    domain: ChoiceDomain::Opac,
+    column: "approved_at_once",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ILLModuleUnmediated"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-interlibrary",
+    question: "choice-approved-at-once",
+    search_words: "choice-approved-at-once-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.interlibrary.over_limit_waits`.
+const OVER_LIMIT_WAITS: ChoiceInfo = ChoiceInfo {
+    key: "opac.interlibrary.over_limit_waits",
+    domain: ChoiceDomain::Opac,
+    column: "over_limit_waits",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-over-limit-waits-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-interlibrary",
+    question: "choice-over-limit-waits",
+    search_words: "choice-over-limit-waits-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `opac.portal.library_networks`.
 const LIBRARY_NETWORKS: ChoiceInfo = ChoiceInfo {
     key: "opac.portal.library_networks",
@@ -5529,6 +5571,10 @@ pub enum ChoiceKey {
     VirtualCardCode,
     /// `opac.catalog.opac_search_order`.
     OpacSearchOrder,
+    /// `opac.interlibrary.approved_at_once`.
+    ApprovedAtOnce,
+    /// `opac.interlibrary.over_limit_waits`.
+    OverLimitWaits,
     /// `opac.portal.library_networks`.
     LibraryNetworks,
     /// `opac.portal.maintenance`.
@@ -5593,7 +5639,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 216] = [
+    pub const ALL: [Self; 218] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -5780,6 +5826,8 @@ impl ChoiceKey {
         Self::VirtualCard,
         Self::VirtualCardCode,
         Self::OpacSearchOrder,
+        Self::ApprovedAtOnce,
+        Self::OverLimitWaits,
         Self::LibraryNetworks,
         Self::Maintenance,
         Self::PatronAccounts,
@@ -6005,6 +6053,8 @@ impl ChoiceKey {
             Self::VirtualCard => &VIRTUAL_CARD,
             Self::VirtualCardCode => &VIRTUAL_CARD_CODE,
             Self::OpacSearchOrder => &OPAC_SEARCH_ORDER,
+            Self::ApprovedAtOnce => &APPROVED_AT_ONCE,
+            Self::OverLimitWaits => &OVER_LIMIT_WAITS,
             Self::LibraryNetworks => &LIBRARY_NETWORKS,
             Self::Maintenance => &MAINTENANCE,
             Self::PatronAccounts => &PATRON_ACCOUNTS,

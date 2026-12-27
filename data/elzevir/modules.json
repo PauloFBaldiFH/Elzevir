@@ -137,7 +137,7 @@
       "commands": [
         "interlibrary."
       ],
-      "choices": [],
+      "choices": ["opac.interlibrary."],
       "permissions": [
         "interlibrary_partners",
         "interlibrary_view",

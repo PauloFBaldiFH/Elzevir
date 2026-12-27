@@ -2,6 +2,7 @@
 //! The interlibrary loans, on `SQLite` (docs/specs/circulation/interlibrary-loan.md).
 
 mod arrivals;
+mod own;
 mod partners;
 pub(crate) mod privacy;
 mod request_reads;
@@ -29,6 +30,7 @@ pub(crate) fn apply(
             InterlibraryOutput::Partner(partners::apply(tx.connection(), command)?)
         }
         InterlibraryCommand::Request(command) => requests::apply(tx, command)?,
+        InterlibraryCommand::Own(command) => own::apply(tx, command)?,
     };
     Ok(WriteOutput::Interlibrary(output))
 }

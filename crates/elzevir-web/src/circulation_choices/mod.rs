@@ -516,6 +516,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PatronAccounts => rows.opac.patron_accounts.is_some(),
         ChoiceKey::Renewals => rows.opac.renewals.is_some(),
         ChoiceKey::HoldRequests => rows.opac.hold_requests.is_some(),
+        ChoiceKey::ApprovedAtOnce => rows.opac.approved_at_once.is_some(),
+        ChoiceKey::OverLimitWaits => rows.opac.over_limit_waits.is_some(),
         ChoiceKey::OthersSuggestions => rows.opac.others_suggestions.is_some(),
         ChoiceKey::VisitorSuggestions => rows.opac.visitor_suggestions.is_some(),
         ChoiceKey::SignInWith => rows.opac.sign_in_with.is_some(),

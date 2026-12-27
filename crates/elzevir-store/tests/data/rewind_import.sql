@@ -1,3 +1,5 @@
+-- Undo migration 450 (what patrons ask of other libraries on the OPAC). Two columns go
+-- with `opac_account_settings`, and four with `interlibrary_requests`, below.
 -- Undo migration 449 (our books that went to partner libraries).
 DROP VIEW items_out;
 DROP TABLE interlibrary_sendings;

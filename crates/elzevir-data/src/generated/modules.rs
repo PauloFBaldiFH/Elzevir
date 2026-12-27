@@ -126,7 +126,7 @@ impl Module {
                     "/equipe/circulacao/parceiras/{partner}/historico",
                 ],
                 commands: &["interlibrary."],
-                choices: &[],
+                choices: &["opac.interlibrary."],
                 permissions: &[
                     "interlibrary_partners",
                     "interlibrary_view",
