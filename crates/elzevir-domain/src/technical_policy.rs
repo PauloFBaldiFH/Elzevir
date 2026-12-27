@@ -8,6 +8,7 @@ use elzevir_data::policy_choice::ChoiceKey;
 use crate::acquisitions::basket::ItemsMade;
 use crate::acquisitions::totals::{FundValues, PriceRounding};
 use crate::policy::{Resolved, Source, koha_boolean, saved_or_file};
+use crate::serial::history::IssueCount;
 
 /// The institution row of the domain, `technical_settings`: a column per choice, `None` where
 /// the library saved nothing.
@@ -24,6 +25,24 @@ pub struct TechnicalRow {
     pub orders_from: Option<String>,
     /// `technical.acquisitions.orders_reply_to` (Koha: `AcquisitionsDefaultReplyTo`).
     pub orders_reply_to: Option<String>,
+    /// `technical.serials.carry_notes` (Koha: `PreserveSerialNotes`).
+    pub carry_notes: Option<bool>,
+    /// `technical.serials.previous_issue_loanable` (Koha: `makePreviousSerialAvailable`).
+    pub previous_issue_loanable: Option<bool>,
+    /// `technical.serials.renewal_adds_suggestion` (Koha: `RenewSerialAddsSuggestion`).
+    pub renewal_adds_suggestion: Option<bool>,
+    /// `technical.serials.routing_lists` (Koha: `RoutingSerials`).
+    pub routing_lists: Option<bool>,
+    /// `technical.serials.routing_adds_holds` (Koha: `RoutingListAddReserves`).
+    pub routing_adds_holds: Option<bool>,
+    /// `technical.serials.staff_issue_count` (Koha: `StaffSerialIssueDisplayCount`).
+    pub staff_issue_count: Option<IssueCount>,
+    /// `technical.serials.opac_issue_count` (Koha: `OPACSerialIssueDisplayCount`).
+    pub opac_issue_count: Option<IssueCount>,
+    /// `technical.serials.claims_from` (Koha: `SerialsDefaultEmailAddress`).
+    pub claims_from: Option<String>,
+    /// `technical.serials.claims_reply_to` (Koha: `SerialsDefaultReplyTo`).
+    pub claims_reply_to: Option<String>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -36,6 +55,15 @@ impl TechnicalRow {
         price_rounding: None,
         orders_from: None,
         orders_reply_to: None,
+        carry_notes: None,
+        previous_issue_loanable: None,
+        renewal_adds_suggestion: None,
+        routing_lists: None,
+        routing_adds_holds: None,
+        staff_issue_count: None,
+        opac_issue_count: None,
+        claims_from: None,
+        claims_reply_to: None,
         row_version: 0,
     };
 
@@ -84,6 +112,24 @@ pub struct TechnicalFile {
     pub orders_from: Option<String>,
     /// `[acquisitions] orders_reply_to`.
     pub orders_reply_to: Option<String>,
+    /// `[serials] carry_notes`.
+    pub carry_notes: Option<bool>,
+    /// `[serials] previous_issue_loanable`.
+    pub previous_issue_loanable: Option<bool>,
+    /// `[serials] renewal_adds_suggestion`.
+    pub renewal_adds_suggestion: Option<bool>,
+    /// `[serials] routing_lists`.
+    pub routing_lists: Option<bool>,
+    /// `[serials] routing_adds_holds`.
+    pub routing_adds_holds: Option<bool>,
+    /// `[serials] staff_issue_count`.
+    pub staff_issue_count: Option<IssueCount>,
+    /// `[opac] serial_issue_count`.
+    pub opac_issue_count: Option<IssueCount>,
+    /// `[serials] claims_from`.
+    pub claims_from: Option<String>,
+    /// `[serials] claims_reply_to`.
+    pub claims_reply_to: Option<String>,
 }
 
 /// The policy of the technical services in force, each value with its source.
@@ -94,6 +140,15 @@ pub struct TechnicalPolicy {
     price_rounding: Resolved<PriceRounding>,
     orders_from: Resolved<String>,
     orders_reply_to: Resolved<String>,
+    carry_notes: Resolved<bool>,
+    previous_issue_loanable: Resolved<bool>,
+    renewal_adds_suggestion: Resolved<bool>,
+    routing_lists: Resolved<bool>,
+    routing_adds_holds: Resolved<bool>,
+    staff_issue_count: Resolved<IssueCount>,
+    opac_issue_count: Resolved<IssueCount>,
+    claims_from: Resolved<String>,
+    claims_reply_to: Resolved<String>,
 }
 
 impl TechnicalPolicy {
@@ -128,6 +183,58 @@ impl TechnicalPolicy {
                 row.orders_reply_to.as_ref(),
                 file.orders_reply_to.as_ref(),
                 "[acquisitions] orders_reply_to",
+            ),
+            carry_notes: saved_or_file(
+                row.saved(row.carry_notes),
+                file.carry_notes,
+                "[serials] carry_notes",
+                koha_boolean(ChoiceKey::CarryNotes),
+            ),
+            previous_issue_loanable: saved_or_file(
+                row.saved(row.previous_issue_loanable),
+                file.previous_issue_loanable,
+                "[serials] previous_issue_loanable",
+                koha_boolean(ChoiceKey::PreviousIssueLoanable),
+            ),
+            renewal_adds_suggestion: saved_or_file(
+                row.saved(row.renewal_adds_suggestion),
+                file.renewal_adds_suggestion,
+                "[serials] renewal_adds_suggestion",
+                koha_boolean(ChoiceKey::RenewalAddsSuggestion),
+            ),
+            routing_lists: saved_or_file(
+                row.saved(row.routing_lists),
+                file.routing_lists,
+                "[serials] routing_lists",
+                koha_boolean(ChoiceKey::RoutingLists),
+            ),
+            routing_adds_holds: saved_or_file(
+                row.saved(row.routing_adds_holds),
+                file.routing_adds_holds,
+                "[serials] routing_adds_holds",
+                koha_boolean(ChoiceKey::RoutingAddsHolds),
+            ),
+            staff_issue_count: saved_or_file(
+                row.saved(row.staff_issue_count),
+                file.staff_issue_count,
+                "[serials] staff_issue_count",
+                IssueCount::DEFAULT,
+            ),
+            opac_issue_count: saved_or_file(
+                row.saved(row.opac_issue_count),
+                file.opac_issue_count,
+                "[opac] serial_issue_count",
+                IssueCount::DEFAULT,
+            ),
+            claims_from: row.text(
+                row.claims_from.as_ref(),
+                file.claims_from.as_ref(),
+                "[serials] claims_from",
+            ),
+            claims_reply_to: row.text(
+                row.claims_reply_to.as_ref(),
+                file.claims_reply_to.as_ref(),
+                "[serials] claims_reply_to",
             ),
         }
     }
@@ -180,6 +287,69 @@ impl TechnicalPolicy {
     pub const fn orders_reply_to(&self) -> &Resolved<String> {
         &self.orders_reply_to
     }
+
+    /// Whether the next expected issue takes the note of the one before it (Koha: `PreserveSerialNotes`;
+    /// docs/specs/serials/receiving.md, item 20).
+    #[must_use]
+    pub const fn carry_notes(&self) -> Resolved<bool> {
+        self.carry_notes
+    }
+
+    /// Whether receiving an issue makes the issue before it loanable (Koha: `makePreviousSerialAvailable`;
+    /// docs/specs/serials/receiving.md, item 23).
+    #[must_use]
+    pub const fn previous_issue_loanable(&self) -> Resolved<bool> {
+        self.previous_issue_loanable
+    }
+
+    /// Whether renewing a subscription adds a purchase suggestion (Koha: `RenewSerialAddsSuggestion`;
+    /// docs/specs/serials/renewal-and-expiry.md, item 10).
+    #[must_use]
+    pub const fn renewal_adds_suggestion(&self) -> Resolved<bool> {
+        self.renewal_adds_suggestion
+    }
+
+    /// Whether staff and patrons see routing lists (Koha: `RoutingSerials`;
+    /// docs/specs/serials/routing-lists.md, item 7).
+    #[must_use]
+    pub const fn routing_lists(&self) -> Resolved<bool> {
+        self.routing_lists
+    }
+
+    /// Whether printing a routing slip places holds in the list's order (Koha: `RoutingListAddReserves`;
+    /// docs/specs/serials/routing-lists.md, item 14).
+    #[must_use]
+    pub const fn routing_adds_holds(&self) -> Resolved<bool> {
+        self.routing_adds_holds
+    }
+
+    /// How many latest issues the staff record shows (Koha: `StaffSerialIssueDisplayCount`;
+    /// docs/specs/serials/history-and-alerts.md, item 5).
+    #[must_use]
+    pub const fn staff_issue_count(&self) -> Resolved<IssueCount> {
+        self.staff_issue_count
+    }
+
+    /// How many latest issues the OPAC record shows (Koha: `OPACSerialIssueDisplayCount`;
+    /// docs/specs/serials/history-and-alerts.md, item 5).
+    #[must_use]
+    pub const fn opac_issue_count(&self) -> Resolved<IssueCount> {
+        self.opac_issue_count
+    }
+
+    /// The sender of claims to vendors, empty for the library's own (Koha: `SerialsDefaultEmailAddress`;
+    /// docs/specs/serials/late-issues.md, item 18).
+    #[must_use]
+    pub const fn claims_from(&self) -> &Resolved<String> {
+        &self.claims_from
+    }
+
+    /// Where vendors answer claims, empty for the library's own (Koha: `SerialsDefaultReplyTo`;
+    /// docs/specs/serials/late-issues.md, item 18).
+    #[must_use]
+    pub const fn claims_reply_to(&self) -> &Resolved<String> {
+        &self.claims_reply_to
+    }
 }
 
 #[cfg(test)]
@@ -189,6 +359,9 @@ mod tests {
     #[test]
     fn the_row_wins_over_the_file_and_the_file_over_koha() {
         let koha = TechnicalPolicy::koha_defaults();
+        assert!(koha.carry_notes().value && koha.routing_lists().value);
+        assert!(!koha.previous_issue_loanable().value && !koha.routing_adds_holds().value);
+        assert_eq!(koha.opac_issue_count().value.get(), 3);
         assert_eq!(koha.fund_values(), FundValues::default());
         assert_eq!(koha.create_items().source, Source::KohaDefault);
         let file = TechnicalFile {

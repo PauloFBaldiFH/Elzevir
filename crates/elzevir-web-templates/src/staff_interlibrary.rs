@@ -237,6 +237,8 @@ pub struct IllStep {
     pub forward: bool,
     /// What to know before typing.
     pub hint: Option<String>,
+    /// For a step the patron is told of, whether the box starts ticked.
+    pub tells: Option<bool>,
 }
 
 /// A time a partner was asked.
@@ -257,6 +259,8 @@ pub struct IllComment {
     pub when: String,
     /// What it says.
     pub text: String,
+    /// Whether it was sent to the patron.
+    pub told: bool,
 }
 
 /// The page of a request.
@@ -311,6 +315,12 @@ pub struct IllRequestPage<'a> {
     pub way_back: Option<String>,
     /// The partners that were asked.
     pub asks: Vec<IllAsk>,
+    /// Whether the patron is told of what is done, and can be written to.
+    pub reached: bool,
+    /// Why the patron is not told, when they are not.
+    pub unreached: Option<String>,
+    /// What was typed in a comment that was refused.
+    pub typed_comment: String,
     /// The comments.
     pub comments: Vec<IllComment>,
 }

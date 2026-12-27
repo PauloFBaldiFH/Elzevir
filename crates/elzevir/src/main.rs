@@ -893,7 +893,11 @@ impl OpacExtras {
             None => state,
         };
         let state = match self.claims {
-            Some(mail) => state.with_claim_mail(Arc::new(mail)),
+            Some(mail) => {
+                state.with_claim_mail(Arc::new(mail.of_the_library(Arc::clone(store), |chosen| {
+                    [&chosen.claims_from().value, &chosen.claims_reply_to().value]
+                })))
+            }
             None => state,
         };
         let state = match self.orders {
@@ -984,12 +988,6 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
             .as_ref()
             .is_some_and(|mail| mail.notice_copy_to.is_some()),
         notices_by_email: loaded.mail.is_some(),
-        carry_notes: loaded.carry_notes,
-        previous_issue_loanable: loaded.previous_issue_loanable,
-        renewal_adds_suggestion: loaded.renewal_adds_suggestion,
-        routing_lists: loaded.routing.shown,
-        routing_adds_holds: loaded.routing.adds_holds,
-        issue_counts: loaded.issue_counts,
         auto_barcode: loaded.auto_barcode,
         receipt_item_statuses: loaded.receipt_item_statuses,
         marc_order: loaded.marc_order.clone(),
@@ -1400,9 +1398,6 @@ struct Background {
     registration: Option<opac_config::SelfRegistrationNames>,
     /// The outside sources of covers (docs/specs/catalog/covers.md, item 18).
     covers: covers_config::CoverSettings,
-    /// Whether the late run's new expected issue takes the late one's note
-    /// (docs/specs/serials/receiving.md, item 20).
-    carry_notes: bool,
     /// How long a staged import batch stays.
     import_retention: import_config::ImportRetention,
 }
@@ -1423,7 +1418,6 @@ impl From<&config::Loaded> for Background {
             numbers: loaded.numbers.clone(),
             registration: loaded.self_registration.clone(),
             covers: loaded.covers.clone(),
-            carry_notes: loaded.carry_notes,
             import_retention: loaded.import_retention,
         }
     }
@@ -1449,7 +1443,6 @@ impl Background {
             waiting,
             policy_published: self.policy_published,
             numbering: elzevir_web::late_numbering(&language_bundle(language)?),
-            carry_notes: self.carry_notes,
             data_dir: data_dir.to_owned(),
             import_retention: self.import_retention,
             covers: self.covers.clone(),

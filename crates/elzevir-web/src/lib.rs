@@ -440,10 +440,6 @@ pub use staff_report::mistakes_text;
 
 /// Web settings.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "independent switches of elzevir.toml, each one Koha preference"
-)]
 pub struct WebConfig {
     /// Mark cookies `Secure`. Off only for plain-HTTP development and tests.
     pub secure_cookies: bool,
@@ -481,25 +477,6 @@ pub struct WebConfig {
     /// The server sends the e-mail notices: `[notices.email]` is set
     /// (docs/specs/circulation/notices.md, item 47).
     pub notices_by_email: bool,
-    /// Whether a new expected issue takes the note of the issue received before it
-    /// (docs/specs/serials/receiving.md, item 20; Koha: `PreserveSerialNotes`).
-    pub carry_notes: bool,
-    /// Whether receiving an issue makes the issue before it loanable
-    /// (docs/specs/serials/receiving.md, item 23; Koha: `makePreviousSerialAvailable`).
-    pub previous_issue_loanable: bool,
-    /// Whether renewing a subscription adds a purchase suggestion for the library
-    /// (docs/specs/serials/renewal-and-expiry.md, item 10; Koha:
-    /// `RenewSerialAddsSuggestion`).
-    pub renewal_adds_suggestion: bool,
-    /// Whether staff and patrons see routing lists (docs/specs/serials/routing-lists.md,
-    /// item 7; Koha: `RoutingSerials`).
-    pub routing_lists: bool,
-    /// Whether printing a routing slip places holds in the list's order
-    /// (docs/specs/serials/routing-lists.md, item 14; Koha: `RoutingListAddReserves`).
-    pub routing_adds_holds: bool,
-    /// How many latest issues the staff and OPAC records show
-    /// (docs/specs/serials/history-and-alerts.md, item 5).
-    pub issue_counts: elzevir_domain::serial::history::IssueCounts,
     /// Whether an Item made without a barcode is numbered automatically
     /// (docs/specs/serials/receiving.md, item 22.5; Koha: `autoBarcode`).
     pub auto_barcode: elzevir_domain::barcode::AutoBarcode,
@@ -545,12 +522,6 @@ impl Default for WebConfig {
             policy_url: None,
             notices_copied: false,
             notices_by_email: false,
-            carry_notes: true,
-            previous_issue_loanable: false,
-            renewal_adds_suggestion: false,
-            routing_lists: true,
-            routing_adds_holds: false,
-            issue_counts: elzevir_domain::serial::history::IssueCounts::default(),
             auto_barcode: elzevir_domain::barcode::AutoBarcode::Off,
             receipt_item_statuses:
                 elzevir_domain::acquisitions::receipt::ReceiptItemStatuses::default(),

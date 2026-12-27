@@ -14,6 +14,7 @@ use super::cash_pages::{Person, never, says};
 use super::{Server, assert_status, library, sign_in, start, value_of};
 use crate::store_access::{open, submit};
 
+mod notices;
 mod portal;
 mod sendings;
 

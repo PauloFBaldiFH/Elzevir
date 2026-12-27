@@ -2259,7 +2259,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "ILLHiddenRequestStatuses",
@@ -2329,7 +2329,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "ILS-DI",
@@ -3363,9 +3363,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OPACSerialIssueDisplayCount",
         default: "3",
-        field: Some("[opac] serial_issue_count"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OPACShelfBrowser",
@@ -4266,9 +4266,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "PreserveSerialNotes",
         default: "1",
-        field: Some("[serials] carry_notes"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "PreventWithdrawingItemsStatus",
@@ -4546,9 +4546,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "RenewSerialAddsSuggestion",
         default: "0",
-        field: Some("[serials] renewal_adds_suggestion"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "RenewalLog",
@@ -4735,16 +4735,16 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "RoutingListAddReserves",
         default: "0",
-        field: Some("[serials] routing_adds_holds"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "RoutingSerials",
         default: "1",
-        field: Some("[serials] routing_lists"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "SCOAllowCheckin",
@@ -4966,16 +4966,16 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "SerialsDefaultEmailAddress",
         default: "",
-        field: Some("[serials] claims_from"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "SerialsDefaultReplyTo",
         default: "",
-        field: Some("[serials] claims_reply_to"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "SerialsSearchResultsLimit",
@@ -5155,9 +5155,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "StaffSerialIssueDisplayCount",
         default: "3",
-        field: Some("[serials] staff_issue_count"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "StaticHoldsQueueWeight",
@@ -6135,9 +6135,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "makePreviousSerialAvailable",
         default: "0",
-        field: Some("[serials] previous_issue_loanable"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "maxItemsInSearchResults",

@@ -12,7 +12,9 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_domain::interlibrary::{
     Direction, RequestKind, RequestState, Step, after, first_state,
 };
+use elzevir_domain::interlibrary_notices::{Reach, RequestNotice};
 use elzevir_domain::patron::PatronId;
+use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension as _, params};
 
@@ -70,7 +72,16 @@ pub(super) fn apply(
             row_version,
             act,
             on,
-        } => take(tx, (*request, *row_version), act, *on),
+            tell,
+        } => {
+            let (done, patron) = take(tx, (*request, *row_version), act, *on)?;
+            if let (Some(at), Some(patron), Some(notice)) = (tell, patron, told_of(act)) {
+                let said = act.reason().unwrap_or_default().trim();
+                super::notices::tell_patron(tx.connection(), (done, patron), (notice, said), at)
+                    .map_err(storage)?;
+            }
+            Ok(done)
+        }
         RequestCommand::Send {
             request,
             row_version,
@@ -103,9 +114,41 @@ pub(super) fn apply(
             row_version,
             day,
         } => want_back(tx, (*request, *row_version), *day),
-        RequestCommand::Comment { request, text, on } => comment(tx, *request, text, *on),
+        RequestCommand::Comment { request, text, on } => {
+            comment(tx, *request, (text, false), *on).map(|(kept, _)| kept.id)
+        }
+        RequestCommand::Tell { request, text, at } => tell(tx, *request, text, at),
     }?;
     Ok(InterlibraryOutput::Request(request))
+}
+
+/// What the patron may be told when `act` is done (item 59).
+const fn told_of(act: &Act) -> Option<RequestNotice> {
+    match act {
+        Act::Receive(_) => Some(RequestNotice::Arrived),
+        Act::Refuse { .. } | Act::Cancel { .. } => Some(RequestNotice::Unavailable),
+        Act::Approve
+        | Act::Ask { .. }
+        | Act::PartnerAccepts { .. }
+        | Act::PartnerRefuses { .. }
+        | Act::SendBack
+        | Act::Deliver
+        | Act::Reopen => None,
+    }
+}
+
+/// Writes to the patron, and keeps it among the comments (item 63).
+fn tell(tx: &WriteTx<'_>, request: RequestId, text: &str, at: &Zoned) -> Result<RequestId, Failed> {
+    let (kept, text) = comment(tx, request, (text, true), at.date())?;
+    let patron = kept
+        .patron
+        .ok_or_else(|| refused(RequestRefusal::NoPatron))?;
+    let news = (RequestNotice::News, text.as_str());
+    match super::notices::tell_patron(tx.connection(), (kept.id, patron), news, at) {
+        Ok(Reach::Reached) => Ok(kept.id),
+        Ok(why) => Err(refused(RequestRefusal::NotReached(why))),
+        Err(error) => Err(storage(error)),
+    }
 }
 
 /// What a step looks at.
@@ -441,13 +484,13 @@ fn now_is(
     Ok(())
 }
 
-/// Takes a step (item 19).
+/// Takes a step (item 19), and says whose the request is.
 fn take(
     tx: &WriteTx<'_>,
     read: (RequestId, i64),
     act: &Act,
     on: Date,
-) -> Result<RequestId, Failed> {
+) -> Result<(RequestId, Option<PatronId>), Failed> {
     let connection = tx.connection();
     let step = act.step();
     let (kept, next) = at_step(tx, read, step)?;
@@ -502,7 +545,7 @@ fn take(
     }
     let moved = (kept, next);
     now_is(connection, &moved, &reason, on)?;
-    Ok(moved.0.id)
+    Ok((moved.0.id, moved.0.patron))
 }
 
 /// Asks a partner that supplies this kind, and keeps that it was asked (item 21).
@@ -577,17 +620,17 @@ fn answered(
 fn comment(
     tx: &WriteTx<'_>,
     request: RequestId,
-    text: &str,
+    (text, told): (&str, bool),
     on: Date,
-) -> Result<RequestId, Failed> {
+) -> Result<(Kept, String), Failed> {
     let kept = there(tx, request)?;
     let text = RequestField::Comment.said(text).map_err(refused)?;
     tx.connection()
         .execute_cached(
-            "INSERT INTO interlibrary_comments (request_id, said_on, said_by, text)
-             VALUES (?1, ?2, (SELECT id FROM staff_accounts WHERE id = ?3), ?4)",
-            params![kept.id.0, on.to_string(), tx.actor(), text],
+            "INSERT INTO interlibrary_comments (request_id, said_on, said_by, text, told)
+             VALUES (?1, ?2, (SELECT id FROM staff_accounts WHERE id = ?3), ?4, ?5)",
+            params![kept.id.0, on.to_string(), tx.actor(), text, told],
         )
         .map_err(storage)?;
-    Ok(kept.id)
+    Ok((kept, text))
 }

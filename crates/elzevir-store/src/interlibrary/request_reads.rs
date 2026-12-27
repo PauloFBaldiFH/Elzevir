@@ -15,6 +15,7 @@ use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{BranchId, InstanceId, PolicyId};
 use elzevir_domain::checkout::Alert;
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState};
+use elzevir_domain::interlibrary_notices::Reach;
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
 use rusqlite::types::Type;
@@ -294,6 +295,7 @@ fn one(
                 sent: None,
                 asks: Vec::new(),
                 comments: Vec::new(),
+                reach: None,
                 row_version: found.get(16)?,
             })
         })?;
@@ -305,8 +307,19 @@ fn one(
         sent: super::sendings::sent(connection, request)?,
         asks: asks(connection, request)?,
         comments: comments(connection, request)?,
+        reach: reach(connection, request)?,
         ..read
     }))
+}
+
+/// Whether the patron who asked can be told (item 61).
+fn reach(connection: &Connection, request: RequestId) -> rusqlite::Result<Option<Reach>> {
+    let patron: Option<i64> = connection
+        .prepare_cached("SELECT patron_id FROM interlibrary_requests WHERE id = ?1")?
+        .query_row([request.0], |row| row.get(0))?;
+    patron
+        .map(|patron| super::notices::reach(connection, PatronId(patron)))
+        .transpose()
 }
 
 fn asks(connection: &Connection, request: RequestId) -> rusqlite::Result<Vec<AskMade>> {
@@ -330,7 +343,7 @@ fn asks(connection: &Connection, request: RequestId) -> rusqlite::Result<Vec<Ask
 fn comments(connection: &Connection, request: RequestId) -> rusqlite::Result<Vec<CommentMade>> {
     connection
         .prepare_cached(
-            "SELECT c.said_on, a.login, c.text
+            "SELECT c.said_on, a.login, c.text, c.told
              FROM interlibrary_comments c LEFT JOIN staff_accounts a ON a.id = c.said_by
              WHERE c.request_id = ?1 ORDER BY c.id",
         )?
@@ -339,6 +352,7 @@ fn comments(connection: &Connection, request: RequestId) -> rusqlite::Result<Vec
                 on: a_day_at(row, 0)?,
                 by: row.get(1)?,
                 text: row.get(2)?,
+                told: row.get(3)?,
             })
         })?
         .collect()

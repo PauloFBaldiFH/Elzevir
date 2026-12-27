@@ -200,6 +200,8 @@
     "opac.catalog.opac_search_order": "relevance",
     "opac.interlibrary.approved_at_once": false,
     "opac.interlibrary.over_limit_waits": true,
+    "opac.interlibrary.request_mail_address": "",
+    "opac.interlibrary.request_mails": "",
     "opac.portal.branch_facets": "holding",
     "opac.portal.copies_show": "holding",
     "opac.portal.library_networks": "",
@@ -254,6 +256,15 @@
     "technical.acquisitions.fund_values_include_tax": true,
     "technical.acquisitions.orders_from": "",
     "technical.acquisitions.orders_reply_to": "",
-    "technical.acquisitions.price_rounding": "exact"
+    "technical.acquisitions.price_rounding": "exact",
+    "technical.serials.carry_notes": true,
+    "technical.serials.claims_from": "",
+    "technical.serials.claims_reply_to": "",
+    "technical.serials.opac_issue_count": "3",
+    "technical.serials.previous_issue_loanable": false,
+    "technical.serials.renewal_adds_suggestion": false,
+    "technical.serials.routing_adds_holds": false,
+    "technical.serials.routing_lists": true,
+    "technical.serials.staff_issue_count": "3"
   }
 }

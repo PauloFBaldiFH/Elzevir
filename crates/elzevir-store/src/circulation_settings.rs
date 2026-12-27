@@ -170,6 +170,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::HoldRequests => "hold_requests",
         ChoiceKey::ApprovedAtOnce => "approved_at_once",
         ChoiceKey::OverLimitWaits => "over_limit_waits",
+        ChoiceKey::RequestMails => "request_mails",
+        ChoiceKey::RequestMailAddress => "request_mail_address",
         ChoiceKey::OthersSuggestions => "others_suggestions",
         ChoiceKey::VisitorSuggestions => "visitor_suggestions",
         ChoiceKey::NewSuggestionMail => "new_suggestion_mail",
@@ -178,6 +180,15 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PriceRounding => "price_rounding",
         ChoiceKey::OrdersFrom => "orders_from",
         ChoiceKey::OrdersReplyTo => "orders_reply_to",
+        ChoiceKey::CarryNotes => "carry_notes",
+        ChoiceKey::PreviousIssueLoanable => "previous_issue_loanable",
+        ChoiceKey::RenewalAddsSuggestion => "renewal_adds_suggestion",
+        ChoiceKey::RoutingLists => "routing_lists",
+        ChoiceKey::RoutingAddsHolds => "routing_adds_holds",
+        ChoiceKey::StaffIssueCount => "staff_issue_count",
+        ChoiceKey::OpacIssueCount => "opac_issue_count",
+        ChoiceKey::ClaimsFrom => "claims_from",
+        ChoiceKey::ClaimsReplyTo => "claims_reply_to",
         ChoiceKey::PurchaseSuggestions => "purchase_suggestions",
         ChoiceKey::SuggestionAuthor => "suggestion_author",
         ChoiceKey::SuggestionPublisher => "suggestion_publisher",
@@ -700,6 +711,9 @@ impl ElzevirStore {
             {
                 crate::hold_placed_notices::impact(connection).map(Some)
             }
+            (ChoiceKey::RequestMails, ChoiceValue::OptionSet(_)) => {
+                crate::interlibrary::mail_impact(connection)
+            }
             (ChoiceKey::CreateItems, _) => {
                 let baskets: i64 = connection.query_row(
                     "SELECT count(*) FROM baskets
@@ -709,6 +723,14 @@ impl ElzevirStore {
                 )?;
                 Ok(Some(Impact::BasketsWithoutMoment {
                     baskets: baskets.unsigned_abs(),
+                }))
+            }
+            (ChoiceKey::RoutingLists, ChoiceValue::Boolean(false)) => {
+                let lists: i64 =
+                    connection
+                        .query_row("SELECT count(*) FROM routing_lists", [], |row| row.get(0))?;
+                Ok(Some(Impact::RoutingListsHidden {
+                    lists: lists.unsigned_abs(),
                 }))
             }
             (ChoiceKey::FundValuesIncludeTax | ChoiceKey::PriceRounding, _) => {

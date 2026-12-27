@@ -270,7 +270,12 @@ pub(crate) fn resend(
         sms: channel == Transport::Mobile,
     };
     let to = if kind.is_some_and(NoticeTextKind::to_library) {
-        let to = crate::hold_placed_notices::branch_address(connection, notice.0);
+        let to = match kind {
+            Some(NoticeTextKind::Request(_)) => {
+                crate::interlibrary::address_again(connection, notice.0)
+            }
+            _ => crate::hold_placed_notices::branch_address(connection, notice.0),
+        };
         let Some(to) = to.map_err(storage)? else {
             return refused(ResendRefusal::NoBranchAddress);
         };

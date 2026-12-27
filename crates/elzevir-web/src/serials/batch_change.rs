@@ -562,7 +562,7 @@ async fn write(
     form: &Posted,
     (change, on): (SubscriptionChange, Option<Date>),
 ) -> Result<i64, SubscriptionsError> {
-    let suggests = change.renews() && state.inner.config.renewal_adds_suggestion;
+    let suggests = change.renews() && state.technical().renewal_adds_suggestion().value;
     let picked: Vec<_> = form
         .ticked(&library.lines)
         .map(|line| {

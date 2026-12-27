@@ -14,7 +14,6 @@ use elzevir_domain::acquisitions::receipt::{ItemStatusChange, ReceiptItemStatuse
 use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::previous_loan::AskPreviousLoan;
-use elzevir_domain::serial::history::IssueCount;
 use elzevir_domain::suggestion::FieldUse;
 use toml_text::{legacy_entry, legacy_secret, legacy_unknown, toml_text};
 
@@ -650,9 +649,6 @@ fn opac(values: &mut Values, dump: &PrefsDump) -> Opac {
         ..Opac::default()
     };
     self_registration(values, dump, &mut opac);
-    if let Some(count) = issue_count(values, "OPACSerialIssueDisplayCount") {
-        opac.settings.push(("serial_issue_count", count));
-    }
     opac.sharing = list_sharing(values);
     if (opac.mail || opac.sharing)
         && let Some(base) = values.take("OPACBaseURL")
@@ -692,16 +688,6 @@ fn lists_review(values: &Values, sharing: bool) -> Vec<ListReview> {
         review.push(ListReview::ListsOff);
     }
     review
-}
-
-/// A Koha count of latest issues to show, when it is a whole number from 1 to 100 that
-/// differs from the Elzevir's default; any other value stays in `[koha_legacy]`
-/// (docs/specs/serials/history-and-alerts.md, item 15).
-fn issue_count(values: &mut Values, name: &str) -> Option<Setting> {
-    let count = values.get(name).trim().parse::<u8>().ok()?;
-    let count = IssueCount::new(count).filter(|count| *count != IssueCount::DEFAULT)?;
-    values.place(name);
-    Some(Setting::Integer(i64::from(count.get())))
 }
 
 /// The status change `name` gives, when the dump has it and a setting takes its value:
@@ -762,7 +748,6 @@ fn acquisitions(values: &mut Values) -> Vec<(&'static str, Setting)> {
     settings
 }
 
-/// `[serials]`: only what differs from the Elzevir's defaults is written.
 /// The catalog settings' format of Koha's `autoBarcode` (automatic-barcodes.md, item 20):
 /// `OFF` too, as the switch writes the row whatever the default.
 fn koha_auto_barcode(koha: &str) -> Option<elzevir_domain::barcode::AutoBarcode> {
@@ -789,49 +774,6 @@ fn auto_barcode(koha: &str) -> Option<&'static str> {
         "EAN13" => Some("ean13"),
         _ => None,
     }
-}
-
-fn serials(values: &mut Values) -> Vec<(&'static str, Setting)> {
-    let mut serials = Vec::new();
-    if let Some(count) = issue_count(values, "StaffSerialIssueDisplayCount") {
-        serials.push(("staff_issue_count", count));
-    }
-    if values.get("PreserveSerialNotes").trim() == "0" {
-        values.place("PreserveSerialNotes");
-        serials.push(("carry_notes", Setting::Boolean(false)));
-    }
-    if is_on(values.get("makePreviousSerialAvailable")) {
-        values.place("makePreviousSerialAvailable");
-        serials.push(("previous_issue_loanable", Setting::Boolean(true)));
-    }
-    // Renewal and expiry, item 10: off on both sides by default.
-    if is_on(values.get("RenewSerialAddsSuggestion")) {
-        values.place("RenewSerialAddsSuggestion");
-        serials.push(("renewal_adds_suggestion", Setting::Boolean(true)));
-    }
-    // Routing lists, items 7 and 14 (docs/specs/serials/routing-lists.md): shown and
-    // without holds by default on both sides.
-    if values.get("RoutingSerials").trim() == "0" {
-        values.place("RoutingSerials");
-        serials.push(("routing_lists", Setting::Boolean(false)));
-    }
-    if is_on(values.get("RoutingListAddReserves")) {
-        values.place("RoutingListAddReserves");
-        serials.push(("routing_adds_holds", Setting::Boolean(true)));
-    }
-    // Claims to vendors (late-issues.md, item 22): an address that does not read as one
-    // stays in `[koha_legacy]`, where the server does not refuse it.
-    for (name, key) in [
-        ("SerialsDefaultEmailAddress", "claims_from"),
-        ("SerialsDefaultReplyTo", "claims_reply_to"),
-    ] {
-        let address = values.get(name).trim();
-        if elzevir_domain::acquisitions::vendor::Contact::accepts_email(address) {
-            values.place(name);
-            serials.push((key, Setting::Text(address.to_owned())));
-        }
-    }
-    serials
 }
 
 /// `[notices]`: where answers and returned mail go (notices.md, items 18a and 18b), and the
@@ -911,10 +853,6 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         values.place("autoBarcode");
         let settings = vec![("auto_barcode", Setting::Text(format.to_owned()))];
         sections.push(Section::new("catalog", settings));
-    }
-    let serials = serials(&mut values);
-    if !serials.is_empty() {
-        sections.push(Section::new("serials", serials));
     }
     sections.extend(order_files::acquisition_sections(&mut values));
     sections.extend(notices(&mut values));
@@ -1366,6 +1304,7 @@ const fn koha_suggestion_field(
 
 /// The value Koha applies for `choice`, whose preference `name` the dump has: `None` when it
 /// is not brought.
+#[expect(clippy::too_many_lines, reason = "one arm for each choice")]
 fn choice_value(
     choice: elzevir_data::policy_choice::ChoiceKey,
     name: &str,
@@ -1434,6 +1373,17 @@ fn choice_value(
         // Koha's zero lets nobody suggest, and here zero is no limit: not brought, so the
         // report shows it (suggestions.md, item 4a).
         return None;
+    }
+    if matches!(
+        choice,
+        ChoiceKey::StaffIssueCount | ChoiceKey::OpacIssueCount
+    ) {
+        // Koha takes any number; one that is no count of issues here is not brought, so the
+        // report shows it (history-and-alerts.md, item 5).
+        return koha_choice_value(choice, read(name)).filter(|value| {
+            matches!(value, ChoiceValue::WholeNumber(count)
+                if crate::circulation_settings::number_fits(choice, *count))
+        });
     }
     if choice == ChoiceKey::VisitorSuggestions {
         // Koha hears visitors only with a patron to stand for them (suggestions.md, item 5a).
@@ -1627,11 +1577,14 @@ fn koha_choice_value(
         }
         // Koha reads an empty number as 0 (`|| 0`, and `>` on an empty text); its
         // preference editor keeps the field to digits, so other text is not brought.
-        ChoiceType::WholeNumber { .. } if text.is_empty() => Some(ChoiceValue::WholeNumber(0)),
+        ChoiceType::WholeNumber { .. } if text.trim().is_empty() => {
+            Some(ChoiceValue::WholeNumber(0))
+        }
         ChoiceType::WholeNumber { .. } => text
+            .trim()
             .bytes()
             .all(|byte| byte.is_ascii_digit())
-            .then(|| text.parse().ok())
+            .then(|| text.trim().parse().ok())
             .flatten()
             .map(ChoiceValue::WholeNumber),
         // Koha compares starts of addresses as text, so `10.1` also takes `10.10.0.1`; here
@@ -1904,9 +1857,23 @@ mod tests {
         );
         assert_eq!(toml["privacy"]["anonymize_expired_days"], 365.into());
         assert_eq!(toml["search"]["complete_words"], false.into());
-        assert_eq!(toml["serials"]["carry_notes"], false.into());
         assert!(!toml.contains_key("acquisitions"), "{toml:?}");
         for saved in [
+            (ChoiceKey::CarryNotes, ChoiceValue::Boolean(false)),
+            (ChoiceKey::PreviousIssueLoanable, ChoiceValue::Boolean(true)),
+            (ChoiceKey::RenewalAddsSuggestion, ChoiceValue::Boolean(true)),
+            (ChoiceKey::RoutingLists, ChoiceValue::Boolean(false)),
+            (ChoiceKey::RoutingAddsHolds, ChoiceValue::Boolean(true)),
+            (ChoiceKey::StaffIssueCount, ChoiceValue::WholeNumber(10)),
+            (ChoiceKey::OpacIssueCount, ChoiceValue::WholeNumber(100)),
+            (
+                ChoiceKey::ClaimsFrom,
+                ChoiceValue::Text("periodicos@example.org".to_owned()),
+            ),
+            (
+                ChoiceKey::ClaimsReplyTo,
+                ChoiceValue::Text("respostas@example.org".to_owned()),
+            ),
             (
                 ChoiceKey::CreateItems,
                 ChoiceValue::Option(OptionName("receiving")),
@@ -1928,18 +1895,6 @@ mod tests {
             let saved = (Choice(saved.0), saved.1);
             assert!(config.report.policy_choices.contains(&saved), "{saved:?}");
         }
-        assert_eq!(toml["serials"]["previous_issue_loanable"], true.into());
-        assert_eq!(toml["serials"]["renewal_adds_suggestion"], true.into());
-        assert_eq!(toml["serials"]["routing_lists"], false.into());
-        assert_eq!(toml["serials"]["routing_adds_holds"], true.into());
-        assert_eq!(
-            toml["serials"]["claims_from"],
-            "periodicos@example.org".into()
-        );
-        assert_eq!(
-            toml["serials"]["claims_reply_to"],
-            "respostas@example.org".into()
-        );
         assert_eq!(
             toml["notices"],
             table(
@@ -1952,9 +1907,9 @@ mod tests {
             .into()
         );
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
-        assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
-        assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
-        assert_eq!(config.report.placed.len(), 21);
+        assert!(!toml.contains_key("opac"), "{toml:?}");
+        assert!(!toml.contains_key("serials"), "{toml:?}");
+        assert_eq!(config.report.placed.len(), 12);
         assert!(!toml.contains_key("koha_legacy"));
     }
 
@@ -2593,10 +2548,11 @@ mod tests {
         ]));
         let toml = table(&config.toml);
         assert!(!toml.contains_key("serials"));
-        assert_eq!(
-            toml["koha_legacy"]["SerialsDefaultEmailAddress"],
-            "not an address".into()
-        );
+        assert!(refused(
+            &config,
+            "SerialsDefaultEmailAddress",
+            "technical.serials.claims_from"
+        ));
         assert!(config.report.placed.is_empty());
         let orders = prefs_config(&preferences(&[(
             "AcquisitionsDefaultReplyTo",
@@ -2663,14 +2619,16 @@ mod tests {
         ]));
         let toml = table(&config.toml);
         assert!(!toml.contains_key("serials") && !toml.contains_key("opac"));
-        assert_eq!(
-            toml["koha_legacy"]["StaffSerialIssueDisplayCount"],
-            "0".into()
-        );
-        assert_eq!(
-            toml["koha_legacy"]["OPACSerialIssueDisplayCount"],
-            "101".into()
-        );
+        assert!(refused(
+            &config,
+            "StaffSerialIssueDisplayCount",
+            "technical.serials.staff_issue_count"
+        ));
+        assert!(refused(
+            &config,
+            "OPACSerialIssueDisplayCount",
+            "technical.serials.opac_issue_count"
+        ));
         // Koha's default is the Elzevir's too, so nothing is written.
         let config = prefs_config(&preferences(&[("StaffSerialIssueDisplayCount", "3")]));
         assert_eq!(table(&config.toml), toml::Table::new());

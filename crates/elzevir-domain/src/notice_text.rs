@@ -5,6 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::interlibrary_notices::RequestNotice;
 use crate::notice::NoticeLevel;
 use crate::suggestion::SuggestionDecision;
 
@@ -89,11 +90,14 @@ pub enum NoticeTextKind {
     /// `CHECKOUT_NOTE` of the `circulation` module;
     /// docs/specs/circulation/loan-notes.md, item 9).
     LoanNote,
+    /// A message about a request between libraries (Koha: the `ill` module;
+    /// docs/specs/circulation/interlibrary-loan.md, item 58).
+    Request(RequestNotice),
 }
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 29] = [
+    pub const ALL: [Self; 34] = [
         Self::Checkout,
         Self::Renewed,
         Self::LoanNote,
@@ -123,6 +127,11 @@ impl NoticeTextKind {
         Self::SerialAlert,
         Self::Order,
         Self::OrderClaim,
+        Self::Request(RequestNotice::Arrived),
+        Self::Request(RequestNotice::Unavailable),
+        Self::Request(RequestNotice::News),
+        Self::Request(RequestNotice::GivenUp),
+        Self::Request(RequestNotice::NoteChanged),
     ];
 
     /// What a report in SQL has for it, whatever the language.
@@ -158,6 +167,11 @@ impl NoticeTextKind {
             Self::HoldPlaced => "hold-placed",
             Self::HoldPlacedToLibrary => "hold-placed-library",
             Self::LoanNote => "loan-note",
+            Self::Request(RequestNotice::Arrived) => "request-arrived",
+            Self::Request(RequestNotice::Unavailable) => "request-unavailable",
+            Self::Request(RequestNotice::News) => "request-news",
+            Self::Request(RequestNotice::GivenUp) => "request-given-up",
+            Self::Request(RequestNotice::NoteChanged) => "request-note-changed",
         }
     }
 
@@ -194,6 +208,7 @@ impl NoticeTextKind {
             Self::HoldPlaced => "HOLDPLACED_PATRON",
             Self::HoldPlacedToLibrary => "HOLDPLACED",
             Self::LoanNote => "CHECKOUT_NOTE",
+            Self::Request(notice) => notice.as_str(),
         }
     }
 
@@ -230,6 +245,11 @@ impl NoticeTextKind {
             Self::Order => 27,
             Self::OrderClaim => 28,
             Self::EnrolmentRenewed => 29,
+            Self::Request(RequestNotice::Arrived) => 30,
+            Self::Request(RequestNotice::Unavailable) => 31,
+            Self::Request(RequestNotice::News) => 32,
+            Self::Request(RequestNotice::GivenUp) => 33,
+            Self::Request(RequestNotice::NoteChanged) => 34,
         }
     }
 
@@ -306,6 +326,25 @@ impl NoticeTextKind {
             Self::LoanNote => &[
                 "name", "library", "address", "phone", "email", "site", "title", "barcode", "note",
             ],
+            Self::Request(RequestNotice::Arrived) => &[
+                "name", "library", "address", "phone", "email", "site", "number", "title", "author",
+            ],
+            Self::Request(RequestNotice::Unavailable) => &[
+                "name", "library", "address", "phone", "email", "site", "number", "title",
+                "author", "reason",
+            ],
+            Self::Request(RequestNotice::News) => &[
+                "name", "library", "address", "phone", "email", "site", "number", "title",
+                "author", "message",
+            ],
+            // The library knows the patron by the card (item 65).
+            Self::Request(RequestNotice::GivenUp) => &[
+                "library", "address", "phone", "email", "site", "number", "title", "author", "card",
+            ],
+            Self::Request(RequestNotice::NoteChanged) => &[
+                "library", "address", "phone", "email", "site", "number", "title", "author",
+                "card", "note",
+            ],
         }
     }
 
@@ -313,7 +352,10 @@ impl NoticeTextKind {
     /// says nothing about the patron's own address.
     #[must_use]
     pub const fn to_library(self) -> bool {
-        matches!(self, Self::HoldPlacedToLibrary | Self::LoanNote)
+        match self {
+            Self::Request(notice) => notice.to_library(),
+            _ => matches!(self, Self::HoldPlacedToLibrary | Self::LoanNote),
+        }
     }
 
     /// Whether the message goes to a patron, who may read another language than the
@@ -342,6 +384,8 @@ impl NoticeTextKind {
             }
             Self::Suggestion(_) => &["author", "reason"],
             Self::SerialAlert => &["published"],
+            Self::Request(RequestNotice::NoteChanged) => &["author", "note"],
+            Self::Request(_) => &["author"],
             Self::Claim | Self::Order | Self::OrderClaim => &["contact"],
             Self::Overdue(_)
             | Self::Hold
@@ -398,6 +442,7 @@ impl NoticeTextKind {
                 | Self::HoldPlaced
                 | Self::HoldPlacedToLibrary
                 | Self::LoanNote
+                | Self::Request(RequestNotice::GivenUp | RequestNotice::NoteChanged)
                 | Self::HoldCancelled
         )
     }

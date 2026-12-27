@@ -689,6 +689,37 @@ pub(crate) fn add_portal_request_columns(connection: &Connection) -> rusqlite::R
     )
 }
 
+/// Migration 459: whether a comment on a request was sent to its patron, and what the
+/// library is told of the requests (interlibrary-loan.md, items 63 and 64), empty at first.
+pub(crate) fn add_request_notice_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "interlibrary_comments",
+        &[(
+            "told",
+            "ALTER TABLE interlibrary_comments
+               ADD COLUMN told INTEGER NOT NULL DEFAULT 0 CHECK (told IN (0, 1))",
+        )],
+    )?;
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[
+            (
+                "request_mails",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN request_mails TEXT CHECK (length(request_mails) <= 64)",
+            ),
+            (
+                "request_mail_address",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN request_mail_address TEXT
+                   CHECK (length(request_mail_address) <= 254)",
+            ),
+        ],
+    )
+}
+
 /// For how many days the library usually lends to a partner (migration 449;
 /// interlibrary-loan.md, item 6), said by nobody at first.
 pub(crate) fn add_borrow_days_column(connection: &Connection) -> rusqlite::Result<()> {
@@ -2055,6 +2086,51 @@ const SUGGESTION_FIELD_COLUMNS: [&str; 11] = [
     "suggestion_note",
     "suggestion_branch",
 ];
+
+/// The columns of the choices about serials (policy-choices.md, item 130).
+const SERIAL_COLUMNS: [(&str, &str); 9] = [
+    (
+        "carry_notes",
+        "ALTER TABLE technical_settings ADD COLUMN carry_notes INTEGER CHECK (carry_notes IN (0, 1))",
+    ),
+    (
+        "previous_issue_loanable",
+        "ALTER TABLE technical_settings ADD COLUMN previous_issue_loanable INTEGER CHECK (previous_issue_loanable IN (0, 1))",
+    ),
+    (
+        "renewal_adds_suggestion",
+        "ALTER TABLE technical_settings ADD COLUMN renewal_adds_suggestion INTEGER CHECK (renewal_adds_suggestion IN (0, 1))",
+    ),
+    (
+        "routing_lists",
+        "ALTER TABLE technical_settings ADD COLUMN routing_lists INTEGER CHECK (routing_lists IN (0, 1))",
+    ),
+    (
+        "routing_adds_holds",
+        "ALTER TABLE technical_settings ADD COLUMN routing_adds_holds INTEGER CHECK (routing_adds_holds IN (0, 1))",
+    ),
+    (
+        "staff_issue_count",
+        "ALTER TABLE technical_settings ADD COLUMN staff_issue_count INTEGER CHECK (staff_issue_count BETWEEN 1 AND 100)",
+    ),
+    (
+        "opac_issue_count",
+        "ALTER TABLE technical_settings ADD COLUMN opac_issue_count INTEGER CHECK (opac_issue_count BETWEEN 1 AND 100)",
+    ),
+    (
+        "claims_from",
+        "ALTER TABLE technical_settings ADD COLUMN claims_from TEXT CHECK (length(claims_from) <= 254)",
+    ),
+    (
+        "claims_reply_to",
+        "ALTER TABLE technical_settings ADD COLUMN claims_reply_to TEXT CHECK (length(claims_reply_to) <= 254)",
+    ),
+];
+
+/// Migration 458: adds the columns of the choices about serials that are missing.
+pub(crate) fn add_serial_choice_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(connection, "technical_settings", &SERIAL_COLUMNS)
+}
 
 /// Migration 452: adds the rules of the patrons' purchase suggestions
 /// (docs/specs/operations/policy-choices.md, item 125), empty at first.

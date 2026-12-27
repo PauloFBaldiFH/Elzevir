@@ -85,7 +85,7 @@ impl Library {
         );
     }
 
-    fn arrival(&self, barcode: &str, wanted_back: Option<Date>) -> Act {
+    pub(super) fn arrival(&self, barcode: &str, wanted_back: Option<Date>) -> Act {
         Act::Receive(Arrival {
             barcode: barcode.to_owned(),
             policy: self.store.policies().unwrap().first().unwrap().0,

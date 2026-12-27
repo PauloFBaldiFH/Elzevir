@@ -55,6 +55,8 @@ pub(crate) struct Boxes {
     pub(crate) hold_reminder: bool,
     /// Whether the checkout message tells of renewals too.
     pub(crate) renewal: bool,
+    /// What becomes of a request to another library.
+    pub(crate) request: bool,
 }
 
 impl Boxes {
@@ -68,6 +70,7 @@ impl Boxes {
             expiry,
             hold_reminder,
             renewal,
+            request: state.modules.requests().is_some(),
         }
     }
 }
@@ -107,6 +110,7 @@ pub(crate) fn form_of(notices: DueNotices, suffix: String, boxes: Boxes) -> DueN
         expiries: boxes.expiry,
         hold_reminders: boxes.hold_reminder,
         renewals: boxes.renewal,
+        requests: boxes.request,
         advance: DueNoticeChoice {
             chosen: notices.advance.is_some_and(|advance| advance.by.email),
             digest: notices.advance.is_some_and(|advance| advance.digest),
@@ -122,6 +126,7 @@ pub(crate) fn form_of(notices: DueNotices, suffix: String, boxes: Boxes) -> DueN
         serial: choice(notices.serial),
         expiry: choice(notices.expiry),
         hold_reminder: choice(notices.hold_reminder),
+        request: choice(notices.request),
         languages: Vec::new(),
     }
 }
@@ -206,6 +211,11 @@ pub(crate) fn read_fields(
             message("lembrete", None, stored.hold_reminder)
         } else {
             stored.hold_reminder
+        },
+        request: if boxes.request {
+            message("pedido", None, stored.request)
+        } else {
+            stored.request
         },
     })
 }
@@ -486,6 +496,7 @@ mod tests {
         serial: false,
         expiry: false,
         hold_reminder: false,
+        request: false,
         renewal: false,
     };
 

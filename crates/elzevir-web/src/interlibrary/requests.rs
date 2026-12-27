@@ -18,6 +18,7 @@ use elzevir_app::interlibrary::requests::{
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{BranchId, PolicyId};
 use elzevir_domain::interlibrary::{Direction, RequestKind, Step, steps};
+use elzevir_domain::interlibrary_notices::Reach;
 use elzevir_web_templates::{
     I18n, IllArrival, IllAsk, IllAsks, IllChoice, IllComment, IllDay, IllFact, IllFormPage,
     IllQueuePage, IllRequestPage, IllRow, IllStep, IllTab, IllTyped, Notice, url_encode,
@@ -716,12 +717,33 @@ fn fitting(t: &I18n, row: &RequestRow) -> Vec<IllStep> {
                 label: t.get(label),
                 asks,
                 forward,
+                tells: tells(step, row),
                 hint: (matches!(step, Step::Refuse | Step::Cancel)
                     && row.direction == Direction::Ours)
                     .then(|| t.get("ill-reason-hint")),
             }
         })
         .collect()
+}
+
+/// Whether the patron may be told of `step` (item 59). One who gave the request up knows it
+/// ends, so for them the box starts empty.
+fn tells(step: Step, row: &RequestRow) -> Option<bool> {
+    let told = match step {
+        Step::Receive => true,
+        Step::Refuse | Step::Cancel => row.portal.given_up_on.is_none(),
+        _ => return None,
+    };
+    (row.direction == Direction::Ours).then_some(told)
+}
+
+/// Why the patron is not told, when they are not (item 61).
+fn unreached(t: &I18n, kept: &Request) -> Option<String> {
+    Some(t.get(match kept.reach? {
+        Reach::Reached => return None,
+        Reach::Unwanted => "ill-tell-unwanted",
+        Reach::NoAddress => "ill-tell-no-address",
+    }))
 }
 
 async fn page(
@@ -806,6 +828,9 @@ async fn page(
         day: if handles { book_day(t, kept) } else { None },
         way_back: sendings::way_back(kept),
         asks: kept.asks.iter().map(|ask| ask_made(t, ask)).collect(),
+        reached: kept.reach == Some(Reach::Reached),
+        unreached: unreached(t, kept).filter(|_| row.state.is_open()),
+        typed_comment: typed.texto,
         comments: kept.comments.iter().map(|one| comment(t, one)).collect(),
     };
     answered(&page, refused)
@@ -968,6 +993,7 @@ fn comment(t: &I18n, one: &CommentMade) -> IllComment {
             None => day,
         },
         text: one.text.clone(),
+        told: one.told,
     }
 }
 
@@ -982,6 +1008,8 @@ pub(super) struct Done {
     referencia: String,
     pub(super) motivo: String,
     texto: String,
+    /// Filled when the patron is told of the step.
+    avisar: String,
     pub(super) codigo: String,
     politica: String,
     pub(super) devolver: String,
@@ -1070,6 +1098,12 @@ pub(super) async fn act(
             text: done.texto.clone(),
             on,
         }
+    } else if done.acao == "avisar" {
+        RequestCommand::Tell {
+            request,
+            text: done.texto.clone(),
+            at: crate::patrons::now(&state),
+        }
     } else if done.day().is_err() {
         return (StatusCode::BAD_REQUEST, "not a day").into_response();
     } else if done.acao == words::step(Step::Send).0 {
@@ -1088,6 +1122,7 @@ pub(super) async fn act(
             row_version: done.versao,
             act,
             on,
+            tell: (!done.avisar.is_empty()).then(|| crate::patrons::now(&state)),
         }
     } else {
         return (StatusCode::BAD_REQUEST, "unknown action").into_response();
@@ -1157,6 +1192,9 @@ fn said(t: &I18n, done: &Done, row: &RequestRow) -> String {
     }
     if done.acao == "prazo" {
         return t.get("ill-day-changed");
+    }
+    if done.acao == "avisar" {
+        return t.get("ill-told");
     }
     let state = words::state(t, row.direction, (row.state, row.place));
     t.get_with("ill-done", "state", &state)

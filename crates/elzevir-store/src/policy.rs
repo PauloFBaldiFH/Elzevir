@@ -29,6 +29,7 @@ use elzevir_domain::hold_fee::HoldFeeMoment;
 use elzevir_domain::hold_fee::TitleHoldFee;
 use elzevir_domain::hold_pickup::MovableStatuses;
 use elzevir_domain::holds_to_pull::{PullBy, PullLoss};
+use elzevir_domain::interlibrary_notices::RequestMails;
 use elzevir_domain::item_fields::ItemFields;
 use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountFields;
@@ -52,6 +53,7 @@ use elzevir_domain::rule_branch::{
     HoldRules, ItemBranch, LoanRules, RenewalCounted, ReturnAt, ReturnRules,
 };
 use elzevir_domain::search_order::Sort;
+use elzevir_domain::serial::history::IssueCount;
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
 use elzevir_domain::suggestion::{FieldUse, SuggestionMail};
@@ -156,7 +158,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     max_open_suggestions, max_total_suggestions, suggestion_period_days,
                     public_reading_lists, reading_list_instructors,
                     approved_at_once, over_limit_waits,
-                    copies_show, branch_facets
+                    copies_show, branch_facets, request_mails, request_mail_address
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -187,6 +189,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     opac_search_order: named(row, 20, Sort::from_name)?,
                     approved_at_once: flag(row, 42)?,
                     over_limit_waits: flag(row, 43)?,
+                    request_mails: text(row, 46)?.as_deref().map(RequestMails::from_text),
+                    request_mail_address: text(row, 47)?,
                     others_suggestions: flag(row, 21)?,
                     visitor_suggestions: flag(row, 22)?,
                     new_suggestion_mail: named(row, 23, SuggestionMail::from_name)?,
@@ -224,7 +228,10 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
     Ok(connection
         .query_row(
             "SELECT row_version, create_items, fund_values_include_tax, price_rounding,
-                    orders_from, orders_reply_to
+                    orders_from, orders_reply_to,
+                    carry_notes, previous_issue_loanable, renewal_adds_suggestion, routing_lists,
+                    routing_adds_holds, staff_issue_count, opac_issue_count,
+                    claims_from, claims_reply_to
                FROM technical_settings WHERE id = 1",
             [],
             |row| {
@@ -235,6 +242,15 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     price_rounding: named(row, 3, PriceRounding::from_name)?,
                     orders_from: row.get(4)?,
                     orders_reply_to: row.get(5)?,
+                    carry_notes: flag(row, 6)?,
+                    previous_issue_loanable: flag(row, 7)?,
+                    renewal_adds_suggestion: flag(row, 8)?,
+                    routing_lists: flag(row, 9)?,
+                    routing_adds_holds: flag(row, 10)?,
+                    staff_issue_count: row.get::<_, Option<u32>>(11)?.and_then(IssueCount::typed),
+                    opac_issue_count: row.get::<_, Option<u32>>(12)?.and_then(IssueCount::typed),
+                    claims_from: row.get(13)?,
+                    claims_reply_to: row.get(14)?,
                 })
             },
         )

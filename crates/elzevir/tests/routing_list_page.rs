@@ -563,6 +563,35 @@ fn the_page_needs_the_permission_and_the_setting() {
     assert!(!subscription.contains(ROUTING), "{subscription}");
 }
 
+/// The library's choice wins over the server's file and counts from the next page on, with
+/// no restart (policy-choices.md, item 130).
+#[test]
+fn the_choice_of_routing_lists_counts_without_a_restart() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[serials]\nrouting_lists = false\n",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let keeper = sign_in(address, "circulacao");
+    assert_status(&get(address, &keeper, ROUTING), 404);
+    let choose = |used: bool| {
+        rusqlite::Connection::open(data.path().join("elzevir.db"))
+            .unwrap()
+            .execute(
+                "UPDATE technical_settings SET routing_lists = ?1, row_version = row_version + 1",
+                [used],
+            )
+            .unwrap()
+    };
+    assert_eq!(choose(true), 1);
+    assert_status(&get(address, &keeper, ROUTING), 200);
+    choose(false);
+    assert_status(&get(address, &keeper, ROUTING), 404);
+}
+
 #[test]
 fn staff_print_a_routing_slip_for_an_arrived_or_missing_issue() {
     let data = tempfile::tempdir().unwrap();

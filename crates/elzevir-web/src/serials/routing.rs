@@ -68,7 +68,7 @@ pub(super) async fn subscription_link(
     session: &ActiveSession,
     id: SubscriptionId,
 ) -> Option<(String, String)> {
-    if !state.inner.config.routing_lists || !session.identity.can(Permission::RoutingLists) {
+    if !state.technical().routing_lists().value || !session.identity.can(Permission::RoutingLists) {
         return None;
     }
     let lists = Arc::clone(state.routing_lists.as_ref()?);
@@ -105,7 +105,7 @@ pub(super) async fn kept_list(
 /// the subscriptions' test, the setting on, the lists connected and their permission.
 pub(crate) fn keeps_routing_lists(state: &AppState, session: &ActiveSession) -> bool {
     super::subscriptions::sees_subscriptions(state, session)
-        && state.inner.config.routing_lists
+        && state.technical().routing_lists().value
         && state.routing_lists.is_some()
         && session.identity.can(Permission::RoutingLists)
 }
@@ -120,7 +120,7 @@ pub(super) async fn opened(
     let (session, ports) = open(state, headers)?;
     // Turned off, the lists are kept but their pages are not there (item 7).
     let (true, Some(lists)) = (
-        state.inner.config.routing_lists,
+        state.technical().routing_lists().value,
         state.routing_lists.clone(),
     ) else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
@@ -220,7 +220,7 @@ async fn page_with(
             super::routing_slip::slip_url(&routing_url(id)),
             super::routing_slip::slip_choices(state, found).await,
         ),
-        holds: state.inner.config.routing_adds_holds,
+        holds: state.technical().routing_adds_holds().value,
     });
     (status, body).into_response()
 }

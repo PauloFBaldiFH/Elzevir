@@ -673,12 +673,12 @@ async fn send(
         subscription: id,
         changes: command.changes,
         skipped: command.skipped,
-        carry_notes: state.inner.config.carry_notes,
+        carry_notes: state.technical().carry_notes().value,
         added: command.added,
         items: ReceivedItems {
             blocks: command.blocks,
             auto_barcode,
-            previous_loanable: state.inner.config.previous_issue_loanable,
+            previous_loanable: state.technical().previous_issue_loanable().value,
         },
         at: Some(crate::circulation::now(state)),
     };

@@ -63,6 +63,7 @@ impl Library {
             patron: Some(patron),
             request,
             on: TODAY,
+            at: Some(arrivals::at(0)),
         })
     }
 
@@ -261,6 +262,7 @@ fn the_message_is_changed_exported_and_forgotten() {
             patron: Some(patron),
             request,
             note: note.to_owned(),
+            at: Some(arrivals::at(0)),
         })
     };
     assert_eq!(say(library.bia, "Não é meu"), Err(RequestRefusal::Unknown));

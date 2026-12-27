@@ -544,7 +544,7 @@ async fn record(
         vendor: prepared.vendor,
         issues: prepared.lines.iter().map(|line| line.issue.id).collect(),
         today,
-        carry_notes: state.inner.config.carry_notes,
+        carry_notes: state.technical().carry_notes().value,
         numbering: crate::late_numbering(&state.inner.i18n),
     }));
     let issues = Arc::clone(&ports.issues);

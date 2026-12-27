@@ -211,7 +211,7 @@ pub enum SubscriptionCommand {
         form: RenewalForm,
         /// Today in the library's time zone, the day the renewal records.
         today: Date,
-        /// The purchase suggestion it adds when `[serials] renewal_adds_suggestion` is on
+        /// The purchase suggestion it adds when the library chose so
         /// (renewal-and-expiry.md, item 10), read by [`renewal_suggestion`].
         ///
         /// [`renewal_suggestion`]: crate::suggestion_catalog::renewal_suggestion

@@ -10,10 +10,11 @@ use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::loans::ScheduledRenewal;
 use elzevir_app::notices::{
     NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, OverdueReport, PassedOnReport, PendingNotice,
-    SuggestionHold,
+    RequestAbout, SuggestionHold,
 };
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
+use elzevir_domain::interlibrary_notices::RequestNotice;
 use elzevir_domain::notice::NoticeLevel;
 use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, fill};
 use elzevir_domain::suggestion::SuggestionDecision;
@@ -53,6 +54,7 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         | NoticeAbout::HoldCancelled(_)
         | NoticeAbout::HoldPlaced(_)
         | NoticeAbout::LoanNote(_)
+        | NoticeAbout::Request(_)
         | NoticeAbout::Welcome(_)
         | NoticeAbout::PasswordChange
         | NoticeAbout::Payment(_) => "notice-overdue-item",
@@ -147,6 +149,7 @@ pub(crate) const fn notice_kind(about: &NoticeAbout) -> NoticeTextKind {
         NoticeAbout::HoldReminder(_) => NoticeTextKind::HoldReminder,
         NoticeAbout::Renewed => NoticeTextKind::Renewed,
         NoticeAbout::LoanNote(_) => NoticeTextKind::LoanNote,
+        NoticeAbout::Request(about) => NoticeTextKind::Request(about.notice),
         NoticeAbout::HoldPlaced(about) => {
             if about.to_library {
                 NoticeTextKind::HoldPlacedToLibrary
@@ -244,12 +247,38 @@ pub(crate) fn values_of(
             values.push(("barcode", about.barcode.clone()));
             values.push(("note", about.note.clone()));
         }
+        NoticeAbout::Request(about) => values.extend(request_values(t, about)),
         NoticeAbout::Welcome(card) => values.push(("card", card.clone())),
         NoticeAbout::Payment(about) => {
             values.push(("amount", money(t, about.amount)));
             values.push(("lines", payment_lines(t, about)));
         }
         _ => values.push(("date", String::new())),
+    }
+    values
+}
+
+/// The values of a message about a request to another library; the author and the note are
+/// said as not given when empty (docs/specs/circulation/interlibrary-loan.md, item 58).
+fn request_values(t: &I18n, about: &RequestAbout) -> Vec<(&'static str, String)> {
+    let given = |value: &str, missing: &str| {
+        if value.is_empty() {
+            t.get(missing)
+        } else {
+            value.to_owned()
+        }
+    };
+    let mut values = vec![
+        ("number", about.number.to_string()),
+        ("title", about.title.clone()),
+        (
+            "author",
+            given(&about.author, "notice-suggestion-no-author"),
+        ),
+        ("card", about.card.clone()),
+    ];
+    if let Some(name) = about.notice.said() {
+        values.push((name, given(&about.said, "notice-request-no-note")));
     }
     values
 }
@@ -326,6 +355,7 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
             "notice-hold-to-library-body",
         ),
         NoticeTextKind::LoanNote => ("notice-loan-note-subject", "notice-loan-note-body"),
+        NoticeTextKind::Request(notice) => request_keys(notice),
         NoticeTextKind::Welcome => ("notice-welcome-subject", "notice-welcome-body"),
         NoticeTextKind::PasswordChange => ("notice-password-subject", "notice-password-body"),
         NoticeTextKind::Payment => ("notice-payment-subject", "notice-payment-body"),
@@ -346,7 +376,7 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
     };
     let placeholders = [
         "name", "library", "items", "date", "card", "amount", "lines", "title", "pickup",
-        "barcode", "note",
+        "barcode", "note", "number", "reason", "message",
     ]
     .map(|name| (name, format!("{{{name}}}")));
     let values: Vec<(&str, &str)> = placeholders
@@ -356,6 +386,26 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
     NoticeText {
         subject: t.get_texts(subject_key, &values),
         body: t.get_texts(body_key, &values),
+    }
+}
+
+/// The subject and the body of a message about a request to another library.
+const fn request_keys(notice: RequestNotice) -> (&'static str, &'static str) {
+    match notice {
+        RequestNotice::Arrived => (
+            "notice-request-arrived-subject",
+            "notice-request-arrived-body",
+        ),
+        RequestNotice::Unavailable => (
+            "notice-request-unavailable-subject",
+            "notice-request-unavailable-body",
+        ),
+        RequestNotice::News => ("notice-request-news-subject", "notice-request-news-body"),
+        RequestNotice::GivenUp => (
+            "notice-request-given-up-subject",
+            "notice-request-given-up-body",
+        ),
+        RequestNotice::NoteChanged => ("notice-request-note-subject", "notice-request-note-body"),
     }
 }
 

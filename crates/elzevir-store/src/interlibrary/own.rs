@@ -15,9 +15,11 @@ use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState, Step, a
 use elzevir_domain::interlibrary_limits::{
     AskBar, Counted, KINDS, LimitReached, category_asks, limit_reached,
 };
+use elzevir_domain::interlibrary_notices::RequestNotice;
 use elzevir_domain::opac_policy::{OpacFile, OpacPolicy};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
+use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension as _, params};
 
@@ -145,7 +147,7 @@ fn standing(
     Ok(Some((branch, bar)))
 }
 
-fn portal(connection: &Connection) -> rusqlite::Result<OpacPolicy> {
+pub(super) fn portal(connection: &Connection) -> rusqlite::Result<OpacPolicy> {
     // Neither choice has a key in the file.
     let row = crate::policy::opac_row(connection)?;
     Ok(OpacPolicy::resolve(&OpacFile::default(), &row))
@@ -164,14 +166,40 @@ pub(super) fn apply(tx: &WriteTx<'_>, command: &OwnCommand) -> Result<Interlibra
             patron,
             request,
             on,
-        } => give_up(tx, *patron, *request, *on),
+            at,
+        } => {
+            let done = give_up(tx, *patron, *request, *on)?;
+            tell(tx, *patron, done, (RequestNotice::GivenUp, ""), at.as_ref())
+        }
         OwnCommand::Say {
             patron,
             request,
             note,
-        } => say(tx, *patron, *request, note),
+            at,
+        } => {
+            let Some(note) = say(tx, *patron, *request, note)? else {
+                return Ok(InterlibraryOutput::Request(*request));
+            };
+            let said = (RequestNotice::NoteChanged, note.as_str());
+            tell(tx, *patron, *request, said, at.as_ref())
+        }
     }?;
     Ok(InterlibraryOutput::Request(request))
+}
+
+/// Tells the library, when the command says the moment.
+fn tell(
+    tx: &WriteTx<'_>,
+    patron: Option<PatronId>,
+    request: RequestId,
+    said: (RequestNotice, &str),
+    at: Option<&Zoned>,
+) -> Result<RequestId, Failed> {
+    if let (Some(patron), Some(at)) = (patron, at) {
+        super::notices::tell_library(tx.connection(), (request, patron), said, at)
+            .map_err(storage)?;
+    }
+    Ok(request)
 }
 
 fn ask(
@@ -263,7 +291,8 @@ fn give_up(
     Ok(request)
 }
 
-/// Changes what the patron tells the library (item 55).
+/// Changes what the patron tells the library (item 55), and gives what it says from now on;
+/// nothing when it said that already.
 ///
 /// Koha: `opac/opac-illrequests.pl`, `cud-update`.
 fn say(
@@ -271,20 +300,22 @@ fn say(
     patron: Option<PatronId>,
     request: RequestId,
     note: &str,
-) -> Result<RequestId, Failed> {
+) -> Result<Option<String>, Failed> {
     let (_, state, _) = mine(tx.connection(), patron, request)?;
     if !state.is_open() {
         return Err(refused(RequestRefusal::Ended(state)));
     }
     let note = RequestField::Note.checked(note).map_err(refused)?;
-    tx.connection()
+    let changed = tx
+        .connection()
         .execute_cached(
             "UPDATE interlibrary_requests
-             SET patron_note = ?2, row_version = row_version + 1 WHERE id = ?1",
+             SET patron_note = ?2, row_version = row_version + 1
+             WHERE id = ?1 AND patron_note <> ?2",
             params![request.0, note],
         )
         .map_err(storage)?;
-    Ok(request)
+    Ok((changed > 0).then_some(note))
 }
 
 const OWN: &str = concat!(

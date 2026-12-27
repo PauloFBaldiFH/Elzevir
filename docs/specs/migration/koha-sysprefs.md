@@ -567,7 +567,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AutoILLBackendPriority` | (empty) | Platform: They choose among Perl programs of third parties. Here a request goes by e-mail or by ISO 18626, chosen for each partner (ADR 0040). |
 | `CirculateILL` | `0` | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
 | `ILLCheckAvailability` | `0` | Library data: Before a request is sent, the patron is told of the record the library already has, and sending it again confirms (docs/specs/circulation/interlibrary-loan.md, item 50). It refuses nothing, so there is no switch. |
-| `ILLDefaultStaffEmail` | (empty) | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `ILLDefaultStaffEmail` | (empty) | Policy choice: `opac.interlibrary.request_mail_address` of data/elzevir/policy-choices.json (docs/specs/circulation/interlibrary-loan.md, item 64), set under Administration. |
 | `ILLHiddenRequestStatuses` | (empty) | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
 | `ILLHistoryCheck` | `0` | Library data: Before a request is sent, the patron is told of their own open request for the same, and sending it again confirms (docs/specs/circulation/interlibrary-loan.md, item 50). It refuses nothing, so there is no switch. |
 | `ILLModule` | `0` | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
@@ -577,7 +577,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ILLOpacbackends` | (empty) | Platform: They choose among Perl programs of third parties. Here a request goes by e-mail or by ISO 18626, chosen for each partner (ADR 0040). |
 | `ILLPartnerCode` | `IL` | Library data (`W6-03`): Partner libraries are a registry of their own, with address, loan period and what each one lends, and not a category of patrons (ADR 0040). |
 | `ILLRequestsTabs` | (empty) | Planned choice (`W6-03`): The queue of requests groups them by next step, so the library does not write tabs (ADR 0040). |
-| `ILLSendStaffNotices` | (empty) | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `ILLSendStaffNotices` | (empty) | Policy choice: `opac.interlibrary.request_mails` of data/elzevir/policy-choices.json (docs/specs/circulation/interlibrary-loan.md, item 64), set under Administration. |
 
 ## Logging
 
@@ -926,18 +926,18 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | Preference | Koha default | In Elzevir |
 |---|---|---|
 | `DisplayPublishedDate` | `1` | Fixed behavior: Always shown, Koha's default: the date of publication is what tells one issue from another when a title restarts its numbering (history-and-alerts.md). |
-| `OPACSerialIssueDisplayCount` | `3` | **`[opac] serial_issue_count`**. Whole numbers from 1 to 100; any other value stays in [koha_legacy]. See docs/specs/serials/history-and-alerts.md, items 5 and 15. |
-| `PreserveSerialNotes` | `1` | **`[serials] carry_notes`**. See docs/specs/serials/receiving.md, item 20. |
-| `RenewSerialAddsSuggestion` | `0` | **`[serials] renewal_adds_suggestion`**. See docs/specs/serials/renewal-and-expiry.md, item 10. |
-| `RoutingListAddReserves` | `0` | **`[serials] routing_adds_holds`**. See docs/specs/serials/routing-lists.md, item 14. |
-| `RoutingSerials` | `1` | **`[serials] routing_lists`**. See docs/specs/serials/routing-lists.md, item 7. |
-| `SerialsDefaultEmailAddress` | (empty) | **`[serials] claims_from`**. See docs/specs/serials/late-issues.md, item 18. |
-| `SerialsDefaultReplyTo` | (empty) | **`[serials] claims_reply_to`**. See docs/specs/serials/late-issues.md, item 18. |
+| `OPACSerialIssueDisplayCount` | `3` | Policy choice: How many latest issues the OPAC record shows (history-and-alerts.md, item 5). |
+| `PreserveSerialNotes` | `1` | Policy choice: Whether the next expected issue takes the note of the one before it (receiving.md, item 20). |
+| `RenewSerialAddsSuggestion` | `0` | Policy choice: Whether renewing a subscription adds a purchase suggestion (renewal-and-expiry.md, item 10). |
+| `RoutingListAddReserves` | `0` | Policy choice: Whether printing a routing slip places holds in the list's order (routing-lists.md, item 14). |
+| `RoutingSerials` | `1` | Policy choice: Whether staff and patrons see routing lists (routing-lists.md, item 7). |
+| `SerialsDefaultEmailAddress` | (empty) | Policy choice: The sender of claims to vendors, empty for the library's own (late-issues.md, item 18). |
+| `SerialsDefaultReplyTo` | (empty) | Policy choice: Where vendors answer claims, empty for the library's own (late-issues.md, item 18). |
 | `SerialsSearchResultsLimit` | (empty) | Interface: The list of subscriptions is paged, with its total, so no search is cut short and there is no limit to set (subscriptions.md). |
-| `StaffSerialIssueDisplayCount` | `3` | **`[serials] staff_issue_count`**. Whole numbers from 1 to 100; any other value stays in [koha_legacy]. See docs/specs/serials/history-and-alerts.md, items 5 and 15. |
+| `StaffSerialIssueDisplayCount` | `3` | Policy choice: How many latest issues the staff record shows (history-and-alerts.md, item 5). |
 | `SubscriptionDuplicateDroppedInput` | (empty) | Planned choice (`W3-21`): A subscription cannot be duplicated yet. The work on several subscriptions at once brings the copy, and which fields it leaves empty is decided with it. |
 | `SubscriptionHistory` | `simplified` | Fixed behavior: The OPAC issues page shows the summary and the full view by year together, and the OPAC record shows its sections one under the other, with no tabs (docs/specs/serials/history-and-alerts.md, item 12). |
-| `makePreviousSerialAvailable` | `0` | **`[serials] previous_issue_loanable`**. See docs/specs/serials/receiving.md, item 23. |
+| `makePreviousSerialAvailable` | `0` | Policy choice: Whether receiving an issue makes the issue before it loanable (receiving.md, item 23). |
 | `opacSerialDefaultTab` | `subscriptions` | Fixed behavior: The OPAC issues page shows the summary and the full view by year together, and the OPAC record shows its sections one under the other, with no tabs (docs/specs/serials/history-and-alerts.md, item 12). |
 
 ## Staff interface
