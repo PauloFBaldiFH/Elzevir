@@ -226,8 +226,10 @@ function wholeList(seen) {
 
 /** The ten answers for a screen that opened. */
 function answers(screen, seen, reached, refused) {
-  const hub = registry.hubs.find((one) => one.key === screen.hub)?.screen ?? "/equipe";
-  const above = registry.screens.map((one) => one.route).filter((route) => screen.route.startsWith(`${route}/`) && route !== "/equipe");
+  const hub = registry.hubs.find((one) => one.key === screen.hub)?.route ?? "/equipe";
+  // The name of a parameter is each screen's own: `{id}` and `{number}` are the same part.
+  const shape = (route) => route.replace(/\{[^}]+\}/g, "{}");
+  const above = registry.screens.map((one) => one.route).filter((route) => shape(screen.route).startsWith(`${shape(route)}/`) && route !== "/equipe");
   const ways = [hub, screen.from, ...above].filter(Boolean);
   // The home and the hub pages have the way back in the header, which every page carries.
   const back = screen.kind === "hub" || screen.hub === "home" || seen.back.some((path) => ways.includes(routeOf(path)));
@@ -302,9 +304,8 @@ async function walk(browser, base) {
     status.set(screen.route, response?.status() ?? 0);
     // A page only for printing, or an answer that is no page of the staff frame, stays unseen.
     if (response?.status() !== 200) return;
-    // The browser gives the initial focus as it draws the page, a moment after the load.
-    const asked = await page.evaluate(() => [...document.querySelectorAll("[autofocus]")].some((field) => field.checkVisibility()));
-    await page.waitForFunction(() => document.activeElement !== document.body, null, { timeout: asked ? 5000 : 100 }).catch(() => {});
+    // The initial focus comes as the page is drawn, a moment after the load.
+    await page.waitForFunction(() => document.activeElement !== document.body, null, { timeout: 5000 }).catch(() => {});
     const found = await page.evaluate(look);
     found.links = found.links.map((address) => address.split(/[?#]/)[0]);
     seen.set(screen.route, found);
@@ -315,7 +316,7 @@ async function walk(browser, base) {
   await each(context, registry.screens.filter(({ route }) => route !== preview), open);
   await each(context, registry.screens.filter(({ route }) => route === preview), open);
   // From each hub's page by links and forms alone, plus the bar's two searches.
-  const found = new Set(registry.hubs.map((hub) => hub.screen));
+  const found = new Set(registry.hubs.map((hub) => hub.route));
   const searches = [...registry.scopes].map((scope) => scope.screen);
   const queue = ["/equipe", ...found, ...searches];
   const read = new Set();

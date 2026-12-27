@@ -479,6 +479,12 @@ a.search-filter:hover, a.search-filter:focus-visible { background: var(--elzevir
 .drawer-list a { display: flex; align-items: center; gap: 11px; padding: 10px 11px; border-radius: 9px; color: var(--elzevir-color-text); text-decoration: none; }
 .drawer-pins { margin-bottom: 9px; padding-bottom: 9px; border-bottom: 1px solid var(--elzevir-color-border); }
 .drawer-pins kbd { margin-left: auto; }
+/* The heading has the focus only so that Tab starts from the content. */
+main h1:focus, main section:focus { outline: none; }
+/* The way back of a screen, at the start of its content. */
+.screen-trail { margin: 0 0 8px; font-size: 0.85rem; color: var(--elzevir-color-muted); }
+main:has(.wide) > .screen-trail { margin: 0; padding: 10px 16px 0; }
+@media print { .screen-trail { display: none; } }
 .drawer-list a:hover, .drawer-list a:focus-visible { background: var(--elzevir-color-soft); }
 .drawer-list .ico { width: 18px; height: 18px; color: var(--tone); }
 .scope-fallback { height: 100%; border: 0; border-right: 1px solid var(--elzevir-color-border); background: transparent; color: inherit; font: inherit; }
