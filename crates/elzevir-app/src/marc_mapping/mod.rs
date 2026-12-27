@@ -7,6 +7,7 @@
 mod admin;
 pub use admin::sign;
 pub use content_warning::WarningField;
+mod author_facts;
 mod authority;
 pub(crate) mod authority_import;
 mod books;

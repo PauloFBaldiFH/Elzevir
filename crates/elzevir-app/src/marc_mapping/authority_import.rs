@@ -207,6 +207,27 @@ fn says_more(kind: SubjectKind, subfields: &[elzevir_marc::Subfield], read: bool
         .any(|s| !supported.contains(&s.code) && !b"vxyz01".contains(&s.code))
 }
 
+/// The uses in `008/14-16`, when the field is long enough to hold them.
+fn uses(fixed: &[u8]) -> Option<HeadingUse> {
+    let codes = fixed.get(14..17)?;
+    Some(HeadingUse::read([codes[0], codes[1], codes[2]]))
+}
+
+/// Adds the facts of a field, and says whether they are all it says and all of them fit.
+fn collect_facts(
+    facts: &mut Vec<(usize, Fact)>,
+    position: usize,
+    tag: [u8; 3],
+    subfields: &[elzevir_marc::Subfield],
+) -> bool {
+    let (read, whole) = super::author_facts::read(tag, subfields);
+    let fits = read.len() <= MAX_FACTS.saturating_sub(facts.len());
+    if fits {
+        facts.extend(read.into_iter().map(|fact| (position, fact)));
+    }
+    fits && whole
+}
+
 /// A title that ignores no character says nothing more in its second indicator.
 fn second_indicator_says(tag: &[u8], indicator: u8) -> bool {
     indicator != b' ' && !(tag.ends_with(b"30") && indicator == b'0')
@@ -229,6 +250,7 @@ pub(crate) fn project(
     let mut unprojected = Vec::new();
     let mut thesaurus = None;
     let mut identifiers = Vec::new();
+    let (mut heading_use, mut facts) = (None, Vec::new());
     for (i, field) in record.fields.iter().enumerate() {
         let position = i + 1;
         let tag = field.tag();
@@ -236,6 +258,10 @@ pub(crate) fn project(
         match field {
             Field::Control { value, .. } if tag == b"001" => take_control(&mut number, value)?,
             Field::Control { value, .. } if tag == b"003" => take_control(&mut agency, value)?,
+            Field::Control { value, .. } if tag == b"008" => {
+                heading_use = heading_use.or_else(|| uses(value));
+                unprojected.push(position);
+            }
             Field::Data {
                 indicators,
                 subfields,
@@ -297,6 +323,11 @@ pub(crate) fn project(
                     unprojected.push(position);
                 }
             }
+            Field::Data { subfields, .. } if matches!(tag, b"370" | b"371" | b"372" | b"373" | b"374") => {
+                if !collect_facts(&mut facts, position, *tag, subfields) {
+                    unprojected.push(position);
+                }
+            }
             // UNIMARC authority access points have their own meanings.
             _ if unimarc_access_point(tag) => {
                 return Err("incompatible authority family");
@@ -314,6 +345,8 @@ pub(crate) fn project(
         compound,
         variants,
         identifiers,
+        heading_use,
+        facts,
         unprojected: with_unfollowed(unprojected, &relations),
         relations,
         sources,

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Private, source-independent authority candidates and reconciliation evidence.
+use crate::author_facts::Fact;
 use crate::catalog::{AuthorityLink, NewSubject};
 use crate::marc_mapping::authority_import;
 use elzevir_domain::authority_relation::AuthorityRelation;
+use elzevir_domain::heading_use::HeadingUse;
 use elzevir_domain::catalog::AuthorityLinkKind;
 use elzevir_marc::Record;
 use serde::Serialize;
@@ -80,6 +82,12 @@ pub struct Unit {
     /// The identifiers of its `024` and `035` fields, in source order
     /// (docs/specs/catalog/authority-export.md, items 31 to 35).
     pub identifiers: Vec<Identified>,
+    /// The uses its heading is appropriate for, when the record says
+    /// (docs/specs/catalog/authorities.md, item 81).
+    pub heading_use: Option<HeadingUse>,
+    /// What it says of a person or an organization, each with the one-based position of its
+    /// field (item 85 of the same).
+    pub facts: Vec<(usize, Fact)>,
     /// One-based positions with additional unprojected information.
     pub unprojected: Vec<usize>,
     /// Original byte position.

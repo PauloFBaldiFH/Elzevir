@@ -14,6 +14,7 @@ pub mod ai_settings;
 pub mod appearance;
 pub mod assistant;
 pub mod audit_entities;
+pub mod author_facts;
 pub mod authorities;
 pub mod authority_duplicates;
 pub mod authority_export;

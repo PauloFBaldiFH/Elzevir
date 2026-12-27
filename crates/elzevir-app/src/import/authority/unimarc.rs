@@ -232,6 +232,8 @@ fn project(
         authorized,
         variants,
         identifiers: Vec::new(),
+        heading_use: None,
+        facts: Vec::new(),
         unprojected: with_unfollowed(unprojected, &relations),
         relations,
         sources,
