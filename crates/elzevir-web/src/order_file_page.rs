@@ -682,6 +682,7 @@ fn line_order(
         }
     };
     Ok(LineOrder {
+        branches: None,
         fund,
         currency: None,
         terms: line.terms,

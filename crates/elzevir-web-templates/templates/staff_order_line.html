@@ -62,6 +62,7 @@
   </section>
   {% endif %}
   {% if let Some(items) = form.items %}{% include "staff_order_line_items.html" %}{% endif %}
+  {% if let Some(shares) = form.shares %}{% let shares_refused = form.refused("branch_copies") %}{% include "staff_order_line_shares.html" %}{% endif %}
   {% if form.confirmed %}<input type="hidden" name="confirmed" value="1">{% endif %}
   {% include "staff_order_line_duplicates.html" %}
   {% if !form.fund_warnings.is_empty() %}

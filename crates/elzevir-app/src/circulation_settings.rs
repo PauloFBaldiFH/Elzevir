@@ -31,6 +31,7 @@ use elzevir_domain::hold_end::HoldEndUnit;
 use elzevir_domain::hold_fee::{HoldFeeMoment, TitleHoldFee};
 use elzevir_domain::hold_pickup::MovableStatus;
 use elzevir_domain::holds_to_pull::{PullBy, PullLoss};
+use elzevir_domain::interlibrary_terms::{MAX_ANSWER_CHARS, MAX_ANSWERS, answer_lines};
 use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountField;
 use elzevir_domain::notice::{OverdueNoticeOf, OverdueRestrictionEnd};
@@ -118,6 +119,7 @@ pub fn text_value(format: TextFormat, text: &str) -> Option<String> {
         }
         TextFormat::Email => mail_address(text),
         TextFormat::Paragraph => paragraph(text),
+        TextFormat::Lines => answers(text),
     }
 }
 
@@ -130,6 +132,18 @@ fn paragraph(text: &str) -> Option<String> {
     let kept = text.replace("\r\n", "\n").trim().to_owned();
     let read = |c: char| c == '\n' || !c.is_control();
     (kept.chars().count() <= MAX_PARAGRAPH && kept.chars().all(read)).then_some(kept)
+}
+
+/// What somebody chooses one of, one in each line, without the empty ones; `None` when they
+/// are too many, one is too long, or one is there twice.
+fn answers(text: &str) -> Option<String> {
+    let lines: Vec<&str> = answer_lines(text).collect();
+    let read = |line: &&str| {
+        line.chars().count() <= MAX_ANSWER_CHARS && !line.chars().any(char::is_control)
+    };
+    let once: BTreeSet<&&str> = lines.iter().collect();
+    (lines.len() <= MAX_ANSWERS && once.len() == lines.len() && lines.iter().all(read))
+        .then(|| lines.join("\n"))
 }
 
 /// One e-mail address as it is kept, alone or after a name, as in
@@ -1232,6 +1246,10 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
             set_of(mails.value.names(), mails.source)
         }
         ChoiceKey::RequestMailAddress => written(policies.opac.request_mail_address()),
+        ChoiceKey::LoanTerms => written(policies.opac.loan_terms()),
+        ChoiceKey::LoanTermsAnswers => written(policies.opac.loan_terms_answers()),
+        ChoiceKey::CopyTerms => written(policies.opac.copy_terms()),
+        ChoiceKey::CopyTermsAnswers => written(policies.opac.copy_terms_answers()),
         ChoiceKey::OthersSuggestions => boolean(policies.opac.others_suggestions()),
         ChoiceKey::VisitorSuggestions => boolean(policies.opac.visitor_suggestions()),
         ChoiceKey::PurchaseSuggestions => boolean(policies.opac.purchase_suggestions()),
@@ -1980,7 +1998,9 @@ mod tests {
                     match format {
                         TextFormat::Networks => "10.1.0.0/16",
                         TextFormat::Email => "biblioteca@example.org",
-                        TextFormat::OrganizationCode | TextFormat::Paragraph => "BR-FiC",
+                        TextFormat::OrganizationCode
+                        | TextFormat::Paragraph
+                        | TextFormat::Lines => "BR-FiC",
                     }
                     .to_owned(),
                 ),
@@ -2109,6 +2129,17 @@ mod tests {
         );
         assert_eq!(read(&"a".repeat(MAX_PARAGRAPH + 1)), None);
         assert_eq!(read("a\u{7}b"), None);
+    }
+
+    #[test]
+    fn answers_are_one_in_each_line_and_none_twice() {
+        let read = |text: &str| text_value(TextFormat::Lines, text);
+        assert_eq!(read(" Yes \r\n\r\nNo\n").as_deref(), Some("Yes\nNo"));
+        assert_eq!(read(" \n").as_deref(), Some(""));
+        assert_eq!(read("Yes\nYes"), None);
+        assert_eq!(read(&"a".repeat(MAX_ANSWER_CHARS + 1)), None);
+        let many: Vec<String> = (0..=MAX_ANSWERS).map(|n| n.to_string()).collect();
+        assert_eq!(read(&many.join("\n")), None);
     }
 
     #[test]

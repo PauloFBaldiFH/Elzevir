@@ -1770,7 +1770,13 @@ const MIGRATIONS: &[&str] = &[
     // 465: what the staff of a group of branches see and change together; the columns are
     // added by `circulation_columns::add_group_staff_columns`.
     "",
-    // 466: what a desk exception renews past; the columns are added by
+    // 466: the terms to accept and what a request costs (circulation/interlibrary-loan.md,
+    // section 9), with columns added by `circulation_columns::add_terms_columns`.
+    include_str!("interlibrary_terms.sql"),
+    // 467: the copies of an order line shared out among branches
+    // (docs/specs/acquisitions/orders.md, item 18a).
+    include_str!("order_line_branches.sql"),
+    // 468: what a desk exception renews past; the columns are added by
     // `circulation_columns::add_renewal_exception_columns`.
     "",
 ];
@@ -2104,7 +2110,7 @@ const CASH_CHOICES_VERSION: i64 = 398;
 /// The migration of the choices about the self-service terminals (W4-16).
 const TERMINAL_CHOICES_VERSION: i64 = 411;
 /// The migration of what a desk exception renews past.
-const RENEWAL_EXCEPTIONS_VERSION: i64 = 466;
+const RENEWAL_EXCEPTIONS_VERSION: i64 = 468;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2204,6 +2210,9 @@ const PRINTING_CHOICES_VERSION: i64 = 461;
 
 /// The migration that adds how each partner was asked.
 const ASKS_VERSION: i64 = 463;
+
+/// The migration that adds the terms to accept and what a request costs.
+const TERMS_VERSION: i64 = 466;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2776,6 +2785,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == ASKS_VERSION {
         crate::circulation_columns::add_ask_columns(connection)?;
+    }
+    if version == TERMS_VERSION {
+        crate::circulation_columns::add_terms_columns(connection)?;
     }
     if version == REQUEST_NOTICES_VERSION {
         crate::circulation_columns::add_request_notice_columns(connection)?;

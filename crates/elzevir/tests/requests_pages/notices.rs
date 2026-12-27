@@ -17,6 +17,22 @@ fn change(data: &Path, sql: &str) {
         .unwrap();
 }
 
+/// Sends the form of the choice that `what` names, to preview it or to save it.
+pub(super) fn choose(all: &Person, what: &str, action: &str) -> String {
+    let page = all.get(CHOICES);
+    // Each form has the version of its own group.
+    let one = what
+        .split_once('&')
+        .unwrap()
+        .0
+        .replacen("choice=", "value=\"", 1);
+    let before = page.split_once(&format!("{one}\"")).unwrap().0;
+    let form = before.rsplit_once("<form").unwrap().1;
+    let (token, version) = (all.token(), value_of(form, "row_version").clone());
+    let body = format!("csrf={token}&row_version={version}&action={action}&{what}");
+    all.post(CHOICES, &body)
+}
+
 /// Each message about a request that waits, and where it goes.
 fn told(data: &Path) -> Vec<(String, RequestAbout)> {
     let store = open(data);
@@ -137,20 +153,7 @@ fn the_library_chooses_to_be_told_and_where() {
         ],
     );
 
-    let choose = |what: &str, action: &str| {
-        let page = all.get(CHOICES);
-        // Each form has the version of its own group.
-        let one = what
-            .split_once('&')
-            .unwrap()
-            .0
-            .replacen("choice=", "value=\"", 1);
-        let before = page.split_once(&one).unwrap().0;
-        let form = before.rsplit_once("<form").unwrap().1;
-        let (token, version) = (all.token(), value_of(form, "row_version").clone());
-        let body = format!("csrf={token}&row_version={version}&action={action}&{what}");
-        all.post(CHOICES, &body)
-    };
+    let choose = |what: &str, action: &str| choose(&all, what, action);
     let mails = "choice=opac.interlibrary.request_mails\
                  &value=ILL_REQUEST_CANCEL&value=ILL_REQUEST_MODIFIED";
     says(

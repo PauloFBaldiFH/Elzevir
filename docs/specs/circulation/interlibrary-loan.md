@@ -83,7 +83,7 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_loan.
 29. **History.** Each request has its own: who wrote it, each step with its partner and reason, each change, and each comment. It names no patron.
 30. **Switching the module off** with open requests is refused, and says how many, for nobody would see them.
 
-**Not in Koha, or not the same.** Koha has one graph for both kinds, a cost in text, and one permission. The cost comes with pull request 8, and statuses named by the library and batches with pull request 9.
+**Not in Koha, or not the same.** Koha has one graph for both kinds, a cost in text, and one permission. The cost is in section 9, and statuses named by the library and batches with pull request 9.
 
 ## 4. The book that arrives (pull request 3)
 
@@ -182,10 +182,31 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_lendi
 
 **Not in Koha, or not the same.** Koha keeps the partners asked as one text, with no answer of each; here each has its day, its address and its answer.
 
-## 9. What comes next
+## 9. The terms to accept, and what it costs (pull request 8)
+
+75. **The terms.** The library may write what whoever asks accepts, such as what the law says of copies or who pays the postage, one text for the loan of a book and another for a copy: the choices `opac.interlibrary.loan_terms` and `opac.interlibrary.copy_terms` ([policy choices](../operations/policy-choices.md), item 133), empty at first, which asks nothing. Koha has one preference (`ILLModuleDisclaimerByType`), written as YAML, with a text for `all`, which the one of a kind replaces, and a mark that leaves a kind out.
+76. **The answers.** With the text alone, one box says that they are accepted. The library may instead write the answers one of which is chosen, one in each line (`loan_terms_answers`, `copy_terms_answers`), at most 20 of 200 characters, such as "I pay up to 20" and "Ask me first". Koha takes them from a list of authorised values, and keeps what was chosen, or nothing. Answers without terms ask nothing.
+77. **When they are asked.** When the form of a new request is sent, after everything else about it was found right: the page comes back with what was typed and the terms of that kind, and is sent again with the answer. A text the library changed meanwhile is shown anew, for nobody accepts what they did not read. On the OPAC the patron answers. At the desk, whoever writes a request for a patron reads them to the patron, and marks that they were accepted. A partner that asks accepts none, and neither does a request that was made before the library wrote them.
+78. **What is kept** is the day, the answer, and the text as it was, once for all the requests that accepted the same. The page of the request and the patron's own list show them, and so does the export of the patron's data. Koha keeps the moment and the answer, and not the text.
+79. **What Koha does** was recorded on the oracle (`tools/koha-parity/interlibrary_terms.pl`, 40 situations and 4 things it keeps), replayed by `crates/elzevir-domain/tests/interlibrary_terms.rs`. One thing differs. With a kind that has answers and no text, Koha shows an empty page with the list; here nothing is asked.
+80. **What it costs.** Two amounts, each empty until somebody writes it, in any state, for the invoice of a partner often comes after the book went back:
+
+    | | We ask | A partner asks us |
+    |---|---|---|
+    | The cost | what the partner charges us | what we charge the partner |
+    | What was paid | what we paid it | what it paid us |
+
+    Koha has the same two (`cost`, which only a backend writes, and `price_paid`, a free text). They are of the request alone: neither enters a fund, a cash register, or an account.
+81. **What the patron pays** is a [manual charge](account.md) (items 38 to 42) on the patron's account, and no second kind of debt. The page of the request leads whoever posts manual charges to that form, with the cost as the amount and a reason that names no title. The charge is tied to the request: its page lists each one with what is still owed, and the form warns when there is one already. The patron's own list says how much was charged for the request, and what is left to pay. A credit that is voided, a payment and a discount change what is owed, as with any charge.
+82. **When a charge is refused.** One tied to a request of another patron, of a partner, or that is not there, is not posted, and the form says to charge it without the request.
+83. **Privacy.** A charge says who asked, so forgetting the patron of a request (item 28) unties its charges, here and in the audit log. The charge stays on the account, with its reason, for as long as accounts are kept; that is why the reason proposed names neither the title nor the number. The page names nobody: an account that does not see the patron sees no charge.
+84. **History.** The change of the amounts, and each charge, are lines of the history of the request; the charge is in that of the patron and of the line of the account too.
+
+**Not in Koha, or not the same.** Koha charges nobody for a request: the staff post a manual invoice that nothing ties to it.
+
+## 10. What comes next
 
 | Pull request | What it brings |
 |---|---|
-| 8 | The terms to accept, by kind (Koha: `ILLModuleDisclaimerByType`), and the cost, with what the patron pays |
-| 9 | Batches, statuses named by the library, the address of a branch only for requests, the switch from Koha, the reports, and what Koha does with the Item compared rule by rule |
+| 9 | The terms and the answers brought from Koha, batches, statuses named by the library, the address of a branch only for requests, the switch from Koha, the reports, and what Koha does with the Item compared rule by rule |
 | 10 | ISO 18626, the side that asks |

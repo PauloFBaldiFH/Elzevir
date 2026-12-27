@@ -1180,7 +1180,10 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::RehearseRenewals(asked) => one(E::Patron, asked.patron.0),
         CirculationCommand::Pay(payment) => accounts::paid(payment, output),
         CirculationCommand::VoidCredit(void) => accounts::voided(void, output),
-        CirculationCommand::PostManual(entry) => accounts::posted(entry, output),
+        CirculationCommand::PostManual(entry) => accounts::posted((entry, None), output),
+        CirculationCommand::ChargeRequest(charge) => {
+            accounts::posted((&charge.entry, charge.request), output)
+        }
         CirculationCommand::ReduceCharge(request) => accounts::reduced(request, output),
         CirculationCommand::UseCredits(request) => accounts::credits_used(request, output),
         CirculationCommand::SetItemStatus(change) => one(E::Item, change.item.0),

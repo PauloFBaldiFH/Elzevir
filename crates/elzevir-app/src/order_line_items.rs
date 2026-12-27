@@ -3,6 +3,7 @@
 //! and 18): the fields its copies take, when a basket makes them, and why they are refused.
 
 use elzevir_domain::acquisitions::basket::ItemsMade;
+use elzevir_domain::acquisitions::distribution::DistributionRefusal;
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::Money;
 use jiff::civil::Date;
@@ -139,6 +140,10 @@ pub enum ItemsRefusal {
     BarcodeTaken,
     /// A copy from a file names a branch or circulation policy code the library lacks.
     UnknownCode(CodeTable),
+    /// The copies are not shared out among the branches as asked (item 18a).
+    Shares(DistributionRefusal),
+    /// The line already made Items in a branch beyond what it now sends there (item 18a).
+    MadeElsewhere,
     /// An Item of the line cannot be deleted with it.
     Kept(DeleteRefusal),
 }
@@ -155,6 +160,9 @@ impl ItemsRefusal {
             Self::BarcodeTaken => "order-line-items-barcode-taken",
             Self::UnknownCode(CodeTable::Branch) => "order-line-items-unknown-branch",
             Self::UnknownCode(_) => "order-line-items-unknown-policy",
+            Self::Shares(DistributionRefusal::TooMany { .. }) => "order-line-shares-too-many",
+            Self::Shares(DistributionRefusal::Repeated(_)) => "order-line-shares-repeated",
+            Self::MadeElsewhere => "order-line-shares-made-elsewhere",
             Self::Kept(_) => "order-line-items-kept",
         }
     }

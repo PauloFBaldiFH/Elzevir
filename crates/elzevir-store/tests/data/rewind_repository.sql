@@ -1,8 +1,14 @@
--- Undo migration 466 (what a desk exception renews past).
+-- Undo migration 468 (what a desk exception renews past).
 ALTER TABLE circulation_settings DROP COLUMN renewal_exception_passes_rest;
 ALTER TABLE circulation_settings DROP COLUMN allow_renewal_on_hold_override;
 ALTER TABLE circulation_settings DROP COLUMN allow_renewal_debt_override;
 ALTER TABLE circulation_settings DROP COLUMN allow_renewal_limit_override;
+-- Undo migration 467 (the copies of an order line shared out among branches).
+DROP TABLE order_line_branches;
+-- Undo migration 466 (the terms to accept and what a request costs): its columns go with
+-- `opac_account_settings` and `interlibrary_requests`, below.
+DROP TABLE interlibrary_charges;
+DROP TABLE interlibrary_terms;
 -- Undo migration 465 (what the staff of a group of branches see and change together).
 ALTER TABLE branch_groups DROP COLUMN items_changed;
 ALTER TABLE branch_groups DROP COLUMN patrons_seen;

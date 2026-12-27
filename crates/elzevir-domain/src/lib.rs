@@ -52,6 +52,7 @@ pub mod initial_articles;
 pub mod interlibrary;
 pub mod interlibrary_limits;
 pub mod interlibrary_notices;
+pub mod interlibrary_terms;
 pub mod inventory;
 pub mod item_fields;
 pub mod item_note;

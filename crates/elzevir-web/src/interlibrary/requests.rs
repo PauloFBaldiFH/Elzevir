@@ -19,15 +19,16 @@ use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{BranchId, PolicyId};
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState, Step, steps};
 use elzevir_domain::interlibrary_notices::Reach;
+use elzevir_domain::interlibrary_terms::{Accepted, Terms};
 use elzevir_web_templates::{
     I18n, IllArrival, IllAsk, IllAsks, IllChoice, IllComment, IllDay, IllFact, IllFormPage,
-    IllQueuePage, IllRequestPage, IllRow, IllStep, IllTab, IllTyped, Notice, url_encode,
+    IllQueuePage, IllRequestPage, IllRow, IllStep, IllTab, IllTerms, IllTyped, Notice, url_encode,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
 
 use super::sendings::{self, Stage, Tried};
-use super::{REQUESTS, words};
+use super::{REQUESTS, costs, words};
 use crate::after_post::{self, Kept};
 use crate::circulation::{ok, refused};
 use crate::patron_trail::TrailQuery;
@@ -391,6 +392,7 @@ async fn form(
         theirs,
         row_version: kept.map_or(0, |kept| kept.row_version),
         confirms: sent.confirms().then(|| t.get("ill-save-anyway")),
+        terms: sent.terms(t, "ill-terms-accept"),
         typed: sent.typed(kept.map(|kept| kept.row.kind)),
         partners,
         branches: branches(state, session, chosen, true).await,
@@ -437,6 +439,13 @@ pub(super) struct Sent {
     nota: String,
     /// Filled when what the page warned of was read, and it is sent all the same.
     confirmar: String,
+    /// The terms that were read.
+    termos: String,
+    /// What was answered to them.
+    resposta: String,
+    /// The terms the library asks to accept now; no form sends it.
+    #[serde(skip)]
+    asked: Option<Terms>,
 }
 
 impl Sent {
@@ -463,6 +472,39 @@ impl Sent {
 
     pub(super) fn confirms(&self) -> bool {
         !self.confirmar.is_empty()
+    }
+
+    /// What was accepted, when it was.
+    pub(super) fn accepted(&self) -> Option<Accepted> {
+        (!self.resposta.trim().is_empty()).then(|| Accepted {
+            text: self.termos.clone(),
+            answer: self.resposta.clone(),
+        })
+    }
+
+    /// The form asks for `terms`, whatever was answered before.
+    pub(super) fn asks_for(&mut self, terms: Terms) {
+        self.resposta.clear();
+        self.asked = Some(terms);
+    }
+
+    /// The terms in the form: those to accept, with `accept` beside the box, or what was
+    /// answered already.
+    pub(super) fn terms(&self, t: &I18n, accept: &str) -> Option<IllTerms> {
+        if let Some(terms) = &self.asked {
+            return Some(IllTerms {
+                text: terms.text().to_owned(),
+                answers: terms.answers().to_vec(),
+                accept: t.get(accept),
+                given: None,
+            });
+        }
+        self.accepted().map(|given| IllTerms {
+            text: given.text,
+            answers: Vec::new(),
+            accept: String::new(),
+            given: Some(given.answer),
+        })
     }
 
     /// What the form shows of a request that is there.
@@ -571,7 +613,7 @@ pub(super) async fn create(
     let partner =
         (sent.de == "parceira").then(|| PartnerId(sent.parceira.trim().parse().unwrap_or(0)));
     let direction = partner.map_or(Direction::Ours, |_| Direction::Theirs);
-    let card = sent.cartao.trim().to_owned();
+    let (card, terms) = (sent.cartao.trim().to_owned(), sent.accepted());
     let done = with(&port, move |port| {
         let asker = match partner {
             Some(partner) => Asker::Partner(partner),
@@ -585,6 +627,7 @@ pub(super) async fn create(
                 details,
                 on,
                 past_limit,
+                terms,
             },
         )
     });
@@ -595,10 +638,12 @@ pub(super) async fn create(
         }
         Err(RequestError::Refused(refusal)) => {
             let why = words::refusal(t, direction, &refusal);
-            // Sending it again confirms this, and nothing else that comes up later.
-            sent.confirmar.clear();
-            if matches!(refusal, RequestRefusal::OverLimit(_)) {
-                sent.confirmar.push('1');
+            match refusal {
+                // What was confirmed before stays so.
+                RequestRefusal::TermsToAccept(terms) => sent.asks_for(terms),
+                // Sending it again confirms this, and nothing else that comes up later.
+                RequestRefusal::OverLimit(_) => "1".clone_into(&mut sent.confirmar),
+                _ => sent.confirmar.clear(),
             }
             form(&state, (&session, &port), None, (sent, Some(why))).await
         }
@@ -826,6 +871,11 @@ async fn page(
         note: kept.details.note.clone(),
         marks: marks(t, row),
         patron_note: kept.patron_note.clone(),
+        cost: costs::shown(t, session, kept, handles.then_some(&typed)),
+        terms: kept.terms.as_ref().map(|terms| {
+            let said = words::terms_kept(t, terms.on, &terms.answer);
+            (said, terms.text.clone())
+        }),
         steps,
         partners,
         handles,
@@ -1065,6 +1115,9 @@ pub(super) struct Done {
     pub(super) codigo: String,
     politica: String,
     pub(super) devolver: String,
+    /// What it costs, and what was paid.
+    pub(super) custo: String,
+    pub(super) pago: String,
     /// The barcode whose reasons the desk read and confirms.
     pub(super) confirmado: String,
     /// Anything, when the form has the fields of an exception.
@@ -1176,6 +1229,8 @@ pub(super) async fn act(
             row_version: done.versao,
             day: done.day().ok().flatten(),
         }
+    } else if done.acao == "custo" {
+        costs::price(request, &done)
     } else if let Some(act) = done.act() {
         RequestCommand::Act {
             request,
@@ -1255,6 +1310,9 @@ fn said(t: &I18n, done: &Done, row: &RequestRow) -> String {
     }
     if done.acao == "avisar" {
         return t.get("ill-told");
+    }
+    if done.acao == "custo" {
+        return t.get("ill-cost-saved");
     }
     let state = words::state(t, row.direction, (row.state, row.place));
     t.get_with("ill-done", "state", &state)

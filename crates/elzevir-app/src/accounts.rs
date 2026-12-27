@@ -2,6 +2,7 @@
 //! Paying and writing off what a patron owes (docs/specs/circulation/account.md).
 
 use crate::cash::{CashRegisterId, NoCashSession};
+use crate::interlibrary::requests::RequestId;
 use crate::loans::{RenewRefusal, Renewed};
 use crate::patron_payment_methods::PaymentMethodId;
 use elzevir_domain::account::{
@@ -326,6 +327,16 @@ pub struct ManualEntry {
     pub send: SendId,
 }
 
+/// A manual charge about a request of the patron to another library
+/// (docs/specs/circulation/interlibrary-loan.md, items 81 to 83).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RequestCharge {
+    /// The charge.
+    pub entry: ManualEntry,
+    /// Which request; `None` in a log that forgot who asked.
+    pub request: Option<RequestId>,
+}
+
 impl ManualEntry {
     /// The entry as stored: the texts trimmed, an empty barcode as none.
     ///
@@ -406,6 +417,9 @@ pub enum ManualEntryRefusal {
     /// No Item has the barcode.
     #[error("no such item")]
     UnknownItem,
+    /// The request to another library is not of this patron, or is not there.
+    #[error("the request is not of this patron")]
+    NotTheirRequest,
     /// The form was sent before and its line is on the account.
     #[error("this form was already recorded")]
     AlreadyRecorded(Box<AlreadyRecorded>),
@@ -420,6 +434,7 @@ impl ManualEntryRefusal {
             Self::NotPositive => "account-error-not-positive",
             Self::Reason(reason) => reason.message_key(),
             Self::UnknownItem => "account-manual-error-item",
+            Self::NotTheirRequest => "account-manual-error-request",
             Self::AlreadyRecorded(_) => "account-error-form-used",
         }
     }

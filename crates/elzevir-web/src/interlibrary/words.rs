@@ -6,12 +6,15 @@ use elzevir_app::interlibrary::own::OwnCommand;
 use elzevir_app::interlibrary::requests::{
     Act, Asker, AskerSeen, Next, Place, RequestCommand, RequestField, RequestRefusal, RequestRow,
 };
+use elzevir_domain::catalog::Money;
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState, Step};
 use elzevir_domain::interlibrary_limits::{AskBar, LimitOf, LimitSpan};
 use elzevir_domain::interlibrary_notices::Reach;
 use elzevir_domain::notice_text::NoticeTextError;
 use elzevir_web_templates::I18n;
+use jiff::civil::Date;
 
+use crate::circulation::money;
 use crate::patrons::shown;
 
 pub(super) fn kind(t: &I18n, kind: RequestKind) -> String {
@@ -202,6 +205,8 @@ pub(super) fn refusal(t: &I18n, direction: Direction, refusal: &RequestRefusal) 
         RequestRefusal::MayNotAsk(AskBar::Expired(day)) => {
             t.get_with("opac-ill-bar-expired", "day", &shown(t, *day))
         }
+        RequestRefusal::TermsToAccept(_) => t.get("ill-refused-terms"),
+        RequestRefusal::BadAmount => t.get("ill-refused-amount"),
         RequestRefusal::OverLimit(limit) => {
             let key = match (limit.of, limit.span) {
                 (LimitOf::Patron, LimitSpan::Open) => "ill-refused-limit-patron-open",
@@ -212,6 +217,22 @@ pub(super) fn refusal(t: &I18n, direction: Direction, refusal: &RequestRefusal) 
             t.get_numbers(key, &[("limit", u64::from(limit.limit))])
         }
     }
+}
+
+/// When the terms were accepted, and with which answer (item 78).
+pub(super) fn terms_kept(t: &I18n, on: Date, answer: &str) -> String {
+    let day = shown(t, on);
+    if answer.is_empty() {
+        t.get_with("ill-terms-kept", "day", &day)
+    } else {
+        t.get_texts("ill-terms-answered", &[("day", &day), ("answer", answer)])
+    }
+}
+
+/// What was charged, and what is left to pay (item 81).
+pub(super) fn charged(t: &I18n, key: &str, amount: Money, owed: Money) -> String {
+    let said = (money(t, amount), money(t, owed));
+    t.get_texts(key, &[("amount", &said.0), ("owed", &said.1)])
 }
 
 /// What a patron did on the OPAC, for the History, which names no patron.
@@ -288,6 +309,13 @@ pub(super) fn logged(t: &I18n, command: &RequestCommand, asked: Option<&str>) ->
             Some(day) => t.get_with("trail-ill-wanted-back", "day", &shown(t, *day)),
             None => t.get("trail-ill-wanted-back-none"),
         },
+        RequestCommand::Price { cost, paid, .. } => {
+            let said = |amount: Option<Money>| {
+                amount.map_or_else(|| t.get("trail-ill-no-amount"), |amount| money(t, amount))
+            };
+            let said = (said(*cost), said(*paid));
+            t.get_texts("trail-ill-priced", &[("cost", &said.0), ("paid", &said.1)])
+        }
         RequestCommand::Comment { .. } => t.get("trail-ill-commented"),
         RequestCommand::Tell { .. } => t.get("trail-ill-told"),
     }
