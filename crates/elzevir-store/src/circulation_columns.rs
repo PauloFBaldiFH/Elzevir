@@ -2362,7 +2362,6 @@ const PRINTING_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 478: adds which fields the copy of a subscription leaves empty
 /// Migration 482: adds whether an open record leads to the next result and how many of the
 /// last patrons opened a session goes back to (docs/specs/catalog/listing.md, item 51;
 /// docs/specs/circulation/lgpd.md, item 66).
@@ -2385,6 +2384,7 @@ pub(crate) fn add_going_back_columns(connection: &Connection) -> rusqlite::Resul
     )
 }
 
+/// Migration 478: adds which fields the copy of a subscription leaves empty
 /// (docs/specs/serials/subscriptions.md, item 23.11), none at first.
 pub(crate) fn add_subscription_copy_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing_to(
