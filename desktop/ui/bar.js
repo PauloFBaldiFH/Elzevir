@@ -246,11 +246,16 @@ changes.onmessage = (event) => {
       break;
     case "server":
       running = event.running;
+      desk.follow(running);
       offerDesk();
       if (!pending) idle();
       break;
     case "saved":
       savedFile(event.id, event.text);
+      break;
+    case "received":
+      desk.left(event.view);
+      say(event.text, [[labels.dismiss, idle]]);
       break;
     case "failed":
       say(event.text, [[labels.dismiss, idle]]);
@@ -286,6 +291,19 @@ kept = state.kept;
 desk.prepare(state, labels, (holds) => {
   kept = holds;
   offerDesk();
+}, (step) => {
+  // What the person does next is in the page of the server that the window now shows.
+  if (step === "confirm") say(deskTexts["desk-confirm"], [[labels.dismiss, idle]]);
+  if (step === "sign_in") {
+    say(deskTexts["desk-sign-in"], [
+      [deskTexts["desk-send-again"], async () => {
+        idle();
+        await showDesk();
+        await desk.send();
+      }],
+      [labels.dismiss, idle],
+    ]);
+  }
 });
 offerDesk();
 idle();
