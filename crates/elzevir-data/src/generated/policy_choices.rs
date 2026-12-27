@@ -6404,6 +6404,50 @@ const PRICE_ROUNDING: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `technical.cataloging.existing_headings_only`.
+const EXISTING_HEADINGS_ONLY: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.existing_headings_only",
+    domain: ChoiceDomain::Technical,
+    column: "existing_headings_only",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RequireChoosingExistingAuthority"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-existing-headings-only",
+    search_words: "choice-existing-headings-only-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.cataloging.unique_inventory_number`.
+const UNIQUE_INVENTORY_NUMBER: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.unique_inventory_number",
+    domain: ChoiceDomain::Technical,
+    column: "unique_inventory_number",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UniqueItemFields"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-unique-inventory-number",
+    search_words: "choice-unique-inventory-number-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
 /// `technical.printing.order_columns`.
 const ORDER_COLUMNS: ChoiceInfo = ChoiceInfo {
     key: "technical.printing.order_columns",
@@ -7183,6 +7227,10 @@ pub enum ChoiceKey {
     OrdersReplyTo,
     /// `technical.acquisitions.price_rounding`.
     PriceRounding,
+    /// `technical.cataloging.existing_headings_only`.
+    ExistingHeadingsOnly,
+    /// `technical.cataloging.unique_inventory_number`.
+    UniqueInventoryNumber,
     /// `technical.printing.order_columns`.
     OrderColumns,
     /// `technical.printing.order_text`.
@@ -7209,7 +7257,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 280] = [
+    pub const ALL: [Self; 282] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7479,6 +7527,8 @@ impl ChoiceKey {
         Self::OrdersFrom,
         Self::OrdersReplyTo,
         Self::PriceRounding,
+        Self::ExistingHeadingsOnly,
+        Self::UniqueInventoryNumber,
         Self::OrderColumns,
         Self::OrderText,
         Self::CarryNotes,
@@ -7768,6 +7818,8 @@ impl ChoiceKey {
             Self::OrdersFrom => &ORDERS_FROM,
             Self::OrdersReplyTo => &ORDERS_REPLY_TO,
             Self::PriceRounding => &PRICE_ROUNDING,
+            Self::ExistingHeadingsOnly => &EXISTING_HEADINGS_ONLY,
+            Self::UniqueInventoryNumber => &UNIQUE_INVENTORY_NUMBER,
             Self::OrderColumns => &ORDER_COLUMNS,
             Self::OrderText => &ORDER_TEXT,
             Self::CarryNotes => &CARRY_NOTES,

@@ -17,8 +17,8 @@ use elzevir_app::code_list::without;
 use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::{LostFound, NoRefund};
 use elzevir_app::loans::{
-    CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, DuePreview, LoanDesk,
-    RenewRefusal, RenewRequest, Renewed,
+    CheckedOut, CheckinRefusal, CheckinRequest, CheckoutRefusal, CheckoutRequest, DuePreview,
+    LoanDesk, RenewRefusal, RenewRequest, Renewed,
 };
 use elzevir_app::patrons::{Patron, PatronCommand, PatronDesk, ReadingHistory};
 use elzevir_app::staff::{Permission, StaffId};

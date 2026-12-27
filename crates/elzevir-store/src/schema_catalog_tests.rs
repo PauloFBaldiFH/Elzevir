@@ -146,8 +146,12 @@ fn migration_19_reads_the_typed_notes_from_the_source_record() {
         description(EntityKind::Work),
         description(EntityKind::Instance),
     );
-    assert_eq!(typed_notes(&[&work]), ["Em português."]);
-    assert_eq!(typed_notes(&[&instance]), ["Inclui bibliografia."]);
+    let texts = |descriptions: &[&_]| -> Vec<String> {
+        let notes = typed_notes(descriptions).into_iter();
+        notes.map(|note| note.text).collect()
+    };
+    assert_eq!(texts(&[&work]), ["Em português."]);
+    assert_eq!(texts(&[&instance]), ["Inclui bibliografia."]);
     assert!(
         instance
             .statements

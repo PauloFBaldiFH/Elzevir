@@ -1714,7 +1714,7 @@ mod tests {
             origin: Source::KohaDefault,
         };
         let asked = check_checkout(&facts, &asking);
-        assert_eq!(asked.confirm, [parts.clone()]);
+        assert_eq!(asked.confirm, std::slice::from_ref(&parts));
         assert!(asked.alerts.is_empty());
         facts.item.on_loan = Some(LoanHolder::ThisPatron);
         let extended = check_checkout(&facts, &asking);
