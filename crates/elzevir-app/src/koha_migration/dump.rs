@@ -1347,7 +1347,10 @@ impl Table {
             Self::Preferences => "variable",
             Self::Transfers => "branchtransfer_id",
             Self::AccountLines => "accountlines_id",
-            Self::AttributeTypes | Self::RestrictionTypes | Self::CreditTypes => "code",
+            Self::AttributeTypes
+            | Self::RestrictionTypes
+            | Self::CreditTypes
+            | Self::RequestBatchStatuses => "code",
             Self::AttributeTypeBranches => "bat_code",
             Self::Currencies => "currency",
             Self::MessageAttributes => "message_attribute_id",
@@ -1383,7 +1386,6 @@ impl Table {
             Self::Lists | Self::ListEntries => "shelfnumber",
             Self::Requests | Self::RequestAttributes | Self::RequestComments => "illrequest_id",
             Self::RequestBatches => "ill_batch_id",
-            Self::RequestBatchStatuses => "code",
             Self::Courses | Self::CourseInstructors => "course_id",
             Self::CourseItems | Self::CourseReserves => "ci_id",
             Self::MessagePreferences | Self::MessageTransports => "borrower_message_preference_id",
