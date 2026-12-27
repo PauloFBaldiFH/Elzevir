@@ -312,6 +312,7 @@ mod tests {
         let only_staff = ItemNotes {
             public: None,
             staff: Some("Conferir".to_owned()),
+            ..ItemNotes::default()
         };
         assert_eq!(
             only_staff.set_on(&stored),
@@ -325,6 +326,7 @@ mod tests {
         let new_public = ItemNotes {
             public: Some("Nova".to_owned()),
             staff: None,
+            ..ItemNotes::default()
         };
         assert_eq!(
             new_public.set_on(&stored),
@@ -341,6 +343,7 @@ mod tests {
         let notes = ItemNotes {
             public: Some("   ".to_owned()),
             staff: Some("é".repeat(MAX_LITERAL + 5)),
+            ..ItemNotes::default()
         };
         let statements = notes.set_on(&[]);
         assert_eq!(statements.len(), 1);
@@ -363,6 +366,7 @@ mod tests {
         let only_public = ItemNotes {
             public: Some("Nova".to_owned()),
             staff: None,
+            ..ItemNotes::default()
         };
         assert_eq!(
             only_public.replace_on(&stored),
@@ -375,6 +379,7 @@ mod tests {
         let none = ItemNotes {
             public: Some("  ".to_owned()),
             staff: None,
+            ..ItemNotes::default()
         };
         assert_eq!(
             none.replace_on(&stored),
