@@ -40,6 +40,7 @@ fn line(id: i64) -> SheetLine {
     });
     SheetLine {
         line: StoredLine {
+            branches: Vec::new(),
             id: LineId(id),
             row_version: 7,
             basket: BasketId(1),

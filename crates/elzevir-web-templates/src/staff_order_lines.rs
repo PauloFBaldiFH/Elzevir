@@ -201,6 +201,32 @@ pub struct OrderLineForm {
     pub fund_in_view: Option<OrderLineFund>,
     /// The Items' fields, when the basket makes them on ordering (item 18).
     pub items: Option<OrderLineItems>,
+    /// The branches the copies go to, in a library with several (item 18a).
+    pub shares: Option<OrderLineShares>,
+}
+
+/// How many copies of a line go to each branch (item 18a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderLineShares {
+    /// What the numbers do.
+    pub hint: String,
+    /// Whether it shows unfolded: some branch has copies.
+    pub open: bool,
+    /// How many copies have a branch, once some have.
+    pub summary: Option<String>,
+    /// The branches.
+    pub branches: Vec<OrderLineShare>,
+}
+
+/// One branch's field.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderLineShare {
+    /// The field's name.
+    pub name: String,
+    /// The branch's name.
+    pub label: String,
+    /// The number typed.
+    pub copies: String,
 }
 
 /// The fields every copy a line makes takes (item 18), and the Items it already made.

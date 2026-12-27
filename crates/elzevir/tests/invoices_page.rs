@@ -28,6 +28,7 @@ use elzevir_domain::acquisitions::totals::PriceRounding;
 use elzevir_domain::acquisitions::vendor::Vendor;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
+mod receive_among_branches;
 mod receive_by_book;
 
 struct Server(Child);
@@ -878,6 +879,7 @@ fn received_line(data: &Path, vendor: VendorId) {
         .change_invoices(
             receiver,
             InvoiceCommand::Receive(Box::new(LineReceipt {
+                branches: None,
                 line: LineId(1),
                 line_version: 1,
                 invoice: InvoiceId(1),

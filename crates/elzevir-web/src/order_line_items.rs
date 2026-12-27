@@ -83,6 +83,19 @@ impl ItemsTyped {
         }
     }
 
+    /// The fields with `branch` where the form names the material type and no branch: the
+    /// copies shared out among branches say it (orders.md, item 18a).
+    pub(crate) fn or_branch(&self, branch: Option<BranchId>) -> Self {
+        let mut fields = self.clone();
+        if let Some(branch) = branch
+            && fields.branch.trim().is_empty()
+            && !fields.policy.trim().is_empty()
+        {
+            fields.branch = branch.0.to_string();
+        }
+        fields
+    }
+
     /// Whether the form sent the Items' fields.
     pub(crate) const fn posted(&self) -> bool {
         self.posted
@@ -186,6 +199,7 @@ pub(crate) const fn refused_field(refusal: ItemsRefusal) -> &'static str {
             elzevir_app::items::ItemColumn::Policy => "item_policy",
             _ => "item_branch",
         },
+        ItemsRefusal::Shares(_) | ItemsRefusal::MadeElsewhere => crate::order_line_shares::FIELD,
         ItemsRefusal::NotNow
         | ItemsRefusal::Copies(_)
         | ItemsRefusal::Kept(_)

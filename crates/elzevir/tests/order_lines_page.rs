@@ -730,6 +730,75 @@ fn line_is_removed(address: SocketAddr, buyer: &str, line: &str, basket_page: &s
 /// A line that takes its fund past a limit asks first; "Save anyway" saves it
 /// (orders.md, item 17).
 #[test]
+fn a_line_shares_its_copies_out_among_three_branches() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    let base = || rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let new_line = format!("/equipe/aquisicao/cestas/{}/linhas/nova", basket.0);
+    base()
+        .execute_batch(
+            "INSERT OR IGNORE INTO branches (id, name)
+                 VALUES (1, 'Central'), (2, 'Anexo'), (3, 'Zona Sul');",
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let form = get(
+        address,
+        &buyer,
+        &format!("{new_line}?registro={}", instance.0),
+    );
+    assert_status(&form, 200);
+    let page = body(&form);
+    assert!(page.contains("Copies for each branch"), "{page}");
+    assert!(page.contains("name=\"branch_copies_3\""), "{page}");
+    let token = csrf(page);
+    let instance = instance.0.to_string();
+    let send = |to: &str, shares: [&str; 3]| {
+        let fields = [
+            ("csrf", token.as_str()),
+            ("record", &instance),
+            ("fund", "1"),
+            ("currency", "BRL"),
+            ("quantity", "4"),
+            ("list_price", "40"),
+            ("branch_copies_1", shares[0]),
+            ("branch_copies_2", shares[1]),
+            ("branch_copies_3", shares[2]),
+        ];
+        post(address, &buyer, to, &fields)
+    };
+    // More copies than were ordered, and a branch's copies that are no number.
+    let too_many = send(&new_line, ["2", "2", "1"]);
+    assert_status(&too_many, 422);
+    assert!(
+        body(&too_many).contains("The branches got more copies than there are"),
+        "{too_many}"
+    );
+    assert!(body(&too_many).contains("aria-invalid=\"true\""));
+    let no_number = send(&new_line, ["x", "", ""]);
+    assert_status(&no_number, 422);
+    assert!(body(&no_number).contains("The copies of a branch must be a whole number"));
+
+    let saved = send(&new_line, ["2", "", "1"]);
+    assert_status(&saved, 303);
+    let line = location(&saved);
+    let shown = get(address, &buyer, &line);
+    for fact in ["Central: 2", "Zona Sul: 1", "to be decided: 1"] {
+        assert!(body(&shown).contains(fact), "{fact}: {shown}");
+    }
+    assert!(!body(&shown).contains("Anexo: "), "{shown}");
+    let shares: Vec<(i64, i64)> = base()
+        .prepare("SELECT branch_id, copies FROM order_line_branches ORDER BY branch_id")
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(shares, [(1, 2), (3, 1)]);
+}
+
+#[test]
 fn a_line_past_its_fund_s_limits_asks_first() {
     let data = tempfile::tempdir().unwrap();
     let (basket, instance) = library(data.path());

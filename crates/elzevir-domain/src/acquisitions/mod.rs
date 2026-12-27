@@ -14,6 +14,7 @@ pub mod budget;
 pub mod budget_copy;
 pub mod contract;
 pub mod currency;
+pub mod distribution;
 pub mod donor;
 pub mod fund;
 pub mod gift;

@@ -743,6 +743,7 @@ impl Library {
             .collect();
         let output = self
             .invoices(InvoiceCommand::Receive(Box::new(LineReceipt {
+                branches: None,
                 line: LineId(line),
                 line_version: self.version("order_lines", line),
                 invoice: InvoiceId(invoice),
