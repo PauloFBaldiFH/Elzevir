@@ -618,6 +618,12 @@ impl StaffProfiles for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn patrons_seen(&self, staff: StaffId) -> Result<Reach, ProfileError> {
+        self.readers()
+            .read(|connection| crate::patron_sight::sight(connection, staff.0))
+            .map_err(|error| unavailable(&error))
+    }
+
     fn undecided(&self) -> Result<Vec<UndecidedGrants>, ProfileError> {
         self.readers()
             .read(read_undecided)

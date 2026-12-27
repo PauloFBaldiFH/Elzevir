@@ -1586,13 +1586,6 @@
     `[acquisitions.marc_order]` stay in the file. Their effect is in
     [orders](../acquisitions/orders.md), items 3 and 8, and
     [budgets](../acquisitions/budgets.md), item 19.
-128. **Where a copy is, in the group "Portal"** (evolution roadmap item
-    `R-05`, third part). Migration 457 adds `opac.portal.copies_show` (Koha:
-    `OpacLocationBranchToDisplay`) and `opac.portal.branch_facets` (Koha:
-    `DisplayLibraryFacets`) to `opac_account_settings`, empty at first, which
-    is `holding`. They have no key in the file, and the switch from Koha
-    saves them. Their effect is in
-    [the branches in the OPAC](../opac/branches.md), items 1 and 2.
 130. **The group "Serials", of the domain `technical`** (evolution roadmap item
     `W4-18`, group 5). Migration 458 adds nine columns to `technical_settings`.
     Yes or no: `technical.serials.carry_notes` (Koha: `PreserveSerialNotes`),
@@ -1622,11 +1615,6 @@
     preview of the first says how many branches have no e-mail, while no address
     is chosen. Their effect is in [interlibrary
     loan](../circulation/interlibrary-loan.md), item 64.
-129. **Where a search looks, in the same group.** Migration 460 adds
-    `opac.portal.place_looks_at` (Koha: `SearchLimitLibrary`, `homebranch`)
-    and `opac.portal.own_branch_first` (Koha: `SearchMyLibraryFirst`, no) to
-    the same table, empty at first, as in item 128. Their effect is in items
-    7 and 9 of that document.
 132. **The group "Printing and identification", of the domain `technical`** (evolution
     roadmap item `W4-18`, group 6). Migration 461 adds two columns to
     `technical_settings`. `technical.printing.order_columns` (Koha:
@@ -1641,14 +1629,26 @@
     templates of `[printing]` and the librarian of the catalog card stay in the
     file, since they name files of the server. Their effect is in
     [orders](../acquisitions/orders.md), item 9.
-130. **The branches and their news, in the same group.** Migration 462 adds
+134. **Where a copy is, in the group "Portal"** (evolution roadmap item
+    `R-05`, third part). Migration 457 adds `opac.portal.copies_show` (Koha:
+    `OpacLocationBranchToDisplay`) and `opac.portal.branch_facets` (Koha:
+    `DisplayLibraryFacets`) to `opac_account_settings`, empty at first, which
+    is `holding`. They have no key in the file, and the switch from Koha
+    saves them. Their effect is in
+    [the branches in the OPAC](../opac/branches.md), items 1 and 2.
+135. **Where a search looks, in the same group.** Migration 460 adds
+    `opac.portal.place_looks_at` (Koha: `SearchLimitLibrary`, `homebranch`)
+    and `opac.portal.own_branch_first` (Koha: `SearchMyLibraryFirst`, no) to
+    the same table, empty at first, as in item 134. Their effect is in items
+    7 and 9 of that document.
+136. **The branches and their news, in the same group.** Migration 462 adds
     `opac.portal.branch_pages` (Koha: `OPACShowLibraries`, yes) and
     `opac.portal.news_of_any_branch` (Koha: `OpacNewsLibrarySelect`, no) to
-    the same table, empty at first, as in item 128. Their effect is in items
+    the same table, empty at first, as in item 134. Their effect is in items
     10 and 13 of that document.
 133. **The terms of a request to another library, in the group "Books from other
     libraries"** (evolution roadmap item `W6-03`, eighth part), shown while the
-    module `interlibrary_loan` is on. Migration 465 adds four texts to
+    module `interlibrary_loan` is on. Migration 466 adds four texts to
     `opac_account_settings`, empty at first, which ask nothing:
     `opac.interlibrary.loan_terms` and `opac.interlibrary.copy_terms`, of the
     format `paragraph`, and `opac.interlibrary.loan_terms_answers` and

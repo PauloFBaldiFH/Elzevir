@@ -72,6 +72,34 @@ async fn offered_and_beyond(
     (within, beyond)
 }
 
+/// The branch a list opens at: the one its address names, for who follows the numbers of
+/// another branch, else the one the session is at. An address that names no branch on record
+/// names none.
+pub(crate) async fn named_or_active(
+    state: &AppState,
+    session: &ActiveSession,
+    named: Option<i64>,
+) -> Option<BarBranch> {
+    if let Some(id) = named
+        && let Some(name) = institution_branches(state).await.remove(&id)
+    {
+        return Some(BarBranch {
+            id,
+            name,
+            selected: true,
+        });
+    }
+    branches(state, session)
+        .await
+        .into_iter()
+        .find(|branch| branch.selected)
+}
+
+/// What the address of a list adds to keep the branch it names.
+pub(crate) fn naming(named: Option<i64>) -> String {
+    named.map_or_else(String::new, |branch| format!("&biblioteca={branch}"))
+}
+
 /// The names of every branch of the institution, by id; empty when they cannot be read.
 pub(crate) async fn institution_branches(state: &AppState) -> BTreeMap<i64, String> {
     let catalog = Arc::clone(&state.inner.opac.catalog);

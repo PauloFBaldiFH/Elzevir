@@ -150,6 +150,7 @@ mod staff_holds_to_pull;
 mod staff_host_parts;
 mod staff_items_not_found;
 mod staff_koha_switch;
+mod staff_network;
 mod staff_order_search;
 mod staff_order_sheets;
 mod staff_partners;
@@ -545,6 +546,7 @@ pub use staff_missed_searches::{
 };
 pub use staff_modules::{ModuleSwitchForm, ModuleView, ModulesPage};
 pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
+pub use staff_network::{NetworkLine, NetworkNumber, StaffNetwork, StaffNetworkPage};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
 pub use staff_notice_rules::{
     NoticeLevelRow, NoticePreview, NoticePreviewCase, NoticePreviewMessage, NoticeRuleLine,

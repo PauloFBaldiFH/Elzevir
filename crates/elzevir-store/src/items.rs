@@ -53,7 +53,7 @@ pub(crate) fn save_items(tx: &WriteTx<'_>, update: &ItemsUpdate) -> Saved {
         });
     }
     let update = &with_read_barcodes(connection, update).map_err(StoreError::from)?;
-    let reach = crate::items_apart::kept_to(tx)?;
+    let reach = crate::items_apart::items_kept_to(tx)?;
     let mut refusals = refusals(connection, instance, &update.rows, &reach)?;
     if !refusals.is_empty() {
         refusals.sort_by_key(|refusal| refusal.row);

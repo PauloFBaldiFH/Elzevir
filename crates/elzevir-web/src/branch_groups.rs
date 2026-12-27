@@ -49,6 +49,8 @@ fn form(codes: &CodeLists, id: Option<BranchGroupId>, content: &GroupContent) ->
         returns: content.returns,
         public_search: content.public_search,
         staff_search: content.staff_search,
+        patrons_seen: content.patrons_seen,
+        items_changed: content.items_changed,
         branches,
         open: false,
     }
@@ -66,6 +68,8 @@ fn forms(
         returns: false,
         public_search: false,
         staff_search: false,
+        patrons_seen: false,
+        items_changed: false,
         branches: Vec::new(),
     };
     let (typed, content) = match asked {
@@ -130,6 +134,8 @@ fn read_form(fields: &[(String, String)]) -> Option<(String, BranchGroupChange)>
         returns: false,
         public_search: false,
         staff_search: false,
+        patrons_seen: false,
+        items_changed: false,
         branches: Vec::new(),
     };
     for (name, value) in fields {
@@ -141,6 +147,8 @@ fn read_form(fields: &[(String, String)]) -> Option<(String, BranchGroupChange)>
             "devolucoes" => content.returns = true,
             "busca-publico" => content.public_search = true,
             "busca-equipe" => content.staff_search = true,
+            "ver-leitores" => content.patrons_seen = true,
+            "mudar-exemplares" => content.items_changed = true,
             "unidade" => content.branches.push(BranchId(value.parse().ok()?)),
             "apagar" => delete = true,
             _ => return None,
@@ -227,6 +235,8 @@ mod tests {
             returns: false,
             public_search: false,
             staff_search: false,
+            patrons_seen: false,
+            items_changed: false,
             branches: vec![BranchId(2), BranchId(4)],
         };
         let typed = [

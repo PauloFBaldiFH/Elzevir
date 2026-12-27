@@ -47,7 +47,7 @@ pub(crate) fn delete_each(
     items: &[ItemId],
 ) -> Result<Vec<DeletedOutcome>, CommandFailed<WriteRefusal>> {
     let connection = tx.connection();
-    let reach = crate::items_apart::kept_to(tx)?;
+    let reach = crate::items_apart::items_kept_to(tx)?;
     let mut outcomes = Vec::with_capacity(items.len());
     let mut emptied: Vec<InstanceId> = Vec::new();
     for &item in items {

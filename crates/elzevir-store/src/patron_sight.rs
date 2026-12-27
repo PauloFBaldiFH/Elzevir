@@ -29,8 +29,23 @@ pub(crate) fn sight(connection: &Connection, actor: i64) -> Result<Reach, StoreE
         Standing::NoAccount => Ok(Reach::Everywhere),
         // A disabled account sees nobody, whatever it holds (item 14).
         Standing::Disabled => Ok(Reach::Only(BTreeSet::new())),
-        Standing::Active(granted) => Ok(read_reach(connection, actor)?.over_patrons(&granted)),
+        Standing::Active(granted) => active_sight(connection, actor, &granted),
     }
+}
+
+/// The same for an account that is active and holds `granted`: where it works, and the
+/// branches of the groups that see each other's patrons (branch-groups.md, item 11b).
+fn active_sight(
+    connection: &Connection,
+    actor: i64,
+    granted: &BTreeSet<Permission>,
+) -> Result<Reach, StoreError> {
+    let sight = read_reach(connection, actor)?.over_patrons(granted);
+    if sight == Reach::Everywhere {
+        return Ok(sight);
+    }
+    let groups = crate::branch_groups::seeing_patrons(connection)?;
+    Ok(sight.with_groups(groups.iter().map(Vec::as_slice)))
 }
 
 /// The branches of `sight` as the JSON list the searches bind; `None` for every branch.
@@ -168,7 +183,7 @@ pub(crate) fn check(
         WriteCommand::Patrons(PatronCommand::Details(
             DetailsCommand::Approve(_) | DetailsCommand::Deny(_),
         )) => detail_requests(connection, actor)?,
-        _ => read_reach(connection, actor)?.over_patrons(granted),
+        _ => active_sight(connection, actor, granted)?,
     };
     if sight == Reach::Everywhere {
         return Ok(());

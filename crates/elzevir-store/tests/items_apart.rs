@@ -9,6 +9,7 @@
 )]
 
 use elzevir_app::batch::{ItemSet, ItemsChange};
+use elzevir_app::branch_groups::{BranchGroupChange, BranchGroupId, GroupContent};
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationRefusal};
 use elzevir_app::codes::{CodeTable, NamedCode};
@@ -342,4 +343,50 @@ fn an_item_of_another_branch_is_not_deleted_moved_or_marked() {
             DeletedResult::Refused(DeleteRefusal::OtherBranch),
         ]
     );
+}
+
+/// A group of branches that changes only its own Items (branch-groups.md, item 11c).
+///
+/// Koha: `Koha::Patron::can_edit_items_from`, with `ft_limit_item_editing`.
+#[test]
+fn a_group_keeps_its_items_to_who_works_in_it() {
+    let network = network();
+    let group = |id: i64, branches: &[BranchId], marked: bool| {
+        let content = GroupContent {
+            name: format!("Group {id}"),
+            holds: false,
+            returns: false,
+            public_search: false,
+            staff_search: false,
+            patrons_seen: false,
+            items_changed: marked,
+            branches: branches.to_vec(),
+        };
+        let change = if id == 0 {
+            BranchGroupChange::Create(content)
+        } else {
+            BranchGroupChange::Update {
+                group: BranchGroupId(id),
+                content,
+            }
+        };
+        let command = WriteCommand::Circulation(CirculationCommand::ChangeBranchGroup(change));
+        network.store.submit(command).unwrap().wait().unwrap();
+    };
+    let refused = Err(WriteRefusal::Circulation(CirculationRefusal::ItemStatus(
+        ItemStatusRefusal::OtherBranch,
+    )));
+    // A group of another branch limits nobody here.
+    group(0, &[network.there], true);
+    network.status(network.theirs).unwrap();
+    group(1, &[network.here], true);
+    assert_eq!(network.status(network.theirs), refused);
+    // Once their branch is in the group, the Item is of the group. It is marked already, so
+    // the change is refused for that and not for the branch.
+    group(1, &[network.here, network.there], true);
+    let marked = network.status(network.theirs);
+    assert!(marked.is_err() && marked != refused, "{marked:?}");
+    // Branches kept apart come first.
+    network.keep_items_apart();
+    assert_eq!(network.status(network.theirs), refused);
 }
