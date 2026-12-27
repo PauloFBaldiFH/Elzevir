@@ -4523,6 +4523,52 @@ const OVER_LIMIT_WAITS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.portal.branch_facets`.
+const BRANCH_FACETS: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.branch_facets",
+    domain: ChoiceDomain::Opac,
+    column: "branch_facets",
+    value: ChoiceType::Options {
+        values: &["holding", "home", "both"],
+        koha_default: "holding",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["DisplayLibraryFacets"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-branch-facets",
+    search_words: "choice-branch-facets-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `opac.portal.copies_show`.
+const COPIES_SHOW: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.copies_show",
+    domain: ChoiceDomain::Opac,
+    column: "copies_show",
+    value: ChoiceType::Options {
+        values: &["holding", "home", "both"],
+        koha_default: "holding",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacLocationBranchToDisplay"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-copies-show",
+    search_words: "choice-copies-show-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `opac.portal.library_networks`.
 const LIBRARY_NETWORKS: ChoiceInfo = ChoiceInfo {
     key: "opac.portal.library_networks",
@@ -6151,6 +6197,10 @@ pub enum ChoiceKey {
     ApprovedAtOnce,
     /// `opac.interlibrary.over_limit_waits`.
     OverLimitWaits,
+    /// `opac.portal.branch_facets`.
+    BranchFacets,
+    /// `opac.portal.copies_show`.
+    CopiesShow,
     /// `opac.portal.library_networks`.
     LibraryNetworks,
     /// `opac.portal.maintenance`.
@@ -6261,7 +6311,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 242] = [
+    pub const ALL: [Self; 244] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -6451,6 +6501,8 @@ impl ChoiceKey {
         Self::OpacSearchOrder,
         Self::ApprovedAtOnce,
         Self::OverLimitWaits,
+        Self::BranchFacets,
+        Self::CopiesShow,
         Self::LibraryNetworks,
         Self::Maintenance,
         Self::PatronAccounts,
@@ -6702,6 +6754,8 @@ impl ChoiceKey {
             Self::OpacSearchOrder => &OPAC_SEARCH_ORDER,
             Self::ApprovedAtOnce => &APPROVED_AT_ONCE,
             Self::OverLimitWaits => &OVER_LIMIT_WAITS,
+            Self::BranchFacets => &BRANCH_FACETS,
+            Self::CopiesShow => &COPIES_SHOW,
             Self::LibraryNetworks => &LIBRARY_NETWORKS,
             Self::Maintenance => &MAINTENANCE,
             Self::PatronAccounts => &PATRON_ACCOUNTS,

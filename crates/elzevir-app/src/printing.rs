@@ -522,6 +522,7 @@ mod tests {
 
     fn item(id: i64, call_number: Option<&str>) -> ItemView {
         ItemView {
+            holding_branch: BranchId(1),
             id: ItemId(id),
             barcode: Some(format!("000{id}")),
             inventory_number: None,

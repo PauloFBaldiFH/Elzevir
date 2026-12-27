@@ -135,6 +135,7 @@ pub(crate) fn change_item_list(
     // Once per Instance, however many of its Items changed (item 11).
     for &instance in &changed_instances {
         record_changed(tx, instance)?;
+        crate::availability::already_told(tx, instance)?;
     }
     Ok(CatalogOutput::ItemListChanged(outcomes))
 }

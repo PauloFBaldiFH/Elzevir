@@ -1586,6 +1586,13 @@
     `[acquisitions.marc_order]` stay in the file. Their effect is in
     [orders](../acquisitions/orders.md), items 3 and 8, and
     [budgets](../acquisitions/budgets.md), item 19.
+128. **Where a copy is, in the group "Portal"** (evolution roadmap item
+    `R-05`, third part). Migration 457 adds `opac.portal.copies_show` (Koha:
+    `OpacLocationBranchToDisplay`) and `opac.portal.branch_facets` (Koha:
+    `DisplayLibraryFacets`) to `opac_account_settings`, empty at first, which
+    is `holding`. They have no key in the file, and the switch from Koha
+    saves them. Their effect is in
+    [the branches in the OPAC](../opac/branches.md), items 1 and 2.
 
 ## 2. Koha origins
 

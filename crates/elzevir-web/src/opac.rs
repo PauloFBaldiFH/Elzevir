@@ -28,6 +28,7 @@ use elzevir_app::search::{
 };
 use elzevir_domain::catalog::{InstanceId, NoteKind, WorkId};
 use elzevir_domain::language::Language;
+use elzevir_domain::opac_policy::ItemPlace;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
     ActiveFilter, AdvancedPanel, CoverLink, DigitalFile, FacetLink, FamilyLine, HeadingsView, I18n,
@@ -1305,7 +1306,7 @@ fn item_line(
         item.status.signal()
     };
     ItemLine {
-        branch: codes.branch(item.home_branch).to_owned(),
+        branch: branch_shown(t, item, codes),
         location: item.location.map(|id| codes.location(id).to_owned()),
         call_number: item.call_number.clone(),
         shelf: shelf_page,
@@ -1318,6 +1319,24 @@ fn item_line(
         icon: signal_icon(shelf),
         signal: crate::catalog::signal(shelf).0,
         note,
+    }
+}
+
+/// The branch of a copy as the library chose to show it: where it is now, where it belongs, or
+/// both when they differ (docs/specs/opac/branches.md, item 1).
+///
+/// Koha: `opac-detail.tt`, with `OpacLocationBranchToDisplay`.
+fn branch_shown(t: &I18n, item: &ItemView, codes: &CodeLists) -> String {
+    let (home, now) = (
+        codes.branch(item.home_branch),
+        codes.branch(item.holding_branch),
+    );
+    match t.portal().copies_show {
+        ItemPlace::Home => home.to_owned(),
+        ItemPlace::Both if home != now => {
+            t.get_texts("opac-copy-branches", &[("now", now), ("home", home)])
+        }
+        ItemPlace::Holding | ItemPlace::Both => now.to_owned(),
     }
 }
 

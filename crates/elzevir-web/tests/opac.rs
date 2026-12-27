@@ -111,6 +111,7 @@ fn item(id: i64, status: ItemStatus) -> ItemView {
         barcode: Some(format!("B{id}")),
         inventory_number: None,
         home_branch: BranchId(1),
+        holding_branch: BranchId(1),
         policy: PolicyId(1),
         call_number: Some("310.62 P94".to_owned()),
         location: Some(SublocationId(1)),

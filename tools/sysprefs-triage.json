@@ -979,9 +979,8 @@
       "nota": "Content and carrier are shown with an icon and its name together (listing.md), so there is no icon alone to hide."
     },
     "DisplayLibraryFacets": {
-      "destino": "planejada",
-      "item": "R-05",
-      "nota": "The facet and the filter by branch use the home branch of the item (search.md, item 3a). Where the item is now matters to a network that moves its collection."
+      "destino": "escolha",
+      "nota": "`opac.portal.branch_facets` of data/elzevir/policy-choices.json (docs/specs/opac/branches.md, item 2), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "DisplayMultiItemHolds": {
       "destino": "escolha",
@@ -2305,14 +2304,12 @@
       "nota": "Elzevir always shows a cover it keeps; the switch reports when Koha had this off. See docs/specs/catalog/covers.md, item 17."
     },
     "OpacLocationBranchToDisplay": {
-      "destino": "planejada",
-      "item": "R-05",
-      "nota": "A copy shows its home branch. Showing where it is now matters to a network that moves its collection."
+      "destino": "escolha",
+      "nota": "`opac.portal.copies_show` of data/elzevir/policy-choices.json (docs/specs/opac/branches.md, item 1), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OpacLocationOnDetail": {
-      "destino": "planejada",
-      "item": "R-05",
-      "nota": "A copy shows its home branch. Showing where it is now matters to a network that moves its collection."
+      "destino": "interface",
+      "nota": "The shelving location is a part of its own in the line of a copy, after the branch or branches the library chose to show (docs/specs/opac/branches.md, item 1)."
     },
     "OPACLoginLabelTextContent": {
       "destino": "escolha",

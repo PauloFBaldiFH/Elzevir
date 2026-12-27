@@ -79,6 +79,8 @@ pub struct ItemsAsked {
     pub items: Option<Vec<ItemId>>,
     /// Home branches.
     pub branches: Vec<BranchId>,
+    /// The branches they are at now.
+    pub branches_now: Vec<BranchId>,
     /// Shelving places.
     pub locations: Vec<SublocationId>,
     /// Collections.
@@ -110,6 +112,10 @@ impl ItemsAsked {
             instances: None,
             items: None,
             branches: numbers(Facet::Branch).into_iter().map(BranchId).collect(),
+            branches_now: numbers(Facet::BranchNow)
+                .into_iter()
+                .map(BranchId)
+                .collect(),
             locations: numbers(Facet::Location)
                 .into_iter()
                 .map(SublocationId)
@@ -313,6 +319,7 @@ mod tests {
         assert_eq!(
             ItemsAsked::of(&query, ItemOrder::Price, true),
             ItemsAsked {
+                branches_now: Vec::new(),
                 instances: None,
                 items: None,
                 branches: vec![BranchId(2), BranchId(3)],

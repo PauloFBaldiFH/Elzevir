@@ -1482,7 +1482,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "holding",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "DisplayMultiItemHolds",
@@ -3764,14 +3764,14 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "holding",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OpacLocationOnDetail",
         default: "holding",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "OpacMaintenance",

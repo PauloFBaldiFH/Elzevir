@@ -123,6 +123,7 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
                     barcode: None,
                     inventory_number: Some(format!("T{n}")),
                     home_branch: BranchId(1),
+                    holding_branch: BranchId(1),
                     policy: PolicyId(1),
                     call_number: Some("869.3 A848d".to_owned()),
                     location: None,

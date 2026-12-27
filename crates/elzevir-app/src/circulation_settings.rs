@@ -33,7 +33,7 @@ use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountField;
 use elzevir_domain::notice::{OverdueNoticeOf, OverdueRestrictionEnd};
 use elzevir_domain::notice_email::NoticeEmail;
-use elzevir_domain::opac_policy::SignInWith;
+use elzevir_domain::opac_policy::{ItemPlace, SignInWith};
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
 use elzevir_domain::organization_code::OrganizationCode;
 use elzevir_domain::part_order::PartOrder;
@@ -1090,6 +1090,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
                 source: networks.source,
             }
         }
+        ChoiceKey::CopiesShow => named_by(policies.opac.copies_show(), ItemPlace::name),
+        ChoiceKey::BranchFacets => named_by(policies.opac.branch_facets(), ItemPlace::name),
         ChoiceKey::SignInWith => named_by(policies.opac.sign_in_with(), SignInWith::name),
         ChoiceKey::ProtectSystemAccounts => boolean(policies.staff.protect_system_accounts()),
         ChoiceKey::RecordSignIns => boolean(policies.staff.record_sign_ins()),

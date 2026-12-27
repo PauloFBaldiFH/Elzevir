@@ -1154,6 +1154,7 @@ mod tests {
 
     fn item(id: i64, inventory: &str, status: ItemStatus) -> ItemView {
         ItemView {
+            holding_branch: BranchId(1),
             id: ItemId(id),
             barcode: None,
             inventory_number: Some(inventory.to_owned()),

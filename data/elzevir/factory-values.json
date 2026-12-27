@@ -200,6 +200,8 @@
     "opac.catalog.opac_search_order": "relevance",
     "opac.interlibrary.approved_at_once": false,
     "opac.interlibrary.over_limit_waits": true,
+    "opac.portal.branch_facets": "holding",
+    "opac.portal.copies_show": "holding",
     "opac.portal.library_networks": "",
     "opac.portal.maintenance": false,
     "opac.portal.patron_accounts": true,

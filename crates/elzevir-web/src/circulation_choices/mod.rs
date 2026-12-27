@@ -564,6 +564,8 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
             .zip(&rows.opac.suggestion_fields)
             .any(|(field, saved)| *field == choice && saved.is_some()),
         ChoiceKey::SuggestionMailAddress => rows.opac.suggestion_mail_address.is_some(),
+        ChoiceKey::CopiesShow => rows.opac.copies_show.is_some(),
+        ChoiceKey::BranchFacets => rows.opac.branch_facets.is_some(),
         ChoiceKey::SignInWith => rows.opac.sign_in_with.is_some(),
         ChoiceKey::VirtualCard => rows.opac.virtual_card.is_some(),
         ChoiceKey::VirtualCardCode => rows.opac.virtual_card_code.is_some(),

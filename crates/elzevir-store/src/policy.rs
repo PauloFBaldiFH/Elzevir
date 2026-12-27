@@ -34,7 +34,7 @@ use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice::{OverdueNoticeOf, OverdueRestrictionEnd};
 use elzevir_domain::notice_email::NoticeEmail;
-use elzevir_domain::opac_policy::{LibraryNetworks, OpacRow, SavingsPages, SignInWith};
+use elzevir_domain::opac_policy::{ItemPlace, LibraryNetworks, OpacRow, SavingsPages, SignInWith};
 use elzevir_domain::organization_code::OrganizationCode;
 use elzevir_domain::part_order::PartOrder;
 use elzevir_domain::patron::EnrolmentRenewalBase;
@@ -155,7 +155,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     suggestion_format, suggestion_reason, suggestion_note, suggestion_branch,
                     max_open_suggestions, max_total_suggestions, suggestion_period_days,
                     public_reading_lists, reading_list_instructors,
-                    approved_at_once, over_limit_waits
+                    approved_at_once, over_limit_waits,
+                    copies_show, branch_facets
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -201,6 +202,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     max_open_suggestions: row.get(37)?,
                     max_total_suggestions: row.get(38)?,
                     suggestion_period_days: row.get(39)?,
+                    copies_show: named(row, 44, ItemPlace::from_name)?,
+                    branch_facets: named(row, 45, ItemPlace::from_name)?,
                 })
             },
         )
