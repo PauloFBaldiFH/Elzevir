@@ -399,9 +399,25 @@ fn the_public_reads_where_the_branches_are_and_whose_news_it_chose() {
     drop(server);
 
     choose(data.path(), ChoiceKey::BranchPages, false);
-    let (_server, address) = start(data.path());
+    let (server, address) = start(data.path());
     for path in ["/unidades", "/unidades/3"] {
         assert!(get(address, path, "").starts_with("HTTP/1.0 404 "));
     }
+    assert!(!get(address, "/", "").contains("href=\"/unidades\""));
+    drop(server);
+
+    // One branch left, with no address nor phone: its page answers, and no page links it.
+    choose(data.path(), ChoiceKey::BranchPages, true);
+    let store = open(data.path());
+    registered(
+        &store,
+        RegistryChange::InTheOpac {
+            branch: BranchId(3),
+            shown: false,
+        },
+    );
+    store.shutdown().unwrap();
+    let (_server, address) = start(data.path());
+    assert!(get(address, "/unidades", "").contains("Central"));
     assert!(!get(address, "/", "").contains("href=\"/unidades\""));
 }

@@ -1,0 +1,49 @@
+{# How the library is configured (docs/specs/operations/library-configuration.md). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("configuration-title") }}{% endblock %}
+{% macro table(lines) %}
+<table class="notice-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("configuration-what") }}</th>
+    <th scope="col">{{ t.get("configuration-value") }}</th>
+    <th scope="col">{{ t.get("configuration-where") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for line in lines.iter() %}
+    <tr><th scope="row">{{ line.what }}{% if let Some(key) = line.key %}<br><code class="form-hint">{{ key }}</code>{% endif %}</th><td>{{ line.value }}</td><td>{% if let Some((url, text)) = line.link %}<a href="{{ url }}" aria-label="{{ text }}: {{ line.what }}">{{ text }}</a>{% endif %}{% if let Some(note) = line.note %} <span class="form-hint">{{ note }}</span>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+{% block content %}
+<div class="registries notice-center">
+<h1>{{ t.get("configuration-title") }}</h1>
+<p class="form-hint">{{ t.get("configuration-intro") }}</p>
+<form class="map-filter" method="get" action="/equipe/admin/configuracao" role="search">
+  <label for="configuration-query">{{ t.get("configuration-search") }}</label>
+  <input type="search" id="configuration-query" name="busca" value="{{ query }}" maxlength="200" autocomplete="off" autofocus aria-describedby="configuration-hint configuration-total">
+  <button type="submit" class="tool-btn">{{ t.get("configuration-submit") }}</button>
+</form>
+<p class="form-hint" id="configuration-hint">{{ t.get("configuration-search-hint") }}</p>
+<p id="configuration-total" role="status">{{ status }}{% if !query.is_empty() %} <a href="/equipe/admin/configuracao">{{ t.get("configuration-clear") }}</a>{% endif %}</p>
+{% if !screens.is_empty() %}
+<section aria-labelledby="configuration-screens">
+  <h2 id="configuration-screens">{{ t.get("configuration-screens") }}</h2>
+  <ul class="hub-links">{% for (href, name) in screens %}<li><a href="{{ href }}">{{ name }}</a></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% for group in groups %}
+<section aria-labelledby="configuration-group-{{ loop.index }}">
+  <h2 id="configuration-group-{{ loop.index }}">{{ group.name }}</h2>
+  {% call table(group.lines) %}{% endcall %}
+</section>
+{% endfor %}
+{% if !file.is_empty() %}
+<section aria-labelledby="configuration-file">
+  <h2 id="configuration-file">{{ t.get("configuration-file") }}</h2>
+  <p class="form-hint">{{ t.get("configuration-file-intro") }}</p>
+  {% call table(file) %}{% endcall %}
+</section>
+{% endif %}
+</div>
+{% endblock %}

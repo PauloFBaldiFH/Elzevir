@@ -200,6 +200,7 @@ mod label_ranges;
 mod language_settings;
 mod last_fields;
 mod late_orders;
+mod library_configuration;
 mod library_list_adding;
 mod library_lists;
 mod link_lines;
@@ -481,6 +482,9 @@ pub struct WebConfig {
     /// Whether an Item made without a barcode is numbered automatically
     /// (docs/specs/serials/receiving.md, item 22.5; Koha: `autoBarcode`).
     pub auto_barcode: elzevir_domain::barcode::AutoBarcode,
+    /// What the server's file says for each of its keys, for the page that shows how the
+    /// library is configured (docs/specs/operations/library-configuration.md).
+    pub file_says: elzevir_app::file_keys::FileSays,
     /// What receiving and undoing a receipt do to the Items' status
     /// (docs/specs/acquisitions/receiving.md, items 16 and 20).
     pub receipt_item_statuses: elzevir_domain::acquisitions::receipt::ReceiptItemStatuses,
@@ -524,6 +528,7 @@ impl Default for WebConfig {
             notices_copied: false,
             notices_by_email: false,
             auto_barcode: elzevir_domain::barcode::AutoBarcode::Off,
+            file_says: elzevir_app::file_keys::FileSays::default(),
             receipt_item_statuses:
                 elzevir_domain::acquisitions::receipt::ReceiptItemStatuses::default(),
             marc_order: elzevir_app::order_file::MarcOrderMapping::default(),
@@ -2886,6 +2891,7 @@ fn admin_routes() -> Router<AppState> {
         .merge(tasks::routes())
         .merge(system_health::routes())
         .merge(loan_simulator::routes())
+        .merge(library_configuration::routes())
         .merge(what_changed::routes())
         .merge(serial_routes())
         .merge(serials::batches::routes())

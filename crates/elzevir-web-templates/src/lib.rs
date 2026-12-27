@@ -175,6 +175,7 @@ mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
 mod staff_claims_to_look_for;
+mod staff_configuration;
 mod staff_discharge_class;
 mod staff_discharge_requests;
 mod staff_discharges;
@@ -436,6 +437,7 @@ pub use staff_circulation_rules::{
     Choice, LossPart, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
 pub use staff_claims_to_look_for::{ClaimLookedFor, StaffClaimsToLookFor};
+pub use staff_configuration::{ConfigurationGroup, ConfigurationLine, StaffConfiguration};
 pub use staff_cords::{
     CordLineView, CordListView, CordNotice, CordRoleForm, CordTarget, StaffCords, StaffCordsDialog,
 };
@@ -785,6 +787,8 @@ pub struct PortalOffers {
     pub own_branch_first: bool,
     /// Whether the OPAC has a page of the branches (item 10 of the same).
     pub branch_pages: bool,
+    /// Whether every page links it: it has something to say.
+    pub branch_link: bool,
     /// Whether a visitor chooses whose news to read (item 13 of the same).
     pub news_of_any_branch: bool,
 }
@@ -837,6 +841,7 @@ impl Default for PortalOffers {
             place_looks_at: ItemPlace::Home,
             own_branch_first: false,
             branch_pages: false,
+            branch_link: false,
             news_of_any_branch: false,
         }
     }

@@ -299,6 +299,9 @@ pub struct OpacRow {
     pub branch_pages: Option<bool>,
     /// `opac.portal.news_of_any_branch` (Koha: `OpacNewsLibrarySelect`).
     pub news_of_any_branch: Option<bool>,
+    /// Whether the page of the branches has something to say: more than one branch the public
+    /// sees, or how to reach the one there is. Read here with the choice it completes.
+    pub branches_to_show: bool,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -347,6 +350,7 @@ impl OpacRow {
         own_branch_first: None,
         branch_pages: None,
         news_of_any_branch: None,
+        branches_to_show: false,
         row_version: 0,
     };
 
@@ -482,6 +486,7 @@ pub struct OpacPolicy {
     own_branch_first: Resolved<bool>,
     branch_pages: Resolved<bool>,
     news_of_any_branch: Resolved<bool>,
+    branches_to_show: bool,
 }
 
 impl OpacPolicy {
@@ -682,6 +687,7 @@ impl OpacPolicy {
             branch_pages: row.saved_or_koha(row.branch_pages, ChoiceKey::BranchPages),
             news_of_any_branch: row
                 .saved_or_koha(row.news_of_any_branch, ChoiceKey::NewsOfAnyBranch),
+            branches_to_show: row.branches_to_show,
         }
     }
 
@@ -981,6 +987,13 @@ impl OpacPolicy {
     #[must_use]
     pub const fn branch_pages(&self) -> Resolved<bool> {
         self.branch_pages
+    }
+
+    /// Whether every page of the OPAC links the page of the branches: it exists, and has
+    /// something to say (docs/specs/opac/branches.md, item 10).
+    #[must_use]
+    pub const fn links_branch_pages(&self) -> bool {
+        self.branch_pages.value && self.branches_to_show
     }
 
     /// Whether a visitor chooses whose news to read (Koha: `OpacNewsLibrarySelect`, off;
