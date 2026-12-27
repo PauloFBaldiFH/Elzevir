@@ -780,9 +780,8 @@
       "nota": "`circulation.loans.on_site_counts_in_limit` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/checkout.md, item 4), set under Administration."
     },
     "ContentWarningField": {
-      "destino": "planejada",
-      "item": "W3-09",
-      "nota": "Koha keeps it in a MARC field that the library picks. BIBFRAME has a note with its type, and the complete form in the library's language brings it with its own name."
+      "destino": "escolha",
+      "nota": "`technical.cataloging.content_warning_field` of data/elzevir/policy-choices.json, in the group \"Cataloging\" (docs/specs/catalog/editing.md, item 69)."
     },
     "CookieConsent": {
       "destino": "fixo",
@@ -1791,9 +1790,8 @@
       "nota": "Fixed positions of a MARC or UNIMARC authority record. They are filled at the boundary, from what the authority has (marc21-mapping.md and unimarc.md)."
     },
     "MarcFieldDocURL": {
-      "destino": "planejada",
-      "item": "W3-09",
-      "nota": "It is the address of the help for each MARC field. The card puts the term of the ontology beside each field of the form, which is where that help belongs."
+      "destino": "escolha",
+      "nota": "`technical.cataloging.field_help_address` of data/elzevir/policy-choices.json, in the group \"Cataloging\" (docs/specs/catalog/editing.md, item 70)."
     },
     "MarcFieldForCreatorId": {
       "destino": "plataforma",

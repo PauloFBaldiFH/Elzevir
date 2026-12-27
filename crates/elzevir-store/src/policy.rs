@@ -5,7 +5,9 @@
 //! its own. Both read the institution row in the operation's own transaction, so a choice
 //! saved on screen applies to the next operation, with no cache to empty.
 
+use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::circulation_rules::CirculationDeskError;
+use elzevir_app::marc_mapping::WarningField;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::totals::PriceRounding;
@@ -263,7 +265,8 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     routing_adds_holds, staff_issue_count, opac_issue_count,
                     claims_from, claims_reply_to,
                     order_columns, order_text,
-                    unique_inventory_number, existing_headings_only, copy_leaves_empty
+                    unique_inventory_number, existing_headings_only, copy_leaves_empty,
+                    content_warning_field, field_help_address
                FROM technical_settings WHERE id = 1",
             [],
             |row| {
@@ -288,11 +291,33 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     unique_inventory_number: flag(row, 17)?,
                     existing_headings_only: flag(row, 18)?,
                     copy_leaves_empty: text(row, 19)?.as_deref().map(LeftEmpty::from_text),
+                    content_warning_field: text(row, 20)?,
+                    field_help_address: text(row, 21)?,
                 })
             },
         )
         .optional()?
         .unwrap_or(TechnicalRow::EMPTY))
+}
+
+/// The field where the library's files keep content warnings (docs/specs/catalog/
+/// marc21-mapping.md, "Content warnings").
+pub(crate) fn warning_field(connection: &Connection) -> rusqlite::Result<Option<WarningField>> {
+    let tag = technical_row(connection)?.content_warning_field;
+    Ok(tag.as_deref().and_then(WarningField::read))
+}
+
+impl crate::ElzevirStore {
+    /// The field where the files of this library keep content warnings, for an import.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    pub fn warning_field(&self) -> Result<Option<WarningField>, CatalogReadError> {
+        self.readers()
+            .read(warning_field)
+            .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
+    }
 }
 
 /// The institution row of the `staff` domain, `staff_settings`; empty when a fixture rebuilt

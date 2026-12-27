@@ -847,6 +847,8 @@ fn refinement(
 #[derive(Default)]
 pub(crate) struct BesideRows {
     covers: BTreeMap<InstanceId, ShownCover>,
+    /// What warns of their content (docs/specs/catalog/editing.md, item 69).
+    warnings: BTreeMap<InstanceId, Vec<String>>,
     /// What it says of the copies on the way.
     on_the_way: BTreeMap<i64, String>,
     /// The names of the branches and which one of a copy to say, in a network
@@ -863,6 +865,7 @@ impl BesideRows {
             covers: (state.covers.as_ref())
                 .and_then(|covers| covers.main_covers(instances).ok())
                 .unwrap_or_default(),
+            warnings: (state.inner.opac.catalog.content_warnings(instances)).unwrap_or_default(),
             on_the_way: crate::opac_on_order::texts(state, instances),
             branches: (state.inner.opac.catalog.codes().ok())
                 .filter(|codes| codes.branches.len() > 1)
@@ -920,6 +923,7 @@ pub(crate) fn result_line(row: &ResultRow, beside: &BesideRows) -> ResultLine {
             .get(&row.hit.instance)
             .and_then(ShownCover::sketch)
             .map(|sketch| sketch.as_str().to_owned()),
+        content_warnings: (beside.warnings.get(&row.hit.instance).cloned()).unwrap_or_default(),
         on_the_way: beside.on_the_way.get(&row.hit.instance.0).cloned(),
         coins: crate::found_by::row_coins(&row.hit),
         saving: false,
@@ -1402,6 +1406,7 @@ fn record_body<'a>(state: &'a AppState, page: &'a RecordPage) -> OpacRecordBody<
             .iter()
             .map(|code| crate::concepts::language(&state.inner.i18n, code))
             .collect(),
+        content_warnings: &instance.content_warnings,
         summary: instance.summary.as_deref(),
         audience: instance.audience.as_deref(),
         notes: notes(&instance.notes, |kind| {

@@ -45,7 +45,11 @@ pub(super) fn map(marc: &Marc<'_>) -> Result<Work, MappingError> {
         hub: uniform,
         classification,
         classification_scheme,
-        summary: marc.first_text(b"520", b'a'),
+        // Content advice (first indicator 4) is a note of its own.
+        summary: marc
+            .data(b"520")
+            .find(|field| field.indicators[0] != b'4')
+            .and_then(|field| field.text(b'a')),
         audience: marc.first_text(b"521", b'a'),
         languages: languages(marc),
         contributions: contributions(marc),

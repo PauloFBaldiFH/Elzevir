@@ -6,6 +6,7 @@
 
 mod admin;
 pub use admin::sign;
+pub use content_warning::WarningField;
 mod authority;
 pub(crate) mod authority_import;
 mod books;
@@ -13,6 +14,7 @@ pub(crate) use books::{Content, audience, biography, literary_form, nature_of_co
 mod cancelled;
 pub(crate) mod classification;
 mod content;
+mod content_warning;
 mod description;
 pub(crate) use description::bibliographic_evidence;
 mod export;

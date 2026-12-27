@@ -85,6 +85,10 @@ pub struct TechnicalRow {
     pub existing_headings_only: Option<bool>,
     /// `technical.serials.copy_leaves_empty` (Koha: `SubscriptionDuplicateDroppedInput`).
     pub copy_leaves_empty: Option<LeftEmpty>,
+    /// `technical.cataloging.content_warning_field` (Koha: `ContentWarningField`).
+    pub content_warning_field: Option<String>,
+    /// `technical.cataloging.field_help_address` (Koha: `MarcFieldDocURL`).
+    pub field_help_address: Option<String>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -111,6 +115,8 @@ impl TechnicalRow {
         unique_inventory_number: None,
         existing_headings_only: None,
         copy_leaves_empty: None,
+        content_warning_field: None,
+        field_help_address: None,
         row_version: 0,
     };
 
@@ -201,6 +207,8 @@ pub struct TechnicalPolicy {
     unique_inventory_number: Resolved<bool>,
     existing_headings_only: Resolved<bool>,
     copy_leaves_empty: Resolved<LeftEmpty>,
+    content_warning_field: Resolved<String>,
+    field_help_address: Resolved<String>,
 }
 
 impl TechnicalPolicy {
@@ -296,7 +304,9 @@ impl TechnicalPolicy {
                 value: OrderColumns::WithTaxes,
                 source: Source::KohaDefault,
             }),
-            // No key of the file holds this text.
+            // No key of the file holds these texts.
+            content_warning_field: row.text(row.content_warning_field.as_ref(), None, ""),
+            field_help_address: row.text(row.field_help_address.as_ref(), None, ""),
             order_text: row.text(row.order_text.as_ref(), None, ""),
             unique_inventory_number: row.saved(row.unique_inventory_number).unwrap_or(off),
             existing_headings_only: row.saved(row.existing_headings_only).unwrap_or(off),
@@ -431,6 +441,20 @@ impl TechnicalPolicy {
     #[must_use]
     pub const fn order_text(&self) -> &Resolved<String> {
         &self.order_text
+    }
+
+    /// The MARC field where the library's files keep content warnings, empty for the
+    /// format's own alone (docs/specs/catalog/marc21-mapping.md).
+    #[must_use]
+    pub const fn content_warning_field(&self) -> &Resolved<String> {
+        &self.content_warning_field
+    }
+
+    /// The address of the help for the fields of the catalog's forms, empty for the
+    /// ontology's own pages (docs/specs/catalog/editing.md, item 70).
+    #[must_use]
+    pub const fn field_help_address(&self) -> &Resolved<String> {
+        &self.field_help_address
     }
 
     /// The fields that the copy of a subscription leaves empty.

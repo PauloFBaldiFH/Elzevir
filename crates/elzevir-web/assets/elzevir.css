@@ -598,6 +598,7 @@ main:has(.opac-cards) { max-width: 64rem; }
 .opac-hit .result-title { font-size: 1rem; font-weight: 700; color: var(--text-main); text-decoration: none; }
 .opac-hit .result-title:hover { text-decoration: underline; }
 .opac-hit .result-meta { gap: 2px 14px; color: var(--text-muted); font-size: 0.82rem; }
+.opac-hit-warning { margin: 4px 0 0; font-size: 0.85rem; color: var(--text-main); }
 .opac-hit .result-meta strong { color: var(--text-main); font-weight: 600; }
 .opac-hit-copies { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 0.82rem; font-weight: 600; }
 .opac-call-pill {
@@ -1293,6 +1294,8 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
   .record-form :is(input, select, textarea, button) { scroll-margin-top: 160px; }
 }
 .record-form .form-label { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.record-form .form-term a { color: inherit; text-decoration: none; }
+.record-form .form-term a:hover { text-decoration: underline; }
 .record-form .form-term { font-weight: 400; letter-spacing: 0; text-transform: none; font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.65rem; }
 .record-form .form-label > span, .record-form legend { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); padding: 0; }
 .record-form .form-check { flex-direction: row; align-items: center; gap: 8px; }

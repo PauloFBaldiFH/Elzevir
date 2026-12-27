@@ -1129,6 +1129,9 @@ fn confirm(
             options.translations = store
                 .type_translations()
                 .map_err(|error| BatchError::Unavailable(error.to_string()))?;
+            options.warning_field = store
+                .warning_field()
+                .map_err(|error| BatchError::Unavailable(error.to_string()))?;
         }
         let reserved = input.reserved()?;
         batch.state = State::Confirming;

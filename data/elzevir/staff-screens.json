@@ -586,6 +586,7 @@
     { "screen": "/equipe/acervo", "keys": "Alt+↑ Alt+↓", "label": "keys-block-reorder", "access": "staff_bar::catalogues" },
     { "screen": "/equipe/acervo", "keys": "Alt+PgUp Alt+PgDn", "label": "keys-form-groups", "access": "staff_bar::catalogues" },
     { "screen": "/equipe/acervo", "keys": "Ctrl+/", "label": "keys-form-find", "access": "staff_bar::catalogues" },
+    { "screen": "/equipe/acervo", "keys": "F1", "label": "keys-form-help", "access": "staff_bar::catalogues" },
     { "screen": "/equipe/acervo", "keys": "Alt+Z", "label": "keys-zoom", "access": "staff_bar::any_staff" },
     { "screen": "/equipe/acervo", "keys": "Esc", "label": "keys-block-escape", "access": "staff_bar::any_staff" },
     { "screen": "/equipe/circulacao/filas/{instance}", "keys": "Alt+↑ Alt+↓", "label": "keys-queue-move", "access": "staff_bar::reorders_holds" },

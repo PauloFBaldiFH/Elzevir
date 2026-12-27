@@ -90,6 +90,10 @@ pub(super) fn order(
             .store
             .type_translations()
             .map_err(|error| BatchError::Unavailable(error.to_string()))?;
+        options.warning_field = imports
+            .store
+            .warning_field()
+            .map_err(|error| BatchError::Unavailable(error.to_string()))?;
     }
     let mut found = BTreeMap::new();
     for (index, instance) in preview.report.matches {

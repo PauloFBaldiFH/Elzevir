@@ -168,7 +168,21 @@ pub struct TypedNote {
     pub text: String,
 }
 
-/// The typed notes of `descriptions`, in order, for search and display
+/// The content warnings of `descriptions`, in order (docs/specs/catalog/editing.md, item 69).
+#[must_use]
+pub fn content_warnings(descriptions: &[&Description]) -> Vec<String> {
+    descriptions
+        .iter()
+        .flat_map(|description| &description.statements)
+        .filter(|statement| elzevir_domain::statement::is_content_warning(statement))
+        .filter_map(|statement| match &statement.value {
+            Value::Resource(note) => note.label.clone(),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The typed notes of `descriptions` but the content warnings, in order, for search and display
 /// (bibframe-completo.md, item 29, part 5b).
 #[must_use]
 pub fn typed_notes(descriptions: &[&Description]) -> Vec<TypedNote> {
@@ -176,6 +190,7 @@ pub fn typed_notes(descriptions: &[&Description]) -> Vec<TypedNote> {
         .iter()
         .flat_map(|description| &description.statements)
         .filter(|statement| elzevir_domain::statement::is_typed_note(statement))
+        .filter(|statement| !elzevir_domain::statement::is_content_warning(statement))
         .filter_map(|statement| match &statement.value {
             Value::Resource(note) if !is_physical(note) => Some(TypedNote {
                 kind: note_kind(note),

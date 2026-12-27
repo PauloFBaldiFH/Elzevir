@@ -11,7 +11,8 @@
       {% if !row.material.is_empty() %}<span>{% for badge in row.material %}<span class="material-badge"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ badge.icon }}"></use></svg>{{ t.get(badge.label_key) }}</span>{% endfor %}</span>{% endif %}
       {% if let Some(digital) = row.digital %}<span class="material-badge digital-badge" title="{{ t.get(digital.label_key) }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ digital.icon }}"></use></svg>{{ t.get("opac-digital") }}<span class="visually-hidden"> · {{ t.get(digital.label_key) }}</span></span>{% endif %}
     </div>
-  </div>
+    {% if !row.content_warnings.is_empty() %}<p class="opac-hit-warning"><strong>{{ t.get("opac-record-content-warning") }}:</strong> {{ row.content_warnings.join(" · ") }}</p>
+    {% endif %}  </div>
   <div class="opac-hit-copies">
     <span class="availability {{ row.availability_class() }}">{{ row.availability_text(t) }}</span>
     {% if let Some(branches) = row.where_available %}<span class="opac-hit-branches muted">{{ branches }}</span>

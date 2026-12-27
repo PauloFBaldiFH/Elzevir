@@ -4595,6 +4595,22 @@
       "consumers": ["catalog"]
     },
     {
+      "key": "technical.cataloging.content_warning_field",
+      "type": "text",
+      "format": "marc_field",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["ContentWarningField"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-cataloging",
+      "question": "choice-content-warning-field",
+      "search_words": "choice-content-warning-field-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["catalog"]
+    },
+    {
       "key": "technical.cataloging.existing_headings_only",
       "type": "boolean",
       "koha_default": false,
@@ -4605,6 +4621,22 @@
       "group": "choice-group-cataloging",
       "question": "choice-existing-headings-only",
       "search_words": "choice-existing-headings-only-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["catalog"]
+    },
+    {
+      "key": "technical.cataloging.field_help_address",
+      "type": "text",
+      "format": "term_page",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["MarcFieldDocURL"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-cataloging",
+      "question": "choice-field-help-address",
+      "search_words": "choice-field-help-address-search",
       "permission": "catalog_policy",
       "sensitivity": "ordinary",
       "consumers": ["catalog"]

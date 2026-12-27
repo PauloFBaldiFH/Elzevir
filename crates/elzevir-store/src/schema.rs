@@ -1807,6 +1807,10 @@ const MIGRATIONS: &[&str] = &[
     // subscriptions.md, item 23.11), a column added by
     // `circulation_columns::add_subscription_copy_column`.
     "",
+    // 477: the field of the files with the content warnings and the address of the help for
+    // the fields of the forms (docs/specs/catalog/editing.md, items 69 and 70), columns added
+    // by `circulation_columns::add_catalog_form_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2155,6 +2159,8 @@ const HIDDEN_FROM_PUBLIC_VERSION: i64 = 474;
 const CATALOGING_CHOICES_VERSION: i64 = 475;
 /// The migration of the fields the copy of a subscription leaves empty.
 const SUBSCRIPTION_COPY_VERSION: i64 = 476;
+/// The migration of the content warnings' field and of the help for the fields.
+const CATALOG_FORM_VERSION: i64 = 477;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2886,6 +2892,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         }
         HIDDEN_FROM_PUBLIC_VERSION => {
             crate::circulation_columns::add_hidden_from_public_columns(connection)?;
+        }
+        CATALOG_FORM_VERSION => {
+            crate::circulation_columns::add_catalog_form_columns(connection)?;
         }
         SUBSCRIPTION_COPY_VERSION => {
             crate::circulation_columns::add_subscription_copy_column(connection)?;

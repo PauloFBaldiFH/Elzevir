@@ -195,6 +195,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::UniqueInventoryNumber => "unique_inventory_number",
         ChoiceKey::ExistingHeadingsOnly => "existing_headings_only",
         ChoiceKey::CarryNotes => "carry_notes",
+        ChoiceKey::ContentWarningField => "content_warning_field",
+        ChoiceKey::FieldHelpAddress => "field_help_address",
         ChoiceKey::CopyLeavesEmpty => "copy_leaves_empty",
         ChoiceKey::PreviousIssueLoanable => "previous_issue_loanable",
         ChoiceKey::RenewalAddsSuggestion => "renewal_adds_suggestion",

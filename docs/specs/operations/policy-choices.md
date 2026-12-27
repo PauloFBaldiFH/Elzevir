@@ -1743,6 +1743,21 @@
     saves it. Its effect is in [subscriptions](../serials/subscriptions.md),
     item 23.11.
 
+146. **Content warnings in the files and the help for a field, in the group
+    "Cataloging"** (evolution roadmap item `W3-09`). Migration 477 adds two
+    texts to `technical_settings`, both empty at first and changed with the
+    permission `catalog_policy`:
+    `technical.cataloging.content_warning_field` (Koha: `ContentWarningField`,
+    empty), in the format `marc_field`: three digits of a field with
+    subfields; and `technical.cataloging.field_help_address` (Koha:
+    `MarcFieldDocURL`, empty), in the format `term_page`: an `http` or `https`
+    address with `{TERM}` and `{LANG}` and no other name in braces. Neither
+    has a key in the file. The switch from Koha saves the first before it
+    reads the catalog, so the warnings of the Koha enter as warnings, and the
+    second when it names no MARC tag. Their effect is in
+    [editing](../catalog/editing.md), items 69 and 70, and in the
+    [MARC21 mapping](../catalog/marc21-mapping.md), section 1.6.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,

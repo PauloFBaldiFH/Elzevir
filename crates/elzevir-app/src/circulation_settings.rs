@@ -121,7 +121,40 @@ pub fn text_value(format: TextFormat, text: &str) -> Option<String> {
         TextFormat::Email => mail_address(text),
         TextFormat::Paragraph => paragraph(text),
         TextFormat::Lines => answers(text),
+        TextFormat::MarcField => marc_field(text),
+        TextFormat::TermPage => term_page(text),
     }
+}
+
+/// The tag of a field with subfields; empty for none.
+fn marc_field(text: &str) -> Option<String> {
+    let tag = text.trim();
+    (tag.is_empty() || crate::marc_mapping::WarningField::read(tag).is_some())
+        .then(|| tag.to_owned())
+}
+
+/// Most characters of the address of a page.
+const MAX_TERM_PAGE: usize = 500;
+
+/// The address of a page about a term of the ontology: `http` or `https`, with `{TERM}` and
+/// `{LANG}` where the term and the language of the interface go; empty for none.
+///
+/// `None` with another name in braces: Koha's `{FIELD}` and `{MARC}` are a MARC tag and a
+/// flavour of MARC, which no field of the form has.
+fn term_page(text: &str) -> Option<String> {
+    let address = text.trim();
+    if address.is_empty() {
+        return Some(String::new());
+    }
+    let filled = address.replace("{TERM}", "t").replace("{LANG}", "l");
+    let host = filled
+        .strip_prefix("https://")
+        .or_else(|| filled.strip_prefix("http://"))?;
+    let odd = |c: char| c.is_whitespace() || c.is_control() || "{}<>\"\\".contains(c);
+    (address.chars().count() <= MAX_TERM_PAGE
+        && host.starts_with(|c: char| c.is_alphanumeric())
+        && !filled.contains(odd))
+    .then(|| address.to_owned())
 }
 
 /// Most characters of a paragraph the library writes.
@@ -1225,6 +1258,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::OrderText => written(policies.technical.order_text()),
         ChoiceKey::UniqueInventoryNumber => boolean(policies.technical.unique_inventory_number()),
         ChoiceKey::ExistingHeadingsOnly => boolean(policies.technical.existing_headings_only()),
+        ChoiceKey::ContentWarningField => written(policies.technical.content_warning_field()),
+        ChoiceKey::FieldHelpAddress => written(policies.technical.field_help_address()),
         ChoiceKey::CopyLeavesEmpty => {
             let empty = policies.technical.copy_leaves_empty();
             set_of(empty.value.names(), empty.source)
@@ -2037,6 +2072,8 @@ mod tests {
                         TextFormat::OrganizationCode
                         | TextFormat::Paragraph
                         | TextFormat::Lines => "BR-FiC",
+                        TextFormat::MarcField => "590",
+                        TextFormat::TermPage => "https://help.example/{TERM}",
                     }
                     .to_owned(),
                 ),
@@ -2165,6 +2202,34 @@ mod tests {
         );
         assert_eq!(read(&"a".repeat(MAX_PARAGRAPH + 1)), None);
         assert_eq!(read("a\u{7}b"), None);
+    }
+
+    #[test]
+    fn a_field_and_the_page_of_a_term_are_read_or_refused() {
+        let field = |text: &str| text_value(TextFormat::MarcField, text);
+        assert_eq!(field(" 584 ").as_deref(), Some("584"));
+        assert_eq!(field("").as_deref(), Some(""));
+        for wrong in ["008", "58", "5x4", "584$a"] {
+            assert_eq!(field(wrong), None, "{wrong}");
+        }
+        let page = |text: &str| text_value(TextFormat::TermPage, text);
+        for read in [
+            "",
+            "https://help.example/{LANG}/{TERM}.html",
+            "http://10.1.0.5/fields",
+        ] {
+            assert_eq!(page(read).as_deref(), Some(read));
+        }
+        for wrong in [
+            "help.example/{TERM}",
+            "javascript:alert(1)",
+            "https://",
+            "https://help.example/ {TERM}",
+            // Koha's names of a MARC tag and of a flavour of MARC.
+            "https://help.example/{MARC}/field.php?{FIELD}",
+        ] {
+            assert_eq!(page(wrong), None, "{wrong}");
+        }
     }
 
     #[test]

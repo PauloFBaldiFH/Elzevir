@@ -1762,6 +1762,8 @@ pub struct InstanceView {
     pub notes: Vec<(NoteKind, String)>,
     /// The notes with a type from the `mnotetype` list, of the Work and of the Instance.
     pub typed_notes: Vec<crate::description::TypedNote>,
+    /// What warns the reader of the content (docs/specs/catalog/editing.md, item 69).
+    pub content_warnings: Vec<String>,
     /// Language codes, in order.
     pub languages: Vec<String>,
     /// The titles and numbers of its hosts, which search finds it by
@@ -2083,6 +2085,20 @@ pub trait CatalogReader: Send + Sync {
     /// When storage fails.
     fn items(&self, instance: InstanceId) -> Result<Vec<ItemView>, CatalogReadError>;
 
+    /// The content warnings of those of `instances` that have one, for the rows of a list
+    /// (docs/specs/catalog/editing.md, item 69).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn content_warnings(
+        &self,
+        instances: &[InstanceId],
+    ) -> Result<BTreeMap<InstanceId, Vec<String>>, CatalogReadError> {
+        let _ = instances;
+        Ok(BTreeMap::new())
+    }
+
     /// The public and the staff note of each Item of an Instance that has either
     /// (docs/specs/catalog/item-batches.md, item 19). The public pages show the public note
     /// only. A catalog without Item notes has none.
@@ -2335,6 +2351,7 @@ pub(crate) mod tests_support {
             place: None,
             cancelled_numbers: Vec::new(),
             typed_notes: Vec::new(),
+            content_warnings: Vec::new(),
             publisher: None,
             date: None,
             classification: None,

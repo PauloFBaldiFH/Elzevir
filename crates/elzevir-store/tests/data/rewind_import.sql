@@ -1,3 +1,6 @@
+-- Undo migration 477 (the content warnings' field and the help for the fields).
+ALTER TABLE technical_settings DROP COLUMN field_help_address;
+ALTER TABLE technical_settings DROP COLUMN content_warning_field;
 -- Undo migration 476 (the fields the copy of a subscription leaves empty).
 ALTER TABLE technical_settings DROP COLUMN copy_leaves_empty;
 -- Undo migration 475 (what the library asks of who catalogs).
