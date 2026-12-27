@@ -178,12 +178,22 @@ impl ItemPlace {
         }
     }
 
-    /// The value of `name`.
+    /// The name in the choice whose Koha preference names the columns of `items`.
+    #[must_use]
+    pub const fn column(self) -> &'static str {
+        match self {
+            Self::Home => "homebranch",
+            Self::Holding => "holdingbranch",
+            Self::Both => "both",
+        }
+    }
+
+    /// The value of `name`, in either writing.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
         [Self::Home, Self::Holding, Self::Both]
             .into_iter()
-            .find(|place| place.name() == name)
+            .find(|place| place.name() == name || place.column() == name)
     }
 
     /// Whether the branch it belongs to counts.
@@ -281,6 +291,10 @@ pub struct OpacRow {
     pub copies_show: Option<ItemPlace>,
     /// `opac.portal.branch_facets` (Koha: `DisplayLibraryFacets`).
     pub branch_facets: Option<ItemPlace>,
+    /// `opac.portal.place_looks_at` (Koha: `SearchLimitLibrary`).
+    pub place_looks_at: Option<ItemPlace>,
+    /// `opac.portal.own_branch_first` (Koha: `SearchMyLibraryFirst`).
+    pub own_branch_first: Option<bool>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -325,6 +339,8 @@ impl OpacRow {
         registration_category_marked: false,
         copies_show: None,
         branch_facets: None,
+        place_looks_at: None,
+        own_branch_first: None,
         row_version: 0,
     };
 
@@ -354,8 +370,8 @@ impl OpacRow {
         })
     }
 
-    /// The place saved in `column`, or where the Item is now, Koha's default of both choices.
-    const fn place(&self, column: Option<ItemPlace>) -> Resolved<ItemPlace> {
+    /// The place saved in `column`, or `koha`, its default there.
+    const fn place(&self, column: Option<ItemPlace>, koha: ItemPlace) -> Resolved<ItemPlace> {
         match column {
             Some(value) => Resolved {
                 value,
@@ -364,7 +380,7 @@ impl OpacRow {
                 },
             },
             None => Resolved {
-                value: ItemPlace::Holding,
+                value: koha,
                 source: Source::KohaDefault,
             },
         }
@@ -456,6 +472,8 @@ pub struct OpacPolicy {
     registration_category_marked: bool,
     copies_show: Resolved<ItemPlace>,
     branch_facets: Resolved<ItemPlace>,
+    place_looks_at: Resolved<ItemPlace>,
+    own_branch_first: Resolved<bool>,
 }
 
 impl OpacPolicy {
@@ -649,8 +667,10 @@ impl OpacPolicy {
                     source: Source::KohaDefault,
                 },
             },
-            copies_show: row.place(row.copies_show),
-            branch_facets: row.place(row.branch_facets),
+            copies_show: row.place(row.copies_show, ItemPlace::Holding),
+            branch_facets: row.place(row.branch_facets, ItemPlace::Holding),
+            place_looks_at: row.place(row.place_looks_at, ItemPlace::Home),
+            own_branch_first: row.saved_or_koha(row.own_branch_first, ChoiceKey::OwnBranchFirst),
         }
     }
 
@@ -929,6 +949,20 @@ impl OpacPolicy {
     #[must_use]
     pub const fn branch_facets(&self) -> Resolved<ItemPlace> {
         self.branch_facets
+    }
+
+    /// Which Items a branch or a group stands for when a search looks there (Koha:
+    /// `SearchLimitLibrary`, those that belong to it; docs/specs/opac/branches.md, item 7).
+    #[must_use]
+    pub const fn place_looks_at(&self) -> Resolved<ItemPlace> {
+        self.place_looks_at
+    }
+
+    /// Whether a signed-in patron searches their own branch until they ask for more (Koha:
+    /// `SearchMyLibraryFirst`, off; docs/specs/opac/branches.md, item 9).
+    #[must_use]
+    pub const fn own_branch_first(&self) -> Resolved<bool> {
+        self.own_branch_first
     }
 }
 

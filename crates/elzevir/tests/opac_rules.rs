@@ -10,6 +10,7 @@
     reason = "integration helpers fail the test on error"
 )]
 
+mod branch_portal;
 mod closed_catalog;
 mod restricted_pages;
 mod running_server;

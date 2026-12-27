@@ -573,6 +573,8 @@ fn content(name: &str, (holds, returns): (bool, bool), branches: &[BranchId]) ->
         name: name.to_owned(),
         holds,
         returns,
+        public_search: false,
+        staff_search: false,
         branches: branches.to_vec(),
     }
 }

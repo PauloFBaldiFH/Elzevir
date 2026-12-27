@@ -15,6 +15,7 @@ use crate::listing::FamilyHead;
 use crate::search::{
     AVAILABLE, DayRange, Facet, ITEM_STATUSES, SearchError, SearchIndex, SearchQuery, SearchScope,
 };
+use crate::search_place::side;
 
 /// How many Items are put in the order of the shelf at once (item 8). The order is worked
 /// out from each call number, so a longer list has to be narrowed first.
@@ -81,6 +82,9 @@ pub struct ItemsAsked {
     pub branches: Vec<BranchId>,
     /// The branches they are at now.
     pub branches_now: Vec<BranchId>,
+    /// Where the search looks: the branches they belong to, then the ones they are at, either
+    /// being enough (docs/specs/opac/branches.md, item 8); `None` for everywhere.
+    pub place: Option<(Vec<BranchId>, Vec<BranchId>)>,
     /// Shelving places.
     pub locations: Vec<SublocationId>,
     /// Collections.
@@ -116,6 +120,7 @@ impl ItemsAsked {
                 .into_iter()
                 .map(BranchId)
                 .collect(),
+            place: place_of(query),
             locations: numbers(Facet::Location)
                 .into_iter()
                 .map(SublocationId)
@@ -138,6 +143,22 @@ impl ItemsAsked {
             descending,
         }
     }
+}
+
+/// The branches where `query` looks; two empty lists when they are of no branch on record.
+fn place_of(query: &SearchQuery<'_>) -> Option<(Vec<BranchId>, Vec<BranchId>)> {
+    let mut sides = None;
+    for value in values(query, Facet::Place) {
+        let (home, now): &mut (Vec<BranchId>, Vec<BranchId>) = sides.get_or_insert_default();
+        let Some((side, branch)) = side(value) else {
+            continue;
+        };
+        if let Ok(branch) = branch.parse() {
+            let kept = if side.home() { home } else { now };
+            kept.push(BranchId(branch));
+        }
+    }
+    sides
 }
 
 fn values<'a>(query: &SearchQuery<'a>, facet: Facet) -> impl Iterator<Item = &'a str> {
@@ -320,6 +341,7 @@ mod tests {
             ItemsAsked::of(&query, ItemOrder::Price, true),
             ItemsAsked {
                 branches_now: Vec::new(),
+                place: None,
                 instances: None,
                 items: None,
                 branches: vec![BranchId(2), BranchId(3)],

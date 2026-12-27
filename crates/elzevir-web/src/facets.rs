@@ -10,6 +10,7 @@ use elzevir_app::catalog::{CodeLists, Place};
 use elzevir_app::material::{CarrierKind, ContentKind};
 use elzevir_app::repository::{DigitalCollectionId, DiscoveryReader, RepositoryError};
 use elzevir_app::search::{DayRange, Facet, FacetCounts, FacetValue, Filter, Sort, YearRange};
+use elzevir_app::search_place::SearchPlace;
 use elzevir_app::worklist::{SavedList, WorkList};
 use elzevir_data::vocabulary;
 use elzevir_domain::catalog::{BranchId, CollectionId, SublocationId};
@@ -303,6 +304,7 @@ pub(crate) const fn title_key(facet: Facet) -> &'static str {
     match facet {
         Facet::Branch => "facet-branch",
         Facet::BranchNow => "facet-branch-now",
+        Facet::Place => "facet-place",
         Facet::Content => "facet-content",
         Facet::Carrier => "facet-carrier",
         Facet::Genre => "facet-genre",
@@ -333,6 +335,13 @@ pub(crate) fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> S
             .parse()
             .ok()
             .map(|id| codes.branch(BranchId(id)).to_owned()),
+        // A place that is not on record any more has no name left (docs/specs/opac/branches.md,
+        // item 6).
+        Facet::Place => Some(
+            SearchPlace::parse(value)
+                .and_then(|place| place.name(codes))
+                .map_or_else(|| t.get("search-place-unknown"), str::to_owned),
+        ),
         Facet::Content => {
             ContentKind::from_name(value).map(|kind| t.get(content_badge(kind).label_key))
         }
@@ -598,7 +607,10 @@ pub(crate) fn chips(
     codes: &CodeLists,
 ) -> Vec<ActiveFilter> {
     let mut active = row_chips(asked, t);
-    active.extend(shown.iter().map(|filter| {
+    // Looking in every branch narrows nothing, so it is no chip.
+    let everywhere = SearchPlace::Everywhere.filter();
+    let shown = shown.iter().filter(|filter| **filter != everywhere);
+    active.extend(shown.map(|filter| {
         let rest: Vec<Filter> = asked
             .filters
             .iter()

@@ -750,7 +750,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `RestrictedPageContent` | (empty) | Interface: Any page of the library may be only for who signed in (docs/specs/opac/restricted-pages.md). The switch brings Koha's as one of them, and its old address leads there. |
 | `RestrictedPageLocalIPs` | (empty) | Policy choice: `opac.portal.library_networks` of data/elzevir/policy-choices.json (docs/specs/opac/restricted-pages.md, items 7 to 9), set under Administration > Policy choices. The switch brings the starts of addresses Koha compares; a pattern that is no start of an address is listed. |
 | `RestrictedPageTitle` | (empty) | Interface: The title of the page `RestrictedPageContent` becomes (docs/specs/opac/restricted-pages.md, item 10). |
-| `SearchMyLibraryFirst` | `0` | Planned choice (`R-05`): A search covers every branch, with the filter by branch beside it. Starting at the patron's branch matters to a network, and comes with the voice of each branch. |
+| `SearchMyLibraryFirst` | `0` | Policy choice: `opac.portal.own_branch_first` of data/elzevir/policy-choices.json (docs/specs/opac/branches.md, item 9), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `ShelfBrowserUsesCcode` | `1` | Policy choice: `catalog.portal.next_shelf` of data/elzevir/policy-choices.json (docs/specs/opac/next-shelf.md, item 1), set under Administration > What the public does not see. |
 | `ShelfBrowserUsesHomeBranch` | `1` | Policy choice: `catalog.portal.next_shelf` of data/elzevir/policy-choices.json (docs/specs/opac/next-shelf.md, item 1), set under Administration > What the public does not see. |
 | `ShelfBrowserUsesLocation` | `1` | Policy choice: `catalog.portal.next_shelf` of data/elzevir/policy-choices.json (docs/specs/opac/next-shelf.md, item 1), set under Administration > What the public does not see. |
@@ -903,7 +903,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `RetainPatronsSearchTerms` | `1` | Interface: The text searched stays in the box with the results and in the address of the page (listing.md and patrons.md). |
 | `SavedSearchFilters` | `0` | Interface: Always available: staff save a search with its filters by name, and the switch brings Koha's (advanced-search.md, items 54 and 57). |
 | `SearchCancelledAndInvalidISBNandISSN` | `0` | **`[search] cancelled_numbers`**. See docs/specs/catalog/cancelled-numbers.md, item 5. |
-| `SearchLimitLibrary` | `homebranch` | Planned choice (`R-05`): The facet and the filter by branch use the home branch of the item (search.md, item 3a). Where the item is now matters to a network that moves its collection. |
+| `SearchLimitLibrary` | `homebranch` | Policy choice: `opac.portal.place_looks_at` of data/elzevir/policy-choices.json (docs/specs/opac/branches.md, item 7), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `SearchWithISBNVariations` | `0` | Fixed behavior: Always: numbers are kept in one form, so any way of writing them finds the record (search.md, item 5). |
 | `SearchWithISSNVariations` | `0` | Fixed behavior: Always: numbers are kept in one form, so any way of writing them finds the record (search.md, item 5). |
 | `ShowHeadingUse` | `0` | Planned choice (`W3-13`): A subject that may be used only as subject is not marked. The card brings terms marked "for searching only" and the other limits of use. |

@@ -58,7 +58,10 @@ async fn feed(
     let slot = state.search_slot().await;
     let read = tokio::task::spawn_blocking(move || {
         let _slot = slot;
-        let params = SearchParams::from_pairs(&pairs, repository.is_some());
+        let mut codes = ports.catalog.codes()?;
+        let looks_at = worker.inner.i18n.portal().place_looks_at;
+        let params =
+            SearchParams::from_pairs(&pairs, repository.is_some()).placed(&codes, looks_at, None);
         let reader = (repository.as_deref()).map(|port| port as &dyn DiscoveryReader);
         let query = SearchQuery {
             sort: Some(Sort::Newest),
@@ -72,7 +75,6 @@ async fn feed(
             let live = reader.published_deposits(&ids)?;
             hits.retain(|hit| live.contains_key(&hit.instance));
         }
-        let mut codes = ports.catalog.codes()?;
         codes.digital_collections =
             facets::digital_collection_names(reader, None, &params.filters)?;
         let asked = params.asked();

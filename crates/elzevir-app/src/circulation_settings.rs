@@ -1138,6 +1138,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         }
         ChoiceKey::CopiesShow => named_by(policies.opac.copies_show(), ItemPlace::name),
         ChoiceKey::BranchFacets => named_by(policies.opac.branch_facets(), ItemPlace::name),
+        ChoiceKey::PlaceLooksAt => named_by(policies.opac.place_looks_at(), ItemPlace::column),
+        ChoiceKey::OwnBranchFirst => boolean(policies.opac.own_branch_first()),
         ChoiceKey::SignInWith => named_by(policies.opac.sign_in_with(), SignInWith::name),
         ChoiceKey::ProtectSystemAccounts => boolean(policies.staff.protect_system_accounts()),
         ChoiceKey::RecordSignIns => boolean(policies.staff.record_sign_ins()),

@@ -264,7 +264,7 @@ where
         refined
             .filters
             .iter()
-            .filter(|filter| Facet::ALL.contains(&filter.facet))
+            .filter(|filter| Facet::ALL.contains(&filter.facet) || filter.facet == Facet::Place)
             .cloned()
             .collect()
     };

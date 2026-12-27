@@ -236,10 +236,14 @@ async fn search(
     Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
     let ports = state.inner.opac.clone();
+    let looks_at = state.inner.i18n.portal().place_looks_at;
     let found = tokio::task::spawn_blocking(move || {
         // The API searches the catalog; the repository scope is the OPAC's (deposit.md,
         // stage 5, item 4). A page that is not a number is read as the first one.
-        let params = crate::opac::SearchParams::of_api(&pairs).starting(&state);
+        let codes = ports.catalog.codes()?;
+        let params = crate::opac::SearchParams::of_api(&pairs)
+            .starting(&state)
+            .placed(&codes, looks_at, None);
         let asked = opac::OpacSearch {
             text: &params.q,
             page: params.page,

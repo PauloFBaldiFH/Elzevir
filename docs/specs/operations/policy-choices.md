@@ -1622,6 +1622,11 @@
     preview of the first says how many branches have no e-mail, while no address
     is chosen. Their effect is in [interlibrary
     loan](../circulation/interlibrary-loan.md), item 64.
+129. **Where a search looks, in the same group.** Migration 460 adds
+    `opac.portal.place_looks_at` (Koha: `SearchLimitLibrary`, `homebranch`)
+    and `opac.portal.own_branch_first` (Koha: `SearchMyLibraryFirst`, no) to
+    the same table, empty at first, as in item 128. Their effect is in items
+    7 and 9 of that document.
 
 ## 2. Koha origins
 

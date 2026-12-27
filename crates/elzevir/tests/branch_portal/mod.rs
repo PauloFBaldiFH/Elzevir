@@ -1,0 +1,281 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A network of three branches in the OPAC: where a copy is, and where a search looks
+//! (docs/specs/opac/branches.md).
+
+use elzevir_app::branch_groups::{BranchGroupChange, GroupContent};
+use elzevir_app::circulation_rules::CirculationCommand;
+use elzevir_app::circulation_settings::ChoiceKey;
+use elzevir_app::loans::CheckinRequest;
+use elzevir_domain::catalog::BranchId;
+
+use super::closed_catalog::{choose, choose_option};
+use super::*;
+
+/// At home in the Central branch.
+const CENTRAL: &str = "Farol do centro";
+/// The Central branch's, now in Vila.
+const TRAVELLER: &str = "Farol que viaja";
+/// At home in Parque.
+const PARK: &str = "Farol do parque";
+const ALL: [&str; 3] = [CENTRAL, TRAVELLER, PARK];
+const BRANCHES: [&str; 3] = ["Central", "Parque", "Vila"];
+
+fn item_at(store: &ElzevirStore, instance: InstanceId, barcode: &str, home: &str, now: &str) {
+    let item = ItemData {
+        issue_statement: None,
+        enumeration: None,
+        chronology: None,
+        barcode: Some(barcode.to_owned()),
+        inventory_number: None,
+        home_branch: home.to_owned(),
+        holding_branch: now.to_owned(),
+        item_type: "Livros".to_owned(),
+        call_number: None,
+        location: None,
+        collection: None,
+        price: None,
+        replacement_price: None,
+        copy_number: None,
+        status: ItemStatus::default(),
+        acquired_on: None,
+        notes: ItemNotes::default(),
+    };
+    submit(
+        store,
+        WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
+            instance,
+            item,
+        }))),
+    );
+}
+
+/// The three branches, a title in each place, a patron of the Central branch, and two
+/// groups: one the public may search and one only for the staff.
+fn network(data: &Path) {
+    let store = open(data);
+    let named = |table, name: &str| NamedCode {
+        table,
+        code: name.to_owned(),
+        name: name.to_owned(),
+    };
+    let codes = BRANCHES
+        .map(|branch| named(CodeTable::Branch, branch))
+        .into_iter()
+        .chain([named(CodeTable::ItemType, "Livros")])
+        .collect();
+    submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::NameCodes(codes)),
+    );
+    for (title, barcode, home, now) in [
+        (CENTRAL, "FAROL-1", "Central", "Central"),
+        (TRAVELLER, "FAROL-2", "Central", "Vila"),
+        (PARK, "FAROL-3", "Parque", "Parque"),
+    ] {
+        let instance = record(&store, title);
+        item_at(&store, instance, barcode, home, now);
+    }
+    patron(&store, "000001");
+    for (name, public_search, branches) in [
+        ("Fora do centro", true, vec![BranchId(2), BranchId(3)]),
+        ("Só da equipe", false, vec![BranchId(1), BranchId(3)]),
+    ] {
+        let content = GroupContent {
+            name: name.to_owned(),
+            holds: false,
+            returns: false,
+            public_search,
+            staff_search: !public_search,
+            branches,
+        };
+        submit(
+            &store,
+            WriteCommand::Circulation(CirculationCommand::ChangeBranchGroup(
+                BranchGroupChange::Create(content),
+            )),
+        );
+    }
+    store.shutdown().unwrap();
+}
+
+/// The titles `path` shows to `session`.
+fn titles(address: SocketAddr, path: &str, session: &str) -> Vec<&'static str> {
+    let page = request(address, "GET", path, session, "");
+    ALL.into_iter()
+        .filter(|title| page.contains(title))
+        .collect()
+}
+
+/// The titles a search for the word they share finds in `place`, by the page and by the API,
+/// which agree.
+fn in_place(address: SocketAddr, place: &str) -> Vec<&'static str> {
+    let query = format!("search?q=farol&f=place:{place}");
+    let by_page = titles(address, &format!("/{query}"), "");
+    let by_api = titles(address, &format!("/api/v1/{query}"), "");
+    assert_eq!(by_page, by_api, "{place}");
+    let count = request(
+        address,
+        "GET",
+        &format!("/search/contagem?q=farol&f=place:{place}"),
+        "",
+        "",
+    );
+    let families = format!("\"families\":{}", by_page.len());
+    assert!(count.replace(": ", ":").contains(&families), "{count}");
+    by_page
+}
+
+fn looking_at(data: &Path, place: &str) -> (running_server::Server, SocketAddr) {
+    choose_option(data, ChoiceKey::PlaceLooksAt, place);
+    let (server, address) = start(data);
+    indexed(address, "FAROL-3");
+    (server, address)
+}
+
+#[test]
+fn a_search_looks_in_a_branch_or_in_a_group_where_the_library_chose() {
+    let data = tempfile::tempdir().unwrap();
+    network(data.path());
+    let (server, address) = start(data.path());
+    indexed(address, "FAROL-3");
+
+    // The Items that belong to the branch, Koha's default.
+    assert_eq!(in_place(address, "1"), [CENTRAL, TRAVELLER]);
+    assert_eq!(in_place(address, "3"), Vec::<&str>::new());
+    assert_eq!(in_place(address, "g1"), [PARK]);
+    assert_eq!(in_place(address, "all"), ALL);
+    // A place no longer registered finds nothing, instead of everything.
+    for gone in ["9", "g9", "x"] {
+        assert_eq!(in_place(address, gone), Vec::<&str>::new(), "{gone}");
+    }
+    let page = request(address, "GET", "/search?q=farol&f=place:g9", "", "");
+    assert!(
+        page.contains("a place that is no longer registered"),
+        "{page}"
+    );
+
+    // The page says where it looks and leads everywhere.
+    let page = request(address, "GET", "/search?q=farol&f=place:1", "", "");
+    assert!(page.contains("Searching only in: Central."), "{page}");
+    assert!(
+        page.contains("<a href=\"/search?q=farol\">Search every branch</a>"),
+        "{page}"
+    );
+    // The form offers the public's group and not the staff's.
+    assert!(page.contains("<option value=\"place:1\" selected>Central<"));
+    assert!(page.contains("<option value=\"place:g1\">Fora do centro<"));
+    assert!(!page.contains("Só da equipe"), "{page}");
+    // It narrows together with the other filters.
+    let both = "/search?q=farol&f=place:1&f=branch_now:3";
+    assert_eq!(titles(address, both, ""), [TRAVELLER]);
+    drop(server);
+
+    let (server, address) = looking_at(data.path(), "holdingbranch");
+    assert_eq!(in_place(address, "1"), [CENTRAL]);
+    assert_eq!(in_place(address, "3"), [TRAVELLER]);
+    assert_eq!(in_place(address, "g1"), [TRAVELLER, PARK]);
+    drop(server);
+
+    // A copy returned at another branch is found there, though nothing of its record changed.
+    let store = open(data.path());
+    submit(
+        &store,
+        WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
+            barcode: "FAROL-1".to_owned(),
+            desk: BranchId(2),
+            at: "2026-12-01T10:00:00-03:00[America/Sao_Paulo]"
+                .parse()
+                .unwrap(),
+            returned: None,
+            at_desk: false,
+            fill_hold: false,
+        })),
+    );
+    store.shutdown().unwrap();
+    let (server, address) = start(data.path());
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while in_place(address, "2").len() < 2 {
+        assert!(Instant::now() < deadline, "the index never caught up");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(in_place(address, "2"), [CENTRAL, PARK]);
+    assert_eq!(in_place(address, "1"), Vec::<&str>::new());
+    drop(server);
+
+    let (_server, address) = looking_at(data.path(), "both");
+    assert_eq!(in_place(address, "1"), [CENTRAL, TRAVELLER]);
+    assert_eq!(in_place(address, "3"), [TRAVELLER]);
+}
+
+#[test]
+fn a_patron_searches_their_own_branch_first_when_the_library_lets_them() {
+    let data = tempfile::tempdir().unwrap();
+    network(data.path());
+    choose(data.path(), ChoiceKey::OwnBranchFirst, true);
+    let (_server, address) = start(data.path());
+    indexed(address, "FAROL-3");
+    let ana = signed_in(address, "000001");
+
+    assert_eq!(titles(address, "/search?q=farol", ""), ALL);
+    assert_eq!(
+        titles(address, "/search?q=farol", &ana),
+        [CENTRAL, TRAVELLER]
+    );
+    let page = request(address, "GET", "/search?q=farol", &ana, "");
+    assert!(
+        page.contains("Searching only in your branch: Central."),
+        "{page}"
+    );
+    assert_eq!(header(&page, "cache-control"), Some("no-store"));
+    let wider = "/search?q=farol&f=place%3Aall";
+    assert!(
+        page.contains(&format!("href=\"{}\"", wider.replace('&', "&#38;"))),
+        "{page}"
+    );
+    // From there the search stays everywhere: the bar's form carries it.
+    assert_eq!(titles(address, wider, &ana), ALL);
+    let page = request(address, "GET", wider, &ana, "");
+    assert!(
+        page.contains("<input type=\"hidden\" name=\"f\" value=\"place:all\">"),
+        "{page}"
+    );
+    assert!(!page.contains("Searching only"), "{page}");
+    // Asking for nothing lists nothing.
+    assert_eq!(titles(address, "/search", &ana), Vec::<&str>::new());
+}
+
+#[test]
+fn a_copy_says_the_branch_the_library_chose() {
+    let data = tempfile::tempdir().unwrap();
+    network(data.path());
+    let pill = |address| {
+        let page = request(address, "GET", "/record/2", "", "");
+        between(&page, "<span class=\"item-pill-text\">", '<').to_owned()
+    };
+    let (server, address) = start(data.path());
+    assert_eq!(pill(address), "Vila");
+    indexed(address, "FAROL-3");
+    let menus = |address| request(address, "GET", "/search?q=farol", "", "");
+    let page = menus(address);
+    assert!(page.contains("value=\"branch_now:3\""), "{page}");
+    assert!(!page.contains("value=\"branch:1\""), "{page}");
+    drop(server);
+
+    choose_option(data.path(), ChoiceKey::CopiesShow, "home");
+    choose_option(data.path(), ChoiceKey::BranchFacets, "both");
+    let (server, address) = start(data.path());
+    assert_eq!(pill(address), "Central");
+    indexed(address, "FAROL-3");
+    let page = menus(address);
+    assert!(page.contains("value=\"branch_now:3\""), "{page}");
+    assert!(page.contains("value=\"branch:1\""), "{page}");
+    drop(server);
+
+    choose_option(data.path(), ChoiceKey::CopiesShow, "both");
+    let (_server, address) = start(data.path());
+    let said = pill(address);
+    assert!(
+        said.starts_with("Vila (belongs to") && said.contains("Central"),
+        "{said}"
+    );
+}

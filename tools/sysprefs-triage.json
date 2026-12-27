@@ -3150,14 +3150,12 @@
       "nota": "It is about the servers Zebra and Elasticsearch. Elzevir has its own search engine inside the program (search.md)."
     },
     "SearchLimitLibrary": {
-      "destino": "planejada",
-      "item": "R-05",
-      "nota": "The facet and the filter by branch use the home branch of the item (search.md, item 3a). Where the item is now matters to a network that moves its collection."
+      "destino": "escolha",
+      "nota": "`opac.portal.place_looks_at` of data/elzevir/policy-choices.json (docs/specs/opac/branches.md, item 7), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "SearchMyLibraryFirst": {
-      "destino": "planejada",
-      "item": "R-05",
-      "nota": "A search covers every branch, with the filter by branch beside it. Starting at the patron's branch matters to a network, and comes with the voice of each branch."
+      "destino": "escolha",
+      "nota": "`opac.portal.own_branch_first` of data/elzevir/policy-choices.json (docs/specs/opac/branches.md, item 9), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "SearchWithISBNVariations": {
       "destino": "fixo",

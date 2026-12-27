@@ -1,3 +1,8 @@
+-- Undo migration 460 (where a search looks).
+ALTER TABLE opac_account_settings DROP COLUMN own_branch_first;
+ALTER TABLE opac_account_settings DROP COLUMN place_looks_at;
+ALTER TABLE branch_groups DROP COLUMN staff_search;
+ALTER TABLE branch_groups DROP COLUMN public_search;
 -- Undo migration 459 (the notices of a request to another library; the kinds of notices,
 -- texts and preferences keep no list, so the older rebuilds take back what they know).
 DROP TABLE notice_requests;

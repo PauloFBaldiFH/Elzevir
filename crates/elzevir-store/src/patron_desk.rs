@@ -664,6 +664,19 @@ impl PatronAccounts for ElzevirStore {
             .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
     }
 
+    fn home_branch(&self, id: PatronId) -> Result<Option<BranchId>, PatronAccountError> {
+        self.readers()
+            .read(|c| {
+                c.query_row(
+                    "SELECT branch_id FROM patrons WHERE id = ?1 AND anonymized_at IS NULL",
+                    params![id.0],
+                    |row| row.get(0).map(BranchId),
+                )
+                .optional()
+            })
+            .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
+    }
+
     fn card_behind(
         &self,
         typed: &str,
