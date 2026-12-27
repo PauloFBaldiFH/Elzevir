@@ -121,6 +121,7 @@
 
 56. **A branch has its own voice** (evolution roadmap item `R-05`, part 2; Koha: `letter.branchcode`). Every text that goes to a patron or to a branch, the long one and the short one, may be written for one branch, in the library's language and in each other the OPAC offers ([notices in the patron's language](notice-language.md)). It goes out in the notices of that branch: the one items 6, 23 and the others give the notice. The text that goes is the first there is, as in Koha: the branch's in the patron's language, the library's in the patron's language, the branch's in the library's language, the library's in the library's language, and then the built-in one. The notice of a cancelled hold (item 35) goes out while the library **or the patron's branch** has a text for it. Claims and orders to vendors have only the library's text. `circ.set_notice_text` and `circ.set_short_notice_text` carry the branch, and none for the library; a branch that does not exist is refused. Tables `branch_notice_texts` and `branch_notice_short_texts`; the texts of a branch that is deleted go with it.
 57. **On the screen,** "Whose texts" leads to the texts of the library and of each branch (`?unidade=`), while there is more than one branch. Each text says whether it is the branch's own or another that goes in its place, and the form opens with what goes out. Saving it as it was offered, or "Remove this text", stores none. The preview speaks for the branch whose text it is (item 53).
+58. **From Koha.** The switch brings the letters of one branch (`letter.branchcode`) as it brings the library's ([cutover](../migration/koha-cutover.md), item 9d): each becomes the branch's text for the same notice and language, unless the branch has one. A letter to a vendor stays behind, since those have only the library's text, and so does one of a branch that is not here. In a letter, the branch's phone, e-mail and page become `{phone}`, `{email}` and `{site}`, and the parts of its address one after the other become one `{address}`, since a branch has its address here as one text.
 
 ## 2. Origin in Koha
 
@@ -163,7 +164,7 @@
 ## 5. Configuration
 
 - Koha needs both `overduenoticerequired` on the category and a row in `overduerules`. In Elzevir the rule suffices. A category without notices is a category without rules. The switch from Koha brings the rows as rules and maps disabled `overduenoticerequired` to no rule ([switch](../migration/koha-cutover.md), item 7d).
-- Koha picks a template (`letter1`..`letter3`) per level and allows letters by branch and language in Template Toolkit. Elzevir has one text per level for the library, with item 36 placeholders.
+- Koha picks a template (`letter1`..`letter3`) per level and allows letters by branch and language in Template Toolkit. Elzevir has one text per level for the library and for each branch (item 56), with item 36 placeholders.
 - Koha stores rendered text in `message_queue` when queueing. Elzevir renders text on delivery from the stored queue data.
 - The overdue notices by SMS: their levels go by e-mail and on paper. The other messages reach the phone by [message preferences](message-preferences.md), items 13 to 21.
 

@@ -180,6 +180,10 @@ fn outcome_lines(t: &I18n, action: WaitingAction, acted: &WaitingHoldsActed) -> 
             WaitingAction::Cancel(_) => t.get_numbers("waiting-cancelled", &[("count", done)]),
         }));
     }
+    let sent = number(acted.sent.len());
+    if sent > 0 {
+        lines.push(ok(t.get_numbers("waiting-sent", &[("count", sent)])));
+    }
     let count = |wanted: fn(&WaitingRefusal) -> bool| {
         number(
             acted

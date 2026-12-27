@@ -419,7 +419,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `SuspensionsCalendar` | `noSuspensionsWhenClosed` | Policy choice: `circulation.closed_days.suspensions_calendar` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/suspension.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `SwitchOnSiteCheckouts` | `0` | Policy choice: `circulation.loans.switch_on_site` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/checkout.md, item 23), set under Administration. |
 | `TitleHoldFeeStrategy` | `highest` | Policy choice: `circulation.holds.title_hold_fee` of data/elzevir/policy-choices.json (docs/specs/circulation/hold-fees.md, item 4), set under Administration. |
-| `TransferWhenCancelAllWaitingHolds` | `0` | Planned choice (`R-04`): After a waiting hold is cancelled, the item goes back to its branch when staff read it. Sending it in the same step matters between branches. |
+| `TransferWhenCancelAllWaitingHolds` | `0` | Policy choice: `circulation.holds.send_when_cancelled` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 35), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `TransfersBlockCirc` | `1` | Fixed behavior: Never blocks: the line of the check-in says where the item goes, and the next barcode can be read at once. Stopping the reading until someone clicks is what makes the desk lose scans. |
 | `TransfersMaxDaysWarning` | `3` | Policy choice: `circulation.transfers.late_after_days` of data/elzevir/policy-choices.json, in the group "Branches" (docs/specs/circulation/transfers.md, item 7), set under Administration. |
 | `TrapHoldsOnOrder` | `1` | Fixed behavior: On, as in Koha by default: an item on order (a negative "not for loan" status) fills a hold when it is checked in (holds.md, item 13). Otherwise the patron who waited for the purchase would be passed over when the book arrives. |
@@ -549,7 +549,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AddressFormat` | `us` | Planned choice (`R-05`): The address of a patron is one text (patrons.md), printed as it was typed. The address of each branch, with its parts in the order of the country, comes with the voice of each branch. |
+| `AddressFormat` | `us` | Interface: The address of a patron and the one of a branch are one text each, shown and printed as they were typed (patrons.md; docs/specs/circulation/notices.md, item 56), so the parts already are in the order the library writes them and there is no order to choose. |
 | `CalendarFirstDayOfWeek` | `0` | Policy choice: `staff.interface.first_weekday` of data/elzevir/policy-choices.json (docs/specs/interface/account-preferences.md, item 31), set under Administration > Policy choices; the switch saves what Koha had. It is what the accounts start with: each may choose another day. |
 | `FacetSortingLocale` | `default` | Interface: The values of a facet are in the order of how many families each one has (facets.md, item 3), and the mode "browse" ignores accents and capitals (advanced-search.md, item 58). |
 | `OPACLanguages` | `en` | Interface: The languages the OPAC offers are chosen on the page Appearance, and each visitor reads theirs (language.md, items 1 to 15). The switch brings those with an interface here, in Koha's order (item 23). |
@@ -565,18 +565,18 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | Preference | Koha default | In Elzevir |
 |---|---|---|
 | `AutoILLBackendPriority` | (empty) | Platform: They choose among Perl programs of third parties. Here a request goes by e-mail or by ISO 18626, chosen for each partner (ADR 0040). |
-| `CirculateILL` | `0` | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `CirculateILL` | `0` | Library data: A book that arrives from a partner is always an ordinary Item, lent and returned at the desk, and where it is follows from its loans (docs/specs/circulation/interlibrary-loan.md, items 34 and 35). Without this Koha has no way to say who has the book. |
 | `ILLCheckAvailability` | `0` | Library data: Before a request is sent, the patron is told of the record the library already has, and sending it again confirms (docs/specs/circulation/interlibrary-loan.md, item 50). It refuses nothing, so there is no switch. |
 | `ILLDefaultStaffEmail` | (empty) | Policy choice: `opac.interlibrary.request_mail_address` of data/elzevir/policy-choices.json (docs/specs/circulation/interlibrary-loan.md, item 64), set under Administration. |
-| `ILLHiddenRequestStatuses` | (empty) | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `ILLHiddenRequestStatuses` | (empty) | Library data: The queue shows the open requests, and the ended ones on their own list, so no status is hidden (docs/specs/circulation/interlibrary-loan.md, item 88). The switch reads the preference: a request with a status of another program that Koha hid comes as ended. |
 | `ILLHistoryCheck` | `0` | Library data: Before a request is sent, the patron is told of their own open request for the same, and sending it again confirms (docs/specs/circulation/interlibrary-loan.md, item 50). It refuses nothing, so there is no switch. |
-| `ILLModule` | `0` | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `ILLModule` | `0` | Interface: The module of the interlibrary loans is turned on under Administration > Modules (docs/specs/circulation/interlibrary-loan.md, item 92). The switch reads the preference, brings the partner libraries and the requests, and turns the module on when Koha had it on. |
 | `ILLModuleDisclaimerByType` | (empty) | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
 | `ILLModuleUnmediated` | `0` | Policy choice: `opac.interlibrary.approved_at_once` of data/elzevir/policy-choices.json (docs/specs/circulation/interlibrary-loan.md, item 52), set under Administration. |
 | `ILLOpacUnauthenticatedRequest` | `0` | Deferred: A form open to anyone gathers personal data of people the library does not know and is open to abuse. The patron asks after signing in. Resumes when a library in use receives requests from people it has not registered. |
 | `ILLOpacbackends` | (empty) | Platform: They choose among Perl programs of third parties. Here a request goes by e-mail or by ISO 18626, chosen for each partner (ADR 0040). |
-| `ILLPartnerCode` | `IL` | Library data (`W6-03`): Partner libraries are a registry of their own, with address, loan period and what each one lends, and not a category of patrons (ADR 0040). |
-| `ILLRequestsTabs` | (empty) | Planned choice (`W6-03`): The queue of requests groups them by next step, so the library does not write tabs (ADR 0040). |
+| `ILLPartnerCode` | `IL` | Library data: Partner libraries are a registry of their own, with address, loan period and what each one lends, and not a category of patrons (ADR 0040). The switch reads the preference to bring the patrons of that category as partners (docs/specs/circulation/interlibrary-loan.md, item 86). |
+| `ILLRequestsTabs` | (empty) | Library data: The queue of requests groups them by next step, so the library does not write tabs (ADR 0040). |
 | `ILLSendStaffNotices` | (empty) | Policy choice: `opac.interlibrary.request_mails` of data/elzevir/policy-choices.json (docs/specs/circulation/interlibrary-loan.md, item 64), set under Administration. |
 
 ## Logging
@@ -599,7 +599,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `DumpTemplateVarsOpac` | `0` | Platform: It writes the internals of Koha's templates into the page for its developers. Elzevir's templates are compiled, and a page must not carry data the reader is not allowed to see. |
 | `FinesLog` | `1` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `HoldsLog` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
-| `IllLog` | `0` | Fixed behavior: Interlibrary loan comes with `W6-03`. Its requests will change through commands, and every command goes to the audit log, with no way to turn it off. |
+| `IllLog` | `0` | Fixed behavior: A request changes only through commands, and every command goes to the audit log, with no way to turn it off (docs/specs/circulation/interlibrary-loan.md). |
 | `IssueLog` | `1` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `NoticesLog` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `RecallsLog` | `1` | Fixed behavior: Recalls come with `H-01`. They will change through commands, and every command goes to the audit log, with no way to turn it off. |
@@ -656,7 +656,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OPACPopupAuthorsSearch` | `0` | Interface: Each author and subject of a record is a link, and the filters of the results combine several of them (facets.md). |
 | `OPACPrivacy` | `0` | Fixed behavior: Fixed on. Patrons choose whether to retain their reading history (docs/specs/opac/patron-account.md). |
 | `OPACReportProblem` | `0` | Policy choice: `catalog.portal.page_problems` of data/elzevir/policy-choices.json (docs/specs/opac/page-problems.md, item 1), set under Administration > What the public does not see; the switch saves `patrons` when Koha had it on. |
-| `OPACResultsLibrary` | `homebranch` | Planned choice (`R-05`): A copy shows its home branch. Showing where it is now matters to a network that moves its collection. |
+| `OPACResultsLibrary` | `homebranch` | Policy choice: `opac.portal.results_show` of data/elzevir/policy-choices.json (docs/specs/opac/branches.md, item 1a), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `OPACResultsMaxItems` | `1` | Interface: Each result says how many copies are available of how many, counted over all of them (search-and-record.md, item 4), and the list of copies is on the page of the record. |
 | `OPACResultsMaxItemsUnavailable` | `0` | Interface: Each result says how many copies are available of how many, counted over all of them (search-and-record.md, item 4), and the list of copies is on the page of the record. |
 | `OPACResultsUnavailableGroupingBy` | `branch` | Interface: Each result says how many copies are available of how many, counted over all of them (search-and-record.md, item 4), and the list of copies is on the page of the record. |

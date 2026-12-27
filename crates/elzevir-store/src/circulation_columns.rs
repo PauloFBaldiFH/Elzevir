@@ -1734,7 +1734,7 @@ pub(crate) fn add_hold_override_column(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &HOLD_OVERRIDE_COLUMNS)
 }
 
-/// What a desk exception renews past (migration 468; policy-choices.md, item 137), empty at
+/// What a desk exception renews past (migration 469; policy-choices.md, item 138), empty at
 /// first.
 const RENEWAL_EXCEPTION_COLUMNS: [(&str, &str); 4] = [
     (
@@ -1759,13 +1759,13 @@ const RENEWAL_EXCEPTION_COLUMNS: [(&str, &str); 4] = [
     ),
 ];
 
-/// Migration 468: adds the columns of the choices above.
+/// Migration 469: adds the columns of the choices above.
 pub(crate) fn add_renewal_exception_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &RENEWAL_EXCEPTION_COLUMNS)
 }
 
-/// What a return tells the desk of the patron who had the Item (migration 470;
-/// policy-choices.md, item 139), empty at first.
+/// What a return tells the desk of the patron who had the Item (migration 471;
+/// policy-choices.md, item 140), empty at first.
 const CHECKIN_TOLD_COLUMNS: [(&str, &str); 2] = [
     (
         "tell_waiting_holds_at_checkin",
@@ -1779,20 +1779,20 @@ const CHECKIN_TOLD_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 470: adds the columns of the choices above.
+/// Migration 471: adds the columns of the choices above.
 pub(crate) fn add_checkin_told_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &CHECKIN_TOLD_COLUMNS)
 }
 
-/// Whether the notices of a patron also go to their guarantors (migration 469;
-/// policy-choices.md, item 138), empty at first.
+/// Whether the notices of a patron also go to their guarantors (migration 470;
+/// policy-choices.md, item 139), empty at first.
 const GUARANTOR_COPY_COLUMNS: [(&str, &str); 1] = [(
     "copy_to_guarantors",
     "ALTER TABLE circulation_settings ADD COLUMN copy_to_guarantors INTEGER
          CHECK (copy_to_guarantors IN (0, 1))",
 )];
 
-/// Migration 469: adds the column of the choice above, and to each notice to how many
+/// Migration 470: adds the column of the choice above, and to each notice to how many
 /// guarantors it went (guarantors.md, item 25). No notice of before went to any.
 pub(crate) fn add_guarantor_copy_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &GUARANTOR_COPY_COLUMNS)?;
@@ -2720,6 +2720,30 @@ pub(crate) fn add_group_staff_columns(connection: &Connection) -> rusqlite::Resu
     )
 }
 
+/// Migration 468: the branch the list of results says of the copies available
+/// (docs/specs/opac/branches.md, item 1a), and whether an Item whose waiting hold is
+/// cancelled is sent at once (docs/specs/circulation/holds.md, item 35); empty at first,
+/// which is Koha's default.
+pub(crate) fn add_results_and_sending_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[(
+            "results_show",
+            "ALTER TABLE opac_account_settings ADD COLUMN results_show TEXT
+             CHECK (results_show IN ('homebranch', 'holdingbranch'))",
+        )],
+    )?;
+    add_missing(
+        connection,
+        &[(
+            "send_when_cancelled",
+            "ALTER TABLE circulation_settings ADD COLUMN send_when_cancelled INTEGER
+             CHECK (send_when_cancelled IN (0, 1))",
+        )],
+    )
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 pub(crate) fn add_missing(
     connection: &Connection,
@@ -2788,8 +2812,8 @@ pub(crate) fn add_course_end_columns(connection: &Connection) -> rusqlite::Resul
     )
 }
 
-/// Migration 471: adds whether an e-mail address registers once on the OPAC and who hears of
-/// the registrations (docs/specs/operations/policy-choices.md, item 140), empty at first.
+/// Migration 472: adds whether an e-mail address registers once on the OPAC and who hears of
+/// the registrations (docs/specs/operations/policy-choices.md, item 141), empty at first.
 pub(crate) fn add_registration_mail_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing_to(
         connection,
@@ -2818,8 +2842,8 @@ pub(crate) fn add_registration_mail_columns(connection: &Connection) -> rusqlite
     )
 }
 
-/// Migration 472: adds whether the desk checks the parts of an Item
-/// (docs/specs/operations/policy-choices.md, item 141), empty at first.
+/// Migration 473: adds whether the desk checks the parts of an Item
+/// (docs/specs/operations/policy-choices.md, item 142), empty at first.
 pub(crate) fn add_confirm_parts_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(
         connection,

@@ -114,7 +114,7 @@ fn taken(
     }
 }
 
-fn add(connection: &Connection, details: &PartnerDetails) -> Result<PartnerId, Failed> {
+pub(super) fn add(connection: &Connection, details: &PartnerDetails) -> Result<PartnerId, Failed> {
     let details = taken(connection, None, details)?;
     connection
         .execute_cached(

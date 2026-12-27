@@ -307,6 +307,8 @@ pub struct OpacRow {
     pub registration_category_marked: bool,
     /// `opac.portal.copies_show` (Koha: `OpacLocationBranchToDisplay`).
     pub copies_show: Option<ItemPlace>,
+    /// `opac.portal.results_show` (Koha: `OPACResultsLibrary`).
+    pub results_show: Option<ItemPlace>,
     /// `opac.portal.branch_facets` (Koha: `DisplayLibraryFacets`).
     pub branch_facets: Option<ItemPlace>,
     /// `opac.portal.place_looks_at` (Koha: `SearchLimitLibrary`).
@@ -370,6 +372,7 @@ impl OpacRow {
         registration_mail_address: None,
         registration_category_marked: false,
         copies_show: None,
+        results_show: None,
         branch_facets: None,
         place_looks_at: None,
         own_branch_first: None,
@@ -524,6 +527,7 @@ pub struct OpacPolicy {
     registration_mail_address: Resolved<String>,
     registration_category_marked: bool,
     copies_show: Resolved<ItemPlace>,
+    results_show: Resolved<ItemPlace>,
     branch_facets: Resolved<ItemPlace>,
     place_looks_at: Resolved<ItemPlace>,
     own_branch_first: Resolved<bool>,
@@ -736,6 +740,7 @@ impl OpacPolicy {
             copies_show: row.place(row.copies_show, ItemPlace::Holding),
             branch_facets: row.place(row.branch_facets, ItemPlace::Holding),
             place_looks_at: row.place(row.place_looks_at, ItemPlace::Home),
+            results_show: row.place(row.results_show, ItemPlace::Home),
             own_branch_first: row.saved_or_koha(row.own_branch_first, ChoiceKey::OwnBranchFirst),
             branch_pages: row.saved_or_koha(row.branch_pages, ChoiceKey::BranchPages),
             news_of_any_branch: row
@@ -1071,6 +1076,13 @@ impl OpacPolicy {
     #[must_use]
     pub const fn copies_show(&self) -> Resolved<ItemPlace> {
         self.copies_show
+    }
+
+    /// Which branch the list of results says of the copies available (Koha:
+    /// `OPACResultsLibrary`, the one they belong to; item 1a of the same).
+    #[must_use]
+    pub const fn results_show(&self) -> Resolved<ItemPlace> {
+        self.results_show
     }
 
     /// Which branches narrow a search (Koha: `DisplayLibraryFacets`, where the Items are now;
