@@ -2021,6 +2021,19 @@ impl CodeLists {
     }
 }
 
+/// An Item as the list of results reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CopyNow {
+    /// Its Instance.
+    pub instance: InstanceId,
+    /// The branch it belongs to.
+    pub home: BranchId,
+    /// The branch it is at now.
+    pub holding: BranchId,
+    /// Its status.
+    pub state: ItemState,
+}
+
 /// Port: reading the catalog.
 pub trait CatalogReader: Send + Sync {
     /// One Instance, or `None`.
@@ -2097,7 +2110,7 @@ pub trait CatalogReader: Send + Sync {
         &self,
         instances: &[InstanceId],
         sight: OpacSight,
-    ) -> Result<Vec<(InstanceId, ItemState)>, CatalogReadError>;
+    ) -> Result<Vec<CopyNow>, CatalogReadError>;
 
     /// The address that opens each of `instances` online: its first electronic location
     /// that gives online access ([`crate::description::ElectronicLocation::gives_online_access`]).

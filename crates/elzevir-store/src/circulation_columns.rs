@@ -2644,6 +2644,30 @@ pub(crate) fn add_group_staff_columns(connection: &Connection) -> rusqlite::Resu
     )
 }
 
+/// Migration 468: the branch the list of results says of the copies available
+/// (docs/specs/opac/branches.md, item 1a), and whether an Item whose waiting hold is
+/// cancelled is sent at once (docs/specs/circulation/holds.md, item 35); empty at first,
+/// which is Koha's default.
+pub(crate) fn add_results_and_sending_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[(
+            "results_show",
+            "ALTER TABLE opac_account_settings ADD COLUMN results_show TEXT
+             CHECK (results_show IN ('homebranch', 'holdingbranch'))",
+        )],
+    )?;
+    add_missing(
+        connection,
+        &[(
+            "send_when_cancelled",
+            "ALTER TABLE circulation_settings ADD COLUMN send_when_cancelled INTEGER
+             CHECK (send_when_cancelled IN (0, 1))",
+        )],
+    )
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 pub(crate) fn add_missing(
     connection: &Connection,
