@@ -834,6 +834,15 @@ const fn picked(value: &ChoiceValue) -> &'static str {
     }
 }
 
+/// The name of the field of a text and what is typed in it, by what it reads.
+const fn text_field(format: TextFormat) -> (&'static str, &'static str) {
+    match format {
+        TextFormat::Networks => ("choice-networks", "choice-networks-hint"),
+        TextFormat::Email => ("choice-address", "choice-address-hint"),
+        TextFormat::OrganizationCode => ("choice-code", "choice-code-hint"),
+    }
+}
+
 fn choice_shown(t: &I18n, names: &Names, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
     let info = choice.info();
     let resolved = in_force(&shown.policy, choice);
@@ -863,6 +872,13 @@ fn choice_shown(t: &I18n, names: &Names, shown: &Shown, choice: ChoiceKey) -> Ch
             ChoiceType::WholeNumber { .. } => "number",
             ChoiceType::OptionSet { .. } => "set",
             ChoiceType::Text { .. } => "text",
+        },
+        reads: match info.value {
+            ChoiceType::Text { format, .. } => {
+                let (label, hint) = text_field(format);
+                Some((t.get(label), t.get(hint)))
+            }
+            _ => None,
         },
         options: match info.value {
             ChoiceType::Options { values, .. } | ChoiceType::OptionSet { values, .. } => values

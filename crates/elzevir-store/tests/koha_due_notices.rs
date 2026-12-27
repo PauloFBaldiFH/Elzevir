@@ -121,6 +121,9 @@ fn preferences_by_e_mail_and_sms_come_and_replace_the_category_copy() {
     let for_all = DueNotices {
         suggestion: Some(DueNotice::email(false)),
         serial: Some(DueNotice::email(false)),
+        // Nobody there chose a message about requests to other libraries
+        // (interlibrary-loan.md, item 60).
+        request: Some(DueNotice::email(false)),
         ..DueNotices::default()
     };
     let adult = DueNotices {
@@ -208,6 +211,34 @@ fn preferences_by_e_mail_and_sms_come_and_replace_the_category_copy() {
             Unexplained::Field("borrower_message_preferences")
         )]
     );
+}
+
+/// The one message about requests to other libraries stands for Koha's three: any of them
+/// brings it, by each way one of them goes, and who chose none of them, where somebody did,
+/// has none (interlibrary-loan.md, item 60).
+#[test]
+fn any_of_the_three_messages_about_requests_brings_the_one() {
+    let dump = format!(
+        "{PATRONS}\n{NOTICES}
+INSERT INTO `message_attributes` VALUES (12,'Ill_ready',0),(13,'Ill_unavailable',0),(14,'Ill_update',0);
+INSERT INTO `borrower_message_preferences` VALUES (18,1,NULL,12,NULL,1),(19,1,NULL,14,NULL,0),(20,2,NULL,13,NULL,0),(21,NULL,'ADU',13,NULL,0);
+INSERT INTO `borrower_message_transport_preferences` VALUES (18,'email'),(19,'sms'),(20,'sms'),(21,'email');
+"
+    );
+    let zone = TimeZone::get("America/Sao_Paulo").unwrap();
+    let plan = plan(dump.as_bytes(), date(2026, 12, 3), &zone).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("elzevir.db");
+    let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    migrate(&store, &plan);
+    let of = |card: &str| patron_notices(&store, card).request;
+    assert_eq!(of("A0001"), Some(once(BOTH)));
+    assert_eq!(of("A0002"), Some(once(SMS)));
+    assert_eq!(of("A0006"), None);
+    let categories = store.notice_rules().unwrap().due;
+    let mut kept: Vec<_> = categories.iter().map(|(_, one)| one.request).collect();
+    kept.sort_by_key(Option::is_some);
+    assert_eq!(kept, [None, None, Some(DueNotice::email(false))]);
 }
 
 /// `enforce_expiry_notice` comes with the category (expiry-notices.md, item 9).

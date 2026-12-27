@@ -78,7 +78,11 @@ fn accounts(data: &Path) {
         }
     }
     connection
-        .execute_batch(&format!("PRAGMA user_version = {BEFORE_THE_SPLIT};"))
+        // The message about requests to other libraries is of a later kind (migration 459).
+        .execute_batch(&format!(
+            "DELETE FROM due_notice_preferences WHERE kind = 'REQUEST';
+             PRAGMA user_version = {BEFORE_THE_SPLIT};"
+        ))
         .unwrap();
     drop(connection);
     open(data).shutdown().unwrap();

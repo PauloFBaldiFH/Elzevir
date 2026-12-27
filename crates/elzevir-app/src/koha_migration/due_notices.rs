@@ -50,13 +50,9 @@ enum Owner {
     Category(String),
 }
 
-/// Gives each migrated patron and category Koha's preferences, by e-mail and SMS: a
-/// preference by phone only is counted, not brought.
-///
-/// Koha: `C4::Members::Messaging::GetMessagingPreferences`, as `advance_notices.pl` reads it.
-pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
-    let rows = |table| tables.get(&table).map_or(&[][..], Vec::as_slice);
-    let messages: BTreeMap<String, Message> = rows(Table::MessageAttributes)
+/// The message each attribute of Koha is about, by its id.
+fn messages(attributes: &[Row]) -> BTreeMap<String, Message> {
+    attributes
         .iter()
         .filter_map(|row| {
             let message = match text(row, "message_name")?.as_str() {
@@ -73,7 +69,29 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
             };
             Some((text(row, "message_attribute_id")?, message))
         })
-        .collect();
+        .collect()
+}
+
+/// The one message about requests to other libraries, which stands for the three of Koha: any
+/// of them brings it, by each way one of them goes.
+fn about_requests(kept: Option<DueNotice>, by: Transports) -> DueNotice {
+    let kept = kept.map(|kept| kept.by);
+    DueNotice {
+        digest: false,
+        by: Transports {
+            email: by.email || kept.is_some_and(|kept| kept.email),
+            sms: by.sms || kept.is_some_and(|kept| kept.sms),
+        },
+    }
+}
+
+/// Gives each migrated patron and category Koha's preferences, by e-mail and SMS: a
+/// preference by phone only is counted, not brought.
+///
+/// Koha: `C4::Members::Messaging::GetMessagingPreferences`, as `advance_notices.pl` reads it.
+pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    let rows = |table| tables.get(&table).map_or(&[][..], Vec::as_slice);
+    let messages = messages(rows(Table::MessageAttributes));
     let mut transports: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for row in rows(Table::MessageTransports) {
         if let (Some(id), Some(transport)) = (
@@ -137,16 +155,9 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
             (Message::Checkin, _) => notices.checkin = notice(false),
             (Message::Expiry, _) => notices.expiry = notice(false),
             (Message::HoldReminder, _) => notices.hold_reminder = notice(false),
-            // One message here stands for the three of Koha: any of them brings it, by each
-            // way one of them goes.
             (Message::Request, _) => {
                 asked_requests = true;
-                let kept = notices.request.map(|kept| kept.by);
-                let by = Transports {
-                    email: by.email || kept.is_some_and(|kept| kept.email),
-                    sms: by.sms || kept.is_some_and(|kept| kept.sms),
-                };
-                notices.request = Some(DueNotice { digest: false, by });
+                notices.request = Some(about_requests(notices.request, by));
             }
             (Message::Advance, None) => {}
         }
