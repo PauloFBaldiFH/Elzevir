@@ -565,18 +565,18 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | Preference | Koha default | In Elzevir |
 |---|---|---|
 | `AutoILLBackendPriority` | (empty) | Platform: They choose among Perl programs of third parties. Here a request goes by e-mail or by ISO 18626, chosen for each partner (ADR 0040). |
-| `CirculateILL` | `0` | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `CirculateILL` | `0` | Library data: A book that arrives from a partner is always an ordinary Item, lent and returned at the desk, and where it is follows from its loans (docs/specs/circulation/interlibrary-loan.md, items 34 and 35). Without this Koha has no way to say who has the book. |
 | `ILLCheckAvailability` | `0` | Library data: Before a request is sent, the patron is told of the record the library already has, and sending it again confirms (docs/specs/circulation/interlibrary-loan.md, item 50). It refuses nothing, so there is no switch. |
 | `ILLDefaultStaffEmail` | (empty) | Policy choice: `opac.interlibrary.request_mail_address` of data/elzevir/policy-choices.json (docs/specs/circulation/interlibrary-loan.md, item 64), set under Administration. |
-| `ILLHiddenRequestStatuses` | (empty) | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `ILLHiddenRequestStatuses` | (empty) | Library data: The queue shows the open requests, and the ended ones on their own list, so no status is hidden (docs/specs/circulation/interlibrary-loan.md, item 88). The switch reads the preference: a request with a status of another program that Koha hid comes as ended. |
 | `ILLHistoryCheck` | `0` | Library data: Before a request is sent, the patron is told of their own open request for the same, and sending it again confirms (docs/specs/circulation/interlibrary-loan.md, item 50). It refuses nothing, so there is no switch. |
-| `ILLModule` | `0` | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `ILLModule` | `0` | Interface: The module of the interlibrary loans is turned on under Administration > Modules (docs/specs/circulation/interlibrary-loan.md, item 92). The switch reads the preference, brings the partner libraries and the requests, and turns the module on when Koha had it on. |
 | `ILLModuleDisclaimerByType` | (empty) | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
 | `ILLModuleUnmediated` | `0` | Policy choice: `opac.interlibrary.approved_at_once` of data/elzevir/policy-choices.json (docs/specs/circulation/interlibrary-loan.md, item 52), set under Administration. |
 | `ILLOpacUnauthenticatedRequest` | `0` | Deferred: A form open to anyone gathers personal data of people the library does not know and is open to abuse. The patron asks after signing in. Resumes when a library in use receives requests from people it has not registered. |
 | `ILLOpacbackends` | (empty) | Platform: They choose among Perl programs of third parties. Here a request goes by e-mail or by ISO 18626, chosen for each partner (ADR 0040). |
-| `ILLPartnerCode` | `IL` | Library data (`W6-03`): Partner libraries are a registry of their own, with address, loan period and what each one lends, and not a category of patrons (ADR 0040). |
-| `ILLRequestsTabs` | (empty) | Planned choice (`W6-03`): The queue of requests groups them by next step, so the library does not write tabs (ADR 0040). |
+| `ILLPartnerCode` | `IL` | Library data: Partner libraries are a registry of their own, with address, loan period and what each one lends, and not a category of patrons (ADR 0040). The switch reads the preference to bring the patrons of that category as partners (docs/specs/circulation/interlibrary-loan.md, item 86). |
+| `ILLRequestsTabs` | (empty) | Library data: The queue of requests groups them by next step, so the library does not write tabs (ADR 0040). |
 | `ILLSendStaffNotices` | (empty) | Policy choice: `opac.interlibrary.request_mails` of data/elzevir/policy-choices.json (docs/specs/circulation/interlibrary-loan.md, item 64), set under Administration. |
 
 ## Logging
@@ -599,7 +599,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `DumpTemplateVarsOpac` | `0` | Platform: It writes the internals of Koha's templates into the page for its developers. Elzevir's templates are compiled, and a page must not carry data the reader is not allowed to see. |
 | `FinesLog` | `1` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `HoldsLog` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
-| `IllLog` | `0` | Fixed behavior: Interlibrary loan comes with `W6-03`. Its requests will change through commands, and every command goes to the audit log, with no way to turn it off. |
+| `IllLog` | `0` | Fixed behavior: A request changes only through commands, and every command goes to the audit log, with no way to turn it off (docs/specs/circulation/interlibrary-loan.md). |
 | `IssueLog` | `1` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `NoticesLog` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `RecallsLog` | `1` | Fixed behavior: Recalls come with `H-01`. They will change through commands, and every command goes to the audit log, with no way to turn it off. |

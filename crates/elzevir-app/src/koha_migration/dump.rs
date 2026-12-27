@@ -106,6 +106,29 @@ const CASH_REGISTERS: &[&str] = &[
     "archived",
 ];
 
+/// The columns kept of `illrequests`.
+const REQUESTS: &[&str] = &[
+    "illrequest_id",
+    "borrowernumber",
+    "biblio_id",
+    "due_date",
+    "branchcode",
+    "status",
+    "status_alias",
+    "placed",
+    "updated",
+    "completed",
+    "medium",
+    "accessurl",
+    "cost",
+    "price_paid",
+    "notesopac",
+    "notesstaff",
+    "orderid",
+    "backend",
+    "batch_id",
+];
+
 /// The columns kept of `courses`.
 const COURSES: &[&str] = &[
     "course_id",
@@ -347,6 +370,14 @@ pub(super) enum Table {
     CashRegisters,
     /// `cash_register_actions`, the cash-ups.
     CashRegisterActions,
+    /// `illrequests` (interlibrary-loan.md, item 87).
+    Requests,
+    /// `illrequestattributes`, what was asked for.
+    RequestAttributes,
+    /// `illcomments`.
+    RequestComments,
+    /// `illbatches`, read for their names.
+    RequestBatches,
     /// `courses` (course-reserves.md, item 28).
     Courses,
     /// `course_instructors`, who teaches each one.
@@ -888,6 +919,9 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "TranslateNotices",
     "UseCashRegisters",
     "UseCourseReserves",
+    "ILLModule",
+    "ILLPartnerCode",
+    "ILLHiddenRequestStatuses",
     "ExpireReservesMaxPickUpDelayCharge",
     "DefaultLongOverduePatronCategories",
     "DefaultLongOverdueSkipPatronCategories",
@@ -998,6 +1032,10 @@ impl Table {
                 "amount",
                 "timestamp",
             ],
+            Self::Requests => REQUESTS,
+            Self::RequestAttributes => &["illrequest_id", "type", "value"],
+            Self::RequestComments => &["illrequest_id", "borrowernumber", "comment", "timestamp"],
+            Self::RequestBatches => &["ill_batch_id", "name"],
             Self::Courses => COURSES,
             Self::CourseInstructors => &["course_id", "borrowernumber"],
             Self::CourseItems => COURSE_ITEMS,
@@ -1316,6 +1354,8 @@ impl Table {
             Self::LabelBatches => "label_id",
             Self::LibraryImages => "image_id",
             Self::Lists | Self::ListEntries => "shelfnumber",
+            Self::Requests | Self::RequestAttributes | Self::RequestComments => "illrequest_id",
+            Self::RequestBatches => "ill_batch_id",
             Self::Courses | Self::CourseInstructors => "course_id",
             Self::CourseItems | Self::CourseReserves => "ci_id",
             Self::MessagePreferences | Self::MessageTransports => "borrower_message_preference_id",
@@ -1493,6 +1533,21 @@ fn of_no_purchase(cells: &[(&str, Option<Vec<u8>>)]) -> bool {
     })
 }
 
+/// The tables of the modules that are off in a new library.
+fn module_table(name: &str) -> Option<Table> {
+    match name {
+        "illrequests" => Some(Table::Requests),
+        "illrequestattributes" => Some(Table::RequestAttributes),
+        "illcomments" => Some(Table::RequestComments),
+        "illbatches" => Some(Table::RequestBatches),
+        "courses" => Some(Table::Courses),
+        "course_instructors" => Some(Table::CourseInstructors),
+        "course_items" => Some(Table::CourseItems),
+        "course_reserves" => Some(Table::CourseReserves),
+        _ => None,
+    }
+}
+
 impl Target for KohaTables {
     type Table = Table;
     type Column = &'static str;
@@ -1519,10 +1574,6 @@ impl Target for KohaTables {
             "account_credit_types" => Some(Table::CreditTypes),
             "cash_registers" => Some(Table::CashRegisters),
             "cash_register_actions" => Some(Table::CashRegisterActions),
-            "courses" => Some(Table::Courses),
-            "course_instructors" => Some(Table::CourseInstructors),
-            "course_items" => Some(Table::CourseItems),
-            "course_reserves" => Some(Table::CourseReserves),
             "old_issues" => Some(Table::OldIssues),
             "old_reserves" => Some(Table::OldReserves),
             "statistics" => Some(Table::Statistics),
@@ -1598,7 +1649,7 @@ impl Target for KohaTables {
             "message_attributes" => Some(Table::MessageAttributes),
             "borrower_message_preferences" => Some(Table::MessagePreferences),
             "borrower_message_transport_preferences" => Some(Table::MessageTransports),
-            _ => None,
+            other => module_table(other),
         })
     }
 
