@@ -223,6 +223,10 @@ fn name_and_hide(
     hiding: &KohaHiding,
     report: &mut Vec<String>,
 ) -> Result<(), String> {
+    report.push(
+        crate::koha_interlibrary_cli::run(store, plan)
+            .map_err(|e| format!("requests to other libraries: {e}"))?,
+    );
     report.push(crate::koha_courses_cli::run(store, plan).map_err(|e| format!("courses: {e}"))?);
     report.push(
         crate::koha_places_cli::run(store, plan)
