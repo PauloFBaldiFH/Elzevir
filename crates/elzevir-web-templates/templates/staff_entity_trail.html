@@ -4,7 +4,7 @@
 {% block content %}
 <div class="trail-page">
 <p><a href="{{ back.0 }}">{{ back.1 }}</a></p>
-<h1>{{ t.get("trail-patron-title") }}</h1>
+<h1 tabindex="-1" autofocus>{{ t.get("trail-patron-title") }}</h1>
 <p>{{ about }}</p>
 <p class="form-hint">{{ hint }}</p>
 <p class="form-hint">{{ t.get_numbers("trail-summary", [("total", total), ("page", page), ("pages", pages)]) }}</p>

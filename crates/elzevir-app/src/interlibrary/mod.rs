@@ -2,6 +2,7 @@
 //! Interlibrary loan: books and copies exchanged with libraries outside this installation
 //! (docs/specs/circulation/interlibrary-loan.md, ADR 0040).
 
+pub mod batches;
 pub mod own;
 pub mod partner_mail;
 pub mod partners;
@@ -11,6 +12,7 @@ use elzevir_domain::catalog::ItemId;
 use serde::{Deserialize, Serialize};
 
 use crate::staff::Permission;
+use batches::{BatchCommand, BatchId, BatchRefusal};
 use partners::{PartnerCommand, PartnerId, PartnerRefusal};
 use requests::{RequestCommand, RequestId, RequestRefusal};
 
@@ -23,6 +25,8 @@ pub enum InterlibraryCommand {
     Request(RequestCommand),
     /// Of a patron with their own request (section 6).
     Own(own::OwnCommand),
+    /// Of a batch of requests (section 13).
+    Batch(BatchCommand),
 }
 
 impl InterlibraryCommand {
@@ -33,6 +37,7 @@ impl InterlibraryCommand {
             Self::Partner(command) => command.kind(),
             Self::Request(command) => command.kind(),
             Self::Own(command) => command.kind(),
+            Self::Batch(command) => command.kind(),
         }
     }
 
@@ -50,7 +55,7 @@ impl InterlibraryCommand {
                     | requests::Act::PartnerRefuses { partner, .. },
                 ..
             }) => *partner,
-            Self::Request(_) | Self::Partner(_) | Self::Own(_) => None,
+            Self::Request(_) | Self::Partner(_) | Self::Own(_) | Self::Batch(_) => None,
         }
     }
 
@@ -60,7 +65,7 @@ impl InterlibraryCommand {
         match self {
             Self::Partner(_) => Permission::InterlibraryPartners,
             // A member of the staff who does it on the OPAC does it as a patron.
-            Self::Request(_) | Self::Own(_) => Permission::InterlibraryRequests,
+            Self::Request(_) | Self::Own(_) | Self::Batch(_) => Permission::InterlibraryRequests,
         }
     }
 }
@@ -72,6 +77,10 @@ pub enum InterlibraryOutput {
     Partner(PartnerId),
     /// A request was made, changed, or commented on.
     Request(RequestId),
+    /// A request entered a batch or left one, with those it left and entered.
+    Placed(RequestId, Vec<BatchId>),
+    /// A batch was made, changed or deleted, with the requests that entered it or left it.
+    Batch(BatchId, Vec<RequestId>),
     /// Our book went to a partner, with what the desk is told of it, or was lost there.
     Ours(RequestId, ItemId, Vec<elzevir_domain::checkout::Alert>),
 }
@@ -85,4 +94,7 @@ pub enum InterlibraryRefusal {
     /// A request was not written.
     #[error(transparent)]
     Request(#[from] RequestRefusal),
+    /// A batch was not written.
+    #[error(transparent)]
+    Batch(#[from] BatchRefusal),
 }
