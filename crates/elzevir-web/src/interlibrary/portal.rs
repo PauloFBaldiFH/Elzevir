@@ -136,6 +136,7 @@ fn refusal_text(t: &I18n, refusal: &RequestRefusal) -> String {
     match refusal {
         RequestRefusal::MayNotAsk(bar) => bar_text(t, *bar),
         RequestRefusal::OverLimit(limit) => over_text(t, *limit, false),
+        RequestRefusal::TermsToAccept(_) => t.get("opac-ill-refused-terms"),
         RequestRefusal::NotNow { state, .. } | RequestRefusal::Ended(state) => {
             let at = t.get(state_of(*state, None).0);
             t.get_with("opac-ill-refused-now", "state", &at)
@@ -183,6 +184,12 @@ fn row(t: &I18n, one: OwnRequest, open: Option<&(RequestId, String)>) -> OpacIll
         if let Some(day) = one.given_up_on {
             lines.push(t.get_with("opac-ill-given-up", "day", &shown(t, day)));
         }
+    }
+    if let Some((day, answer)) = &one.terms {
+        lines.push(words::terms_kept(t, *day, answer));
+    }
+    if let Some((charged, owed)) = one.charged {
+        lines.push(words::charged(t, "opac-ill-charged", charged, owed));
     }
     if !one.reason.is_empty() {
         lines.push(t.get_with("opac-ill-reason", "reason", &one.reason));
@@ -343,6 +350,8 @@ async fn form_page(state: &AppState, asker: &Asker, sent: Sent, why: Why) -> Res
         notice,
         barred: standing.bar.is_some(),
         found,
+        confirmed: sent.confirms(),
+        terms: sent.terms(t, "opac-ill-terms-accept"),
         typed: sent.typed(None),
         branches: codes
             .branches
@@ -410,7 +419,7 @@ async fn found(
 pub(super) async fn ask(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(sent): Form<Sent>,
+    Form(mut sent): Form<Sent>,
 ) -> Response {
     let asker = match asker(&state, &headers, OWN).await {
         Ok(asker) => asker,
@@ -437,11 +446,15 @@ pub(super) async fn ask(
         kind,
         details: Box::new(details),
         on: today(&state),
+        terms: sent.accepted(),
     };
     match with(&asker.port, move |port| port.write_own(command)).await {
         Ok(_) => Redirect::to(&format!("{OWN}?aviso=enviado")).into_response(),
         Err(RequestError::Refused(refusal)) => {
             let why = Why::Refused(refusal_text(t, &refusal));
+            if let RequestRefusal::TermsToAccept(terms) = refusal {
+                sent.asks_for(terms);
+            }
             form_page(&state, &asker, sent, why).await
         }
         Err(_) => failed(),

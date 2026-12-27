@@ -8,7 +8,7 @@ use elzevir_app::interlibrary::requests::{
     Asker, RequestDetails, RequestError, RequestField, RequestId, RequestRefusal, WorkAsked,
 };
 use elzevir_app::interlibrary::{InterlibraryCommand, InterlibraryOutput, InterlibraryRefusal};
-use elzevir_domain::catalog::{BranchId, PolicyId};
+use elzevir_domain::catalog::{BranchId, Money, PolicyId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::expired_patron::OwnAction;
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState, Step, after};
@@ -16,6 +16,7 @@ use elzevir_domain::interlibrary_limits::{
     AskBar, Counted, KINDS, LimitReached, category_asks, limit_reached,
 };
 use elzevir_domain::interlibrary_notices::RequestNotice;
+use elzevir_domain::interlibrary_terms::Accepted;
 use elzevir_domain::opac_policy::{OpacFile, OpacPolicy};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
@@ -161,7 +162,8 @@ pub(super) fn apply(tx: &WriteTx<'_>, command: &OwnCommand) -> Result<Interlibra
             kind,
             details,
             on,
-        } => ask(tx, *patron, (*kind, details), *on),
+            terms,
+        } => ask(tx, *patron, (*kind, details, terms.as_ref()), *on),
         OwnCommand::GiveUp {
             patron,
             request,
@@ -205,7 +207,7 @@ fn tell(
 fn ask(
     tx: &WriteTx<'_>,
     patron: Option<PatronId>,
-    (kind, details): (RequestKind, &RequestDetails),
+    (kind, details, terms): (RequestKind, &RequestDetails, Option<&Accepted>),
     on: Date,
 ) -> Result<RequestId, Failed> {
     let connection = tx.connection();
@@ -232,6 +234,7 @@ fn ask(
         kind,
         state,
         portal: Some(over.is_some()),
+        terms,
     };
     super::requests::insert(tx, &new, details, on)
 }
@@ -323,7 +326,11 @@ const OWN: &str = concat!(
     place!(),
     ", r.title, r.author, r.publisher, r.year, r.edition, r.number, r.container, r.volume,
         r.issue, r.pages, b.name, r.asked_on, r.needed_by, r.patron_note, r.reason,
-        r.over_limit, r.cancel_asked_on
+        r.over_limit, r.cancel_asked_on, r.terms_on, r.terms_answer,
+        (SELECT sum(a.amount) FROM interlibrary_charges c JOIN account_lines a
+             ON a.id = c.line_id WHERE c.request_id = r.id),
+        (SELECT sum(a.outstanding) FROM interlibrary_charges c JOIN account_lines a
+             ON a.id = c.line_id WHERE c.request_id = r.id)
      FROM interlibrary_requests r JOIN branches b ON b.id = r.branch_id
      WHERE r.patron_id = ?1
      ORDER BY r.finished_on IS NOT NULL, r.asked_on DESC, r.id DESC"
@@ -357,6 +364,11 @@ fn own(connection: &Connection, patron: PatronId) -> rusqlite::Result<Vec<OwnReq
                 reason: row.get(18)?,
                 over_limit: row.get(19)?,
                 given_up_on: day_at(row, 20)?,
+                terms: day_at(row, 21)?.zip(row.get(22)?),
+                charged: row
+                    .get::<_, Option<i64>>(23)?
+                    .map(Money)
+                    .zip(row.get::<_, Option<i64>>(24)?.map(Money)),
             })
         })?
         .collect()

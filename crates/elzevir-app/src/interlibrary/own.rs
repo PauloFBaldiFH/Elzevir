@@ -2,9 +2,10 @@
 //! What a patron asks of another library on the OPAC
 //! (docs/specs/circulation/interlibrary-loan.md, section 6).
 
-use elzevir_domain::catalog::{BranchId, isbn13};
+use elzevir_domain::catalog::{BranchId, Money, isbn13};
 use elzevir_domain::interlibrary::{RequestKind, RequestState};
 use elzevir_domain::interlibrary_limits::{AskBar, LimitReached};
+use elzevir_domain::interlibrary_terms::Accepted;
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -27,6 +28,9 @@ pub enum OwnCommand {
         details: Box<RequestDetails>,
         /// The day.
         on: Date,
+        /// The terms they accepted, when the library has them (item 77).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        terms: Option<Accepted>,
     },
     /// Wants it no more (item 54).
     GiveUp {
@@ -106,6 +110,10 @@ pub struct OwnRequest {
     pub over_limit: bool,
     /// The day they wanted it no more.
     pub given_up_on: Option<Date>,
+    /// The day they accepted the terms, and what they answered (item 78).
+    pub terms: Option<(Date, String)>,
+    /// What was charged to them for it, and what is left to pay (item 81).
+    pub charged: Option<(Money, Money)>,
 }
 
 impl OwnRequest {
@@ -200,6 +208,8 @@ mod tests {
             reason: String::new(),
             over_limit: false,
             given_up_on: None,
+            terms: None,
+            charged: None,
         }
     }
 

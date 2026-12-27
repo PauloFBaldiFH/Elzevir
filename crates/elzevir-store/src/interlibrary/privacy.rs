@@ -69,11 +69,29 @@ fn forget(connection: &Connection, requests: &[i64]) -> rusqlite::Result<()> {
                      '$.Interlibrary.Own.Ask.details.note', '',
                      '$.Interlibrary.Own.GiveUp.patron', NULL,
                      '$.Interlibrary.Own.Say.patron', NULL,
-                     '$.Interlibrary.Own.Say.note', '')
+                     '$.Interlibrary.Own.Say.note', '',
+                     '$.Circulation.ChargeRequest.request', NULL)
                  WHERE seq IN (SELECT audit_seq FROM audit_entities
                                WHERE entity_kind = ?1 AND entity_id = ?2)",
             )?
             .execute(params![AuditEntity::InterlibraryRequest.number(), request])?;
+        untie(connection, *request)?;
     }
+    Ok(())
+}
+
+/// Takes the charges off `request`: they stay on the account of the patron, which would say
+/// who asked (item 83). The log of each was told to forget the request already.
+fn untie(connection: &Connection, request: i64) -> rusqlite::Result<()> {
+    connection
+        .prepare_cached(
+            "DELETE FROM audit_entities
+             WHERE entity_kind = ?1 AND entity_id = ?2
+               AND audit_seq IN (SELECT seq FROM audit_log WHERE kind = 'circ.charge_request')",
+        )?
+        .execute(params![AuditEntity::InterlibraryRequest.number(), request])?;
+    connection
+        .prepare_cached("DELETE FROM interlibrary_charges WHERE request_id = ?1")?
+        .execute([request])?;
     Ok(())
 }

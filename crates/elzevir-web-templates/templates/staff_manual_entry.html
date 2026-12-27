@@ -8,9 +8,11 @@
 <h1>{% if credit %}{{ t.get("account-manual-credit-title") }}{% else %}{{ t.get("account-manual-charge-title") }}{% endif %}</h1>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
 <p class="form-hint">{% if credit %}{{ t.get("account-manual-credit-hint") }}{% else %}{{ t.get("account-manual-charge-hint") }}{% endif %}</p>
-<form method="post" action="/equipe/leitores/{{ id }}/conta/{% if credit %}credito{% else %}debito{% endif %}" class="registry-contact" data-warn-unsaved{% if !typed.is_empty() %}="typed"{% endif %}>
+{% if let Some(about) = about %}<p>{{ about.text }} <a href="{{ about.url }}">{{ t.get("ill-back") }}</a></p>{% if let Some(already) = &about.already %}<p>{{ already }}</p>{% endif %}{% endif %}
+<form method="post" action="/equipe/leitores/{{ id }}/conta/{% if credit %}credito{% else %}debito{% endif %}" class="registry-contact" data-warn-unsaved{% if !notices.is_empty() %}="typed"{% endif %}>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="send" value="{{ send }}">
+  {% if let Some(about) = about %}<input type="hidden" name="pedido" value="{{ about.request }}">{% endif %}
   {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}"><p class="desk-branch">{{ t.get("account-manual-desk") }} <strong>{{ desk.name }}</strong></p>{% endif %}{% endfor %}
   <p><label for="entry-amount">{{ t.get("account-amount-to-pay") }}</label>
   <input type="text" id="entry-amount" name="amount" inputmode="decimal" maxlength="12" required autofocus autocomplete="off" value="{{ typed.amount }}"></p>

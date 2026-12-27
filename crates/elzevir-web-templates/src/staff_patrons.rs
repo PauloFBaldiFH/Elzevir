@@ -700,6 +700,20 @@ pub struct RestrictionTyped {
     pub patron_text: String,
 }
 
+/// The request to another library a charge is about
+/// (docs/specs/circulation/interlibrary-loan.md, item 81).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EntryAbout {
+    /// Its number.
+    pub request: i64,
+    /// What the form says of it.
+    pub text: String,
+    /// Its page.
+    pub url: String,
+    /// That it was charged already.
+    pub already: Option<String>,
+}
+
 /// The form of a manual charge or a manual credit (docs/specs/circulation/account.md, items
 /// 38 to 42).
 #[derive(Template)]
@@ -717,6 +731,8 @@ pub struct StaffManualEntry<'a> {
     pub name: String,
     /// Whether it is a credit; otherwise a charge.
     pub credit: bool,
+    /// The request to another library it is about.
+    pub about: Option<EntryAbout>,
     /// Why the last sending was refused.
     pub notices: Vec<Notice>,
     /// The branches; the selected one is where the entry is posted.
@@ -784,14 +800,6 @@ pub struct EntryTyped {
     pub reason: String,
     /// The barcode of the Item it is about.
     pub barcode: String,
-}
-
-impl EntryTyped {
-    /// Whether nothing was typed.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.amount.is_empty() && self.reason.is_empty() && self.barcode.is_empty()
-    }
 }
 
 /// The register of restriction types (docs/specs/circulation/suspension.md, item 24).

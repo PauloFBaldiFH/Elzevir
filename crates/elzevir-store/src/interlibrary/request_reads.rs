@@ -13,7 +13,7 @@ use elzevir_app::interlibrary::requests::{
 };
 use elzevir_app::interlibrary::{InterlibraryCommand, InterlibraryOutput, InterlibraryRefusal};
 use elzevir_app::staff::StaffId;
-use elzevir_domain::catalog::{BranchId, InstanceId, PolicyId};
+use elzevir_domain::catalog::{BranchId, InstanceId, Money, PolicyId};
 use elzevir_domain::checkout::Alert;
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState};
 use elzevir_domain::interlibrary_notices::Reach;
@@ -265,7 +265,7 @@ fn one(
         .prepare_cached(
             "SELECT title, author, publisher, year, edition, number, container, volume, issue,
                     pages, branch_id, needed_by, note, reference, reason, finished_on,
-                    row_version, patron_note
+                    row_version, patron_note, cost, paid
              FROM interlibrary_requests WHERE id = ?1",
         )?
         .query_row([request.0], |found| {
@@ -296,6 +296,10 @@ fn one(
                 sent: None,
                 asks: Vec::new(),
                 comments: Vec::new(),
+                terms: None,
+                cost: found.get::<_, Option<i64>>(18)?.map(Money),
+                paid: found.get::<_, Option<i64>>(19)?.map(Money),
+                charges: Vec::new(),
                 reach: None,
                 row_version: found.get(16)?,
             })
@@ -308,6 +312,13 @@ fn one(
         sent: super::sendings::sent(connection, request)?,
         asks: asks(connection, request)?,
         comments: comments(connection, request)?,
+        terms: super::costs::terms(connection, request)?,
+        // What was charged is of the account of a patron: for who sees them (item 83).
+        charges: if matches!(read.row.asker, AskerSeen::Patron { .. }) {
+            super::costs::charges(connection, request)?
+        } else {
+            Vec::new()
+        },
         reach: reach(connection, request)?,
         ..read
     }))

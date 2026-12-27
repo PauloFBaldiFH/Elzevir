@@ -247,6 +247,7 @@ fn free_text(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, 
         "organization_code" => "OrganizationCode",
         "email" => "Email",
         "paragraph" => "Paragraph",
+        "lines" => "Lines",
         other => {
             return Err(format!(
                 "{JSON}: {at}: format {other:?} is not supported yet; add it to TextFormat first"

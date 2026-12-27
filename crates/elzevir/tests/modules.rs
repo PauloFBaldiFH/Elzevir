@@ -281,6 +281,7 @@ fn keep_partner(store: &ElzevirStore, actor: StaffId) {
         details,
         on: jiff::civil::date(2026, 12, 1),
         past_limit: false,
+        terms: None,
     };
     store.write_request(actor, asked).unwrap();
 }

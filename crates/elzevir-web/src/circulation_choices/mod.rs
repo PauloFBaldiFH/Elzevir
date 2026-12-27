@@ -543,6 +543,10 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::OverLimitWaits => rows.opac.over_limit_waits.is_some(),
         ChoiceKey::RequestMails => rows.opac.request_mails.is_some(),
         ChoiceKey::RequestMailAddress => rows.opac.request_mail_address.is_some(),
+        ChoiceKey::LoanTerms => rows.opac.loan_terms.is_some(),
+        ChoiceKey::LoanTermsAnswers => rows.opac.loan_terms_answers.is_some(),
+        ChoiceKey::CopyTerms => rows.opac.copy_terms.is_some(),
+        ChoiceKey::CopyTermsAnswers => rows.opac.copy_terms_answers.is_some(),
         ChoiceKey::OthersSuggestions => rows.opac.others_suggestions.is_some(),
         ChoiceKey::VisitorSuggestions => rows.opac.visitor_suggestions.is_some(),
         ChoiceKey::NewSuggestionMail => rows.opac.new_suggestion_mail.is_some(),
@@ -845,6 +849,7 @@ const fn text_field(format: TextFormat) -> (&'static str, &'static str) {
         TextFormat::Email => ("choice-address", "choice-address-hint"),
         TextFormat::OrganizationCode => ("choice-code", "choice-code-hint"),
         TextFormat::Paragraph => ("choice-paragraph", "choice-paragraph-hint"),
+        TextFormat::Lines => ("choice-lines", "choice-lines-hint"),
     }
 }
 
@@ -877,7 +882,7 @@ fn choice_shown(t: &I18n, names: &Names, shown: &Shown, choice: ChoiceKey) -> Ch
             ChoiceType::WholeNumber { .. } => "number",
             ChoiceType::OptionSet { .. } => "set",
             ChoiceType::Text {
-                format: TextFormat::Paragraph,
+                format: TextFormat::Paragraph | TextFormat::Lines,
                 ..
             } => "paragraph",
             ChoiceType::Text { .. } => "text",
@@ -1370,6 +1375,10 @@ pub(crate) async fn save(
                         format: TextFormat::Paragraph,
                         ..
                     } => "choices-error-paragraph",
+                    ChoiceType::Text {
+                        format: TextFormat::Lines,
+                        ..
+                    } => "choices-error-lines",
                     _ => "choices-error-networks",
                 },
                 Unasked::Amount(_) | Unasked::Malformed => "choices-error-amount",

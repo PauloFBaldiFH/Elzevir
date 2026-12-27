@@ -1,0 +1,45 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/interlibrary_terms.pl
+terms	all	article	no	yes	for all	YES_NO
+terms	all	article	yes	no	-	-
+terms	all	book	no	yes	for all	YES_NO
+terms	all	book	yes	no	-	-
+terms	all left out	article	no	yes	for all	-
+terms	all left out	article	yes	no	-	-
+terms	all left out	book	no	yes	for all	-
+terms	all left out	book	yes	no	-	-
+terms	all, article	article	no	yes	for articles	YES_NO
+terms	all, article	article	yes	no	-	-
+terms	all, article	book	no	yes	for all	YES_NO
+terms	all, article	book	yes	no	-	-
+terms	all, article left out	article	no	no	-	-
+terms	all, article left out	article	yes	no	-	-
+terms	all, article left out	book	no	yes	for all	YES_NO
+terms	all, article left out	book	yes	no	-	-
+terms	all, article without a list	article	no	yes	for articles	-
+terms	all, article without a list	article	yes	no	-	-
+terms	all, article without a list	book	no	yes	for all	YES_NO
+terms	all, article without a list	book	yes	no	-	-
+terms	all, article without text	article	no	yes	-	YES_NO
+terms	all, article without text	article	yes	no	-	-
+terms	all, article without text	book	no	yes	for all	YES_NO
+terms	all, article without text	book	yes	no	-	-
+terms	all, book left out	article	no	yes	for all	YES_NO
+terms	all, book left out	article	yes	no	-	-
+terms	all, book left out	book	no	no	-	-
+terms	all, book left out	book	yes	no	-	-
+terms	article alone	article	no	no	-	-
+terms	article alone	article	yes	no	-	-
+terms	article alone	book	no	no	-	-
+terms	article alone	book	yes	no	-	-
+terms	broken	article	no	no	-	-
+terms	broken	article	yes	no	-	-
+terms	broken	book	no	no	-	-
+terms	broken	book	yes	no	-	-
+terms	nothing	article	no	no	-	-
+terms	nothing	article	yes	no	-	-
+terms	nothing	book	no	no	-	-
+terms	nothing	book	yes	no	-	-
+kept	type_disclaimer_date	a time
+kept	type_disclaimer_value	YES
+kept	type_disclaimer_date	a time
+kept	type_disclaimer_value	empty

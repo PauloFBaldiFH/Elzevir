@@ -750,6 +750,65 @@ pub(crate) fn add_ask_columns(connection: &Connection) -> rusqlite::Result<()> {
     )
 }
 
+/// Migration 464: the terms to accept and what a request costs (interlibrary-loan.md,
+/// section 9), empty at first.
+pub(crate) fn add_terms_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[
+            (
+                "loan_terms",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN loan_terms TEXT CHECK (length(loan_terms) <= 2000)",
+            ),
+            (
+                "loan_terms_answers",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN loan_terms_answers TEXT CHECK (length(loan_terms_answers) <= 4100)",
+            ),
+            (
+                "copy_terms",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN copy_terms TEXT CHECK (length(copy_terms) <= 2000)",
+            ),
+            (
+                "copy_terms_answers",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN copy_terms_answers TEXT CHECK (length(copy_terms_answers) <= 4100)",
+            ),
+        ],
+    )?;
+    add_missing_to(
+        connection,
+        "interlibrary_requests",
+        &[
+            (
+                "terms_id",
+                "ALTER TABLE interlibrary_requests
+                   ADD COLUMN terms_id INTEGER REFERENCES interlibrary_terms(id)",
+            ),
+            (
+                "terms_answer",
+                "ALTER TABLE interlibrary_requests
+                   ADD COLUMN terms_answer TEXT NOT NULL DEFAULT ''",
+            ),
+            (
+                "terms_on",
+                "ALTER TABLE interlibrary_requests ADD COLUMN terms_on TEXT",
+            ),
+            (
+                "cost",
+                "ALTER TABLE interlibrary_requests ADD COLUMN cost INTEGER CHECK (cost >= 0)",
+            ),
+            (
+                "paid",
+                "ALTER TABLE interlibrary_requests ADD COLUMN paid INTEGER CHECK (paid >= 0)",
+            ),
+        ],
+    )
+}
+
 /// For how many days the library usually lends to a partner (migration 449;
 /// interlibrary-loan.md, item 6), said by nobody at first.
 pub(crate) fn add_borrow_days_column(connection: &Connection) -> rusqlite::Result<()> {

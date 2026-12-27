@@ -13,6 +13,7 @@ use elzevir_domain::interlibrary::{
     Direction, RequestKind, RequestState, Step, after, first_state,
 };
 use elzevir_domain::interlibrary_notices::{Reach, RequestNotice};
+use elzevir_domain::interlibrary_terms::Accepted;
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -61,7 +62,11 @@ pub(super) fn apply(
             details,
             on,
             past_limit,
-        } => create(tx, (*asker, *kind), details, (*on, *past_limit)),
+            terms,
+        } => {
+            let who = (*asker, *kind, terms.as_ref());
+            create(tx, who, details, (*on, *past_limit))
+        }
         RequestCommand::Change {
             request,
             row_version,
@@ -114,6 +119,12 @@ pub(super) fn apply(
             row_version,
             day,
         } => want_back(tx, (*request, *row_version), *day),
+        RequestCommand::Price {
+            request,
+            row_version,
+            cost,
+            paid,
+        } => super::costs::price(tx, (*request, *row_version), (*cost, *paid)),
         RequestCommand::Comment { request, text, on } => {
             comment(tx, *request, (text, false), *on).map(|(kept, _)| kept.id)
         }
@@ -192,7 +203,7 @@ fn there(tx: &WriteTx<'_>, request: RequestId) -> Result<Kept, Failed> {
 }
 
 /// The same, as the person read it.
-fn at(tx: &WriteTx<'_>, (request, version): (RequestId, i64)) -> Result<Kept, Failed> {
+pub(super) fn at(tx: &WriteTx<'_>, (request, version): (RequestId, i64)) -> Result<Kept, Failed> {
     let kept = there(tx, request)?;
     if kept.row_version == version {
         Ok(kept)
@@ -239,7 +250,7 @@ pub(super) fn partner(connection: &Connection, partner: PartnerId) -> Result<Par
 }
 
 /// A request that is about to exist.
-pub(super) struct New {
+pub(super) struct New<'a> {
     /// Who asks.
     pub(super) asker: Asker,
     /// What for.
@@ -248,11 +259,13 @@ pub(super) struct New {
     pub(super) state: RequestState,
     /// For one asked on the OPAC, whether it is over a limit (item 51).
     pub(super) portal: Option<bool>,
+    /// The terms the patron accepted.
+    pub(super) terms: Option<&'a Accepted>,
 }
 
 fn create(
     tx: &WriteTx<'_>,
-    (asker, kind): (Asker, RequestKind),
+    (asker, kind, terms): (Asker, RequestKind, Option<&Accepted>),
     details: &RequestDetails,
     (on, past_limit): (Date, bool),
 ) -> Result<RequestId, Failed> {
@@ -270,6 +283,7 @@ fn create(
         kind,
         state: first_state(asker.direction()),
         portal: None,
+        terms,
     };
     insert(tx, &new, details, on)
 }
@@ -278,7 +292,7 @@ fn create(
 /// staff.
 pub(super) fn insert(
     tx: &WriteTx<'_>,
-    new: &New,
+    new: &New<'_>,
     details: &RequestDetails,
     on: Date,
 ) -> Result<RequestId, Failed> {
@@ -295,15 +309,21 @@ pub(super) fn insert(
         None => (details.note.as_str(), ""),
         Some(_) => ("", details.note.as_str()),
     };
+    let accepted = match new.asker {
+        Asker::Patron(_) => super::costs::accepted(connection, new.kind, new.terms)?,
+        Asker::Partner(_) => None,
+    };
+    let (terms, answer) = accepted.unzip();
     let work = &details.work;
     connection
         .execute_cached(
             "INSERT INTO interlibrary_requests
                  (direction, kind, state, patron_id, partner_id, branch_id, title, author,
                   publisher, year, edition, number, container, volume, issue, pages, searched,
-                  needed_by, note, asked_on, patron_note, from_portal, over_limit)
+                  needed_by, note, asked_on, patron_note, from_portal, over_limit,
+                  terms_id, terms_answer, terms_on)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
-                     ?17, ?18, ?19, ?20, ?21, ?22, ?23)",
+                     ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26)",
             params![
                 direction_name(new.asker.direction()),
                 kind_name(new.kind),
@@ -327,7 +347,10 @@ pub(super) fn insert(
                 on.to_string(),
                 patron_note,
                 new.portal.is_some(),
-                new.portal.unwrap_or_default()
+                new.portal.unwrap_or_default(),
+                terms,
+                answer.unwrap_or_default(),
+                terms.map(|_| on.to_string())
             ],
         )
         .map_err(storage)?;
