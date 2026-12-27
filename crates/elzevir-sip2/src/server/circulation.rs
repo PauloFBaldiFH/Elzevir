@@ -427,6 +427,7 @@ fn renewal(
         as_shown: None,
         self_check: true,
         through_api: false,
+        chosen_due: None,
     });
     match circulate(session, command)? {
         Ok(CirculationOutput::Renewed(renewed)) => Ok(Ok(Some(renewed))),

@@ -175,6 +175,7 @@ impl Library {
             as_shown: None,
             self_check: false,
             through_api: false,
+            chosen_due: None,
         };
         let command = WriteCommand::Circulation(CirculationCommand::Renew(request));
         match self.store.submit(command).unwrap().wait() {

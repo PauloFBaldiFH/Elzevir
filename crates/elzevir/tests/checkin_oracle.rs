@@ -228,6 +228,7 @@ fn renew(library: &Library, barcode: &str, at: &str) -> Result<(Zoned, u32), Ren
             as_shown: None,
             self_check: false,
             through_api: false,
+            chosen_due: None,
         }),
     ) {
         Ok(WriteOutput::Circulation(CirculationOutput::Renewed(done))) => {

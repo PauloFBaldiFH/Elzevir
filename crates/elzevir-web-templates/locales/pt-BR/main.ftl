@@ -4951,6 +4951,7 @@ desk-exception-note = Observação (opcional)
 desk-exception-note-required = Motivo (a biblioteca ainda não tem lista de motivos, então escreva um)
 desk-exception-open = Abrir a exceção e emprestar
 desk-exception-renew = Abrir a exceção e renovar
+desk-exception-renew-due = Para renovar até um dia escolhido, preencha “Devolver em outra data” (F7) antes de abrir a exceção.
 desk-exception-hold = Abrir a exceção e reservar
 hold-exception-next = A biblioteca deixa uma exceção no balcão fazer a reserva (Impedimentos e exceções no balcão, nas escolhas da biblioteca). Próximo passo: dar o motivo na seção das reservas, abaixo.
 hold-exception-ask = A biblioteca deixa uma exceção no balcão fazer a reserva (Impedimentos e exceções no balcão, nas escolhas da biblioteca). Próximo passo: pedir a quem tem a permissão Exceções no balcão que abra uma.

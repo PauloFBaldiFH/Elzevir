@@ -199,3 +199,50 @@ fn an_overdue_loan_is_renewed_by_who_authorizes_it_there() {
     assert!(renewed.contains("Renewed until"), "{renewed}");
     drop(server);
 }
+
+/// The day in "Return by another date" is when the loan renewed by exception ends, and the
+/// field is empty again after it (item 46b).
+#[test]
+fn an_exception_renews_until_the_day_in_the_field() {
+    let data = tempfile::tempdir().unwrap();
+    let patron = late(data.path());
+    let store = ElzevirStore::open(
+        &data.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    submit(
+        &store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: "both".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: [
+                Permission::StaffInterface,
+                Permission::OperateDesk,
+                Permission::DeskException,
+                Permission::ChooseDueDate,
+            ]
+            .into(),
+        }),
+    );
+    store.shutdown().unwrap();
+    let (server, address) = start(data.path());
+    let hint = "To renew until a day you choose";
+    let without = desk(address, patron, "exc")("renew%3A0001", "");
+    assert!(!without.contains(hint), "{without}");
+    let at_desk = desk(address, patron, "both");
+    let asked = at_desk("renew%3A0001", "&due=2099-06-30");
+    assert!(asked.contains(hint), "{asked}");
+    assert!(
+        asked.contains("name=\"due\" value=\"2099-06-30\""),
+        "{asked}"
+    );
+    let renewed = at_desk(
+        "renew-except%3A0001",
+        "&exception_note=Coursework&due=2099-06-30",
+    );
+    assert!(renewed.contains("Renewed until 2099-06-30"), "{renewed}");
+    assert!(renewed.contains("name=\"due\" value=\"\""), "{renewed}");
+    drop(server);
+}

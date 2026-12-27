@@ -357,6 +357,11 @@ pub struct RenewRequest {
     /// Every other reason still refuses.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exception: Option<crate::desk_exceptions::DeskException>,
+    /// The day the desk chose for the renewed loan to end, in place of the loan period's: only
+    /// with `exception`, from an account that may choose a due date
+    /// (docs/specs/circulation/desk-exceptions.md, item 46b).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chosen_due: Option<Date>,
     /// The branch the renewal was made at: the session's active branch at a staff desk
     /// or the terminal's (Koha: the `branch` of `AddRenewal`, which its statistics keep). It
     /// records where the renewal happened, gives the discount of its fee
@@ -529,6 +534,10 @@ pub enum RenewRefusal {
     /// The exception's reason was refused.
     #[error(transparent)]
     ExceptionReason(crate::desk_exceptions::DeskExceptionRefusal),
+    /// The account chose a due date and may not, or sent one without an exception
+    /// (desk-exceptions.md, item 46b).
+    #[error("only an exception from an account that chooses due dates renews until a day")]
+    DueDateNotPermitted,
     /// The loan, or what its renewal gives, is no longer what was shown to whoever
     /// confirmed it (renewal.md, item 25).
     #[error("the loan changed since it was shown")]
@@ -559,6 +568,7 @@ impl RenewRefusal {
             }
             Self::Refused(RenewalRefusal::AutomaticDebt { .. }) => "renew-error-automatic-debt",
             Self::NoDueDate => "checkout-error-no-due-date",
+            Self::DueDateNotPermitted => "checkout-error-due-not-permitted",
             Self::Restricted => "renew-error-restricted",
             Self::Expired { .. } => "renew-error-expired",
             Self::ExceptionNotPermitted => "renew-error-exception-not-permitted",

@@ -6817,6 +6817,7 @@ desk-exception-note = Note (optional)
 desk-exception-note-required = Reason (the library has no list of reasons yet, so write one)
 desk-exception-open = Open the exception and lend
 desk-exception-renew = Open the exception and renew
+desk-exception-renew-due = To renew until a day you choose, type it in “Return by another date” (F7) before you open the exception.
 desk-exception-hold = Open the exception and place the hold
 hold-exception-next = The library lets a desk exception place it (Desk blocks and exceptions, in the policy choices). Next: give the reason in the hold section, below.
 hold-exception-ask = The library lets a desk exception place it (Desk blocks and exceptions, in the policy choices). Next: ask someone with the Desk exceptions permission to open one.

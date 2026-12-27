@@ -200,6 +200,7 @@ fn script(patron: PatronId) -> Vec<WriteCommand> {
             as_shown: None,
             self_check: false,
             through_api: false,
+            chosen_due: None,
         })),
         WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
             barcode: "0042".to_owned(),
