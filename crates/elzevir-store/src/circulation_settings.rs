@@ -21,6 +21,7 @@ use elzevir_domain::opac_policy::{OpacPolicy, SignInWith};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::staff_policy::StaffPolicy;
+use elzevir_domain::suggestion::SuggestionMail;
 use elzevir_domain::symbology::CardCode;
 use rusqlite::{Connection, params};
 
@@ -117,6 +118,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::LoanRulesOf => "loan_rules_of",
         ChoiceKey::ItemBranch => "item_branch",
         ChoiceKey::HoldRulesOf => "hold_rules_of",
+        ChoiceKey::OverdueNoticeOf => "overdue_notice_of",
+        ChoiceKey::NoticeTextsAtSessionBranch => "notice_texts_at_session_branch",
         ChoiceKey::LateAfterDays => "late_after_days",
         ChoiceKey::PullShuffled => "pull_shuffled",
         ChoiceKey::PullSkipsClosed => "pull_skips_closed",
@@ -167,6 +170,23 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::OverLimitWaits => "over_limit_waits",
         ChoiceKey::OthersSuggestions => "others_suggestions",
         ChoiceKey::VisitorSuggestions => "visitor_suggestions",
+        ChoiceKey::NewSuggestionMail => "new_suggestion_mail",
+        ChoiceKey::PurchaseSuggestions => "purchase_suggestions",
+        ChoiceKey::SuggestionAuthor => "suggestion_author",
+        ChoiceKey::SuggestionPublisher => "suggestion_publisher",
+        ChoiceKey::SuggestionPlace => "suggestion_place",
+        ChoiceKey::SuggestionSeries => "suggestion_series",
+        ChoiceKey::SuggestionIsbn => "suggestion_isbn",
+        ChoiceKey::SuggestionYear => "suggestion_year",
+        ChoiceKey::SuggestionQuantity => "suggestion_quantity",
+        ChoiceKey::SuggestionFormat => "suggestion_format",
+        ChoiceKey::SuggestionReason => "suggestion_reason",
+        ChoiceKey::SuggestionNote => "suggestion_note",
+        ChoiceKey::SuggestionBranch => "suggestion_branch",
+        ChoiceKey::MaxOpenSuggestions => "max_open_suggestions",
+        ChoiceKey::MaxTotalSuggestions => "max_total_suggestions",
+        ChoiceKey::SuggestionPeriodDays => "suggestion_period_days",
+        ChoiceKey::SuggestionMailAddress => "suggestion_mail_address",
         ChoiceKey::SignInWith => "sign_in_with",
         ChoiceKey::LibraryNetworks => "library_networks",
         ChoiceKey::PasswordReset => "password_reset",
@@ -588,6 +608,7 @@ fn departure_impact(
 
 impl ElzevirStore {
     /// The previews that need the policy in force and the moment, and those of the notices.
+    #[expect(clippy::too_many_lines, reason = "one arm for each choice")]
     fn other_impact(
         &self,
         connection: &Connection,
@@ -663,6 +684,35 @@ impl ElzevirStore {
                 Ok(Some(Impact::RestrictedPages {
                     pages: pages.unsigned_abs(),
                     nowhere: text.is_empty(),
+                }))
+            }
+            (ChoiceKey::NewSuggestionMail, ChoiceValue::Option(name))
+                if name.0 == SuggestionMail::Branch.name() =>
+            {
+                crate::hold_placed_notices::impact(connection).map(Some)
+            }
+            (ChoiceKey::PurchaseSuggestions, ChoiceValue::Boolean(false)) => {
+                let waiting: i64 = connection.query_row(
+                    "SELECT count(*) FROM suggestions
+                     WHERE status = 'pending' AND patron_id IS NOT NULL",
+                    [],
+                    |row| row.get(0),
+                )?;
+                Ok(Some(Impact::WaitingSuggestions {
+                    suggestions: waiting.unsigned_abs(),
+                }))
+            }
+            (ChoiceKey::MaxOpenSuggestions, ChoiceValue::WholeNumber(limit)) if limit > 0 => {
+                let patrons: i64 = connection.query_row(
+                    "SELECT count(*) FROM
+                        (SELECT 1 FROM suggestions
+                         WHERE status = 'pending' AND patron_id IS NOT NULL
+                         GROUP BY patron_id HAVING count(*) >= ?1)",
+                    [limit],
+                    |row| row.get(0),
+                )?;
+                Ok(Some(Impact::PatronsAtSuggestionLimit {
+                    patrons: patrons.unsigned_abs(),
                 }))
             }
             (ChoiceKey::OthersSuggestions, ChoiceValue::Boolean(true)) => {

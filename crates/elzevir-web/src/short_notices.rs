@@ -141,6 +141,7 @@ mod tests {
             address: None,
             name: "Ana Silva".to_owned(),
             library: "Central".to_owned(),
+            contact: elzevir_app::registries::BranchContact::default(),
             reply_to: None,
             about,
             items,

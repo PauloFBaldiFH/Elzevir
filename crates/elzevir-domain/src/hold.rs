@@ -8,6 +8,7 @@ use elzevir_data::RuleKind;
 use elzevir_data::policy_choice::{ChoiceKey, ChoiceType};
 use jiff::civil::Date;
 
+use crate::branch_group::BranchNetwork;
 use crate::calendar::Calendar;
 use crate::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
 use crate::checkout::perl_whole;
@@ -182,7 +183,7 @@ pub fn kept_from_holds(
 #[must_use]
 pub fn hold_for_item(
     rules: &[CirculationRule],
-    limits: &[TransferLimit],
+    network: &BranchNetwork<'_>,
     queue: &[QueuedHold],
     item: &HoldItem,
     kept_out: bool,
@@ -208,7 +209,7 @@ pub fn hold_for_item(
     candidates
         .into_iter()
         .filter(|hold| hold.state == QueueState::Queued && hold.priority > 0)
-        .find(|hold| serves(rules, limits, hold, item))
+        .find(|hold| serves(rules, network, hold, item))
         .map(|hold| HoldMatch::Reserved(hold.id))
 }
 
@@ -216,30 +217,64 @@ pub fn hold_for_item(
 #[must_use]
 pub fn serves(
     rules: &[CirculationRule],
-    limits: &[TransferLimit],
+    network: &BranchNetwork<'_>,
     hold: &QueuedHold,
     item: &HoldItem,
 ) -> bool {
-    may_fill(rules, hold, item) && may_travel(limits, item.policy, item.holding, hold.pickup)
+    may_fill(rules, network, hold, item)
+        && may_travel(network.limits, item.policy, item.holding, hold.pickup)
 }
 
-/// Whether the rules let the Item fill the hold. Without hold groups, no Item fills a hold
-/// whose rules ask for one.
-fn may_fill(rules: &[CirculationRule], hold: &QueuedHold, item: &HoldItem) -> bool {
+/// Whether the Item is asked for at the shelf for the hold: it [`serves`] it, and a rule that
+/// wants the pickup in the patron's group is obeyed. An Item that is returned fills such a
+/// hold anyway, as in Koha (docs/specs/operations/branch-groups.md, item 9).
+///
+/// Koha: `C4::HoldsQueue::_can_item_fill_request` (`patrongroup`).
+#[must_use]
+pub fn serves_from_shelf(
+    rules: &[CirculationRule],
+    network: &BranchNetwork<'_>,
+    hold: &QueuedHold,
+    item: &HoldItem,
+) -> bool {
+    let (_, fulfillment) = filling_rule(rules, hold, item);
+    serves(rules, network, hold, item)
+        && (fulfillment != "patrongroup" || network.share_holds(hold.patron_branch, hold.pickup))
+}
+
+/// `holdallowed` and `hold_fulfillment_policy` for the Item that would fill the hold.
+fn filling_rule<'a>(
+    rules: &'a [CirculationRule],
+    hold: &QueuedHold,
+    item: &HoldItem,
+) -> (&'a str, &'a str) {
     let scope = RuleScopeKey {
         branch: Some(hold.rules_of.branch(item.home, hold.patron_branch)),
         category: None,
         policy: Some(item.policy),
     };
-    let allowed = rule_value(rules, RuleKind::Holdallowed, &scope).unwrap_or("from_any_library");
-    let fulfillment = rule_value(rules, RuleKind::HoldFulfillmentPolicy, &scope).unwrap_or("any");
+    (
+        rule_value(rules, RuleKind::Holdallowed, &scope).unwrap_or("from_any_library"),
+        rule_value(rules, RuleKind::HoldFulfillmentPolicy, &scope).unwrap_or("any"),
+    )
+}
+
+/// Whether the rules let the Item fill the hold.
+fn may_fill(
+    rules: &[CirculationRule],
+    network: &BranchNetwork<'_>,
+    hold: &QueuedHold,
+    item: &HoldItem,
+) -> bool {
+    let (allowed, fulfillment) = filling_rule(rules, hold, item);
     let allowed_ok = match allowed {
-        "not_allowed" | "from_local_hold_group" => false,
+        "not_allowed" => false,
+        "from_local_hold_group" => network.share_holds(item.home, hold.patron_branch),
         "from_home_library" => item.home == hold.patron_branch,
         _ => true,
     };
     let pickup_ok = match fulfillment {
-        "holdgroup" => false,
+        "holdgroup" => network.share_holds(item.home, hold.pickup),
         "homebranch" => hold.pickup == item.home,
         "holdingbranch" => hold.pickup == item.holding,
         _ => true,
@@ -353,6 +388,10 @@ pub enum HoldRefusal {
     /// Only patrons of the Item's hold group may hold it (`branchNotInHoldGroup`).
     #[error("the patron's branch is not in the item's hold group")]
     BranchNotInHoldGroup,
+    /// The rule asks for a pickup branch in the group of the Item's branch or of the patron's,
+    /// and the one asked for is not (`pickupNotInHoldGroup`).
+    #[error("the pickup branch is not in the hold group")]
+    PickupNotInHoldGroup,
     /// A transfer limit keeps the Item from the pickup branch (`cannotBeTransferred`).
     #[error("the item may not travel to the pickup branch")]
     CannotBeTransferred,
@@ -413,6 +452,7 @@ impl HoldRefusal {
             Self::NotReservable => "notReservable",
             Self::CannotReserveFromOtherBranches => "cannotReserveFromOtherBranches",
             Self::BranchNotInHoldGroup => "branchNotInHoldGroup",
+            Self::PickupNotInHoldGroup => "pickupNotInHoldGroup",
             Self::CannotBeTransferred => "cannotBeTransferred",
             // Koha gives no code for these: its forms leave such an Item unchosen.
             Self::OutOfCirculation => "notAvailable",
@@ -716,8 +756,8 @@ pub struct HoldRequestFacts<'a> {
     pub items: &'a [ShelvedItem],
     /// The branches there are.
     pub branches: &'a [BranchId],
-    /// The transfer limits of the Items' policies.
-    pub limits: &'a [TransferLimit],
+    /// The transfer limits of the Items' policies and the groups of branches.
+    pub network: BranchNetwork<'a>,
     /// Today, in the library's time zone.
     pub today: Date,
     /// Who places the hold: the patron, on the OPAC or the API, is held to `opacitemholds`.
@@ -784,13 +824,26 @@ pub fn check_hold(
         HoldTarget::Record => facts.items.iter().collect(),
     };
     let serves = asked.iter().any(|shelved| {
-        pickup_locations(facts.rules, facts.patron, &shelved.item, facts.branches).contains(&pickup)
+        pickup_locations(
+            facts.rules,
+            facts.patron,
+            &shelved.item,
+            &facts.network,
+            facts.branches,
+        )
+        .contains(&pickup)
     });
     if !serves {
         let home = facts.patron.branch;
+        let outside_the_group = |shelved: &&ShelvedItem| {
+            let (_, fulfillment) = branch_item_rule(facts.rules, facts.patron, &shelved.item);
+            matches!(fulfillment, "holdgroup" | "patrongroup")
+        };
         let refuses = |shelved: &&ShelvedItem| facts.patron.apart.refuses(home, shelved.item.home);
         return Err(if !asked.is_empty() && asked.iter().all(refuses) {
             HoldRefusal::CannotReserveFromOtherBranches
+        } else if !asked.is_empty() && asked.iter().all(outside_the_group) {
+            HoldRefusal::PickupNotInHoldGroup
         } else {
             HoldRefusal::PickupNotValid
         });
@@ -1042,10 +1095,10 @@ pub fn fixed_pickup(
     }
 }
 
-/// The refusal `holdallowed` makes, if any. Without hold groups, a local hold group is
-/// the Item's home branch alone.
+/// The refusal `holdallowed` makes, if any.
 fn hold_allowed_refusal(
     allowed: &str,
+    network: &BranchNetwork<'_>,
     patron: &HoldPatron,
     item: &HoldItem,
 ) -> Option<HoldRefusal> {
@@ -1054,7 +1107,7 @@ fn hold_allowed_refusal(
         "from_home_library" if patron.branch != item.home => {
             Some(HoldRefusal::CannotReserveFromOtherBranches)
         }
-        "from_local_hold_group" if patron.branch != item.home => {
+        "from_local_hold_group" if !network.share_holds(item.home, patron.branch) => {
             Some(HoldRefusal::BranchNotInHoldGroup)
         }
         _ => None,
@@ -1063,14 +1116,15 @@ fn hold_allowed_refusal(
 
 /// Where a hold on the Item may be picked up.
 ///
-/// Koha: `Koha::Item::pickup_locations` (every branch is a pickup location, no hold groups,
-/// no transfer limits). Kept apart, Koha answers with the Item's own branch before it reads
+/// Koha: `Koha::Item::pickup_locations` (every branch is a pickup location, no transfer
+/// limits; a branch in no group offers nothing where the rule asks for a group). Kept apart, Koha answers with the Item's own branch before it reads
 /// any rule.
 #[must_use]
 pub fn pickup_locations(
     rules: &[CirculationRule],
     patron: &HoldPatron,
     item: &HoldItem,
+    network: &BranchNetwork<'_>,
     branches: &[BranchId],
 ) -> Vec<BranchId> {
     if patron.apart.refuses(patron.branch, item.home) {
@@ -1083,7 +1137,7 @@ pub fn pickup_locations(
     }
     let (allowed, fulfillment) = branch_item_rule(rules, patron, item);
     if matches!(
-        hold_allowed_refusal(allowed, patron, item),
+        hold_allowed_refusal(allowed, network, patron, item),
         Some(HoldRefusal::CannotReserveFromOtherBranches | HoldRefusal::BranchNotInHoldGroup)
     ) {
         return Vec::new();
@@ -1091,7 +1145,8 @@ pub fn pickup_locations(
     match fulfillment {
         "homebranch" => vec![item.home],
         "holdingbranch" => vec![item.holding],
-        "holdgroup" | "patrongroup" => Vec::new(),
+        "holdgroup" => network.hold_group_of(item.home, branches),
+        "patrongroup" => network.hold_group_of(patron.branch, branches),
         _ => branches.to_vec(),
     }
 }
@@ -1180,11 +1235,11 @@ fn check_item(
         return Err(HoldRefusal::TooManyReserves { limit });
     }
     let (hold_allowed, _) = branch_item_rule(facts.rules, facts.patron, item);
-    if let Some(refusal) = hold_allowed_refusal(hold_allowed, facts.patron, item) {
+    if let Some(refusal) = hold_allowed_refusal(hold_allowed, &facts.network, facts.patron, item) {
         return Err(refusal);
     }
     if let Some(pickup) = pickup
-        && !may_travel(facts.limits, item.policy, item.holding, pickup)
+        && !may_travel(facts.network.limits, item.policy, item.holding, pickup)
     {
         return Err(HoldRefusal::CannotBeTransferred);
     }
@@ -1200,6 +1255,7 @@ fn check_item(
 #[must_use]
 pub fn holdable_ignoring_counts(
     rules: &[CirculationRule],
+    network: &BranchNetwork<'_>,
     patron: &HoldPatron,
     item: &HoldItem,
 ) -> bool {
@@ -1220,7 +1276,7 @@ pub fn holdable_ignoring_counts(
         return false;
     }
     let (hold_allowed, _) = branch_item_rule(rules, patron, item);
-    hold_allowed_refusal(hold_allowed, patron, item).is_none()
+    hold_allowed_refusal(hold_allowed, network, patron, item).is_none()
 }
 
 /// Someone waiting for the record of a loan, as another copy would serve them.
@@ -1246,6 +1302,7 @@ pub struct WaitingPatron {
 #[must_use]
 pub fn others_fill_queue(
     rules: &[CirculationRule],
+    network: &BranchNetwork<'_>,
     others: &[ShelvedItem],
     queue: &[WaitingPatron],
 ) -> bool {
@@ -1258,7 +1315,7 @@ pub fn others_fill_queue(
             !waiting.already_lent
                 && OnShelfHolds::for_item(rules, &waiting.patron, &other.item)
                     == OnShelfHolds::Allowed
-                && holdable_ignoring_counts(rules, &waiting.patron, &other.item)
+                && holdable_ignoring_counts(rules, network, &waiting.patron, &other.item)
         };
         left.iter().position(serves).is_some_and(|taken| {
             left.remove(taken);
@@ -1427,7 +1484,7 @@ mod tests {
             instance: RECORD,
             items: &items,
             branches: &[CENTRAL, ANNEX],
-            limits: &[],
+            network: BranchNetwork::default(),
             today: today(),
             placer: HoldPlacer::Staff,
             already_lent: false,
@@ -1461,13 +1518,19 @@ mod tests {
             queued(2, 2, None, None),
         ];
         assert_eq!(
-            hold_for_item(&[], &[], &queue, &book, false),
+            hold_for_item(&[], &BranchNetwork::default(), &queue, &book, false),
             Some(HoldMatch::Reserved(HoldId(2)))
         );
         // Only suspended holds: the Item answers none, as Koha's `CheckReserves`.
-        assert_eq!(hold_for_item(&[], &[], &queue[..1], &book, false), None);
+        assert_eq!(
+            hold_for_item(&[], &BranchNetwork::default(), &queue[..1], &book, false),
+            None
+        );
         let item_level = [suspended(queued(3, 1, None, Some(1)))];
-        assert_eq!(hold_for_item(&[], &[], &item_level, &book, false), None);
+        assert_eq!(
+            hold_for_item(&[], &BranchNetwork::default(), &item_level, &book, false),
+            None
+        );
     }
 
     #[test]
@@ -1479,18 +1542,18 @@ mod tests {
             queued(3, 3, None, Some(1)),
         ];
         assert_eq!(
-            hold_for_item(&[], &[], &queue, &book, false),
+            hold_for_item(&[], &BranchNetwork::default(), &queue, &book, false),
             Some(HoldMatch::Reserved(HoldId(2)))
         );
         let waiting = [queued(4, 0, Some(Found::Waiting), Some(1)), queue[1]];
         assert_eq!(
-            hold_for_item(&[], &[], &waiting, &book, false),
+            hold_for_item(&[], &BranchNetwork::default(), &waiting, &book, false),
             Some(HoldMatch::Waiting(HoldId(4)))
         );
         assert_eq!(
             hold_for_item(
                 &[],
-                &[],
+                &BranchNetwork::default(),
                 &queue,
                 &book,
                 kept_from_holds(1, &[], false, true)
@@ -1501,7 +1564,7 @@ mod tests {
         assert_eq!(
             hold_for_item(
                 &[],
-                &[],
+                &BranchNetwork::default(),
                 &queue,
                 &book,
                 kept_from_holds(-1, &[-2], true, true)
@@ -1525,16 +1588,31 @@ mod tests {
         ];
         let home_only = [rule(RuleKind::Holdallowed, None, "from_home_library")];
         assert_eq!(
-            hold_for_item(&home_only, &[], &queue, &annex_book, false),
+            hold_for_item(
+                &home_only,
+                &BranchNetwork::default(),
+                &queue,
+                &annex_book,
+                false
+            ),
             Some(HoldMatch::Reserved(HoldId(2)))
         );
         let at_home = [rule(RuleKind::HoldFulfillmentPolicy, None, "homebranch")];
         assert_eq!(
-            hold_for_item(&at_home, &[], &queue, &annex_book, false),
+            hold_for_item(
+                &at_home,
+                &BranchNetwork::default(),
+                &queue,
+                &annex_book,
+                false
+            ),
             Some(HoldMatch::Reserved(HoldId(2)))
         );
         let none = [rule(RuleKind::Holdallowed, None, "not_allowed")];
-        assert_eq!(hold_for_item(&none, &[], &queue, &annex_book, false), None);
+        assert_eq!(
+            hold_for_item(&none, &BranchNetwork::default(), &queue, &annex_book, false),
+            None
+        );
     }
 
     #[test]
@@ -1553,7 +1631,13 @@ mod tests {
             to: CENTRAL,
         }];
         assert_eq!(
-            hold_for_item(&[], &limits, &queue, &annex_book, false),
+            hold_for_item(
+                &[],
+                &BranchNetwork::limited(&limits),
+                &queue,
+                &annex_book,
+                false
+            ),
             Some(HoldMatch::Reserved(HoldId(2))),
             "the hold picked up where the item is"
         );
@@ -1562,11 +1646,23 @@ mod tests {
             ..limits[0]
         }];
         assert_eq!(
-            hold_for_item(&[], &other_policy, &queue, &annex_book, false),
+            hold_for_item(
+                &[],
+                &BranchNetwork::limited(&other_policy),
+                &queue,
+                &annex_book,
+                false
+            ),
             Some(HoldMatch::Reserved(HoldId(1)))
         );
         assert_eq!(
-            hold_for_item(&[], &limits, &queue[..1], &annex_book, false),
+            hold_for_item(
+                &[],
+                &BranchNetwork::limited(&limits),
+                &queue[..1],
+                &annex_book,
+                false
+            ),
             None
         );
     }
@@ -1588,7 +1684,7 @@ mod tests {
             instance: RECORD,
             items,
             branches: &[CENTRAL, ANNEX],
-            limits,
+            network: BranchNetwork::limited(limits),
             today: today(),
             placer: HoldPlacer::Staff,
             already_lent: false,
@@ -1657,7 +1753,9 @@ mod tests {
     #[test]
     fn holdable_ignoring_counts_skips_every_count() {
         let book = item(1, CENTRAL, BOOK);
-        let with = |rules: &[CirculationRule]| holdable_ignoring_counts(rules, &patron(), &book);
+        let with = |rules: &[CirculationRule]| {
+            holdable_ignoring_counts(rules, &BranchNetwork::default(), &patron(), &book)
+        };
         let allowed = rule(RuleKind::Reservesallowed, None, "1");
         assert!(!with(&[]), "no reservesallowed rule allows none");
         assert!(with(std::slice::from_ref(&allowed)));
@@ -1804,7 +1902,16 @@ mod tests {
             rule(RuleKind::Reservesallowed, None, ""),
             rule(RuleKind::Holdallowed, None, "from_home_library"),
         ];
-        assert!(pickup_locations(&home_only, &patron(), &annex_item, &[CENTRAL, ANNEX]).is_empty());
+        assert!(
+            pickup_locations(
+                &home_only,
+                &patron(),
+                &annex_item,
+                &BranchNetwork::default(),
+                &[CENTRAL, ANNEX]
+            )
+            .is_empty()
+        );
         assert_eq!(
             check(
                 &home_only,
@@ -1820,11 +1927,26 @@ mod tests {
             rule(RuleKind::HoldFulfillmentPolicy, None, "homebranch"),
         ];
         assert_eq!(
-            pickup_locations(&at_home, &patron(), &annex_item, &[CENTRAL, ANNEX]),
+            pickup_locations(
+                &at_home,
+                &patron(),
+                &annex_item,
+                &BranchNetwork::default(),
+                &[CENTRAL, ANNEX]
+            ),
             vec![ANNEX]
         );
         let group = [rule(RuleKind::HoldFulfillmentPolicy, None, "holdgroup")];
-        assert!(pickup_locations(&group, &patron(), &annex_item, &[CENTRAL]).is_empty());
+        assert!(
+            pickup_locations(
+                &group,
+                &patron(),
+                &annex_item,
+                &BranchNetwork::default(),
+                &[CENTRAL]
+            )
+            .is_empty()
+        );
     }
 
     #[test]
@@ -1882,7 +2004,7 @@ mod tests {
             instance: RECORD,
             items,
             branches: &[CENTRAL, ANNEX],
-            limits: &[],
+            network: BranchNetwork::default(),
             today: today(),
             placer: HoldPlacer::Staff,
             already_lent: false,
@@ -1984,7 +2106,7 @@ mod tests {
             instance: RECORD,
             items: &items,
             branches: &[CENTRAL, ANNEX],
-            limits: &[],
+            network: BranchNetwork::default(),
             today: today(),
             placer: HoldPlacer::Staff,
             already_lent: false,
@@ -2052,7 +2174,7 @@ mod tests {
             instance: RECORD,
             items: &items,
             branches: &[CENTRAL, ANNEX],
-            limits: &[],
+            network: BranchNetwork::default(),
             today: today(),
             placer: HoldPlacer::Patron,
             already_lent: false,

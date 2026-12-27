@@ -1,0 +1,290 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/overdue_from.pl
+# from	patron of	loans (desk>home)	days late	notices (branch:Items)	restricted
+cron	FICTA	FICTA>FICTA	3	FICTA:1	yes
+cron	FICTA	FICTA>FICTB	3	FICTA:1	yes
+cron	FICTA	FICTA>FICTC	3	FICTA:1	yes
+cron	FICTA	FICTB>FICTA	3	-	no
+cron	FICTA	FICTB>FICTB	3	-	no
+cron	FICTA	FICTB>FICTC	3	-	no
+cron	FICTA	FICTC>FICTA	3	FICTC:1	no
+cron	FICTA	FICTC>FICTB	3	FICTC:1	no
+cron	FICTA	FICTC>FICTC	3	FICTC:1	no
+cron	FICTA	FICTA>FICTB FICTB>FICTA	3	FICTA:1	yes
+cron	FICTA	FICTA>FICTC FICTC>FICTC	3	FICTA:1 FICTC:2	yes
+cron	FICTA	FICTC>FICTA FICTC>FICTB	3	FICTC:1,2	no
+cron	FICTB	FICTA>FICTA	3	FICTA:1	yes
+cron	FICTB	FICTA>FICTB	3	FICTA:1	yes
+cron	FICTB	FICTA>FICTC	3	FICTA:1	yes
+cron	FICTB	FICTB>FICTA	3	-	no
+cron	FICTB	FICTB>FICTB	3	-	no
+cron	FICTB	FICTB>FICTC	3	-	no
+cron	FICTB	FICTC>FICTA	3	FICTC:1	no
+cron	FICTB	FICTC>FICTB	3	FICTC:1	no
+cron	FICTB	FICTC>FICTC	3	FICTC:1	no
+cron	FICTB	FICTA>FICTB FICTB>FICTA	3	FICTA:1	yes
+cron	FICTB	FICTA>FICTC FICTC>FICTC	3	FICTA:1 FICTC:2	yes
+cron	FICTB	FICTC>FICTA FICTC>FICTB	3	FICTC:1,2	no
+cron	FICTC	FICTA>FICTA	3	FICTA:1	yes
+cron	FICTC	FICTA>FICTB	3	FICTA:1	yes
+cron	FICTC	FICTA>FICTC	3	FICTA:1	yes
+cron	FICTC	FICTB>FICTA	3	-	no
+cron	FICTC	FICTB>FICTB	3	-	no
+cron	FICTC	FICTB>FICTC	3	-	no
+cron	FICTC	FICTC>FICTA	3	FICTC:1	no
+cron	FICTC	FICTC>FICTB	3	FICTC:1	no
+cron	FICTC	FICTC>FICTC	3	FICTC:1	no
+cron	FICTC	FICTA>FICTB FICTB>FICTA	3	FICTA:1	yes
+cron	FICTC	FICTA>FICTC FICTC>FICTC	3	FICTA:1 FICTC:2	yes
+cron	FICTC	FICTC>FICTA FICTC>FICTB	3	FICTC:1,2	no
+cron	FICTA	FICTA>FICTA	5	-	no
+cron	FICTA	FICTA>FICTB	5	-	no
+cron	FICTA	FICTA>FICTC	5	-	no
+cron	FICTA	FICTB>FICTA	5	FICTB:1	no
+cron	FICTA	FICTB>FICTB	5	FICTB:1	no
+cron	FICTA	FICTB>FICTC	5	FICTB:1	no
+cron	FICTA	FICTC>FICTA	5	-	no
+cron	FICTA	FICTC>FICTB	5	-	no
+cron	FICTA	FICTC>FICTC	5	-	no
+cron	FICTA	FICTA>FICTB FICTB>FICTA	5	FICTB:2	no
+cron	FICTA	FICTA>FICTC FICTC>FICTC	5	-	no
+cron	FICTA	FICTC>FICTA FICTC>FICTB	5	-	no
+cron	FICTB	FICTA>FICTA	5	-	no
+cron	FICTB	FICTA>FICTB	5	-	no
+cron	FICTB	FICTA>FICTC	5	-	no
+cron	FICTB	FICTB>FICTA	5	FICTB:1	no
+cron	FICTB	FICTB>FICTB	5	FICTB:1	no
+cron	FICTB	FICTB>FICTC	5	FICTB:1	no
+cron	FICTB	FICTC>FICTA	5	-	no
+cron	FICTB	FICTC>FICTB	5	-	no
+cron	FICTB	FICTC>FICTC	5	-	no
+cron	FICTB	FICTA>FICTB FICTB>FICTA	5	FICTB:2	no
+cron	FICTB	FICTA>FICTC FICTC>FICTC	5	-	no
+cron	FICTB	FICTC>FICTA FICTC>FICTB	5	-	no
+cron	FICTC	FICTA>FICTA	5	-	no
+cron	FICTC	FICTA>FICTB	5	-	no
+cron	FICTC	FICTA>FICTC	5	-	no
+cron	FICTC	FICTB>FICTA	5	FICTB:1	no
+cron	FICTC	FICTB>FICTB	5	FICTB:1	no
+cron	FICTC	FICTB>FICTC	5	FICTB:1	no
+cron	FICTC	FICTC>FICTA	5	-	no
+cron	FICTC	FICTC>FICTB	5	-	no
+cron	FICTC	FICTC>FICTC	5	-	no
+cron	FICTC	FICTA>FICTB FICTB>FICTA	5	FICTB:2	no
+cron	FICTC	FICTA>FICTC FICTC>FICTC	5	-	no
+cron	FICTC	FICTC>FICTA FICTC>FICTB	5	-	no
+item-issuebranch	FICTA	FICTA>FICTA	3	FICTA:1	yes
+item-issuebranch	FICTA	FICTA>FICTB	3	FICTA:1	yes
+item-issuebranch	FICTA	FICTA>FICTC	3	FICTA:1	yes
+item-issuebranch	FICTA	FICTB>FICTA	3	-	no
+item-issuebranch	FICTA	FICTB>FICTB	3	-	no
+item-issuebranch	FICTA	FICTB>FICTC	3	-	no
+item-issuebranch	FICTA	FICTC>FICTA	3	FICTC:1	no
+item-issuebranch	FICTA	FICTC>FICTB	3	FICTC:1	no
+item-issuebranch	FICTA	FICTC>FICTC	3	FICTC:1	no
+item-issuebranch	FICTA	FICTA>FICTB FICTB>FICTA	3	FICTA:1	yes
+item-issuebranch	FICTA	FICTA>FICTC FICTC>FICTC	3	FICTA:1 FICTC:2	yes
+item-issuebranch	FICTA	FICTC>FICTA FICTC>FICTB	3	FICTC:1,2	no
+item-issuebranch	FICTB	FICTA>FICTA	3	FICTA:1	yes
+item-issuebranch	FICTB	FICTA>FICTB	3	FICTA:1	yes
+item-issuebranch	FICTB	FICTA>FICTC	3	FICTA:1	yes
+item-issuebranch	FICTB	FICTB>FICTA	3	-	no
+item-issuebranch	FICTB	FICTB>FICTB	3	-	no
+item-issuebranch	FICTB	FICTB>FICTC	3	-	no
+item-issuebranch	FICTB	FICTC>FICTA	3	FICTC:1	no
+item-issuebranch	FICTB	FICTC>FICTB	3	FICTC:1	no
+item-issuebranch	FICTB	FICTC>FICTC	3	FICTC:1	no
+item-issuebranch	FICTB	FICTA>FICTB FICTB>FICTA	3	FICTA:1	yes
+item-issuebranch	FICTB	FICTA>FICTC FICTC>FICTC	3	FICTA:1 FICTC:2	yes
+item-issuebranch	FICTB	FICTC>FICTA FICTC>FICTB	3	FICTC:1,2	no
+item-issuebranch	FICTC	FICTA>FICTA	3	FICTA:1	yes
+item-issuebranch	FICTC	FICTA>FICTB	3	FICTA:1	yes
+item-issuebranch	FICTC	FICTA>FICTC	3	FICTA:1	yes
+item-issuebranch	FICTC	FICTB>FICTA	3	-	no
+item-issuebranch	FICTC	FICTB>FICTB	3	-	no
+item-issuebranch	FICTC	FICTB>FICTC	3	-	no
+item-issuebranch	FICTC	FICTC>FICTA	3	FICTC:1	no
+item-issuebranch	FICTC	FICTC>FICTB	3	FICTC:1	no
+item-issuebranch	FICTC	FICTC>FICTC	3	FICTC:1	no
+item-issuebranch	FICTC	FICTA>FICTB FICTB>FICTA	3	FICTA:1	yes
+item-issuebranch	FICTC	FICTA>FICTC FICTC>FICTC	3	FICTA:1 FICTC:2	yes
+item-issuebranch	FICTC	FICTC>FICTA FICTC>FICTB	3	FICTC:1,2	no
+item-issuebranch	FICTA	FICTA>FICTA	5	-	no
+item-issuebranch	FICTA	FICTA>FICTB	5	-	no
+item-issuebranch	FICTA	FICTA>FICTC	5	-	no
+item-issuebranch	FICTA	FICTB>FICTA	5	FICTB:1	no
+item-issuebranch	FICTA	FICTB>FICTB	5	FICTB:1	no
+item-issuebranch	FICTA	FICTB>FICTC	5	FICTB:1	no
+item-issuebranch	FICTA	FICTC>FICTA	5	-	no
+item-issuebranch	FICTA	FICTC>FICTB	5	-	no
+item-issuebranch	FICTA	FICTC>FICTC	5	-	no
+item-issuebranch	FICTA	FICTA>FICTB FICTB>FICTA	5	FICTB:2	no
+item-issuebranch	FICTA	FICTA>FICTC FICTC>FICTC	5	-	no
+item-issuebranch	FICTA	FICTC>FICTA FICTC>FICTB	5	-	no
+item-issuebranch	FICTB	FICTA>FICTA	5	-	no
+item-issuebranch	FICTB	FICTA>FICTB	5	-	no
+item-issuebranch	FICTB	FICTA>FICTC	5	-	no
+item-issuebranch	FICTB	FICTB>FICTA	5	FICTB:1	no
+item-issuebranch	FICTB	FICTB>FICTB	5	FICTB:1	no
+item-issuebranch	FICTB	FICTB>FICTC	5	FICTB:1	no
+item-issuebranch	FICTB	FICTC>FICTA	5	-	no
+item-issuebranch	FICTB	FICTC>FICTB	5	-	no
+item-issuebranch	FICTB	FICTC>FICTC	5	-	no
+item-issuebranch	FICTB	FICTA>FICTB FICTB>FICTA	5	FICTB:2	no
+item-issuebranch	FICTB	FICTA>FICTC FICTC>FICTC	5	-	no
+item-issuebranch	FICTB	FICTC>FICTA FICTC>FICTB	5	-	no
+item-issuebranch	FICTC	FICTA>FICTA	5	-	no
+item-issuebranch	FICTC	FICTA>FICTB	5	-	no
+item-issuebranch	FICTC	FICTA>FICTC	5	-	no
+item-issuebranch	FICTC	FICTB>FICTA	5	FICTB:1	no
+item-issuebranch	FICTC	FICTB>FICTB	5	FICTB:1	no
+item-issuebranch	FICTC	FICTB>FICTC	5	FICTB:1	no
+item-issuebranch	FICTC	FICTC>FICTA	5	-	no
+item-issuebranch	FICTC	FICTC>FICTB	5	-	no
+item-issuebranch	FICTC	FICTC>FICTC	5	-	no
+item-issuebranch	FICTC	FICTA>FICTB FICTB>FICTA	5	FICTB:2	no
+item-issuebranch	FICTC	FICTA>FICTC FICTC>FICTC	5	-	no
+item-issuebranch	FICTC	FICTC>FICTA FICTC>FICTB	5	-	no
+item-homebranch	FICTA	FICTA>FICTA	3	FICTA:1	yes
+item-homebranch	FICTA	FICTA>FICTB	3	-	no
+item-homebranch	FICTA	FICTA>FICTC	3	FICTC:1	no
+item-homebranch	FICTA	FICTB>FICTA	3	FICTA:1	yes
+item-homebranch	FICTA	FICTB>FICTB	3	-	no
+item-homebranch	FICTA	FICTB>FICTC	3	FICTC:1	no
+item-homebranch	FICTA	FICTC>FICTA	3	FICTA:1	yes
+item-homebranch	FICTA	FICTC>FICTB	3	-	no
+item-homebranch	FICTA	FICTC>FICTC	3	FICTC:1	no
+item-homebranch	FICTA	FICTA>FICTB FICTB>FICTA	3	FICTA:2	yes
+item-homebranch	FICTA	FICTA>FICTC FICTC>FICTC	3	FICTC:1,2	no
+item-homebranch	FICTA	FICTC>FICTA FICTC>FICTB	3	FICTA:1	yes
+item-homebranch	FICTB	FICTA>FICTA	3	FICTA:1	yes
+item-homebranch	FICTB	FICTA>FICTB	3	-	no
+item-homebranch	FICTB	FICTA>FICTC	3	FICTC:1	no
+item-homebranch	FICTB	FICTB>FICTA	3	FICTA:1	yes
+item-homebranch	FICTB	FICTB>FICTB	3	-	no
+item-homebranch	FICTB	FICTB>FICTC	3	FICTC:1	no
+item-homebranch	FICTB	FICTC>FICTA	3	FICTA:1	yes
+item-homebranch	FICTB	FICTC>FICTB	3	-	no
+item-homebranch	FICTB	FICTC>FICTC	3	FICTC:1	no
+item-homebranch	FICTB	FICTA>FICTB FICTB>FICTA	3	FICTA:2	yes
+item-homebranch	FICTB	FICTA>FICTC FICTC>FICTC	3	FICTC:1,2	no
+item-homebranch	FICTB	FICTC>FICTA FICTC>FICTB	3	FICTA:1	yes
+item-homebranch	FICTC	FICTA>FICTA	3	FICTA:1	yes
+item-homebranch	FICTC	FICTA>FICTB	3	-	no
+item-homebranch	FICTC	FICTA>FICTC	3	FICTC:1	no
+item-homebranch	FICTC	FICTB>FICTA	3	FICTA:1	yes
+item-homebranch	FICTC	FICTB>FICTB	3	-	no
+item-homebranch	FICTC	FICTB>FICTC	3	FICTC:1	no
+item-homebranch	FICTC	FICTC>FICTA	3	FICTA:1	yes
+item-homebranch	FICTC	FICTC>FICTB	3	-	no
+item-homebranch	FICTC	FICTC>FICTC	3	FICTC:1	no
+item-homebranch	FICTC	FICTA>FICTB FICTB>FICTA	3	FICTA:2	yes
+item-homebranch	FICTC	FICTA>FICTC FICTC>FICTC	3	FICTC:1,2	no
+item-homebranch	FICTC	FICTC>FICTA FICTC>FICTB	3	FICTA:1	yes
+item-homebranch	FICTA	FICTA>FICTA	5	-	no
+item-homebranch	FICTA	FICTA>FICTB	5	FICTB:1	no
+item-homebranch	FICTA	FICTA>FICTC	5	-	no
+item-homebranch	FICTA	FICTB>FICTA	5	-	no
+item-homebranch	FICTA	FICTB>FICTB	5	FICTB:1	no
+item-homebranch	FICTA	FICTB>FICTC	5	-	no
+item-homebranch	FICTA	FICTC>FICTA	5	-	no
+item-homebranch	FICTA	FICTC>FICTB	5	FICTB:1	no
+item-homebranch	FICTA	FICTC>FICTC	5	-	no
+item-homebranch	FICTA	FICTA>FICTB FICTB>FICTA	5	FICTB:1	no
+item-homebranch	FICTA	FICTA>FICTC FICTC>FICTC	5	-	no
+item-homebranch	FICTA	FICTC>FICTA FICTC>FICTB	5	FICTB:2	no
+item-homebranch	FICTB	FICTA>FICTA	5	-	no
+item-homebranch	FICTB	FICTA>FICTB	5	FICTB:1	no
+item-homebranch	FICTB	FICTA>FICTC	5	-	no
+item-homebranch	FICTB	FICTB>FICTA	5	-	no
+item-homebranch	FICTB	FICTB>FICTB	5	FICTB:1	no
+item-homebranch	FICTB	FICTB>FICTC	5	-	no
+item-homebranch	FICTB	FICTC>FICTA	5	-	no
+item-homebranch	FICTB	FICTC>FICTB	5	FICTB:1	no
+item-homebranch	FICTB	FICTC>FICTC	5	-	no
+item-homebranch	FICTB	FICTA>FICTB FICTB>FICTA	5	FICTB:1	no
+item-homebranch	FICTB	FICTA>FICTC FICTC>FICTC	5	-	no
+item-homebranch	FICTB	FICTC>FICTA FICTC>FICTB	5	FICTB:2	no
+item-homebranch	FICTC	FICTA>FICTA	5	-	no
+item-homebranch	FICTC	FICTA>FICTB	5	FICTB:1	no
+item-homebranch	FICTC	FICTA>FICTC	5	-	no
+item-homebranch	FICTC	FICTB>FICTA	5	-	no
+item-homebranch	FICTC	FICTB>FICTB	5	FICTB:1	no
+item-homebranch	FICTC	FICTB>FICTC	5	-	no
+item-homebranch	FICTC	FICTC>FICTA	5	-	no
+item-homebranch	FICTC	FICTC>FICTB	5	FICTB:1	no
+item-homebranch	FICTC	FICTC>FICTC	5	-	no
+item-homebranch	FICTC	FICTA>FICTB FICTB>FICTA	5	FICTB:1	no
+item-homebranch	FICTC	FICTA>FICTC FICTC>FICTC	5	-	no
+item-homebranch	FICTC	FICTC>FICTA FICTC>FICTB	5	FICTB:2	no
+patron-homebranch	FICTA	FICTA>FICTA	3	FICTA:1	yes
+patron-homebranch	FICTA	FICTA>FICTB	3	FICTA:1	yes
+patron-homebranch	FICTA	FICTA>FICTC	3	FICTA:1	yes
+patron-homebranch	FICTA	FICTB>FICTA	3	FICTA:1	yes
+patron-homebranch	FICTA	FICTB>FICTB	3	FICTA:1	yes
+patron-homebranch	FICTA	FICTB>FICTC	3	FICTA:1	yes
+patron-homebranch	FICTA	FICTC>FICTA	3	FICTA:1	yes
+patron-homebranch	FICTA	FICTC>FICTB	3	FICTA:1	yes
+patron-homebranch	FICTA	FICTC>FICTC	3	FICTA:1	yes
+patron-homebranch	FICTA	FICTA>FICTB FICTB>FICTA	3	FICTA:1,2	yes
+patron-homebranch	FICTA	FICTA>FICTC FICTC>FICTC	3	FICTA:1,2	yes
+patron-homebranch	FICTA	FICTC>FICTA FICTC>FICTB	3	FICTA:1,2	yes
+patron-homebranch	FICTB	FICTA>FICTA	3	-	no
+patron-homebranch	FICTB	FICTA>FICTB	3	-	no
+patron-homebranch	FICTB	FICTA>FICTC	3	-	no
+patron-homebranch	FICTB	FICTB>FICTA	3	-	no
+patron-homebranch	FICTB	FICTB>FICTB	3	-	no
+patron-homebranch	FICTB	FICTB>FICTC	3	-	no
+patron-homebranch	FICTB	FICTC>FICTA	3	-	no
+patron-homebranch	FICTB	FICTC>FICTB	3	-	no
+patron-homebranch	FICTB	FICTC>FICTC	3	-	no
+patron-homebranch	FICTB	FICTA>FICTB FICTB>FICTA	3	-	no
+patron-homebranch	FICTB	FICTA>FICTC FICTC>FICTC	3	-	no
+patron-homebranch	FICTB	FICTC>FICTA FICTC>FICTB	3	-	no
+patron-homebranch	FICTC	FICTA>FICTA	3	FICTC:1	no
+patron-homebranch	FICTC	FICTA>FICTB	3	FICTC:1	no
+patron-homebranch	FICTC	FICTA>FICTC	3	FICTC:1	no
+patron-homebranch	FICTC	FICTB>FICTA	3	FICTC:1	no
+patron-homebranch	FICTC	FICTB>FICTB	3	FICTC:1	no
+patron-homebranch	FICTC	FICTB>FICTC	3	FICTC:1	no
+patron-homebranch	FICTC	FICTC>FICTA	3	FICTC:1	no
+patron-homebranch	FICTC	FICTC>FICTB	3	FICTC:1	no
+patron-homebranch	FICTC	FICTC>FICTC	3	FICTC:1	no
+patron-homebranch	FICTC	FICTA>FICTB FICTB>FICTA	3	FICTC:1,2	no
+patron-homebranch	FICTC	FICTA>FICTC FICTC>FICTC	3	FICTC:1,2	no
+patron-homebranch	FICTC	FICTC>FICTA FICTC>FICTB	3	FICTC:1,2	no
+patron-homebranch	FICTA	FICTA>FICTA	5	-	no
+patron-homebranch	FICTA	FICTA>FICTB	5	-	no
+patron-homebranch	FICTA	FICTA>FICTC	5	-	no
+patron-homebranch	FICTA	FICTB>FICTA	5	-	no
+patron-homebranch	FICTA	FICTB>FICTB	5	-	no
+patron-homebranch	FICTA	FICTB>FICTC	5	-	no
+patron-homebranch	FICTA	FICTC>FICTA	5	-	no
+patron-homebranch	FICTA	FICTC>FICTB	5	-	no
+patron-homebranch	FICTA	FICTC>FICTC	5	-	no
+patron-homebranch	FICTA	FICTA>FICTB FICTB>FICTA	5	-	no
+patron-homebranch	FICTA	FICTA>FICTC FICTC>FICTC	5	-	no
+patron-homebranch	FICTA	FICTC>FICTA FICTC>FICTB	5	-	no
+patron-homebranch	FICTB	FICTA>FICTA	5	FICTB:1	no
+patron-homebranch	FICTB	FICTA>FICTB	5	FICTB:1	no
+patron-homebranch	FICTB	FICTA>FICTC	5	FICTB:1	no
+patron-homebranch	FICTB	FICTB>FICTA	5	FICTB:1	no
+patron-homebranch	FICTB	FICTB>FICTB	5	FICTB:1	no
+patron-homebranch	FICTB	FICTB>FICTC	5	FICTB:1	no
+patron-homebranch	FICTB	FICTC>FICTA	5	FICTB:1	no
+patron-homebranch	FICTB	FICTC>FICTB	5	FICTB:1	no
+patron-homebranch	FICTB	FICTC>FICTC	5	FICTB:1	no
+patron-homebranch	FICTB	FICTA>FICTB FICTB>FICTA	5	FICTB:1,2	no
+patron-homebranch	FICTB	FICTA>FICTC FICTC>FICTC	5	FICTB:1,2	no
+patron-homebranch	FICTB	FICTC>FICTA FICTC>FICTB	5	FICTB:1,2	no
+patron-homebranch	FICTC	FICTA>FICTA	5	-	no
+patron-homebranch	FICTC	FICTA>FICTB	5	-	no
+patron-homebranch	FICTC	FICTA>FICTC	5	-	no
+patron-homebranch	FICTC	FICTB>FICTA	5	-	no
+patron-homebranch	FICTC	FICTB>FICTB	5	-	no
+patron-homebranch	FICTC	FICTB>FICTC	5	-	no
+patron-homebranch	FICTC	FICTC>FICTA	5	-	no
+patron-homebranch	FICTC	FICTC>FICTB	5	-	no
+patron-homebranch	FICTC	FICTC>FICTC	5	-	no
+patron-homebranch	FICTC	FICTA>FICTB FICTB>FICTA	5	-	no
+patron-homebranch	FICTC	FICTA>FICTC FICTC>FICTC	5	-	no
+patron-homebranch	FICTC	FICTC>FICTA FICTC>FICTB	5	-	no

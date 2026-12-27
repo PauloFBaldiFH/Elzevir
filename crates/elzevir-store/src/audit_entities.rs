@@ -310,6 +310,11 @@ const PAST: &[(&str, E, Found)] = &[
         E::PatronCategory,
         Id("$.Patrons.ChangeCategory.SetWaiting.category"),
     ),
+    (
+        "patrons.set_category_suggests",
+        E::PatronCategory,
+        Id("$.Patrons.ChangeCategory.SetSuggests.category"),
+    ),
     ("patrons.start_password_recovery", E::Patron, Id("$.patron")),
     ("patrons.ask_details", E::Patron, Id("$.patron")),
     ("patrons.approve_details", E::Patron, Id("$.patron")),

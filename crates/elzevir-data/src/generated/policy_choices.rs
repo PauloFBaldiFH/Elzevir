@@ -485,6 +485,29 @@ const OPAC_RENEWALS_FOR: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `circulation.branches.overdue_notice_of`.
+const OVERDUE_NOTICE_OF: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.overdue_notice_of",
+    domain: ChoiceDomain::Circulation,
+    column: "overdue_notice_of",
+    value: ChoiceType::Options {
+        values: &["cron", "item-homebranch", "patron-homebranch"],
+        koha_default: "cron",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OverdueNoticeFrom"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-overdue-notice-of",
+    search_words: "choice-overdue-notice-of-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::PeriodicRun],
+};
+
 /// `circulation.branches.refund_rules_of`.
 const REFUND_RULES_OF: ChoiceInfo = ChoiceInfo {
     key: "circulation.branches.refund_rules_of",
@@ -4625,6 +4648,74 @@ const READING_LIST_INSTRUCTORS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.suggestions.max_open_suggestions`.
+const MAX_OPEN_SUGGESTIONS: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.max_open_suggestions",
+    domain: ChoiceDomain::Opac,
+    column: "max_open_suggestions",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["MaxOpenSuggestions"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-max-open-suggestions",
+    search_words: "choice-max-open-suggestions-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.suggestions.max_total_suggestions`.
+const MAX_TOTAL_SUGGESTIONS: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.max_total_suggestions",
+    domain: ChoiceDomain::Opac,
+    column: "max_total_suggestions",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["MaxTotalSuggestions"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-max-total-suggestions",
+    search_words: "choice-max-total-suggestions-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.suggestions.new_suggestion_mail`.
+const NEW_SUGGESTION_MAIL: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.new_suggestion_mail",
+    domain: ChoiceDomain::Opac,
+    column: "new_suggestion_mail",
+    value: ChoiceType::Options {
+        values: &[
+            "none",
+            "BranchEmailAddress",
+            "KohaAdminEmailAddress",
+            "EmailAddressForSuggestions",
+        ],
+        koha_default: "none",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["EmailPurchaseSuggestions"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-new-suggestion-mail",
+    search_words: "choice-new-suggestion-mail-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
 /// `opac.suggestions.others_suggestions`.
 const OTHERS_SUGGESTIONS: ChoiceInfo = ChoiceInfo {
     key: "opac.suggestions.others_suggestions",
@@ -4642,6 +4733,355 @@ const OTHERS_SUGGESTIONS: ChoiceInfo = ChoiceInfo {
     group: "choice-group-purchase-suggestions",
     question: "choice-others-suggestions",
     search_words: "choice-others-suggestions-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.suggestions.purchase_suggestions`.
+const PURCHASE_SUGGESTIONS: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.purchase_suggestions",
+    domain: ChoiceDomain::Opac,
+    column: "purchase_suggestions",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["suggestion"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-purchase-suggestions",
+    search_words: "choice-purchase-suggestions-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.suggestions.suggestion_author`.
+const SUGGESTION_AUTHOR: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.suggestion_author",
+    domain: ChoiceDomain::Opac,
+    column: "suggestion_author",
+    value: ChoiceType::Options {
+        values: &["optional", "required", "hidden"],
+        koha_default: "optional",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[
+        "OPACSuggestionMandatoryFields",
+        "OPACSuggestionUnwantedFields",
+    ],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-suggestion-author",
+    search_words: "choice-suggestion-author-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.suggestions.suggestion_branch`.
+const SUGGESTION_BRANCH: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.suggestion_branch",
+    domain: ChoiceDomain::Opac,
+    column: "suggestion_branch",
+    value: ChoiceType::Options {
+        values: &["optional", "required", "hidden"],
+        koha_default: "optional",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[
+        "OPACSuggestionMandatoryFields",
+        "OPACSuggestionUnwantedFields",
+    ],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-suggestion-branch",
+    search_words: "choice-suggestion-branch-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.suggestions.suggestion_format`.
+const SUGGESTION_FORMAT: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.suggestion_format",
+    domain: ChoiceDomain::Opac,
+    column: "suggestion_format",
+    value: ChoiceType::Options {
+        values: &["optional", "required", "hidden"],
+        koha_default: "optional",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[
+        "OPACSuggestionMandatoryFields",
+        "OPACSuggestionUnwantedFields",
+    ],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-suggestion-format",
+    search_words: "choice-suggestion-format-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.suggestions.suggestion_isbn`.
+const SUGGESTION_ISBN: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.suggestion_isbn",
+    domain: ChoiceDomain::Opac,
+    column: "suggestion_isbn",
+    value: ChoiceType::Options {
+        values: &["optional", "required", "hidden"],
+        koha_default: "optional",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[
+        "OPACSuggestionMandatoryFields",
+        "OPACSuggestionUnwantedFields",
+    ],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-suggestion-isbn",
+    search_words: "choice-suggestion-isbn-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.suggestions.suggestion_mail_address`.
+const SUGGESTION_MAIL_ADDRESS: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.suggestion_mail_address",
+    domain: ChoiceDomain::Opac,
+    column: "suggestion_mail_address",
+    value: ChoiceType::Text {
+        format: TextFormat::Email,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["EmailAddressForSuggestions"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-suggestion-mail-address",
+    search_words: "choice-suggestion-mail-address-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
+/// `opac.suggestions.suggestion_note`.
+const SUGGESTION_NOTE: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.suggestion_note",
+    domain: ChoiceDomain::Opac,
+    column: "suggestion_note",
+    value: ChoiceType::Options {
+        values: &["optional", "required", "hidden"],
+        koha_default: "optional",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[
+        "OPACSuggestionMandatoryFields",
+        "OPACSuggestionUnwantedFields",
+    ],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-suggestion-note",
+    search_words: "choice-suggestion-note-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.suggestions.suggestion_period_days`.
+const SUGGESTION_PERIOD_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.suggestion_period_days",
+    domain: ChoiceDomain::Opac,
+    column: "suggestion_period_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["NumberOfSuggestionDays"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-suggestion-period-days",
+    search_words: "choice-suggestion-period-days-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.suggestions.suggestion_place`.
+const SUGGESTION_PLACE: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.suggestion_place",
+    domain: ChoiceDomain::Opac,
+    column: "suggestion_place",
+    value: ChoiceType::Options {
+        values: &["optional", "required", "hidden"],
+        koha_default: "optional",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[
+        "OPACSuggestionMandatoryFields",
+        "OPACSuggestionUnwantedFields",
+    ],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-suggestion-place",
+    search_words: "choice-suggestion-place-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.suggestions.suggestion_publisher`.
+const SUGGESTION_PUBLISHER: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.suggestion_publisher",
+    domain: ChoiceDomain::Opac,
+    column: "suggestion_publisher",
+    value: ChoiceType::Options {
+        values: &["optional", "required", "hidden"],
+        koha_default: "optional",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[
+        "OPACSuggestionMandatoryFields",
+        "OPACSuggestionUnwantedFields",
+    ],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-suggestion-publisher",
+    search_words: "choice-suggestion-publisher-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.suggestions.suggestion_quantity`.
+const SUGGESTION_QUANTITY: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.suggestion_quantity",
+    domain: ChoiceDomain::Opac,
+    column: "suggestion_quantity",
+    value: ChoiceType::Options {
+        values: &["optional", "required", "hidden"],
+        koha_default: "optional",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[
+        "OPACSuggestionMandatoryFields",
+        "OPACSuggestionUnwantedFields",
+    ],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-suggestion-quantity",
+    search_words: "choice-suggestion-quantity-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.suggestions.suggestion_reason`.
+const SUGGESTION_REASON: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.suggestion_reason",
+    domain: ChoiceDomain::Opac,
+    column: "suggestion_reason",
+    value: ChoiceType::Options {
+        values: &["optional", "required", "hidden"],
+        koha_default: "optional",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[
+        "OPACSuggestionMandatoryFields",
+        "OPACSuggestionUnwantedFields",
+    ],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-suggestion-reason",
+    search_words: "choice-suggestion-reason-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.suggestions.suggestion_series`.
+const SUGGESTION_SERIES: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.suggestion_series",
+    domain: ChoiceDomain::Opac,
+    column: "suggestion_series",
+    value: ChoiceType::Options {
+        values: &["optional", "required", "hidden"],
+        koha_default: "optional",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[
+        "OPACSuggestionMandatoryFields",
+        "OPACSuggestionUnwantedFields",
+    ],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-suggestion-series",
+    search_words: "choice-suggestion-series-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.suggestions.suggestion_year`.
+const SUGGESTION_YEAR: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.suggestion_year",
+    domain: ChoiceDomain::Opac,
+    column: "suggestion_year",
+    value: ChoiceType::Options {
+        values: &["optional", "required", "hidden"],
+        koha_default: "optional",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[
+        "OPACSuggestionMandatoryFields",
+        "OPACSuggestionUnwantedFields",
+    ],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-suggestion-year",
+    search_words: "choice-suggestion-year-search",
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Opac],
@@ -4817,6 +5257,28 @@ const LOAN_RULES_AT_SESSION_BRANCH: ChoiceInfo = ChoiceInfo {
     group: "choice-group-staff-access",
     question: "choice-loan-rules-at-session-branch",
     search_words: "choice-loan-rules-at-session-branch-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.accounts.notice_texts_at_session_branch`.
+const NOTICE_TEXTS_AT_SESSION_BRANCH: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.notice_texts_at_session_branch",
+    domain: ChoiceDomain::Staff,
+    column: "notice_texts_at_session_branch",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["DefaultToLoggedInLibraryNoticesSlips"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-notice-texts-at-session-branch",
+    search_words: "choice-notice-texts-at-session-branch-search",
     permission: ChoicePermission::System,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk],
@@ -5219,6 +5681,8 @@ pub enum ChoiceKey {
     LossRulesOf,
     /// `circulation.branches.opac_renewals_for`.
     OpacRenewalsFor,
+    /// `circulation.branches.overdue_notice_of`.
+    OverdueNoticeOf,
     /// `circulation.branches.refund_rules_of`.
     RefundRulesOf,
     /// `circulation.branches.return_at`.
@@ -5587,8 +6051,42 @@ pub enum ChoiceKey {
     PublicReadingLists,
     /// `opac.reading_lists.reading_list_instructors`.
     ReadingListInstructors,
+    /// `opac.suggestions.max_open_suggestions`.
+    MaxOpenSuggestions,
+    /// `opac.suggestions.max_total_suggestions`.
+    MaxTotalSuggestions,
+    /// `opac.suggestions.new_suggestion_mail`.
+    NewSuggestionMail,
     /// `opac.suggestions.others_suggestions`.
     OthersSuggestions,
+    /// `opac.suggestions.purchase_suggestions`.
+    PurchaseSuggestions,
+    /// `opac.suggestions.suggestion_author`.
+    SuggestionAuthor,
+    /// `opac.suggestions.suggestion_branch`.
+    SuggestionBranch,
+    /// `opac.suggestions.suggestion_format`.
+    SuggestionFormat,
+    /// `opac.suggestions.suggestion_isbn`.
+    SuggestionIsbn,
+    /// `opac.suggestions.suggestion_mail_address`.
+    SuggestionMailAddress,
+    /// `opac.suggestions.suggestion_note`.
+    SuggestionNote,
+    /// `opac.suggestions.suggestion_period_days`.
+    SuggestionPeriodDays,
+    /// `opac.suggestions.suggestion_place`.
+    SuggestionPlace,
+    /// `opac.suggestions.suggestion_publisher`.
+    SuggestionPublisher,
+    /// `opac.suggestions.suggestion_quantity`.
+    SuggestionQuantity,
+    /// `opac.suggestions.suggestion_reason`.
+    SuggestionReason,
+    /// `opac.suggestions.suggestion_series`.
+    SuggestionSeries,
+    /// `opac.suggestions.suggestion_year`.
+    SuggestionYear,
     /// `opac.suggestions.visitor_suggestions`.
     VisitorSuggestions,
     /// `staff.accounts.ask_branch`.
@@ -5603,6 +6101,8 @@ pub enum ChoiceKey {
     LimitedItemFields,
     /// `staff.accounts.loan_rules_at_session_branch`.
     LoanRulesAtSessionBranch,
+    /// `staff.accounts.notice_texts_at_session_branch`.
+    NoticeTextsAtSessionBranch,
     /// `staff.accounts.overdue_notices_at_session_branch`.
     OverdueNoticesAtSessionBranch,
     /// `staff.accounts.protect_system_accounts`.
@@ -5639,7 +6139,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 218] = [
+    pub const ALL: [Self; 237] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -5650,6 +6150,7 @@ impl ChoiceKey {
         Self::LoanRulesOf,
         Self::LossRulesOf,
         Self::OpacRenewalsFor,
+        Self::OverdueNoticeOf,
         Self::RefundRulesOf,
         Self::ReturnAt,
         Self::ReturnRulesOf,
@@ -5834,7 +6335,24 @@ impl ChoiceKey {
         Self::PublicCatalog,
         Self::PublicReadingLists,
         Self::ReadingListInstructors,
+        Self::MaxOpenSuggestions,
+        Self::MaxTotalSuggestions,
+        Self::NewSuggestionMail,
         Self::OthersSuggestions,
+        Self::PurchaseSuggestions,
+        Self::SuggestionAuthor,
+        Self::SuggestionBranch,
+        Self::SuggestionFormat,
+        Self::SuggestionIsbn,
+        Self::SuggestionMailAddress,
+        Self::SuggestionNote,
+        Self::SuggestionPeriodDays,
+        Self::SuggestionPlace,
+        Self::SuggestionPublisher,
+        Self::SuggestionQuantity,
+        Self::SuggestionReason,
+        Self::SuggestionSeries,
+        Self::SuggestionYear,
         Self::VisitorSuggestions,
         Self::AskBranch,
         Self::BranchByNetwork,
@@ -5842,6 +6360,7 @@ impl ChoiceKey {
         Self::BranchesKeptApart,
         Self::LimitedItemFields,
         Self::LoanRulesAtSessionBranch,
+        Self::NoticeTextsAtSessionBranch,
         Self::OverdueNoticesAtSessionBranch,
         Self::ProtectSystemAccounts,
         Self::RecordSignIns,
@@ -5875,6 +6394,7 @@ impl ChoiceKey {
             Self::LoanRulesOf => &LOAN_RULES_OF,
             Self::LossRulesOf => &LOSS_RULES_OF,
             Self::OpacRenewalsFor => &OPAC_RENEWALS_FOR,
+            Self::OverdueNoticeOf => &OVERDUE_NOTICE_OF,
             Self::RefundRulesOf => &REFUND_RULES_OF,
             Self::ReturnAt => &RETURN_AT,
             Self::ReturnRulesOf => &RETURN_RULES_OF,
@@ -6061,7 +6581,24 @@ impl ChoiceKey {
             Self::PublicCatalog => &PUBLIC_CATALOG,
             Self::PublicReadingLists => &PUBLIC_READING_LISTS,
             Self::ReadingListInstructors => &READING_LIST_INSTRUCTORS,
+            Self::MaxOpenSuggestions => &MAX_OPEN_SUGGESTIONS,
+            Self::MaxTotalSuggestions => &MAX_TOTAL_SUGGESTIONS,
+            Self::NewSuggestionMail => &NEW_SUGGESTION_MAIL,
             Self::OthersSuggestions => &OTHERS_SUGGESTIONS,
+            Self::PurchaseSuggestions => &PURCHASE_SUGGESTIONS,
+            Self::SuggestionAuthor => &SUGGESTION_AUTHOR,
+            Self::SuggestionBranch => &SUGGESTION_BRANCH,
+            Self::SuggestionFormat => &SUGGESTION_FORMAT,
+            Self::SuggestionIsbn => &SUGGESTION_ISBN,
+            Self::SuggestionMailAddress => &SUGGESTION_MAIL_ADDRESS,
+            Self::SuggestionNote => &SUGGESTION_NOTE,
+            Self::SuggestionPeriodDays => &SUGGESTION_PERIOD_DAYS,
+            Self::SuggestionPlace => &SUGGESTION_PLACE,
+            Self::SuggestionPublisher => &SUGGESTION_PUBLISHER,
+            Self::SuggestionQuantity => &SUGGESTION_QUANTITY,
+            Self::SuggestionReason => &SUGGESTION_REASON,
+            Self::SuggestionSeries => &SUGGESTION_SERIES,
+            Self::SuggestionYear => &SUGGESTION_YEAR,
             Self::VisitorSuggestions => &VISITOR_SUGGESTIONS,
             Self::AskBranch => &ASK_BRANCH,
             Self::BranchByNetwork => &BRANCH_BY_NETWORK,
@@ -6069,6 +6606,7 @@ impl ChoiceKey {
             Self::BranchesKeptApart => &BRANCHES_KEPT_APART,
             Self::LimitedItemFields => &LIMITED_ITEM_FIELDS,
             Self::LoanRulesAtSessionBranch => &LOAN_RULES_AT_SESSION_BRANCH,
+            Self::NoticeTextsAtSessionBranch => &NOTICE_TEXTS_AT_SESSION_BRANCH,
             Self::OverdueNoticesAtSessionBranch => &OVERDUE_NOTICES_AT_SESSION_BRANCH,
             Self::ProtectSystemAccounts => &PROTECT_SYSTEM_ACCOUNTS,
             Self::RecordSignIns => &RECORD_SIGN_INS,

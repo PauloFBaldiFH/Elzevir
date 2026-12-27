@@ -41,17 +41,17 @@ use crate::{AppState, render};
 struct Reader {
     session: Live<PatronIdentity>,
     port: Arc<dyn PurchaseSuggestions>,
-    settings: Arc<SuggestionSettings>,
+    settings: SuggestionSettings,
     standing: ReaderStanding,
 }
 
 /// The reader, or the answer that ends the request: 404 while suggestions are off or for
 /// an excluded category, the sign-in page without a session (item 5).
 async fn reader(state: &AppState, headers: &HeaderMap) -> Result<Reader, Response> {
-    let (Some(port), Some(settings), Some(_)) = (
+    let (Some(port), Some(_), true) = (
         state.suggestions.clone(),
-        state.suggestion_settings.clone(),
         state.accounts.as_ref(),
+        state.takes_suggestions(),
     ) else {
         return Err(StatusCode::NOT_FOUND.into_response());
     };
@@ -65,9 +65,10 @@ async fn reader(state: &AppState, headers: &HeaderMap) -> Result<Reader, Respons
         Ok(Ok(None)) => return Err(Redirect::to("/conta/entrar").into_response()),
         Ok(Err(_)) | Err(_) => return Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
     };
-    if !settings.admits(standing.category) {
+    if !standing.admitted(&state.suggestions_left_out) {
         return Err(StatusCode::NOT_FOUND.into_response());
     }
+    let settings = settings(state).await?;
     Ok(Reader {
         session,
         port,
@@ -78,11 +79,16 @@ async fn reader(state: &AppState, headers: &HeaderMap) -> Result<Reader, Respons
 
 /// Whether a patron of `standing` may suggest, for the account page's link.
 pub(crate) fn offers(state: &AppState, standing: Option<ReaderStanding>) -> bool {
-    state
-        .suggestion_settings
-        .as_ref()
-        .zip(standing)
-        .is_some_and(|(settings, standing)| settings.admits(standing.category))
+    state.takes_suggestions()
+        && standing.is_some_and(|standing| standing.admitted(&state.suggestions_left_out))
+}
+
+/// What the library chose for the form, read at each request (item 4a).
+pub(crate) async fn settings(state: &AppState) -> Result<SuggestionSettings, Response> {
+    match crate::policy_in_force::read_opac(state).await {
+        Ok(policy) => Ok(SuggestionSettings::of(&policy)),
+        Err(status) => Err(status.into_response()),
+    }
 }
 
 /// The Fluent key and pill class of a status, in the reader's words (item 15).

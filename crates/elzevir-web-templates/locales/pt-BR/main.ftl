@@ -1708,6 +1708,92 @@ choice-others-suggestions = O OPAC mostra os títulos que as pessoas pediram par
 choice-others-suggestions-search = opac, portal, sugestão, compra, aquisição, título, outros, lista, OPACViewOthersSuggestions
 choice-visitor-suggestions = Quem não tem conta pode sugerir uma compra?
 choice-visitor-suggestions-search = opac, portal, sugestão, compra, aquisição, visitante, anônimo, sem conta, AnonSuggestions, AnonymousPatron
+choice-purchase-suggestions = Os leitores podem sugerir compras no OPAC?
+choice-purchase-suggestions-search = opac, portal, sugestão, compra, aquisição, suggestion
+choice-suggestion-author = No formulário de sugestão do leitor, o campo autor:
+choice-suggestion-author-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, autor, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-author-optional = aparece, e pode ficar vazio
+choice-suggestion-author-required = aparece, e é obrigatório
+choice-suggestion-author-hidden = não aparece
+choice-suggestion-publisher = No formulário de sugestão do leitor, o campo editora:
+choice-suggestion-publisher-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, editora, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-publisher-optional = aparece, e pode ficar vazio
+choice-suggestion-publisher-required = aparece, e é obrigatório
+choice-suggestion-publisher-hidden = não aparece
+choice-suggestion-place = No formulário de sugestão do leitor, o campo lugar de publicação:
+choice-suggestion-place-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, lugar de publicação, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-place-optional = aparece, e pode ficar vazio
+choice-suggestion-place-required = aparece, e é obrigatório
+choice-suggestion-place-hidden = não aparece
+choice-suggestion-series = No formulário de sugestão do leitor, o campo série:
+choice-suggestion-series-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, série, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-series-optional = aparece, e pode ficar vazio
+choice-suggestion-series-required = aparece, e é obrigatório
+choice-suggestion-series-hidden = não aparece
+choice-suggestion-isbn = No formulário de sugestão do leitor, o campo ISBN:
+choice-suggestion-isbn-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, ISBN, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-isbn-optional = aparece, e pode ficar vazio
+choice-suggestion-isbn-required = aparece, e é obrigatório
+choice-suggestion-isbn-hidden = não aparece
+choice-suggestion-year = No formulário de sugestão do leitor, o campo ano de publicação:
+choice-suggestion-year-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, ano de publicação, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-year-optional = aparece, e pode ficar vazio
+choice-suggestion-year-required = aparece, e é obrigatório
+choice-suggestion-year-hidden = não aparece
+choice-suggestion-quantity = No formulário de sugestão do leitor, o campo número de exemplares:
+choice-suggestion-quantity-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, número de exemplares, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-quantity-optional = aparece, e pode ficar vazio
+choice-suggestion-quantity-required = aparece, e é obrigatório
+choice-suggestion-quantity-hidden = não aparece
+choice-suggestion-format = No formulário de sugestão do leitor, o campo tipo de material:
+choice-suggestion-format-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, tipo de material, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-format-optional = aparece, e pode ficar vazio
+choice-suggestion-format-required = aparece, e é obrigatório
+choice-suggestion-format-hidden = não aparece
+choice-suggestion-reason = No formulário de sugestão do leitor, o campo motivo, da lista da biblioteca:
+choice-suggestion-reason-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, motivo, da lista da biblioteca, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-reason-optional = aparece, e pode ficar vazio
+choice-suggestion-reason-required = aparece, e é obrigatório
+choice-suggestion-reason-hidden = não aparece
+choice-suggestion-note = No formulário de sugestão do leitor, o campo observação:
+choice-suggestion-note-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, observação, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-note-optional = aparece, e pode ficar vazio
+choice-suggestion-note-required = aparece, e é obrigatório
+choice-suggestion-note-hidden = não aparece
+choice-suggestion-branch = No formulário de sugestão do leitor, o campo filial onde é pedido:
+choice-suggestion-branch-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, filial onde é pedido, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-branch-optional = aparece, e pode ficar vazio
+choice-suggestion-branch-required = aparece, e é obrigatório
+choice-suggestion-branch-hidden = não aparece
+choice-max-open-suggestions = Quantas sugestões à espera de resposta um leitor pode ter? Zero é qualquer número.
+choice-max-open-suggestions-search = sugestão, compra, aquisição, limite, espera, pendente, MaxOpenSuggestions
+choice-max-total-suggestions = Quantas sugestões um leitor pode fazer no período? Zero é qualquer número.
+choice-max-total-suggestions-search = sugestão, compra, aquisição, limite, período, MaxTotalSuggestions
+choice-suggestion-period-days = Quantos dias tem esse período?
+choice-suggestion-period-days-search = sugestão, compra, aquisição, limite, período, dias, NumberOfSuggestionDays
+choice-preview-waiting-suggestions = { $suggestions ->
+    [0] Nenhuma sugestão de leitor espera resposta.
+    [one] 1 sugestão de leitor espera resposta: ela continua com a biblioteca, e o leitor deixaria de vê-la na conta.
+   *[other] { $suggestions } sugestões de leitores esperam resposta: elas continuam com a biblioteca, e os leitores deixariam de vê-las na conta.
+}
+choice-preview-suggestion-limit = { $patrons ->
+    [0] Nenhum leitor tem hoje tantas sugestões à espera.
+    [one] 1 leitor já tem tantas sugestões à espera, e só sugeriria de novo depois de uma resposta.
+   *[other] { $patrons } leitores já têm tantas sugestões à espera, e só sugeririam de novo depois de uma resposta.
+}
+choice-new-suggestion-mail = Quem recebe um e-mail quando chega uma sugestão de compra?
+choice-new-suggestion-mail-search = sugestão, compra, aquisição, e-mail, aviso, avisar, biblioteca, filial, EmailPurchaseSuggestions
+choice-new-suggestion-mail-none = Ninguém: a lista de sugestões mostra
+choice-new-suggestion-mail-BranchEmailAddress = A filial onde o título é pedido
+choice-new-suggestion-mail-KohaAdminEmailAddress = O endereço da própria biblioteca, que recebe as respostas às mensagens dela
+choice-new-suggestion-mail-EmailAddressForSuggestions = O endereço da próxima escolha
+choice-suggestion-mail-address = Que endereço recebe as sugestões de compra?
+choice-suggestion-mail-address-search = sugestão, compra, aquisição, e-mail, endereço, EmailAddressForSuggestions
+choice-preview-suggestion-branches = { $without ->
+    [0] Todas as filiais têm um endereço de e-mail para receber.
+   *[other] { $without } de { $branches } filiais não têm endereço de e-mail: o endereço da própria biblioteca receberia as delas. O endereço fica no cadastro de filiais.
+}
+choice-missing-mail-server = Está ligado, mas o servidor não tem por onde enviar e-mail: quem cuida dele define [notices.email] no arquivo do servidor.
 choice-group-purchase-suggestions = Sugestões de compra
 choice-group-interlibrary = Livros de outras bibliotecas
 choice-approved-at-once = O que o leitor pede de outra biblioteca pelo OPAC é aprovado na hora, sem a biblioteca decidir antes?
@@ -1720,7 +1806,8 @@ choice-preview-suggested-titles = { $titles ->
     [one] O OPAC mostraria o { $titles } título pedido até agora, com o dia e a situação.
    *[other] O OPAC mostraria os { $titles } títulos pedidos até agora, com o dia e a situação.
 }
-choice-missing-suggestions = Está ligado, mas esta biblioteca não recebe sugestões de compra: quem cuida do servidor as liga em [suggestions], no arquivo do servidor.
+choice-missing-suggestions = Está ligado, mas esta biblioteca não recebe sugestões de compra: ligue "Os leitores podem sugerir compras no OPAC?".
+choice-missing-suggestion-period = O número de sugestões e os dias do período só valem juntos: com um deles em zero, não há esse limite.
 
 # O simulador de empréstimo (docs/specs/circulation/loan-simulator.md).
 simulator-title = Simular um empréstimo
@@ -1776,6 +1863,8 @@ choice-loan-rules-at-session-branch = A página das regras de empréstimo abre c
 choice-loan-rules-at-session-branch-search = regra, empréstimo, circulação, unidade, biblioteca, abrir, início, DefaultToLoggedInLibraryCircRules
 choice-overdue-notices-at-session-branch = Os avisos de atraso abrem com os dias da unidade em que a pessoa está trabalhando? Com "Não", abrem com os de todas as unidades.
 choice-overdue-notices-at-session-branch-search = atraso, aviso, gatilho, dias, unidade, biblioteca, abrir, início, DefaultToLoggedInLibraryOverdueTriggers
+choice-notice-texts-at-session-branch = Os textos dos avisos abrem com os da unidade em que a pessoa está trabalhando? Com "Não", abrem com os da biblioteca.
+choice-notice-texts-at-session-branch-search = aviso, texto, carta, recibo, unidade, biblioteca, abrir, início, DefaultToLoggedInLibraryNoticesSlips
 choice-requests-of-own-branches = Uma conta que trabalha em algumas unidades encontra só as mudanças de dados pedidas pelos leitores dessas unidades? Com "Não", a conta que pode ver leitores de outras unidades encontra também os pedidos deles.
 choice-requests-of-own-branches-search = leitor, dados, mudança, pedido, aprovar, unidade, biblioteca, própria, IndependentBranchesPatronModifications
 choice-transfers-need-every-branch = Só uma conta que trabalha em todas as unidades pode enviar um exemplar a outra unidade? O que a devolução envia sozinha continua.
@@ -2171,6 +2260,11 @@ choice-api-renewals-for-checkoutbranch = Para a que emprestou o exemplar
 choice-api-renewals-for-itemhomebranch = Para a unidade a que o exemplar pertence
 choice-api-renewals-for-patronhomebranch = Para a do leitor
 choice-api-renewals-for-apirenew = Para nenhuma: conta só como feita pelo leitor
+choice-overdue-notice-of = De qual unidade é o aviso de atraso? As regras dela dizem quando o aviso sai e se ele suspende, e o nome e o texto que o leitor lê são os dela.
+choice-overdue-notice-of-search = rede, unidade, filial, biblioteca, aviso, atraso, texto, carta, OverdueNoticeFrom
+choice-overdue-notice-of-cron = Da que emprestou o exemplar
+choice-overdue-notice-of-item-homebranch = Da unidade a que o exemplar pertence
+choice-overdue-notice-of-patron-homebranch = Da unidade do leitor, com tudo o que está atrasado em um aviso só
 choice-group-offline = Operações sem conexão
 choice-offline-oldest-days = Quantos dias pode ter uma linha do arquivo de um balcão sem conexão antes de esperar por uma pessoa? No máximo 365: um número maior vale 365.
 choice-offline-oldest-days-search = sem conexão, offline, arquivo, planilha, koc, dias, antiga, esperar
@@ -2574,6 +2668,7 @@ choices-error-amount = "{ $choice }": digite um valor de zero ou mais, com no m�
 choices-error-number = "{ $choice }": digite um número inteiro de zero ou mais, como 3.
 choices-error-networks = "{ $choice }": digite endereços de computadores, como 10.0.0.7 ou 10.0.0.*, no máximo 16, separados por espaços.
 choices-error-code = "{ $choice }": digite um código de até 40 caracteres, sem parênteses, como BR-RjBN.
+choices-error-email = "{ $choice }": digite um endereço de e-mail, como aquisicao@biblioteca.example, ou deixe vazio.
 choices-error-reason = "{ $choice }" mexe com dinheiro ou impede leitores: diga o motivo em "Justificativa da mudança" (até 500 caracteres) e salve de novo.
 choices-exception-reasons-link = Motivos de exceção no balcão
 exception-reasons-title = Motivos de exceção no balcão
@@ -2654,6 +2749,9 @@ notices-no-categories = Crie antes uma categoria de leitor.
 notices-error-days = Os dias de atraso são um número inteiro maior que zero.
 notices-due-hint = O que um leitor novo de cada categoria recebe de início. O leitor, ou a equipe na ficha do leitor, pode mudar depois; uma mudança aqui não alcança os leitores já cadastrados.
 notices-texts = Textos dos avisos
+notices-texts-branches = De quem são os textos
+notices-texts-library = A biblioteca
+notices-texts-branch-hint = Estes textos saem nos avisos de { $branch }. Onde a unidade não tem texto próprio, sai o texto da biblioteca.
 notices-texts-hint = Cada aviso começa com o texto padrão, na língua do servidor. Mude aqui para usar o texto da biblioteca; os marcadores entre chaves são preenchidos quando o aviso sai, e {"{items}"} vira uma linha por exemplar.
 notices-languages = Idioma dos textos
 notices-language-hint = Os textos para os leitores que escolheram receber as mensagens da biblioteca em { $language }. Enquanto um aviso não tiver texto aqui, eles recebem o que a biblioteca escreveu na própria língua ou, sem ele, o texto padrão em { $language }.
@@ -2688,6 +2786,8 @@ notices-text-claim = Reclamação de fascículos ao fornecedor
 notices-text-order = Pedido enviado ao fornecedor
 notices-text-order-claim = Reclamação de pedidos atrasados ao fornecedor
 notices-text-serial-alert = Novo fascículo de periódico
+notices-text-own-branch = texto desta unidade
+notices-text-from-library = sai outro texto da biblioteca, mostrado aqui
 notices-text-own = texto da biblioteca
 notices-text-built-in = texto padrão
 notices-text-waits = ainda não é enviado
@@ -2696,6 +2796,7 @@ notices-text-stop = Parar de enviar este aviso
 notices-text-subject = Assunto
 notices-text-body = Texto
 notices-text-placeholders = Marcadores: { $list }
+notices-text-contact-hint = Em um texto para o leitor, { "{address}" }, { "{phone}" }, { "{email}" } e { "{site}" } são o endereço, o telefone, o e-mail e a página da unidade do aviso. O que a unidade não tem fica em branco.
 notices-text-default = Voltar ao texto padrão
 notices-short-text = Texto para o celular, uma linha
 notices-preview = Prévia
@@ -4781,6 +4882,27 @@ pull-order-unused = Hoje toda unidade que tem exemplar separa, e esta ordem não
 pull-order-shuffled = Hoje a ordem é sorteada para cada título, e esta não decide nada.
 pull-order-choices = Escolhas de política
 pull-order-error-branch = Nada mudou: a lista tem uma unidade repetida ou que não está cadastrada. Origem: o cadastro de unidades. Próximo passo: abra esta página de novo e defina a ordem.
+branch-groups-title = Grupos de unidades
+branch-groups-hint = Um grupo diz quais unidades agem como uma só. As regras de circulação leem os grupos: a reserva pode ficar só dentro do grupo (valores “from_local_hold_group”, “holdgroup” e “patrongroup”), e o exemplar devolvido em outra unidade do grupo pode ficar nela (valor “returnbylibrarygroup”). Uma unidade pode estar em vários grupos, e só dividem as unidades que estão juntas em um mesmo grupo.
+branch-groups-rules = Regras de circulação
+branch-groups-none = Ainda não há grupo. Sem ele, a regra que pede o grupo vale só para a própria unidade.
+branch-groups-new = Novo grupo
+branch-groups-name = Nome do grupo
+branch-groups-holds = Estas unidades dividem as reservas
+branch-groups-returns = O exemplar devolvido em qualquer destas unidades pode ficar nela
+branch-groups-branches = Unidades do grupo
+branch-groups-save = Salvar grupo
+branch-groups-delete = Apagar o grupo { $group }
+branch-groups-saved = Grupo salvo. As regras de reserva e de devolução já leem o grupo.
+branch-groups-deleted = Grupo apagado. As unidades dele continuam como estavam.
+branch-groups-shares-holds = reservas
+branch-groups-shares-returns = devoluções
+branch-groups-shares-nothing = não divide nada
+branch-groups-error-name = Nada mudou: o nome está vazio ou tem mais de 100 caracteres. Origem: o cadastro de grupos. Próximo passo: escreva um nome mais curto e salve de novo.
+branch-groups-error-taken = Nada mudou: já existe um grupo chamado “{ $name }”. Origem: o cadastro de grupos. Próximo passo: escolha outro nome ou mude aquele grupo.
+branch-groups-error-no-branch = Nada mudou: nenhuma unidade foi escolhida. Origem: o cadastro de grupos. Próximo passo: marque pelo menos uma unidade e salve de novo.
+branch-groups-error-branch = Nada mudou: uma das unidades não está mais cadastrada. Origem: o cadastro de unidades. Próximo passo: abra esta página de novo e escolha as unidades.
+branch-groups-error-gone = Nada mudou: este grupo não está mais cadastrado. Origem: o cadastro de grupos. Próximo passo: abra esta página de novo para ver os grupos que existem.
 transfer-limits-title = Limites de transferência
 transfer-limits-hint = Para cada política de circulação, desmarque as bibliotecas entre as quais os exemplares não podem circular. Sem limites, os exemplares vão a qualquer lugar.
 transfer-limits-policy = Política de circulação
@@ -6067,6 +6189,7 @@ trail-circ-set-rules = Regras de circulação alteradas
 trail-circ-set-starting-rules = Regra inicial da biblioteca nova gravada na instalação
 trail-circ-change-calendar = Calendário alterado
 trail-circ-shipment = Uma remessa entre unidades foi formada, desfeita ou recebida
+trail-circ-change-branch-group = Mudou um grupo de unidades
 trail-circ-set-pull-order = Mudou a ordem das unidades que separam
 trail-circ-set-transfer-limits = Limites de transferência alterados
 trail-circ-set-loss-charge = Cobrança por exemplares perdidos alterada
@@ -6115,6 +6238,7 @@ trail-patrons-set-category-guarantee = Regras de fiadores alteradas
 trail-patrons-set-category-long-overdue = Mudou se os exemplares em atraso são marcados sozinhos como perdidos
 trail-patrons-set-category-shelf-pickup = Mudou se estes leitores retiram a reserva onde o título está na estante
 trail-patrons-set-category-waiting = Mudou se quem se cadastra pelo OPAC espera nesta categoria
+trail-patrons-set-category-suggests = Mudou se estes leitores sugerem compras
 trail-patrons-set-category-expiry-notice = Mudou se todos são avisados de que a inscrição está perto do fim
 trail-patrons-set-category-ages = Idades da categoria alteradas
 trail-patrons-set-category-self-renewal = Renovação pelo leitor alterada
@@ -6305,6 +6429,8 @@ hold-error-day-limit = O leitor já fez o máximo de reservas de hoje.
 hold-error-too-many = O leitor já tem o máximo de reservas que as regras permitem.
 hold-error-not-reservable = Este exemplar não pode ser reservado.
 hold-error-other-branch = Só leitores da unidade do exemplar podem reservá-lo.
+hold-error-not-in-group = A unidade do leitor não está em um grupo que divide reservas com a unidade do exemplar. Origem: as regras de circulação e os grupos de unidades. Próximo passo: escolha um exemplar de outra unidade.
+hold-error-pickup-not-in-group = A unidade de retirada não está no grupo que a regra pede. Origem: as regras de circulação e os grupos de unidades. Próximo passo: escolha uma unidade de retirada do grupo.
 hold-error-transfer-limit = O exemplar não pode ir para essa biblioteca de retirada.
 hold-error-out-of-circulation = Este exemplar está extraviado, baixado ou fora de empréstimo e não pode ser reservado. Escolha outro exemplar ou qualquer exemplar do registro.
 hold-error-damaged = Este exemplar está danificado, e a biblioteca não aceita reserva de exemplar danificado (Administração, Reservas). Escolha outro exemplar ou mude a situação dele quando for consertado.
@@ -6364,6 +6490,13 @@ notice-passed-on-report-body =
     }
 
     Eles continuam na estante com o nome do leitor anterior. Para ver de quem são agora e imprimir os novos recibos: Circulação, Reservas aguardando retirada. Os nomes dos leitores aparecem lá, e não nesta mensagem.
+notice-new-suggestion-subject = Nova sugestão de compra: { $title }
+notice-new-suggestion-body =
+    Chegou uma sugestão de compra:
+
+    { $suggestion }
+
+    Para responder: Aquisição, Sugestões de aquisição. Quem fez a sugestão, se entrou na conta, aparece lá, e não nesta mensagem.
 notice-items-left-out = { $count ->
     [one] - e mais 1 exemplar que não cabe neste formulário. Peça a lista completa à biblioteca.
    *[other] - e mais { $count } exemplares que não cabem neste formulário. Peça a lista completa à biblioteca.
@@ -12864,6 +12997,7 @@ self-renewal-error-text = São no máximo 10 perguntas, e cada texto tem no máx
 patron-category-long-overdue = Nunca marcar sozinho como perdidos os exemplares em atraso destes leitores
 patron-category-shelf-pickup = Pode sempre retirar a reserva numa biblioteca que tem o título na estante
 patron-category-registration-waits = Quem se cadastra pelo OPAC espera aqui até a equipe confirmar (uma categoria só)
+patron-category-may-suggest = Sugerem compras no OPAC
 guarantor-view-title = O que os fiadores veem
 guarantor-view-staff-hint = Os fiadores que são leitores veem isto na própria conta do OPAC.
 guarantor-view-checkouts = Empréstimos atuais

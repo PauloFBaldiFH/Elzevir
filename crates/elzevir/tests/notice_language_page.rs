@@ -132,7 +132,7 @@ fn library(data: &Path, languages: &[Language]) -> PatronId {
 }
 
 struct Desk {
-    _data: tempfile::TempDir,
+    data: tempfile::TempDir,
     _server: Server,
     address: SocketAddr,
     patron: PatronId,
@@ -147,7 +147,7 @@ impl Desk {
         let (server, address) = start_with(data.path(), &["--lang", "en"]);
         let (staff, csrf) = sign_in(address, "ana", PASSWORD);
         Self {
-            _data: data,
+            data,
             _server: server,
             address,
             patron,
@@ -434,4 +434,68 @@ fn the_library_writes_dates_times_and_amounts_in_its_own_form() {
     let record = format!("/equipe/leitores/{}?secao=conta", desk.patron.0);
     let shown = desk.get(&record, &desk.staff);
     assert!(shown.contains("1.234,56"), "{shown}");
+}
+
+/// A network writes the text of one branch: the notice of that branch says it, and a branch
+/// without its own shows the library's (docs/specs/circulation/notices.md, items 56 and 57).
+#[test]
+fn a_branch_writes_its_own_text() {
+    let desk = Desk::open(&[Language::English]);
+    assert!(!desk.get(NOTICES, &desk.staff).contains("Whose texts"));
+    let db = rusqlite::Connection::open(desk.data.path().join("elzevir.db")).unwrap();
+    db.busy_timeout(std::time::Duration::from_secs(10)).unwrap();
+    db.execute("INSERT INTO branches (id, name) VALUES (77, 'Annex')", [])
+        .unwrap();
+    let central: i64 = db
+        .query_row("SELECT branch_id FROM notices", [], |row| row.get(0))
+        .unwrap();
+    let texts = format!("{NOTICES}/textos");
+    let write = |scope: &str, body: &str| {
+        let form = format!("kind=MEMBERSHIP_EXPIRY{scope}&subject=Renew&body={body}+%7Bdate%7D");
+        let saved = desk.post(&texts, &form);
+        assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+        saved
+    };
+    write("", "Library");
+    let saved = write(&format!("&unidade={central}"), "Central");
+    let back = format!("unidade={central}#notice-texts");
+    assert!(saved.contains(&back), "{saved}");
+    assert!(desk.printed().1.contains("Central 2099-01-20"));
+    let page = |branch: i64| desk.get(&format!("{NOTICES}?unidade={branch}"), &desk.staff);
+    let shown = page(central);
+    assert!(shown.contains("Central {date}") && shown.contains("text of this branch"));
+    let annex = page(77);
+    assert!(annex.contains("Library {date}") && !annex.contains("Central {date}"));
+    assert!(annex.contains("These texts go out in the notices of Annex"));
+    // Each notice says where its own branch is (item 36).
+    let contact = "UPDATE branches SET address = ?2, phone = ?3 WHERE id = ?1";
+    db.execute(contact, (77, "10 Annex Road", "555-0177"))
+        .unwrap();
+    db.execute(contact, (central, "1 Main Street", "555-0100"))
+        .unwrap();
+    let form = "kind=MEMBERSHIP_EXPIRY&subject=S&body=At+%7Baddress%7D,+%7Bphone%7D%7Bsite%7D.";
+    let where_it_is = desk.post(&format!("{texts}/previa"), &format!("{form}&unidade=77"));
+    assert!(where_it_is.contains("At 10 Annex Road, 555-0177."));
+    let saved = desk.post(&texts, &format!("{form}&unidade={central}"));
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    assert!(desk.printed().1.contains("At 1 Main Street, 555-0100."));
+    // The preview speaks for the branch whose text it is.
+    let preview = desk.post(
+        &format!("{texts}/previa"),
+        "kind=MEMBERSHIP_EXPIRY&unidade=77&subject=S&body=%7Blibrary%7D+%7Bdate%7D",
+    );
+    assert!(preview.starts_with("HTTP/1.0 200 "), "{preview}");
+    assert!(preview.contains("name=\"unidade\" value=\"77\""));
+    // Without its own text again, the branch says the library's.
+    let removed = desk.post(
+        &texts,
+        &format!("kind=MEMBERSHIP_EXPIRY&unidade={central}&subject=S&body=B&default=1"),
+    );
+    assert!(removed.starts_with("HTTP/1.0 303 "), "{removed}");
+    assert!(desk.printed().1.contains("Library 2099-01-20"));
+    let unknown = desk.post(
+        &texts,
+        "kind=MEMBERSHIP_EXPIRY&unidade=999&subject=S&body=B",
+    );
+    assert!(unknown.starts_with("HTTP/1.0 422 "), "{unknown}");
 }

@@ -29,7 +29,7 @@ use elzevir_domain::hold_pickup::MovableStatus;
 use elzevir_domain::holds_to_pull::{PullBy, PullLoss};
 use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountField;
-use elzevir_domain::notice::OverdueRestrictionEnd;
+use elzevir_domain::notice::{OverdueNoticeOf, OverdueRestrictionEnd};
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::opac_policy::SignInWith;
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
@@ -51,6 +51,7 @@ use elzevir_domain::rule_branch::{
 };
 use elzevir_domain::search_order::Sort;
 use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
+use elzevir_domain::suggestion::{FieldUse, SuggestionMail};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::symbology::CardCode;
 use elzevir_domain::withdrawal::WithdrawalBlock;
@@ -108,6 +109,9 @@ pub fn text_value(format: TextFormat, text: &str) -> Option<String> {
         TextFormat::OrganizationCode => {
             OrganizationCode::read(text).map(|code| code.as_str().to_owned())
         }
+        TextFormat::Email => crate::patrons::checked_email(Some(text))
+            .ok()
+            .map(Option::unwrap_or_default),
     }
 }
 
@@ -782,6 +786,17 @@ pub enum Impact {
         /// How many are for another branch.
         elsewhere: u64,
     },
+    /// Purchase suggestions that wait for the library, whose patrons would no longer see them
+    /// (docs/specs/acquisitions/suggestions.md, item 4).
+    WaitingSuggestions {
+        /// How many.
+        suggestions: u64,
+    },
+    /// Patrons who already have that many pending suggestions (item 4a of the same).
+    PatronsAtSuggestionLimit {
+        /// How many.
+        patrons: u64,
+    },
     /// Purchase suggestions whose titles the OPAC would show.
     SuggestedTitles {
         /// How many.
@@ -968,6 +983,37 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::OverLimitWaits => boolean(policies.opac.over_limit_waits()),
         ChoiceKey::OthersSuggestions => boolean(policies.opac.others_suggestions()),
         ChoiceKey::VisitorSuggestions => boolean(policies.opac.visitor_suggestions()),
+        ChoiceKey::PurchaseSuggestions => boolean(policies.opac.purchase_suggestions()),
+        ChoiceKey::MaxOpenSuggestions => whole(policies.opac.max_open_suggestions()),
+        ChoiceKey::MaxTotalSuggestions => whole(policies.opac.max_total_suggestions()),
+        ChoiceKey::SuggestionPeriodDays => whole(policies.opac.suggestion_period_days()),
+        ChoiceKey::SuggestionAuthor
+        | ChoiceKey::SuggestionPublisher
+        | ChoiceKey::SuggestionPlace
+        | ChoiceKey::SuggestionSeries
+        | ChoiceKey::SuggestionIsbn
+        | ChoiceKey::SuggestionYear
+        | ChoiceKey::SuggestionQuantity
+        | ChoiceKey::SuggestionFormat
+        | ChoiceKey::SuggestionReason
+        | ChoiceKey::SuggestionNote
+        | ChoiceKey::SuggestionBranch => {
+            let field = policies.opac.suggestion_field(choice);
+            named_by(
+                field.unwrap_or(Resolved::koha_default(FieldUse::Optional)),
+                FieldUse::name,
+            )
+        }
+        ChoiceKey::NewSuggestionMail => {
+            named_by(policies.opac.new_suggestion_mail(), SuggestionMail::name)
+        }
+        ChoiceKey::SuggestionMailAddress => {
+            let address = policies.opac.suggestion_mail_address();
+            Resolved {
+                value: ChoiceValue::Text(address.value.clone()),
+                source: address.source,
+            }
+        }
         ChoiceKey::VirtualCard => boolean(policies.opac.virtual_card()),
         ChoiceKey::VirtualCardCode => {
             named_by(policies.opac.virtual_card_code(), CardCode::koha_name)
@@ -996,6 +1042,9 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         }
         ChoiceKey::OverdueNoticesAtSessionBranch => {
             boolean(policies.staff.overdue_notices_at_session_branch())
+        }
+        ChoiceKey::NoticeTextsAtSessionBranch => {
+            boolean(policies.staff.notice_texts_at_session_branch())
         }
         ChoiceKey::RequestsOfOwnBranches => boolean(policies.staff.requests_of_own_branches()),
         ChoiceKey::TransfersNeedEveryBranch => {
@@ -1103,6 +1152,9 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::LoanRulesOf => named_by(policy.loan_rules_of(), LoanRules::koha_name),
         ChoiceKey::ItemBranch => named_by(policy.item_branch(), ItemBranch::koha_name),
         ChoiceKey::HoldRulesOf => named_by(policy.hold_rules_of(), HoldRules::koha_name),
+        ChoiceKey::OverdueNoticeOf => {
+            named_by(policy.overdue_notice_of(), OverdueNoticeOf::koha_name)
+        }
         ChoiceKey::LateAfterDays => whole(policy.transfer_late_after_days()),
         ChoiceKey::PullShuffled => boolean(policy.pull_shuffled()),
         ChoiceKey::PullSkipsClosed => boolean(policy.pull_skips_closed()),
@@ -1653,7 +1705,14 @@ mod tests {
                 ChoiceType::WholeNumber { koha_default } => {
                     ChoiceValue::WholeNumber(koha_default + 1)
                 }
-                ChoiceType::Text { .. } => ChoiceValue::Text("10.1.0.0/16".to_owned()),
+                ChoiceType::Text { format, .. } => ChoiceValue::Text(
+                    match format {
+                        TextFormat::Networks => "10.1.0.0/16",
+                        TextFormat::Email => "biblioteca@example.org",
+                        TextFormat::OrganizationCode => "BR-FiC",
+                    }
+                    .to_owned(),
+                ),
                 ChoiceType::OptionSet { values, .. } => {
                     ChoiceValue::OptionSet(OptionSet::of(values.iter().copied()).unwrap())
                 }

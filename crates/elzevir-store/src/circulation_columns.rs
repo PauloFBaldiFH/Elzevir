@@ -641,7 +641,7 @@ pub(crate) fn add_part_order_column(connection: &Connection) -> rusqlite::Result
     )
 }
 
-/// Migration 450: what patrons ask of other libraries on the OPAC
+/// Migration 455: what patrons ask of other libraries on the OPAC
 /// (interlibrary-loan.md, section 6): on each request, whether it came from there, whether
 /// it was over a limit, what the patron said and when they gave it up; and two choices,
 /// empty at first.
@@ -2041,6 +2041,88 @@ pub(crate) fn add_suggestion_choice_columns(connection: &Connection) -> rusqlite
     )
 }
 
+/// The fields of the suggestion form, each a column of its choice.
+const SUGGESTION_FIELD_COLUMNS: [&str; 11] = [
+    "suggestion_author",
+    "suggestion_publisher",
+    "suggestion_place",
+    "suggestion_series",
+    "suggestion_isbn",
+    "suggestion_year",
+    "suggestion_quantity",
+    "suggestion_format",
+    "suggestion_reason",
+    "suggestion_note",
+    "suggestion_branch",
+];
+
+/// Migration 452: adds the rules of the patrons' purchase suggestions
+/// (docs/specs/operations/policy-choices.md, item 125), empty at first.
+pub(crate) fn add_suggestion_rule_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[
+            (
+                "purchase_suggestions",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN purchase_suggestions INTEGER
+                   CHECK (purchase_suggestions IN (0, 1))",
+            ),
+            (
+                "max_open_suggestions",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN max_open_suggestions INTEGER
+                   CHECK (max_open_suggestions BETWEEN 0 AND 4294967295)",
+            ),
+            (
+                "max_total_suggestions",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN max_total_suggestions INTEGER
+                   CHECK (max_total_suggestions BETWEEN 0 AND 4294967295)",
+            ),
+            (
+                "suggestion_period_days",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN suggestion_period_days INTEGER
+                   CHECK (suggestion_period_days BETWEEN 0 AND 4294967295)",
+            ),
+        ],
+    )?;
+    for column in SUGGESTION_FIELD_COLUMNS {
+        let sql = format!(
+            "ALTER TABLE opac_account_settings ADD COLUMN {column} TEXT
+               CHECK ({column} IN ('optional', 'required', 'hidden'))"
+        );
+        add_missing_to(connection, "opac_account_settings", &[(column, &sql)])?;
+    }
+    crate::purchase_suggestions::add_category_mark(connection)
+}
+
+/// Migration 451: adds who the server tells of each new suggestion
+/// (docs/specs/operations/policy-choices.md, item 124), empty at first.
+pub(crate) fn add_suggestion_mail_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[
+            (
+                "new_suggestion_mail",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN new_suggestion_mail TEXT
+                   CHECK (new_suggestion_mail IN ('none', 'BranchEmailAddress',
+                              'KohaAdminEmailAddress', 'EmailAddressForSuggestions'))",
+            ),
+            (
+                "suggestion_mail_address",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN suggestion_mail_address TEXT
+                   CHECK (length(suggestion_mail_address) <= 254)",
+            ),
+        ],
+    )
+}
+
 /// Migration 406: what patrons type to sign in on the OPAC, empty at first
 /// (docs/specs/opac/patron-account.md, item 5a).
 pub(crate) fn add_sign_in_with_column(connection: &Connection) -> rusqlite::Result<()> {
@@ -2246,6 +2328,21 @@ pub(crate) fn add_late_transfer_column(connection: &Connection) -> rusqlite::Res
                  CHECK (late_after_days BETWEEN 0 AND 4294967295)",
         )],
     )
+}
+
+/// Migration 454: the branch an overdue notice is of (policy-choices.md, item 126) and where
+/// the texts of the notices open (item 127), empty at first, which is Koha's default.
+pub(crate) fn add_notice_branch_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(
+        connection,
+        &[(
+            "overdue_notice_of",
+            "ALTER TABLE circulation_settings ADD COLUMN overdue_notice_of TEXT
+                 CHECK (overdue_notice_of IN
+                        ('cron', 'item-homebranch', 'patron-homebranch'))",
+        )],
+    )?;
+    add_staff_flags(connection, &["notice_texts_at_session_branch"])
 }
 
 /// Adds each of `columns` that `circulation_settings` lacks.

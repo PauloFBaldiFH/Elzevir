@@ -24,11 +24,15 @@ pub enum ReturnPolicy {
 impl ReturnPolicy {
     /// The policy for a stored `returnbranch` value; no rule means home.
     ///
-    /// `returnbylibrarygroup` returns home too: Elzevir has no library groups, and Koha
-    /// returns home when the checkin branch is not a float sibling.
+    /// `share_returns` says whether the desk's branch and the home branch of the Item are in a
+    /// group that shares returns: `returnbylibrarygroup` keeps the Item at the desk then, and
+    /// sends it home otherwise.
+    ///
+    /// Koha: `C4::Circulation::AddReturn` (`validate_float_sibling`).
     #[must_use]
-    pub fn from_rule(value: Option<&str>) -> Self {
+    pub fn from_rule(value: Option<&str>, share_returns: bool) -> Self {
         match value {
+            Some("returnbylibrarygroup") if share_returns => Self::Stays,
             Some("holdingbranch") => Self::Holding,
             Some("noreturn") => Self::Stays,
             _ => Self::Home,
@@ -440,9 +444,9 @@ mod tests {
             ..facts()
         });
         assert_eq!(at_home.destination, Destination::Stays);
-        assert_eq!(ReturnPolicy::from_rule(None), ReturnPolicy::Home);
+        assert_eq!(ReturnPolicy::from_rule(None, false), ReturnPolicy::Home);
         assert_eq!(
-            ReturnPolicy::from_rule(Some("returnbylibrarygroup")),
+            ReturnPolicy::from_rule(Some("returnbylibrarygroup"), false),
             ReturnPolicy::Home
         );
     }

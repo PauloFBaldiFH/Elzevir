@@ -31,8 +31,8 @@ use crate::undo_checkout::undo;
 use crate::{
     CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_messages,
     account_reductions, accounts, due_notices, hold_reasons, holds, item_status, loan_notes, loans,
-    notice_center, notice_languages, notices, renewals, return_claims, returns, starting_rules,
-    transfers, waiting_holds,
+    notice_center, notices, renewals, return_claims, returns, starting_rules, transfers,
+    waiting_holds,
 };
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -153,6 +153,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::ItemFoundAgain(item) => {
             crate::items_not_found::found_again(connection, *item)
         }
+        CirculationCommand::ChangeBranchGroup(change) => {
+            crate::branch_groups::apply(connection, change)
+        }
         CirculationCommand::SetPullOrder(change) => {
             crate::hold_designations::set_order(connection, change)
         }
@@ -167,9 +170,14 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::SetOverdueNoticeRule(rule) => notices::set_rule(connection, rule),
         CirculationCommand::SetNoticeText {
             kind,
+            branch,
             language,
             text,
-        } => notice_languages::set_text(connection, (*kind, *language), text.as_ref()),
+        } => crate::branch_notice_texts::set_text(
+            connection,
+            (*kind, *branch, *language),
+            text.as_ref(),
+        ),
         CirculationCommand::MigrateKohaNoticeTexts(texts) => migrate_koha_texts(connection, texts),
         CirculationCommand::ReadTelegram {
             changes,
@@ -178,9 +186,14 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         } => crate::telegram::read_telegram(connection, changes, *next_update, at),
         CirculationCommand::SetShortNoticeText {
             kind,
+            branch,
             language,
             text,
-        } => notice_languages::set_short_text(connection, (*kind, *language), text.as_deref()),
+        } => crate::branch_notice_texts::set_short_text(
+            connection,
+            (*kind, *branch, *language),
+            text.as_deref(),
+        ),
         CirculationCommand::MarkNotice {
             notice,
             outcome,

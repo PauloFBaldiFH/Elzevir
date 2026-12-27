@@ -1,0 +1,30 @@
+{% extends "staff_base.html" %}
+{% block scope %}devolucao{% endblock %}
+{% block title %}{{ t.get("branch-groups-title") }}{% endblock %}
+{% block content %}
+<div class="patrons">
+<h1>{{ t.get("branch-groups-title") }}</h1>
+<p class="form-hint">{{ t.get("branch-groups-hint") }} <a href="/equipe/circulacao/regras">{{ t.get("branch-groups-rules") }}</a></p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if groups.len() < 2 %}<p>{{ t.get("branch-groups-none") }}</p>{% endif %}
+{% for group in groups %}<details{% if group.open %} open{% endif %}>
+<summary>{% if group.id.is_some() %}<strong>{{ group.name }}</strong> ({% if group.holds %}{{ t.get("branch-groups-shares-holds") }}{% endif %}{% if group.holds && group.returns %}, {% endif %}{% if group.returns %}{{ t.get("branch-groups-shares-returns") }}{% endif %}{% if !group.holds && !group.returns %}{{ t.get("branch-groups-shares-nothing") }}{% endif %}): {{ group.members }}{% else %}{{ t.get("branch-groups-new") }}{% endif %}</summary>
+<form method="post" action="/equipe/admin/grupos-de-unidades">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% if let Some(id) = group.id %}<input type="hidden" name="grupo" value="{{ id }}">{% endif %}
+<p><label>{{ t.get("branch-groups-name") }} <input name="nome" value="{{ group.name }}" maxlength="100" required></label></p>
+<p><label><input type="checkbox" name="reservas" value="1"{% if group.holds %} checked{% endif %}> {{ t.get("branch-groups-holds") }}</label></p>
+<p><label><input type="checkbox" name="devolucoes" value="1"{% if group.returns %} checked{% endif %}> {{ t.get("branch-groups-returns") }}</label></p>
+<fieldset><legend>{{ t.get("branch-groups-branches") }}</legend>
+{% for branch in group.branches %}<label><input type="checkbox" name="unidade" value="{{ branch.id }}"{% if branch.chosen %} checked{% endif %}> {{ branch.name }}</label>
+{% endfor %}</fieldset>
+<button type="submit">{{ t.get("branch-groups-save") }}</button>
+</form>
+{% if let Some(id) = group.id %}<form method="post" action="/equipe/admin/grupos-de-unidades">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="grupo" value="{{ id }}">
+<button type="submit" name="apagar" value="1">{{ t.get_with("branch-groups-delete", "group", group.name) }}</button>
+</form>{% endif %}
+</details>
+{% endfor %}</div>
+{% endblock %}

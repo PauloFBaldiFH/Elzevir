@@ -575,9 +575,9 @@ const fn rules_key(refusal: &HoldRefusal) -> &'static str {
         HoldRefusal::TooManyReservesToday { .. } => "hold-error-day-limit",
         HoldRefusal::TooManyReserves { .. } => "hold-error-too-many",
         HoldRefusal::NotReservable => "hold-error-not-reservable",
-        HoldRefusal::CannotReserveFromOtherBranches | HoldRefusal::BranchNotInHoldGroup => {
-            "hold-error-other-branch"
-        }
+        HoldRefusal::CannotReserveFromOtherBranches => "hold-error-other-branch",
+        HoldRefusal::BranchNotInHoldGroup => "hold-error-not-in-group",
+        HoldRefusal::PickupNotInHoldGroup => "hold-error-pickup-not-in-group",
         HoldRefusal::CannotBeTransferred => "hold-error-transfer-limit",
         HoldRefusal::OutOfCirculation => "hold-error-out-of-circulation",
         HoldRefusal::OnShelf => "hold-error-on-shelf",

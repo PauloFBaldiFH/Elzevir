@@ -176,6 +176,9 @@ pub enum CirculationCommand {
     /// Sets the order in which the branches are asked for the copy of a hold
     /// (docs/specs/circulation/holds-to-pull.md, item 21).
     SetPullOrder(crate::holds_to_pull::PullOrderChange),
+    /// Creates, changes or deletes a group of branches
+    /// (docs/specs/operations/branch-groups.md, item 2).
+    ChangeBranchGroup(crate::branch_groups::BranchGroupChange),
     /// Chooses again the branch that pulls for each hold of some titles
     /// (docs/specs/circulation/holds-to-pull.md, item 18).
     DesignateHolds {
@@ -227,6 +230,10 @@ pub enum CirculationCommand {
     SetNoticeText {
         /// Which notice.
         kind: NoticeTextKind,
+        /// The branch whose notices say it; `None` is every branch without a text of its own
+        /// (docs/specs/circulation/notices.md, item 56).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        branch: Option<BranchId>,
         /// The language it is written in; `None` is the library's
         /// (docs/specs/circulation/notice-language.md, item 5).
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -242,6 +249,10 @@ pub enum CirculationCommand {
     SetShortNoticeText {
         /// Which notice.
         kind: NoticeTextKind,
+        /// The branch whose notices say it; `None` is every branch without a text of its own
+        /// (docs/specs/circulation/notices.md, item 56).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        branch: Option<BranchId>,
         /// The language it is written in; `None` is the library's.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         language: Option<Language>,
@@ -444,6 +455,7 @@ impl CirculationCommand {
             Self::Shipment(_) => "circ.shipment",
             Self::ItemFoundAgain(_) => "circ.item_found_again",
             Self::SetPullOrder(_) => "circ.set_pull_order",
+            Self::ChangeBranchGroup(_) => "circ.change_branch_group",
             Self::DesignateHolds { .. } => "circ.designate_holds",
             Self::ResumeSuspendedHolds { .. } => "circ.resume_suspended_holds",
             Self::SetOverdueNoticeRule(_) => "circ.set_overdue_notice_rules",
@@ -502,6 +514,11 @@ pub struct NoticeRules {
     pub other_texts: Vec<(Language, NoticeTextKind, NoticeText)>,
     /// The short texts for the phone the library wrote in other languages.
     pub other_short_texts: Vec<(Language, NoticeTextKind, String)>,
+    /// The texts a branch has of its own, in the library's language or in another
+    /// (docs/specs/circulation/notices.md, item 56).
+    pub branch_texts: Vec<(BranchId, Option<Language>, NoticeTextKind, NoticeText)>,
+    /// The short texts for the phone a branch has of its own.
+    pub branch_short_texts: Vec<(BranchId, Option<Language>, NoticeTextKind, String)>,
     /// The message preferences of each category with any.
     pub due: Vec<(PatronCategoryId, DueNotices)>,
 }
@@ -522,6 +539,8 @@ pub enum NoticeChange {
     Text {
         /// Which notice.
         kind: NoticeTextKind,
+        /// The branch whose notices say it; `None` is every branch without its own.
+        branch: Option<BranchId>,
         /// The language it is written in; `None` is the library's.
         language: Option<Language>,
         /// The text; `None` is the built-in one.
@@ -531,6 +550,8 @@ pub enum NoticeChange {
     ShortText {
         /// Which notice.
         kind: NoticeTextKind,
+        /// The branch whose notices say it; `None` is every branch without its own.
+        branch: Option<BranchId>,
         /// The language it is written in; `None` is the library's.
         language: Option<Language>,
         /// The text; `None` is the built-in one.
@@ -546,19 +567,23 @@ impl NoticeChange {
             Self::Overdue(rule) => CirculationCommand::SetOverdueNoticeRule(rule),
             Self::Text {
                 kind,
+                branch,
                 language,
                 text,
             } => CirculationCommand::SetNoticeText {
                 kind,
+                branch,
                 language,
                 text,
             },
             Self::ShortText {
                 kind,
+                branch,
                 language,
                 text,
             } => CirculationCommand::SetShortNoticeText {
                 kind,
+                branch,
                 language,
                 text,
             },
@@ -734,6 +759,8 @@ pub enum CirculationOutput {
     ItemFoundAgain,
     /// The order of the branches that pull was stored.
     PullOrderSet,
+    /// A group of branches was created, changed or deleted.
+    BranchGroupChanged(crate::branch_groups::BranchGroupId),
     /// The branches that pull were chosen again.
     HoldsDesignated {
         /// The holds whose branch, or the reason of having none, is another now.
@@ -956,6 +983,9 @@ pub enum CirculationRefusal {
     /// The order of the branches that pull was refused.
     #[error(transparent)]
     PullOrder(#[from] crate::holds_to_pull::PullOrderRefusal),
+    /// A change to a group of branches was refused.
+    #[error(transparent)]
+    BranchGroup(#[from] crate::branch_groups::BranchGroupRefusal),
     /// The levels of an overdue notice rule do not fit together.
     #[error(transparent)]
     NoticeLevels(#[from] LevelsError),
@@ -1034,6 +1064,7 @@ impl CirculationRefusal {
             Self::Discharge(refusal) => refusal.message_key(),
             Self::NotOnShelf(refusal) => refusal.message_key(),
             Self::PullOrder(refusal) => refusal.message_key(),
+            Self::BranchGroup(refusal) => refusal.message_key(),
             Self::Shipment(refusal) => refusal.message_key(),
             Self::Resend(refusal) => refusal.message_key(),
             Self::LoanNote(refusal) => refusal.message_key(),

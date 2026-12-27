@@ -14,7 +14,7 @@
    - no rule, or `homebranch`: the home branch;
    - `holdingbranch`: the branch where it was before check-in;
    - `noreturn`: stays where it was checked in;
-   - `returnbylibrarygroup`: the home branch, because Elzevir has no library groups.
+   - `returnbylibrarygroup`: the branch of the checkin when it shares returns with the home branch ([branch-groups.md](../operations/branch-groups.md), item 11), else the home branch.
 8. Transfers:
    - an open transfer to the desk branch arrives (Koha: `TransferArrived`);
    - an open transfer to another branch continues, and the response says where the item should go (`WrongTransfer`);

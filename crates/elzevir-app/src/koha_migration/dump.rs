@@ -895,6 +895,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "PatronSelfRegistration",
     "PatronSelfRegistrationDefaultCategory",
     "PatronSelfRegistrationLibraryList",
+    "suggestionPatronCategoryExceptions",
     "useDefaultReplacementCost",
     "ProcessingFeeNote",
     "UpdateNotForLoanStatusOnCheckin",

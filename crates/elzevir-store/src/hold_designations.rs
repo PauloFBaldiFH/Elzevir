@@ -14,7 +14,7 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::holds_to_pull::{PullOrderChange, PullOrderRefusal};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, PolicyId};
 use elzevir_domain::circulation_rules::CirculationRule;
-use elzevir_domain::hold::{HoldId, HoldItem, QueueState, QueuedHold, serves};
+use elzevir_domain::hold::{HoldId, HoldItem, QueueState, QueuedHold, serves_from_shelf};
 use elzevir_domain::hold_designation::{
     Branches, Reason, WaitingHold, designate, reason_from_name, shuffled_for,
 };
@@ -229,14 +229,17 @@ fn answers(
     queue.retain(|hold| hold.state == QueueState::Queued && hold.priority > 0);
     queue.sort_by_key(|hold| (hold.priority, hold.id));
     let items = on_shelf(connection, instance, &network.rules, (today, policy))?;
-    let limits = crate::holds::limits_of(connection, &items)?;
+    let joined = crate::branch_groups::Joined::read(connection, &items)?;
+    let branches = joined.network();
     let mut before = Vec::with_capacity(queue.len());
     for hold in &queue {
         before.push(kept(connection, hold.id)?);
     }
     let serve = |hold: usize, item: usize| {
         queue.get(hold).zip(items.get(item)).is_some_and(
-            |(hold, item): (&QueuedHold, &HoldItem)| serves(&network.rules, &limits, hold, item),
+            |(hold, item): (&QueuedHold, &HoldItem)| {
+                serves_from_shelf(&network.rules, &branches, hold, item)
+            },
         )
     };
     let waiting: Vec<WaitingHold> = queue

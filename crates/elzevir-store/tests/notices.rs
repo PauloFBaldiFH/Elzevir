@@ -41,6 +41,7 @@ use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Zoned;
 use jiff::civil::date;
 
+mod notice_branch;
 mod notice_center;
 
 fn submit(
@@ -175,6 +176,16 @@ impl Library {
         category: PatronCategoryId,
         email: Option<&str>,
     ) -> PatronId {
+        self.patron_of(self.central, cardnumber, category, email)
+    }
+
+    fn patron_of(
+        &self,
+        branch: BranchId,
+        cardnumber: &str,
+        category: PatronCategoryId,
+        email: Option<&str>,
+    ) -> PatronId {
         let Ok(WriteOutput::Patrons(PatronOutput::Added(patron))) = submit(
             &self.store,
             WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
@@ -190,7 +201,7 @@ impl Library {
                 phone: None,
                 mobile_number: None,
                 address: None,
-                branch: self.central,
+                branch,
                 category,
                 enrolled: date(2026, 1, 31),
                 expires: None,
@@ -206,6 +217,11 @@ impl Library {
 
     /// Lends a new Item to the patron at the desk on `day`: due 14 days later.
     fn lend(&self, barcode: &str, patron: PatronId, desk: BranchId, day: &str) {
+        self.lend_of("B1", barcode, patron, desk, day);
+    }
+
+    /// The same with an Item of the branch coded `home`.
+    fn lend_of(&self, home: &str, barcode: &str, patron: PatronId, desk: BranchId, day: &str) {
         submit(
             &self.store,
             WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
@@ -216,8 +232,8 @@ impl Library {
                     chronology: None,
                     barcode: Some(barcode.to_owned()),
                     inventory_number: None,
-                    home_branch: "B1".to_owned(),
-                    holding_branch: "B1".to_owned(),
+                    home_branch: home.to_owned(),
+                    holding_branch: home.to_owned(),
                     item_type: "P1".to_owned(),
                     call_number: None,
                     location: None,

@@ -538,8 +538,8 @@ pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
 pub use staff_notice_rules::{
     NoticeLevelRow, NoticePreview, NoticePreviewCase, NoticePreviewMessage, NoticeRuleLine,
-    NoticeTextForm, NoticeTextLanguage, NoticeTextState, PrintedNotice, StaffNoticeRules,
-    StaffPrintNotices,
+    NoticeTextBranch, NoticeTextForm, NoticeTextLanguage, NoticeTextState, PrintedNotice,
+    StaffNoticeRules, StaffPrintNotices,
 };
 pub use staff_offline::{
     OfflineAccept, OfflineDecision, OfflineDoneRow, OfflineFact, OfflineField, OfflineFilePage,
@@ -669,8 +669,8 @@ pub use staff_title_holds::{PatronPick, StaffTitleHolds, TitleHolding};
 pub use staff_titles_to_catalog::{TitleToCatalogView, TitlesToCatalogPage};
 pub use staff_trail::{StaffEntityTrail, StaffPatronTrail, TrailChange, TrailLine};
 pub use staff_transfers::{
-    IncomingRow, LimitCell, LimitRow, NetworkRow, PullOrderRow, StaffPullOrder,
-    StaffTransferLimits, StaffTransfers,
+    BranchChoice, BranchGroupForm, IncomingRow, LimitCell, LimitRow, NetworkRow, PullOrderRow,
+    StaffBranchGroups, StaffPullOrder, StaffTransferLimits, StaffTransfers,
 };
 pub use staff_undo::{UndoPage, UndonePage};
 pub use staff_vendors::{
@@ -749,6 +749,8 @@ pub struct PortalOffers {
     pub renewals: bool,
     /// Whether they place holds there (item 23d of the same).
     pub holds: bool,
+    /// Whether they suggest purchases there (docs/specs/acquisitions/suggestions.md, item 4).
+    pub suggestions: bool,
     /// Whether it lists the titles others asked the library to buy
     /// (docs/specs/acquisitions/suggestions.md, item 6a).
     pub others_suggestions: bool,
@@ -805,6 +807,7 @@ impl Default for PortalOffers {
             accounts: true,
             renewals: true,
             holds: true,
+            suggestions: true,
             others_suggestions: false,
             visitor_suggestions: false,
             sign_in_with: SignInWith::CardNumber,

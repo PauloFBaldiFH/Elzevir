@@ -326,6 +326,14 @@ pub enum CategoryChange {
         /// They wait here.
         waits: bool,
     },
+    /// Whether patrons of the category suggest purchases on the OPAC
+    /// (docs/specs/acquisitions/suggestions.md, item 5).
+    SetSuggests {
+        /// The category.
+        category: PatronCategoryId,
+        /// They do.
+        allowed: bool,
+    },
     /// Whether every patron of the category is told that the enrolment is about to end
     /// (docs/specs/circulation/expiry-notices.md, item 3).
     SetExpiryNotice {
@@ -1061,7 +1069,8 @@ pub fn checked_category(change: CategoryChange) -> Result<CategoryChange, Patron
         change @ (CategoryChange::SetExpiryNotice { .. }
         | CategoryChange::SetLongOverdue { .. }
         | CategoryChange::SetShelfPickup { .. }
-        | CategoryChange::SetWaiting { .. }) => change,
+        | CategoryChange::SetWaiting { .. }
+        | CategoryChange::SetSuggests { .. }) => change,
         CategoryChange::SetSelfRenewal { category, rule } => CategoryChange::SetSelfRenewal {
             category,
             rule: rule.checked().map_err(PatronRefusal::BadSelfRenewal)?,
@@ -1153,7 +1162,7 @@ pub fn checked_patron(fields: PatronFields) -> Result<PatronFields, PatronRefusa
 
 /// An e-mail address as stored, trimmed, and none when empty; an error when it is too
 /// long or has no `@` between two texts.
-fn checked_email(email: Option<&str>) -> Result<Option<String>, ()> {
+pub(crate) fn checked_email(email: Option<&str>) -> Result<Option<String>, ()> {
     let email = optional(email, MAX_EMAIL)?;
     let whole = email.as_deref().is_none_or(|email| {
         email
@@ -1349,6 +1358,10 @@ pub struct PatronCategory {
     /// Whether new patrons who enrol themselves on the OPAC wait here
     /// (docs/specs/opac/patron-account.md, item 35).
     pub registration_waits: bool,
+    /// Whether patrons of the category suggest purchases on the OPAC; `None` where the
+    /// library marked nothing and the server's file decides
+    /// (docs/specs/acquisitions/suggestions.md, item 5).
+    pub may_suggest: Option<bool>,
 }
 
 /// What a patron search looks for: a card number, a CPF or an external identifier exactly,

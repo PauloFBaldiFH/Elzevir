@@ -2,6 +2,7 @@
 //! Overdue notice rules, the queue of notices and what the sender reads from it
 //! (docs/specs/circulation/notices.md).
 
+use elzevir_app::registries::BranchContact;
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::policy::CirculationPolicy;
 use std::collections::hash_map::Entry;
@@ -26,9 +27,9 @@ use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::due_notice::Transports as MessageBy;
 use elzevir_domain::language::Language;
 use elzevir_domain::notice::{
-    NoticeLevel, NoticeSettings, OverdueLevel, OverdueRestrictionEnd, RestrictionEndFacts,
-    Transport, Transports, checked_levels, days_overdue, ends_overdue_restriction, sends_on,
-    transports, triggered,
+    NoticeLevel, NoticeSettings, OverdueLevel, OverdueNoticeOf, OverdueRestrictionEnd,
+    RestrictionEndFacts, Transport, Transports, checked_levels, days_overdue,
+    ends_overdue_restriction, sends_on, transports, triggered,
 };
 use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, checked_short_text, checked_text};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
@@ -185,6 +186,8 @@ pub(crate) fn notice_rules(connection: &Connection) -> rusqlite::Result<NoticeRu
         short_texts,
         other_texts: crate::notice_languages::texts(connection)?,
         other_short_texts: crate::notice_languages::short_texts(connection)?,
+        branch_texts: crate::branch_notice_texts::texts(connection)?,
+        branch_short_texts: crate::branch_notice_texts::short_texts(connection)?,
         due: crate::due_notices::of_categories(connection)?,
     })
 }
@@ -296,6 +299,7 @@ fn deciding_branch(rules: &Rules, branch: i64) -> Option<i64> {
 /// A loan out whose Item is not lost.
 struct LoanOut {
     patron: i64,
+    /// The one its notice is of.
     branch: i64,
     category: i64,
     email: Option<String>,
@@ -312,17 +316,21 @@ fn moment(row: &Row<'_>, index: usize) -> rusqlite::Result<Zoned> {
         })
 }
 
-fn loans_out(connection: &Connection) -> rusqlite::Result<Vec<LoanOut>> {
+/// Every loan out whose Item is not lost, with the branch its notice is of.
+fn loans_out(connection: &Connection, of: OverdueNoticeOf) -> rusqlite::Result<Vec<LoanOut>> {
     let choice = crate::notice_destinations::notice_email(connection)?;
     let mut statement = connection.prepare(
-        "SELECT l.patron_id, l.branch_id, p.category_id, p.email, l.item_id, l.due,
-                p.second_email
+        "SELECT l.patron_id,
+                CASE ?1 WHEN 'item-homebranch' THEN i.home_branch
+                        WHEN 'patron-homebranch' THEN p.branch_id
+                        ELSE l.branch_id END,
+                p.category_id, p.email, l.item_id, l.due, p.second_email
          FROM loans l JOIN items i ON i.id = l.item_id JOIN patrons p ON p.id = l.patron_id
          WHERE i.lost = 0
-         ORDER BY l.patron_id, l.branch_id, l.id",
+         ORDER BY l.patron_id, 2, l.id",
     )?;
     statement
-        .query_map([], |row| {
+        .query_map([of.koha_name()], |row| {
             let due = moment(row, 5)?;
             let (first, second): (Option<String>, Option<String>) = (row.get(3)?, row.get(6)?);
             Ok(LoanOut {
@@ -343,17 +351,18 @@ type Due = BTreeMap<(i64, i64, NoticeLevel), Vec<(i64, String)>>;
 /// What one patron owes notices for: the category and the e-mail address.
 type Patrons = HashMap<i64, (i64, Option<String>)>;
 
-/// The loans of each patron at each branch whose days overdue are exactly a level's.
+/// The loans of each patron, by the branch of the notice, whose days overdue are exactly a level's.
 fn due_today(
     connection: &Connection,
     rules: &Rules,
     today: Date,
-    settings: NoticeSettings,
+    policy: &CirculationPolicy,
 ) -> rusqlite::Result<(Due, Patrons)> {
+    let settings: NoticeSettings = policy.notice();
     let mut calendars: HashMap<i64, Calendar> = HashMap::new();
     let mut due = Due::new();
     let mut patrons = Patrons::new();
-    for loan in loans_out(connection)? {
+    for loan in loans_out(connection, policy.overdue_notice_of().value)? {
         let Some(levels) = levels_for(rules, loan.branch, loan.category) else {
             continue;
         };
@@ -395,12 +404,11 @@ pub(crate) fn first_run_today(
 }
 
 /// Applies `circ.queue_overdue_notices`, once a day: every patron with a loan exactly as
-/// many days overdue as a level of the rule for the patron's category at the loan's branch
-/// gets that level's notices, listing the loans at that branch as late, and is restricted
-/// when the level says so.
+/// many days overdue as a level of the rule for the patron's category at the notice's branch
+/// gets that level's notices, listing the loans of that branch as late, and is restricted
+/// when the level says so. The library chooses which branch a notice is of.
 ///
-/// Koha: `misc/cronjobs/overdue_notices.pl -t`, with `OverdueNoticeFrom` `cron`
-/// (`issues.branchcode`).
+/// Koha: `misc/cronjobs/overdue_notices.pl -t`, with `OverdueNoticeFrom`.
 pub(crate) fn queue_overdue_notices(
     connection: &Connection,
     at: &Zoned,
@@ -415,7 +423,7 @@ pub(crate) fn queue_overdue_notices(
         ));
     }
     let rules = read_rules(connection).map_err(storage)?;
-    let (due, patrons) = due_today(connection, &rules, today, policy.notice()).map_err(storage)?;
+    let (due, patrons) = due_today(connection, &rules, today, policy).map_err(storage)?;
     for ((patron, branch, level), items) in &due {
         let Some((category, email)) = patrons.get(patron) else {
             continue;
@@ -580,24 +588,19 @@ pub(crate) fn mark(
     }))
 }
 
-/// The oldest notices still pending by `transport`, at most `limit`, with their Items; an
-/// e-mail notice only with its address, and a hold reminder only while a hold of it still
-/// waits as it tells (docs/specs/circulation/hold-reminder.md, item 8).
-fn pending(
-    connection: &Connection,
-    transport: Transport,
-    sight: Option<&str>,
-    limit: usize,
-) -> rusqlite::Result<Vec<PendingNotice>> {
+/// The query of [`pending`].
+fn pending_sql() -> String {
     // Only the constant goes into the text; every value is bound.
-    let mut statement = connection.prepare_cached(&format!(
+    format!(
         "SELECT n.id, n.to_address, coalesce(p.preferred_name, p.first_name), p.surname, b.name, b.email, n.level,
-                n.hold_until, p.address, coalesce(t.subject, ''), coalesce(t.body, s.body),
-                n.kind, t.kind IS NOT NULL OR s.kind IS NOT NULL, l.chat_id, g.title, g.author,
+                n.hold_until, p.address, coalesce(bt.subject, t.subject, ''),
+                coalesce(bt.body, t.body, bs.body, s.body), n.kind,
+                coalesce(bt.kind, t.kind, bs.kind, s.kind) IS NOT NULL, l.chat_id, g.title, g.author,
                 g.reason, a.title, a.issue, a.published, a.branch, n.expires,
                 c.title, c.reason, p.cardnumber, q.title, q.pickup, o.title, o.barcode, o.note,
                 coalesce(nullif(trim(p.email), ''), p.second_email), g.hold,
-                p.notice_language, coalesce(v.subject, ''), coalesce(v.body, w.body)
+                p.notice_language, coalesce(bv.subject, v.subject, ''),
+                coalesce(bv.body, v.body, bw.body, w.body), b.address, b.phone, b.url
          FROM notices n
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
@@ -620,6 +623,20 @@ fn pending(
          LEFT JOIN notice_short_text_translations w
              ON n.transport = 'mobile' AND w.language = p.notice_language
             AND w.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
+         LEFT JOIN branch_notice_texts bt
+             ON n.transport <> 'mobile' AND bt.branch_id = n.branch_id AND bt.language = ''
+            AND bt.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
+         LEFT JOIN branch_notice_texts bv
+             ON n.transport <> 'mobile' AND bv.branch_id = n.branch_id
+            AND bv.language = p.notice_language
+            AND bv.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
+         LEFT JOIN branch_notice_short_texts bs
+             ON n.transport = 'mobile' AND bs.branch_id = n.branch_id AND bs.language = ''
+            AND bs.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
+         LEFT JOIN branch_notice_short_texts bw
+             ON n.transport = 'mobile' AND bw.branch_id = n.branch_id
+            AND bw.language = p.notice_language
+            AND bw.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
          WHERE n.status = 'pending' AND n.transport = ?2
            AND (n.transport = 'print' OR n.to_address IS NOT NULL)
            AND (n.kind <> 'HOLD_REMINDER' OR EXISTS (
@@ -627,7 +644,19 @@ fn pending(
                  WHERE x.notice_id = n.id))
            AND (?3 IS NULL OR p.branch_id IN (SELECT value FROM json_each(?3)))
          ORDER BY n.id LIMIT ?1"
-    ))?;
+    )
+}
+
+/// The oldest notices still pending by `transport`, at most `limit`, with their Items; an
+/// e-mail notice only with its address, and a hold reminder only while a hold of it still
+/// waits as it tells (docs/specs/circulation/hold-reminder.md, item 8).
+fn pending(
+    connection: &Connection,
+    transport: Transport,
+    sight: Option<&str>,
+    limit: usize,
+) -> rusqlite::Result<Vec<PendingNotice>> {
+    let mut statement = connection.prepare_cached(&pending_sql())?;
     let limit = i64::try_from(limit).unwrap_or(i64::MAX);
     let offered = crate::notice_languages::offered(connection)?;
     let notices = statement
@@ -648,6 +677,12 @@ fn pending(
                     .filter(|address| !address.trim().is_empty()),
                 name: first.map_or_else(|| surname.clone(), |first| format!("{first} {surname}")),
                 library: row.get(4)?,
+                contact: BranchContact {
+                    address: row.get(35)?,
+                    phone: row.get(36)?,
+                    email: row.get(5)?,
+                    url: row.get(37)?,
+                },
                 // The branch answers the patron who wrote the note (loan-notes.md, item 9).
                 reply_to: row
                     .get::<_, Option<String>>(if kind == NoticeTextKind::LoanNote.as_str() {

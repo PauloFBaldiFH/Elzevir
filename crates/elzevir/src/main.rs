@@ -825,8 +825,8 @@ fn language_bundle(language: &str) -> Result<I18n, String> {
 /// items 28 and 35), and the mail of claims to vendors (late-issues.md, item 18).
 struct OpacExtras {
     recovery: Option<notice_mail::RecoveryMail>,
-    /// Purchase suggestions, when readers make them.
-    suggestions: Option<suggestions_config::SuggestionNames>,
+    /// The patron categories the file takes no purchase suggestions from.
+    suggestions: suggestions_config::LeftOut,
     /// Where the file says new patrons go, while the library marks no category.
     registration: Option<opac_config::SelfRegistrationNames>,
     /// What verifies the e-mail of who enrols: the mail server and the OPAC's address.
@@ -884,10 +884,7 @@ impl OpacExtras {
             ),
             None => state,
         };
-        let state = match self.suggestions {
-            Some(names) => state.with_suggestion_settings(suggestion_settings(store, names)?),
-            None => state,
-        };
+        let state = state.with_suggestions_left_out(left_out(store, &self.suggestions)?);
         let state = match self.cover_finder {
             Some(finder) => state.with_cover_finder(Arc::new(finder)),
             None => state,
@@ -932,34 +929,35 @@ fn registration_offer(
     }
 }
 
-/// `[suggestions]` with its categories found; a name that is not a category stops the
-/// server (docs/specs/acquisitions/suggestions.md, item 4).
-fn suggestion_settings(
+/// The categories `[suggestions]` leaves out, found by name; a name that is not a category
+/// stops the server while the file has suggestions on
+/// (docs/specs/acquisitions/suggestions.md, item 4).
+fn left_out(
     store: &ElzevirStore,
-    names: suggestions_config::SuggestionNames,
-) -> Result<elzevir_app::purchase_suggestions::SuggestionSettings, String> {
+    names: &suggestions_config::LeftOut,
+) -> Result<std::collections::BTreeSet<elzevir_domain::patron::PatronCategoryId>, String> {
     use elzevir_app::patrons::PatronDesk as _;
+    if names.categories.is_empty() {
+        return Ok(std::collections::BTreeSet::new());
+    }
     let categories = store
         .categories()
         .map_err(|e| format!("suggestions: {e}"))?;
-    let excluded_categories = names
-        .excluded_categories
-        .iter()
-        .map(|name| {
-            categories
-                .iter()
-                .find(|category| category.name == *name)
-                .map(|category| category.id)
-                .ok_or_else(|| {
-                    format!("[suggestions]: excluded category `{name}` is not a patron category")
-                })
-        })
-        .collect::<Result<_, _>>()?;
-    Ok(elzevir_app::purchase_suggestions::SuggestionSettings {
-        form: names.form,
-        limits: names.limits,
-        excluded_categories,
-    })
+    let mut found = std::collections::BTreeSet::new();
+    for name in &names.categories {
+        match categories.iter().find(|category| category.name == *name) {
+            Some(category) => {
+                found.insert(category.id);
+            }
+            None if names.on => {
+                return Err(format!(
+                    "[suggestions]: excluded category `{name}` is not a patron category"
+                ));
+            }
+            None => {}
+        }
+    }
+    Ok(found)
 }
 
 /// What the web screens take from the server settings and `elzevir.toml`.

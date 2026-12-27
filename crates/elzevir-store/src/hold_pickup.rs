@@ -16,9 +16,10 @@ use elzevir_domain::policy::CirculationPolicy;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::branch_groups::Joined;
 use crate::circulation_rules::read_rules;
 use crate::hold_requests::whole_request;
-use crate::holds::{branches, hold_patron, instance_items, limits_of};
+use crate::holds::{branches, hold_patron, instance_items};
 use crate::{CommandFailed, StoreError};
 
 fn refused(refusal: HoldRefused) -> CommandFailed<WriteRefusal> {
@@ -102,8 +103,8 @@ fn serving(
             .map(|shelved| shelved.item)
             .filter(|item| asked.is_none_or(|asked| asked == item.id.0))
             .collect();
-        let limits = limits_of(connection, &items)?;
-        serving = serving_branches(&rules, &limits, &holder, &items, &serving);
+        let joined = Joined::read(connection, &items)?;
+        serving = serving_branches(&rules, &joined.network(), &holder, &items, &serving);
     }
     Ok(serving)
 }

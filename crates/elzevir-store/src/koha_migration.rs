@@ -246,6 +246,9 @@ fn save_category(
     if category.registration_waits {
         crate::self_registration::mark_category(connection, PatronCategoryId(id), true)?;
     }
+    if category.suggestions_refused {
+        crate::purchase_suggestions::mark_category(connection, PatronCategoryId(id), false)?;
+    }
     Ok(())
 }
 

@@ -25,8 +25,8 @@ use elzevir_domain::notice_text::{
 };
 use elzevir_domain::patron::PatronCategoryId;
 use elzevir_web_templates::{
-    I18n, NoticeLevelRow, NoticePreview, NoticeRuleLine, NoticeTextForm, NoticeTextLanguage,
-    NoticeTextState, StaffNoticeRules,
+    I18n, NoticeLevelRow, NoticePreview, NoticeRuleLine, NoticeTextBranch, NoticeTextForm,
+    NoticeTextLanguage, NoticeTextState, StaffNoticeRules,
 };
 use serde::Deserialize;
 
@@ -90,8 +90,8 @@ struct Shown {
     tested: Option<String>,
     /// The text to preview, already checked.
     preview: Option<(NoticeTextKind, Previewed)>,
-    /// The language of the texts shown; `None` is the library's.
-    language: Option<Language>,
+    /// Whose texts are shown, and in which language.
+    scope: Scope,
 }
 
 /// Query string of the page.
@@ -103,6 +103,17 @@ pub(crate) struct NoticeParams {
     /// The tag of the language to show the texts in (docs/specs/circulation/notice-language.md,
     /// item 5).
     idioma: Option<String>,
+    /// The branch to show the texts of, zero being the library (docs/specs/circulation/notices.md,
+    /// item 57).
+    unidade: Option<i64>,
+}
+
+/// Whose texts are shown or written: a branch, or `None` for the library; and in which
+/// language, `None` for the library's own.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Scope {
+    branch: Option<BranchId>,
+    language: Option<Language>,
 }
 
 /// The other language named by `tag`, among those the library offers now; `None` is the
@@ -115,51 +126,86 @@ fn other_language(state: &AppState, tag: Option<&str>) -> Option<Language> {
         .then_some(language)
 }
 
-/// The posted language of a text and its notice; `Err` for a language the library does not
-/// offer, and for a notice that never goes to a patron, which only has the library's.
-fn text_language(
+/// The posted scope of a text and its notice; `Err` for a language the library does not
+/// offer, for another language in a notice that never goes to a patron, and for a branch in
+/// one that goes to a vendor, which only has the library's.
+fn text_scope(
     state: &AppState,
-    tag: Option<&str>,
+    (branch, tag): (Option<i64>, Option<&str>),
     kind: NoticeTextKind,
-) -> Result<Option<Language>, Box<Response>> {
-    let Some(tag) = tag else { return Ok(None) };
-    other_language(state, Some(tag))
-        .filter(|_| kind.to_patron())
-        .map(Some)
-        .ok_or_else(|| Box::new((StatusCode::BAD_REQUEST, "unknown language").into_response()))
+) -> Result<Scope, Box<Response>> {
+    let refused = |why: &'static str| Box::new((StatusCode::BAD_REQUEST, why).into_response());
+    let language = match tag {
+        None => None,
+        Some(tag) => Some(
+            other_language(state, Some(tag))
+                .filter(|_| kind.to_patron())
+                .ok_or_else(|| refused("unknown language"))?,
+        ),
+    };
+    if branch.is_some() && !kind.of_a_branch() {
+        return Err(refused("this notice has no text of a branch"));
+    }
+    Ok(Scope {
+        branch: branch.map(BranchId),
+        language,
+    })
 }
 
-/// Where the page opens on the texts in `language` once one of them was saved.
-fn saved_url(language: Option<Language>) -> String {
-    let language = language.map_or_else(String::new, |language| {
-        format!("&idioma={}", language.tag())
-    });
-    format!("{PATH}?saved=1{language}#notice-texts")
+/// The address of the texts of `scope`, where zero is the library; `saved` once one of them
+/// was.
+fn texts_url(scope: Scope, saved: bool) -> String {
+    let mut query = Vec::new();
+    if saved {
+        query.push("saved=1".to_owned());
+    }
+    query.push(format!("unidade={}", scope.branch.map_or(0, |id| id.0)));
+    if let Some(language) = scope.language {
+        query.push(format!("idioma={}", language.tag()));
+    }
+    format!("{PATH}?{}#notice-texts", query.join("&"))
 }
 
 /// The languages the texts are written in, the library's first; none while it offers one.
-fn text_languages(state: &AppState, current: Option<Language>) -> Vec<NoticeTextLanguage> {
+fn text_languages(state: &AppState, scope: Scope) -> Vec<NoticeTextLanguage> {
     let others = state.other_languages();
     if others.is_empty() {
         return Vec::new();
     }
-    let row = |language: Language, url: String, other: bool| NoticeTextLanguage {
-        tag: language.tag(),
-        name: language.own_name(),
-        url,
-        current: current == other.then_some(language),
-        other,
+    let row = |shown: Language, other: bool| {
+        let language = other.then_some(shown);
+        NoticeTextLanguage {
+            tag: shown.tag(),
+            name: shown.own_name(),
+            url: texts_url(Scope { language, ..scope }, false),
+            current: scope.language == language,
+            other,
+        }
     };
-    std::iter::once(row(
-        state.library_language(),
-        format!("{PATH}#notice-texts"),
-        false,
-    ))
-    .chain(others.into_iter().map(|language| {
-        let url = format!("{PATH}?idioma={}#notice-texts", language.tag());
-        row(language, url, true)
-    }))
-    .collect()
+    std::iter::once(row(state.library_language(), false))
+        .chain(others.into_iter().map(|language| row(language, true)))
+        .collect()
+}
+
+/// Whose texts there are, the library's first; none while it has one branch.
+fn text_branches(t: &I18n, names: &Names, scope: Scope) -> Vec<NoticeTextBranch> {
+    if names.branches.len() < 2 {
+        return Vec::new();
+    }
+    let row = |branch: Option<BranchId>, name: String| NoticeTextBranch {
+        id: branch.map(|branch| branch.0),
+        name,
+        url: texts_url(Scope { branch, ..scope }, false),
+        current: scope.branch == branch,
+    };
+    std::iter::once(row(None, t.get("notices-texts-library")))
+        .chain(
+            names
+                .branches
+                .iter()
+                .map(|branch| row(Some(branch.id), branch.name.clone())),
+        )
+        .collect()
 }
 
 fn url_of(branch: Option<BranchId>, category: Option<PatronCategoryId>) -> String {
@@ -183,6 +229,11 @@ pub(crate) async fn notices(
                     policy.overdue_notices_at_session_branch().value
                 })
                 .await;
+            let of =
+                crate::active_branch::rules_open_at(&state, &session, params.unidade, |policy| {
+                    policy.notice_texts_at_session_branch().value
+                })
+                .await;
             let shown = Shown {
                 branch,
                 category: chosen(params.category).map(PatronCategoryId),
@@ -190,7 +241,10 @@ pub(crate) async fn notices(
                 typed_text: None,
                 saved: params.saved.is_some(),
                 refused: None,
-                language: other_language(&state, params.idioma.as_deref()),
+                scope: Scope {
+                    branch: of,
+                    language: other_language(&state, params.idioma.as_deref()),
+                },
                 ..Shown::default()
             };
             page(&state, &session, book, shown, StatusCode::OK).await
@@ -410,7 +464,7 @@ async fn page(
     };
     let t = &state.inner.i18n;
     let preview = shown.preview.as_ref().map(|(kind, text)| {
-        let preview = preview_of(state, &names, shown.language, (*kind, text));
+        let preview = preview_of(state, &names, shown.scope, (*kind, text));
         (*kind, preview)
     });
     let category = shown
@@ -477,7 +531,8 @@ async fn page(
         texts: NoticeTextKind::ALL
             .iter()
             .filter(|kind| offered(state, **kind))
-            .filter(|kind| shown.language.is_none() || kind.to_patron())
+            .filter(|kind| shown.scope.language.is_none() || kind.to_patron())
+            .filter(|kind| shown.scope.branch.is_none() || kind.of_a_branch())
             .map(|kind| {
                 let typed = (shown.typed_text.as_ref(), shown.typed_short.as_ref());
                 NoticeTextForm {
@@ -485,16 +540,12 @@ async fn page(
                         .as_ref()
                         .filter(|(previewed, _)| previewed == kind)
                         .map(|(_, preview)| preview.clone()),
-                    ..text_form(
-                        state,
-                        &in_force(state, &stored, shown.language),
-                        typed,
-                        *kind,
-                    )
+                    ..text_form(state, &in_force(state, &stored, shown.scope), typed, *kind)
                 }
             })
             .collect(),
-        languages: text_languages(state, shown.language),
+        languages: text_languages(state, shown.scope),
+        text_branches: text_branches(t, &names, shown.scope),
         phone: state.phone.is_some(),
         tested: shown.tested,
         saved: shown.saved,
@@ -504,21 +555,32 @@ async fn page(
     response
 }
 
-/// `text` filled in for a fictional reader of the library's first branch (spec, item 53).
+/// `text` filled in for a fictional reader of the branch whose text it is, or of the first one
+/// (spec, item 53).
 fn preview_of(
     state: &AppState,
     names: &Names,
-    language: Option<Language>,
+    scope: Scope,
     (kind, text): (NoticeTextKind, &Previewed),
 ) -> NoticePreview {
     let screen = &state.inner.i18n;
-    let t = language.map_or(screen, |language| state.texts_in(language));
-    let branch = names.branches.first().map(|row| row.name.clone());
+    let t = scope
+        .language
+        .map_or(screen, |language| state.texts_in(language));
+    let mut branches = names.branches.iter();
+    let branch = branches.find(|row| scope.branch.is_none_or(|branch| row.id == branch));
+    let contact = branch
+        .and_then(|branch| names.contacts.iter().find(|(id, _)| *id == branch.id))
+        .map(|(_, contact)| contact.clone());
     let sample = Sample {
         t,
         screen,
         now: crate::circulation::now(state),
-        library: branch.unwrap_or_else(|| t.get("card-sample-1-home-branch")),
+        library: branch.map_or_else(
+            || t.get("card-sample-1-home-branch"),
+            |row| row.name.clone(),
+        ),
+        contact: contact.unwrap_or_default(),
     };
     let channels = state.phone.as_ref().map(|phone| phone.channels());
     sample.preview(kind, text, &channels.unwrap_or_default())
@@ -531,7 +593,7 @@ fn preview_of(
 /// with serials (history-and-alerts.md, item 27).
 fn offered(state: &AppState, kind: NoticeTextKind) -> bool {
     match kind {
-        NoticeTextKind::Suggestion(_) => state.suggestion_settings.is_some(),
+        NoticeTextKind::Suggestion(_) => state.takes_suggestions(),
         NoticeTextKind::Claim => state.claim_mail.is_some(),
         NoticeTextKind::Order | NoticeTextKind::OrderClaim => state.order_mail.is_some(),
         NoticeTextKind::SerialAlert => state.serial_alerts.is_some(),
@@ -555,76 +617,108 @@ type Typed<'a> = (
     Option<&'a (NoticeTextKind, String)>,
 );
 
-/// The library's texts in one language, and what goes out where it wrote none.
+/// The texts of one scope, and what goes out where it has none.
 struct InForce<'a> {
     stored: &'a NoticeRules,
-    /// The language; `None` is the library's.
-    language: Option<Language>,
-    /// The interface texts in it, with the built-in texts of the notices.
+    scope: Scope,
+    /// The interface texts in its language, with the built-in texts of the notices.
     t: &'a I18n,
 }
 
-fn in_force<'a>(
-    state: &'a AppState,
-    stored: &'a NoticeRules,
-    language: Option<Language>,
-) -> InForce<'a> {
+fn in_force<'a>(state: &'a AppState, stored: &'a NoticeRules, scope: Scope) -> InForce<'a> {
+    let language = scope.language;
     InForce {
         stored,
-        language,
+        scope,
         t: language.map_or(&state.inner.i18n, |language| state.texts_in(language)),
     }
 }
 
 impl InForce<'_> {
-    /// The library's text of `kind` in its own language.
-    fn main(&self, kind: NoticeTextKind) -> Option<&NoticeText> {
-        let mut texts = self.stored.texts.iter();
-        texts.find(|(of, _)| *of == kind).map(|(_, text)| text)
+    /// The text `kind` has at `scope`, in the list of what is stored.
+    fn at(&self, scope: Scope, kind: NoticeTextKind) -> Option<&NoticeText> {
+        let stored = self.stored;
+        match (scope.branch, scope.language) {
+            (None, None) => find(stored.texts.iter().map(|(of, text)| (*of, text)), kind),
+            (None, Some(language)) => {
+                let texts = stored.other_texts.iter();
+                let texts = texts.filter(|(of, ..)| *of == language);
+                find(texts.map(|(_, of, text)| (*of, text)), kind)
+            }
+            (Some(branch), language) => {
+                let texts = stored.branch_texts.iter();
+                let texts = texts.filter(|(at, of, ..)| *at == branch && *of == language);
+                find(texts.map(|(.., of, text)| (*of, text)), kind)
+            }
+        }
     }
 
-    fn main_short(&self, kind: NoticeTextKind) -> Option<&String> {
-        let mut texts = self.stored.short_texts.iter();
-        texts.find(|(of, _)| *of == kind).map(|(_, text)| text)
+    fn at_short(&self, scope: Scope, kind: NoticeTextKind) -> Option<&String> {
+        let stored = self.stored;
+        match (scope.branch, scope.language) {
+            (None, None) => find(
+                stored.short_texts.iter().map(|(of, text)| (*of, text)),
+                kind,
+            ),
+            (None, Some(language)) => {
+                let texts = stored.other_short_texts.iter();
+                let texts = texts.filter(|(of, ..)| *of == language);
+                find(texts.map(|(_, of, text)| (*of, text)), kind)
+            }
+            (Some(branch), language) => {
+                let texts = stored.branch_short_texts.iter();
+                let texts = texts.filter(|(at, of, ..)| *at == branch && *of == language);
+                find(texts.map(|(.., of, text)| (*of, text)), kind)
+            }
+        }
     }
 
-    /// The library's text of `kind` in this language.
-    fn own(&self, kind: NoticeTextKind) -> Option<&NoticeText> {
-        let Some(language) = self.language else {
-            return self.main(kind);
+    /// Where a text is looked for when this scope has none, in order: the library's in the
+    /// same language, then the branch's and the library's in the library's language
+    /// (docs/specs/circulation/notices.md, item 56).
+    fn others(&self) -> impl Iterator<Item = Scope> + use<> {
+        let own = self.scope;
+        let library = Scope {
+            branch: None,
+            ..own
         };
-        let mut texts = self.stored.other_texts.iter();
-        texts
-            .find(|(of, notice, _)| *of == language && *notice == kind)
-            .map(|(.., text)| text)
-    }
-
-    fn own_short(&self, kind: NoticeTextKind) -> Option<&String> {
-        let Some(language) = self.language else {
-            return self.main_short(kind);
+        let main = Scope {
+            language: None,
+            ..own
         };
-        let mut texts = self.stored.other_short_texts.iter();
-        texts
-            .find(|(of, notice, _)| *of == language && *notice == kind)
-            .map(|(.., text)| text)
+        [library, main, Scope::default()]
+            .into_iter()
+            .filter(move |scope| *scope != own)
     }
 
-    /// What goes out while the library has no text in this language: in another than its
-    /// own, the text of its own when it wrote one, else the built-in one
-    /// (docs/specs/circulation/notice-language.md, item 3).
+    /// The text that goes out while this scope has none, when somebody wrote one.
+    fn fallback(&self, kind: NoticeTextKind) -> Option<&NoticeText> {
+        self.others().find_map(|scope| self.at(scope, kind))
+    }
+
+    fn fallback_short(&self, kind: NoticeTextKind) -> Option<&String> {
+        self.others().find_map(|scope| self.at_short(scope, kind))
+    }
+
+    /// What goes out while this scope has no text: the first one written, or the built-in one.
     fn without_own(&self, kind: NoticeTextKind) -> NoticeText {
-        self.main(kind)
-            .filter(|_| self.language.is_some())
+        self.fallback(kind)
             .cloned()
             .unwrap_or_else(|| built_in_text(self.t, kind))
     }
 
     fn without_own_short(&self, kind: NoticeTextKind) -> String {
-        self.main_short(kind)
-            .filter(|_| self.language.is_some())
+        self.fallback_short(kind)
             .cloned()
             .unwrap_or_else(|| built_in_short_text(self.t, kind))
     }
+}
+
+fn find<'a, T>(
+    mut texts: impl Iterator<Item = (NoticeTextKind, &'a T)>,
+    kind: NoticeTextKind,
+) -> Option<&'a T> {
+    texts.find(|(of, _)| *of == kind).map(|(_, text)| text)
 }
 
 /// The form of one notice's text: as typed, the library's, or what goes out without it.
@@ -635,15 +729,14 @@ fn text_form(
     kind: NoticeTextKind,
 ) -> NoticeTextForm {
     let t = &state.inner.i18n;
-    let other = texts.language.is_some();
-    let short_own = texts.own_short(kind);
+    let short_own = texts.at_short(texts.scope, kind);
     let saved_short = short_own
         .cloned()
         .unwrap_or_else(|| texts.without_own_short(kind));
     let short = typed_short
         .filter(|(typed, _)| *typed == kind)
         .map_or_else(|| saved_short.clone(), |(_, text)| text.clone());
-    let own = texts.own(kind);
+    let own = texts.at(texts.scope, kind);
     let saved = own.cloned().unwrap_or_else(|| texts.without_own(kind));
     let text = typed
         .filter(|(typed, _)| *typed == kind)
@@ -657,12 +750,12 @@ fn text_form(
     NoticeTextForm {
         state: NoticeTextState {
             own: own.is_some(),
-            main: other && own.is_none() && texts.main(kind).is_some(),
+            main: own.is_none() && texts.fallback(kind).is_some(),
             unsaved: text != saved,
         },
         short_state: NoticeTextState {
             own: short_own.is_some(),
-            main: other && short_own.is_none() && texts.main_short(kind).is_some(),
+            main: short_own.is_none() && texts.fallback_short(kind).is_some(),
             unsaved: short != saved_short,
         },
         kind: kind.as_str(),
@@ -690,6 +783,8 @@ pub(crate) struct TextFields {
     default: Option<String>,
     /// The tag of the language it is written in, when it is not the library's.
     idioma: Option<String>,
+    /// The branch it is of, when it is not the library's.
+    unidade: Option<i64>,
 }
 
 /// `POST /equipe/admin/avisos/textos`: the library's text of a notice; the built-in text,
@@ -714,27 +809,28 @@ pub(crate) async fn set_text(
         subject: fields.subject,
         body: fields.body.replace("\r\n", "\n"),
     };
-    let language = match text_language(&state, fields.idioma.as_deref(), kind) {
-        Ok(language) => language,
+    let scope = match text_scope(&state, (fields.unidade, fields.idioma.as_deref()), kind) {
+        Ok(scope) => scope,
         Err(response) => return *response,
     };
     let Some(stored) = stored(&book).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let offered = in_force(&state, &stored, language).without_own(kind);
+    let offered = in_force(&state, &stored, scope).without_own(kind);
     // Saving the text offered for a notice that waits for the library's is what turns it on;
     // only the one in the library's language does.
-    let own = (kind.waits_for_library_text() && language.is_none())
+    let own = (kind.waits_for_library_text() && scope.language.is_none())
         || typed.subject.trim() != offered.subject.trim()
         || typed.body.trim() != offered.body.trim();
     let text = (fields.default.is_none() && own).then(|| typed.clone());
     let change = NoticeChange::Text {
         kind,
-        language,
+        branch: scope.branch,
+        language: scope.language,
         text,
     };
     let refused = match apply(&book, &session, change).await {
-        Ok(()) => return Redirect::to(&saved_url(language)).into_response(),
+        Ok(()) => return Redirect::to(&texts_url(scope, true)).into_response(),
         Err(CirculationDeskError::Refused(refusal)) => refusal_text(t, &refusal),
         Err(CirculationDeskError::Busy | CirculationDeskError::Unavailable(_)) => {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
@@ -747,7 +843,7 @@ pub(crate) async fn set_text(
         typed_text: Some((kind, typed)),
         saved: false,
         refused: Some(refused),
-        language,
+        scope,
         ..Shown::default()
     };
     page(
@@ -770,6 +866,8 @@ pub(crate) struct ShortTextFields {
     default: Option<String>,
     /// The tag of the language it is written in, when it is not the library's.
     idioma: Option<String>,
+    /// The branch it is of, when it is not the library's.
+    unidade: Option<i64>,
 }
 
 /// `POST /equipe/admin/avisos/textos-curtos`: the library's short text of a notice for the
@@ -792,23 +890,24 @@ pub(crate) async fn set_short_text(
         return (StatusCode::BAD_REQUEST, "unknown notice").into_response();
     };
     let t = &state.inner.i18n;
-    let language = match text_language(&state, fields.idioma.as_deref(), kind) {
-        Ok(language) => language,
+    let scope = match text_scope(&state, (fields.unidade, fields.idioma.as_deref()), kind) {
+        Ok(scope) => scope,
         Err(response) => return *response,
     };
     let Some(stored) = stored(&book).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let offered = in_force(&state, &stored, language).without_own_short(kind);
+    let offered = in_force(&state, &stored, scope).without_own_short(kind);
     let text = (fields.default.is_none() && fields.text.trim() != offered.trim())
         .then(|| fields.text.clone());
     let change = NoticeChange::ShortText {
         kind,
-        language,
+        branch: scope.branch,
+        language: scope.language,
         text,
     };
     let refused = match apply(&book, &session, change).await {
-        Ok(()) => return Redirect::to(&saved_url(language)).into_response(),
+        Ok(()) => return Redirect::to(&texts_url(scope, true)).into_response(),
         Err(CirculationDeskError::Refused(refusal)) => refusal_text(t, &refusal),
         Err(CirculationDeskError::Busy | CirculationDeskError::Unavailable(_)) => {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
@@ -817,7 +916,7 @@ pub(crate) async fn set_short_text(
     let shown = Shown {
         typed_short: Some((kind, fields.text)),
         refused: Some(refused),
-        language,
+        scope,
         ..Shown::default()
     };
     page(
@@ -845,14 +944,14 @@ pub(crate) async fn preview_text(
         subject: fields.subject,
         body: fields.body.replace("\r\n", "\n"),
     };
-    let language = match text_language(&state, fields.idioma.as_deref(), kind) {
-        Ok(language) => language,
+    let scope = match text_scope(&state, (fields.unidade, fields.idioma.as_deref()), kind) {
+        Ok(scope) => scope,
         Err(response) => return *response,
     };
     let text = checked_text(kind, &typed).map(Previewed::Mail);
     let shown = Shown {
         typed_text: Some((kind, typed)),
-        language,
+        scope,
         ..Shown::default()
     };
     previewed(&state, &headers, &fields.csrf, (kind, text), shown).await
@@ -870,14 +969,14 @@ pub(crate) async fn preview_short_text(
     else {
         return (StatusCode::BAD_REQUEST, "unknown notice").into_response();
     };
-    let language = match text_language(&state, fields.idioma.as_deref(), kind) {
-        Ok(language) => language,
+    let scope = match text_scope(&state, (fields.unidade, fields.idioma.as_deref()), kind) {
+        Ok(scope) => scope,
         Err(response) => return *response,
     };
     let text = checked_short_text(kind, &fields.text).map(Previewed::Short);
     let shown = Shown {
         typed_short: Some((kind, fields.text)),
-        language,
+        scope,
         ..Shown::default()
     };
     previewed(&state, &headers, &fields.csrf, (kind, text), shown).await
