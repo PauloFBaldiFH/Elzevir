@@ -590,7 +590,7 @@ pub use staff_patrons::{
     DuplicateRow, DuplicatesView, EnrolmentEnding, EntryAbout, EntryTyped, ExceptionFields,
     ExtraInput, FieldRule, FirstCategoryView, GuarantorRow, HoldExceptionForm, HoldHistoryRow,
     HoldRow, HoldSuspensionAction, LentNowRow, ListedCode, LoanCountLine, LoanLine, Notice,
-    PasswordSection, PatronClaims, PatronFieldForm, PatronFormRules, PatronFormValues,
+    PartsForm, PasswordSection, PatronClaims, PatronFieldForm, PatronFormRules, PatronFormValues,
     PatronHeader, PatronLine, PatronWarnings, PaymentMethodRow, ReductionTyped, RestrictionLift,
     RestrictionRow, RestrictionTyped, SendForm, SheetChoices, SheetLineView, SheetResult,
     SituationAction, SituationRow, SlipLine, SlipSection, StaffChargeReduction, StaffCheckin,

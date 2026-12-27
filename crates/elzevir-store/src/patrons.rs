@@ -166,6 +166,11 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::RegistrationRequest(request) => {
             crate::self_registration::apply_request(tx, request)?
         }
+        PatronCommand::RegistrationsTold { branch, people } => {
+            crate::registration_mails::told(connection, *branch, *people)
+                .map_err(StoreError::from)?;
+            PatronOutput::RegistrationsTold
+        }
         PatronCommand::Enrolment(command) => crate::patron_enrolment::apply(tx, command)?,
         PatronCommand::Details(command) => crate::patron_details::apply(tx, command)?,
         PatronCommand::Message(command) => {

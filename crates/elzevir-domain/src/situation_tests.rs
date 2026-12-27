@@ -305,6 +305,7 @@ proptest! {
                 title_on_loan: false,
                 younger_than: None,
                 previous_loan: None,
+                parts: None,
                 apart: None,
             },
             &settings,

@@ -257,6 +257,7 @@ impl Library {
                 at: zoned(NOW),
                 returned,
                 at_desk: false,
+                parts_checked: false,
                 fill_hold: false,
             })),
         ) {

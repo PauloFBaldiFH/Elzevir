@@ -334,6 +334,7 @@ fn lend(store: &ElzevirStore, desk: u32, done: &AtomicBool) -> Vec<Duration> {
                 at: at.clone(),
                 returned: None,
                 at_desk: false,
+                parts_checked: false,
                 fill_hold: false,
             }))
         });

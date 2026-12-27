@@ -68,12 +68,14 @@
     - `circulation.loans.tell_debt_at_checkin` (Koha: `FineNotifyAtCheckin`): what the patron owes in all, the fine of this return included. A credit that covers the debt leaves nothing to tell.
 
     The facts come after the suspension. They do not name the patron (item 31), and nothing is said when there is nothing to tell. A terminal says neither, since nobody is there to be told, nor does a reading of an Item that was not on loan.
+34. **The parts of an Item.** An Item may come with parts, such as the discs of a book or the pieces of a game ([Items](../catalog/item-batches.md), item 19). The line of its return tells them always, after the note about the loan. When `circulation.loans.confirm_parts` is on (Koha: `CircConfirmItemParts`, off at first), the return is refused until the desk says that every part is there: nothing is written, the loan stays, and the line gives the parts, the choice that asks, what to do when one is missing, and a button that returns the Item. On the patron's record the answer sends to the Check-in page, which has the button. As in Koha, the question comes on loan or not. A return that another operation makes, one recorded offline and one of a branch transfer ask nothing, for nobody has the Item in hand. A terminal cannot look, so it does not take the Item back ([SIP2](sip2.md), item 53).
 
 ## 2. Origin in Koha
 
 - `C4::Circulation::AddReturn`, `MarkIssueReturned`, `CanBookBeReturned` (`AllowReturnToBranch`; [which branch supplies the rule](branch-rules.md), item 7).
 - `C4::Circulation::AddReturn` with `RecordLocalUseOnReturn` (`LocalUse` message, `statistics` type `localuse`).
 - `C4::Circulation::AddReturn` with `$return_date`, `_CalculateAndUpdateFine`, `_debar_user_on_return`; `circ/returns.pl` (`SpecifyReturnDate`, `return_date_override`).
+- `circ/returns.pl` (`CircConfirmItemParts`, `needs_confirm`), before `AddReturn`; `C4::SIP::ILS::Transaction::Checkin::do_checkin`.
 - `circ/returns.pl` (`WaitingNotifyAtCheckin`, `FineNotifyAtCheckin`), which name the patron and link to their record; here the line does not (item 31).
 - `Koha::Checkouts::calculate_dropbox_date`, `Koha::Calendar::addDuration` (`circ/returns.pl`: `dropboxmode`, `return_date_override_remember`).
 - `Koha::CirculationRules::get_return_branch_policy`, `Koha::Item::Transfer::receive`, `ModItemTransfer`.

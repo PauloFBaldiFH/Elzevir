@@ -789,6 +789,7 @@ fn read_in(setup: &Setup) {
         at: at.clone(),
         returned: None,
         at_desk: true,
+        parts_checked: false,
         fill_hold: false,
     });
     let Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) =

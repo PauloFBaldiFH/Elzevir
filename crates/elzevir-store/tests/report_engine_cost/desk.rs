@@ -296,6 +296,7 @@ fn lend(store: &ElzevirStore, items: i64, desk: i64) -> (Vec<Duration>, Vec<Dura
                 at: at.clone(),
                 returned: None,
                 at_desk: false,
+                parts_checked: false,
                 fill_hold: false,
             }))
         };

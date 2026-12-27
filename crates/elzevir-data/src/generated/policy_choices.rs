@@ -3441,6 +3441,28 @@ const BARCODE_FILTER: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
 };
 
+/// `circulation.loans.confirm_parts`.
+const CONFIRM_PARTS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.confirm_parts",
+    domain: ChoiceDomain::Circulation,
+    column: "confirm_parts",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CircConfirmItemParts"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-confirm-parts",
+    search_words: "choice-confirm-parts-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
 /// `circulation.loans.keep_on_site`.
 const KEEP_ON_SITE: ChoiceInfo = ChoiceInfo {
     key: "circulation.loans.keep_on_site",
@@ -4432,6 +4454,57 @@ const PATRON_DETAILS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `opac.account.registration_mail`.
+const REGISTRATION_MAIL: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.registration_mail",
+    domain: ChoiceDomain::Opac,
+    column: "registration_mail",
+    value: ChoiceType::Options {
+        values: &[
+            "none",
+            "BranchEmailAddress",
+            "KohaAdminEmailAddress",
+            "EmailAddressForPatronRegistrations",
+        ],
+        koha_default: "none",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["EmailPatronRegistrations"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-registration-mail",
+    search_words: "choice-registration-mail-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
+/// `opac.account.registration_mail_address`.
+const REGISTRATION_MAIL_ADDRESS: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.registration_mail_address",
+    domain: ChoiceDomain::Opac,
+    column: "registration_mail_address",
+    value: ChoiceType::Text {
+        format: TextFormat::Email,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["EmailAddressForPatronRegistrations"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-registration-mail-address",
+    search_words: "choice-registration-mail-address-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
 /// `opac.account.renewals`.
 const RENEWALS: ChoiceInfo = ChoiceInfo {
     key: "opac.account.renewals",
@@ -4492,6 +4565,28 @@ const SELF_REGISTRATION: ChoiceInfo = ChoiceInfo {
     group: "choice-group-patron-account",
     question: "choice-self-registration",
     search_words: "choice-self-registration-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.account.self_registration_unique_email`.
+const SELF_REGISTRATION_UNIQUE_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.self_registration_unique_email",
+    domain: ChoiceDomain::Opac,
+    column: "self_registration_unique_email",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PatronSelfRegistrationEmailMustBeUnique"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-self-registration-unique-email",
+    search_words: "choice-self-registration-unique-email-search",
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Opac],
@@ -6786,6 +6881,8 @@ pub enum ChoiceKey {
     AutomaticRenewalNotices,
     /// `circulation.loans.barcode_filter`.
     BarcodeFilter,
+    /// `circulation.loans.confirm_parts`.
+    ConfirmParts,
     /// `circulation.loans.keep_on_site`.
     KeepOnSite,
     /// `circulation.loans.loan_count_fields`.
@@ -6876,12 +6973,18 @@ pub enum ChoiceKey {
     PasswordReset,
     /// `opac.account.patron_details`.
     PatronDetails,
+    /// `opac.account.registration_mail`.
+    RegistrationMail,
+    /// `opac.account.registration_mail_address`.
+    RegistrationMailAddress,
     /// `opac.account.renewals`.
     Renewals,
     /// `opac.account.savings`.
     Savings,
     /// `opac.account.self_registration`.
     SelfRegistration,
+    /// `opac.account.self_registration_unique_email`.
+    SelfRegistrationUniqueEmail,
     /// `opac.account.self_registration_verify`.
     SelfRegistrationVerify,
     /// `opac.account.self_registration_waiting_days`.
@@ -7058,7 +7161,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 275] = [
+    pub const ALL: [Self; 279] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7200,6 +7303,7 @@ impl ChoiceKey {
         Self::AutomaticRenewalBase,
         Self::AutomaticRenewalNotices,
         Self::BarcodeFilter,
+        Self::ConfirmParts,
         Self::KeepOnSite,
         Self::LoanCountFields,
         Self::OnSiteCheckouts,
@@ -7245,9 +7349,12 @@ impl ChoiceKey {
         Self::PasswordChange,
         Self::PasswordReset,
         Self::PatronDetails,
+        Self::RegistrationMail,
+        Self::RegistrationMailAddress,
         Self::Renewals,
         Self::Savings,
         Self::SelfRegistration,
+        Self::SelfRegistrationUniqueEmail,
         Self::SelfRegistrationVerify,
         Self::SelfRegistrationWaitingDays,
         Self::SignInWith,
@@ -7484,6 +7591,7 @@ impl ChoiceKey {
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
             Self::AutomaticRenewalNotices => &AUTOMATIC_RENEWAL_NOTICES,
             Self::BarcodeFilter => &BARCODE_FILTER,
+            Self::ConfirmParts => &CONFIRM_PARTS,
             Self::KeepOnSite => &KEEP_ON_SITE,
             Self::LoanCountFields => &LOAN_COUNT_FIELDS,
             Self::OnSiteCheckouts => &ON_SITE_CHECKOUTS,
@@ -7529,9 +7637,12 @@ impl ChoiceKey {
             Self::PasswordChange => &PASSWORD_CHANGE,
             Self::PasswordReset => &PASSWORD_RESET,
             Self::PatronDetails => &PATRON_DETAILS,
+            Self::RegistrationMail => &REGISTRATION_MAIL,
+            Self::RegistrationMailAddress => &REGISTRATION_MAIL_ADDRESS,
             Self::Renewals => &RENEWALS,
             Self::Savings => &SAVINGS,
             Self::SelfRegistration => &SELF_REGISTRATION,
+            Self::SelfRegistrationUniqueEmail => &SELF_REGISTRATION_UNIQUE_EMAIL,
             Self::SelfRegistrationVerify => &SELF_REGISTRATION_VERIFY,
             Self::SelfRegistrationWaitingDays => &SELF_REGISTRATION_WAITING_DAYS,
             Self::SignInWith => &SIGN_IN_WITH,

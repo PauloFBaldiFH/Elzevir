@@ -85,6 +85,7 @@ pub mod print_sheet;
 pub mod quality;
 pub mod receipt_number;
 pub mod record_list;
+pub mod registration_mail;
 pub mod renewal;
 pub mod rental_fee;
 pub mod repeated_reading;

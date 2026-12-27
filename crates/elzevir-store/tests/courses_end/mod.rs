@@ -50,6 +50,7 @@ impl Library {
             at: today.at(10, 0, 0, 0).to_zoned(zone).unwrap(),
             returned: None,
             at_desk,
+            parts_checked: false,
             fill_hold: false,
         };
         let command = WriteCommand::Circulation(CirculationCommand::Checkin(request));

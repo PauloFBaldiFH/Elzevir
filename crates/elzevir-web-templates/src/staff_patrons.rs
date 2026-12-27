@@ -904,6 +904,18 @@ pub struct AsideForm {
     pub carried: Vec<(&'static str, String)>,
 }
 
+/// The button that returns an Item once the desk looked at its parts
+/// (docs/specs/circulation/check-in.md, item 34).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartsForm {
+    /// The Item's barcode.
+    pub barcode: String,
+    /// The desk's branch.
+    pub desk: i64,
+    /// The return date the desk works with, as form fields.
+    pub carried: Vec<(&'static str, String)>,
+}
+
 /// The button that sends a returned Item to its branch, where the library has the desk say
 /// when (docs/specs/circulation/check-in.md, item 8).
 #[derive(Debug, Clone, PartialEq, Eq)]

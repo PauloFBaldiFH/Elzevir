@@ -693,9 +693,8 @@
       "nota": "`F8` opens the checkout slip, the quick slip has its button on the record (docs/specs/circulation/notices.md, items 38 to 40), and `Esc` twice ends the service. An empty field does nothing, so an `Enter` too many neither prints nor closes the patron being served."
     },
     "CircConfirmItemParts": {
-      "destino": "planejada",
-      "item": "W2-15",
-      "nota": "An item with several pieces shows no reminder at the desk. The card makes the check-in say, on its line, what staff must look at."
+      "destino": "escolha",
+      "nota": "Whether the desk says that every part of an Item is there when it goes out and when it comes back (check-in.md, item 34; checkout.md, item 23j). The parts are a note of the Item, from 952$3."
     },
     "CircControl": {
       "destino": "escolha",
@@ -1062,9 +1061,8 @@
       "nota": "It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings."
     },
     "EmailAddressForPatronRegistrations": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The registrations that wait are in one list for the staff, counted on the pages where they look (patron-account.md, items 40a and 40b). A message to an address when one arrives comes with the rest of the card."
+      "destino": "escolha",
+      "nota": "The address that hears of the registrations, when the library chooses one of its own for them (patron-account.md, item 40e)."
     },
     "EmailAddressForSuggestions": {
       "destino": "escolha",
@@ -1099,9 +1097,8 @@
       "nota": "`circulation.printed_notices.email_overdues_no_email` of data/elzevir/policy-choices.json, in the group \"Printed notices\" (docs/specs/circulation/notices.md, item 33d), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "EmailPatronRegistrations": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The registrations that wait are in one list for the staff, counted on the pages where they look (patron-account.md, items 40a and 40b). A message to an address when one arrives comes with the rest of the card."
+      "destino": "escolha",
+      "nota": "Who gets an e-mail when people register: nobody, the branch, the library or an address of its own (patron-account.md, item 40e). The message says how many and never who."
     },
     "EmailPatronWhenHoldIsPlaced": {
       "destino": "escolha",
@@ -2740,9 +2737,8 @@
       "nota": "The switch marks the category, only while Koha took registrations; the file keeps its name for a library that brings only the preferences. See docs/specs/opac/patron-account.md, item 35."
     },
     "PatronSelfRegistrationEmailMustBeUnique": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "A registration equal to another by name and birth is refused (patron-account.md, item 37). Families share an e-mail, so refusing a repeated one is a choice, and comes with the registration form of the library."
+      "destino": "escolha",
+      "nota": "Nobody registers with the e-mail address of a patron on file, when the library asks for it: off, since families share one (patron-account.md, item 37a)."
     },
     "PatronSelfRegistrationExpireTemporaryAccountsDelay": {
       "destino": "escolha",

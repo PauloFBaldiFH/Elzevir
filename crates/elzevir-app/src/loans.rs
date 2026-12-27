@@ -178,6 +178,11 @@ pub struct CheckinRequest {
     /// terminal and the runs do not ask, and keep Koha's answer.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub at_desk: bool,
+    /// The desk said that every part of the Item came back, which the library may want
+    /// confirmed (docs/specs/circulation/check-in.md, item 34). A return another operation
+    /// makes says so too: nobody is there to look.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub parts_checked: bool,
     /// The staff desk is there to put the Item on the hold shelf, so a hold it answers is
     /// set aside at once when the library chose so (docs/specs/circulation/holds.md, item
     /// 14a). A SIP2 terminal and the runs do not ask. Koha: only `circ/returns.pl` reads
@@ -247,7 +252,7 @@ pub struct CheckedIn {
     pub local_use: bool,
     /// What the patron wrote about the loan that ended
     /// (docs/specs/circulation/loan-notes.md, item 7).
-    pub note: Option<crate::loan_notes::LoanNote>,
+    pub note: Option<Box<crate::loan_notes::LoanNote>>,
     /// When the Item had come back, when this reading only repeats that check-in.
     pub repeats: Option<DateTime>,
     /// What the check-in did to the "not for loan" status
@@ -266,6 +271,8 @@ pub struct CheckedIn {
     /// What the library wants the desk told of the patron who had the Item
     /// (docs/specs/circulation/check-in.md, item 33).
     pub patron_has: PatronHas,
+    /// The parts the Item comes with, for the desk to look at (item 34).
+    pub parts: Option<Box<str>>,
 }
 
 /// What a return tells the desk of the patron who had the Item, each only when the library
@@ -288,7 +295,7 @@ impl Default for PatronHas {
 }
 
 /// Why a checkin did not happen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CheckinRefusal {
     /// No Item has this barcode (Koha: `BadBarcode`).
     #[error("no item has this barcode")]
@@ -314,6 +321,11 @@ pub enum CheckinRefusal {
     /// (docs/specs/circulation/check-in.md, item 20; Koha takes it, DEV-0009).
     #[error("the return date is before the checkout on {0}")]
     ReturnedBeforeCheckout(Date),
+    /// The Item comes with these parts, and the library wants the desk to say that they are
+    /// all there first (Koha: `needs_confirm` under `CircConfirmItemParts`;
+    /// docs/specs/circulation/check-in.md, item 34).
+    #[error("the parts of the item are to be checked")]
+    PartsToCheck(String),
 }
 
 impl CheckinRefusal {
@@ -327,6 +339,7 @@ impl CheckinRefusal {
             Self::TransferLimit(_) => "checkin-error-transfer-limit",
             Self::ReturnedInFuture(_) => "checkin-error-returned-in-future",
             Self::ReturnedBeforeCheckout(_) => "checkin-error-returned-before-checkout",
+            Self::PartsToCheck(_) => "checkin-error-parts-to-check",
         }
     }
 }

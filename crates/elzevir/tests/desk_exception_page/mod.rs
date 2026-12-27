@@ -62,6 +62,7 @@ fn owing(data: &Path) -> i64 {
             at: at("2026-11-10"),
             returned: None,
             at_desk: false,
+            parts_checked: false,
             fill_hold: false,
         })),
     );

@@ -279,7 +279,7 @@ fn typed(
 
 const fn status_of(refusal: PatronRefusal) -> StatusCode {
     match refusal {
-        PatronRefusal::PossibleDuplicate => StatusCode::CONFLICT,
+        PatronRefusal::PossibleDuplicate | PatronRefusal::EmailTaken => StatusCode::CONFLICT,
         PatronRefusal::NoCardnumber => StatusCode::SERVICE_UNAVAILABLE,
         _ => StatusCode::UNPROCESSABLE_ENTITY,
     }

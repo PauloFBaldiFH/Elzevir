@@ -303,3 +303,51 @@ fn the_staff_may_confirm_the_cancellation_of_a_hold_in_the_queue_too() {
     assert!(holds[0].asked_to_cancel && holds[0].found.is_none());
     assert_eq!(setup.store.queued_requests(None).unwrap().len(), 1);
 }
+
+/// Koha: `C4::SIP::ILS::Transaction::Checkout` and `Checkin`, `CircConfirmItemParts`: somebody
+/// has to look at the parts, so the terminal neither lends nor takes the Item back
+/// (sip2.md, item 53).
+#[test]
+fn a_terminal_leaves_an_item_whose_parts_are_checked_to_the_desk() {
+    let dir = tempfile::tempdir().unwrap();
+    let recorded = recorded(
+        include_str!("../data/koha-sip2-choices-oracle.tsv"),
+        &["held_1"],
+    );
+    let setup = setup(&dir, &recorded);
+    let database = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let patron = add_patron((&setup.store, setup.patron), "FICTRA1");
+    database
+        .execute_batch(
+            "INSERT OR IGNORE INTO ontology_names(name) VALUES ('note'), ('Note'), ('noteType');
+             INSERT INTO statements(id, subject_kind, subject_id, position, property, class, label)
+             SELECT 9000, 4, i.id, 90, p.id, c.id, '2 discos'
+             FROM items i, ontology_names p, ontology_names c
+             WHERE i.barcode = 'held_1-1' AND p.name = 'note' AND c.name = 'Note';
+             INSERT INTO statements(parent, position, property, literal)
+             SELECT 9000, 0, id, 'accompanying material' FROM ontology_names
+             WHERE name = 'noteType';",
+        )
+        .unwrap();
+    let lending = "11YN20261126    14300520261126    143005AOCentral|AAFICTRA1|ABheld_1-1|";
+    let returning = "09N20261126    14300520261126    143005APCentral|AOCentral|ABheld_1-1|";
+    let ask =
+        |message: &str| converse_at(&setup, ASKED, &[LOGIN, "9900302.00", message]).0[2].clone();
+    // Off, the parts are nobody's business at the terminal.
+    assert!(ask(lending).starts_with("121"));
+    assert!(ask(returning).starts_with("101"));
+    choose(&setup, ChoiceKey::ConfirmParts, ChoiceValue::Boolean(true));
+    let refused = ask(lending);
+    assert!(refused.starts_with("120"), "{refused}");
+    assert!(
+        refused.contains("AFItem must be checked out at a circulation desk"),
+        "{refused}"
+    );
+    lend(&setup, patron, "held_1-1");
+    let refused = ask(returning);
+    assert!(
+        refused.starts_with("100") && refused.contains("CV99|"),
+        "{refused}"
+    );
+    assert!(left(&database, "held_1-1", patron).starts_with("lent me"));
+}

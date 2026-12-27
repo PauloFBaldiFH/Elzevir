@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The public and the staff note of an Item (docs/specs/catalog/item-batches.md, item 19).
+//! The public and the staff note of an Item, and its parts (docs/specs/catalog/item-batches.md, item 19).
 //!
 //! Both are `bf:note` statements of the Item: a `bf:Note` whose label is the text. The
 //! staff note has the `bf:noteType` "internal" (`mnotetype/internal`), so the public
-//! outputs leave it out; the public note has no note type. A note of any other type is
-//! neither, and stays as the Item form wrote it.
+//! outputs leave it out; the public note has no note type. The parts the Item comes with
+//! are a third note, of the type "accompanying material" (`mnotetype/accmat`), which the desk
+//! reads (docs/specs/circulation/check-in.md, item 34). A note of any other type is none of
+//! them, and stays as the Item form wrote it.
 
 use serde::{Deserialize, Serialize};
 
@@ -13,8 +15,11 @@ use crate::statement::{MAX_LITERAL, Resource, Statement, Value};
 /// The `bf:noteType` of a staff note: the label of `mnotetype/internal`.
 pub const STAFF_NOTE_TYPE: &str = "internal";
 
-/// The two notes Koha keeps on an Item (`itemnotes`, `952$z`, and `itemnotes_nonpublic`,
-/// `952$x`).
+/// The `bf:noteType` of the parts an Item comes with: the label of `mnotetype/accmat`.
+pub const PARTS_NOTE_TYPE: &str = "accompanying material";
+
+/// The notes Koha keeps on an Item: `itemnotes` (`952$z`), `itemnotes_nonpublic` (`952$x`)
+/// and `materials` (`952$3`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemNotes {
     /// The note shown in the OPAC.
@@ -23,13 +28,17 @@ pub struct ItemNotes {
     /// The note shown only to staff.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub staff: Option<String>,
+    /// The parts it comes with, such as the discs of a book.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parts: Option<String>,
 }
 
-/// Which of the two notes a statement is.
+/// Which of the notes a statement is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Public,
     Staff,
+    Parts,
 }
 
 impl ItemNotes {
@@ -48,13 +57,23 @@ impl ItemNotes {
         Self {
             public: first(Kind::Public),
             staff: first(Kind::Staff),
+            parts: first(Kind::Parts),
         }
     }
 
-    /// Whether the Item has neither note.
+    /// Whether the Item has none of them.
     #[must_use]
     pub const fn is_empty(&self) -> bool {
-        self.public.is_none() && self.staff.is_none()
+        self.public.is_none() && self.staff.is_none() && self.parts.is_none()
+    }
+
+    /// Each kind with its text, in the order they are written.
+    const fn kinds(&self) -> [(Kind, &Option<String>); 3] {
+        [
+            (Kind::Public, &self.public),
+            (Kind::Staff, &self.staff),
+            (Kind::Parts, &self.parts),
+        ]
     }
 
     /// `statements` with these notes set: each note given replaces the text of the first
@@ -64,7 +83,7 @@ impl ItemNotes {
     #[must_use]
     pub fn set_on(&self, statements: &[Statement]) -> Vec<Statement> {
         let mut statements = statements.to_vec();
-        for (wanted, text) in [(Kind::Public, &self.public), (Kind::Staff, &self.staff)] {
+        for (wanted, text) in self.kinds() {
             let Some(text) = text.as_deref().and_then(fitted) else {
                 continue;
             };
@@ -87,9 +106,10 @@ impl ItemNotes {
         let given = Self {
             public: self.public.as_deref().and_then(fitted),
             staff: self.staff.as_deref().and_then(fitted),
+            parts: self.parts.as_deref().and_then(fitted),
         };
         let mut kept: Vec<Statement> = statements.to_vec();
-        for (wanted, text) in [(Kind::Public, &given.public), (Kind::Staff, &given.staff)] {
+        for (wanted, text) in given.kinds() {
             if text.is_none() {
                 kept.retain(|statement| kind(statement) != Some(wanted));
             }
@@ -143,17 +163,23 @@ fn fitted(text: &str) -> Option<String> {
     (!text.is_empty()).then(|| text.chars().take(MAX_LITERAL).collect())
 }
 
+/// The `bf:noteType` with this label.
+fn note_type(label: &str) -> Statement {
+    Statement {
+        property: "noteType".to_owned(),
+        value: Value::Literal {
+            text: label.to_owned(),
+            language: None,
+        },
+    }
+}
+
 /// A new note of `kind` holding `text`.
 fn note(text: String, kind: Kind) -> Statement {
     let statements = match kind {
         Kind::Public => Vec::new(),
-        Kind::Staff => vec![Statement {
-            property: "noteType".to_owned(),
-            value: Value::Literal {
-                text: STAFF_NOTE_TYPE.to_owned(),
-                language: None,
-            },
-        }],
+        Kind::Staff => vec![note_type(STAFF_NOTE_TYPE)],
+        Kind::Parts => vec![note_type(PARTS_NOTE_TYPE)],
     };
     Statement {
         property: "note".to_owned(),
@@ -179,7 +205,7 @@ pub fn is_staff_note(statement: &Statement) -> bool {
 }
 
 /// The kind of `statement`: a `bf:Note` with no type is public, one typed "internal" is
-/// the staff note, anything else is neither.
+/// the staff note, one typed "accompanying material" has the parts, anything else is none.
 fn kind(statement: &Statement) -> Option<Kind> {
     let Value::Resource(note) = &statement.value else {
         return None;
@@ -194,6 +220,7 @@ fn kind(statement: &Statement) -> Option<Kind> {
     match types.next().map(|nested| &nested.value) {
         None => Some(Kind::Public),
         Some(Value::Literal { text, .. }) if text == STAFF_NOTE_TYPE => Some(Kind::Staff),
+        Some(Value::Literal { text, .. }) if text == PARTS_NOTE_TYPE => Some(Kind::Parts),
         Some(_) => None,
     }
 }
@@ -227,6 +254,7 @@ mod tests {
         ItemNotes {
             public: Some(public.to_owned()),
             staff: Some(staff.to_owned()),
+            parts: None,
         }
     }
 
@@ -239,6 +267,23 @@ mod tests {
             vec![public("Autografado"), typed("Doação de 2025", "internal")]
         );
         assert_eq!(ItemNotes::of(&statements), notes);
+    }
+
+    #[test]
+    fn the_parts_are_a_note_of_accompanying_material() {
+        let notes = ItemNotes {
+            parts: Some("2 discos e 1 livreto".to_owned()),
+            ..both("Autografado", "Doação de 2025")
+        };
+        let statements = notes.set_on(&[]);
+        assert_eq!(
+            statements[2],
+            typed("2 discos e 1 livreto", "accompanying material")
+        );
+        assert_eq!(ItemNotes::of(&statements), notes);
+        // The staff's batch change sets the other two and leaves the parts.
+        assert_eq!(ItemNotes::default().set_on(&statements), statements);
+        assert!(ItemNotes::default().replace_on(&statements).is_empty());
     }
 
     #[test]
@@ -267,6 +312,7 @@ mod tests {
         let only_staff = ItemNotes {
             public: None,
             staff: Some("Conferir".to_owned()),
+            ..ItemNotes::default()
         };
         assert_eq!(
             only_staff.set_on(&stored),
@@ -280,6 +326,7 @@ mod tests {
         let new_public = ItemNotes {
             public: Some("Nova".to_owned()),
             staff: None,
+            ..ItemNotes::default()
         };
         assert_eq!(
             new_public.set_on(&stored),
@@ -296,6 +343,7 @@ mod tests {
         let notes = ItemNotes {
             public: Some("   ".to_owned()),
             staff: Some("é".repeat(MAX_LITERAL + 5)),
+            ..ItemNotes::default()
         };
         let statements = notes.set_on(&[]);
         assert_eq!(statements.len(), 1);
@@ -318,6 +366,7 @@ mod tests {
         let only_public = ItemNotes {
             public: Some("Nova".to_owned()),
             staff: None,
+            ..ItemNotes::default()
         };
         assert_eq!(
             only_public.replace_on(&stored),
@@ -330,6 +379,7 @@ mod tests {
         let none = ItemNotes {
             public: Some("  ".to_owned()),
             staff: None,
+            ..ItemNotes::default()
         };
         assert_eq!(
             none.replace_on(&stored),
