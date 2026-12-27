@@ -15,6 +15,8 @@ pub(crate) enum View {
     Web,
     /// The terminal panel, which fills the window together with the bar.
     Panel,
+    /// The desk without a server, which fills it the same way.
+    Desk,
 }
 
 /// A rectangle in logical pixels.
@@ -57,7 +59,7 @@ pub(crate) fn layout(view: View, width: u32, height: u32) -> Layout {
                 }),
             }
         }
-        View::Panel => Layout {
+        View::Panel | View::Desk => Layout {
             bar: Bounds {
                 x: 0,
                 y: 0,
@@ -83,10 +85,12 @@ mod tests {
     }
 
     #[test]
-    fn the_panel_fills_the_window_and_hides_the_web_interface() {
-        let plan = layout(View::Panel, 800, 600);
-        assert_eq!(plan.web, None);
-        assert_eq!((plan.bar.width, plan.bar.height), (800, 600));
+    fn the_panel_and_the_desk_fill_the_window_and_hide_the_web_interface() {
+        for view in [View::Panel, View::Desk] {
+            let plan = layout(view, 800, 600);
+            assert_eq!(plan.web, None);
+            assert_eq!((plan.bar.width, plan.bar.height), (800, 600));
+        }
     }
 
     #[test]
