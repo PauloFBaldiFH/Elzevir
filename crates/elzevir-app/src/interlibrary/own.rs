@@ -23,7 +23,7 @@ pub enum OwnCommand {
         /// What for.
         kind: RequestKind,
         /// The rest.
-        details: RequestDetails,
+        details: Box<RequestDetails>,
         /// The day.
         on: Date,
     },

@@ -435,7 +435,7 @@ pub(super) async fn ask(
     let command = OwnCommand::Ask {
         patron: Some(asker.id()),
         kind,
-        details,
+        details: Box::new(details),
         on: today(&state),
     };
     match with(&asker.port, move |port| port.write_own(command)).await {

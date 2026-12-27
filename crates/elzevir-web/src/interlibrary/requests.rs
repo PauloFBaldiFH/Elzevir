@@ -389,7 +389,7 @@ async fn form(
         is_new: kept.is_none(),
         theirs,
         row_version: kept.map_or(0, |kept| kept.row_version),
-        confirms: sent.confirms(),
+        confirms: sent.confirms().then(|| t.get("ill-save-anyway")),
         typed: sent.typed(kept.map(|kept| kept.row.kind)),
         partners,
         branches: branches(state, session, chosen, true).await,

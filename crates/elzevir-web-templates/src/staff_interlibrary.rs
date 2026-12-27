@@ -151,8 +151,8 @@ pub struct IllFormPage<'a> {
     pub partners: Vec<IllChoice>,
     /// The branches.
     pub branches: Vec<IllChoice>,
-    /// Whether saving it now confirms one more over a limit.
-    pub confirms: bool,
+    /// The button that saves one more over a limit, when saving it now confirms that.
+    pub confirms: Option<String>,
     /// Whether the form holds what was typed and not saved.
     pub warns: bool,
 }

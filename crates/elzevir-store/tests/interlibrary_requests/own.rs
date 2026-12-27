@@ -46,12 +46,14 @@ impl Library {
     }
 
     fn asks(&self, title: &str) -> Result<RequestId, RequestRefusal> {
-        let mut details = details(title, self.central);
-        details.note = "A Leitora tem pressa".to_owned();
+        let details = RequestDetails {
+            note: "A Leitora tem pressa".to_owned(),
+            ..details(title, self.central)
+        };
         self.own_command(OwnCommand::Ask {
             patron: Some(self.ana),
             kind: RequestKind::Loan,
-            details,
+            details: Box::new(details),
             on: TODAY,
         })
     }
