@@ -1,6 +1,6 @@
 {% macro icon(name) %}<svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ name }}"></use></svg>{% endmacro %}
 {% macro entry(link) %}<a class="tone-{{ link.tone }}" href="{{ link.href }}">{% call icon(link.icon) %}{% endcall %}<span>{{ t.get(link.label_key) }}</span></a>{% endmacro %}
-<header class="topbar staff-bar" id="staff-bar">
+<header class="topbar staff-bar" id="staff-bar"{% if kind == "operation" %} data-operation{% endif %}>
   <div class="top-row">
     <div class="brand-side">
       <details class="menu drawer-menu">

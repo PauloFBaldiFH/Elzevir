@@ -1,0 +1,1 @@
+<nav class="screen-trail" aria-label="{{ t.get("screen-trail") }}">{% for step in steps %}<a href="{{ step.href }}">{{ t.get(step.label_key) }}</a> <span aria-hidden="true">›</span> {% endfor %}</nav>

@@ -375,7 +375,8 @@ pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, Unu
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{
     AiButton, BarBranch, BarKey, BarLink, BarPin, BarScope, BarSearch, HubLink, HubSection, MapHub,
-    ReadingLine, ReturnMode, ReturnWhen, ScopeKind, StaffBar, StaffBarLine, StaffHub, StaffMap,
+    ReadingLine, ReturnMode, ReturnWhen, ScopeKind, ScreenTrail, StaffBar, StaffBarLine, StaffHub,
+    StaffMap, TrailStep,
 };
 pub use staff_basket_groups::{
     BasketGroupForm, BasketGroupRow, GroupActions, GroupBasketLink, StaffBasketGroup,
