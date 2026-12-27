@@ -1417,6 +1417,16 @@ fn choice_value(
         return crate::koha_addresses::koha_starting_order(read(field), read(direction), staff)
             .map(|order| ChoiceValue::Option(OptionName(order.name())));
     }
+    if choice == ChoiceKey::OrganizationCode {
+        // The code Koha installs is nobody's: a library that never changed it has none
+        // (authority-export.md, item 4a).
+        let code = Some(read("MARCOrgCode").trim()).filter(|code| *code != "OSt");
+        return crate::circulation_settings::text_value(
+            elzevir_data::policy_choice::TextFormat::OrganizationCode,
+            code.unwrap_or_default(),
+        )
+        .map(ChoiceValue::Text);
+    }
     if choice == ChoiceKey::PartOrder {
         let (field, direction) = (read("ComponentSortField"), read("ComponentSortOrder"));
         return crate::koha_addresses::koha_part_order(field, direction)

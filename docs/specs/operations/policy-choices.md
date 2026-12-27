@@ -1494,11 +1494,19 @@
     with `ComponentSortOrder`, title ascending). It needs the permission of
     the catalog policy and has no key in the file. Its effect is in [parts and
     host](../catalog/parts-and-host.md), item 20a.
-
 121. **When a transfer is late.** `circulation.transfers.late_after_days`
     (Koha: `TransfersMaxDaysWarning`, 3): the days an Item may travel between
     two branches before the desk sees it as late
     ([transfers](../circulation/transfers.md), item 7). The switch brings it.
+122. **The code the library signs its records with, in the group "Catalog and
+    search"** (evolution roadmap
+    item `W4-18`, third part). Migration 446 adds `organization_code`
+    to `staff_settings` and saves it empty, no code, which is what every
+    library had: `staff.catalog.organization_code` (Koha: `MARCOrgCode`,
+    `OSt`). Its text is of the format `organization_code`: up to 40
+    characters, without parentheses or control characters. It needs the
+    permission of the catalog policy and has no key in the file. Its effect
+    is in [authority export](../catalog/authority-export.md), item 4a.
 
 ## 2. Koha origins
 

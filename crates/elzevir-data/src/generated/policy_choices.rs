@@ -4884,6 +4884,29 @@ const WRONG_PASSWORDS_BEFORE_WAIT: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
 };
 
+/// `staff.catalog.organization_code`.
+const ORGANIZATION_CODE: ChoiceInfo = ChoiceInfo {
+    key: "staff.catalog.organization_code",
+    domain: ChoiceDomain::Staff,
+    column: "organization_code",
+    value: ChoiceType::Text {
+        format: TextFormat::OrganizationCode,
+        koha_default: "OSt",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["MARCOrgCode"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-catalog",
+    question: "choice-organization-code",
+    search_words: "choice-organization-code-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
 /// `staff.catalog.part_order`.
 const PART_ORDER: ChoiceInfo = ChoiceInfo {
     key: "staff.catalog.part_order",
@@ -5500,6 +5523,8 @@ pub enum ChoiceKey {
     TransfersNeedEveryBranch,
     /// `staff.accounts.wrong_passwords_before_wait`.
     WrongPasswordsBeforeWait,
+    /// `staff.catalog.organization_code`.
+    OrganizationCode,
     /// `staff.catalog.part_order`.
     PartOrder,
     /// `staff.catalog.staff_search_order`.
@@ -5520,7 +5545,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 213] = [
+    pub const ALL: [Self; 214] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -5726,6 +5751,7 @@ impl ChoiceKey {
         Self::SessionMinutes,
         Self::TransfersNeedEveryBranch,
         Self::WrongPasswordsBeforeWait,
+        Self::OrganizationCode,
         Self::PartOrder,
         Self::StaffSearchOrder,
         Self::DeskSounds,
@@ -5948,6 +5974,7 @@ impl ChoiceKey {
             Self::SessionMinutes => &SESSION_MINUTES,
             Self::TransfersNeedEveryBranch => &TRANSFERS_NEED_EVERY_BRANCH,
             Self::WrongPasswordsBeforeWait => &WRONG_PASSWORDS_BEFORE_WAIT,
+            Self::OrganizationCode => &ORGANIZATION_CODE,
             Self::PartOrder => &PART_ORDER,
             Self::StaffSearchOrder => &STAFF_SEARCH_ORDER,
             Self::DeskSounds => &DESK_SOUNDS,

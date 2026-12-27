@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use clap::{Args, ValueEnum};
 use elzevir_app::authority_export::{
-    AuthorityExportOptions, AuthorityFormat, AuthoritySelection, DEFAULT_AGENCY,
+    AuthorityExportOptions, AuthorityFormat, AuthorityRecordSource, AuthoritySelection,
     export_authorities, valid_agency,
 };
 use elzevir_app::rdf::{IriBase, RdfFormat};
@@ -39,9 +39,10 @@ pub(crate) struct ExportAuthoritiesArgs {
     /// `https://biblioteca.example/bibframe`; needed for RDF.
     #[arg(long, value_name = "URL")]
     iri_base: Option<String>,
-    /// The MARC organization code that numbers the authorities made in Elzevir (MARC21).
-    #[arg(long, default_value = DEFAULT_AGENCY)]
-    agency: String,
+    /// The MARC organization code that numbers the authorities made in Elzevir (MARC21);
+    /// without it, the one the library chose, else `Elzevir`.
+    #[arg(long)]
+    agency: Option<String>,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -82,7 +83,11 @@ impl From<Class> for SubjectKind {
 }
 
 pub(crate) fn run(args: &ExportAuthoritiesArgs) -> Result<(), String> {
-    if !valid_agency(&args.agency) {
+    if args
+        .agency
+        .as_deref()
+        .is_some_and(|code| !valid_agency(code))
+    {
         return Err(
             "--agency must be an organization code of up to 256 bytes, without parentheses, \
              control characters or spaces around it"
@@ -103,6 +108,10 @@ pub(crate) fn run(args: &ExportAuthoritiesArgs) -> Result<(), String> {
         Format::Rdfxml => rdf(RdfFormat::RdfXml)?,
     };
     let data = open_store(&args.data_dir)?;
+    let agency = match &args.agency {
+        Some(code) => code.clone(),
+        None => data.store.agency().map_err(|e| e.to_string())?,
+    };
     let mut out: BufWriter<Box<dyn Write>> = BufWriter::new(match &args.output {
         Some(path) => Box::new(
             File::create(path).map_err(|e| format!("cannot create {}: {e}", path.display()))?,
@@ -112,7 +121,7 @@ pub(crate) fn run(args: &ExportAuthoritiesArgs) -> Result<(), String> {
     let options = AuthorityExportOptions {
         selection: AuthoritySelection {
             kinds: args.classes.iter().map(|class| (*class).into()).collect(),
-            agency: args.agency.clone(),
+            agency,
         },
         only: None,
         format,

@@ -7,8 +7,8 @@ use std::num::NonZeroUsize;
 
 use elzevir_app::authorities::MAX_IDENTIFIERS;
 use elzevir_app::authority_export::{
-    AuthorityLinkOut, AuthorityPosition, AuthorityRecordSource, AuthoritySelection, Original,
-    StoredAuthority,
+    AuthorityLinkOut, AuthorityPosition, AuthorityRecordSource, AuthoritySelection, DEFAULT_AGENCY,
+    Original, StoredAuthority,
 };
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{AuthorityLink, CatalogReadError, NewSubject};
@@ -46,6 +46,13 @@ fn agent_of_subject() -> String {
 }
 
 impl AuthorityRecordSource for ElzevirStore {
+    fn agency(&self) -> Result<String, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::policy::organization_code(c).map_err(ReadFailure::from))
+            .map(|code| code.known().unwrap_or(DEFAULT_AGENCY).to_owned())
+            .map_err(|e: ReadFailure| CatalogReadError(e.to_string()))
+    }
+
     fn authorities_after(
         &self,
         selection: &AuthoritySelection,

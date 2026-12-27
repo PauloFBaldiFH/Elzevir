@@ -1713,6 +1713,10 @@ const MIGRATIONS: &[&str] = &[
     // 445: the days a transfer travels before it is late (policy-choices.md, item 121), a column
     // added by `circulation_columns::add_late_transfer_column`.
     "",
+    // 446: the code the library signs its records with
+    // (docs/specs/catalog/authority-export.md, item 4a), a column added by
+    // `circulation_columns::add_organization_code_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2105,6 +2109,9 @@ const SEARCH_ORDER_VERSION: i64 = 441;
 
 /// The migration that adds the order of a host's parts.
 const PART_ORDER_VERSION: i64 = 443;
+
+/// The migration that adds the code the library signs its records with.
+const ORGANIZATION_CODE_VERSION: i64 = 446;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2637,6 +2644,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == PART_ORDER_VERSION {
         crate::circulation_columns::add_part_order_column(connection)?;
+    }
+    if version == ORGANIZATION_CODE_VERSION {
+        crate::circulation_columns::add_organization_code_column(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

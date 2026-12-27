@@ -104,6 +104,14 @@ pub struct StoredAuthority {
 
 /// Port: reads the authorities in the export's order. The store implements it.
 pub trait AuthorityRecordSource {
+    /// The code that numbers the authorities Elzevir made: the one the library signs its
+    /// records with, or [`DEFAULT_AGENCY`] while it has none (authority-export.md, item 4a).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn agency(&self) -> Result<String, CatalogReadError>;
+
     /// Up to `limit` authorities of `selection` after `after` (from the first when
     /// `None`), in order.
     ///

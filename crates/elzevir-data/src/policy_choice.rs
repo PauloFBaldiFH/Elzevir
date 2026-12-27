@@ -102,6 +102,8 @@ pub enum TextFormat {
     /// Addresses of the computers of a network, each whole, with its fixed bits, or its first
     /// numbers.
     Networks,
+    /// The code an organization signs its records with.
+    OrganizationCode,
 }
 
 impl ChoiceType {

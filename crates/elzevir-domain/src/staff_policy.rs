@@ -9,6 +9,7 @@ use elzevir_data::policy_choice::{ChoiceKey, ChoiceType};
 use serde::{Deserialize, Serialize};
 
 use crate::item_fields::ItemFields;
+use crate::organization_code::OrganizationCode;
 use crate::part_order::PartOrder;
 use crate::policy::{Resolved, Source, koha_boolean, koha_whole_number};
 use crate::search_order::Sort;
@@ -151,6 +152,8 @@ pub struct StaffRow {
     pub staff_search_order: Option<Sort>,
     /// `staff.catalog.part_order` (Koha: `ComponentSortField`, `ComponentSortOrder`).
     pub part_order: Option<PartOrder>,
+    /// `staff.catalog.organization_code` (Koha: `MARCOrgCode`).
+    pub organization_code: Option<OrganizationCode>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -179,6 +182,7 @@ impl StaffRow {
         staff_see_history: None,
         staff_search_order: None,
         part_order: None,
+        organization_code: None,
         row_version: 0,
     };
 
@@ -228,6 +232,7 @@ pub struct StaffPolicy {
     staff_see_history: Resolved<bool>,
     staff_search_order: Resolved<Sort>,
     part_order: Resolved<PartOrder>,
+    organization_code: Resolved<OrganizationCode>,
 }
 
 impl StaffPolicy {
@@ -299,6 +304,7 @@ impl StaffPolicy {
             ),
             staff_search_order: row.saved_or(row.staff_search_order, Sort::Relevance),
             part_order: row.saved_or(row.part_order, PartOrder::Title),
+            organization_code: row.saved_or(row.organization_code, OrganizationCode::KOHA_DEFAULT),
         }
     }
 
@@ -456,6 +462,13 @@ impl StaffPolicy {
     #[must_use]
     pub const fn part_order(&self) -> Resolved<PartOrder> {
         self.part_order
+    }
+
+    /// The code the library signs its records with (docs/specs/catalog/authority-export.md,
+    /// item 4a; Koha: `MARCOrgCode`, whose `OSt` is nobody's code and stands for none).
+    #[must_use]
+    pub const fn organization_code(&self) -> Resolved<OrganizationCode> {
+        self.organization_code
     }
 
     /// How many wrong passwords in a row start a wait. Where Koha counts nothing, the usual
