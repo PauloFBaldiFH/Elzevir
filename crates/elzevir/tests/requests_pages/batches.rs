@@ -111,12 +111,13 @@ fn a_batch_is_made_filled_followed_and_deleted() {
     // Who only sees the requests sees the batch, and changes nothing.
     let page = sees.get(&one);
     says(&page, &["History 101", "For the course", "All open: 2"]);
-    never(&page, &["/pedir", "Delete the batch", "<textarea"]);
+    never(&page, &["/pedir", "Delete the batch", "name=\"nota\""]);
     assert_status(&sees.get(&fill), 403);
     assert_status(&sees.get(&new), 403);
     assert_status(&sees.post(&one, "csrf=x&acao=apagar"), 403);
 
-    let page = all.done(&one, &format!("csrf={token}&versao=1&acao=apagar"));
+    let version = value_of(&all.get(&one), "versao").clone();
+    let page = all.done(&one, &format!("csrf={token}&versao={version}&acao=apagar"));
     says(&page, &["Batch deleted. Its requests stay."]);
     assert_status(&all.get(&one), 404);
     says(
@@ -127,6 +128,14 @@ fn a_batch_is_made_filled_followed_and_deleted() {
         ],
     );
     says(&all.get(REQUESTS), &["First book", "Second book"]);
+    // With the requests ended the module can be off, and the batches go with it.
+    for request in [1, 2] {
+        step(
+            &all,
+            &format!("{REQUESTS}/{request}"),
+            "cancelar&motivo=Given+up",
+        );
+    }
     assert_status(&all.switch_module("interlibrary_loan", false), 303);
     assert_status(&all.get(BATCHES), 404);
     drop(server);
