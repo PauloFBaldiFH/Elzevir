@@ -6,7 +6,8 @@
 > request 2 (items 17 to 26) receives and applies the lines and holds the
 > contradictions. Pull request 3 (items 27 to 38) brings the module, the
 > screens, and the choices. The card closes at N3 for the due date of a past
-> checkout and at N2, awaiting N4, for the rest.
+> checkout and at N2, awaiting N4, for the rest. Section 7 is card `H-03`, the
+> desktop window that records by itself what this file only receives.
 
 When the server or the network stops, people still leave with books. The desk
 notes what was done, in Koha's desk tool or in a spreadsheet, and hands the file
@@ -232,3 +233,41 @@ of day: a loan of 10:30 begins at 00:00. Neither is reproduced.
   the other pages say of it, on and off.
 - `e2e/offline.mjs`: the desk's whole way by keyboard, in Chromium and Firefox.
 - `fuzz/fuzz_targets/offline_file.rs`: the reader against arbitrary bytes.
+- `desktop/src/journal`: the file cut at every byte, records damaged, moved, or missing, the
+  key lost, no keychain, a later version, and a second window. The keychain itself is
+  checked by hand on each system.
+
+## 7. Without the server, in the desktop window (`H-03`)
+
+The [desktop window](../operations/desktop-app.md) records what the desk does while no
+server answers, and hands it in by the road of sections 1 to 4. It is written in Rust in
+`desktop/`, and is not a copy of Koha's desk tool, which is another program to install and
+keeps every patron on the computer (item 38). It comes in three parts: the journal (items
+39 to 46), the screen, and the sending.
+
+39. **What is recorded.** The three acts of item 1, with the limits of items 13 and 16, and
+    the moment by the clock of this computer, to the second. The window has no list of
+    patrons or of Items, so it does not know whether a card or a barcode exists: it says
+    that the act was **recorded**, never that the Item was lent.
+40. **The same act twice in the same second** is one reading of the barcode that arrived
+    twice, and is recorded once. The screen says that it was already there.
+41. **The journal** is one file in the data folder of the window
+    (`%LOCALAPPDATA%` on Windows), outside the library's own data, so that no backup takes
+    it. It only grows: an act is one record at its end, and undoing it is another. The act
+    counts as recorded only once the disk has it.
+42. **Nobody else reads it.** Each record is encrypted (XChaCha20-Poly1305) with a random
+    key that is in no file: it is in the keychain of the system, which is the Windows
+    Credential Manager, the macOS Keychain, or the Secret Service on Linux. The file taken
+    to another computer, or opened by another account of this one, says how many records it
+    has and nothing else. Each record is bound to its journal and to its place, so one that
+    was changed, moved, or copied does not open. Each new journal has a new key.
+43. **Without a keychain nothing is recorded**, neither in clear nor with a key beside the
+    file. The window says so before the first act, with what the system answered, and points
+    to the spreadsheet (item 33).
+44. **A power cut** at any byte loses no act that the screen said was recorded, invents
+    none, and leaves a journal that goes on.
+45. **Nothing is erased for being unreadable.** A record that does not open is counted, and
+    the others are read. When the key is gone, or a later version wrote the file, the person
+    may put the file beside, under a name with the date, and begin another.
+46. **One window at a time** has the journal, and it holds 10,000 acts, which is what one
+    sending takes (item 16).
