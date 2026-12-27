@@ -7,8 +7,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use elzevir_app::catalog::{
-    CatalogReadError, CatalogReader, CodeLists, InstanceView, ItemState, ItemStatus, ItemView,
-    Named, Place, RecentInstance,
+    CatalogReadError, CatalogReader, CodeLists, CopyNow, InstanceView, ItemStatus, ItemView, Named,
+    Place, RecentInstance,
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::listing::{CatalogListing, Family, FamilyCursor, FamilyHead};
@@ -92,14 +92,19 @@ impl CatalogReader for Catalog {
         &self,
         instances: &[InstanceId],
         _: OpacSight,
-    ) -> Result<Vec<(InstanceId, ItemState)>, CatalogReadError> {
+    ) -> Result<Vec<CopyNow>, CatalogReadError> {
         Ok(instances
             .iter()
             .flat_map(|id| {
                 self.items(*id)
                     .unwrap_or_default()
                     .into_iter()
-                    .map(move |item| (*id, item.state()))
+                    .map(move |item| CopyNow {
+                        instance: *id,
+                        home: item.home_branch,
+                        holding: item.holding_branch,
+                        state: item.state(),
+                    })
             })
             .collect())
     }

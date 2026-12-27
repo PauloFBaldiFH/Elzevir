@@ -3,6 +3,7 @@
 //! sets it, with its scope found by Koha's codes (docs/specs/migration/koha-cutover.md,
 //! item 7a).
 
+use elzevir_app::branch_groups::{GroupContent, MAX_NAME_CHARS};
 use elzevir_app::circulation_rules::{OverdueNoticeRule, RuleChange};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::desk_statuses::DeskStatusRule;
@@ -70,6 +71,13 @@ pub(crate) fn apply(
             .map_err(StoreError::from)?;
         done.transfer_limits += added;
     }
+    for group in &batch.branch_groups {
+        if branch_group(connection, group)? {
+            done.branch_groups += 1;
+        } else {
+            done.branch_groups_kept.push(group.name.clone());
+        }
+    }
     pull_order(connection, &batch.pull_order, &mut done)?;
     for loss in &batch.loss_charges {
         if let Some(policy) = by_code(connection, Coded::Policy, &loss.item_type)? {
@@ -113,6 +121,30 @@ pub(crate) fn apply(
             .map_err(StoreError::from)?;
     }
     Ok(PatronOutput::KohaRulesMigrated(done))
+}
+
+/// Makes a group of branches of Koha's (branch-groups.md, item 19), unless a group has its
+/// name, which a rerun or the staff made, or no branch of it is here. Says whether it did.
+fn branch_group(
+    connection: &Connection,
+    group: &elzevir_app::koha_migration::KohaBranchGroup,
+) -> Result<bool, CommandFailed<WriteRefusal>> {
+    let mut branches = Vec::new();
+    for code in &group.branches {
+        branches.extend(by_code(connection, Coded::Branch, code)?.map(BranchId));
+    }
+    let content = GroupContent {
+        name: group.name.chars().take(MAX_NAME_CHARS).collect(),
+        holds: group.holds,
+        returns: group.returns,
+        public_search: group.public_search,
+        staff_search: group.staff_search,
+        patrons_seen: group.patrons_seen,
+        items_changed: group.items_changed,
+        branches,
+    };
+    crate::branch_groups::create_new(connection, &content)
+        .map_err(|error| StoreError::from(error).into())
 }
 
 /// Gives the network Koha's order of who pulls, unless it already has one: an order put right

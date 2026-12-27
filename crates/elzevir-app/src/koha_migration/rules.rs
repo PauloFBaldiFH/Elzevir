@@ -65,6 +65,9 @@ pub struct KohaRulesBatch {
     /// The branch transfer limits (transfers.md, item 14).
     #[serde(default)]
     pub transfer_limits: Vec<super::KohaTransferLimit>,
+    /// The groups of branches (branch-groups.md, item 19).
+    #[serde(default)]
+    pub branch_groups: Vec<super::KohaBranchGroup>,
     /// The branches asked for the copy of a hold, by code (holds-to-pull.md, item 29).
     #[serde(default)]
     pub pull_order: Vec<String>,
@@ -101,6 +104,11 @@ pub struct KohaRulesMigrated {
     pub transfer_limits: usize,
     /// Limits left out at the writer: a branch or item type the Elzevir does not have.
     pub transfer_limits_unknown: usize,
+    /// Groups of branches made.
+    pub branch_groups: usize,
+    /// Those not made, by name: the Elzevir has a group with the name, or none of the
+    /// branches.
+    pub branch_groups_kept: Vec<String>,
     /// Branches that got a place in the order of who pulls.
     pub pull_order: usize,
     /// Codes of that order the Elzevir has no branch for.
@@ -297,6 +305,7 @@ impl KohaPlan {
                 .cloned()
                 .collect(),
             transfer_limits: self.transfer_limits.clone(),
+            branch_groups: self.branch_groups.clone(),
             pull_order: self.pull_order.clone(),
             loss_charges: self.loss_charges.clone(),
             desk_statuses: self.desk_statuses.clone(),

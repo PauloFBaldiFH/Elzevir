@@ -15,6 +15,7 @@ use elzevir_domain::notice::OverdueLevel;
 use elzevir_domain::suggestion::SuggestionStatus;
 use std::collections::BTreeMap;
 
+use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -74,9 +75,46 @@ impl crate::ElzevirStore {
                 fund_costs: crate::koha_budgets::koha_fund_costs(connection)?,
                 notice_texts: crate::notices::notice_texts(connection)?,
                 other_notice_texts: crate::notice_languages::texts(connection)?,
+                branch_notice_texts: branch_notice_texts(connection)?,
             })
         })
     }
+}
+
+impl crate::ElzevirStore {
+    /// The branches by their Koha codes, for the switch.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the read fails.
+    pub fn koha_branch_codes(&self) -> Result<BTreeMap<String, BranchId>, StoreError> {
+        self.readers().read(branch_codes)
+    }
+}
+
+fn branch_codes(connection: &Connection) -> Result<BTreeMap<String, BranchId>, StoreError> {
+    let codes = connection
+        .prepare("SELECT code, local_id FROM koha_codes WHERE kind = ?1")?
+        .query_map(params![Coded::Branch as i64], |row| {
+            Ok((row.get(0)?, BranchId(row.get(1)?)))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(codes)
+}
+
+/// The texts of the branches that came from Koha, by the branches' codes.
+fn branch_notice_texts(
+    connection: &Connection,
+) -> Result<Vec<elzevir_app::koha_verify::FoundBranchText>, StoreError> {
+    let codes = branch_codes(connection)?;
+    let texts = crate::branch_notice_texts::texts(connection)?;
+    Ok(texts
+        .into_iter()
+        .filter_map(|(branch, language, kind, text)| {
+            let (code, _) = codes.iter().find(|(_, known)| **known == branch)?;
+            Some((code.clone(), language, kind, text))
+        })
+        .collect())
 }
 
 fn branches(connection: &Connection) -> Result<BTreeMap<String, String>, StoreError> {

@@ -426,7 +426,7 @@ fn set_new_item_place(
 
 /// Shows `branch` in the OPAC, or keeps it out of there (docs/specs/opac/branches.md,
 /// item 11).
-fn show_in_the_opac(
+pub(crate) fn show_in_the_opac(
     connection: &Connection,
     branch: BranchId,
     shown: bool,

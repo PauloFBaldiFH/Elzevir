@@ -318,6 +318,8 @@ pub struct CirculationRow {
     pub pull_shuffled: Option<bool>,
     /// `circulation.holds.pull_skips_closed` (Koha: `HoldsQueueSkipClosed`).
     pub pull_skips_closed: Option<bool>,
+    /// `circulation.holds.send_when_cancelled` (Koha: `TransferWhenCancelAllWaitingHolds`).
+    pub send_when_cancelled: Option<bool>,
     /// `circulation.branches.return_rules_of` (Koha: `CircControlReturnsBranch`).
     pub return_rules_of: Option<ReturnRules>,
     /// `circulation.branches.return_at` (Koha: `AllowReturnToBranch`).
@@ -658,6 +660,7 @@ impl CirculationRow {
         transfer_late_after_days: None,
         pull_shuffled: None,
         pull_skips_closed: None,
+        send_when_cancelled: None,
         return_rules_of: None,
         return_at: None,
         send_back_at_once: None,
@@ -885,6 +888,7 @@ pub struct CirculationPolicy {
     transfer_late_after_days: Resolved<u32>,
     pull_shuffled: Resolved<bool>,
     pull_skips_closed: Resolved<bool>,
+    send_when_cancelled: Resolved<bool>,
     return_rules_of: Resolved<ReturnRules>,
     return_at: Resolved<ReturnAt>,
     send_back_at_once: Resolved<bool>,
@@ -1276,6 +1280,10 @@ impl CirculationPolicy {
             pull_skips_closed: saved_or_koha(
                 row.saved(row.pull_skips_closed),
                 koha_boolean(ChoiceKey::PullSkipsClosed),
+            ),
+            send_when_cancelled: saved_or_koha(
+                row.saved(row.send_when_cancelled),
+                koha_boolean(ChoiceKey::SendWhenCancelled),
             ),
             hold_other_branches: saved_or_koha(
                 row.saved(row.hold_other_branches),

@@ -72,6 +72,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "identity",
         "tells apart equal headings when linking",
     ),
+    (
+        "branches",
+        "requests_email",
+        "where the messages about requests go, a setting of the branch",
+    ),
     ("branches", "row_version", "edit control"),
     (
         "branches",

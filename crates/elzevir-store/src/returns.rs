@@ -92,6 +92,22 @@ pub(crate) fn find_item(
         .transpose()
 }
 
+/// The Item `id`, with the policy it is lent by on `today`.
+pub(crate) fn item_with_id(
+    connection: &Connection,
+    id: i64,
+    today: Date,
+) -> rusqlite::Result<Item> {
+    let found = connection.query_row(
+        "SELECT id, home_branch, holding_branch, policy_id, withdrawn, lost,
+                replacement_price_cents, instance_id
+         FROM items WHERE id = ?1",
+        [id],
+        read_item,
+    )?;
+    lent_today(connection, found, today)
+}
+
 /// `item`, read with its own policy, with the one of `today`.
 fn lent_today(connection: &Connection, mut item: Item, today: Date) -> rusqlite::Result<Item> {
     item.policy = current_policy(connection, ItemId(item.id), item.policy, today)?;

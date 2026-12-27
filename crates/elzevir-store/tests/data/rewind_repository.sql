@@ -1,3 +1,6 @@
+-- Undo migration 468 (the last two choices of a network).
+ALTER TABLE circulation_settings DROP COLUMN send_when_cancelled;
+ALTER TABLE opac_account_settings DROP COLUMN results_show;
 -- Undo migration 467 (the copies of an order line shared out among branches).
 DROP TABLE order_line_branches;
 -- Undo migration 466 (the terms to accept and what a request costs): its columns go with
