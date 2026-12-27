@@ -1000,6 +1000,14 @@ pub trait LoanDesk: Send + Sync {
     /// When storage fails.
     fn pull_order(&self) -> Result<Vec<BranchId>, CirculationDeskError>;
 
+    /// The groups of branches, by name (docs/specs/operations/branch-groups.md).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn branch_groups(&self)
+    -> Result<Vec<crate::branch_groups::StoredGroup>, CirculationDeskError>;
+
     /// Whether that list marks an Item as lost, by the library's choice (item 10).
     ///
     /// # Errors

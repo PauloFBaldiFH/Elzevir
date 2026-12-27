@@ -211,7 +211,13 @@ mod tests {
                 holding: BranchId(1),
                 policy: PolicyId(1),
             };
-            let answered = match hold_for_item(&[], &[], &queue, &item, false) {
+            let answered = match hold_for_item(
+                &[],
+                &crate::branch_group::BranchNetwork::default(),
+                &queue,
+                &item,
+                false,
+            ) {
                 Some(found) if found.hold() == HoldId(1) => "first",
                 Some(_) => "second",
                 None => "none",

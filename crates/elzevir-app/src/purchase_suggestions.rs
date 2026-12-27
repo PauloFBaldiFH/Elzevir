@@ -548,6 +548,9 @@ pub enum SuggestionCommand {
     Update(Box<crate::suggestion_record::SuggestionUpdate>),
     /// Brings Koha's suggestions and reasons with the switch (item 29).
     MigrateKoha(Box<crate::koha_migration::KohaSuggestionsBatch>),
+    /// The library was told of a new suggestion, or its mail server refused to tell (item
+    /// 24b).
+    Told(SuggestionId),
 }
 
 impl SuggestionCommand {
@@ -561,6 +564,7 @@ impl SuggestionCommand {
             Self::Batch(batch) => batch.change.kind(),
             Self::Update(_) => "suggestions.update",
             Self::MigrateKoha(_) => "suggestions.migrate_koha",
+            Self::Told(_) => "suggestions.told",
         }
     }
 }
@@ -574,6 +578,8 @@ pub enum SuggestionOutput {
     Deleted(SuggestionId),
     /// A reason list changed.
     ReasonChanged,
+    /// The library is not told of the suggestion again.
+    Told(SuggestionId),
     /// The selected rows changed; how many.
     Changed(usize),
     /// The suggestion was saved from its page.
@@ -727,6 +733,20 @@ pub struct Suggestion {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("purchase suggestions unavailable: {0}")]
 pub struct SuggestionsUnavailable(pub String);
+
+/// A new suggestion the library is still to be told of by e-mail (item 24b). It never says who
+/// made it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SuggestionToTell {
+    /// Which suggestion.
+    pub id: SuggestionId,
+    /// What was typed.
+    pub fields: SuggestionFields,
+    /// The name of the branch where it is wanted.
+    pub library: Option<String>,
+    /// The address the library chose; its own when `None`.
+    pub to: Option<String>,
+}
 
 /// How many suggestions a page of the titles asked for shows (item 6a).
 pub const TITLES_ASKED_PER_PAGE: u32 = 40;

@@ -1091,6 +1091,7 @@ fn the_limits_page_keeps_items_of_a_policy_between_branches() {
         "{refused}"
     );
     the_order_of_the_network(data.path(), address, (&cir, &adm), (central, north));
+    the_groups_of_the_network(address, (&cir, &adm), (central, north));
     assert_status(
         &request(address, "POST", path, &form, "csrf=x&policy=1&nonsense=1"),
         400,
@@ -1132,6 +1133,60 @@ fn the_order_of_the_network(
     assert!(refused.contains(&place(north, 1)), "{refused}");
     assert_status(&send(&format!("csrf=x&place-{central}=1")), 403);
     assert_status(&send(&format!("csrf={token}&place-{central}=first")), 400);
+}
+
+/// The page of the groups of branches: who opens it, and a group that is created, refused,
+/// changed and deleted (docs/specs/operations/branch-groups.md, items 2 to 4).
+fn the_groups_of_the_network(
+    address: SocketAddr,
+    (cir, adm): (&str, &str),
+    (central, north): (i64, i64),
+) {
+    let path = "/equipe/admin/grupos-de-unidades";
+    assert_status(&request(address, "GET", path, cir, ""), 403);
+    let page = request(address, "GET", path, adm, "");
+    assert_status(&page, 200);
+    assert!(page.contains("There is no group yet"), "{page}");
+    let form = format!("{adm}Content-Type: application/x-www-form-urlencoded\r\n");
+    let token = csrf(&page).to_owned();
+    let send = |body: &str| {
+        request(
+            address,
+            "POST",
+            path,
+            &form,
+            &format!("csrf={token}&{body}"),
+        )
+    };
+    let town = format!("nome=Town&reservas=1&unidade={central}&unidade={north}");
+    let saved = send(&town);
+    assert!(saved.contains("Group saved."), "{saved}");
+    assert!(saved.contains("<strong>Town</strong> (holds)"), "{saved}");
+    let refused = send(&town);
+    assert_status(&refused, 422);
+    assert!(refused.contains("already a group called"), "{refused}");
+    // What was typed stays, in the open form of the new group.
+    assert!(refused.contains("<details open>"), "{refused}");
+    let group = refused
+        .split_once("name=\"grupo\" value=\"")
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .unwrap()
+        .0;
+    let changed = send(&format!(
+        "grupo={group}&nome=Coast&devolucoes=1&unidade={north}"
+    ));
+    assert!(
+        changed.contains("<strong>Coast</strong> (returns)"),
+        "{changed}"
+    );
+    let deleted = send(&format!("grupo={group}&apagar=1"));
+    assert!(deleted.contains("Group deleted."), "{deleted}");
+    assert!(deleted.contains("There is no group yet"), "{deleted}");
+    assert_status(&send("apagar=1"), 400);
+    assert_status(
+        &request(address, "POST", path, &form, "csrf=x&nome=Town"),
+        403,
+    );
 }
 
 /// What leaves for another branch together: the list on paper, the arrival that is read, and

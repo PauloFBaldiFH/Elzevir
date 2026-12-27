@@ -3,9 +3,10 @@
 //! lets them, and which branches serve (docs/specs/opac/patron-account.md, item 25b;
 //! evolution item W2-26).
 
+use crate::branch_group::BranchNetwork;
 use crate::catalog::BranchId;
 use crate::circulation_rules::CirculationRule;
-use crate::hold::{Found, HoldItem, HoldPatron, TransferLimit, may_travel, pickup_locations};
+use crate::hold::{Found, HoldItem, HoldPatron, may_travel, pickup_locations};
 
 /// Where a hold stands, as `OPACAllowUserToChangeBranch` tells holds apart. A hold waiting
 /// for its patron is none of these: its Item is already on the hold shelf.
@@ -138,21 +139,27 @@ impl MovableStatuses {
 #[must_use]
 pub fn serving_branches(
     rules: &[CirculationRule],
-    limits: &[TransferLimit],
+    network: &BranchNetwork<'_>,
     patron: &HoldPatron,
     items: &[HoldItem],
     branches: &[BranchId],
 ) -> Vec<BranchId> {
     let offered: Vec<(&HoldItem, Vec<BranchId>)> = items
         .iter()
-        .map(|item| (item, pickup_locations(rules, patron, item, branches)))
+        .map(|item| {
+            (
+                item,
+                pickup_locations(rules, patron, item, network, branches),
+            )
+        })
         .collect();
     branches
         .iter()
         .copied()
         .filter(|branch| {
             offered.iter().any(|(item, pickups)| {
-                pickups.contains(branch) && may_travel(limits, item.policy, item.holding, *branch)
+                pickups.contains(branch)
+                    && may_travel(network.limits, item.policy, item.holding, *branch)
             })
         })
         .collect()
@@ -164,6 +171,7 @@ mod tests {
     use crate::catalog::{ItemId, Money, PolicyId};
     use crate::circulation_rules::RuleScopeKey;
     use crate::hold::HoldsApart;
+    use crate::hold::TransferLimit;
     use crate::patron::PatronCategoryId;
     use crate::rule_branch::HoldRules;
     use elzevir_data::RuleKind;
@@ -235,14 +243,29 @@ mod tests {
         let central = item(1, CENTRAL);
         let north = item(2, NORTH);
         assert_eq!(
-            serving_branches(&[], &limits, &PATRON, &[central], &ALL),
+            serving_branches(
+                &[],
+                &BranchNetwork::limited(&limits),
+                &PATRON,
+                &[central],
+                &ALL
+            ),
             [CENTRAL, NORTH]
         );
         assert_eq!(
-            serving_branches(&[], &limits, &PATRON, &[central, north], &ALL),
+            serving_branches(
+                &[],
+                &BranchNetwork::limited(&limits),
+                &PATRON,
+                &[central, north],
+                &ALL
+            ),
             ALL
         );
-        assert_eq!(serving_branches(&[], &limits, &PATRON, &[], &ALL), []);
+        assert_eq!(
+            serving_branches(&[], &BranchNetwork::limited(&limits), &PATRON, &[], &ALL),
+            []
+        );
     }
 
     #[test]
@@ -253,7 +276,13 @@ mod tests {
             value: "homebranch".to_owned(),
         }];
         assert_eq!(
-            serving_branches(&rules, &[], &PATRON, &[item(1, NORTH)], &ALL),
+            serving_branches(
+                &rules,
+                &BranchNetwork::default(),
+                &PATRON,
+                &[item(1, NORTH)],
+                &ALL
+            ),
             [NORTH]
         );
     }

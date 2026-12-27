@@ -9,6 +9,7 @@ use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{CheckedIn, CheckinRefusal, CheckinRequest, ReturnDate, checked_barcode};
 use elzevir_app::shelf_rules::ShelfMove;
 use elzevir_domain::account::OverdueStatus;
+use elzevir_domain::branch_group::{BranchGroup, share_returns};
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkin::{
     CheckinFacts, CheckinRefusal as DomainRefusal, CheckinSettings, Destination, LoanOutcome,
@@ -278,7 +279,7 @@ pub(crate) fn hold_answered_unread(
 ///
 /// Koha: `Koha::CirculationRules::get_return_branch_policy`.
 fn return_policy(
-    (rules, rules_of): (&[CirculationRule], ReturnRules),
+    (rules, rules_of, groups): (&[CirculationRule], ReturnRules, &[BranchGroup]),
     item: &Item,
     desk: BranchId,
 ) -> ReturnPolicy {
@@ -292,7 +293,10 @@ fn return_policy(
         policy: Some(item.policy),
     };
     let rule = effective_rule(rules, RuleKind::Returnbranch, &at);
-    ReturnPolicy::from_rule(rule.map(|rule| rule.value.as_str()))
+    ReturnPolicy::from_rule(
+        rule.map(|rule| rule.value.as_str()),
+        share_returns(groups, item.home, desk),
+    )
 }
 
 /// Suspends the patron of a late return, and returns when their suspension ends.
@@ -543,7 +547,8 @@ pub(crate) fn checkin_with(
     let there = (request.desk, until, circulation);
     let hold = hold_answered(connection, &rules, &item, there).map_err(storage)?;
     let rules_of = circulation.return_rules_of().value;
-    let policy = return_policy((&rules, rules_of), &item, request.desk);
+    let groups = crate::branch_groups::groups(connection).map_err(storage)?;
+    let policy = return_policy((&rules, rules_of, &groups), &item, request.desk);
     let return_to = return_branch(policy, request.desk, item.home, item.holding);
     let return_blocked =
         crate::transfers::blocked(connection, item.policy, request.desk, return_to)

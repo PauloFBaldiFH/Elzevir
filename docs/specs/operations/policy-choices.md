@@ -1517,6 +1517,16 @@
     key in the file; while `[suggestions]` is off there the page says that
     they have no effect. Their effect is in [purchase
     suggestions](../acquisitions/suggestions.md), items 5a and 6a.
+124. **Who hears of a new suggestion, in the same group** (evolution roadmap
+    item `W4-18`, second
+    part). Migration 451 adds two columns to `opac_account_settings`, empty
+    at first: `opac.suggestions.new_suggestion_mail` (Koha:
+    `EmailPurchaseSuggestions`, nobody), whose preview counts the branches
+    without an address, and `opac.suggestions.suggestion_mail_address` (Koha:
+    `EmailAddressForSuggestions`, empty), a text of the format `email`: one
+    address or nothing. They have no key in the file. While the server has no
+    mail server the page says so. Their effect is in [purchase
+    suggestions](../acquisitions/suggestions.md), item 24b.
 
 ## 2. Koha origins
 

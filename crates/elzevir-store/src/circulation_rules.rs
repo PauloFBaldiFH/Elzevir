@@ -153,6 +153,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::ItemFoundAgain(item) => {
             crate::items_not_found::found_again(connection, *item)
         }
+        CirculationCommand::ChangeBranchGroup(change) => {
+            crate::branch_groups::apply(connection, change)
+        }
         CirculationCommand::SetPullOrder(change) => {
             crate::hold_designations::set_order(connection, change)
         }

@@ -3551,6 +3551,19 @@ choice-others-suggestions = Does the OPAC show the titles people asked the libra
 choice-others-suggestions-search = opac, suggestion, purchase, acquisition, title, others, list, OPACViewOthersSuggestions
 choice-visitor-suggestions = May people without an account suggest a purchase?
 choice-visitor-suggestions-search = opac, suggestion, purchase, acquisition, visitor, anonymous, without account, AnonSuggestions, AnonymousPatron
+choice-new-suggestion-mail = Who gets an e-mail when a purchase suggestion arrives?
+choice-new-suggestion-mail-search = suggestion, purchase, acquisition, e-mail, notice, warn, library, branch, EmailPurchaseSuggestions
+choice-new-suggestion-mail-none = Nobody: the list of suggestions shows it
+choice-new-suggestion-mail-BranchEmailAddress = The branch where the title is wanted
+choice-new-suggestion-mail-KohaAdminEmailAddress = The library's own address, where answers to its messages go
+choice-new-suggestion-mail-EmailAddressForSuggestions = The address of the next choice
+choice-suggestion-mail-address = Which address gets the purchase suggestions?
+choice-suggestion-mail-address-search = suggestion, purchase, acquisition, e-mail, address, EmailAddressForSuggestions
+choice-preview-suggestion-branches = { $without ->
+    [0] Every branch has an e-mail address to receive it.
+   *[other] { $without } of { $branches } branches have no e-mail address: the library's own address would receive theirs. The address is in the registry of branches.
+}
+choice-missing-mail-server = It is on, but the server has no mail server to send with: whoever looks after it sets [notices.email] in the server's file.
 choice-group-purchase-suggestions = Purchase suggestions
 choice-preview-suggested-titles = { $titles ->
     [0] No title was asked for yet.
@@ -4408,6 +4421,7 @@ choices-error-amount = "{ $choice }": type an amount of zero or more, with at mo
 choices-error-number = "{ $choice }": type a whole number of zero or more, such as 3.
 choices-error-networks = "{ $choice }": type addresses of computers, such as 10.0.0.7 or 10.0.0.*, at most 16, separated by spaces.
 choices-error-code = "{ $choice }": type a code of up to 40 characters, without parentheses, such as BR-RjBN.
+choices-error-email = "{ $choice }": type one e-mail address, such as acquisitions@library.example, or leave it empty.
 choices-error-reason = "{ $choice }" moves money or blocks patrons: say why in "Reason for the change" (at most 500 characters) and save again.
 choices-exception-reasons-link = Reasons for a desk exception
 exception-reasons-title = Reasons for a desk exception
@@ -6605,6 +6619,27 @@ pull-order-unused = Today every branch with a copy pulls, so this order decides 
 pull-order-shuffled = Today the order is shuffled for each title, so this one decides nothing.
 pull-order-choices = Policy choices
 pull-order-error-branch = Nothing changed: the list has a branch twice or one that is not registered. Source: the registry of branches. Next: open this page again and set the order.
+branch-groups-title = Groups of branches
+branch-groups-hint = A group says which branches act as one. The circulation rules read the groups: a hold may be kept to the group (values “from_local_hold_group”, “holdgroup” and “patrongroup”), and an item returned in another branch of its group may stay there (value “returnbylibrarygroup”). A branch may be in several groups, and only branches together in one group share.
+branch-groups-rules = Circulation rules
+branch-groups-none = There is no group yet. Without one, a rule that asks for the group counts only the branch itself.
+branch-groups-new = New group
+branch-groups-name = Name of the group
+branch-groups-holds = These branches share holds
+branch-groups-returns = An item returned in any of these branches may stay there
+branch-groups-branches = Branches of the group
+branch-groups-save = Save group
+branch-groups-delete = Delete the group { $group }
+branch-groups-saved = Group saved. The rules of holds and returns read it from now on.
+branch-groups-deleted = Group deleted. Its branches stay as they were.
+branch-groups-shares-holds = holds
+branch-groups-shares-returns = returns
+branch-groups-shares-nothing = shares nothing
+branch-groups-error-name = Nothing changed: the name is empty or longer than 100 characters. Source: the register of groups. Next step: write a shorter name and save again.
+branch-groups-error-taken = Nothing changed: there is already a group called “{ $name }”. Source: the register of groups. Next step: choose another name, or change that group.
+branch-groups-error-no-branch = Nothing changed: no branch was chosen. Source: the register of groups. Next step: mark at least one branch and save again.
+branch-groups-error-branch = Nothing changed: one of the branches is not registered any more. Source: the register of branches. Next step: open this page again and choose the branches.
+branch-groups-error-gone = Nothing changed: this group is not on record any more. Source: the register of groups. Next step: open this page again to see the groups there are.
 transfer-limits-title = Transfer limits
 transfer-limits-hint = For each circulation policy, untick the branches its items may not travel between. With no limits, items go anywhere.
 transfer-limits-policy = Circulation policy
@@ -7867,6 +7902,7 @@ trail-circ-set-rules = Circulation rules changed
 trail-circ-set-starting-rules = Starting rule of the new library written by the installation
 trail-circ-change-calendar = Calendar changed
 trail-circ-shipment = A shipment between branches was formed, undone or received
+trail-circ-change-branch-group = Group of branches changed
 trail-circ-set-pull-order = Order of the branches that pull changed
 trail-circ-set-transfer-limits = Transfer limits changed
 trail-circ-set-loss-charge = Charge for lost Items changed
@@ -8105,6 +8141,8 @@ hold-error-day-limit = The patron placed as many holds today as allowed.
 hold-error-too-many = The patron has as many holds as the rules allow.
 hold-error-not-reservable = This item cannot be held.
 hold-error-other-branch = Only patrons of the item's branch may hold it.
+hold-error-not-in-group = The patron’s branch is not in a group that shares holds with the branch of the item. Source: the circulation rules and the groups of branches. Next step: choose an item of another branch.
+hold-error-pickup-not-in-group = The pickup branch is not in the group the rule asks for. Source: the circulation rules and the groups of branches. Next step: choose a pickup branch of the group.
 hold-error-transfer-limit = The item may not travel to that pickup library.
 hold-error-out-of-circulation = This item is lost, withdrawn or not for loan, so it cannot be held. Choose another item, or any item of the record.
 hold-error-damaged = This item is damaged, and the library takes no hold on damaged items (Administration, Holds). Choose another item, or change its status when it is repaired.
@@ -8161,6 +8199,13 @@ notice-passed-on-report-body =
     }
 
     They are still on the shelf under the name of the patron before. To see whose they are now and print the new slips: Circulation, Holds waiting for pickup. The patrons are named there, and not in this message.
+notice-new-suggestion-subject = New purchase suggestion: { $title }
+notice-new-suggestion-body =
+    A purchase suggestion arrived:
+
+    { $suggestion }
+
+    To answer it: Acquisitions, Purchase suggestions. Who made it, if they signed in, is named there, and not in this message.
 notice-items-left-out = { $count ->
     [one] - and 1 more item that does not fit on this form. Ask the library for the full list.
    *[other] - and { $count } more items that do not fit on this form. Ask the library for the full list.

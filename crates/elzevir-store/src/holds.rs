@@ -13,6 +13,7 @@ use elzevir_app::holds::{
 use elzevir_app::holds_to_pull::PullBy;
 use elzevir_app::loans::checked_barcode;
 use elzevir_app::undo_checkout::FilledHold;
+use elzevir_domain::branch_group::BranchNetwork;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::loan_rule;
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
@@ -36,6 +37,7 @@ use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::branch_groups::{Joined, groups};
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
 use crate::course_rules::current_policy;
@@ -305,7 +307,7 @@ pub(crate) fn with_facts<T>(
     let rules = read_rules(connection)?;
     let holds = current_holds(connection, patron, today)?;
     let branches = branches(connection)?;
-    let limits = limits_of(connection, items.iter().map(|shelved| &shelved.item))?;
+    let joined = Joined::read(connection, items.iter().map(|shelved| &shelved.item))?;
     let closed = shelf_pickup::closed(connection, (placer, holder.category), instance.0, policy)?;
     Ok(Some(answer(&HoldRequestFacts {
         rules: &rules,
@@ -314,7 +316,7 @@ pub(crate) fn with_facts<T>(
         instance,
         items: &items,
         branches: &branches,
-        limits: &limits,
+        network: joined.network(),
         today,
         placer,
         already_lent: already_lent(connection, patron, instance.0, policy)?,
@@ -543,8 +545,8 @@ fn with_hold_facts<T>(
         holds.retain(|held| held.request != joins);
     }
     let items = instance_items(connection, hold.instance.0, (today, policy)).map_err(storage)?;
-    let limits =
-        limits_of(connection, items.iter().map(|shelved| &shelved.item)).map_err(storage)?;
+    let joined =
+        Joined::read(connection, items.iter().map(|shelved| &shelved.item)).map_err(storage)?;
     let start = day_and_note(hold, policy).map_err(refused)?;
     let closed = shelf_pickup::closed(
         connection,
@@ -560,7 +562,7 @@ fn with_hold_facts<T>(
         instance: hold.instance,
         items: &items,
         branches: &branches,
-        limits: &limits,
+        network: joined.network(),
         today,
         placer: hold.placer,
         already_lent: already_lent(connection, hold.patron, hold.instance.0, policy)
@@ -869,8 +871,8 @@ pub(crate) fn hold_at_checkin(
 ) -> rusqlite::Result<Option<CheckinHold>> {
     let kept_out = kept_out(connection, item.item.id, policy)?;
     let queue = instance_queue(connection, item.instance, (until, policy))?;
-    let limits = limits_of(connection, [&item.item])?;
-    let Some(found) = hold_for_item(rules, &limits, &queue, &item.item, kept_out) else {
+    let joined = Joined::read(connection, [&item.item])?;
+    let Some(found) = hold_for_item(rules, &joined.network(), &queue, &item.item, kept_out) else {
         return Ok(None);
     };
     let pickup = queue
@@ -1208,8 +1210,8 @@ pub(crate) fn hold_for_checkout(
 ) -> rusqlite::Result<Option<ItemHold>> {
     let kept_out = kept_out(connection, item.id, policy)?;
     let queue = instance_queue(connection, instance, (today, policy))?;
-    let limits = limits_of(connection, [item])?;
-    let Some(found) = hold_for_item(rules, &limits, &queue, item, kept_out) else {
+    let joined = Joined::read(connection, [item])?;
+    let Some(found) = hold_for_item(rules, &joined.network(), &queue, item, kept_out) else {
         return Ok(None);
     };
     let patron = connection.query_row(
@@ -1255,7 +1257,12 @@ pub(crate) fn other_copies_fill_queue(
             });
         }
     }
-    Ok(others_fill_queue(rules, &others, &queue))
+    let groups = groups(connection)?;
+    let network = BranchNetwork {
+        limits: &[],
+        groups: &groups,
+    };
+    Ok(others_fill_queue(rules, &network, &others, &queue))
 }
 
 /// What decides whether a checkout to `patron` of an Item of `instance` is shortened: the
@@ -1283,6 +1290,11 @@ pub(crate) fn high_holds_record(
     };
     let lent = already_lent(connection, patron, instance, policy)?;
     let on_damaged = policy.holds_on_damaged_items().value;
+    let groups = groups(connection)?;
+    let network = BranchNetwork {
+        limits: &[],
+        groups: &groups,
+    };
     let mut statement = connection.prepare_cached(
         "SELECT id, home_branch, holding_branch, policy_id, damaged, lost, withdrawn,
                 not_for_loan
@@ -1308,7 +1320,7 @@ pub(crate) fn high_holds_record(
                 lost: row.get(5)?,
                 withdrawn: row.get(6)?,
                 not_for_loan: row.get(7)?,
-                holdable: !kept && holdable_ignoring_counts(rules, &holder, &item),
+                holdable: !kept && holdable_ignoring_counts(rules, &network, &holder, &item),
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;

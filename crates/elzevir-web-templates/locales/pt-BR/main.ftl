@@ -1707,6 +1707,19 @@ choice-others-suggestions = O OPAC mostra os títulos que as pessoas pediram par
 choice-others-suggestions-search = opac, portal, sugestão, compra, aquisição, título, outros, lista, OPACViewOthersSuggestions
 choice-visitor-suggestions = Quem não tem conta pode sugerir uma compra?
 choice-visitor-suggestions-search = opac, portal, sugestão, compra, aquisição, visitante, anônimo, sem conta, AnonSuggestions, AnonymousPatron
+choice-new-suggestion-mail = Quem recebe um e-mail quando chega uma sugestão de compra?
+choice-new-suggestion-mail-search = sugestão, compra, aquisição, e-mail, aviso, avisar, biblioteca, filial, EmailPurchaseSuggestions
+choice-new-suggestion-mail-none = Ninguém: a lista de sugestões mostra
+choice-new-suggestion-mail-BranchEmailAddress = A filial onde o título é pedido
+choice-new-suggestion-mail-KohaAdminEmailAddress = O endereço da própria biblioteca, que recebe as respostas às mensagens dela
+choice-new-suggestion-mail-EmailAddressForSuggestions = O endereço da próxima escolha
+choice-suggestion-mail-address = Que endereço recebe as sugestões de compra?
+choice-suggestion-mail-address-search = sugestão, compra, aquisição, e-mail, endereço, EmailAddressForSuggestions
+choice-preview-suggestion-branches = { $without ->
+    [0] Todas as filiais têm um endereço de e-mail para receber.
+   *[other] { $without } de { $branches } filiais não têm endereço de e-mail: o endereço da própria biblioteca receberia as delas. O endereço fica no cadastro de filiais.
+}
+choice-missing-mail-server = Está ligado, mas o servidor não tem por onde enviar e-mail: quem cuida dele define [notices.email] no arquivo do servidor.
 choice-group-purchase-suggestions = Sugestões de compra
 choice-preview-suggested-titles = { $titles ->
     [0] Nenhum título foi pedido ainda.
@@ -2566,6 +2579,7 @@ choices-error-amount = "{ $choice }": digite um valor de zero ou mais, com no m�
 choices-error-number = "{ $choice }": digite um número inteiro de zero ou mais, como 3.
 choices-error-networks = "{ $choice }": digite endereços de computadores, como 10.0.0.7 ou 10.0.0.*, no máximo 16, separados por espaços.
 choices-error-code = "{ $choice }": digite um código de até 40 caracteres, sem parênteses, como BR-RjBN.
+choices-error-email = "{ $choice }": digite um endereço de e-mail, como aquisicao@biblioteca.example, ou deixe vazio.
 choices-error-reason = "{ $choice }" mexe com dinheiro ou impede leitores: diga o motivo em "Justificativa da mudança" (até 500 caracteres) e salve de novo.
 choices-exception-reasons-link = Motivos de exceção no balcão
 exception-reasons-title = Motivos de exceção no balcão
@@ -4768,6 +4782,27 @@ pull-order-unused = Hoje toda unidade que tem exemplar separa, e esta ordem não
 pull-order-shuffled = Hoje a ordem é sorteada para cada título, e esta não decide nada.
 pull-order-choices = Escolhas de política
 pull-order-error-branch = Nada mudou: a lista tem uma unidade repetida ou que não está cadastrada. Origem: o cadastro de unidades. Próximo passo: abra esta página de novo e defina a ordem.
+branch-groups-title = Grupos de unidades
+branch-groups-hint = Um grupo diz quais unidades agem como uma só. As regras de circulação leem os grupos: a reserva pode ficar só dentro do grupo (valores “from_local_hold_group”, “holdgroup” e “patrongroup”), e o exemplar devolvido em outra unidade do grupo pode ficar nela (valor “returnbylibrarygroup”). Uma unidade pode estar em vários grupos, e só dividem as unidades que estão juntas em um mesmo grupo.
+branch-groups-rules = Regras de circulação
+branch-groups-none = Ainda não há grupo. Sem ele, a regra que pede o grupo vale só para a própria unidade.
+branch-groups-new = Novo grupo
+branch-groups-name = Nome do grupo
+branch-groups-holds = Estas unidades dividem as reservas
+branch-groups-returns = O exemplar devolvido em qualquer destas unidades pode ficar nela
+branch-groups-branches = Unidades do grupo
+branch-groups-save = Salvar grupo
+branch-groups-delete = Apagar o grupo { $group }
+branch-groups-saved = Grupo salvo. As regras de reserva e de devolução já leem o grupo.
+branch-groups-deleted = Grupo apagado. As unidades dele continuam como estavam.
+branch-groups-shares-holds = reservas
+branch-groups-shares-returns = devoluções
+branch-groups-shares-nothing = não divide nada
+branch-groups-error-name = Nada mudou: o nome está vazio ou tem mais de 100 caracteres. Origem: o cadastro de grupos. Próximo passo: escreva um nome mais curto e salve de novo.
+branch-groups-error-taken = Nada mudou: já existe um grupo chamado “{ $name }”. Origem: o cadastro de grupos. Próximo passo: escolha outro nome ou mude aquele grupo.
+branch-groups-error-no-branch = Nada mudou: nenhuma unidade foi escolhida. Origem: o cadastro de grupos. Próximo passo: marque pelo menos uma unidade e salve de novo.
+branch-groups-error-branch = Nada mudou: uma das unidades não está mais cadastrada. Origem: o cadastro de unidades. Próximo passo: abra esta página de novo e escolha as unidades.
+branch-groups-error-gone = Nada mudou: este grupo não está mais cadastrado. Origem: o cadastro de grupos. Próximo passo: abra esta página de novo para ver os grupos que existem.
 transfer-limits-title = Limites de transferência
 transfer-limits-hint = Para cada política de circulação, desmarque as bibliotecas entre as quais os exemplares não podem circular. Sem limites, os exemplares vão a qualquer lugar.
 transfer-limits-policy = Política de circulação
@@ -6028,6 +6063,7 @@ trail-circ-set-rules = Regras de circulação alteradas
 trail-circ-set-starting-rules = Regra inicial da biblioteca nova gravada na instalação
 trail-circ-change-calendar = Calendário alterado
 trail-circ-shipment = Uma remessa entre unidades foi formada, desfeita ou recebida
+trail-circ-change-branch-group = Mudou um grupo de unidades
 trail-circ-set-pull-order = Mudou a ordem das unidades que separam
 trail-circ-set-transfer-limits = Limites de transferência alterados
 trail-circ-set-loss-charge = Cobrança por exemplares perdidos alterada
@@ -6266,6 +6302,8 @@ hold-error-day-limit = O leitor já fez o máximo de reservas de hoje.
 hold-error-too-many = O leitor já tem o máximo de reservas que as regras permitem.
 hold-error-not-reservable = Este exemplar não pode ser reservado.
 hold-error-other-branch = Só leitores da unidade do exemplar podem reservá-lo.
+hold-error-not-in-group = A unidade do leitor não está em um grupo que divide reservas com a unidade do exemplar. Origem: as regras de circulação e os grupos de unidades. Próximo passo: escolha um exemplar de outra unidade.
+hold-error-pickup-not-in-group = A unidade de retirada não está no grupo que a regra pede. Origem: as regras de circulação e os grupos de unidades. Próximo passo: escolha uma unidade de retirada do grupo.
 hold-error-transfer-limit = O exemplar não pode ir para essa biblioteca de retirada.
 hold-error-out-of-circulation = Este exemplar está extraviado, baixado ou fora de empréstimo e não pode ser reservado. Escolha outro exemplar ou qualquer exemplar do registro.
 hold-error-damaged = Este exemplar está danificado, e a biblioteca não aceita reserva de exemplar danificado (Administração, Reservas). Escolha outro exemplar ou mude a situação dele quando for consertado.
@@ -6325,6 +6363,13 @@ notice-passed-on-report-body =
     }
 
     Eles continuam na estante com o nome do leitor anterior. Para ver de quem são agora e imprimir os novos recibos: Circulação, Reservas aguardando retirada. Os nomes dos leitores aparecem lá, e não nesta mensagem.
+notice-new-suggestion-subject = Nova sugestão de compra: { $title }
+notice-new-suggestion-body =
+    Chegou uma sugestão de compra:
+
+    { $suggestion }
+
+    Para responder: Aquisição, Sugestões de aquisição. Quem fez a sugestão, se entrou na conta, aparece lá, e não nesta mensagem.
 notice-items-left-out = { $count ->
     [one] - e mais 1 exemplar que não cabe neste formulário. Peça a lista completa à biblioteca.
    *[other] - e mais { $count } exemplares que não cabem neste formulário. Peça a lista completa à biblioteca.

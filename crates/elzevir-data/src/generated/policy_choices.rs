@@ -4583,6 +4583,34 @@ const READING_LIST_INSTRUCTORS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.suggestions.new_suggestion_mail`.
+const NEW_SUGGESTION_MAIL: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.new_suggestion_mail",
+    domain: ChoiceDomain::Opac,
+    column: "new_suggestion_mail",
+    value: ChoiceType::Options {
+        values: &[
+            "none",
+            "BranchEmailAddress",
+            "KohaAdminEmailAddress",
+            "EmailAddressForSuggestions",
+        ],
+        koha_default: "none",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["EmailPurchaseSuggestions"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-new-suggestion-mail",
+    search_words: "choice-new-suggestion-mail-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
 /// `opac.suggestions.others_suggestions`.
 const OTHERS_SUGGESTIONS: ChoiceInfo = ChoiceInfo {
     key: "opac.suggestions.others_suggestions",
@@ -4603,6 +4631,29 @@ const OTHERS_SUGGESTIONS: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Opac],
+};
+
+/// `opac.suggestions.suggestion_mail_address`.
+const SUGGESTION_MAIL_ADDRESS: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.suggestion_mail_address",
+    domain: ChoiceDomain::Opac,
+    column: "suggestion_mail_address",
+    value: ChoiceType::Text {
+        format: TextFormat::Email,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["EmailAddressForSuggestions"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-suggestion-mail-address",
+    search_words: "choice-suggestion-mail-address-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
 };
 
 /// `opac.suggestions.visitor_suggestions`.
@@ -5541,8 +5592,12 @@ pub enum ChoiceKey {
     PublicReadingLists,
     /// `opac.reading_lists.reading_list_instructors`.
     ReadingListInstructors,
+    /// `opac.suggestions.new_suggestion_mail`.
+    NewSuggestionMail,
     /// `opac.suggestions.others_suggestions`.
     OthersSuggestions,
+    /// `opac.suggestions.suggestion_mail_address`.
+    SuggestionMailAddress,
     /// `opac.suggestions.visitor_suggestions`.
     VisitorSuggestions,
     /// `staff.accounts.ask_branch`.
@@ -5593,7 +5648,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 216] = [
+    pub const ALL: [Self; 218] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -5786,7 +5841,9 @@ impl ChoiceKey {
         Self::PublicCatalog,
         Self::PublicReadingLists,
         Self::ReadingListInstructors,
+        Self::NewSuggestionMail,
         Self::OthersSuggestions,
+        Self::SuggestionMailAddress,
         Self::VisitorSuggestions,
         Self::AskBranch,
         Self::BranchByNetwork,
@@ -6011,7 +6068,9 @@ impl ChoiceKey {
             Self::PublicCatalog => &PUBLIC_CATALOG,
             Self::PublicReadingLists => &PUBLIC_READING_LISTS,
             Self::ReadingListInstructors => &READING_LIST_INSTRUCTORS,
+            Self::NewSuggestionMail => &NEW_SUGGESTION_MAIL,
             Self::OthersSuggestions => &OTHERS_SUGGESTIONS,
+            Self::SuggestionMailAddress => &SUGGESTION_MAIL_ADDRESS,
             Self::VisitorSuggestions => &VISITOR_SUGGESTIONS,
             Self::AskBranch => &ASK_BRANCH,
             Self::BranchByNetwork => &BRANCH_BY_NETWORK,

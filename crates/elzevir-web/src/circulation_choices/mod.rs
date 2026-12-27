@@ -25,6 +25,7 @@ use elzevir_data::policy_choice::{
 };
 use elzevir_domain::catalog::Money;
 use elzevir_domain::policy::Source;
+use elzevir_domain::suggestion::SuggestionMail;
 use elzevir_web_templates::{ChoiceGroupShown, ChoiceShown, I18n, StaffCirculationChoices};
 use serde::Deserialize;
 
@@ -263,10 +264,12 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             );
         }
         Impact::BranchesWithoutEmail { branches, without } => {
-            return t.get_numbers(
-                "choice-preview-branches-without-email",
-                &[("branches", branches), ("without", without)],
-            );
+            let key = if choice == ChoiceKey::NewSuggestionMail {
+                "choice-preview-suggestion-branches"
+            } else {
+                "choice-preview-branches-without-email"
+            };
+            return t.get_numbers(key, &[("branches", branches), ("without", without)]);
         }
         Impact::PrintsShortened { waiting, shortened } => {
             return t.get_numbers(
@@ -518,6 +521,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::HoldRequests => rows.opac.hold_requests.is_some(),
         ChoiceKey::OthersSuggestions => rows.opac.others_suggestions.is_some(),
         ChoiceKey::VisitorSuggestions => rows.opac.visitor_suggestions.is_some(),
+        ChoiceKey::NewSuggestionMail => rows.opac.new_suggestion_mail.is_some(),
+        ChoiceKey::SuggestionMailAddress => rows.opac.suggestion_mail_address.is_some(),
         ChoiceKey::SignInWith => rows.opac.sign_in_with.is_some(),
         ChoiceKey::VirtualCard => rows.opac.virtual_card.is_some(),
         ChoiceKey::VirtualCardCode => rows.opac.virtual_card_code.is_some(),
@@ -858,6 +863,11 @@ fn missing(state: &AppState, choice: ChoiceKey, policy: &Policies) -> Option<Str
                     .as_ref()
                     .is_none_or(|door| door.file.is_none());
             return (on && lacks).then(|| state.inner.i18n.get("choice-missing-category"));
+        }
+        ChoiceKey::NewSuggestionMail => {
+            let on = policy.opac.new_suggestion_mail().value != SuggestionMail::Nobody;
+            return (on && !config.notices_by_email)
+                .then(|| state.inner.i18n.get("choice-missing-mail-server"));
         }
         ChoiceKey::OthersSuggestions | ChoiceKey::VisitorSuggestions => {
             let on = policy.opac.others_suggestions().value
@@ -1234,6 +1244,10 @@ pub(crate) async fn save(
                         format: TextFormat::OrganizationCode,
                         ..
                     } => "choices-error-code",
+                    ChoiceType::Text {
+                        format: TextFormat::Email,
+                        ..
+                    } => "choices-error-email",
                     _ => "choices-error-networks",
                 },
                 Unasked::Amount(_) | Unasked::Malformed => "choices-error-amount",

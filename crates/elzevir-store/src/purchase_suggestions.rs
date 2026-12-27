@@ -122,6 +122,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &SuggestionCommand) -> Applied {
             crate::suggestion_record::update(connection, tx.actor(), update)?;
             SuggestionOutput::Updated(update.id)
         }
+        SuggestionCommand::Told(id) => {
+            crate::suggestion_mails::told(connection, *id).map_err(storage)?;
+            SuggestionOutput::Told(*id)
+        }
         SuggestionCommand::MigrateKoha(batch) => {
             SuggestionOutput::KohaMigrated(crate::koha_suggestions::migrate(connection, batch)?)
         }
@@ -268,6 +272,7 @@ fn insert(
         )
         .map_err(storage)?;
     let id = SuggestionId(connection.last_insert_rowid());
+    crate::suggestion_mails::queue(connection, id).map_err(storage)?;
     // Only staff give a cost: without an actor, `suggestion_costs::write` would check no
     // more than that the fund exists, as it does for the switch, so a reader's cost is
     // not written. The reader's form has no cost fields.

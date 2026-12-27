@@ -68,6 +68,50 @@ pub struct IncomingRow {
     pub late: bool,
 }
 
+/// The groups of branches (docs/specs/operations/branch-groups.md).
+#[derive(Template)]
+#[template(path = "staff_branch_groups.html")]
+pub struct StaffBranchGroups<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// A form for each group, by name, then the form of a new one.
+    pub groups: Vec<BranchGroupForm>,
+    /// What the last change did.
+    pub notices: Vec<Notice>,
+}
+
+/// The form of a group.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BranchGroupForm {
+    /// The group, or none for a new one.
+    pub id: Option<i64>,
+    /// Its name.
+    pub name: String,
+    /// The branches in it, as the page says them.
+    pub members: String,
+    /// Whether they share holds.
+    pub holds: bool,
+    /// Whether they share returns.
+    pub returns: bool,
+    /// Every branch.
+    pub branches: Vec<BranchChoice>,
+    /// Whether the form is open, as after a refusal.
+    pub open: bool,
+}
+
+/// A branch in the form of a group.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BranchChoice {
+    /// The branch.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// Whether it is in the group.
+    pub chosen: bool,
+}
+
 /// The order in which the branches are asked for the copy of a hold
 /// (docs/specs/circulation/holds-to-pull.md, item 21).
 #[derive(Template)]

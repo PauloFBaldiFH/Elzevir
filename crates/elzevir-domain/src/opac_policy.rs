@@ -9,6 +9,7 @@ use elzevir_data::policy_choice::ChoiceKey;
 
 use crate::policy::{Resolved, Source, koha_boolean, koha_whole_number, saved_or_file};
 use crate::search_order::Sort;
+use crate::suggestion::SuggestionMail;
 use crate::symbology::CardCode;
 use crate::work_network::WorkNetwork;
 
@@ -162,6 +163,10 @@ pub struct OpacRow {
     pub others_suggestions: Option<bool>,
     /// `opac.suggestions.visitor_suggestions` (Koha: `AnonSuggestions`).
     pub visitor_suggestions: Option<bool>,
+    /// `opac.suggestions.new_suggestion_mail` (Koha: `EmailPurchaseSuggestions`).
+    pub new_suggestion_mail: Option<SuggestionMail>,
+    /// `opac.suggestions.suggestion_mail_address` (Koha: `EmailAddressForSuggestions`).
+    pub suggestion_mail_address: Option<String>,
     /// `opac.account.sign_in_with` (Koha: `OPACLoginLabelTextContent`).
     pub sign_in_with: Option<SignInWith>,
     /// `opac.account.virtual_card` (Koha: `OPACVirtualCard`).
@@ -210,6 +215,8 @@ impl OpacRow {
         hold_requests: None,
         others_suggestions: None,
         visitor_suggestions: None,
+        new_suggestion_mail: None,
+        suggestion_mail_address: None,
         sign_in_with: None,
         virtual_card: None,
         virtual_card_code: None,
@@ -293,6 +300,8 @@ pub struct OpacPolicy {
     hold_requests: Resolved<bool>,
     others_suggestions: Resolved<bool>,
     visitor_suggestions: Resolved<bool>,
+    new_suggestion_mail: Resolved<SuggestionMail>,
+    suggestion_mail_address: Resolved<String>,
     sign_in_with: Resolved<SignInWith>,
     virtual_card: Resolved<bool>,
     virtual_card_code: Resolved<CardCode>,
@@ -390,6 +399,20 @@ impl OpacPolicy {
                     },
                 },
                 None => Resolved::koha_default(Sort::Relevance),
+            },
+            new_suggestion_mail: match row.new_suggestion_mail {
+                Some(value) => Resolved {
+                    value,
+                    source: row.source(),
+                },
+                None => Resolved::koha_default(SuggestionMail::Nobody),
+            },
+            suggestion_mail_address: match &row.suggestion_mail_address {
+                Some(value) => Resolved {
+                    value: value.clone(),
+                    source: row.source(),
+                },
+                None => Resolved::koha_default(String::new()),
             },
             sign_in_with: match row.sign_in_with {
                 Some(value) => Resolved {
@@ -554,6 +577,19 @@ impl OpacPolicy {
     #[must_use]
     pub const fn visitor_suggestions(&self) -> Resolved<bool> {
         self.visitor_suggestions
+    }
+
+    /// Who the server tells of each new suggestion (Koha: `EmailPurchaseSuggestions`, nobody;
+    /// docs/specs/acquisitions/suggestions.md, item 24b).
+    #[must_use]
+    pub const fn new_suggestion_mail(&self) -> Resolved<SuggestionMail> {
+        self.new_suggestion_mail
+    }
+
+    /// The address chosen for them, empty for none (Koha: `EmailAddressForSuggestions`).
+    #[must_use]
+    pub const fn suggestion_mail_address(&self) -> &Resolved<String> {
+        &self.suggestion_mail_address
     }
 
     /// Whether patrons place holds from the OPAC (Koha: `OPACHoldRequests`, on;

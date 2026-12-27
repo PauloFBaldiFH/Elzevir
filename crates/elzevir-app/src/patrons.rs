@@ -1153,7 +1153,7 @@ pub fn checked_patron(fields: PatronFields) -> Result<PatronFields, PatronRefusa
 
 /// An e-mail address as stored, trimmed, and none when empty; an error when it is too
 /// long or has no `@` between two texts.
-fn checked_email(email: Option<&str>) -> Result<Option<String>, ()> {
+pub(crate) fn checked_email(email: Option<&str>) -> Result<Option<String>, ()> {
     let email = optional(email, MAX_EMAIL)?;
     let whole = email.as_deref().is_none_or(|email| {
         email
