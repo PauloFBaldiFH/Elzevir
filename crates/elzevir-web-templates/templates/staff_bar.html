@@ -21,7 +21,8 @@
     <div class="top-tools">
       {%- if let Some(url) = service %}
       <a class="tool-btn service-back" href="{{ url }}" data-shortcut="u" aria-keyshortcuts="Alt+U" title="{{ t.get("service-back") }} · Alt+U">{% call icon("bar-patrons") %}{% endcall %}<span>{{ t.get("service-back") }}</span></a>{% endif %}
-      {% if let Some(url) = last_patrons %}<details class="menu last-patrons">
+      {%- if let Some(url) = last_patrons %}
+      <details class="menu last-patrons">
         <summary class="tool-btn">{% call icon("bar-patrons") %}{% endcall %}<span>{{ t.get("last-patrons") }}</span>{% call icon("bar-chevron") %}{% endcall %}</summary>
         <div class="dropdown dropdown-end" hx-get="{{ url }}" hx-trigger="toggle from:closest details" hx-sync="this:replace"><p class="dropdown-note" role="status">{{ t.get("last-patrons-loading") }}</p></div>
       </details>{% endif %}
