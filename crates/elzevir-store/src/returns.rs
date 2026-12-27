@@ -568,10 +568,9 @@ pub(crate) fn checkin_with(
     let rules_of = circulation.return_rules_of().value;
     let groups = crate::branch_groups::groups(connection).map_err(storage)?;
     let policy = return_policy((&rules, rules_of, &groups), &item, request.desk);
-    let return_to = return_branch(policy, request.desk, item.home, item.holding);
+    let to = return_branch(policy, request.desk, item.home, item.holding);
     let return_blocked =
-        crate::transfers::blocked(connection, item.policy, request.desk, return_to)
-            .map_err(storage)?;
+        crate::transfers::blocked(connection, item.policy, request.desk, to).map_err(storage)?;
     let facts = CheckinFacts {
         desk: request.desk,
         home: item.home,
