@@ -3745,7 +3745,7 @@ choice-copy-terms = What does whoever asks another library for a copy accept fir
 choice-copy-terms-search = interlibrary, copy, article, copyright, terms, accept, ILLModuleDisclaimerByType
 choice-copy-terms-answers = Which answers can be given to the terms of a copy? Empty has one box, that accepts them.
 choice-copy-terms-answers-search = interlibrary, copy, terms, answers, ILLModuleDisclaimerByType
-choice-interlibrary-terms-no-origin = Koha has the terms of every kind in one preference, ILLModuleDisclaimerByType, and not one for each.
+choice-interlibrary-terms-no-origin = Koha has the terms of every kind in a single preference, and not one for each.
 choice-preview-suggested-titles = { $titles ->
     [0] No title was asked for yet.
     [one] The OPAC would show the { $titles } title asked for so far, with its day and status.

@@ -1896,7 +1896,7 @@ choice-copy-terms = O que aceita, antes de pedir, quem quer uma cópia de outra 
 choice-copy-terms-search = empréstimo entre bibliotecas, cópia, artigo, direito autoral, termos, aceitar, ILLModuleDisclaimerByType
 choice-copy-terms-answers = Que respostas podem ser dadas aos termos de uma cópia? Vazio mostra uma caixa só, que aceita os termos.
 choice-copy-terms-answers-search = empréstimo entre bibliotecas, cópia, termos, respostas, ILLModuleDisclaimerByType
-choice-interlibrary-terms-no-origin = O Koha tem os termos de todos os tipos numa preferência só, ILLModuleDisclaimerByType, e não uma para cada.
+choice-interlibrary-terms-no-origin = O Koha tem os termos de todos os tipos numa preferência só, e não uma para cada.
 choice-preview-suggested-titles = { $titles ->
     [0] Nenhum título foi pedido ainda.
     [one] O OPAC mostraria o { $titles } título pedido até agora, com o dia e a situação.
