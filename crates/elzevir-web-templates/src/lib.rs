@@ -790,6 +790,8 @@ pub struct PortalOffers {
     pub registration_category: bool,
     /// Which branch the copies of a record show (docs/specs/opac/branches.md, item 1).
     pub copies_show: ItemPlace,
+    /// Which branch the list of results says of the copies available (item 1a of the same).
+    pub results_show: ItemPlace,
     /// The kinds of note a record leaves out (docs/specs/catalog/opac-visibility.md, item 30).
     pub hidden_notes: elzevir_domain::hidden_notes::HiddenNotes,
     /// Which branches narrow a search (item 2 of the same).
@@ -852,6 +854,7 @@ impl Default for PortalOffers {
             copies_show: ItemPlace::Holding,
             hidden_notes: elzevir_domain::hidden_notes::HiddenNotes::default(),
             branch_facets: ItemPlace::Holding,
+            results_show: ItemPlace::Home,
             place_looks_at: ItemPlace::Home,
             own_branch_first: false,
             branch_pages: false,
@@ -1642,6 +1645,8 @@ pub struct ResultLine {
     pub available: u32,
     /// Items not lent that are there to be read (search-and-record.md, item 4a).
     pub read_here: u32,
+    /// The branches with those, in a network (docs/specs/opac/branches.md, item 1a).
+    pub where_available: Option<String>,
     /// The address that opens it online, when it has online access
     /// (docs/specs/opac/search-and-record.md, items 4 and 24).
     pub online: Option<String>,

@@ -1776,23 +1776,27 @@ const MIGRATIONS: &[&str] = &[
     // 467: the copies of an order line shared out among branches
     // (docs/specs/acquisitions/orders.md, item 18a).
     include_str!("order_line_branches.sql"),
-    // 468: what a desk exception renews past; the columns are added by
+    // 468: the branch the list of results says of the copies available, and whether an Item
+    // whose waiting hold is cancelled is sent at once; the columns are added by
+    // `circulation_columns::add_results_and_sending_columns`.
+    "",
+    // 469: what a desk exception renews past; the columns are added by
     // `circulation_columns::add_renewal_exception_columns`.
     "",
-    // 469: the copy of a patron's notices to their guarantors; the columns are added by
+    // 470: the copy of a patron's notices to their guarantors; the columns are added by
     // `circulation_columns::add_guarantor_copy_columns`.
     "",
-    // 470: what a return tells of the patron; the columns are added by
+    // 471: what a return tells of the patron; the columns are added by
     // `circulation_columns::add_checkin_told_columns`.
     "",
-    // 471: who hears of the registrations on the OPAC (patron-account.md, items 37a and 40e),
+    // 472: who hears of the registrations on the OPAC (patron-account.md, items 37a and 40e),
     // with columns added by `circulation_columns::add_registration_mail_columns`.
     include_str!("registration_mails.sql"),
-    // 472: the parts of an Item (check-in.md, item 34), from the source records by
+    // 473: the parts of an Item (check-in.md, item 34), from the source records by
     // `catalog::backfill_item_notes`, and whether the desk checks them, a column added by
     // `circulation_columns::add_confirm_parts_column`.
     "",
-    // 473: what the OPAC leaves out of a record and who sees the hidden ones
+    // 474: what the OPAC leaves out of a record and who sees the hidden ones
     // (docs/specs/catalog/opac-visibility.md, items 30 and 31); the columns are added by
     // `circulation_columns::add_hidden_from_public_columns`.
     "",
@@ -1962,6 +1966,8 @@ const SEARCH_PLACE_VERSION: i64 = 460;
 const BRANCH_PAGE_VERSION: i64 = 462;
 /// The migration of what the staff of a group see and change together (R-05).
 const GROUP_STAFF_VERSION: i64 = 465;
+/// The migration of the last two choices of a network (R-05).
+const RESULTS_AND_SENDING_VERSION: i64 = 468;
 /// The migration of the order of the branches that pull (R-04).
 const PULL_ORDER_VERSION: i64 = 438;
 /// The migration of the branch that pulls for each hold (R-04).
@@ -2127,17 +2133,17 @@ const CASH_CHOICES_VERSION: i64 = 398;
 /// The migration of the choices about the self-service terminals (W4-16).
 const TERMINAL_CHOICES_VERSION: i64 = 411;
 /// The migration of what a desk exception renews past.
-const RENEWAL_EXCEPTIONS_VERSION: i64 = 468;
+const RENEWAL_EXCEPTIONS_VERSION: i64 = 469;
 /// The migration of the copy of a patron's notices to their guarantors.
-const GUARANTOR_COPY_VERSION: i64 = 469;
+const GUARANTOR_COPY_VERSION: i64 = 470;
 /// The migration of what a return tells of the patron.
-const CHECKIN_TOLD_VERSION: i64 = 470;
+const CHECKIN_TOLD_VERSION: i64 = 471;
 /// The migration of who hears of the registrations on the OPAC.
-const REGISTRATION_MAILS_VERSION: i64 = 471;
+const REGISTRATION_MAILS_VERSION: i64 = 472;
 /// The migration of the parts of an Item.
-const ITEM_PARTS_VERSION: i64 = 472;
+const ITEM_PARTS_VERSION: i64 = 473;
 /// The migration of the notes and the records the public does not see.
-const HIDDEN_FROM_PUBLIC_VERSION: i64 = 473;
+const HIDDEN_FROM_PUBLIC_VERSION: i64 = 474;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2709,6 +2715,9 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         }
         SEARCH_PLACE_VERSION => {
             crate::circulation_columns::add_search_place_columns(connection)?;
+        }
+        RESULTS_AND_SENDING_VERSION => {
+            crate::circulation_columns::add_results_and_sending_columns(connection)?;
         }
         ITEM_PLACE_VERSION => {
             crate::circulation_columns::add_item_place_columns(connection)?;

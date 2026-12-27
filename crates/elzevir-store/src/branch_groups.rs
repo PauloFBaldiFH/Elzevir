@@ -172,6 +172,17 @@ fn create(connection: &Connection, content: &GroupContent) -> rusqlite::Result<B
     Ok(group)
 }
 
+/// Makes a group that the switch brings; `false` when it cannot be, as with a name taken.
+pub(crate) fn create_new(
+    connection: &Connection,
+    content: &GroupContent,
+) -> rusqlite::Result<bool> {
+    match settle(connection, content, None)? {
+        Ok(content) => create(connection, &content).map(|_| true),
+        Err(_) => Ok(false),
+    }
+}
+
 fn change(
     connection: &Connection,
     asked: &BranchGroupChange,

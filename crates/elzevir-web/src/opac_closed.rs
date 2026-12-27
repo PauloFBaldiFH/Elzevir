@@ -201,6 +201,7 @@ pub(crate) async fn gate(
         copies_show: policy.copies_show().value,
         hidden_notes: policy.hidden_notes().value,
         branch_facets: policy.branch_facets().value,
+        results_show: policy.results_show().value,
         place_looks_at: policy.place_looks_at().value,
         own_branch_first: policy.own_branch_first().value,
         branch_pages: policy.branch_pages().value,

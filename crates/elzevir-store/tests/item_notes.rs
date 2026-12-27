@@ -327,7 +327,7 @@ fn the_parts_of_an_item_come_from_koha_and_go_back() {
     drop(store);
     rusqlite::Connection::open(dir.path().join("elzevir.db"))
         .unwrap()
-        .execute_batch("DELETE FROM statements WHERE subject_kind = 4; PRAGMA user_version = 471;")
+        .execute_batch("DELETE FROM statements WHERE subject_kind = 4; PRAGMA user_version = 472;")
         .unwrap();
     let store = open(dir.path());
     assert_eq!(labels(&store), [parts]);

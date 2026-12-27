@@ -127,6 +127,8 @@ pub enum WriteCommand {
     BringReportGroups(Vec<crate::reports::institution::Shelf>),
     /// Adds a cash register of Koha with cash-ups of it (cash-register.md, item 44).
     BringKohaCash(Box<crate::koha_migration::KohaCashRegister>),
+    /// Adds partner libraries of Koha, or requests to them (interlibrary-loan.md, section 10).
+    BringKohaInterlibrary(Box<crate::koha_migration::KohaInterlibraryBatch>),
     /// Adds a course of Koha, with what it has (course-reserves.md, items 28 to 30).
     BringKohaCourse(Box<crate::koha_migration::KohaCourse>),
     /// In-process repository operation. Its operator must come from an authorized session.
@@ -612,6 +614,8 @@ pub enum WriteOutput {
     ReportGroupsBrought(usize),
     /// What bringing a cash register of Koha did.
     KohaCashBrought(crate::koha_migration::KohaCashMigrated),
+    /// What bringing partners and requests of Koha did.
+    KohaInterlibraryBrought(crate::koha_migration::KohaRequestsMigrated),
     /// What bringing a course of Koha did.
     KohaCourseBrought(crate::koha_migration::KohaCourseMigrated),
     /// A result was kept, with this number.
@@ -1225,6 +1229,8 @@ impl WriteCommand {
             Self::MigrateKohaLabelBatches(batches) => Some(batches.len()),
             Self::BringReportGroups(shelves) => Some(shelves.len()),
             Self::BringKohaCash(register) => Some(register.cash_ups.len()),
+            // Requests name patrons: only their count is written.
+            Self::BringKohaInterlibrary(batch) => Some(batch.len()),
             Self::BringKohaCourse(course) => Some(course.entries.len() + course.items.len()),
             // Card batches name patrons: only their count is written (patron-cards.md,
             // item 44).
@@ -1456,6 +1462,7 @@ impl WriteCommand {
             Self::MigrateKohaLabelBatches(_) => "labels.migrate_koha_batches",
             Self::BringReportGroups(_) => "reports.bring_groups",
             Self::BringKohaCash(_) => "koha.bring_cash",
+            Self::BringKohaInterlibrary(_) => "koha.bring_interlibrary",
             Self::BringKohaCourse(_) => "koha.bring_course",
             Self::MigrateKohaCardBatches(_) => "cards.migrate_koha_batches",
             Self::KohaSwitchReported(_) => "koha.switch_reported",
@@ -1660,6 +1667,7 @@ impl WriteCommand {
             | Self::PreviousCopyPutBack(_)
             | Self::RestoreLeftoversRemoved(_)
             | Self::BringKohaCash(_)
+            | Self::BringKohaInterlibrary(_)
             | Self::BringKohaCourse(_)
             | Self::Photograph(_)
             | Self::SelectCapture(_)

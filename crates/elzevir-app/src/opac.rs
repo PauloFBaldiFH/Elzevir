@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use elzevir_domain::catalog::{InstanceId, WorkId};
+use elzevir_domain::catalog::{BranchId, InstanceId, WorkId};
 
 use crate::catalog::{CatalogReadError, CatalogReader, InstanceView, ItemView, RecentInstance};
 use crate::field_search::FieldQuery;
@@ -154,6 +154,9 @@ pub struct ResultRow {
     pub available: u32,
     /// Items not lent that are there to be read (search-and-record.md, item 4a).
     pub read_here: u32,
+    /// The branch each of those belongs to and the one it is at
+    /// (docs/specs/opac/branches.md, item 1a).
+    pub places: Vec<(BranchId, BranchId)>,
     /// The address that opens it online, when it has online access
     /// (docs/specs/opac/search-and-record.md, items 4 and 24).
     pub online: Option<String>,
@@ -432,12 +435,15 @@ pub(crate) fn with_availability<C: CatalogReader + ?Sized>(
     let mut online = catalog.online_access(&instances)?;
     let codes = catalog.codes()?;
     let mut counts: BTreeMap<InstanceId, (u32, u32, u32)> = BTreeMap::new();
-    for (instance, state) in catalog.item_statuses(&instances, sight)? {
-        let (items, available, read_here) = counts.entry(instance).or_default();
+    let mut places: BTreeMap<InstanceId, Vec<(BranchId, BranchId)>> = BTreeMap::new();
+    for copy in catalog.item_statuses(&instances, sight)? {
+        let (items, available, read_here) = counts.entry(copy.instance).or_default();
         *items = items.saturating_add(1);
-        if state.is_available() {
+        if copy.state.is_available() {
             *available = available.saturating_add(1);
-        } else if codes.is_read_here(&state) {
+            let there = places.entry(copy.instance).or_default();
+            there.push((copy.home, copy.holding));
+        } else if codes.is_read_here(&copy.state) {
             *read_here = read_here.saturating_add(1);
         }
     }
@@ -448,6 +454,7 @@ pub(crate) fn with_availability<C: CatalogReader + ?Sized>(
                 counts.get(&hit.instance).copied().unwrap_or_default();
             ResultRow {
                 online: online.remove(&hit.instance),
+                places: places.remove(&hit.instance).unwrap_or_default(),
                 hit,
                 items,
                 available,

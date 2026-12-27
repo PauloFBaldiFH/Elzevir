@@ -29,7 +29,7 @@ INSERT INTO `letter` VALUES \
 (4,'suggestions','TO_PROCESS','','A tratar',0,'Sugestão','Uma sugestão espera.','email','default','2026-01-02 10:00:00',NULL),\
 (5,'suggestions','REJECTED','B1','Recusada',0,'Recusada','Recusada.','email','default','2026-01-02 10:00:00',NULL),\
 (6,'suggestions','ORDERED','','Pedida',0,'Pedida','Pedida.','sms','default','2026-01-02 10:00:00',NULL),\
-(7,'suggestions','AVAILABLE','','Disponível',0,'Chegou','Escreva para [% branch.branchemail %].','email','default','2026-01-02 10:00:00',NULL),\
+(7,'suggestions','AVAILABLE','','Disponível',0,'Chegou','Fax [% branch.branchfax %].','email','default','2026-01-02 10:00:00',NULL),\
 (8,'circulation','ODUE','','Atraso',0,'Atraso','Devolva.','email','default','2026-01-02 10:00:00',NULL),\
 (9,'reserves','HOLD_CANCELLATION','','Reserva cancelada',0,'Reserva cancelada na <<branches.branchname>>','<<borrowers.firstname>> <<borrowers.surname>>,\\n[% biblio.title %]: [% hold.cancellation_reason %]','email','default','2026-01-02 10:00:00',NULL),\
 (10,'reserves','HOLD','','Reserva',0,'Reserva','Venha buscar.','email','default','2026-01-02 10:00:00',NULL);
@@ -95,15 +95,17 @@ fn the_letters_that_translate_become_texts_and_the_library_s_own_stay() {
         [
             (3, "ACQCLAIM", LetterLeftOut::Html),
             (4, "TO_PROCESS", LetterLeftOut::NoNotice),
-            (5, "REJECTED", LetterLeftOut::Branch),
             (6, "ORDERED", LetterLeftOut::Transport),
             (
                 7,
                 "AVAILABLE",
-                LetterLeftOut::Markup("[% branch.branchemail %]".to_owned())
+                LetterLeftOut::Markup("[% branch.branchfax %]".to_owned())
             ),
         ]
     );
+    // The letter of one branch comes apart; this library has no such branch.
+    assert_eq!(planned.of_branches.len(), 1);
+    assert_eq!(planned.of_branches[0].branch, "B1");
     let dir = tempfile::tempdir().unwrap();
     let store = ElzevirStore::open(
         &dir.path().join("elzevir.db"),

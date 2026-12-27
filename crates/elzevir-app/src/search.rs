@@ -1572,7 +1572,7 @@ mod tests {
             &self,
             _: &[InstanceId],
             _: OpacSight,
-        ) -> Result<Vec<(InstanceId, crate::catalog::ItemState)>, CatalogReadError> {
+        ) -> Result<Vec<crate::catalog::CopyNow>, CatalogReadError> {
             Ok(Vec::new())
         }
 

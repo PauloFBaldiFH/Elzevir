@@ -41,6 +41,7 @@ mod move_hold;
 mod on_shelf;
 mod opac_item;
 mod pickup_change;
+mod sent_when_cancelled;
 mod suggester_hold;
 
 const AT: &str = "2026-11-20T10:00:00-03:00[America/Sao_Paulo]";

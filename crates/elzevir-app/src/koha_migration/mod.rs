@@ -28,6 +28,7 @@ use crate::patrons::{
 mod accounts;
 mod attributes;
 mod baskets;
+mod branch_groups;
 mod budgets;
 mod calendar;
 mod card_batches;
@@ -46,6 +47,7 @@ mod dump;
 mod ended_holds;
 mod guarantors;
 mod history;
+mod interlibrary;
 mod invoice_files;
 mod invoices;
 mod item_statuses;
@@ -127,6 +129,7 @@ pub use circulation::{
     KohaHold, KohaHoldGroup, KohaHoldState, KohaItem, KohaLoan,
 };
 
+pub use branch_groups::KohaBranchGroup;
 pub use card_batches::{
     CardBatchesRead, KohaCardBatch, KohaCardBatchOutcome, KohaCardBatchWritten,
 };
@@ -160,6 +163,10 @@ pub use guarantors::{
     KohaOutsideGuarantor, LINKS_PER_COMMAND, LinkLeftover,
 };
 pub use history::{KohaHistoryBatch, KohaHistoryMigrated, KohaReturnedLoan, RETURNED_PER_COMMAND};
+pub use interlibrary::{
+    KohaAsker, KohaInterlibrary, KohaInterlibraryBatch, KohaRequest, KohaRequestComment,
+    KohaRequestsMigrated, REQUESTS_PER_COMMAND,
+};
 pub use invoice_files::{KohaInvoiceFile, KohaInvoiceFiles};
 pub use invoices::{
     InvoiceLeftOut, InvoicesRead, KohaAdjustmentRow, KohaInvoice, KohaInvoiceAdjustment,
@@ -176,7 +183,7 @@ pub use label_layouts::{
     SplitRead, koha_token_part, routine_split,
 };
 pub(crate) use letters::is_read as reads_letters_of;
-pub use letters::{KohaLetter, LetterLeftOut, LettersPlan, notice_of};
+pub use letters::{BranchLetter, KohaLetter, LetterLeftOut, LettersPlan, notice_of};
 pub use lists::{
     KohaList, KohaListBrought, KohaListEntry, KohaListOwner, KohaListShare, KohaListWritten,
     ListsRead,
@@ -264,6 +271,8 @@ pub struct KohaBranch {
     /// Listed in `PatronSelfRegistrationLibraryList`, while Koha took registrations.
     #[serde(default)]
     pub registration_offered: bool,
+    /// `public`: whether the OPAC shows it; none in a Koha that does not say.
+    pub public: Option<bool>,
 }
 
 /// A Koha patron category (`categories`), by its code.
@@ -644,6 +653,8 @@ pub struct KohaPlan {
     pub numbered_credits: Option<Vec<elzevir_domain::account::CreditType>>,
     /// The cash registers and their cash-ups (cash-register.md, items 44 and 45).
     pub cash: KohaCash,
+    /// The interlibrary loans (interlibrary-loan.md, items 85 to 92).
+    pub interlibrary: KohaInterlibrary,
     /// The course reserves (course-reserves.md, items 28 to 30).
     pub courses: KohaCourses,
     /// Comments of restrictions longer than a reason may be, cut.
@@ -753,6 +764,12 @@ pub struct KohaPlan {
     pub status_dates: Vec<KohaStatusDates>,
     /// The branch transfer limits (transfers.md, item 14).
     pub transfer_limits: Vec<KohaTransferLimit>,
+    /// The groups of branches (branch-groups.md, item 19).
+    pub branch_groups: Vec<KohaBranchGroup>,
+    /// Groups with no branch, which do not come.
+    pub branch_groups_empty: usize,
+    /// Groups under another one that say nothing of their own, which do not come.
+    pub branch_groups_levels: usize,
     /// What the item types say of their lost items (lost-items.md, item 4a).
     pub loss_charges: Vec<KohaLossCharge>,
     /// The status an item gets at the desk (lost-items.md, item 2a).
@@ -1027,7 +1044,7 @@ pub fn plan_with(
     staff::read(&tables.rows, &mut plan);
     // After the accounts and the staff, which it names.
     cash::read(&tables.rows, zone, &mut plan);
-    courses::read(&tables.rows, today, &mut plan);
+    modules(&tables.rows, today, &mut plan);
     contents::read(&tables.rows, &mut plan);
     covers::read(&tables.rows, &mut plan);
     uploads::read(&tables.rows, &mut plan);
@@ -1091,6 +1108,13 @@ fn kept_searches(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     oai_sets::read(rows, plan);
 }
 
+/// Reads what the modules that are off in a new library keep. After the staff, for a partner
+/// library with an account stays among the patrons.
+fn modules(tables: &BTreeMap<Table, Vec<Row>>, today: Date, plan: &mut KohaPlan) {
+    courses::read(tables, today, plan);
+    interlibrary::read(tables, plan);
+}
+
 /// The layouts and batches of the labels and the patron cards, and how they are printed.
 fn labels_and_cards(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     print_settings::read(rows, plan);
@@ -1105,6 +1129,7 @@ fn circulation_rules(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     rules::read(rows, plan);
     overdue_rules::read(rows, plan);
     transfer_limits::read(rows, plan);
+    branch_groups::read(rows, plan);
     pull_order::read(rows, plan);
     loss_charges::read(rows, plan);
     rental_fees::read(rows, plan);
@@ -1160,6 +1185,7 @@ fn branch(row: &Row) -> Option<KohaBranch> {
             .and_then(|typed| WorkNetwork::parse(&typed).ok().flatten())
             .map(|network| network.to_string()),
         registration_offered: false,
+        public: text(row, "public").map(|value| value != "0"),
         code,
     })
 }
