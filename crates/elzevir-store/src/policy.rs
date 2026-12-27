@@ -59,7 +59,7 @@ use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
 use elzevir_domain::suggestion::{FieldUse, SuggestionMail};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::symbology::CardCode;
-use elzevir_domain::technical_policy::TechnicalRow;
+use elzevir_domain::technical_policy::{OrderColumns, TechnicalRow};
 use elzevir_domain::withdrawal::WithdrawalBlocks;
 use rusqlite::{Connection, OptionalExtension, Row};
 use std::borrow::Cow;
@@ -158,7 +158,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     max_open_suggestions, max_total_suggestions, suggestion_period_days,
                     public_reading_lists, reading_list_instructors,
                     approved_at_once, over_limit_waits,
-                    copies_show, branch_facets, request_mails, request_mail_address
+                    copies_show, branch_facets, request_mails, request_mail_address,
+                    place_looks_at, own_branch_first
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -208,6 +209,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     suggestion_period_days: row.get(39)?,
                     copies_show: named(row, 44, ItemPlace::from_name)?,
                     branch_facets: named(row, 45, ItemPlace::from_name)?,
+                    place_looks_at: named(row, 48, ItemPlace::from_name)?,
+                    own_branch_first: flag(row, 49)?,
                 })
             },
         )
@@ -231,7 +234,8 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     orders_from, orders_reply_to,
                     carry_notes, previous_issue_loanable, renewal_adds_suggestion, routing_lists,
                     routing_adds_holds, staff_issue_count, opac_issue_count,
-                    claims_from, claims_reply_to
+                    claims_from, claims_reply_to,
+                    order_columns, order_text
                FROM technical_settings WHERE id = 1",
             [],
             |row| {
@@ -251,6 +255,8 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     opac_issue_count: row.get::<_, Option<u32>>(12)?.and_then(IssueCount::typed),
                     claims_from: row.get(13)?,
                     claims_reply_to: row.get(14)?,
+                    order_columns: named(row, 15, OrderColumns::from_name)?,
+                    order_text: row.get(16)?,
                 })
             },
         )

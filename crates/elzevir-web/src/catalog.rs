@@ -31,8 +31,9 @@ use elzevir_app::quality_rules::QualityRules;
 use elzevir_app::rdf::{IriBase, RdfFormat, export_rdf};
 use elzevir_app::repository::DiscoveryReader;
 use elzevir_app::search::{
-    DayRange, FacetCounts, Filter, SearchIndex, SearchQuery, SearchScope, Sort, YearRange,
+    DayRange, Facet, FacetCounts, Filter, SearchIndex, SearchQuery, SearchScope, Sort, YearRange,
 };
+use elzevir_app::search_place::placed;
 use elzevir_app::staff::Permission;
 use elzevir_app::suggestions::AuthoritySuggestions;
 use elzevir_app::worklist::{self, SavedList, WorkList, WorkListQuery, WorkListReader};
@@ -93,6 +94,9 @@ pub(crate) struct CatalogParams {
     from: Option<String>,
     /// The filters in force (facetas.md, item 4).
     filters: Vec<Filter>,
+    /// The filters with the place as the branches it stands for
+    /// (docs/specs/opac/branches.md, item 5), once [`Self::narrowed`] read them.
+    placed: Vec<Filter>,
     /// The years of publication kept (advanced-search.md, item 3).
     years: Option<YearRange>,
     /// The acquisition range (advanced-search.md, item 47).
@@ -155,6 +159,7 @@ impl CatalogParams {
             at: last("at").as_deref().and_then(FamilyHead::from_name),
             from: last("from"),
             within: (filters.len() < asked).then(Vec::new),
+            placed: filters.clone(),
             filters,
             years: facets::years_of(pairs),
             acquired: facets::acquired_of(pairs),
@@ -193,7 +198,7 @@ impl CatalogParams {
                 self.words()
             },
             rows: self.advanced.as_ref(),
-            filters: &self.filters,
+            filters: &self.placed,
             years: self.years,
             sort: self.sort.or(self.starts),
             acquired: self.acquired,
@@ -249,6 +254,15 @@ impl CatalogParams {
     /// The parameters with the records the filter "To fill in" keeps, read from the
     /// database now (quality-rules.md, items 20 and 21). Blocking.
     pub(crate) fn narrowed(mut self, state: &AppState) -> Result<Self, ()> {
+        if self
+            .filters
+            .iter()
+            .any(|filter| filter.facet == Facet::Place)
+        {
+            let codes = state.inner.opac.catalog.codes().map_err(drop)?;
+            let looks_at = state.inner.i18n.portal().place_looks_at;
+            self.placed = placed(&self.filters, &codes, looks_at);
+        }
         // Asked of what is not there, it already finds nothing.
         let nothing = self.within.is_some();
         let kept = crate::incomplete::kept(state, self.incomplete.as_ref()).map_err(drop)?;

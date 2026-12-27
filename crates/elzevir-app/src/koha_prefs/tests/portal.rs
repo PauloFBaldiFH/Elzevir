@@ -329,3 +329,36 @@ fn the_rules_of_the_suggestions_come_from_koha() {
         "{rules:?}"
     );
 }
+
+#[test]
+fn the_text_of_the_order_comes_only_from_the_layout_that_printed_it() {
+    let text = |format: &str| {
+        let written = [
+            ("OrderPdfFormat", format),
+            ("1PageOrderPDFText", "Quote the number.\r\nThank you."),
+        ];
+        let saved = prefs_config(&preferences(&written)).report.policy_choices;
+        let of = |key| {
+            saved
+                .iter()
+                .find(|(choice, _)| choice.0 == key)
+                .map(|(_, value)| value.clone())
+        };
+        (of(ChoiceKey::OrderText), of(ChoiceKey::OrderColumns))
+    };
+    let with_taxes = Some(ChoiceValue::Option(OptionName("with_taxes")));
+    assert_eq!(
+        text("pdfformat::layout1page"),
+        (
+            Some(ChoiceValue::Text(
+                "Quote the number.\nThank you.".to_owned()
+            )),
+            with_taxes.clone()
+        )
+    );
+    assert_eq!(
+        text("pdfformat::layout3pagesfr"),
+        (Some(ChoiceValue::Text(String::new())), with_taxes)
+    );
+    assert_eq!(text("ours").1, None);
+}

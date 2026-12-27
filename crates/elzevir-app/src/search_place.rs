@@ -76,9 +76,7 @@ impl SearchPlace {
             Self::Branch(branch) => (codes.branches.iter())
                 .find(|entry| entry.id == branch)
                 .map(|entry| entry.name.as_str()),
-            Self::Group(group) => {
-                group_of(group, codes).map(|group| group.content.name.as_str())
-            }
+            Self::Group(group) => group_of(group, codes).map(|group| group.content.name.as_str()),
         }
     }
 

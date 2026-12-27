@@ -84,6 +84,10 @@ pub struct StaffBranchGroups<'a> {
 
 /// The form of a group.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one purpose of the group, chosen apart from the others"
+)]
 pub struct BranchGroupForm {
     /// The group, or none for a new one.
     pub id: Option<i64>,
@@ -95,10 +99,37 @@ pub struct BranchGroupForm {
     pub holds: bool,
     /// Whether they share returns.
     pub returns: bool,
+    /// Whether the public may search only in them.
+    pub public_search: bool,
+    /// Whether the staff may.
+    pub staff_search: bool,
     /// Every branch.
     pub branches: Vec<BranchChoice>,
     /// Whether the form is open, as after a refusal.
     pub open: bool,
+}
+
+impl BranchGroupForm {
+    /// What its branches do together, as the page says it.
+    #[must_use]
+    pub fn does(&self, t: &I18n) -> String {
+        let said: Vec<String> = [
+            (self.holds, "branch-groups-shares-holds"),
+            (self.returns, "branch-groups-shares-returns"),
+            (
+                self.public_search || self.staff_search,
+                "branch-groups-searched",
+            ),
+        ]
+        .into_iter()
+        .filter(|(does, _)| *does)
+        .map(|(_, key)| t.get(key))
+        .collect();
+        if said.is_empty() {
+            return t.get("branch-groups-shares-nothing");
+        }
+        said.join(", ")
+    }
 }
 
 /// A branch in the form of a group.

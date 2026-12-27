@@ -588,6 +588,9 @@ mod tests {
             quantity: "2".to_owned(),
             price: "R$ 45,90".to_owned(),
             total: "R$ 91,80".to_owned(),
+            discount: "10".to_owned(),
+            tax_rate: "5".to_owned(),
+            untaxed: "R$ 87,43".to_owned(),
         };
         let order = GroupOrder {
             title: "Pedido · Remessa de março".to_owned(),
@@ -600,7 +603,10 @@ mod tests {
                 name: "Cesta de março".to_owned(),
                 lines: vec![line("Romance fictício"), line("Poemas imaginários")],
                 total: "R$ 183,60".to_owned(),
+                untaxed: "R$ 174,86".to_owned(),
             }],
+            notice: Some("Quote the number.\nThank you.".to_owned()),
+            taxes: true,
             total: "R$ 183,60".to_owned(),
             texts: GroupOrderTexts::default(),
         };
@@ -612,9 +618,15 @@ mod tests {
             delivery: None,
             comment: None,
             baskets: Vec::new(),
-            ..order
+            ..order.clone()
         };
         assert!(TypstPrinter::default().basket_group_order(&bare).is_ok());
+        let plain = GroupOrder {
+            notice: None,
+            taxes: false,
+            ..order.clone()
+        };
+        assert!(TypstPrinter::default().basket_group_order(&plain).is_ok());
         let crowded = GroupOrder {
             baskets: vec![GroupOrderBasket {
                 lines: vec![line("Romance"); MAX_GROUP_ORDER_LINES + 1],

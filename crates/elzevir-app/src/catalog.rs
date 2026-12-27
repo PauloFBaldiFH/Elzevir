@@ -1930,6 +1930,8 @@ pub struct CodeLists {
     /// The "not for loan" statuses whose Items are read at the library
     /// (docs/specs/opac/search-and-record.md, item 4a).
     pub read_here: Vec<i64>,
+    /// The groups of branches, by name (docs/specs/operations/branch-groups.md).
+    pub groups: Vec<crate::branch_groups::StoredGroup>,
     /// Circulation policies.
     pub policies: Vec<Named<PolicyId>>,
     /// Shelving places of every branch.

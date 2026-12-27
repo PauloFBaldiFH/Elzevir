@@ -15,8 +15,14 @@ use super::*;
 const CATALOG: [&str; 3] = [EMPTIED, MIXED, "Novidades do farol"];
 const BROWSER: &str = "Accept: text/html,application/xhtml+xml\r\n";
 
-fn choose(data: &Path, choice: ChoiceKey, value: bool) {
+pub(crate) fn choose(data: &Path, choice: ChoiceKey, value: bool) {
     choose_value(data, choice, ChoiceValue::Boolean(value));
+}
+
+/// Saves `value`, one of the names `choice` lists.
+pub(crate) fn choose_option(data: &Path, choice: ChoiceKey, value: &str) {
+    let value = ChoiceValue::Option(OptionName::declared(value).unwrap());
+    choose_value(data, choice, value);
 }
 
 fn choose_value(data: &Path, choice: ChoiceKey, value: ChoiceValue) {

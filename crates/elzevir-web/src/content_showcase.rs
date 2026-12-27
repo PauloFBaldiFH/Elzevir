@@ -216,7 +216,10 @@ fn read(state: &AppState, key: ShowcaseKey) -> Option<(Vec<SearchHit>, Option<St
                 .address
         }
     };
-    let params = SearchParams::of_address(&address, state.modules.repository().is_some());
+    let codes = state.inner.opac.catalog.codes().ok()?;
+    let looks_at = state.inner.i18n.portal().place_looks_at;
+    let params = SearchParams::of_address(&address, state.modules.repository().is_some())
+        .placed(&codes, looks_at, None);
     let query = params.showcase_query()?;
     let titles = carousel
         .showcase_matching(&address, &query, key.count, index)

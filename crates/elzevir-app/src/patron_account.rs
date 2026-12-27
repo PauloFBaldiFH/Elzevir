@@ -2,7 +2,7 @@
 //! A patron signing in to the OPAC and reading their own account
 //! (docs/specs/opac/patron-account.md).
 
-use elzevir_domain::catalog::Money;
+use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::language::Language;
 use elzevir_domain::opac_policy::SignInWith;
 use elzevir_domain::patron::PatronId;
@@ -325,6 +325,12 @@ pub trait PatronAccounts: Send + Sync {
     /// [`PatronAccountError`] when storage fails.
     fn account(&self, id: PatronId) -> Result<Option<PatronAccount>, PatronAccountError>;
 
+    /// The patron's own branch.
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails.
+    fn home_branch(&self, id: PatronId) -> Result<Option<BranchId>, PatronAccountError>;
+
     /// A page of the patron's own reading history: the returned loans that still name
     /// them. `None` when the patron is gone or anonymized, or does not keep a reading
     /// history now: the page exists only under the patron's consent (spec, item 54).
@@ -545,6 +551,10 @@ mod tests {
         }
 
         fn account(&self, _: PatronId) -> Result<Option<PatronAccount>, PatronAccountError> {
+            Ok(None)
+        }
+
+        fn home_branch(&self, _: PatronId) -> Result<Option<BranchId>, PatronAccountError> {
             Ok(None)
         }
 

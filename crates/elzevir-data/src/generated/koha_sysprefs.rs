@@ -12,7 +12,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "Order number must appear on all related correspondence, shipping papers and invoices. Notify us immediately if \n you are unable to supply item(s).",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "AccessControlAllowOrigin",
@@ -3960,7 +3960,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "pdfformat::layout3pages",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OrderPriceRounding",
@@ -4863,14 +4863,14 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "homebranch",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "SearchMyLibraryFirst",
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "SearchWithISBNVariations",

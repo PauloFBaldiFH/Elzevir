@@ -13,11 +13,22 @@ A network has one catalog and many doors. The visitor needs to know at which doo
 3. **An Item that moves is found where it went.** A return, a transfer or a loan at another branch changes the list of item 2 as soon as it is saved, as the availability does. The list of Items of a search in the staff catalog ([items as a list](../catalog/items-as-a-list.md)) reads the same filter from the database.
 4. **Old addresses and sets.** A Koha address with `holdingbranch` narrows by where the Items are now, and `branch` and `homebranch` by where they belong. A set for harvest over field 952 `b` becomes the first, and over 952 `a` the second.
 
+### Where to search
+
+5. **One place at a time.** In a library with two or more branches, the advanced panel of the OPAC and of the staff catalog has "Where to search": every branch, one branch, or a group of branches. The address says it with `f=place:3` for a branch, `f=place:g2` for a group and `f=place:all` for every branch on purpose; the last one wins. It narrows together with every other filter, so a group and "available now" find the titles with an Item in the group and an Item available. The live count, the feed, the REST API and a Showcase that searches read the same address. The Repository scope has no place, because a deposit has no Item. A set for harvest cannot be made of a place, since the branches of a group change.
+6. **It is always said.** The page of results says which branch or group the search is kept to, with the link "Search every branch" beside it, also when nothing was found. In the staff catalog it is a chip like the others. A branch or a group that is no longer registered finds nothing, and the page says why, instead of showing the whole catalog as if it were the place.
+7. **What counts as being there.** `opac.portal.place_looks_at` (Koha: `SearchLimitLibrary`): `homebranch`, the Items that belong to the branch, Koha's default; `holdingbranch`, the ones that are there now; or `both`, where either is enough.
+8. **The groups offered** are the ones marked for it on the page of the [groups of branches](../operations/branch-groups.md): "The public may search only in these branches" and "The staff may search only in these branches" (Koha: `ft_search_groups_opac` and `ft_search_groups_staff`). A group may be only for searching. The list of Items of a staff search in a place shows the Items of that place.
+9. **One's own branch first.** With `opac.portal.own_branch_first` (Koha: `SearchMyLibraryFirst`, off), a patron who signed in and searches without naming a place looks in their own branch. The page says so and leads to every branch in one click, and from there the search stays everywhere until a place is chosen again. Who did not sign in, a feed and the API look everywhere. A search that finds nothing in one's own branch is not counted among the [searches without result](searches-without-result.md), and the page is kept by no cache.
+
+A migration adds the two columns of the choices and the two marks of a group.
+
 ## 2. Koha origins
 
-`opac-detail.tt` (the column of the branch), `Koha/SearchEngine/Elasticsearch/Search.pm` and `C4/Search.pm` (the facets), and the preferences named in the items above.
+`opac-detail.tt` (the column of the branch), `Koha/SearchEngine/Elasticsearch/Search.pm` and `C4/Search.pm` (the facets), `C4::Search::buildQuery` (`branch:` and `multibranchlimit:`), `C4::Auth::get_template_and_user` (the patron's branch), `Koha::Library::Groups::get_search_groups`, and the preferences named in the items above.
 
 ## 3. Tests
 
 - `crates/elzevir/tests/branch_portal/mod.rs`: a network of three branches, with Items away from home.
+- `crates/elzevir-app/src/search_place.rs`: what each address stands for, and a place that is gone.
 - `crates/elzevir-search/src/facets_tests.rs`: the counts of every facet, this one too, against a plain count.

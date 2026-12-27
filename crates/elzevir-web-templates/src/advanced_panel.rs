@@ -27,6 +27,8 @@ pub struct AdvancedPanel {
     pub modes: Vec<PanelChoice>,
     /// The operators of rows 2 on.
     pub operators: Vec<PanelChoice>,
+    /// Where to search, in a network (docs/specs/opac/branches.md, item 5).
+    pub place: Option<PanelPlaces>,
     /// The filter groups with their values and counts.
     pub groups: Vec<PanelGroup>,
     /// Filters of facets the panel has no group for, kept as hidden fields.
@@ -159,6 +161,28 @@ impl PanelGroup {
 /// The deposit filter's value that keeps every deposit, the staff's Repository scope
 /// without a state (docs/specs/repository/deposit.md, stage 5, item 15).
 const ANY_DEPOSIT: &str = "deposit:any";
+
+/// The places a search may be kept to, as the options of a select.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PanelPlaces {
+    /// What is sent for every branch: nothing, or that it is on purpose.
+    pub everywhere: String,
+    /// The branches.
+    pub branches: Vec<PlaceOption>,
+    /// The groups the library lets be searched.
+    pub groups: Vec<PlaceOption>,
+}
+
+/// One place of the select.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlaceOption {
+    /// The value sent.
+    pub value: String,
+    /// Its name.
+    pub name: String,
+    /// Whether the search is there now.
+    pub chosen: bool,
+}
 
 /// A filter the panel keeps without a group, named for its chip.
 #[derive(Debug, Clone, PartialEq, Eq)]

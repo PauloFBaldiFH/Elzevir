@@ -4660,6 +4660,28 @@ const MAINTENANCE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.portal.own_branch_first`.
+const OWN_BRANCH_FIRST: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.own_branch_first",
+    domain: ChoiceDomain::Opac,
+    column: "own_branch_first",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["SearchMyLibraryFirst"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-own-branch-first",
+    search_words: "choice-own-branch-first-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `opac.portal.patron_accounts`.
 const PATRON_ACCOUNTS: ChoiceInfo = ChoiceInfo {
     key: "opac.portal.patron_accounts",
@@ -4678,6 +4700,29 @@ const PATRON_ACCOUNTS: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::System,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Opac],
+};
+
+/// `opac.portal.place_looks_at`.
+const PLACE_LOOKS_AT: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.place_looks_at",
+    domain: ChoiceDomain::Opac,
+    column: "place_looks_at",
+    value: ChoiceType::Options {
+        values: &["homebranch", "holdingbranch", "both"],
+        koha_default: "homebranch",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["SearchLimitLibrary"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-place-looks-at",
+    search_words: "choice-place-looks-at-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
 };
 
 /// `opac.portal.public_catalog`.
@@ -5862,6 +5907,52 @@ const PRICE_ROUNDING: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `technical.printing.order_columns`.
+const ORDER_COLUMNS: ChoiceInfo = ChoiceInfo {
+    key: "technical.printing.order_columns",
+    domain: ChoiceDomain::Technical,
+    column: "order_columns",
+    value: ChoiceType::Options {
+        values: &["plain", "with_taxes"],
+        koha_default: "with_taxes",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OrderPdfFormat"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-printing",
+    question: "choice-order-columns",
+    search_words: "choice-order-columns-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.printing.order_text`.
+const ORDER_TEXT: ChoiceInfo = ChoiceInfo {
+    key: "technical.printing.order_text",
+    domain: ChoiceDomain::Technical,
+    column: "order_text",
+    value: ChoiceType::Text {
+        format: TextFormat::Paragraph,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["1PageOrderPDFText"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-printing",
+    question: "choice-order-text",
+    search_words: "choice-order-text-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
 /// `technical.serials.carry_notes`.
 const CARRY_NOTES: ChoiceInfo = ChoiceInfo {
     key: "technical.serials.carry_notes",
@@ -6447,8 +6538,12 @@ pub enum ChoiceKey {
     LibraryNetworks,
     /// `opac.portal.maintenance`.
     Maintenance,
+    /// `opac.portal.own_branch_first`.
+    OwnBranchFirst,
     /// `opac.portal.patron_accounts`.
     PatronAccounts,
+    /// `opac.portal.place_looks_at`.
+    PlaceLooksAt,
     /// `opac.portal.public_catalog`.
     PublicCatalog,
     /// `opac.reading_lists.public_reading_lists`.
@@ -6549,6 +6644,10 @@ pub enum ChoiceKey {
     OrdersReplyTo,
     /// `technical.acquisitions.price_rounding`.
     PriceRounding,
+    /// `technical.printing.order_columns`.
+    OrderColumns,
+    /// `technical.printing.order_text`.
+    OrderText,
     /// `technical.serials.carry_notes`.
     CarryNotes,
     /// `technical.serials.claims_from`.
@@ -6571,7 +6670,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 255] = [
+    pub const ALL: [Self; 259] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -6767,7 +6866,9 @@ impl ChoiceKey {
         Self::CopiesShow,
         Self::LibraryNetworks,
         Self::Maintenance,
+        Self::OwnBranchFirst,
         Self::PatronAccounts,
+        Self::PlaceLooksAt,
         Self::PublicCatalog,
         Self::PublicReadingLists,
         Self::ReadingListInstructors,
@@ -6818,6 +6919,8 @@ impl ChoiceKey {
         Self::OrdersFrom,
         Self::OrdersReplyTo,
         Self::PriceRounding,
+        Self::OrderColumns,
+        Self::OrderText,
         Self::CarryNotes,
         Self::ClaimsFrom,
         Self::ClaimsReplyTo,
@@ -7031,7 +7134,9 @@ impl ChoiceKey {
             Self::CopiesShow => &COPIES_SHOW,
             Self::LibraryNetworks => &LIBRARY_NETWORKS,
             Self::Maintenance => &MAINTENANCE,
+            Self::OwnBranchFirst => &OWN_BRANCH_FIRST,
             Self::PatronAccounts => &PATRON_ACCOUNTS,
+            Self::PlaceLooksAt => &PLACE_LOOKS_AT,
             Self::PublicCatalog => &PUBLIC_CATALOG,
             Self::PublicReadingLists => &PUBLIC_READING_LISTS,
             Self::ReadingListInstructors => &READING_LIST_INSTRUCTORS,
@@ -7082,6 +7187,8 @@ impl ChoiceKey {
             Self::OrdersFrom => &ORDERS_FROM,
             Self::OrdersReplyTo => &ORDERS_REPLY_TO,
             Self::PriceRounding => &PRICE_ROUNDING,
+            Self::OrderColumns => &ORDER_COLUMNS,
+            Self::OrderText => &ORDER_TEXT,
             Self::CarryNotes => &CARRY_NOTES,
             Self::ClaimsFrom => &CLAIMS_FROM,
             Self::ClaimsReplyTo => &CLAIMS_REPLY_TO,

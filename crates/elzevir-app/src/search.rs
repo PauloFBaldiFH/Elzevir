@@ -611,6 +611,9 @@ pub enum Facet {
     Branch,
     /// The branch an Item is at now (docs/specs/opac/branches.md, item 2).
     BranchNow,
+    /// Where the search looks, a branch or a group of them (docs/specs/opac/branches.md,
+    /// item 5): a filter alone, with no list of its values.
+    Place,
     /// The content (`bf:content`).
     Content,
     /// The carrier (`bf:carrier`).
@@ -666,12 +669,13 @@ impl Facet {
     pub const STAFF: [Self; 2] = [Self::ItemStatus, Self::ItemSource];
 
     /// Every facet a filter may name: the listing's, the staff's, then the repository's.
-    pub const EVERY: [Self; 21] = [
+    pub const EVERY: [Self; 22] = [
         Self::Availability,
         Self::ItemStatus,
         Self::ItemSource,
         Self::Branch,
         Self::BranchNow,
+        Self::Place,
         Self::Location,
         Self::Collection,
         Self::Content,
@@ -716,6 +720,7 @@ impl Facet {
         match self {
             Self::Branch => "branch",
             Self::BranchNow => "branch_now",
+            Self::Place => "place",
             Self::Content => "content",
             Self::Carrier => "carrier",
             Self::Genre => "genre",
