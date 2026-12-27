@@ -33,7 +33,7 @@ fn leaves_and_comes_back(all: &Person, one: &str) {
     let page = step(all, &request, "lote&lote=1");
     says(&page, &["Batch: History 101", &format!("href=\"{one}\"")]);
     says(
-        all.get(&format!("{request}/historico")),
+        &all.get(&format!("{request}/historico")),
         &[
             "Request number 1 was put in batch number 1",
             "Request number 1 was taken out of the batch",
