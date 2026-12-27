@@ -195,7 +195,7 @@ fn read(facet: Facet, scope: SearchScope) -> bool {
 
 /// Whether `document` is found by `asked`, with only the filters `keep` accepts.
 fn found(document: &SearchDocument, asked: &Asked, keep: impl Fn(Facet) -> bool) -> bool {
-    if asked.scope != SearchScope::Staff && document.finders == Finders::Staff {
+    if asked.scope != SearchScope::Staff && document.finders != Finders::Everyone {
         return false;
     }
     if asked.rare && !document.title.contains("raro") {
