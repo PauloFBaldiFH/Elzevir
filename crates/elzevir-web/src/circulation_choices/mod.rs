@@ -320,6 +320,9 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
         Impact::BasketsWithoutMoment { baskets } => {
             return t.get_numbers("choice-preview-baskets", &[("baskets", baskets)]);
         }
+        Impact::RoutingListsHidden { lists } => {
+            return t.get_numbers("choice-preview-routing-lists", &[("lists", lists)]);
+        }
         Impact::FundsInUse { funds } => {
             return t.get_numbers("choice-preview-funds", &[("funds", funds)]);
         }
@@ -545,6 +548,15 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PriceRounding => rows.technical.price_rounding.is_some(),
         ChoiceKey::OrdersFrom => rows.technical.orders_from.is_some(),
         ChoiceKey::OrdersReplyTo => rows.technical.orders_reply_to.is_some(),
+        ChoiceKey::CarryNotes => rows.technical.carry_notes.is_some(),
+        ChoiceKey::PreviousIssueLoanable => rows.technical.previous_issue_loanable.is_some(),
+        ChoiceKey::RenewalAddsSuggestion => rows.technical.renewal_adds_suggestion.is_some(),
+        ChoiceKey::RoutingLists => rows.technical.routing_lists.is_some(),
+        ChoiceKey::RoutingAddsHolds => rows.technical.routing_adds_holds.is_some(),
+        ChoiceKey::StaffIssueCount => rows.technical.staff_issue_count.is_some(),
+        ChoiceKey::OpacIssueCount => rows.technical.opac_issue_count.is_some(),
+        ChoiceKey::ClaimsFrom => rows.technical.claims_from.is_some(),
+        ChoiceKey::ClaimsReplyTo => rows.technical.claims_reply_to.is_some(),
         ChoiceKey::PurchaseSuggestions => rows.opac.purchase_suggestions.is_some(),
         ChoiceKey::MaxOpenSuggestions => rows.opac.max_open_suggestions.is_some(),
         ChoiceKey::MaxTotalSuggestions => rows.opac.max_total_suggestions.is_some(),
@@ -917,12 +929,17 @@ fn missing(state: &AppState, choice: ChoiceKey, policy: &Policies) -> Option<Str
                 != chosen(policy.opac.suggestion_period_days().value);
             return alone.then(|| state.inner.i18n.get("choice-missing-suggestion-period"));
         }
-        ChoiceKey::OrdersFrom | ChoiceKey::OrdersReplyTo => {
-            let chosen = !policy.technical.orders_from().value.is_empty()
-                && choice == ChoiceKey::OrdersFrom
-                || !policy.technical.orders_reply_to().value.is_empty()
-                    && choice == ChoiceKey::OrdersReplyTo;
-            return (chosen && !config.notices_by_email)
+        ChoiceKey::OrdersFrom
+        | ChoiceKey::OrdersReplyTo
+        | ChoiceKey::ClaimsFrom
+        | ChoiceKey::ClaimsReplyTo => {
+            let address = match choice {
+                ChoiceKey::OrdersFrom => policy.technical.orders_from(),
+                ChoiceKey::OrdersReplyTo => policy.technical.orders_reply_to(),
+                ChoiceKey::ClaimsFrom => policy.technical.claims_from(),
+                _ => policy.technical.claims_reply_to(),
+            };
+            return (!address.value.is_empty() && !config.notices_by_email)
                 .then(|| state.inner.i18n.get("choice-missing-mail-server"));
         }
         ChoiceKey::NewSuggestionMail => {
@@ -1211,6 +1228,11 @@ fn refusal_text(t: &I18n, refusal: CirculationSettingsRefusal) -> String {
         CirculationSettingsRefusal::ExceptionGone(_) => t.get("choices-error-exception-gone"),
         CirculationSettingsRefusal::NegativeAmount(Choice(key)) => t.get_with(
             "choices-error-amount",
+            "choice",
+            &t.get(key.info().question),
+        ),
+        CirculationSettingsRefusal::IssueCount(Choice(key)) => t.get_with(
+            "choices-error-issue-count",
             "choice",
             &t.get(key.info().question),
         ),

@@ -63,7 +63,7 @@ A subscription runs from its start date for a length, and the library renews it 
    - has an irregular frequency, whose end date must be typed.
 
    Renewing several is a batch ([changing many subscriptions](subscription-batches.md), item W3-21): nothing is renewed before its preview, the batch has a number, and it can be undone as a whole. One that must be left as it is does not stop the others. One that changed after the preview stops them all, and the page shows the preview again. Before that item each renewal was its own command.
-10. **The suggestion (10.6b2).** The setting `renewal_adds_suggestion` in `[serials]` (Koha: `RenewSerialAddsSuggestion`) is off by default, as in Koha and on the copy. `import-koha-prefs` writes it.
+10. **The suggestion (10.6b2).** The choice `technical.serials.renewal_adds_suggestion` ([policy choices](../operations/policy-choices.md), item 130), or `[serials] renewal_adds_suggestion` in `elzevir.toml` while nothing is saved (Koha: `RenewSerialAddsSuggestion`) is off by default, as in Koha and on the copy. The switch from Koha saves it.
 
     When it is on, the renewal form also asks for a branch, which defaults to the subscription's, and a note for the librarian who manages the request. Each renewal then adds a pending purchase suggestion for the library itself, with no patron ([suggestions](../acquisitions/suggestions.md), item 12). It is written in the same transaction as the renewal and holds:
     - the Instance, with its title, its first author and its publisher;

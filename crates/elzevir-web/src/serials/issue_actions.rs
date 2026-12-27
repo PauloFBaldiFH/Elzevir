@@ -391,7 +391,7 @@ async fn generate(state: &AppState, opened: &Opened, posted: Posted) -> Result<S
         subscription: opened.id,
         generate,
         skipped,
-        carry_notes: state.inner.config.carry_notes,
+        carry_notes: state.technical().carry_notes().value,
         today: today(state),
         planned_today: posted.generate.today,
         numbering: numbering_of(state, opened).ok_or_else(no_pattern)?,

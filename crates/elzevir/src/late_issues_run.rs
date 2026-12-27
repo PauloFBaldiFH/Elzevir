@@ -7,6 +7,7 @@
 
 use std::sync::Arc;
 
+use elzevir_app::circulation_settings::CirculationSettingsStore as _;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::serial_issues::{IssueCommand, IssueOutput, LateNumbering, LateRun};
 use elzevir_app::tasks::TaskEnd;
@@ -19,22 +20,29 @@ async fn mark_late(
     store: &Arc<ElzevirStore>,
     today: jiff::civil::Date,
     numbering: &LateNumbering,
-    carry_notes: bool,
 ) -> Option<LateRun> {
     let store = Arc::clone(store);
-    let command = IssueCommand::MarkLate {
-        today,
-        carry_notes,
-        numbering: Box::new(numbering.clone()),
-    };
+    let numbering = Box::new(numbering.clone());
     let done = tokio::task::spawn_blocking(move || {
+        let carry_notes = store
+            .policies_in_force()
+            .ok()?
+            .technical
+            .carry_notes()
+            .value;
+        let command = IssueCommand::MarkLate {
+            today,
+            carry_notes,
+            numbering,
+        };
         store
             .submit(WriteCommand::Issues(command))
             .map(elzevir_store::Pending::wait)
+            .ok()
     })
     .await;
     match done {
-        Ok(Ok(Ok(WriteOutput::Issues(IssueOutput::MarkedLate(run))))) => Some(run),
+        Ok(Some(Ok(WriteOutput::Issues(IssueOutput::MarkedLate(run))))) => Some(run),
         _ => None,
     }
 }
@@ -77,14 +85,15 @@ fn log(instance: &str, run: Option<LateRun>) {
 }
 
 /// Marks the late issues of `today` in the library's time zone. `numbering` reads the numbers
-/// staff never typed (item 8); `carry_notes` is `[serials] carry_notes`.
+/// staff never typed (item 8); whether the next issue takes the note of the late one is the library's choice
+/// (docs/specs/operations/policy-choices.md, item 130).
 pub(crate) async fn mark(
     store: &Arc<ElzevirStore>,
     today: jiff::civil::Date,
-    (numbering, carry_notes): (&LateNumbering, bool),
+    numbering: &LateNumbering,
     instance: &str,
 ) -> TaskEnd {
-    let run = mark_late(store, today, numbering, carry_notes).await;
+    let run = mark_late(store, today, numbering).await;
     let end = end(run.as_ref());
     log(instance, run);
     end

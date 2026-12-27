@@ -33,6 +33,12 @@ impl IssueCount {
         }
     }
 
+    /// The count a library typed, or none when it is not 1 to [`MAX_ISSUE_COUNT`].
+    #[must_use]
+    pub fn typed(count: u32) -> Option<Self> {
+        u8::try_from(count).ok().and_then(Self::new)
+    }
+
     /// The number of issues.
     #[must_use]
     pub const fn get(self) -> u8 {
@@ -50,15 +56,6 @@ impl Default for IssueCount {
     fn default() -> Self {
         Self::DEFAULT
     }
-}
-
-/// The counts of the two views, from `elzevir.toml` (item 5).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct IssueCounts {
-    /// `[serials] staff_issue_count`, for the staff record.
-    pub staff: IssueCount,
-    /// `[opac] serial_issue_count`, for the OPAC record.
-    pub opac: IssueCount,
 }
 
 /// A subscription's history (item 1; Koha: `subscriptionhistory`).

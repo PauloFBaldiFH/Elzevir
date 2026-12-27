@@ -48,7 +48,7 @@ pub enum RoutingChange {
     /// Every patron and the note go (item 4).
     Delete,
     /// Printing the slip places holds in the list's order, while
-    /// `[serials] routing_adds_holds` is on (items 14 to 16); the list itself is unchanged.
+    /// the library chose that a slip places holds (items 14 to 16); the list itself is unchanged.
     PlaceHolds {
         /// When, in the library's time zone: the day the holds are placed.
         at: jiff::Zoned,

@@ -1593,6 +1593,25 @@
     is `holding`. They have no key in the file, and the switch from Koha
     saves them. Their effect is in
     [the branches in the OPAC](../opac/branches.md), items 1 and 2.
+130. **The group "Serials", of the domain `technical`** (evolution roadmap item
+    `W4-18`, group 5). Migration 458 adds nine columns to `technical_settings`.
+    Yes or no: `technical.serials.carry_notes` (Koha: `PreserveSerialNotes`),
+    `previous_issue_loanable` (`makePreviousSerialAvailable`),
+    `renewal_adds_suggestion` (`RenewSerialAddsSuggestion`), `routing_lists`
+    (`RoutingSerials`), whose preview counts the lists that would no longer be
+    shown, and `routing_adds_holds` (`RoutingListAddReserves`). Whole numbers
+    from 1 to 100, anything else refused with the reason: `staff_issue_count`
+    (`StaffSerialIssueDisplayCount`) and `opac_issue_count`
+    (`OPACSerialIssueDisplayCount`), which a subscription's own count wins over.
+    Texts of the format `email`: `claims_from` (`SerialsDefaultEmailAddress`) and
+    `claims_reply_to` (`SerialsDefaultReplyTo`). Their keys are in `[serials]`,
+    and `serial_issue_count` in `[opac]`, which hold until the library saves its
+    own. The daily run that marks late issues reads `carry_notes` when it runs.
+    Their effect is in [receiving](../serials/receiving.md), items 20 and 23,
+    [renewal and expiry](../serials/renewal-and-expiry.md), item 10,
+    [routing lists](../serials/routing-lists.md), items 7 and 14,
+    [history and alerts](../serials/history-and-alerts.md), item 5, and
+    [late issues](../serials/late-issues.md), item 18.
 
 ## 2. Koha origins
 

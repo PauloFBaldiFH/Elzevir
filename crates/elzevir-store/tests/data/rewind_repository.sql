@@ -1,3 +1,13 @@
+-- Undo migration 458 (the choices about serials).
+ALTER TABLE technical_settings DROP COLUMN claims_reply_to;
+ALTER TABLE technical_settings DROP COLUMN claims_from;
+ALTER TABLE technical_settings DROP COLUMN opac_issue_count;
+ALTER TABLE technical_settings DROP COLUMN staff_issue_count;
+ALTER TABLE technical_settings DROP COLUMN routing_adds_holds;
+ALTER TABLE technical_settings DROP COLUMN routing_lists;
+ALTER TABLE technical_settings DROP COLUMN renewal_adds_suggestion;
+ALTER TABLE technical_settings DROP COLUMN previous_issue_loanable;
+ALTER TABLE technical_settings DROP COLUMN carry_notes;
 -- Undo migration 457 (the branch that stands for an Item).
 DROP TRIGGER availability_branch_changed;
 ALTER TABLE opac_account_settings DROP COLUMN branch_facets;
