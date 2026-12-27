@@ -51,6 +51,7 @@ use elzevir_domain::rule_branch::{
 };
 use elzevir_domain::search_order::Sort;
 use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
+use elzevir_domain::suggestion::SuggestionMail;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::symbology::CardCode;
 use elzevir_domain::withdrawal::WithdrawalBlock;
@@ -108,6 +109,9 @@ pub fn text_value(format: TextFormat, text: &str) -> Option<String> {
         TextFormat::OrganizationCode => {
             OrganizationCode::read(text).map(|code| code.as_str().to_owned())
         }
+        TextFormat::Email => crate::patrons::checked_email(Some(text))
+            .ok()
+            .map(Option::unwrap_or_default),
     }
 }
 
@@ -966,6 +970,16 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::HoldRequests => boolean(policies.opac.hold_requests()),
         ChoiceKey::OthersSuggestions => boolean(policies.opac.others_suggestions()),
         ChoiceKey::VisitorSuggestions => boolean(policies.opac.visitor_suggestions()),
+        ChoiceKey::NewSuggestionMail => {
+            named_by(policies.opac.new_suggestion_mail(), SuggestionMail::name)
+        }
+        ChoiceKey::SuggestionMailAddress => {
+            let address = policies.opac.suggestion_mail_address();
+            Resolved {
+                value: ChoiceValue::Text(address.value.clone()),
+                source: address.source,
+            }
+        }
         ChoiceKey::VirtualCard => boolean(policies.opac.virtual_card()),
         ChoiceKey::VirtualCardCode => {
             named_by(policies.opac.virtual_card_code(), CardCode::koha_name)
@@ -1651,7 +1665,14 @@ mod tests {
                 ChoiceType::WholeNumber { koha_default } => {
                     ChoiceValue::WholeNumber(koha_default + 1)
                 }
-                ChoiceType::Text { .. } => ChoiceValue::Text("10.1.0.0/16".to_owned()),
+                ChoiceType::Text { format, .. } => ChoiceValue::Text(
+                    match format {
+                        TextFormat::Networks => "10.1.0.0/16",
+                        TextFormat::Email => "biblioteca@example.org",
+                        TextFormat::OrganizationCode => "BR-FiC",
+                    }
+                    .to_owned(),
+                ),
                 ChoiceType::OptionSet { values, .. } => {
                     ChoiceValue::OptionSet(OptionSet::of(values.iter().copied()).unwrap())
                 }

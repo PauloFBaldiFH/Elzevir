@@ -247,6 +247,44 @@ pub fn check_limits(
     Ok(())
 }
 
+/// Who the server tells of each new suggestion (docs/specs/acquisitions/suggestions.md, item
+/// 24b).
+///
+/// Koha: `EmailPurchaseSuggestions`, whose names these are.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SuggestionMail {
+    /// Nobody: the worklist shows it.
+    #[default]
+    Nobody,
+    /// The branch where it is wanted.
+    Branch,
+    /// The library's own address, where answers to its messages go.
+    Library,
+    /// The address chosen for the suggestions.
+    Address,
+}
+
+impl SuggestionMail {
+    const ALL: [Self; 4] = [Self::Nobody, Self::Branch, Self::Library, Self::Address];
+
+    /// The name it is kept with.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Nobody => "none",
+            Self::Branch => "BranchEmailAddress",
+            Self::Library => "KohaAdminEmailAddress",
+            Self::Address => "EmailAddressForSuggestions",
+        }
+    }
+
+    /// The one kept as `name`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|mail| mail.name() == name)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

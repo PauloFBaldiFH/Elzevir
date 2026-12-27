@@ -1993,6 +1993,30 @@ pub(crate) fn add_suggestion_choice_columns(connection: &Connection) -> rusqlite
     )
 }
 
+/// Migration 451: adds who the server tells of each new suggestion
+/// (docs/specs/operations/policy-choices.md, item 124), empty at first.
+pub(crate) fn add_suggestion_mail_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[
+            (
+                "new_suggestion_mail",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN new_suggestion_mail TEXT
+                   CHECK (new_suggestion_mail IN ('none', 'BranchEmailAddress',
+                              'KohaAdminEmailAddress', 'EmailAddressForSuggestions'))",
+            ),
+            (
+                "suggestion_mail_address",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN suggestion_mail_address TEXT
+                   CHECK (length(suggestion_mail_address) <= 254)",
+            ),
+        ],
+    )
+}
+
 /// Migration 406: what patrons type to sign in on the OPAC, empty at first
 /// (docs/specs/opac/patron-account.md, item 5a).
 pub(crate) fn add_sign_in_with_column(connection: &Connection) -> rusqlite::Result<()> {

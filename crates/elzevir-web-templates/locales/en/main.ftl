@@ -3551,6 +3551,19 @@ choice-others-suggestions = Does the OPAC show the titles people asked the libra
 choice-others-suggestions-search = opac, suggestion, purchase, acquisition, title, others, list, OPACViewOthersSuggestions
 choice-visitor-suggestions = May people without an account suggest a purchase?
 choice-visitor-suggestions-search = opac, suggestion, purchase, acquisition, visitor, anonymous, without account, AnonSuggestions, AnonymousPatron
+choice-new-suggestion-mail = Who gets an e-mail when a purchase suggestion arrives?
+choice-new-suggestion-mail-search = suggestion, purchase, acquisition, e-mail, notice, warn, library, branch, EmailPurchaseSuggestions
+choice-new-suggestion-mail-none = Nobody: the list of suggestions shows it
+choice-new-suggestion-mail-BranchEmailAddress = The branch where the title is wanted
+choice-new-suggestion-mail-KohaAdminEmailAddress = The library's own address, where answers to its messages go
+choice-new-suggestion-mail-EmailAddressForSuggestions = The address of the next choice
+choice-suggestion-mail-address = Which address gets the purchase suggestions?
+choice-suggestion-mail-address-search = suggestion, purchase, acquisition, e-mail, address, EmailAddressForSuggestions
+choice-preview-suggestion-branches = { $without ->
+    [0] Every branch has an e-mail address to receive it.
+   *[other] { $without } of { $branches } branches have no e-mail address: the library's own address would receive theirs. The address is in the registry of branches.
+}
+choice-missing-mail-server = It is on, but the server has no mail server to send with: whoever looks after it sets [notices.email] in the server's file.
 choice-group-purchase-suggestions = Purchase suggestions
 choice-preview-suggested-titles = { $titles ->
     [0] No title was asked for yet.
@@ -4408,6 +4421,7 @@ choices-error-amount = "{ $choice }": type an amount of zero or more, with at mo
 choices-error-number = "{ $choice }": type a whole number of zero or more, such as 3.
 choices-error-networks = "{ $choice }": type addresses of computers, such as 10.0.0.7 or 10.0.0.*, at most 16, separated by spaces.
 choices-error-code = "{ $choice }": type a code of up to 40 characters, without parentheses, such as BR-RjBN.
+choices-error-email = "{ $choice }": type one e-mail address, such as acquisitions@library.example, or leave it empty.
 choices-error-reason = "{ $choice }" moves money or blocks patrons: say why in "Reason for the change" (at most 500 characters) and save again.
 choices-exception-reasons-link = Reasons for a desk exception
 exception-reasons-title = Reasons for a desk exception
@@ -8185,6 +8199,13 @@ notice-passed-on-report-body =
     }
 
     They are still on the shelf under the name of the patron before. To see whose they are now and print the new slips: Circulation, Holds waiting for pickup. The patrons are named there, and not in this message.
+notice-new-suggestion-subject = New purchase suggestion: { $title }
+notice-new-suggestion-body =
+    A purchase suggestion arrived:
+
+    { $suggestion }
+
+    To answer it: Acquisitions, Purchase suggestions. Who made it, if they signed in, is named there, and not in this message.
 notice-items-left-out = { $count ->
     [one] - and 1 more item that does not fit on this form. Ask the library for the full list.
    *[other] - and { $count } more items that do not fit on this form. Ask the library for the full list.

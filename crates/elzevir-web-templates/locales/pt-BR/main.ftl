@@ -1707,6 +1707,19 @@ choice-others-suggestions = O OPAC mostra os títulos que as pessoas pediram par
 choice-others-suggestions-search = opac, portal, sugestão, compra, aquisição, título, outros, lista, OPACViewOthersSuggestions
 choice-visitor-suggestions = Quem não tem conta pode sugerir uma compra?
 choice-visitor-suggestions-search = opac, portal, sugestão, compra, aquisição, visitante, anônimo, sem conta, AnonSuggestions, AnonymousPatron
+choice-new-suggestion-mail = Quem recebe um e-mail quando chega uma sugestão de compra?
+choice-new-suggestion-mail-search = sugestão, compra, aquisição, e-mail, aviso, avisar, biblioteca, filial, EmailPurchaseSuggestions
+choice-new-suggestion-mail-none = Ninguém: a lista de sugestões mostra
+choice-new-suggestion-mail-BranchEmailAddress = A filial onde o título é pedido
+choice-new-suggestion-mail-KohaAdminEmailAddress = O endereço da própria biblioteca, que recebe as respostas às mensagens dela
+choice-new-suggestion-mail-EmailAddressForSuggestions = O endereço da próxima escolha
+choice-suggestion-mail-address = Que endereço recebe as sugestões de compra?
+choice-suggestion-mail-address-search = sugestão, compra, aquisição, e-mail, endereço, EmailAddressForSuggestions
+choice-preview-suggestion-branches = { $without ->
+    [0] Todas as filiais têm um endereço de e-mail para receber.
+   *[other] { $without } de { $branches } filiais não têm endereço de e-mail: o endereço da própria biblioteca receberia as delas. O endereço fica no cadastro de filiais.
+}
+choice-missing-mail-server = Está ligado, mas o servidor não tem por onde enviar e-mail: quem cuida dele define [notices.email] no arquivo do servidor.
 choice-group-purchase-suggestions = Sugestões de compra
 choice-preview-suggested-titles = { $titles ->
     [0] Nenhum título foi pedido ainda.
@@ -2566,6 +2579,7 @@ choices-error-amount = "{ $choice }": digite um valor de zero ou mais, com no m�
 choices-error-number = "{ $choice }": digite um número inteiro de zero ou mais, como 3.
 choices-error-networks = "{ $choice }": digite endereços de computadores, como 10.0.0.7 ou 10.0.0.*, no máximo 16, separados por espaços.
 choices-error-code = "{ $choice }": digite um código de até 40 caracteres, sem parênteses, como BR-RjBN.
+choices-error-email = "{ $choice }": digite um endereço de e-mail, como aquisicao@biblioteca.example, ou deixe vazio.
 choices-error-reason = "{ $choice }" mexe com dinheiro ou impede leitores: diga o motivo em "Justificativa da mudança" (até 500 caracteres) e salve de novo.
 choices-exception-reasons-link = Motivos de exceção no balcão
 exception-reasons-title = Motivos de exceção no balcão
@@ -6349,6 +6363,13 @@ notice-passed-on-report-body =
     }
 
     Eles continuam na estante com o nome do leitor anterior. Para ver de quem são agora e imprimir os novos recibos: Circulação, Reservas aguardando retirada. Os nomes dos leitores aparecem lá, e não nesta mensagem.
+notice-new-suggestion-subject = Nova sugestão de compra: { $title }
+notice-new-suggestion-body =
+    Chegou uma sugestão de compra:
+
+    { $suggestion }
+
+    Para responder: Aquisição, Sugestões de aquisição. Quem fez a sugestão, se entrou na conta, aparece lá, e não nesta mensagem.
 notice-items-left-out = { $count ->
     [one] - e mais 1 exemplar que não cabe neste formulário. Peça a lista completa à biblioteca.
    *[other] - e mais { $count } exemplares que não cabem neste formulário. Peça a lista completa à biblioteca.

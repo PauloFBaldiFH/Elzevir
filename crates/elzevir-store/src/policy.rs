@@ -52,6 +52,7 @@ use elzevir_domain::rule_branch::{
 use elzevir_domain::search_order::Sort;
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
+use elzevir_domain::suggestion::SuggestionMail;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::symbology::CardCode;
 use elzevir_domain::withdrawal::WithdrawalBlocks;
@@ -144,7 +145,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     library_networks, password_reset, list_sharing,
                     self_registration, self_registration_verify, self_registration_waiting_days,
                     EXISTS (SELECT 1 FROM patron_categories WHERE registration_waits = 1),
-    opac_search_order, others_suggestions, visitor_suggestions,
+    opac_search_order, others_suggestions, visitor_suggestions, new_suggestion_mail, suggestion_mail_address,
                     public_reading_lists, reading_list_instructors
                FROM opac_account_settings WHERE id = 1",
             [],
@@ -163,8 +164,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     virtual_card: flag(row, 10)?,
                     virtual_card_code: named(row, 11, CardCode::from_koha)?,
                     savings: text(row, 12)?.as_deref().map(SavingsPages::from_text),
-                    public_reading_lists: flag(row, 23)?,
-                    reading_list_instructors: flag(row, 24)?,
+                    public_reading_lists: flag(row, 25)?,
+                    reading_list_instructors: flag(row, 26)?,
                     // The writer keeps only what is read; another text is no network.
                     library_networks: text(row, 13)?.map(|saved| LibraryNetworks::read(&saved)),
                     password_reset: flag(row, 14)?,
@@ -176,6 +177,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     opac_search_order: named(row, 20, Sort::from_name)?,
                     others_suggestions: flag(row, 21)?,
                     visitor_suggestions: flag(row, 22)?,
+                    new_suggestion_mail: named(row, 23, SuggestionMail::from_name)?,
+                    suggestion_mail_address: text(row, 24)?,
                 })
             },
         )

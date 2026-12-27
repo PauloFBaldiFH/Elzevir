@@ -104,6 +104,8 @@ pub enum TextFormat {
     Networks,
     /// The code an organization signs its records with.
     OrganizationCode,
+    /// One e-mail address.
+    Email,
 }
 
 impl ChoiceType {
@@ -421,7 +423,8 @@ mod tests {
                         // One choice for several preferences has names of its own: `xtask` checks
                         // Koha's text of each, and the switch's reader that they give this.
                         // Koha may also install an empty value that the registry names, which
-                        // the code generator checks (`koha_empty`).
+                        // the code generator checks (`koha_empty`), or a "no" (`0`) that is one
+                        // of the names (`koha_off`).
                         let one = choice.info().koha_origin.len() == 1;
                         // The name an option gives to Koha's 0, which the generator checks
                         // (`koha_off`).

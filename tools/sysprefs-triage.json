@@ -1082,9 +1082,8 @@
       "nota": "The registrations that wait are in one list for the staff, counted on the pages where they look (patron-account.md, items 40a and 40b). A message to an address when one arrives comes with the rest of the card."
     },
     "EmailAddressForSuggestions": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "A new suggestion shows in the staff worklist and sends no e-mail to the library (suggestions.md). Whether to send one, and to which address, becomes a choice of the group \"Acquisitions and suggestions\"."
+      "destino": "escolha",
+      "nota": "The address the new suggestions go to, when the library chooses one of its own for them (suggestions.md, item 24b)."
     },
     "EmailFieldPrecedence": {
       "destino": "escolha",
@@ -1124,9 +1123,8 @@
       "nota": "`circulation.hold_notices.hold_placed_patron_email` of data/elzevir/policy-choices.json, in the group \"Notices of renewals and new holds\" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "EmailPurchaseSuggestions": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "A new suggestion shows in the staff worklist and sends no e-mail to the library (suggestions.md). Whether to send one, and to which address, becomes a choice of the group \"Acquisitions and suggestions\"."
+      "destino": "escolha",
+      "nota": "Who gets an e-mail for each new suggestion: nobody, the branch, the library or an address of its own (suggestions.md, item 24b). The message never names who suggested."
     },
     "EmailSMSSendDriverFromAddress": {
       "destino": "config",
