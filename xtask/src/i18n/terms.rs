@@ -23,6 +23,7 @@ const PACKS: [(&str, &[&str]); 2] = [
             "crates/elzevir-web-templates/locales/en/main.ftl",
             "crates/elzevir-panel/locales/en.ftl",
             "desktop/locales/en.ftl",
+            "elzevir-mobile/locales/en.ftl",
         ],
     ),
     (
@@ -33,6 +34,7 @@ const PACKS: [(&str, &[&str]); 2] = [
             "crates/elzevir-web-templates/locales/pt-BR/vocabularies.ftl",
             "crates/elzevir-panel/locales/pt-BR.ftl",
             "desktop/locales/pt-BR.ftl",
+            "elzevir-mobile/locales/pt-BR.ftl",
         ],
     ),
 ];

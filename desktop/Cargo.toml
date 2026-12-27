@@ -50,8 +50,17 @@ chacha20poly1305 = { version = "0.11", default-features = false, features = ["al
 getrandom = "0.4"
 # the key wiped from memory, MIT or Apache-2.0;
 zeroize = "1"
+# the digest by which the server says that it received a file, MIT or Apache-2.0;
+sha2 = "0.11"
 # and the clock of the desk, MIT or the Unlicense.
 jiff = { version = "0.2", features = ["serde"] }
+
+# Sends the journal to the server of this window over plain HTTP. The updater already
+# brings it; MIT or Apache-2.0.
+reqwest = { version = "0.13", default-features = false, features = ["json", "multipart", "query"] }
+# The updater makes `reqwest` ask for a provider of cryptography even over plain HTTP, and
+# installs this one only when it checks for an update. Apache-2.0, ISC or MIT.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus-secret-service-keyring-store = { version = "2", features = ["crypto-rust"] }

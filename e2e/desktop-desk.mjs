@@ -34,7 +34,7 @@ const texts = Object.fromEntries([...ftl.matchAll(/^(desk-[\w-]+) = (.*)$/gm)].m
 
 // The window's side, in the page: a journal that takes 60 ms to write.
 function play(texts) {
-  const journal = { operations: [], last: 0, upto: 0, running: false, refuse: null, open: null };
+  const journal = { operations: [], last: 0, upto: 0, running: false, refuse: null, open: null, sent: [], answer: null };
   window.journal = journal;
   const view = (more = {}) => ({
     operations: journal.operations.map((done) => ({ ...done })),
@@ -47,7 +47,7 @@ function play(texts) {
   });
   const commands = {
     bar_open: ({ changes }) => {
-      journal.changes = changes;
+      journal.tell = (message) => changes.onmessage(message);
       return { view: "web", running: false, update: null, kept: false, language: "en", desk: texts,
         labels: { show_panel: "Panel", show_catalog: "Catalog", dismiss: "Dismiss", close_cancel: "Cancel", server_stopped: "Stopped" } };
     },
@@ -67,6 +67,11 @@ function play(texts) {
       return view();
     },
     journal_save: () => { journal.upto = journal.last; return view(); },
+    journal_send: ({ branch }) => {
+      journal.sent.push(branch);
+      if (journal.answer.step === "branch" && branch !== null) return { step: "confirm" };
+      return { ...journal.answer, view: view() };
+    },
     journal_erase: () => {
       journal.operations = journal.operations.filter((done) => done.number > journal.upto);
       journal.last = journal.upto = 0;
@@ -88,6 +93,7 @@ function play(texts) {
 async function walk(name) {
   const browser = await playwright[name].launch();
   const page = await browser.newPage({ viewport: { width: 1100, height: 720 } });
+  page.setDefaultTimeout(5000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(`${error}`));
   await page.addInitScript(play, texts);
@@ -150,6 +156,7 @@ async function walk(name) {
   assert.match(await page.locator("#desk-said").textContent(), /^Undone: Return · 39002$/);
 
   // Nothing is erased before a file, nor without the answer.
+  await page.locator("#desk summary").click();
   const erase = page.locator("#desk-erase");
   assert.equal(await erase.isVisible(), false);
   await page.locator("#desk-save").click();
@@ -167,6 +174,37 @@ async function walk(name) {
   await page.locator("#desk-erase-yes").click();
   await recorded(1);
   assert.equal(await page.locator("#desk-rows tr").first().locator("td").nth(3).textContent(), "39005");
+
+  // Sending waits for a server, asks for the branch once, and leaves the rest to its page.
+  const send = page.getByRole("button", { name: "Send to the server" });
+  const bar = page.locator("#notice");
+  const tell = (event) => page.evaluate((event) => window.journal.tell(event), event);
+  assert.equal(await send.isDisabled(), true);
+  assert.equal(await page.locator("#desk-wait").isVisible(), true);
+  await tell({ kind: "server", running: true });
+  await page.evaluate(() => { window.journal.answer = { step: "sign_in" }; });
+  await send.click();
+  await page.waitForFunction((text) => document.querySelector("#notice").textContent === text, texts["desk-sign-in"]);
+  await tell({ kind: "view", view: "web" });
+  await page.evaluate(() => {
+    window.journal.answer = { step: "branch", branches: [{ id: 1, name: "Central", selected: false }, { id: 2, name: "North", selected: true }] };
+  });
+  await page.getByRole("button", { name: texts["desk-send-again"] }).click();
+  await page.waitForFunction(() => document.activeElement.id === "desk-branch");
+  assert.equal(await page.locator("#desk-branch").inputValue(), "2");
+  await send.click();
+  await page.waitForFunction((text) => document.querySelector("#notice").textContent === text, texts["desk-confirm"]);
+  assert.deepEqual(await page.evaluate(() => window.journal.sent), [null, null, 2]);
+  await recorded(1);
+  await page.evaluate(() => { window.journal.operations = []; });
+  await tell({ kind: "received", text: "It has them.", view: { operations: [], unread: 0, handed: false, erasable: false } });
+  assert.equal(await bar.textContent(), "It has them.");
+  await recorded(0);
+  assert.equal(await send.isDisabled(), true);
+
+  // With the server back and nothing to send, the way in goes; without a server it returns.
+  assert.equal(await page.locator("#desk-open").isVisible(), false);
+  await tell({ kind: "server", running: false });
 
   // F12 leaves; a journal without its key says so and offers to begin another.
   await page.keyboard.press("F12");
