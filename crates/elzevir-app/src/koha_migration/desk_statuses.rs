@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use super::KohaPlan;
 use super::dump::{Row, Table};
 use super::transfer_limits::preference;
-use crate::desk_statuses::{DeskMoment, DeskStatusRule, checked, checked_fills};
+use crate::desk_statuses::{DeskMoment, DeskStatusRule, checked, checked_fills, checked_read_here};
 
 /// A rule of an item type, by Koha's code, or of every type.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,7 +22,8 @@ pub struct KohaDeskStatus {
 
 /// Reads `UpdateNotForLoanStatusOnCheckin`, by item type, and
 /// `UpdateNotForLoanStatusOnCheckout`, one list for every item, and the statuses of
-/// `SkipHoldTrapOnNotForLoanValue`. What cannot be read is counted, for the report.
+/// `SkipHoldTrapOnNotForLoanValue` and of `Reference_NFL_Statuses`. What cannot be read is
+/// counted, for the report.
 pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     if let Some(written) = preference(tables, "UpdateNotForLoanStatusOnCheckin") {
         let mut item_type = None;
@@ -57,6 +58,17 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     }
     plan.statuses_without_holds.sort_unstable();
     plan.statuses_without_holds.dedup();
+    // Koha reads the list as a pattern; what is not a number between bars is counted.
+    let read_here = preference(tables, "Reference_NFL_Statuses").unwrap_or_default();
+    for written in read_here.split('|').map(str::trim) {
+        match written.parse::<i64>() {
+            Ok(status) if checked_read_here(status).is_ok() => plan.statuses_read_here.push(status),
+            _ if written.is_empty() => {}
+            _ => plan.desk_statuses_left += 1,
+        }
+    }
+    plan.statuses_read_here.sort_unstable();
+    plan.statuses_read_here.dedup();
 }
 
 /// The lines of the YAML mapping, without comments.
@@ -157,6 +169,24 @@ mod tests {
         assert_eq!(plan.statuses_without_holds, [-5, -1]);
         assert_eq!(plan.desk_statuses_left, 2);
         assert!(read("", "").statuses_without_holds.is_empty());
+    }
+
+    #[test]
+    fn the_statuses_read_at_the_library_come_with_the_rules() {
+        let read = |written: &str| {
+            let dump = format!(
+                "CREATE TABLE `borrowers` (`borrowernumber` int);\n\
+                 CREATE TABLE `systempreferences` (`variable` varchar(50), `value` text);\n\
+                 INSERT INTO `systempreferences` VALUES \
+                 ('Reference_NFL_Statuses','{written}');\n"
+            );
+            let plan = plan(dump.as_bytes(), date(2026, 12, 22), &TimeZone::UTC).unwrap();
+            (plan.statuses_read_here, plan.desk_statuses_left)
+        };
+        assert_eq!(read("1|2"), (vec![1, 2], 0));
+        assert_eq!(read(" 5 | 2|5||"), (vec![2, 5], 0));
+        assert_eq!(read("0|-1|\\\\d+|3"), (vec![3], 3));
+        assert_eq!(read(""), (vec![], 0));
     }
 
     #[test]

@@ -419,6 +419,12 @@ impl ItemStatusDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn statuses_read_here(&self) -> Result<Vec<i64>, CirculationDeskError> {
+        self.readers()
+            .read(crate::desk_statuses::read_here)
+            .map_err(|error| unavailable(&error))
+    }
+
     fn item_at_the_desk(
         &self,
         barcode: &str,

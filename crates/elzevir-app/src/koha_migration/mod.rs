@@ -768,6 +768,8 @@ pub struct KohaPlan {
     pub items_in_passing: Vec<KohaItemPassing>,
     /// The statuses below zero whose items fill no hold (holds.md, item 13).
     pub statuses_without_holds: Vec<i64>,
+    /// The statuses whose items are read at the library (search-and-record.md, item 4a).
+    pub statuses_read_here: Vec<i64>,
     /// Lines of those rules that could not be read or that change nothing.
     pub desk_statuses_left: usize,
     /// Item types with a default replacement cost that Koha does not use.

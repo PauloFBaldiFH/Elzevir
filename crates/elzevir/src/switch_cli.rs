@@ -657,10 +657,12 @@ fn rules_report(plan: &KohaPlan, done: &KohaRulesMigrated, lists: &SwitchReport)
     ));
     lines.push(format!(
         "status an item gets at the desk: {} rules set, {} of an item type with no policy, \
-         {} statuses that fill no hold, {} lines that could not be read",
+         {} statuses that fill no hold, {} statuses read at the library, {} lines that could \
+         not be read",
         done.desk_statuses,
         done.desk_statuses_unknown,
         plan.statuses_without_holds.len(),
+        plan.statuses_read_here.len(),
         plan.desk_statuses_left
     ));
     let mut text = lines.join("\n");

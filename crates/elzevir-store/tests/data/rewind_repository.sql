@@ -1,3 +1,5 @@
+-- Undo migration 447 (the statuses whose Items are read at the library).
+DROP TABLE statuses_read_here;
 -- Undo migration 446 (the code the library signs its records with).
 -- What is not dropped here goes with its table, below.
 -- Undo migration 445 (when a transfer is late).

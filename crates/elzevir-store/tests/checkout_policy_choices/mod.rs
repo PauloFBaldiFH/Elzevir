@@ -71,6 +71,7 @@ mod shelf_pickup;
 mod shelf_rules;
 mod situation;
 mod staff_access;
+mod statuses_read_here;
 mod statuses_without_holds;
 mod undo;
 mod withdrawal;

@@ -7,6 +7,7 @@ pub use elzevir_domain::desk_status::{DeskMoment, DeskStatusRule, StatusMove};
 use serde::{Deserialize, Serialize};
 
 use crate::item_status::MAX_STATUS_NUMBER;
+use crate::order_line_items::ON_ORDER;
 
 /// Changes one rule. A rule is found by its moment, its policy and the status it reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,6 +30,14 @@ pub enum DeskStatusChange {
         /// Whether it fills them.
         fills: bool,
     },
+    /// Says whether an Item with a status is read at the library, though it is not lent
+    /// (docs/specs/opac/search-and-record.md, item 4a).
+    ReadHere {
+        /// The status.
+        status: i64,
+        /// Whether it is read there.
+        read_here: bool,
+    },
 }
 
 impl DeskStatusChange {
@@ -38,7 +47,7 @@ impl DeskStatusChange {
         match self {
             Self::Set(rule) => rule.policy,
             Self::Remove { policy, .. } => *policy,
-            Self::FillsHolds { .. } => None,
+            Self::FillsHolds { .. } | Self::ReadHere { .. } => None,
         }
     }
 }
@@ -59,6 +68,10 @@ pub enum DeskStatusRefusal {
     /// and one without a status fills them.
     #[error("only a status below zero may be left out of the holds")]
     NotBeforeTheShelf,
+    /// An Item without a status is lent, and one on order is not at the library: neither is
+    /// kept to be read there.
+    #[error("only an item kept from loans at the library is read there")]
+    NothingToReadHere,
 }
 
 impl DeskStatusRefusal {
@@ -70,6 +83,7 @@ impl DeskStatusRefusal {
             Self::SameStatus => "desk-status-error-same",
             Self::CheckoutOnlyTells => "desk-status-error-checkout",
             Self::NotBeforeTheShelf => "desk-status-error-fills",
+            Self::NothingToReadHere => "desk-status-error-read-here",
         }
     }
 }
@@ -105,6 +119,20 @@ pub fn checked_fills(status: i64) -> Result<(), DeskStatusRefusal> {
         0.. => Err(DeskStatusRefusal::NotBeforeTheShelf),
         _ if status < -MAX_STATUS_NUMBER => Err(DeskStatusRefusal::BadNumber),
         _ => Ok(()),
+    }
+}
+
+/// Checks a status before the library says whether its Items are read there.
+///
+/// # Errors
+///
+/// [`DeskStatusRefusal::NothingToReadHere`] for no status or for on order, or
+/// [`DeskStatusRefusal::BadNumber`] for one out of range.
+pub fn checked_read_here(status: i64) -> Result<(), DeskStatusRefusal> {
+    match status {
+        0 | ON_ORDER => Err(DeskStatusRefusal::NothingToReadHere),
+        _ if (-MAX_STATUS_NUMBER..=MAX_STATUS_NUMBER).contains(&status) => Ok(()),
+        _ => Err(DeskStatusRefusal::BadNumber),
     }
 }
 
@@ -146,6 +174,20 @@ mod tests {
                 checked_fills(status),
                 Err(DeskStatusRefusal::NotBeforeTheShelf)
             );
+        }
+    }
+
+    #[test]
+    fn what_is_lent_or_still_to_come_is_not_read_here() {
+        for status in [1, 99, -2, -99] {
+            assert_eq!(checked_read_here(status), Ok(()));
+        }
+        for status in [0, ON_ORDER] {
+            let refusal = DeskStatusRefusal::NothingToReadHere;
+            assert_eq!(checked_read_here(status), Err(refusal));
+        }
+        for status in [100, -100, i64::MIN] {
+            assert_eq!(checked_read_here(status), Err(DeskStatusRefusal::BadNumber));
         }
     }
 }

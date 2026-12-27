@@ -161,6 +161,11 @@ pub struct DeskStatusPart {
     pub without_holds: Vec<(i64, String)>,
     /// The number of status refused for them, as typed.
     pub typed_status: String,
+    /// The statuses whose Items are read at the library, by number and name
+    /// (docs/specs/opac/search-and-record.md, item 4a).
+    pub read_here: Vec<(i64, String)>,
+    /// The number of status refused for them, as typed.
+    pub typed_reading: String,
     /// Whether the form starts with only telling the staff.
     pub only_tell: bool,
     /// Whether what was typed was refused, so the first field takes the focus.

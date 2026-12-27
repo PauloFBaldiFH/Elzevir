@@ -4520,7 +4520,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1|2",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Rule,
     },
     KohaSyspref {
         name: "RefundLostOnReturnControl",

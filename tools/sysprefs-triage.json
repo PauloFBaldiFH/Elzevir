@@ -2975,9 +2975,8 @@
       "nota": "A barcode or an ISBN typed in the staff bar opens its record (barcode-scan.md). A search by words that finds one family shows it open in the list, with its editions and items, so the person sees what was searched and what was found."
     },
     "Reference_NFL_Statuses": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "A copy that is not for loan counts as not available, with the name of its status (search-and-record.md, item 4). Saying \"available to read here\" for the statuses the library picks becomes a choice of the group \"Catalog and search\"."
+      "destino": "regra",
+      "nota": "The statuses read at the library, on the page of the item statuses (search-and-record.md, item 4a). The switch brings the numbers."
     },
     "RefundLostOnReturnControl": {
       "destino": "escolha",

@@ -1717,6 +1717,8 @@ const MIGRATIONS: &[&str] = &[
     // (docs/specs/catalog/authority-export.md, item 4a), a column added by
     // `circulation_columns::add_organization_code_column`.
     "",
+    // 447: the statuses whose Items are read at the library (search-and-record.md, item 4a).
+    include_str!("statuses_read_here.sql"),
 ];
 
 /// The migration that creates `match_keys`.

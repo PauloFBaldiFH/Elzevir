@@ -185,6 +185,8 @@ struct ResultJson {
     carrier: Option<&'static str>,
     items: u32,
     available: u32,
+    /// Not lent, but there to be read (search-and-record.md, item 4a).
+    read_here: u32,
 }
 
 impl From<ResultRow> for ResultJson {
@@ -202,6 +204,7 @@ impl From<ResultRow> for ResultJson {
             carrier,
             items: row.items,
             available: row.available,
+            read_here: row.read_here,
         }
     }
 }
@@ -307,6 +310,8 @@ struct ItemJson {
     location: Option<String>,
     call_number: Option<String>,
     available: bool,
+    /// Not lent, but there to be read (search-and-record.md, item 4a).
+    read_here: bool,
     status: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     due: Option<String>,
@@ -377,6 +382,7 @@ fn item_json(item: &ItemView, codes: &CodeLists, note: Option<String>) -> ItemJs
         location: item.location.map(|id| codes.location(id).to_owned()),
         call_number: item.call_number.clone(),
         available: item.state().is_available(),
+        read_here: codes.is_read_here(&item.state()),
         status: item_status(item),
         due: item.due.map(|due| due.to_string()),
         note,
