@@ -2922,19 +2922,19 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         }
         GOING_BACK_VERSION => crate::circulation_columns::add_going_back_columns(connection)?,
         AUTHORITY_RECORD_VERSION => {
-            crate::circulation_columns::add_authority_record_columns(connection)?;
+            crate::catalog_columns::add_authority_record_columns(connection)?;
         }
         AUTHORITY_RELATIONS_VERSION => {
-            crate::circulation_columns::add_authority_relation_columns(connection)?;
+            crate::catalog_columns::add_authority_relation_columns(connection)?;
         }
         CATALOG_FORM_VERSION => {
-            crate::circulation_columns::add_catalog_form_columns(connection)?;
+            crate::catalog_columns::add_catalog_form_columns(connection)?;
         }
         SUBSCRIPTION_COPY_VERSION => {
             crate::circulation_columns::add_subscription_copy_column(connection)?;
         }
         CATALOGING_CHOICES_VERSION => {
-            crate::circulation_columns::add_cataloging_choice_columns(connection)?;
+            crate::catalog_columns::add_cataloging_choice_columns(connection)?;
         }
         _ => {}
     }

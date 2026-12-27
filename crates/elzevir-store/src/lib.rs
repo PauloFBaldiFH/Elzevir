@@ -90,6 +90,7 @@ mod capture_lookup;
 mod capture_usage;
 mod cash;
 mod catalog;
+mod catalog_columns;
 mod category_ages;
 mod circulation_columns;
 mod circulation_rules;
