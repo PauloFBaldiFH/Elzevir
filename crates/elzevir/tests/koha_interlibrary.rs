@@ -48,8 +48,14 @@ CREATE TABLE `issues` (`issue_id` int, `borrowernumber` int, `itemnumber` int,
   `date_due` datetime, `branchcode` varchar(10), `issuedate` datetime);
 INSERT INTO `issues` VALUES (1,1,1,'2026-12-20 23:59:00','FICTRA','2026-12-01 10:00:00'),
   (2,3,2,'2026-12-20 23:59:00','FICTRA','2026-12-01 10:00:00');
-CREATE TABLE `illbatches` (`ill_batch_id` int, `name` varchar(100));
-INSERT INTO `illbatches` VALUES (7,'Lote fictício');
+CREATE TABLE `illbatches` (`ill_batch_id` int, `name` varchar(100), `backend` varchar(20),
+  `patron_id` int, `library_id` varchar(10), `status_code` varchar(20));
+INSERT INTO `illbatches` VALUES (7,'Lote fictício','Standard',1,'FICTRA','IN_PROGRESS'),
+  (8,'','Standard',NULL,NULL,'NEW'),(9,'Lote fictício.','Standard',1,'FICTRA','NEW'),
+  (10,'De ninguém','Standard',NULL,NULL,'NEW'),(12,'De outra','Standard',1,'SUMIU','GONE');
+CREATE TABLE `illbatch_statuses` (`id` int, `name` varchar(100), `code` varchar(20),
+  `is_system` tinyint(1));
+INSERT INTO `illbatch_statuses` VALUES (1,'New','NEW',1),(2,'In progress','IN_PROGRESS',1);
 CREATE TABLE `illrequests` (`illrequest_id` bigint, `borrowernumber` int, `biblio_id` int,
   `due_date` datetime, `branchcode` varchar(50), `status` varchar(50),
   `status_alias` varchar(80), `placed` date, `updated` timestamp, `completed` date,
@@ -58,7 +64,7 @@ CREATE TABLE `illrequests` (`illrequest_id` bigint, `borrowernumber` int, `bibli
   `backend` varchar(20), `batch_id` int);
 INSERT INTO `illrequests` VALUES
   (11,1,NULL,NULL,'FICTRA','NEW',NULL,'2026-11-01','2026-11-02 10:00:00',NULL,'book',NULL,NULL,NULL,'Do leitor','Da equipe',NULL,'Standard',7),
-  (12,1,NULL,NULL,'FICTRA','QUEUED',NULL,'2026-11-01','2026-11-02 10:00:00',NULL,'book',NULL,NULL,NULL,NULL,NULL,NULL,'Standard',NULL),
+  (12,1,NULL,NULL,'FICTRA','QUEUED',NULL,'2026-11-01','2026-11-02 10:00:00',NULL,'book',NULL,NULL,NULL,NULL,NULL,NULL,'Standard',8),
   (13,1,NULL,NULL,'FICTRA','GENREQ',NULL,'2026-11-01','2026-11-02 10:00:00',NULL,'article',NULL,'12.50','caro',NULL,NULL,'L-9','Standard',NULL),
   (14,1,NULL,NULL,'FICTRA','REQ','MAIL','2026-11-01','2026-11-02 10:00:00',NULL,'book',NULL,NULL,NULL,NULL,NULL,NULL,'Standard',NULL),
   (15,1,1,'2026-12-20 00:00:00','FICTRA','CHK',NULL,'2026-11-01','2026-11-02 10:00:00',NULL,'book',NULL,NULL,NULL,NULL,NULL,NULL,'Standard',NULL),
@@ -186,7 +192,7 @@ fn partners_and_requests_come_where_koha_left_them() {
         ]
     );
     for line in [
-        "requests to other libraries: 10 brought; partner libraries: 3",
+        "requests to other libraries: 10 brought; partner libraries: 3; batches of requests: 3",
         "the module of the interlibrary loans is on",
         "books of partners that are here, which are told from the library's own: 1",
         "requests whose patron did not come, which name nobody: 1",
@@ -227,7 +233,7 @@ fn what_was_asked_and_what_has_no_field_here_come_too() {
              WHERE c.request_id IN (11, 13, 14) ORDER BY c.id"
         ),
         [
-            "11 2026-11-02 Koha: NEW\nbatch: Lote fictício\nbackend: Standard\nmedium: book\n\
+            "11 2026-11-02 Koha: NEW\nbackend: Standard\nmedium: book\n\
              notesstaff: Da equipe\nissn: 0000-0000",
             "11 2026-11-03 caio: Liguei para lá",
             "13 2026-11-02 Koha: GENREQ\nbackend: Standard\nmedium: article\n\
@@ -362,4 +368,35 @@ fn a_koha_with_the_module_off_keeps_it_off() {
         )
         .is_empty()
     );
+}
+
+#[test]
+fn the_batches_come_with_their_requests() {
+    let dir = tempfile::tempdir().unwrap();
+    let dir = dir.path();
+    let report = switched(&format!("{DUMP}{}{}", record(1), record(2)), dir);
+    assert_eq!(
+        rows(
+            dir,
+            "SELECT g.id || '|' || g.name || '|' || b.name || '|' || g.note || '|' ||
+                    coalesce((SELECT group_concat(r.id) FROM interlibrary_requests r
+                              WHERE r.batch_id = g.id), '-')
+             FROM interlibrary_batches g JOIN branches b ON b.id = g.branch_id ORDER BY g.id"
+        ),
+        [
+            "7|Lote fictício|Central|Koha: In progress|11",
+            // Of no branch, so of the one of its request.
+            "8|Koha 8|Central||12",
+            "9|Lote fictício. (Koha 9)|Central||-",
+        ]
+    );
+    for line in [
+        "batches of requests of no branch that came, left out: 2",
+        "batches of requests of a patron and with no request, whose patron is not said here: 2",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line}\n{report}"
+        );
+    }
 }

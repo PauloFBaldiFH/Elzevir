@@ -1,0 +1,36 @@
+{# A batch of requests between libraries (docs/specs/circulation/interlibrary-loan.md, section 13). #}
+{% extends "staff_base.html" %}
+{% block title %}{% if let Some(title) = title %}{{ title }}{% else %}{{ t.get("ill-batch-new") }}{% endif %}{% endblock %}
+{% block content %}
+<div class="registries">
+<p class="back-link"><a href="/equipe/circulacao/emprestimo-entre-bibliotecas/lotes">{{ t.get("ill-batches-title") }}</a>{% if title.is_some() %} · <a href="{{ url }}/historico">{{ t.get("trail-patron-title") }}</a>{% endif %}</p>
+<h1 tabindex="-1"{% if title.is_some() && !warns %} autofocus{% endif %}>{% if let Some(title) = title %}{{ title }}{% else %}{{ t.get("ill-batch-new") }}{% endif %}</h1>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if title.is_some() %}<p class="muted">{{ t.get("ill-branch") }}: {{ branch }}</p>
+<section aria-labelledby="ill-batch-requests"><h2 id="ill-batch-requests">{{ t.get("ill-batch-requests") }}</h2>
+<ul>{% for tab in tabs %}<li><a href="{{ tab.url }}">{{ tab.label }}: {{ tab.count }}</a></li>{% endfor %}</ul>
+{% if handles %}<p><a href="{{ url }}/pedir">{{ t.get("ill-batch-fill-ours") }}</a> · <a href="{{ url }}/pedir?de=parceira">{{ t.get("ill-batch-fill-theirs") }}</a></p>
+<p class="form-hint">{{ t.get("ill-batch-one-hint") }}</p>{% endif %}
+</section>{% endif %}
+{% if handles %}{% if branches.is_empty() %}<p>{{ t.get("ill-no-branch") }}</p>{% else %}
+{% if title.is_some() %}<h2>{{ t.get("ill-batch-change") }}</h2>{% endif %}
+<form method="post" action="{{ url }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  <label>{{ t.get("ill-batch-name") }} <input type="text" name="nome" value="{{ name }}" maxlength="{{ most_name }}" required{% if title.is_none() || warns %} autofocus{% endif %} aria-describedby="ill-batch-name-hint"></label>
+  <p class="form-hint" id="ill-batch-name-hint">{{ t.get("ill-batch-name-hint") }}</p>
+  <label>{{ t.get("ill-branch") }} <select name="unidade" required aria-describedby="ill-batch-branch-hint">{% for one in branches %}<option value="{{ one.id }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
+  <p class="form-hint" id="ill-batch-branch-hint">{{ t.get("ill-batch-branch-hint") }}</p>
+  <label>{{ t.get("ill-note") }} <textarea name="nota" rows="3" maxlength="{{ most_note }}" aria-describedby="ill-batch-note-hint">{{ note }}</textarea></label>
+  <p class="form-hint" id="ill-batch-note-hint">{{ t.get("ill-batch-note-hint") }}</p>
+  <div class="form-actions"><button type="submit" name="acao" value="salvar">{{ t.get("ill-save") }}</button></div>
+</form>{% endif %}
+{% if title.is_some() %}<form method="post" action="{{ url }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  <p class="form-hint" id="ill-batch-delete-hint">{{ t.get("ill-batch-delete-hint") }}</p>
+  <button type="submit" name="acao" value="apagar" class="quiet" aria-describedby="ill-batch-delete-hint">{{ t.get("ill-batch-delete") }}</button>
+</form>{% endif %}
+{% else if !kept_note.is_empty() %}<h2>{{ t.get("ill-note") }}</h2><p class="ill-text">{{ kept_note }}</p>{% endif %}
+</div>
+{% endblock %}

@@ -191,6 +191,7 @@ impl TrailReader for ElzevirStore {
             AuditEntity::CashRegister => "SELECT name FROM cash_registers WHERE id = ?1",
             AuditEntity::Course => "SELECT name FROM courses WHERE id = ?1",
             AuditEntity::PartnerLibrary => "SELECT name FROM partner_libraries WHERE id = ?1",
+            AuditEntity::InterlibraryBatch => "SELECT name FROM interlibrary_batches WHERE id = ?1",
             AuditEntity::InterlibraryRequest => {
                 "SELECT title FROM interlibrary_requests WHERE id = ?1"
             }
