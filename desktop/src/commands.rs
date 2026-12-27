@@ -7,6 +7,7 @@
     reason = "Tauri hands command arguments such as `State` and `Window` over by value"
 )]
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde::Serialize;
@@ -24,6 +25,12 @@ pub(crate) struct BarState {
     view: View,
     running: bool,
     labels: Labels,
+    /// Texts of the desk without a server.
+    desk: BTreeMap<&'static str, String>,
+    /// The language of the texts, which also says how numbers and dates are written.
+    language: &'static str,
+    /// Whether this computer holds operations for the server.
+    kept: bool,
     /// The notice of an update found before the bar loaded.
     update: Option<String>,
 }
@@ -33,12 +40,19 @@ pub(crate) struct BarState {
 /// catalog once a first server comes up, the server stopping or starting,
 /// and finished downloads.
 #[tauri::command]
-pub(crate) fn bar_open(shell: State<'_, Shell>, changes: Channel<Event>) -> BarState {
+pub(crate) fn bar_open(
+    app: AppHandle,
+    shell: State<'_, Shell>,
+    changes: Channel<Event>,
+) -> BarState {
     shell.follow(changes);
     BarState {
         view: shell.view(),
         running: shell.server().is_some(),
         labels: shell.messages.labels(),
+        desk: shell.messages.desk_labels(),
+        language: shell.messages.language(),
+        kept: crate::offline::kept(&app),
         update: shell
             .updates
             .waiting()
@@ -76,6 +90,12 @@ pub(crate) fn show_panel(window: Window, shell: State<'_, Shell>) -> Result<(), 
 #[tauri::command]
 pub(crate) fn show_web(window: Window, shell: State<'_, Shell>) -> Result<(), String> {
     switch(&window, &shell, View::Web).map_err(|error| shell.messages.window_error(&error))
+}
+
+/// The desk without a server fills the window.
+#[tauri::command]
+pub(crate) fn show_desk(window: Window, shell: State<'_, Shell>) -> Result<(), String> {
+    switch(&window, &shell, View::Desk).map_err(|error| shell.messages.window_error(&error))
 }
 
 /// Starts the panel. `output` carries what it draws; `closed` fires once when
