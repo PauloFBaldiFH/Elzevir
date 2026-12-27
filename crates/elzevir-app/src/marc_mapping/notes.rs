@@ -106,7 +106,7 @@ pub fn note_kinds(tag: &str) -> Vec<&'static str> {
         b"590" => vec!["local"],
         // The first indicator tells the two kinds apart, and Koha's list has fields alone.
         _ => {
-            let mut kinds: Vec<_> = [b'0', b'1', b' ']
+            let mut kinds: Vec<_> = (*b"01 ")
                 .into_iter()
                 .filter_map(|first| note_type(tag, first).map(|(_, code)| code))
                 .collect();

@@ -919,13 +919,7 @@ impl SearchIndex for TantivyIndex {
                    only: Option<Facet>|
          -> Result<Arc<FacetCounts>, SearchError> {
             let whole = narrowed.is_plain() && !repository;
-            let slot = match scope {
-                SearchScope::Public => 0,
-                SearchScope::Exempt => 1,
-                SearchScope::Staff => 2,
-                SearchScope::Inside => 3,
-                SearchScope::InsideExempt => 4,
-            };
+            let slot = visibility::place_of(scope);
             if whole && cacheable {
                 // A poisoned cache only holds counts; they are recomputed below.
                 let cached = self.whole.lock().unwrap_or_else(PoisonError::into_inner);

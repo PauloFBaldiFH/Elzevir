@@ -105,10 +105,23 @@ pub enum Finders {
 }
 
 impl Finders {
-    /// Who finds the one document of an Instance, `hidden` from the public or not.
+    /// Who finds the one document of `instance`.
+    const fn of_instance(instance: &InstanceView) -> Self {
+        if instance.hidden_by_rule {
+            Self::StaffAndExempt
+        } else {
+            Self::of(instance.opac_hidden)
+        }
+    }
+
+    /// Who finds the one document of an Instance, `hidden` by its own flag or not.
     #[must_use]
-    pub fn of(hidden: bool) -> Self {
-        if hidden { Self::Staff } else { Self::Everyone }
+    pub const fn of(hidden: bool) -> Self {
+        if hidden {
+            Self::StaffAndInside
+        } else {
+            Self::Everyone
+        }
     }
 }
 
@@ -448,13 +461,7 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
                 .filter_map(|item| item.collection.map(|id| id.0)),
         ),
         year: instance.date.as_deref().and_then(year_of),
-        finders: if instance.hidden_by_rule {
-            Finders::StaffAndExempt
-        } else if instance.opac_hidden {
-            Finders::StaffAndInside
-        } else {
-            Finders::Everyone
-        },
+        finders: Finders::of_instance(instance),
         cover: instance.cover,
         // A copy on loan, on hold or in transit still counts: a reader can place a hold.
         usable: items

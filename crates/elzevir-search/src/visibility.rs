@@ -66,6 +66,17 @@ const fn left_out(sight: OpacSight) -> &'static [Finders] {
     }
 }
 
+/// The place of the counts of the whole catalog for `scope` among those kept.
+pub(crate) const fn place_of(scope: SearchScope) -> usize {
+    match scope {
+        SearchScope::Public => 0,
+        SearchScope::Exempt => 1,
+        SearchScope::Staff => 2,
+        SearchScope::Inside => 3,
+        SearchScope::InsideExempt => 4,
+    }
+}
+
 /// The documents that are not for the staff, who have a fuller one of the same Instance.
 const REDUCED: [Finders; 2] = [Finders::Public, Finders::Inside];
 
