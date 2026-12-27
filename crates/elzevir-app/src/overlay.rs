@@ -23,11 +23,9 @@ pub fn overlaid(stored: &NewRecord, arriving: &NewRecord, rules: OverlayRules) -
         audience: rules
             .of("audience")
             .one(stored.audience.as_ref(), arriving.audience.as_ref()),
-        languages: rules.of("language").many(
-            &stored.languages,
-            &arriving.languages,
-            PartialEq::eq,
-        ),
+        languages: rules
+            .of("language")
+            .many(&stored.languages, &arriving.languages, PartialEq::eq),
         contributions: contributions(stored, arriving, rules),
         subjects: rules
             .of("subject")
@@ -238,8 +236,10 @@ mod tests {
         record.instance.place = Some("Rio de Janeiro".to_owned());
         record.instance.identifiers = vec![isbn("978-85-0000-000-1")];
         record.instance.description.classes = vec!["Print".to_owned()];
-        record.instance.description.statements =
-            vec![statement("genreForm", "Novel"), statement("dimensions", "21 cm")];
+        record.instance.description.statements = vec![
+            statement("genreForm", "Novel"),
+            statement("dimensions", "21 cm"),
+        ];
         record
     }
 
@@ -248,7 +248,10 @@ mod tests {
             work_title: "Theirs".to_owned(),
             classification: Some("B869".to_owned()),
             classification_scheme: Some("ddc".to_owned()),
-            contributions: vec![author("ASSIS, Machado de.", true), author("Silva, Ana", true)],
+            contributions: vec![
+                author("ASSIS, Machado de.", true),
+                author("Silva, Ana", true),
+            ],
             ..NewRecord::default()
         };
         record.instance.title = "Theirs, printed".to_owned();
@@ -256,8 +259,10 @@ mod tests {
         record.instance.date = Some("1899".to_owned());
         record.instance.identifiers = vec![isbn("9788500000001"), isbn("9788500000018")];
         record.instance.description.classes = vec!["Electronic".to_owned()];
-        record.instance.description.statements =
-            vec![statement("genreForm", "Fiction"), statement("issuance", "mono")];
+        record.instance.description.statements = vec![
+            statement("genreForm", "Fiction"),
+            statement("issuance", "mono"),
+        ];
         record
     }
 
@@ -306,7 +311,10 @@ mod tests {
         // The same person written otherwise is not a second one, and a Work has one main entry.
         assert_eq!(
             record.contributions,
-            [author("Assis, Machado de", true), author("Silva, Ana", false)]
+            [
+                author("Assis, Machado de", true),
+                author("Silva, Ana", false)
+            ]
         );
         assert_eq!(
             record.instance.identifiers,

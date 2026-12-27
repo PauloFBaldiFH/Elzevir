@@ -195,6 +195,7 @@ pub use messages::KohaMessage;
 pub use no_renewal::{KohaNoRenewal, KohaNoRenewalField};
 pub use oai_sets::{KohaOaiSet, KohaSetRule, OaiSetLeftover, OaiSetsPlan};
 pub use overdue_rules::{KohaOverdueRule, OverdueLeftover, OverdueRulesRead};
+pub(crate) use overlay_rules::comes as overlay_rule_comes;
 pub use policy_answers::KohaPolicyAnswer;
 pub use print_settings::{
     KohaAdjustment, KohaPrintBatch, KohaProfileRow, KohaSheet, KohaTemplateRow, KohaUnit, LeftOut,
@@ -207,7 +208,6 @@ pub use return_claims::KohaClaim;
 pub use rules::{
     KohaRule, KohaRulesBatch, KohaRulesMigrated, RuleLeftover, checked as checked_rule,
 };
-pub(crate) use overlay_rules::comes as overlay_rule_comes;
 pub use search_filters::{
     KohaSearchFilter, PlannedSearch, SearchFilterLeftover, SearchFiltersPlan,
 };
@@ -1110,7 +1110,9 @@ fn opac_categories(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
 /// The searches the library keeps: the filters of the OPAC and the sets for harvest.
 fn kept_searches(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     search_filters::read(rows, plan);
-    plan.overlay_rules = rows.get(&Table::OverlayRules).map(|rows| overlay_rules::read(rows));
+    plan.overlay_rules = rows
+        .get(&Table::OverlayRules)
+        .map(|rows| overlay_rules::read(rows));
     oai_sets::read(rows, plan);
 }
 

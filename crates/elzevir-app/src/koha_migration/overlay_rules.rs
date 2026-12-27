@@ -72,7 +72,7 @@ fn places(pattern: &str) -> Option<[String; 3]> {
         places.push(match c {
             '0'..='9' => c.to_string(),
             '.' => DIGITS.to_owned(),
-            '\' if chars.next() == Some('d') => DIGITS.to_owned(),
+            '\\' if chars.next() == Some('d') => DIGITS.to_owned(),
             '[' => {
                 let mut class = String::new();
                 loop {
@@ -131,12 +131,7 @@ impl Rules {
                 Some((
                     super::number(text(row, "id").as_deref()).unwrap_or(0),
                     Tag::read(&text(row, "tag")?)?,
-                    Overlay::from_koha(
-                        mark("add"),
-                        mark("append"),
-                        mark("remove"),
-                        mark("delete"),
-                    ),
+                    Overlay::from_koha(mark("add"), mark("append"), mark("remove"), mark("delete")),
                 ))
             })
             .collect();
@@ -238,7 +233,7 @@ mod tests {
     fn a_rule_of_the_import_comes_before_one_of_every_way_in() {
         let read = rules(&[
             ("*", "520", "0000"),
-            ("batchimport", "5\d\d", "1111"),
+            ("batchimport", r"5\d\d", "1111"),
             ("*", "250", "0000"),
         ]);
         assert_eq!(read.of("summary"), Overlay::Replace);
@@ -261,7 +256,7 @@ mod tests {
     fn a_pattern_is_read_or_stays_in_the_report() {
         for (pattern, takes, leaves) in [
             ("6..", "650", "560"),
-            ("[17]\d\d", "700", "600"),
+            (r"[17]\d\d", "700", "600"),
             ("[^9]..", "856", "952"),
             ("0[1-9].|6..", "082", "008"),
         ] {
@@ -270,7 +265,16 @@ mod tests {
             assert!(!tag.takes(leaves), "{pattern}");
             assert!(comes("source", "*", pattern), "{pattern}");
         }
-        for pattern in ["", "6", "6.*", "(100|700)", "[a-z]..", "6[1", "6...", "\w.."] {
+        for pattern in [
+            "",
+            "6",
+            "6.*",
+            "(100|700)",
+            "[a-z]..",
+            "6[1",
+            "6...",
+            r"\w..",
+        ] {
             assert_eq!(Tag::read(pattern), None, "{pattern}");
         }
         assert!(!comes("source", "z3950", "245"));
