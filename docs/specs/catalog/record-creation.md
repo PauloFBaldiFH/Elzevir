@@ -42,6 +42,7 @@ Deferred: suggesting "Group into a Hub" for Works that already exist (§20 item 
 19. Inheritance is kept in the tab's `sessionStorage` (the last Instance created). It lasts as long as the tab remains open, even after the screen goes to the newly created family, and is cleared when the tab closes. The form requests `GET /equipe/acervo/nova?from={instância}`, and the server constructs the inherited values from the saved record.
 20. Creating a family opens the listing page that starts with that family, with the family already expanded (`/equipe/acervo?at=w{id}#f-w{id}`). Creating an Instance reloads the open family.
 21. The forms come from the server: `GET /equipe/acervo/nova?from=&isbn=` (family) and `GET /equipe/acervo/instancia/{id}/nova` (Instance of the Work of `{id}`), only for users with the `cataloguing` permission (otherwise 403).
+    - **21a.** Opened as a page of its own, as from "New → New record" of the header, `GET /equipe/acervo/nova` sends the browser to the catalog with the form open in it (`/equipe/acervo?novo=registro`). The form alone has neither the header nor the script that saves it.
 
 
 ### New Instance like this one (2.13)
