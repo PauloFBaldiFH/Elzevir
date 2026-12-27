@@ -140,7 +140,8 @@
     the same loan; a store test saves, refuses a stale save, resets and
     migrates, and checks each step at the next checkout or renewal.
 17. **The choices screen.** `/equipe/admin/escolhas` ("Policy choices",
-    hub Administration, kind `policy`, with either permission of item 13,
+    hub Administration, kind `policy`, with any permission that changes one of
+    them: circulation, money and patron blocks, privacy, catalog or system,
     reached from the Administration page and the tools drawer) lists every choice
     of the registry under its group, in registry order. Each shows its
     question, a yes and a no, the value in force with its source (Koha's
