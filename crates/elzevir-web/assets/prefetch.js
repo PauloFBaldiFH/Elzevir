@@ -126,8 +126,8 @@
 
 // Every staff page starts with the focus somewhere (interaction patterns, keyboard grammar,
 // rule 5): what the page asks for; else the field or the message that says what was refused or
-// done; else, on an operation, its first field; else the heading, from which Tab enters the page
-// and the letters of the screen still work.
+// done; else the part marked data-start; else, on an operation, its first field; else the heading,
+// from which Tab enters the page and the letters of the screen still work.
 (() => {
   "use strict";
   const inSight = element => element.checkVisibility({visibilityProperty: true});
@@ -144,7 +144,7 @@
     const part = document.querySelector("main :target:not(#families, #families *)");
     if (location.hash && !part) return;
     const chosen = part ?? first("[autofocus]") ?? first('main [aria-invalid="true"]') ?? said ??
-      (header.matches("[data-operation]") ? first(typing) : null) ?? first("main h1");
+      first("main [data-start]") ?? (header.matches("[data-operation]") ? first(typing) : null) ?? first("main h1");
     if (!chosen) return;
     // Except from a refusal or where the person types, a script that is ready later and has a
     // better place may take the focus.

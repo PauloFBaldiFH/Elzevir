@@ -87,6 +87,7 @@ try {
     refused: `<h1>Refused</h1><p role="alert">Refused</p><form><input><input id="right" aria-invalid="true"></form>`,
     said: `<h1>Said</h1><p role="status">12 titles</p><p id="right" class="codes-alert" role="status">Saved</p><form><input></form>`,
     operation: `<h1>Operation</h1><p role="status"></p><form><input type="hidden"><select></select><input readonly><input id="right"></form>`,
+    marked: `<h1 id="right" data-start>Marked</h1><a href="record">New</a><form><input></form>`,
     record: `<h1 id="right">Record</h1><form><input></form>`,
   };
   const names = Object.keys(contents);

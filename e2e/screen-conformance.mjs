@@ -299,7 +299,7 @@ async function walk(browser, base) {
   const addressOf = ({ route }) => made[route] ?? ADDRESSES[route] ?? route.replace(/\{[^}]+\}/g, "1");
   const seen = new Map();
   const status = new Map();
-  await each(context, registry.screens, async (page, screen) => {
+  const open = async (page, screen) => {
     const response = await visit(page, base + addressOf(screen));
     status.set(screen.route, response?.status() ?? 0);
     // A page only for printing, or an answer that is no page of the staff frame, stays unseen.
@@ -309,7 +309,12 @@ async function walk(browser, base) {
     const found = await page.evaluate(look);
     found.links = found.links.map((address) => address.split(/[?#]/)[0]);
     seen.set(screen.route, found);
-  });
+  };
+  // Without a file read, the preview goes back to the list with a refusal kept for its next
+  // opening, which would be this script's own when both open at once: so it opens alone, last.
+  const preview = "/equipe/circulacao/offline/conferir";
+  await each(context, registry.screens.filter(({ route }) => route !== preview), open);
+  await each(context, registry.screens.filter(({ route }) => route === preview), open);
   // From each hub's page by links and forms alone, plus the bar's two searches.
   const found = new Set(registry.hubs.map((hub) => hub.route));
   const searches = [...registry.scopes].map((scope) => scope.screen);
