@@ -209,6 +209,7 @@ fn built() -> Site {
     .with_course_desk(Arc::clone(&store) as _)
     .with_partners(Arc::clone(&store) as _)
     .with_interlibrary_requests(Arc::clone(&store) as _)
+    .with_request_batches(Arc::clone(&store) as _)
     .with_own_interlibrary_requests(Arc::clone(&store) as _)
     .with_ask_mail(Arc::new(NoMail))
     .with_patron_accounts(Arc::clone(&store) as _)
