@@ -9,14 +9,15 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
 use elzevir_app::holds::CheckinHold;
+use elzevir_app::holds_to_pull::PullBy;
 use elzevir_app::staff::Permission;
 use elzevir_app::transfers::{
-    IncomingTransfer, TransferId, TransferOutcome, TransferRequest, TransferWhy, Transferred,
-    is_late,
+    BranchWork, IncomingTransfer, TransferId, TransferOutcome, TransferRequest, TransferWhy,
+    Transferred, is_late,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::HoldMatch;
-use elzevir_web_templates::{DeskOption, I18n, IncomingRow, Notice, StaffTransfers};
+use elzevir_web_templates::{DeskOption, I18n, IncomingRow, NetworkRow, Notice, StaffTransfers};
 use jiff::civil::Date;
 use serde::Deserialize;
 
@@ -75,17 +76,42 @@ pub(crate) const fn why_key(why: TransferWhy) -> &'static str {
     }
 }
 
-fn incoming_row(t: &I18n, transfer: IncomingTransfer, today: Date) -> IncomingRow {
+fn incoming_row(
+    t: &I18n,
+    transfer: IncomingTransfer,
+    (late_after, today): (u32, Date),
+) -> IncomingRow {
     IncomingRow {
         id: transfer.id.0,
         barcode: transfer.barcode.unwrap_or_else(|| "—".to_owned()),
         title: transfer.title,
         call_number: transfer.call_number.unwrap_or_else(|| "—".to_owned()),
         from: transfer.from,
-        late: is_late(&transfer.sent_at, today),
+        late: is_late(&transfer.sent_at, late_after, today),
         sent: shown(t, transfer.sent_at.date()),
         reason: reason_text(t, &transfer.reason),
     }
+}
+
+/// What waits at each branch, where there is more than one (item 25).
+fn network_rows(work: Vec<BranchWork>, (late_after, today): (u32, Date)) -> Vec<NetworkRow> {
+    if work.len() < 2 {
+        return Vec::new();
+    }
+    let late = |one: &BranchWork| {
+        let sent = one.coming.iter();
+        sent.filter(|sent| is_late(sent, late_after, today)).count()
+    };
+    work.into_iter()
+        .map(|one| NetworkRow {
+            late: late(&one),
+            coming: one.coming.len(),
+            branch: one.branch.0,
+            name: one.name,
+            to_pull: one.to_pull,
+            unlisted: one.unlisted,
+        })
+        .collect()
 }
 
 /// The notices of a transfer.
@@ -138,12 +164,19 @@ async fn page(
         return StatusCode::NOT_FOUND.into_response();
     };
     let (_, _, loans) = loans;
-    let read = tokio::task::spawn_blocking(move || loans.transfers_to_receive(at)).await;
-    let Ok(Ok(incoming)) = read else {
+    let policy = match crate::policy_in_force::read(state).await {
+        Ok(policy) => policy,
+        Err(status) => return status.into_response(),
+    };
+    let read = tokio::task::spawn_blocking(move || {
+        Ok::<_, CirculationDeskError>((loans.transfers_to_receive(at)?, loans.network_work()?))
+    })
+    .await;
+    let Ok(Ok((incoming, work))) = read else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
-    let day = today(state);
+    let days = (policy.transfer_late_after_days().value, today(state));
     // The last destination stays chosen; else the first branch the desk is not at.
     let to = view.to.filter(|to| *to != at).or_else(|| {
         desks
@@ -170,8 +203,10 @@ async fn page(
         anyway: view.anyway,
         incoming: incoming
             .into_iter()
-            .map(|transfer| incoming_row(t, transfer, day))
+            .map(|transfer| incoming_row(t, transfer, days))
             .collect(),
+        network: network_rows(work, days),
+        one_pulls: policy.pull_by().value == PullBy::OneBranch,
     });
     if refused && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;

@@ -2133,6 +2133,19 @@ pub(crate) fn add_pull_order_columns(connection: &Connection) -> rusqlite::Resul
     )
 }
 
+/// Migration 445: the days a transfer travels before it is late (policy-choices.md, item 121),
+/// empty at first, which is Koha's default.
+pub(crate) fn add_late_transfer_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(
+        connection,
+        &[(
+            "late_after_days",
+            "ALTER TABLE circulation_settings ADD COLUMN late_after_days INTEGER
+                 CHECK (late_after_days BETWEEN 0 AND 4294967295)",
+        )],
+    )
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 pub(crate) fn add_missing(
     connection: &Connection,

@@ -331,7 +331,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     course_end_notice_days,
                     hold_other_branches,
                     pull_by,
-                    pull_shuffled, pull_skips_closed
+                    pull_shuffled, pull_skips_closed,
+                    late_after_days
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -527,6 +528,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     pull_by: named(row, 168, PullBy::from_name)?,
                     pull_shuffled: flag(row, 169)?,
                     pull_skips_closed: flag(row, 170)?,
+                    transfer_late_after_days: whole(row, 171)?,
                 })
             },
         )

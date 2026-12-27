@@ -1710,6 +1710,9 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 444: the book of a partner that arrived (circulation/interlibrary-loan.md, section 4).
     include_str!("interlibrary_arrivals.sql"),
+    // 445: the days a transfer travels before it is late (policy-choices.md, item 121), a column
+    // added by `circulation_columns::add_late_transfer_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1864,6 +1867,8 @@ const RETURN_BRANCH_VERSION: i64 = 414;
 const LOSS_BRANCH_VERSION: i64 = 420;
 /// The migration of the branch a renewal is counted for (R-03).
 const RENEWAL_BRANCH_VERSION: i64 = 423;
+/// The migration with the days until a transfer is late.
+const LATE_TRANSFER_VERSION: i64 = 445;
 /// The migration of the order of the branches that pull (R-04).
 const PULL_ORDER_VERSION: i64 = 438;
 /// The migration of the branch that pulls for each hold (R-04).
@@ -2560,6 +2565,9 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         RENEWAL_BRANCH_VERSION => crate::loan_renewals::add_counted_branch(connection)?,
         DESIGNATIONS_VERSION => crate::circulation_columns::add_pull_by_column(connection)?,
         PULL_ORDER_VERSION => crate::circulation_columns::add_pull_order_columns(connection)?,
+        LATE_TRANSFER_VERSION => {
+            crate::circulation_columns::add_late_transfer_column(connection)?;
+        }
         OTHER_BRANCH_HOLDS_VERSION => {
             crate::circulation_columns::add_other_branch_holds_column(connection)?;
         }

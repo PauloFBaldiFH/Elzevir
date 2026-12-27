@@ -503,6 +503,14 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn network_work(
+        &self,
+    ) -> Result<Vec<elzevir_app::transfers::BranchWork>, CirculationDeskError> {
+        self.readers()
+            .read(crate::transfers::network_work)
+            .map_err(|error| unavailable(&error))
+    }
+
     fn shipments(
         &self,
         branch: BranchId,

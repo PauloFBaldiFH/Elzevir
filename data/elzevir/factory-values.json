@@ -181,6 +181,7 @@
     "circulation.terminals.terminal_lends_lent_items": false,
     "circulation.terminals.terminal_tells_location": false,
     "circulation.terminals.terminal_tells_messages": true,
+    "circulation.transfers.late_after_days": "3",
     "opac.account.approve_details": false,
     "opac.account.hold_requests": true,
     "opac.account.list_sharing": false,

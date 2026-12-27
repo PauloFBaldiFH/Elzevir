@@ -7,6 +7,22 @@ use askama::Template;
 use crate::Notice;
 use crate::{DeskOption, I18n};
 
+/// What waits at a branch, in numbers.
+pub struct NetworkRow {
+    /// The branch.
+    pub branch: i64,
+    /// Its name.
+    pub name: String,
+    /// The holds it is to pull the copy of.
+    pub to_pull: u32,
+    /// The Items sent from it on no shipment.
+    pub unlisted: u32,
+    /// The Items on their way to it.
+    pub coming: usize,
+    /// Those of them that are late.
+    pub late: usize,
+}
+
 /// The transfers page.
 #[derive(Template)]
 #[template(path = "staff_transfers.html")]
@@ -25,6 +41,10 @@ pub struct StaffTransfers<'a> {
     pub anyway: Option<String>,
     /// The transfers on their way to the desk's branch.
     pub incoming: Vec<IncomingRow>,
+    /// What waits at each branch; empty with a single one.
+    pub network: Vec<NetworkRow>,
+    /// Whether one branch pulls for each hold, so that each has a number to pull.
+    pub one_pulls: bool,
 }
 
 /// One transfer to receive.
