@@ -1659,6 +1659,13 @@
     Koha has no preference for it), which a library turns on to renew in
     silence past the other reasons. Their effect and proof are in
     [desk exceptions](../circulation/desk-exceptions.md), items 44 to 47.
+138. **The copy of a patron's notices to their guarantors, in the group
+    "Enrolment"** (evolution roadmap item `W2-25`). Migration 467 adds
+    `circulation.enrolment.copy_to_guarantors` (Koha: `RedirectGuaranteeEmail`,
+    off), empty at first, changed with the permission `privacy_policy`. It has
+    no key in the file, and the switch from Koha saves it. The same migration
+    adds to each notice how many guarantors it went to. Its effect is in
+    [guarantors](../circulation/guarantors.md), items 21 to 26.
 
 ## 2. Koha origins
 

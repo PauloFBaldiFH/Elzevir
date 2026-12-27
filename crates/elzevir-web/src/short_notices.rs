@@ -157,6 +157,7 @@ mod tests {
         PendingNotice {
             id: NoticeId(1),
             to: Some("+5544998765432".to_owned()),
+            copies: Vec::new(),
             address: None,
             name: "Ana Silva".to_owned(),
             library: "Central".to_owned(),

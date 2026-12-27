@@ -1773,6 +1773,9 @@ const MIGRATIONS: &[&str] = &[
     // 466: what a desk exception renews past; the columns are added by
     // `circulation_columns::add_renewal_exception_columns`.
     "",
+    // 467: the copy of a patron's notices to their guarantors; the columns are added by
+    // `circulation_columns::add_guarantor_copy_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2105,6 +2108,8 @@ const CASH_CHOICES_VERSION: i64 = 398;
 const TERMINAL_CHOICES_VERSION: i64 = 411;
 /// The migration of what a desk exception renews past.
 const RENEWAL_EXCEPTIONS_VERSION: i64 = 466;
+/// The migration of the copy of a patron's notices to their guarantors.
+const GUARANTOR_COPY_VERSION: i64 = 467;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2812,6 +2817,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         TERMINAL_CHOICES_VERSION => crate::circulation_columns::add_terminal_columns(connection)?,
         RENEWAL_EXCEPTIONS_VERSION => {
             crate::circulation_columns::add_renewal_exception_columns(connection)?;
+        }
+        GUARANTOR_COPY_VERSION => {
+            crate::circulation_columns::add_guarantor_copy_columns(connection)?;
         }
         _ => {}
     }

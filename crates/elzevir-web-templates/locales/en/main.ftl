@@ -4381,6 +4381,8 @@ choice-category-change-by-age = Does Elzevir change the category of who grew pas
 choice-category-change-by-age-search = age, category, birthday, grown, automatic, children, too old, update_patrons_category
 choice-show-patron-first-name = Does a patron search also show the first name of who uses a preferred name?
 choice-show-patron-first-name-search = name, first name, preferred name, chosen name, search, ShowPatronFirstnameIfDifferentThanPreferredname
+choice-copy-to-guarantors = Do the e-mail notices of a patron also go to their guarantors who are patrons? They read there what the patron borrowed. For a patron without an e-mail address, the notice goes to the guarantors alone.
+choice-copy-to-guarantors-search = guarantor, dependent, child, parent, guardian, copy, e-mail, notices, messages, RedirectGuaranteeEmail
 choice-notice-email = Which of a patron's two e-mail addresses do the notices go to?
 choice-notice-email-search = e-mail, address, second, work, notices, messages, EmailFieldPrimary, EmailFieldPrecedence, EmailFieldSelection
 choice-notice-email-first_then_second = The first, or the second when there is no first
@@ -5177,6 +5179,10 @@ notice-center-is-failed-on = Failed on { $date }
 notice-center-again = Send again
 notice-center-print-again = Print again
 notice-center-resent = The notice waits to go out again, to the address on the patron record.
+notice-center-to-guarantors = { $guarantors ->
+    [one] It also went to the patron's guarantor.
+   *[other] It also went to { $guarantors } guarantors of the patron.
+}
 notice-center-because-no-email = The patron record had no e-mail address. Next: add one to the record and send again.
 notice-center-because-no-number = The patron record had no mobile number. Next: add one to the record and send again.
 notice-center-because-bad-address = The address “{ $to }” cannot be read. Next: correct it on the patron record and send again.
@@ -9228,6 +9234,7 @@ opac-privacy-suggestions-days = A purchase suggestion that no longer waits for a
 } after its last change.
 opac-privacy-suggestions-kept = Your purchase suggestions stay until the library deletes them.
 opac-privacy-account = Your debts and payments stay as the library's financial record, also after your record is anonymized.
+opac-privacy-notices-to-guarantors = Whoever answers for you in the library gets the notices it sends you by e-mail, which name the items you borrowed, reserved or have to return.
 opac-privacy-notices-copied = The library receives a copy of each notice it sends you by e-mail. That copy stays in the library's mailbox for as long as the library keeps it there, also after your data are erased here.
 opac-privacy-openings-title = Who opened your record
 opac-privacy-openings-intro = How many times library staff opened your record, saw your full ID number or copied your data, per month. Staff names are not shown.

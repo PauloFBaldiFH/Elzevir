@@ -87,6 +87,7 @@
     "circulation.enrolment.cardnumber_shortest": "",
     "circulation.enrolment.category_change_by_age": false,
     "circulation.enrolment.change_staff_password": false,
+    "circulation.enrolment.copy_to_guarantors": false,
     "circulation.enrolment.dependent_prefill_fields": "phone,email,streetnumber,address,city,state,zipcode,country",
     "circulation.enrolment.enrolment_renewal_base": "now",
     "circulation.enrolment.expired_patron_may_not": "",

@@ -371,6 +371,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "sent_at",
             "hold_until",
             "expires",
+            "guarantors",
         ],
         export: &["notices"],
         anonymized: Anonymized::Cleared,

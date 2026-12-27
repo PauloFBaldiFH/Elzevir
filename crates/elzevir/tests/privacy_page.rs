@@ -335,6 +335,45 @@ fn the_periods_change_when_the_policy_changes() {
     assert_ne!(unset, set);
 }
 
+/// guarantors.md, item 26: said while the library sends the notices to guarantors, to a patron
+/// whose guarantor is a patron too.
+#[test]
+fn the_page_says_that_the_guarantor_gets_the_notices() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path(), "");
+    let sql = |text: &str| {
+        rusqlite::Connection::open(data.path().join("elzevir.db"))
+            .unwrap()
+            .execute_batch(text)
+            .unwrap();
+    };
+    let said = || {
+        let (_server, address) = start(data.path());
+        let session = sign_in(address).unwrap();
+        let page = request(address, "GET", PAGE, &session, "");
+        assert_eq!(status(&page), 200, "{page}");
+        page.contains("Whoever answers for you in the library gets the notices")
+    };
+    sql("UPDATE circulation_settings SET copy_to_guarantors = 1");
+    sql(&format!(
+        "INSERT INTO patron_guarantors (guarantee_id, name, relationship)
+         VALUES ({}, 'Rosa', 'mother')",
+        ana.0
+    ));
+    assert!(!said(), "nobody outside the library gets a notice");
+    sql(&format!(
+        "INSERT INTO patrons (cardnumber, surname, branch_id, category_id, enrolled, expires)
+         SELECT 'mother', 'Silva', branch_id, category_id, enrolled, expires
+           FROM patrons WHERE id = {0};
+         INSERT INTO patron_guarantors (guarantee_id, guarantor_id, relationship)
+         SELECT {0}, id, 'mother' FROM patrons WHERE cardnumber = 'mother'",
+        ana.0
+    ));
+    assert!(said());
+    sql("UPDATE circulation_settings SET copy_to_guarantors = 0");
+    assert!(!said());
+}
+
 #[test]
 fn every_section_of_the_export_has_its_line() {
     let data = tempfile::tempdir().unwrap();

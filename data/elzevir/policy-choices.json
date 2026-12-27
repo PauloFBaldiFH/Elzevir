@@ -1996,6 +1996,21 @@
       "consumers": ["desk", "opac", "periodic_run"]
     },
     {
+      "key": "circulation.enrolment.copy_to_guarantors",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["RedirectGuaranteeEmail"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-enrolment",
+      "question": "choice-copy-to-guarantors",
+      "search_words": "choice-copy-to-guarantors-search",
+      "permission": "privacy_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "periodic_run"]
+    },
+    {
       "key": "circulation.enrolment.fee_on_category_change",
       "type": "boolean",
       "koha_default": true,

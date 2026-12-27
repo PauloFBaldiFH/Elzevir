@@ -10,6 +10,7 @@ use elzevir_app::circulation_rules::CirculationOutput;
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::notices::OverdueReport;
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use jiff::civil::Date;
 use rusqlite::Connection;
@@ -37,7 +38,8 @@ pub(crate) fn waiting(
     let rules = read_rules(connection)?;
     let choice = crate::notice_destinations::notice_email(connection)?;
     let mut statement = connection.prepare_cached(
-        "SELECT n.branch_id, b.name, b.email, p.category_id, n.level, p.email, p.second_email
+        "SELECT n.branch_id, b.name, b.email, p.category_id, n.level, p.email, p.second_email,
+                n.patron_id
            FROM notices n
            JOIN patrons p ON p.id = n.patron_id
            JOIN branches b ON b.id = n.branch_id
@@ -52,7 +54,14 @@ pub(crate) fn waiting(
         let (branch, library): (i64, String) = (row.get(0)?, row.get(1)?);
         let (category, level): (i64, u8) = (row.get(3)?, row.get(4)?);
         let (first, second): (Option<String>, Option<String>) = (row.get(5)?, row.get(6)?);
-        if choice.pick(first.as_deref(), second.as_deref()).is_some() {
+        if choice
+            .of(
+                connection,
+                PatronId(row.get(7)?),
+                (first.as_deref(), second.as_deref()),
+            )?
+            .is_some()
+        {
             continue;
         }
         // A level that only prints is on paper by the library's own choice.

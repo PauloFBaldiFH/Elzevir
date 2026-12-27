@@ -61,6 +61,19 @@ fn keeps_history(document: &Value) -> bool {
         == Some(1)
 }
 
+/// Whether someone with a record in the library answers for the patron: a guarantor outside it
+/// has no card number in the export, and gets no notice.
+fn has_guarantor_patron(document: &Value) -> bool {
+    document
+        .get("guarantors")
+        .and_then(Value::as_array)
+        .is_some_and(|guarantors| {
+            guarantors
+                .iter()
+                .any(|guarantor| guarantor.get("cardnumber").is_some_and(Value::is_string))
+        })
+}
+
 /// The sentences of "For how long", from the retention in force (item 66).
 fn periods(t: &I18n, config: &WebConfig, keeps_history: bool) -> Vec<String> {
     let days = |key: &str, days: u32| t.get_numbers(key, &[("days", u64::from(days))]);
@@ -146,6 +159,8 @@ struct Own {
     last_borrowers: Option<u32>,
     /// The library keeps the last day each patron was active (lgpd.md, item 64).
     last_active: bool,
+    /// Whether the patron's notices also go to their guarantors (guarantors.md, item 21).
+    to_guarantors: bool,
 }
 
 /// The "Erase my data" part (items 79 to 82).
@@ -201,6 +216,10 @@ fn view(state: &AppState, csrf: &str, own: &Own, said: Said, status: StatusCode)
             .into_iter()
             .chain(own.last_borrowers.map(|days| last_borrowers(t, days)))
             .chain(own.last_active.then(|| t.get("opac-privacy-last-active")))
+            .chain(
+                (own.to_guarantors && has_guarantor_patron(document))
+                    .then(|| t.get("opac-privacy-notices-to-guarantors")),
+            )
             .collect(),
         policy: own.policy,
         openings: openings(document, &state.inner.config.time_zone)
@@ -228,13 +247,15 @@ async fn own_data(state: &AppState, patron: PatronId) -> Result<Own, Response> {
             Ok(policy) => policy.patron_details().value,
             Err(status) => return Err(status.into_response()),
         };
-    let (last_borrowers, last_active) = match crate::policy_in_force::read(state).await {
-        Ok(policy) => (
-            (policy.last_borrowers().value > 0).then(|| policy.last_borrowers_days().value),
-            !policy.patron_activity().value.is_empty(),
-        ),
-        Err(status) => return Err(status.into_response()),
-    };
+    let (last_borrowers, last_active, to_guarantors) =
+        match crate::policy_in_force::read(state).await {
+            Ok(policy) => (
+                (policy.last_borrowers().value > 0).then(|| policy.last_borrowers_days().value),
+                !policy.patron_activity().value.is_empty(),
+                policy.copy_to_guarantors().value,
+            ),
+            Err(status) => return Err(status.into_response()),
+        };
     let erasures = state.erasures.clone();
     let read = move || {
         let Some(document) = accounts.own_data(patron)? else {
@@ -254,6 +275,7 @@ async fn own_data(state: &AppState, patron: PatronId) -> Result<Own, Response> {
             corrects,
             last_borrowers,
             last_active,
+            to_guarantors,
         }),
         Ok(Ok(None)) => Err(no_store(crate::opac::not_found(state))),
         Ok(Err(_)) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),

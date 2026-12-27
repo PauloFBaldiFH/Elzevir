@@ -301,7 +301,7 @@ fn send_pending(
             return None;
         }
         match outcome {
-            NoticeOutcome::Sent => sent += 1,
+            NoticeOutcome::Sent | NoticeOutcome::SentWithCopies(_) => sent += 1,
             NoticeOutcome::Failed | NoticeOutcome::NotDelivered(_) => failed += 1,
         }
     }

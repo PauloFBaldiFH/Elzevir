@@ -1979,6 +1979,28 @@ const CHANGE_STAFF_PASSWORD: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `circulation.enrolment.copy_to_guarantors`.
+const COPY_TO_GUARANTORS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.copy_to_guarantors",
+    domain: ChoiceDomain::Circulation,
+    column: "copy_to_guarantors",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RedirectGuaranteeEmail"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-copy-to-guarantors",
+    search_words: "choice-copy-to-guarantors-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::PeriodicRun],
+};
+
 /// `circulation.enrolment.dependent_prefill_fields`.
 const DEPENDENT_PREFILL_FIELDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.enrolment.dependent_prefill_fields",
@@ -6430,6 +6452,8 @@ pub enum ChoiceKey {
     CategoryChangeByAge,
     /// `circulation.enrolment.change_staff_password`.
     ChangeStaffPassword,
+    /// `circulation.enrolment.copy_to_guarantors`.
+    CopyToGuarantors,
     /// `circulation.enrolment.dependent_prefill_fields`.
     DependentPrefillFields,
     /// `circulation.enrolment.enrolment_renewal_base`.
@@ -6812,7 +6836,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 265] = [
+    pub const ALL: [Self; 266] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -6889,6 +6913,7 @@ impl ChoiceKey {
         Self::CardnumberShortest,
         Self::CategoryChangeByAge,
         Self::ChangeStaffPassword,
+        Self::CopyToGuarantors,
         Self::DependentPrefillFields,
         Self::EnrolmentRenewalBase,
         Self::ExpiredPatronMayNot,
@@ -7161,6 +7186,7 @@ impl ChoiceKey {
             Self::CardnumberShortest => &CARDNUMBER_SHORTEST,
             Self::CategoryChangeByAge => &CATEGORY_CHANGE_BY_AGE,
             Self::ChangeStaffPassword => &CHANGE_STAFF_PASSWORD,
+            Self::CopyToGuarantors => &COPY_TO_GUARANTORS,
             Self::DependentPrefillFields => &DEPENDENT_PREFILL_FIELDS,
             Self::EnrolmentRenewalBase => &ENROLMENT_RENEWAL_BASE,
             Self::ExpiredPatronMayNot => &EXPIRED_PATRON_MAY_NOT,

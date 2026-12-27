@@ -196,6 +196,7 @@ impl Sample<'_> {
         PendingNotice {
             id: NoticeId(0),
             to: None,
+            copies: Vec::new(),
             address: None,
             name: format!(
                 "{} {}",

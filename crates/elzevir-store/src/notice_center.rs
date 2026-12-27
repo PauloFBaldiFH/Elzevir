@@ -112,7 +112,7 @@ fn lines(
         .saturating_mul(limit);
     let mut statement = connection.prepare_cached(&format!(
         "SELECT x.id, x.patron_id, p.surname, coalesce(p.preferred_name, p.first_name), x.kind, x.level, b.name,
-                x.transport, x.day, x.status, x.sent_at, x.to_address
+                x.transport, x.day, x.status, x.sent_at, x.to_address, x.guarantors
          FROM (SELECT n.* {from}
                  AND (?2 IS NULL OR n.transport = ?2)
                  AND (?3 IS NULL OR n.status = ?3)
@@ -181,6 +181,7 @@ fn line(row: &Row<'_>) -> rusqlite::Result<NoticeLine> {
             .and_then(|day| day.parse().ok()),
         because: None,
         to: row.get(11)?,
+        guarantors: row.get(12)?,
     })
 }
 
@@ -291,7 +292,7 @@ pub(crate) fn resend(
     }
     connection
         .execute(
-            "UPDATE notices SET status = 'pending', sent_at = NULL, to_address = ?2
+            "UPDATE notices SET status = 'pending', sent_at = NULL, to_address = ?2, guarantors = 0
              WHERE id = ?1",
             params![notice.0, to],
         )

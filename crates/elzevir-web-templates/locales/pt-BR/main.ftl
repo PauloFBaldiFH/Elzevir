@@ -2534,6 +2534,8 @@ choice-category-change-by-age = O Elzevir muda sozinho a categoria de quem passo
 choice-category-change-by-age-search = idade, categoria, aniversário, cresceu, automático, sozinho, crianças, update_patrons_category
 choice-show-patron-first-name = A busca de leitores mostra também o nome de registro de quem usa nome social?
 choice-show-patron-first-name-search = nome, nome social, nome de registro, busca, ShowPatronFirstnameIfDifferentThanPreferredname
+choice-copy-to-guarantors = Os avisos por e-mail de um leitor também vão para os responsáveis dele que são leitores? Eles leem ali o que o leitor pegou. Para um leitor sem e-mail, o aviso vai só para os responsáveis.
+choice-copy-to-guarantors-search = responsável, dependente, criança, pai, mãe, cópia, e-mail, avisos, mensagens, RedirectGuaranteeEmail
 choice-notice-email = Para qual dos dois e-mails do leitor vão os avisos?
 choice-notice-email-search = e-mail, endereço, segundo, trabalho, avisos, mensagens, EmailFieldPrimary, EmailFieldPrecedence, EmailFieldSelection
 choice-notice-email-first_then_second = O primeiro, ou o segundo quando não há primeiro
@@ -3330,6 +3332,10 @@ notice-center-is-failed-on = Falhou em { $date }
 notice-center-again = Enviar de novo
 notice-center-print-again = Imprimir de novo
 notice-center-resent = O aviso espera para sair de novo, para o endereço que está na ficha do leitor.
+notice-center-to-guarantors = { $guarantors ->
+    [one] Também foi para o responsável do leitor.
+   *[other] Também foi para { $guarantors } responsáveis do leitor.
+}
 notice-center-because-no-email = A ficha do leitor não tinha e-mail. Próximo passo: preencha o e-mail na ficha e envie de novo.
 notice-center-because-no-number = A ficha do leitor não tinha celular. Próximo passo: preencha o celular na ficha e envie de novo.
 notice-center-because-bad-address = O endereço “{ $to }” não pode ser lido. Próximo passo: corrija na ficha do leitor e envie de novo.
@@ -7388,6 +7394,7 @@ opac-privacy-suggestions-days = Uma sugestão de compra que não aguarda mais de
 } depois da última mudança.
 opac-privacy-suggestions-kept = As suas sugestões de compra ficam até a biblioteca apagá-las.
 opac-privacy-account = Os seus débitos e pagamentos ficam como registro financeiro da biblioteca, também depois que o cadastro é anonimizado.
+opac-privacy-notices-to-guarantors = Quem responde por você na biblioteca recebe os avisos que ela manda para você por e-mail, que dizem os itens que você pegou, reservou ou precisa devolver.
 opac-privacy-notices-copied = A biblioteca recebe uma cópia de cada aviso que manda para você por e-mail. Essa cópia fica na caixa de e-mail da biblioteca enquanto ela a guardar lá, também depois que os seus dados são apagados aqui.
 opac-privacy-openings-title = Quem abriu o seu cadastro
 opac-privacy-openings-intro = Quantas vezes por mês a equipe da biblioteca abriu o seu cadastro, viu o seu CPF completo ou copiou os seus dados. Os nomes da equipe não aparecem.

@@ -1508,6 +1508,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         }
         ChoiceKey::ShowPatronFirstName => boolean(policy.show_patron_first_name()),
         ChoiceKey::NoticeEmail => named_by(policy.notice_email(), NoticeEmail::name),
+        ChoiceKey::CopyToGuarantors => boolean(policy.copy_to_guarantors()),
         ChoiceKey::FeeOnCategoryChange => boolean(policy.fee_on_category_change()),
         ChoiceKey::CategoryChangeByAge => boolean(policy.category_change_by_age()),
         ChoiceKey::PatronRequiredFields => form_fields(policy.patron_required_fields()),

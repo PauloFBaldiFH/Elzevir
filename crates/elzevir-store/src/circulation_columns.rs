@@ -1705,6 +1705,32 @@ pub(crate) fn add_renewal_exception_columns(connection: &Connection) -> rusqlite
     add_missing(connection, &RENEWAL_EXCEPTION_COLUMNS)
 }
 
+/// Whether the notices of a patron also go to their guarantors (migration 467;
+/// policy-choices.md, item 138), empty at first.
+const GUARANTOR_COPY_COLUMNS: [(&str, &str); 1] = [(
+    "copy_to_guarantors",
+    "ALTER TABLE circulation_settings ADD COLUMN copy_to_guarantors INTEGER
+         CHECK (copy_to_guarantors IN (0, 1))",
+)];
+
+/// Migration 467: adds the column of the choice above, and to each notice to how many
+/// guarantors it went (guarantors.md, item 25). No notice of before went to any.
+pub(crate) fn add_guarantor_copy_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &GUARANTOR_COPY_COLUMNS)?;
+    let there: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('notices') WHERE name = 'guarantors')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !there {
+        connection.execute_batch(
+            "ALTER TABLE notices ADD COLUMN guarantors INTEGER NOT NULL DEFAULT 0
+                 CHECK (guarantors >= 0)",
+        )?;
+    }
+    Ok(())
+}
+
 /// Whether the Item of an expired hold goes to the next one (migration 363;
 /// policy-choices.md, item 63), empty at first.
 const PASS_ON_COLUMNS: [(&str, &str); 1] = [(
