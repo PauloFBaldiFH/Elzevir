@@ -4955,6 +4955,39 @@ const STATUS_NAMES: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `opac.portal.author_information`.
+const AUTHOR_INFORMATION: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.author_information",
+    domain: ChoiceDomain::Opac,
+    column: "author_information",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "identifiers",
+            "activity",
+            "occupation",
+            "associated_group",
+            "place_of_birth",
+            "place_of_death",
+            "address",
+            "email_address",
+            "uri",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACAuthorIdentifiersAndInformation"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-author-information",
+    search_words: "choice-author-information-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `opac.portal.branch_facets`.
 const BRANCH_FACETS: ChoiceInfo = ChoiceInfo {
     key: "opac.portal.branch_facets",
@@ -7308,6 +7341,8 @@ pub enum ChoiceKey {
     RequestMails,
     /// `opac.interlibrary.status_names`.
     StatusNames,
+    /// `opac.portal.author_information`.
+    AuthorInformation,
     /// `opac.portal.branch_facets`.
     BranchFacets,
     /// `opac.portal.branch_pages`.
@@ -7476,7 +7511,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 290] = [
+    pub const ALL: [Self; 291] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7685,6 +7720,7 @@ impl ChoiceKey {
         Self::RequestMailAddress,
         Self::RequestMails,
         Self::StatusNames,
+        Self::AuthorInformation,
         Self::BranchFacets,
         Self::BranchPages,
         Self::CopiesShow,
@@ -7984,6 +8020,7 @@ impl ChoiceKey {
             Self::RequestMailAddress => &REQUEST_MAIL_ADDRESS,
             Self::RequestMails => &REQUEST_MAILS,
             Self::StatusNames => &STATUS_NAMES,
+            Self::AuthorInformation => &AUTHOR_INFORMATION,
             Self::BranchFacets => &BRANCH_FACETS,
             Self::BranchPages => &BRANCH_PAGES,
             Self::CopiesShow => &COPIES_SHOW,
