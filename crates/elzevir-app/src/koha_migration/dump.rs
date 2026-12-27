@@ -925,6 +925,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "ILLModule",
     "ILLPartnerCode",
     "ILLHiddenRequestStatuses",
+    "ILLModuleDisclaimerByType",
     "ExpireReservesMaxPickUpDelayCharge",
     "DefaultLongOverduePatronCategories",
     "DefaultLongOverdueSkipPatronCategories",
