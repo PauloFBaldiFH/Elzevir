@@ -435,8 +435,8 @@ pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, DepositSegment,
     DigitalFiles, FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine,
     ListAdding, LoneWorkLine, LoneWorksLine, OwnItemsSwitch, PhotoSubjects, PillInstance, PillLine,
-    SavedListLink, SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog, StaffItemPill,
-    StaffLendServed, WorkLine, WorkListLink,
+    ResultWalk, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog,
+    StaffItemPill, StaffLendServed, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, LossPart, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
