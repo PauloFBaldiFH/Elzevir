@@ -88,6 +88,32 @@ fn a_koc_file_gives_its_three_acts() {
     assert_eq!(file.unread, []);
 }
 
+/// The desktop window writes this same file (`desktop/src/journal/koc.rs`), so the two agree.
+#[test]
+fn the_file_of_the_desktop_window_is_read() {
+    let written = include_str!("../../../../desktop/src/journal/sample.koc");
+    let read = read_text(written).unwrap();
+    assert_eq!(read.unread, []);
+    let at = |second| date(2026, 12, 7).at(10, 30, second, 0);
+    let (card, barcode) = ("0042".to_owned(), "39001 A".to_owned());
+    let acts = [
+        OfflineAct::Checkout {
+            card: card.clone(),
+            barcode: barcode.clone(),
+        },
+        OfflineAct::Return { barcode },
+        OfflineAct::Payment {
+            card,
+            amount: Money(1005),
+        },
+    ];
+    let lines = (1..).zip(acts).map(|(second, act)| OfflineLine {
+        at: at(second),
+        act,
+    });
+    assert_eq!(read.lines, lines.collect::<Vec<_>>());
+}
+
 #[test]
 fn a_koc_file_of_another_version_is_refused() {
     let refused = |version: &str| {
