@@ -8,6 +8,7 @@
 {% block bar_kept %}{% if let Some(strip) = strip %}{% for (name, value) in strip.kept %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}{% endif %}{% endblock %}
 {% block content %}
 <div class="wide catalog" data-csrf="{{ csrf }}" data-works-label="{{ t.get("works-dialog") }}" data-works-title="{{ t.get("works-dialog-label") }}" data-zoom="{{ zoom }}" data-zoom-screen="catalog">
+<h1 class="visually-hidden">{{ t.get("staff-catalog-title") }}</h1>
 {% if let Some(key) = notice_key %}<p class="catalog-notice" role="status">{{ t.get(key) }}</p>{% endif %}
 {% if can_catalogue || block_merging.offered() %}{% include "staff_undo_notice.html" %}{% endif %}
 {% if let Some(strip) = strip %}{% if let Some(panel) = strip.panel %}{% include "staff_advanced_panel.html" %}{% endif %}{% endif %}
