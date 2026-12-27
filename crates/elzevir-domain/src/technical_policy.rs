@@ -175,6 +175,20 @@ impl TechnicalRow {
         };
         Resolved { value, source }
     }
+
+    /// The groups of fields an import protects, fills, joins and never empties, none at first.
+    fn overlay(&self) -> [Resolved<FieldGroups>; 4] {
+        [
+            self.import_protected,
+            self.import_fills,
+            self.import_joins,
+            self.import_keeps_missing,
+        ]
+        .map(|groups| {
+            self.saved(groups)
+                .unwrap_or(as_koha(FieldGroups::default()))
+        })
+    }
 }
 
 /// The values of `elzevir.toml` that the library may save instead: `None` where the key is
@@ -356,13 +370,7 @@ impl TechnicalPolicy {
             copy_leaves_empty: row
                 .saved(row.copy_leaves_empty)
                 .unwrap_or(as_koha(LeftEmpty::default())),
-            overlay: [
-                row.import_protected,
-                row.import_fills,
-                row.import_joins,
-                row.import_keeps_missing,
-            ]
-            .map(|groups| row.saved(groups).unwrap_or(as_koha(FieldGroups::default()))),
+            overlay: row.overlay(),
         }
     }
 

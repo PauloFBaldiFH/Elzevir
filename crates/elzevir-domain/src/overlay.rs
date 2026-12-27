@@ -88,7 +88,7 @@ impl Overlay {
     ///
     /// Koha: `Koha::MarcOverlayRules::merge_records`
     #[must_use]
-    pub const fn from_koha(add: bool, append: bool, remove: bool, delete: bool) -> Self {
+    pub const fn from_koha([add, append, remove, delete]: [bool; 4]) -> Self {
         match (add, append, remove, delete) {
             (_, true, true, true) => Self::Replace,
             (_, true, true, false) => Self::KeepMissing,
@@ -239,14 +239,23 @@ mod tests {
     #[test]
     fn each_of_kohas_five_answers_has_its_own() {
         assert_eq!(
-            Overlay::from_koha(false, false, false, false),
+            Overlay::from_koha([false, false, false, false]),
             Overlay::Protect
         );
-        assert_eq!(Overlay::from_koha(true, true, true, true), Overlay::Replace);
-        assert_eq!(Overlay::from_koha(true, false, false, false), Overlay::Fill);
-        assert_eq!(Overlay::from_koha(true, true, false, false), Overlay::Join);
         assert_eq!(
-            Overlay::from_koha(true, true, true, false),
+            Overlay::from_koha([true, true, true, true]),
+            Overlay::Replace
+        );
+        assert_eq!(
+            Overlay::from_koha([true, false, false, false]),
+            Overlay::Fill
+        );
+        assert_eq!(
+            Overlay::from_koha([true, true, false, false]),
+            Overlay::Join
+        );
+        assert_eq!(
+            Overlay::from_koha([true, true, true, false]),
             Overlay::KeepMissing
         );
     }

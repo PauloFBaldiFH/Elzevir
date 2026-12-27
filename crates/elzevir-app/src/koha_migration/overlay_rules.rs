@@ -131,7 +131,7 @@ impl Rules {
                 Some((
                     super::number(text(row, "id").as_deref()).unwrap_or(0),
                     Tag::read(&text(row, "tag")?)?,
-                    Overlay::from_koha(mark("add"), mark("append"), mark("remove"), mark("delete")),
+                    Overlay::from_koha(["add", "append", "remove", "delete"].map(mark)),
                 ))
             })
             .collect();

@@ -276,11 +276,8 @@ impl OptionSet {
     /// No value.
     pub const EMPTY: Self = Self([0; 2]);
 
-    /// How many names a set tells apart.
-    const PLACES: usize = 256;
-
     /// Every name the set choices of the registry declare, each once, in the registry's
-    /// order. A test keeps them within the [`Self::PLACES`] of the set.
+    /// order. A test keeps them within the 256 places of the set.
     fn declared() -> Vec<&'static str> {
         let mut names: Vec<&'static str> = Vec::new();
         for choice in ChoiceKey::ALL {
@@ -2150,11 +2147,11 @@ mod tests {
         }
     }
 
-    /// Every name of the set choices fits the places of a set, and every Item status
+    /// Every name of the set choices fits the 256 places of a set, and every Item status
     /// the domain knows is a declared name, so a status in force is never dropped.
     #[test]
     fn a_set_keeps_its_names_and_logs_them() {
-        assert!(OptionSet::declared().len() <= OptionSet::PLACES);
+        assert!(OptionSet::declared().len() <= 256);
         for status in IgnoredStatus::ALL {
             assert!(OptionSet::of([status.koha_name()]).is_some(), "{status:?}");
         }

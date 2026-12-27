@@ -6591,6 +6591,166 @@ const FIELD_HELP_ADDRESS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `technical.cataloging.import_fills`.
+const IMPORT_FILLS: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.import_fills",
+    domain: ChoiceDomain::Technical,
+    column: "import_fills",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "title",
+            "contribution",
+            "language",
+            "subject",
+            "genre_form",
+            "classification",
+            "summary",
+            "audience",
+            "edition",
+            "publication",
+            "extent",
+            "series",
+            "identifiers",
+            "note",
+            "online",
+            "other",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-import-fields-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-import-fills",
+    search_words: "choice-import-fills-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.cataloging.import_joins`.
+const IMPORT_JOINS: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.import_joins",
+    domain: ChoiceDomain::Technical,
+    column: "import_joins",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "title",
+            "contribution",
+            "language",
+            "subject",
+            "genre_form",
+            "classification",
+            "summary",
+            "audience",
+            "edition",
+            "publication",
+            "extent",
+            "series",
+            "identifiers",
+            "note",
+            "online",
+            "other",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-import-fields-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-import-joins",
+    search_words: "choice-import-joins-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.cataloging.import_keeps_missing`.
+const IMPORT_KEEPS_MISSING: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.import_keeps_missing",
+    domain: ChoiceDomain::Technical,
+    column: "import_keeps_missing",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "title",
+            "contribution",
+            "language",
+            "subject",
+            "genre_form",
+            "classification",
+            "summary",
+            "audience",
+            "edition",
+            "publication",
+            "extent",
+            "series",
+            "identifiers",
+            "note",
+            "online",
+            "other",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-import-fields-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-import-keeps-missing",
+    search_words: "choice-import-keeps-missing-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.cataloging.import_protected`.
+const IMPORT_PROTECTED: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.import_protected",
+    domain: ChoiceDomain::Technical,
+    column: "import_protected",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "title",
+            "contribution",
+            "language",
+            "subject",
+            "genre_form",
+            "classification",
+            "summary",
+            "audience",
+            "edition",
+            "publication",
+            "extent",
+            "series",
+            "identifiers",
+            "note",
+            "online",
+            "other",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-import-fields-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-import-protected",
+    search_words: "choice-import-protected-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
 /// `technical.cataloging.related_terms_in_search`.
 const RELATED_TERMS_IN_SEARCH: ChoiceInfo = ChoiceInfo {
     key: "technical.cataloging.related_terms_in_search",
@@ -7498,6 +7658,14 @@ pub enum ChoiceKey {
     ExistingHeadingsOnly,
     /// `technical.cataloging.field_help_address`.
     FieldHelpAddress,
+    /// `technical.cataloging.import_fills`.
+    ImportFills,
+    /// `technical.cataloging.import_joins`.
+    ImportJoins,
+    /// `technical.cataloging.import_keeps_missing`.
+    ImportKeepsMissing,
+    /// `technical.cataloging.import_protected`.
+    ImportProtected,
     /// `technical.cataloging.related_terms_in_search`.
     RelatedTermsInSearch,
     /// `technical.cataloging.show_heading_use`.
@@ -7532,7 +7700,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 292] = [
+    pub const ALL: [Self; 296] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7810,6 +7978,10 @@ impl ChoiceKey {
         Self::ContentWarningField,
         Self::ExistingHeadingsOnly,
         Self::FieldHelpAddress,
+        Self::ImportFills,
+        Self::ImportJoins,
+        Self::ImportKeepsMissing,
+        Self::ImportProtected,
         Self::RelatedTermsInSearch,
         Self::ShowHeadingUse,
         Self::UniqueInventoryNumber,
@@ -8111,6 +8283,10 @@ impl ChoiceKey {
             Self::ContentWarningField => &CONTENT_WARNING_FIELD,
             Self::ExistingHeadingsOnly => &EXISTING_HEADINGS_ONLY,
             Self::FieldHelpAddress => &FIELD_HELP_ADDRESS,
+            Self::ImportFills => &IMPORT_FILLS,
+            Self::ImportJoins => &IMPORT_JOINS,
+            Self::ImportKeepsMissing => &IMPORT_KEEPS_MISSING,
+            Self::ImportProtected => &IMPORT_PROTECTED,
             Self::RelatedTermsInSearch => &RELATED_TERMS_IN_SEARCH,
             Self::ShowHeadingUse => &SHOW_HEADING_USE,
             Self::UniqueInventoryNumber => &UNIQUE_INVENTORY_NUMBER,

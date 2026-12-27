@@ -565,7 +565,7 @@ fn a_replacement_keeps_the_fields_the_library_chose() {
                    WHERE work_id = 1 ORDER BY position";
     let subjects = "SELECT subject_id || '' FROM work_subjects WHERE work_id = 1 ORDER BY position";
     let numbers = "SELECT value FROM instance_identifiers WHERE instance_id = 1 ORDER BY position";
-    let keys = "SELECT rule || ':' || key FROM match_keys WHERE instance_id = 1 ORDER BY 1";
+    let keys = "SELECT key FROM match_keys WHERE instance_id = 1 AND rule = 1 ORDER BY 1";
     let (had_agents, had_subjects) = (read(agents), read(subjects));
     let (had_numbers, had_keys) = (read(numbers), read(keys));
     assert!(!had_agents.is_empty() && !had_subjects.is_empty());
@@ -596,12 +596,10 @@ fn a_replacement_keeps_the_fields_the_library_chose() {
     let numbers_now = read(numbers);
     assert!(numbers_now.starts_with(&had_numbers), "{numbers_now:?}");
     let keys_now = read(keys);
-    for key in had_keys.iter().filter(|key| !key.starts_with("3:")) {
-        assert!(
-            keys_now.contains(key) || had_numbers.is_empty(),
-            "{key} in {keys_now:?}"
-        );
-    }
+    assert!(
+        had_keys.iter().all(|key| keys_now.contains(key)),
+        "a kept number still matches: {keys_now:?}"
+    );
     // Nobody chose the publication, so it is the one that arrived.
     assert_eq!(
         read("SELECT coalesce(publisher, '-') FROM instances WHERE id = 1"),

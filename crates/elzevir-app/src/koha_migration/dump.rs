@@ -1352,7 +1352,6 @@ impl Table {
             Self::SerialAlerts => "alertid",
             Self::RoutingLists => "routingid",
             Self::SearchFilters => "search_filter_id",
-            Self::OverlayRules => "id",
             Self::OaiSetDescriptions | Self::OaiSetMappings => "set_id",
             Self::RecordServers => "servername",
             Self::RecordServerBranches => "server_id",
@@ -1405,6 +1404,7 @@ impl Table {
             | Self::OaiSets
             | Self::Letters
             | Self::BranchGroups
+            | Self::OverlayRules
             | Self::Tickets => "id",
         }
     }
