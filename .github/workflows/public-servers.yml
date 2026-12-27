@@ -23,6 +23,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  # Why: see ci.yml.
+  RUST_PROFILE_DIGEST: "0028bdc9"
 
 jobs:
   # What talks to the servers holds no token that can write.

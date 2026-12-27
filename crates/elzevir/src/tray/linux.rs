@@ -42,7 +42,7 @@ impl ksni::Tray for Tray {
         }
     }
 
-    fn activate(&mut self, _x: i32, _y: i32) {
+    fn activate(&mut self, _x: i32, _y: i32, _token: Option<String>) {
         // A left click opens the panel, the most common wish. Sending fails
         // only after the loop below ended, when nothing is left to do.
         self.chosen.send(Action::OpenPanel).ok();
@@ -65,7 +65,7 @@ impl ksni::Tray for Tray {
             items.push(
                 ksni::menu::StandardItem {
                     label: self.messages.get(key),
-                    activate: Box::new(move |tray: &mut Self| {
+                    activate: Box::new(move |tray: &mut Self, _token| {
                         // Fails only after the loop ended; nothing is left to do.
                         tray.chosen.send(action).ok();
                     }),
