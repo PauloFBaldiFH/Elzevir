@@ -3,6 +3,11 @@
 //! by `tools/koha-parity/interlibrary_terms.pl`
 //! (docs/specs/circulation/interlibrary-loan.md, item 79).
 
+#![expect(
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
 use elzevir_domain::interlibrary_terms::{Accepted, Terms};
 
 const RECORDED: &str = include_str!("data/koha-interlibrary-terms-oracle.tsv");

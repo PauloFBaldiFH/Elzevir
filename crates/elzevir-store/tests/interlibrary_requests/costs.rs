@@ -81,11 +81,11 @@ impl Library {
     }
 }
 
-fn accepts(text: &str, answer: &str) -> Option<Accepted> {
-    Some(Accepted {
+fn accepts(text: &str, answer: &str) -> Accepted {
+    Accepted {
         text: text.to_owned(),
         answer: answer.to_owned(),
-    })
+    }
 }
 
 #[test]
@@ -104,11 +104,11 @@ fn the_terms_of_the_kind_are_accepted_as_they_are_now_and_kept_once() {
     let (loan, copy) = (RequestKind::Loan, RequestKind::Copy);
     assert_eq!(asked(library.with_terms(ana, loan, None)), postage);
     assert_eq!(
-        asked(library.with_terms(ana, loan, accepts("The law", "Yes"))),
+        asked(library.with_terms(ana, loan, Some(accepts("The law", "Yes")))),
         postage
     );
     assert_eq!(
-        asked(library.with_terms(ana, copy, accepts("The law", "Perhaps"))),
+        asked(library.with_terms(ana, copy, Some(accepts("The law", "Perhaps")))),
         ("The law".to_owned(), 2)
     );
     assert_eq!(library.rows("interlibrary_requests"), 0);
@@ -119,13 +119,13 @@ fn the_terms_of_the_kind_are_accepted_as_they_are_now_and_kept_once() {
     ));
 
     let first = library
-        .with_terms(ana, loan, accepts("You pay the postage", "1"))
+        .with_terms(ana, loan, Some(accepts("You pay the postage", "1")))
         .unwrap();
     library
-        .with_terms(ana, loan, accepts("You pay the postage\r\n", "1"))
+        .with_terms(ana, loan, Some(accepts("You pay the postage\r\n", "1")))
         .unwrap();
     let third = library
-        .with_terms(ana, copy, accepts("The law", "Ask me"))
+        .with_terms(ana, copy, Some(accepts("The law", "Ask me")))
         .unwrap();
     assert_eq!(library.rows("interlibrary_terms"), 2);
     let kept = |text: &str, answer: &str| {
@@ -165,7 +165,7 @@ fn the_patron_accepts_on_the_opac_and_reads_it_in_the_list() {
         ask(None),
         Err(RequestError::Refused(RequestRefusal::TermsToAccept(_)))
     ));
-    let request = ask(accepts("You pay the postage", "Up to 20")).unwrap();
+    let request = ask(Some(accepts("You pay the postage", "Up to 20"))).unwrap();
     library
         .charge((library.ana, Some(request)), 1_250, 1)
         .unwrap();
