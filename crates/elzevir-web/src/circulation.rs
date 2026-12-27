@@ -17,13 +17,13 @@ use elzevir_app::code_list::without;
 use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::{LostFound, NoRefund};
 use elzevir_app::loans::{
-    CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, DuePreview, LoanDesk,
-    RenewRefusal, RenewRequest, Renewed,
+    CheckedOut, CheckinRefusal, CheckinRequest, CheckoutRefusal, CheckoutRequest, DuePreview,
+    LoanDesk, RenewRefusal, RenewRequest, Renewed,
 };
 use elzevir_app::patrons::{Patron, PatronCommand, PatronDesk, ReadingHistory};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, Money};
-use elzevir_domain::checkin::{CheckinRefusal, Destination};
+use elzevir_domain::checkin::Destination;
 use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::high_holds::HighHolds;
 use elzevir_domain::hold::{HoldMatch, HoldPickup};
