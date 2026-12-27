@@ -227,13 +227,21 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_lendi
 92. **The module** is turned on when `ILLModule` is on in Koha.
 93. **What Koha keeps** was recorded on the oracle (`tools/koha-parity/interlibrary_switch.pl`: the eight types of its form and six steps of a book), replayed by the tests of `crates/elzevir-app/src/koha_migration/interlibrary/`, which also check that no value it kept is lost.
 
-## 11. What comes next
+## 11. The switch from Koha: terms and texts (pull request 10)
 
-The ninth pull request was planned with everything of the first four lines. It is divided, because each is a subject of its own and together they pass what can be reviewed at once.
+94. **The terms** ([section 9](#9-the-terms-to-accept-and-what-it-costs-pull-request-8)) come from `ILLModuleDisclaimerByType`, with the answers of the list of authorised values each names, as the OPAC of Koha shows them. The HTML becomes text, a line for each paragraph, with the address of each link beside it.
+    - Koha has a text for each type, and here there is one for a book and one for a copy: those of `book` and of `article`, or of `all` when Koha has none for them. The report names each other type whose terms are different, for the library to join them in the text if it wants.
+    - What Koha would show for each case is what comes. It was recorded on the oracle for item 79, and `crates/elzevir-app/src/koha_migration/interlibrary/terms.rs` replays it from the preference as Koha has it. With nothing for `all`, or with what is not YAML, Koha asks nothing, and nothing comes.
+    - A text over 2,000 characters, or a list with over 20 answers, does not come cut: the report says which choice is to be written.
+    - What a request of Koha accepted (its date and its answer) is in its first comment (item 91), for Koha did not keep the text.
+95. **The texts** of the six letters of the module `ill` become the library's texts of the messages of items 58 and 71, by the rule of every letter ([cutover](../migration/koha-cutover.md), item 9d): only when all they say has a placeholder here. The number, the title, the author, the card, the note, the news and the whole description have one. As with the other letters, the address of the branch in parts has none, so the samples of Koha do not come and a library that never wrote its own keeps those of Elzevir. The report names each letter left out and why. No letter brings the name of the patron to a message that goes to a partner or to the library.
+
+## 12. What comes next
+
+The ninth pull request was planned with what is now in four, the last two of them below. It was divided, because each is a subject of its own and together they pass what can be reviewed at once.
 
 | Pull request | What it brings |
 |---|---|
-| 10 | The terms and the answers brought from Koha, and the texts of its letters |
 | 11 | Batches, statuses named by the library, and the address of a branch only for requests |
 | 12 | The reports, and what Koha does with the Item compared rule by rule |
 | 13 | ISO 18626, the side that asks |

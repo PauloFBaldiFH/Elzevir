@@ -164,6 +164,7 @@ mod tests {
     fn terms(preference: &str) -> KohaTerms {
         let dump = format!(
             "CREATE TABLE `systempreferences` (`variable` varchar(50), `value` text);
+CREATE TABLE `borrowers` (`borrowernumber` int, `surname` text);
 INSERT INTO `systempreferences` VALUES ('ILLModuleDisclaimerByType','{}');
 CREATE TABLE `authorised_values` (`id` int, `category` varchar(32),
   `authorised_value` varchar(80), `lib` varchar(200), `lib_opac` varchar(200));

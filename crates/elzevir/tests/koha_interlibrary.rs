@@ -255,7 +255,7 @@ fn the_terms_and_the_texts_of_koha_come() {
     assert_eq!(
         rows(
             dir,
-            "SELECT subject || '|' || body FROM notice_texts WHERE kind = 'REQUEST_ARRIVED'"
+            "SELECT subject || '|' || body FROM notice_texts WHERE kind = 'ILL_PICKUP_READY'"
         ),
         ["Chegou|O pedido {number} chegou."]
     );
