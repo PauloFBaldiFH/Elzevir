@@ -82,10 +82,17 @@ impl Library {
             };
             id.0
         };
-        let cataloger = account("catalogo", &[Permission::Cataloguing]);
+        let cataloger = account(
+            "catalogo",
+            &[Permission::StaffInterface, Permission::Cataloguing],
+        );
         let head = account(
             "chefia",
-            &[Permission::Cataloguing, Permission::CatalogPolicy],
+            &[
+                Permission::StaffInterface,
+                Permission::Cataloguing,
+                Permission::CatalogPolicy,
+            ],
         );
         Self {
             _dir: dir,
