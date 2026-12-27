@@ -21,6 +21,11 @@ impl Keys for Pocket {
         *self.0.lock().unwrap() = Some(key.clone());
         Ok(())
     }
+
+    fn erase(&self) -> Result<(), KeychainError> {
+        *self.0.lock().unwrap() = None;
+        Ok(())
+    }
 }
 
 /// A system without a keychain.
@@ -32,6 +37,10 @@ impl Keys for NoKeychain {
     }
 
     fn keep(&self, _: &Key) -> Result<(), KeychainError> {
+        Err(KeychainError("none".into()))
+    }
+
+    fn erase(&self) -> Result<(), KeychainError> {
         Err(KeychainError("none".into()))
     }
 }
@@ -190,12 +199,12 @@ fn without_its_key_a_journal_is_put_beside_and_never_erased() {
     drop(journal);
     let written = fs::read(folder.file()).unwrap();
     // One that opens is not put beside.
-    assert_eq!(set_aside(&folder.0, &keys, at(1)).unwrap(), None);
+    assert_eq!(set_aside(&folder.0, &keys).unwrap(), None);
 
     let lost = Pocket::default();
     let opened = Journal::open(&folder.0, &lost);
     assert!(matches!(opened, Err(JournalError::Unreadable)));
-    let aside = set_aside(&folder.0, &lost, at(1)).unwrap().unwrap();
+    let aside = set_aside(&folder.0, &lost).unwrap().unwrap();
     assert_eq!(fs::read(&aside).unwrap(), written);
     let journal = Journal::open(&folder.0, &lost).unwrap();
     assert!(journal.operations().is_empty());
@@ -240,4 +249,71 @@ fn only_the_person_of_this_computer_reads_the_file() {
     drop(Journal::open(&folder.0, &keys).unwrap());
     let mode = fs::metadata(folder.file()).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o600);
+}
+
+#[test]
+fn only_what_went_into_a_file_is_erased_and_then_nothing_is_left() {
+    let (folder, keys) = (Folder::new("erase"), Pocket::default());
+    let mut journal = Journal::open(&folder.0, &keys).unwrap();
+    assert!(!has_records(&folder.0));
+    journal.record(at(0), lent("A")).unwrap();
+    journal.record(at(1), lent("B")).unwrap();
+    assert!(has_records(&folder.0));
+    // Nothing went into a file yet, so nothing is erased.
+    journal.erase_handed(&folder.0, &keys).unwrap();
+    let mut journal = Journal::open(&folder.0, &keys).unwrap();
+    assert_eq!(journal.operations().len(), 2);
+
+    journal.hand(journal.last(), "digest".into()).unwrap();
+    journal.record(at(2), lent("C")).unwrap();
+    drop(journal);
+    let journal = Journal::open(&folder.0, &keys).unwrap();
+    assert_eq!(journal.handed().map(|handed| handed.upto), Some(2));
+    assert_eq!(
+        journal.handed().map(|handed| handed.digest.as_str()),
+        Some("digest")
+    );
+    journal.erase_handed(&folder.0, &keys).unwrap();
+    let mut journal = Journal::open(&folder.0, &keys).unwrap();
+    let left: Vec<_> = journal.operations().iter().map(|done| &done.act).collect();
+    assert_eq!(left, [&lent("C")]);
+    assert_eq!((journal.unread(), journal.handed()), (0, None));
+
+    journal.hand(journal.last(), "digest".into()).unwrap();
+    journal.erase_handed(&folder.0, &keys).unwrap();
+    assert!(!folder.file().exists());
+    assert!(keys.0.lock().unwrap().is_none());
+    assert!(!has_records(&folder.0));
+}
+
+#[test]
+fn undoing_what_went_into_a_file_asks_for_another_file() {
+    let (folder, keys) = (Folder::new("undo-handed"), Pocket::default());
+    let mut journal = Journal::open(&folder.0, &keys).unwrap();
+    journal.record(at(0), lent("A")).unwrap();
+    journal.hand(journal.last(), "digest".into()).unwrap();
+    journal.record(at(1), lent("B")).unwrap();
+    journal.undo(3).unwrap();
+    assert_eq!(journal.handed().map(|handed| handed.upto), Some(1));
+    journal.undo(1).unwrap();
+    assert_eq!(journal.handed(), None);
+}
+
+#[test]
+fn a_damaged_record_is_kept_beside_when_the_others_are_erased() {
+    let (folder, keys) = (Folder::new("erase-damaged"), Pocket::default());
+    let mut journal = Journal::open(&folder.0, &keys).unwrap();
+    journal.record(at(0), lent("A")).unwrap();
+    drop(journal);
+    let text = fs::read_to_string(folder.file()).unwrap();
+    fs::write(folder.file(), format!("{text}2\tgarbage\n")).unwrap();
+    let mut journal = Journal::open(&folder.0, &keys).unwrap();
+    journal.hand(journal.last(), "digest".into()).unwrap();
+    let damaged = fs::read(folder.file()).unwrap();
+    journal.erase_handed(&folder.0, &keys).unwrap();
+    assert!(!folder.file().exists());
+    let beside = folder.0.join("offline-journal-damaged-1");
+    assert_eq!(fs::read(beside).unwrap(), damaged);
+    // Its key stays while the next journal does not begin.
+    assert!(keys.0.lock().unwrap().is_some());
 }

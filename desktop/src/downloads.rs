@@ -45,7 +45,11 @@ impl Downloads {
     /// Records a finished download and names it for the bar.
     pub(crate) fn finish(&mut self, url: &Url, reported: Option<PathBuf>) -> Option<Saved> {
         let expected = self.pending.remove(url);
-        let path = reported.or(expected)?;
+        self.keep(reported.or(expected)?)
+    }
+
+    /// Keeps a file that the window saved, and names it for the bar.
+    pub(crate) fn keep(&mut self, path: PathBuf) -> Option<Saved> {
         let name = path.file_name()?.to_string_lossy().into_owned();
         let id = self.next;
         self.next = self.next.wrapping_add(1);

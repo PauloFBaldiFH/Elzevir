@@ -38,7 +38,8 @@ the index or the configuration itself.
      because the panel uses the mouse itself.
 4. **Views.** Without a running server the window opens on the panel. With one,
    it opens on the catalog. The gear in the top-left corner switches between
-   the two. The web view is hidden, never navigated away, when the panel is
+   the two; the [desk without a server](../circulation/offline.md) is the third, with a
+   button of its own (items 47 to 54 there). The web view is hidden, never navigated away, when the panel is
    shown, so pending edits survive the switch.
 5. **Server changes.** When a catalog address appears or changes, the web view
    loads it. The first time a server comes up after the window opened without
@@ -50,7 +51,8 @@ the index or the configuration itself.
 6. **Navigation.** The web view navigates only within the origins of the
    current catalog and staff addresses and to the window's own pages. It has
    no IPC permission; only the local bar webview may call the window's
-   commands.
+   commands. The window's own program reads the staff session of the web view for one thing:
+   to send the operations made without the server (item 10).
    - A link to any other `http`, `https` or `mailto` address opens in the
      system's browser or mail program, and the web view stays where it was.
      Other schemes are refused.

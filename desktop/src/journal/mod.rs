@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 pub(crate) mod act;
 pub(crate) mod keychain;
+pub(crate) mod koc;
 mod seal;
 
 use act::Act;
@@ -26,6 +27,8 @@ pub(crate) const MOST_OPERATIONS: usize = 10_000;
 const MOST_BYTES: u64 = 16 * 1024 * 1024;
 
 const FILE: &str = "offline-journal";
+/// The journal that takes the place of the other when a part of it is erased.
+const NEXT: &str = "offline-journal.next";
 const LOCK: &str = "offline-journal.lock";
 
 /// Why the journal did not do what was asked. Nothing is ever erased because of it.
@@ -63,6 +66,16 @@ pub(crate) struct Operation {
     pub(crate) act: Act,
 }
 
+/// The last file made for the server.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Handed {
+    /// The last record that went into it.
+    pub(crate) upto: u32,
+    /// The digest of its bytes, by which the server says that it has it.
+    #[serde(default)]
+    pub(crate) digest: String,
+}
+
 /// What one record says.
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "record", rename_all = "snake_case")]
@@ -71,6 +84,8 @@ enum Record {
     Done { at: DateTime, act: Act },
     /// What the record `number` says was a mistake.
     Undone { number: u32 },
+    /// Every act up to the record `upto` went into a file for the server.
+    Handed(Handed),
 }
 
 /// The journal of this computer, open.
@@ -85,6 +100,7 @@ pub(crate) struct Journal {
     last: u32,
     operations: Vec<Operation>,
     unread: u32,
+    handed: Option<Handed>,
 }
 
 /// To the second, which is all that a line of the server has.
@@ -157,6 +173,7 @@ impl Journal {
             last: 0,
             operations: Vec::new(),
             unread: 0,
+            handed: None,
         };
         journal.replay(lines);
         Ok(journal)
@@ -174,6 +191,7 @@ impl Journal {
             last: 0,
             operations: Vec::new(),
             unread: 0,
+            handed: None,
         };
         let heading = journal.seal.heading();
         journal.write(&heading)?;
@@ -211,7 +229,12 @@ impl Journal {
     fn apply(&mut self, number: u32, record: Record) {
         match record {
             Record::Done { at, act } => self.operations.push(Operation { number, at, act }),
-            Record::Undone { number } => self.operations.retain(|done| done.number != number),
+            Record::Undone { number } => {
+                self.operations.retain(|done| done.number != number);
+                // The file no longer says what the desk did; another has to be made.
+                self.handed = self.handed.take().filter(|handed| handed.upto < number);
+            }
+            Record::Handed(handed) => self.handed = Some(handed),
         }
     }
 
@@ -271,6 +294,78 @@ impl Journal {
         Ok(())
     }
 
+    /// Notes that every act recorded up to `upto` went into the file with this `digest`.
+    pub(crate) fn hand(&mut self, upto: u32, digest: String) -> Result<(), JournalError> {
+        self.append(Record::Handed(Handed { upto, digest }))
+            .map(drop)
+    }
+
+    /// The last file made for the server.
+    pub(crate) fn handed(&self) -> Option<&Handed> {
+        self.handed.as_ref()
+    }
+
+    /// The number of the last record.
+    pub(crate) fn last(&self) -> u32 {
+        self.last
+    }
+
+    /// Erases the acts that went into a file, once the server has them, and closes the
+    /// journal. What was recorded afterwards stays. With nothing left, the file and its key
+    /// go, so that not even the disk says who took what.
+    pub(crate) fn erase_handed(self, folder: &Path, keys: &dyn Keys) -> Result<(), JournalError> {
+        let Some(upto) = self.handed.as_ref().map(|handed| handed.upto) else {
+            return Ok(());
+        };
+        let Self {
+            file,
+            _lock,
+            operations,
+            unread,
+            ..
+        } = self;
+        // Windows does not replace a file that is open.
+        drop(file);
+        let path = folder.join(FILE);
+        if unread > 0 {
+            // What does not open may be an act nobody sent.
+            let beside = free_name(folder, "damaged")?;
+            fs::copy(&path, &beside)?;
+            File::options().write(true).open(&beside)?.sync_all()?;
+        }
+        let left: Vec<_> = operations
+            .into_iter()
+            .filter(|done| done.number > upto)
+            .collect();
+        if left.is_empty() {
+            fs::remove_file(&path)?;
+            settle(folder)?;
+            if unread == 0 {
+                // A key that stays opens nothing, and the next journal takes its place.
+                drop(keys.erase());
+            }
+            return Ok(());
+        }
+        let next = folder.join(NEXT);
+        // The same key, so that a stop halfway leaves one journal or the other readable.
+        let key = keys.read()?.ok_or(JournalError::Unreadable)?;
+        let seal = Seal::begin(&key)?;
+        let mut text = seal.heading();
+        for (number, done) in (1..).zip(left) {
+            let Operation { at, act, .. } = done;
+            let record = serde_json::to_vec(&Record::Done { at, act }).map_err(io::Error::other)?;
+            text.push_str(&seal.line(number, &record)?);
+        }
+        let mut file =
+            private(OpenOptions::new().create(true).truncate(true).write(true)).open(&next)?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+        drop(file);
+        fs::rename(&next, &path)?;
+        settle(folder)?;
+        Ok(())
+    }
+
     /// The acts not undone, in the order they were recorded.
     pub(crate) fn operations(&self) -> &[Operation] {
         &self.operations
@@ -291,24 +386,29 @@ pub(crate) enum Recorded {
     Already(u32),
 }
 
-/// Puts a journal that cannot be read beside, under a name with the moment `now`, so that
-/// the desk goes on with a new one. Returns where it is. A journal that opens stays.
-pub(crate) fn set_aside(
-    folder: &Path,
-    keys: &dyn Keys,
-    now: DateTime,
-) -> Result<Option<PathBuf>, JournalError> {
+/// Whether `folder` has a journal with any record, without asking the keychain for its key.
+pub(crate) fn has_records(folder: &Path) -> bool {
+    fs::read(folder.join(FILE)).is_ok_and(|bytes| bytes.split(|byte| *byte == b'\n').count() > 2)
+}
+
+/// A name for a journal put beside that no file has yet.
+fn free_name(folder: &Path, why: &str) -> io::Result<PathBuf> {
+    (1..=999)
+        .map(|number| folder.join(format!("{FILE}-{why}-{number}")))
+        .find(|path| !path.exists())
+        .ok_or_else(|| io::ErrorKind::AlreadyExists.into())
+}
+
+/// Puts a journal that cannot be read beside, so that the desk goes on with a new one.
+/// Returns where it is. A journal that opens stays.
+pub(crate) fn set_aside(folder: &Path, keys: &dyn Keys) -> Result<Option<PathBuf>, JournalError> {
     match Journal::open(folder, keys) {
         Ok(_) => return Ok(None),
         Err(JournalError::Unreadable) => {}
         Err(error) => return Err(error),
     }
     let _lock = locked(folder)?;
-    let name = format!("{FILE}-{}", now.strftime("%Y%m%d-%H%M%S"));
-    let aside = folder.join(name);
-    if aside.exists() {
-        return Err(io::Error::from(io::ErrorKind::AlreadyExists).into());
-    }
+    let aside = free_name(folder, "unreadable")?;
     fs::rename(folder.join(FILE), &aside)?;
     settle(folder)?;
     Ok(Some(aside))

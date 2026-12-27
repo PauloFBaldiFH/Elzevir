@@ -15,6 +15,7 @@
     "allow-close-stop",
     "allow-show-panel",
     "allow-show-web",
+    "allow-show-desk",
     "allow-panel-start",
     "allow-panel-write",
     "allow-panel-resize",
@@ -22,6 +23,9 @@
     "allow-journal-open",
     "allow-journal-record",
     "allow-journal-undo",
-    "allow-journal-set-aside"
+    "allow-journal-set-aside",
+    "allow-journal-save",
+    "allow-journal-erase",
+    "allow-journal-send"
   ]
 }

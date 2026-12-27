@@ -235,7 +235,12 @@ of day: a loan of 10:30 begins at 00:00. Neither is reproduced.
 - `fuzz/fuzz_targets/offline_file.rs`: the reader against arbitrary bytes.
 - `desktop/src/journal`: the file cut at every byte, records damaged, moved, or missing, the
   key lost, no keychain, a later version, and a second window. The keychain itself is
-  checked by hand on each system.
+  checked by hand on each system. `sample.koc`, which it writes, is read by the test of
+  `offline_file`.
+- `e2e/desktop-desk.mjs`: the screen by keyboard, in Chromium and Firefox, with the
+  commands of the window played by the script.
+- `elzevir`, `tests/offline_pages.rs`: ten operations of the window, received only after they
+  were confirmed.
 
 ## 7. Without the server, in the desktop window (`H-03`)
 
@@ -243,7 +248,7 @@ The [desktop window](../operations/desktop-app.md) records what the desk does wh
 server answers, and hands it in by the road of sections 1 to 4. It is written in Rust in
 `desktop/`, and is not a copy of Koha's desk tool, which is another program to install and
 keeps every patron on the computer (item 38). It comes in three parts: the journal (items
-39 to 46), the screen, and the sending.
+39 to 46), the screen (items 47 to 54), and the sending (items 55 to 60).
 
 39. **What is recorded.** The three acts of item 1, with the limits of items 13 and 16, and
     the moment by the clock of this computer, to the second. The window has no list of
@@ -268,6 +273,49 @@ keeps every patron on the computer (item 38). It comes in three parts: the journ
     none, and leaves a journal that goes on.
 45. **Nothing is erased for being unreadable.** A record that does not open is counted, and
     the others are read. When the key is gone, or a later version wrote the file, the person
-    may put the file beside, under a name with the date, and begin another.
+    may put the file beside, under another name, and begin another.
 46. **One window at a time** has the journal, and it holds 10,000 acts, which is what one
     sending takes (item 16).
+47. **The way in.** While no server answers, the bar of the window offers "Work without the
+    server". Once this computer holds operations, the button stays, server or not, as
+    "Operations without the server". `F12` leaves. A server that comes back while somebody is
+    at this screen does not take them out of it.
+48. **By barcode and by keyboard.** `F2` is a checkout, `F3` a return, `F4` a payment, and
+    each starts with empty fields and the focus on the first. In a checkout the card stays
+    for the next Item, and `F2` begins with another patron. `Enter`, which a scanner sends,
+    goes from the card to the next field and then records.
+49. **No scan is lost.** The field is empty and ready before the disk answers, and acts are
+    written one by one in the order they were read. What was recorded is said in the result
+    line. **What was not stays on the screen**, with the reason, until somebody dismisses it.
+50. **The list** has the newest first, with the total, and every act can be undone.
+51. **What the screen says it does not know:** blocks, limits, and holds are looked at by
+    the server, when it receives the operations.
+52. **Saving the file.** Everything recorded goes into a `.koc` (item 7) in the download
+    folder, or in the person's own when the system has none, under a new name, to be sent by item 29. It serves the desk whose server is on
+    another computer. The file has card numbers in clear, which the screen says.
+53. **Erasing.** Only what went into a file can be erased, and only after the person answers
+    that the server received it. What was recorded afterwards stays. Undoing an act that went
+    into a file asks for another file. Sending an operation twice repeats nothing (item 3),
+    so in doubt it is not erased.
+54. **With nothing left**, the journal and its key are erased. If it had records that do not
+    open, a copy is put beside first (item 45).
+55. **Sending.** With a server, "Send to the server" hands the journal in by the road of any
+    other file: the window uploads the `.koc` with the session of the person signed in to
+    its staff interface, and shows the preview of item 29, where **the person confirms**.
+    Without a session, it shows the sign-in first. Where the account works at more than one
+    branch, it asks where the desk was. Nothing is sent by itself.
+56. **What the window asks.** `GET /equipe/circulacao/offline/janela`, with the permission of
+    item 28, answers what the form needs, the branches of the account, and whether the
+    library has the file with a given digest. It writes nothing.
+57. **Leaving this computer.** When the page of a received file opens in the window, the window
+    asks the server whether it has the file of this journal, by its digest, and only a yes
+    erases it. What was recorded after the file was made stays. If the window closes before
+    that, the next sending asks first, erases what was received, and sends nothing twice.
+58. **The session** goes from the web view to the window's own program, for the server of
+    this window only, without a proxy and without following a redirect elsewhere. The bar
+    never sees it, and the web view still has no way to call the window.
+59. **Refusals** say that the operations are still on this computer: the server does not
+    answer, the module is off, the account lacks the permission, or it works at no branch.
+60. **Left out for now:** the list of blocked card numbers that a library could send ahead
+    (ADR 0041, item 7). The desk would lend all the same when the person has already left,
+    and the server writes the rule on the line (item 20).
