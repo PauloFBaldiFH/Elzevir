@@ -385,18 +385,15 @@ fn the_migration_adds_the_columns() {
     assert!(refused.is_err(), "only the five names");
 }
 
-/// guarantors.md, items 21, 22 and 25: the guarantors get what the patron gets, and one of them
-/// in the place of a patron without an address.
-#[test]
-fn the_notices_also_go_to_the_guarantors_while_the_library_chose_so() {
-    let library = library();
+/// A patron with an address and three guarantors, one without an address; one without an
+/// address and two guarantors; and one with neither: the last two by their ids.
+fn guaranteed(library: &Library) -> [PatronId; 2] {
     let add = |card: &str, first, second| library.add(library.fields(card, first, second)).unwrap();
     let mother = add("mother", Some("mother@home.example"), None);
     let father = add("father", None, Some("father@work.example"));
     let aunt = add("aunt", None, None);
-    let child = add("child", HOME, None);
-    let young = add("young", None, None);
-    let alone = add("zoe", None, None);
+    let [child, young, alone] = [("child", HOME), ("young", None), ("zoe", None)]
+        .map(|(card, first)| add(card, first, None));
     for patron in [child, young, alone] {
         library.wants_the_end(patron);
     }
@@ -416,62 +413,71 @@ fn the_notices_also_go_to_the_guarantors_while_the_library_chose_so() {
             )
             .unwrap();
     }
-    let owned = |text: &str| Some(text.to_owned());
+    [young, alone]
+}
+
+fn copy_to_guarantors(library: &Library, on: bool) {
+    library
+        .sql()
+        .execute(
+            "UPDATE circulation_settings SET copy_to_guarantors = ?1",
+            [on],
+        )
+        .unwrap();
+}
+
+fn owned(text: &str) -> Option<String> {
+    Some(text.to_owned())
+}
+
+/// guarantors.md, items 21 and 22: the guarantors get what the patron gets, and one of them
+/// in the place of a patron without an address.
+#[test]
+fn the_notices_also_go_to_the_guarantors_while_the_library_chose_so() {
+    let library = library();
+    let [young, _] = guaranteed(&library);
     let to = |card: &str, address: Option<String>| {
         let way = if address.is_some() { "email" } else { "print" };
         (card.to_owned(), way.to_owned(), address)
     };
-    let none: Vec<String> = Vec::new();
+    let address = || library.store.patron(young).unwrap().unwrap().notice_email;
     // Off, as in Koha: the guarantors are not told, and the young one's waits on paper.
+    let child = to("child", owned("ana@home.example"));
     assert_eq!(
         library.told(),
-        [
-            to("child", owned("ana@home.example")),
-            to("young", None),
-            to("zoe", None)
-        ]
+        [child.clone(), to("young", None), to("zoe", None)]
     );
-    assert_eq!(
-        library.waiting(),
-        [(owned("ana@home.example"), none.clone())]
-    );
-    assert_eq!(
-        library.store.patron(young).unwrap().unwrap().notice_email,
-        None
-    );
+    assert_eq!(library.waiting(), [(child.2.clone(), Vec::new())]);
+    assert_eq!(address(), None);
 
-    library
-        .sql()
-        .execute("UPDATE circulation_settings SET copy_to_guarantors = 1", [])
-        .unwrap();
+    copy_to_guarantors(&library, true);
+    let mother = owned("mother@home.example");
     assert_eq!(
         library.told(),
-        [
-            to("child", owned("ana@home.example")),
-            to("young", owned("mother@home.example")),
-            to("zoe", None)
-        ]
+        [child.clone(), to("young", mother.clone()), to("zoe", None)]
     );
-    let both = vec![
-        "mother@home.example".to_owned(),
-        "father@work.example".to_owned(),
-    ];
+    let father = "father@work.example".to_owned();
     assert_eq!(
         library.waiting(),
         [
-            (owned("ana@home.example"), both),
             (
-                owned("mother@home.example"),
-                vec!["father@work.example".to_owned()]
-            )
+                child.2,
+                vec!["mother@home.example".to_owned(), father.clone()]
+            ),
+            (mother.clone(), vec![father])
         ]
     );
-    assert_eq!(
-        library.store.patron(young).unwrap().unwrap().notice_email,
-        owned("mother@home.example")
-    );
+    assert_eq!(address(), mother);
+}
 
-    // The young one's went to two guarantors, and keeps no address of theirs.
+/// guarantors.md, item 25: the notice keeps to how many guarantors it went, and no address of
+/// theirs once it goes.
+#[test]
+fn a_notice_keeps_how_many_guarantors_got_it_and_not_where() {
+    let library = library();
+    let [young, _] = guaranteed(&library);
+    copy_to_guarantors(&library, true);
+    library.told();
     for copies in [2, 1] {
         let notice = library.store.pending_emails(1).unwrap()[0].id;
         library.mark(notice, NoticeOutcome::SentWithCopies(copies));
@@ -481,7 +487,7 @@ fn the_notices_also_go_to_the_guarantors_while_the_library_chose_so() {
         [(owned("ana@home.example"), 2), (None, 2), (None, 0)]
     );
     // Sent again, it counts from the start.
-    let young_one: i64 = library
+    let notice: i64 = library
         .sql()
         .query_row(
             "SELECT id FROM notices WHERE patron_id = ?1",
@@ -489,20 +495,14 @@ fn the_notices_also_go_to_the_guarantors_while_the_library_chose_so() {
             |row| row.get(0),
         )
         .unwrap();
-    let again = CirculationCommand::ResendNotice {
-        notice: NoticeId(young_one),
-    };
+    let notice = NoticeId(notice);
+    let again = CirculationCommand::ResendNotice { notice };
     submit(&library.store, WriteCommand::Circulation(again)).unwrap();
-    assert_eq!(
-        library.guarantors_told()[1],
-        (owned("mother@home.example"), 0)
-    );
+    let mother = owned("mother@home.example");
+    assert_eq!(library.guarantors_told()[1], (mother.clone(), 0));
     // The library stops: what waits for the first guarantor goes to that one alone.
-    library
-        .sql()
-        .execute("UPDATE circulation_settings SET copy_to_guarantors = 0", [])
-        .unwrap();
-    assert_eq!(library.waiting(), [(owned("mother@home.example"), none)]);
-    library.mark(NoticeId(young_one), NoticeOutcome::Sent);
+    copy_to_guarantors(&library, false);
+    assert_eq!(library.waiting(), [(mother, Vec::new())]);
+    library.mark(notice, NoticeOutcome::Sent);
     assert_eq!(library.guarantors_told()[1], (None, 1));
 }
