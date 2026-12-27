@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Checkouts and checkins through the real store (docs/specs/circulation/checkout.md,
-//! docs/specs/circulation/check-in.md, docs/specs/circulation/suspension.md).
+//! Checkouts and checkins through the real store (docs/specs/circulation).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -1527,8 +1526,7 @@ fn a_hold_cancelled_with_a_reason_keeps_its_name_in_the_history() {
     );
 }
 
-/// Two Items of one record, and two record holds on it: Bia picks up at the annex, Caio at
-/// the central branch. Holds wait three days.
+/// Two Items of a record and two holds on it: Bia at the annex, Caio at the centre, 3 days.
 fn two_holds(dir: &tempfile::TempDir) -> (Library, PatronId, HoldPlaced, HoldPlaced) {
     let library = library(dir);
     library.item("0001", ItemStatus::default());

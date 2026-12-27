@@ -1697,6 +1697,14 @@
     `email`. They have no key in the file, and the switch from Koha saves
     them. While the server has no mail server the page says so. Their effect
     is in [patron account](../opac/patron-account.md), items 37a and 40e.
+141. **The parts of an Item, in the group "Loans and due dates"** (evolution
+    roadmap item `W2-15`). Migration 472 adds
+    `circulation.loans.confirm_parts` (Koha: `CircConfirmItemParts`, off) to
+    `circulation_settings`, empty at first. It has no key in the file, and the
+    switch from Koha saves it. Its effect is in
+    [check-in](../circulation/check-in.md), item 34,
+    [checkout](../circulation/checkout.md), item 23j, and
+    [SIP2](../circulation/sip2.md), item 53.
 
 ## 2. Koha origins
 

@@ -2462,7 +2462,7 @@ fn apply_migrations(
                 crate::host_links::backfill(&tx)?;
             }
             if version == ITEM_NOTES_VERSION || version == ITEM_PARTS_VERSION {
-                crate::catalog::backfill_item_notes(&tx)?;
+                crate::catalog::backfill_item_notes(&tx, version == ITEM_PARTS_VERSION)?;
             }
             if version == ENTITY_HISTORY_VERSION {
                 crate::audit_entities::backfill(&tx)?;

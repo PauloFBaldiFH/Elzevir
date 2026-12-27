@@ -713,7 +713,7 @@ pub enum Confirm {
     /// The patron is younger than the Work's audience (`AGE_RESTRICTION`).
     TooYoung(TooYoung),
     /// The Item comes with these parts, and the library wants the desk to say that they are
-    /// all there (docs/specs/circulation/checkout.md, item 23i).
+    /// all there (docs/specs/circulation/checkout.md, item 23j).
     Parts {
         /// What the parts are.
         parts: String,
@@ -1681,6 +1681,46 @@ mod tests {
             ]
         );
         assert_eq!(check.alerts, [Alert::ReturnedFromAnother]);
+    }
+
+    /// Koha: `CanBookBeIssued`, `ADDITIONAL_MATERIALS` asks under `CircConfirmItemParts` and is
+    /// an alert without it, in a loan extended too.
+    #[test]
+    fn the_parts_of_an_item_are_told_or_confirmed_as_the_library_chose() {
+        let mut facts = CheckoutFacts {
+            overdue: 0,
+            suspended: None,
+            expired_on: None,
+            owed: Money(0),
+            family: FamilyDebt::default(),
+            item: ItemFacts::default(),
+            too_many: None,
+            held_for_another: None,
+            title_on_loan: false,
+            younger_than: None,
+            previous_loan: None,
+            parts: Some("2 discs".to_owned()),
+            apart: None,
+        };
+        let told = check_checkout(&facts, &CheckoutSettings::default());
+        assert_eq!(told.alerts, [Alert::Parts("2 discs".to_owned())]);
+        assert!(told.is_possible() && told.confirm.is_empty());
+        let asking = CheckoutSettings {
+            confirm_parts: Resolved::koha_default(true),
+            ..CheckoutSettings::default()
+        };
+        let parts = Confirm::Parts {
+            parts: "2 discs".to_owned(),
+            origin: Source::KohaDefault,
+        };
+        let asked = check_checkout(&facts, &asking);
+        assert_eq!(asked.confirm, [parts.clone()]);
+        assert!(asked.alerts.is_empty());
+        facts.item.on_loan = Some(LoanHolder::ThisPatron);
+        let extended = check_checkout(&facts, &asking);
+        assert_eq!(extended.confirm, [Confirm::Renew, parts]);
+        facts.parts = None;
+        assert_eq!(check_checkout(&facts, &asking).confirm, [Confirm::Renew]);
     }
 
     #[test]

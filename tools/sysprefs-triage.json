@@ -695,7 +695,7 @@
     },
     "CircConfirmItemParts": {
       "destino": "escolha",
-      "nota": "Whether the desk says that every part of an Item is there when it goes out and when it comes back (check-in.md, item 34; checkout.md, item 23i). The parts are a note of the Item, from 952$3."
+      "nota": "Whether the desk says that every part of an Item is there when it goes out and when it comes back (check-in.md, item 34; checkout.md, item 23j). The parts are a note of the Item, from 952$3."
     },
     "CircControl": {
       "destino": "escolha",

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The public and the staff note of an Item: brought by the import from `952$z` and `$x`,
+//! The public and the staff note of an Item, and its parts: brought by the import from `952$z`, `$x` and `$3`,
 //! kept as `bf:note` statements of the Item, written back by the export, replaced by an
 //! import that replaces Items, and read from the source records by the migration for
 //! Items stored before, and changed by a list change (docs/specs/catalog/item-batches.md,
@@ -287,6 +287,52 @@ fn the_migration_reads_the_notes_of_items_stored_before_it() {
             (text("FICT-N2"), text("Só a da equipe"), None),
         ]
     );
+}
+
+/// `(label, note type)` of the notes of the Items, in order.
+fn labels(store: &ElzevirStore) -> Vec<(String, Option<String>)> {
+    (stored_notes(store).into_iter())
+        .map(|(_, label, kind)| (label, kind))
+        .collect()
+}
+
+/// The parts come from `952$3` and go back to it; the migration that brought them reads them
+/// for the Items stored before it, and gives back no note the library took off since.
+#[test]
+fn the_parts_of_an_item_come_from_koha_and_go_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ready(dir.path());
+    let subfields: &[(u8, &str)] = &[(b'z', "Autografado"), (b'3', "2 discos e 1 livreto")];
+    import(&store, &record(&[("FICT-N1", "869 F1", subfields)]), None);
+    let parts = (
+        text("2 discos e 1 livreto"),
+        Some(text("accompanying material")),
+    );
+    assert_eq!(labels(&store), [(text("Autografado"), None), parts.clone()]);
+    let exported = |store: &ElzevirStore| {
+        let mut out = Vec::new();
+        export_marc21(store, &mut out, &ExportOptions::default()).unwrap();
+        let raw = RecordRef::parse(&out, &Limits::default()).unwrap();
+        (Record::from_ref(&raw).fields.into_iter())
+            .filter_map(|field| match field {
+                Field::Data { tag, subfields, .. } if tag.as_bytes() == b"952" => Some(subfields),
+                _ => None,
+            })
+            .flatten()
+            .filter(|subfield| subfield.code == b'3')
+            .map(|subfield| String::from_utf8(subfield.value).unwrap())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(exported(&store), ["2 discos e 1 livreto"]);
+    drop(store);
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch("DELETE FROM statements WHERE subject_kind = 4; PRAGMA user_version = 471;")
+        .unwrap();
+    let store = open(dir.path());
+    assert_eq!(labels(&store), [parts]);
+    // Written from the store now, for the public note is gone.
+    assert_eq!(exported(&store), ["2 discos e 1 livreto"]);
 }
 
 /// The Items with these barcodes, in that order.
