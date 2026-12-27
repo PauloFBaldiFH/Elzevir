@@ -1707,6 +1707,79 @@ choice-others-suggestions = O OPAC mostra os títulos que as pessoas pediram par
 choice-others-suggestions-search = opac, portal, sugestão, compra, aquisição, título, outros, lista, OPACViewOthersSuggestions
 choice-visitor-suggestions = Quem não tem conta pode sugerir uma compra?
 choice-visitor-suggestions-search = opac, portal, sugestão, compra, aquisição, visitante, anônimo, sem conta, AnonSuggestions, AnonymousPatron
+choice-purchase-suggestions = Os leitores podem sugerir compras no OPAC?
+choice-purchase-suggestions-search = opac, portal, sugestão, compra, aquisição, suggestion
+choice-suggestion-author = No formulário de sugestão do leitor, o campo autor:
+choice-suggestion-author-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, autor, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-author-optional = aparece, e pode ficar vazio
+choice-suggestion-author-required = aparece, e é obrigatório
+choice-suggestion-author-hidden = não aparece
+choice-suggestion-publisher = No formulário de sugestão do leitor, o campo editora:
+choice-suggestion-publisher-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, editora, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-publisher-optional = aparece, e pode ficar vazio
+choice-suggestion-publisher-required = aparece, e é obrigatório
+choice-suggestion-publisher-hidden = não aparece
+choice-suggestion-place = No formulário de sugestão do leitor, o campo lugar de publicação:
+choice-suggestion-place-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, lugar de publicação, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-place-optional = aparece, e pode ficar vazio
+choice-suggestion-place-required = aparece, e é obrigatório
+choice-suggestion-place-hidden = não aparece
+choice-suggestion-series = No formulário de sugestão do leitor, o campo série:
+choice-suggestion-series-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, série, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-series-optional = aparece, e pode ficar vazio
+choice-suggestion-series-required = aparece, e é obrigatório
+choice-suggestion-series-hidden = não aparece
+choice-suggestion-isbn = No formulário de sugestão do leitor, o campo ISBN:
+choice-suggestion-isbn-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, ISBN, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-isbn-optional = aparece, e pode ficar vazio
+choice-suggestion-isbn-required = aparece, e é obrigatório
+choice-suggestion-isbn-hidden = não aparece
+choice-suggestion-year = No formulário de sugestão do leitor, o campo ano de publicação:
+choice-suggestion-year-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, ano de publicação, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-year-optional = aparece, e pode ficar vazio
+choice-suggestion-year-required = aparece, e é obrigatório
+choice-suggestion-year-hidden = não aparece
+choice-suggestion-quantity = No formulário de sugestão do leitor, o campo número de exemplares:
+choice-suggestion-quantity-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, número de exemplares, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-quantity-optional = aparece, e pode ficar vazio
+choice-suggestion-quantity-required = aparece, e é obrigatório
+choice-suggestion-quantity-hidden = não aparece
+choice-suggestion-format = No formulário de sugestão do leitor, o campo tipo de material:
+choice-suggestion-format-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, tipo de material, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-format-optional = aparece, e pode ficar vazio
+choice-suggestion-format-required = aparece, e é obrigatório
+choice-suggestion-format-hidden = não aparece
+choice-suggestion-reason = No formulário de sugestão do leitor, o campo motivo, da lista da biblioteca:
+choice-suggestion-reason-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, motivo, da lista da biblioteca, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-reason-optional = aparece, e pode ficar vazio
+choice-suggestion-reason-required = aparece, e é obrigatório
+choice-suggestion-reason-hidden = não aparece
+choice-suggestion-note = No formulário de sugestão do leitor, o campo observação:
+choice-suggestion-note-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, observação, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-note-optional = aparece, e pode ficar vazio
+choice-suggestion-note-required = aparece, e é obrigatório
+choice-suggestion-note-hidden = não aparece
+choice-suggestion-branch = No formulário de sugestão do leitor, o campo filial onde é pedido:
+choice-suggestion-branch-search = sugestão, compra, aquisição, formulário, campo, obrigatório, escondido, filial onde é pedido, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-branch-optional = aparece, e pode ficar vazio
+choice-suggestion-branch-required = aparece, e é obrigatório
+choice-suggestion-branch-hidden = não aparece
+choice-max-open-suggestions = Quantas sugestões à espera de resposta um leitor pode ter? Zero é qualquer número.
+choice-max-open-suggestions-search = sugestão, compra, aquisição, limite, espera, pendente, MaxOpenSuggestions
+choice-max-total-suggestions = Quantas sugestões um leitor pode fazer no período? Zero é qualquer número.
+choice-max-total-suggestions-search = sugestão, compra, aquisição, limite, período, MaxTotalSuggestions
+choice-suggestion-period-days = Quantos dias tem esse período?
+choice-suggestion-period-days-search = sugestão, compra, aquisição, limite, período, dias, NumberOfSuggestionDays
+choice-preview-waiting-suggestions = { $suggestions ->
+    [0] Nenhuma sugestão de leitor espera resposta.
+    [one] 1 sugestão de leitor espera resposta: ela continua com a biblioteca, e o leitor deixaria de vê-la na conta.
+   *[other] { $suggestions } sugestões de leitores esperam resposta: elas continuam com a biblioteca, e os leitores deixariam de vê-las na conta.
+}
+choice-preview-suggestion-limit = { $patrons ->
+    [0] Nenhum leitor tem hoje tantas sugestões à espera.
+    [one] 1 leitor já tem tantas sugestões à espera, e só sugeriria de novo depois de uma resposta.
+   *[other] { $patrons } leitores já têm tantas sugestões à espera, e só sugeririam de novo depois de uma resposta.
+}
 choice-new-suggestion-mail = Quem recebe um e-mail quando chega uma sugestão de compra?
 choice-new-suggestion-mail-search = sugestão, compra, aquisição, e-mail, aviso, avisar, biblioteca, filial, EmailPurchaseSuggestions
 choice-new-suggestion-mail-none = Ninguém: a lista de sugestões mostra
@@ -1726,7 +1799,8 @@ choice-preview-suggested-titles = { $titles ->
     [one] O OPAC mostraria o { $titles } título pedido até agora, com o dia e a situação.
    *[other] O OPAC mostraria os { $titles } títulos pedidos até agora, com o dia e a situação.
 }
-choice-missing-suggestions = Está ligado, mas esta biblioteca não recebe sugestões de compra: quem cuida do servidor as liga em [suggestions], no arquivo do servidor.
+choice-missing-suggestions = Está ligado, mas esta biblioteca não recebe sugestões de compra: ligue "Os leitores podem sugerir compras no OPAC?".
+choice-missing-suggestion-period = O número de sugestões e os dias do período só valem juntos: com um deles em zero, não há esse limite.
 
 # O simulador de empréstimo (docs/specs/circulation/loan-simulator.md).
 simulator-title = Simular um empréstimo
@@ -6112,6 +6186,7 @@ trail-patrons-set-category-guarantee = Regras de fiadores alteradas
 trail-patrons-set-category-long-overdue = Mudou se os exemplares em atraso são marcados sozinhos como perdidos
 trail-patrons-set-category-shelf-pickup = Mudou se estes leitores retiram a reserva onde o título está na estante
 trail-patrons-set-category-waiting = Mudou se quem se cadastra pelo OPAC espera nesta categoria
+trail-patrons-set-category-suggests = Mudou se estes leitores sugerem compras
 trail-patrons-set-category-expiry-notice = Mudou se todos são avisados de que a inscrição está perto do fim
 trail-patrons-set-category-ages = Idades da categoria alteradas
 trail-patrons-set-category-self-renewal = Renovação pelo leitor alterada
@@ -12870,6 +12945,7 @@ self-renewal-error-text = São no máximo 10 perguntas, e cada texto tem no máx
 patron-category-long-overdue = Nunca marcar sozinho como perdidos os exemplares em atraso destes leitores
 patron-category-shelf-pickup = Pode sempre retirar a reserva numa biblioteca que tem o título na estante
 patron-category-registration-waits = Quem se cadastra pelo OPAC espera aqui até a equipe confirmar (uma categoria só)
+patron-category-may-suggest = Sugerem compras no OPAC
 guarantor-view-title = O que os fiadores veem
 guarantor-view-staff-hint = Os fiadores que são leitores veem isto na própria conta do OPAC.
 guarantor-view-checkouts = Empréstimos atuais

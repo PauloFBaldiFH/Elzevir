@@ -23,8 +23,8 @@ use serde::Deserialize;
 
 use crate::circulation::{ok, refused};
 use crate::opac_suggestions::{
-    FormPage, TypedSuggestion, draw_form, duplicate, from_record, record_of, refusal_text,
-    status_class, status_key,
+    FormPage, TypedSuggestion, draw_form, duplicate, from_record, offers, record_of, refusal_text,
+    settings, status_class, status_key,
 };
 use crate::patron_login::{
     current_patron, form_token, form_token_matches, no_store, with_panel_cookie,
@@ -46,7 +46,7 @@ pub(crate) fn routes() -> Router<AppState> {
 pub(crate) fn form_address(state: &AppState, id: InstanceId) -> Option<String> {
     let form = if state.inner.i18n.portal().visitor_suggestions {
         FORM
-    } else if state.has_accounts() && state.suggestion_settings.is_some() {
+    } else if state.has_accounts() && state.takes_suggestions() {
         "/conta/sugestoes/nova"
     } else {
         return None;
@@ -132,7 +132,7 @@ async fn titles_asked(State(state): State<AppState>, Query(params): Query<PagePa
 /// only patrons, and the patron's own form for who is signed in and may suggest.
 struct Visitor {
     port: Arc<dyn PurchaseSuggestions>,
-    settings: Arc<SuggestionSettings>,
+    settings: SuggestionSettings,
 }
 
 async fn visitor(
@@ -141,13 +141,10 @@ async fn visitor(
     record: Option<InstanceId>,
 ) -> Result<Visitor, Response> {
     let offered = state.inner.i18n.portal().visitor_suggestions;
-    let (true, Some(port), Some(settings)) = (
-        offered,
-        state.suggestions.clone(),
-        state.suggestion_settings.clone(),
-    ) else {
+    let (true, Some(port)) = (offered, state.suggestions.clone()) else {
         return Err(StatusCode::NOT_FOUND.into_response());
     };
+    let settings = settings(state).await?;
     if let Some(session) = current_patron(state, headers) {
         let reading = Arc::clone(&port);
         let patron = session.identity.id;
@@ -156,7 +153,7 @@ async fn visitor(
             return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
         };
         // A patron of a category without suggestions suggests as anyone does, as in Koha.
-        if standing.is_some_and(|standing| settings.admits(standing.category)) {
+        if offers(state, standing) {
             let from = record.map_or_else(String::new, |id| format!("?registro={}", id.0));
             let own = format!("/conta/sugestoes/nova{from}");
             return Err(Redirect::to(&own).into_response());

@@ -1,3 +1,6 @@
+-- Undo migration 452 (the rules of the patrons' purchase suggestions; its choices go with
+-- `opac_account_settings`, below).
+ALTER TABLE patron_categories DROP COLUMN may_suggest;
 -- Undo migration 451 (telling the library of each new suggestion; its columns go with
 -- `opac_account_settings`, below).
 DROP TABLE suggestion_mails;

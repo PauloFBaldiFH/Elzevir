@@ -15,6 +15,7 @@ use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::previous_loan::AskPreviousLoan;
 use elzevir_domain::serial::history::IssueCount;
+use elzevir_domain::suggestion::FieldUse;
 use toml_text::{legacy_entry, legacy_secret, legacy_unknown, toml_text};
 
 use crate::cover_lookup::OutsideSource;
@@ -1368,6 +1369,29 @@ fn loan_count_fields(text: &str) -> Option<crate::circulation_settings::ChoiceVa
     OptionSet::of(fields?.into_iter().map(LoanCountField::koha_name)).map(ChoiceValue::OptionSet)
 }
 
+/// Koha's name of the field of the suggestion form that `choice` is about.
+///
+/// Koha: `opac-suggestions.tt`, which names the columns of its table.
+const fn koha_suggestion_field(
+    choice: elzevir_data::policy_choice::ChoiceKey,
+) -> Option<&'static str> {
+    use elzevir_data::policy_choice::ChoiceKey;
+    Some(match choice {
+        ChoiceKey::SuggestionAuthor => "author",
+        ChoiceKey::SuggestionPublisher => "publishercode",
+        ChoiceKey::SuggestionPlace => "place",
+        ChoiceKey::SuggestionSeries => "collectiontitle",
+        ChoiceKey::SuggestionIsbn => "isbn",
+        ChoiceKey::SuggestionYear => "copyrightdate",
+        ChoiceKey::SuggestionQuantity => "quantity",
+        ChoiceKey::SuggestionFormat => "itemtype",
+        ChoiceKey::SuggestionReason => "patronreason",
+        ChoiceKey::SuggestionNote => "note",
+        ChoiceKey::SuggestionBranch => "branchcode",
+        _ => return None,
+    })
+}
+
 /// The value Koha applies for `choice`, whose preference `name` the dump has: `None` when it
 /// is not brought.
 fn choice_value(
@@ -1416,6 +1440,28 @@ fn choice_value(
     } {
         return crate::koha_addresses::koha_starting_order(read(field), read(direction), staff)
             .map(|order| ChoiceValue::Option(OptionName(order.name())));
+    }
+    if let Some(field) = koha_suggestion_field(choice) {
+        // Koha's two lists as one choice for each field. A field in both is left out by the
+        // form, which is what Koha tells the library not to do (suggestions.md, item 4a).
+        let named = |list: &str| list.split(',').any(|name| name.trim() == field);
+        let field_use = if named(read("OPACSuggestionUnwantedFields")) {
+            FieldUse::Hidden
+        } else if named(read("OPACSuggestionMandatoryFields")) {
+            FieldUse::Required
+        } else {
+            FieldUse::Optional
+        };
+        return Some(ChoiceValue::Option(OptionName(field_use.name())));
+    }
+    if matches!(
+        choice,
+        ChoiceKey::MaxOpenSuggestions | ChoiceKey::MaxTotalSuggestions
+    ) && read(name).trim() == "0"
+    {
+        // Koha's zero lets nobody suggest, and here zero is no limit: not brought, so the
+        // report shows it (suggestions.md, item 4a).
+        return None;
     }
     if choice == ChoiceKey::VisitorSuggestions {
         // Koha hears visitors only with a patron to stand for them (suggestions.md, item 5a).

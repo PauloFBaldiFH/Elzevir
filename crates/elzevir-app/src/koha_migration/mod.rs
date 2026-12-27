@@ -82,6 +82,7 @@ mod shelf_rules;
 mod sort_rules;
 mod source_servers;
 mod staff;
+mod suggesting;
 mod suggestions;
 mod tickets;
 mod transfer_limits;
@@ -312,6 +313,9 @@ pub struct KohaCategory {
     /// `PatronSelfRegistrationDefaultCategory`, while Koha took registrations.
     #[serde(default)]
     pub registration_waits: bool,
+    /// Listed in `suggestionPatronCategoryExceptions`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub suggestions_refused: bool,
 }
 
 /// What restricted a migrated patron.
@@ -1050,7 +1054,7 @@ pub fn plan_with(
     guarantors::read(&tables.rows, &mut plan);
     long_overdue::read(&tables.rows, &mut plan);
     shelf_pickup::read(&tables.rows, &mut plan);
-    registration::read(&tables.rows, &mut plan);
+    opac_categories(&tables.rows, &mut plan);
     Ok(plan)
 }
 
@@ -1072,6 +1076,13 @@ fn acquisitions(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     baskets::read(rows, plan);
     order_lines::read(rows, plan);
     order_claims::read(rows, plan);
+}
+
+/// What the OPAC asks of a patron category: the one who enrols there waits in, and those that
+/// suggest purchases.
+fn opac_categories(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    registration::read(rows, plan);
+    suggesting::read(rows, plan);
 }
 
 /// The searches the library keeps: the filters of the OPAC and the sets for harvest.
@@ -1245,6 +1256,7 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
             shelf_pickup_allowed: false,
             checkout_debt_limit: guarantors::limit(row, "noissuescharge", None),
             registration_waits: false,
+            suggestions_refused: false,
         },
         default,
     ))

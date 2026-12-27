@@ -3551,6 +3551,79 @@ choice-others-suggestions = Does the OPAC show the titles people asked the libra
 choice-others-suggestions-search = opac, suggestion, purchase, acquisition, title, others, list, OPACViewOthersSuggestions
 choice-visitor-suggestions = May people without an account suggest a purchase?
 choice-visitor-suggestions-search = opac, suggestion, purchase, acquisition, visitor, anonymous, without account, AnonSuggestions, AnonymousPatron
+choice-purchase-suggestions = May patrons suggest purchases on the OPAC?
+choice-purchase-suggestions-search = opac, suggestion, purchase, acquisition, suggestion
+choice-suggestion-author = In the patron's suggestion form, the author:
+choice-suggestion-author-search = suggestion, purchase, acquisition, form, field, required, hidden, author, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-author-optional = shows, and may stay empty
+choice-suggestion-author-required = shows, and must be filled
+choice-suggestion-author-hidden = does not show
+choice-suggestion-publisher = In the patron's suggestion form, the publisher:
+choice-suggestion-publisher-search = suggestion, purchase, acquisition, form, field, required, hidden, publisher, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-publisher-optional = shows, and may stay empty
+choice-suggestion-publisher-required = shows, and must be filled
+choice-suggestion-publisher-hidden = does not show
+choice-suggestion-place = In the patron's suggestion form, the place of publication:
+choice-suggestion-place-search = suggestion, purchase, acquisition, form, field, required, hidden, place of publication, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-place-optional = shows, and may stay empty
+choice-suggestion-place-required = shows, and must be filled
+choice-suggestion-place-hidden = does not show
+choice-suggestion-series = In the patron's suggestion form, the series:
+choice-suggestion-series-search = suggestion, purchase, acquisition, form, field, required, hidden, series, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-series-optional = shows, and may stay empty
+choice-suggestion-series-required = shows, and must be filled
+choice-suggestion-series-hidden = does not show
+choice-suggestion-isbn = In the patron's suggestion form, the ISBN:
+choice-suggestion-isbn-search = suggestion, purchase, acquisition, form, field, required, hidden, ISBN, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-isbn-optional = shows, and may stay empty
+choice-suggestion-isbn-required = shows, and must be filled
+choice-suggestion-isbn-hidden = does not show
+choice-suggestion-year = In the patron's suggestion form, the year of publication:
+choice-suggestion-year-search = suggestion, purchase, acquisition, form, field, required, hidden, year of publication, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-year-optional = shows, and may stay empty
+choice-suggestion-year-required = shows, and must be filled
+choice-suggestion-year-hidden = does not show
+choice-suggestion-quantity = In the patron's suggestion form, the number of copies:
+choice-suggestion-quantity-search = suggestion, purchase, acquisition, form, field, required, hidden, number of copies, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-quantity-optional = shows, and may stay empty
+choice-suggestion-quantity-required = shows, and must be filled
+choice-suggestion-quantity-hidden = does not show
+choice-suggestion-format = In the patron's suggestion form, the kind of material:
+choice-suggestion-format-search = suggestion, purchase, acquisition, form, field, required, hidden, kind of material, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-format-optional = shows, and may stay empty
+choice-suggestion-format-required = shows, and must be filled
+choice-suggestion-format-hidden = does not show
+choice-suggestion-reason = In the patron's suggestion form, the reason, from the library's list:
+choice-suggestion-reason-search = suggestion, purchase, acquisition, form, field, required, hidden, reason, from the library's list, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-reason-optional = shows, and may stay empty
+choice-suggestion-reason-required = shows, and must be filled
+choice-suggestion-reason-hidden = does not show
+choice-suggestion-note = In the patron's suggestion form, the note:
+choice-suggestion-note-search = suggestion, purchase, acquisition, form, field, required, hidden, note, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-note-optional = shows, and may stay empty
+choice-suggestion-note-required = shows, and must be filled
+choice-suggestion-note-hidden = does not show
+choice-suggestion-branch = In the patron's suggestion form, the branch where it is wanted:
+choice-suggestion-branch-search = suggestion, purchase, acquisition, form, field, required, hidden, branch where it is wanted, OPACSuggestionMandatoryFields, OPACSuggestionUnwantedFields
+choice-suggestion-branch-optional = shows, and may stay empty
+choice-suggestion-branch-required = shows, and must be filled
+choice-suggestion-branch-hidden = does not show
+choice-max-open-suggestions = How many suggestions waiting for an answer may a patron have? Zero is any number.
+choice-max-open-suggestions-search = suggestion, purchase, acquisition, limit, waiting, pending, MaxOpenSuggestions
+choice-max-total-suggestions = How many suggestions may a patron make in the period? Zero is any number.
+choice-max-total-suggestions-search = suggestion, purchase, acquisition, limit, period, MaxTotalSuggestions
+choice-suggestion-period-days = How many days does that period have?
+choice-suggestion-period-days-search = suggestion, purchase, acquisition, limit, period, days, NumberOfSuggestionDays
+choice-preview-waiting-suggestions = { $suggestions ->
+    [0] No suggestion of a patron waits for an answer.
+    [one] 1 suggestion of a patron waits for an answer: it stays with the library, and the patron would no longer see it in the account.
+   *[other] { $suggestions } suggestions of patrons wait for an answer: they stay with the library, and the patrons would no longer see them in the account.
+}
+choice-preview-suggestion-limit = { $patrons ->
+    [0] No patron has that many suggestions waiting now.
+    [one] 1 patron already has that many suggestions waiting, and would suggest again after an answer.
+   *[other] { $patrons } patrons already have that many suggestions waiting, and would suggest again after an answer.
+}
 choice-new-suggestion-mail = Who gets an e-mail when a purchase suggestion arrives?
 choice-new-suggestion-mail-search = suggestion, purchase, acquisition, e-mail, notice, warn, library, branch, EmailPurchaseSuggestions
 choice-new-suggestion-mail-none = Nobody: the list of suggestions shows it
@@ -3570,7 +3643,8 @@ choice-preview-suggested-titles = { $titles ->
     [one] The OPAC would show the { $titles } title asked for so far, with its day and status.
    *[other] The OPAC would show the { $titles } titles asked for so far, with their day and status.
 }
-choice-missing-suggestions = It is on, but this library takes no purchase suggestions: whoever looks after the server turns them on in [suggestions] of the server's file.
+choice-missing-suggestions = It is on, but this library takes no purchase suggestions: turn on "May patrons suggest purchases on the OPAC?".
+choice-missing-suggestion-period = The number of suggestions and the days of the period only work together: with one of them at zero, there is no such limit.
 
 # The loan simulator (docs/specs/circulation/loan-simulator.md).
 simulator-title = Simulate a loan
@@ -7951,6 +8025,7 @@ trail-patrons-set-category-guarantee = Guarantor rules changed
 trail-patrons-set-category-long-overdue = Whether overdue Items are declared lost by themselves changed
 trail-patrons-set-category-shelf-pickup = Whether these patrons pick holds up where the title is on the shelf changed
 trail-patrons-set-category-waiting = Whether who enrols on the OPAC waits in this category changed
+trail-patrons-set-category-suggests = Whether these patrons suggest purchases changed
 trail-patrons-set-category-expiry-notice = Whether everyone is told that the enrolment is about to end changed
 trail-patrons-set-category-ages = Ages of the category changed
 trail-patrons-set-category-self-renewal = Renewal by the patron changed
@@ -12876,6 +12951,7 @@ self-renewal-error-text = There are at most 10 questions, and each text has at m
 patron-category-long-overdue = Never declare these patrons' overdue Items lost by themselves
 patron-category-shelf-pickup = May always pick a hold up at a library that has the title on the shelf
 patron-category-registration-waits = Who enrols on the OPAC waits here until the staff confirm (one category only)
+patron-category-may-suggest = Suggest purchases on the OPAC
 guarantor-view-title = What the guarantors see
 guarantor-view-staff-hint = The guarantors who are patrons see these on their own OPAC account.
 guarantor-view-checkouts = Current loans

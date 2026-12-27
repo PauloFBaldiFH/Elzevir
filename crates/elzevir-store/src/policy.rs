@@ -52,7 +52,7 @@ use elzevir_domain::rule_branch::{
 use elzevir_domain::search_order::Sort;
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
-use elzevir_domain::suggestion::SuggestionMail;
+use elzevir_domain::suggestion::{FieldUse, SuggestionMail};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::symbology::CardCode;
 use elzevir_domain::withdrawal::WithdrawalBlocks;
@@ -145,7 +145,12 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     library_networks, password_reset, list_sharing,
                     self_registration, self_registration_verify, self_registration_waiting_days,
                     EXISTS (SELECT 1 FROM patron_categories WHERE registration_waits = 1),
-    opac_search_order, others_suggestions, visitor_suggestions, new_suggestion_mail, suggestion_mail_address,
+                    opac_search_order, others_suggestions, visitor_suggestions,
+                    new_suggestion_mail, suggestion_mail_address, purchase_suggestions,
+                    suggestion_author, suggestion_publisher, suggestion_place,
+                    suggestion_series, suggestion_isbn, suggestion_year, suggestion_quantity,
+                    suggestion_format, suggestion_reason, suggestion_note, suggestion_branch,
+                    max_open_suggestions, max_total_suggestions, suggestion_period_days,
                     public_reading_lists, reading_list_instructors
                FROM opac_account_settings WHERE id = 1",
             [],
@@ -164,8 +169,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     virtual_card: flag(row, 10)?,
                     virtual_card_code: named(row, 11, CardCode::from_koha)?,
                     savings: text(row, 12)?.as_deref().map(SavingsPages::from_text),
-                    public_reading_lists: flag(row, 25)?,
-                    reading_list_instructors: flag(row, 26)?,
+                    public_reading_lists: flag(row, 40)?,
+                    reading_list_instructors: flag(row, 41)?,
                     // The writer keeps only what is read; another text is no network.
                     library_networks: text(row, 13)?.map(|saved| LibraryNetworks::read(&saved)),
                     password_reset: flag(row, 14)?,
@@ -179,6 +184,17 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     visitor_suggestions: flag(row, 22)?,
                     new_suggestion_mail: named(row, 23, SuggestionMail::from_name)?,
                     suggestion_mail_address: text(row, 24)?,
+                    purchase_suggestions: flag(row, 25)?,
+                    suggestion_fields: {
+                        let mut fields = [None; 11];
+                        for (field, column) in fields.iter_mut().zip(26..) {
+                            *field = named(row, column, FieldUse::from_name)?;
+                        }
+                        fields
+                    },
+                    max_open_suggestions: row.get(37)?,
+                    max_total_suggestions: row.get(38)?,
+                    suggestion_period_days: row.get(39)?,
                 })
             },
         )

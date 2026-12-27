@@ -247,6 +247,40 @@ pub fn check_limits(
     Ok(())
 }
 
+/// What the reader's form does with a field (docs/specs/acquisitions/suggestions.md, item 4a).
+///
+/// Koha: `OPACSuggestionMandatoryFields` and `OPACSuggestionUnwantedFields`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum FieldUse {
+    /// It shows, and may stay empty.
+    #[default]
+    Optional,
+    /// It shows, and must be filled.
+    Required,
+    /// It does not show.
+    Hidden,
+}
+
+impl FieldUse {
+    /// The name it is kept with.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Optional => "optional",
+            Self::Required => "required",
+            Self::Hidden => "hidden",
+        }
+    }
+
+    /// The one kept as `name`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        [Self::Optional, Self::Required, Self::Hidden]
+            .into_iter()
+            .find(|field_use| field_use.name() == name)
+    }
+}
+
 /// Who the server tells of each new suggestion (docs/specs/acquisitions/suggestions.md, item
 /// 24b).
 ///

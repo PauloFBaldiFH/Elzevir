@@ -1026,6 +1026,7 @@ const fn category_kind(change: &CategoryChange) -> &'static str {
         CategoryChange::SetLongOverdue { .. } => "patrons.set_category_long_overdue",
         CategoryChange::SetShelfPickup { .. } => "patrons.set_category_shelf_pickup",
         CategoryChange::SetWaiting { .. } => "patrons.set_category_waiting",
+        CategoryChange::SetSuggests { .. } => "patrons.set_category_suggests",
     }
 }
 

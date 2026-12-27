@@ -63,7 +63,7 @@ impl Boxes {
         let (expiry, hold_reminder, renewal) = messages_chosen(state).await;
         Self {
             mobile: state.phone.is_some(),
-            suggestion: state.suggestion_settings.is_some(),
+            suggestion: state.takes_suggestions(),
             serial: state.serial_alerts.is_some(),
             expiry,
             hold_reminder,

@@ -1731,6 +1731,9 @@ const MIGRATIONS: &[&str] = &[
     // 451: telling the library of each new suggestion (suggestions.md, item 24b), with two
     // columns added by `circulation_columns::add_suggestion_mail_columns`.
     include_str!("suggestion_mails.sql"),
+    // 452: the rules of the patrons' purchase suggestions (suggestions.md, items 4 to 5),
+    // columns added by `circulation_columns::add_suggestion_rule_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2134,6 +2137,9 @@ const SUGGESTION_MAILS_VERSION: i64 = 451;
 
 /// The migration that adds for how many days the library lends to a partner.
 const BORROW_DAYS_VERSION: i64 = 449;
+
+/// The migration that adds the rules of the patrons' purchase suggestions.
+const SUGGESTION_RULES_VERSION: i64 = 452;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2678,6 +2684,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == SUGGESTION_MAILS_VERSION {
         crate::circulation_columns::add_suggestion_mail_columns(connection)?;
+    }
+    if version == SUGGESTION_RULES_VERSION {
+        crate::circulation_columns::add_suggestion_rule_columns(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

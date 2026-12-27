@@ -661,7 +661,7 @@ pub struct AppState {
     /// The mail server of baskets' orders (docs/specs/acquisitions/orders.md, item 8).
     order_mail: Option<Arc<dyn elzevir_app::basket_mail::OrderMail>>,
     /// `[suggestions]` when readers suggest purchases on the OPAC.
-    suggestion_settings: Option<Arc<elzevir_app::purchase_suggestions::SuggestionSettings>>,
+    suggestions_left_out: Arc<std::collections::BTreeSet<elzevir_domain::patron::PatronCategoryId>>,
     /// The acquisitions' search index, for the suggestion worklist's search box.
     acquisitions: Option<Arc<dyn elzevir_app::acquisition_search::AcquisitionIndex>>,
     /// The pages' search index, for the OPAC search's "Library pages" box
@@ -975,7 +975,7 @@ impl AppState {
             serial_claims: None,
             claim_mail: None,
             order_mail: None,
-            suggestion_settings: None,
+            suggestions_left_out: Arc::default(),
             acquisitions: None,
             pages: None,
             covers: None,
@@ -1435,16 +1435,20 @@ impl AppState {
         self
     }
 
-    /// Lets readers suggest purchases on the OPAC with these settings
-    /// (docs/specs/acquisitions/suggestions.md, item 4). Without them the OPAC's suggestion
-    /// pages answer 404 and the record page has no link.
+    /// The patron categories the server's file takes no purchase suggestions from, where the
+    /// library marked nothing (docs/specs/acquisitions/suggestions.md, item 5).
     #[must_use]
-    pub fn with_suggestion_settings(
+    pub fn with_suggestions_left_out(
         mut self,
-        settings: elzevir_app::purchase_suggestions::SuggestionSettings,
+        categories: std::collections::BTreeSet<elzevir_domain::patron::PatronCategoryId>,
     ) -> Self {
-        self.suggestion_settings = Some(Arc::new(settings));
+        self.suggestions_left_out = Arc::new(categories);
         self
+    }
+
+    /// Whether patrons suggest purchases on the OPAC now (item 4 of the same).
+    pub(crate) fn takes_suggestions(&self) -> bool {
+        self.inner.i18n.portal().suggestions
     }
 
     /// Connects the covers of Instances (docs/specs/catalog/covers.md). Without them the

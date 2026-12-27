@@ -616,6 +616,7 @@ INSERT INTO `authorised_values` VALUES (1,'LOC','GER','Estantes gerais',NULL),\
 (7,'REPORT_SUBGROUP','X','Solto',NULL);
 ";
 
+#[expect(clippy::too_many_lines, reason = "the whole dump, in one place")]
 fn switch_dump() -> (String, String) {
     let patrons = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -661,6 +662,7 @@ fn switch_dump() -> (String, String) {
                  ('UseBranchTransferLimits','1'),('BranchTransferLimitsType','itemtype'),('StaticHoldsQueueWeight','NRT, LUA,NRT'),\
                  ('PatronSelfRegistration','1'),('PatronSelfRegistrationDefaultCategory','est'),\
                  ('PatronSelfRegistrationLibraryList','NRT|ZZZ'),('LibraryName','Biblioteca<br>Exemplo'),\
+                 ('suggestionPatronCategoryExceptions','EST'),\
                  ('OPACUserJS','alert(1)');\n\
                  CREATE TABLE `branch_transfer_limits` (`limitId` int(8) NOT NULL, `toBranch` varchar(10) NOT NULL, \
                  `fromBranch` varchar(10) NOT NULL, `itemtype` varchar(10), `ccode` varchar(80));\n\
@@ -807,6 +809,14 @@ fn self_registration_after_the_switch(dir: &Path, toml: &str) {
     // The marks name the same, and stand over the file (patron-account.md, item 35).
     let marked = elzevir_app::self_registration::SelfRegistrations::marked(&store).unwrap();
     assert_eq!(marked, Some(offer));
+    // `suggestionPatronCategoryExceptions` marks its category alone (suggestions.md, item 5).
+    let categories = elzevir_app::patrons::PatronDesk::categories(&store).unwrap();
+    let refused: Vec<&str> = categories
+        .iter()
+        .filter(|category| category.may_suggest == Some(false))
+        .map(|category| category.name.as_str())
+        .collect();
+    assert_eq!(refused, ["Estudante"]);
     // Koha's `LibraryName` is the library's name (appearance.md, item 8).
     let appearance = elzevir_app::appearance::AppearanceSettings::appearance(&store).unwrap();
     assert_eq!(
