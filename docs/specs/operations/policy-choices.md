@@ -1789,6 +1789,17 @@
     `showLastPatronCount` ([patron data](../circulation/lgpd.md), items 66 to
     69).
 
+150. **What an import does to each field of a stored record, in the group "Cataloging"**
+    (evolution roadmap item `W3-06`). Migration 481 adds four lists of groups of
+    fields to `technical_settings`, empty at first and changed with the permission
+    `catalog_policy`: `technical.cataloging.import_protected`,
+    `technical.cataloging.import_fills`, `technical.cataloging.import_joins` and
+    `technical.cataloging.import_keeps_missing`. Koha has one preference,
+    `MARCOverlayRules` (off), and a table of rules by tag, so none of the four has
+    a preference of its own: the switch from Koha reads the table. The names of the
+    set choices no longer fit 128 places, so a set keeps 256. The rules are in
+    [record matching](../catalog/record-matching.md), items 18 to 25.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,

@@ -45,6 +45,29 @@
 16. **Replace the description** (`on_match = Replace`, or the cataloging command `ReplaceRecord`), as with `ModBiblio`. The stored Work and Instance receive the fields of the new record (titles, category, classification, summary, edition, publication, extent, series), and languages, contributions, subjects, identifiers, source record, and matching keys are replaced with those from the new record. IDs, items, the Hub, and relationships between Works (absent from MARC) remain. The versions of **all Instances of the Work** increase and they are reindexed because their pages show the Work. `ReplaceRecord` on an unknown Instance is rejected. Items from the record passed to the command are not used.
 17. Item replacement requires that the barcode belong to the reviewed Instance. If the source provides `952$9`, the writer also checks the `itemnumber` for that installation. A conflict prevents the write. Replacement preserves local fields absent from the input, including accession number, call number, copy number, and notes.
 
+### The fields that stay
+
+18. **A replacement (item 16) does to each group of fields what the library chose**, and replaces it when nobody chose (evolution roadmap item `W3-06`; Koha: `MARCOverlayRules` and the page of overlay rules, `Koha::MarcOverlayRules::merge_records`). There are four choices, under **Administration > Policy**, group "Cataloging" ([policy choices](../operations/policy-choices.md), item 150), each a list of groups:
+
+    | Choice | What arrives | Koha's answer |
+    | --- | --- | --- |
+    | `import_protected` | never changes the group, not even an empty one | Protect |
+    | `import_fills` | enters only where the stored record has nothing | Add new |
+    | `import_joins` | joins what is stored, without repeating it | Add and append |
+    | `import_keeps_missing` | takes the place of what is stored, unless nothing arrives | Protect from deletion |
+
+    A group in none of them is replaced, even by nothing (Koha: Overwrite). A group in more than one follows the first in the order of the table, which is the one that keeps more.
+19. **The groups are fields of the record, never MARC tags**, since the core has none (golden rule of `ARCHITECTURE_VISION.md`): title, contribution, language, subject, genre and form, classification, summary, audience, edition, publication, extent, series, identifiers, notes, online access, and all the others. A property of the ontology beyond the typed fields belongs to the group that `FIELD_GROUPS` (`elzevir-domain`, `overlay.rs`) says, and to the last one when none names it. The classes of the Work and of the Instance are of the last group.
+20. **What counts as there.** Classification number and scheme go together, and so do place, publisher and date: half of each record would state a publication that never was. A record always has a title, so the three first choices keep it. A field of one value has nothing to join, so `import_joins` fills it in.
+21. **What counts as the same**, for `import_joins`: a contribution of the same kind, name and role, and a subject of the same kind, name and thesaurus, compared without case, accents and punctuation; an identifier of the same kind without its hyphens and spaces; a note of the same kind and text; a statement equal in all it says. When the Work already has a main entry, the one that joins is not another.
+22. **What stays keeps its links.** A stored contribution or subject stays linked to the same authority, a stored note keeps who sees it, and a stored title keeps its order ([title order](title-order.md)). The matching keys are computed again from the result, so a kept ISBN still matches.
+23. **What is not chosen here.** The source record is always the one that arrived, with the local fields of item 17. Items, the Hub and the relations between Works never come from a replacement. An edit on screen, a merge, and a change of many records do what the person asked, whatever the four choices say: they speak of a record that comes from outside.
+24. The screen of an import says, beside the action, that the fields the library chose to keep stay as they are. [Undoing an import](undoing-an-import.md) brings back the record from before, whatever was kept.
+25. **The switch from Koha** reads `marc_overlay_rules` into the four choices when `MARCOverlayRules` is on, and leaves them empty when it is off, since the rules were not in force.
+    - It takes the rules Koha applied to a staged import: `source` with `batchimport`, and with `*` where that has none, in Koha's order (the tag itself, then a pattern, then `*`; of two equal ones, the latest).
+    - Each group follows the rules of its own tags. When they differ, it takes the one that keeps more, so nothing is lost for lack of a finer answer. A combination of the four marks that is none of Koha's five answers is read as the nearest that keeps more.
+    - The rules of one person, of one category or of another way in, and a pattern this does not read, are counted in the report of [what does not come](../migration/koha-left-behind.md). Elzevir has one answer for every import: who may import at all is a permission.
+
 ### Report
 
 14. The import report now includes the following besides counts of records read and written and items written:
@@ -81,10 +104,14 @@
   - migration 5 computes keys for a database created before it;
   - `on_match = Replace` replaces the description of all 200 records (new titles), keeping IDs and items, increments versions, and the replaced record still matches;
   - `items = Replace` overwrites the 253 items by barcode, with the same IDs and Instances, and increments the version of each Instance with an item. Without a match, no item is written;
-  - `ReplaceRecord` keeps IDs and items, recomputes keys, and rejects an unknown Instance.
+  - `ReplaceRecord` keeps IDs and items, recomputes keys, and rejects an unknown Instance;
+  - what is protected, filled, joined and never emptied when a record is replaced, with the authority links and the keys of what stays (items 18 to 22).
+- `crates/elzevir-app`, `overlay.rs`: each choice over a whole record. `koha_migration/overlay_rules.rs`: the rules of a Koha, their order and their patterns.
+- `crates/elzevir/tests/koha_overlay_rules.rs`: the switch, with the preference on and off.
 
 ## 4. Outside this part
 
 - Undoing an import, which has its own specification: [undoing an import](undoing-an-import.md).
+- A rule by person, category or way in (item 25).
 - Rules defined by the library (match points and mandatory checks from `C4::Matcher`).
 - Authority matching.
