@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The headings Works use that no authority record names
-//! (docs/specs/catalog/authority-merge.md, items 50 to 54).
+//! (docs/specs/catalog/authority-merge.md, items 51 to 55).
 
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::authority_unrecorded::{ROWS_PER_PAGE, UnrecordedCount, UnrecordedHeading};

@@ -1,3 +1,6 @@
+-- Undo migration 480 (the next result and the last patrons opened).
+ALTER TABLE staff_settings DROP COLUMN last_patrons;
+ALTER TABLE staff_settings DROP COLUMN browse_results;
 -- Undo migration 479 (what an authority record says of its heading and of a person).
 DROP TABLE authority_facts;
 ALTER TABLE opac_account_settings DROP COLUMN author_information;

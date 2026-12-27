@@ -142,9 +142,19 @@
 49. Returning to compact closes all families except the one with a focused level, which becomes the focused family (item 29). Connectors are drawn only in visible families and redrawn when others enter view (item 31).
 50. Both modes retain batch selection checkboxes, the per-Instance indicator summary, the item grid, "Check out" on the available badge, and export.
 
+### From one result to the next
+
+51. **The choice (evolution roadmap item `W2-10`).** With `staff.interface.browse_results` ([policy choices](../operations/policy-choices.md), item 149; Koha: `BrowseResultSelection`, off), the toolbar of an open record (item 45f) has "Previous result" and "Next result", after its title. Off, neither the buttons nor their script are on the page.
+52. **What they do.** They open the family before or after this one in the listing, in its order, whatever it lists: the whole catalog, a search with its filters, or a work list. At the end of the rows of the page, "Next result" brings the next rows, as reading to the end does, and opens the first of them. A button that leads nowhere is disabled. The focus stays on the same button of the record just opened, so `Enter` again goes on. In the full view, where every family is open, they move the focus.
+53. **Through the marked records alone.** The selection bar has "Go through the marked records": it opens the first one marked, and from then on the two buttons go through the marked ones, in the order they were marked and wherever they were found, with the place said beside them ("2 of 5 marked"). A marked record that is not on the page opens in the listing of the whole catalog. "Back to the results" returns to the address the walk started from and ends it. A record that was not marked, opened meanwhile, keeps the order of its own listing.
+54. **Where it is kept.** In the tab (`sessionStorage`), as the selection is, never on the server.
+55. **What it shows** is the listing itself, so it opens only what the account's listing shows; a marked record deleted since leaves the page on the record that takes its place in the order.
+
 ## 2. Origin in Koha
 
-There is no direct equivalent. Koha's staff results list (`catalogue/search.pl`) is per record (`biblio`), rather than per family, and has no listing without a search.
+Items 51 to 55: `BrowseResultSelection`, `koha-tmpl/intranet-tmpl/js/browser.js` and `browse_selection` in `js/pages/results.js`, which walk through the results or the selected records from the page of a record.
+
+For the rest, there is no direct equivalent. Koha's staff results list (`catalogue/search.pl`) is per record (`biblio`), rather than per family, and has no listing without a search.
 
 ## 3. Parity
 
@@ -153,6 +163,7 @@ There is no direct equivalent. Koha's staff results list (`catalogue/search.pl`)
 Tests:
 - `crates/elzevir-app/src/listing.rs`: sort key, indicator, badges, and pages;
 - `crates/elzevir-store/tests/listing.rs`: 200 oracle records in order, Hub and Work with the same key, families by head, renaming a Work, migration 8;
+- `crates/elzevir/tests/entries/going_back.rs` and `e2e/results-walk.mjs`: the previous and the next result (items 51 to 55);
 - `crates/elzevir-web/tests/staff_catalog.rs`: session, pages, HTMX rows, search, malformed cursor, compact row, and focus.
 
 ## 4. Outside this part

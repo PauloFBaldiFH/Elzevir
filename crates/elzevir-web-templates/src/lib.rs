@@ -6,7 +6,7 @@
 
 mod advanced_panel;
 mod bar_suggestions;
-pub use bar_suggestions::{BarSuggestion, BarSuggestions};
+pub use bar_suggestions::{BarSuggestion, BarSuggestions, LastPatrons};
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod report_delivery;

@@ -1351,6 +1351,13 @@ fn choice_value(
         );
         return Some(ChoiceValue::Option(OptionName(value.name())));
     }
+    if choice == ChoiceKey::LastPatrons && !koha_yes(read("showLastPatron")) {
+        // Koha's two preferences are one number here: none while the first is off.
+        return Some(ChoiceValue::WholeNumber(0));
+    }
+    if choice == ChoiceKey::LastPatrons {
+        return koha_choice_value(choice, read("showLastPatronCount"));
+    }
     if choice == ChoiceKey::LastBorrowersDays {
         // Koha's two preferences are one number here: never while the first is off. Koha's 0
         // forgets at the next run, the day after the return; here zero is never
@@ -2489,6 +2496,25 @@ mod tests {
             named("first_then_second")
         );
         assert_eq!(choice(&[("EmailFieldPrimary", "cardnumber")]), None);
+    }
+
+    #[test]
+    fn the_last_patrons_read_kohas_two_preferences() {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue};
+        for (on, count, kept) in [("0", "10", 0), ("1", "10", 10), ("1", "0", 0)] {
+            let config = prefs_config(&preferences(&[
+                ("showLastPatron", on),
+                ("showLastPatronCount", count),
+            ]));
+            assert_eq!(
+                config.report.policy_choices,
+                [(
+                    Choice(ChoiceKey::LastPatrons),
+                    ChoiceValue::WholeNumber(kept)
+                )],
+                "{on} {count}"
+            );
+        }
     }
 
     #[test]

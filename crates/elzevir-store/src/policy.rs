@@ -348,7 +348,7 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     hide_patron_contacts, staff_see_history, staff_search_order,
                     part_order, organization_code,
                     branches_kept_apart,
-                    notice_texts_at_session_branch
+                    notice_texts_at_session_branch, browse_results, last_patrons
                FROM staff_settings WHERE id = 1",
             [],
             |row| {
@@ -382,6 +382,8 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                         OrganizationCode::read(&code).unwrap_or(OrganizationCode::NONE)
                     }),
                     notice_texts_at_session_branch: flag(row, 23)?,
+                    browse_results: flag(row, 24)?,
+                    last_patrons: row.get(25)?,
                 })
             },
         )

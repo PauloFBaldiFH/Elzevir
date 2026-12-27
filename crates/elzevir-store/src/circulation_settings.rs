@@ -265,6 +265,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::FirstWeekday => "first_weekday",
         ChoiceKey::LimitedItemFields => "limited_item_fields",
         ChoiceKey::OwnBranchItems => "own_branch_items",
+        ChoiceKey::BrowseResults => "browse_results",
+        ChoiceKey::LastPatrons => "last_patrons",
         ChoiceKey::PatronSuggestions => "patron_suggestions",
         ChoiceKey::HidePatronContacts => "hide_patron_contacts",
         ChoiceKey::StaffSeeHistory => "staff_see_history",

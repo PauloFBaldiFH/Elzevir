@@ -1819,6 +1819,9 @@ const MIGRATIONS: &[&str] = &[
     // an organization, and the three choices about them. The columns are added in code when
     // missing; the table is made by the same step.
     "",
+    // 480: whether an open record of the catalog leads to the next result, and how many of the
+    // last patrons opened a session goes back to; columns added in code when missing.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2173,6 +2176,8 @@ const CATALOG_FORM_VERSION: i64 = 477;
 const AUTHORITY_RELATIONS_VERSION: i64 = 478;
 /// The migration of what an authority record says of its heading and of a person.
 const AUTHORITY_RECORD_VERSION: i64 = 479;
+/// The migration of the next result and of the last patrons opened.
+const GOING_BACK_VERSION: i64 = 480;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2905,6 +2910,7 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         HIDDEN_FROM_PUBLIC_VERSION => {
             crate::circulation_columns::add_hidden_from_public_columns(connection)?;
         }
+        GOING_BACK_VERSION => crate::circulation_columns::add_going_back_columns(connection)?,
         AUTHORITY_RECORD_VERSION => {
             crate::circulation_columns::add_authority_record_columns(connection)?;
         }

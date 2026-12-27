@@ -1779,6 +1779,15 @@
     `OPACAuthorIdentifiersAndInformation`, nothing) is what the record in the OPAC
     tells of its authors. The rules are in
     [authorities](../catalog/authorities.md), items 81 to 89.
+149. **Going back to where the work was, in the group "Staff interface"**
+    (evolution roadmap item `W2-10`). Migration 480 adds the two to
+    `staff_settings`, empty at first. `staff.interface.browse_results` (Koha:
+    `BrowseResultSelection`, off) gives an open record of the catalog the
+    previous and the next result ([listing](../catalog/listing.md), items 51 to
+    55). `staff.interface.last_patrons` is how many of the last patrons opened a
+    session goes back to, one number for Koha's `showLastPatron` (off) and
+    `showLastPatronCount` ([patron data](../circulation/lgpd.md), items 66 to
+    69).
 
 ## 2. Koha origins
 

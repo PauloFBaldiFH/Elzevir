@@ -701,7 +701,7 @@ function fullView() {
 
 // Opens a family and closes the others at once. The browser tells of the opening later, and a
 // key pressed before that would find two of them open.
-function openFamily(details) {
+export function openFamily(details) {
   details.open = true;
   closeOthers(details);
 }

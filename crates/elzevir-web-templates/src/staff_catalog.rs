@@ -24,6 +24,9 @@ pub struct StaffCatalog<'a> {
     pub block_deleting: BlockOffer,
     /// Whether the blocks offer to be merged.
     pub block_merging: BlockOffer,
+    /// Whether an open record leads to the previous and the next result
+    /// (docs/specs/catalog/listing.md, item 51).
+    pub browse_results: bool,
     /// Whether the viewer may lend from a pill (interface §18.2).
     pub can_circulate: bool,
     /// Where a pill asks to lend to the patron being served, while the session has a service

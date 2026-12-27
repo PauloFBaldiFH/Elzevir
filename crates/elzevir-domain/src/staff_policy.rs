@@ -102,6 +102,10 @@ const fn koha_first_weekday() -> FirstWeekday {
     }
 }
 
+/// The most patrons a session offers to go back to, whatever number the library typed: more
+/// than a desk goes back to, and few enough to read in a menu.
+pub const MOST_LAST_PATRONS: u32 = 50;
+
 /// The institution row of the domain, `staff_settings`: a column per choice, `None` where the
 /// library saved nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -144,6 +148,10 @@ pub struct StaffRow {
     pub limited_item_fields: Option<ItemFields>,
     /// `staff.interface.own_branch_items` (Koha: `FilterSearchResultsByLoggedInBranch`).
     pub own_branch_items: Option<bool>,
+    /// `staff.interface.browse_results` (Koha: `BrowseResultSelection`).
+    pub browse_results: Option<bool>,
+    /// `staff.interface.last_patrons` (Koha: `showLastPatron`, `showLastPatronCount`).
+    pub last_patrons: Option<u32>,
     /// `staff.interface.patron_suggestions` (Koha: `PatronAutoComplete`).
     pub patron_suggestions: Option<bool>,
     /// `staff.privacy.hide_patron_contacts` (Koha: `HidePersonalPatronDetailOnCirculation`).
@@ -180,6 +188,8 @@ impl StaffRow {
         first_weekday: None,
         limited_item_fields: None,
         own_branch_items: None,
+        browse_results: None,
+        last_patrons: None,
         patron_suggestions: None,
         hide_patron_contacts: None,
         staff_see_history: None,
@@ -231,6 +241,8 @@ pub struct StaffPolicy {
     first_weekday: Resolved<FirstWeekday>,
     limited_item_fields: Resolved<ItemFields>,
     own_branch_items: Resolved<bool>,
+    browse_results: Resolved<bool>,
+    last_patrons: Resolved<u32>,
     patron_suggestions: Resolved<bool>,
     hide_patron_contacts: Resolved<bool>,
     staff_see_history: Resolved<bool>,
@@ -297,6 +309,12 @@ impl StaffPolicy {
             own_branch_items: row.saved_or(
                 row.own_branch_items,
                 koha_boolean(ChoiceKey::OwnBranchItems),
+            ),
+            browse_results: row
+                .saved_or(row.browse_results, koha_boolean(ChoiceKey::BrowseResults)),
+            last_patrons: row.saved_or(
+                row.last_patrons,
+                koha_whole_number(ChoiceKey::LastPatrons),
             ),
             patron_suggestions: row.saved_or(
                 row.patron_suggestions,
@@ -442,6 +460,31 @@ impl StaffPolicy {
         self.own_branch_items
     }
 
+    /// Whether an open record of the catalog leads to the previous and the next result
+    /// (docs/specs/catalog/listing.md, items 51 to 55; Koha: `BrowseResultSelection`, no).
+    #[must_use]
+    pub const fn browse_results(&self) -> Resolved<bool> {
+        self.browse_results
+    }
+
+    /// How many of the last patrons opened the session offers to go back to; zero for none
+    /// (docs/specs/circulation/lgpd.md, items 66 to 69; Koha: `showLastPatron`, no, and
+    /// `showLastPatronCount`).
+    #[must_use]
+    pub const fn last_patrons(&self) -> Resolved<u32> {
+        self.last_patrons
+    }
+
+    /// The same, never more than [`MOST_LAST_PATRONS`].
+    #[must_use]
+    pub const fn last_patrons_kept(&self) -> u32 {
+        if self.last_patrons.value > MOST_LAST_PATRONS {
+            MOST_LAST_PATRONS
+        } else {
+            self.last_patrons.value
+        }
+    }
+
     /// Whether the search of the Patrons module suggests patrons while someone types
     /// (docs/specs/interface/bar-suggestions.md, item 16; Koha: `PatronAutoComplete`, yes).
     #[must_use]
@@ -523,6 +566,9 @@ mod tests {
         assert_eq!(policy.desk_sounds(), Resolved::koha_default(false));
         assert_eq!(policy.own_branch_items(), Resolved::koha_default(false));
         assert_eq!(policy.patron_suggestions(), Resolved::koha_default(true));
+        assert_eq!(policy.browse_results(), Resolved::koha_default(false));
+        assert_eq!(policy.last_patrons(), Resolved::koha_default(0));
+        assert_eq!(policy.last_patrons_kept(), 0);
     }
 
     #[test]

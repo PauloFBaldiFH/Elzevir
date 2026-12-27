@@ -16,6 +16,18 @@ pub struct BarSuggestions<'a> {
     pub entries: Vec<BarSuggestion>,
 }
 
+/// The menu of the last patrons opened (docs/specs/circulation/lgpd.md, item 67).
+#[derive(Template)]
+#[template(path = "last_patrons.html")]
+pub struct LastPatrons<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the button that clears the list.
+    pub csrf: &'a str,
+    /// The patrons, the latest first; empty when the session opened none.
+    pub entries: Vec<BarSuggestion>,
+}
+
 impl BarSuggestions<'_> {
     /// What a screen reader hears when the list appears.
     fn announced(&self) -> String {

@@ -1388,6 +1388,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::BranchesKeptApart => boolean(policies.staff.branches_kept_apart()),
         ChoiceKey::DeskSounds => boolean(policies.staff.desk_sounds()),
         ChoiceKey::OwnBranchItems => boolean(policies.staff.own_branch_items()),
+        ChoiceKey::BrowseResults => boolean(policies.staff.browse_results()),
+        ChoiceKey::LastPatrons => whole(policies.staff.last_patrons()),
         ChoiceKey::PatronSuggestions => boolean(policies.staff.patron_suggestions()),
         ChoiceKey::HidePatronContacts => boolean(policies.staff.hide_patron_contacts()),
         ChoiceKey::StaffSeeHistory => boolean(policies.staff.staff_see_history()),

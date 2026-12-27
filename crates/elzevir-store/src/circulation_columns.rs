@@ -2327,6 +2327,28 @@ pub(crate) fn add_cataloging_choice_columns(connection: &Connection) -> rusqlite
     )
 }
 
+/// Migration 480: adds whether an open record leads to the next result and how many of the
+/// last patrons opened a session goes back to (docs/specs/catalog/listing.md, item 51;
+/// docs/specs/circulation/lgpd.md, item 66).
+pub(crate) fn add_going_back_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "staff_settings",
+        &[
+            (
+                "browse_results",
+                "ALTER TABLE staff_settings ADD COLUMN browse_results INTEGER
+                   CHECK (browse_results IN (0, 1))",
+            ),
+            (
+                "last_patrons",
+                "ALTER TABLE staff_settings ADD COLUMN last_patrons INTEGER
+                   CHECK (last_patrons BETWEEN 0 AND 4294967295)",
+            ),
+        ],
+    )
+}
+
 /// Migration 479: adds what an authority record says of the uses of its heading and of a
 /// person or an organization, and whether the catalog and the OPAC follow and show it
 /// (docs/specs/catalog/authorities.md, items 81 to 89).

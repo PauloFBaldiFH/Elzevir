@@ -4143,6 +4143,36 @@
       "consumers": ["desk"]
     },
     {
+      "key": "staff.interface.browse_results",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["BrowseResultSelection"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-interface",
+      "question": "choice-browse-results",
+      "search_words": "choice-browse-results-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["catalog"]
+    },
+    {
+      "key": "staff.interface.last_patrons",
+      "type": "whole_number",
+      "koha_default": "0",
+      "exceptions": [],
+      "koha_origin": ["showLastPatron", "showLastPatronCount"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-interface",
+      "question": "choice-last-patrons",
+      "search_words": "choice-last-patrons-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "staff.interface.patron_suggestions",
       "type": "boolean",
       "koha_default": true,

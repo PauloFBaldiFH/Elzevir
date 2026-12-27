@@ -729,6 +729,10 @@ pub(crate) async fn catalog(
         can_catalogue,
         block_deleting: offer(&session, Permission::DeleteRecords),
         block_merging: offer(&session, Permission::MergeRecords),
+        browse_results: state
+            .inner
+            .browse_results
+            .load(std::sync::atomic::Ordering::Relaxed),
         can_circulate,
         lend_served: crate::service::lend_served(&session).filter(|_| can_circulate),
         can_subscribe: state.subscriptions.is_some()

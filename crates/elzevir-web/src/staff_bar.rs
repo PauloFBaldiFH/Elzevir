@@ -516,6 +516,8 @@ fn header_of<'a>(
             AiButton::LocalHelp
         },
         service: serving.then_some(crate::service::PATH),
+        last_patrons: crate::last_patrons::offered(state, session)
+            .then_some(crate::last_patrons::PATH),
         keys,
         screen_keys,
         branches,

@@ -584,9 +584,8 @@
       "nota": "Limits go by circulation policy, the item type of Koha. A collection belongs to one branch in Elzevir, so a limit by collection has no meaning (transfers.md, section 3). The switch reads it to bring the limits."
     },
     "BrowseResultSelection": {
-      "destino": "planejada",
-      "item": "W2-10",
-      "nota": "The way back to the results keeps the search and the place. Going to the next result from the record comes with the navigation that follows the work."
+      "destino": "escolha",
+      "nota": "`staff.interface.browse_results` of data/elzevir/policy-choices.json (docs/specs/catalog/listing.md, items 51 to 55), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "BundleLostValue": {
       "destino": "regra",
@@ -3226,14 +3225,12 @@
       "nota": "The library chooses whether the suggestions and the list of authorities say what each heading may be used for."
     },
     "showLastPatron": {
-      "destino": "planejada",
-      "item": "W2-10",
-      "nota": "There is no list of the last patrons opened. Going back to where the work was comes with the navigation that follows it, and shows only what the account may read."
+      "destino": "escolha",
+      "nota": "`staff.interface.last_patrons` of data/elzevir/policy-choices.json (docs/specs/circulation/lgpd.md, items 66 to 69), one number for the two preferences, set under Administration > Policy choices; the switch saves the number Koha had, or zero when the link was off."
     },
     "showLastPatronCount": {
-      "destino": "planejada",
-      "item": "W2-10",
-      "nota": "There is no list of the last patrons opened. Going back to where the work was comes with the navigation that follows it, and shows only what the account may read."
+      "destino": "escolha",
+      "nota": "`staff.interface.last_patrons` of data/elzevir/policy-choices.json (docs/specs/circulation/lgpd.md, items 66 to 69), one number for the two preferences, set under Administration > Policy choices; the switch saves the number Koha had, or zero when the link was off."
     },
     "ShowPatronFirstnameIfDifferentThanPreferredname": {
       "destino": "escolha",

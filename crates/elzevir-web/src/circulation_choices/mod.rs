@@ -651,6 +651,8 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::FirstWeekday => rows.staff.first_weekday.is_some(),
         ChoiceKey::LimitedItemFields => rows.staff.limited_item_fields.is_some(),
         ChoiceKey::OwnBranchItems => rows.staff.own_branch_items.is_some(),
+        ChoiceKey::BrowseResults => rows.staff.browse_results.is_some(),
+        ChoiceKey::LastPatrons => rows.staff.last_patrons.is_some(),
         ChoiceKey::PatronSuggestions => rows.staff.patron_suggestions.is_some(),
         ChoiceKey::HidePatronContacts => rows.staff.hide_patron_contacts.is_some(),
         ChoiceKey::StaffSeeHistory => rows.staff.staff_see_history.is_some(),
