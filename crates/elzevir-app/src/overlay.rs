@@ -119,6 +119,9 @@ fn contributions(
                 && sort_key(&there.heading) == sort_key(&new.heading)
         },
     );
+    if rules.of("contribution") != Overlay::Join {
+        return joined;
+    }
     let mut primary = false;
     for contribution in &mut joined {
         contribution.primary &= !primary;
