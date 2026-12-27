@@ -219,6 +219,7 @@ impl LeftTables {
             Table::CreditTypes
             | Table::DebitTypes
             | Table::RecordSources
+            | Table::OverlayRules
             | Table::MessageQueue
             | Table::ReturnClaims
             | Table::Consents
@@ -378,6 +379,12 @@ fn topic_of(table: Table, cells: &Cells) -> Option<Topic> {
     match table {
         Table::CreditTypes | Table::DebitTypes => the_library_made.then_some(Topic::ChargeTypes),
         Table::RecordSources => the_library_made.then_some(Topic::RecordSources),
+        // Those of an import come (record-matching.md, item 25).
+        Table::OverlayRules => {
+            let [module, filter, tag] = ["module", "filter", "tag"].map(|name| cells.text(name));
+            (!crate::koha_migration::overlay_rule_comes(&module, &filter, &tag))
+                .then_some(Topic::OverlayRules)
+        }
         Table::MessageQueue => Some(if cells.text("status") == "pending" {
             Topic::UnsentNotices
         } else {
@@ -484,6 +491,7 @@ const fn columns(table: Table) -> &'static [&'static str] {
         Table::FrameworkFields => &["tagfield", "mandatory", "frameworkcode"],
         Table::FrameworkSubfields => &["tagfield", "tagsubfield", "mandatory", "frameworkcode"],
         Table::CreditTypes | Table::DebitTypes | Table::RecordSources => &["is_system"],
+        Table::OverlayRules => &["module", "filter", "tag"],
         Table::MessageQueue => &["status"],
         Table::ReturnClaims => &["resolution"],
         Table::Consents | Table::Statistics => &["type"],

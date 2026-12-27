@@ -1,3 +1,8 @@
+-- Undo migration 481 (the fields an import treats apart).
+ALTER TABLE technical_settings DROP COLUMN import_keeps_missing;
+ALTER TABLE technical_settings DROP COLUMN import_joins;
+ALTER TABLE technical_settings DROP COLUMN import_fills;
+ALTER TABLE technical_settings DROP COLUMN import_protected;
 -- Undo migration 480 (the next result and the last patrons opened).
 ALTER TABLE staff_settings DROP COLUMN last_patrons;
 ALTER TABLE staff_settings DROP COLUMN browse_results;

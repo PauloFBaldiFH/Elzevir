@@ -301,6 +301,9 @@ pub struct PrefsReport {
     /// What Koha hid from the public, which `switch-from-koha` turns into rules
     /// (docs/specs/catalog/opac-visibility.md, item 22).
     pub hiding: crate::koha_opac_rules::KohaHiding,
+    /// Whether the overlay rules were in force (`MARCOverlayRules`); `None` when the dump does
+    /// not say.
+    pub overlays: Option<bool>,
     /// The policy choices of the registry whose Koha preference the dump has, with the
     /// value Koha applied, default included, for the switch to save
     /// (docs/specs/operations/policy-choices.md, item 22).
@@ -311,6 +314,28 @@ pub struct PrefsReport {
 }
 
 impl PrefsReport {
+    /// Adds what an import that replaces a record keeps, which Koha has in a table of its
+    /// own: `rules`, or nothing kept when `MARCOverlayRules` left them out of force
+    /// (docs/specs/catalog/record-matching.md, item 25).
+    pub fn keep_fields(&mut self, rules: Option<elzevir_domain::overlay::OverlayRules>) {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue, OptionSet};
+        let Some(in_force) = self.overlays else {
+            return;
+        };
+        let rules = rules.filter(|_| in_force).unwrap_or_default();
+        for (key, groups) in [
+            (ChoiceKey::ImportProtected, rules.protected),
+            (ChoiceKey::ImportFills, rules.fills),
+            (ChoiceKey::ImportJoins, rules.joins),
+            (ChoiceKey::ImportKeepsMissing, rules.keeps_missing),
+        ] {
+            if let Some(set) = OptionSet::of(groups.names()) {
+                self.policy_choices
+                    .push((Choice(key), ChoiceValue::OptionSet(set)));
+            }
+        }
+    }
+
     /// Adds the types of credit Koha numbered, a mark of each type and no preference, when
     /// that Koha numbered credits at all (docs/specs/circulation/receipts.md, item 12). One
     /// that numbered none leaves the types to be chosen with the way.
@@ -917,6 +942,8 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         opac_codes: opac.codes,
         cover_sources,
         lists_review: lists_review(&values, opac.sharing),
+        overlays: (values.has("MARCOverlayRules"))
+            .then(|| koha_yes(values.get("MARCOverlayRules"))),
         policy_choices: policy_choices(&values),
         hiding: hiding(&values),
         ..PrefsReport::default()

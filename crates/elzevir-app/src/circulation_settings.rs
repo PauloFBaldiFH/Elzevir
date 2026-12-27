@@ -270,14 +270,17 @@ impl<'de> Deserialize<'de> for OptionName {
 /// the set stays `Copy`. It is kept as places among every name the set choices of the
 /// registry declare, and logged as the names.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub struct OptionSet(u128);
+pub struct OptionSet([u128; 2]);
 
 impl OptionSet {
     /// No value.
-    pub const EMPTY: Self = Self(0);
+    pub const EMPTY: Self = Self([0; 2]);
+
+    /// How many names a set tells apart.
+    const PLACES: usize = 256;
 
     /// Every name the set choices of the registry declare, each once, in the registry's
-    /// order. A test keeps them within the 128 places of the set.
+    /// order. A test keeps them within the [`Self::PLACES`] of the set.
     fn declared() -> Vec<&'static str> {
         let mut names: Vec<&'static str> = Vec::new();
         for choice in ChoiceKey::ALL {
@@ -297,9 +300,22 @@ impl OptionSet {
         let declared = Self::declared();
         names.into_iter().try_fold(Self::EMPTY, |set, name| {
             let place = declared.iter().position(|value| *value == name)?;
-            let bit = 1_u128.checked_shl(u32::try_from(place).ok()?)?;
-            Some(Self(set.0 | bit))
+            set.with(place)
         })
+    }
+
+    /// The same set and the name at `place`, or `None` past the last place.
+    fn with(mut self, place: usize) -> Option<Self> {
+        let half = self.0.get_mut(place / 128)?;
+        *half |= 1_u128 << (place % 128);
+        Some(self)
+    }
+
+    /// Whether it has the name at `place`.
+    fn has(self, place: usize) -> bool {
+        self.0
+            .get(place / 128)
+            .is_some_and(|half| half & (1_u128 << (place % 128)) != 0)
     }
 
     /// The set of Koha's text, names joined by commas and empty for none, or `None` when a
@@ -315,12 +331,7 @@ impl OptionSet {
         Self::declared()
             .into_iter()
             .enumerate()
-            .filter(|(place, _)| {
-                u32::try_from(*place)
-                    .ok()
-                    .and_then(|place| 1_u128.checked_shl(place))
-                    .is_some_and(|bit| self.0 & bit != 0)
-            })
+            .filter(|(place, _)| self.has(*place))
             .map(|(_, name)| name)
             .collect()
     }
@@ -1264,6 +1275,19 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::RelatedTermsInSearch => boolean(policies.technical.related_terms_in_search()),
         ChoiceKey::ContentWarningField => written(policies.technical.content_warning_field()),
         ChoiceKey::FieldHelpAddress => written(policies.technical.field_help_address()),
+        ChoiceKey::ImportProtected
+        | ChoiceKey::ImportFills
+        | ChoiceKey::ImportJoins
+        | ChoiceKey::ImportKeepsMissing => {
+            let [protected, fills, joins, keeps_missing] = policies.technical.overlay_answers();
+            let groups = match choice {
+                ChoiceKey::ImportProtected => protected,
+                ChoiceKey::ImportFills => fills,
+                ChoiceKey::ImportJoins => joins,
+                _ => keeps_missing,
+            };
+            set_of(groups.value.names(), groups.source)
+        }
         ChoiceKey::CopyLeavesEmpty => {
             let empty = policies.technical.copy_leaves_empty();
             set_of(empty.value.names(), empty.source)
@@ -2126,11 +2150,11 @@ mod tests {
         }
     }
 
-    /// Every name of the set choices fits the 128 places of a set, and every Item status
+    /// Every name of the set choices fits the places of a set, and every Item status
     /// the domain knows is a declared name, so a status in force is never dropped.
     #[test]
     fn a_set_keeps_its_names_and_logs_them() {
-        assert!(OptionSet::declared().len() <= 128);
+        assert!(OptionSet::declared().len() <= OptionSet::PLACES);
         for status in IgnoredStatus::ALL {
             assert!(OptionSet::of([status.koha_name()]).is_some(), "{status:?}");
         }

@@ -7,6 +7,7 @@ use elzevir_data::policy_choice::ChoiceKey;
 
 use crate::acquisitions::basket::ItemsMade;
 use crate::acquisitions::totals::{FundValues, PriceRounding};
+use crate::overlay::{FieldGroups, OverlayRules};
 use crate::policy::{Resolved, Source, koha_boolean, saved_or_file};
 use crate::serial::history::IssueCount;
 use crate::subscription_copy::LeftEmpty;
@@ -85,6 +86,14 @@ pub struct TechnicalRow {
     pub existing_headings_only: Option<bool>,
     /// `technical.serials.copy_leaves_empty` (Koha: `SubscriptionDuplicateDroppedInput`).
     pub copy_leaves_empty: Option<LeftEmpty>,
+    /// `technical.cataloging.import_protected`: the fields an import never changes.
+    pub import_protected: Option<FieldGroups>,
+    /// `technical.cataloging.import_fills`: the fields an import only fills in where nothing is stored.
+    pub import_fills: Option<FieldGroups>,
+    /// `technical.cataloging.import_joins`: the fields an import adds to, keeping what is stored.
+    pub import_joins: Option<FieldGroups>,
+    /// `technical.cataloging.import_keeps_missing`: the fields an import replaces and never leaves empty.
+    pub import_keeps_missing: Option<FieldGroups>,
     /// `technical.cataloging.content_warning_field` (Koha: `ContentWarningField`).
     pub content_warning_field: Option<String>,
     /// `technical.cataloging.field_help_address` (Koha: `MarcFieldDocURL`).
@@ -124,6 +133,10 @@ impl TechnicalRow {
         unique_inventory_number: None,
         existing_headings_only: None,
         copy_leaves_empty: None,
+        import_protected: None,
+        import_fills: None,
+        import_joins: None,
+        import_keeps_missing: None,
         content_warning_field: None,
         field_help_address: None,
         consider_heading_use: None,
@@ -220,6 +233,8 @@ pub struct TechnicalPolicy {
     unique_inventory_number: Resolved<bool>,
     existing_headings_only: Resolved<bool>,
     copy_leaves_empty: Resolved<LeftEmpty>,
+    /// Protected, filled, joined and never emptied, in this order.
+    overlay: [Resolved<FieldGroups>; 4],
     content_warning_field: Resolved<String>,
     field_help_address: Resolved<String>,
     consider_heading_use: Resolved<bool>,
@@ -341,6 +356,13 @@ impl TechnicalPolicy {
             copy_leaves_empty: row
                 .saved(row.copy_leaves_empty)
                 .unwrap_or(as_koha(LeftEmpty::default())),
+            overlay: [
+                row.import_protected,
+                row.import_fills,
+                row.import_joins,
+                row.import_keeps_missing,
+            ]
+            .map(|groups| row.saved(groups).unwrap_or(as_koha(FieldGroups::default()))),
         }
     }
 
@@ -516,6 +538,26 @@ impl TechnicalPolicy {
     #[must_use]
     pub const fn copy_leaves_empty(&self) -> Resolved<LeftEmpty> {
         self.copy_leaves_empty
+    }
+
+    /// What an import that replaces a record does to each group of fields
+    /// (docs/specs/catalog/record-matching.md, items 18 to 25).
+    #[must_use]
+    pub fn overlay_rules(&self) -> OverlayRules {
+        let [protected, fills, joins, keeps_missing] = self.overlay.map(|groups| groups.value);
+        OverlayRules {
+            protected,
+            fills,
+            joins,
+            keeps_missing,
+        }
+    }
+
+    /// The four answers behind [`Self::overlay_rules`]: protected, filled, joined and never
+    /// emptied.
+    #[must_use]
+    pub const fn overlay_answers(&self) -> [Resolved<FieldGroups>; 4] {
+        self.overlay
     }
 
     /// Whether no two Items have the same inventory number (Koha: `UniqueItemFields`;

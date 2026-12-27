@@ -186,6 +186,7 @@ pub mod order_sheets;
 pub mod order_transfers;
 pub mod outside_ages;
 pub mod overdue_loans;
+pub mod overlay;
 pub mod own_ai_key;
 pub mod own_data;
 pub mod own_password;

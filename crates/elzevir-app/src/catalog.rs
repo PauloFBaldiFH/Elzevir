@@ -634,7 +634,7 @@ impl TitleCounts {
 }
 
 /// A new Work with its first Instance.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NewRecord {
     /// Preferred title of the Work.
     pub work_title: String,

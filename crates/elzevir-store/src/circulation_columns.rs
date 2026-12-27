@@ -2327,6 +2327,36 @@ pub(crate) fn add_cataloging_choice_columns(connection: &Connection) -> rusqlite
     )
 }
 
+/// The groups of fields an import treats apart when it replaces a record.
+const OVERLAY_COLUMNS: [(&str, &str); 4] = [
+    (
+        "import_protected",
+        "ALTER TABLE technical_settings ADD COLUMN import_protected TEXT
+           CHECK (length(import_protected) <= 400)",
+    ),
+    (
+        "import_fills",
+        "ALTER TABLE technical_settings ADD COLUMN import_fills TEXT
+           CHECK (length(import_fills) <= 400)",
+    ),
+    (
+        "import_joins",
+        "ALTER TABLE technical_settings ADD COLUMN import_joins TEXT
+           CHECK (length(import_joins) <= 400)",
+    ),
+    (
+        "import_keeps_missing",
+        "ALTER TABLE technical_settings ADD COLUMN import_keeps_missing TEXT
+           CHECK (length(import_keeps_missing) <= 400)",
+    ),
+];
+
+/// Migration 481: adds what an import that replaces a record does to each group of fields
+/// (docs/specs/catalog/record-matching.md, item 18), nothing apart at first.
+pub(crate) fn add_overlay_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(connection, "technical_settings", &OVERLAY_COLUMNS)
+}
+
 /// Migration 480: adds whether an open record leads to the next result and how many of the
 /// last patrons opened a session goes back to (docs/specs/catalog/listing.md, item 51;
 /// docs/specs/circulation/lgpd.md, item 66).

@@ -1822,6 +1822,9 @@ const MIGRATIONS: &[&str] = &[
     // 480: whether an open record of the catalog leads to the next result, and how many of the
     // last patrons opened a session goes back to; columns added in code when missing.
     "",
+    // 481: which fields an import that replaces a record keeps, fills, adds to or never
+    // empties; columns added in code when missing.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2178,6 +2181,8 @@ const AUTHORITY_RELATIONS_VERSION: i64 = 478;
 const AUTHORITY_RECORD_VERSION: i64 = 479;
 /// The migration of the next result and of the last patrons opened.
 const GOING_BACK_VERSION: i64 = 480;
+/// The migration of the fields an import treats apart.
+const OVERLAY_VERSION: i64 = 481;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2910,6 +2915,7 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         HIDDEN_FROM_PUBLIC_VERSION => {
             crate::circulation_columns::add_hidden_from_public_columns(connection)?;
         }
+        OVERLAY_VERSION => crate::circulation_columns::add_overlay_columns(connection)?,
         GOING_BACK_VERSION => crate::circulation_columns::add_going_back_columns(connection)?,
         AUTHORITY_RECORD_VERSION => {
             crate::circulation_columns::add_authority_record_columns(connection)?;

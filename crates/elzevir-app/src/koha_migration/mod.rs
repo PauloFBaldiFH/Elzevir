@@ -66,6 +66,7 @@ mod opening_hours;
 mod order_claims;
 mod order_lines;
 mod overdue_rules;
+mod overlay_rules;
 mod place_names;
 pub(crate) mod policy_answers;
 mod print_settings;
@@ -206,6 +207,7 @@ pub use return_claims::KohaClaim;
 pub use rules::{
     KohaRule, KohaRulesBatch, KohaRulesMigrated, RuleLeftover, checked as checked_rule,
 };
+pub(crate) use overlay_rules::comes as overlay_rule_comes;
 pub use search_filters::{
     KohaSearchFilter, PlannedSearch, SearchFilterLeftover, SearchFiltersPlan,
 };
@@ -651,6 +653,9 @@ pub struct KohaPlan {
     /// The types of credit Koha numbered (`account_credit_types.credit_number_enabled`);
     /// `None` when the dump does not say.
     pub numbered_credits: Option<Vec<elzevir_domain::account::CreditType>>,
+    /// What Koha's overlay rules say of an import (record-matching.md, item 25); `None` when
+    /// the dump has no table of them.
+    pub overlay_rules: Option<elzevir_domain::overlay::OverlayRules>,
     /// The cash registers and their cash-ups (cash-register.md, items 44 and 45).
     pub cash: KohaCash,
     /// The interlibrary loans (interlibrary-loan.md, items 85 to 92).
@@ -1105,6 +1110,7 @@ fn opac_categories(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
 /// The searches the library keeps: the filters of the OPAC and the sets for harvest.
 fn kept_searches(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     search_filters::read(rows, plan);
+    plan.overlay_rules = rows.get(&Table::OverlayRules).map(|rows| overlay_rules::read(rows));
     oai_sets::read(rows, plan);
 }
 

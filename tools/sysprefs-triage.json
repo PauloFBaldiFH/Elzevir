@@ -1825,9 +1825,8 @@
       "nota": "`staff.catalog.organization_code` of data/elzevir/policy-choices.json (docs/specs/catalog/authority-export.md, item 4a), set under Administration > Policy > Catalog and search. It signs the authorities and the records made in Elzevir when they leave the system. Koha's own `OSt` comes as no code. The switch also reads the preference to number the library's authority records."
     },
     "MARCOverlayRules": {
-      "destino": "planejada",
-      "item": "W3-06",
-      "nota": "An import that finds the record ignores it, replaces the description or creates another (record-matching.md, item 9). Which fields an import may replace, field by field, is decided with the work on imported batches."
+      "destino": "escolha",
+      "nota": "Four choices of data/elzevir/policy-choices.json, in the group \"Cataloging\": the fields an import never changes, only fills in, adds to, or replaces and never empties (docs/specs/catalog/record-matching.md, items 18 to 25). With the preference on, the switch reads the rules Koha used for an import into them; off, they come empty. The rules of one person, one category or another way in stay in the report of what does not come."
     },
     "MarkLostItemsAsReturned": {
       "destino": "fixo",
