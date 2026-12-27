@@ -154,11 +154,12 @@ pub(crate) fn sets_rules(state: &AppState, session: &ActiveSession) -> bool {
 }
 
 /// The permissions that open the page of the choices: each choice needs its own.
-pub(crate) const CHOICES: [Permission; 4] = [
+pub(crate) const CHOICES: [Permission; 5] = [
     Permission::CirculationPolicy,
     Permission::MoneyPolicy,
     Permission::System,
     Permission::PrivacyPolicy,
+    Permission::CatalogPolicy,
 ];
 
 /// Whether the operator may change the circulation policy or the one of money and patron
