@@ -847,6 +847,7 @@ pub(crate) mod tests {
                 ),
                 renewal: None,
             }],
+            copies: Vec::new(),
             left_out: 0,
             chat: None,
             text: None,
