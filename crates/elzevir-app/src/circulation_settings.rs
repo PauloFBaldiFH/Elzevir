@@ -142,7 +142,7 @@ fn answers(text: &str) -> Option<String> {
     let read = |line: &&str| {
         line.chars().count() <= MAX_ANSWER_CHARS && !line.chars().any(char::is_control)
     };
-    let once: std::collections::BTreeSet<&&str> = lines.iter().collect();
+    let once: BTreeSet<&&str> = lines.iter().collect();
     (lines.len() <= MAX_ANSWERS && once.len() == lines.len() && lines.iter().all(read))
         .then(|| lines.join("\n"))
 }
