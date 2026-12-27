@@ -12,6 +12,7 @@ use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::search::{Facet, Filter, SearchIndex, SearchQuery, SearchScope};
 use elzevir_web_templates::{I18n, SeeLine, url_encode};
 
+use crate::AppState;
 use crate::facets::{FILTER_PARAM, OPAC_SEARCH};
 
 /// A heading to see, with how many titles the public finds under it.
@@ -45,11 +46,7 @@ const fn facet(class: AuthorityClass) -> Facet {
 
 /// The headings to see for the search of `rows`, without those no public title carries.
 /// The search goes on without them when an index cannot be read (item 30).
-pub(crate) fn seen(
-    lookup: &dyn AuthorityLookup,
-    index: &dyn SearchIndex,
-    rows: &Rows,
-) -> Vec<Seen> {
+fn seen(lookup: &dyn AuthorityLookup, index: &dyn SearchIndex, rows: &Rows) -> Vec<Seen> {
     let classes = classes(rows);
     if classes.is_empty() {
         return Vec::new();
@@ -70,6 +67,22 @@ pub(crate) fn seen(
         return Vec::new();
     }
     seen
+}
+
+/// The lines above the results: the headings to see for a variant form and, while the
+/// library shows the tree of terms, those around the heading typed (item 27a).
+pub(crate) fn above(
+    state: &AppState,
+    lookup: &dyn AuthorityLookup,
+    index: &dyn SearchIndex,
+    rows: &Rows,
+) -> Vec<Seen> {
+    let mut all = seen(lookup, index, rows);
+    if state.technical().authority_hierarchy().value {
+        let authorities = &*state.inner.staff_ports.authorities;
+        all.extend(relatives((lookup, authorities), index, rows));
+    }
+    all
 }
 
 /// How many headings of each relation the results name at most.
@@ -101,7 +114,7 @@ fn with_titles(
 
 /// The broader, narrower and related headings of the one typed, without those no public
 /// title carries (item 27a).
-pub(crate) fn relatives(
+fn relatives(
     (lookup, authorities): (&dyn AuthorityLookup, &dyn AuthorityReader),
     index: &dyn SearchIndex,
     rows: &Rows,

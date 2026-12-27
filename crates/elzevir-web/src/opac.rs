@@ -664,17 +664,7 @@ pub(crate) async fn search(
         let seen = authorities
             .filter(|_| pages_asked)
             .map(|lookup| {
-                let mut seen = crate::see_references::seen(&*lookup, &*ports.index, &params.rows);
-                if worker_state.technical().authority_hierarchy().value {
-                    let named = &*worker_state.inner.staff_ports.authorities;
-                    let read = (&*lookup, named);
-                    seen.extend(crate::see_references::relatives(
-                        read,
-                        &*ports.index,
-                        &params.rows,
-                    ));
-                }
-                seen
+                crate::see_references::above(&worker_state, &*lookup, &*ports.index, &params.rows)
             })
             .unwrap_or_default();
         let shown = (headings, suggestion, library_pages, seen);
