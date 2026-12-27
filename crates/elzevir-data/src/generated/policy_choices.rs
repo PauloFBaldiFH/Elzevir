@@ -3419,6 +3419,28 @@ const BARCODE_FILTER: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
 };
 
+/// `circulation.loans.confirm_parts`.
+const CONFIRM_PARTS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.confirm_parts",
+    domain: ChoiceDomain::Circulation,
+    column: "confirm_parts",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CircConfirmItemParts"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-confirm-parts",
+    search_words: "choice-confirm-parts-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
 /// `circulation.loans.keep_on_site`.
 const KEEP_ON_SITE: ChoiceInfo = ChoiceInfo {
     key: "circulation.loans.keep_on_site",
@@ -6789,6 +6811,8 @@ pub enum ChoiceKey {
     AutomaticRenewalNotices,
     /// `circulation.loans.barcode_filter`.
     BarcodeFilter,
+    /// `circulation.loans.confirm_parts`.
+    ConfirmParts,
     /// `circulation.loans.keep_on_site`.
     KeepOnSite,
     /// `circulation.loans.loan_count_fields`.
@@ -7063,7 +7087,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 275] = [
+    pub const ALL: [Self; 276] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7204,6 +7228,7 @@ impl ChoiceKey {
         Self::AutomaticRenewalBase,
         Self::AutomaticRenewalNotices,
         Self::BarcodeFilter,
+        Self::ConfirmParts,
         Self::KeepOnSite,
         Self::LoanCountFields,
         Self::OnSiteCheckouts,
@@ -7488,6 +7513,7 @@ impl ChoiceKey {
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
             Self::AutomaticRenewalNotices => &AUTOMATIC_RENEWAL_NOTICES,
             Self::BarcodeFilter => &BARCODE_FILTER,
+            Self::ConfirmParts => &CONFIRM_PARTS,
             Self::KeepOnSite => &KEEP_ON_SITE,
             Self::LoanCountFields => &LOAN_COUNT_FIELDS,
             Self::OnSiteCheckouts => &ON_SITE_CHECKOUTS,

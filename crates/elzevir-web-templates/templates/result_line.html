@@ -10,6 +10,13 @@
     {% for (name, value) in aside.carried %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <button type="submit">{{ t.get("checkin-hold-set-aside") }}</button>
   </form>{% endif %}
+  {% if let Some(parts) = line.parts %}<form method="post" action="/equipe/circulacao/devolucao" class="strip-action">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="barcode" value="{{ parts.barcode }}">
+    <input type="hidden" name="desk" value="{{ parts.desk }}">
+    {% for (name, value) in parts.carried %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    <button type="submit" name="parts" value="yes">{{ t.get("checkin-parts-checked") }}</button>
+  </form>{% endif %}
   {% if let Some(send) = line.send %}<form method="post" action="/equipe/circulacao/transferencias" class="strip-action">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="barcode" value="{{ send.barcode }}">

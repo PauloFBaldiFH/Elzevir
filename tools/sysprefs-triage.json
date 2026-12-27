@@ -694,9 +694,8 @@
       "nota": "`F8` opens the checkout slip, the quick slip has its button on the record (docs/specs/circulation/notices.md, items 38 to 40), and `Esc` twice ends the service. An empty field does nothing, so an `Enter` too many neither prints nor closes the patron being served."
     },
     "CircConfirmItemParts": {
-      "destino": "planejada",
-      "item": "W2-15",
-      "nota": "An item with several pieces shows no reminder at the desk. The card makes the check-in say, on its line, what staff must look at."
+      "destino": "escolha",
+      "nota": "Whether the desk says that every part of an Item is there when it goes out and when it comes back (check-in.md, item 34; checkout.md, item 23i). The parts are a note of the Item, from 952$3."
     },
     "CircControl": {
       "destino": "escolha",

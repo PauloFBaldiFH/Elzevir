@@ -1334,7 +1334,7 @@ pub(crate) fn backfill_item_issues(c: &Connection) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// Gives the Items stored before they had notes the `952$z` and `$x` of their source
+/// Gives the Items stored before they had notes the `952$z`, `$x` and `$3` of their source
 /// record (item-batches.md, item 20), found by a barcode met once in that record, as
 /// [`backfill_item_issues`] finds them. A kind of note the Item already has stays.
 pub(crate) fn backfill_item_notes(c: &Connection) -> Result<(), StoreError> {
@@ -1364,6 +1364,7 @@ pub(crate) fn backfill_item_notes(c: &Connection) -> Result<(), StoreError> {
                 let missing = ItemNotes {
                     public: item.notes.public.clone().filter(|_| has.public.is_none()),
                     staff: item.notes.staff.clone().filter(|_| has.staff.is_none()),
+                    parts: item.notes.parts.clone().filter(|_| has.parts.is_none()),
                 };
                 store_notes(c, ItemId(id), &missing).map_err(|failed| match failed {
                     CommandFailed::Storage(error) => error,
@@ -1405,6 +1406,16 @@ pub(crate) fn store_notes(
         .filter(|statement| statement.property == "note")
         .collect();
     crate::statements::replace_property(connection, subject, "note", &notes)
+}
+
+/// The parts the Item `id` comes with, if its record names them
+/// (docs/specs/circulation/check-in.md, item 34).
+pub(crate) fn item_parts(c: &Connection, id: ItemId) -> Result<Option<String>, StoreError> {
+    let subject = EntityRef {
+        entity: EntityKind::Item,
+        id: id.0,
+    };
+    Ok(ItemNotes::of(&crate::statements::read_statements(c, subject)?).parts)
 }
 
 /// The notes of the Items of `instance` that have a note statement (item-batches.md,

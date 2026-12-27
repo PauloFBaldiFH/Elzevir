@@ -79,6 +79,7 @@ fn library() -> (tempfile::TempDir, rusqlite::Connection) {
     let notes = ItemNotes {
         public: Some("Signed".to_owned()),
         staff: Some("Water damage".to_owned()),
+        parts: None,
     };
     describe(EntityKind::Item, 2, &[], notes.set_on(&[]));
     (dir, db)

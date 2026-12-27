@@ -18,6 +18,7 @@ fn told(library: &Library, barcode: &str, desk: BranchId, at_desk: bool) -> Patr
             .unwrap(),
         returned: None,
         at_desk,
+        parts_checked: false,
         fill_hold: false,
     };
     let command = CirculationCommand::Checkin(request);

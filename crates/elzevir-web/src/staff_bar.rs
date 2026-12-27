@@ -882,7 +882,7 @@ async fn operate(
             Some(desk) => {
                 let at = (desk, returns);
                 let who = (headers, &session);
-                crate::circulation::check_in_code(state, who, loans, code, at).await
+                crate::circulation::check_in_code(state, who, (loans, false), code, at).await
             }
             // No branch to return it at: the desk shows the code and asks (barcode-scan.md,
             // item 15).

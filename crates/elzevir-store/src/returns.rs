@@ -534,6 +534,13 @@ pub(crate) fn checkin_with(
     let item = find_item(connection, barcode, request.at.date())
         .map_err(storage)?
         .ok_or_else(|| refused(CheckinRefusal::UnknownBarcode))?;
+    let parts = crate::catalog::item_parts(connection, ItemId(item.id))?;
+    if let Some(parts) = &parts
+        && circulation.confirm_parts().value
+        && !request.parts_checked
+    {
+        return Err(refused(CheckinRefusal::PartsToCheck(parts.clone())));
+    }
     let loan = find_loan(connection, item.id).map_err(storage)?;
     let returned = returned_at(request, loan.as_ref()).map_err(refused)?;
     let transfer = open_transfer(connection, item.id).map_err(storage)?;
@@ -620,7 +627,7 @@ pub(crate) fn checkin_with(
             withdrawn: item.withdrawn != 0,
             cancelled_on_request,
             local_use,
-            note,
+            note: note.map(Box::new),
             repeats: repeats.map(|done| done.datetime()),
             status,
             place,
@@ -628,6 +635,7 @@ pub(crate) fn checkin_with(
             partner_book: partner_book.map(Box::new),
             from_partner: from_partner.map(Box::new),
             patron_has,
+            parts: parts.map(String::into_boxed_str),
         },
     )))
 }

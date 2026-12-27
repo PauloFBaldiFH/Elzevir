@@ -2817,3 +2817,16 @@ pub(crate) fn add_registration_mail_columns(connection: &Connection) -> rusqlite
         ],
     )
 }
+
+/// Migration 472: adds whether the desk checks the parts of an Item
+/// (docs/specs/operations/policy-choices.md, item 141), empty at first.
+pub(crate) fn add_confirm_parts_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(
+        connection,
+        &[(
+            "confirm_parts",
+            "ALTER TABLE circulation_settings ADD COLUMN confirm_parts INTEGER
+             CHECK (confirm_parts IN (0, 1))",
+        )],
+    )
+}

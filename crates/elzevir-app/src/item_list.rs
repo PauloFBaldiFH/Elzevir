@@ -1152,6 +1152,7 @@ mod tests {
             notes: ItemNotes {
                 public: Some("Autografado".to_owned()),
                 staff: None,
+                parts: None,
             },
         };
         let mut after = before.clone();
@@ -1196,6 +1197,7 @@ mod tests {
             notes: ItemNotes {
                 public: Some("Autografado".to_owned()),
                 staff: Some("Doação".to_owned()),
+                parts: None,
             },
         };
         let before = fields.clone();

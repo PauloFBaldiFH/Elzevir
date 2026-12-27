@@ -231,6 +231,21 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.loans.confirm_parts",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["CircConfirmItemParts"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-loans-and-due-dates",
+      "question": "choice-confirm-parts",
+      "search_words": "choice-confirm-parts-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "sip2"]
+    },
+    {
       "key": "circulation.loans.barcode_filter",
       "type": "options",
       "options": ["OFF", "whitespace", "cuecat", "T-prefix", "EAN13"],

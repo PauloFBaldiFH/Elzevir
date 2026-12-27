@@ -152,6 +152,13 @@ pub(crate) fn loan_refusal_notices(
             let next = t.get_with("checkin-next-return-at", "branch", &branch);
             vec![format!("{} {next}", t.get(refusal.message_key()))]
         }
+        CirculationRefusal::Checkin(refusal @ CheckinRefusal::PartsToCheck(parts)) => {
+            let next = t.get("checkin-next-parts-elsewhere");
+            vec![format!(
+                "{} {next}",
+                t.get_with(refusal.message_key(), "parts", parts)
+            )]
+        }
         other => return refusal_notices(t, other),
     };
     lines.into_iter().map(refused).collect()
@@ -432,6 +439,11 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
         ),
         Confirm::TooYoung(young) => too_young(t, *young, "loan-next-confirm-too-young", sources),
         Confirm::PreviousLoan { loan, origin } => had_before(t, *loan, *origin, sources),
+        Confirm::Parts { parts, origin } => line(
+            t.get_with("checkout-confirm-parts", "parts", parts),
+            setting_source(t, Setting::Choice(ChoiceKey::ConfirmParts), *origin),
+            t.get("loan-next-confirm-parts"),
+        ),
         Confirm::OtherBranchPatron { branch, origin } => {
             other_branch_patron(t, *branch, *origin, sources)
         }

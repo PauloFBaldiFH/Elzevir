@@ -154,6 +154,7 @@ impl Library {
             at: at(1),
             returned: None,
             at_desk: true,
+            parts_checked: false,
             fill_hold: true,
         };
         let command = WriteCommand::Circulation(CirculationCommand::Checkin(request));

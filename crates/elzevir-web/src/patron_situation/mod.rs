@@ -206,6 +206,9 @@ pub(crate) fn rows(
                         // Only a debt reaches the situation: the other warnings are the
                         // Item's, and the situation asks with an Item that has none.
                         Alert::Lost(_) => item_alert(t, t.get("checkout-alert-lost")),
+                        Alert::Parts(parts) => {
+                            item_alert(t, t.get_with("checkout-alert-parts", "parts", parts))
+                        }
                         Alert::ReturnedFromAnother => {
                             item_alert(t, t.get("checkout-alert-returned"))
                         }

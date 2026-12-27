@@ -532,6 +532,7 @@ fn return_first(
         at: at.clone(),
         returned: None,
         at_desk: false,
+        parts_checked: true,
         fill_hold: false,
     };
     let settings = policy.checkin().at_checkout();
@@ -1020,6 +1021,7 @@ fn past_the_rules(
             | Confirm::IssuedToAnother
             | Confirm::HighHolds { .. }
             | Confirm::PreviousLoan { .. }
+            | Confirm::Parts { .. }
             | Confirm::DuePast(_)
             | Confirm::DueBeyond { .. } => return None,
         })
@@ -1113,6 +1115,7 @@ fn checked(
             )
             .map_err(storage)?,
             previous_loan: previous_loan(connection, &item, request, policy).map_err(storage)?,
+            parts: crate::catalog::item_parts(connection, ItemId(item.id))?,
             apart: kept_apart(connection, (request, actor), item.places(), policy)?,
         },
         &excepted.checkout(),

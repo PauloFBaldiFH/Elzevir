@@ -445,7 +445,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     late_after_days, overdue_notice_of,
                     allow_renewal_limit_override, allow_renewal_debt_override,
                     allow_renewal_on_hold_override, renewal_exception_passes_rest,
-                    copy_to_guarantors, tell_waiting_holds_at_checkin, tell_debt_at_checkin
+                    copy_to_guarantors, tell_waiting_holds_at_checkin, tell_debt_at_checkin, confirm_parts
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -650,6 +650,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     copy_to_guarantors: flag(row, 177)?,
                     tell_waiting_holds_at_checkin: flag(row, 178)?,
                     tell_debt_at_checkin: flag(row, 179)?,
+                    confirm_parts: flag(row, 180)?,
                 })
             },
         )

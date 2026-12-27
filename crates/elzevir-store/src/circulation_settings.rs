@@ -300,6 +300,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::CopyToGuarantors => "copy_to_guarantors",
         ChoiceKey::TellWaitingHoldsAtCheckin => "tell_waiting_holds_at_checkin",
         ChoiceKey::TellDebtAtCheckin => "tell_debt_at_checkin",
+        ChoiceKey::ConfirmParts => "confirm_parts",
         ChoiceKey::FeeOnCategoryChange => "fee_on_category_change",
         ChoiceKey::CategoryChangeByAge => "category_change_by_age",
         ChoiceKey::PatronRequiredFields => "patron_required_fields",

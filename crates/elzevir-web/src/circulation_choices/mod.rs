@@ -772,6 +772,7 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::CopyToGuarantors => row.copy_to_guarantors.is_some(),
         ChoiceKey::TellWaitingHoldsAtCheckin => row.tell_waiting_holds_at_checkin.is_some(),
         ChoiceKey::TellDebtAtCheckin => row.tell_debt_at_checkin.is_some(),
+        ChoiceKey::ConfirmParts => row.confirm_parts.is_some(),
         ChoiceKey::FeeOnCategoryChange => row.fee_on_category_change.is_some(),
         ChoiceKey::CategoryChangeByAge => row.category_change_by_age.is_some(),
         ChoiceKey::PatronRequiredFields => row.patron_required_fields.is_some(),

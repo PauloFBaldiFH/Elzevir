@@ -112,6 +112,7 @@ pub(crate) fn transfer(
             at: request.at.clone(),
             returned: None,
             at_desk: false,
+            parts_checked: true,
             fill_hold: false,
         };
         match crate::returns::checkin(connection, &checkin, policy) {

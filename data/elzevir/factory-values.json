@@ -151,6 +151,7 @@
     "circulation.loans.automatic_renewal_base": "date_due",
     "circulation.loans.automatic_renewal_notices": "preferences",
     "circulation.loans.barcode_filter": "OFF",
+    "circulation.loans.confirm_parts": false,
     "circulation.loans.keep_on_site": false,
     "circulation.loans.loan_count_fields": "location|itype|ccode",
     "circulation.loans.on_site_checkouts": false,

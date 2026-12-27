@@ -1537,6 +1537,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::CopyToGuarantors => boolean(policy.copy_to_guarantors()),
         ChoiceKey::TellWaitingHoldsAtCheckin => boolean(policy.tell_waiting_holds_at_checkin()),
         ChoiceKey::TellDebtAtCheckin => boolean(policy.tell_debt_at_checkin()),
+        ChoiceKey::ConfirmParts => boolean(policy.confirm_parts()),
         ChoiceKey::FeeOnCategoryChange => boolean(policy.fee_on_category_change()),
         ChoiceKey::CategoryChangeByAge => boolean(policy.category_change_by_age()),
         ChoiceKey::PatronRequiredFields => form_fields(policy.patron_required_fields()),

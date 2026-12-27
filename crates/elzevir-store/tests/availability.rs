@@ -222,6 +222,7 @@ impl Library {
                 at: at("2026-11-20T10:00:00-03:00"),
                 returned: None,
                 at_desk: false,
+                parts_checked: false,
                 fill_hold: false,
             })),
         );

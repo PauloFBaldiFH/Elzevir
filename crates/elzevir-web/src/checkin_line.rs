@@ -127,6 +127,9 @@ pub(crate) fn facts(
     if done.loan == (LoanOutcome::Ended { overdue: true }) {
         notices.push(refused(t.get("checkin-overdue")));
     }
+    if let Some(parts) = &done.parts {
+        notices.push(ok(t.get_with("checkin-parts", "parts", parts)));
+    }
     notices.extend(patron_note(t, done, zone));
     notices.extend(fined(t, done.fine));
     if let Some(until) = done.suspended_until {
@@ -242,6 +245,7 @@ pub(crate) fn refused_next_step(
                 &branch_name(branches, *branch),
             ))
         }
+        CheckinRefusal::PartsToCheck(_) => Some(t.get("checkin-next-parts-to-check")),
         CheckinRefusal::ReturnedInFuture(_) | CheckinRefusal::ReturnedBeforeCheckout(_) => None,
     }
 }

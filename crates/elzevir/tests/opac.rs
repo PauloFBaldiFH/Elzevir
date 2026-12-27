@@ -969,6 +969,7 @@ fn an_items_public_note_is_public_and_its_staff_note_is_not() {
         notes: ItemNotes {
             public: Some("Exemplar com dedicatória".to_owned()),
             staff: Some("Conferir lombada solta".to_owned()),
+            parts: None,
         },
         ..ItemData::new(
             &code_of(elzevir_app::codes::CodeTable::Branch),

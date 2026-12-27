@@ -310,6 +310,7 @@ impl Library {
                 at: on(day),
                 returned: None,
                 at_desk: false,
+                parts_checked: false,
                 fill_hold: false,
             }))
         else {

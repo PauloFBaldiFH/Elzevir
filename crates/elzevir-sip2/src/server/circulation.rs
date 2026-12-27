@@ -500,6 +500,12 @@ fn confirmation_refusal(
                     .to_owned(),
                 );
             }
+            // Somebody has to look at the parts (check-in.md, item 34).
+            Confirm::Parts { .. } => {
+                return Err(Some(
+                    "Item must be checked out at a circulation desk".to_owned(),
+                ));
+            }
             other => {
                 return Err(Some(format!("Item cannot be issued: {}", other.koha_key())));
             }
@@ -615,6 +621,7 @@ pub(crate) fn checkin(
         at: now.clone(),
         returned: return_date(&asked.return_date, now).map(ReturnDate::Terminal),
         at_desk: false,
+        parts_checked: false,
         fill_hold: false,
     });
     match circulate(session, command)? {
@@ -628,6 +635,11 @@ pub(crate) fn checkin(
         Err(CirculationRefusal::Checkin(CheckinRefusal::UnknownBarcode)) => {
             response.alert_type = Some("99".to_owned());
             response.screen_message = Some("Invalid Item".to_owned());
+        }
+        // Koha: `human_required`, before the return: the Item stays on loan.
+        Err(CirculationRefusal::Checkin(CheckinRefusal::PartsToCheck(_))) => {
+            response.alert_type = Some("99".to_owned());
+            response.screen_message = Some("Checkin failed".to_owned());
         }
         // Koha: `Wrongbranch`, which says where the Item goes and that the checkin failed.
         Err(CirculationRefusal::Checkin(

@@ -545,6 +545,8 @@ pub struct CheckoutSettings {
     pub several_copies: Resolved<bool>,
     /// `AllowHoldCheckoutOverride` (Koha: on), with its source, which the refusal carries.
     pub held_item: Resolved<bool>,
+    /// Whether the desk says that every part of the Item is there (`CircConfirmItemParts`).
+    pub confirm_parts: Resolved<bool>,
     /// What debts do.
     pub debt: DebtSettings,
 }
@@ -710,6 +712,14 @@ pub enum Confirm {
     },
     /// The patron is younger than the Work's audience (`AGE_RESTRICTION`).
     TooYoung(TooYoung),
+    /// The Item comes with these parts, and the library wants the desk to say that they are
+    /// all there (docs/specs/circulation/checkout.md, item 23i).
+    Parts {
+        /// What the parts are.
+        parts: String,
+        /// Where the choice comes from.
+        origin: Source,
+    },
     /// The patron, who keeps a reading history, has or had the title (`CURRENTISSUE`,
     /// `PREVISSUE`).
     PreviousLoan {
@@ -753,6 +763,7 @@ impl Confirm {
             | Self::TitleOnLoan { .. }
             | Self::TooYoung(_)
             | Self::PreviousLoan { .. }
+            | Self::Parts { .. }
             | Self::RentalFee { .. } => false,
         }
     }
@@ -795,6 +806,7 @@ impl Confirm {
                 PreviousLoan::OnLoan => "CURRENTISSUE",
                 PreviousLoan::Returned => "PREVISSUE",
             },
+            Self::Parts { .. } => "ADDITIONAL_MATERIALS",
             Self::RentalFee { .. } => "RENTALCHARGE",
             Self::Held(held) => held.koha_key(),
             Self::HighHolds { .. } => "HIGHHOLDS",
@@ -917,6 +929,8 @@ pub enum Alert {
     OnSiteAnyway(Impossible),
     /// The Item is lost (`ITEM_LOST`).
     Lost(i64),
+    /// The Item comes with these parts (Koha shows them at each checkout).
+    Parts(String),
     /// The patron owes this, below the limit, and the library chose to warn only
     /// (`AllFinesNeedOverride` off, where Koha says nothing).
     Debt(Owed),
@@ -1046,6 +1060,8 @@ pub struct CheckoutFacts {
     /// The loan of the same title the patron has or had, when the library asks about it and
     /// the patron keeps a reading history.
     pub previous_loan: Option<PreviousLoan>,
+    /// The parts the Item comes with.
+    pub parts: Option<String>,
     /// The three branches, when they are kept apart.
     pub apart: Option<BranchesApart>,
 }
@@ -1106,6 +1122,22 @@ fn previous_loan_line(
     };
     let origin = asks.source;
     check.confirm.push(Confirm::PreviousLoan { loan, origin });
+}
+
+/// The parts the Item comes with: asked about when the library wants, else only told. A loan
+/// extended asks too, as in Koha.
+///
+/// Koha: `C4::Circulation::CanBookBeIssued` (`ADDITIONAL_MATERIALS`).
+fn parts_line(facts: &CheckoutFacts, settings: &CheckoutSettings, check: &mut CheckoutCheck) {
+    let Some(parts) = facts.parts.clone() else {
+        return;
+    };
+    if settings.confirm_parts.value {
+        let origin = settings.confirm_parts.source;
+        check.confirm.push(Confirm::Parts { parts, origin });
+    } else {
+        check.alerts.push(Alert::Parts(parts));
+    }
 }
 
 /// A Work whose audience starts at an age the patron does not have yet.
@@ -1195,6 +1227,7 @@ pub fn check_checkout(facts: &CheckoutFacts, settings: &CheckoutSettings) -> Che
     }
     debt_lines(facts, settings, &mut check);
     age_line(facts, settings, &mut check);
+    parts_line(facts, settings, &mut check);
     match facts.item.on_loan {
         Some(LoanHolder::ThisPatron) => check.confirm.push(Confirm::Renew),
         Some(LoanHolder::ThisPatronOnSite) => check.alerts.push(Alert::SwitchedFromOnSite),
@@ -1589,6 +1622,7 @@ mod tests {
             title_on_loan: false,
             younger_than: None,
             previous_loan: None,
+            parts: None,
             apart: None,
         };
         let check = check_checkout(&facts, &CheckoutSettings::default());
@@ -1622,6 +1656,7 @@ mod tests {
             overdues: Resolved::koha_default(OverduesBlockCheckout::Block),
             younger_than_audience: Resolved::koha_default(YoungerThanAudience::Allow),
             ask_previous_loan: Resolved::koha_default(AskPreviousLoan::Never),
+            confirm_parts: Resolved::koha_default(false),
             debt: DebtSettings::default(),
         };
         let check = check_checkout(&facts, &strict);
@@ -1672,6 +1707,7 @@ mod tests {
             title_on_loan: false,
             younger_than: None,
             previous_loan: None,
+            parts: None,
             apart: None,
         };
         assert_eq!(
@@ -1727,6 +1763,7 @@ mod tests {
             title_on_loan: false,
             younger_than: None,
             previous_loan: None,
+            parts: None,
             apart: None,
         };
         let over = Owed {
@@ -1773,6 +1810,7 @@ mod tests {
             title_on_loan: false,
             younger_than: None,
             previous_loan: None,
+            parts: None,
             apart: None,
         };
         let quiet = CheckoutSettings {

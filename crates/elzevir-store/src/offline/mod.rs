@@ -453,6 +453,7 @@ fn take_back(
         at: asked.at.clone(),
         returned: Some(ReturnDate::Given(asked.moment.clone())),
         at_desk: false,
+        parts_checked: true,
         fill_hold: true,
     };
     let elsewhere = policy.return_at().value.refused(item.places(), asked.desk);
