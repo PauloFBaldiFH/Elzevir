@@ -1,3 +1,7 @@
+-- Undo migration 449 (our books that went to partner libraries).
+DROP VIEW items_out;
+DROP TABLE interlibrary_sendings;
+ALTER TABLE partner_libraries DROP COLUMN borrow_days;
 -- Undo migration 448 (what others suggested, and suggestions without an account: the
 -- columns go with `opac_account_settings`, below).
 -- Undo migration 447 (the statuses whose Items are read at the library).

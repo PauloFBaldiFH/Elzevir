@@ -5,6 +5,7 @@
 pub mod partners;
 pub mod requests;
 
+use elzevir_domain::catalog::ItemId;
 use serde::{Deserialize, Serialize};
 
 use crate::staff::Permission;
@@ -53,12 +54,14 @@ impl InterlibraryCommand {
 }
 
 /// What a command did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum InterlibraryOutput {
     /// A partner was added, changed or deleted.
     Partner(PartnerId),
     /// A request was made, changed, or commented on.
     Request(RequestId),
+    /// Our book went to a partner, with what the desk is told of it, or was lost there.
+    Ours(RequestId, ItemId, Vec<elzevir_domain::checkout::Alert>),
 }
 
 /// Why a command did not happen. Nothing was written.

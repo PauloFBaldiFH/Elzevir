@@ -37,7 +37,7 @@ pub(crate) fn mark(
              WHERE h.id = ?1 AND i.id = ?2 AND h.found IS NULL
                AND (h.item_id IS NULL OR h.item_id = i.id)
                AND i.lost = 0 AND i.withdrawn = 0
-               AND NOT EXISTS (SELECT 1 FROM loans l WHERE l.item_id = i.id)
+               AND NOT EXISTS (SELECT 1 FROM items_out l WHERE l.item_id = i.id)
                AND NOT EXISTS (SELECT 1 FROM transfers t
                                WHERE t.item_id = i.id AND t.arrived_at IS NULL)",
             params![
@@ -115,7 +115,7 @@ fn stuck(connection: &Connection, branch: Option<BranchId>) -> rusqlite::Result<
              ), copies AS (
                  SELECT w.id AS hold,
                         EXISTS (SELECT 1 FROM items_not_found m WHERE m.item_id = i.id) AS missing,
-                        EXISTS (SELECT 1 FROM loans l WHERE l.item_id = i.id)
+                        EXISTS (SELECT 1 FROM items_out l WHERE l.item_id = i.id)
                         OR EXISTS (SELECT 1 FROM transfers t
                                    WHERE t.item_id = i.id AND t.arrived_at IS NULL)
                         OR EXISTS (SELECT 1 FROM holds s

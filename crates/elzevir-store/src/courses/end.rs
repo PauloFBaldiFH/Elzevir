@@ -129,7 +129,7 @@ fn shown(connection: &Connection, one: &Left, today: Date) -> rusqlite::Result<I
     let (barcode, title, call_number, on_loan) = connection
         .prepare_cached(
             "SELECT i.barcode, n.title, i.call_number,
-                    EXISTS (SELECT 1 FROM loans l WHERE l.item_id = i.id)
+                    EXISTS (SELECT 1 FROM items_out l WHERE l.item_id = i.id)
              FROM items i JOIN instances n ON n.id = i.instance_id WHERE i.id = ?1",
         )?
         .query_row([one.item.0], |row| {

@@ -158,8 +158,11 @@ fn repeated(
             |row| Ok((moment(row, 0)?, BranchId(row.get(1)?))),
         )
         .optional()?;
-    Ok(last
-        .filter(|(done, desk)| *desk == request.desk && repeats(done, returned))
+    let from_partner = crate::interlibrary::last_back(connection, ItemId(item))?;
+    Ok([last, from_partner]
+        .into_iter()
+        .flatten()
+        .find(|(done, desk)| *desk == request.desk && repeats(done, returned))
         .map(|(done, _)| done))
 }
 
@@ -256,7 +259,7 @@ pub(crate) fn hold_answered_unread(
                     replacement_price_cents, instance_id
              FROM items
              WHERE id = ?1 AND lost = 0
-               AND NOT EXISTS (SELECT 1 FROM loans WHERE item_id = items.id)",
+               AND NOT EXISTS (SELECT 1 FROM items_out WHERE item_id = items.id)",
             [item.0],
             read_item,
         )
@@ -578,7 +581,10 @@ pub(crate) fn checkin_with(
     let lost_found =
         received(connection, &rules, (item.id, found), request, circulation).map_err(storage)?;
     record_transfer(connection, done.destination, transfer, item.id, request).map_err(storage)?;
-    let (repeats, local_use) = if done.loan == LoanOutcome::NotOnLoan {
+    let back = (request.desk, returned);
+    let from_partner =
+        crate::interlibrary::came_back(connection, ItemId(item.id), back).map_err(storage)?;
+    let (repeats, local_use) = if done.loan == LoanOutcome::NotOnLoan && from_partner.is_none() {
         not_on_loan(connection, item.id, (returned, request, circulation)).map_err(storage)?
     } else {
         (None, false)
@@ -614,6 +620,7 @@ pub(crate) fn checkin_with(
             place,
             course: course.map(Box::new),
             partner_book: partner_book.map(Box::new),
+            from_partner: from_partner.map(Box::new),
         },
     )))
 }

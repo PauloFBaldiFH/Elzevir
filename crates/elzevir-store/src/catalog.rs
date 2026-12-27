@@ -1603,12 +1603,11 @@ impl CatalogReader for ElzevirStore {
                 let mut statement = c.prepare(&format!(
                     "SELECT items.id, barcode, inventory_number, home_branch, policy_id,
                                 call_number, sublocation_id, not_for_loan, damaged, lost,
-                                withdrawn, restricted, loans.due, {MOVEMENT}, collection_id,
+                                withdrawn, restricted, {DUE}, {MOVEMENT}, collection_id,
                                 acquired_on,
                                 EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id),
                                 item_sources.source
-                         FROM items LEFT JOIN loans ON loans.item_id = items.id
-                              LEFT JOIN item_sources ON item_sources.item_id = items.id
+                         FROM items LEFT JOIN item_sources ON item_sources.item_id = items.id
                          WHERE instance_id = ?1 ORDER BY items.id"
                 ))?;
                 let mut views = statement
@@ -1780,8 +1779,8 @@ impl CatalogReader for ElzevirStore {
         };
         let sql = format!(
             "SELECT items.instance_id, not_for_loan, damaged, lost, withdrawn, restricted,
-                    loans.id IS NOT NULL, {MOVEMENT}
-             FROM items LEFT JOIN loans ON loans.item_id = items.id
+                    {DUE} IS NOT NULL, {MOVEMENT}
+             FROM items
              WHERE items.instance_id IN ({placeholders}) {seen}
              ORDER BY items.id"
         );
@@ -1919,6 +1918,10 @@ pub(crate) const MOVEMENT: &str = "CASE
                      WHERE transfers.item_id = items.id AND transfers.arrived_at IS NULL)
             THEN 1
         ELSE 0 END";
+
+/// Until when somebody has the Item of `items`: a patron, or a partner library
+/// (docs/specs/circulation/interlibrary-loan.md, item 44).
+pub(crate) const DUE: &str = "(SELECT o.due FROM items_out o WHERE o.item_id = items.id)";
 
 /// The [`MOVEMENT`] column at `index`.
 pub(crate) fn movement_at(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<Movement> {

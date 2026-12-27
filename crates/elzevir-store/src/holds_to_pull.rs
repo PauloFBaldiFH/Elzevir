@@ -86,7 +86,7 @@ fn items_of_held_instances(
     let mut statement = connection.prepare_cached(
         "SELECT i.id, i.instance_id, i.holding_branch, i.policy_id,
                 CASE
-                    WHEN EXISTS (SELECT 1 FROM loans l WHERE l.item_id = i.id) THEN 1
+                    WHEN EXISTS (SELECT 1 FROM items_out l WHERE l.item_id = i.id) THEN 1
                     WHEN ?2 AND EXISTS (SELECT 1 FROM items_not_found m WHERE m.item_id = i.id)
                          THEN 2
                     WHEN i.lost <> 0 OR i.withdrawn <> 0 OR i.not_for_loan <> 0
@@ -390,7 +390,7 @@ pub(crate) fn not_on_shelf(
              WHERE h.id = ?1 AND i.id = ?2 AND h.found IS NULL
                AND (h.item_id IS NULL OR h.item_id = i.id)
                AND i.lost = 0 AND i.withdrawn = 0
-               AND NOT EXISTS (SELECT 1 FROM loans l WHERE l.item_id = i.id)",
+               AND NOT EXISTS (SELECT 1 FROM items_out l WHERE l.item_id = i.id)",
             params![asked.hold.0, asked.item.0],
             |row| Ok((PatronId(row.get(0)?), row.get::<_, bool>(1)?)),
         )

@@ -471,7 +471,7 @@ fn found_item(connection: &Connection, item: ItemId) -> Result<Option<FoundItem>
         .prepare_cached(
             "SELECT i.instance_id, i.barcode, n.title, i.call_number, i.home_branch,
                     i.not_for_loan, i.damaged, i.lost, i.withdrawn, i.restricted,
-                    EXISTS (SELECT 1 FROM loans WHERE item_id = i.id)
+                    EXISTS (SELECT 1 FROM items_out WHERE item_id = i.id)
              FROM items i JOIN instances n ON n.id = i.instance_id
              WHERE i.id = ?1",
         )?

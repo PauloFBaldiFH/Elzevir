@@ -651,13 +651,13 @@ fn items_by(
     let sql = format!(
         "SELECT items.instance_id, items.id, barcode, inventory_number, items.home_branch,
                 items.policy_id, call_number, items.sublocation_id, not_for_loan, damaged,
-                lost, withdrawn, restricted, loans.due, {}, items.collection_id,
+                lost, withdrawn, restricted, {}, {}, items.collection_id,
                 items.acquired_on,
                 EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id),
                 item_sources.source
-         FROM items LEFT JOIN loans ON loans.item_id = items.id
-              LEFT JOIN item_sources ON item_sources.item_id = items.id
+         FROM items LEFT JOIN item_sources ON item_sources.item_id = items.id
          WHERE items.{column} IN ({}) ORDER BY items.id",
+        crate::catalog::DUE,
         crate::catalog::MOVEMENT,
         placeholders(ids.len())
     );

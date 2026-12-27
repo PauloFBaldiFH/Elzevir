@@ -177,6 +177,8 @@ pub enum IllAsks {
     Reason,
     /// What the desk says of the book that arrived.
     Arrival,
+    /// Our book, and until when.
+    Sending,
 }
 
 /// The form of the book of a partner that arrives.
@@ -190,6 +192,32 @@ pub struct IllArrival {
     pub wanted_back: String,
     /// The number the partner gave the request.
     pub reference: String,
+}
+
+/// The form of our book that goes to a partner.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IllSending {
+    /// The barcode.
+    pub barcode: String,
+    /// The day we want it back, as a form writes it.
+    pub until: String,
+    /// Whether the reasons above are to be confirmed.
+    pub confirms: bool,
+    /// The fields of an exception, when one is needed.
+    pub exception: Option<crate::ExceptionFields>,
+}
+
+/// The day a book goes back to whose it is, to be changed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IllDay {
+    /// What the day is.
+    pub label: String,
+    /// The day, as a form writes it.
+    pub day: String,
+    /// What changing it does not do.
+    pub note: Option<String>,
+    /// Whether there is always one.
+    pub required: bool,
 }
 
 /// A step that fits a request.
@@ -236,15 +264,15 @@ pub struct IllRequestPage<'a> {
     /// The address of the page.
     pub url: String,
     /// What was just done, or why not.
-    pub notice: Option<Notice>,
+    pub notices: Vec<Notice>,
     /// The title asked for.
     pub title: String,
     /// Its number and kind.
     pub about: String,
     /// Where it is, in words.
     pub state: String,
-    /// Whether its day has passed while it waits.
-    pub late: bool,
+    /// What to do when its day has passed.
+    pub late: Option<String>,
     /// Whether the patron who asked is no longer there.
     pub forgotten: bool,
     /// The version read.
@@ -265,9 +293,12 @@ pub struct IllRequestPage<'a> {
     pub typed: String,
     /// The form of the book that arrives.
     pub arrival: Option<IllArrival>,
-    /// The day the partner wants back the book that is here, as a form writes it, and what
-    /// is said of the loan under way.
-    pub wanted_back: Option<(String, Option<String>)>,
+    /// The form of our book that goes.
+    pub sending: Option<IllSending>,
+    /// The day the book goes back to whose it is.
+    pub day: Option<IllDay>,
+    /// The page where our book is read when it is back.
+    pub way_back: Option<String>,
     /// The partners that were asked.
     pub asks: Vec<IllAsk>,
     /// The comments.

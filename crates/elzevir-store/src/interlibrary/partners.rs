@@ -16,7 +16,7 @@ use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError};
 type Failed = CommandFailed<WriteRefusal>;
 
 const PARTNER: &str = "SELECT id, name, code, contact, email, phone, address, lends_books,
-        sends_copies, loan_days, note, in_use, row_version
+        sends_copies, loan_days, note, in_use, row_version, borrow_days
     FROM partner_libraries";
 
 const fn refused(refusal: PartnerRefusal) -> Failed {
@@ -42,6 +42,7 @@ fn partner_row(row: &Row<'_>) -> rusqlite::Result<Partner> {
             lends_books: row.get(7)?,
             sends_copies: row.get(8)?,
             loan_days: row.get(9)?,
+            borrow_days: row.get(13)?,
             note: row.get(10)?,
             in_use: row.get(11)?,
         },
@@ -119,8 +120,8 @@ fn add(connection: &Connection, details: &PartnerDetails) -> Result<PartnerId, F
         .execute_cached(
             "INSERT INTO partner_libraries
                  (name, code, contact, email, phone, address, lends_books, sends_copies,
-                  loan_days, note, in_use)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                  loan_days, note, in_use, borrow_days)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             params![
                 details.name,
                 details.code,
@@ -132,7 +133,8 @@ fn add(connection: &Connection, details: &PartnerDetails) -> Result<PartnerId, F
                 details.sends_copies,
                 details.loan_days,
                 details.note,
-                details.in_use
+                details.in_use,
+                details.borrow_days
             ],
         )
         .map_err(storage)?;
@@ -151,6 +153,7 @@ fn change(
             "UPDATE partner_libraries
              SET name = ?2, code = ?3, contact = ?4, email = ?5, phone = ?6, address = ?7,
                  lends_books = ?8, sends_copies = ?9, loan_days = ?10, note = ?11, in_use = ?12,
+                 borrow_days = ?13,
                  row_version = row_version + 1
              WHERE id = ?1",
             params![
@@ -165,7 +168,8 @@ fn change(
                 details.sends_copies,
                 details.loan_days,
                 details.note,
-                details.in_use
+                details.in_use,
+                details.borrow_days
             ],
         )
         .map_err(storage)?;

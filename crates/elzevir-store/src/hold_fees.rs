@@ -47,7 +47,7 @@ pub(crate) fn title_queue(
     connection.query_row(
         "SELECT EXISTS (SELECT 1 FROM items i
                          WHERE i.instance_id = ?1
-                           AND NOT EXISTS (SELECT 1 FROM loans l WHERE l.item_id = i.id)),
+                           AND NOT EXISTS (SELECT 1 FROM items_out l WHERE l.item_id = i.id)),
                 EXISTS (SELECT 1 FROM holds h WHERE h.instance_id = ?1 AND h.patron_id <> ?2)",
         params![instance, patron.0],
         |row| {

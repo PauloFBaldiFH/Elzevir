@@ -33,6 +33,10 @@ function library() {
   db.exec("INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Adult', 12)");
   db.exec(`INSERT INTO patrons (cardnumber, surname, branch_id, category_id, enrolled, expires)
     VALUES ('000123', 'Fictional', 1, 1, '2026-01-31', '2999-12-31')`);
+  db.exec("INSERT INTO works (id, title) VALUES (900, 'Our Own Book')");
+  db.exec("INSERT INTO instances (id, work_id, title) VALUES (900, 900, 'Our Own Book')");
+  db.exec(`INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id)
+    VALUES (900, 900, 'OURS-1', 1, 1, 1)`);
   db.close();
   return dir;
 }
@@ -197,6 +201,49 @@ async function arrivals(name, page, base, { enter, said }) {
   await said("Done. Now: Sent back to the partner.");
 }
 
+// A book of ours, from the day it goes to a partner to the day the desk reads it again.
+async function sendings(name, page, base, { said }) {
+  await page.goto(`${base}${REQUESTS}/nova?de=parceira`);
+  assert.equal((await focused(page)).name, "parceira", `${name}: the form starts at who asks`);
+  await page.keyboard.type("Fictional");
+  await page.getByLabel("Title of the book").focus();
+  await page.keyboard.type("Our Own Book");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(`${base}${REQUESTS}/3`);
+  await page.getByRole("button", { name: "Approve", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await said("Done. Now: Approved, still to be sent to the partner.");
+
+  // A barcode nobody has comes back as it was typed.
+  await page.getByLabel("Barcode of our item").focus();
+  await page.keyboard.type("OURS-9");
+  await page.getByLabel("We want it back by").fill("2999-12-31");
+  await page.getByRole("button", { name: "Our book was sent to the partner" }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("alert").waitFor();
+  assert.equal(await page.getByLabel("Barcode of our item").inputValue(), "OURS-9");
+  await page.getByLabel("Barcode of our item").focus();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("OURS-1");
+  await page.getByRole("button", { name: "Our book was sent to the partner" }).focus();
+  await page.keyboard.press("Enter");
+  await said("Done. Now: Our book is with the partner.");
+  assert.equal((await focused(page)).text, "Our Own Book", `${name}: after it went`);
+  await phone(name, page, base, [`${REQUESTS}/3`]);
+
+  // The page leads to the desk, where the book is read as any other.
+  await page.getByRole("link", { name: "Check this book in" }).focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/devolucao\?codigo=OURS-1/);
+  assert.equal((await focused(page)).name, "barcode", `${name}: the desk has the barcode`);
+  await page.keyboard.press("Enter");
+  await page.getByText("It came back from Fictional Library").first().waitFor();
+  assert.equal((await focused(page)).name, "barcode", `${name}: ready for the next one`);
+  await page.goto(`${base}${REQUESTS}/3`);
+  await page.getByText("Our book came back").first().waitFor();
+  assert.equal(await page.getByRole("heading", { name: "What to do now" }).count(), 0);
+}
+
 // The forms and the lists fit a phone.
 async function phone(name, page, base, paths) {
   const wide = page.viewportSize();
@@ -224,6 +271,7 @@ async function walk(name, browser, base) {
   await partners(name, page, base, { enter, said });
   await requests(name, page, base, { enter, said });
   await arrivals(name, page, base, { enter, said });
+  await sendings(name, page, base, { said });
   await phone(name, page, base, [PARTNERS, `${PARTNERS}/1`, REQUESTS, `${REQUESTS}/nova`, `${REQUESTS}/1`]);
   await page.close();
 }

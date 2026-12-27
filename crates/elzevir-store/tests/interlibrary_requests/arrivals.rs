@@ -30,12 +30,12 @@ const ORACLE: &str =
     include_str!("../../../elzevir-domain/tests/data/koha-interlibrary-loan-oracle.tsv");
 
 /// Ten in the morning, `days` after today.
-fn at(days: i64) -> Zoned {
+pub(super) fn at(days: i64) -> Zoned {
     let day = TODAY.checked_add(days.days()).unwrap();
     day.at(10, 0, 0, 0).in_tz("America/Sao_Paulo").unwrap()
 }
 
-fn day(days: i64) -> Date {
+pub(super) fn day(days: i64) -> Date {
     at(days).date()
 }
 
@@ -56,7 +56,7 @@ fn minute(at: &Zoned) -> String {
 
 impl Library {
     /// The rules of the recording: five loans of fourteen days, renewed for seven.
-    fn lending(&self) {
+    pub(super) fn lending(&self) {
         let named = elzevir_app::codes::NamedCode {
             table: elzevir_app::codes::CodeTable::ItemType,
             code: "P1".to_owned(),
@@ -95,7 +95,12 @@ impl Library {
     }
 
     /// A book that arrived for Ana, under this barcode.
-    fn arrived(&self, title: &str, barcode: &str, wanted_back: Option<Date>) -> RequestId {
+    pub(super) fn arrived(
+        &self,
+        title: &str,
+        barcode: &str,
+        wanted_back: Option<Date>,
+    ) -> RequestId {
         let request = self.loan(title);
         self.act(request, asking(self.first)).unwrap();
         self.act(request, self.arrival(barcode, wanted_back))
@@ -111,7 +116,7 @@ impl Library {
         self.read(request).row.place
     }
 
-    fn lend(
+    pub(super) fn lend(
         &self,
         (patron, barcode): (PatronId, &str),
         chosen_due: Option<Date>,
@@ -142,7 +147,7 @@ impl Library {
         }
     }
 
-    fn give_back(&self, barcode: &str, desk: BranchId) -> CheckedIn {
+    pub(super) fn give_back(&self, barcode: &str, desk: BranchId) -> CheckedIn {
         let request = CheckinRequest {
             barcode: barcode.to_owned(),
             desk,
@@ -180,7 +185,7 @@ impl Library {
         }
     }
 
-    fn count(&self, sql: &str) -> i64 {
+    pub(super) fn count(&self, sql: &str) -> i64 {
         rusqlite::Connection::open(self.dir.path().join("elzevir.db"))
             .unwrap()
             .query_row(sql, [], |row| row.get(0))

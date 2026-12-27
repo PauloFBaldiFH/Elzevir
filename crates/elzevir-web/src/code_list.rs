@@ -112,7 +112,8 @@ fn already_theirs(refusal: &CirculationRefusal) -> bool {
 /// The button of a refused code's line, for a refusal the staff can go past. An Item on
 /// loan is refused even with confirmation (docs/specs/circulation/checkout.md, item 15).
 fn action(session: &ActiveSession, refusal: &CirculationRefusal) -> Option<&'static str> {
-    if already_theirs(refusal) || asks(refusal, &Confirm::IssuedToAnother) {
+    let away = [Confirm::IssuedToAnother, Confirm::WithPartner];
+    if already_theirs(refusal) || away.iter().any(|one| asks(refusal, one)) {
         return None;
     }
     match pending(refusal)? {

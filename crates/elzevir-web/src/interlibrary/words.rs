@@ -35,6 +35,8 @@ pub(super) fn state(
             Some(Place::Back) | None => "ill-state-back",
         },
         (RequestState::SentBack, _) => "ill-state-sent-back",
+        (RequestState::AtPartner, _) => "ill-state-at-partner",
+        (RequestState::CameBack, _) => "ill-state-came-back",
         (RequestState::Delivered, _) => "ill-state-delivered",
         (RequestState::Refused, _) => "ill-state-refused",
         (RequestState::Cancelled, _) => "ill-state-cancelled",
@@ -52,6 +54,7 @@ pub(super) const fn tab(next: Next) -> (&'static str, &'static str) {
         Next::Return => ("com-leitor", "ill-tab-return"),
         Next::SendBack => ("devolver", "ill-tab-send-back"),
         Next::Supply => ("atender", "ill-tab-supply"),
+        Next::ComeBack => ("com-parceira", "ill-tab-come-back"),
         Next::Finished => ("encerrados", "ill-tab-finished"),
     }
 }
@@ -66,6 +69,8 @@ pub(super) const fn step(step: Step) -> (&'static str, &'static str) {
         Step::PartnerRefuses => ("nao-pode", "ill-do-refuses"),
         Step::Receive => ("chegou", "ill-do-receive"),
         Step::SendBack => ("devolver", "ill-do-send-back"),
+        Step::Send => ("mandar", "ill-do-send"),
+        Step::Lose => ("perdido", "ill-do-lose"),
         Step::Deliver => ("entregue", "ill-do-deliver"),
         Step::Cancel => ("cancelar", "ill-do-cancel"),
         Step::Reopen => ("retomar", "ill-do-reopen"),
@@ -157,6 +162,10 @@ pub(super) fn refusal(t: &I18n, direction: Direction, refusal: &RequestRefusal) 
         RequestRefusal::BookLent => t.get("ill-refused-lent"),
         RequestRefusal::BookOnTheWay => t.get("ill-refused-on-the-way"),
         RequestRefusal::BookStays => t.get("ill-refused-stays"),
+        RequestRefusal::NoReturnDay => t.get("ill-refused-no-return-day"),
+        RequestRefusal::NotOurs => t.get("ill-refused-not-ours"),
+        // The page of the request says each reason with its source, as the desk does.
+        RequestRefusal::NotLent(why) => t.get(why.message_key()),
     }
 }
 
@@ -192,6 +201,16 @@ pub(super) fn logged(t: &I18n, command: &RequestCommand, asked: Option<&str>) ->
                 Act::Cancel { reason } => why("trail-ill-cancelled", reason),
                 Act::Reopen => t.get("trail-ill-reopened"),
             }
+        }
+        RequestCommand::Send { sending, .. } => {
+            let day = (sending.until).map_or_else(String::new, |day| shown(t, day));
+            t.get_texts(
+                "trail-ill-ours-sent",
+                &[("barcode", sending.barcode.trim()), ("day", &day)],
+            )
+        }
+        RequestCommand::Lose { reason, .. } => {
+            t.get_with("trail-ill-ours-lost", "reason", reason.trim())
         }
         RequestCommand::WantBack { day, .. } => match day {
             Some(day) => t.get_with("trail-ill-wanted-back", "day", &shown(t, *day)),

@@ -93,12 +93,17 @@ pub(crate) fn facts(
             "checkin-already-done",
             &[("barcode", barcode), ("time", &clock(t, at.time()))],
         )),
+        (LoanOutcome::NotOnLoan, None) if done.from_partner.is_some() => {
+            ok(t.get_with("checkin-done", "barcode", barcode))
+        }
         (LoanOutcome::NotOnLoan, None) => ok(t.get_with("checkin-not-on-loan", "barcode", barcode)),
         (LoanOutcome::Ended { .. }, _) => ok(t.get_with("checkin-done", "barcode", barcode)),
         (LoanOutcome::KeptLost, _) => {
             refused(t.get_with("checkin-not-returned", "barcode", barcode))
         }
     }];
+    notices
+        .extend((done.from_partner.as_deref()).map(|book| crate::interlibrary::came_back(t, book)));
     if done.withdrawn {
         notices.push(refused(t.get("checkin-withdrawn")));
     }

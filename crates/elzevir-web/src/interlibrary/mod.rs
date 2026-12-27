@@ -7,7 +7,7 @@ use std::sync::Arc;
 use axum::Router;
 use axum::routing::get;
 use elzevir_app::interlibrary::InterlibraryCommand;
-use elzevir_app::interlibrary::requests::{PartnerBook, Place};
+use elzevir_app::interlibrary::requests::{CameBack, PartnerBook, Place};
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_web_templates::{I18n, Notice};
@@ -17,6 +17,7 @@ use crate::session::ActiveSession;
 
 mod partners;
 mod requests;
+mod sendings;
 mod words;
 
 /// The list of partners; the others are under it.
@@ -99,6 +100,20 @@ pub(crate) fn at_the_desk(t: &I18n, book: &PartnerBook) -> Notice {
     crate::circulation::refused(
         t.get_texts(key, &[("partner", &book.partner), ("number", &number)]),
     )
+}
+
+/// Our book the desk has just read, back from a partner (item 45).
+pub(crate) fn came_back(t: &I18n, book: &CameBack) -> Notice {
+    let number = book.request.0.to_string();
+    let (partner, number) = (("partner", book.partner.as_str()), ("number", &*number));
+    match book.late_since {
+        None => crate::circulation::ok(t.get_texts("checkin-from-partner", &[partner, number])),
+        Some(due) => {
+            let day = crate::patrons::shown(t, due);
+            let said = [partner, number, ("day", &day)];
+            crate::circulation::refused(t.get_texts("checkin-from-partner-late", &said))
+        }
+    }
 }
 
 /// Whose the record `instance` is, for the pages of the catalog, when a partner library lent

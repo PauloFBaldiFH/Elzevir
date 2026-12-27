@@ -60,7 +60,7 @@ pub(crate) fn closed(
     }
     let mut statement = connection.prepare_cached(
         "SELECT i.holding_branch, i.not_for_loan,
-                EXISTS (SELECT 1 FROM loans l WHERE l.item_id = i.id)
+                EXISTS (SELECT 1 FROM items_out l WHERE l.item_id = i.id)
          FROM items i WHERE i.instance_id = ?1",
     )?;
     let items = statement

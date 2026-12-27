@@ -3,11 +3,11 @@
 //! (docs/specs/circulation/interlibrary-loan.md, section 3).
 
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::interlibrary::InterlibraryRefusal;
 use elzevir_app::interlibrary::partners::{Partner, PartnerId};
 use elzevir_app::interlibrary::requests::{
     Act, Asker, RequestCommand, RequestDetails, RequestField, RequestId, RequestRefusal, WorkAsked,
 };
+use elzevir_app::interlibrary::{InterlibraryOutput, InterlibraryRefusal};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::interlibrary::{
     Direction, RequestKind, RequestState, Step, after, first_state,
@@ -48,8 +48,11 @@ pub(super) const fn kind_name(kind: RequestKind) -> &'static str {
 }
 
 /// Applies one command.
-pub(super) fn apply(tx: &WriteTx<'_>, command: &RequestCommand) -> Result<RequestId, Failed> {
-    match command {
+pub(super) fn apply(
+    tx: &WriteTx<'_>,
+    command: &RequestCommand,
+) -> Result<InterlibraryOutput, Failed> {
+    let request = match command {
         RequestCommand::Create {
             asker,
             kind,
@@ -67,13 +70,41 @@ pub(super) fn apply(tx: &WriteTx<'_>, command: &RequestCommand) -> Result<Reques
             act,
             on,
         } => take(tx, (*request, *row_version), act, *on),
+        RequestCommand::Send {
+            request,
+            row_version,
+            sending,
+            at,
+        } => {
+            let kept = at_step(tx, (*request, *row_version), Step::Send)?;
+            let (_, branch) = described(tx.connection(), kept.0.id)?;
+            let (item, alerts) = super::sendings::send(tx, (kept.0.id, branch), sending, at)?;
+            now_is(tx.connection(), &kept, "", at.date())?;
+            return Ok(InterlibraryOutput::Ours(kept.0.id, item, alerts));
+        }
+        RequestCommand::Lose {
+            request,
+            row_version,
+            reason,
+            at,
+        } => {
+            let kept = at_step(tx, (*request, *row_version), Step::Lose)?;
+            let reason = RequestField::Reason.said(reason).map_err(refused)?;
+            let item = super::sendings::lose(tx, kept.0.id, at)?;
+            now_is(tx.connection(), &kept, &reason, at.date())?;
+            return Ok(match item {
+                Some(item) => InterlibraryOutput::Ours(kept.0.id, item, Vec::new()),
+                None => InterlibraryOutput::Request(kept.0.id),
+            });
+        }
         RequestCommand::WantBack {
             request,
             row_version,
             day,
         } => want_back(tx, (*request, *row_version), *day),
         RequestCommand::Comment { request, text, on } => comment(tx, *request, text, *on),
-    }
+    }?;
+    Ok(InterlibraryOutput::Request(request))
 }
 
 /// What a step looks at.
@@ -304,17 +335,18 @@ const fn alone(step: Step) -> bool {
     matches!(step, Step::Cancel | Step::SendBack)
 }
 
-/// The partner wants its book on another day (item 37).
+/// Whose the book is wants it on another day (items 37 and 46).
 fn want_back(
     tx: &WriteTx<'_>,
     read: (RequestId, i64),
     day: Option<Date>,
 ) -> Result<RequestId, Failed> {
     let kept = at(tx, read)?;
-    if kept.state != RequestState::Received {
-        return Err(refused(RequestRefusal::NoBook));
+    match kept.state {
+        RequestState::Received => super::arrivals::want_back(tx.connection(), kept.id, day)?,
+        RequestState::AtPartner => super::sendings::want_back(tx.connection(), kept.id, day)?,
+        _ => return Err(refused(RequestRefusal::NoBook)),
     }
-    super::arrivals::want_back(tx.connection(), kept.id, day)?;
     tx.connection()
         .execute_cached(
             "UPDATE interlibrary_requests SET row_version = row_version + 1 WHERE id = ?1",
@@ -322,6 +354,45 @@ fn want_back(
         )
         .map_err(storage)?;
     Ok(kept.id)
+}
+
+/// The request as the person read it, and the state `step` leads it to.
+fn at_step(
+    tx: &WriteTx<'_>,
+    read: (RequestId, i64),
+    step: Step,
+) -> Result<(Kept, RequestState), Failed> {
+    let kept = at(tx, read)?;
+    let state = kept.state;
+    match after((kept.direction, kept.kind), state, step) {
+        Some(next) => Ok((kept, next)),
+        None => Err(refused(RequestRefusal::NotNow { step, state })),
+    }
+}
+
+/// Writes the state the step led to, with why it ended when it did.
+fn now_is(
+    connection: &Connection,
+    (kept, next): &(Kept, RequestState),
+    reason: &str,
+    on: Date,
+) -> Result<(), Failed> {
+    // What a partner said of one ask is on the ask; the request keeps why it ended.
+    let ended = !next.is_open();
+    connection
+        .execute_cached(
+            "UPDATE interlibrary_requests
+             SET state = ?2, reason = ?3, finished_on = ?4, row_version = row_version + 1
+             WHERE id = ?1",
+            params![
+                kept.id.0,
+                next.as_str(),
+                if ended { reason } else { "" },
+                ended.then(|| on.to_string())
+            ],
+        )
+        .map_err(storage)?;
+    Ok(())
 }
 
 /// Takes a step (item 19).
@@ -332,14 +403,8 @@ fn take(
     on: Date,
 ) -> Result<RequestId, Failed> {
     let connection = tx.connection();
-    let kept = at(tx, read)?;
     let step = act.step();
-    let next = after((kept.direction, kept.kind), kept.state, step).ok_or_else(|| {
-        refused(RequestRefusal::NotNow {
-            step,
-            state: kept.state,
-        })
-    })?;
+    let (kept, next) = at_step(tx, read, step)?;
     if kept.direction == Direction::Ours && kept.patron.is_none() && !alone(step) {
         return Err(refused(RequestRefusal::NoPatron));
     }
@@ -385,22 +450,9 @@ fn take(
         | Act::Cancel { .. }
         | Act::Reopen => {}
     }
-    // What a partner said of one ask is on the ask; the request keeps why it ended.
-    let ended = !next.is_open();
-    connection
-        .execute_cached(
-            "UPDATE interlibrary_requests
-             SET state = ?2, reason = ?3, finished_on = ?4, row_version = row_version + 1
-             WHERE id = ?1",
-            params![
-                kept.id.0,
-                next.as_str(),
-                if ended { reason.as_str() } else { "" },
-                ended.then(|| on.to_string())
-            ],
-        )
-        .map_err(storage)?;
-    Ok(kept.id)
+    let moved = (kept, next);
+    now_is(connection, &moved, &reason, on)?;
+    Ok(moved.0.id)
 }
 
 /// Asks a partner that supplies this kind, and keeps that it was asked (item 21).

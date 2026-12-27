@@ -16,10 +16,10 @@ use rusqlite::types::Value;
 use rusqlite::{Connection, params_from_iter};
 
 use crate::ElzevirStore;
-use crate::catalog::{MOVEMENT, due_day, movement_at, status_at};
+use crate::catalog::{DUE, MOVEMENT, due_day, movement_at, status_at};
 
 /// An Item with its loan, as every condition below reads it.
-const FROM: &str = "FROM items LEFT JOIN loans ON loans.item_id = items.id";
+const FROM: &str = "FROM items";
 
 /// The conditions of a list, each a fixed text, and what they compare with.
 #[derive(Default)]
@@ -56,7 +56,7 @@ impl Conditions {
         );
         if asked.available {
             all.texts.push(format!(
-                "loans.item_id IS NULL AND items.lost = 0 AND items.withdrawn = 0
+                "{DUE} IS NULL AND items.lost = 0 AND items.withdrawn = 0
                  AND items.damaged = 0 AND items.restricted = 0 AND items.not_for_loan = 0
                  AND ({MOVEMENT}) = 0"
             ));
@@ -116,7 +116,7 @@ impl Conditions {
 /// The condition of a status, by its name in [`ItemView::statuses`].
 fn status(name: &str) -> Option<String> {
     Some(match name {
-        "on_loan" => "loans.item_id IS NOT NULL".to_owned(),
+        "on_loan" => format!("{DUE} IS NOT NULL"),
         "in_transit" => format!("({MOVEMENT}) = 1"),
         "on_hold_shelf" => format!("({MOVEMENT}) = 2"),
         "lost" => "items.lost <> 0".to_owned(),
@@ -222,7 +222,7 @@ fn items(c: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<FoundItem>> {
             "SELECT items.id, items.barcode, items.inventory_number, items.home_branch,
                 items.policy_id, items.call_number, items.sublocation_id, items.collection_id,
                 items.not_for_loan, items.damaged, items.lost, items.withdrawn,
-                items.restricted, loans.due, {MOVEMENT}, items.acquired_on, instances.title,
+                items.restricted, {DUE}, {MOVEMENT}, items.acquired_on, instances.title,
                 items.price_cents, items.replacement_price_cents, works.id, works.hub_id,
                 EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id),
                 item_sources.source
@@ -230,7 +230,6 @@ fn items(c: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<FoundItem>> {
          JOIN items ON items.id = asked.value
          JOIN instances ON instances.id = items.instance_id
          JOIN works ON works.id = instances.work_id
-         LEFT JOIN loans ON loans.item_id = items.id
          LEFT JOIN item_sources ON item_sources.item_id = items.id
          ORDER BY asked.key"
         ))?

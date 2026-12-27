@@ -36,6 +36,8 @@ use jiff::civil::{Date, date};
 
 #[path = "interlibrary_requests/arrivals.rs"]
 mod arrivals;
+#[path = "interlibrary_requests/sendings.rs"]
+mod sendings;
 
 const TODAY: Date = date(2026, 12, 26);
 
@@ -506,7 +508,7 @@ fn the_queue_starts_at_the_nearest_day_and_is_found_by_words_number_and_card() {
 
     library.act(soon, asking(library.first)).unwrap();
     let queue = library.queue(Some(Next::Answer), "");
-    assert_eq!(queue.counts, [0, 2, 1, 0, 0, 0, 0, 0, 0]);
+    assert_eq!(queue.counts, [0, 2, 1, 0, 0, 0, 0, 0, 0, 0]);
     assert_eq!(queue.rows.len(), 1);
     let query = QueueQuery {
         asked_by: library.desk,

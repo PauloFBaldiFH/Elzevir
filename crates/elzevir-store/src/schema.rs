@@ -1723,6 +1723,9 @@ const MIGRATIONS: &[&str] = &[
     // (docs/specs/operations/policy-choices.md, item 123), two columns added by
     // `circulation_columns::add_suggestion_choice_columns`.
     "",
+    // 449: our books that go to a partner (circulation/interlibrary-loan.md, section 5), with
+    // a column added by `circulation_columns::add_borrow_days_column`.
+    include_str!("interlibrary_sendings.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2118,8 +2121,12 @@ const PART_ORDER_VERSION: i64 = 443;
 
 /// The migration that adds the code the library signs its records with.
 const ORGANIZATION_CODE_VERSION: i64 = 446;
+
 /// The migration that adds what others suggested and suggestions without an account.
 const SUGGESTION_CHOICES_VERSION: i64 = 448;
+
+/// The migration that adds for how many days the library lends to a partner.
+const BORROW_DAYS_VERSION: i64 = 449;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2658,6 +2665,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == SUGGESTION_CHOICES_VERSION {
         crate::circulation_columns::add_suggestion_choice_columns(connection)?;
+    }
+    if version == BORROW_DAYS_VERSION {
+        crate::circulation_columns::add_borrow_days_column(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

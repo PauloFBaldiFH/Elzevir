@@ -31,6 +31,7 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_loan.
    | Lends books | whether it lends us books |
    | Sends copies | whether it sends us copies of articles and chapters |
    | Days of loan | for how many days it usually lends, 1 to 365; it is proposed when its book arrives |
+   | Days we lend | for how many days we usually lend to it, 1 to 365; it is proposed when a book of ours goes to it (item 41) |
    | Note | for the staff; at most 1,000 characters |
    | In use | off for one the library no longer works with |
 
@@ -58,17 +59,20 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_loan.
     | Ask a partner | approved → sent | not there |
     | The partner will send it | sent → promised | not there |
     | The partner cannot, with the reason | sent, promised → approved, to ask another | not there |
+    | Our book was sent (loans only) | not there | approved → at the partner |
+    | It came back, by the check-in desk alone | not there | at the partner → came back |
+    | The partner will not give it back, with the reason | not there | at the partner → cancelled |
     | The copy was delivered (copies only) | sent, promised → delivered | approved → delivered |
-    | Cancel, with the reason | any open → cancelled | any open → cancelled |
+    | Cancel, with the reason | any open → cancelled | asked, approved → cancelled |
     | Take up again | refused, cancelled → approved | refused, cancelled → asked |
 
-    The arrival of the book, its loan, and its way back come with pull request 3; a book of ours that goes to a partner, with pull request 4. Koha lets a request be marked as completed from almost any state, and deletes one; here nothing that was asked disappears, and a cancelled one says why.
+    The arrival of the book, its loan, and its way back are in section 4; a book of ours that goes to a partner, in section 5. Koha lets a request be marked as completed from almost any state, and deletes one; here nothing that was asked disappears, and a cancelled one says why.
 20. **A request the staff writes for a patron starts approved**, for whoever writes it is who decides. One a partner makes starts as asked. The request of a patron in the portal, in pull request 5, starts as asked too.
 21. **Asking a partner** takes one in use that supplies that kind, and may say the number the partner gave the request. **Each time is kept**, with its day, its answer and the reason, so the page says who was already asked and how long each took. The same partner may be asked again.
 22. **Changing** what was described, the branch, the day and the note is possible while the request is open. The patron, the partner that asks, the direction and the kind stay.
 23. **Comments** are lines the staff adds, each with its day and who wrote it, in any state (Koha: `illcomments`). They are not changed or deleted by hand.
 24. **A partner that has a request, or was asked for one, is not deleted**; the refusal says how many requests, and to put it out of use instead (item 9).
-25. **The queue**, `/equipe/circulacao/emprestimo-entre-bibliotecas`, is ordered by what the staff has to do next, each step with its count: decide; ask a partner; wait for the partner; wait for the book or copy; answer a partner; finished. It starts at all that are open: first those with a day until which they are of use, the nearest first, then the oldest. One whose day has passed says so. It is searched by the words of the title, author, journal and number, by the number of the request, and by the card of the patron, narrowed by branch, and paged by 50. `/nova` has the form, `/{request}` the page with only the steps that fit, and `/{request}/alterar` the change.
+25. **The queue**, `/equipe/circulacao/emprestimo-entre-bibliotecas`, is ordered by what the staff has to do next, each step with its count: decide; ask a partner; wait for the partner; wait for the book or copy; answer a partner; wait for our book to come back; finished. It starts at all that are open: first those with a day until which they are of use, the nearest first, then the oldest; for a book of ours at a partner, the day is the one it is due back. One whose day has passed says so. It is searched by the words of the title, author, journal and number, by the number of the request, and by the card of the patron, narrowed by branch, and paged by 50. `/nova` has the form, `/{request}` the page with only the steps that fit, and `/{request}/alterar` the change.
 26. **Permissions.** `interlibrary_view` sees the queue and the requests; `interlibrary_requests` handles them, and so sees them too. The migration gives both to who has the back office of circulation, and the switch from Koha to who has `ill`.
 27. **Branches kept apart** ([staff profiles](../operations/staff-profiles.md), items 42b and 42e): an account that works at some branches only sees, and changes, the requests of those, and a patron out of its sight is named by nothing but "a patron of another branch".
 28. **Personal data.** A request says what a person wants to read, so it follows the reading history ([lgpd.md](lgpd.md)):
@@ -94,11 +98,33 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_loan.
 39. **Sending back** ends the request. It is refused while the book is lent or on the way between branches, and while a hold or another record names it. The Item and its record go to the bin, as any other deleted one, and the request keeps its description, its days, and its partner.
 40. **A book that will not go back**, because it was lost here, ends by cancelling the request with the reason, which is possible only while the book is not lent. What the patron owes for it is of the loan. An open request with a book here is not cancelled in any other way.
 
-## 5. What comes next
+## 5. A book of ours at a partner (pull request 4)
+
+What follows was recorded on the oracle by `tools/koha-parity/interlibrary_lending.pl`, in `crates/elzevir-domain/tests/data/koha-interlibrary-lending-oracle.tsv`: the ten situations of an Item, asked for by a partner and by a patron; the Item while it is away; and its return. **Koha treats a partner as any other patron of the same category**, and the Item answers both alike.
+
+41. **Sending** is the step of a loan a partner asked for and the library approved. The desk says the barcode of the Item and the day we want it back, which is required, is not before today, and is proposed from the days we usually lend to that partner. The Item leaves by the branch of the request. It is **not a loan**: a partner is no patron (item 5), so there is no card, category, enrolment or account behind it.
+42. **The Item goes by the rules of the [checkout](checkout.md)**, each with its fact, source and next step, as recorded:
+    - restricted or withdrawn, it is refused;
+    - not for loan, it is refused, or goes with a [desk exception](desk-exceptions.md), as the library chose;
+    - lost, it asks to confirm, warns, or says nothing, as the library chose, and is found;
+    - set aside for a hold, or asked for by one, it asks to confirm;
+    - with a patron or with another partner, it asks to confirm, and is returned from them first;
+    - where branches are kept apart, an Item of another branch is refused;
+    - on the way between branches, it goes, and that transfer ends.
+
+    What the rules ask of a person has nobody to ask it of: debts, limits, age, enrolment, and fees. A book another partner lent us is refused, for it is not ours to lend.
+43. What was confirmed is that barcode: one typed over it asks again.
+44. **While it is away, every place answers as for an Item on loan**, with the day we want it back: the catalog, the portal, the API, SIP2, the inventory, and the lists of what to pull. It is not deleted, and it is not at hand for a hold, while a patron may place one. A checkout to a patron asks to confirm, and returns it from the partner first. Whatever asks whether an Item is on its shelf reads the view `items_out`, which has the loans and the books at partners; who has it is asked elsewhere.
+45. **It comes back only by the check-in desk**, read as any other book. The request ends, and the desk is told from which partner it came, for which request, and whether it was late; then everything of a return follows: the hold it answers, the way home, the rules of the desk. It does not count as a use inside the library. No step of the request says that a book came back, for a book marked as returned without being read is one nobody has.
+46. **Another day.** The day we want it back is changed on the request while the book is away, as often as needed (Koha: a renewal), with the History saying to which.
+47. **The partner will not give it back**: a step with the reason marks the Item as lost, unless it already is, and ends the request as cancelled. A book found later and read at the desk is one that was lost, and changes no request. While the book is away, the request is cancelled in no other way.
+
+**Not in Koha, or not the same.** Koha lends to a partner as to a patron, so the book counts in the loans of a card nobody holds, receives the notices of a reader, and can be blocked by their limits. Here none of this exists, and the day is of each request, not of a policy. What a partner had is not yet in the reports of loans, and no cost is charged: these come with pull requests 5 and 6.
+
+## 6. What comes next
 
 | Pull request | What it brings |
 |---|---|
-| 4 | Lending ours to a partner |
 | 5 | The request in the portal with who may ask and how many, what the library already has, the notices, and the cost |
 | 6 | Batches, statuses named by the library, the switch from Koha, the reports, and what Koha does with the Item compared rule by rule |
 | 7 | ISO 18626, the side that asks |

@@ -132,7 +132,7 @@ pub(crate) fn applies(
     match reason {
         // Koha: `$self->checkout`.
         DeleteRefusal::OnLoan => ask(
-            "SELECT EXISTS (SELECT 1 FROM loans WHERE item_id = ?1)",
+            "SELECT EXISTS (SELECT 1 FROM items_out WHERE item_id = ?1)",
             item.0,
         ),
         // Koha: `C4::Context->only_my_library` and the home library of the Item.

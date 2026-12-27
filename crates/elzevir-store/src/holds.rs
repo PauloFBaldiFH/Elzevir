@@ -161,7 +161,7 @@ pub(crate) fn shelved_items(
                 CASE
                     WHEN i.lost <> 0 OR i.withdrawn <> 0 OR i.not_for_loan > 0 THEN 2
                     WHEN i.not_for_loan < 0
-                         OR EXISTS (SELECT 1 FROM loans l WHERE l.item_id = i.id)
+                         OR EXISTS (SELECT 1 FROM items_out l WHERE l.item_id = i.id)
                          OR EXISTS (SELECT 1 FROM holds h
                                     WHERE h.item_id = i.id AND h.found IS NOT NULL) THEN 1
                     ELSE 0
@@ -1055,7 +1055,7 @@ pub(crate) fn set_item_aside(
     // Koha: `C4::Reserves::ModReserveAffect` (`return 0 if $item->checkout && !$already_on_shelf`).
     let on_loan: bool = connection
         .query_row(
-            "SELECT EXISTS (SELECT 1 FROM loans WHERE item_id = ?1)",
+            "SELECT EXISTS (SELECT 1 FROM items_out WHERE item_id = ?1)",
             [item],
             |row| row.get(0),
         )
