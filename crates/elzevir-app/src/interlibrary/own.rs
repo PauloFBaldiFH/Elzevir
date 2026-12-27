@@ -92,6 +92,8 @@ pub struct OwnRequest {
     pub kind: RequestKind,
     /// Where it is.
     pub state: RequestState,
+    /// What the library says of it in its own words; empty when it says nothing.
+    pub label: String,
     /// Where the book is, once it arrived.
     pub place: Option<Place>,
     /// What was asked for.

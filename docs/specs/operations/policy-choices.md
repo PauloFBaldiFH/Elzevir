@@ -1658,6 +1658,15 @@
     preference (`ILLModuleDisclaimerByType`), which the ninth part brings. They
     have no key in the file. Their effect is in [interlibrary
     loan](../circulation/interlibrary-loan.md), items 75 to 77.
+138. **The library's own names for where a request is, in the group "Books from
+    other libraries"** (evolution roadmap item `W6-03`, eleventh part), shown
+    while the module `interlibrary_loan` is on. Migration 469 adds
+    `opac.interlibrary.status_names`, of the format `lines`, empty at first:
+    one name in each line, and after a vertical bar what the patron reads. It
+    names no Koha origin, for in Koha these are the authorised values of
+    `ILL_STATUS_ALIAS`, which the switch brings. It has no key in the file.
+    Its effect is in [interlibrary loan](../circulation/interlibrary-loan.md),
+    items 96 to 98.
 
 ## 2. Koha origins
 

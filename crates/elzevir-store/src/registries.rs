@@ -178,6 +178,11 @@ pub(crate) fn change_registry(tx: &WriteTx<'_>, change: &RegistryChange) -> Chan
             set_work_network(connection, branch.0, network.as_deref())?;
             Some(RegistryEntry::Branch(branch))
         }
+        RegistryChange::RequestsMail { branch, email } => {
+            exists(connection, &BRANCHES, branch.0)?;
+            set_requests_mail(connection, branch.0, email.as_deref())?;
+            Some(RegistryEntry::Branch(branch))
+        }
         RegistryChange::NewItemPlace { branch, place } => {
             exists(connection, &BRANCHES, branch.0)?;
             set_new_item_place(connection, branch, place)?;
@@ -364,6 +369,29 @@ pub(crate) fn work_networks(
         }
     }
     Ok(networks)
+}
+
+/// Sets or removes the address `branch` reads the messages about requests to other libraries
+/// at (interlibrary-loan.md, item 99).
+pub(crate) fn set_requests_mail(
+    connection: &Connection,
+    branch: i64,
+    email: Option<&str>,
+) -> Result<(), StoreError> {
+    connection.execute(
+        "UPDATE branches SET requests_email = ?2, row_version = row_version + 1 WHERE id = ?1",
+        params![branch, email],
+    )?;
+    Ok(())
+}
+
+/// The address of every branch that has one for requests.
+pub(crate) fn requests_mails(
+    c: &Connection,
+) -> Result<BTreeMap<BranchId, String>, rusqlite::Error> {
+    c.prepare_cached("SELECT id, requests_email FROM branches WHERE requests_email IS NOT NULL")?
+        .query_map([], |row| Ok((BranchId(row.get(0)?), row.get(1)?)))?
+        .collect()
 }
 
 /// Sets or removes the shelving place where the new Items of `branch` start: one of the

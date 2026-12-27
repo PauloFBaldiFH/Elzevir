@@ -128,6 +128,7 @@ fn save_branch(
         )?;
         crate::registries::prefix_from_koha_code(connection, id, &branch.code)?;
         save_network(connection, id, branch)?;
+        save_requests_mail(connection, id, branch)?;
         offer_registration(connection, id, branch)?;
         done.branches_updated += 1;
     } else {
@@ -139,6 +140,7 @@ fn save_branch(
         set_code(connection, Coded::Branch, id, &branch.code)?;
         crate::registries::prefix_from_koha_code(connection, id, &branch.code)?;
         save_network(connection, id, branch)?;
+        save_requests_mail(connection, id, branch)?;
         offer_registration(connection, id, branch)?;
         done.branches_created += 1;
     }
@@ -150,6 +152,19 @@ fn save_branch(
 fn save_network(connection: &Connection, id: i64, branch: &KohaBranch) -> Result<(), StoreError> {
     match branch.network.as_deref() {
         Some(network) => crate::registries::set_work_network(connection, id, Some(network)),
+        None => Ok(()),
+    }
+}
+
+/// The address Koha had for the messages about requests (`branchillemail`); without one, what
+/// the library typed stays (interlibrary-loan.md, item 99).
+fn save_requests_mail(
+    connection: &Connection,
+    id: i64,
+    branch: &KohaBranch,
+) -> Result<(), StoreError> {
+    match branch.requests_email.as_deref() {
+        Some(email) => crate::registries::set_requests_mail(connection, id, Some(email)),
         None => Ok(()),
     }
 }

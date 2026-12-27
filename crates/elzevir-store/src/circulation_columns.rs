@@ -809,6 +809,45 @@ pub(crate) fn add_terms_columns(connection: &Connection) -> rusqlite::Result<()>
     )
 }
 
+/// Migration 469: the library's own names for where a request is, the one a request has, and
+/// the address of a branch for the messages about requests (interlibrary-loan.md, section
+/// 12), empty at first.
+pub(crate) fn add_label_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[(
+            "status_names",
+            "ALTER TABLE opac_account_settings
+               ADD COLUMN status_names TEXT CHECK (length(status_names) <= 4100)",
+        )],
+    )?;
+    add_missing_to(
+        connection,
+        "interlibrary_requests",
+        &[
+            (
+                "label",
+                "ALTER TABLE interlibrary_requests ADD COLUMN label TEXT NOT NULL DEFAULT ''",
+            ),
+            (
+                "public_label",
+                "ALTER TABLE interlibrary_requests
+                   ADD COLUMN public_label TEXT NOT NULL DEFAULT ''",
+            ),
+        ],
+    )?;
+    add_missing_to(
+        connection,
+        "branches",
+        &[(
+            "requests_email",
+            "ALTER TABLE branches
+               ADD COLUMN requests_email TEXT CHECK (length(requests_email) <= 254)",
+        )],
+    )
+}
+
 /// For how many days the library usually lends to a partner (migration 449;
 /// interlibrary-loan.md, item 6), said by nobody at first.
 pub(crate) fn add_borrow_days_column(connection: &Connection) -> rusqlite::Result<()> {

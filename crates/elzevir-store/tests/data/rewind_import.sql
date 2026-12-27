@@ -1,3 +1,7 @@
+-- Undo migration 469 (the library's own names for where a request is, and the address of a
+-- branch for the messages about requests): its other columns go with
+-- `opac_account_settings` and `interlibrary_requests`, below.
+ALTER TABLE branches DROP COLUMN requests_email;
 -- Undo migration 467 (the copies of an order line shared out among branches).
 DROP TABLE order_line_branches;
 -- Undo migration 466 (the terms to accept and what a request costs): its columns go with

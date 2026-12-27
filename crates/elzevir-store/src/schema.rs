@@ -1776,6 +1776,10 @@ const MIGRATIONS: &[&str] = &[
     // 467: the copies of an order line shared out among branches
     // (docs/specs/acquisitions/orders.md, item 18a).
     include_str!("order_line_branches.sql"),
+    // 469: the library's own names for where a request is, and the address of a branch for
+    // the messages about requests (circulation/interlibrary-loan.md, section 12), columns
+    // added by `circulation_columns::add_label_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2208,6 +2212,9 @@ const ASKS_VERSION: i64 = 463;
 
 /// The migration that adds the terms to accept and what a request costs.
 const TERMS_VERSION: i64 = 466;
+
+/// The migration of the names of the library for where a request is (W6-03, part 11).
+const LABELS_VERSION: i64 = 468;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2783,6 +2790,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == TERMS_VERSION {
         crate::circulation_columns::add_terms_columns(connection)?;
+    }
+    if version == LABELS_VERSION {
+        crate::circulation_columns::add_label_columns(connection)?;
     }
     if version == REQUEST_NOTICES_VERSION {
         crate::circulation_columns::add_request_notice_columns(connection)?;

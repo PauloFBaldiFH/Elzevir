@@ -9,6 +9,7 @@ use elzevir_app::notices::{
     NoticeAbout, NoticeFailure, NoticeId, NoticeOutcome, NoticeQueue as _, PendingNotice,
     RequestAbout,
 };
+use elzevir_app::registries::RegistryChange;
 use elzevir_domain::interlibrary_notices::{Reach, RequestNotice};
 
 use super::arrivals::at;
@@ -20,9 +21,8 @@ const ORACLE: &str =
 /// The rows of the oracle for the messages to the patron.
 const PATRON_ROWS: usize = 24;
 
-/// Those to the library, without the ones that need an address of the branch only for
-/// requests, which is not here yet (section 8).
-const STAFF_ROWS: usize = 32;
+/// Those to the library.
+const STAFF_ROWS: usize = 64;
 
 const MAIL: &str = "leitora@example.org";
 const PHONE: &str = "5511900000000";
@@ -61,6 +61,17 @@ impl Library {
              UPDATE branches SET email = nullif('{of_branch}', '') WHERE id = {};",
             self.central.0
         ));
+    }
+
+    /// The address of the central branch only for requests (item 99).
+    pub(super) fn branch_has(&self, email: &str) {
+        let command = WriteCommand::Catalog(CatalogCommand::ChangeRegistry(
+            RegistryChange::RequestsMail {
+                branch: self.central,
+                email: Some(email.to_owned()).filter(|email| !email.is_empty()),
+            },
+        ));
+        submit(&self.store, command);
     }
 
     fn waiting(&self) -> Vec<PendingNotice> {
@@ -208,13 +219,11 @@ fn the_library_is_told_where_koha_tells_it() {
         else {
             panic!("{line}")
         };
-        if of_requests != "-" {
-            continue;
-        }
         library.sql("DELETE FROM notice_requests; DELETE FROM notices;");
         let empty = |text: &str| text.trim_matches('-').to_owned();
         let asked = asked.replace("none", "").replace('|', ",");
         library.library_wants(&asked, &empty(general), &empty(of_branch));
+        library.branch_has(&empty(of_requests));
         let request = library.loan("Um livro");
         if letter == "ILL_REQUEST_CANCEL" {
             library.gave_up(request);
