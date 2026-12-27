@@ -387,6 +387,8 @@ pub struct StaffReceipt<'a> {
     /// The fields of the Items made on receiving, when the basket makes them then
     /// (receiving item 17).
     pub made: Option<OrderLineItems>,
+    /// The branches the copies are of (receiving item 17a).
+    pub shares: Option<crate::OrderLineShares>,
     /// The suggestion the line was ordered for (receiving item 18).
     pub suggestion: Option<ReceiptSuggestion>,
     /// The field a refusal names, or empty.

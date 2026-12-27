@@ -855,6 +855,7 @@ fn order(
         None
     };
     Ok(LineOrder {
+        branches: None,
         fund,
         currency,
         terms: terms.clone(),

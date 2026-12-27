@@ -74,6 +74,7 @@ pub(crate) fn transfer(
             .map_err(storage)?;
     }
     crate::order_line_subscriptions::copy(connection, asked.id, copy)?;
+    crate::order_line_branches::copy(connection, asked.id, copy)?;
     connection
         .execute(
             "INSERT INTO order_line_transfers (from_line_id, to_line_id, transferred_on)

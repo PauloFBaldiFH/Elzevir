@@ -261,6 +261,7 @@ mod order_line_items;
 mod order_line_pages;
 mod order_line_record;
 mod order_line_search;
+mod order_line_shares;
 mod order_line_source;
 mod order_line_subscription;
 mod order_line_transfer;

@@ -198,6 +198,7 @@ fn library(dir: &tempfile::TempDir) -> Library {
 
 fn order() -> LineOrder {
     LineOrder {
+        branches: None,
         fund: FundId(1),
         currency: None,
         fund_check: FundCheck::Confirmed,

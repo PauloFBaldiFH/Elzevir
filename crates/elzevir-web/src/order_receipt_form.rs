@@ -38,6 +38,7 @@ use crate::circulation::refused;
 use crate::invoice_receiving::{receiver, receiving_page};
 use crate::invoices::{Opened, open_to_post, read, refused_field, send};
 use crate::order_line_items::{self, ItemsTyped};
+use crate::order_line_shares::{self, SharesTyped};
 use crate::patron_sight::Elsewhere;
 use crate::render;
 use crate::serials::patterns::today;
@@ -62,6 +63,8 @@ pub(crate) struct Posted {
     itens: Vec<String>,
     /// The fields of the Items made on receiving, as posted (item 17).
     new_items: ItemsTyped,
+    /// Which branches the copies are of, as posted (item 17a).
+    shares: SharesTyped,
     /// The staff reason chosen for the suggestion, `outro` for the one typed (item 18).
     motivo: String,
     /// The reason typed.
@@ -91,7 +94,9 @@ impl Posted {
                 "outro_motivo" => posted.outro_motivo = value,
                 // Any other field is one of the new Items' or ignored.
                 other => {
-                    posted.new_items.read(other, &value);
+                    if !posted.shares.read(other, &value) {
+                        posted.new_items.read(other, &value);
+                    }
                 }
             }
         }
@@ -113,6 +118,8 @@ struct Read {
     /// The catalog's places and the barcode format, when the basket makes the Items on
     /// receiving (item 17).
     makes_items: Option<(CodeLists, AutoBarcode)>,
+    /// The catalog's branches, when the form asks which the copies are of (item 17a).
+    shares: Option<CodeLists>,
     /// The last Item the invoice received, whose fields the new ones start from (item 26).
     last_item: Option<ReceivedItem>,
     /// The suggestion the line was ordered for, with the library's staff reasons
@@ -159,6 +166,17 @@ async fn read_both(
     };
     let invoices = Arc::clone(&opened.invoices);
     let items = blocking(move || invoices.items_on_order(line)).await?;
+    // The Items ticked say their branches; without them, the form asks when it makes the
+    // Items or the line was shared out.
+    let asks = items.is_empty() && (makes_items.is_some() || !stored.branches.is_empty());
+    let shares = match &makes_items {
+        Some((codes, _)) if asks => Some(codes.clone()),
+        None if asks => {
+            let catalog = Arc::clone(&state.inner.opac.catalog);
+            Some(blocking(move || catalog.codes()).await?)
+        }
+        _ => None,
+    };
     let last_item = if makes_items.is_some() {
         let invoices = Arc::clone(&opened.invoices);
         let received = invoice.id;
@@ -204,6 +222,7 @@ async fn read_both(
         currencies,
         items,
         makes_items,
+        shares,
         last_item,
         suggestion,
         elsewhere,
@@ -303,6 +322,7 @@ fn offered(t: &I18n, read: &Read, today: Date) -> Posted {
             .as_ref()
             .map(ItemsTyped::like)
             .unwrap_or_default(),
+        shares: SharesTyped::of(&line.branches),
         ..Posted::default()
     }
 }
@@ -327,6 +347,30 @@ fn item_boxes(t: &I18n, read: &Read, posted: &Posted) -> Vec<BasketChoice> {
                 selected: posted.itens.contains(&value),
                 value,
             }
+        })
+        .collect()
+}
+
+/// The currencies of the price, the active one first by its empty value.
+fn currency_choices(t: &I18n, read: &Read, posted: &Posted) -> Vec<BasketChoice> {
+    read.currencies
+        .iter()
+        .map(|(code, active)| BasketChoice {
+            value: if *active {
+                String::new()
+            } else {
+                code.as_str().to_owned()
+            },
+            label: if *active {
+                t.get_with("receipt-currency-active", "code", code.as_str())
+            } else {
+                code.as_str().to_owned()
+            },
+            selected: if *active {
+                posted.moeda.trim().is_empty()
+            } else {
+                posted.moeda.trim() == code.as_str()
+            },
         })
         .collect()
 }
@@ -392,27 +436,7 @@ async fn page(
         received_on: posted.dia.clone(),
         funds: fund_groups(t, &funds, &posted.fundo),
         price: posted.preco.clone(),
-        currencies: read
-            .currencies
-            .iter()
-            .map(|(code, active)| BasketChoice {
-                value: if *active {
-                    String::new()
-                } else {
-                    code.as_str().to_owned()
-                },
-                label: if *active {
-                    t.get_with("receipt-currency-active", "code", code.as_str())
-                } else {
-                    code.as_str().to_owned()
-                },
-                selected: if *active {
-                    posted.moeda.trim().is_empty()
-                } else {
-                    posted.moeda.trim() == code.as_str()
-                },
-            })
-            .collect(),
+        currencies: currency_choices(t, read, posted),
         tax_rate: posted.imposto.clone(),
         replacement: posted.reposicao.clone(),
         note: posted.nota.clone(),
@@ -425,6 +449,10 @@ async fn page(
         ),
         made: read.makes_items.as_ref().map(|(codes, auto_barcode)| {
             order_line_items::fields(t, codes, &posted.new_items, (0, None), *auto_barcode)
+        }),
+        shares: read.shares.as_ref().and_then(|codes| {
+            let hint = (posted.exemplares.as_str(), "receipt-shares-hint");
+            order_line_shares::part(t, codes, &posted.shares, hint)
         }),
         refused_field: refusal
             .map(|(field, _)| field)
@@ -540,11 +568,13 @@ fn receipt(
             copies: match &read.makes_items {
                 Some((_, auto_barcode)) => posted
                     .new_items
+                    .or_branch(posted.shares.first())
                     .copies(*auto_barcode, received_on)
                     .map_err(|field| (field, "receipt-items-missing"))?,
                 None => None,
             },
         },
+        branches: (posted.shares.shares()).map_err(|field| (field, "order-line-shares-number"))?,
         suggestion: Some(SuggestionReceived {
             reason: (!reason.is_empty()).then(|| reason.to_owned()),
             at: rules.now.clone(),

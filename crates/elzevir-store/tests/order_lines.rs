@@ -49,6 +49,7 @@ use elzevir_domain::acquisitions::basket::{BasketDraft, ItemsMade};
 use elzevir_domain::acquisitions::basket_group::Delivery;
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
+use elzevir_domain::acquisitions::distribution::{BranchCopies, DistributionRefusal};
 use elzevir_domain::acquisitions::fund::{FundId, Percent};
 use elzevir_domain::acquisitions::order_line::{LineDraft, LineRefusal, LineStatus};
 use elzevir_domain::acquisitions::purchasing::Purchasing;
@@ -196,6 +197,7 @@ fn basket(store: &ElzevirStore, buyer: StaffId, vendor: VendorId, standing: bool
 
 fn order(fund: i64, quantity: u16) -> LineOrder {
     LineOrder {
+        branches: None,
         fund: FundId(fund),
         currency: None,
         fund_check: FundCheck::Confirmed,
@@ -2523,4 +2525,80 @@ fn cancelling_does_what_koha_s_cancel_did_on_the_oracle() {
     let subscribed = line_of(&library, 13, None, None);
     recorded.push_str(&run("subscription", subscribed, None, true));
     assert_eq!(recorded, CANCEL_ORACLE);
+}
+
+fn shared(quantity: u16, shares: &[(i64, u16)], copies: Option<LineCopies>) -> LineOrder {
+    let branches = shares.iter().map(|&(branch, copies)| BranchCopies {
+        branch: BranchId(branch),
+        copies,
+    });
+    LineOrder {
+        branches: Some(branches.collect()),
+        ..with_items(quantity, ItemsMade::Ordering, copies)
+    }
+}
+
+/// How many Items line `line` has in each branch.
+fn items_by_branch(library: &Library, line: LineId) -> Vec<(i64, i64)> {
+    library
+        .connection()
+        .prepare(
+            "SELECT i.home_branch, count(*) FROM order_line_items o
+             JOIN items i ON i.id = o.item_id WHERE o.line_id = ?1 GROUP BY 1 ORDER BY 1",
+        )
+        .unwrap()
+        .query_map([line.0], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+#[test]
+fn a_line_shared_out_among_branches_orders_items_for_each() {
+    let library = library_with_places();
+    library
+        .connection()
+        .execute_batch("INSERT INTO branches (id, name) VALUES (2, 'Anexo'), (3, 'Zona Sul');")
+        .unwrap();
+    let copy = || Some(copies(None));
+    // Fewer copies than branches, and a branch that is not there.
+    let three = [(1, 1), (2, 1), (3, 1)];
+    assert_eq!(
+        refusal(add(&library, library.buyer, shared(2, &three, copy()))),
+        LineChangeRefusal::Items(ItemsRefusal::Shares(DistributionRefusal::TooMany {
+            shared: 3,
+            copies: 2
+        }))
+    );
+    assert!(matches!(
+        refusal(add(&library, library.buyer, shared(2, &[(9, 1)], copy()))),
+        LineChangeRefusal::Items(ItemsRefusal::UnknownCode(_))
+    ));
+    // Four copies: one for each of three branches, and one still to be decided, which
+    // waits in the branch of the fields.
+    let line = saved(add(&library, library.buyer, shared(4, &three, copy())));
+    assert_eq!(items_by_branch(&library, line), [(1, 2), (2, 1), (3, 1)]);
+
+    // Two more for the annex.
+    let edit = |version: i64, order: LineOrder| {
+        library.store.change_lines(
+            library.buyer,
+            LineCommand::Edit {
+                id: line,
+                row_version: version,
+                order,
+                rounding: PriceRounding::Exact,
+            },
+        )
+    };
+    edit(1, shared(6, &[(1, 1), (2, 3), (3, 1)], copy())).unwrap();
+    assert_eq!(items_by_branch(&library, line), [(1, 2), (2, 3), (3, 1)]);
+    // The third branch already has an Item: it cannot get none, with every copy decided.
+    assert_eq!(
+        refusal(edit(2, shared(6, &[(1, 2), (2, 4)], None))),
+        LineChangeRefusal::Items(ItemsRefusal::MadeElsewhere)
+    );
+    // A form without the branches keeps them, and lowering the copies below them is refused.
+    let kept = library.store.line(line).unwrap().unwrap().branches;
+    assert_eq!(kept.len(), 3);
 }
