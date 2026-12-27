@@ -4,13 +4,12 @@
 //! alone, and headings of authorities the catalog already has.
 
 use elzevir_app::catalog::{
-    AuthorityLink, AuthorityLinkKind, CatalogRefusal, NewContribution, NewHeading, NewRecord,
-    NewSubject, WorkChange,
+    AuthorityLink, CatalogRefusal, NewContribution, NewHeading, NewRecord, NewSubject, WorkChange,
 };
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::items::{ItemColumn, ItemRow, RowProblem, RowRefusal};
 use elzevir_app::staff::Permission;
-use elzevir_domain::catalog::ItemId;
+use elzevir_domain::catalog::{AuthorityLinkKind, ItemId};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::CommandFailed;
