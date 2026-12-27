@@ -417,9 +417,12 @@ fn the_notices_also_go_to_the_guarantors_while_the_library_chose_so() {
             .unwrap();
     }
     let owned = |text: &str| Some(text.to_owned());
-    let to = |card: &str, address: Option<String>| (card.to_owned(), "email".to_owned(), address);
+    let to = |card: &str, address: Option<String>| {
+        let way = if address.is_some() { "email" } else { "print" };
+        (card.to_owned(), way.to_owned(), address)
+    };
     let none: Vec<String> = Vec::new();
-    // Off, as in Koha: the guarantors are not told, and the young one is not reached.
+    // Off, as in Koha: the guarantors are not told, and the young one's waits on paper.
     assert_eq!(
         library.told(),
         [

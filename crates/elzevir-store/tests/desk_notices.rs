@@ -417,7 +417,7 @@ fn migration_132_keeps_the_notices_and_their_items() {
              DROP TABLE koha_currencies; DROP TABLE currencies;
              DROP TABLE subscription_history; DROP TABLE serial_issues; DROP TABLE subscription_irregular;
              DROP TABLE subscriptions;
-             DROP TABLE import_catalog_cursors; DROP TABLE content_versions; ALTER TABLE notices DROP COLUMN expires; PRAGMA user_version = 131;",
+             DROP TABLE import_catalog_cursors; DROP TABLE content_versions; ALTER TABLE notices DROP COLUMN expires; ALTER TABLE notices DROP COLUMN guarantors; PRAGMA user_version = 131;",
         )
         .unwrap();
     drop(connection);
@@ -742,7 +742,7 @@ fn migration_177_keeps_the_notices_and_their_items() {
     connection
         .execute_batch(
             "DELETE FROM due_notice_preferences WHERE kind = 'REQUEST';
-             DROP TABLE notice_serial_issues; ALTER TABLE notices DROP COLUMN expires;
+             DROP TABLE notice_serial_issues; ALTER TABLE notices DROP COLUMN expires; ALTER TABLE notices DROP COLUMN guarantors;
              PRAGMA user_version = 176;",
         )
         .unwrap();

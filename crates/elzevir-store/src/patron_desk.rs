@@ -61,7 +61,10 @@ pub(crate) const PATRON: &str =
 
 /// The address the notices of `patron` go to: their own, or a guarantor's while the library
 /// sends them there (docs/specs/circulation/guarantors.md, item 22).
-fn notice_address(connection: &rusqlite::Connection, patron: &Patron) -> rusqlite::Result<Option<String>> {
+fn notice_address(
+    connection: &rusqlite::Connection,
+    patron: &Patron,
+) -> rusqlite::Result<Option<String>> {
     crate::notice_destinations::notice_email(connection)?.of(
         connection,
         patron.id,
