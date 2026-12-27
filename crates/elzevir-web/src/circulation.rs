@@ -23,7 +23,7 @@ use elzevir_app::loans::{
 use elzevir_app::patrons::{Patron, PatronCommand, PatronDesk, ReadingHistory};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, Money};
-use elzevir_domain::checkin::Destination;
+use elzevir_domain::checkin::{CheckinRefusal, Destination};
 use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::high_holds::HighHolds;
 use elzevir_domain::hold::{HoldMatch, HoldPickup};
