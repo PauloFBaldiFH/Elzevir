@@ -188,7 +188,7 @@ fn a_warning_in_the_librarys_field_reaches_who_reads_the_record() {
     let card = request(
         address,
         "GET",
-        "/equipe/acervo/instancia/1/resumo",
+        "/equipe/acervo/instancia/1/resumo?level=work",
         &session,
         "",
     );
