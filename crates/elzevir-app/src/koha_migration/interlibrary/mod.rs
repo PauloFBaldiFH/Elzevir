@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_domain::acquisitions::vendor::is_email;
 use elzevir_domain::catalog::Money;
-use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState};
+use elzevir_domain::interlibrary::{RequestKind, RequestState};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -442,7 +442,8 @@ fn request(row: &Row, beside: &mut Beside, read: &mut KohaInterlibrary) -> Optio
     let changed = day("updated");
     let asked_on = day("placed").or(changed)?;
     let mut said = beside.attributes.remove(&id).unwrap_or_default();
-    let kind = kind_of(text(row, "medium").or_else(|| said.get("type").cloned()));
+    let medium = text(row, "medium");
+    let kind = kind_of(medium.as_deref().or(said.get("type").map(String::as_str)));
     let who = number_of("borrowernumber");
     let asker = match who.and_then(|who| beside.names.partners.get(&who)) {
         Some(code) => KohaAsker::Partner(code.clone()),
@@ -458,20 +459,16 @@ fn request(row: &Row, beside: &mut Beside, read: &mut KohaInterlibrary) -> Optio
         let ended = state_of("COMP", asks_us, kind).filter(|_| over);
         ended.unwrap_or(RequestState::Approved)
     });
-    let direction = if asks_us {
-        Direction::Theirs
+    let past_the_ask = matches!(
+        state,
+        RequestState::Sent | RequestState::Received | RequestState::SentBack
+    );
+    let partners = if asks_us {
+        Vec::new()
+    } else if partners.is_empty() && past_the_ask {
+        vec![None]
     } else {
-        Direction::Ours
-    };
-    let past_the_ask = direction == Direction::Ours
-        && matches!(
-            state,
-            RequestState::Sent | RequestState::Received | RequestState::SentBack
-        );
-    let asked = match partners {
-        partners if asks_us || !(past_the_ask || !partners.is_empty()) => Vec::new(),
-        partners if partners.is_empty() => vec![None],
-        partners => partners,
+        partners
     };
     let work = work(&said, kind, id, &mut read.cut);
     let [cost, paid] = ["cost", "price_paid"].map(|column| amount(text(row, column)));
@@ -502,7 +499,7 @@ fn request(row: &Row, beside: &mut Beside, read: &mut KohaInterlibrary) -> Optio
         reference: fit("orderid", RequestField::Reference, false),
         asked_on,
         finished_on: (!state.is_open()).then(|| day("completed").or(changed).unwrap_or(asked_on)),
-        asked,
+        asked: partners,
         wanted_back: day("due_date"),
         cost,
         paid,
@@ -511,8 +508,8 @@ fn request(row: &Row, beside: &mut Beside, read: &mut KohaInterlibrary) -> Optio
 }
 
 /// Whether Koha's type is a copy: what is part of something else is not lent.
-fn kind_of(medium: Option<String>) -> RequestKind {
-    match medium.as_deref() {
+fn kind_of(medium: Option<&str>) -> RequestKind {
+    match medium {
         Some("article" | "chapter" | "conference") => RequestKind::Copy,
         _ => RequestKind::Loan,
     }

@@ -178,6 +178,26 @@ fn partners_and_requests_come_where_koha_left_them() {
             "16|Koha|1",
         ]
     );
+    for line in [
+        "requests to other libraries: 10 brought; partner libraries: 3",
+        "the module of the interlibrary loans is on",
+        "books of partners that are here, which are told from the library's own: 1",
+        "requests whose patron did not come, which name nobody: 1",
+        "requests of a branch that did not come, left out: 1",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line}\n{report}"
+        );
+    }
+    assert!(!report.contains("Fictícia"), "a name in the report");
+}
+
+#[test]
+fn what_was_asked_and_what_has_no_field_here_come_too() {
+    let dir = tempfile::tempdir().unwrap();
+    let dir = dir.path();
+    switched(&format!("{DUMP}{}{}", record(1), record(2)), dir);
     assert_eq!(
         rows(
             dir,
@@ -209,19 +229,6 @@ fn partners_and_requests_come_where_koha_left_them() {
             "14 2026-11-02 Koha: REQ\nstatus_alias: No correio\nbackend: Standard\nmedium: book",
         ]
     );
-    for line in [
-        "requests to other libraries: 10 brought; partner libraries: 3",
-        "the module of the interlibrary loans is on",
-        "books of partners that are here, which are told from the library's own: 1",
-        "requests whose patron did not come, which name nobody: 1",
-        "requests of a branch that did not come, left out: 1",
-    ] {
-        assert!(
-            report.lines().any(|found| found == line),
-            "{line}\n{report}"
-        );
-    }
-    assert!(!report.contains("Fictícia"), "a name in the report");
 }
 
 #[test]

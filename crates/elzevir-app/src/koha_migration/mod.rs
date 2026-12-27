@@ -1034,9 +1034,7 @@ pub fn plan_with(
     staff::read(&tables.rows, &mut plan);
     // After the accounts and the staff, which it names.
     cash::read(&tables.rows, zone, &mut plan);
-    courses::read(&tables.rows, today, &mut plan);
-    // After the staff, for a partner with an account stays among the patrons.
-    interlibrary::read(&tables.rows, &mut plan);
+    modules(&tables.rows, today, &mut plan);
     contents::read(&tables.rows, &mut plan);
     covers::read(&tables.rows, &mut plan);
     uploads::read(&tables.rows, &mut plan);
@@ -1098,6 +1096,13 @@ fn opac_categories(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
 fn kept_searches(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     search_filters::read(rows, plan);
     oai_sets::read(rows, plan);
+}
+
+/// Reads what the modules that are off in a new library keep. After the staff, for a partner
+/// library with an account stays among the patrons.
+fn modules(tables: &BTreeMap<Table, Vec<Row>>, today: Date, plan: &mut KohaPlan) {
+    courses::read(tables, today, plan);
+    interlibrary::read(tables, plan);
 }
 
 /// The layouts and batches of the labels and the patron cards, and how they are printed.

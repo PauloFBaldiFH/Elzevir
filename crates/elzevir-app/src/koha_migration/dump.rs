@@ -1529,6 +1529,21 @@ fn of_no_purchase(cells: &[(&str, Option<Vec<u8>>)]) -> bool {
     })
 }
 
+/// The tables of the modules that are off in a new library.
+fn module_table(name: &str) -> Option<Table> {
+    match name {
+        "illrequests" => Some(Table::Requests),
+        "illrequestattributes" => Some(Table::RequestAttributes),
+        "illcomments" => Some(Table::RequestComments),
+        "illbatches" => Some(Table::RequestBatches),
+        "courses" => Some(Table::Courses),
+        "course_instructors" => Some(Table::CourseInstructors),
+        "course_items" => Some(Table::CourseItems),
+        "course_reserves" => Some(Table::CourseReserves),
+        _ => None,
+    }
+}
+
 impl Target for KohaTables {
     type Table = Table;
     type Column = &'static str;
@@ -1555,14 +1570,6 @@ impl Target for KohaTables {
             "account_credit_types" => Some(Table::CreditTypes),
             "cash_registers" => Some(Table::CashRegisters),
             "cash_register_actions" => Some(Table::CashRegisterActions),
-            "illrequests" => Some(Table::Requests),
-            "illrequestattributes" => Some(Table::RequestAttributes),
-            "illcomments" => Some(Table::RequestComments),
-            "illbatches" => Some(Table::RequestBatches),
-            "courses" => Some(Table::Courses),
-            "course_instructors" => Some(Table::CourseInstructors),
-            "course_items" => Some(Table::CourseItems),
-            "course_reserves" => Some(Table::CourseReserves),
             "old_issues" => Some(Table::OldIssues),
             "old_reserves" => Some(Table::OldReserves),
             "statistics" => Some(Table::Statistics),
@@ -1638,7 +1645,7 @@ impl Target for KohaTables {
             "message_attributes" => Some(Table::MessageAttributes),
             "borrower_message_preferences" => Some(Table::MessagePreferences),
             "borrower_message_transport_preferences" => Some(Table::MessageTransports),
-            _ => None,
+            other => module_table(other),
         })
     }
 
