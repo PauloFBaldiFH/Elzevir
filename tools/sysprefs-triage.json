@@ -2919,9 +2919,8 @@
       "nota": "Always recorded: every checkout goes to the audit log with the staff account that made it. A desk operation with no author could not be checked later."
     },
     "RedirectGuaranteeEmail": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "Notices go only to the patron. A copy to the guarantor comes with Koha's behavior, off until the library turns it on (Paulo, 2026-12-27, in place of his choice of 2026-12-22)."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.copy_to_guarantors` of data/elzevir/policy-choices.json (docs/specs/circulation/guarantors.md, items 21 to 26), off as in Koha (Paulo, 2026-12-27)."
     },
     "RedirectToSoleResult": {
       "destino": "interface",

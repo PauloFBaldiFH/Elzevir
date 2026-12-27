@@ -293,7 +293,7 @@ pub(crate) fn impact(connection: &Connection) -> rusqlite::Result<Impact> {
     let choice = crate::notice_destinations::notice_email(connection)?;
     let mut statement = connection.prepare_cached(
         "SELECT max(w.email), max(w.sms), p.email, p.second_email,
-                trim(coalesce(p.mobile_number, '')) = ''
+                trim(coalesce(p.mobile_number, '')) = '', p.id
            FROM due_notice_preferences w JOIN patrons p ON p.id = w.patron_id
           GROUP BY p.id",
     )?;
@@ -303,7 +303,13 @@ pub(crate) fn impact(connection: &Connection) -> rusqlite::Result<Impact> {
         let (by_email, by_phone): (bool, bool) = (row.get(0)?, row.get(1)?);
         let (first, second): (Option<String>, Option<String>) = (row.get(2)?, row.get(3)?);
         let no_phone: bool = row.get(4)?;
-        let no_email = choice.pick(first.as_deref(), second.as_deref()).is_none();
+        let no_email = choice
+            .of(
+                connection,
+                PatronId(row.get(5)?),
+                (first.as_deref(), second.as_deref()),
+            )?
+            .is_none();
         if (by_email && no_email) || (by_phone && no_phone) {
             patrons += 1;
         }

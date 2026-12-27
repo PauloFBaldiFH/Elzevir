@@ -68,6 +68,15 @@ Task 8.3 is delivered in four parts:
 19. **Saving enrols the patron and links the guarantor in one step** (`patrons.add_dependent`): by the rules of a new patron ([patrons](patrons.md), items 16 to 18d, the possible duplicate included) and by those of item 4. When either is refused nothing is stored, and the form comes back with what was typed, the guarantor and the relationship. The entry shows in the History of both patrons.
 20. **The switch** reads `PrefillGuaranteeField`: a field here is copied when Koha copies any of its columns (`surname`; `email`, `emailpro`; `phone`, `mobile`, `phonepro`; the eight of the main address). Copying the e-mail copies both addresses. The alternate address and the alternate contact have no field here and bring nothing.
 
+### The guarantee's notices
+
+21. **A copy of each e-mail notice.** With the choice `circulation.enrolment.copy_to_guarantors` (Koha: `RedirectGuaranteeEmail`), each notice of the queue that goes to a patron by e-mail also goes, in copy, to their guarantors who are patrons, at the address the library's choice picks for a notice of each of them ([patrons](patrons.md), item 76). It is off at first, as in Koha (Paulo, 2026-12-27). A patron without guarantors sees no difference. The copy is in the open: the patron and the guarantors see each other's addresses, as in Koha.
+22. **A patron without an address.** The notice goes to the first guarantor linked who has one, and to the others in copy. The patron then counts as one a notice reaches: no paper in its place in the report of notices without an address, no restriction for a notice that did not go, and no warning on their record.
+23. **What is not copied.** A message to a branch of the library, a notice on paper, and one to the phone. Neither is what goes at once and not by the queue: the link that recovers a password would let the guarantor into the account ([patron account](../opac/patron-account.md), item 31). A guarantor outside the library has no address here.
+24. **A guarantor's address that fails does not stop the notice.** The mail server takes a message for all or for none, so when it refuses the message with its copies for good, the notice goes once more to the patron alone, and what the server says then is what is recorded. An address that does not read as one gets no copy.
+25. **What stays.** The notice keeps to how many guarantors it went, and the notice center says so under "Sent". It does not keep who they were nor their addresses: the address of the guarantor who got it in the patron's place is erased when the notice goes, because the notice may outlive the guarantor's record. One that failed keeps the address, which has to be corrected, until it is sent again.
+26. **The patron is told.** The Privacy page of a patron with a guarantor in the library says that the guarantor gets the notices, while the choice is on ([patron account](../opac/patron-account.md), item 66). The choice asks for the permission of the privacy policy.
+
 ## 2. Edge cases
 
 1. A category that says never: saving a guarantor is refused.
@@ -89,6 +98,9 @@ Task 8.3 is delivered in four parts:
 17. The address of the form names a patron who does not exist, or was anonymized: not found.
 18. The address names a patron who cannot be a guarantor: the form opens with the reason, and saving is refused.
 19. The library copies no field: the form comes empty, and the guarantor is still linked.
+20. A guarantor with the same address as the patron, or as another guarantor: one message to that address.
+21. The library turns the copy off while notices wait: they go to the patron alone; one already addressed to a guarantor, for a patron without an address, still goes to that one.
+22. A notice sent again: it goes to the address and the guarantors of now, and counts again.
 
 ## 3. Origin in Koha
 
@@ -98,6 +110,7 @@ Task 8.3 is delivered in four parts:
 - `Koha::Patron::is_patron_inside_charge_limits`, `relationships_debt`, and `C4::Circulation::CanBookBeIssued`.
 - `opac/opac-user.pl`, `opac/opac-account.pl`, `opac/opac-privacy.pl` and `C4::SIP::ILS::Patron::new`.
 - `members/memberentry.pl` (`guarantor_id`, `PrefillGuaranteeField`): the fields named are copied into the new guarantee's form.
+- `C4::Letters::_send_message_by_email` (`RedirectGuaranteeEmail`) and `t/db_dependent/Letters.t`. Koha also copies the message to a branch and the link of a password recovery, because both are in its queue, and a guarantor's address that fails makes the whole message fail; items 23 and 24 leave these out.
 
 ## 4. Out of scope
 

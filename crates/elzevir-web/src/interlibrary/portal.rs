@@ -173,6 +173,9 @@ fn row(t: &I18n, one: OwnRequest, open: Option<&(RequestId, String)>) -> OpacIll
     let (key, status_class) = state_of(one.state, one.place);
     let open = open.filter(|(id, _)| *id == one.id);
     let mut lines = Vec::new();
+    if !one.label.is_empty() {
+        lines.push(one.label.clone());
+    }
     if one.state.is_open() {
         lines.push(t.get_with("opac-ill-pickup-at", "branch", &one.branch));
         if let Some(day) = one.needed_by {

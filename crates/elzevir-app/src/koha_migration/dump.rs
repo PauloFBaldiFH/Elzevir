@@ -233,6 +233,7 @@ const BRANCHES: &[&str] = &[
     "branchcountry",
     "branchphone",
     "branchemail",
+    "branchillemail",
     "branchurl",
     "branchip",
     "public",

@@ -4,6 +4,7 @@
 
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState, Step};
+use elzevir_domain::interlibrary_labels::Label;
 use elzevir_domain::interlibrary_limits::{AskBar, LimitReached};
 use elzevir_domain::interlibrary_notices::Reach;
 use elzevir_domain::interlibrary_terms::{Accepted, Terms};
@@ -432,6 +433,15 @@ pub enum RequestCommand {
         /// What was paid of it.
         paid: Option<Money>,
     },
+    /// Gives where it is one of the library's own names, or takes it off (item 97).
+    Name {
+        /// Which request.
+        request: RequestId,
+        /// The version the person read.
+        row_version: i64,
+        /// The name for the staff; empty for none.
+        name: String,
+    },
     /// Adds a comment.
     Comment {
         /// On which request.
@@ -464,6 +474,7 @@ impl RequestCommand {
             Self::Lose { .. } => "interlibrary.lose_ours",
             Self::WantBack { .. } => "interlibrary.partner_wants_back",
             Self::Price { .. } => "interlibrary.price_request",
+            Self::Name { .. } => "interlibrary.name_state",
             Self::Comment { .. } => "interlibrary.comment_request",
             Self::Tell { .. } => "interlibrary.tell_patron",
         }
@@ -511,6 +522,9 @@ pub enum RequestRefusal {
     /// The library has terms, and they were not accepted as they are now (item 77).
     #[error("the terms were not accepted")]
     TermsToAccept(Terms),
+    /// The library has no such name of its own (item 97).
+    #[error("no name {0:?}")]
+    UnknownName(String),
     /// An amount is less than nothing.
     #[error("an amount is less than nothing")]
     BadAmount,
@@ -762,6 +776,8 @@ pub struct RequestRow {
     pub direction: Direction,
     /// Where it is.
     pub state: RequestState,
+    /// The library's own name for it, when somebody gave it one.
+    pub label: Label,
     /// Where the book of the partner is, while it is here.
     pub place: Option<Place>,
     /// The day our book is due back, while it is with the partner.
@@ -917,6 +933,8 @@ pub struct Request {
     pub paid: Option<Money>,
     /// What was charged to the patron for it, for who sees them.
     pub charges: Vec<ChargeMade>,
+    /// The names of the library that may be given to where it is.
+    pub names: Vec<String>,
     /// Whether the patron who asked can be told; `None` when no patron is there.
     pub reach: Option<Reach>,
     /// The version, for a change.

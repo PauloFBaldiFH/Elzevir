@@ -527,6 +527,8 @@ pub struct CirculationRow {
     /// `circulation.enrolment.notice_email` (Koha: `EmailFieldPrimary`,
     /// `EmailFieldPrecedence` and `EmailFieldSelection`).
     pub notice_email: Option<NoticeEmail>,
+    /// `circulation.enrolment.copy_to_guarantors` (Koha: `RedirectGuaranteeEmail`).
+    pub copy_to_guarantors: Option<bool>,
     /// `circulation.enrolment.fee_on_category_change` (Koha: `FeeOnChangePatronCategory`).
     pub fee_on_category_change: Option<bool>,
     /// `circulation.enrolment.category_change_by_age` (Koha: the job
@@ -762,6 +764,7 @@ impl CirculationRow {
         patron_self_registration_age_restriction: None,
         show_patron_first_name: None,
         notice_email: None,
+        copy_to_guarantors: None,
         fee_on_category_change: None,
         category_change_by_age: None,
         policy_consent: None,
@@ -985,6 +988,7 @@ pub struct CirculationPolicy {
     patron_self_registration_age_restriction: Resolved<u32>,
     show_patron_first_name: Resolved<bool>,
     notice_email: Resolved<NoticeEmail>,
+    copy_to_guarantors: Resolved<bool>,
     fee_on_category_change: Resolved<bool>,
     category_change_by_age: Resolved<bool>,
     policy_consent: Resolved<PolicyConsent>,
@@ -1570,6 +1574,10 @@ impl CirculationPolicy {
                 koha_boolean(ChoiceKey::ShowPatronFirstName),
             ),
             notice_email: saved_or_koha(row.saved(row.notice_email), NoticeEmail::FirstThenSecond),
+            copy_to_guarantors: saved_or_koha(
+                row.saved(row.copy_to_guarantors),
+                koha_boolean(ChoiceKey::CopyToGuarantors),
+            ),
             fee_on_category_change: saved_or_koha(
                 row.saved(row.fee_on_category_change),
                 koha_boolean(ChoiceKey::FeeOnCategoryChange),
@@ -1865,6 +1873,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn notice_email(&self) -> Resolved<NoticeEmail> {
         self.notice_email
+    }
+
+    /// Whether the e-mail notices of a patron also go to their guarantors who are patrons
+    /// (docs/specs/circulation/guarantors.md, item 21).
+    #[must_use]
+    pub const fn copy_to_guarantors(&self) -> Resolved<bool> {
+        self.copy_to_guarantors
     }
 
     /// Whether a patron who changes category owes the enrolment fee of the new one (Koha:

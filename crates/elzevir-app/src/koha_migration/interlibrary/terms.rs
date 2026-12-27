@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_data::policy_choice::{ChoiceKey, TextFormat};
 use elzevir_domain::interlibrary::RequestKind;
+use elzevir_domain::interlibrary_labels::{Label, labels};
 use serde_json::Value;
 
 use super::super::contents_html::html_to_lines;
@@ -29,6 +30,42 @@ pub struct KohaTerms {
     pub other_types: Vec<String>,
     /// The choices whose text could not be read or is too long, by their key.
     pub left: Vec<&'static str>,
+}
+
+impl KohaTerms {
+    /// Takes `text` as the choice `key`, or says that it does not fit there.
+    fn take(&mut self, key: ChoiceKey, format: TextFormat, text: &str) {
+        match text_value(format, text) {
+            Some(text) if text.is_empty() => {}
+            Some(text) => self.choices.push((Choice(key), ChoiceValue::Text(text))),
+            None => self.left.push(key.key()),
+        }
+    }
+}
+
+/// The names of `ILL_STATUS_ALIAS`, by their code, in the order of the names. One without a
+/// name for the staff is its code, as Koha shows it.
+pub(super) fn own_names(tables: &BTreeMap<Table, Vec<Row>>) -> Vec<(String, Label)> {
+    let rows = tables
+        .get(&Table::AuthorisedValues)
+        .map_or(&[][..], Vec::as_slice);
+    let mut names: Vec<(String, Label)> = (rows.iter())
+        .filter(|row| text(row, "category").as_deref() == Some("ILL_STATUS_ALIAS"))
+        .filter_map(|row| {
+            let code = text(row, "authorised_value")?;
+            let said = |column| text(row, column).unwrap_or_default().trim().to_owned();
+            let label = Label {
+                name: Some(said("lib"))
+                    .filter(|name| !name.is_empty())
+                    .unwrap_or_else(|| code.clone()),
+                public: said("lib_opac"),
+            };
+            // As a request keeps it, it is the one on the list.
+            Some((code, Label::read(&label.line())?))
+        })
+        .collect();
+    names.sort_by(|one, other| one.1.name.cmp(&other.1.name));
+    names
 }
 
 /// The terms and the list of answers of a type.
@@ -79,6 +116,13 @@ fn is_true(value: &Value) -> bool {
 /// Reads the preference and the lists it names.
 pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>) -> KohaTerms {
     let mut read = KohaTerms::default();
+    let names: Vec<String> = own_names(tables)
+        .into_iter()
+        .map(|(_, label)| label.line())
+        .collect();
+    let names = labels(&names.join("\n"));
+    let names: Vec<String> = names.iter().map(Label::line).collect();
+    read.take(ChoiceKey::StatusNames, TextFormat::Lines, &names.join("\n"));
     let written = preference(tables, "ILLModuleDisclaimerByType").unwrap_or_default();
     // Koha takes what is no YAML as nothing.
     let Ok(preference) = serde_norway::from_str::<Value>(&written) else {
@@ -105,11 +149,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>) -> KohaTerms {
             (keys[0], TextFormat::Paragraph, html_to_lines(&said.text)),
             (keys[1], TextFormat::Lines, answers),
         ] {
-            match text_value(format, &text) {
-                Some(text) if text.is_empty() => {}
-                Some(text) => read.choices.push((Choice(key), ChoiceValue::Text(text))),
-                None => read.left.push(key.key()),
-            }
+            read.take(key, format, &text);
         }
     }
     let known = |kind: &str| kind == "all" || LOANS.contains(&kind) || COPIES.contains(&kind);

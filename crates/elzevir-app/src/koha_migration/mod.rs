@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::BufRead;
 
+use elzevir_data::policy_choice::TextFormat;
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::category_ages::{AgeRange, MAX_AGE};
 use elzevir_domain::due_notice::DueNotices;
@@ -262,6 +263,9 @@ pub struct KohaBranch {
     pub phone: Option<String>,
     /// `branchemail`.
     pub email: Option<String>,
+    /// `branchillemail`, when it is one address.
+    #[serde(default)]
+    pub requests_email: Option<String>,
     /// `branchurl`.
     pub url: Option<String>,
     /// `branchip`, written as the Elzevir writes a network; none when it cannot be read as
@@ -1180,6 +1184,9 @@ fn branch(row: &Row) -> Option<KohaBranch> {
         ),
         phone: text(row, "branchphone"),
         email: text(row, "branchemail"),
+        requests_email: text(row, "branchillemail")
+            .and_then(|typed| crate::circulation_settings::text_value(TextFormat::Email, &typed))
+            .filter(|email| !email.is_empty()),
         url: text(row, "branchurl"),
         network: text(row, "branchip")
             .and_then(|typed| WorkNetwork::parse(&typed).ok().flatten())

@@ -1979,6 +1979,28 @@ const CHANGE_STAFF_PASSWORD: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `circulation.enrolment.copy_to_guarantors`.
+const COPY_TO_GUARANTORS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.copy_to_guarantors",
+    domain: ChoiceDomain::Circulation,
+    column: "copy_to_guarantors",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RedirectGuaranteeEmail"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-copy-to-guarantors",
+    search_words: "choice-copy-to-guarantors-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::PeriodicRun],
+};
+
 /// `circulation.enrolment.dependent_prefill_fields`.
 const DEPENDENT_PREFILL_FIELDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.enrolment.dependent_prefill_fields",
@@ -4771,6 +4793,29 @@ const REQUEST_MAILS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.interlibrary.status_names`.
+const STATUS_NAMES: ChoiceInfo = ChoiceInfo {
+    key: "opac.interlibrary.status_names",
+    domain: ChoiceDomain::Opac,
+    column: "status_names",
+    value: ChoiceType::Text {
+        format: TextFormat::Lines,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-status-names-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-interlibrary",
+    question: "choice-status-names",
+    search_words: "choice-status-names-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
 /// `opac.portal.branch_facets`.
 const BRANCH_FACETS: ChoiceInfo = ChoiceInfo {
     key: "opac.portal.branch_facets",
@@ -6567,6 +6612,8 @@ pub enum ChoiceKey {
     CategoryChangeByAge,
     /// `circulation.enrolment.change_staff_password`.
     ChangeStaffPassword,
+    /// `circulation.enrolment.copy_to_guarantors`.
+    CopyToGuarantors,
     /// `circulation.enrolment.dependent_prefill_fields`.
     DependentPrefillFields,
     /// `circulation.enrolment.enrolment_renewal_base`.
@@ -6815,6 +6862,8 @@ pub enum ChoiceKey {
     RequestMailAddress,
     /// `opac.interlibrary.request_mails`.
     RequestMails,
+    /// `opac.interlibrary.status_names`.
+    StatusNames,
     /// `opac.portal.branch_facets`.
     BranchFacets,
     /// `opac.portal.branch_pages`.
@@ -6961,7 +7010,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 271] = [
+    pub const ALL: [Self; 273] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7038,6 +7087,7 @@ impl ChoiceKey {
         Self::CardnumberShortest,
         Self::CategoryChangeByAge,
         Self::ChangeStaffPassword,
+        Self::CopyToGuarantors,
         Self::DependentPrefillFields,
         Self::EnrolmentRenewalBase,
         Self::ExpiredPatronMayNot,
@@ -7162,6 +7212,7 @@ impl ChoiceKey {
         Self::OverLimitWaits,
         Self::RequestMailAddress,
         Self::RequestMails,
+        Self::StatusNames,
         Self::BranchFacets,
         Self::BranchPages,
         Self::CopiesShow,
@@ -7316,6 +7367,7 @@ impl ChoiceKey {
             Self::CardnumberShortest => &CARDNUMBER_SHORTEST,
             Self::CategoryChangeByAge => &CATEGORY_CHANGE_BY_AGE,
             Self::ChangeStaffPassword => &CHANGE_STAFF_PASSWORD,
+            Self::CopyToGuarantors => &COPY_TO_GUARANTORS,
             Self::DependentPrefillFields => &DEPENDENT_PREFILL_FIELDS,
             Self::EnrolmentRenewalBase => &ENROLMENT_RENEWAL_BASE,
             Self::ExpiredPatronMayNot => &EXPIRED_PATRON_MAY_NOT,
@@ -7442,6 +7494,7 @@ impl ChoiceKey {
             Self::OverLimitWaits => &OVER_LIMIT_WAITS,
             Self::RequestMailAddress => &REQUEST_MAIL_ADDRESS,
             Self::RequestMails => &REQUEST_MAILS,
+            Self::StatusNames => &STATUS_NAMES,
             Self::BranchFacets => &BRANCH_FACETS,
             Self::BranchPages => &BRANCH_PAGES,
             Self::CopiesShow => &COPIES_SHOW,

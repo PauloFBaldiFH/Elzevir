@@ -411,6 +411,28 @@ fn deliver(
     let Some(addresses) = addresses(notice) else {
         return failed(NoticeFailure::BadAddress);
     };
+    let copies: Vec<Mailboxes> = (notice.copies.iter())
+        .filter_map(|to| to.parse().ok())
+        .collect();
+    // Of guarantors, and not of addresses: the library may send to both of a patron's.
+    let guarantors = u32::try_from(copies.len()).unwrap_or(u32::MAX);
+    let copies: Vec<Mailbox> = copies.into_iter().flatten().collect();
+    if !copies.is_empty() {
+        match deliver_copied(
+            transport,
+            settings,
+            text.clone(),
+            addresses.clone(),
+            &copies,
+        ) {
+            Delivery::Done(NoticeOutcome::Sent) => {
+                return Delivery::Done(NoticeOutcome::SentWithCopies(guarantors));
+            }
+            // A refusal may be of a guarantor's address, and says nothing of the patron's.
+            Delivery::Done(_) => {}
+            Delivery::Later => return Delivery::Later,
+        }
+    }
     deliver_to(transport, settings, text, addresses)
 }
 
@@ -433,7 +455,20 @@ fn deliver_to(
     text: (String, String),
     addresses: (Mailboxes, Option<Mailbox>),
 ) -> Delivery {
-    let Some(message) = compose(settings, text, addresses) else {
+    deliver_copied(transport, settings, text, addresses, &[])
+}
+
+/// The same, with `copies` in copy: the server takes it for all of them or for none.
+///
+/// Koha: `C4::Letters::_send_message_by_email` (`RedirectGuaranteeEmail`).
+fn deliver_copied(
+    transport: &SmtpTransport,
+    settings: &MailSettings,
+    text: (String, String),
+    addresses: (Mailboxes, Option<Mailbox>),
+    copies: &[Mailbox],
+) -> Delivery {
+    let Some(message) = compose(settings, text, addresses, copies) else {
         return failed(NoticeFailure::NotWritten);
     };
     match settings.send(transport, &message) {
@@ -450,6 +485,7 @@ fn compose(
     settings: &MailSettings,
     (subject, body): (String, String),
     (to, reply_to): (Mailboxes, Option<Mailbox>),
+    copies: &[Mailbox],
 ) -> Option<Message> {
     let mut builder = Message::builder()
         .from(settings.from.clone())
@@ -457,6 +493,9 @@ fn compose(
         .header(ContentType::TEXT_PLAIN);
     for to in to {
         builder = builder.to(to);
+    }
+    for copy in copies {
+        builder = builder.cc(copy.clone());
     }
     if let Some(reply_to) = reply_to.or_else(|| settings.reply_to.clone()) {
         builder = builder.reply_to(reply_to);
@@ -476,7 +515,7 @@ fn send_copy(
     addresses: (Mailboxes, Option<Mailbox>),
     copy_to: &Address,
 ) -> bool {
-    let Some(message) = compose(settings, text, addresses) else {
+    let Some(message) = compose(settings, text, addresses, &[]) else {
         return false;
     };
     let from = settings
@@ -708,11 +747,11 @@ fn send_pending(
             return None;
         }
         match outcome {
-            NoticeOutcome::Sent => sent += 1,
+            NoticeOutcome::Sent | NoticeOutcome::SentWithCopies(_) => sent += 1,
             NoticeOutcome::Failed | NoticeOutcome::NotDelivered(_) => failed += 1,
         }
         // After the mark: a notice sent is never sent again for the sake of its copy.
-        if outcome == NoticeOutcome::Sent
+        if outcome.copies().is_some()
             && let Some(copy_to) = &settings.notice_copy_to
             && let Some(addresses) = addresses(notice)
             && !send_copy(&transport, settings, text, addresses, copy_to)
@@ -808,6 +847,7 @@ pub(crate) mod tests {
                 ),
                 renewal: None,
             }],
+            copies: Vec::new(),
             left_out: 0,
             chat: None,
             text: None,
@@ -970,47 +1010,62 @@ pub(crate) mod tests {
     /// A mail server that answers one session, refusing the recipient when `refuse` is set,
     /// and hands back what it was given: who from, who to and the message.
     pub(crate) fn mail_server(refuse: bool) -> (u16, std::thread::JoinHandle<String>) {
+        mail_server_of(refuse.then_some(""), 1)
+    }
+
+    /// The same over `sessions`, refusing the recipients that have `refused` in their address.
+    fn mail_server_of(
+        refused: Option<&'static str>,
+        sessions: usize,
+    ) -> (u16, std::thread::JoinHandle<String>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         let server = std::thread::spawn(move || {
-            let (stream, _) = listener.accept().unwrap();
-            let mut writer = stream.try_clone().unwrap();
-            let mut reader = BufReader::new(stream);
-            let mut seen = String::new();
-            writer.write_all(b"220 localhost ESMTP\r\n").unwrap();
-            let mut line = String::new();
-            while reader.read_line(&mut line).unwrap() > 0 {
-                let command = line.to_ascii_uppercase();
-                if command.starts_with("MAIL FROM") || command.starts_with("RCPT TO") {
-                    seen.push_str(&line);
-                }
-                let answer: &[u8] = if command.starts_with("EHLO") {
-                    b"250-localhost\r\n250 8BITMIME\r\n"
-                } else if command.starts_with("RCPT") && refuse {
-                    b"550 no such mailbox\r\n"
-                } else if command.starts_with("DATA") {
-                    writer.write_all(b"354 go on\r\n").unwrap();
-                    loop {
-                        line.clear();
-                        reader.read_line(&mut line).unwrap();
-                        if line == ".\r\n" {
-                            break;
-                        }
-                        seen.push_str(&line);
-                    }
-                    b"250 queued\r\n"
-                } else if command.starts_with("QUIT") {
-                    writer.write_all(b"221 bye\r\n").unwrap();
-                    break;
-                } else {
-                    b"250 ok\r\n"
-                };
-                writer.write_all(answer).unwrap();
-                line.clear();
-            }
-            seen
+            (0..sessions).map(|_| session(&listener, refused)).collect()
         });
         (port, server)
+    }
+
+    /// One session of [`mail_server_of`], and what it was given.
+    fn session(listener: &TcpListener, refused: Option<&str>) -> String {
+        let (stream, _) = listener.accept().unwrap();
+        let mut writer = stream.try_clone().unwrap();
+        let mut reader = BufReader::new(stream);
+        let mut seen = String::new();
+        writer.write_all(b"220 localhost ESMTP\r\n").unwrap();
+        let mut line = String::new();
+        while reader.read_line(&mut line).unwrap() > 0 {
+            let command = line.to_ascii_uppercase();
+            if command.starts_with("MAIL FROM") || command.starts_with("RCPT TO") {
+                seen.push_str(&line);
+            }
+            let answer: &[u8] = if command.starts_with("EHLO") {
+                b"250-localhost\r\n250 8BITMIME\r\n"
+            } else if command.starts_with("RCPT")
+                && refused.is_some_and(|refused| line.contains(refused))
+            {
+                b"550 no such mailbox\r\n"
+            } else if command.starts_with("DATA") {
+                writer.write_all(b"354 go on\r\n").unwrap();
+                loop {
+                    line.clear();
+                    reader.read_line(&mut line).unwrap();
+                    if line == ".\r\n" {
+                        break;
+                    }
+                    seen.push_str(&line);
+                }
+                b"250 queued\r\n"
+            } else if command.starts_with("QUIT") {
+                writer.write_all(b"221 bye\r\n").unwrap();
+                break;
+            } else {
+                b"250 ok\r\n"
+            };
+            writer.write_all(answer).unwrap();
+            line.clear();
+        }
+        seen
     }
 
     pub(crate) fn settings(port: u16) -> MailSettings {
@@ -1535,6 +1590,46 @@ pub(crate) mod tests {
             seen.contains("From: Biblioteca <biblioteca@example.org>"),
             "{seen}"
         );
+    }
+
+    /// guarantors.md, items 21 and 24: in one message with the patron's, and one address of
+    /// theirs that the server refuses leaves the patron's notice going.
+    #[test]
+    fn the_guarantors_get_the_notice_in_copy() {
+        let to = |copies: &[&str], refused: Option<&'static str>| {
+            let (port, server) = mail_server_of(refused, if refused.is_some() { 2 } else { 1 });
+            let settings = settings(port);
+            let transport = settings.transport().unwrap();
+            let notice = PendingNotice {
+                copies: copies.iter().map(ToString::to_string).collect(),
+                ..notice()
+            };
+            let text = ("Subject".to_owned(), "Body".to_owned());
+            let done = deliver(&transport, &settings, text, &notice);
+            drop(transport);
+            (done, server.join().unwrap())
+        };
+        let (done, seen) = to(
+            &["mae@example.org", "pai@example.org, pai@work.example"],
+            None,
+        );
+        assert_eq!(done, Delivery::Done(NoticeOutcome::SentWithCopies(2)));
+        assert_eq!(seen.matches("RCPT TO:").count(), 4, "{seen}");
+        assert!(seen.contains("To: ana@example.org"), "{seen}");
+        assert!(
+            seen.contains("Cc: mae@example.org, pai@example.org, pai@work.example"),
+            "{seen}"
+        );
+        // One that does not read as an address gets no copy.
+        let (done, seen) = to(&["mae at example.org"], None);
+        assert_eq!(done, Delivery::Done(NoticeOutcome::Sent));
+        assert!(!seen.contains("Cc:"), "{seen}");
+
+        let (done, seen) = to(&["mae@example.org"], Some("mae@example.org"));
+        assert_eq!(done, Delivery::Done(NoticeOutcome::Sent));
+        let (_, message) = seen.split_once("From: ").unwrap();
+        assert!(message.contains("To: ana@example.org"), "{seen}");
+        assert!(!message.contains("Cc:"), "{seen}");
     }
 
     /// notices.md, item 18d: the copy goes on its own to the library's mailbox, as the patron

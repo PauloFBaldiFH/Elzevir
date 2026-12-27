@@ -119,6 +119,8 @@ pub struct NoticeLine {
     pub because: Option<FailedBecause>,
     /// The address or number of a failed one, which is what has to be corrected.
     pub to: Option<String>,
+    /// To how many of the patron's guarantors a sent one went.
+    pub guarantors: u32,
 }
 
 /// One page of the center.
