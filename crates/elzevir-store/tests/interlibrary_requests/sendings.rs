@@ -119,7 +119,7 @@ impl Library {
         Ok(self.read(request).row.state)
     }
 
-    fn hold(&self, patron: PatronId, barcode: &str) -> bool {
+    pub(super) fn hold(&self, patron: PatronId, barcode: &str) -> bool {
         let command = CirculationCommand::PlaceHold(HoldRequest {
             exception: None,
             patron,

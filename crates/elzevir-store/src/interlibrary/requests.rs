@@ -36,20 +36,6 @@ pub(super) fn storage(error: rusqlite::Error) -> Failed {
     StoreError::from(error).into()
 }
 
-pub(super) const fn direction_name(direction: Direction) -> &'static str {
-    match direction {
-        Direction::Ours => "ours",
-        Direction::Theirs => "theirs",
-    }
-}
-
-pub(super) const fn kind_name(kind: RequestKind) -> &'static str {
-    match kind {
-        RequestKind::Loan => "loan",
-        RequestKind::Copy => "copy",
-    }
-}
-
 /// Applies one command.
 pub(super) fn apply(
     tx: &WriteTx<'_>,
@@ -336,8 +322,8 @@ pub(super) fn insert(
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
                      ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26)",
             params![
-                direction_name(new.asker.direction()),
-                kind_name(new.kind),
+                new.asker.direction().as_str(),
+                new.kind.as_str(),
                 new.state.as_str(),
                 patron_id,
                 partner_id,

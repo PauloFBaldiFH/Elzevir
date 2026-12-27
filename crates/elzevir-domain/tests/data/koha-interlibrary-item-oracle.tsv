@@ -1,0 +1,27 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/interlibrary_item.pl
+lend	nothing in the way	lent	CHK
+made	barcode	ILL- and the number of the request
+made	homebranch	the branch the desk chose
+made	holdingbranch	the branch the desk chose
+made	location	the branch the desk chose
+made	of the record	1 Item
+made	the public sees the record	no
+lend	the category lends 2 and has 2	confirm: TOO_MANY circulation_rule_TOO_MANY current_loan_count max_loans_allowed	REQ
+lend	the patron owes over the limit	error: DEBT	REQ
+lend	the enrolment has ended	error: EXPIRED	REQ
+lend	an Item type that is not lent	confirm: NOT_FOR_LOAN_FORCING itemtype_notforloan	REQ
+lend	the day of return has passed	confirm: INVALID_DATE	REQ
+lend	used in the library, by its card	error: STATS	REQ
+lend	the record has two Items	errors: itemcount	REQ
+lend	it came back and is lent again	lent	CHK
+desk	the patron who asked	-	-
+desk	another patron	-	-
+hold	another patron, while it is lent	OK
+back	another patron waits for it	ResFound WasReturned	RET
+back	at its branch	WasReturned	RET
+back	at another branch	NeedsTransfer TransferTrigger WasReturned	RET
+back	at another branch, where it is then	there	no transfer
+gone	lost while lent, the request	CHK
+gone	may be deleted once returned	yes
+gone	may be deleted while lent	no: book_on_loan
+gone	the request once finished leaves the Item	in the catalog

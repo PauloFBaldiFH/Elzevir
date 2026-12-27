@@ -30,6 +30,8 @@ mod gifts;
 mod hold_tests;
 #[cfg(test)]
 mod hostile_tests;
+#[cfg(test)]
+mod interlibrary_tests;
 pub(crate) mod library;
 #[cfg(test)]
 mod loan_tests;

@@ -588,6 +588,9 @@ pub(crate) fn place(
     channel: HoldChannel,
     policy: &CirculationPolicy,
 ) -> Result<HoldPlaced, CommandFailed<WriteRefusal>> {
+    if crate::interlibrary::of_partner(connection, hold.instance).map_err(storage)? {
+        return Err(refused(HoldRefused::OfPartner));
+    }
     let (start, (fee, home)) = with_hold_facts(connection, (hold, None), policy, |facts| {
         check_rules(connection, hold, facts, policy)?;
         let fee = hold_fee(facts, hold.target, policy.title_hold_fee().value);
