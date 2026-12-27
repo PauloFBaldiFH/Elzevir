@@ -11,7 +11,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::authority_export::{
     AuthorityExportOptions, AuthorityExportReport, AuthorityFormat, AuthorityRecordSource,
-    AuthoritySelection, DEFAULT_AGENCY, export_authorities, valid_agency,
+    AuthoritySelection, export_authorities, valid_agency,
 };
 use elzevir_app::authority_search::{AuthorityClass, MAX_LOOKUP};
 use elzevir_app::export::ExportError;
@@ -98,6 +98,15 @@ impl Exporter {
             slots: Arc::new(Semaphore::new(2)),
         }
     }
+
+    /// The library's own code (item 4a), or 503 when it cannot be read.
+    async fn agency(&self) -> Result<String, StatusCode> {
+        let source = Arc::clone(&self.source);
+        match tokio::task::spawn_blocking(move || source.agency()).await {
+            Ok(Ok(agency)) => Ok(agency),
+            Ok(Err(_)) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE),
+        }
+    }
 }
 
 /// Whether the form answers: a cataloguer, once the authorities can be read (item 25).
@@ -118,8 +127,9 @@ struct Asked {
 }
 
 impl Asked {
-    /// Reads the address; without a search or a class, `classes` are the ones ticked.
-    fn read(pairs: &[(String, String)], classes: &[&'static str]) -> Self {
+    /// Reads the address; without a search or a class, `classes` are the ones ticked, and
+    /// without a code, `agency` is the library's own (item 4a).
+    fn read(pairs: &[(String, String)], classes: &[&'static str], agency: &str) -> Self {
         let last = |name: &str| {
             let mut of_name = pairs.iter().rev().filter(|(key, _)| key == name);
             of_name.next().map_or("", |(_, value)| value.trim())
@@ -156,7 +166,7 @@ impl Asked {
             agency: if pairs.iter().any(|(key, _)| key == "codigo") {
                 last("codigo").to_owned()
             } else {
-                DEFAULT_AGENCY.to_owned()
+                agency.to_owned()
             },
             partial: last("parcial") == "1",
         }
@@ -195,10 +205,14 @@ pub(crate) async fn form(
     headers: HeaderMap,
     Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
-    if let Err(answer) = allowed(&state, &headers) {
-        return *answer;
-    }
-    let asked = Asked::read(&pairs, &CLASSES.map(|(_, value, _)| value));
+    let agency = match allowed(&state, &headers) {
+        Ok(exporter) => exporter.agency().await,
+        Err(answer) => return *answer,
+    };
+    let asked = match agency {
+        Ok(agency) => Asked::read(&pairs, &CLASSES.map(|(_, value, _)| value), &agency),
+        Err(status) => return status.into_response(),
+    };
     page(&state, &asked, None, None, StatusCode::OK).await
 }
 
@@ -305,7 +319,10 @@ pub(crate) async fn file(
         Err(answer) => return *answer,
     };
     let t = &state.inner.i18n;
-    let asked = Asked::read(&pairs, &[]);
+    let asked = match exporter.agency().await {
+        Ok(agency) => Asked::read(&pairs, &[], &agency),
+        Err(status) => return status.into_response(),
+    };
     let refuse = |text: String, status: StatusCode| page(&state, &asked, Some(text), None, status);
     if asked.search.is_none() && asked.classes.is_empty() {
         let text = t.get("authority-export-no-class");

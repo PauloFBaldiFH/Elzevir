@@ -1859,9 +1859,8 @@
       "nota": "A file of orders fetched by itself enters by the same collection as the vendor's messages and by the order file import that exists (orders.md)."
     },
     "MARCOrgCode": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The switch reads it to number the library's authority records, and whoever exports the authority file types the code each time, on the screen or on the command line (authority-export.md, items 4 and 28). Keeping it once, for every record and authority that leaves the system, becomes a choice of the group \"Catalog and search\"."
+      "destino": "escolha",
+      "nota": "`staff.catalog.organization_code` of data/elzevir/policy-choices.json (docs/specs/catalog/authority-export.md, item 4a), set under Administration > Policy > Catalog and search. It signs the authorities and the records made in Elzevir when they leave the system. Koha's own `OSt` comes as no code. The switch also reads the preference to number the library's authority records."
     },
     "MARCOverlayRules": {
       "destino": "planejada",

@@ -608,6 +608,25 @@ const LAST_ACTIVE_COLUMN: [(&str, &str); 1] = [(
     "ALTER TABLE patrons ADD COLUMN last_active_on TEXT",
 )];
 
+/// Migration 446: the code the library signs its records with (policy-choices.md, item 122).
+/// It starts saved with no code, as it was: Koha's default is a code of nobody.
+pub(crate) fn add_organization_code_column(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('staff_settings')
+                         WHERE name = 'organization_code')",
+        [],
+        |row| row.get(0),
+    )?;
+    if present {
+        return Ok(());
+    }
+    connection.execute_batch(
+        "ALTER TABLE staff_settings ADD COLUMN organization_code TEXT
+             CHECK (length(organization_code) <= 40);
+         UPDATE staff_settings SET organization_code = '' WHERE id = 1;",
+    )
+}
+
 /// Migration 443: the order a host's parts are listed in (policy-choices.md, item 120),
 /// empty at first.
 pub(crate) fn add_part_order_column(connection: &Connection) -> rusqlite::Result<()> {

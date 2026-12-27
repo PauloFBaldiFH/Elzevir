@@ -1,3 +1,5 @@
+-- Undo migration 446 (the code the library signs its records with).
+-- What is not dropped here goes with its table, below.
 -- Undo migration 445 (when a transfer is late).
 ALTER TABLE circulation_settings DROP COLUMN late_after_days;
 -- Undo migration 444 (the books of partner libraries that arrived).
