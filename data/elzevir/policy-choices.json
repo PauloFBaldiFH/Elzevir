@@ -3333,6 +3333,38 @@
       "consumers": ["opac"]
     },
     {
+      "key": "opac.portal.copies_show",
+      "type": "options",
+      "options": ["holding", "home", "both"],
+      "koha_default": "holding",
+      "exceptions": [],
+      "koha_origin": ["OpacLocationBranchToDisplay"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-portal",
+      "question": "choice-copies-show",
+      "search_words": "choice-copies-show-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
+      "key": "opac.portal.branch_facets",
+      "type": "options",
+      "options": ["holding", "home", "both"],
+      "koha_default": "holding",
+      "exceptions": [],
+      "koha_origin": ["DisplayLibraryFacets"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-portal",
+      "question": "choice-branch-facets",
+      "search_words": "choice-branch-facets-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac"]
+    },
+    {
       "key": "opac.reading_lists.public_reading_lists",
       "type": "boolean",
       "koha_default": true,

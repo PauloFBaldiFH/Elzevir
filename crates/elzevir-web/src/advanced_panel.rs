@@ -21,7 +21,7 @@ use crate::facets::{self, Asked};
 use crate::staff::current_session;
 
 /// The facets the panel has a group for, in its order (item 14).
-const GROUPS: [Facet; 14] = [
+const GROUPS: [Facet; 15] = [
     Facet::Availability,
     Facet::Content,
     Facet::Carrier,
@@ -34,6 +34,7 @@ const GROUPS: [Facet; 14] = [
     Facet::Author,
     Facet::Series,
     Facet::Branch,
+    Facet::BranchNow,
     Facet::Location,
     Facet::Collection,
 ];
@@ -120,6 +121,9 @@ pub(crate) fn panel(
     let catalog = GROUPS
         .into_iter()
         .chain(STAFF_GROUPS.into_iter().filter(|_| staff))
+        .filter(|facet| {
+            facets::offered(*facet, t) || asked.filters.iter().any(|filter| filter.facet == *facet)
+        })
         .map(|facet| group(facet, asked, counts, t, codes));
     let repository = REPOSITORY_GROUPS
         .into_iter()
@@ -553,7 +557,11 @@ mod tests {
             .map(|group| group.name)
             .collect();
         assert_eq!(names, ["deposit", "file_format"]);
-        let state = &staff.groups[GROUPS.len() + STAFF_GROUPS.len()];
+        let state = staff
+            .groups
+            .iter()
+            .find(|group| group.name == "deposit")
+            .unwrap();
         assert!(state.single());
         assert_eq!(state.chosen(), 1);
         assert!(staff.hidden.is_empty());

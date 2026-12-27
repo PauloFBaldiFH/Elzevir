@@ -694,7 +694,7 @@ use std::sync::{Arc, RwLock};
 use askama::Template;
 use elzevir_domain::discovery::Discovery;
 use elzevir_domain::language::{Language, LanguageSelector, OpacLanguages};
-use elzevir_domain::opac_policy::SignInWith;
+use elzevir_domain::opac_policy::{ItemPlace, SignInWith};
 use elzevir_domain::written_forms::{DateForm, TimeForm, WrittenForms};
 use fluent_bundle::concurrent::FluentBundle;
 use fluent_bundle::{FluentResource, FluentValue};
@@ -773,6 +773,10 @@ pub struct PortalOffers {
     pub verify_registration: bool,
     /// Whether the library marked the category they wait in (item 35 of the same).
     pub registration_category: bool,
+    /// Which branch the copies of a record show (docs/specs/opac/branches.md, item 1).
+    pub copies_show: ItemPlace,
+    /// Which branches narrow a search (item 2 of the same).
+    pub branch_facets: ItemPlace,
 }
 
 impl PortalOffers {
@@ -818,6 +822,8 @@ impl Default for PortalOffers {
             self_registration: false,
             verify_registration: false,
             registration_category: false,
+            copies_show: ItemPlace::Holding,
+            branch_facets: ItemPlace::Holding,
         }
     }
 }

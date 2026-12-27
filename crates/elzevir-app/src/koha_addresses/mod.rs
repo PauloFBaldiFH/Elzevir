@@ -231,9 +231,8 @@ fn limit_filters(limit: &str, places: &KohaPlaces) -> Vec<(&'static str, String)
         },
         "loc" | "mc-loc" | "location" => rows_of(&places.locations, Facet::Location),
         "ccode" | "mc-ccode" => rows_of(&places.collections, Facet::Collection),
-        "branch" | "mc-branch" | "holdingbranch" | "homebranch" => {
-            rows_of(&places.branches, Facet::Branch)
-        }
+        "branch" | "mc-branch" | "homebranch" => rows_of(&places.branches, Facet::Branch),
+        "holdingbranch" => rows_of(&places.branches, Facet::BranchNow),
         _ => Vec::new(),
     }
 }

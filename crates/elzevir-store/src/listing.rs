@@ -654,7 +654,7 @@ fn items_by(
                 lost, withdrawn, restricted, {}, {}, items.collection_id,
                 items.acquired_on,
                 EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id),
-                item_sources.source
+                item_sources.source, items.holding_branch
          FROM items LEFT JOIN item_sources ON item_sources.item_id = items.id
          WHERE items.{column} IN ({}) ORDER BY items.id",
         crate::catalog::DUE,
@@ -669,6 +669,7 @@ fn items_by(
             barcode: row.get(2)?,
             inventory_number: row.get(3)?,
             home_branch: BranchId(row.get(4)?),
+            holding_branch: BranchId(row.get(19)?),
             policy: PolicyId(row.get(5)?),
             call_number: row.get(6)?,
             location: row.get::<_, Option<i64>>(7)?.map(SublocationId),

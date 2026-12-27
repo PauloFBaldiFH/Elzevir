@@ -121,6 +121,7 @@ mod tests {
             barcode: barcode.map(str::to_owned),
             inventory_number: None,
             home_branch: BranchId(1),
+            holding_branch: BranchId(1),
             policy: PolicyId(1),
             call_number: None,
             location: None,

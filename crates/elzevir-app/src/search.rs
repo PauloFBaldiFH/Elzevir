@@ -190,6 +190,8 @@ pub struct SearchDocument {
     pub languages: Vec<String>,
     /// The home branches of the Items, by number, distinct.
     pub branches: Vec<String>,
+    /// The branches the Items are at now, by number, distinct.
+    pub branches_now: Vec<String>,
     /// The labels of the Work's genres and forms.
     pub genres: Vec<String>,
     /// The Work's target audiences: as written (`521`), then each coded one as
@@ -410,6 +412,7 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
         ),
         languages: instance.languages.clone(),
         branches: numbers(items.iter().map(|item| item.home_branch.0)),
+        branches_now: numbers(items.iter().map(|item| item.holding_branch.0)),
         genres: instance.genres.clone(),
         audiences: audiences(instance),
         supplements: instance.supplements.clone(),
@@ -606,6 +609,8 @@ pub struct IndexBatch {
 pub enum Facet {
     /// The home branch of an Item.
     Branch,
+    /// The branch an Item is at now (docs/specs/opac/branches.md, item 2).
+    BranchNow,
     /// The content (`bf:content`).
     Content,
     /// The carrier (`bf:carrier`).
@@ -661,11 +666,12 @@ impl Facet {
     pub const STAFF: [Self; 2] = [Self::ItemStatus, Self::ItemSource];
 
     /// Every facet a filter may name: the listing's, the staff's, then the repository's.
-    pub const EVERY: [Self; 20] = [
+    pub const EVERY: [Self; 21] = [
         Self::Availability,
         Self::ItemStatus,
         Self::ItemSource,
         Self::Branch,
+        Self::BranchNow,
         Self::Location,
         Self::Collection,
         Self::Content,
@@ -685,9 +691,10 @@ impl Facet {
     ];
 
     /// Every facet of the listing, in the order it shows them.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::Availability,
         Self::Branch,
+        Self::BranchNow,
         Self::Location,
         Self::Collection,
         Self::Content,
@@ -708,6 +715,7 @@ impl Facet {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Branch => "branch",
+            Self::BranchNow => "branch_now",
             Self::Content => "content",
             Self::Carrier => "carrier",
             Self::Genre => "genre",
@@ -1782,6 +1790,7 @@ mod tests {
         };
         let view = fake.instance(InstanceId(1)).unwrap().unwrap();
         let shelved = ItemView {
+            holding_branch: BranchId(1),
             id: ItemId(1),
             barcode: None,
             inventory_number: None,

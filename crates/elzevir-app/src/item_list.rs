@@ -911,6 +911,7 @@ mod tests {
 
     fn view(id: i64, barcode: Option<&str>) -> ItemView {
         ItemView {
+            holding_branch: BranchId(1),
             id: ItemId(id),
             barcode: barcode.map(str::to_owned),
             inventory_number: None,

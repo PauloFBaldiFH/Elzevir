@@ -287,10 +287,22 @@ fn written(filter: &Filter) -> String {
     format!("{}:{}", filter.facet.name(), filter.value)
 }
 
+/// Whether the library offers `facet` to narrow a search: of the two about the branch of an
+/// Item, the ones it chose (docs/specs/opac/branches.md, item 2). A filter of the other, from
+/// an address kept, still holds.
+pub(crate) fn offered(facet: Facet, t: &I18n) -> bool {
+    match facet {
+        Facet::Branch => t.portal().branch_facets.home(),
+        Facet::BranchNow => t.portal().branch_facets.holding(),
+        _ => true,
+    }
+}
+
 /// The message key of a facet's title.
 pub(crate) const fn title_key(facet: Facet) -> &'static str {
     match facet {
         Facet::Branch => "facet-branch",
+        Facet::BranchNow => "facet-branch-now",
         Facet::Content => "facet-content",
         Facet::Carrier => "facet-carrier",
         Facet::Genre => "facet-genre",
@@ -317,7 +329,7 @@ pub(crate) const fn title_key(facet: Facet) -> &'static str {
 /// language's name; the rest as indexed.
 pub(crate) fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> String {
     let named = match facet {
-        Facet::Branch => value
+        Facet::Branch | Facet::BranchNow => value
             .parse()
             .ok()
             .map(|id| codes.branch(BranchId(id)).to_owned()),
@@ -478,10 +490,11 @@ fn menu(
 
 /// The facets that say something of the Item, which the list of Items puts first
 /// (docs/specs/catalog/items-as-a-list.md, item 5).
-const ITEM_FACETS: [Facet; 6] = [
+const ITEM_FACETS: [Facet; 7] = [
     Facet::Availability,
     Facet::ItemStatus,
     Facet::Branch,
+    Facet::BranchNow,
     Facet::Location,
     Facet::Collection,
     Facet::ItemSource,
@@ -499,6 +512,7 @@ pub(crate) fn item_strip(
         .facets
         .into_iter()
         .filter(|(facet, _)| Facet::ALL.contains(facet) || Facet::STAFF.contains(facet))
+        .filter(|(facet, _)| offered(*facet, t))
         .collect();
     let place = |facet: &Facet| ITEM_FACETS.iter().position(|first| first == facet);
     found.sort_by_key(|(facet, _)| place(facet).unwrap_or(ITEM_FACETS.len()));
@@ -546,7 +560,7 @@ pub(crate) fn strip(
         .facets
         .into_iter()
         // The repository's menus come with its scope on this screen (task 9.11, part f).
-        .filter(|(facet, _)| Facet::ALL.contains(facet))
+        .filter(|(facet, _)| Facet::ALL.contains(facet) && offered(*facet, t))
         .map(|(facet, values)| menu(asked, facet, values, t, codes))
         .collect();
     let cleared = Asked {

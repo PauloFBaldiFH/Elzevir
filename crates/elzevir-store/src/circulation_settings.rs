@@ -201,6 +201,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::SelfRegistration => "self_registration",
         ChoiceKey::SelfRegistrationVerify => "self_registration_verify",
         ChoiceKey::SelfRegistrationWaitingDays => "self_registration_waiting_days",
+        ChoiceKey::CopiesShow => "copies_show",
+        ChoiceKey::BranchFacets => "branch_facets",
         ChoiceKey::VirtualCard => "virtual_card",
         ChoiceKey::VirtualCardCode => "virtual_card_code",
         ChoiceKey::Savings => "savings",
