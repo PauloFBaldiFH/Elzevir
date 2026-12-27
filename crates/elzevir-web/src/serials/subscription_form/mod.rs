@@ -868,6 +868,34 @@ struct Page<'a> {
     stored: Option<&'a Subscription>,
 }
 
+/// The heading's Fluent key, where the form posts, where "Back" leads and the address that
+/// chooses another Instance, of an edit, of a copy of `copied_from` and of a new subscription.
+fn addresses(
+    stored: Option<&Subscription>,
+    copied_from: Option<i64>,
+) -> (&'static str, String, String, Option<String>) {
+    match (stored, copied_from) {
+        (Some(stored), _) => (
+            "subscription-edit",
+            format!("{LIST}/{}/editar", stored.id.0),
+            format!("{LIST}/{}", stored.id.0),
+            None,
+        ),
+        (None, Some(source)) => (
+            "subscription-copy",
+            NEW.to_owned(),
+            format!("{LIST}/{source}"),
+            Some(format!("{NEW}?copiar={source}&busca=")),
+        ),
+        (None, None) => (
+            "subscription-new",
+            NEW.to_owned(),
+            LIST.to_owned(),
+            Some(NEW.to_owned()),
+        ),
+    }
+}
+
 fn form_page(state: &AppState, page: &Page<'_>, fields: &Fields, refusals: Refusals) -> Response {
     let t = &state.inner.i18n;
     let settings = page.settings;
@@ -879,29 +907,8 @@ fn form_page(state: &AppState, page: &Page<'_>, fields: &Fields, refusals: Refus
         StatusCode::UNPROCESSABLE_ENTITY
     };
     let pattern = chosen_pattern(fields, settings);
-    let (heading_key, action, cancel, change_instance) = match page.stored {
-        Some(stored) => (
-            "subscription-edit",
-            format!("{LIST}/{}/editar", stored.id.0),
-            format!("{LIST}/{}", stored.id.0),
-            None,
-        ),
-        None => (
-            "subscription-new",
-            NEW.to_owned(),
-            LIST.to_owned(),
-            Some(NEW.to_owned()),
-        ),
-    };
     let copied_from = id_of(&fields.copied_from).filter(|_| page.stored.is_none());
-    let (heading_key, cancel, change_instance) = match copied_from {
-        Some(source) => (
-            "subscription-copy",
-            format!("{LIST}/{source}"),
-            Some(format!("{NEW}?copiar={source}&busca=")),
-        ),
-        None => (heading_key, cancel, change_instance),
-    };
+    let (heading_key, action, cancel, change_instance) = addresses(page.stored, copied_from);
     let body = render(&StaffSubscriptionForm {
         t,
         csrf: &page.session.csrf,

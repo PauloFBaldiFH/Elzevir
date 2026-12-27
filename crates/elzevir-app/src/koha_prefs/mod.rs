@@ -1573,7 +1573,7 @@ fn koha_choice_value(
         ChoiceKey::HiddenNotes => return hidden_notes(text),
         ChoiceKey::CopyLeavesEmpty => {
             return elzevir_domain::subscription_copy::LeftEmpty::from_koha(text)
-                .and_then(|empty| OptionSet::of(empty.names()))
+                .and_then(|empty| crate::circulation_settings::OptionSet::of(empty.names()))
                 .map(ChoiceValue::OptionSet);
         }
         // Koha: `acqui/check_uniqueness.pl`: columns of `items`, between bars.
