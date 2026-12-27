@@ -87,7 +87,7 @@ fn unsupported_fields_and_qualified_relationships_keep_their_positions_and_bytes
         .unwrap()
         .replace(
             "code=\"0\">(example)A2",
-            "code=\"w\">g</subfield><subfield code=\"0\">(example)A2",
+            "code=\"w\">a</subfield><subfield code=\"0\">(example)A2",
         )
         .replace("tag=\"670\"", "tag=\"667\"");
     let batch = read(xml.as_bytes(), Transport::Xml).unwrap();

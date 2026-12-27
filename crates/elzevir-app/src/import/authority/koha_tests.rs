@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use super::*;
+use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::SubjectKind;
 
 /// A fictional MARC21 authority record with `fields` after its `001` and `003`.
@@ -117,6 +118,42 @@ fn see_also_links_follow_9_to_records_that_move() {
         "the field left stays in the original"
     );
     assert_eq!(plan.see_also[1].source, key("XX-Lib", "3"));
+}
+
+#[test]
+fn the_way_of_a_see_also_is_read_and_does_not_change_the_record_s_first_reading() {
+    let see_also = |control: &str| {
+        format!(
+            "<datafield tag=\"550\" ind1=\" \" ind2=\" \">{control}<subfield code=\"a\">Hortas</subfield>\
+             <subfield code=\"9\">2</subfield></datafield>"
+        )
+    };
+    let w = |value: &str| format!("<subfield code=\"w\">{value}</subfield>");
+    let topic = "<datafield tag=\"150\" ind1=\" \" ind2=\" \"><subfield code=\"a\">Plantas</subfield></datafield>";
+    for (control, expected) in [
+        (String::new(), Some(AuthorityRelation::Related)),
+        (w("g"), Some(AuthorityRelation::Broader)),
+        (w("h"), Some(AuthorityRelation::Narrower)),
+        (w("gnnn"), Some(AuthorityRelation::Broader)),
+        // An earlier heading, a note printed instead, and two of them.
+        (w("a"), None),
+        (w("gnna"), None),
+        (w("g") + &w("h"), None),
+    ] {
+        let rows = [
+            row(1, xml("1", None, &format!("{topic}{}", see_also(&control)))),
+            row(2, xml("2", None, topic)),
+        ];
+        let plan = koha_authorities(&rows, Some("XX-Lib"));
+        let read = plan.see_also.first().map(|link| link.relation);
+        assert_eq!(read, expected, "{control}");
+        assert_eq!(plan.see_also_left, usize::from(expected.is_none()));
+        let Some(reference) = plan.units[0].relations.first() else {
+            continue;
+        };
+        let first = serde_json::to_string(&reference.as_first_read()).unwrap();
+        assert!(!first.contains("elation"), "{first}");
+    }
 }
 
 #[test]

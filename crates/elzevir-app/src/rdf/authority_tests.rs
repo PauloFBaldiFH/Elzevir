@@ -150,6 +150,29 @@ fn a_record_says_its_forms_identifiers_links_and_sources() {
 }
 
 #[test]
+fn broader_and_narrower_terms_have_their_own_properties() {
+    for (relation, property) in [
+        (AuthorityRelation::Broader, "hasBroaderAuthority"),
+        (AuthorityRelation::Narrower, "hasNarrowerAuthority"),
+    ] {
+        let mut stored = made(form(SubjectKind::Topic, "Aves", &[]));
+        stored.links = vec![AuthorityLinkOut {
+            entity: LinkedAuthority::Subject(SubjectId(8)),
+            field: 1,
+            target: key("ORG", "8"),
+            form: form(SubjectKind::Topic, "Animais", &[]),
+            changed: false,
+            relation,
+        }];
+        let line = format!(
+            "madsrdf:{property} <https://biblioteca.example/bibframe/authorities/subjects/8>"
+        );
+        let text = turtle(&stored);
+        assert!(text.contains(&line), "{text}");
+    }
+}
+
+#[test]
 fn an_authority_with_only_a_heading_says_only_that() {
     let place = turtle(&made(form(SubjectKind::Place, "Vila \"Nova\"", &[])));
     assert_eq!(

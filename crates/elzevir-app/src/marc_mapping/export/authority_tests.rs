@@ -277,6 +277,34 @@ fn an_authority_made_here_is_written_from_the_model() {
 }
 
 #[test]
+fn a_broader_and_a_narrower_term_say_so_and_come_back() {
+    for (relation, line) in [
+        (AuthorityRelation::Broader, "550 __ $w g $a Aves $0 (ORG)9"),
+        (AuthorityRelation::Narrower, "550 __ $w h $a Aves $0 (ORG)9"),
+        (AuthorityRelation::Related, "550 __ $a Aves $0 (ORG)9"),
+    ] {
+        let mut stored = authority(subject(SubjectKind::Topic, "Papagaios"), Original::Missing);
+        stored.links = vec![AuthorityLinkOut {
+            entity: LinkedAuthority::Agent(AgentId(2)),
+            field: 1,
+            target: key("ORG", "9"),
+            form: subject(SubjectKind::Topic, "Aves"),
+            changed: false,
+            relation,
+        }];
+        let out = authority_to_marc(&stored, TODAY);
+        assert!(
+            lines(&out).iter().any(|written| written == line),
+            "{:?}",
+            lines(&out)
+        );
+        let back = read(&out);
+        assert_eq!(back.relations[0].relation, relation);
+        assert_eq!(back.relations[0].followed(), Some(&key("ORG", "9")));
+    }
+}
+
+#[test]
 fn every_class_comes_back_as_itself_from_a_whole_fixed_field() {
     for (kind, tag) in [
         (SubjectKind::Person, "100"),
