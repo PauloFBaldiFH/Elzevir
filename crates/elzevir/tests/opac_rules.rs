@@ -25,7 +25,7 @@ use elzevir_app::catalog::{
     ItemNotes, ItemStatus, NewInstance, NewItem, NewNote, NewRecord, NoteVisibility, RecordItems,
 };
 use elzevir_app::circulation_settings::{
-    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand,
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, OptionSet,
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
@@ -791,13 +791,10 @@ fn the_kinds_of_note_the_library_marks_stay_with_the_staff() {
         assert!(texts(address, api)[0]);
     }
     let store = open(data.path());
-    let kinds = ["general", "biblio"].map(str::to_owned);
+    let kinds = OptionSet::of(["general", "biblio"]).unwrap();
     choose(
         &store,
-        vec![(
-            ChoiceKey::HiddenNotes,
-            ChoiceValue::OptionSet(kinds.into_iter().collect()),
-        )],
+        vec![(ChoiceKey::HiddenNotes, ChoiceValue::OptionSet(kinds))],
     );
     store.shutdown().unwrap();
     let (_server, address) = start(data.path());
