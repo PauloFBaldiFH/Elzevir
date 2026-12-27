@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::basic_records::is_basic;
 use elzevir_app::catalog::{CatalogReadError, NewIdentifier, NewInstance, NewRecord};
@@ -56,6 +56,19 @@ pub(crate) struct NewFamilyParams {
     comecar: Option<String>,
 }
 
+/// The catalog with the form of a new family open in it (item 21a).
+const IN_CATALOG: &str = "/equipe/acervo?novo=registro";
+
+/// Whether the browser goes to the address, as from the "New" menu, and does not read it as a
+/// part of the catalog. Only a browser that opens a page accepts XHTML; the header that says it
+/// outright, `Sec-Fetch-Dest`, is not sent to a library's own network without TLS.
+fn opened_as_page(headers: &HeaderMap) -> bool {
+    headers
+        .get(header::ACCEPT)
+        .and_then(|accept| accept.to_str().ok())
+        .is_some_and(|accept| accept.contains("application/xhtml+xml"))
+}
+
 /// `GET /equipe/acervo/nova?from=&isbn=`: the form of a new family (items 14 and 17).
 pub(crate) async fn new_family(
     State(state): State<AppState>,
@@ -64,6 +77,9 @@ pub(crate) async fn new_family(
 ) -> Response {
     if let Some(refused) = refused(&state, &headers) {
         return refused;
+    }
+    if opened_as_page(&headers) {
+        return Redirect::to(IN_CATALOG).into_response();
     }
     if let Some(key) = &params.rascunho {
         if params.so.as_deref() == Some("obra") {
@@ -567,6 +583,17 @@ mod tests {
     use elzevir_domain::statement::Value;
 
     use super::*;
+
+    #[test]
+    fn only_a_browser_that_opens_the_address_goes_to_the_catalog() {
+        let mut headers = HeaderMap::new();
+        assert!(!opened_as_page(&headers));
+        headers.insert(header::ACCEPT, "text/html".parse().unwrap());
+        assert!(!opened_as_page(&headers));
+        let browser = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+        headers.insert(header::ACCEPT, browser.parse().unwrap());
+        assert!(opened_as_page(&headers));
+    }
 
     #[test]
     fn a_copied_instance_keeps_everything_but_its_identifiers() {
