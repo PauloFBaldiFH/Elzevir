@@ -2017,7 +2017,7 @@ fn the_public_catalog_sees_loans_transfers_and_the_hold_shelf() {
             .item_statuses(&[library.instance], OpacSight::Public)
             .unwrap()
             .into_iter()
-            .map(|(_, state)| (state.on_loan, state.movement, state.is_available()))
+            .map(|c| (c.state.on_loan, c.state.movement, c.state.is_available()))
             .collect::<Vec<_>>()
     };
     assert_eq!(
@@ -2194,13 +2194,8 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
         .store
         .loans(library.patron, None, date(2026, 11, 20))
         .unwrap();
-    assert_eq!(
-        loans
-            .iter()
-            .map(|loan| loan.renewals_left)
-            .collect::<Vec<_>>(),
-        [3, 3]
-    );
+    let left: Vec<_> = loans.iter().map(|loan| loan.renewals_left).collect();
+    assert_eq!(left, [3, 3]);
     // Due on the 26th, back on the 28th: 120.00, over Koha's `FineNoRenewals` of 100.
     library
         .give_back("0002", library.central, "2026-11-28T10:00:00-03:00")

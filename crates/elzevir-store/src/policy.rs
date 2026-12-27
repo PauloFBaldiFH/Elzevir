@@ -166,7 +166,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                             OR coalesce(max(coalesce(address, phone, email, url)), '') <> ''
                        FROM branches
                       WHERE id NOT IN (SELECT branch_id FROM branches_not_public)),
-                    loan_terms, loan_terms_answers, copy_terms, copy_terms_answers
+                    loan_terms, loan_terms_answers, copy_terms, copy_terms_answers,
+                    results_show
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -225,6 +226,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     branch_pages: flag(row, 50)?,
                     news_of_any_branch: flag(row, 51)?,
                     branches_to_show: row.get(52)?,
+                    results_show: named(row, 57, ItemPlace::from_name)?,
                 })
             },
         )
@@ -436,7 +438,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     hold_other_branches,
                     pull_by,
                     pull_shuffled, pull_skips_closed,
-                    late_after_days, overdue_notice_of
+                    late_after_days, overdue_notice_of,
+                    send_when_cancelled
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -634,6 +637,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     pull_skips_closed: flag(row, 170)?,
                     transfer_late_after_days: whole(row, 171)?,
                     overdue_notice_of: named(row, 172, OverdueNoticeOf::from_koha)?,
+                    send_when_cancelled: flag(row, 173)?,
                 })
             },
         )

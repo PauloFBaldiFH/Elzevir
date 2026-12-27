@@ -122,9 +122,12 @@ fn koha_s_acquisitions_switch_whole_and_sum_as_in_koha() {
             "order line claims: 3 brought for 2 lines, 0 lines already with claims",
             "invoices: 2 brought with 4 adjustments, 0 already here",
             "order line receipts: 4 brought, 0 already here",
-            "notice texts: 5 brought from Koha's letters, 0 with the library's text already",
-            "letter 85 (suggestions AVAILABLE) left out: [% branch.branchemail %] has no \
-             counterpart",
+            // Letter 85 names the branch's e-mail, and letter 114 is for one branch: both
+            // come (notices.md, item 58). A vendor's letter has only the library's text.
+            "notice texts: 6 brought from Koha's letters, 0 with the library's text already",
+            "notice texts of one branch: 1 brought from Koha's letters, 0 with a text already",
+            "letter 118 (claimacquisition ACQCLAIM) left out: it is for one branch and goes to \
+             a vendor",
         ],
     );
 
@@ -140,12 +143,11 @@ fn koha_s_acquisitions_switch_whole_and_sum_as_in_koha() {
              without a cause",
             "order line claims: 2 in the dump, 2 in the Elzevir, 0 left out with a cause, 0 \
              differences without a cause",
-            "notice texts from letters: 11 in the dump, 5 in the Elzevir, 6 left out with a \
+            "notice texts from letters: 11 in the dump, 7 in the Elzevir, 4 left out with a \
              cause, 0 differences without a cause",
-            "  a letter left out: it is for one branch: 2 (letter id 114, 118)",
+            "  a letter left out: it is for one branch and goes to a vendor: 1 (letter id 118)",
             "  a letter left out: it is not for e-mail: 1 (letter id 115)",
             "  a letter left out: it is for one language: 2 (letter id 116, 117)",
-            "  a letter left out: [% branch.branchemail %] has no counterpart: 1 (letter id 85)",
             "acquisitions permissions of staff: 3 in the dump, 3 in the Elzevir, 0 left out \
              with a cause, 0 differences without a cause",
             "fund amounts: 4 in the dump, 4 in the Elzevir, 0 left out with a cause, 0 \

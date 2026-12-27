@@ -1658,6 +1658,15 @@
     preference (`ILLModuleDisclaimerByType`), which the ninth part brings. They
     have no key in the file. Their effect is in [interlibrary
     loan](../circulation/interlibrary-loan.md), items 75 to 77.
+137. **The last two choices of a network** (evolution roadmap item `R-05`, sixth
+    part). Migration 468 adds `opac.portal.results_show` (Koha:
+    `OPACResultsLibrary`, `homebranch`), in the group "Portal", to
+    `opac_account_settings`, and `circulation.holds.send_when_cancelled`
+    (Koha: `TransferWhenCancelAllWaitingHolds`, no), in the group "Holds", to
+    `circulation_settings`, empty at first. They have no key in the file, and
+    the switch from Koha saves them. Their effect is in
+    [the branches in the OPAC](../opac/branches.md), item 1a, and in
+    [holds](../circulation/holds.md), item 35.
 
 ## 2. Koha origins
 

@@ -83,9 +83,8 @@
       "nota": "See docs/specs/circulation/notices.md, item 33e."
     },
     "AddressFormat": {
-      "destino": "planejada",
-      "item": "R-05",
-      "nota": "The address of a patron is one text (patrons.md), printed as it was typed. The address of each branch, with its parts in the order of the country, comes with the voice of each branch."
+      "destino": "interface",
+      "nota": "The address of a patron and the one of a branch are one text each, shown and printed as they were typed (patrons.md; docs/specs/circulation/notices.md, item 56), so the parts already are in the order the library writes them and there is no order to choose."
     },
     "advancedMARCeditor": {
       "destino": "plataforma",
@@ -2410,9 +2409,8 @@
       "nota": "`opac.account.password_reset` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 28), set under Administration > Policy choices; the switch saves the value Koha had. It works once the server's file has what it needs, and the page says what is missing."
     },
     "OPACResultsLibrary": {
-      "destino": "planejada",
-      "item": "R-05",
-      "nota": "A copy shows its home branch. Showing where it is now matters to a network that moves its collection."
+      "destino": "escolha",
+      "nota": "`opac.portal.results_show` of data/elzevir/policy-choices.json (docs/specs/opac/branches.md, item 1a), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OPACResultsMaxItems": {
       "destino": "interface",
@@ -3598,9 +3596,8 @@
       "nota": "`circulation.transfers.late_after_days` of data/elzevir/policy-choices.json, in the group \"Branches\" (docs/specs/circulation/transfers.md, item 7), set under Administration."
     },
     "TransferWhenCancelAllWaitingHolds": {
-      "destino": "planejada",
-      "item": "R-04",
-      "nota": "After a waiting hold is cancelled, the item goes back to its branch when staff read it. Sending it in the same step matters between branches."
+      "destino": "escolha",
+      "nota": "`circulation.holds.send_when_cancelled` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 35), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "TranslateNotices": {
       "destino": "interface",

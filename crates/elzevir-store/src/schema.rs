@@ -1776,6 +1776,10 @@ const MIGRATIONS: &[&str] = &[
     // 467: the copies of an order line shared out among branches
     // (docs/specs/acquisitions/orders.md, item 18a).
     include_str!("order_line_branches.sql"),
+    // 468: the branch the list of results says of the copies available, and whether an Item
+    // whose waiting hold is cancelled is sent at once; the columns are added by
+    // `circulation_columns::add_results_and_sending_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1942,6 +1946,8 @@ const SEARCH_PLACE_VERSION: i64 = 460;
 const BRANCH_PAGE_VERSION: i64 = 462;
 /// The migration of what the staff of a group see and change together (R-05).
 const GROUP_STAFF_VERSION: i64 = 465;
+/// The migration of the last two choices of a network (R-05).
+const RESULTS_AND_SENDING_VERSION: i64 = 468;
 /// The migration of the order of the branches that pull (R-04).
 const PULL_ORDER_VERSION: i64 = 438;
 /// The migration of the branch that pulls for each hold (R-04).
@@ -2677,6 +2683,9 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         }
         SEARCH_PLACE_VERSION => {
             crate::circulation_columns::add_search_place_columns(connection)?;
+        }
+        RESULTS_AND_SENDING_VERSION => {
+            crate::circulation_columns::add_results_and_sending_columns(connection)?;
         }
         ITEM_PLACE_VERSION => {
             crate::circulation_columns::add_item_place_columns(connection)?;

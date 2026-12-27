@@ -28,6 +28,7 @@ use crate::patrons::{
 mod accounts;
 mod attributes;
 mod baskets;
+mod branch_groups;
 mod budgets;
 mod calendar;
 mod card_batches;
@@ -128,6 +129,7 @@ pub use circulation::{
     KohaHold, KohaHoldGroup, KohaHoldState, KohaItem, KohaLoan,
 };
 
+pub use branch_groups::KohaBranchGroup;
 pub use card_batches::{
     CardBatchesRead, KohaCardBatch, KohaCardBatchOutcome, KohaCardBatchWritten,
 };
@@ -181,7 +183,7 @@ pub use label_layouts::{
     SplitRead, koha_token_part, routine_split,
 };
 pub(crate) use letters::is_read as reads_letters_of;
-pub use letters::{KohaLetter, LetterLeftOut, LettersPlan, notice_of};
+pub use letters::{BranchLetter, KohaLetter, LetterLeftOut, LettersPlan, notice_of};
 pub use lists::{
     KohaList, KohaListBrought, KohaListEntry, KohaListOwner, KohaListShare, KohaListWritten,
     ListsRead,
@@ -269,6 +271,8 @@ pub struct KohaBranch {
     /// Listed in `PatronSelfRegistrationLibraryList`, while Koha took registrations.
     #[serde(default)]
     pub registration_offered: bool,
+    /// `public`: whether the OPAC shows it; none in a Koha that does not say.
+    pub public: Option<bool>,
 }
 
 /// A Koha patron category (`categories`), by its code.
@@ -760,6 +764,12 @@ pub struct KohaPlan {
     pub status_dates: Vec<KohaStatusDates>,
     /// The branch transfer limits (transfers.md, item 14).
     pub transfer_limits: Vec<KohaTransferLimit>,
+    /// The groups of branches (branch-groups.md, item 19).
+    pub branch_groups: Vec<KohaBranchGroup>,
+    /// Groups with no branch, which do not come.
+    pub branch_groups_empty: usize,
+    /// Groups under another one that say nothing of their own, which do not come.
+    pub branch_groups_levels: usize,
     /// What the item types say of their lost items (lost-items.md, item 4a).
     pub loss_charges: Vec<KohaLossCharge>,
     /// The status an item gets at the desk (lost-items.md, item 2a).
@@ -1119,6 +1129,7 @@ fn circulation_rules(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     rules::read(rows, plan);
     overdue_rules::read(rows, plan);
     transfer_limits::read(rows, plan);
+    branch_groups::read(rows, plan);
     pull_order::read(rows, plan);
     loss_charges::read(rows, plan);
     rental_fees::read(rows, plan);
@@ -1174,6 +1185,7 @@ fn branch(row: &Row) -> Option<KohaBranch> {
             .and_then(|typed| WorkNetwork::parse(&typed).ok().flatten())
             .map(|network| network.to_string()),
         registration_offered: false,
+        public: text(row, "public").map(|value| value != "0"),
         code,
     })
 }

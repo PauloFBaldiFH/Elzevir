@@ -5,7 +5,7 @@ use elzevir_domain::suggestion::SuggestionDecision;
 
 use elzevir_domain::language::Language;
 
-use super::{KohaLetter, LetterLeftOut, letter_text};
+use super::{KohaLetter, LetterLeftOut, branch_letter, letter_text};
 use crate::koha_migration::KohaPlan;
 
 fn letter(module: &str, code: &str, title: &str, content: &str) -> KohaLetter {
@@ -99,7 +99,7 @@ fn a_suggestion_letter_in_either_syntax_becomes_the_decision_s_text() {
 }
 
 #[test]
-fn a_placeholder_without_a_counterpart_leaves_the_letter_out_by_name() {
+fn the_branch_s_contact_and_address_have_a_counterpart() {
     // The copy's ACCEPTED, Koha's sample in Portuguese, names the branch's e-mail.
     let sample = letter(
         "suggestions",
@@ -109,8 +109,34 @@ fn a_placeholder_without_a_counterpart_leaves_the_letter_out_by_name() {
          Se você tiver alguma dúvida, envie um email para [% branch.branchemail %].",
     );
     assert_eq!(
+        letter_text(&sample).unwrap().1.body,
+        "Prezado(a) {name},\n\nSe você tiver alguma dúvida, envie um email para {email}."
+    );
+    // The parts of the address are one text here.
+    let address = letter(
+        "suggestions",
+        "REJECTED",
+        "Recusada",
+        "<<branches.branchname>>\n<<branches.branchaddress1>>, <<branches.branchaddress2>>\n\
+         <<branches.branchcity>> - <<branches.branchzip>>\nTel. <<branches.branchphone>>",
+    );
+    assert_eq!(
+        letter_text(&address).unwrap().1.body,
+        "{library}\n{address}\nTel. {phone}"
+    );
+}
+
+#[test]
+fn a_placeholder_without_a_counterpart_leaves_the_letter_out_by_name() {
+    let sample = letter(
+        "suggestions",
+        "ACCEPTED",
+        "Aceita",
+        "Fax: [% branch.branchfax %]",
+    );
+    assert_eq!(
         letter_text(&sample),
-        Err(LetterLeftOut::Markup("[% branch.branchemail %]".to_owned()))
+        Err(LetterLeftOut::Markup("[% branch.branchfax %]".to_owned()))
     );
     // The first name alone is not the patron's name.
     let first = letter(
@@ -220,7 +246,14 @@ fn the_order_block_becomes_the_lines_of_an_order_or_a_claim() {
 fn letters_elzevir_keeps_no_text_for_are_left_out_with_why() {
     let mut branch = letter("suggestions", "ACCEPTED", "Aceita", "Sim");
     branch.branch = "CPL".to_owned();
-    assert_eq!(letter_text(&branch), Err(LetterLeftOut::Branch));
+    let own = branch_letter(&branch, None).unwrap();
+    assert_eq!(
+        (own.branch.as_str(), own.text.body.as_str()),
+        ("CPL", "Sim")
+    );
+    let mut order = letter("orderacquisition", "ACQORDER", "Pedido", "Prezados");
+    order.branch = "CPL".to_owned();
+    assert_eq!(branch_letter(&order, None), Err(LetterLeftOut::Branch));
     let mut sms = letter("suggestions", "ACCEPTED", "Aceita", "Sim");
     sms.transport = "sms".to_owned();
     assert_eq!(letter_text(&sms), Err(LetterLeftOut::Transport));
@@ -312,10 +345,19 @@ fn a_letter_never_says_who_asked_to_whom_does_not_read_it() {
         markup("ILL_PARTNER_REQ", "[% borrower.cardnumber %]"),
         left("[% borrower.cardnumber %]")
     );
-    // The samples of Koha have the address of the branch in parts, so the texts of a library
-    // that never wrote its own are those of Elzevir.
+    // The branch signs with what Elzevir keeps of it. The samples of Koha also say its address
+    // for requests, which has no placeholder, so a library that never wrote its own texts
+    // keeps those of Elzevir.
     assert_eq!(
-        markup("ILL_PICKUP_READY", "Oi [% branch.branchaddress1 %]"),
-        left("[% branch.branchaddress1 %]")
+        markup(
+            "ILL_PICKUP_READY",
+            "[% branch.branchaddress1 %]\n[% branch.branchzip %]\n[% branch.branchphone %]\n\
+             [% branch.branchemail %]"
+        ),
+        Ok("{address}\n{phone}\n{email}".to_owned())
+    );
+    assert_eq!(
+        markup("ILL_PICKUP_READY", "[% branch.branchillemail %]"),
+        left("[% branch.branchillemail %]")
     );
 }
