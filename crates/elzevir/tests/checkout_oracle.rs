@@ -214,7 +214,7 @@ fn elzevir_keys(outcome: &Result<CheckedOut, CheckoutRefusal>) -> Keys {
                     Confirm::IssuedToAnother | Confirm::WithPartner => "ISSUED_TO_ANOTHER",
                     Confirm::TitleOnLoan { .. } => "BIBLIO_ALREADY_ISSUED",
                     Confirm::TooYoung(_) => "AGE_RESTRICTION",
-                    Confirm::PreviousLoan { .. } => reason.koha_key(),
+                    Confirm::PreviousLoan { .. } | Confirm::Parts { .. } => reason.koha_key(),
                     Confirm::RentalFee { .. } => "RENTALCHARGE",
                     Confirm::Overdue(_) => "USERBLOCKEDOVERDUE",
                     Confirm::GuaranteesDebt(_) => "DEBT_GUARANTEES",

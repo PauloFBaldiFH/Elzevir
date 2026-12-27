@@ -9,21 +9,21 @@
 )]
 
 use elzevir_app::authority_in_work::NameInWork;
+use elzevir_app::authority_unlink::{LinkedAuthority, UnlinkedWork};
 use elzevir_app::catalog::{
     AuthorityLink, CatalogCommand, CatalogOutput, CatalogReader as _, CatalogRefusal, ClassChoice,
-    LinkedAuthority, NewContribution, NewHeading, NewRecord, NewSubject, UnlinkedWork, WorkChange,
-    WorkUpdate,
+    NewContribution, NewHeading, NewRecord, NewSubject, WorkChange, WorkUpdate,
 };
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore as _,
     Impact,
 };
-use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::creating::new_record;
 use elzevir_app::expression::NewWorkBeside;
 use elzevir_app::item_list::{ItemListChange, ItemResult, ListSet};
 use elzevir_app::items::{ItemColumn, ItemFields, ItemRow, ItemsUpdate, RowProblem, RowRefusal};
-use elzevir_app::staff::{Permission, StaffCommand};
+use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{
     AgentId, AgentKind, AuthorityLinkKind, BranchId, InstanceId, ItemId, PolicyId, SubjectKind,
     WorkId,
@@ -61,7 +61,11 @@ impl Library {
                 name: "Livro".to_owned(),
             },
         ] {
-            store.submit(command.into()).unwrap().wait().unwrap();
+            store
+                .submit(WriteCommand::Catalog(command))
+                .unwrap()
+                .wait()
+                .unwrap();
         }
         let account = |login: &str, permissions: &[Permission]| {
             let created = store
@@ -306,9 +310,9 @@ fn a_heading_approved_from_a_source_and_an_imported_record_enter() {
     // The library's own code, such as the command line, is no account.
     library
         .store
-        .submit(
-            CatalogCommand::AddRecord(Box::new(record(vec![person("Alves, Bia")], vec![]))).into(),
-        )
+        .submit(WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(
+            record(vec![person("Alves, Bia")], vec![]),
+        ))))
         .unwrap()
         .wait()
         .unwrap();
@@ -377,11 +381,11 @@ fn an_edit_keeps_what_the_work_has_and_refuses_what_is_new() {
         "SELECT row_version FROM works WHERE id = {}",
         work.0
     ));
-    let renamed = CatalogCommand::NameInWork(NameInWork {
+    let renamed = CatalogCommand::NameInWork(Box::new(NameInWork {
         authority: LinkedAuthority::Agent(AgentId(library.count("SELECT min(id) FROM agents"))),
         work: UnlinkedWork { work, version },
         heading: "Lima, Ada, 1970-".to_owned(),
-    });
+    }));
     assert_eq!(
         refused_headings(library.run(library.cataloger, renamed.clone())),
         [new_heading(false, 0, "Lima, Ada, 1970-")]
@@ -403,7 +407,6 @@ fn row(id: Option<ItemId>, number: Option<&str>) -> ItemRow {
             call_number: None,
             copy_number: None,
             price: None,
-            acquired_on: None,
         },
     }
 }
