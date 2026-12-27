@@ -21,7 +21,7 @@ impl Library {
             .unwrap();
     }
 
-    fn rule(&self, kind: &str, value: &str) {
+    pub(super) fn rule(&self, kind: &str, value: &str) {
         let (branch, category) = if kind.contains("branch") {
             (self.central.0.to_string(), "NULL".to_owned())
         } else {

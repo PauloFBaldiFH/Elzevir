@@ -4,6 +4,7 @@
 
 use elzevir_app::authority_duplicates::folded;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::interlibrary::batches::BatchId;
 use elzevir_app::interlibrary::partner_mail::PartnerMail;
 use elzevir_app::interlibrary::partners::{Partner, PartnerId};
 use elzevir_app::interlibrary::requests::{
@@ -21,7 +22,7 @@ use elzevir_domain::interlibrary_notices::Reach;
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
 use rusqlite::types::Type;
-use rusqlite::{Connection, OptionalExtension as _, Row, params};
+use rusqlite::{Connection, OptionalExtension as _, Row, ToSql, params};
 
 use crate::items_apart::kept_to_actor;
 use crate::patron_sight::{branches, sight};
@@ -111,7 +112,7 @@ const NEXT: &str = concat!(
 
 /// Those of the words (`?1`, a JSON list), number (`?2`), card or the library's own name for
 /// where it is (`?3`), branch (`?4`) and
-/// branches of the account (`?5`) asked for. The card finds only who the account sees
+/// branches of the account (`?5`) and batch (`?7`) asked for. The card finds only who the account sees
 /// (`?6`).
 const FILTERED: &str = "(NOT EXISTS (SELECT 1 FROM json_each(?1) w
                          WHERE instr(r.searched, w.value) = 0)
@@ -121,7 +122,8 @@ const FILTERED: &str = "(NOT EXISTS (SELECT 1 FROM json_each(?1) w
              WHERE p.cardnumber = ?3 AND p.anonymized_at IS NULL
                AND (?6 IS NULL OR p.branch_id IN (SELECT value FROM json_each(?6)))))
      AND (?4 IS NULL OR r.branch_id = ?4)
-     AND (?5 IS NULL OR r.branch_id IN (SELECT value FROM json_each(?5)))";
+     AND (?5 IS NULL OR r.branch_id IN (SELECT value FROM json_each(?5)))
+     AND (?7 IS NULL OR r.batch_id = ?7)";
 
 /// What [`row_at`] reads. `?6` is the branches whose patrons the account sees.
 const ROW: &str = concat!(
@@ -132,11 +134,12 @@ const ROW: &str = concat!(
             CASE WHEN r.state = 'received' THEN ",
     place!(),
     " END, s.due, r.from_portal, r.over_limit, r.cancel_asked_on,
-            r.label, r.public_label
+            r.label, r.public_label, g.id, g.name
      FROM interlibrary_requests r
      JOIN branches b ON b.id = r.branch_id
      LEFT JOIN patrons p ON p.id = r.patron_id
      LEFT JOIN partner_libraries l ON l.id = r.partner_id
+     LEFT JOIN interlibrary_batches g ON g.id = r.batch_id
      LEFT JOIN interlibrary_sendings s ON s.request_id = r.id AND s.ended_at IS NULL"
 );
 
@@ -173,6 +176,10 @@ fn row_at(row: &Row<'_>) -> rusqlite::Result<RequestRow> {
             name: row.get(21)?,
             public: row.get(22)?,
         },
+        batch: row
+            .get::<_, Option<i64>>(23)?
+            .map(BatchId)
+            .zip(row.get(24)?),
     })
 }
 
@@ -194,26 +201,67 @@ fn patron_at(row: &Row<'_>) -> rusqlite::Result<AskerSeen> {
     })
 }
 
-fn queue(connection: &Connection, query: &QueueQuery) -> Result<Queue, StoreError> {
-    let actor = query.asked_by.0;
-    let kept = branches(&kept_to_actor(connection, actor)?);
-    let seen = branches(&sight(connection, actor)?);
-    let asked = query.words.trim();
-    let words: Vec<String> = folded(asked)
-        .split_whitespace()
-        .map(str::to_owned)
-        .collect();
-    let words = serde_json::Value::from(words).to_string();
-    let number: Option<i64> = asked.parse().ok();
-    let card = (!asked.is_empty()).then_some(asked);
-    let branch = query.branch.map(|branch| branch.0);
+/// What [`FILTERED`] and [`ROW`] are asked with, from `?1` to `?7`.
+struct Filters {
+    words: String,
+    number: Option<i64>,
+    card: Option<String>,
+    branch: Option<i64>,
+    kept: Option<String>,
+    seen: Option<String>,
+    batch: Option<i64>,
+}
+
+impl Filters {
+    fn of(connection: &Connection, query: &QueueQuery) -> Result<Self, StoreError> {
+        let actor = query.asked_by.0;
+        let asked = query.words.trim();
+        let words: Vec<String> = folded(asked)
+            .split_whitespace()
+            .map(str::to_owned)
+            .collect();
+        Ok(Self {
+            words: serde_json::Value::from(words).to_string(),
+            number: asked.parse().ok(),
+            card: (!asked.is_empty()).then(|| asked.to_owned()),
+            branch: query.branch.map(|branch| branch.0),
+            kept: branches(&kept_to_actor(connection, actor)?),
+            seen: branches(&sight(connection, actor)?),
+            batch: query.batch.map(|batch| batch.0),
+        })
+    }
+
+    fn values(&self) -> [&dyn ToSql; 7] {
+        [
+            &self.words,
+            &self.number,
+            &self.card,
+            &self.branch,
+            &self.kept,
+            &self.seen,
+            &self.batch,
+        ]
+    }
+}
+
+/// How many requests `query` asks for wait for each thing, in the order of [`Next::ALL`].
+pub(super) fn counts(
+    connection: &Connection,
+    query: &QueueQuery,
+) -> Result<[u64; Next::ALL.len()], StoreError> {
+    counted(connection, &Filters::of(connection, query)?)
+}
+
+fn counted(
+    connection: &Connection,
+    filters: &Filters,
+) -> Result<[u64; Next::ALL.len()], StoreError> {
     // `FILTERED`, `NEXT` and `ROW` are constants of this module, never external text.
     let mut counts = [0_u64; Next::ALL.len()];
     let mut counted = connection.prepare_cached(&format!(
         "SELECT {NEXT}, count(*) FROM interlibrary_requests r WHERE {FILTERED} GROUP BY 1"
     ))?;
-    let filters = params![words, number, card, branch, kept, seen];
-    for found in counted.query_map(filters, |row| {
+    for found in counted.query_map(&filters.values()[..], |row| {
         Ok((row.get::<_, i64>(0)?, super::count_at(row, 1)?))
     })? {
         let (place, count) = found?;
@@ -224,32 +272,28 @@ fn queue(connection: &Connection, query: &QueueQuery) -> Result<Queue, StoreErro
             *slot = count;
         }
     }
+    Ok(counts)
+}
+
+fn queue(connection: &Connection, query: &QueueQuery) -> Result<Queue, StoreError> {
+    let filters = Filters::of(connection, query)?;
+    let counts = counted(connection, &filters)?;
     let place = query
         .next
         .and_then(|next| (0_i64..).zip(Next::ALL).find(|(_, of)| *of == next))
         .map(|(place, _)| place);
     let page = |count: usize| i64::try_from(count).unwrap_or(i64::MAX);
+    let (size, offset) = (page(REQUESTS_PAGE_SIZE), page(query.offset));
     let mut statement = connection.prepare_cached(&format!(
-        "{ROW} WHERE {FILTERED} AND CASE WHEN ?7 IS NULL THEN {NEXT} < 9 ELSE {NEXT} = ?7 END
+        "{ROW} WHERE {FILTERED} AND CASE WHEN ?8 IS NULL THEN {NEXT} < 9 ELSE {NEXT} = ?8 END
          ORDER BY r.finished_on DESC, coalesce(s.due, r.needed_by) IS NULL,
                   coalesce(substr(s.due, 1, 10), r.needed_by), r.asked_on, r.id
-         LIMIT ?8 OFFSET ?9"
+         LIMIT ?9 OFFSET ?10"
     ))?;
+    let mut asked = filters.values().to_vec();
+    asked.extend([&place as &dyn ToSql, &size, &offset]);
     let rows = statement
-        .query_map(
-            params![
-                words,
-                number,
-                card,
-                branch,
-                kept,
-                seen,
-                place,
-                page(REQUESTS_PAGE_SIZE),
-                page(query.offset)
-            ],
-            row_at,
-        )?
+        .query_map(&asked[..], row_at)?
         .collect::<rusqlite::Result<_>>()?;
     Ok(Queue { counts, rows })
 }
@@ -309,6 +353,7 @@ fn one(
                 paid: found.get::<_, Option<i64>>(19)?.map(Money),
                 charges: Vec::new(),
                 names: Vec::new(),
+                batches: Vec::new(),
                 reach: None,
                 row_version: found.get(16)?,
             })
@@ -329,6 +374,7 @@ fn one(
             Vec::new()
         },
         names: super::labels::names(connection)?,
+        batches: super::batches::choices(connection, actor)?,
         reach: reach(connection, request)?,
         ..read
     }))
@@ -542,9 +588,9 @@ fn write(
             SubmitError::Closed => unavailable(error),
         })?;
     match pending.wait() {
-        Ok(WriteOutput::Interlibrary(InterlibraryOutput::Request(request))) => {
-            Ok((request, Vec::new()))
-        }
+        Ok(WriteOutput::Interlibrary(
+            InterlibraryOutput::Request(request) | InterlibraryOutput::Placed(request, _),
+        )) => Ok((request, Vec::new())),
         Ok(WriteOutput::Interlibrary(InterlibraryOutput::Ours(request, _, alerts))) => {
             Ok((request, alerts))
         }

@@ -1,21 +1,24 @@
--- Undo migration 478 (the content warnings' field and the help for the fields).
+-- Undo migration 479 (the content warnings' field and the help for the fields).
 ALTER TABLE technical_settings DROP COLUMN field_help_address;
 ALTER TABLE technical_settings DROP COLUMN content_warning_field;
--- Undo migration 477 (the fields the copy of a subscription leaves empty).
+-- Undo migration 478 (the fields the copy of a subscription leaves empty).
 ALTER TABLE technical_settings DROP COLUMN copy_leaves_empty;
--- Undo migration 476 (what the library asks of who catalogs).
+-- Undo migration 477 (what the library asks of who catalogs).
 ALTER TABLE technical_settings DROP COLUMN existing_headings_only;
 ALTER TABLE technical_settings DROP COLUMN unique_inventory_number;
--- Undo migration 475 (what the OPAC leaves out): its columns go with
+-- Undo migration 476 (what the OPAC leaves out): its columns go with
 -- `opac_account_settings`, below.
--- Undo migration 474 (the parts of an Item).
+-- Undo migration 475 (the parts of an Item).
 ALTER TABLE circulation_settings DROP COLUMN confirm_parts;
--- Undo migration 473 (who hears of the registrations on the OPAC): its columns go with
+-- Undo migration 474 (who hears of the registrations on the OPAC): its columns go with
 -- `opac_account_settings`, below.
 DROP TABLE registration_mails;
--- Undo migration 472 (what a return tells of the patron).
+-- Undo migration 473 (what a return tells of the patron).
 ALTER TABLE circulation_settings DROP COLUMN tell_debt_at_checkin;
 ALTER TABLE circulation_settings DROP COLUMN tell_waiting_holds_at_checkin;
+-- Undo migration 472 (batches of requests): the batch of each goes with
+-- `interlibrary_requests`, below.
+DROP TABLE interlibrary_batches;
 -- Undo migration 471 (the copy of a patron's notices to their guarantors).
 ALTER TABLE notices DROP COLUMN guarantors;
 ALTER TABLE circulation_settings DROP COLUMN copy_to_guarantors;

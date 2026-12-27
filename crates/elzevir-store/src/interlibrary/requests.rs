@@ -130,6 +130,11 @@ pub(super) fn apply(
             row_version,
             name,
         } => super::labels::name(tx, (*request, *row_version), name),
+        RequestCommand::Place {
+            request,
+            row_version,
+            batch,
+        } => return super::batches::place(tx, (*request, *row_version), *batch),
         RequestCommand::Comment { request, text, on } => {
             comment(tx, *request, (text, false), *on).map(|(kept, _)| kept.id)
         }
@@ -268,7 +273,8 @@ pub(super) struct New<'a> {
     pub(super) terms: Option<&'a Accepted>,
 }
 
-fn create(
+/// A new request made by the staff.
+pub(super) fn create(
     tx: &WriteTx<'_>,
     (asker, kind, terms): (Asker, RequestKind, Option<&Accepted>),
     details: &RequestDetails,

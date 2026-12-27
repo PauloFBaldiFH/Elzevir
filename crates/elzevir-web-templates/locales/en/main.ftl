@@ -7645,6 +7645,73 @@ ill-name-none = None
 ill-name-hint = It says more about where the request is, and changes nothing else. The next step takes it off. The list is under Administration, Policy choices, Books from other libraries.
 ill-name-save = Save the name
 ill-name-saved = Name saved.
+ill-batches-title = Batches of requests
+ill-batches-hint = A batch joins requests you follow together: the articles of a course, the books of a researcher, a letter from a partner. Each request still goes through its own steps.
+ill-batches-search = Search the batches by name
+ill-batches-total = { $count ->
+    [0] No batches
+    [one] 1 batch
+   *[other] { $count } batches
+}
+ill-batches-none = There is no batch yet.
+ill-batches-none-found = No batch has these words in its name. Check the spelling or search with fewer words.
+ill-batches-pages = Pages of batches
+ill-batch = Batch
+ill-batch-new = New batch
+ill-batch-name = Name of the batch
+ill-batch-name-hint = Something everybody recognizes, such as the course or whoever sent the list. No other batch may have it.
+ill-batch-branch-hint = The branch that follows the batch. The requests made here are of this branch too.
+ill-batch-note-hint = Whatever helps to follow it. Do not write the name of a patron: each request already says who asked.
+ill-batch-open = Open
+ill-batch-requests = Requests of the batch
+ill-batch-one-hint = To put in a request that already exists, open it and choose this batch there.
+ill-batch-fill-ours = Several requests for a patron
+ill-batch-fill-theirs = Several requests from a partner library
+ill-batch-change = Change the batch
+ill-batch-delete = Delete the batch
+ill-batch-delete-hint = Its requests stay as they are, in no batch.
+ill-batch-go = See the batch
+ill-batch-all = See the requests of every batch
+ill-batch-only = Only the requests of the batch "{ $name }".
+ill-batch-in = It is in
+ill-batch-none = No batch
+ill-batch-place = Save the batch
+ill-batch-placed = Batch of the request saved.
+ill-batch-works = What is asked for, one on each line
+ill-batch-works-hint = Paste the columns of a spreadsheet, or put a vertical bar "|" between them. Only the title is needed. Up to { $most } lines at once; if one is not accepted, none is saved.
+ill-batch-books-hint = For books: title | author | publisher | year | edition | ISBN
+ill-batch-copies-hint = For copies: title | author | journal or book | year | volume | number of the journal | pages | ISSN
+ill-batch-added = Batch added.
+ill-batch-saved = Batch saved.
+ill-batch-deleted = Batch deleted. Its requests stay.
+ill-batch-filled = { $count ->
+    [one] 1 request saved in the batch.
+   *[other] { $count } requests saved in the batch.
+}
+ill-mark-batch = Batch: { $name }
+ill-refused-batch = Not saved: this batch no longer exists, or is of a branch where your account does not work. Choose another from the list.
+ill-batch-refused-unknown = Not done: this batch no longer exists. Somebody deleted it meanwhile.
+ill-batch-refused-stale = Not done: somebody changed this batch after you opened it. Compare with the History and do it again if it still holds.
+ill-batch-refused-no-name = Not saved: the name of the batch is missing. Type it.
+ill-batch-refused-name = Not saved: the name of the batch takes at most { $most } characters of plain text. Shorten it and save again.
+ill-batch-refused-note = Not saved: the note takes at most { $most } characters of plain text. Shorten it and save again.
+ill-batch-refused-repeated = Not saved: the batch "{ $name }" already has this name. Use that one, or give this one another name.
+ill-batch-refused-other-branch = Not saved: your account does not work at this branch. Choose another, or ask somebody who works there.
+ill-batch-refused-no-work = Not saved: there is no line with a title. Write at least one.
+ill-batch-refused-too-many = Not saved: there are { $count } lines, and at most { $most } are accepted at once. Save the first ones and then the others.
+ill-batch-refused-columns = Nothing was saved. Line { $line } has more columns than there are for what is asked for. See the order of the columns below, and check whether these are books or copies.
+ill-batch-refused-line = Nothing was saved, because of line { $line }. { $why }
+trail-ill-placed = Request number { $number } was put in batch number { $batch }
+trail-ill-taken-out = Request number { $number } was taken out of the batch
+trail-ill-batch-about = Batch of requests { $name }
+trail-ill-batch-gone = Batch of requests number { $number }, which no longer exists
+trail-ill-batch-added = Batch added as { $name }
+trail-ill-batch-changed = Batch saved as { $name }
+trail-ill-batch-deleted = Batch deleted; its requests stay
+trail-ill-batch-filled = { $count ->
+    [one] 1 request made in the batch
+   *[other] { $count } requests made together, in the batch
+}
 ill-charged = charged to the patron: { $amount }, still owed: { $owed }
 ill-charge-patron = Charge the patron for this request
 ill-refused-terms = Not saved yet: the library asks for its terms to be accepted before this request, as it chose under Administration. Read them below, answer, and save again.
