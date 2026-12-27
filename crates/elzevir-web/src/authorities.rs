@@ -146,6 +146,7 @@ fn heading_block(
         ),
         identifiers: identifiers.iter().map(identifier_chip).collect(),
         relatives: relatives_lines(state.technical().authority_hierarchy().value, relatives),
+        more_relatives: relatives.more,
         history,
         works: impact.works,
         impact: crate::authority_impact::note(t, authority, &heading, impact),

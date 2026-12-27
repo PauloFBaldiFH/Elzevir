@@ -12102,6 +12102,7 @@ authority-tree = Na árvore, abaixo de
 authority-broader = Mais amplo
 authority-narrower = Mais específico
 authority-related = Veja também
+authority-relatives-more = Há mais termos do que os mostrados aqui. A lista de autoridades encontra os outros pelo nome.
 link-authority = Autoridade
 link-authority-label = Vincular uma autoridade existente ou nova à Obra em foco
 link-heading = Vincular uma autoridade
