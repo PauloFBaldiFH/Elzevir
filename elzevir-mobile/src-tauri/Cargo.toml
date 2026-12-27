@@ -1,7 +1,12 @@
 [package]
 name = "elzevir-mobile"
-version = "0.1.0"
-edition = "2021"
+description = "The Elzevir phone app: talks to the server, keeps the inventory readings."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
 
 [lib]
 name = "elzevir_mobile_lib"
@@ -12,12 +17,25 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
-tauri-plugin-barcode-scanner = "2"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+fluent-bundle.workspace = true
+unic-langid.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls"] }
-tokio = { version = "1", features = ["sync", "time"] }
-chrono = { version = "0.4", features = ["serde"] }
+tokio = { version = "1", features = ["rt", "sync", "time"] }
+jiff = { version = "0.2", features = ["serde"] }
 uuid = { version = "1", features = ["v4"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+base64 = "0.22"
 thiserror = "2"
+
+# The plugin only exists on phones; on a computer the code is typed.
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+tauri-plugin-barcode-scanner = "2"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["macros"] }
+
+[lints]
+workspace = true
