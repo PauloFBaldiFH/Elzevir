@@ -62,6 +62,7 @@ pub(crate) fn built_in_short_text(t: &I18n, kind: NoticeTextKind) -> String {
         NoticeTextKind::Claim
         | NoticeTextKind::Order
         | NoticeTextKind::OrderClaim
+        | NoticeTextKind::PartnerRequest
         | NoticeTextKind::HoldCancelled
         | NoticeTextKind::HoldPlaced
         | NoticeTextKind::HoldPlacedToLibrary

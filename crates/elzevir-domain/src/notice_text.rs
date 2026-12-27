@@ -596,6 +596,26 @@ pub fn fill(text: &str, values: &[(&str, &str)]) -> String {
         .collect()
 }
 
+/// `text` filled as by [`fill`], without the lines that are left with nothing to say: those
+/// with placeholders, and none of them with a value.
+#[must_use]
+pub fn fill_lines(text: &str, values: &[(&str, &str)]) -> String {
+    let says_nothing = |line: &str| {
+        let mut used = pieces(line)
+            .filter_map(|piece| match piece {
+                Piece::Placeholder(name) => values.iter().find(|(key, _)| *key == name),
+                Piece::Text(_) | Piece::Stray(_) => None,
+            })
+            .peekable();
+        used.peek().is_some() && used.all(|(_, value)| value.trim().is_empty())
+    };
+    text.lines()
+        .filter(|line| !says_nothing(line))
+        .map(|line| fill(line, values))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// A part of a text.
 enum Piece<'a> {
     Text(&'a str),
@@ -645,6 +665,26 @@ mod tests {
         NoticeText {
             subject: subject.to_owned(),
             body: body.to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_line_with_no_value_at_all_is_left_out() {
+        let values = [
+            ("library", "Central"),
+            ("phone", ""),
+            ("date", " "),
+            ("site", "s"),
+        ];
+        for (text, filled) in [
+            ("{library}\n{phone}\n\nEnd", "Central\n\nEnd"),
+            ("Until {date}\n{phone} {site}", " s"),
+            (
+                "No placeholder\n{unknown}\n{",
+                "No placeholder\n{unknown}\n{",
+            ),
+        ] {
+            assert_eq!(fill_lines(text, &values), filled, "{text}");
         }
     }
 

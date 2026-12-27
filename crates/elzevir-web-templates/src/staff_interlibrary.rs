@@ -239,6 +239,8 @@ pub struct IllStep {
     pub hint: Option<String>,
     /// For a step the patron is told of, whether the box starts ticked.
     pub tells: Option<bool>,
+    /// The partners one of which it is an answer of, when there are several.
+    pub answers: Vec<IllChoice>,
 }
 
 /// A time a partner was asked.
@@ -246,10 +248,57 @@ pub struct IllStep {
 pub struct IllAsk {
     /// The partner.
     pub partner: String,
-    /// The day.
+    /// The day, and the address it was asked at by e-mail.
     pub asked_on: String,
+    /// The number it gave the request.
+    pub reference: String,
     /// What it answered, and when.
     pub answer: String,
+}
+
+/// A partner that can be asked by e-mail.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IllMailed {
+    /// What the form sends.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// Its address.
+    pub email: String,
+    /// Whether it was chosen.
+    pub ticked: bool,
+}
+
+/// The page that asks partner libraries by e-mail.
+#[derive(Template)]
+#[template(path = "staff_ill_mail.html")]
+pub struct IllMailPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The address of the page.
+    pub url: String,
+    /// The page of the request.
+    pub back: String,
+    /// Why nothing went.
+    pub notices: Vec<Notice>,
+    /// The title asked for.
+    pub title: String,
+    /// Its number and kind.
+    pub about: String,
+    /// The version read.
+    pub row_version: i64,
+    /// The partners that can be asked.
+    pub partners: Vec<IllMailed>,
+    /// Those that cannot, each with why.
+    pub left_out: Vec<String>,
+    /// The subject.
+    pub subject: String,
+    /// What the message says.
+    pub body: String,
+    /// Whether the form holds what was typed and not sent.
+    pub warns: bool,
 }
 
 /// A comment.
@@ -313,6 +362,10 @@ pub struct IllRequestPage<'a> {
     pub day: Option<IllDay>,
     /// The page where our book is read when it is back.
     pub way_back: Option<String>,
+    /// The page that asks partners by e-mail, while they can be.
+    pub by_mail: Option<String>,
+    /// Who still has to be told that the request is no longer theirs to answer.
+    pub still_waits: Option<String>,
     /// The partners that were asked.
     pub asks: Vec<IllAsk>,
     /// Whether the patron is told of what is done, and can be written to.

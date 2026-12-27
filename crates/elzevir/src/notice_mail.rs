@@ -11,6 +11,7 @@ use std::time::Duration;
 use elzevir_app::basket_mail::{OrderMail, OrderMessage};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::interlibrary::partner_mail::{AskMail, AskMessage};
 use elzevir_app::notices::{
     MailNow, MailNowError, NoticeFailure, NoticeOutcome, NoticeQueue, PendingNotice,
 };
@@ -237,6 +238,12 @@ impl VendorMailer {
         Self::of(loaded, instance, Event::OrderMailFailed)
     }
 
+    /// The mail server of what is asked of partner libraries, from the sender of the
+    /// notices (docs/specs/circulation/interlibrary-loan.md, item 70).
+    pub(crate) fn asks(loaded: &crate::config::Loaded, instance: &str) -> Option<Self> {
+        Self::of(loaded, instance, Event::PartnerMailFailed)
+    }
+
     fn of(loaded: &crate::config::Loaded, instance: &str, failed: Event) -> Option<Self> {
         let settings = loaded.mail.clone()?;
         Some(Self {
@@ -285,11 +292,24 @@ impl VendorMailer {
         subject: &str,
         body: &str,
     ) -> Result<(), MailNowError> {
+        self.send_answered((to, copies), None, subject, body)
+    }
+
+    /// The same, with its answers at `answers_to` instead of at the address of this mail.
+    fn send_answered(
+        &self,
+        (to, copies): (&Recipient, &[Recipient]),
+        answers_to: Option<&Mailbox>,
+        subject: &str,
+        body: &str,
+    ) -> Result<(), MailNowError> {
         let sent = (|| {
             let (from, reply_to) = self.chosen()?;
             let message = vendor_message(
                 from.as_ref().unwrap_or(&self.settings.from),
-                reply_to.as_ref().or(self.settings.reply_to.as_ref()),
+                answers_to
+                    .or(reply_to.as_ref())
+                    .or(self.settings.reply_to.as_ref()),
                 (to, copies),
                 subject,
                 body,
@@ -351,6 +371,20 @@ impl ClaimMail for VendorMailer {
 impl OrderMail for VendorMailer {
     fn send_order(&self, order: &OrderMessage) -> Result<(), MailNowError> {
         self.send(&order.to, &order.copies, &order.subject, &order.body)
+    }
+}
+
+impl AskMail for VendorMailer {
+    fn send_ask(&self, message: &AskMessage) -> Result<(), MailNowError> {
+        // One that does not read as an address leaves the answers to the reply address of
+        // the notices, as for a notice (docs/specs/circulation/notices.md, item 18a).
+        let answers_to = (message.reply_to.as_deref()).and_then(|address| address.parse().ok());
+        self.send_answered(
+            (&message.to, &[]),
+            answers_to.as_ref(),
+            &message.text.subject,
+            &message.text.body,
+        )
     }
 }
 
@@ -1678,6 +1712,47 @@ pub(crate) mod tests {
             ..claim
         };
         assert!(mailer.send_claim(&refused).is_err());
+    }
+
+    #[test]
+    fn what_is_asked_of_a_partner_is_answered_at_the_branch() {
+        for (branch, answers) in [
+            (Some("central@example.org"), "Reply-To: central@example.org"),
+            (Some("no address"), "Reply-To: atendimento@example.org"),
+            (None, "Reply-To: atendimento@example.org"),
+        ] {
+            let (port, server) = mail_server(false);
+            let mailer = VendorMailer {
+                settings: MailSettings {
+                    reply_to: address("atendimento@example.org"),
+                    ..settings(port)
+                },
+                instance: "test".to_owned(),
+                failed: Event::PartnerMailFailed,
+                library: None,
+            };
+            let message = AskMessage {
+                to: Recipient {
+                    name: "Biblioteca Vizinha".to_owned(),
+                    email: "vizinha@biblioteca.example".to_owned(),
+                },
+                reply_to: branch.map(str::to_owned),
+                text: NoticeText {
+                    subject: "Pedido 12".to_owned(),
+                    body: "Livro".to_owned(),
+                },
+            };
+            mailer.send_ask(&message).unwrap();
+            let seen = server.join().unwrap();
+            for header in [
+                "To: \"Biblioteca Vizinha\" <vizinha@biblioteca.example>",
+                "MAIL FROM:<biblioteca@example.org>",
+                "Subject: Pedido 12",
+                answers,
+            ] {
+                assert!(seen.contains(header), "{header} in {seen}");
+            }
+        }
     }
 
     #[test]

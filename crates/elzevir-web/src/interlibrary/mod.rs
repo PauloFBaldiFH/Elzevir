@@ -15,6 +15,7 @@ use elzevir_web_templates::{I18n, Notice};
 use crate::AppState;
 use crate::session::ActiveSession;
 
+pub(crate) mod partner_mail;
 mod partners;
 pub(crate) mod portal;
 mod requests;
@@ -63,6 +64,10 @@ pub(crate) fn routes() -> Router<AppState> {
             get(requests::edit).post(requests::change),
         )
         .route(
+            "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/pedir-por-email",
+            get(partner_mail::show).post(partner_mail::send),
+        )
+        .route(
             "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/historico",
             get(requests::history),
         )
@@ -99,7 +104,7 @@ pub(crate) fn sees_requests(state: &AppState, session: &ActiveSession) -> bool {
 }
 
 /// What a command did, for the History (items 13 and 29); `asked` is the name of the partner
-/// it asked.
+/// it asked, or whose answer it keeps.
 pub(crate) fn logged(t: &I18n, command: &InterlibraryCommand, asked: Option<&str>) -> String {
     match command {
         InterlibraryCommand::Partner(command) => partners::logged(t, command),

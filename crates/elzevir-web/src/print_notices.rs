@@ -356,6 +356,9 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
         ),
         NoticeTextKind::LoanNote => ("notice-loan-note-subject", "notice-loan-note-body"),
         NoticeTextKind::Request(notice) => request_keys(notice),
+        NoticeTextKind::PartnerRequest => {
+            return crate::interlibrary::partner_mail::built_in_text(t);
+        }
         NoticeTextKind::Welcome => ("notice-welcome-subject", "notice-welcome-body"),
         NoticeTextKind::PasswordChange => ("notice-password-subject", "notice-password-body"),
         NoticeTextKind::Payment => ("notice-payment-subject", "notice-payment-body"),

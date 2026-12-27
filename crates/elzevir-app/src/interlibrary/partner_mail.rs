@@ -4,12 +4,16 @@
 
 use elzevir_domain::interlibrary::RequestKind;
 use elzevir_domain::notice_text::NoticeText;
+use jiff::civil::Date;
 
 use super::partners::{Partner, PartnerId};
-use super::requests::{Request, RequestRefusal};
+use super::requests::{
+    Act, Request, RequestCommand, RequestError, RequestId, RequestRefusal, Requests,
+};
 use crate::notices::MailNowError;
 use crate::registries::BranchContact;
 use crate::serial_claims::Recipient;
+use crate::staff::StaffId;
 
 /// Why a partner has no box (item 67).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,4 +135,67 @@ pub trait AskMail: Send + Sync {
     ///
     /// When an address does not read, or the server refuses or cannot be reached.
     fn send_ask(&self, message: &AskMessage) -> Result<(), MailNowError>;
+}
+
+/// What became of the messages to the partners (item 69), each partner by its name.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AskedByMail {
+    /// Asked, and kept as asked.
+    pub asked: Vec<String>,
+    /// The message did not go, and nothing was kept.
+    pub not_sent: Vec<String>,
+    /// The message went, and could not be kept.
+    pub not_kept: Vec<String>,
+    /// Not tried, for one before it could not be kept.
+    pub not_tried: Vec<String>,
+}
+
+/// Sends each of `messages` and keeps each partner whose message went as asked. Blocking,
+/// so that whoever closes the page meanwhile does not leave one sent and not kept.
+///
+/// Koha: `Koha::ILL::Request::generic_confirm`.
+pub fn ask_by_mail(
+    (port, mail): (&dyn Requests, &dyn AskMail),
+    (actor, request, on): (StaffId, RequestId, Date),
+    messages: &[(PartnerId, AskMessage)],
+) -> AskedByMail {
+    let mut done = AskedByMail::default();
+    for (partner, message) in messages {
+        let name = message.to.name.clone();
+        if !done.not_kept.is_empty() {
+            done.not_tried.push(name);
+        } else if mail.send_ask(message).is_err() {
+            // The mail server's own log line says it; the page names the partner.
+            done.not_sent.push(name);
+        } else if keep(port, (actor, request, on), *partner).is_err() {
+            done.not_kept.push(name);
+        } else {
+            done.asked.push(name);
+        }
+    }
+    done
+}
+
+/// Keeps that `partner` was asked. What went is kept over a change made meanwhile, so the
+/// version is that of now.
+fn keep(
+    port: &dyn Requests,
+    (actor, request, on): (StaffId, RequestId, Date),
+    partner: PartnerId,
+) -> Result<(), RequestError> {
+    let kept = port
+        .request(actor, request)?
+        .ok_or(RequestRefusal::Unknown)?;
+    let command = RequestCommand::Act {
+        request,
+        row_version: kept.row_version,
+        act: Act::Ask {
+            partner,
+            reference: String::new(),
+            by_mail: true,
+        },
+        on,
+        tell: None,
+    };
+    port.write_request(actor, command).map(drop)
 }

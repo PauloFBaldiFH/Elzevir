@@ -2858,6 +2858,7 @@ notices-text-ill-request-unavail = Pedido a outra biblioteca não atendido
 notices-text-ill-request-update = Notícia de um pedido a outra biblioteca
 notices-text-ill-request-cancel = Desistência de um pedido a outra biblioteca, para a biblioteca
 notices-text-ill-request-modified = Mensagem de um pedido mudada, para a biblioteca
+notices-text-ill-partner-req = Pedido a uma biblioteca parceira
 notices-text-suggestion-accepted = Sugestão de aquisição aceita
 notices-text-suggestion-rejected = Sugestão de aquisição recusada
 notices-text-suggestion-ordered = Sugestão de aquisição encomendada
@@ -5269,6 +5270,7 @@ ill-asking-partner = Biblioteca que pede
 ill-days = Datas
 ill-state = Situação
 ill-asked-on = Pedido em
+ill-asked-by-mail = { $day }, por e-mail para { $address }
 ill-finished-on = Encerrado em
 ill-needed-by = Serve até
 ill-needed-by-hint = Deixe vazio quando não há pressa. Um pedido com data vem primeiro na fila.
@@ -5307,6 +5309,22 @@ ill-choose = Escolha
 ill-no-partner = Nenhuma biblioteca parceira está em uso, então nenhuma pode pedir. Cadastre-a primeiro nas bibliotecas parceiras.
 ill-no-branch = A biblioteca não tem unidade em que a sua conta trabalhe, então ninguém poderia retirar isto. Crie uma em "Unidades e políticas", na Administração, ou fale com quem cuida das contas da equipe.
 ill-no-supplier = Nenhuma biblioteca parceira em uso manda isto. Marque o que cada uma manda no cadastro das bibliotecas parceiras, ou cadastre uma.
+ill-mail-title = Pedir por e-mail
+ill-mail-to = A quem pedir
+ill-mail-to-hint = Cada biblioteca recebe uma mensagem só dela e não vê a quem mais foi pedido.
+ill-mail-nobody = Nenhuma biblioteca parceira pode receber o pedido por e-mail agora:
+ill-mail-no-address = { $partner } não tem e-mail no cadastro. Ponha o e-mail na página dela, ou peça de outro jeito e anote.
+ill-mail-waits = { $partner } já recebeu o pedido e ainda não respondeu.
+ill-mail-subject = Assunto
+ill-mail-body = Mensagem
+ill-mail-body-hint = Não diga quem pediu: a outra biblioteca não precisa saber. A mensagem vai como está aqui e não fica guardada.
+ill-mail-send = Enviar
+ill-mail-asked = Pedido por e-mail a: { $partners }.
+ill-mail-not-sent = A mensagem não foi para { $partners }, e nada foi registrado disso. Verifique o servidor de e-mail e o endereço da biblioteca e tente de novo.
+ill-mail-not-kept = A mensagem foi para { $partners }, mas o pedido não conseguiu registrar isso. Não envie de novo: veja abaixo em que ponto o pedido está e anote que foi pedido, se ainda couber.
+ill-mail-not-tried = Nada foi enviado a { $partners }, porque a mensagem anterior não pôde ser registrada.
+ill-which = Qual biblioteca respondeu
+ill-still-waits = Também receberam o pedido e ainda não responderam: { $partners }. Avise que não é mais preciso.
 ill-about = Pedido número { $number } · { $kind }
 ill-state-asked = Esperando a biblioteca decidir
 ill-state-approved = Aprovado, falta pedir a uma parceira
@@ -5342,6 +5360,7 @@ ill-facts = O pedido
 ill-asks = Parceiras já consultadas
 ill-answer = Resposta
 ill-answer-none = Ainda sem resposta
+ill-answer-never = Não veio; o pedido foi encerrado em { $day }
 ill-answer-yes = Vai mandar, disse em { $day }
 ill-answer-no = Não pode, disse em { $day }: { $reason }
 ill-comments = Comentários
@@ -5371,6 +5390,11 @@ ill-refused-unwanted = Não foi mandado: o leitor não quer mensagens sobre este
 ill-refused-no-address = Não foi mandado: o leitor não tem e-mail nem celular para receber as mensagens. Preencha a ficha dele e mande de novo, ou avise de outro jeito.
 ill-refused-partner = Não foi feito: esta biblioteca parceira não existe. Escolha uma da lista.
 ill-refused-out-of-use = Não foi feito: a biblioteca parceira "{ $name }" está fora de uso. Escolha outra, ou volte a pôr esta em uso na página dela.
+ill-refused-still-waits = Não foi feito: a biblioteca parceira "{ $name }" já recebeu o pedido e não respondeu. Anote primeiro a resposta dela, ou escolha outra.
+ill-refused-which = Não foi feito: mais de uma biblioteca parceira recebeu o pedido. Escolha qual respondeu; se o livro ou a cópia já está aqui, diga primeiro qual delas manda.
+ill-refused-not-asked = Não foi feito: não se espera resposta desta biblioteca parceira. Escolha uma que recebeu o pedido e não respondeu.
+ill-refused-nobody = Não foi enviado: nenhuma biblioteca parceira foi escolhida. Marque pelo menos uma.
+ill-refused-no-mail = Não foi enviado a nenhuma: a biblioteca parceira "{ $name }" não tem e-mail no cadastro. Ponha o e-mail na página dela, ou escolha outras.
 ill-refused-no-books = Não foi feito: a biblioteca parceira "{ $name }" não empresta livros, segundo a página dela. Escolha outra, ou corrija a página.
 ill-refused-no-copies = Não foi feito: a biblioteca parceira "{ $name }" não manda cópias, segundo a página dela. Escolha outra, ou corrija a página.
 ill-refused-branch = Não foi salvo: esta unidade não existe. Escolha uma da lista.
@@ -6103,8 +6127,11 @@ trail-ill-changed = Mudado: { $title }
 trail-ill-approved = Aprovado
 trail-ill-refused = Recusado: { $reason }
 trail-ill-sent = Pedido a uma biblioteca parceira: { $partner }
+trail-ill-sent-by-mail = Pedido a uma biblioteca parceira por e-mail: { $partner }
 trail-ill-promised = A biblioteca parceira disse que vai mandar
+trail-ill-promised-by = A biblioteca parceira { $partner } disse que vai mandar
 trail-ill-partner-refused = A biblioteca parceira não pode: { $reason }
+trail-ill-partner-refused-by = A biblioteca parceira { $partner } não pode: { $reason }
 trail-ill-delivered = A cópia foi entregue
 trail-ill-cancelled = Cancelado: { $reason }
 trail-ill-reopened = Retomado
@@ -6902,6 +6929,25 @@ notice-request-given-up-body =
     Pedido número { $number }, em { $library }
 
     Se uma biblioteca parceira já foi consultada, avise-a e encerre o pedido na página dele.
+notice-partner-request-subject = Empréstimo entre bibliotecas: pedido número { $number }
+notice-partner-request-body =
+    Olá,
+
+    A biblioteca { $library } gostaria de pedir à sua biblioteca o seguinte:
+
+    { $kind }
+    { $work }
+    Serve até: { $date }
+
+    Por favor, responda a esta mensagem dizendo se pode mandar. O nosso pedido tem o número { $number }.
+
+    Obrigado,
+    { $library }
+    { $address }
+    { $phone }
+    { $email }
+    { $site }
+notice-partner-request-line = { $label }: { $value }
 notice-request-note-subject = O leitor mudou a mensagem do pedido número { $number }
 notice-request-note-body =
     O leitor do cartão { $card } mudou o que diz à biblioteca sobre este pedido:

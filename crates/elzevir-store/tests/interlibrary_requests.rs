@@ -40,6 +40,8 @@ mod arrivals;
 mod notices;
 #[path = "interlibrary_requests/own.rs"]
 mod own;
+#[path = "interlibrary_requests/partner_mail.rs"]
+mod partner_mail;
 #[path = "interlibrary_requests/sendings.rs"]
 mod sendings;
 

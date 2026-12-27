@@ -36,7 +36,7 @@ impl InterlibraryCommand {
         }
     }
 
-    /// The partner it asks for a book or a copy.
+    /// The partner it asks for a book or a copy, or whose answer it keeps.
     #[must_use]
     pub const fn asked(&self) -> Option<PartnerId> {
         match self {
@@ -44,6 +44,12 @@ impl InterlibraryCommand {
                 act: requests::Act::Ask { partner, .. },
                 ..
             }) => Some(*partner),
+            Self::Request(RequestCommand::Act {
+                act:
+                    requests::Act::PartnerAccepts { partner, .. }
+                    | requests::Act::PartnerRefuses { partner, .. },
+                ..
+            }) => *partner,
             Self::Request(_) | Self::Partner(_) | Self::Own(_) => None,
         }
     }

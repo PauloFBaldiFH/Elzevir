@@ -15,6 +15,7 @@ use super::{Server, assert_status, library, sign_in, start, value_of};
 use crate::store_access::{open, submit};
 
 mod notices;
+mod partner_mail;
 mod portal;
 mod sendings;
 

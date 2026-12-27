@@ -414,9 +414,7 @@ fn proposed(
 fn in_use_for(partners: Vec<Partner>, kind: Option<RequestKind>) -> Vec<(PartnerId, String)> {
     let mut named: Vec<_> = partners
         .into_iter()
-        .filter(|one| {
-            one.details.in_use && kind.is_none_or(|kind| one.supplies(kind))
-        })
+        .filter(|one| one.details.in_use && kind.is_none_or(|kind| one.supplies(kind)))
         .map(|one| (one.id, one.details.name))
         .collect();
     named.sort_by_cached_key(|(id, name)| (folded(name), *id));

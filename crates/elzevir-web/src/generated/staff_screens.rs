@@ -423,6 +423,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::interlibrary::handles_requests,
     },
     Screen {
+        route: "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/pedir-por-email",
+        name_key: "ill-mail-title",
+        hub: "circulation",
+        kind: "operation",
+        from: Some("/equipe/circulacao/emprestimo-entre-bibliotecas"),
+        words: &[],
+        allowed: crate::interlibrary::handles_requests,
+    },
+    Screen {
         route: "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/historico",
         name_key: "trail-patron-title",
         hub: "circulation",

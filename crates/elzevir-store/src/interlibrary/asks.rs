@@ -67,7 +67,11 @@ pub(super) fn ask(
     let reference = RequestField::Reference
         .checked(reference)
         .map_err(refused)?;
-    let mailed_to = if by_mail { found.details.email } else { String::new() };
+    let mailed_to = if by_mail {
+        found.details.email
+    } else {
+        String::new()
+    };
     connection
         .execute_cached(
             "INSERT INTO interlibrary_asks

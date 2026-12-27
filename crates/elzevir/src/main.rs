@@ -840,6 +840,8 @@ struct OpacExtras {
     claims: Option<notice_mail::VendorMailer>,
     /// The mail server of baskets' orders, when the library has one.
     orders: Option<notice_mail::VendorMailer>,
+    /// The mail server of what is asked of partner libraries, when the library has one.
+    asks: Option<notice_mail::VendorMailer>,
     /// The mail server of the results of reports, when the library has one.
     reports: Option<report_mail::ReportMailer>,
     /// What the self-check terminals are doing, and where they connect.
@@ -865,6 +867,7 @@ impl OpacExtras {
             cover_finder: cover_finder::NetworkFinder::of(&loaded.covers),
             claims: notice_mail::VendorMailer::claims(loaded, instance),
             orders: notice_mail::VendorMailer::orders(loaded, instance),
+            asks: notice_mail::VendorMailer::asks(loaded, instance),
             reports: report_mail::ReportMailer::of(loaded, instance),
             terminals: (Arc::default(), loaded.sip2.as_ref().map(|sip2| sip2.listen)),
         }
@@ -906,6 +909,10 @@ impl OpacExtras {
                     [&chosen.orders_from().value, &chosen.orders_reply_to().value]
                 })))
             }
+            None => state,
+        };
+        let state = match self.asks {
+            Some(mail) => state.with_ask_mail(Arc::new(mail)),
             None => state,
         };
         let state = match self.reports {
