@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Confirm independent authority forms and directed links against native catalog identities.
 use crate::{CommandFailed, ReadPool, StoreError, WriteTx, catalog};
+use elzevir_app::import::authority::Reference;
 use elzevir_app::{
     catalog::NewSubject,
     commands::{WriteOutput, WriteRefusal},
@@ -9,7 +10,6 @@ use elzevir_app::{
         independent::{Review, fingerprint},
     },
 };
-use elzevir_app::import::authority::Reference;
 use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::Vocabulary;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -221,10 +221,19 @@ pub(crate) fn projection(unit: &Unit) -> Result<String, String> {
     // And for the broader and narrower terms, read since authorities.md, item 74: they were
     // left for review, in the original only.
     let directed = |link: &&Reference| link.relation != AuthorityRelation::Related;
-    unprojected.extend(unit.relations.iter().filter(directed).map(|link| link.field));
+    unprojected.extend(
+        unit.relations
+            .iter()
+            .filter(directed)
+            .map(|link| link.field),
+    );
     unprojected.sort_unstable();
     unprojected.dedup();
-    let relations: Vec<Reference> = unit.relations.iter().map(Reference::as_first_read).collect();
+    let relations: Vec<Reference> = unit
+        .relations
+        .iter()
+        .map(Reference::as_first_read)
+        .collect();
     fingerprint(&(
         1,
         &authorized,

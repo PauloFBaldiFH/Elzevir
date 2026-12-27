@@ -636,7 +636,7 @@ pub use staff_record_form::{
     FormColumn, FormField, FormInput, FormOption, FormPart, FormSection, History, HistoryLine,
     IdentifierChip, ImpactLine, ImpactNote, ImportOriginPanel, JoinedLine, JoinedLines,
     JoinedRecord, LibraryNote, LibraryOffer, NewRecordForm, OriginLine, RecordForm, RelationChoice,
-    RelationOption, RelatorList, StartOption,
+    RelationOption, RelativesLine, RelatorList, StartOption,
 };
 pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
 pub use staff_refusal::{

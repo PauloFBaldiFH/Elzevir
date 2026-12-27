@@ -1758,6 +1758,17 @@
     [editing](../catalog/editing.md), items 69 and 70, and in the
     [MARC21 mapping](../catalog/marc21-mapping.md), section 1.6.
 
+147. **The tree of terms and the search by it, in the group "Cataloging"**
+    (evolution roadmap item `W3-13`). Migration 478 adds two flags to
+    `technical_settings`, both off at first and changed with the permission
+    `catalog_policy`: `technical.cataloging.authority_hierarchy` (Koha:
+    `AuthDisplayHierarchy`, off) and
+    `technical.cataloging.related_terms_in_search` (Koha:
+    `IncludeSeeAlsoFromInSearches`, off). Neither has a key in the file, and
+    the switch from Koha saves both. A change of the second queues again the
+    records it reaches. Their effect is in
+    [authorities](../catalog/authorities.md), items 78 to 80.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,

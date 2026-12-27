@@ -48,6 +48,9 @@ pub struct AuthorityNote {
     pub reach: String,
     /// Its identifiers in other datasets.
     pub identifiers: Vec<IdentifierChip>,
+    /// The authorities it leads to, by relation, those there are
+    /// (docs/specs/catalog/authorities.md, items 77 and 78).
+    pub relatives: Vec<RelativesLine>,
     /// Its History page (docs/specs/catalog/history.md, section 8).
     pub history: String,
     /// How many Works saving changes, sent back with the edit (item 47).
@@ -59,6 +62,17 @@ pub struct AuthorityNote {
     pub in_work: Option<String>,
     /// What the button says, with the reach (item 45).
     pub submit: String,
+}
+
+/// Other authorities that one leads to, on one line of its block.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RelativesLine {
+    /// The Fluent key of what they are to it.
+    pub label_key: &'static str,
+    /// Whether each leads to the next, as in a way down the tree.
+    pub path: bool,
+    /// The heading of each and the address of its records.
+    pub links: Vec<(String, String)>,
 }
 
 /// The reach of an authority in the screen's language, in its block and in the merge

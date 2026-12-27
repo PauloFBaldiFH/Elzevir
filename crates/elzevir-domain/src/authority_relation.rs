@@ -47,7 +47,10 @@ mod tests {
             AuthorityRelation::Broader,
             AuthorityRelation::Narrower,
         ] {
-            assert_eq!(AuthorityRelation::from_name(relation.name()), Some(relation));
+            assert_eq!(
+                AuthorityRelation::from_name(relation.name()),
+                Some(relation)
+            );
         }
         assert_eq!(AuthorityRelation::from_name("earlier"), None);
     }

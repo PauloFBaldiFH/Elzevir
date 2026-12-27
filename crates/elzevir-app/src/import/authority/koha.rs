@@ -2,10 +2,10 @@
 //! Koha's standalone authorities (`auth_header`) as independent authority records, for
 //! the switch (docs/specs/catalog/authority-merge.md, items 36 to 43).
 
-use elzevir_domain::authority_relation::AuthorityRelation;
 use super::{ControlKey, Transport, Unit, document::forms_valid};
 use crate::catalog::{AuthorityLink, NewSubject};
 use crate::marc_mapping::authority_import;
+use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::AuthorityLinkKind;
 use elzevir_marc::{Field, Record, Subfield};
 use std::collections::{BTreeMap, BTreeSet};

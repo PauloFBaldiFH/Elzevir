@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Positional authority columns. Repeated variant and reference columns retain their order.
-use elzevir_domain::authority_relation::AuthorityRelation;
 use super::{ControlKey, MAX_RECORDS, Prepared, Reference, Unit};
 use crate::{
     catalog::{AuthorityLink, NewSubject},
     import::table::{Delimiter, Encoding, TableReader},
 };
+use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::{AuthorityLinkKind, SubjectKind};
 use serde::{Deserialize, Serialize};
 

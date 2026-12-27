@@ -13,6 +13,7 @@ use elzevir_app::authorities::{
 };
 use elzevir_app::authority_identity::MAX_IDENTIFIER_CHARS;
 use elzevir_app::authority_impact::{AuthorityImpact, ImpactScope};
+use elzevir_app::authority_relatives::{Relative, Relatives};
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{
     AgentChange, AgentUpdate, AuthorityLink, CatalogReadError, SubjectUpdate,
@@ -23,7 +24,7 @@ use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{AgentId, InstanceId, SubjectId, WorkId};
 use elzevir_web_templates::{
     AuthorityNote, AuthorityStation, FormField, FormInput, FormPart, FormSection, IdentifierChip,
-    NewRecordForm, RecordForm,
+    NewRecordForm, RecordForm, RelativesLine,
 };
 use serde::Deserialize;
 
@@ -46,7 +47,9 @@ pub(crate) async fn agent_form(
     let named = LinkedAuthority::Agent(AgentId(id));
     let read = move || {
         let agent = authorities.agent(AgentId(id))?;
-        Ok::<_, CatalogReadError>(agent.zip(authorities.impact(named, ImpactScope::Correction)?))
+        let impact = authorities.impact(named, ImpactScope::Correction)?;
+        let relatives = authorities.relatives(named)?;
+        Ok::<_, CatalogReadError>(agent.zip(impact.map(|impact| (impact, relatives))))
     };
     match tokio::task::spawn_blocking(read).await {
         Ok(Ok(Some((agent, impact)))) => heading_block(
@@ -54,7 +57,7 @@ pub(crate) async fn agent_form(
             named,
             agent.heading,
             agent.version,
-            &impact,
+            (&impact.0, &impact.1),
             &agent.identifiers,
             (agent.search_terms, agent.own_identifiers),
         ),
@@ -81,7 +84,9 @@ pub(crate) async fn subject_form(
     let named = LinkedAuthority::Subject(SubjectId(id));
     let read = move || {
         let subject = authorities.subject(SubjectId(id))?;
-        Ok::<_, CatalogReadError>(subject.zip(authorities.impact(named, ImpactScope::Correction)?))
+        let impact = authorities.impact(named, ImpactScope::Correction)?;
+        let relatives = authorities.relatives(named)?;
+        Ok::<_, CatalogReadError>(subject.zip(impact.map(|impact| (impact, relatives))))
     };
     match tokio::task::spawn_blocking(read).await {
         Ok(Ok(Some((subject, impact)))) => heading_block(
@@ -89,7 +94,7 @@ pub(crate) async fn subject_form(
             named,
             subject.heading,
             subject.version,
-            &impact,
+            (&impact.0, &impact.1),
             &subject.identifiers,
             (subject.search_terms, subject.own_identifiers),
         ),
@@ -122,7 +127,7 @@ fn heading_block(
     authority: LinkedAuthority,
     heading: String,
     version: i64,
-    impact: &AuthorityImpact,
+    (impact, relatives): (&AuthorityImpact, &Relatives),
     identifiers: &[AuthorityLink],
     (search_terms, own_identifiers): (Vec<String>, Vec<String>),
 ) -> Response {
@@ -140,6 +145,7 @@ fn heading_block(
             &[works, ("instances", count(impact.instances))],
         ),
         identifiers: identifiers.iter().map(identifier_chip).collect(),
+        relatives: relatives_lines(state.technical().authority_hierarchy().value, relatives),
         history,
         works: impact.works,
         impact: crate::authority_impact::note(t, authority, &heading, impact),
@@ -209,6 +215,31 @@ fn heading_block(
         authority: Some(note),
         missing: None,
     })
+}
+
+/// The authorities one leads to, a line for each relation there is; with `tree`, also each
+/// way down to it from the top (docs/specs/catalog/authorities.md, items 77 and 78).
+fn relatives_lines(tree: bool, relatives: &Relatives) -> Vec<RelativesLine> {
+    let line = |label_key, path, all: &[Relative]| RelativesLine {
+        label_key,
+        path,
+        links: all
+            .iter()
+            .map(|one| {
+                let url = crate::authority_impact::catalog_of(one.authority, &one.heading);
+                (one.heading.clone(), url)
+            })
+            .collect(),
+    };
+    let ways = relatives.paths.iter().filter(|_| tree);
+    let mut lines: Vec<RelativesLine> = ways.map(|way| line("authority-tree", true, way)).collect();
+    lines.extend([
+        line("authority-broader", false, &relatives.broader),
+        line("authority-narrower", false, &relatives.narrower),
+        line("authority-related", false, &relatives.related),
+    ]);
+    lines.retain(|line| !line.links.is_empty());
+    lines
 }
 
 /// The datasets whose identifiers are known by their web address.

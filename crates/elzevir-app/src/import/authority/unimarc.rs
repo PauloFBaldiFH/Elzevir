@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! UNIMARC Authorities, authorized access points (2XX), variants (4XX) and related access points (5XX).
-use elzevir_domain::authority_relation::AuthorityRelation;
 use super::{
     ControlKey, MAX_BYTES, MAX_RECORDS, Prepared, Reference, Transport, Unit, with_unfollowed,
 };
@@ -8,6 +7,7 @@ use crate::{
     catalog::{NamePart, NewSubject},
     import::marc_input,
 };
+use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::{NamePartKind, SubjectKind};
 use elzevir_marc::{Field, Record, Subfield};
 use std::io::BufRead;

@@ -127,7 +127,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | Preference | Koha default | In Elzevir |
 |---|---|---|
 | `AdditionalFieldsInZ3950ResultAuthSearch` | (empty) | Deferred: Drafts come from outside catalogs for records only (draft-sources.md), so there is no list of authorities found where a column could be added. Resumes when authorities can be searched in outside catalogs (card `X-03`). |
-| `AuthDisplayHierarchy` | `0` | Planned choice (`W3-13`): The authority list shows the heading, its variant forms and its Works (authorities.md, item 38). Broader and narrower terms come with the house vocabulary. |
+| `AuthDisplayHierarchy` | `0` | Policy choice: `technical.cataloging.authority_hierarchy` of data/elzevir/policy-choices.json, in the group "Cataloging" (docs/specs/catalog/authorities.md, items 78 and 79). |
 | `AuthorityControlledIndicators` | `# PERSO_NAME  100 600 696 700 796 800 896 marc21, 100, ind1:…` | Platform: It says which MARC indicators of a record follow its authority. The heading is one entity shared by every Work, and the indicators are written at export from its class and thesaurus (marc21-mapping.md). |
 | `AuthorityMergeLimit` | `50` | Platform: Koha copies the heading into each record, and puts large changes in a queue. Here the heading is one row that the Works point to, so a change reaches all of them in one transaction, with a warning of how many (authorities.md). |
 | `AuthorityMergeMode` | `loose` | Platform: It says which subfields survive when Koha copies a heading into a record. Nothing is copied here: what belongs to the Work, such as the role, stays with the Work (authority-merge.md). |
@@ -881,7 +881,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `FacetLabelTruncationLength` | `20` | Interface: Each facet is a menu that shows the whole name of each value, so nothing is cut (facets.md). |
 | `FacetMaxCount` | `20` | Fixed behavior: Up to 20 values in each facet, Koha's default, the most frequent first (facets.md, item 3). The rest is found by typing or in the browse mode (advanced-search.md, item 58). |
 | `FacetOrder` | `Alphabetical` | Fixed behavior: By how many families each value has (facets.md, item 3). In alphabetical order the 20 values shown would be the first letters, and not the ones that narrow the search. |
-| `IncludeSeeAlsoFromInSearches` | `0` | Planned choice (`W3-13`): Related terms do not widen a search today. The card uses the authorities as the vocabulary of the search. |
+| `IncludeSeeAlsoFromInSearches` | `0` | Policy choice: `technical.cataloging.related_terms_in_search` of data/elzevir/policy-choices.json, in the group "Cataloging" (docs/specs/catalog/authorities.md, item 80). |
 | `IncludeSeeFromInSearches` | `0` | Fixed behavior: Always on: a record is found by the variant forms of its names and subjects, and the OPAC says which heading the library uses (search-and-record.md, items 26 to 30). |
 | `IntranetNumbersPreferPhrase` | `0` | Platform: It is an operator of Koha's query language. Call numbers and standard numbers are fields compared whole (search.md, item 3). |
 | `LoadSearchHistoryToTheFirstLoggedUser` | `1` | Fixed behavior: Never done: on a computer of the library it would give one person's searches to the next who signs in. The searches of a visit are forgotten at the sign-in (docs/specs/opac/own-searches.md, item 7). |

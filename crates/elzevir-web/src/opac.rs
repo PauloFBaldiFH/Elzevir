@@ -663,7 +663,19 @@ pub(crate) async fn search(
         // The headings to see for a variant form, where the library's pages also show.
         let seen = authorities
             .filter(|_| pages_asked)
-            .map(|lookup| crate::see_references::seen(&*lookup, &*ports.index, &params.rows))
+            .map(|lookup| {
+                let mut seen = crate::see_references::seen(&*lookup, &*ports.index, &params.rows);
+                if worker_state.technical().authority_hierarchy().value {
+                    let named = &*worker_state.inner.staff_ports.authorities;
+                    let read = (&*lookup, named);
+                    seen.extend(crate::see_references::relatives(
+                        read,
+                        &*ports.index,
+                        &params.rows,
+                    ));
+                }
+                seen
+            })
             .unwrap_or_default();
         let shown = (headings, suggestion, library_pages, seen);
         let read = (results, beside, (counts, codes), params, (shown, sight));

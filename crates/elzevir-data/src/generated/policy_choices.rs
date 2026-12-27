@@ -6404,6 +6404,28 @@ const PRICE_ROUNDING: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `technical.cataloging.authority_hierarchy`.
+const AUTHORITY_HIERARCHY: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.authority_hierarchy",
+    domain: ChoiceDomain::Technical,
+    column: "authority_hierarchy",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AuthDisplayHierarchy"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-authority-hierarchy",
+    search_words: "choice-authority-hierarchy-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
 /// `technical.cataloging.content_warning_field`.
 const CONTENT_WARNING_FIELD: ChoiceInfo = ChoiceInfo {
     key: "technical.cataloging.content_warning_field",
@@ -6467,6 +6489,28 @@ const FIELD_HELP_ADDRESS: ChoiceInfo = ChoiceInfo {
     group: "choice-group-cataloging",
     question: "choice-field-help-address",
     search_words: "choice-field-help-address-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.cataloging.related_terms_in_search`.
+const RELATED_TERMS_IN_SEARCH: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.related_terms_in_search",
+    domain: ChoiceDomain::Technical,
+    column: "related_terms_in_search",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["IncludeSeeAlsoFromInSearches"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-related-terms-in-search",
+    search_words: "choice-related-terms-in-search-search",
     permission: ChoicePermission::CatalogPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Catalog],
@@ -7319,12 +7363,16 @@ pub enum ChoiceKey {
     OrdersReplyTo,
     /// `technical.acquisitions.price_rounding`.
     PriceRounding,
+    /// `technical.cataloging.authority_hierarchy`.
+    AuthorityHierarchy,
     /// `technical.cataloging.content_warning_field`.
     ContentWarningField,
     /// `technical.cataloging.existing_headings_only`.
     ExistingHeadingsOnly,
     /// `technical.cataloging.field_help_address`.
     FieldHelpAddress,
+    /// `technical.cataloging.related_terms_in_search`.
+    RelatedTermsInSearch,
     /// `technical.cataloging.unique_inventory_number`.
     UniqueInventoryNumber,
     /// `technical.printing.order_columns`.
@@ -7355,7 +7403,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 285] = [
+    pub const ALL: [Self; 287] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7625,9 +7673,11 @@ impl ChoiceKey {
         Self::OrdersFrom,
         Self::OrdersReplyTo,
         Self::PriceRounding,
+        Self::AuthorityHierarchy,
         Self::ContentWarningField,
         Self::ExistingHeadingsOnly,
         Self::FieldHelpAddress,
+        Self::RelatedTermsInSearch,
         Self::UniqueInventoryNumber,
         Self::OrderColumns,
         Self::OrderText,
@@ -7919,9 +7969,11 @@ impl ChoiceKey {
             Self::OrdersFrom => &ORDERS_FROM,
             Self::OrdersReplyTo => &ORDERS_REPLY_TO,
             Self::PriceRounding => &PRICE_ROUNDING,
+            Self::AuthorityHierarchy => &AUTHORITY_HIERARCHY,
             Self::ContentWarningField => &CONTENT_WARNING_FIELD,
             Self::ExistingHeadingsOnly => &EXISTING_HEADINGS_ONLY,
             Self::FieldHelpAddress => &FIELD_HELP_ADDRESS,
+            Self::RelatedTermsInSearch => &RELATED_TERMS_IN_SEARCH,
             Self::UniqueInventoryNumber => &UNIQUE_INVENTORY_NUMBER,
             Self::OrderColumns => &ORDER_COLUMNS,
             Self::OrderText => &ORDER_TEXT,

@@ -10,14 +10,16 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::{StoreError, WriteTx};
 
 /// The terms above record `?1`: either side may say it.
-const BROADER: &str = "SELECT target FROM authority_relations WHERE source = ?1 AND kind = 'broader'
+const BROADER: &str =
+    "SELECT target FROM authority_relations WHERE source = ?1 AND kind = 'broader'
      UNION SELECT source FROM authority_relations WHERE target = ?1 AND kind = 'narrower'";
 /// The terms below it.
 const NARROWER: &str =
     "SELECT target FROM authority_relations WHERE source = ?1 AND kind = 'narrower'
      UNION SELECT source FROM authority_relations WHERE target = ?1 AND kind = 'broader'";
 /// The ones it says to see also.
-const RELATED: &str = "SELECT target FROM authority_relations WHERE source = ?1 AND kind = 'related'";
+const RELATED: &str =
+    "SELECT target FROM authority_relations WHERE source = ?1 AND kind = 'related'";
 
 /// The headings of the authorities that the contributors of Work `?1` lead to, each once.
 pub(crate) const OF_CONTRIBUTORS: &str =
@@ -86,11 +88,7 @@ fn leads(
 
 /// Every way from a term with none broader down to `node`, without it. A term already on
 /// the way ends it, so a circle in the records is read once.
-fn paths(
-    connection: &Connection,
-    node: i64,
-    agents: bool,
-) -> rusqlite::Result<Vec<Vec<Relative>>> {
+fn paths(connection: &Connection, node: i64, agents: bool) -> rusqlite::Result<Vec<Vec<Relative>>> {
     let mut finished = Vec::new();
     // Each way as read, from the bottom up, with the record it has come to.
     let mut open: Vec<(i64, Vec<(i64, Relative)>)> = vec![(node, Vec::new())];
