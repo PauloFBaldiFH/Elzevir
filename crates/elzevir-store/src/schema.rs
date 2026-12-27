@@ -2121,6 +2121,7 @@ const PART_ORDER_VERSION: i64 = 443;
 
 /// The migration that adds the code the library signs its records with.
 const ORGANIZATION_CODE_VERSION: i64 = 446;
+
 /// The migration that adds what others suggested and suggestions without an account.
 const SUGGESTION_CHOICES_VERSION: i64 = 448;
 
@@ -2664,6 +2665,7 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == SUGGESTION_CHOICES_VERSION {
         crate::circulation_columns::add_suggestion_choice_columns(connection)?;
+    }
     if version == BORROW_DAYS_VERSION {
         crate::circulation_columns::add_borrow_days_column(connection)?;
     }
