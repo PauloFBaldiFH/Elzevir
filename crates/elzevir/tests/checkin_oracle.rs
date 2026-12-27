@@ -268,12 +268,15 @@ fn same_due(ours: &Zoned, koha: &str) -> bool {
     ours.timestamp() == koha.parse::<jiff::Timestamp>().unwrap()
 }
 
-#[test]
-fn a_renewed_late_loan_is_answered_as_the_oracle_answered() {
+fn recording() -> Recording {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../scenarios/circulacao/devolucao-renovacao.koha.json");
-    let recording: Recording =
-        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+#[test]
+fn a_renewed_late_loan_is_answered_as_the_oracle_answered() {
+    let recording = recording();
     let dir = tempfile::tempdir().unwrap();
     let library = library(
         &dir,
