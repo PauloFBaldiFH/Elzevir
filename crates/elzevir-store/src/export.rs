@@ -403,7 +403,22 @@ pub(crate) fn records_after(
     let heads = statement
         .query_map(params![after.map_or(0, |id| id.0), limit], Head::from_row)?
         .collect::<Result<Vec<_>, _>>()?;
-    heads.into_iter().map(|head| stored(c, head)).collect()
+    let code = crate::policy::organization_code(c)?;
+    heads
+        .into_iter()
+        .map(|head| {
+            let mut read = stored(c, head)?;
+            let from = &read.record;
+            // A record with an origin was made by somebody else (authority-export.md, 4a).
+            let made_here = from.source.is_none()
+                && from.instance.original.is_none()
+                && from.instance.origin.is_none();
+            if let Some(code) = code.known().filter(|_| made_here) {
+                elzevir_app::marc_mapping::sign(&mut read.record.instance.description, code);
+            }
+            Ok(read)
+        })
+        .collect()
 }
 
 const fn subject(entity: EntityKind, id: i64) -> EntityRef {

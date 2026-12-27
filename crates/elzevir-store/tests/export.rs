@@ -54,6 +54,11 @@ fn imported(dir: &tempfile::TempDir) -> ElzevirStore {
 }
 
 fn export(store: &ElzevirStore, batch: usize) -> Vec<u8> {
+    export_all(store, batch, 200)
+}
+
+/// The catalog in ISO 2709, which has `records` records.
+fn export_all(store: &ElzevirStore, batch: usize, records: u64) -> Vec<u8> {
     let mut out = Vec::new();
     let options = ExportOptions {
         batch: NonZeroUsize::new(batch).unwrap(),
@@ -61,7 +66,7 @@ fn export(store: &ElzevirStore, batch: usize) -> Vec<u8> {
     };
     let report = export_marc21(store, &mut out, &options).unwrap();
     assert!(report.failures.is_empty(), "{:?}", report.failures);
-    assert_eq!(report.written, 200);
+    assert_eq!(report.written, records);
     out
 }
 
@@ -321,4 +326,26 @@ fn every_imported_record_reads_back_from_its_turtle_as_stored() {
     export_rdf_catalog(&store, &mut text, RdfFormat::Turtle, &base, batch).unwrap();
     let nodes = read_turtle(std::str::from_utf8(&text).unwrap()).unwrap();
     assert_eq!(records_from(&nodes, &base), all);
+}
+
+/// Only the records made here go out signed with the library's own code
+/// (docs/specs/catalog/authority-export.md, item 4a).
+#[test]
+fn a_record_made_here_carries_the_organization_code() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = imported(&dir);
+    let before = export(&store, 50);
+    let db = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "UPDATE staff_settings SET organization_code = 'XX-Fic';
+         INSERT INTO works (id, title) VALUES (9000, 'Livro ficticio');
+         INSERT INTO instances (id, work_id, title) VALUES (9000, 9000, 'Livro ficticio');",
+    )
+    .unwrap();
+    let after = export_all(&store, 50, 201);
+    // What came from elsewhere is untouched, byte for byte.
+    assert_eq!(after.get(..before.len()), Some(before.as_slice()));
+    let made_here = String::from_utf8(after[before.len()..].to_vec()).unwrap();
+    assert!(made_here.contains("Livro ficticio"), "{made_here}");
+    assert!(made_here.contains("XX-Fic"), "{made_here}");
 }

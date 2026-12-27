@@ -68,6 +68,7 @@ pub mod notice_email;
 pub mod notice_text;
 pub mod offline;
 pub mod opac_policy;
+pub mod organization_code;
 pub mod part_order;
 pub mod patron;
 pub mod patron_activity;

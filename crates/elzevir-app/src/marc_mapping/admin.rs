@@ -11,7 +11,7 @@
 //! (`005`), and the cataloguing source (`040`).
 
 use elzevir_data::vocabulary;
-use elzevir_domain::statement::{Resource, Statement, Value};
+use elzevir_domain::statement::{Description, Resource, Statement, Value};
 
 use super::{Marc, text};
 
@@ -74,6 +74,38 @@ pub(super) fn of_instance(marc: &Marc<'_>) -> Vec<Statement> {
         return Vec::new();
     }
     vec![resource("adminMetadata", "AdminMetadata", None, statements)]
+}
+
+/// Says in the administrative metadata of a record made here who made it: `code`, in `040`
+/// and, when the record has a control number, in `003`
+/// (docs/specs/catalog/authority-export.md, item 4a). What the record already says stays.
+pub fn sign(description: &mut Description, code: &str) {
+    let maker = || agent("assigner", code.to_owned());
+    let own = description
+        .statements
+        .iter_mut()
+        .find_map(|statement| match &mut statement.value {
+            Value::Resource(admin) if statement.property == "adminMetadata" => Some(admin),
+            _ => None,
+        });
+    let Some(admin) = own else {
+        let admin = resource("adminMetadata", "AdminMetadata", None, vec![maker()]);
+        description.statements.push(admin);
+        return;
+    };
+    let signed = |statements: &[Statement]| statements.iter().any(|s| s.property == "assigner");
+    for statement in &mut admin.statements {
+        if let Value::Resource(number) = &mut statement.value
+            && statement.property == "identifiedBy"
+            && number.class == "Local"
+            && !signed(&number.statements)
+        {
+            number.statements.push(maker());
+        }
+    }
+    if !signed(&admin.statements) {
+        admin.statements.push(maker());
+    }
 }
 
 /// The conventions Leader/18 names, as `ConvSpec-LDR.xsl` reads them: `a` AACR 2, `c` and
@@ -278,5 +310,52 @@ mod tests {
         );
         assert_eq!(creation_date(b"991231"), Some("1999-12-31".to_owned()));
         assert_eq!(change_date(b"00000000000000.0"), None);
+    }
+
+    #[test]
+    fn a_record_made_here_is_signed_once_and_keeps_what_it_says() {
+        let codes = |description: &Description| {
+            let Some(Value::Resource(admin)) = description.statements.last().map(|s| &s.value)
+            else {
+                panic!("no administrative metadata: {description:?}");
+            };
+            let made = admin.statements.iter().filter(|s| s.property == "assigner");
+            let number = admin.statements.iter().find_map(|s| match &s.value {
+                Value::Resource(number) if number.class == "Local" => Some(number.clone()),
+                _ => None,
+            });
+            (
+                made.cloned().collect::<Vec<_>>(),
+                number.map(|number| number.statements),
+            )
+        };
+        let mut description = Description::default();
+        sign(&mut description, "XX-Fic");
+        sign(&mut description, "XX-Fic");
+        let own = agent("assigner", "XX-Fic".to_owned());
+        assert_eq!(codes(&description), (vec![own.clone()], None));
+
+        let numbered = |assigner: Vec<Statement>, more: Vec<Statement>| {
+            let number = resource("identifiedBy", "Local", Some("7".to_owned()), assigner);
+            let mut said = vec![number];
+            said.extend(more);
+            Description {
+                statements: vec![resource("adminMetadata", "AdminMetadata", None, said)],
+                ..Description::default()
+            }
+        };
+        let mut description = numbered(Vec::new(), Vec::new());
+        sign(&mut description, "XX-Fic");
+        assert_eq!(
+            codes(&description),
+            (vec![own.clone()], Some(vec![own.clone()]))
+        );
+        let other = agent("assigner", "DLC".to_owned());
+        let mut description = numbered(vec![other.clone()], vec![other.clone()]);
+        sign(&mut description, "XX-Fic");
+        assert_eq!(
+            codes(&description),
+            (vec![other.clone()], Some(vec![other]))
+        );
     }
 }

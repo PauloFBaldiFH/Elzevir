@@ -1198,6 +1198,13 @@ fn a_shipment_is_formed_received_and_closed() {
         "{again}"
     );
 
+    // The network in one look: two on their way to Anexo.
+    let network: String = get(transfer).split_whitespace().collect();
+    let cells = format!(
+        "<ahref=\"{path}?biblioteca=77\">0</a></td><td><ahref=\"{transfer}?biblioteca=77\">2</a></td>"
+    );
+    assert!(network.contains(&cells), "{network}");
+
     let one = formed
         .lines()
         .find_map(|line| line.strip_prefix("location: "))

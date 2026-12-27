@@ -2203,7 +2203,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "homebranch",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "HoldsQueueSkipClosed",
@@ -2714,7 +2714,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "OSt",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "MARCOverlayRules",
@@ -5500,7 +5500,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "3",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "TranslateNotices",

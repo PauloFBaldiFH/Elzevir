@@ -243,6 +243,7 @@ fn value_type(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
 fn free_text(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, String> {
     let format = match text(value, "format", at)? {
         "networks" => "Networks",
+        "organization_code" => "OrganizationCode",
         other => {
             return Err(format!(
                 "{JSON}: {at}: format {other:?} is not supported yet; add it to TextFormat first"

@@ -129,7 +129,7 @@ has the problem of item 1.
 | `StaticHoldsQueueWeight` | The network's order (item 3), brought by the switch. A branch missing from Koha's list is out of the queue there; it comes at the end of the order here, and the switch report names it |
 | `RandomizeHoldsQueueWeight` | The shuffled order (item 3) |
 | `HoldsQueueSkipClosed` | Closed branches left out (item 3) |
-| `HoldsQueuePrioritizeBranch` | Which Item of the designated branch the row names first: the one that belongs to the patron's branch or the one held there. The row still lists every Item that serves |
+| `HoldsQueuePrioritizeBranch` | None. The row lists every copy of the branch that serves, in shelf order, and names none first; of them, the calculation counts one of the patron's branch when there is one, which is Koha's default |
 | `UseTransportCostMatrix` | Postponed, as the triage of preferences decided. The order of item 3 is the same for every pickup branch, and a matrix is not. It resumes when a network shows that one order is not enough, as another source for step 3.4 |
 | `RealTimeHoldsQueue` | Always so, through the effect |
 

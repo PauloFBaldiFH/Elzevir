@@ -310,6 +310,8 @@ pub struct CirculationRow {
     pub hold_other_branches: Option<bool>,
     /// `circulation.holds.pull_by`.
     pub pull_by: Option<PullBy>,
+    /// `circulation.transfers.late_after_days` (Koha: `TransfersMaxDaysWarning`).
+    pub transfer_late_after_days: Option<u32>,
     /// `circulation.holds.pull_shuffled` (Koha: `RandomizeHoldsQueueWeight`).
     pub pull_shuffled: Option<bool>,
     /// `circulation.holds.pull_skips_closed` (Koha: `HoldsQueueSkipClosed`).
@@ -650,6 +652,7 @@ impl CirculationRow {
         hold_rules_of: None,
         hold_other_branches: None,
         pull_by: None,
+        transfer_late_after_days: None,
         pull_shuffled: None,
         pull_skips_closed: None,
         return_rules_of: None,
@@ -875,6 +878,7 @@ pub struct CirculationPolicy {
     hold_rules_of: Resolved<HoldRules>,
     hold_other_branches: Resolved<bool>,
     pull_by: Resolved<PullBy>,
+    transfer_late_after_days: Resolved<u32>,
     pull_shuffled: Resolved<bool>,
     pull_skips_closed: Resolved<bool>,
     return_rules_of: Resolved<ReturnRules>,
@@ -1253,6 +1257,10 @@ impl CirculationPolicy {
             item_branch: saved_or_koha(row.saved(row.item_branch), ItemBranch::Holding),
             hold_rules_of: saved_or_koha(row.saved(row.hold_rules_of), HoldRules::Patron),
             pull_by: saved_or_koha(row.saved(row.pull_by), PullBy::EveryBranch),
+            transfer_late_after_days: saved_or_koha(
+                row.saved(row.transfer_late_after_days),
+                koha_whole_number(ChoiceKey::LateAfterDays),
+            ),
             pull_shuffled: saved_or_koha(
                 row.saved(row.pull_shuffled),
                 koha_boolean(ChoiceKey::PullShuffled),

@@ -33,6 +33,7 @@ use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::opac_policy::SignInWith;
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
+use elzevir_domain::organization_code::OrganizationCode;
 use elzevir_domain::part_order::PartOrder;
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron_activity::Activity;
@@ -104,6 +105,9 @@ pub fn text_value(format: TextFormat, text: &str) -> Option<String> {
         TextFormat::Networks => WorkNetwork::parse(text)
             .ok()
             .map(|networks| networks.map(|n| n.to_string()).unwrap_or_default()),
+        TextFormat::OrganizationCode => {
+            OrganizationCode::read(text).map(|code| code.as_str().to_owned())
+        }
     }
 }
 
@@ -994,6 +998,13 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PatronSuggestions => boolean(policies.staff.patron_suggestions()),
         ChoiceKey::HidePatronContacts => boolean(policies.staff.hide_patron_contacts()),
         ChoiceKey::StaffSeeHistory => boolean(policies.staff.staff_see_history()),
+        ChoiceKey::OrganizationCode => {
+            let code = policies.staff.organization_code();
+            Resolved {
+                value: ChoiceValue::Text(code.value.as_str().to_owned()),
+                source: code.source,
+            }
+        }
         ChoiceKey::PartOrder => named_by(policies.staff.part_order(), PartOrder::name),
         ChoiceKey::StaffSearchOrder => named_by(policies.staff.staff_search_order(), Sort::name),
         ChoiceKey::OpacSearchOrder => named_by(policies.opac.opac_search_order(), Sort::name),
@@ -1083,6 +1094,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::LoanRulesOf => named_by(policy.loan_rules_of(), LoanRules::koha_name),
         ChoiceKey::ItemBranch => named_by(policy.item_branch(), ItemBranch::koha_name),
         ChoiceKey::HoldRulesOf => named_by(policy.hold_rules_of(), HoldRules::koha_name),
+        ChoiceKey::LateAfterDays => whole(policy.transfer_late_after_days()),
         ChoiceKey::PullShuffled => boolean(policy.pull_shuffled()),
         ChoiceKey::PullSkipsClosed => boolean(policy.pull_skips_closed()),
         ChoiceKey::PullBy => pull_by(policy.pull_by()),

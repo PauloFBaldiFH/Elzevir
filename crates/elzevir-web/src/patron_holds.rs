@@ -18,8 +18,9 @@ use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::hold_reasons::CancellationReasonId;
 use elzevir_app::hold_requests::{AnyEditionHold, EditionRemoval};
 use elzevir_app::holds::{
-    GivingUp, HoldAside, HoldCancellation, HoldExceptionRefusal, HoldId, HoldLevel, HoldPlaced,
-    HoldRefused, HoldRequest, HoldSuspensionRequest, PatronHold, Suspension, SuspensionChange,
+    ComesFrom, GivingUp, HoldAside, HoldCancellation, HoldExceptionRefusal, HoldId, HoldLevel,
+    HoldPlaced, HoldRefused, HoldRequest, HoldSuspensionRequest, PatronHold, Suspension,
+    SuspensionChange,
 };
 use elzevir_app::loans::LoanDesk;
 use elzevir_app::staff::Permission;
@@ -165,7 +166,13 @@ fn status(t: &I18n, hold: &PatronHold) -> String {
         (Some(Found::Waiting), Some(until), _) => {
             t.get_with("holds-waiting", "date", &shown(t, until))
         }
-        (Some(_), _, _) => t.get("holds-in-transit"),
+        (Some(_), _, _) => match &hold.comes_from {
+            Some(ComesFrom::Left(branch, day)) => t.get_texts(
+                "holds-in-transit-from",
+                &[("branch", branch), ("date", &shown(t, *day))],
+            ),
+            _ => t.get("holds-in-transit"),
+        },
         (None, _, Some(Suspension::Until(day))) => t.get_texts(
             "holds-suspended-until",
             &[("date", &shown(t, day)), ("position", &position)],
@@ -173,7 +180,13 @@ fn status(t: &I18n, hold: &PatronHold) -> String {
         (None, _, Some(Suspension::Indefinite)) => {
             t.get_with("holds-suspended", "position", &position)
         }
-        (None, _, None) => t.get_with("holds-position", "position", &position),
+        (None, _, None) => match &hold.comes_from {
+            Some(ComesFrom::Asked(branch)) => t.get_texts(
+                "holds-position-asked",
+                &[("position", &position), ("branch", branch)],
+            ),
+            _ => t.get_with("holds-position", "position", &position),
+        },
     }
 }
 
@@ -758,6 +771,7 @@ mod tests {
             pickup_may_change: false,
             date: None,
             request: None,
+            comes_from: None,
         }
     }
 

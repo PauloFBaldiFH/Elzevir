@@ -16,7 +16,7 @@ use elzevir_app::circulation_rules::{
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
-use elzevir_app::holds::{HoldAside, HoldId, HoldLevel, HoldRequest};
+use elzevir_app::holds::{ComesFrom, HoldAside, HoldId, HoldLevel, HoldRequest};
 use elzevir_app::holds_to_pull::{
     NotFoundList, NotOnShelf, NotOnShelfDone, NotOnShelfRefusal, PullFilter, PullListRow,
     PullOrder, PullOrderChange, PullPart, Reason, StuckReason,
@@ -31,7 +31,7 @@ use elzevir_app::record_use::{RecordUse, RecordUseReader};
 use elzevir_app::shipments::{
     ShipmentCommand, ShipmentDone, ShipmentId, ShipmentItemState, ShipmentRefusal,
 };
-use elzevir_app::transfers::{TransferId, TransferRequest};
+use elzevir_app::transfers::{BranchWork, TransferId, TransferRequest};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
@@ -954,6 +954,23 @@ struct Bag<'a> {
 }
 
 impl Bag<'_> {
+    /// What waits at a branch: to be pulled, sent on no shipment, and on its way there.
+    fn waits(&self, branch: &str) -> (u32, u32, usize) {
+        let work: Vec<BranchWork> = self.library.store.network_work().unwrap();
+        let one = work.into_iter().find(|one| one.name == branch).unwrap();
+        (one.to_pull, one.unlisted, one.coming.len())
+    }
+
+    /// Where the Item of the patron's hold comes from.
+    fn comes_from(&self, patron: PatronId) -> Option<ComesFrom> {
+        let holds = self
+            .library
+            .store
+            .holds(patron, date(2026, 11, 20))
+            .unwrap();
+        holds.into_iter().next().unwrap().comes_from
+    }
+
     fn act(&self, command: ShipmentCommand) -> Result<ShipmentDone, ShipmentRefusal> {
         let command = WriteCommand::Circulation(CirculationCommand::Shipment(command));
         match submit(&self.library.store, command) {
@@ -1025,12 +1042,16 @@ fn a_hold_travels_in_a_shipment() {
     network.answer();
     assert_eq!(network.at(annex).len(), 1);
     assert!(network.at(network.third).is_empty());
-    network.set_aside(hold, "0002", annex);
+
     let bag = Bag {
         library,
         from: annex,
         to: central,
     };
+    let asked = ComesFrom::Asked("Anexo".to_owned());
+    assert_eq!(bag.comes_from(silva), Some(asked));
+    assert_eq!(bag.waits("Anexo"), (1, 0, 0));
+    network.set_aside(hold, "0002", annex);
     bag.send("0004");
 
     let page = |branch| library.store.shipments(branch).unwrap();
@@ -1052,11 +1073,19 @@ fn a_hold_travels_in_a_shipment() {
         panic!("not formed again");
     };
     assert!(page(annex).to_ship.is_empty());
+    assert_eq!(bag.waits("Anexo"), (0, 0, 0));
+    assert_eq!(bag.waits("Central"), (0, 0, 2));
+    let left = AT.parse::<jiff::Zoned>().unwrap().date();
+    assert_eq!(
+        bag.comes_from(silva),
+        Some(ComesFrom::Left("Anexo".to_owned(), left))
+    );
     assert_eq!(page(annex).leaving[0].id, shipment);
     assert_eq!(page(central).coming[0].items, 2);
 
     // Sent after it and in the same bag, on no list.
     bag.send("0005");
+    assert_eq!(bag.waits("Anexo"), (0, 1, 0));
     bag.read("0002");
     bag.read("0005");
     // The desk confirms that it stays for the patron, as with any hold found.

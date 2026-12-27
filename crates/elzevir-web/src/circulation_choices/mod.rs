@@ -20,7 +20,9 @@ use elzevir_app::circulation_settings::{
     choice_permission, in_force, last_change, text_value,
 };
 use elzevir_app::staff::Permission;
-use elzevir_data::policy_choice::{Channel, ChoiceInfo, ChoiceType, Moment, Sensitivity};
+use elzevir_data::policy_choice::{
+    Channel, ChoiceInfo, ChoiceType, Moment, Sensitivity, TextFormat,
+};
 use elzevir_domain::catalog::Money;
 use elzevir_domain::policy::Source;
 use elzevir_web_templates::{ChoiceGroupShown, ChoiceShown, I18n, StaffCirculationChoices};
@@ -544,6 +546,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PatronSuggestions => rows.staff.patron_suggestions.is_some(),
         ChoiceKey::HidePatronContacts => rows.staff.hide_patron_contacts.is_some(),
         ChoiceKey::StaffSeeHistory => rows.staff.staff_see_history.is_some(),
+        ChoiceKey::OrganizationCode => rows.staff.organization_code.is_some(),
         ChoiceKey::PartOrder => rows.staff.part_order.is_some(),
         ChoiceKey::StaffSearchOrder => rows.staff.staff_search_order.is_some(),
         ChoiceKey::OpacSearchOrder => rows.opac.opac_search_order.is_some(),
@@ -597,6 +600,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::LoanRulesOf => row.loan_rules_of.is_some(),
         ChoiceKey::ItemBranch => row.item_branch.is_some(),
         ChoiceKey::HoldRulesOf => row.hold_rules_of.is_some(),
+        ChoiceKey::LateAfterDays => row.transfer_late_after_days.is_some(),
         ChoiceKey::PullShuffled => row.pull_shuffled.is_some(),
         ChoiceKey::PullSkipsClosed => row.pull_skips_closed.is_some(),
         ChoiceKey::PullBy => row.pull_by.is_some(),
@@ -1020,8 +1024,8 @@ enum Unasked {
     Amount(ChoiceKey),
     /// The number typed is not a whole number of zero or more.
     Number(ChoiceKey),
-    /// The text typed is not a list of addresses of computers.
-    Networks(ChoiceKey),
+    /// The text typed is not what the choice reads.
+    Text(ChoiceKey),
 }
 
 /// The value the fields name for `choice`.
@@ -1059,7 +1063,7 @@ fn value_of(choice: ChoiceKey, value: &str, amount: &str) -> Result<ChoiceValue,
             .ok_or(Unasked::Malformed),
         (ChoiceType::Text { format, .. }, "text") => text_value(format, amount)
             .map(ChoiceValue::Text)
-            .ok_or(Unasked::Networks(choice)),
+            .ok_or(Unasked::Text(choice)),
         (ChoiceType::Text { format, .. }, undone) => undone
             .strip_prefix('t')
             .and_then(|text| text_value(format, text))
@@ -1207,12 +1211,18 @@ pub(crate) async fn save(
             return Box::pin(again(&state, &session, &store, &fields, None)).await;
         }
         Err(
-            wrong @ (Unasked::Amount(choice) | Unasked::Number(choice) | Unasked::Networks(choice)),
+            wrong @ (Unasked::Amount(choice) | Unasked::Number(choice) | Unasked::Text(choice)),
         ) => {
             let t = &state.inner.i18n;
             let key = match wrong {
                 Unasked::Number(_) => "choices-error-number",
-                Unasked::Networks(_) => "choices-error-networks",
+                Unasked::Text(_) => match choice.info().value {
+                    ChoiceType::Text {
+                        format: TextFormat::OrganizationCode,
+                        ..
+                    } => "choices-error-code",
+                    _ => "choices-error-networks",
+                },
                 Unasked::Amount(_) | Unasked::Malformed => "choices-error-amount",
             };
             let message = t.get_with(key, "choice", &t.get(choice.info().question));

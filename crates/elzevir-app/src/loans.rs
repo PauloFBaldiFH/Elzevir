@@ -1083,6 +1083,13 @@ pub trait LoanDesk: Send + Sync {
         branch: BranchId,
     ) -> Result<Vec<crate::transfers::IncomingTransfer>, CirculationDeskError>;
 
+    /// What waits at each branch, by name (docs/specs/circulation/transfers.md, item 25).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn network_work(&self) -> Result<Vec<crate::transfers::BranchWork>, CirculationDeskError>;
+
     /// The pairs of branches, from and to, between which a policy's Items may not travel
     /// (docs/specs/circulation/transfers.md, item 10).
     ///

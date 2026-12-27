@@ -1442,9 +1442,8 @@
       "nota": "It splits the work of Koha's nightly program that builds the queue. The list is a direct reading of the database and needs no program."
     },
     "HoldsQueuePrioritizeBranch": {
-      "destino": "planejada",
-      "item": "R-04",
-      "nota": "It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers."
+      "destino": "fixo",
+      "nota": "Koha names one Item for each hold, and this says whether it is one that belongs to the patron's branch or one that stands there. The list here names every copy at the branch that serves, in shelf order, so whoever pulls takes the first one found; the copy counted for the hold is one of the patron's branch when there is one, Koha's default (docs/specs/circulation/holds-to-pull.md, item 12)."
     },
     "HoldsQueueSkipClosed": {
       "destino": "escolha",
@@ -1860,9 +1859,8 @@
       "nota": "A file of orders fetched by itself enters by the same collection as the vendor's messages and by the order file import that exists (orders.md)."
     },
     "MARCOrgCode": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The switch reads it to number the library's authority records, and whoever exports the authority file types the code each time, on the screen or on the command line (authority-export.md, items 4 and 28). Keeping it once, for every record and authority that leaves the system, becomes a choice of the group \"Catalog and search\"."
+      "destino": "escolha",
+      "nota": "`staff.catalog.organization_code` of data/elzevir/policy-choices.json (docs/specs/catalog/authority-export.md, item 4a), set under Administration > Policy > Catalog and search. It signs the authorities and the records made in Elzevir when they leave the system. Koha's own `OSt` comes as no code. The switch also reads the preference to number the library's authority records."
     },
     "MARCOverlayRules": {
       "destino": "planejada",
@@ -3649,9 +3647,8 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "TransfersMaxDaysWarning": {
-      "destino": "planejada",
-      "item": "R-04",
-      "nota": "A transfer shows as late after 3 days, Koha's default (transfers.md, item 8). How long a delivery takes depends on the network, so it becomes a choice there."
+      "destino": "escolha",
+      "nota": "`circulation.transfers.late_after_days` of data/elzevir/policy-choices.json, in the group \"Branches\" (docs/specs/circulation/transfers.md, item 7), set under Administration."
     },
     "TransferWhenCancelAllWaitingHolds": {
       "destino": "planejada",

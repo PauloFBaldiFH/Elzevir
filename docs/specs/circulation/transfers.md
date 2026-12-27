@@ -15,7 +15,7 @@ An Item travels between branches for three reasons: check-in sends it back to it
 4. **A hold holds the Item back** (Koha: `CheckReserves`, `ResFound`). After item 3, the hold check-in would find for this Item at the desk's branch ([holds](holds.md), item 14) stops the transfer: nothing is sent, and the page names the hold's pickup branch, or says that a hold here is waiting for this Item. The loan ended by item 3 stays ended, as in Koha. The page then offers **Send anyway** (Koha: `IgnoreHold`), which repeats the transfer without looking at holds. Setting the Item aside for the hold stays at the check-in desk.
 5. **Sent** (Koha: `ModItemTransfer`). The Item's current branch becomes the desk's branch and it is in transit at once: any open transfer of the Item is replaced by a new one with reason `Manual`, sent at the moment of the action. Koha keeps the replaced transfer as cancelled; Elzevir keeps no cancelled transfers, as for holds sent in transit.
 6. **On their way here** (Koha: `circ/transferstoreceive.pl`). The page lists the open transfers to the desk's branch, oldest first, with the day sent, the branch it comes from, the barcode, the title and call number, and why it travels: sent by hand, back to its home branch, back to where it was, or for a hold. A reason the interface does not know, such as one migrated from Koha, shows as stored.
-7. **Late.** A transfer is late when today is after the day it was sent plus 3 days (Koha: `TransfersMaxDaysWarning`, 3 by default). The row says so.
+7. **Late.** A transfer is late when today is after the day it was sent plus the days the library chose (`circulation.transfers.late_after_days`, [policy choices](../operations/policy-choices.md), item 121; Koha: `TransfersMaxDaysWarning`, 3 by default). The row says so.
 8. **Cancelling** (Koha: `Koha::Item::Transfer::cancel`). Each row of item 6 can be cancelled: the open transfer ends and the Item stays at the branch it left from. A transfer that is no longer open (it arrived or was cancelled meanwhile) is refused.
 9. **Screen and permission.** The page is at `/equipe/circulacao/transferencias`, with the circulation permission, and linked from the check-in desk. It shows no patron data. Each send and cancel is a writer command (`circ.transfer`, `circ.cancel_transfer`).
 
@@ -47,6 +47,11 @@ A network sends its Items in a bag, once a day or so, and Koha shows the transfe
 
 The pages need the permission of the transfers page (item 9) and name no patron. An account limited to some branches ([staff profiles](../operations/staff-profiles.md), item 42a) forms and undoes shipments of its branches, and finishes those that come to them. The command is `circ.shipment`. What is done to a shipment shows in the History of each of its Items; finishing it, in that of the missing ones.
 
+### The network in one look
+
+25. **What waits at each branch.** Where there is more than one branch, the transfers page ends with a table of them all: the holds each is to pull the copy of, when one branch pulls for each hold ([holds to pull](holds-to-pull.md), item 16); the Items sent from it on no shipment (item 19); those on their way to it; and how many of these are late (item 7). Each number opens its list. They are numbers of Items and name no patron, so every account that opens the page sees them all, also one limited to some branches.
+26. **Where the request is.** The patron's record and account say, for a hold in transit, which branch the copy left and when, and for one in the queue, which branch was asked for the copy ([holds](holds.md), item 10).
+
 ## 2. Edge cases
 
 1. An Item on its way back to its home branch, sent by hand from its home branch's desk: the return transfer is replaced, and the Item leaves from the desk (item 5). An Item in transit for a hold is replaced the same way, as in Koha; the hold stays in transit.
@@ -66,7 +71,6 @@ The pages need the permission of the transfers page (item 9) and name no patron.
 - A checkout of an Item lent to another patron at a branch it may not return from (Koha: `RETURN_IMPOSSIBLE`), and float limits (`UseLibraryFloatLimits`).
 - Transfers asked for but not sent, and Koha's queue of transfers of one Item (stock rotation and rotating collections): only the one Koha follows comes, and only when sent (item 17).
 - Cancellation reasons and the history of cancelled and arrived transfers: Elzevir keeps neither.
-- A configurable late threshold (`TransfersMaxDaysWarning`): fixed at Koha's default.
 - Setting the Item aside for the hold from this page (Koha: `SetTransit`), cancelling the hold from here (`KillWaiting`, `KillReserved`), recalls and stock rotation.
 
 ## 4. Parity

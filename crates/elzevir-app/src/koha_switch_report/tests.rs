@@ -76,8 +76,11 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
         PreferenceFate::Choice(_)
     ));
     assert_eq!(fate(lines, "dateformat"), PreferenceFate::Interface);
-    // `import-koha-prefs` alone has no step that reads it.
-    assert_eq!(fate(lines, "MARCOrgCode"), PreferenceFate::NoFieldYet);
+    // A policy choice since W4-18, which the authorities also read.
+    assert!(matches!(
+        fate(lines, "MARCOrgCode"),
+        PreferenceFate::Choice(_)
+    ));
     // At Koha's default: counted, in no list.
     assert!(lines.iter().all(|line| line.name != "maxoutstanding"));
     assert_eq!(report.at_default, 1);
@@ -92,10 +95,10 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
         ..SwitchReport::default()
     };
     switch.read_by_the_switch(&KohaHiding::default());
-    assert_eq!(
+    assert!(matches!(
         fate(&switch.preferences, "MARCOrgCode"),
-        PreferenceFate::Step(SwitchStep::AuthorityRecords)
-    );
+        PreferenceFate::Choice(_)
+    ));
     assert_eq!(
         fate(&switch.preferences, "useDaysMode"),
         PreferenceFate::Step(SwitchStep::GeneralRule)

@@ -109,6 +109,26 @@ fn the_order_of_parts_reads_field_and_direction_together() {
 }
 
 #[test]
+fn the_code_of_the_library_comes_unless_it_is_the_one_koha_installs() {
+    for (koha, brought) in [
+        ("XX-Fic", Some("XX-Fic")),
+        ("OSt", Some("")),
+        ("", Some("")),
+        ("(XX)", None),
+    ] {
+        let config = prefs_config(&preferences(&[("MARCOrgCode", koha)]));
+        let saved = config.report.policy_choices.iter();
+        let found = saved
+            .filter(|(choice, _)| *choice == Choice(ChoiceKey::OrganizationCode))
+            .find_map(|(_, value)| match value {
+                ChoiceValue::Text(code) => Some(code.clone()),
+                _ => None,
+            });
+        assert_eq!(found.as_deref(), brought, "{koha}");
+    }
+}
+
+#[test]
 fn shared_lists_come_with_the_address_their_links_need() {
     let config = prefs_config(&preferences(&[
         ("OpacAllowSharingPrivateLists", "1"),

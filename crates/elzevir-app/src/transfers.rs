@@ -9,10 +9,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::holds::CheckinHold;
 
-/// Days in transit after which a transfer shows as late (Koha: `TransfersMaxDaysWarning`,
-/// 3 by default).
-pub const LATE_AFTER_DAYS: i64 = 3;
-
 /// An open transfer, by its number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct TransferId(pub i64);
@@ -191,6 +187,21 @@ pub struct IncomingTransfer {
     pub reason: String,
 }
 
+/// What waits at a branch, in numbers (item 25).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BranchWork {
+    /// The branch.
+    pub branch: BranchId,
+    /// Its name.
+    pub name: String,
+    /// The holds it is to pull the copy of, where one branch pulls for each.
+    pub to_pull: u32,
+    /// The Items that left from it, or are about to, on no shipment.
+    pub unlisted: u32,
+    /// When each Item on its way here was sent.
+    pub coming: Vec<Zoned>,
+}
+
 /// The branch transfer limits of one policy, which replace its former ones (item 10).
 ///
 /// Koha: `admin/branch_transfer_limits.pl`, with `BranchTransferLimitsType` `itemtype`.
@@ -205,14 +216,16 @@ pub struct TransferLimitsChange {
 /// Most pairs in one change: every pair of 100 branches.
 pub const MAX_LIMIT_PAIRS: usize = 100 * 99;
 
-/// Whether a transfer sent at `sent_at` is late on `today` (item 6).
+/// Whether a transfer sent at `sent_at` is late on `today`, when it may travel `days` (item 7).
 #[must_use]
-pub fn is_late(sent_at: &Zoned, today: jiff::civil::Date) -> bool {
+pub fn is_late(sent_at: &Zoned, days: u32, today: jiff::civil::Date) -> bool {
     use jiff::ToSpan;
+    /// Ten years: more is never.
+    const MOST_DAYS: i64 = 3_650;
     // Koha: the day it was sent plus the days of the warning, passed.
     sent_at
         .date()
-        .checked_add(LATE_AFTER_DAYS.days())
+        .checked_add(i64::from(days).min(MOST_DAYS).days())
         .is_ok_and(|last| today > last)
 }
 
@@ -227,8 +240,10 @@ mod tests {
         let sent: Zoned = "2026-11-20T18:00:00-03:00[America/Sao_Paulo]"
             .parse()
             .unwrap();
-        assert!(!is_late(&sent, date(2026, 11, 23)));
-        assert!(is_late(&sent, date(2026, 11, 24)));
-        assert!(!is_late(&sent, date(2026, 11, 19)));
+        assert!(!is_late(&sent, 3, date(2026, 11, 23)));
+        assert!(is_late(&sent, 3, date(2026, 11, 24)));
+        assert!(!is_late(&sent, 3, date(2026, 11, 19)));
+        assert!(is_late(&sent, 0, date(2026, 11, 21)));
+        assert!(!is_late(&sent, u32::MAX, date(2030, 1, 1)));
     }
 }

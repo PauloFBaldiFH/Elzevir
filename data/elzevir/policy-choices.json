@@ -1066,6 +1066,21 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.transfers.late_after_days",
+      "type": "whole_number",
+      "koha_default": "3",
+      "exceptions": [],
+      "koha_origin": ["TransfersMaxDaysWarning"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-branches",
+      "question": "choice-late-after-days",
+      "search_words": "choice-late-after-days-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.holds.pull_shuffled",
       "type": "boolean",
       "koha_default": false,
@@ -2191,6 +2206,22 @@
       "permission": "catalog_policy",
       "sensitivity": "ordinary",
       "consumers": ["opac", "api"]
+    },
+    {
+      "key": "staff.catalog.organization_code",
+      "type": "text",
+      "format": "organization_code",
+      "koha_default": "OSt",
+      "exceptions": [],
+      "koha_origin": ["MARCOrgCode"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-catalog",
+      "question": "choice-organization-code",
+      "search_words": "choice-organization-code-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["catalog"]
     },
     {
       "key": "staff.catalog.part_order",

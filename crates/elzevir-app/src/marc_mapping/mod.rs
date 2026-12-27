@@ -5,6 +5,7 @@
 //! Everything it does not map stays in the preserved source record.
 
 mod admin;
+pub use admin::sign;
 mod authority;
 pub(crate) mod authority_import;
 mod books;

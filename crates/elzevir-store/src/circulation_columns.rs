@@ -608,6 +608,25 @@ const LAST_ACTIVE_COLUMN: [(&str, &str); 1] = [(
     "ALTER TABLE patrons ADD COLUMN last_active_on TEXT",
 )];
 
+/// Migration 446: the code the library signs its records with (policy-choices.md, item 122).
+/// It starts saved with no code, as it was: Koha's default is a code of nobody.
+pub(crate) fn add_organization_code_column(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('staff_settings')
+                         WHERE name = 'organization_code')",
+        [],
+        |row| row.get(0),
+    )?;
+    if present {
+        return Ok(());
+    }
+    connection.execute_batch(
+        "ALTER TABLE staff_settings ADD COLUMN organization_code TEXT
+             CHECK (length(organization_code) <= 40);
+         UPDATE staff_settings SET organization_code = '' WHERE id = 1;",
+    )
+}
+
 /// Migration 443: the order a host's parts are listed in (policy-choices.md, item 120),
 /// empty at first.
 pub(crate) fn add_part_order_column(connection: &Connection) -> rusqlite::Result<()> {
@@ -622,7 +641,7 @@ pub(crate) fn add_part_order_column(connection: &Connection) -> rusqlite::Result
     )
 }
 
-/// For how many days the library usually lends to a partner (migration 445;
+/// For how many days the library usually lends to a partner (migration 447;
 /// interlibrary-loan.md, item 6), said by nobody at first.
 pub(crate) fn add_borrow_days_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing_to(
@@ -2144,6 +2163,19 @@ pub(crate) fn add_pull_order_columns(connection: &Connection) -> rusqlite::Resul
                      CHECK (pull_skips_closed IN (0, 1))",
             ),
         ],
+    )
+}
+
+/// Migration 445: the days a transfer travels before it is late (policy-choices.md, item 121),
+/// empty at first, which is Koha's default.
+pub(crate) fn add_late_transfer_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(
+        connection,
+        &[(
+            "late_after_days",
+            "ALTER TABLE circulation_settings ADD COLUMN late_after_days INTEGER
+                 CHECK (late_after_days BETWEEN 0 AND 4294967295)",
+        )],
     )
 }
 
