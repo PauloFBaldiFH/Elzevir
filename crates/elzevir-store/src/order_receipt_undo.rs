@@ -22,6 +22,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::catalog::record_changed;
 use crate::invoices::{Checked, refused, storage};
 use crate::order_receipts::items_on_order;
+use crate::order_receipts::items_refused;
 use crate::titles_to_catalog::announce_no_copy;
 use crate::{CommandFailed, WriteTx};
 
@@ -95,6 +96,8 @@ pub(crate) fn undo_receipt(tx: &WriteTx<'_>, undo: &ReceiptUndo) -> Checked<Invo
         UndoShape::IntoParent { grows } => {
             if grows {
                 grow(connection, awaiting, line.quantity, undo)?;
+                crate::order_line_branches::give_back(connection, undo.line, awaiting)
+                    .map_err(items_refused)?;
             }
             connection
                 .execute("DELETE FROM order_lines WHERE id = ?1", [undo.line.0])

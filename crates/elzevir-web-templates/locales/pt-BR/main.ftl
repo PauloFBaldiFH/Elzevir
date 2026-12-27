@@ -18863,6 +18863,16 @@ order-line-items-barcode-taken = Outro exemplar tem este código de barras.
 order-line-items-unknown-branch = Um exemplar do arquivo indica um código de biblioteca que não existe.
 order-line-items-unknown-policy = Um exemplar do arquivo indica um código de política de circulação que não existe.
 order-line-items-kept = Um exemplar desta linha não pode ser apagado, então a linha fica.
+order-line-shares-title = Exemplares de cada unidade
+order-line-shares-hint = Diga quantos exemplares vão para cada unidade. Deixe em branco as que não recebem nenhum; os exemplares que sobrarem da soma são decididos na chegada.
+order-line-shares-summary = Distribuídos: { $shared } de { $copies }.
+order-line-shares-branch = { $branch }: { $copies }
+order-line-shares-undecided = a decidir: { $copies }
+order-line-shares-number = Os exemplares de uma unidade precisam ser um número inteiro.
+order-line-shares-too-many = As unidades receberam mais exemplares do que há. Diminua algumas ou aumente o número de exemplares.
+order-line-shares-repeated = Uma unidade aparece duas vezes. Informe todos os exemplares dela em um lugar só.
+order-line-shares-made-elsewhere = Esta linha já criou exemplares em uma unidade, mais do que ela agora recebe. Mude antes a unidade desses exemplares na lista de exemplares do título.
+receipt-shares-hint = Diga de quais unidades são os exemplares que chegaram. Os que ficarem de fora vão para a unidade informada nos campos dos exemplares, quando houver.
 order-line-suggestions = Sugestões aceitas
 order-line-suggestion-copies = { $count ->
     [one] { $count } exemplar

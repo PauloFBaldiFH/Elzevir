@@ -26,6 +26,7 @@ use elzevir_app::vendors::VendorId;
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::currency::{CurrencyCode, ExchangeRate};
+use elzevir_domain::acquisitions::distribution::{BranchCopies, Distribution};
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::acquisitions::order_price::Taxed;
@@ -44,7 +45,7 @@ use crate::invoices::{Checked, refused, storage};
 use crate::order_line_items::make_received;
 use crate::suggestion_worklist::set_status;
 use crate::titles_to_catalog::{Arrival, announce_first_copy};
-use crate::{CommandFailed, WriteTx};
+use crate::{CommandFailed, WriteTx, order_line_branches};
 
 /// What a receipt reads of the line, its basket and its vendor.
 struct Line {
@@ -118,24 +119,29 @@ pub(crate) fn receive(tx: &WriteTx<'_>, receipt: &LineReceipt) -> Checked<Invoic
     let on_order = items_on_order(connection, receipt.line).map_err(storage)?;
     let ticked = ticked_items(&on_order, &receipt.items, receipt.copies).map_err(refused)?;
     let made = made_now(&line, &receipt.made)?;
+    let came = branches_that_came(connection, receipt, made, &ticked)?;
     let priced = priced(connection, receipt, &line)?;
     let split = match shape {
         ReceiptShape::InFull => {
             in_full(connection, receipt, &priced)?;
             None
         }
-        ReceiptShape::Split { left, quantity } => Some(split(
-            connection,
-            receipt,
-            &line,
-            &priced,
-            (left, quantity),
-        )?),
+        ReceiptShape::Split { left, quantity } => {
+            let child = split(connection, receipt, &line, &priced, (left, quantity))?;
+            share_out(connection, (receipt.line, left), (child, quantity), &came)?;
+            Some(child)
+        }
     };
     let received = split.unwrap_or(receipt.line);
     if let (Some(copies), Some(instance)) = (made, line.instance) {
-        make_received(connection, received, instance, copies, receipt.copies)
-            .map_err(items_refused)?;
+        make_received(
+            connection,
+            received,
+            instance,
+            copies,
+            (&came, receipt.copies),
+        )
+        .map_err(items_refused)?;
     }
     receive_items(tx, receipt, &priced, received, &ticked)?;
     crate::order_arrivals::tell(connection, received, tx.actor()).map_err(storage)?;
@@ -474,8 +480,56 @@ fn made_now<'a>(line: &Line, made: &'a OrderItems) -> Checked<Option<&'a LineCop
     }
 }
 
+/// The branches of the copies received (item 17a): those of the Items ticked, those said,
+/// with the branch of the Items made for the others, or else the first ones of the plan.
+fn branches_that_came(
+    connection: &Connection,
+    receipt: &LineReceipt,
+    made: Option<&LineCopies>,
+    ticked: &BTreeSet<ItemId>,
+) -> Checked<Distribution> {
+    if !ticked.is_empty() {
+        return order_line_branches::of_items(connection, receipt.line, Some(ticked))
+            .map_err(items_refused);
+    }
+    let shares = |refusal| refused(InvoiceChangeRefusal::Items(ItemsRefusal::Shares(refusal)));
+    let said = match &receipt.branches {
+        Some(said) => Distribution::new(said, receipt.copies).map_err(shares)?,
+        None if made.is_some() => Distribution::default(),
+        None => order_line_branches::plan(connection, receipt.line)
+            .map_err(items_refused)?
+            .first(receipt.copies),
+    };
+    let Some(made) = made else {
+        return Ok(said);
+    };
+    let others = BranchCopies {
+        branch: made.fields.home_branch,
+        copies: receipt.copies.saturating_sub(said.shared()),
+    };
+    let others = Distribution::new(&[others], receipt.copies).map_err(shares)?;
+    Ok(said.with(&others))
+}
+
+/// Leaves the line received in part with the branches still to come, and gives the one
+/// split from it, of `quantity` copies, those that `came`; a line never shared out stays so.
+fn share_out(
+    connection: &Connection,
+    (awaited, left): (LineId, u16),
+    (received, quantity): (LineId, u16),
+    came: &Distribution,
+) -> Checked<()> {
+    let plan = order_line_branches::plan(connection, awaited).map_err(items_refused)?;
+    if plan.is_empty() {
+        return Ok(());
+    }
+    order_line_branches::write(connection, awaited, &plan.after(came, left))
+        .and_then(|()| order_line_branches::write(connection, received, &came.first(quantity)))
+        .map_err(items_refused)
+}
+
 /// The Items' refusal, as the receipt's.
-fn items_refused(failed: CommandFailed<WriteRefusal>) -> CommandFailed<WriteRefusal> {
+pub(crate) fn items_refused(failed: CommandFailed<WriteRefusal>) -> CommandFailed<WriteRefusal> {
     match failed {
         CommandFailed::Rejected(WriteRefusal::OrderLines(LineChangeRefusal::Items(refusal))) => {
             refused(InvoiceChangeRefusal::Items(refusal))

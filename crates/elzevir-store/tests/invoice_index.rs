@@ -193,6 +193,7 @@ fn received(store: &ElzevirStore, clerk: StaffId, invoice: InvoiceId) {
         .change_invoices(
             clerk,
             InvoiceCommand::Receive(Box::new(LineReceipt {
+                branches: None,
                 line: LineId(1),
                 line_version: 1,
                 invoice,

@@ -1,0 +1,11 @@
+{# How many copies of an order line go to each branch (orders.md, item 18a): folded while none has any. #}
+<details class="receive-items order-line-shares"{% if shares.open || shares_refused %} open{% endif %}>
+  <summary>{{ t.get("order-line-shares-title") }}</summary>
+  <p class="muted receive-hint">{{ shares.hint }}</p>
+  {% if let Some(summary) = shares.summary %}<p>{{ summary }}</p>{% endif %}
+  <div class="receive-fields">
+    {% for branch in shares.branches %}<label>{{ branch.label }}
+      <input name="{{ branch.name }}" type="number" min="0" max="1000" value="{{ branch.copies }}"{% if shares_refused %} aria-invalid="true"{% if loop.first %} autofocus{% endif %}{% endif %}></label>
+    {% endfor %}
+  </div>
+</details>

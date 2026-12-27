@@ -1773,6 +1773,9 @@ const MIGRATIONS: &[&str] = &[
     // 466: the terms to accept and what a request costs (circulation/interlibrary-loan.md,
     // section 9), with columns added by `circulation_columns::add_terms_columns`.
     include_str!("interlibrary_terms.sql"),
+    // 467: the copies of an order line shared out among branches
+    // (docs/specs/acquisitions/orders.md, item 18a).
+    include_str!("order_line_branches.sql"),
 ];
 
 /// The migration that creates `match_keys`.
