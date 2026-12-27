@@ -2139,9 +2139,9 @@ pub(crate) fn add_late_transfer_column(connection: &Connection) -> rusqlite::Res
     add_missing(
         connection,
         &[(
-            "transfer_late_after_days",
-            "ALTER TABLE circulation_settings ADD COLUMN transfer_late_after_days INTEGER
-                 CHECK (transfer_late_after_days BETWEEN 0 AND 4294967295)",
+            "late_after_days",
+            "ALTER TABLE circulation_settings ADD COLUMN late_after_days INTEGER
+                 CHECK (late_after_days BETWEEN 0 AND 4294967295)",
         )],
     )
 }

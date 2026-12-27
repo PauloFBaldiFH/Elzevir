@@ -332,7 +332,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     hold_other_branches,
                     pull_by,
                     pull_shuffled, pull_skips_closed,
-                    transfer_late_after_days
+                    late_after_days
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
