@@ -382,7 +382,7 @@
       "table": "interlibrary_requests",
       "links": ["patron_id"],
       "personal": ["note", "patron_note"],
-      "other": ["id", "direction", "kind", "state", "partner_id", "branch_id", "title", "author", "publisher", "year", "edition", "number", "container", "volume", "issue", "pages", "searched", "needed_by", "reference", "reason", "asked_on", "finished_on", "row_version", "from_portal", "over_limit", "cancel_asked_on", "terms_id", "terms_answer", "terms_on", "cost", "paid"],
+      "other": ["id", "direction", "kind", "state", "partner_id", "branch_id", "title", "author", "publisher", "year", "edition", "number", "container", "volume", "issue", "pages", "searched", "needed_by", "reference", "reason", "asked_on", "finished_on", "row_version", "from_portal", "over_limit", "cancel_asked_on", "terms_id", "terms_answer", "label", "public_label", "terms_on", "cost", "paid"],
       "export": ["interlibrary_requests"],
       "movement": {"patron_id": "requests"},
       "anonymize": "custom",
