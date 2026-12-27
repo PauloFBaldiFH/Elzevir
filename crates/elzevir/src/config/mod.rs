@@ -1142,8 +1142,8 @@ pub(crate) struct Loaded {
     pub(crate) z3950: Option<crate::z3950_server::Z3950Settings>,
     /// The outside sources of covers.
     pub(crate) covers: crate::covers_config::CoverSettings,
-    /// Purchase suggestions when readers make them, with category names still to find.
-    pub(crate) suggestions: Option<crate::suggestions_config::SuggestionNames>,
+    /// The patron categories `[suggestions]` leaves out, with names still to find.
+    pub(crate) suggestions: crate::suggestions_config::LeftOut,
     /// How long staged import batches are kept after their last activity.
     pub(crate) import_retention: crate::import_config::ImportRetention,
 }
@@ -1272,7 +1272,9 @@ pub(crate) fn from_text(
         .settings()
         .map_err(|e| format!("{}: covers: {e}", path.display()))?;
     let suggestions =
-        (config.suggestions.settings()).map_err(|e| format!("{}: {e}", path.display()))?;
+        (config.suggestions.left_out()).map_err(|e| format!("{}: {e}", path.display()))?;
+    let opac = (config.suggestions.choices(config.opac.choices()))
+        .map_err(|e| format!("{}: {e}", path.display()))?;
     let issue_counts = issue_counts(&config, path)?;
     let (author_table, table_report) = (config.call_number.author_table.as_ref())
         .map(|table| author_table(&data_dir.join(table)))
@@ -1316,7 +1318,7 @@ pub(crate) fn from_text(
         mail,
         password_reset,
         list_sharing,
-        opac: config.opac.choices(),
+        opac,
         self_registration,
         numbers,
         phone,

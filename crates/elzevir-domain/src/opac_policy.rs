@@ -9,6 +9,7 @@ use elzevir_data::policy_choice::ChoiceKey;
 
 use crate::policy::{Resolved, Source, koha_boolean, koha_whole_number, saved_or_file};
 use crate::search_order::Sort;
+use crate::suggestion::{FieldUse, SuggestionLimits, SuggestionMail};
 use crate::symbology::CardCode;
 use crate::work_network::WorkNetwork;
 
@@ -138,6 +139,22 @@ impl std::fmt::Display for LibraryNetworks {
     }
 }
 
+/// The choices of the fields of the reader's suggestion form, in the form's order. The title,
+/// always asked for, is no choice (docs/specs/acquisitions/suggestions.md, item 4a).
+pub const SUGGESTION_FIELDS: [ChoiceKey; 11] = [
+    ChoiceKey::SuggestionAuthor,
+    ChoiceKey::SuggestionPublisher,
+    ChoiceKey::SuggestionPlace,
+    ChoiceKey::SuggestionSeries,
+    ChoiceKey::SuggestionIsbn,
+    ChoiceKey::SuggestionYear,
+    ChoiceKey::SuggestionQuantity,
+    ChoiceKey::SuggestionFormat,
+    ChoiceKey::SuggestionReason,
+    ChoiceKey::SuggestionNote,
+    ChoiceKey::SuggestionBranch,
+];
+
 /// The institution row of the domain, `opac_account_settings`: a column per choice, `None` where the
 /// library saved nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -162,6 +179,21 @@ pub struct OpacRow {
     pub others_suggestions: Option<bool>,
     /// `opac.suggestions.visitor_suggestions` (Koha: `AnonSuggestions`).
     pub visitor_suggestions: Option<bool>,
+    /// `opac.suggestions.new_suggestion_mail` (Koha: `EmailPurchaseSuggestions`).
+    pub new_suggestion_mail: Option<SuggestionMail>,
+    /// `opac.suggestions.suggestion_mail_address` (Koha: `EmailAddressForSuggestions`).
+    pub suggestion_mail_address: Option<String>,
+    /// `opac.suggestions.purchase_suggestions` (Koha: `suggestion`).
+    pub purchase_suggestions: Option<bool>,
+    /// The choices of [`SUGGESTION_FIELDS`], in its order (Koha:
+    /// `OPACSuggestionMandatoryFields`, `OPACSuggestionUnwantedFields`).
+    pub suggestion_fields: [Option<FieldUse>; 11],
+    /// `opac.suggestions.max_open_suggestions` (Koha: `MaxOpenSuggestions`).
+    pub max_open_suggestions: Option<u32>,
+    /// `opac.suggestions.max_total_suggestions` (Koha: `MaxTotalSuggestions`).
+    pub max_total_suggestions: Option<u32>,
+    /// `opac.suggestions.suggestion_period_days` (Koha: `NumberOfSuggestionDays`).
+    pub suggestion_period_days: Option<u32>,
     /// `opac.account.sign_in_with` (Koha: `OPACLoginLabelTextContent`).
     pub sign_in_with: Option<SignInWith>,
     /// `opac.account.virtual_card` (Koha: `OPACVirtualCard`).
@@ -210,6 +242,13 @@ impl OpacRow {
         hold_requests: None,
         others_suggestions: None,
         visitor_suggestions: None,
+        new_suggestion_mail: None,
+        suggestion_mail_address: None,
+        purchase_suggestions: None,
+        suggestion_fields: [None; 11],
+        max_open_suggestions: None,
+        max_total_suggestions: None,
+        suggestion_period_days: None,
         sign_in_with: None,
         virtual_card: None,
         virtual_card_code: None,
@@ -245,6 +284,14 @@ impl OpacRow {
         }
     }
 
+    /// The value of any kind saved in `column`, with the row's version as its source.
+    fn saved_as<T>(&self, column: Option<T>) -> Option<Resolved<T>> {
+        column.map(|value| Resolved {
+            value,
+            source: self.source(),
+        })
+    }
+
     /// The value saved in `column`, or Koha's default of `choice`, which has no key in the
     /// file.
     const fn saved_or_koha(&self, column: Option<bool>, choice: ChoiceKey) -> Resolved<bool> {
@@ -278,6 +325,17 @@ pub struct OpacFile {
     pub self_registration_verify: Option<bool>,
     /// `self_registration_waiting_days`.
     pub self_registration_waiting_days: Option<u32>,
+    /// `[suggestions] enabled`.
+    pub purchase_suggestions: Option<bool>,
+    /// `[suggestions] required` and `hidden`: the fields they name, in the order of
+    /// [`SUGGESTION_FIELDS`].
+    pub suggestion_fields: [Option<FieldUse>; 11],
+    /// `[suggestions] max_open`.
+    pub max_open_suggestions: Option<u32>,
+    /// `[suggestions] max_total`.
+    pub max_total_suggestions: Option<u32>,
+    /// `[suggestions] period_days`.
+    pub suggestion_period_days: Option<u32>,
 }
 
 /// The policy of the patron's account in force, each value with its source.
@@ -293,6 +351,13 @@ pub struct OpacPolicy {
     hold_requests: Resolved<bool>,
     others_suggestions: Resolved<bool>,
     visitor_suggestions: Resolved<bool>,
+    new_suggestion_mail: Resolved<SuggestionMail>,
+    suggestion_mail_address: Resolved<String>,
+    purchase_suggestions: Resolved<bool>,
+    suggestion_fields: [Resolved<FieldUse>; 11],
+    max_open_suggestions: Resolved<u32>,
+    max_total_suggestions: Resolved<u32>,
+    suggestion_period_days: Resolved<u32>,
     sign_in_with: Resolved<SignInWith>,
     virtual_card: Resolved<bool>,
     virtual_card_code: Resolved<CardCode>,
@@ -391,6 +456,58 @@ impl OpacPolicy {
                 },
                 None => Resolved::koha_default(Sort::Relevance),
             },
+            purchase_suggestions: saved_or_file(
+                row.saved(row.purchase_suggestions),
+                file.purchase_suggestions,
+                "[suggestions] enabled",
+                koha_boolean(ChoiceKey::PurchaseSuggestions),
+            ),
+            suggestion_fields: std::array::from_fn(|field| {
+                let read = |uses: &[Option<FieldUse>; 11]| uses.get(field).copied().flatten();
+                let written = read(&file.suggestion_fields);
+                let key = match written {
+                    Some(FieldUse::Hidden) => "[suggestions] hidden",
+                    _ => "[suggestions] required",
+                };
+                saved_or_file(
+                    row.saved_as(read(&row.suggestion_fields)),
+                    written,
+                    key,
+                    FieldUse::Optional,
+                )
+            }),
+            max_open_suggestions: saved_or_file(
+                row.saved_as(row.max_open_suggestions),
+                file.max_open_suggestions,
+                "[suggestions] max_open",
+                koha_whole_number(ChoiceKey::MaxOpenSuggestions),
+            ),
+            max_total_suggestions: saved_or_file(
+                row.saved_as(row.max_total_suggestions),
+                file.max_total_suggestions,
+                "[suggestions] max_total",
+                koha_whole_number(ChoiceKey::MaxTotalSuggestions),
+            ),
+            suggestion_period_days: saved_or_file(
+                row.saved_as(row.suggestion_period_days),
+                file.suggestion_period_days,
+                "[suggestions] period_days",
+                koha_whole_number(ChoiceKey::SuggestionPeriodDays),
+            ),
+            new_suggestion_mail: match row.new_suggestion_mail {
+                Some(value) => Resolved {
+                    value,
+                    source: row.source(),
+                },
+                None => Resolved::koha_default(SuggestionMail::Nobody),
+            },
+            suggestion_mail_address: match &row.suggestion_mail_address {
+                Some(value) => Resolved {
+                    value: value.clone(),
+                    source: row.source(),
+                },
+                None => Resolved::koha_default(String::new()),
+            },
             sign_in_with: match row.sign_in_with {
                 Some(value) => Resolved {
                     value,
@@ -438,19 +555,7 @@ impl OpacPolicy {
     /// Koha's defaults, with nothing saved and no key in the file.
     #[must_use]
     pub fn koha_defaults() -> Self {
-        Self::resolve(
-            &OpacFile {
-                patron_details: None,
-                approve_details: None,
-                password_change: None,
-                password_reset: None,
-                list_sharing: None,
-                self_registration: None,
-                self_registration_verify: None,
-                self_registration_waiting_days: None,
-            },
-            &OpacRow::EMPTY,
-        )
+        Self::resolve(&OpacFile::default(), &OpacRow::EMPTY)
     }
 
     /// Whether signed-in patrons ask to change their details (Koha: `OPACPatronDetails`, on).
@@ -554,6 +659,70 @@ impl OpacPolicy {
     #[must_use]
     pub const fn visitor_suggestions(&self) -> Resolved<bool> {
         self.visitor_suggestions
+    }
+
+    /// Whether patrons suggest purchases on the OPAC (Koha: `suggestion`, yes;
+    /// docs/specs/acquisitions/suggestions.md, item 4).
+    #[must_use]
+    pub const fn purchase_suggestions(&self) -> Resolved<bool> {
+        self.purchase_suggestions
+    }
+
+    /// What the form does with each field, in the order of [`SUGGESTION_FIELDS`] (item 4a of
+    /// the same).
+    #[must_use]
+    pub const fn suggestion_fields(&self) -> &[Resolved<FieldUse>; 11] {
+        &self.suggestion_fields
+    }
+
+    /// What the form does with the field of `choice`; `None` for a choice of something else.
+    #[must_use]
+    pub fn suggestion_field(&self, choice: ChoiceKey) -> Option<Resolved<FieldUse>> {
+        let place = SUGGESTION_FIELDS.iter().position(|key| *key == choice)?;
+        self.suggestion_fields.get(place).copied()
+    }
+
+    /// How many pending suggestions a patron may have, zero for any number (Koha:
+    /// `MaxOpenSuggestions`).
+    #[must_use]
+    pub const fn max_open_suggestions(&self) -> Resolved<u32> {
+        self.max_open_suggestions
+    }
+
+    /// How many suggestions a patron may make in the period, zero for any number (Koha:
+    /// `MaxTotalSuggestions`).
+    #[must_use]
+    pub const fn max_total_suggestions(&self) -> Resolved<u32> {
+        self.max_total_suggestions
+    }
+
+    /// The days of that period, zero for none (Koha: `NumberOfSuggestionDays`).
+    #[must_use]
+    pub const fn suggestion_period_days(&self) -> Resolved<u32> {
+        self.suggestion_period_days
+    }
+
+    /// The limits in force. The second needs both its number and its days, as in Koha.
+    #[must_use]
+    pub fn suggestion_limits(&self) -> SuggestionLimits {
+        let chosen = |number: Resolved<u32>| Some(number.value).filter(|number| *number > 0);
+        SuggestionLimits {
+            max_open: chosen(self.max_open_suggestions),
+            max_total: chosen(self.max_total_suggestions).zip(chosen(self.suggestion_period_days)),
+        }
+    }
+
+    /// Who the server tells of each new suggestion (Koha: `EmailPurchaseSuggestions`, nobody;
+    /// docs/specs/acquisitions/suggestions.md, item 24b).
+    #[must_use]
+    pub const fn new_suggestion_mail(&self) -> Resolved<SuggestionMail> {
+        self.new_suggestion_mail
+    }
+
+    /// The address chosen for them, empty for none (Koha: `EmailAddressForSuggestions`).
+    #[must_use]
+    pub const fn suggestion_mail_address(&self) -> &Resolved<String> {
+        &self.suggestion_mail_address
     }
 
     /// Whether patrons place holds from the OPAC (Koha: `OPACHoldRequests`, on;

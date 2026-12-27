@@ -1082,9 +1082,8 @@
       "nota": "The registrations that wait are in one list for the staff, counted on the pages where they look (patron-account.md, items 40a and 40b). A message to an address when one arrives comes with the rest of the card."
     },
     "EmailAddressForSuggestions": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "A new suggestion shows in the staff worklist and sends no e-mail to the library (suggestions.md). Whether to send one, and to which address, becomes a choice of the group \"Acquisitions and suggestions\"."
+      "destino": "escolha",
+      "nota": "The address the new suggestions go to, when the library chooses one of its own for them (suggestions.md, item 24b)."
     },
     "EmailFieldPrecedence": {
       "destino": "escolha",
@@ -1124,9 +1123,8 @@
       "nota": "`circulation.hold_notices.hold_placed_patron_email` of data/elzevir/policy-choices.json, in the group \"Notices of renewals and new holds\" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "EmailPurchaseSuggestions": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "A new suggestion shows in the staff worklist and sends no e-mail to the library (suggestions.md). Whether to send one, and to which address, becomes a choice of the group \"Acquisitions and suggestions\"."
+      "destino": "escolha",
+      "nota": "Who gets an e-mail for each new suggestion: nobody, the branch, the library or an address of its own (suggestions.md, item 24b). The message never names who suggested."
     },
     "EmailSMSSendDriverFromAddress": {
       "destino": "config",
@@ -1895,9 +1893,8 @@
       "nota": "Koha default, fixed: a list of item batches holds at most 1,000 Items (item-batches.md, item 4)."
     },
     "MaxOpenSuggestions": {
-      "destino": "config",
-      "chave": "[suggestions] max_open",
-      "nota": "How many pending suggestions a reader may have (suggestions.md, item 4). The switch does not bring the number."
+      "destino": "escolha",
+      "nota": "How many pending suggestions a patron may have, zero for any number (suggestions.md, item 4a). Koha's zero, which lets nobody suggest, is not brought."
     },
     "maxoutstanding": {
       "destino": "escolha",
@@ -1916,9 +1913,8 @@
       "nota": "They cut Koha's work short, at the cost of wrong counts. Facets and availability are always computed over every record and every item (facets.md and search.md)."
     },
     "MaxTotalSuggestions": {
-      "destino": "config",
-      "chave": "[suggestions] max_total",
-      "nota": "How many suggestions a reader may make in the period (suggestions.md, item 4). The switch does not bring the number."
+      "destino": "escolha",
+      "nota": "How many suggestions a patron may make in the period, zero for any number (suggestions.md, item 4a). Koha's zero, which lets nobody suggest, is not brought."
     },
     "MembershipExpiryDaysNotice": {
       "destino": "escolha",
@@ -2031,9 +2027,8 @@
       "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "NumberOfSuggestionDays": {
-      "destino": "config",
-      "chave": "[suggestions] period_days",
-      "nota": "The period of the limit of suggestions (suggestions.md, item 4). The switch does not bring the number."
+      "destino": "escolha",
+      "nota": "The days of the period of `MaxTotalSuggestions` (suggestions.md, item 4a)."
     },
     "numReturnedItemsToShow": {
       "destino": "interface",
@@ -2535,14 +2530,12 @@
       "nota": "The reader sees the status and the reason, and not the name of who decided (suggestions.md, item 6). The answer is the library's, and the name of a staff member is not public."
     },
     "OPACSuggestionMandatoryFields": {
-      "destino": "config",
-      "chave": "[suggestions] required",
-      "nota": "The fields a suggestion must have (suggestions.md, item 4). The switch does not bring the list: Koha's names are of its table."
+      "destino": "escolha",
+      "nota": "The fields a suggestion must have, one choice for each field of the form (suggestions.md, item 4a). The switch brings the list."
     },
     "OPACSuggestionUnwantedFields": {
-      "destino": "config",
-      "chave": "[suggestions] hidden",
-      "nota": "The fields the form does not show (suggestions.md, item 4). The switch does not bring the list: Koha's names are of its table."
+      "destino": "escolha",
+      "nota": "The fields the form does not show, the same choices as `OPACSuggestionMandatoryFields` (suggestions.md, item 4a). A field in both lists comes hidden."
     },
     "OpacSuppression": {
       "destino": "fixo",
@@ -3464,14 +3457,13 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "suggestion": {
-      "destino": "config",
-      "chave": "[suggestions] enabled",
-      "nota": "Purchase suggestions are on, as in Koha by default (suggestions.md, item 4). The switch does not bring the value: the library writes the key when Koha had it off."
+      "destino": "escolha",
+      "nota": "Whether patrons suggest purchases, on as in Koha (suggestions.md, item 4). The switch brings it."
     },
     "suggestionPatronCategoryExceptions": {
       "destino": "config",
-      "chave": "[suggestions] excluded_categories",
-      "nota": "The categories whose patrons cannot suggest (suggestions.md, item 4). The switch does not bring the list: the library writes the names of the categories."
+      "campo": "[suggestions] excluded_categories",
+      "nota": "The switch marks the categories; the file keeps its names for a library that marked none. See docs/specs/acquisitions/suggestions.md, item 5."
     },
     "SuggestionsLog": {
       "destino": "fixo",

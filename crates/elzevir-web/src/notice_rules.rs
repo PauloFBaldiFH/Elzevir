@@ -531,7 +531,7 @@ fn preview_of(
 /// with serials (history-and-alerts.md, item 27).
 fn offered(state: &AppState, kind: NoticeTextKind) -> bool {
     match kind {
-        NoticeTextKind::Suggestion(_) => state.suggestion_settings.is_some(),
+        NoticeTextKind::Suggestion(_) => state.takes_suggestions(),
         NoticeTextKind::Claim => state.claim_mail.is_some(),
         NoticeTextKind::Order | NoticeTextKind::OrderClaim => state.order_mail.is_some(),
         NoticeTextKind::SerialAlert => state.serial_alerts.is_some(),

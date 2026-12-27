@@ -451,6 +451,9 @@ fn change_category(
         CategoryChange::SetWaiting { category, waits } => {
             crate::self_registration::mark_category(connection, category, waits)
         }
+        CategoryChange::SetSuggests { category, allowed } => {
+            crate::purchase_suggestions::mark_category(connection, category, allowed)
+        }
         CategoryChange::SetSelfRenewal { category, rule } => {
             crate::self_renewal::set_category(connection, category, &rule)
         }

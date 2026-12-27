@@ -24,7 +24,9 @@ use elzevir_data::policy_choice::{
     Channel, ChoiceInfo, ChoiceType, Moment, Sensitivity, TextFormat,
 };
 use elzevir_domain::catalog::Money;
+use elzevir_domain::opac_policy::SUGGESTION_FIELDS;
 use elzevir_domain::policy::Source;
+use elzevir_domain::suggestion::SuggestionMail;
 use elzevir_web_templates::{ChoiceGroupShown, ChoiceShown, I18n, StaffCirculationChoices};
 use serde::Deserialize;
 
@@ -263,10 +265,12 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             );
         }
         Impact::BranchesWithoutEmail { branches, without } => {
-            return t.get_numbers(
-                "choice-preview-branches-without-email",
-                &[("branches", branches), ("without", without)],
-            );
+            let key = if choice == ChoiceKey::NewSuggestionMail {
+                "choice-preview-suggestion-branches"
+            } else {
+                "choice-preview-branches-without-email"
+            };
+            return t.get_numbers(key, &[("branches", branches), ("without", without)]);
         }
         Impact::PrintsShortened { waiting, shortened } => {
             return t.get_numbers(
@@ -312,6 +316,15 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
         Impact::HoldsPickedUpElsewhere { holds, elsewhere } => {
             let numbers = [("holds", holds), ("elsewhere", elsewhere)];
             return t.get_numbers("choice-preview-holds-elsewhere", &numbers);
+        }
+        Impact::WaitingSuggestions { suggestions } => {
+            return t.get_numbers(
+                "choice-preview-waiting-suggestions",
+                &[("suggestions", suggestions)],
+            );
+        }
+        Impact::PatronsAtSuggestionLimit { patrons } => {
+            return t.get_numbers("choice-preview-suggestion-limit", &[("patrons", patrons)]);
         }
         Impact::SuggestedTitles { titles } => {
             return t.get_numbers("choice-preview-suggested-titles", &[("titles", titles)]);
@@ -503,7 +516,7 @@ async fn read(
 
 /// Whether the library saved a value for `choice` in the row.
 #[expect(clippy::too_many_lines, reason = "one match arm per choice")]
-const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
+fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
     let row = &rows.circulation;
     match choice {
         ChoiceKey::PatronDetails => rows.opac.patron_details.is_some(),
@@ -518,6 +531,26 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::HoldRequests => rows.opac.hold_requests.is_some(),
         ChoiceKey::OthersSuggestions => rows.opac.others_suggestions.is_some(),
         ChoiceKey::VisitorSuggestions => rows.opac.visitor_suggestions.is_some(),
+        ChoiceKey::NewSuggestionMail => rows.opac.new_suggestion_mail.is_some(),
+        ChoiceKey::PurchaseSuggestions => rows.opac.purchase_suggestions.is_some(),
+        ChoiceKey::MaxOpenSuggestions => rows.opac.max_open_suggestions.is_some(),
+        ChoiceKey::MaxTotalSuggestions => rows.opac.max_total_suggestions.is_some(),
+        ChoiceKey::SuggestionPeriodDays => rows.opac.suggestion_period_days.is_some(),
+        ChoiceKey::SuggestionAuthor
+        | ChoiceKey::SuggestionPublisher
+        | ChoiceKey::SuggestionPlace
+        | ChoiceKey::SuggestionSeries
+        | ChoiceKey::SuggestionIsbn
+        | ChoiceKey::SuggestionYear
+        | ChoiceKey::SuggestionQuantity
+        | ChoiceKey::SuggestionFormat
+        | ChoiceKey::SuggestionReason
+        | ChoiceKey::SuggestionNote
+        | ChoiceKey::SuggestionBranch => SUGGESTION_FIELDS
+            .iter()
+            .zip(&rows.opac.suggestion_fields)
+            .any(|(field, saved)| *field == choice && saved.is_some()),
+        ChoiceKey::SuggestionMailAddress => rows.opac.suggestion_mail_address.is_some(),
         ChoiceKey::SignInWith => rows.opac.sign_in_with.is_some(),
         ChoiceKey::VirtualCard => rows.opac.virtual_card.is_some(),
         ChoiceKey::VirtualCardCode => rows.opac.virtual_card_code.is_some(),
@@ -859,12 +892,23 @@ fn missing(state: &AppState, choice: ChoiceKey, policy: &Policies) -> Option<Str
                     .is_none_or(|door| door.file.is_none());
             return (on && lacks).then(|| state.inner.i18n.get("choice-missing-category"));
         }
+        ChoiceKey::MaxTotalSuggestions | ChoiceKey::SuggestionPeriodDays => {
+            let chosen = |number: u32| number > 0;
+            let alone = chosen(policy.opac.max_total_suggestions().value)
+                != chosen(policy.opac.suggestion_period_days().value);
+            return alone.then(|| state.inner.i18n.get("choice-missing-suggestion-period"));
+        }
+        ChoiceKey::NewSuggestionMail => {
+            let on = policy.opac.new_suggestion_mail().value != SuggestionMail::Nobody;
+            return (on && !config.notices_by_email)
+                .then(|| state.inner.i18n.get("choice-missing-mail-server"));
+        }
         ChoiceKey::OthersSuggestions | ChoiceKey::VisitorSuggestions => {
             let on = policy.opac.others_suggestions().value
                 && choice == ChoiceKey::OthersSuggestions
                 || policy.opac.visitor_suggestions().value
                     && choice == ChoiceKey::VisitorSuggestions;
-            return (on && state.suggestion_settings.is_none())
+            return (on && !policy.opac.purchase_suggestions().value)
                 .then(|| state.inner.i18n.get("choice-missing-suggestions"));
         }
         _ => return None,
@@ -1234,6 +1278,10 @@ pub(crate) async fn save(
                         format: TextFormat::OrganizationCode,
                         ..
                     } => "choices-error-code",
+                    ChoiceType::Text {
+                        format: TextFormat::Email,
+                        ..
+                    } => "choices-error-email",
                     _ => "choices-error-networks",
                 },
                 Unasked::Amount(_) | Unasked::Malformed => "choices-error-amount",

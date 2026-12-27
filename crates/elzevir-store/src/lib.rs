@@ -304,6 +304,7 @@ mod suggestion_costs;
 mod suggestion_decisions;
 mod suggestion_holds;
 mod suggestion_index;
+mod suggestion_mails;
 mod suggestion_record;
 mod suggestion_worklist;
 mod telegram;

@@ -102,7 +102,8 @@ fn suggestions_of(command: &SuggestionCommand) -> &[SuggestionId] {
         SuggestionCommand::Update(update) => std::slice::from_ref(&update.id),
         SuggestionCommand::Create(_)
         | SuggestionCommand::ChangeReason(_)
-        | SuggestionCommand::MigrateKoha(_) => &[],
+        | SuggestionCommand::MigrateKoha(_)
+        | SuggestionCommand::Told(_) => &[],
     }
 }
 

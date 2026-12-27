@@ -15,6 +15,7 @@ use elzevir_app::notices::{
     MailNow, MailNowError, NoticeFailure, NoticeOutcome, NoticeQueue, PendingNotice,
 };
 use elzevir_app::page_problems::PageProblemCommand;
+use elzevir_app::purchase_suggestions::{SuggestionCommand, SuggestionToTell};
 use elzevir_app::record_reports::RecordReportCommand;
 use elzevir_app::serial_claims::{ClaimMail, ClaimMessage, Recipient};
 use elzevir_store::ElzevirStore;
@@ -459,7 +460,7 @@ fn send_reports(
             text: overdue_report_text(t, &report),
             to: settings.overdue_report_to.clone(),
             branch: report.email,
-            told: CirculationCommand::MarkOverdueReport { branch, day },
+            told: WriteCommand::Circulation(CirculationCommand::MarkOverdueReport { branch, day }),
         });
     }
     for report in store.passed_on_reports().ok()? {
@@ -468,7 +469,17 @@ fn send_reports(
             text: passed_on_report_text(t, &report),
             to: settings.passed_on_report_to.clone(),
             branch: report.email,
-            told: CirculationCommand::MarkPassedOnReport { branch, day },
+            told: WriteCommand::Circulation(CirculationCommand::MarkPassedOnReport { branch, day }),
+        });
+    }
+    for new in store.suggestions_to_tell().ok()? {
+        let chosen = new.to.as_deref().and_then(|text| text.parse().ok());
+        let library = settings.reply_to.clone();
+        reports.push(BranchReport {
+            text: new_suggestion_text(t, &new),
+            to: chosen.or(library).or_else(|| Some(settings.from.clone())),
+            branch: None,
+            told: WriteCommand::PurchaseSuggestions(SuggestionCommand::Told(new.id)),
         });
     }
     let (mut sent, mut failed) = (0, 0);
@@ -482,6 +493,34 @@ fn send_reports(
     Some((sent, failed))
 }
 
+/// The message that tells the library of a new suggestion: what was asked for, and never by
+/// whom (docs/specs/acquisitions/suggestions.md, item 24b).
+///
+/// Koha: the letter `NEW_SUGGESTION`, which names the patron.
+fn new_suggestion_text(t: &I18n, new: &SuggestionToTell) -> (String, String) {
+    let fields = &new.fields;
+    let year = fields.year.map(|year| year.to_string());
+    let lines: Vec<String> = [
+        ("suggestion-field-title", Some(fields.title.as_str())),
+        ("suggestion-field-author", fields.author.as_deref()),
+        ("suggestion-field-publisher", fields.publisher.as_deref()),
+        ("suggestion-field-year", year.as_deref()),
+        ("suggestion-field-isbn", fields.isbn.as_deref()),
+        ("suggestion-field-branch", new.library.as_deref()),
+    ]
+    .into_iter()
+    .filter_map(|(key, value)| Some(format!("{}: {}", t.get(key), value?)))
+    .collect();
+    (
+        t.get_with("notice-new-suggestion-subject", "title", &fields.title),
+        t.get_with(
+            "notice-new-suggestion-body",
+            "suggestion",
+            &lines.join("\n"),
+        ),
+    )
+}
+
 /// What one branch is to be told.
 struct BranchReport {
     /// The subject and the text.
@@ -491,7 +530,7 @@ struct BranchReport {
     /// The branch's own address.
     branch: Option<String>,
     /// What records that the branch was told.
-    told: CirculationCommand,
+    told: WriteCommand,
 }
 
 /// What became of a report.
@@ -526,9 +565,7 @@ fn tell_branch(
     } else {
         Told::Failed
     };
-    let marked = store
-        .submit(WriteCommand::Circulation(report.told))
-        .map(elzevir_store::Pending::wait);
+    let marked = store.submit(report.told).map(elzevir_store::Pending::wait);
     matches!(marked, Ok(Ok(_))).then_some(told)
 }
 
@@ -962,6 +999,131 @@ pub(crate) mod tests {
             body.starts_with("12 avisos de atraso de hoje são de leitores sem e-mail"),
             "{body}"
         );
+    }
+
+    /// docs/specs/acquisitions/suggestions.md, item 24b: the library is told once, at the
+    /// address it chose or its own, and never who suggested.
+    #[test]
+    #[expect(clippy::too_many_lines, reason = "one story, told in order")]
+    fn a_new_suggestion_is_told_once_without_who_made_it() {
+        use elzevir_app::circulation_settings::{
+            Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, OptionName,
+        };
+        use elzevir_app::purchase_suggestions::{
+            NewSuggestion, PurchaseSuggestions, SuggestionFields,
+        };
+        use elzevir_domain::catalog::BranchId;
+        use elzevir_domain::patron::PatronId;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("library.db");
+        let store = ElzevirStore::open(
+            &path,
+            &elzevir_store::StoreConfig::default(),
+            elzevir_store::ElzevirHandler,
+        )
+        .unwrap();
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO branches (id, name, email)
+                 VALUES (1, 'Anexo', NULL), (2, 'Central', 'central@example.org');
+                 INSERT INTO patron_categories (id, name, enrolment_months)
+                 VALUES (1, 'Adulto', 12);
+                 INSERT INTO patrons (id, cardnumber, surname, branch_id, category_id, enrolled,
+                                      expires)
+                 VALUES (1, '1', 'Pessoa', 1, 1, '2026-01-31', '2027-01-31');",
+            )
+            .unwrap();
+        let today = jiff::civil::date(2026, 11, 19);
+        let suggest = |title: &str, branch| {
+            let new = NewSuggestion {
+                patron: Some(PatronId(1)),
+                fields: SuggestionFields {
+                    title: title.to_owned(),
+                    author: Some("Autora Inventada".to_owned()),
+                    branch: Some(BranchId(branch)),
+                    ..SuggestionFields::default()
+                },
+                instance: None,
+                today,
+                limits: None,
+                cost: elzevir_app::suggestion_cost::SuggestionCost::default(),
+            };
+            store.create(None, new).unwrap().unwrap()
+        };
+        let choose = |mail: &'static str, address: &str| {
+            let values = vec![
+                (
+                    Choice(ChoiceKey::NewSuggestionMail),
+                    ChoiceValue::Option(OptionName(mail)),
+                ),
+                (
+                    Choice(ChoiceKey::SuggestionMailAddress),
+                    ChoiceValue::Text(address.to_owned()),
+                ),
+            ];
+            let command = CirculationSettingsCommand::MigrateKoha { values };
+            store
+                .submit(WriteCommand::CirculationSettings(command))
+                .unwrap()
+                .wait()
+                .unwrap();
+        };
+        let t = I18n::portuguese().unwrap();
+        let sent = || {
+            let (port, server) = mail_server(false);
+            assert_eq!(
+                send_reports(&store, &settings(port), &t, today),
+                Some((1, 0))
+            );
+            server.join().unwrap()
+        };
+
+        // Made while nobody was to be told: never told.
+        suggest("Antes", 2);
+        choose("BranchEmailAddress", "");
+        assert!(store.suggestions_to_tell().unwrap().is_empty());
+
+        suggest("Pedido novo", 2);
+        let seen = sent();
+        assert!(seen.contains("RCPT TO:<central@example.org>"), "{seen}");
+        assert!(!seen.contains("Pessoa"), "{seen}");
+        assert!(store.suggestions_to_tell().unwrap().is_empty());
+
+        // The branch has no address: the library's own.
+        suggest("Do anexo", 1);
+        assert!(sent().contains("RCPT TO:<biblioteca@example.org>"));
+
+        choose("EmailAddressForSuggestions", "compras@example.org");
+        suggest("Para compras", 1);
+        assert!(sent().contains("RCPT TO:<compras@example.org>"));
+
+        // Decided before it was told: news to nobody.
+        let decided = suggest("Decidido", 1);
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute(
+                "UPDATE suggestions SET status = 'accepted' WHERE id = ?1",
+                [decided.0],
+            )
+            .unwrap();
+        assert!(store.suggestions_to_tell().unwrap().is_empty());
+        let (_, body) = new_suggestion_text(
+            &t,
+            &SuggestionToTell {
+                id: decided,
+                fields: SuggestionFields {
+                    title: "Um".to_owned(),
+                    isbn: Some("9780000000002".to_owned()),
+                    ..SuggestionFields::default()
+                },
+                library: Some("Central".to_owned()),
+                to: None,
+            },
+        );
+        for line in ["Um", "9780000000002", "Central"] {
+            assert!(body.contains(line), "{body}");
+        }
     }
 
     /// notices.md, items 33d to 33f, from the storage to the mail server: each branch is told

@@ -747,6 +747,8 @@ pub struct PortalOffers {
     pub renewals: bool,
     /// Whether they place holds there (item 23d of the same).
     pub holds: bool,
+    /// Whether they suggest purchases there (docs/specs/acquisitions/suggestions.md, item 4).
+    pub suggestions: bool,
     /// Whether it lists the titles others asked the library to buy
     /// (docs/specs/acquisitions/suggestions.md, item 6a).
     pub others_suggestions: bool,
@@ -803,6 +805,7 @@ impl Default for PortalOffers {
             accounts: true,
             renewals: true,
             holds: true,
+            suggestions: true,
             others_suggestions: false,
             visitor_suggestions: false,
             sign_in_with: SignInWith::CardNumber,

@@ -122,6 +122,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &SuggestionCommand) -> Applied {
             crate::suggestion_record::update(connection, tx.actor(), update)?;
             SuggestionOutput::Updated(update.id)
         }
+        SuggestionCommand::Told(id) => {
+            crate::suggestion_mails::told(connection, *id).map_err(storage)?;
+            SuggestionOutput::Told(*id)
+        }
         SuggestionCommand::MigrateKoha(batch) => {
             SuggestionOutput::KohaMigrated(crate::koha_suggestions::migrate(connection, batch)?)
         }
@@ -268,6 +272,7 @@ fn insert(
         )
         .map_err(storage)?;
     let id = SuggestionId(connection.last_insert_rowid());
+    crate::suggestion_mails::queue(connection, id).map_err(storage)?;
     // Only staff give a cost: without an actor, `suggestion_costs::write` would check no
     // more than that the fund exists, as it does for the switch, so a reader's cost is
     // not written. The reader's form has no cost fields.
@@ -453,6 +458,47 @@ impl ElzevirStore {
     }
 }
 
+/// Migration 452: whether patrons of each category suggest purchases, unmarked at first, when
+/// the server's file decides (docs/specs/acquisitions/suggestions.md, item 5).
+pub(crate) fn add_category_mark(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('patron_categories')
+                        WHERE name = 'may_suggest')",
+        [],
+        |row| row.get(0),
+    )?;
+    if present {
+        return Ok(());
+    }
+    connection.execute_batch(
+        "ALTER TABLE patron_categories ADD COLUMN may_suggest INTEGER
+             CHECK (may_suggest IN (0, 1));",
+    )
+}
+
+/// Applies [`elzevir_app::patrons::CategoryChange::SetSuggests`].
+pub(crate) fn mark_category(
+    connection: &Connection,
+    category: PatronCategoryId,
+    allowed: bool,
+) -> Result<elzevir_app::patrons::PatronOutput, CommandFailed<WriteRefusal>> {
+    let changed = connection
+        .execute(
+            "UPDATE patron_categories SET may_suggest = ?2, row_version = row_version + 1
+             WHERE id = ?1",
+            params![category.0, allowed],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        return Err(crate::patrons::refused(
+            elzevir_app::patrons::PatronRefusal::UnknownCategory,
+        ));
+    }
+    Ok(elzevir_app::patrons::PatronOutput::CategoryChanged(Some(
+        category,
+    )))
+}
+
 impl PurchaseSuggestions for ElzevirStore {
     fn own(&self, patron: PatronId) -> Result<Vec<Suggestion>, SuggestionsUnavailable> {
         self.readers()
@@ -487,13 +533,15 @@ impl PurchaseSuggestions for ElzevirStore {
         self.readers()
             .read(|c| {
                 c.query_row(
-                    "SELECT category_id, branch_id FROM patrons
-                     WHERE id = ?1 AND anonymized_at IS NULL",
+                    "SELECT p.category_id, p.branch_id, c.may_suggest
+                     FROM patrons p JOIN patron_categories c ON c.id = p.category_id
+                     WHERE p.id = ?1 AND p.anonymized_at IS NULL",
                     [patron.0],
                     |row| {
                         Ok(ReaderStanding {
                             category: PatronCategoryId(row.get(0)?),
                             branch: BranchId(row.get(1)?),
+                            may_suggest: row.get(2)?,
                         })
                     },
                 )

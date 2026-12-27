@@ -2,8 +2,9 @@
 //! `[suggestions]` of `elzevir.toml`: whether readers suggest purchases, the form's fields,
 //! the limits and the categories left out (docs/specs/acquisitions/suggestions.md, item 4).
 
-use elzevir_app::purchase_suggestions::SuggestionForm;
-use elzevir_domain::suggestion::SuggestionLimits;
+use elzevir_app::purchase_suggestions::SuggestionField;
+use elzevir_domain::opac_policy::OpacFile;
+use elzevir_domain::suggestion::FieldUse;
 use serde::Deserialize;
 
 /// `[suggestions]` as written.
@@ -35,15 +36,13 @@ pub(crate) struct SuggestionsSection {
     keep_days: Option<u32>,
 }
 
-/// `[suggestions]` when on, before the categories are found in the store.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct SuggestionNames {
-    /// What the reader's form shows and requires.
-    pub(crate) form: SuggestionForm,
-    /// The reader's limits.
-    pub(crate) limits: SuggestionLimits,
-    /// The categories left out, by name.
-    pub(crate) excluded_categories: Vec<String>,
+/// The categories `[suggestions]` leaves out, before they are found in the store.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct LeftOut {
+    /// Whether the file has suggestions on, which makes a wrong name an error.
+    pub(crate) on: bool,
+    /// The categories, by name.
+    pub(crate) categories: Vec<String>,
 }
 
 impl SuggestionsSection {
@@ -55,50 +54,90 @@ impl SuggestionsSection {
         }
     }
 
-    /// The settings when readers suggest, `None` when they do not, or what is wrong: the
-    /// server does not start with it (item 4).
-    pub(crate) fn settings(&self) -> Result<Option<SuggestionNames>, String> {
-        let form = SuggestionForm::new(&self.required, &self.hidden)?;
-        let max_total = match (self.max_total, self.period_days) {
-            (None, None) => None,
-            (Some(count), Some(days)) if days > 0 => Some((count, days)),
+    /// `opac` with what the file says for the choices of the suggestions the library may save
+    /// instead (item 4a), or what is wrong: the server does not start with it (item 4).
+    pub(crate) fn choices(&self, opac: OpacFile) -> Result<OpacFile, String> {
+        match (self.max_total, self.period_days) {
+            (None, None) => {}
+            (Some(_), Some(days)) if days > 0 => {}
             (Some(_), Some(_)) => return Err("[suggestions]: period_days is at least 1".to_owned()),
             _ => {
                 return Err("[suggestions]: max_total and period_days go together".to_owned());
             }
-        };
-        if !self.enabled.unwrap_or(true) {
-            return Ok(None);
         }
-        let mut excluded_categories = Vec::with_capacity(self.excluded_categories.len());
+        Ok(OpacFile {
+            purchase_suggestions: self.enabled,
+            suggestion_fields: self.fields()?,
+            max_open_suggestions: self.max_open,
+            max_total_suggestions: self.max_total,
+            suggestion_period_days: self.period_days,
+            ..opac
+        })
+    }
+
+    /// The fields `required` and `hidden` name, in the form's order without the title; the
+    /// reason for an unknown name, a hidden title, or a field both required and hidden.
+    fn fields(&self) -> Result<[Option<FieldUse>; 11], String> {
+        let mut uses = [None; 11];
+        for (names, chosen) in [
+            (&self.required, FieldUse::Required),
+            (&self.hidden, FieldUse::Hidden),
+        ] {
+            for name in names {
+                let field = SuggestionField::from_name(name.trim())
+                    .ok_or_else(|| format!("[suggestions]: unknown field `{name}`"))?;
+                let place = SuggestionField::ALL
+                    .iter()
+                    .skip(1)
+                    .position(|f| *f == field);
+                let Some(slot) = place.and_then(|place| uses.get_mut(place)) else {
+                    // The title is always required.
+                    if chosen == FieldUse::Hidden {
+                        return Err("[suggestions]: the title cannot be hidden".to_owned());
+                    }
+                    continue;
+                };
+                if slot.is_some_and(|other| other != chosen) {
+                    return Err(format!(
+                        "[suggestions]: `{}` is both required and hidden",
+                        field.name()
+                    ));
+                }
+                *slot = Some(chosen);
+            }
+        }
+        Ok(uses)
+    }
+
+    /// The categories left out, or what is wrong.
+    pub(crate) fn left_out(&self) -> Result<LeftOut, String> {
+        let mut categories = Vec::with_capacity(self.excluded_categories.len());
         for name in &self.excluded_categories {
             let name = name.trim();
             if name.is_empty() {
                 return Err("[suggestions]: an excluded category has no name".to_owned());
             }
-            excluded_categories.push(name.to_owned());
+            categories.push(name.to_owned());
         }
-        Ok(Some(SuggestionNames {
-            form,
-            limits: SuggestionLimits {
-                max_open: self.max_open,
-                max_total,
-            },
-            excluded_categories,
-        }))
+        Ok(LeftOut {
+            on: self.enabled.unwrap_or(true),
+            categories,
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use elzevir_app::purchase_suggestions::SuggestionField;
+    use elzevir_app::purchase_suggestions::SuggestionSettings;
+    use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
+    use elzevir_domain::suggestion::SuggestionLimits;
 
     use super::*;
 
-    fn read(toml: &str) -> Result<Option<SuggestionNames>, String> {
-        toml::from_str::<SuggestionsSection>(toml)
-            .unwrap()
-            .settings()
+    fn read(toml: &str) -> Result<OpacFile, String> {
+        let section = toml::from_str::<SuggestionsSection>(toml).unwrap();
+        section.left_out()?;
+        section.choices(OpacFile::default())
     }
 
     #[test]
@@ -113,31 +152,35 @@ mod tests {
     }
 
     #[test]
-    fn on_by_default_with_only_the_title_required() {
-        let names = read("").unwrap().unwrap();
-        assert_eq!(names.form, SuggestionForm::default());
-        assert_eq!(names.limits, SuggestionLimits::default());
-        assert!(read("enabled = false").unwrap().is_none());
+    fn a_file_without_the_section_says_nothing() {
+        assert_eq!(read(""), Ok(OpacFile::default()));
+        let off = read("enabled = false").unwrap();
+        assert_eq!(off.purchase_suggestions, Some(false));
     }
 
     #[test]
     fn limits_and_fields_are_read() {
-        let names = read(
-            "required = [\"author\"]\nhidden = [\"series\"]\nmax_open = 2\nmax_total = 5\n\
-             period_days = 30\nexcluded_categories = [\" Visitante \"]",
+        let file = read(
+            "required = [\"author\", \"title\"]\nhidden = [\"series\"]\nmax_open = 2\n\
+             max_total = 5\nperiod_days = 30\nexcluded_categories = [\" Visitante \"]",
         )
-        .unwrap()
         .unwrap();
-        assert!(names.form.requires(SuggestionField::Author));
-        assert!(!names.form.shows(SuggestionField::Series));
+        let settings = SuggestionSettings::of(&OpacPolicy::resolve(&file, &OpacRow::EMPTY));
+        assert!(settings.form.requires(SuggestionField::Title));
+        assert!(settings.form.requires(SuggestionField::Author));
+        assert!(!settings.form.requires(SuggestionField::Isbn));
+        assert!(!settings.form.shows(SuggestionField::Series));
+        assert!(settings.form.shows(SuggestionField::Branch));
         assert_eq!(
-            names.limits,
+            settings.limits,
             SuggestionLimits {
                 max_open: Some(2),
                 max_total: Some((5, 30))
             }
         );
-        assert_eq!(names.excluded_categories, ["Visitante"]);
+        let section: SuggestionsSection =
+            toml::from_str("excluded_categories = [\" Visitante \"]").unwrap();
+        assert_eq!(section.left_out().unwrap().categories, ["Visitante"]);
     }
 
     #[test]

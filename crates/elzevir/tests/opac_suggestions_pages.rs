@@ -18,12 +18,12 @@ use elzevir_app::catalog::{
 };
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
 use elzevir_app::circulation_settings::{
-    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand,
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, OptionName,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::creating::new_record;
 use elzevir_app::patrons::{
-    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+    CategoryChange, PatronCommand, PatronDesk, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::staff::hash_password;
 use elzevir_domain::catalog::InstanceId;
@@ -702,4 +702,64 @@ fn a_visitor_suggests_and_reads_what_others_asked_for_where_the_library_lets_the
         assert!(!asked.contains(private), "{private}: {asked}");
     }
     assert!(get(address, "/conta/sugestoes", &ana).contains("href=\"/sugestoes\""));
+}
+
+/// Items 4a and 5: what the library saves on the screen wins over the server's file.
+#[test]
+fn the_choices_of_the_library_win_over_the_file() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), CONFIG);
+    let field = |name| ChoiceValue::Option(OptionName(name));
+    choose(
+        data.path(),
+        &[
+            (ChoiceKey::SuggestionPublisher, field("optional")),
+            (ChoiceKey::SuggestionNote, field("optional")),
+            (ChoiceKey::SuggestionPlace, field("hidden")),
+            (ChoiceKey::MaxOpenSuggestions, ChoiceValue::WholeNumber(1)),
+        ],
+    );
+    let store = ElzevirStore::open(
+        &data.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let categories = store.categories().unwrap();
+    let visitors = categories
+        .iter()
+        .find(|category| category.name == "Visitante")
+        .unwrap();
+    assert_eq!(visitors.may_suggest, None);
+    submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::SetSuggests {
+            category: visitors.id,
+            allowed: true,
+        })),
+    );
+    store.shutdown().unwrap();
+
+    let (server, address) = start(data.path());
+    // The file leaves this category out, and the library's mark lets it in.
+    let bia = reader(address, "000456");
+    let form = get(address, "/conta/sugestoes/nova", &bia);
+    assert_status(&form, 200);
+    assert!(form.contains("name=\"note\""), "{form}");
+    assert!(!form.contains("name=\"place\""), "{form}");
+    let token = csrf(&form).to_owned();
+    let send = |title: &str| {
+        let body = format!("csrf={token}&title={title}&confirmar=1");
+        post(address, "/conta/sugestoes/nova", &bia, &body)
+    };
+    assert_status(&send("Sem+editora"), 303);
+    assert_status(&send("Mais+um"), 422);
+    drop(server);
+
+    let off = ChoiceValue::Boolean(false);
+    choose(data.path(), &[(ChoiceKey::PurchaseSuggestions, off)]);
+    let (_server, address) = start(data.path());
+    let bia = reader(address, "000456");
+    assert!(!get(address, "/conta", &bia).contains("/conta/sugestoes"));
+    assert_status(&get(address, "/conta/sugestoes", &bia), 404);
 }
