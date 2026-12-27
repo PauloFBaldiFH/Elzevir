@@ -195,6 +195,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::UniqueInventoryNumber => "unique_inventory_number",
         ChoiceKey::ExistingHeadingsOnly => "existing_headings_only",
         ChoiceKey::CarryNotes => "carry_notes",
+        ChoiceKey::AuthorityHierarchy => "authority_hierarchy",
+        ChoiceKey::RelatedTermsInSearch => "related_terms_in_search",
         ChoiceKey::ContentWarningField => "content_warning_field",
         ChoiceKey::FieldHelpAddress => "field_help_address",
         ChoiceKey::CopyLeavesEmpty => "copy_leaves_empty",
@@ -413,6 +415,7 @@ pub(crate) fn apply(
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     command.check().map_err(refused)?;
     let connection = tx.connection();
+    let searched = crate::authority_relatives::searched(connection).map_err(StoreError::from)?;
     match command {
         CirculationSettingsCommand::Save {
             choice,
@@ -495,6 +498,9 @@ pub(crate) fn apply(
                 .map_err(CirculationSettingsRefusal::ExceptionReason)
                 .map_err(refused)?;
         }
+    }
+    if crate::authority_relatives::searched(connection).map_err(StoreError::from)? != searched {
+        crate::authority_relatives::search_changed(tx)?;
     }
     Ok(WriteOutput::CirculationSettings)
 }

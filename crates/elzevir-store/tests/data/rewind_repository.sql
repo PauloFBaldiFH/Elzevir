@@ -1,3 +1,7 @@
+-- Undo migration 478 (the broader and narrower terms); the wider check of the links
+-- stays, and refuses none of those from before.
+ALTER TABLE technical_settings DROP COLUMN related_terms_in_search;
+ALTER TABLE technical_settings DROP COLUMN authority_hierarchy;
 -- Undo migration 477 (the content warnings' field and the help for the fields).
 ALTER TABLE technical_settings DROP COLUMN field_help_address;
 ALTER TABLE technical_settings DROP COLUMN content_warning_field;

@@ -336,9 +336,8 @@
       "nota": "`staff.interface.desk_sounds` of data/elzevir/policy-choices.json (docs/specs/interface/account-preferences.md, item 31), set under Administration > Policy choices; the switch saves what Koha had. It is what the accounts start with: each may choose another sound, or none."
     },
     "AuthDisplayHierarchy": {
-      "destino": "planejada",
-      "item": "W3-13",
-      "nota": "The authority list shows the heading, its variant forms and its Works (authorities.md, item 38). Broader and narrower terms come with the house vocabulary."
+      "destino": "escolha",
+      "nota": "`technical.cataloging.authority_hierarchy` of data/elzevir/policy-choices.json, in the group \"Cataloging\" (docs/specs/catalog/authorities.md, items 78 and 79)."
     },
     "AuthFailureLog": {
       "destino": "fixo",
@@ -1532,9 +1531,8 @@
       "nota": "Replaced by a fixed limit: a library keeps at most 50 library images for card designs (patron-cards.md, item 8)."
     },
     "IncludeSeeAlsoFromInSearches": {
-      "destino": "planejada",
-      "item": "W3-13",
-      "nota": "Related terms do not widen a search today. The card uses the authorities as the vocabulary of the search."
+      "destino": "escolha",
+      "nota": "`technical.cataloging.related_terms_in_search` of data/elzevir/policy-choices.json, in the group \"Cataloging\" (docs/specs/catalog/authorities.md, item 80)."
     },
     "IncludeSeeFromInSearches": {
       "destino": "fixo",

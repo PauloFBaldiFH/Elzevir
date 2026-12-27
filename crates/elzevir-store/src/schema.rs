@@ -1811,6 +1811,10 @@ const MIGRATIONS: &[&str] = &[
     // the fields of the forms (docs/specs/catalog/editing.md, items 69 and 70), columns added
     // by `circulation_columns::add_catalog_form_columns`.
     "",
+    // 478: the broader and narrower terms of an authority, with whether their tree shows and
+    // whether a search follows the links (docs/specs/catalog/authorities.md, items 74 to
+    // 80), made by `circulation_columns::add_authority_relation_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2161,6 +2165,8 @@ const CATALOGING_CHOICES_VERSION: i64 = 475;
 const SUBSCRIPTION_COPY_VERSION: i64 = 476;
 /// The migration of the content warnings' field and of the help for the fields.
 const CATALOG_FORM_VERSION: i64 = 477;
+/// The migration of the broader and narrower terms.
+const AUTHORITY_RELATIONS_VERSION: i64 = 478;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2892,6 +2898,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         }
         HIDDEN_FROM_PUBLIC_VERSION => {
             crate::circulation_columns::add_hidden_from_public_columns(connection)?;
+        }
+        AUTHORITY_RELATIONS_VERSION => {
+            crate::circulation_columns::add_authority_relation_columns(connection)?;
         }
         CATALOG_FORM_VERSION => {
             crate::circulation_columns::add_catalog_form_columns(connection)?;

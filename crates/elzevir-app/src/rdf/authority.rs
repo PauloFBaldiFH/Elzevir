@@ -4,6 +4,7 @@
 //! authorized form, its variant forms, what identifies it elsewhere, the authorities it
 //! refers to and its sources. It is written from the model alone.
 
+use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::{AuthorityLinkKind, NamePartKind};
 
 use super::mads::{component_class, components, describe_subject, name_elements};
@@ -37,10 +38,14 @@ pub fn authority_graph(authority: &StoredAuthority, base: &IriBase) -> Node {
         }
     }
     for link in &authority.links {
-        // A "see also" has no direction Elzevir knows of: the general relation is the one
-        // that says nothing it does not know.
         node.add_mads(
-            "hasRelatedAuthority",
+            match link.relation {
+                // A "see also" has no direction Elzevir knows of: the general relation is
+                // the one that says nothing it does not know.
+                AuthorityRelation::Related => "hasRelatedAuthority",
+                AuthorityRelation::Broader => "hasBroaderAuthority",
+                AuthorityRelation::Narrower => "hasNarrowerAuthority",
+            },
             Object::Iri(base.authority(link.entity)),
         );
     }

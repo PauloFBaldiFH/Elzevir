@@ -111,6 +111,20 @@ pub trait AuthorityReader: Send + Sync {
         authority: crate::authority_unlink::LinkedAuthority,
     ) -> Result<Option<crate::authority_works::AuthorityWorks>, CatalogReadError>;
 
+    /// The broader, narrower and related terms of the authority (authorities.md, items 74 to
+    /// 80); none when it does not exist or has no record.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn relatives(
+        &self,
+        authority: crate::authority_unlink::LinkedAuthority,
+    ) -> Result<crate::authority_relatives::Relatives, CatalogReadError> {
+        let _ = authority;
+        Ok(crate::authority_relatives::Relatives::default())
+    }
+
     /// What an operation of `scope` on the authority changes and what else shows its name
     /// (authorities.md, items 42 to 49); `None` when the authority does not exist.
     ///

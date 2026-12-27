@@ -2,6 +2,7 @@
 //! Private, source-independent authority candidates and reconciliation evidence.
 use crate::catalog::{AuthorityLink, NewSubject};
 use crate::marc_mapping::authority_import;
+use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::AuthorityLinkKind;
 use elzevir_marc::Record;
 use serde::Serialize;
@@ -46,6 +47,10 @@ pub struct Reference {
     pub field: usize,
     /// The source encodes additional semantics requiring separate review.
     pub needs_review: bool,
+    /// What the target is to the record. Not part of what is serialized: the fingerprint
+    /// of a record is that of before it was read ([`Reference::as_first_read`]).
+    #[serde(skip)]
+    pub relation: AuthorityRelation,
 }
 
 /// An identifier a record gives its authority in a field of its own (`024`, `035`).
@@ -104,6 +109,16 @@ impl Unit {
 }
 
 impl Reference {
+    /// The reference as it was before broader and narrower were told apart: a relation with
+    /// a qualifier, for review. A record imported then is still recognized as unchanged.
+    #[must_use]
+    pub fn as_first_read(&self) -> Self {
+        Self {
+            needs_review: self.needs_review || self.relation != AuthorityRelation::Related,
+            ..self.clone()
+        }
+    }
+
     /// The record this reference leads to, when the source names exactly one and says
     /// nothing about the relation that Elzevir does not interpret. The others stay in the
     /// original only (docs/specs/catalog/authority-export.md, item 16).

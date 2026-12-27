@@ -89,6 +89,11 @@ pub struct TechnicalRow {
     pub content_warning_field: Option<String>,
     /// `technical.cataloging.field_help_address` (Koha: `MarcFieldDocURL`).
     pub field_help_address: Option<String>,
+    /// `technical.cataloging.authority_hierarchy` (Koha: `AuthDisplayHierarchy`).
+    pub authority_hierarchy: Option<bool>,
+    /// `technical.cataloging.related_terms_in_search` (Koha:
+    /// `IncludeSeeAlsoFromInSearches`).
+    pub related_terms_in_search: Option<bool>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -117,6 +122,8 @@ impl TechnicalRow {
         copy_leaves_empty: None,
         content_warning_field: None,
         field_help_address: None,
+        authority_hierarchy: None,
+        related_terms_in_search: None,
         row_version: 0,
     };
 
@@ -209,6 +216,8 @@ pub struct TechnicalPolicy {
     copy_leaves_empty: Resolved<LeftEmpty>,
     content_warning_field: Resolved<String>,
     field_help_address: Resolved<String>,
+    authority_hierarchy: Resolved<bool>,
+    related_terms_in_search: Resolved<bool>,
 }
 
 impl TechnicalPolicy {
@@ -309,6 +318,8 @@ impl TechnicalPolicy {
             field_help_address: row.text(row.field_help_address.as_ref(), None, ""),
             order_text: row.text(row.order_text.as_ref(), None, ""),
             unique_inventory_number: row.saved(row.unique_inventory_number).unwrap_or(off),
+            authority_hierarchy: row.saved(row.authority_hierarchy).unwrap_or(off),
+            related_terms_in_search: row.saved(row.related_terms_in_search).unwrap_or(off),
             existing_headings_only: row.saved(row.existing_headings_only).unwrap_or(off),
             copy_leaves_empty: row.saved(row.copy_leaves_empty).unwrap_or(Resolved {
                 value: LeftEmpty::default(),
@@ -441,6 +452,20 @@ impl TechnicalPolicy {
     #[must_use]
     pub const fn order_text(&self) -> &Resolved<String> {
         &self.order_text
+    }
+
+    /// Whether an authority shows the tree of its broader and narrower terms
+    /// (docs/specs/catalog/authorities.md, items 78 and 79).
+    #[must_use]
+    pub const fn authority_hierarchy(&self) -> Resolved<bool> {
+        self.authority_hierarchy
+    }
+
+    /// Whether a search also finds a record by the terms its authorities lead to
+    /// (docs/specs/catalog/authorities.md, item 80).
+    #[must_use]
+    pub const fn related_terms_in_search(&self) -> Resolved<bool> {
+        self.related_terms_in_search
     }
 
     /// The MARC field where the library's files keep content warnings, empty for the

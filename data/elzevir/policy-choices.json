@@ -4595,6 +4595,36 @@
       "consumers": ["catalog"]
     },
     {
+      "key": "technical.cataloging.authority_hierarchy",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["AuthDisplayHierarchy"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-cataloging",
+      "question": "choice-authority-hierarchy",
+      "search_words": "choice-authority-hierarchy-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["catalog"]
+    },
+    {
+      "key": "technical.cataloging.related_terms_in_search",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["IncludeSeeAlsoFromInSearches"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-cataloging",
+      "question": "choice-related-terms-in-search",
+      "search_words": "choice-related-terms-in-search-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["catalog"]
+    },
+    {
       "key": "technical.cataloging.content_warning_field",
       "type": "text",
       "format": "marc_field",

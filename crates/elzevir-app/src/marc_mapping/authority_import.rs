@@ -7,6 +7,7 @@ use crate::{
     catalog::{AuthorityLink, NewSubject},
     import::authority::{ControlKey, Identified, Reference, Unit, with_unfollowed},
 };
+use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::{AuthorityLinkKind, SubjectKind};
 use elzevir_marc::{Field, Record};
 
@@ -58,7 +59,34 @@ pub(crate) fn heading_form(
     .ok()
 }
 
-fn reference(heading: NewSubject, position: usize, needs_review: bool) -> Reference {
+/// What the target of a `5XX` is to its record, by the first position of its `$w`: `g` for
+/// a broader term and `h` for a narrower one. `None` when the field has no `$w`, or one that
+/// says something else besides.
+///
+/// Koha: `C4::AuthoritiesMarc::BuildAuthHierarchies`, which follows the `$w` that is `g`.
+fn direction(subfields: &[elzevir_marc::Subfield]) -> Option<AuthorityRelation> {
+    let mut controls = subfields.iter().filter(|s| s.code == b'w');
+    let (Some(control), None) = (controls.next(), controls.next()) else {
+        return None;
+    };
+    let (first, rest) = control.value.split_first()?;
+    let relation = match first {
+        b'g' => AuthorityRelation::Broader,
+        b'h' => AuthorityRelation::Narrower,
+        _ => return None,
+    };
+    // `n` is "not applicable" in each of the later positions.
+    rest.iter()
+        .all(|c| matches!(c, b'n' | b' ' | b'|'))
+        .then_some(relation)
+}
+
+fn reference(
+    heading: NewSubject,
+    position: usize,
+    needs_review: bool,
+    relation: AuthorityRelation,
+) -> Reference {
     let target = match heading.identifiers.as_slice() {
         [id] if id.kind == AuthorityLinkKind::AuthorityRecord => id
             .value
@@ -72,6 +100,7 @@ fn reference(heading: NewSubject, position: usize, needs_review: bool) -> Refere
         target,
         field: position,
         needs_review,
+        relation,
     }
 }
 
@@ -165,14 +194,16 @@ fn identifier(
     }
 }
 
-/// Whether a field has a subfield that is no part of a heading of `kind`.
-fn says_more(kind: SubjectKind, subfields: &[elzevir_marc::Subfield]) -> bool {
+/// Whether a field has a subfield that is no part of a heading of `kind`, nor the `$w` of a
+/// relation that is `read`.
+fn says_more(kind: SubjectKind, subfields: &[elzevir_marc::Subfield], read: bool) -> bool {
     let supported = match kind.agent() {
         Some(agent) => super::work::name_codes(agent),
         None => b"a".as_slice(),
     };
     subfields
         .iter()
+        .filter(|s| !(read && s.code == b'w'))
         .any(|s| !supported.contains(&s.code) && !b"vxyz01".contains(&s.code))
 }
 
@@ -215,7 +246,8 @@ pub(crate) fn project(
                     subfields,
                 };
                 let heading = form(*tag, field)?;
-                let additional = says_more(heading.kind, subfields);
+                let relation = direction(subfields).filter(|_| tag[0] == b'5');
+                let additional = says_more(heading.kind, subfields, relation.is_some());
                 if additional || indicators[1] != b' ' {
                     unprojected.push(position);
                 }
@@ -231,7 +263,12 @@ pub(crate) fn project(
                         // A title that ignores no character says nothing more in its indicator.
                         let title = tag.ends_with(b"30") && indicators[1] == b'0';
                         let needs_review = additional || !(title || indicators[1] == b' ');
-                        relations.push(reference(heading, position, needs_review));
+                        relations.push(reference(
+                            heading,
+                            position,
+                            needs_review,
+                            relation.unwrap_or_default(),
+                        ));
                     }
                 }
             }

@@ -266,7 +266,8 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     claims_from, claims_reply_to,
                     order_columns, order_text,
                     unique_inventory_number, existing_headings_only, copy_leaves_empty,
-                    content_warning_field, field_help_address
+                    content_warning_field, field_help_address,
+                    authority_hierarchy, related_terms_in_search
                FROM technical_settings WHERE id = 1",
             [],
             |row| {
@@ -293,6 +294,8 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     copy_leaves_empty: text(row, 19)?.as_deref().map(LeftEmpty::from_text),
                     content_warning_field: text(row, 20)?,
                     field_help_address: text(row, 21)?,
+                    authority_hierarchy: flag(row, 22)?,
+                    related_terms_in_search: flag(row, 23)?,
                 })
             },
         )

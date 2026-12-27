@@ -22,6 +22,7 @@ pub mod authority_impact;
 pub mod authority_in_work;
 pub mod authority_linking;
 pub mod authority_merge;
+pub mod authority_relatives;
 pub mod authority_search;
 pub mod authority_sources;
 pub mod authority_unlink;

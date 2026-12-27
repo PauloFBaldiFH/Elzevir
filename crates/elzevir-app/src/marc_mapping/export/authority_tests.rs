@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The authority record of each case of docs/specs/catalog/authority-export.md, items 10
 //! to 14.
+use elzevir_domain::authority_relation::AuthorityRelation;
 use std::collections::BTreeMap;
 
 use elzevir_domain::catalog::{AgentId, NamePartKind};
@@ -130,6 +131,7 @@ fn an_unchanged_record_goes_out_as_it_came() {
         target: key("ORG", "9"),
         form: subject(SubjectKind::Organization, "Academia"),
         changed: false,
+        relation: AuthorityRelation::Related,
     }];
     assert_eq!(authority_to_marc(&stored, TODAY), record);
 }
@@ -186,6 +188,7 @@ fn a_koha_link_number_becomes_the_key_of_its_record() {
         target: key("ORG", "12"),
         form: subject(SubjectKind::Organization, "New name"),
         changed: true,
+        relation: AuthorityRelation::Related,
     }];
     stored.local_links = BTreeMap::from([
         ("12".to_owned(), key("ORG", "12")),
@@ -247,6 +250,7 @@ fn an_authority_made_here_is_written_from_the_model() {
         target: key("ORG", "9"),
         form: subject(SubjectKind::Place, "Brasil"),
         changed: false,
+        relation: AuthorityRelation::Related,
     }];
     stored.sources = vec!["Thesaurus".into()];
     let out = authority_to_marc(&stored, TODAY);
@@ -293,6 +297,7 @@ fn every_class_comes_back_as_itself_from_a_whole_fixed_field() {
             target: key("ORG", "9"),
             form: subject(kind, "Linked"),
             changed: false,
+            relation: AuthorityRelation::Related,
         }];
         let out = authority_to_marc(&stored, TODAY);
         let fixed = out

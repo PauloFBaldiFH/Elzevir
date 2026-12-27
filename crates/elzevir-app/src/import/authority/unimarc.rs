@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! UNIMARC Authorities, authorized access points (2XX), variants (4XX) and related access points (5XX).
+use elzevir_domain::authority_relation::AuthorityRelation;
 use super::{
     ControlKey, MAX_BYTES, MAX_RECORDS, Prepared, Reference, Transport, Unit, with_unfollowed,
 };
@@ -18,10 +19,25 @@ fn text(value: &[u8]) -> Result<&str, &'static str> {
         .ok_or("invalid or empty authority value")
 }
 
+/// What the target of a `5XX` is to its record, by its tracing control (`$5`): `g` for a
+/// broader term and `h` for a narrower one, when it says nothing else.
+fn direction(subfields: &[Subfield]) -> Option<AuthorityRelation> {
+    let mut controls = subfields.iter().filter(|s| s.code == b'5');
+    let (Some(control), None) = (controls.next(), controls.next()) else {
+        return None;
+    };
+    match control.value.trim_ascii() {
+        b"g" => Some(AuthorityRelation::Broader),
+        b"h" => Some(AuthorityRelation::Narrower),
+        _ => None,
+    }
+}
+
 fn form(
     tag: [u8; 3],
     indicators: [u8; 2],
     fields: &[Subfield],
+    directed: bool,
 ) -> Result<(NewSubject, bool), &'static str> {
     let kind = match (tag[1], tag[2]) {
         (b'0', b'0') => SubjectKind::Person,
@@ -80,6 +96,7 @@ fn form(
                 b'z' => SubjectKind::Temporal,
                 b'j' => SubjectKind::GenreForm,
                 b'3' if tag[0] == b'5' => continue,
+                b'5' if directed => continue,
                 _ => {
                     additional = true;
                     continue;
@@ -144,7 +161,8 @@ fn project(
                 subfields,
                 ..
             } if matches!(t[0], b'2' | b'4' | b'5') => {
-                let (value, additional) = form(*t, *indicators, subfields)?;
+                let relation = direction(subfields).filter(|_| t[0] == b'5');
+                let (value, additional) = form(*t, *indicators, subfields, relation.is_some())?;
                 if additional || indicators.iter().any(|i| *i != b' ') {
                     unprojected.push(position);
                 }
@@ -170,6 +188,7 @@ fn project(
                             target,
                             field: position,
                             needs_review: additional || ids.next().is_some(),
+                            relation: relation.unwrap_or_default(),
                         });
                     }
                 }

@@ -2,6 +2,7 @@
 //! Koha's standalone authorities (`auth_header`) as independent authority records, for
 //! the switch (docs/specs/catalog/authority-merge.md, items 36 to 43).
 
+use elzevir_domain::authority_relation::AuthorityRelation;
 use super::{ControlKey, Transport, Unit, document::forms_valid};
 use crate::catalog::{AuthorityLink, NewSubject};
 use crate::marc_mapping::authority_import;
@@ -64,6 +65,8 @@ pub struct SeeAlso {
     pub target: ControlKey,
     /// The field's heading.
     pub form: Option<NewSubject>,
+    /// What the target is to the record.
+    pub relation: AuthorityRelation,
 }
 
 /// The records the switch brings, their see-also links and what stays out.
@@ -229,6 +232,7 @@ pub fn koha_authorities(rows: &[KohaAuthorityRow], org_code: Option<&str>) -> Ko
                     field: reference.field,
                     target: target.clone(),
                     form: reference.form.clone(),
+                    relation: reference.relation,
                 });
                 unit.relations.push(reference);
             } else {

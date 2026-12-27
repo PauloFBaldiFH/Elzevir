@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Positional authority columns. Repeated variant and reference columns retain their order.
+use elzevir_domain::authority_relation::AuthorityRelation;
 use super::{ControlKey, MAX_RECORDS, Prepared, Reference, Unit};
 use crate::{
     catalog::{AuthorityLink, NewSubject},
@@ -135,6 +136,7 @@ fn project(
                     }),
                     field: position + 1,
                     needs_review: false,
+                    relation: AuthorityRelation::Related,
                 });
             }
             Column::Omit => unit.unprojected.push(position + 1),

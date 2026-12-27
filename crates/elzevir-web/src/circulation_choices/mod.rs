@@ -566,6 +566,8 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::OrdersReplyTo => rows.technical.orders_reply_to.is_some(),
         ChoiceKey::OrderColumns => rows.technical.order_columns.is_some(),
         ChoiceKey::OrderText => rows.technical.order_text.is_some(),
+        ChoiceKey::AuthorityHierarchy => rows.technical.authority_hierarchy.is_some(),
+        ChoiceKey::RelatedTermsInSearch => rows.technical.related_terms_in_search.is_some(),
         ChoiceKey::ContentWarningField => rows.technical.content_warning_field.is_some(),
         ChoiceKey::FieldHelpAddress => rows.technical.field_help_address.is_some(),
         ChoiceKey::CopyLeavesEmpty => rows.technical.copy_leaves_empty.is_some(),

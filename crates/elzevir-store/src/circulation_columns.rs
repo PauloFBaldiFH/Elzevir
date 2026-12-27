@@ -2327,6 +2327,29 @@ pub(crate) fn add_cataloging_choice_columns(connection: &Connection) -> rusqlite
     )
 }
 
+/// Migration 478: adds whether an authority shows its tree and whether a search follows its
+/// links (docs/specs/catalog/authorities.md, items 78 to 80), and lets a link be to a
+/// broader or a narrower term.
+pub(crate) fn add_authority_relation_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "technical_settings",
+        &[
+            (
+                "authority_hierarchy",
+                "ALTER TABLE technical_settings ADD COLUMN authority_hierarchy INTEGER
+                   CHECK (authority_hierarchy IN (0, 1))",
+            ),
+            (
+                "related_terms_in_search",
+                "ALTER TABLE technical_settings ADD COLUMN related_terms_in_search INTEGER
+                   CHECK (related_terms_in_search IN (0, 1))",
+            ),
+        ],
+    )?;
+    connection.execute_batch(include_str!("authority_relation_kinds.sql"))
+}
+
 /// Migration 477: adds the field of the files with the content warnings
 /// (docs/specs/catalog/marc21-mapping.md, "Content warnings") and the address of the help for
 /// the fields of the forms (docs/specs/catalog/editing.md, item 70), empty at first.

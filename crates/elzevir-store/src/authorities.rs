@@ -105,6 +105,7 @@ pub(crate) fn update_agent(
         agent.0,
     )?;
     records_changed(tx, AGENT_WORKS, agent.0)?;
+    crate::authority_relatives::heading_changed(tx, LinkedAuthority::Agent(agent))?;
     Ok(CatalogOutput::AgentUpdated { agent, row_version })
 }
 
@@ -204,6 +205,7 @@ pub(crate) fn update_subject(
         subject.0,
     )?;
     records_changed(tx, SUBJECT_WORKS, subject.0)?;
+    crate::authority_relatives::heading_changed(tx, LinkedAuthority::Subject(subject))?;
     Ok(CatalogOutput::SubjectUpdated {
         subject,
         row_version,
@@ -736,6 +738,15 @@ impl AuthorityReader for ElzevirStore {
             crate::authority_linking::link_input(c)
                 .map(|input| elzevir_app::authority_linking::plan(&input))
         })
+    }
+
+    fn relatives(
+        &self,
+        authority: LinkedAuthority,
+    ) -> Result<elzevir_app::authority_relatives::Relatives, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_relatives::read(c, authority))
+            .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
     }
 
     fn impact(

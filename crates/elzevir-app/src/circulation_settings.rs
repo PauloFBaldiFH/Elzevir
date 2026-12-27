@@ -1258,6 +1258,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::OrderText => written(policies.technical.order_text()),
         ChoiceKey::UniqueInventoryNumber => boolean(policies.technical.unique_inventory_number()),
         ChoiceKey::ExistingHeadingsOnly => boolean(policies.technical.existing_headings_only()),
+        ChoiceKey::AuthorityHierarchy => boolean(policies.technical.authority_hierarchy()),
+        ChoiceKey::RelatedTermsInSearch => boolean(policies.technical.related_terms_in_search()),
         ChoiceKey::ContentWarningField => written(policies.technical.content_warning_field()),
         ChoiceKey::FieldHelpAddress => written(policies.technical.field_help_address()),
         ChoiceKey::CopyLeavesEmpty => {

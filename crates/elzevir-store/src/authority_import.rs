@@ -9,6 +9,8 @@ use elzevir_app::{
         independent::{Review, fingerprint},
     },
 };
+use elzevir_app::import::authority::Reference;
+use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::Vocabulary;
 use rusqlite::{Connection, OptionalExtension, params};
 use std::{
@@ -216,13 +218,19 @@ pub(crate) fn projection(unit: &Unit) -> Result<String, String> {
     // The same goes for the fields whose identifiers are read since its item 31.
     let mut unprojected = unit.unprojected.clone();
     unprojected.extend(unit.identifiers.iter().map(|found| found.field));
+    // And for the broader and narrower terms, read since authorities.md, item 74: they were
+    // left for review, in the original only.
+    let directed = |link: &&Reference| link.relation != AuthorityRelation::Related;
+    unprojected.extend(unit.relations.iter().filter(directed).map(|link| link.field));
     unprojected.sort_unstable();
+    unprojected.dedup();
+    let relations: Vec<Reference> = unit.relations.iter().map(Reference::as_first_read).collect();
     fingerprint(&(
         1,
         &authorized,
         unit.compound,
         &unit.variants,
-        &unit.relations,
+        &relations,
         &unit.sources,
         &unprojected,
         digest(&unit.original),
@@ -323,8 +331,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, cmd: &Command) -> Result<WriteOutput, Fail
                 continue;
             };
             let id:i64=c.query_row("SELECT id FROM authority_nodes WHERE origin=?1 AND agency=?2 AND external_id=?3",params![cmd.origin,target.agency,target.number],|r|r.get(0)).map_err(StoreError::from)?;
-            c.execute("INSERT INTO authority_relations(source,position,target,kind,form) VALUES(?1,?2,?3,'related',?4)",
-                params![node,i64::try_from(link.field).map_err(|_|conflict())?,id,link.form.as_ref().map(serde_json::to_string).transpose().map_err(StoreError::from)?]).map_err(StoreError::from)?;
+            c.execute("INSERT INTO authority_relations(source,position,target,kind,form) VALUES(?1,?2,?3,?5,?4)",
+                params![node,i64::try_from(link.field).map_err(|_|conflict())?,id,link.form.as_ref().map(serde_json::to_string).transpose().map_err(StoreError::from)?,link.relation.name()]).map_err(StoreError::from)?;
         }
     }
     authority_occurrences::apply(tx, &links)?;

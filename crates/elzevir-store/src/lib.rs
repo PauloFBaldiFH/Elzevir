@@ -29,6 +29,7 @@ mod authority_index;
 mod authority_linking;
 mod authority_merge;
 mod authority_own_identifiers;
+mod authority_relatives;
 mod authority_search_terms;
 mod authority_unlink;
 mod authority_unmerge;

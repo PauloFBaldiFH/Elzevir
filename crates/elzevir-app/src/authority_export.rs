@@ -5,6 +5,7 @@
 //! record keeps its original's fields and only what changed here is rewritten; one the
 //! catalog made is written from the model. In RDF, all are.
 
+use elzevir_domain::authority_relation::AuthorityRelation;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::num::NonZeroUsize;
@@ -56,7 +57,7 @@ pub enum Original {
     Unreadable(String),
 }
 
-/// A link from one authority to another: a "see also".
+/// A link from one authority to another: a "see also", or a broader or narrower term.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AuthorityLinkOut {
     /// The one-based position of its `5XX` in the original.
@@ -69,6 +70,8 @@ pub struct AuthorityLinkOut {
     pub form: NewSubject,
     /// Whether the target changed here, so the original's heading is out of date.
     pub changed: bool,
+    /// What the target is to the authority.
+    pub relation: AuthorityRelation,
 }
 
 /// One authority, as the model holds it.

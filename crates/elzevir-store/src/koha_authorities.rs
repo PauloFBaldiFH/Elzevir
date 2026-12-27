@@ -80,8 +80,8 @@ fn see_also(c: &Connection, origin: &str, link: &SeeAlso) -> Result<(), Failure>
         .map_err(StoreError::from)?;
     let position = i64::try_from(link.field).map_err(|_| refused())?;
     c.execute(
-        "INSERT INTO authority_relations(source,position,target,kind,form) VALUES(?1,?2,?3,'related',?4)",
-        params![source, position, target, form],
+        "INSERT INTO authority_relations(source,position,target,kind,form) VALUES(?1,?2,?3,?5,?4)",
+        params![source, position, target, form, link.relation.name()],
     )
     .map_err(StoreError::from)?;
     Ok(())

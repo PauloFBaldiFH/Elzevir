@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The MADS/RDF of each case of docs/specs/catalog/authority-export.md, items 18 to 24.
 //! Every name is fictional.
+use elzevir_domain::authority_relation::AuthorityRelation;
 use std::collections::BTreeMap;
 
 use elzevir_domain::catalog::{AgentId, SubjectId, SubjectKind};
@@ -98,6 +99,7 @@ fn a_record_says_its_forms_identifiers_links_and_sources() {
         target: key("ORG", "8"),
         form: form(SubjectKind::Topic, "Poesia", &[]),
         changed: false,
+        relation: AuthorityRelation::Related,
     }];
     stored.sources = vec!["Diário fictício, 2020".into()];
     let expected = r#"
