@@ -2287,7 +2287,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Choice,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "ILLModuleUnmediated",
