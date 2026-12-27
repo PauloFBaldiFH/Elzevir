@@ -78,6 +78,9 @@ pub(crate) struct RegistryForm {
     #[serde(default)]
     barcode_prefix: Option<String>,
     network: Option<String>,
+    /// Where the branch reads the messages about requests to other libraries.
+    #[serde(default)]
+    requests_email: Option<String>,
     /// Ticked when who enrols on the OPAC may choose the branch.
     #[serde(default)]
     registration: Option<String>,
@@ -138,6 +141,10 @@ fn change_of(form: RegistryForm) -> Option<RegistryChange> {
             branch: BranchId(form.id?),
             network: form.network,
         }),
+        "requests-mail" if form.list == "branches" => Some(RegistryChange::RequestsMail {
+            branch: BranchId(form.id?),
+            email: form.requests_email,
+        }),
         "in-the-opac" if form.list == "branches" => Some(RegistryChange::InTheOpac {
             branch: BranchId(form.id?),
             shown: form.in_the_opac.is_some(),
@@ -163,6 +170,7 @@ fn anchor(change: &RegistryChange) -> String {
         | RegistryChange::Contact { branch, .. }
         | RegistryChange::BarcodePrefix { branch, .. }
         | RegistryChange::WorkNetwork { branch, .. }
+        | RegistryChange::RequestsMail { branch, .. }
         | RegistryChange::NewItemPlace { branch, .. }
         | RegistryChange::InTheOpac { branch, .. } => format!("branch-{}", branch.0),
         RegistryChange::Rename {
@@ -226,9 +234,10 @@ pub(crate) async fn change_registry(
 
 const fn status_of(refusal: RegistryRefusal) -> StatusCode {
     match refusal {
-        RegistryRefusal::BadName | RegistryRefusal::BadPrefix | RegistryRefusal::BadNetwork => {
-            StatusCode::UNPROCESSABLE_ENTITY
-        }
+        RegistryRefusal::BadName
+        | RegistryRefusal::BadPrefix
+        | RegistryRefusal::BadNetwork
+        | RegistryRefusal::BadRequestsMail => StatusCode::UNPROCESSABLE_ENTITY,
         RegistryRefusal::NameTaken | RegistryRefusal::InUse | RegistryRefusal::PrefixTaken => {
             StatusCode::CONFLICT
         }
@@ -253,6 +262,7 @@ async fn page(
         branches: branches(&codes),
         policies: rows(&codes.policies, |id| id.0),
         saved,
+        asks_elsewhere: state.modules.requests().is_some(),
         refused,
     });
     *response.status_mut() = status;
@@ -314,6 +324,11 @@ fn branches(codes: &CodeLists) -> Vec<BranchPart> {
                     .work_networks
                     .get(&branch.id)
                     .map(ToString::to_string)
+                    .unwrap_or_default(),
+                requests_email: codes
+                    .requests_mails
+                    .get(&branch.id)
+                    .cloned()
                     .unwrap_or_default(),
                 registration: codes.registration_branches.contains(&branch.id),
                 new_item_place: codes

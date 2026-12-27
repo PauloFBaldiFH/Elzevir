@@ -290,11 +290,14 @@ fn row(t: &I18n, row: &RequestRow, names: bool, day: Date) -> IllRow {
     }
 }
 
-/// What the staff should know of a request made on the OPAC (item 56).
+/// The library's own name for where the request is (item 97), and what the staff should know
+/// of one made on the OPAC (item 56).
 fn marks(t: &I18n, row: &RequestRow) -> Vec<String> {
     let portal = &row.portal;
     let open = row.state.is_open();
+    let label = Some(row.label.name.clone()).filter(|name| !name.is_empty());
     [
+        label,
         portal.asked.then(|| t.get("ill-mark-portal")),
         (open && portal.over_limit).then(|| t.get("ill-mark-over-limit")),
         portal.given_up_on.map(|day| {
@@ -878,6 +881,7 @@ async fn page(
         }),
         steps,
         partners,
+        names: if handles { own_names(kept) } else { Vec::new() },
         handles,
         change: (handles && row.state.is_open()).then(|| format!("{}/alterar", address(row.id))),
         typed: typed.motivo,
@@ -894,6 +898,16 @@ async fn page(
         comments: kept.comments.iter().map(|one| comment(t, one)).collect(),
     };
     answered(&page, refused)
+}
+
+/// The library's own names, with the one the request has (item 97), even when it left the
+/// list.
+fn own_names(kept: &Request) -> Vec<(String, bool)> {
+    let has = &kept.row.label.name;
+    let gone = (!has.is_empty() && !kept.names.contains(has)).then_some(has);
+    (kept.names.iter().chain(gone))
+        .map(|name| (name.clone(), name == has))
+        .collect()
 }
 
 /// The partners one of which the step `act` is an answer of; none when there is only one it
@@ -1115,6 +1129,8 @@ pub(super) struct Done {
     pub(super) codigo: String,
     politica: String,
     pub(super) devolver: String,
+    /// The library's own name for where it is.
+    nome: String,
     /// What it costs, and what was paid.
     pub(super) custo: String,
     pub(super) pago: String,
@@ -1231,6 +1247,12 @@ pub(super) async fn act(
         }
     } else if done.acao == "custo" {
         costs::price(request, &done)
+    } else if done.acao == "nome" {
+        RequestCommand::Name {
+            request,
+            row_version: done.versao,
+            name: done.nome.clone(),
+        }
     } else if let Some(act) = done.act() {
         RequestCommand::Act {
             request,
@@ -1313,6 +1335,9 @@ fn said(t: &I18n, done: &Done, row: &RequestRow) -> String {
     }
     if done.acao == "custo" {
         return t.get("ill-cost-saved");
+    }
+    if done.acao == "nome" {
+        return t.get("ill-name-saved");
     }
     let state = words::state(t, row.direction, (row.state, row.place));
     t.get_with("ill-done", "state", &state)

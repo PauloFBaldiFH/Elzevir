@@ -1680,22 +1680,31 @@
     Koha has no preference for it), which a library turns on to renew in
     silence past the other reasons. Their effect and proof are in
     [desk exceptions](../circulation/desk-exceptions.md), items 44 to 47.
-139. **The copy of a patron's notices to their guarantors, in the group
-    "Enrolment"** (evolution roadmap item `W2-25`). Migration 470 adds
+139. **The library's own names for where a request is, in the group "Books from
+    other libraries"** (evolution roadmap item `W6-03`, eleventh part), shown
+    while the module `interlibrary_loan` is on. Migration 470 adds
+    `opac.interlibrary.status_names`, of the format `lines`, empty at first:
+    one name in each line, and after a vertical bar what the patron reads. It
+    names no Koha origin, for in Koha these are the authorised values of
+    `ILL_STATUS_ALIAS`, which the switch brings. It has no key in the file.
+    Its effect is in [interlibrary loan](../circulation/interlibrary-loan.md),
+    items 96 to 98.
+140. **The copy of a patron's notices to their guarantors, in the group
+    "Enrolment"** (evolution roadmap item `W2-25`). Migration 471 adds
     `circulation.enrolment.copy_to_guarantors` (Koha: `RedirectGuaranteeEmail`,
     off), empty at first, changed with the permission `privacy_policy`. It has
     no key in the file, and the switch from Koha saves it. The same migration
     adds to each notice how many guarantors it went to. Its effect is in
     [guarantors](../circulation/guarantors.md), items 21 to 26.
-140. **What a return tells of the patron** (evolution roadmap item `W2-15`).
-    Migration 471 adds `circulation.holds.tell_waiting_holds_at_checkin`, in the
+141. **What a return tells of the patron** (evolution roadmap item `W2-15`).
+    Migration 472 adds `circulation.holds.tell_waiting_holds_at_checkin`, in the
     group "Holds" (Koha: `WaitingNotifyAtCheckin`, off), and
     `circulation.loans.tell_debt_at_checkin`, in the group "Loans and due
     dates" (Koha: `FineNotifyAtCheckin`, off), empty at first. They have no key
     in the file, and the switch from Koha saves them. Their effect is in
     [check-in](../circulation/check-in.md), item 33.
-141. **The registrations on the OPAC, in the group of the patron's account**
-    (evolution roadmap item `W2-24`). Migration 472 adds three columns to
+142. **The registrations on the OPAC, in the group of the patron's account**
+    (evolution roadmap item `W2-24`). Migration 473 adds three columns to
     `opac_account_settings`, empty at first:
     `opac.account.self_registration_unique_email` (Koha:
     `PatronSelfRegistrationEmailMustBeUnique`, no),
@@ -1706,16 +1715,16 @@
     `email`. They have no key in the file, and the switch from Koha saves
     them. While the server has no mail server the page says so. Their effect
     is in [patron account](../opac/patron-account.md), items 37a and 40e.
-142. **The parts of an Item, in the group "Loans and due dates"** (evolution
-    roadmap item `W2-15`). Migration 473 adds
+143. **The parts of an Item, in the group "Loans and due dates"** (evolution
+    roadmap item `W2-15`). Migration 474 adds
     `circulation.loans.confirm_parts` (Koha: `CircConfirmItemParts`, off) to
     `circulation_settings`, empty at first. It has no key in the file, and the
     switch from Koha saves it. Its effect is in
     [check-in](../circulation/check-in.md), item 34,
     [checkout](../circulation/checkout.md), item 23j, and
     [SIP2](../circulation/sip2.md), item 53.
-143. **What the public does not see, in the group "Portal"** (evolution
-    roadmap item `W3-16`). Migration 474 adds two choices to
+144. **What the public does not see, in the group "Portal"** (evolution
+    roadmap item `W3-16`). Migration 475 adds two choices to
     `opac_account_settings`, empty at first: `opac.portal.hidden_notes`
     (Koha: `NotesToHide`, none), a set of kinds of note, and
     `opac.portal.hidden_records_networks` (Koha:
@@ -1723,8 +1732,8 @@
     have no key in the file, and the switch from Koha saves them. Their
     effect is in [OPAC visibility](../catalog/opac-visibility.md), items 30
     to 32.
-144. **What the library asks of who catalogs, in the group "Cataloging"**
-    (evolution roadmap item `W3-15`). Migration 475 adds two choices to
+145. **What the library asks of who catalogs, in the group "Cataloging"**
+    (evolution roadmap item `W3-15`). Migration 476 adds two choices to
     `technical_settings`, empty at first, changed with the permission
     `catalog_policy`: `technical.cataloging.unique_inventory_number` (Koha:
     `UniqueItemFields`, off) and `technical.cataloging.existing_headings_only`
@@ -1734,8 +1743,8 @@
     Koha installs that list with `barcode`, which is unique here in every
     library, so `koha_defaults` records it. Their effect is in
     [quality rules](../catalog/quality-rules.md), items 34 to 40.
-145. **What the copy of a subscription leaves empty, in the group "Serials"**
-    (evolution roadmap item `W3-21`). Migration 476 adds
+146. **What the copy of a subscription leaves empty, in the group "Serials"**
+    (evolution roadmap item `W3-21`). Migration 477 adds
     `technical.serials.copy_leaves_empty` to `technical_settings` (Koha:
     `SubscriptionDuplicateDroppedInput`, none), a set of fields of the
     subscription form, empty at first, changed with the permission
@@ -1743,8 +1752,8 @@
     saves it. Its effect is in [subscriptions](../serials/subscriptions.md),
     item 23.11.
 
-146. **Content warnings in the files and the help for a field, in the group
-    "Cataloging"** (evolution roadmap item `W3-09`). Migration 477 adds two
+147. **Content warnings in the files and the help for a field, in the group
+    "Cataloging"** (evolution roadmap item `W3-09`). Migration 478 adds two
     texts to `technical_settings`, both empty at first and changed with the
     permission `catalog_policy`:
     `technical.cataloging.content_warning_field` (Koha: `ContentWarningField`,
@@ -1758,8 +1767,8 @@
     [editing](../catalog/editing.md), items 69 and 70, and in the
     [MARC21 mapping](../catalog/marc21-mapping.md), section 1.6.
 
-147. **The tree of terms and the search by it, in the group "Cataloging"**
-    (evolution roadmap item `W3-13`). Migration 478 adds two flags to
+148. **The tree of terms and the search by it, in the group "Cataloging"**
+    (evolution roadmap item `W3-13`). Migration 479 adds two flags to
     `technical_settings`, both off at first and changed with the permission
     `catalog_policy`: `technical.cataloging.authority_hierarchy` (Koha:
     `AuthDisplayHierarchy`, off) and
@@ -1769,8 +1778,8 @@
     records it reaches. Their effect is in
     [authorities](../catalog/authorities.md), items 78 to 80.
 
-148. **What an authority record says, in the groups "Cataloging" and "Portal"**
-    (evolution roadmap item `W3-13`). Migration 479 adds the three, changed with
+149. **What an authority record says, in the groups "Cataloging" and "Portal"**
+    (evolution roadmap item `W3-13`). Migration 480 adds the three, changed with
     the permission `catalog_policy`. `technical.cataloging.consider_heading_use`
     (Koha: `ConsiderHeadingUse`, off) leaves out of the forms' suggestions and of
     the linking of headings the authorities whose record says another use.
@@ -1779,8 +1788,8 @@
     `OPACAuthorIdentifiersAndInformation`, nothing) is what the record in the OPAC
     tells of its authors. The rules are in
     [authorities](../catalog/authorities.md), items 81 to 89.
-149. **Going back to where the work was, in the group "Staff interface"**
-    (evolution roadmap item `W2-10`). Migration 480 adds the two to
+150. **Going back to where the work was, in the group "Staff interface"**
+    (evolution roadmap item `W2-10`). Migration 481 adds the two to
     `staff_settings`, empty at first. `staff.interface.browse_results` (Koha:
     `BrowseResultSelection`, off) gives an open record of the catalog the
     previous and the next result ([listing](../catalog/listing.md), items 51 to
@@ -1789,8 +1798,8 @@
     `showLastPatronCount` ([patron data](../circulation/lgpd.md), items 66 to
     69).
 
-150. **What an import does to each field of a stored record, in the group "Cataloging"**
-    (evolution roadmap item `W3-06`). Migration 481 adds four lists of groups of
+151. **What an import does to each field of a stored record, in the group "Cataloging"**
+    (evolution roadmap item `W3-06`). Migration 482 adds four lists of groups of
     fields to `technical_settings`, empty at first and changed with the permission
     `catalog_policy`: `technical.cataloging.import_protected`,
     `technical.cataloging.import_fills`, `technical.cataloging.import_joins` and

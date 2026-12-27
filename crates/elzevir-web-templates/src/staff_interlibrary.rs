@@ -352,6 +352,9 @@ pub struct IllRequestPage<'a> {
     pub steps: Vec<IllStep>,
     /// The partners that can be asked.
     pub partners: Vec<IllChoice>,
+    /// The library's own names for where it is, and which one it has; none when the library
+    /// wrote none, or for who does not handle requests.
+    pub names: Vec<(String, bool)>,
     /// Whether the person handles requests.
     pub handles: bool,
     /// Where what was described is changed, while it may be.

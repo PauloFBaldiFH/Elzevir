@@ -33,6 +33,8 @@ pub struct Relatives {
     /// Each way from a term with none broader down to the authority, which it leaves out.
     /// Empty when it has no broader term.
     pub paths: Vec<Vec<Relative>>,
+    /// Whether there are more than the limits above let through.
+    pub more: bool,
 }
 
 impl Relatives {

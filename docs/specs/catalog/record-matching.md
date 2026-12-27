@@ -47,7 +47,7 @@
 
 ### The fields that stay
 
-18. **A replacement (item 16) does to each group of fields what the library chose**, and replaces it when nobody chose (evolution roadmap item `W3-06`; Koha: `MARCOverlayRules` and the page of overlay rules, `Koha::MarcOverlayRules::merge_records`). There are four choices, under **Administration > Policy**, group "Cataloging" ([policy choices](../operations/policy-choices.md), item 150), each a list of groups:
+18. **A replacement (item 16) does to each group of fields what the library chose**, and replaces it when nobody chose (evolution roadmap item `W3-06`; Koha: `MARCOverlayRules` and the page of overlay rules, `Koha::MarcOverlayRules::merge_records`). There are four choices, under **Administration > Policy**, group "Cataloging" ([policy choices](../operations/policy-choices.md), item 151), each a list of groups:
 
     | Choice | What arrives | Koha's answer |
     | --- | --- | --- |

@@ -5,7 +5,8 @@
 //! It refuses a staff page route without an entry, an entry whose route the router does not
 //! have, a shortcut taken twice or reserved, and an entry whose text is missing in either
 //! language. It also compares the registry of modules with the router
-//! ([`crate::modules`]). The routes are read from the web crate's source with the Rust lexer: every
+//! ([`crate::modules`]), and with the report of the ten interaction questions
+//! ([`crate::conformance`]). The routes are read from the web crate's source with the Rust lexer: every
 //! `.route(path, …)` whose method router has `get(`, with `path` a string literal or a
 //! constant holding one. Whether the registry's access test is the one the route applies is
 //! a question for a running server, and the entries tests answer it
@@ -16,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 use ra_ap_rustc_lexer::{FrontmatterAllowed, LiteralKind, TokenKind, tokenize};
 
-use crate::{modules, policy_choices, screens};
+use crate::{conformance, modules, policy_choices, screens};
 
 /// The web crate's sources.
 const WEB_SOURCES: &str = "crates/elzevir-web/src";
@@ -58,6 +59,12 @@ pub(crate) fn run(root: &Path) -> Result<(), String> {
     .filter_map(|choice| choice["key"].as_str().map(str::to_owned))
     .collect();
     errors.extend(modules::unknown_choices(&modules, &choices, &commands));
+    let report = read(&root.join(conformance::REPORT))?;
+    let is_file = |path: &str| root.join(path).is_file();
+    let screens: Vec<&str> = (registry.screens.iter())
+        .map(|screen| screen.route.as_str())
+        .collect();
+    errors.extend(conformance::compare(&screens, &report, &is_file));
     for path in FLUENT {
         let source = read(&root.join(path))?;
         let keys = fluent_keys(&source);

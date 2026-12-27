@@ -12,14 +12,21 @@ use std::process::{Command, Output};
 const DUMP: &str = "\
 CREATE TABLE `systempreferences` (`variable` varchar(50) NOT NULL, `value` mediumtext);
 INSERT INTO `systempreferences` VALUES ('ILLModule','1'),
-  ('ILLHiddenRequestStatuses','DONE_THERE');
-CREATE TABLE `branches` (`branchcode` varchar(10), `branchname` text);
-INSERT INTO `branches` VALUES ('FICTRA','Central');
+  ('ILLHiddenRequestStatuses','DONE_THERE'),
+  ('ILLModuleDisclaimerByType','all:\\n text: <p>Paga o correio?</p>\\n av_category_code: YES_NO\\narticle:\\n bypass: 1\\n');
+CREATE TABLE `letter` (`id` int, `module` varchar(20), `code` varchar(20),
+  `branchcode` varchar(10), `is_html` tinyint(1), `title` varchar(200), `content` mediumtext,
+  `message_transport_type` varchar(20), `lang` varchar(25));
+INSERT INTO `letter` VALUES (1,'ill','ILL_PICKUP_READY','',0,'Chegou',
+  'O pedido [% illrequest.illrequest_id %] chegou.','email','default');
+CREATE TABLE `branches` (`branchcode` varchar(10), `branchname` text, `branchillemail` text);
+INSERT INTO `branches` VALUES ('FICTRA','Central','pedidos@example.org');
 CREATE TABLE `categories` (`categorycode` varchar(10), `description` text);
 INSERT INTO `categories` VALUES ('ADU','Adulto'),('IL','Interlibrary Loan');
 CREATE TABLE `authorised_values` (`id` int, `category` varchar(32),
   `authorised_value` varchar(80), `lib` varchar(200), `lib_opac` varchar(200));
-INSERT INTO `authorised_values` VALUES (1,'ILL_STATUS_ALIAS','MAIL','No correio',NULL);
+INSERT INTO `authorised_values` VALUES (1,'ILL_STATUS_ALIAS','MAIL','No correio','A caminho'),
+  (2,'YES_NO','1','Sim',NULL),(3,'YES_NO','0','Não',NULL);
 CREATE TABLE `borrowers` (`borrowernumber` int, `cardnumber` varchar(32), `surname` text,
   `firstname` text, `email` text, `branchcode` varchar(10), `categorycode` varchar(10),
   `userid` varchar(75), `password` varchar(72), `flags` int);
@@ -55,7 +62,7 @@ INSERT INTO `illrequests` VALUES
   (13,1,NULL,NULL,'FICTRA','GENREQ',NULL,'2026-11-01','2026-11-02 10:00:00',NULL,'article',NULL,'12.50','caro',NULL,NULL,'L-9','Standard',NULL),
   (14,1,NULL,NULL,'FICTRA','REQ','MAIL','2026-11-01','2026-11-02 10:00:00',NULL,'book',NULL,NULL,NULL,NULL,NULL,NULL,'Standard',NULL),
   (15,1,1,'2026-12-20 00:00:00','FICTRA','CHK',NULL,'2026-11-01','2026-11-02 10:00:00',NULL,'book',NULL,NULL,NULL,NULL,NULL,NULL,'Standard',NULL),
-  (16,1,NULL,NULL,'FICTRA','COMP',NULL,'2026-11-01','2026-11-02 10:00:00','2026-11-20','book',NULL,NULL,NULL,NULL,NULL,NULL,'Standard',NULL),
+  (16,1,NULL,NULL,'FICTRA','COMP','GONE','2026-11-01','2026-11-02 10:00:00','2026-11-20','book',NULL,NULL,NULL,NULL,NULL,NULL,'Standard',NULL),
   (17,2,NULL,NULL,'FICTRA','REQ',NULL,'2026-11-01','2026-11-02 10:00:00',NULL,'book',NULL,NULL,NULL,NULL,NULL,NULL,'Standard',NULL),
   (18,99,NULL,NULL,'FICTRA','CANCREQ',NULL,'2026-11-01','2026-11-02 10:00:00',NULL,'book',NULL,NULL,NULL,NULL,NULL,NULL,'Standard',NULL),
   (19,NULL,NULL,NULL,'FICTRA','DONE_THERE',NULL,'2026-11-01','2026-11-02 10:00:00',NULL,'chapter',NULL,NULL,NULL,NULL,NULL,NULL,'Fictional',NULL),
@@ -226,8 +233,71 @@ fn what_was_asked_and_what_has_no_field_here_come_too() {
             "13 2026-11-02 Koha: GENREQ\nbackend: Standard\nmedium: article\n\
              price_paid: caro\ncor: azul\n\
              requested_partners: um@example.org; dois@example.org; fora@example.org",
-            "14 2026-11-02 Koha: REQ\nstatus_alias: No correio\nbackend: Standard\nmedium: book",
+            "14 2026-11-02 Koha: REQ\nbackend: Standard\nmedium: book",
         ]
+    );
+}
+
+#[test]
+fn the_terms_and_the_texts_of_koha_come() {
+    let dir = tempfile::tempdir().unwrap();
+    let dir = dir.path();
+    let report = switched(&format!("{DUMP}{}{}", record(1), record(2)), dir);
+    assert_eq!(
+        rows(
+            dir,
+            "SELECT coalesce(loan_terms, '-') || '|' || coalesce(loan_terms_answers, '-') ||
+                    '|' || coalesce(copy_terms, '-')
+             FROM opac_account_settings"
+        ),
+        ["Paga o correio?|Não\nSim|-"]
+    );
+    assert_eq!(
+        rows(
+            dir,
+            "SELECT subject || '|' || body FROM notice_texts WHERE kind = 'ILL_PICKUP_READY'"
+        ),
+        ["Chegou|O pedido {number} chegou."]
+    );
+    for line in [
+        "policy choices: opac.interlibrary.loan_terms brought",
+        "types of request with other terms in Koha, which take here those of the books or of \
+         the copies: chapter, conference",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line}\n{report}"
+        );
+    }
+}
+
+#[test]
+fn the_names_of_the_library_and_the_address_of_the_branch_come() {
+    let dir = tempfile::tempdir().unwrap();
+    let dir = dir.path();
+    let report = switched(&format!("{DUMP}{}{}", record(1), record(2)), dir);
+    assert!(report.contains("policy choices: opac.interlibrary.status_names brought"));
+    assert_eq!(
+        rows(
+            dir,
+            "SELECT status_names FROM opac_account_settings
+             UNION ALL SELECT requests_email FROM branches WHERE name = 'Central'
+             UNION ALL SELECT id || '|' || label || '|' || public_label
+                 FROM interlibrary_requests WHERE label <> ''"
+        ),
+        [
+            "No correio | A caminho",
+            "pedidos@example.org",
+            "14|No correio|A caminho"
+        ]
+    );
+    // A name that left the list is one Koha does not show either; it is not lost.
+    assert_eq!(
+        rows(
+            dir,
+            "SELECT text FROM interlibrary_comments WHERE request_id = 16"
+        ),
+        ["Koha: COMP\nstatus_alias: GONE\nbackend: Standard\nmedium: book"]
     );
 }
 
