@@ -29,6 +29,7 @@ use elzevir_domain::hold_fee::HoldFeeMoment;
 use elzevir_domain::hold_fee::TitleHoldFee;
 use elzevir_domain::hold_pickup::MovableStatuses;
 use elzevir_domain::holds_to_pull::{PullBy, PullLoss};
+use elzevir_domain::interlibrary_notices::RequestMails;
 use elzevir_domain::item_fields::ItemFields;
 use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountFields;
@@ -156,7 +157,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     max_open_suggestions, max_total_suggestions, suggestion_period_days,
                     public_reading_lists, reading_list_instructors,
                     approved_at_once, over_limit_waits,
-                    copies_show, branch_facets
+                    copies_show, branch_facets, request_mails, request_mail_address
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -187,6 +188,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     opac_search_order: named(row, 20, Sort::from_name)?,
                     approved_at_once: flag(row, 42)?,
                     over_limit_waits: flag(row, 43)?,
+                    request_mails: text(row, 46)?.as_deref().map(RequestMails::from_text),
+                    request_mail_address: text(row, 47)?,
                     others_suggestions: flag(row, 21)?,
                     visitor_suggestions: flag(row, 22)?,
                     new_suggestion_mail: named(row, 23, SuggestionMail::from_name)?,

@@ -24,6 +24,7 @@ use elzevir_data::policy_choice::{
     Channel, ChoiceInfo, ChoiceType, Moment, Sensitivity, TextFormat,
 };
 use elzevir_domain::catalog::Money;
+use elzevir_domain::interlibrary_notices::RequestMails;
 use elzevir_domain::opac_policy::SUGGESTION_FIELDS;
 use elzevir_domain::policy::Source;
 use elzevir_domain::suggestion::SuggestionMail;
@@ -537,6 +538,8 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::HoldRequests => rows.opac.hold_requests.is_some(),
         ChoiceKey::ApprovedAtOnce => rows.opac.approved_at_once.is_some(),
         ChoiceKey::OverLimitWaits => rows.opac.over_limit_waits.is_some(),
+        ChoiceKey::RequestMails => rows.opac.request_mails.is_some(),
+        ChoiceKey::RequestMailAddress => rows.opac.request_mail_address.is_some(),
         ChoiceKey::OthersSuggestions => rows.opac.others_suggestions.is_some(),
         ChoiceKey::VisitorSuggestions => rows.opac.visitor_suggestions.is_some(),
         ChoiceKey::NewSuggestionMail => rows.opac.new_suggestion_mail.is_some(),
@@ -923,6 +926,11 @@ fn missing(state: &AppState, choice: ChoiceKey, policy: &Policies) -> Option<Str
                 || !policy.technical.orders_reply_to().value.is_empty()
                     && choice == ChoiceKey::OrdersReplyTo;
             return (chosen && !config.notices_by_email)
+                .then(|| state.inner.i18n.get("choice-missing-mail-server"));
+        }
+        ChoiceKey::RequestMails => {
+            let on = policy.opac.request_mails().value != RequestMails::NONE;
+            return (on && !config.notices_by_email)
                 .then(|| state.inner.i18n.get("choice-missing-mail-server"));
         }
         ChoiceKey::NewSuggestionMail => {

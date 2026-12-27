@@ -2975,6 +2975,38 @@
       "consumers": ["opac"]
     },
     {
+      "key": "opac.interlibrary.request_mails",
+      "type": "option_set",
+      "options": ["ILL_REQUEST_CANCEL", "ILL_REQUEST_MODIFIED"],
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["ILLSendStaffNotices"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-interlibrary",
+      "question": "choice-request-mails",
+      "search_words": "choice-request-mails-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
+      "key": "opac.interlibrary.request_mail_address",
+      "type": "text",
+      "format": "email",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["ILLDefaultStaffEmail"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-interlibrary",
+      "question": "choice-request-mail-address",
+      "search_words": "choice-request-mail-address-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "opac.suggestions.purchase_suggestions",
       "type": "boolean",
       "koha_default": true,

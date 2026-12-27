@@ -1048,6 +1048,11 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::HoldRequests => boolean(policies.opac.hold_requests()),
         ChoiceKey::ApprovedAtOnce => boolean(policies.opac.approved_at_once()),
         ChoiceKey::OverLimitWaits => boolean(policies.opac.over_limit_waits()),
+        ChoiceKey::RequestMails => {
+            let mails = policies.opac.request_mails();
+            set_of(mails.value.names(), mails.source)
+        }
+        ChoiceKey::RequestMailAddress => written(policies.opac.request_mail_address()),
         ChoiceKey::OthersSuggestions => boolean(policies.opac.others_suggestions()),
         ChoiceKey::VisitorSuggestions => boolean(policies.opac.visitor_suggestions()),
         ChoiceKey::PurchaseSuggestions => boolean(policies.opac.purchase_suggestions()),

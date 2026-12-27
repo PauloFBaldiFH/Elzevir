@@ -4523,6 +4523,52 @@ const OVER_LIMIT_WAITS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.interlibrary.request_mail_address`.
+const REQUEST_MAIL_ADDRESS: ChoiceInfo = ChoiceInfo {
+    key: "opac.interlibrary.request_mail_address",
+    domain: ChoiceDomain::Opac,
+    column: "request_mail_address",
+    value: ChoiceType::Text {
+        format: TextFormat::Email,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ILLDefaultStaffEmail"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-interlibrary",
+    question: "choice-request-mail-address",
+    search_words: "choice-request-mail-address-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.interlibrary.request_mails`.
+const REQUEST_MAILS: ChoiceInfo = ChoiceInfo {
+    key: "opac.interlibrary.request_mails",
+    domain: ChoiceDomain::Opac,
+    column: "request_mails",
+    value: ChoiceType::OptionSet {
+        values: &["ILL_REQUEST_CANCEL", "ILL_REQUEST_MODIFIED"],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ILLSendStaffNotices"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-interlibrary",
+    question: "choice-request-mails",
+    search_words: "choice-request-mails-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `opac.portal.branch_facets`.
 const BRANCH_FACETS: ChoiceInfo = ChoiceInfo {
     key: "opac.portal.branch_facets",
@@ -6197,6 +6243,10 @@ pub enum ChoiceKey {
     ApprovedAtOnce,
     /// `opac.interlibrary.over_limit_waits`.
     OverLimitWaits,
+    /// `opac.interlibrary.request_mail_address`.
+    RequestMailAddress,
+    /// `opac.interlibrary.request_mails`.
+    RequestMails,
     /// `opac.portal.branch_facets`.
     BranchFacets,
     /// `opac.portal.copies_show`.
@@ -6311,7 +6361,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 244] = [
+    pub const ALL: [Self; 246] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -6501,6 +6551,8 @@ impl ChoiceKey {
         Self::OpacSearchOrder,
         Self::ApprovedAtOnce,
         Self::OverLimitWaits,
+        Self::RequestMailAddress,
+        Self::RequestMails,
         Self::BranchFacets,
         Self::CopiesShow,
         Self::LibraryNetworks,
@@ -6754,6 +6806,8 @@ impl ChoiceKey {
             Self::OpacSearchOrder => &OPAC_SEARCH_ORDER,
             Self::ApprovedAtOnce => &APPROVED_AT_ONCE,
             Self::OverLimitWaits => &OVER_LIMIT_WAITS,
+            Self::RequestMailAddress => &REQUEST_MAIL_ADDRESS,
+            Self::RequestMails => &REQUEST_MAILS,
             Self::BranchFacets => &BRANCH_FACETS,
             Self::CopiesShow => &COPIES_SHOW,
             Self::LibraryNetworks => &LIBRARY_NETWORKS,

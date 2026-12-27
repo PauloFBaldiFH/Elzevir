@@ -4,6 +4,7 @@
 
 use elzevir_app::notices::{NoticeAbout, NoticeItem, PendingNotice};
 use elzevir_domain::auto_renewal::AutoRenewal;
+use elzevir_domain::interlibrary_notices::RequestNotice;
 use elzevir_domain::notice_text::{NoticeTextKind, fill};
 use elzevir_web_templates::I18n;
 use jiff::tz::TimeZone;
@@ -65,6 +66,7 @@ pub(crate) fn built_in_short_text(t: &I18n, kind: NoticeTextKind) -> String {
         | NoticeTextKind::HoldPlaced
         | NoticeTextKind::HoldPlacedToLibrary
         | NoticeTextKind::LoanNote
+        | NoticeTextKind::Request(RequestNotice::GivenUp | RequestNotice::NoteChanged)
         | NoticeTextKind::Welcome
         | NoticeTextKind::PasswordChange
         | NoticeTextKind::Payment
@@ -82,6 +84,22 @@ pub(crate) fn built_in_short_text(t: &I18n, kind: NoticeTextKind) -> String {
         NoticeTextKind::Checkout => "notice-mobile-checkout",
         NoticeTextKind::Checkin => "notice-mobile-checkin",
         NoticeTextKind::Renewed => "notice-mobile-renewed",
+        NoticeTextKind::Request(notice) => {
+            let key = match notice {
+                RequestNotice::Arrived => "notice-mobile-request-arrived",
+                RequestNotice::Unavailable => "notice-mobile-request-unavailable",
+                _ => "notice-mobile-request-news",
+            };
+            return t.get_texts(
+                key,
+                &[
+                    ("library", "{library}"),
+                    ("title", "{title}"),
+                    ("reason", "{reason}"),
+                    ("message", "{message}"),
+                ],
+            );
+        }
         NoticeTextKind::SerialAlert => {
             return t.get_texts(
                 "notice-mobile-serial-alert",

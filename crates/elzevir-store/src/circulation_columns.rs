@@ -689,6 +689,37 @@ pub(crate) fn add_portal_request_columns(connection: &Connection) -> rusqlite::R
     )
 }
 
+/// Migration 458: whether a comment on a request was sent to its patron, and what the
+/// library is told of the requests (interlibrary-loan.md, items 63 and 64), empty at first.
+pub(crate) fn add_request_notice_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "interlibrary_comments",
+        &[(
+            "told",
+            "ALTER TABLE interlibrary_comments
+               ADD COLUMN told INTEGER NOT NULL DEFAULT 0 CHECK (told IN (0, 1))",
+        )],
+    )?;
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[
+            (
+                "request_mails",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN request_mails TEXT CHECK (length(request_mails) <= 64)",
+            ),
+            (
+                "request_mail_address",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN request_mail_address TEXT
+                   CHECK (length(request_mail_address) <= 254)",
+            ),
+        ],
+    )
+}
+
 /// For how many days the library usually lends to a partner (migration 449;
 /// interlibrary-loan.md, item 6), said by nobody at first.
 pub(crate) fn add_borrow_days_column(connection: &Connection) -> rusqlite::Result<()> {

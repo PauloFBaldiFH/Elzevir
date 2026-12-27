@@ -8,13 +8,15 @@
 use elzevir_app::account_messages::{PaymentAbout, PaymentLine};
 use elzevir_app::notices::{
     CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem, PendingNotice,
-    PhoneChannel, PhoneReach, PlacedHoldAbout, SerialIssueAbout, SuggestionAbout, SuggestionHold,
+    PhoneChannel, PhoneReach, PlacedHoldAbout, RequestAbout, SerialIssueAbout, SuggestionAbout,
+    SuggestionHold,
 };
 use elzevir_app::registries::BranchContact;
 use elzevir_domain::account::{DebitType, PaymentKind};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
 use elzevir_domain::catalog::Money;
+use elzevir_domain::interlibrary_notices::RequestNotice;
 use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, fill, uses};
 use elzevir_domain::suggestion::SuggestionDecision;
 use elzevir_web_templates::{I18n, NoticePreview, NoticePreviewCase, NoticePreviewMessage};
@@ -240,6 +242,7 @@ impl Sample<'_> {
             | NoticeAbout::HoldCancelled(_)
             | NoticeAbout::HoldPlaced(_)
             | NoticeAbout::LoanNote(_)
+            | NoticeAbout::Request(_)
             | NoticeAbout::Welcome(_)
             | NoticeAbout::PasswordChange
             | NoticeAbout::Payment(_) => Vec::new(),
@@ -288,6 +291,21 @@ impl Sample<'_> {
                 title: self.t.get("notices-sample-title-1"),
                 barcode: "0001".to_owned(),
                 note: self.t.get("notices-sample-note"),
+            }),
+            NoticeTextKind::Request(notice) => NoticeAbout::Request(RequestAbout {
+                notice,
+                number: 12,
+                title: self.t.get("notices-sample-title-1"),
+                author: given("notices-sample-author").unwrap_or_default(),
+                said: match notice {
+                    RequestNotice::Arrived | RequestNotice::GivenUp => String::new(),
+                    RequestNotice::Unavailable => self.t.get("notices-sample-reason"),
+                    RequestNotice::News => self.t.get("notices-sample-news"),
+                    RequestNotice::NoteChanged => {
+                        given("notices-sample-request-note").unwrap_or_default()
+                    }
+                },
+                card: self.t.get("card-sample-1-card-number"),
             }),
             NoticeTextKind::Suggestion(decision) => NoticeAbout::Suggestion(SuggestionAbout {
                 decision,

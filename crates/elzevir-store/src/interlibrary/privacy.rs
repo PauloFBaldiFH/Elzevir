@@ -64,6 +64,7 @@ fn forget(connection: &Connection, requests: &[i64]) -> rusqlite::Result<()> {
                      '$.Interlibrary.Request.Create.details.note', '',
                      '$.Interlibrary.Request.Change.details.note', '',
                      '$.Interlibrary.Request.Comment.text', '',
+                     '$.Interlibrary.Request.Tell.text', '',
                      '$.Interlibrary.Own.Ask.patron', NULL,
                      '$.Interlibrary.Own.Ask.details.note', '',
                      '$.Interlibrary.Own.GiveUp.patron', NULL,

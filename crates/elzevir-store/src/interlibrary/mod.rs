@@ -2,6 +2,7 @@
 //! The interlibrary loans, on `SQLite` (docs/specs/circulation/interlibrary-loan.md).
 
 mod arrivals;
+mod notices;
 mod own;
 mod partners;
 pub(crate) mod privacy;
@@ -15,6 +16,7 @@ use elzevir_app::modules::InterlibraryUse;
 use rusqlite::{Connection, Row};
 
 pub(crate) use arrivals::{at_the_desk, lent, not_ours, of_partner, wanted_back};
+pub(crate) use notices::address_again;
 
 pub(crate) use sendings::{came_back, is_away, last_back};
 

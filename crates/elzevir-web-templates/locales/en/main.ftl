@@ -3673,6 +3673,12 @@ choice-approved-at-once-search = interlibrary, loan, request, approve, decide, u
 choice-over-limit-waits = Does a request over the limit wait for the library to decide? Without it, the OPAC refuses the request.
 choice-over-limit-waits-search = interlibrary, loan, request, limit, maximum, wait, refuse, opac
 choice-over-limit-waits-no-origin = Koha has no such choice: there the request always waits.
+choice-request-mails = Which messages about requests to other libraries does the library get by e-mail?
+choice-request-mails-search = interlibrary, loan, request, e-mail, notice, staff, patron, cancel, ILLSendStaffNotices
+choice-request-mails-ILL_REQUEST_CANCEL = The patron does not want it any more
+choice-request-mails-ILL_REQUEST_MODIFIED = The patron changed what they tell the library
+choice-request-mail-address = Which address gets the messages about requests to other libraries? Empty, they go to the e-mail of the branch of each request.
+choice-request-mail-address-search = interlibrary, loan, request, e-mail, address, staff, ILLDefaultStaffEmail
 choice-preview-suggested-titles = { $titles ->
     [0] No title was asked for yet.
     [one] The OPAC would show the { $titles } title asked for so far, with its day and status.
@@ -4658,6 +4664,11 @@ notices-text-checkout = Checkout notice
 notices-text-renewed = Renewal notice
 notices-text-checkin = Return notice
 notices-text-checkout-note = Note about a loan, to the library
+notices-text-ill-pickup-ready = Book from another library arrived
+notices-text-ill-request-unavail = Request to another library not met
+notices-text-ill-request-update = News of a request to another library
+notices-text-ill-request-cancel = Request to another library given up, to the library
+notices-text-ill-request-modified = Message of a request changed, to the library
 notices-text-suggestion-accepted = Purchase suggestion accepted
 notices-text-suggestion-rejected = Purchase suggestion declined
 notices-text-suggestion-ordered = Purchase suggestion ordered
@@ -4695,6 +4706,8 @@ notices-preview-cut = Cut: the text has { $count } characters and this channel t
 notices-sample-title-1 = The Lighthouse Letters
 notices-sample-title-2 = Rivers of the Interior
 notices-sample-note = Page 32 is torn.
+notices-sample-news = The partner library says it will arrive next week.
+notices-sample-request-note = Any edition will do.
 notices-sample-author = Clara Imaginária
 notices-sample-reason = Out of print
 notices-sample-hold-reason = Item lost
@@ -7140,6 +7153,12 @@ ill-answer-no = Cannot, said on { $day }: { $reason }
 ill-comments = Comments
 ill-comment = New comment
 ill-comment-add = Add the comment
+ill-comment-tell = Add it and send it to the patron
+ill-comment-told = Sent to the patron
+ill-tell = Tell the patron
+ill-tell-unwanted = The patron does not want messages about these requests, as their record says. Tell them another way.
+ill-tell-no-address = The patron has no e-mail address or phone number for the messages. Tell them another way, or add it to their record.
+ill-told = Sent to the patron, and kept among the comments. It goes with the next notices.
 ill-created = Request saved.
 ill-saved = Changes saved.
 ill-commented = Comment added.
@@ -7154,6 +7173,8 @@ ill-refused-day = Not saved: { $day } has already passed. Choose today or a late
 ill-refused-no-day = Not saved: the day until which it is of use is not a day of the calendar. Choose it again or leave the field empty.
 ill-refused-patron = Not saved: no patron you can see has this card. Check the number of the card.
 ill-refused-no-patron = Not done: the patron of this request is no longer kept, so there is nobody to give it to. Cancel the request.
+ill-refused-unwanted = Not sent: the patron does not want messages about these requests, as their record says. Tell them another way, and add what you wrote as a comment.
+ill-refused-no-address = Not sent: the patron has no e-mail address or phone number for the messages. Add it to their record and send again, or tell them another way.
 ill-refused-partner = Not done: this partner library does not exist. Choose one from the list.
 ill-refused-out-of-use = Not done: the partner library "{ $name }" is out of use. Choose another, or put it back in use on its page.
 ill-refused-no-books = Not done: the partner library "{ $name }" does not lend books, as its page says. Choose another, or correct its page.
@@ -7896,6 +7917,7 @@ trail-ill-delivered = The copy was delivered
 trail-ill-cancelled = Cancelled: { $reason }
 trail-ill-reopened = Taken up again
 trail-ill-commented = A comment was added
+trail-ill-told = A message was sent to the patron
 trail-course-about = Course { $name }
 trail-course-gone = Course number { $number }, which no longer exists
 trail-course-period-about = Period { $name }
@@ -8626,6 +8648,9 @@ notice-mobile-suggestion-rejected = { $library }: your suggestion { $title } was
 notice-mobile-suggestion-ordered = { $library }: your suggestion { $title } was ordered. { $hold }
 notice-mobile-suggestion-available = { $library }: your suggestion { $title } is available for loan. { $hold }
 notice-mobile-serial-alert = { $library }: new issue of { $title }: { $issue }, at { $branch }.
+notice-mobile-request-arrived = { $library }: the book you asked for has arrived: { $title }. Come and pick it up.
+notice-mobile-request-unavailable = { $library }: we could not get { $title }. Reason: { $reason }
+notice-mobile-request-news = { $library }: about { $title }: { $message }
 notice-serial-alert-subject = New issue available: { $title }
 notice-serial-alert-body =
     Dear { $name },
@@ -8639,6 +8664,56 @@ notice-serial-alert-body =
 
     { $library }
 notice-serial-alert-no-date = not given
+notice-request-no-note = (nothing now)
+notice-request-arrived-subject = The book you asked for has arrived
+notice-request-arrived-body =
+    Dear { $name },
+
+    The book the library asked another library for has arrived and waits for you at { $library }:
+
+    { $title }
+    Request number { $number }
+
+    It belongs to another library, so the days to keep it may be different.
+notice-request-unavailable-subject = Your request to another library was not met
+notice-request-unavailable-body =
+    Dear { $name },
+
+    The library could not get what you asked for:
+
+    { $title }
+    Request number { $number }
+
+    Reason: { $reason }
+
+    { $library }
+notice-request-news-subject = News of your request number { $number }
+notice-request-news-body =
+    Dear { $name },
+
+    About your request to another library:
+
+    { $title }
+
+    { $message }
+
+    { $library }
+notice-request-given-up-subject = Request number { $number } is no longer wanted
+notice-request-given-up-body =
+    The patron with card { $card } does not want this any more:
+
+    { $title }
+    Request number { $number }, at { $library }
+
+    If a partner library was already asked, tell it, and finish the request on its page.
+notice-request-note-subject = The patron changed the message of request number { $number }
+notice-request-note-body =
+    The patron with card { $card } changed what they tell the library about this request:
+
+    { $title }
+    Request number { $number }, at { $library }
+
+    It says now: { $note }
 due-notices-title = Notices about loans
 due-notices-hint = E-mails about loans and holds: loans due soon or today, the result of automatic renewals, a hold waiting for pickup, and each checkout and return. "One e-mail for all" sends a single e-mail for the day instead of one per loan or hold.
 due-notices-language = Language of the library's messages
@@ -8657,6 +8732,7 @@ due-notices-suggestion = E-mail with the library's answer to each purchase sugge
 due-notices-serial = E-mail when a new issue arrives of a periodical with an alert asked for
 due-notices-expiry = E-mail when the enrolment is about to end
 due-notices-hold-reminder = E-mail to remind of a hold not picked up yet
+due-notices-request = E-mail with what becomes of each request to another library
 due-notices-mobile = Message to the phone
 auto-renew-patron = Renew this patron's loans automatically
 auto-renew-own = Renew my loans automatically
@@ -8800,6 +8876,7 @@ opac-privacy-kept-notice-suggestions = Decisions on purchase suggestions in your
 opac-privacy-kept-notice-serial-issues = New issues named in your alerts
 opac-privacy-kept-notice-cancelled-holds = Cancelled holds named in your notices
 opac-privacy-kept-notice-placed-holds = New holds named in your notices
+opac-privacy-kept-notice-requests = Your requests to other libraries in the messages about them
 opac-privacy-kept-notice-payments = Payments named in your receipts by e-mail
 opac-privacy-kept-notice-payment-lines = Charges listed in your receipts by e-mail
 opac-privacy-kept-message-preferences = Your choices of messages

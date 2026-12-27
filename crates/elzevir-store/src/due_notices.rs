@@ -80,6 +80,7 @@ pub(crate) fn write(
         others("SERIAL", notices.serial),
         others("MEMBERSHIP_EXPIRY", notices.expiry),
         others("HOLD_REMINDER", notices.hold_reminder),
+        others("REQUEST", notices.request),
     ];
     for (kind, days, digest, by) in rows.into_iter().flatten() {
         connection.execute(
@@ -128,6 +129,7 @@ pub(crate) fn read(connection: &Connection, owner: DueNoticeOwner) -> rusqlite::
             ("SERIAL", None) => notices.serial = notice,
             ("MEMBERSHIP_EXPIRY", None) => notices.expiry = notice,
             ("HOLD_REMINDER", None) => notices.hold_reminder = notice,
+            ("REQUEST", None) => notices.request = notice,
             _ => {
                 return Err(rusqlite::Error::FromSqlConversionFailure(
                     0,

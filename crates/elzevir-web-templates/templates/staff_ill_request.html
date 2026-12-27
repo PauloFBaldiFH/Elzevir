@@ -14,6 +14,7 @@
 {% if let Some(way_back) = way_back %}<p>{{ t.get("ill-ours-way-back") }} <a href="{{ way_back }}">{{ t.get("ill-ours-check-in") }}</a></p>{% endif %}
 {% if forgotten %}<p>{{ t.get("ill-forgotten-hint") }}</p>{% endif %}
 {% if !steps.is_empty() %}<section aria-labelledby="ill-steps"><h2 id="ill-steps">{{ t.get("ill-steps") }}</h2>
+{% if let Some(why) = unreached %}<p>{{ why }}</p>{% endif %}
 {% for step in steps %}<form method="post" action="{{ url }}" class="content-form">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="versao" value="{{ row_version }}">
@@ -38,6 +39,7 @@
   {% if let Some(fields) = &sending.exception %}<input type="hidden" name="excecao" value="1">
   {% call asking::exception_fields("ill-", fields, false) %}{% endcall %}{% endif %}
   {% endif %}{% endif %}
+  {% if let Some(ticked) = step.tells %}{% if reached %}<label><input type="checkbox" name="avisar" value="1"{% if *ticked %} checked{% endif %}> {{ t.get("ill-tell") }}</label>{% endif %}{% endif %}
   {% if step.asks != IllAsks::Partner || !partners.is_empty() %}<div class="form-actions"><button type="submit" name="acao" value="{{ step.act }}"{% if !step.forward %} class="quiet"{% endif %}>{{ step.label }}</button></div>{% endif %}
 </form>
 {% endfor %}</section>{% endif %}
@@ -60,11 +62,11 @@
   <tbody>{% for ask in asks %}<tr><th scope="row">{{ ask.partner }}</th><td>{{ ask.asked_on }}</td><td>{{ ask.answer }}</td></tr>{% endfor %}</tbody>
 </table></div></section>{% endif %}
 {% if handles || !comments.is_empty() %}<section aria-labelledby="ill-comments"><h2 id="ill-comments">{{ t.get("ill-comments") }}</h2>
-{% for comment in comments %}<div><p class="muted">{{ comment.when }}</p><p class="ill-text">{{ comment.text }}</p></div>{% endfor %}
+{% for comment in comments %}<div><p class="muted">{{ comment.when }}{% if comment.told %} · {{ t.get("ill-comment-told") }}{% endif %}</p><p class="ill-text">{{ comment.text }}</p></div>{% endfor %}
 {% if handles %}<form method="post" action="{{ url }}" class="content-form" data-warn-unsaved>
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <label>{{ t.get("ill-comment") }} <textarea name="texto" rows="3" maxlength="1000" required></textarea></label>
-  <div class="form-actions"><button type="submit" name="acao" value="comentar" class="quiet">{{ t.get("ill-comment-add") }}</button></div>
+  <label>{{ t.get("ill-comment") }} <textarea name="texto" rows="3" maxlength="1000" required>{{ typed_comment }}</textarea></label>
+  <div class="form-actions"><button type="submit" name="acao" value="comentar" class="quiet">{{ t.get("ill-comment-add") }}</button>{% if reached %} <button type="submit" name="acao" value="avisar" class="quiet">{{ t.get("ill-comment-tell") }}</button>{% endif %}</div>
 </form>{% endif %}</section>{% endif %}
 </div>
 {% endblock %}

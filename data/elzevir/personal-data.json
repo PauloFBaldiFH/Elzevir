@@ -189,6 +189,15 @@
       "why": "The title of a hold just placed, only until its message goes; anonymizing deletes the rows (renewal-and-hold-placed-notices.md, item 6)."
     },
     {
+      "table": "notice_requests",
+      "through": "notices",
+      "personal": ["title", "author", "said"],
+      "other": ["notice_id", "request_id"],
+      "export": ["notice_requests"],
+      "anonymize": "custom",
+      "why": "What a message says of a request to another library, only until it goes; anonymizing deletes the rows (interlibrary-loan.md, item 65)."
+    },
+    {
       "table": "notice_loan_notes",
       "through": "notices",
       "personal": ["note"],
@@ -383,7 +392,7 @@
       "table": "interlibrary_comments",
       "through": "interlibrary_requests",
       "personal": ["text"],
-      "other": ["id", "request_id", "said_on", "said_by"],
+      "other": ["id", "request_id", "said_on", "said_by", "told"],
       "export": ["interlibrary_requests"],
       "anonymize": "custom",
       "why": "What the staff wrote on the requests of a person goes with the person (interlibrary-loan.md, item 28)."

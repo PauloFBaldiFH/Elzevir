@@ -55,6 +55,9 @@ pub struct DueNoticesForm {
     /// Whether the checkout message also tells of renewals: only while the library sends
     /// their notice (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 3).
     pub renewals: bool,
+    /// Whether the message of a request to another library is shown: only while the library
+    /// has them (docs/specs/circulation/interlibrary-loan.md, item 60).
+    pub requests: bool,
     /// The notice before the due date.
     pub advance: DueNoticeChoice,
     /// Its days before the due date.
@@ -77,6 +80,8 @@ pub struct DueNoticesForm {
     pub expiry: DueNoticeChoice,
     /// The reminder of a hold waiting for pickup; no digest.
     pub hold_reminder: DueNoticeChoice,
+    /// What becomes of a request to another library; no digest.
+    pub request: DueNoticeChoice,
     /// The languages the messages may come in, the library's first; none while the library
     /// offers one language, and in the fields of a category.
     pub languages: Vec<NoticeLanguageChoice>,

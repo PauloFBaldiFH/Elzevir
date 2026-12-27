@@ -56,3 +56,8 @@
   {% if due.mobile %}<label class="due-notice-main"><input type="checkbox" name="lembrete_celular{{ due.suffix }}" value="1"{% if due.hold_reminder.mobile %} checked{% endif %}> {{ t.get("due-notices-mobile") }}</label>{% endif %}
 </div>
 {% endif %}
+{% if due.requests %}<div class="due-notice">
+  <label class="due-notice-main"><input type="checkbox" name="pedido{{ due.suffix }}" value="1"{% if due.request.chosen %} checked{% endif %}> {{ t.get("due-notices-request") }}</label>
+  {% if due.mobile %}<label class="due-notice-main"><input type="checkbox" name="pedido_celular{{ due.suffix }}" value="1"{% if due.request.mobile %} checked{% endif %}> {{ t.get("due-notices-mobile") }}</label>{% endif %}
+</div>
+{% endif %}
