@@ -485,6 +485,38 @@ fn write_administrator(
     Ok(())
 }
 
+/// Answers the policy choices as the profile the library starts from does
+/// (docs/specs/operations/library-profiles.md, item 20). The rules are already written.
+fn answer_as(store: &elzevir_store::ElzevirStore, profile: LibraryProfile) -> Result<(), String> {
+    use elzevir_app::circulation_rules::RuleBook as _;
+    use elzevir_app::circulation_settings::{
+        CirculationSettingsCommand, CirculationSettingsStore as _,
+    };
+    use elzevir_app::library_profiles::{Standing, answers};
+    let policies = store
+        .policies_in_force()
+        .map_err(|error| error.to_string())?;
+    let rules = store.rules().map_err(|error| error.to_string())?;
+    let changes = answers(profile, &policies, &rules)
+        .into_iter()
+        .filter(|answer| answer.standing == Standing::Open)
+        .map(|answer| answer.change)
+        .collect();
+    let command = CirculationSettingsCommand::ApplyProfile {
+        profile,
+        changes,
+        origin: true,
+        reason: String::new(),
+        at: jiff::Timestamp::now(),
+    };
+    store
+        .submit(WriteCommand::CirculationSettings(command))
+        .map_err(|error| error.to_string())?
+        .wait()
+        .map_err(|error| error.to_string())?;
+    Ok(())
+}
+
 fn populate(
     data_dir: &Path,
     config: &Path,
@@ -506,6 +538,7 @@ fn populate(
         .map_err(|error| error.to_string())?;
     if let Some(profile) = profile {
         use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
+        answer_as(&data.store, profile)?;
         let key = match profile {
             LibraryProfile::Public => "setup-public",
             LibraryProfile::School => "setup-school",

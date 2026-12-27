@@ -89,6 +89,16 @@ pub(crate) struct Choice {
 }
 
 impl Choice {
+    /// The stable key.
+    pub(crate) fn key(&self) -> &str {
+        &self.key
+    }
+
+    /// The name of the choice in its enumeration.
+    pub(crate) fn variant(&self) -> &str {
+        &self.variant
+    }
+
     /// The Fluent IDs the choice names: group, question, search words and, for a choice
     /// without a Koha origin, the reason.
     pub(crate) fn fluent_keys(&self) -> impl Iterator<Item = &str> {

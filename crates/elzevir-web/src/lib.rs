@@ -203,6 +203,7 @@ mod late_orders;
 mod library_configuration;
 mod library_list_adding;
 mod library_lists;
+mod library_profile;
 mod link_lines;
 mod list_views;
 mod loan_counts;
@@ -2816,6 +2817,7 @@ fn block_routes() -> Router<AppState> {
         .merge(harvest_sets::routes())
         .merge(self_check_terminals::routes())
         .merge(module_pages::routes())
+        .merge(library_profile::routes())
         .merge(undoing::routes())
         .merge(draft_comparing::routes())
         .merge(family_deletion::routes())

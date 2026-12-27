@@ -1,7 +1,9 @@
--- Undo migration 464 (the terms to accept and what a request costs): its columns go with
+-- Undo migration 465 (the terms to accept and what a request costs): its columns go with
 -- `opac_account_settings` and `interlibrary_requests`, below.
 DROP TABLE interlibrary_charges;
 DROP TABLE interlibrary_terms;
+-- Undo migration 464 (the profiles applied).
+DROP TABLE IF EXISTS library_profile_applications;
 -- Undo migration 463 (how each partner was asked): its columns go with `interlibrary_asks`,
 -- below.
 -- Undo migration 462 (the branches in the OPAC).

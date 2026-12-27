@@ -338,6 +338,13 @@ mod tests {
             Self::unread()
         }
 
+        fn profile_applications(
+            &self,
+        ) -> Result<Vec<elzevir_app::library_profiles::ProfileApplication>, CirculationSettingsError>
+        {
+            Self::unread()
+        }
+
         fn change(
             &self,
             _: StaffId,

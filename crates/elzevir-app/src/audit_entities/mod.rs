@@ -530,7 +530,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::Interlibrary(_) => interlibrary(output),
         WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
         WriteCommand::RecordDefaults(_) => one(E::Settings, RECORD_DEFAULTS),
-        WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),
+        WriteCommand::CirculationSettings(command) => choices(command),
         WriteCommand::Cover(command) => families::cover(command),
         WriteCommand::Subscriptions(command) => families::subscription(command, output),
         WriteCommand::Issues(command) => families::issue(command),
@@ -585,6 +585,25 @@ fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
         StaffCommand::ListView(saved) => one(E::StaffAccount, saved.staff.0),
         // Kept by itself at a search, so it is no act of the account to tell.
         StaffCommand::SearchCombination(_) => Touched::Nothing(Untouched::Internal),
+    }
+}
+
+/// What a change of the policy choices touches.
+fn choices(command: &crate::circulation_settings::CirculationSettingsCommand) -> Touched {
+    use crate::library_profiles::ProfileChange;
+    let changes = command.profile_changes().unwrap_or_default();
+    // A profile may change rules too, and their History shows it (library-profiles.md,
+    // item 19).
+    if changes
+        .iter()
+        .any(|c| matches!(c, ProfileChange::Rule { .. }))
+    {
+        Touches::default()
+            .id(AuditEntity::Settings, CIRCULATION_SETTINGS)
+            .id(AuditEntity::CirculationRules, RULES)
+            .or(Untouched::Run)
+    } else {
+        one(AuditEntity::Settings, CIRCULATION_SETTINGS)
     }
 }
 

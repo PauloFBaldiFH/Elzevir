@@ -6594,6 +6594,8 @@ trail-circulation-settings-save-exception = Exceção salva. { $level }: { $choi
 trail-circulation-settings-remove-exception = Exceção retirada. { $level }: { $choices }
 trail-circulation-settings-migrate-koha = Escolhas trazidas do Koha: { $choices }
 trail-circulation-settings-take-file = Escolhas trazidas do arquivo do servidor: { $choices }
+trail-circulation-settings-apply-profile = Perfil da biblioteca aplicado: { $profile }
+trail-circulation-settings-undo-profile = Perfil da biblioteca desfeito: { $profile }
 trail-circulation-settings-add-exception-reason = Motivo de exceção no balcão incluído: { $name }
 trail-circulation-settings-rename-exception-reason = Motivo de exceção no balcão renomeado: { $name }
 trail-circulation-settings-retire-exception-reason = Motivo de exceção no balcão aposentado: { $name }
@@ -15225,6 +15227,61 @@ catalog-settings-error-stale = Alguém mudou as configurações do catálogo enq
 catalog-settings-error-format = Escolha um dos formatos.
 
 # Os módulos (docs/specs/operations/modules.md, itens 21 a 26).
+profile-title = Perfil da biblioteca
+profile-intro = Um perfil responde de uma vez às perguntas que dependem do tipo de biblioteca, como se o atraso suspende o leitor. Você vê o que muda antes de aplicar, escolhe o que manter e pode desfazer.
+profile-public = Biblioteca pública
+profile-public-about = Aberta a todos. As pessoas podem se cadastrar pela internet, e a equipe pode autorizar um empréstimo acima do limite.
+profile-school = Biblioteca escolar
+profile-school-about = Para os alunos de uma escola. Menos empréstimos por vez, nenhum com vencimento depois do fim da inscrição, e nenhum acima do limite.
+profile-university = Biblioteca universitária
+profile-university-about = Para alunos, professores e funcionários de uma universidade. Nenhum empréstimo vence depois do fim da inscrição, e a equipe pode autorizar um empréstimo acima do limite.
+profile-specialized = Biblioteca especializada
+profile-specialized-about = Para as pessoas de uma empresa, de um hospital ou de um escritório. O atraso não suspende o leitor nem impede renovar.
+profile-look = Ver o que mudaria
+profile-other = Ver outro perfil
+profile-unchecked = Estes valores são uma sugestão: nenhum bibliotecário desse tipo de biblioteca os conferiu ainda.
+profile-summary = { $changes ->
+    [one] Este perfil muda 1 resposta.
+   *[other] Este perfil muda { $changes } respostas.
+}
+profile-summary-answered = { $answered ->
+    [one] Sua biblioteca já decidiu 1 delas, que fica como está se você não a marcar.
+   *[other] Sua biblioteca já decidiu { $answered } delas, que ficam como estão se você não as marcar.
+}
+profile-nothing = Sua biblioteca já funciona como este perfil diz. Não há o que mudar.
+profile-mark = Mudar
+profile-now = Agora
+profile-then = Com o perfil
+profile-back-to = Volta para
+profile-same = Já está como o perfil diz
+profile-answered = Sua biblioteca já decidiu isto.
+profile-in-file = O arquivo do servidor já diz isto, em { $key }.
+profile-no-rule = nenhuma regra geral
+profile-other-rules = { $rules ->
+    [one] 1 regra mais específica continua decidindo o seu caso.
+   *[other] { $rules } regras mais específicas continuam decidindo os seus casos.
+}
+profile-lacks = Precisa da permissão { $permission }
+profile-reason-hint = Obrigatório. O motivo fica no Histórico, com cada valor antes e depois.
+profile-apply = Aplicar o que está marcado
+profile-cancel = Cancelar
+profile-started = Esta biblioteca começou como { $profile }, em { $when }.
+profile-followed = Último perfil aplicado: { $profile }, em { $when }.
+profile-away = { $changes ->
+    [one] 1 das respostas dele mudou desde então.
+   *[other] { $changes } das respostas dele mudaram desde então.
+}
+profile-undo-ask = Desfazer
+profile-undo-heading = Desfazer o perfil { $profile }
+profile-undo-nothing = Todas as respostas mudaram desde então, e nada volta. O perfil deixa de ser o último aplicado.
+profile-undo-left = Estas mudaram depois que o perfil foi aplicado e ficam como estão:
+profile-undo-do = Desfazer o perfil
+profile-applied = Perfil aplicado.
+profile-undone = Perfil desfeito.
+profile-error-nothing = Nada foi marcado, e nada mudou. Marque pelo menos uma resposta.
+profile-error-reason = Nada mudou: escreva o motivo, com até 500 caracteres.
+profile-error-undo = Nada mudou: este perfil não é o último aplicado, ou já foi desfeito.
+profile-error-rule = Nada mudou: a regra “{ $rule }” não aceita o valor do perfil.
 modules-title = Módulos
 modules-intro = Módulo é uma parte do sistema que a biblioteca pode não querer. Desligado, ele sai de todos os menus, telas e endereços, como se nunca tivesse existido. Nada é apagado: ligado de novo, mostra o que tinha.
 modules-back = Voltar aos módulos

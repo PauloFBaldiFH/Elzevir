@@ -750,7 +750,7 @@ pub(crate) fn add_ask_columns(connection: &Connection) -> rusqlite::Result<()> {
     )
 }
 
-/// Migration 464: the terms to accept and what a request costs (interlibrary-loan.md,
+/// Migration 465: the terms to accept and what a request costs (interlibrary-loan.md,
 /// section 9), empty at first.
 pub(crate) fn add_terms_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing_to(

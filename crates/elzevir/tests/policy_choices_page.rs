@@ -18,6 +18,8 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
+mod library_profile;
+
 struct Server(Child);
 
 impl Drop for Server {

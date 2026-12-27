@@ -1765,8 +1765,11 @@ const MIGRATIONS: &[&str] = &[
     // 463: how each partner was asked and the number it gave (circulation/interlibrary-loan.md,
     // section 8), columns added by `circulation_columns::add_ask_columns`.
     "",
-    // 464: the terms to accept and what a request costs (the same, section 9), with columns
-    // added by `circulation_columns::add_terms_columns`.
+    // 464: the profiles of a kind of library applied here (library-profiles.md, item 15).
+    include_str!("library_profiles.sql"),
+    // 465: the terms to accept and what a request costs (circulation/interlibrary-loan.md,
+    // section 9), with columns added by
+    // `circulation_columns::add_terms_columns`.
     include_str!("interlibrary_terms.sql"),
 ];
 
@@ -2197,7 +2200,7 @@ const PRINTING_CHOICES_VERSION: i64 = 461;
 const ASKS_VERSION: i64 = 463;
 
 /// The migration that adds the terms to accept and what a request costs.
-const TERMS_VERSION: i64 = 464;
+const TERMS_VERSION: i64 = 465;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;

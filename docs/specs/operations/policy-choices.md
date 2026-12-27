@@ -1648,7 +1648,7 @@
     10 and 13 of that document.
 133. **The terms of a request to another library, in the group "Books from other
     libraries"** (evolution roadmap item `W6-03`, eighth part), shown while the
-    module `interlibrary_loan` is on. Migration 464 adds four texts to
+    module `interlibrary_loan` is on. Migration 465 adds four texts to
     `opac_account_settings`, empty at first, which ask nothing:
     `opac.interlibrary.loan_terms` and `opac.interlibrary.copy_terms`, of the
     format `paragraph`, and `opac.interlibrary.loan_terms_answers` and

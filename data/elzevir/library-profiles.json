@@ -1,5 +1,5 @@
 {
-  "_comment": "The profiles a library can start from (evolution roadmap item W4-19; docs/specs/operations/library-profiles.md). `cargo xtask codegen` validates it and writes crates/elzevir-data/src/generated/library_profiles.rs. `starting_rules` are the circulation rules of a new library whose kind was not given, for any branch, category and policy; a profile's `rules` replace some of them or add to them. `checked` says whether a librarian of that kind of library read the values: until then they are a proposal. No code, name or address of any institution goes here.",
+  "_comment": "The profiles a library can start from (evolution roadmap item W4-19; docs/specs/operations/library-profiles.md). `cargo xtask codegen` validates it and writes crates/elzevir-data/src/generated/library_profiles.rs. `starting_rules` are the circulation rules of a new library whose kind was not given, for any branch, category and policy; a profile's `rules` replace some of them or add to them. `choices` are values of the choice registry, as the settings row stores them: `1` or `0`, cents, the name of an option, a number; every profile answers the same choices. `checked` says whether a librarian of that kind of library read the values: until then they are a proposal. No code, name or address of any institution goes here.",
   "starting_rules": {
     "maxissueqty": "5",
     "issuelength": "14",
@@ -11,9 +11,53 @@
     "onshelfholds": "1"
   },
   "profiles": [
-    { "key": "public", "checked": false, "rules": {} },
-    { "key": "school", "checked": false, "rules": { "maxissueqty": "3", "reservesallowed": "3" } },
-    { "key": "university", "checked": false, "rules": {} },
-    { "key": "specialized", "checked": false, "rules": {} }
+    {
+      "key": "public",
+      "checked": false,
+      "rules": { "finedays": "1" },
+      "choices": {
+        "circulation.due_date.return_before_expiry": "0",
+        "circulation.desk_blocks.overdues_block_renewing": "block",
+        "circulation.desk_blocks.allow_too_many_override": "1",
+        "opac.account.self_registration": "1",
+        "opac.account.self_registration_verify": "1"
+      }
+    },
+    {
+      "key": "school",
+      "checked": false,
+      "rules": { "maxissueqty": "3", "reservesallowed": "3", "finedays": "1" },
+      "choices": {
+        "circulation.due_date.return_before_expiry": "1",
+        "circulation.desk_blocks.overdues_block_renewing": "block",
+        "circulation.desk_blocks.allow_too_many_override": "0",
+        "opac.account.self_registration": "0",
+        "opac.account.self_registration_verify": "0"
+      }
+    },
+    {
+      "key": "university",
+      "checked": false,
+      "rules": { "finedays": "1" },
+      "choices": {
+        "circulation.due_date.return_before_expiry": "1",
+        "circulation.desk_blocks.overdues_block_renewing": "block",
+        "circulation.desk_blocks.allow_too_many_override": "1",
+        "opac.account.self_registration": "0",
+        "opac.account.self_registration_verify": "0"
+      }
+    },
+    {
+      "key": "specialized",
+      "checked": false,
+      "rules": {},
+      "choices": {
+        "circulation.due_date.return_before_expiry": "0",
+        "circulation.desk_blocks.overdues_block_renewing": "allow",
+        "circulation.desk_blocks.allow_too_many_override": "1",
+        "opac.account.self_registration": "0",
+        "opac.account.self_registration_verify": "0"
+      }
+    }
   ]
 }

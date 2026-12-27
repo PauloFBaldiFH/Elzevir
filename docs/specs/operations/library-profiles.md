@@ -1,10 +1,10 @@
 # Library profiles
 
 > Status: evolution roadmap card `W4-19`. Pull request 1 (items 1 to 8) keeps the
-> profiles as data, which `elzevir init` and the setup screens read. The next
-> ones bring applying and undoing a profile on a screen, the staff profiles and
-> patron categories of each kind of library, and the export and import of a
-> library's choices. The card closes at N2, awaiting N4.
+> profiles as data, which `elzevir init` and the setup screens read. Pull request
+> 2 (items 9 to 21) applies and undoes a profile on a screen. The next ones bring
+> the staff profiles and patron categories of each kind of library, and the
+> export and import of a library's choices. The card closes at N2, awaiting N4.
 
 ## 1. What a profile is
 
@@ -33,33 +33,124 @@
    | `key` | The stable key, in lower-case letters |
    | `checked` | Whether a librarian of that kind of library read the values |
    | `rules` | Circulation rules that replace a starting rule or add to them |
+   | `choices` | Answers to policy choices, each as the settings row stores it |
+
+   Every profile answers the same choices, so going from one profile to another
+   leaves no answer of the first behind.
 
 5. **The values are a proposal.** No librarian of any of the four kinds has read
    them, so every profile says `"checked": false`. It changes in the pull request
    that records who read them, and what they changed.
-6. The generator refuses an unknown field, a repeated key, a rule kind that does
-   not exist, and a value that is not a text. A test of the domain passes every
-   value through the checks of the rules screen and requires that the first loan
-   of every profile has a limit and a due date.
+6. The generator refuses an unknown field, a repeated key, a rule kind or a
+   choice that does not exist, a profile that does not answer the choices of the
+   others, and a value that is not a text. A test of the domain passes every
+   rule through the checks of the rules screen and requires that the first loan
+   of every profile has a limit and a due date. Another passes every answer
+   through the checks of its choice.
 
 ## 3. A new library
 
 7. `elzevir init --profile` and the setup screens offer the four profiles, and
    the setup screens also "Empty". A profile creates one branch and one
-   circulation policy and writes its rules. [Circulation
+   circulation policy, writes its rules, and answers its choices (item 20). [Circulation
    rules](../circulation/rules.md), items 20 to 24, say what the values are,
    where they come from, and how the switch from Koha takes them out.
 8. **Specialized** is new. It lends like any other library: 5 loans of 14 days,
-   3 renewals, and 5 holds. The public, school, and university profiles write
-   what they wrote before the registry.
+   3 renewals, and 5 holds.
 
-## 4. Proof
+## 4. What each profile answers
+
+9. The values follow the proposal of the third pass of the v7.5 audit
+   (document 20, section 7):
+
+   | Question | Public | School | University | Specialized |
+   |---|---|---|---|---|
+   | A due date stops at the end of the enrolment | No | Yes | Yes | No |
+   | An overdue Item stops renewals | Yes | Yes | Yes | No |
+   | Staff may authorize a loan over the limit | Yes | No | Yes | Yes |
+   | Days of suspension for each day late (`finedays`) | 1 | 1 | 1 | none |
+   | Online registration, with the e-mail verified | Yes | No | No | No |
+
+   What the proposal says and a profile leaves out, with the reason:
+
+   - **Fines in money.** An amount depends on the currency and on the
+     regulation of each library, so no profile brings one. The library writes it
+     in the circulation rules.
+   - **Reading history.** It is kept only for a patron who consents, in every
+     library ([privacy](../circulation/lgpd.md)). A profile does not decide it.
+   - **A limit that only warns**, for the specialized library. The desk either
+     asks for an exception or refuses, as in Koha. The profile asks.
+   - **Guarantors and loans by the hour.** They belong to a patron category and
+     to a circulation policy, which each library names.
+
+## 5. Applying a profile
+
+10. **Where.** Administration > Library profile
+    (`/equipe/admin/perfil-da-biblioteca`), with the circulation policy
+    permission. The page lists the four profiles. Looking at one compares each
+    answer with what the library has:
+
+    | The answer | On the page |
+    |---|---|
+    | Already in force, whatever its source | In the list "Already as the profile says" |
+    | Differs, and the library never answered | Marked to change |
+    | Differs, and the library or `elzevir.toml` answered | Not marked, with the note that says who answered |
+
+11. **What changes is what is marked.** Each row shows the value now and the
+    value with the profile. Nothing the library decided changes unless the
+    person marks it.
+12. **Rules.** A profile writes rules for any branch, category, and policy. More
+    specific rules go on deciding their cases, and the row says how many there
+    are.
+13. **Permissions.** Each answer needs the permission of its own page: the
+    circulation policy, or money and patron blocks. A row the account may not
+    change shows the name of the permission instead of the box, and a form made
+    by hand is refused. The writer checks again.
+14. **Refusals.** Nothing is written when nothing is marked, when the reason is
+    missing or over 500 characters, and when an answer changed since the page
+    was read. All the changes are one command, in one transaction.
+15. **What is kept.** `library_profile_applications` (migration 464) keeps each
+    application: the profile, when, and each answer before and after. The page
+    says which profile was applied last and how many of its answers changed
+    since.
+
+## 6. Undoing a profile
+
+16. Only the last application that is not undone may be undone, so that no
+    value comes back over a later profile. The one the installation made has
+    nothing before it and is not undone.
+17. Undoing gives back what was saved before each answer, which may be nothing:
+    then the file or the default answers again. An answer changed since the
+    profile was applied stays as it is, and the page lists it before the person
+    confirms.
+18. Undoing needs the same permissions and a reason. After it, the application
+    before it is the last one.
+
+## 7. History, installation, and Koha
+
+19. The History of the choices shows each application and each undoing, with
+    the profile, the reason, and every value before and after. When rules
+    changed, the History of the circulation rules shows it too. The last change
+    of a choice, on the page of the choices, counts these.
+20. `elzevir init --profile` and the setup screens answer the choices of the
+    profile with the same command, marked as the installation's. "Empty" and
+    the command without a profile answer none.
+21. **The switch from Koha takes them out.** A library that comes from Koha did
+    not decide what the installation answered. Before it writes Koha's rules or
+    choices, the switch empties each answer of the installation that still has
+    the profile's value, and the application stops counting. An answer with
+    another value is the library's own and stays.
+
+## 8. Proof
 
 | Items | Where |
 |---|---|
-| 3, 4, 6 | `xtask/src/library_profiles.rs`; `crates/elzevir-domain/src/starting_rules.rs` |
-| 7, 8 | `crates/elzevir/tests/init.rs`; `crates/elzevir-panel/src/setup.rs` |
+| 3, 4, 6 | `xtask/src/library_profiles.rs`; `crates/elzevir-domain/src/starting_rules.rs`; `crates/elzevir-app/src/library_profiles.rs` |
+| 7, 8, 20 | `crates/elzevir/tests/init.rs`; `crates/elzevir-panel/src/setup.rs` |
+| 10 to 19 | `crates/elzevir/tests/library_profile/mod.rs`; `crates/elzevir-store/tests/checkout_policy_choices/library_profiles.rs` |
+| 21 | `crates/elzevir-store/tests/checkout_policy_choices/library_profiles.rs` |
 
 Koha has no equivalent: its web installer asks for one rule and leaves the
-preferences at their defaults. There is no parity to prove, and the values
-written go through the rules engine, which has its own proof against the oracle.
+preferences at their defaults. There is no parity to prove. The values written
+go through the rules and the choices, which have their own proof against the
+oracle.

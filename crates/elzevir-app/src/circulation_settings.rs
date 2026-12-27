@@ -4,6 +4,9 @@
 //! items 12 to 16).
 
 use elzevir_data::RuleScope;
+use std::collections::BTreeSet;
+
+use elzevir_data::library_profile::LibraryProfile;
 /// The registry's key of a choice, for the stores that write a column per choice.
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{
@@ -63,6 +66,7 @@ use elzevir_domain::withdrawal::WithdrawalBlock;
 use elzevir_domain::work_network::WorkNetwork;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::library_profiles::ProfileChange;
 use crate::staff::Permission;
 
 /// A choice of the registry, logged by its stable key so that the audit entry reads the
@@ -408,6 +412,35 @@ pub enum CirculationSettingsCommand {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
     },
+    /// Applies the profile of a kind of library, over the values the person read
+    /// (docs/specs/operations/library-profiles.md, items 9 to 15).
+    ApplyProfile {
+        /// The profile.
+        #[serde(with = "crate::library_profiles::key")]
+        profile: LibraryProfile,
+        /// The answers it changes.
+        changes: Vec<ProfileChange>,
+        /// Whether the installation applies it to a new library.
+        origin: bool,
+        /// Why.
+        reason: String,
+        /// When.
+        at: jiff::Timestamp,
+    },
+    /// Undoes the last application of a profile (items 16 to 18).
+    UndoProfile {
+        /// The application.
+        application: i64,
+        /// The profile it applied.
+        #[serde(with = "crate::library_profiles::key")]
+        profile: LibraryProfile,
+        /// The answers that go back, each from what the application left.
+        changes: Vec<ProfileChange>,
+        /// Why.
+        reason: String,
+        /// When.
+        at: jiff::Timestamp,
+    },
     /// A change to the register of desk exception reasons, which the block matrix uses
     /// (docs/specs/circulation/desk-exceptions.md, item 4). It leaves the row's version.
     ExceptionReason(crate::desk_exceptions::ExceptionReasonChange),
@@ -424,7 +457,32 @@ impl CirculationSettingsCommand {
             Self::TakeFile { .. } => "circulation_settings.take_file",
             Self::SaveException { .. } => "circulation_settings.save_exception",
             Self::RemoveException { .. } => "circulation_settings.remove_exception",
+            Self::ApplyProfile { .. } => "circulation_settings.apply_profile",
+            Self::UndoProfile { .. } => "circulation_settings.undo_profile",
             Self::ExceptionReason(change) => change.kind(),
+        }
+    }
+
+    /// The answers a profile changes, applied or undone.
+    #[must_use]
+    pub fn profile_changes(&self) -> Option<&[ProfileChange]> {
+        match self {
+            Self::ApplyProfile { changes, .. } | Self::UndoProfile { changes, .. } => Some(changes),
+            _ => None,
+        }
+    }
+
+    /// Whether `granted` lets a person send the command. A profile needs the permission of
+    /// each answer it changes (library-profiles.md, item 13).
+    #[must_use]
+    pub fn allowed(&self, granted: &BTreeSet<Permission>) -> bool {
+        match self.profile_changes() {
+            Some(changes) => changes
+                .iter()
+                .flat_map(ProfileChange::needs)
+                .chain([Permission::CirculationPolicy])
+                .all(|needed| granted.contains(&needed)),
+            None => granted.contains(&self.permission()),
         }
     }
 
@@ -444,6 +502,8 @@ impl CirculationSettingsCommand {
                 [] => Permission::CirculationPolicy,
             },
             Self::ExceptionReason(_) => Permission::MoneyPolicy,
+            // `allowed` asks for each answer's too.
+            Self::ApplyProfile { .. } | Self::UndoProfile { .. } => Permission::CirculationPolicy,
             // The switch sends it with no staff member.
             Self::MigrateKoha { .. } => Permission::System,
         }
@@ -457,6 +517,7 @@ impl CirculationSettingsCommand {
             | Self::Reset { reason, .. }
             | Self::SaveException { reason, .. }
             | Self::RemoveException { reason, .. } => reason.as_deref(),
+            Self::ApplyProfile { reason, .. } | Self::UndoProfile { reason, .. } => Some(reason),
             Self::MigrateKoha { .. } | Self::TakeFile { .. } | Self::ExceptionReason(_) => None,
         }
     }
@@ -534,6 +595,15 @@ impl CirculationSettingsCommand {
                 }
                 reasoned(*choice)
             }),
+            Self::ApplyProfile {
+                changes, origin, ..
+            } => {
+                if changes.is_empty() && !origin {
+                    return Err(CirculationSettingsRefusal::NothingInProfile);
+                }
+                self.check_profile(changes, *origin, &check)
+            }
+            Self::UndoProfile { changes, .. } => self.check_profile(changes, false, &check),
             Self::ExceptionReason(change) => change
                 .clone()
                 .checked()
@@ -596,6 +666,33 @@ pub struct ChoiceException {
     pub row_version: i64,
 }
 
+impl CirculationSettingsCommand {
+    /// The first thing a profile cannot write: a value that is not of its choice, and a
+    /// change of a person without the reason, asked once for them all (library-profiles.md,
+    /// item 14). A rule goes through the checks of the rules when it is written.
+    fn check_profile(
+        &self,
+        changes: &[ProfileChange],
+        origin: bool,
+        check: &impl Fn(Choice, Option<ChoiceValue>) -> Result<(), CirculationSettingsRefusal>,
+    ) -> Result<(), CirculationSettingsRefusal> {
+        for change in changes {
+            if let ProfileChange::Choice { choice, after, .. } = change {
+                check(*choice, after.clone())?;
+            }
+        }
+        let given = is_reason(self.reason())
+            && self
+                .reason()
+                .is_some_and(|reason| reason.chars().count() <= REASON_MAX_CHARS);
+        if origin || given {
+            Ok(())
+        } else {
+            Err(CirculationSettingsRefusal::ProfileReason)
+        }
+    }
+}
+
 /// Why a change to the circulation choices was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum CirculationSettingsRefusal {
@@ -631,6 +728,20 @@ pub enum CirculationSettingsRefusal {
     /// remove is not.
     #[error("nothing there for an exception of {}", .0.0.key())]
     ExceptionGone(Choice),
+    /// A profile that changes nothing (library-profiles.md, item 14).
+    #[error("the profile changes nothing")]
+    NothingInProfile,
+    /// A profile applied or undone without a reason, or with one longer than
+    /// [`REASON_MAX_CHARS`].
+    #[error("a profile needs a reason")]
+    ProfileReason,
+    /// The application is not the last one, was undone, or was made by the installation
+    /// (library-profiles.md, item 16).
+    #[error("this application of a profile cannot be undone")]
+    NotUndoable,
+    /// A value of the profile the rules do not take.
+    #[error("the rule {} was refused", .0.koha_name())]
+    ProfileRule(elzevir_data::RuleKind),
     /// A change to the register of desk exception reasons was refused.
     #[error(transparent)]
     ExceptionReason(crate::desk_exceptions::ExceptionReasonRefusal),
@@ -975,7 +1086,21 @@ pub fn last_change(logged: &[LoggedChange], choice: ChoiceKey) -> Option<LastCha
                     None => continue,
                 }
             }
-            _ => continue,
+            command => {
+                let changes = command.profile_changes().unwrap_or_default();
+                let found = changes.iter().find_map(|change| match change {
+                    ProfileChange::Choice {
+                        choice: Choice(key),
+                        after,
+                        ..
+                    } if *key == choice => Some(after.clone()),
+                    _ => None,
+                });
+                match found {
+                    Some(after) => after,
+                    None => continue,
+                }
+            }
         };
         last = Some(LastChange {
             seq: entry.seq,
@@ -1682,6 +1807,15 @@ pub trait CirculationSettingsStore: Send + Sync {
     /// # Errors
     /// [`CirculationSettingsError::Unavailable`] when storage fails.
     fn changes(&self) -> Result<Vec<LoggedChange>, CirculationSettingsError>;
+
+    /// Every profile of a kind of library applied, oldest first (library-profiles.md,
+    /// item 15).
+    ///
+    /// # Errors
+    /// [`CirculationSettingsError::Unavailable`] when storage fails.
+    fn profile_applications(
+        &self,
+    ) -> Result<Vec<crate::library_profiles::ProfileApplication>, CirculationSettingsError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///

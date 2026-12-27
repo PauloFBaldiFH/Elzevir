@@ -5,6 +5,7 @@
 
 use crate::RuleKind;
 use crate::library_profile::ProfileInfo;
+use crate::policy_choice::ChoiceKey;
 
 /// The rules of a new library whose kind was not given, for any branch, category and policy.
 pub const STARTING_RULES: &[(RuleKind, &str)] = &[
@@ -48,6 +49,7 @@ impl LibraryProfile {
                 key: "public",
                 checked: false,
                 rules: &[
+                    (RuleKind::Finedays, "1"),
                     (RuleKind::HoldsPerRecord, "1"),
                     (RuleKind::Issuelength, "14"),
                     (RuleKind::Lengthunit, "days"),
@@ -57,11 +59,19 @@ impl LibraryProfile {
                     (RuleKind::Renewalsallowed, "3"),
                     (RuleKind::Reservesallowed, "5"),
                 ],
+                choices: &[
+                    (ChoiceKey::AllowTooManyOverride, "1"),
+                    (ChoiceKey::OverduesBlockRenewing, "block"),
+                    (ChoiceKey::ReturnBeforeExpiry, "0"),
+                    (ChoiceKey::SelfRegistration, "1"),
+                    (ChoiceKey::SelfRegistrationVerify, "1"),
+                ],
             },
             Self::School => &ProfileInfo {
                 key: "school",
                 checked: false,
                 rules: &[
+                    (RuleKind::Finedays, "1"),
                     (RuleKind::HoldsPerRecord, "1"),
                     (RuleKind::Issuelength, "14"),
                     (RuleKind::Lengthunit, "days"),
@@ -71,11 +81,19 @@ impl LibraryProfile {
                     (RuleKind::Renewalsallowed, "3"),
                     (RuleKind::Reservesallowed, "3"),
                 ],
+                choices: &[
+                    (ChoiceKey::AllowTooManyOverride, "0"),
+                    (ChoiceKey::OverduesBlockRenewing, "block"),
+                    (ChoiceKey::ReturnBeforeExpiry, "1"),
+                    (ChoiceKey::SelfRegistration, "0"),
+                    (ChoiceKey::SelfRegistrationVerify, "0"),
+                ],
             },
             Self::University => &ProfileInfo {
                 key: "university",
                 checked: false,
                 rules: &[
+                    (RuleKind::Finedays, "1"),
                     (RuleKind::HoldsPerRecord, "1"),
                     (RuleKind::Issuelength, "14"),
                     (RuleKind::Lengthunit, "days"),
@@ -84,6 +102,13 @@ impl LibraryProfile {
                     (RuleKind::Renewalperiod, "14"),
                     (RuleKind::Renewalsallowed, "3"),
                     (RuleKind::Reservesallowed, "5"),
+                ],
+                choices: &[
+                    (ChoiceKey::AllowTooManyOverride, "1"),
+                    (ChoiceKey::OverduesBlockRenewing, "block"),
+                    (ChoiceKey::ReturnBeforeExpiry, "1"),
+                    (ChoiceKey::SelfRegistration, "0"),
+                    (ChoiceKey::SelfRegistrationVerify, "0"),
                 ],
             },
             Self::Specialized => &ProfileInfo {
@@ -98,6 +123,13 @@ impl LibraryProfile {
                     (RuleKind::Renewalperiod, "14"),
                     (RuleKind::Renewalsallowed, "3"),
                     (RuleKind::Reservesallowed, "5"),
+                ],
+                choices: &[
+                    (ChoiceKey::AllowTooManyOverride, "1"),
+                    (ChoiceKey::OverduesBlockRenewing, "allow"),
+                    (ChoiceKey::ReturnBeforeExpiry, "0"),
+                    (ChoiceKey::SelfRegistration, "0"),
+                    (ChoiceKey::SelfRegistrationVerify, "0"),
                 ],
             },
         }

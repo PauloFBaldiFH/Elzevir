@@ -4,6 +4,7 @@
 
 use crate::RuleKind;
 pub use crate::generated::library_profiles::{LibraryProfile, STARTING_RULES};
+use crate::policy_choice::ChoiceKey;
 
 /// What the registry declares of one profile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -15,6 +16,8 @@ pub struct ProfileInfo {
     pub checked: bool,
     /// The rules it starts with, for any branch, category and policy.
     pub rules: &'static [(RuleKind, &'static str)],
+    /// Its answers to the policy choices, each as the settings row stores it.
+    pub choices: &'static [(ChoiceKey, &'static str)],
 }
 
 impl LibraryProfile {

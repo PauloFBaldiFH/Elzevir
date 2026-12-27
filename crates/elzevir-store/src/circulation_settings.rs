@@ -29,7 +29,7 @@ use rusqlite::{Connection, params};
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 /// The value `choice`'s column holds: `NULL` empties it.
-fn stored(choice: Choice, value: Option<ChoiceValue>) -> rusqlite::types::Value {
+pub(crate) fn stored(choice: Choice, value: Option<ChoiceValue>) -> rusqlite::types::Value {
     use elzevir_data::policy_choice::ChoiceType;
     use rusqlite::types::Value;
     match value {
@@ -345,9 +345,23 @@ const fn column(choice: ChoiceKey) -> &'static str {
     }
 }
 
+/// What the choice's column holds, as [`stored`] writes it.
+pub(crate) fn saved_value(
+    connection: &Connection,
+    choice: Choice,
+) -> rusqlite::Result<rusqlite::types::Value> {
+    // The table and the column are names from above, never text from outside.
+    let sql = format!(
+        "SELECT {} FROM {} WHERE id = 1",
+        column(choice.0),
+        table(choice.0.info().domain)
+    );
+    connection.query_row(&sql, [], |row| row.get(0))
+}
+
 /// Writes `value` into the choice's column; with `row_version`, only if the row is still
 /// at that version. Says whether the row changed.
-fn write(
+pub(crate) fn write(
     connection: &Connection,
     choice: Choice,
     value: Option<ChoiceValue>,
@@ -391,6 +405,7 @@ pub(crate) fn apply(
             }
         }
         CirculationSettingsCommand::MigrateKoha { values } => {
+            crate::library_profiles::forget_origin(connection)?;
             for (choice, value) in values {
                 write(connection, *choice, Some(value.clone()), None)?;
             }
@@ -428,6 +443,24 @@ pub(crate) fn apply(
             crate::policy_exceptions::change(connection, (*choice, *level), None, *row_version)?
                 .map_err(refused)?;
         }
+        CirculationSettingsCommand::ApplyProfile {
+            profile,
+            changes,
+            origin,
+            at,
+            ..
+        } => {
+            crate::library_profiles::apply(connection, (*profile, *origin), changes, *at)?;
+        }
+        CirculationSettingsCommand::UndoProfile {
+            application,
+            profile,
+            changes,
+            at,
+            ..
+        } => {
+            crate::library_profiles::undo(connection, (*application, *profile), changes, *at)?;
+        }
         CirculationSettingsCommand::ExceptionReason(change) => {
             crate::desk_exceptions::change(connection, change)?
                 .map_err(CirculationSettingsRefusal::ExceptionReason)
@@ -437,7 +470,7 @@ pub(crate) fn apply(
     Ok(WriteOutput::CirculationSettings)
 }
 
-fn refused(refusal: CirculationSettingsRefusal) -> CommandFailed<WriteRefusal> {
+pub(crate) fn refused(refusal: CirculationSettingsRefusal) -> CommandFailed<WriteRefusal> {
     CommandFailed::Rejected(WriteRefusal::CirculationSettings(refusal))
 }
 
@@ -965,6 +998,15 @@ impl CirculationSettingsStore for ElzevirStore {
     ) -> Result<Vec<elzevir_app::desk_exceptions::ExceptionReason>, CirculationSettingsError> {
         self.readers()
             .read(crate::desk_exceptions::all)
+            .map_err(|e| unavailable(&e))
+    }
+
+    fn profile_applications(
+        &self,
+    ) -> Result<Vec<elzevir_app::library_profiles::ProfileApplication>, CirculationSettingsError>
+    {
+        self.readers()
+            .read(crate::library_profiles::read)
             .map_err(|e| unavailable(&e))
     }
 
