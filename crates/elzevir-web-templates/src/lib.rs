@@ -785,6 +785,8 @@ pub struct PortalOffers {
     pub own_branch_first: bool,
     /// Whether the OPAC has a page of the branches (item 10 of the same).
     pub branch_pages: bool,
+    /// Whether every page links it: it has something to say.
+    pub branch_link: bool,
     /// Whether a visitor chooses whose news to read (item 13 of the same).
     pub news_of_any_branch: bool,
 }
@@ -837,6 +839,7 @@ impl Default for PortalOffers {
             place_looks_at: ItemPlace::Home,
             own_branch_first: false,
             branch_pages: false,
+            branch_link: false,
             news_of_any_branch: false,
         }
     }
