@@ -191,7 +191,7 @@ fn each_name_stored_has_the_number_its_name_has() {
         numbers(TransferWhy::ALL.iter().map(|why| why.code()).collect())
     );
 
-    let to_patrons = NoticeTextKind::ALL.map(|kind| (!kind.to_vendor()).then_some(kind));
+    let to_patrons = NoticeTextKind::ALL.map(|kind| (!kind.to_another()).then_some(kind));
     let kinds: Vec<_> = to_patrons.into_iter().flatten().collect();
     let states = [("pending", false), ("sent", true), ("failed", true)];
     let mut expected = Vec::new();

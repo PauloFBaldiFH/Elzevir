@@ -6,11 +6,13 @@ use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, PolicyId};
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState, Step};
 use elzevir_domain::interlibrary_limits::{AskBar, LimitReached};
 use elzevir_domain::interlibrary_notices::Reach;
+use elzevir_domain::notice_text::NoticeTextError;
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use super::partner_mail::PartnerMail;
 use super::partners::PartnerId;
 use crate::authority_duplicates::folded;
 use crate::circulation_rules::CirculationRefusal;
@@ -273,14 +275,23 @@ pub enum Act {
         partner: PartnerId,
         /// The number it gave the request, when it is known.
         reference: String,
+        /// Whether a message to its address asked for it (item 69).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        by_mail: bool,
     },
     /// The partner will send it.
     PartnerAccepts {
         /// The number it gave the request; empty leaves the one there is.
         reference: String,
+        /// Which one; `None` for the only one that waits (item 72).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        partner: Option<PartnerId>,
     },
     /// The partner cannot.
     PartnerRefuses {
+        /// Which one; `None` for the one that promised it, or the only one that waits.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        partner: Option<PartnerId>,
         /// Why.
         reason: String,
     },
@@ -321,9 +332,9 @@ impl Act {
     #[must_use]
     pub fn reason(&self) -> Option<&str> {
         match self {
-            Self::Refuse { reason } | Self::PartnerRefuses { reason } | Self::Cancel { reason } => {
-                Some(reason)
-            }
+            Self::Refuse { reason }
+            | Self::PartnerRefuses { reason, .. }
+            | Self::Cancel { reason } => Some(reason),
             Self::Approve
             | Self::Ask { .. }
             | Self::PartnerAccepts { .. }
@@ -501,6 +512,24 @@ pub enum RequestRefusal {
         /// What was asked.
         kind: RequestKind,
     },
+    /// The partner was asked, and has not answered (item 72).
+    #[error("the partner {0:?} has not answered yet")]
+    StillWaits(String),
+    /// Several partners were asked, and nobody said which one it is (item 72).
+    #[error("several partners were asked")]
+    WhichPartner,
+    /// The partner is not one whose answer is awaited (item 72).
+    #[error("no answer of this partner is awaited")]
+    NotAsked,
+    /// No partner was chosen to be asked by e-mail (item 68).
+    #[error("no partner was chosen")]
+    NobodyChosen,
+    /// The partner has no e-mail address (item 67).
+    #[error("the partner {0:?} has no e-mail address")]
+    NoPartnerMail(String),
+    /// What the message to the partners says is not taken.
+    #[error(transparent)]
+    MailText(NoticeTextError),
     /// No branch has this number.
     #[error("no such branch")]
     UnknownBranch,
@@ -784,13 +813,19 @@ impl Queue {
 /// A time a partner was asked (item 21).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AskMade {
+    /// Which partner.
+    pub id: PartnerId,
     /// The name of the partner.
     pub partner: String,
+    /// The number it gave the request.
+    pub reference: String,
+    /// The address a message asked it at; empty when it was asked in another way.
+    pub mailed_to: String,
     /// The day it was asked.
     pub asked_on: Date,
     /// The day of its answer, and whether it will send it.
     pub answer: Option<(Date, bool)>,
-    /// Why not.
+    /// Why not; empty when the request ended before it answered.
     pub reason: String,
 }
 
@@ -834,6 +869,19 @@ pub struct Request {
     pub reach: Option<Reach>,
     /// The version, for a change.
     pub row_version: i64,
+}
+
+impl Request {
+    /// The partners whose answer is awaited, the first one asked first (item 72).
+    pub fn waiting(&self) -> impl Iterator<Item = &AskMade> {
+        self.asks.iter().filter(|ask| ask.answer.is_none())
+    }
+
+    /// Whether the answer of `partner` is awaited.
+    #[must_use]
+    pub fn waits_for(&self, partner: PartnerId) -> bool {
+        self.waiting().any(|ask| ask.id == partner)
+    }
 }
 
 /// The requests could not be read or written.
@@ -911,6 +959,18 @@ pub trait Requests: Send + Sync {
         kind: Option<RequestKind>,
     ) -> Result<Vec<(PartnerId, String)>, RequestError>;
 
+    /// What a message to the partners about `request` is written from; `None` as in
+    /// [`Self::request`].
+    ///
+    /// # Errors
+    ///
+    /// [`RequestError::Unavailable`] when storage fails.
+    fn partner_mail(
+        &self,
+        actor: StaffId,
+        request: RequestId,
+    ) -> Result<Option<PartnerMail>, RequestError>;
+
     /// Sends our book to the partner that asked for it, by a [`RequestCommand::Send`], and
     /// says what the desk is told of it. Blocking.
     ///
@@ -985,11 +1045,16 @@ mod tests {
             Act::Ask {
                 partner: PartnerId(1),
                 reference: String::new(),
+                by_mail: false,
             },
             Act::PartnerAccepts {
                 reference: String::new(),
+                partner: None,
             },
-            Act::PartnerRefuses { reason: reason() },
+            Act::PartnerRefuses {
+                partner: None,
+                reason: reason(),
+            },
             Act::Receive(Arrival {
                 barcode: String::new(),
                 policy: PolicyId(1),

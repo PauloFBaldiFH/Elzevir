@@ -632,6 +632,7 @@ pub struct AppState {
     claim_mail: Option<Arc<dyn elzevir_app::serial_claims::ClaimMail>>,
     /// The mail server of baskets' orders (docs/specs/acquisitions/orders.md, item 8).
     order_mail: Option<Arc<dyn elzevir_app::basket_mail::OrderMail>>,
+    ask_mail: Option<Arc<dyn elzevir_app::interlibrary::partner_mail::AskMail>>,
     /// `[suggestions]` when readers suggest purchases on the OPAC.
     suggestions_left_out: Arc<std::collections::BTreeSet<elzevir_domain::patron::PatronCategoryId>>,
     /// The acquisitions' search index, for the suggestion worklist's search box.
@@ -951,6 +952,7 @@ impl AppState {
             serial_claims: None,
             claim_mail: None,
             order_mail: None,
+            ask_mail: None,
             suggestions_left_out: Arc::default(),
             acquisitions: None,
             pages: None,
@@ -1261,6 +1263,18 @@ impl AppState {
     #[must_use]
     pub fn with_order_mail(mut self, mail: Arc<dyn elzevir_app::basket_mail::OrderMail>) -> Self {
         self.order_mail = Some(mail);
+        self
+    }
+
+    /// Connects the mail server of what is asked of partner libraries
+    /// (docs/specs/circulation/interlibrary-loan.md, section 8). Without it they are asked in
+    /// another way, and their text is not on the notices screen.
+    #[must_use]
+    pub fn with_ask_mail(
+        mut self,
+        mail: Arc<dyn elzevir_app::interlibrary::partner_mail::AskMail>,
+    ) -> Self {
+        self.ask_mail = Some(mail);
         self
     }
 

@@ -4746,6 +4746,7 @@ notices-text-ill-request-unavail = Request to another library not met
 notices-text-ill-request-update = News of a request to another library
 notices-text-ill-request-cancel = Request to another library given up, to the library
 notices-text-ill-request-modified = Message of a request changed, to the library
+notices-text-ill-partner-req = Request to a partner library
 notices-text-suggestion-accepted = Purchase suggestion accepted
 notices-text-suggestion-rejected = Purchase suggestion declined
 notices-text-suggestion-ordered = Purchase suggestion ordered
@@ -7296,6 +7297,7 @@ ill-asking-partner = Library that asks
 ill-days = Days
 ill-state = State
 ill-asked-on = Asked on
+ill-asked-by-mail = { $day }, by e-mail to { $address }
 ill-finished-on = Finished on
 ill-needed-by = Of use until
 ill-needed-by-hint = Leave it empty when there is no hurry. A request with a day comes first in the queue.
@@ -7334,6 +7336,22 @@ ill-choose = Choose
 ill-no-partner = No partner library is in use, so none can ask. Add it to the partner libraries first.
 ill-no-branch = The library has no branch your account works at, so nobody could pick this up. Create one in "Branches and policies", under Administration, or ask who manages the staff accounts.
 ill-no-supplier = No partner library in use sends this. Tick what each one sends in the partner libraries, or add one.
+ill-mail-title = Ask by e-mail
+ill-mail-to = Who to ask
+ill-mail-to-hint = Each library gets a message of its own and does not see who else was asked.
+ill-mail-nobody = No partner library can be asked by e-mail now:
+ill-mail-no-address = { $partner } has no e-mail address. Add it on its page, or ask it in another way and write that down.
+ill-mail-waits = { $partner } was asked and has not answered yet.
+ill-mail-subject = Subject
+ill-mail-body = Message
+ill-mail-body-hint = Do not say who asked for it: the other library does not need to know. The message is sent as it is here and is not kept.
+ill-mail-send = Send
+ill-mail-asked = Asked by e-mail: { $partners }.
+ill-mail-not-sent = The message did not go to { $partners }, and nothing was recorded for this. Check the mail server and the address of the library, and try again.
+ill-mail-not-kept = The message went to { $partners }, but the request could not record it. Do not send it again: see below where the request is and write down that it was asked, if it still can be.
+ill-mail-not-tried = Nothing was sent to { $partners }, because the message before could not be recorded.
+ill-which = Which library answered
+ill-still-waits = Also asked, and still to answer: { $partners }. Tell them it is no longer needed.
 ill-about = Request number { $number } · { $kind }
 ill-state-asked = Waiting for the library to decide
 ill-state-approved = Approved, still to be asked of a partner
@@ -7369,6 +7387,7 @@ ill-facts = The request
 ill-asks = Partners already asked
 ill-answer = Answer
 ill-answer-none = None yet
+ill-answer-never = None came; the request ended on { $day }
 ill-answer-yes = Will send it, said on { $day }
 ill-answer-no = Cannot, said on { $day }: { $reason }
 ill-comments = Comments
@@ -7398,6 +7417,11 @@ ill-refused-unwanted = Not sent: the patron does not want messages about these r
 ill-refused-no-address = Not sent: the patron has no e-mail address or phone number for the messages. Add it to their record and send again, or tell them another way.
 ill-refused-partner = Not done: this partner library does not exist. Choose one from the list.
 ill-refused-out-of-use = Not done: the partner library "{ $name }" is out of use. Choose another, or put it back in use on its page.
+ill-refused-still-waits = Not done: the partner library "{ $name }" was already asked and has not answered. Write down its answer first, or choose another.
+ill-refused-which = Not done: several partner libraries were asked. Choose which one answered; if the book or the copy is already here, say first which one sends it.
+ill-refused-not-asked = Not done: no answer of this partner library is awaited. Choose one that was asked and has not answered.
+ill-refused-nobody = Not sent: no partner library was chosen. Tick at least one.
+ill-refused-no-mail = Not sent to any: the partner library "{ $name }" has no e-mail address. Add it on its page, or choose others.
 ill-refused-no-books = Not done: the partner library "{ $name }" does not lend books, as its page says. Choose another, or correct its page.
 ill-refused-no-copies = Not done: the partner library "{ $name }" does not send copies, as its page says. Choose another, or correct its page.
 ill-refused-branch = Not saved: this branch does not exist. Choose one from the list.
@@ -8132,8 +8156,11 @@ trail-ill-changed = Changed: { $title }
 trail-ill-approved = Approved
 trail-ill-refused = Refused: { $reason }
 trail-ill-sent = Asked of a partner library: { $partner }
+trail-ill-sent-by-mail = Asked of a partner library by e-mail: { $partner }
 trail-ill-promised = The partner library said it will send it
+trail-ill-promised-by = The partner library { $partner } said it will send it
 trail-ill-partner-refused = The partner library cannot: { $reason }
+trail-ill-partner-refused-by = The partner library { $partner } cannot: { $reason }
 trail-ill-delivered = The copy was delivered
 trail-ill-cancelled = Cancelled: { $reason }
 trail-ill-reopened = Taken up again
@@ -8929,6 +8956,25 @@ notice-request-given-up-body =
     Request number { $number }, at { $library }
 
     If a partner library was already asked, tell it, and finish the request on its page.
+notice-partner-request-subject = Interlibrary loan: request number { $number }
+notice-partner-request-body =
+    Hello,
+
+    { $library } would like to ask your library for the following:
+
+    { $kind }
+    { $work }
+    Of use until: { $date }
+
+    Please answer this message and tell us whether you can send it. Our request has the number { $number }.
+
+    Thank you,
+    { $library }
+    { $address }
+    { $phone }
+    { $email }
+    { $site }
+notice-partner-request-line = { $label }: { $value }
 notice-request-note-subject = The patron changed the message of request number { $number }
 notice-request-note-body =
     The patron with card { $card } changed what they tell the library about this request:

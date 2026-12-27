@@ -2,7 +2,7 @@
 // Interlibrary loan (docs/specs/circulation/interlibrary-loan.md; evolution roadmap item
 // W6-03): the module switched on and a partner library added, corrected after a refusal,
 // found and deleted, then a copy it asks for taken from the first step to the last,
-// and what a patron asks for on the OPAC, by keyboard alone, with the focus where the work
+// what a patron asks for on the OPAC, and a partner asked by e-mail, by keyboard alone, with the focus where the work
 // goes on.
 //
 // Usage: node interlibrary.mjs <elzevir binary> [browser ...]
@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -23,9 +24,46 @@ const PARTNERS = "/equipe/circulacao/parceiras";
 const REQUESTS = "/equipe/circulacao/emprestimo-entre-bibliotecas";
 const OWN = "/conta/pedidos-a-outras-bibliotecas";
 
-function library() {
+// A mail server of this machine only, which keeps each message it is given.
+async function mailServer() {
+  const taken = [];
+  const server = createServer((socket) => {
+    let [rest, message] = ["", null];
+    const answer = (text) => socket.write(`${text}\r\n`);
+    answer("220 localhost ESMTP");
+    socket.on("error", () => {});
+    socket.on("data", (chunk) => {
+      const lines = (rest + chunk).split("\r\n");
+      rest = lines.pop();
+      for (const line of lines) {
+        if (message !== null) {
+          if (line === ".") {
+            taken.push(message);
+            message = null;
+            answer("250 queued");
+          } else message += `${line}\n`;
+        } else if (/^DATA/i.test(line)) {
+          message = "";
+          answer("354 go on");
+        } else if (/^QUIT/i.test(line)) {
+          answer("221 bye");
+          socket.end();
+        } else answer("250 ok");
+      }
+    });
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  return { server, taken, port: server.address().port };
+}
+
+function library(port) {
   const dir = mkdtempSync(join(tmpdir(), "elzevir-interlibrary-"));
   writeFileSync(join(dir, "elzevir.lock"), "");
+  writeFileSync(
+    join(dir, "elzevir.toml"),
+    `[notices.email]\nfrom = "library@example.org"\nhost = "127.0.0.1"\nport = ${port}\nsecurity = "none"\n`,
+  );
   execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "adm", "--admin", "--circulation"], {
     env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
   });
@@ -333,6 +371,43 @@ async function portal(name, browser, base) {
   await context.close();
 }
 
+// A partner asked by e-mail: chosen by keyboard, the text read, sent, and kept as asked.
+async function byMail(name, page, base, { enter, said }, taken) {
+  await page.goto(`${base}${PARTNERS}/1`);
+  await page.locator('[name="email"]').fill("partner@library.example");
+  await page.locator('[name="email"]').press("Enter");
+  await said("Partner library saved.");
+  await page.goto(`${base}${REQUESTS}/nova`);
+  await page.locator('[name="cartao"]').fill("000123");
+  await page.locator('[name="titulo"]').fill("A Book by Mail");
+  await page.locator('[name="titulo"]').press("Enter");
+  await said("Request saved.");
+  const request = page.url();
+  await page.getByRole("link", { name: "Ask by e-mail" }).focus();
+  await enter(`${request}/pedir-por-email`);
+  assert.equal((await focused(page)).text, "Ask by e-mail", `${name}: the page starts at its title`);
+  const text = await page.locator('[name="texto"]').inputValue();
+  assert.match(text, /A Book by Mail/, `${name}: the text says what is asked for`);
+  assert.doesNotMatch(text, /Fictional|000123|\{/, `${name}: and not who asked`);
+  await phone(name, page, base, [new URL(page.url()).pathname]);
+
+  // With nobody chosen it says so, and keeps what was typed.
+  await page.getByLabel("Subject").fill("Can you lend it?");
+  await page.getByLabel("Subject").press("Enter");
+  await page.getByRole("alert").filter({ hasText: "no partner library was chosen" }).waitFor();
+  assert.equal(await page.getByLabel("Subject").inputValue(), "Can you lend it?");
+  assert.equal(taken.length, 0, `${name}: nothing went`);
+  await page.getByRole("checkbox").focus();
+  await page.keyboard.press("Space");
+  await page.getByRole("button", { name: "Send", exact: true }).focus();
+  await enter(request);
+  await said("Asked by e-mail:");
+  assert.equal((await focused(page)).text, "A Book by Mail", `${name}: after sending`);
+  await page.getByText("by e-mail to partner@library.example").waitFor();
+  assert.equal(taken.length, 1, `${name}: one message`);
+  assert.match(taken[0], /Subject: Can you lend it\?/);
+}
+
 // The forms and the lists fit a phone.
 async function phone(name, page, base, paths) {
   const wide = page.viewportSize();
@@ -345,7 +420,7 @@ async function phone(name, page, base, paths) {
   await page.setViewportSize(wide);
 }
 
-async function walk(name, browser, base) {
+async function walk(name, browser, base, taken) {
   const page = await browser.newPage({ viewport: { width: 1100, height: 700 } });
   const enter = async (address) => {
     await page.keyboard.press("Enter");
@@ -362,6 +437,7 @@ async function walk(name, browser, base) {
   await arrivals(name, page, base, { enter, said });
   await sendings(name, page, base, { said });
   await portal(name, browser, base);
+  await byMail(name, page, base, { enter, said }, taken);
   await page.goto(base + REQUESTS);
   await page.getByText("Asked for by the patron on the catalog.").first().waitFor();
   await phone(name, page, base, [PARTNERS, `${PARTNERS}/1`, REQUESTS, `${REQUESTS}/nova`, `${REQUESTS}/1`]);
@@ -369,17 +445,19 @@ async function walk(name, browser, base) {
 }
 
 for (const name of browsers) {
-  const dir = library();
+  const mail = await mailServer();
+  const dir = library(mail.port);
   const { server, base } = await serve(dir);
   const browser = await playwright[name].launch();
   try {
-    await walk(name, browser, base);
+    await walk(name, browser, base, mail.taken);
     console.log(`${name}: ${PARTNERS}, ${REQUESTS} and ${OWN} passed`);
   } finally {
     await browser.close();
     server.removeAllListeners("exit");
     server.kill();
     await once(server, "exit");
+    mail.server.close();
     rmSync(dir, { recursive: true, force: true });
   }
 }

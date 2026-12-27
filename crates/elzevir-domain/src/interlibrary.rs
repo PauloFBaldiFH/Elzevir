@@ -183,7 +183,8 @@ pub const fn after(
         | (Step::PartnerRefuses, D::Ours, S::Sent | S::Promised)
         | (Step::Reopen, D::Ours, S::Refused | S::Cancelled) => Some(S::Approved),
         (Step::Refuse, _, S::Asked) | (Step::Refuse, D::Theirs, S::Approved) => Some(S::Refused),
-        (Step::Ask, D::Ours, S::Approved) => Some(S::Sent),
+        // Another partner may be asked while one has not answered (item 72).
+        (Step::Ask, D::Ours, S::Approved | S::Sent) => Some(S::Sent),
         (Step::PartnerAccepts, D::Ours, S::Sent) => Some(S::Promised),
         (Step::Deliver, D::Ours, S::Sent | S::Promised)
         | (Step::Deliver, D::Theirs, S::Approved) => match kind {
@@ -243,7 +244,13 @@ mod tests {
         assert_eq!(fit((Ours, Loan), S::Approved), [T::Ask, T::Cancel]);
         assert_eq!(
             fit((Ours, Loan), S::Sent),
-            [T::Receive, T::PartnerAccepts, T::PartnerRefuses, T::Cancel]
+            [
+                T::Ask,
+                T::Receive,
+                T::PartnerAccepts,
+                T::PartnerRefuses,
+                T::Cancel
+            ]
         );
         assert_eq!(
             fit((Ours, Copy), S::Promised),

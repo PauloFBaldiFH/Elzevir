@@ -4,6 +4,7 @@
 
 use elzevir_app::circulation_settings::Impact;
 use elzevir_app::interlibrary::requests::RequestId;
+use elzevir_domain::catalog::BranchId;
 use elzevir_domain::due_notice::Transports;
 use elzevir_domain::interlibrary_notices::{Reach, RequestNotice};
 use elzevir_domain::notice::Transport;
@@ -123,6 +124,16 @@ fn library_address(
         |row| row.get(0),
     )?;
     Ok(given(of_branch.as_deref()).map(ToOwned::to_owned))
+}
+
+/// Where a partner answers what is asked for a request of `branch` (item 70).
+///
+/// Koha: `Koha::Library::inbound_ill_address`.
+pub(super) fn answers_to(
+    connection: &Connection,
+    branch: BranchId,
+) -> rusqlite::Result<Option<String>> {
+    library_address(connection, &super::own::portal(connection)?, branch.0)
 }
 
 /// Tells the library what `patron` did with their request, when it asks for that. A message

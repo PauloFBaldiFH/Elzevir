@@ -4,6 +4,7 @@
 
 use elzevir_app::authority_duplicates::folded;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::interlibrary::partner_mail::PartnerMail;
 use elzevir_app::interlibrary::partners::{Partner, PartnerId};
 use elzevir_app::interlibrary::requests::{
     AskMade, AskerSeen, CommentMade, Next, PartnerBook, Place, Portal, Queue, QueueQuery,
@@ -325,12 +326,16 @@ fn reach(connection: &Connection, request: RequestId) -> rusqlite::Result<Option
 fn asks(connection: &Connection, request: RequestId) -> rusqlite::Result<Vec<AskMade>> {
     connection
         .prepare_cached(
-            "SELECT l.name, a.asked_on, a.answered_on, a.accepted, a.reason
+            "SELECT l.name, a.asked_on, a.answered_on, a.accepted, a.reason, l.id, a.reference,
+                    a.mailed_to
              FROM interlibrary_asks a JOIN partner_libraries l ON l.id = a.partner_id
              WHERE a.request_id = ?1 ORDER BY a.position",
         )?
         .query_map([request.0], |row| {
             Ok(AskMade {
+                id: PartnerId(row.get(5)?),
+                reference: row.get(6)?,
+                mailed_to: row.get(7)?,
                 partner: row.get(0)?,
                 asked_on: a_day_at(row, 1)?,
                 answer: day_at(row, 2)?.zip(row.get(3)?),
@@ -409,14 +414,7 @@ fn proposed(
 fn in_use_for(partners: Vec<Partner>, kind: Option<RequestKind>) -> Vec<(PartnerId, String)> {
     let mut named: Vec<_> = partners
         .into_iter()
-        .filter(|one| {
-            one.details.in_use
-                && match kind {
-                    Some(RequestKind::Loan) => one.details.lends_books,
-                    Some(RequestKind::Copy) => one.details.sends_copies,
-                    None => true,
-                }
-        })
+        .filter(|one| one.details.in_use && kind.is_none_or(|kind| one.supplies(kind)))
         .map(|one| (one.id, one.details.name))
         .collect();
     named.sort_by_cached_key(|(id, name)| (folded(name), *id));
@@ -474,6 +472,21 @@ impl Requests for ElzevirStore {
         self.readers()
             .read(super::partners::all)
             .map(|partners| in_use_for(partners, kind))
+            .map_err(unavailable)
+    }
+
+    fn partner_mail(
+        &self,
+        actor: StaffId,
+        request: RequestId,
+    ) -> Result<Option<PartnerMail>, RequestError> {
+        self.readers()
+            .read(|connection| {
+                let Some(request) = one(connection, actor, request)? else {
+                    return Ok(None);
+                };
+                super::asks::mail(connection, request).map(Some)
+            })
             .map_err(unavailable)
     }
 

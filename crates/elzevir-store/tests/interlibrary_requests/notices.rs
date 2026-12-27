@@ -28,7 +28,7 @@ const MAIL: &str = "leitora@example.org";
 const PHONE: &str = "5511900000000";
 
 impl Library {
-    fn sql(&self, sql: &str) {
+    pub(super) fn sql(&self, sql: &str) {
         rusqlite::Connection::open(self.dir.path().join("elzevir.db"))
             .unwrap()
             .execute_batch(sql)
@@ -53,7 +53,7 @@ impl Library {
     }
 
     /// What the library asks to be told of, and where.
-    fn library_wants(&self, mails: &str, general: &str, of_branch: &str) {
+    pub(super) fn library_wants(&self, mails: &str, general: &str, of_branch: &str) {
         self.sql(&format!(
             "INSERT INTO opac_account_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
              UPDATE opac_account_settings

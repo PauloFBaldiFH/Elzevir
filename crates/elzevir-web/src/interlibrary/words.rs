@@ -4,11 +4,12 @@
 
 use elzevir_app::interlibrary::own::OwnCommand;
 use elzevir_app::interlibrary::requests::{
-    Act, Asker, AskerSeen, Next, Place, RequestCommand, RequestField, RequestRefusal,
+    Act, Asker, AskerSeen, Next, Place, RequestCommand, RequestField, RequestRefusal, RequestRow,
 };
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState, Step};
 use elzevir_domain::interlibrary_limits::{AskBar, LimitOf, LimitSpan};
 use elzevir_domain::interlibrary_notices::Reach;
+use elzevir_domain::notice_text::NoticeTextError;
 use elzevir_web_templates::I18n;
 
 use crate::patrons::shown;
@@ -18,6 +19,17 @@ pub(super) fn kind(t: &I18n, kind: RequestKind) -> String {
         RequestKind::Loan => "ill-kind-loan",
         RequestKind::Copy => "ill-kind-copy",
     })
+}
+
+/// The number of a request, and what kind of thing it asks for.
+pub(super) fn about(t: &I18n, row: &RequestRow) -> String {
+    t.get_texts(
+        "ill-about",
+        &[
+            ("number", &row.id.0.to_string()),
+            ("kind", &kind(t, row.kind)),
+        ],
+    )
 }
 
 /// Where a request is, by what the staff waits for.
@@ -158,6 +170,19 @@ pub(super) fn refusal(t: &I18n, direction: Direction, refusal: &RequestRefusal) 
             "name",
             name,
         ),
+        RequestRefusal::StillWaits(name) => t.get_with("ill-refused-still-waits", "name", name),
+        RequestRefusal::WhichPartner => t.get("ill-refused-which"),
+        RequestRefusal::NotAsked => t.get("ill-refused-not-asked"),
+        RequestRefusal::NobodyChosen => t.get("ill-refused-nobody"),
+        RequestRefusal::NoPartnerMail(name) => t.get_with("ill-refused-no-mail", "name", name),
+        RequestRefusal::MailText(why) => t.get(match why {
+            NoticeTextError::Empty => "notices-error-text-empty",
+            NoticeTextError::TooLong => "notices-error-text-long",
+            // The two others are of a text with placeholders, which this one has none of.
+            NoticeTextError::SubjectLines
+            | NoticeTextError::ShortLines
+            | NoticeTextError::UnknownPlaceholder(_) => "notices-error-text-subject",
+        }),
         RequestRefusal::UnknownBranch => t.get("ill-refused-branch"),
         RequestRefusal::OtherBranch => t.get("ill-refused-other-branch"),
         RequestRefusal::BadBarcode => t.get("ill-refused-barcode"),
@@ -218,12 +243,28 @@ pub(super) fn logged(t: &I18n, command: &RequestCommand, asked: Option<&str>) ->
             match act {
                 Act::Approve => t.get("trail-ill-approved"),
                 Act::Refuse { reason } => why("trail-ill-refused", reason),
-                Act::Ask { partner, .. } => {
+                Act::Ask {
+                    partner, by_mail, ..
+                } => {
+                    let key = if *by_mail {
+                        "trail-ill-sent-by-mail"
+                    } else {
+                        "trail-ill-sent"
+                    };
                     let number = partner.0.to_string();
-                    t.get_with("trail-ill-sent", "partner", asked.unwrap_or(&number))
+                    t.get_with(key, "partner", asked.unwrap_or(&number))
                 }
-                Act::PartnerAccepts { .. } => t.get("trail-ill-promised"),
-                Act::PartnerRefuses { reason } => why("trail-ill-partner-refused", reason),
+                Act::PartnerAccepts { .. } => match asked {
+                    Some(partner) => t.get_with("trail-ill-promised-by", "partner", partner),
+                    None => t.get("trail-ill-promised"),
+                },
+                Act::PartnerRefuses { reason, .. } => match asked {
+                    Some(partner) => t.get_texts(
+                        "trail-ill-partner-refused-by",
+                        &[("partner", partner), ("reason", reason.trim())],
+                    ),
+                    None => why("trail-ill-partner-refused", reason),
+                },
                 Act::Receive(arrival) => {
                     t.get_with("trail-ill-received", "barcode", arrival.barcode.trim())
                 }

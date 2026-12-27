@@ -6,6 +6,7 @@
 //! is invented, so the screen of the texts never shows a patron.
 
 use elzevir_app::account_messages::{PaymentAbout, PaymentLine};
+use elzevir_app::interlibrary::requests::WorkAsked;
 use elzevir_app::notices::{
     CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem, PendingNotice,
     PhoneChannel, PhoneReach, PlacedHoldAbout, RequestAbout, SerialIssueAbout, SuggestionAbout,
@@ -16,6 +17,7 @@ use elzevir_domain::account::{DebitType, PaymentKind};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
 use elzevir_domain::catalog::Money;
+use elzevir_domain::interlibrary::RequestKind;
 use elzevir_domain::interlibrary_notices::RequestNotice;
 use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, fill, uses};
 use elzevir_domain::suggestion::SuggestionDecision;
@@ -116,6 +118,9 @@ impl Sample<'_> {
         let (subject, body) = if let Some(about) = self.about(kind, complete) {
             let notice = self.notice(about, text.clone());
             notice_text(self.t, &notice, self.now.time_zone())
+        } else if kind == NoticeTextKind::PartnerRequest {
+            let filled = self.partner_request(text, complete);
+            (filled.subject, filled.body)
         } else {
             let filled = self.vendor_values(kind, complete);
             let values: Vec<(&str, &str)> = filled
@@ -250,7 +255,7 @@ impl Sample<'_> {
     }
 
     /// What a notice of `kind` to a patron is about, without the values that may be missing
-    /// unless `complete`; `None` for an e-mail to a vendor.
+    /// unless `complete`; `None` for an e-mail to a vendor or to a partner library.
     fn about(&self, kind: NoticeTextKind, complete: bool) -> Option<NoticeAbout> {
         let given = |key: &str| complete.then(|| self.t.get(key));
         Some(match kind {
@@ -327,7 +332,10 @@ impl Sample<'_> {
                 title: self.t.get("notices-sample-title-1"),
                 reason: self.t.get("notices-sample-hold-reason"),
             }),
-            NoticeTextKind::Claim | NoticeTextKind::Order | NoticeTextKind::OrderClaim => {
+            NoticeTextKind::Claim
+            | NoticeTextKind::Order
+            | NoticeTextKind::OrderClaim
+            | NoticeTextKind::PartnerRequest => {
                 return None;
             }
         })
@@ -350,6 +358,21 @@ impl Sample<'_> {
                 line(DebitType::NewCard, None, 8_00, 2_00),
             ],
         }
+    }
+
+    /// What is asked of a partner library, for a fictional book.
+    fn partner_request(&self, text: &NoticeText, complete: bool) -> NoticeText {
+        let asked = crate::interlibrary::partner_mail::About {
+            number: 12,
+            kind: RequestKind::Loan,
+            work: &WorkAsked {
+                title: self.t.get("notices-sample-title-1"),
+                author: self.t.get("notices-sample-author"),
+                ..WorkAsked::default()
+            },
+            needed_by: complete.then(|| self.now.saturating_add(30.days()).date()),
+        };
+        asked.written(self.t, (&self.library, &self.contact), text)
     }
 
     /// The values of an e-mail to a fictional vendor, its lines written with the messages

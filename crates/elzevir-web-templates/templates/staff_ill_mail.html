@@ -1,0 +1,29 @@
+{# Partner libraries asked by e-mail (docs/specs/circulation/interlibrary-loan.md, section 8). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("ill-mail-title") }}{% endblock %}
+{% block content %}
+<div class="registries">
+<p class="back-link"><a href="{{ back }}">{{ t.get("ill-back") }}</a></p>
+<h1 tabindex="-1" autofocus>{{ t.get("ill-mail-title") }}</h1>
+<p><strong>{{ title }}</strong></p>
+<p class="muted">{{ about }}</p>
+{% for notice in notices %}<p class="codes-alert codes-refused" role="alert">{{ notice.text }}</p>{% endfor %}
+{% if partners.is_empty() && left_out.is_empty() %}<p>{{ t.get("ill-no-supplier") }}</p>{% endif %}
+{% if partners.is_empty() %}{% if !left_out.is_empty() %}<p>{{ t.get("ill-mail-nobody") }}</p>
+<ul>{% for one in left_out %}<li>{{ one }}</li>{% endfor %}</ul>{% endif %}{% else %}
+<form method="post" action="{{ url }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  <fieldset aria-describedby="ill-mail-to-hint"><legend>{{ t.get("ill-mail-to") }}</legend>
+    <p class="form-hint" id="ill-mail-to-hint">{{ t.get("ill-mail-to-hint") }}</p>
+    {% for one in partners %}<label><input type="checkbox" name="parceira" value="{{ one.id }}"{% if one.ticked %} checked{% endif %}> {{ one.name }} · {{ one.email }}</label>
+    {% endfor %}</fieldset>
+  {% if !left_out.is_empty() %}<ul class="muted">{% for one in left_out %}<li>{{ one }}</li>{% endfor %}</ul>{% endif %}
+  <label>{{ t.get("ill-mail-subject") }} <input type="text" name="assunto" value="{{ subject }}" maxlength="200" required></label>
+  <label>{{ t.get("ill-mail-body") }} <textarea name="texto" rows="18" maxlength="8000" required aria-describedby="ill-mail-body-hint">
+{{ body }}</textarea></label>
+  <p class="form-hint" id="ill-mail-body-hint">{{ t.get("ill-mail-body-hint") }}</p>
+  <div class="form-actions"><button type="submit">{{ t.get("ill-mail-send") }}</button></div>
+</form>{% endif %}
+</div>
+{% endblock %}

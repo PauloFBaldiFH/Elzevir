@@ -1,6 +1,6 @@
 # Interlibrary loan
 
-> Status: v0, evolution roadmap item `W6-03` ([doc 03](../../architecture/03-reconstruction-strategy.md)), in nine pull requests. Decision: [ADR 0040](../../adr/0040-interlibrary-loan.md). Study: [Koha modules left out of the roadmap](../../architecture/koha-modules-study.md), section 3. Based on Koha 26.05.06 `Koha/ILL/*` and `C4/Circulation.pm`.
+> Status: v0, evolution roadmap item `W6-03` ([doc 03](../../architecture/03-reconstruction-strategy.md)), in ten pull requests. Decision: [ADR 0040](../../adr/0040-interlibrary-loan.md). Study: [Koha modules left out of the roadmap](../../architecture/koha-modules-study.md), section 3. Based on Koha 26.05.06 `Koha/ILL/*` and `C4/Circulation.pm`.
 
 A patron needs a book the library does not have, and another library does. The library asks for it, receives it, lends it for no longer than the other one allows, and sends it back. The other direction is the same: a library asks for a book of ours.
 
@@ -56,9 +56,9 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_loan.
     |---|---|---|
     | Approve | asked → approved | asked → approved |
     | Refuse, with the reason | asked → refused | asked, approved → refused |
-    | Ask a partner | approved → sent | not there |
+    | Ask a partner | approved → sent; sent stays there, with one more asked | not there |
     | The partner will send it | sent → promised | not there |
-    | The partner cannot, with the reason | sent, promised → approved, to ask another | not there |
+    | The partner cannot, with the reason | sent, promised → approved, to ask another; sent, while others were asked too (item 72) | not there |
     | Our book was sent (loans only) | not there | approved → at the partner |
     | It came back, by the check-in desk alone | not there | at the partner → came back |
     | The partner will not give it back, with the reason | not there | at the partner → cancelled |
@@ -68,7 +68,7 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_loan.
 
     The arrival of the book, its loan, and its way back are in section 4; a book of ours that goes to a partner, in section 5. Koha lets a request be marked as completed from almost any state, and deletes one; here nothing that was asked disappears, and a cancelled one says why.
 20. **A request the staff writes for a patron starts approved**, for whoever writes it is who decides. One a partner makes starts as asked. The request of a patron in the portal, in pull request 5, starts as asked too.
-21. **Asking a partner** takes one in use that supplies that kind, and may say the number the partner gave the request. **Each time is kept**, with its day, its answer and the reason, so the page says who was already asked and how long each took. The same partner may be asked again.
+21. **Asking a partner** takes one in use that supplies that kind, and may say the number the partner gave the request. **Each time is kept**, with its day, its answer and the reason, so the page says who was already asked and how long each took. The same partner may be asked again, once it answered.
 22. **Changing** what was described, the branch, the day and the note is possible while the request is open. The patron, the partner that asks, the direction and the kind stay.
 23. **Comments** are lines the staff adds, each with its day and who wrote it, in any state (Koha: `illcomments`). They are not changed or deleted by hand.
 24. **A partner that has a request, or was asked for one, is not deleted**; the refusal says how many requests, and to put it out of use instead (item 9).
@@ -83,7 +83,7 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_loan.
 29. **History.** Each request has its own: who wrote it, each step with its partner and reason, each change, and each comment. It names no patron.
 30. **Switching the module off** with open requests is refused, and says how many, for nobody would see them.
 
-**Not in Koha, or not the same.** Koha has one graph for both kinds, a cost in text, and one permission. Statuses named by the library, batches, and the cost come with pull requests 7 and 8.
+**Not in Koha, or not the same.** Koha has one graph for both kinds, a cost in text, and one permission. The cost comes with pull request 8, and statuses named by the library and batches with pull request 9.
 
 ## 4. The book that arrives (pull request 3)
 
@@ -119,7 +119,7 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_lendi
 46. **Another day.** The day we want it back is changed on the request while the book is away, as often as needed (Koha: a renewal), with the History saying to which.
 47. **The partner will not give it back**: a step with the reason marks the Item as lost, unless it already is, and ends the request as cancelled. A book found later and read at the desk is one that was lost, and changes no request. While the book is away, the request is cancelled in no other way.
 
-**Not in Koha, or not the same.** Koha lends to a partner as to a patron, so the book counts in the loans of a card nobody holds, receives the notices of a reader, and can be blocked by their limits. Here none of this exists, and the day is of each request, not of a policy. What a partner had is not yet in the reports of loans, and no cost is charged: these come with pull requests 7 and 8.
+**Not in Koha, or not the same.** Koha lends to a partner as to a patron, so the book counts in the loans of a card nobody holds, receives the notices of a reader, and can be blocked by their limits. Here none of this exists, and the day is of each request, not of a policy. What a partner had is not yet in the reports of loans, and no cost is charged: these come with pull requests 8 and 9.
 
 ## 6. What the patron asks for on the OPAC (pull request 5)
 
@@ -161,14 +161,31 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_lendi
 61. **Who is not reached.** The page of the request says so in place of the box, when the patron does not want the message or has neither the address nor the number for it, so that somebody calls. Koha says it only after the button fails.
 62. **From where.** The branch of the request, where the book is picked up, and not the patron's own, as in Koha.
 63. **News** is what the staff write, up to 1,000 characters, while the request has its patron. It is kept as a comment too, marked as told to the patron, so the page has everything that was said. When the patron is not reached it is refused, and says why.
-64. **To the library**, two choices under Administration ([policy choices](../operations/policy-choices.md), item 131): which of the two messages go (Koha: `ILLSendStaffNotices`, none), and the address they go to (Koha: `ILLDefaultStaffEmail`, empty). Without an address they go to the e-mail of the branch of the request; with neither, to nobody, and the page of the choice says how many branches have none. Koha asks in the same order. The address a branch of Koha has only for requests (`branchillemail`) comes with the switch, in section 8. While a message waits to go, a second change of the note replaces its text.
+64. **To the library**, two choices under Administration ([policy choices](../operations/policy-choices.md), item 131): which of the two messages go (Koha: `ILLSendStaffNotices`, none), and the address they go to (Koha: `ILLDefaultStaffEmail`, empty). Without an address they go to the e-mail of the branch of the request; with neither, to nobody, and the page of the choice says how many branches have none. Koha asks in the same order. The address a branch of Koha has only for requests (`branchillemail`) comes with the switch, in pull request 9. While a message waits to go, a second change of the note replaces its text.
 65. **Privacy.** The notice keeps the title, author, and what was said only until it goes, as that of a hold; one that failed keeps them to go again. Forgetting the patron forgets them too, and they are in the patron's own data. The message to the library has the patron's card and not their name.
 66. **What Koha queues** was recorded on the oracle (`tools/koha-parity/interlibrary_notices.pl`, 88 cases, replayed by `crates/elzevir-store/tests/interlibrary_requests/notices.rs`): by which ways each letter goes to the patron, from which branch, and to which address each goes in the library. One case differs: a patron who wants the letter by e-mail and has no address gets a letter in Koha's queue that then fails to go; here none is queued, and the page says beforehand that the patron is not reached (item 61).
 
-## 8. What comes next
+## 8. Asking partners by e-mail (pull request 7)
+
+67. **The page** `/{request}/pedir-por-email`, reached from the step "Ask a partner", is there while a partner can be asked and the library has a mail server. It lists the partners in use that supply the kind, each with a box, and the text that goes, to be read and changed before (Koha: `generic_confirm`, stage `draft`). A partner without an e-mail, or one that has not answered yet, is named apart with why it has no box. The step by hand, for a partner asked by telephone or on its own site, stays beside it.
+68. **One or several**, as in Koha, each with a message of its own, so none reads who else was asked. A partner chosen that cannot be asked stops all of them, before anything goes.
+69. **It goes at once**, and not by the queue of the notices, as the [order to a vendor](../acquisitions/orders.md) (item 8). Each partner whose message went is kept as asked, with the address it went to; one whose message did not go is not, and the page names it and says to try again. With none gone, the request stays as it was. A message that went and could not be kept, for the request was changed meanwhile, is said too, so nobody sends it twice.
+70. **From and to.** It comes from the sender of the library's notices, and its answers go to the address the library chose for messages about requests (item 64), or else to the e-mail of the branch of the request; with neither, to the reply address of the notices. Koha sends it from the e-mail of the branch, which another server than the branch's own would be refused for, and asks for the answer in the same order; the address of a branch only for requests comes with the switch, in pull request 9.
+71. **The text** is a kind of the [notices](notices.md), "request to a partner library" (Koha: `ILL_PARTNER_REQ`), with a text of each branch when it has one, in the language of the library. It may use the letterhead of the branch, `{number}`, `{kind}`, `{work}`, with one line for each thing that was described, and `{date}`, until when it is of use. A line whose placeholders all have nothing to say, as the telephone of a branch without one, is left out. **It never has who asked**, nor the notes: there is no placeholder for them, and the page reminds whoever changes the text. Koha's has none of these either, but not the number, nor whether the book is wanted or a copy.
+72. **Several asked at once.** While one was asked, another may be too, by hand or by e-mail, but not one that has not answered. Each answer says which partner gave it, and with one waiting that is the one:
+    - one that will send it is the partner of the request, whatever the others say later; the page names those that still wait, for somebody to tell them it is no longer needed;
+    - one that cannot is crossed off, and the request goes back to be asked only when no other was asked or promised;
+    - the book or the copy arrives from the one that promised it. With several waiting and none that promised, who sent it is said first;
+    - when the request ends, no answer is awaited any more, and the page says of whom none came. Taken up again, every partner may be asked anew.
+73. **History.** Each partner asked by e-mail is a line, with its name. The text that went is not kept.
+74. **What Koha does** was recorded on the oracle (`tools/koha-parity/interlibrary_partner_mail.pl`, 80 situations and 11 things the text may say, replayed by `crates/elzevir-store/tests/interlibrary_requests/partner_mail.rs`). Two things differ, besides the sender. A partner without an e-mail is marked as asked in Koha, with a message to nobody; here it cannot be chosen. And Koha asks nobody when neither the branch nor the administrator has an e-mail; here the library's sender is always there when it has a mail server.
+
+**Not in Koha, or not the same.** Koha keeps the partners asked as one text, with no answer of each; here each has its day, its address and its answer.
+
+## 9. What comes next
 
 | Pull request | What it brings |
 |---|---|
-| 7 | Asking the partner by e-mail (Koha: `ILL_PARTNER_REQ`), the terms to accept, by kind (Koha: `ILLModuleDisclaimerByType`), and the cost |
-| 8 | Batches, statuses named by the library, the address of a branch only for requests, the switch from Koha, the reports, and what Koha does with the Item compared rule by rule |
-| 9 | ISO 18626, the side that asks |
+| 8 | The terms to accept, by kind (Koha: `ILLModuleDisclaimerByType`), and the cost, with what the patron pays |
+| 9 | Batches, statuses named by the library, the address of a branch only for requests, the switch from Koha, the reports, and what Koha does with the Item compared rule by rule |
+| 10 | ISO 18626, the side that asks |

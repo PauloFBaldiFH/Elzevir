@@ -1762,6 +1762,9 @@ const MIGRATIONS: &[&str] = &[
     // 462: the branches in the OPAC; the columns and the table are added by
     // `circulation_columns::add_branch_page_columns`.
     "",
+    // 463: how each partner was asked and the number it gave (circulation/interlibrary-loan.md,
+    // section 8), columns added by `circulation_columns::add_ask_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2186,6 +2189,9 @@ const REQUEST_NOTICES_VERSION: i64 = 459;
 
 /// The migration that adds the choices about the printed order.
 const PRINTING_CHOICES_VERSION: i64 = 461;
+
+/// The migration that adds how each partner was asked.
+const ASKS_VERSION: i64 = 463;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2752,6 +2758,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == SERIAL_CHOICES_VERSION {
         crate::circulation_columns::add_serial_choice_columns(connection)?;
+    }
+    if version == ASKS_VERSION {
+        crate::circulation_columns::add_ask_columns(connection)?;
     }
     if version == REQUEST_NOTICES_VERSION {
         crate::circulation_columns::add_request_notice_columns(connection)?;

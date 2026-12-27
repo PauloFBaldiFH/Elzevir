@@ -162,6 +162,9 @@ pub(crate) enum Event {
     /// A basket's order did not go to the vendor; nothing was recorded, and never the
     /// addresses (docs/specs/acquisitions/orders.md, item 8).
     OrderMailFailed,
+    /// What was asked of a partner library did not go; nothing was kept, and the partner is
+    /// not named (docs/specs/circulation/interlibrary-loan.md, item 69).
+    PartnerMailFailed,
     /// The result of a report did not go; its schedule says so, and never the address
     /// (docs/specs/operations/reports.md, "Delivery of a report").
     ReportMailFailed,
@@ -279,6 +282,9 @@ fn mail_failed(instance: &str, event: Event) {
         }
         Event::OrderMailFailed => {
             tracing::error!(target: TARGET, institution = "local", instance, event = "acquisitions.order_mail_failed", "basket order mail not sent; nothing was recorded");
+        }
+        Event::PartnerMailFailed => {
+            tracing::error!(target: TARGET, institution = "local", instance, event = "circulation.partner_mail_failed", "message to a partner library not sent; nothing was recorded");
         }
         Event::ReportMailFailed => {
             tracing::error!(target: TARGET, institution = "local", instance, event = "reports.mail_failed", "report result not sent; tried again for a day");
@@ -661,6 +667,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         | Event::RegistrationMailFailed
         | Event::ClaimMailFailed
         | Event::OrderMailFailed
+        | Event::PartnerMailFailed
         | Event::ReportMailFailed => {
             mail_failed(instance, event);
         }

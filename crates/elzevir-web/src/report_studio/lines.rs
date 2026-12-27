@@ -91,7 +91,7 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
             t.get(crate::transfers::why_key(why))
         }),
         FixedList::NoticeKind => (NoticeTextKind::ALL.into_iter())
-            .filter(|kind| !kind.to_vendor())
+            .filter(|kind| !kind.to_another())
             .map(|kind| {
                 let name = crate::notice_center::kind_name(t, kind);
                 (kind.code().into(), name)

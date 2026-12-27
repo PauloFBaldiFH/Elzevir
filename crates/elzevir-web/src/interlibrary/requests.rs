@@ -17,7 +17,7 @@ use elzevir_app::interlibrary::requests::{
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{BranchId, PolicyId};
-use elzevir_domain::interlibrary::{Direction, RequestKind, Step, steps};
+use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState, Step, steps};
 use elzevir_domain::interlibrary_notices::Reach;
 use elzevir_web_templates::{
     I18n, IllArrival, IllAsk, IllAsks, IllChoice, IllComment, IllDay, IllFact, IllFormPage,
@@ -42,17 +42,17 @@ const SEES: [Permission; 2] = [
     Permission::InterlibraryView,
     Permission::InterlibraryRequests,
 ];
-const HANDLES: [Permission; 1] = [Permission::InterlibraryRequests];
+pub(super) const HANDLES: [Permission; 1] = [Permission::InterlibraryRequests];
 
 pub(super) type Port = Arc<dyn Requests>;
 
-fn address(request: RequestId) -> String {
+pub(super) fn address(request: RequestId) -> String {
     format!("{REQUESTS}/{}", request.0)
 }
 
 /// The session and the requests, for who has one of `needed`; else the answer to who has
 /// none.
-fn opened(
+pub(super) fn opened(
     state: &AppState,
     headers: &HeaderMap,
     needed: &[Permission],
@@ -96,7 +96,7 @@ async fn there(
 }
 
 /// The answer to what the person did not get wrong.
-fn failed(error: &RequestError) -> Response {
+pub(super) fn failed(error: &RequestError) -> Response {
     match error {
         RequestError::Denied => crate::refusal::lacks(&HANDLES),
         RequestError::Refused(_) | RequestError::Busy | RequestError::Unavailable(_) => {
@@ -114,7 +114,7 @@ fn left(state: &AppState, headers: &HeaderMap, session: &ActiveSession, page: &s
 }
 
 /// Leaves `said` for the page at `address` and goes there.
-fn go(
+pub(super) fn go(
     state: &AppState,
     (headers, session): (&HeaderMap, &ActiveSession),
     address: &str,
@@ -127,7 +127,7 @@ fn go(
 }
 
 /// The page, with the status of a refusal when it says one.
-fn answered(page: &impl askama::Template, refused: bool) -> Response {
+pub(super) fn answered(page: &impl askama::Template, refused: bool) -> Response {
     let mut response = render(page);
     if refused && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -718,6 +718,7 @@ fn fitting(t: &I18n, row: &RequestRow) -> Vec<IllStep> {
                 asks,
                 forward,
                 tells: tells(step, row),
+                answers: Vec::new(),
                 hint: (matches!(step, Step::Refuse | Step::Cancel)
                     && row.direction == Direction::Ours)
                     .then(|| t.get("ill-reason-hint")),
@@ -765,9 +766,20 @@ async fn page(
         }
     }
     let kind = row.kind;
+    for step in &mut steps {
+        step.answers = answering(kept, step.act, &typed.parceira);
+    }
     let partners = if steps.iter().any(|step| step.asks == IllAsks::Partner) {
         match with(port, move |port| port.partners_for(Some(kind))).await {
-            Ok(partners) => choices(partners, ""),
+            Ok(mut partners) => {
+                let any = !partners.is_empty();
+                partners.retain(|(id, _)| !kept.waits_for(*id));
+                if any && partners.is_empty() {
+                    // Every one was asked, and none has answered: nobody is left to ask.
+                    steps.retain(|step| step.asks != IllAsks::Partner);
+                }
+                choices(partners, "")
+            }
             Err(error) => return failed(&error),
         }
     } else {
@@ -790,6 +802,8 @@ async fn page(
     } else {
         None
     };
+    let by_mail = (state.ask_mail.is_some() && !partners.is_empty())
+        .then(|| format!("{}/pedir-por-email", address(row.id)));
     let refused = notices.iter().any(|notice| notice.refused);
     let page = IllRequestPage {
         t,
@@ -797,13 +811,7 @@ async fn page(
         url: address(row.id),
         notices,
         title: row.title.clone(),
-        about: t.get_texts(
-            "ill-about",
-            &[
-                ("number", &row.id.0.to_string()),
-                ("kind", &words::kind(t, kind)),
-            ],
-        ),
+        about: words::about(t, row),
         state: words::state(t, row.direction, (row.state, row.place)),
         late: late(row, day).then(|| {
             t.get(if row.due.is_some() {
@@ -827,6 +835,8 @@ async fn page(
         sending,
         day: if handles { book_day(t, kept) } else { None },
         way_back: sendings::way_back(kept),
+        by_mail,
+        still_waits: still_waits(t, kept),
         asks: kept.asks.iter().map(|ask| ask_made(t, ask)).collect(),
         reached: kept.reach == Some(Reach::Reached),
         unreached: unreached(t, kept).filter(|_| row.state.is_open()),
@@ -834,6 +844,38 @@ async fn page(
         comments: kept.comments.iter().map(|one| comment(t, one)).collect(),
     };
     answered(&page, refused)
+}
+
+/// The partners one of which the step `act` is an answer of; none when there is only one it
+/// can be (item 72).
+fn answering(kept: &Request, act: &str, chosen: &str) -> Vec<IllChoice> {
+    let is = |step| words::step(step).0 == act;
+    if !is(Step::PartnerAccepts) && !is(Step::PartnerRefuses) {
+        return Vec::new();
+    }
+    // The one that promised it can still say that it cannot.
+    let promised = (kept.row.state == RequestState::Promised)
+        .then(|| {
+            kept.asks.iter().rev().find(|ask| {
+                ask.answer.is_some_and(|(_, yes)| yes)
+                    && kept.row.partner.as_ref() == Some(&ask.partner)
+            })
+        })
+        .flatten();
+    let may = (promised.into_iter().chain(kept.waiting()))
+        .map(|ask| (ask.id, ask.partner.clone()))
+        .collect::<Vec<_>>();
+    if may.len() < 2 {
+        return Vec::new();
+    }
+    choices(may, chosen.trim())
+}
+
+/// Once one promised it, the partners that were asked too and have not answered.
+fn still_waits(t: &I18n, kept: &Request) -> Option<String> {
+    let names: Vec<&str> = kept.waiting().map(|ask| ask.partner.as_str()).collect();
+    (kept.row.state != RequestState::Sent && !names.is_empty())
+        .then(|| t.get_with("ill-still-waits", "partners", &names.join(", ")))
 }
 
 /// The form of the book that arrives, with what was typed or what is proposed (item 31).
@@ -973,9 +1015,19 @@ fn book_facts(t: &I18n, book: &Arrived) -> Vec<IllFact> {
 fn ask_made(t: &I18n, ask: &AskMade) -> IllAsk {
     IllAsk {
         partner: ask.partner.clone(),
-        asked_on: shown(t, ask.asked_on),
+        asked_on: if ask.mailed_to.is_empty() {
+            shown(t, ask.asked_on)
+        } else {
+            let day = shown(t, ask.asked_on);
+            let said = [("day", day.as_str()), ("address", &ask.mailed_to)];
+            t.get_texts("ill-asked-by-mail", &said)
+        },
+        reference: ask.reference.clone(),
         answer: match ask.answer {
             None => t.get("ill-answer-none"),
+            Some((on, false)) if ask.reason.is_empty() => {
+                t.get_with("ill-answer-never", "day", &shown(t, on))
+            }
             Some((on, true)) => t.get_with("ill-answer-yes", "day", &shown(t, on)),
             Some((on, false)) => t.get_texts(
                 "ill-answer-no",
@@ -1048,17 +1100,25 @@ impl Done {
             .find(|step| words::step(*step).0 == self.acao)?;
         let reason = || self.motivo.clone();
         let reference = || self.referencia.clone();
+        let partner = || PartnerId(self.parceira.trim().parse().unwrap_or(0));
+        // Who answered is asked only when it may be more than one.
+        let said = || (!self.parceira.trim().is_empty()).then(partner);
         Some(match step {
             Step::Approve => Act::Approve,
             Step::Refuse => Act::Refuse { reason: reason() },
             Step::Ask => Act::Ask {
-                partner: PartnerId(self.parceira.trim().parse().unwrap_or(0)),
+                partner: partner(),
                 reference: reference(),
+                by_mail: false,
             },
             Step::PartnerAccepts => Act::PartnerAccepts {
                 reference: reference(),
+                partner: said(),
             },
-            Step::PartnerRefuses => Act::PartnerRefuses { reason: reason() },
+            Step::PartnerRefuses => Act::PartnerRefuses {
+                partner: said(),
+                reason: reason(),
+            },
             Step::Receive => Act::Receive(Arrival {
                 barcode: self.codigo.clone(),
                 policy: PolicyId(self.politica.trim().parse().unwrap_or(0)),

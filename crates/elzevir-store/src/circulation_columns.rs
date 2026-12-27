@@ -720,6 +720,36 @@ pub(crate) fn add_request_notice_columns(connection: &Connection) -> rusqlite::R
     )
 }
 
+/// Migration 463: the address a partner was asked at, and the number it gave the request
+/// (interlibrary-loan.md, items 69 and 72). The number a request has is of the partner asked
+/// last, and an answer nobody gave before the request ended is awaited no more.
+pub(crate) fn add_ask_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "interlibrary_asks",
+        &[
+            (
+                "mailed_to",
+                "ALTER TABLE interlibrary_asks ADD COLUMN mailed_to TEXT NOT NULL DEFAULT ''",
+            ),
+            (
+                "reference",
+                "ALTER TABLE interlibrary_asks ADD COLUMN reference TEXT NOT NULL DEFAULT ''",
+            ),
+        ],
+    )?;
+    connection.execute_batch(
+        "UPDATE interlibrary_asks SET reference = r.reference
+         FROM interlibrary_requests r
+         WHERE r.id = request_id AND interlibrary_asks.reference = '' AND r.reference <> ''
+           AND position = (SELECT max(position) FROM interlibrary_asks a
+                           WHERE a.request_id = r.id);
+         UPDATE interlibrary_asks SET answered_on = r.finished_on, accepted = 0
+         FROM interlibrary_requests r
+         WHERE r.id = request_id AND answered_on IS NULL AND r.finished_on IS NOT NULL",
+    )
+}
+
 /// For how many days the library usually lends to a partner (migration 449;
 /// interlibrary-loan.md, item 6), said by nobody at first.
 pub(crate) fn add_borrow_days_column(connection: &Connection) -> rusqlite::Result<()> {
