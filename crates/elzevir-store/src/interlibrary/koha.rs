@@ -99,9 +99,10 @@ fn request(
             "INSERT INTO interlibrary_requests
                  (id, direction, kind, state, patron_id, partner_id, branch_id, title, author,
                   publisher, year, edition, number, container, volume, issue, pages, searched,
-                  note, asked_on, finished_on, reference, over_limit, cancel_asked_on, cost, paid)
+                  note, asked_on, finished_on, reference, over_limit, cancel_asked_on, cost, paid,
+                  label, public_label)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
-                     ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26)",
+                     ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28)",
             params![
                 id.0,
                 direction_name(direction),
@@ -128,7 +129,9 @@ fn request(
                 koha.over_limit,
                 koha.cancel_asked.then(|| koha.asked_on.to_string()),
                 koha.cost.map(|amount| amount.0),
-                koha.paid.map(|amount| amount.0)
+                koha.paid.map(|amount| amount.0),
+                koha.label.name,
+                koha.label.public
             ],
         )
         .map_err(storage)?;

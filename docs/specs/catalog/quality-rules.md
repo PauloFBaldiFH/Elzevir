@@ -77,7 +77,7 @@
 
 ## 7. What the library asks of who catalogs
 
-The marks of sections 1 to 6 never stop a save. These two choices of the library do, and both are off until it turns them on, under Administration > Policy choices > Cataloging ([policy choices](../operations/policy-choices.md), item 144).
+The marks of sections 1 to 6 never stop a save. These two choices of the library do, and both are off until it turns them on, under Administration > Policy choices > Cataloging ([policy choices](../operations/policy-choices.md), item 145).
 
 34. **One inventory number, one Item** (`technical.cataloging.unique_inventory_number`; Koha: `UniqueItemFields`). While it is on, no Item gets the inventory number another Item has. The barcode is unique in every library, in the database, and is no choice.
 35. **Where it is checked.** In the grid of Items, on each row that changes its number or is new: the cell is refused when another Item has the number, unless that Item lets go of it in the same save, and when two rows have it. In a change of a list of Items: the first Item takes the number, and each of the others is left out with the reason. An Item that keeps the number it had is never refused, so one that shared a number before the rule can still be edited.
