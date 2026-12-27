@@ -2,6 +2,8 @@
 //! The journal as a `.koc` 1.0, the file that the server already reads
 //! (`docs/specs/circulation/offline.md`, item 7).
 
+use sha2::{Digest, Sha256};
+
 use super::Operation;
 use super::act::Act;
 
@@ -28,11 +30,29 @@ pub(crate) fn koc(operations: &[Operation]) -> String {
     text
 }
 
+/// The digest of a file, as the server keeps it (`file_digest` of `elzevir-app`).
+pub(crate) fn digest(text: &str) -> String {
+    use std::fmt::Write;
+    Sha256::digest(text.as_bytes())
+        .iter()
+        .fold(String::new(), |mut digest, byte| {
+            // Writing to a `String` never fails.
+            write!(digest, "{byte:02x}").unwrap_or_default();
+            digest
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use jiff::civil::date;
 
     use super::*;
+
+    #[test]
+    fn a_digest_is_written_in_lower_case_hexadecimal() {
+        let empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+        assert_eq!(digest(""), empty);
+    }
 
     /// The server's reader has a test over the same file, so the two agree
     /// (`crates/elzevir-app/src/offline_file/tests.rs`).

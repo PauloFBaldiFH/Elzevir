@@ -423,6 +423,47 @@ fn starts_off_and_is_switched_on(all: &Person) {
     all.get("/equipe/modulo/circulacao").is(200).says(&[PATH]);
 }
 
+/// Items 55 to 57: the desktop window sends its journal as any other file, and learns that it
+/// was received only after a person confirmed it.
+#[test]
+fn the_desktop_window_learns_when_its_file_was_received() {
+    const WINDOW: &str = "/equipe/circulacao/offline/janela";
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let all = Person::sign_in(address, "all");
+    all.get(WINDOW).is(404);
+    all.switch(true).is(303);
+    Person::sign_in(address, "none").get(WINDOW).is(403);
+    let nobody = Person {
+        address,
+        cookie: String::new(),
+    };
+    assert_eq!(nobody.get(WINDOW).is(303).location, "/equipe/login");
+
+    let desk = Person::sign_in(address, "desk");
+    let lines: Vec<String> = (0..10)
+        .map(|minute| format!("{} 0\treturn\t{minute:04}\n", ago(20 - minute)))
+        .collect();
+    let file = format!("Version=1.0\tGenerator=elzevir-desktop\n{}", lines.concat());
+    let digest = elzevir_app::offline::file_digest(file.as_bytes());
+    let asked = format!("{WINDOW}?resumo={digest}");
+    let ready = |person: &Person| -> serde_json::Value {
+        serde_json::from_slice(&person.get(&asked).is(200).body).unwrap()
+    };
+    let before = ready(&desk);
+    assert_eq!(before["received"], false);
+    assert_eq!(before["branches"].as_array().unwrap().len(), 2);
+    assert!(!before["csrf"].as_str().unwrap().is_empty());
+
+    let preview = desk.upload(1, file.as_bytes()).is(303).location;
+    assert_eq!(ready(&desk)["received"], false, "not confirmed yet");
+    desk.confirm(&preview);
+    assert_eq!(ready(&desk)["received"], true);
+    // Without a file to ask about, nothing was received.
+    desk.get(WINDOW).is(200).says(&["\"received\":false"]);
+}
+
 /// Items 27 to 32 and 34: the module is switched on, a file is sent, what waits is decided,
 /// and only then can the module be switched off.
 #[test]
