@@ -2,6 +2,7 @@
 //! Interlibrary loan: books and copies exchanged with libraries outside this installation
 //! (docs/specs/circulation/interlibrary-loan.md, ADR 0040).
 
+pub mod own;
 pub mod partners;
 pub mod requests;
 
@@ -19,6 +20,8 @@ pub enum InterlibraryCommand {
     Partner(PartnerCommand),
     /// Of a request (section 3).
     Request(RequestCommand),
+    /// Of a patron with their own request (section 6).
+    Own(own::OwnCommand),
 }
 
 impl InterlibraryCommand {
@@ -28,6 +31,7 @@ impl InterlibraryCommand {
         match self {
             Self::Partner(command) => command.kind(),
             Self::Request(command) => command.kind(),
+            Self::Own(command) => command.kind(),
         }
     }
 
@@ -39,7 +43,7 @@ impl InterlibraryCommand {
                 act: requests::Act::Ask { partner, .. },
                 ..
             }) => Some(*partner),
-            Self::Request(_) | Self::Partner(_) => None,
+            Self::Request(_) | Self::Partner(_) | Self::Own(_) => None,
         }
     }
 
@@ -48,7 +52,8 @@ impl InterlibraryCommand {
     pub const fn permission(&self) -> Permission {
         match self {
             Self::Partner(_) => Permission::InterlibraryPartners,
-            Self::Request(_) => Permission::InterlibraryRequests,
+            // A member of the staff who does it on the OPAC does it as a patron.
+            Self::Request(_) | Self::Own(_) => Permission::InterlibraryRequests,
         }
     }
 }

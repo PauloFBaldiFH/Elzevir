@@ -30,6 +30,7 @@
   <p class="muted">{{ t.get("opac-results-none-asked") }}</p>
   {% else if total == 0 %}
   <p class="muted">{{ t.get_with("opac-results-none", "query", query) }}</p>
+  {% if let Some(url) = elsewhere_url() %}<p><a class="tool-btn tool-elsewhere" href="{{ url }}" rel="nofollow">{{ t.get("opac-ill-new") }}</a></p>{% endif %}
   {% else %}
   <div class="opac-results-head">
   <p class="muted">{{ count_text() }}</p>

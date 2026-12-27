@@ -36,6 +36,8 @@ use jiff::civil::{Date, date};
 
 #[path = "interlibrary_requests/arrivals.rs"]
 mod arrivals;
+#[path = "interlibrary_requests/own.rs"]
+mod own;
 #[path = "interlibrary_requests/sendings.rs"]
 mod sendings;
 
@@ -219,6 +221,7 @@ impl Library {
             kind,
             details,
             on: TODAY,
+            past_limit: false,
         })
     }
 

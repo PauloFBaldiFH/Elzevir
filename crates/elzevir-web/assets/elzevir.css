@@ -3919,6 +3919,10 @@ main:has(.call-audit) { max-width: 72rem; }
 .suggestion-field.suggestion-title, .suggestion-field.suggestion-note { grid-column: 1 / -1; }
 .suggestion-field input, .suggestion-field select, .suggestion-field textarea { width: 100%; box-sizing: border-box; min-height: 42px; padding: 8px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; font-weight: 400; }
 .suggestion-field textarea { resize: vertical; }
+.suggestion-fields fieldset { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 8px 14px; min-width: 0; margin: 0; padding: 8px 12px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 9px; }
+.suggestion-fields legend { padding: 0 4px; font-weight: 600; font-size: 0.92rem; }
+.own-note form { display: grid; gap: 8px; margin-top: 8px; justify-items: start; }
+.own-note .suggestion-field { width: 100%; }
 .suggestion-field .select-row { display: flex; align-items: center; gap: 8px; }
 .suggestion-field .select-icon { flex: none; width: 20px; height: 20px; color: var(--elzevir-color-muted); }
 .suggestion-field .select-icon[hidden] { display: none; }

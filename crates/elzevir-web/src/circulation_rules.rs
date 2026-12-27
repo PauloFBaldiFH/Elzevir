@@ -50,7 +50,7 @@ pub(crate) fn address_of_category(id: PatronCategoryId) -> String {
 }
 
 /// The groups of the screen, each with its rules by name; every kind is in one group.
-const GROUPS: [(&str, &[&str]); 9] = [
+const GROUPS: [(&str, &[&str]); 10] = [
     (
         "rules-group-loans",
         &[
@@ -129,6 +129,16 @@ const GROUPS: [(&str, &[&str]); 9] = [
             "lostreturn",
             "processingreturn",
             "lost_item_processing_fee",
+        ],
+    ),
+    (
+        "rules-group-interlibrary",
+        &[
+            "interlibrary_requests",
+            "interlibrary_patron_open",
+            "interlibrary_patron_year",
+            "interlibrary_branch_open",
+            "interlibrary_branch_year",
         ],
     ),
     (
@@ -581,7 +591,14 @@ async fn page(
                 .map(|row| (row.id, row.id.0, row.name.clone())),
             scope.policy,
         ),
-        groups: groups(t, session, &names, &stored, &scope, shown.typed.as_ref()),
+        groups: groups(
+            t,
+            session,
+            &names,
+            &stored,
+            &scope,
+            (shown.typed.as_ref(), state.modules.has_interlibrary_loan()),
+        ),
         loss: charge
             .and_then(|charge| loss_part(t, session, &names, (policy?, charge), shown.loss)),
         saved: shown.saved,
@@ -734,10 +751,12 @@ fn groups(
     names: &Names,
     stored: &[CirculationRule],
     scope: &RuleScopeKey,
-    typed: Option<&Typed>,
+    (typed, interlibrary): (Option<&Typed>, bool),
 ) -> Vec<RuleGroupPart> {
     GROUPS
         .iter()
+        // The rules of a module go with it (docs/specs/operations/modules.md, item 8).
+        .filter(|(label_key, _)| interlibrary || *label_key != "rules-group-interlibrary")
         .map(|(label_key, members)| RuleGroupPart {
             label_key,
             rows: members

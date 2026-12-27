@@ -56,6 +56,8 @@ pub struct IllRow {
     pub late: bool,
     /// Where it is, in words.
     pub state: String,
+    /// What the staff should know of one made on the OPAC.
+    pub marks: Vec<String>,
 }
 
 /// The queue.
@@ -149,6 +151,8 @@ pub struct IllFormPage<'a> {
     pub partners: Vec<IllChoice>,
     /// The branches.
     pub branches: Vec<IllChoice>,
+    /// The button that saves one more over a limit, when saving it now confirms that.
+    pub confirms: Option<String>,
     /// Whether the form holds what was typed and not saved.
     pub warns: bool,
 }
@@ -231,6 +235,8 @@ pub struct IllStep {
     pub asks: IllAsks,
     /// Whether it leads the request to what was asked for.
     pub forward: bool,
+    /// What to know before typing.
+    pub hint: Option<String>,
 }
 
 /// A time a partner was asked.
@@ -281,6 +287,10 @@ pub struct IllRequestPage<'a> {
     pub facts: Vec<IllFact>,
     /// The note for the staff.
     pub note: String,
+    /// What the staff should know of one made on the OPAC.
+    pub marks: Vec<String>,
+    /// What the patron told the library there.
+    pub patron_note: String,
     /// The steps that fit; none for who only sees.
     pub steps: Vec<IllStep>,
     /// The partners that can be asked.

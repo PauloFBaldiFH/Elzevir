@@ -6,7 +6,7 @@ use elzevir_app::authority_duplicates::folded;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::interlibrary::partners::{Partner, PartnerId};
 use elzevir_app::interlibrary::requests::{
-    AskMade, AskerSeen, CommentMade, Next, PartnerBook, Place, Queue, QueueQuery,
+    AskMade, AskerSeen, CommentMade, Next, PartnerBook, Place, Portal, Queue, QueueQuery,
     REQUESTS_PAGE_SIZE, Request, RequestCommand, RequestDetails, RequestError, RequestId,
     RequestRow, Requests, WorkAsked,
 };
@@ -126,7 +126,7 @@ const ROW: &str = concat!(
             r.partner_id, l.name, b.name, r.asked_on, r.needed_by,
             CASE WHEN r.state = 'received' THEN ",
     place!(),
-    " END, s.due
+    " END, s.due, r.from_portal, r.over_limit, r.cancel_asked_on
      FROM interlibrary_requests r
      JOIN branches b ON b.id = r.branch_id
      LEFT JOIN patrons p ON p.id = r.patron_id
@@ -158,6 +158,11 @@ fn row_at(row: &Row<'_>) -> rusqlite::Result<RequestRow> {
         needed_by: day_at(row, 15)?,
         place: place_at(row, 16)?,
         due: crate::catalog::due_day(row, 17)?,
+        portal: Portal {
+            asked: row.get(18)?,
+            over_limit: row.get(19)?,
+            given_up_on: day_at(row, 20)?,
+        },
     })
 }
 
@@ -258,7 +263,7 @@ fn one(
         .prepare_cached(
             "SELECT title, author, publisher, year, edition, number, container, volume, issue,
                     pages, branch_id, needed_by, note, reference, reason, finished_on,
-                    row_version
+                    row_version, patron_note
              FROM interlibrary_requests WHERE id = ?1",
         )?
         .query_row([request.0], |found| {
@@ -281,6 +286,7 @@ fn one(
                     needed_by: day_at(found, 11)?,
                     note: found.get(12)?,
                 },
+                patron_note: found.get(17)?,
                 reference: found.get(13)?,
                 reason: found.get(14)?,
                 finished_on: day_at(found, 15)?,

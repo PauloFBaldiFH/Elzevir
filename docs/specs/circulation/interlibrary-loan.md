@@ -1,6 +1,6 @@
 # Interlibrary loan
 
-> Status: v0, evolution roadmap item `W6-03` ([doc 03](../../architecture/03-reconstruction-strategy.md)), in seven pull requests. Decision: [ADR 0040](../../adr/0040-interlibrary-loan.md). Study: [Koha modules left out of the roadmap](../../architecture/koha-modules-study.md), section 3. Based on Koha 26.05.06 `Koha/ILL/*` and `C4/Circulation.pm`.
+> Status: v0, evolution roadmap item `W6-03` ([doc 03](../../architecture/03-reconstruction-strategy.md)), in eight pull requests. Decision: [ADR 0040](../../adr/0040-interlibrary-loan.md). Study: [Koha modules left out of the roadmap](../../architecture/koha-modules-study.md), section 3. Based on Koha 26.05.06 `Koha/ILL/*` and `C4/Circulation.pm`.
 
 A patron needs a book the library does not have, and another library does. The library asks for it, receives it, lends it for no longer than the other one allows, and sends it back. The other direction is the same: a library asks for a book of ours.
 
@@ -83,7 +83,7 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_loan.
 29. **History.** Each request has its own: who wrote it, each step with its partner and reason, each change, and each comment. It names no patron.
 30. **Switching the module off** with open requests is refused, and says how many, for nobody would see them.
 
-**Not in Koha, or not the same.** Koha has one graph for both kinds, a cost in text, and one permission. Statuses named by the library, batches, and the cost come with pull requests 5 and 6.
+**Not in Koha, or not the same.** Koha has one graph for both kinds, a cost in text, and one permission. Statuses named by the library, batches, and the cost come with pull requests 6 and 7.
 
 ## 4. The book that arrives (pull request 3)
 
@@ -119,12 +119,34 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_lendi
 46. **Another day.** The day we want it back is changed on the request while the book is away, as often as needed (Koha: a renewal), with the History saying to which.
 47. **The partner will not give it back**: a step with the reason marks the Item as lost, unless it already is, and ends the request as cancelled. A book found later and read at the desk is one that was lost, and changes no request. While the book is away, the request is cancelled in no other way.
 
-**Not in Koha, or not the same.** Koha lends to a partner as to a patron, so the book counts in the loans of a card nobody holds, receives the notices of a reader, and can be blocked by their limits. Here none of this exists, and the day is of each request, not of a policy. What a partner had is not yet in the reports of loans, and no cost is charged: these come with pull requests 5 and 6.
+**Not in Koha, or not the same.** Koha lends to a partner as to a patron, so the book counts in the loans of a card nobody holds, receives the notices of a reader, and can be blocked by their limits. Here none of this exists, and the day is of each request, not of a policy. What a partner had is not yet in the reports of loans, and no cost is charged: these come with pull requests 6 and 7.
 
-## 6. What comes next
+## 6. What the patron asks for on the OPAC (pull request 5)
+
+48. **Who may ask.** The rule `interlibrary_requests` of the patron's category says no with 0, and with no rule the patron asks (Koha: `categories.can_place_ill_in_opac`, yes). Who is no longer enrolled asks too, unless the library closes it with "Ask other libraries" in the choice `circulation.enrolment.expired_patron_may_not` (Koha: `ill_request` of `BlockExpiredPatronOpacActions`). Debts and restrictions stop nobody, as in Koha. Who may not ask reads why and what to do, and has no form. The staff ask for any patron at the desk.
+49. **The form** `/conta/pedidos-a-outras-bibliotecas/nova` has the fields of item 17, the branch where the patron picks it up, proposed as their own, until when it is of use, and a message to the library. It is reached from the account; from a search that found nothing, with the words as the title; and from a record with neither an Item nor online access, with what the record says. Without a session, the sign-in page leads back to it.
+50. **What makes it needless is said once**, and sending it again confirms: a record the library has, looked for as for a [purchase suggestion](../acquisitions/suggestions.md) (item 9, check 5), and for a copy the journal or book it is in; and an open request of the same patron with the same number, or the same title and author when either has none. For a copy the title has to be the same too, for two articles of a journal share its number. Koha has a preference for each (`ILLCheckAvailability`, `ILLHistoryCheck`, both off) and compares numbers alone. Here it is always on: it refuses nothing, costs one press, and sends a patron to a book that is on the shelf.
+51. **Four limits**, each a [circulation rule](rules.md), compared with the oracle (item 4):
+
+    | Rule | Counts |
+    |---|---|
+    | `interlibrary_patron_open`, of the category | the open requests of the patron |
+    | `interlibrary_patron_year`, of the category | those the patron made in the calendar year |
+    | `interlibrary_branch_open`, of the branch | the open requests picked up there |
+    | `interlibrary_branch_year`, of the branch | those of the year picked up there |
+
+    One more is over the limit when as many as it allows are there; 0 refuses the first, and no rule is no limit. An open request that waits because it was over a limit does not count among the open ones, as in Koha ("queued"). A refused or cancelled one does not count in the year: Koha deletes the cancelled one, which has the same effect. Only what we ask for a patron counts. **Differences:** Koha has one method for each scope, and here a library may use both; and Koha is told the pickup branch and ignores it, so the limit of a branch counts by it while the rule read is that of the patron's own. Here both are of the pickup branch, which is the one that receives the book.
+52. **Two choices** ([policy choices](../operations/policy-choices.md), item 128), off and on by default: `opac.interlibrary.approved_at_once` approves what a patron asks for at once (Koha: `ILLModuleUnmediated`), but never one over a limit; `opac.interlibrary.over_limit_waits` lets one over a limit wait for the library to decide, as Koha always does, or refuses it.
+53. **The list** `/conta/pedidos-a-outras-bibliotecas` has every request made for the patron, on the OPAC or at the desk, the open ones first: what was asked, when, where it is picked up, and where it is, in the patron's words. A refused or cancelled one says the reason the staff wrote; the form where the staff write it says that the patron reads it. The note of the staff, the comments, the partner and its answers are not shown.
+54. **Giving it up.** Before any partner was asked, the request ends at once as cancelled. Once one was asked, the request stays where it is, marked, and the staff see it on the queue and the page, for somebody has to tell the partner (Koha: `CANCREQ`, always). Once the book is here, it is not given up on the OPAC. Taken up again by the staff, the mark is gone.
+55. **The message to the library** is the patron's, is changed while the request is open, and is apart from the note of the staff.
+56. **What the staff see.** The queue and the page say which requests were made on the OPAC, which are over a limit, which the patron no longer wants, and since when; the page has the message. Approving one over a limit is the exception. One the staff write at the desk over a limit asks to be confirmed, with the limit and the rule it comes from; Koha queues it too. For the staff the patron's category and enrolment stop nothing.
+57. **Privacy.** The message is personal and goes with the rest of item 28: it is in the patron's own data, and forgetting the patron takes it from the request and from the audit log. A patron is told that a request of another does not exist. The History names nobody. With the module off, or with no patron accounts, none of these addresses answers and nothing leads to them.
+
+## 7. What comes next
 
 | Pull request | What it brings |
 |---|---|
-| 5 | The request in the portal with who may ask and how many, what the library already has, the notices, and the cost |
-| 6 | Batches, statuses named by the library, the switch from Koha, the reports, and what Koha does with the Item compared rule by rule |
-| 7 | ISO 18626, the side that asks |
+| 6 | The notices to the patron and to the staff, the terms to accept, by kind (Koha: `ILLModuleDisclaimerByType`), and the cost |
+| 7 | Batches, statuses named by the library, the switch from Koha, the reports, and what Koha does with the Item compared rule by rule |
+| 8 | ISO 18626, the side that asks |

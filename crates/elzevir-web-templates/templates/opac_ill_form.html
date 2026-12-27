@@ -1,0 +1,49 @@
+{# A request of the patron to other libraries (docs/specs/circulation/interlibrary-loan.md, items 48 to 51). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-ill-new") }}{% endblock %}
+{% block content %}
+<div class="opac-suggestions">
+<section class="panel suggestion-form" aria-labelledby="ill-form-title">
+  <p class="eyebrow"><a href="/conta">{{ t.get("opac-account") }}</a> · <a href="{{ url }}">{{ t.get("opac-ill-title") }}</a></p>
+  <h1 id="ill-form-title">{{ t.get("opac-ill-new") }}</h1>
+  {% if let Some(notice) = notice %}<p class="{% if notice.refused %}login-error{% else %}codes-alert codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+  {% if !barred %}
+  <p class="muted">{{ t.get("opac-ill-hint") }}</p>
+  {% if let Some(over) = over %}<p>{{ over }}</p>{% endif %}
+  {% if !found.is_empty() %}<div class="suggestion-duplicate" role="alert" tabindex="-1" autofocus>
+    {% for one in found %}<p>{{ one.text }}</p>
+    <p><a href="{{ one.url }}">{{ one.title }}</a></p>{% endfor %}
+    <p>{{ t.get("opac-ill-found-confirm") }}</p>
+  </div>{% endif %}
+  <form method="post" action="{{ url }}/nova" data-warn-unsaved{% if warns %}="typed"{% endif %}>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if !found.is_empty() %}<input type="hidden" name="confirmar" value="1">{% endif %}
+    <div class="suggestion-fields">
+      <fieldset><legend>{{ t.get("ill-kind") }}</legend>
+        <label><input type="radio" name="tipo" value="livro"{% if !typed.copy %} checked{% endif %}> {{ t.get("ill-kind-loan") }}</label>
+        <label><input type="radio" name="tipo" value="copia"{% if typed.copy %} checked{% endif %}> {{ t.get("ill-kind-copy") }}</label>
+      </fieldset>
+      <label class="suggestion-field suggestion-title"><span>{{ t.get("ill-work-title") }} <abbr class="required-mark" title="{{ t.get("opac-suggestion-required") }}">*</abbr></span><input type="text" name="titulo" value="{{ typed.title }}" maxlength="500" required{% if found.is_empty() %} autofocus{% endif %}></label>
+      <label class="suggestion-field"><span>{{ t.get("ill-author") }}</span><input type="text" name="autor" value="{{ typed.author }}" maxlength="200"></label>
+      <label class="suggestion-field"><span>{{ t.get("ill-publisher") }}</span><input type="text" name="editora" value="{{ typed.publisher }}" maxlength="200"></label>
+      <label class="suggestion-field"><span>{{ t.get("ill-year") }}</span><input type="text" name="ano" value="{{ typed.year }}" maxlength="50"></label>
+      <label class="suggestion-field"><span>{{ t.get("ill-edition") }}</span><input type="text" name="edicao" value="{{ typed.edition }}" maxlength="100"></label>
+      <label class="suggestion-field"><span>{{ t.get("ill-number") }}</span><input type="text" name="numero" value="{{ typed.number }}" maxlength="60"></label>
+      <label class="suggestion-field"><span>{{ t.get("ill-volume") }}</span><input type="text" name="volume" value="{{ typed.volume }}" maxlength="50"></label>
+      <fieldset><legend>{{ t.get("ill-within") }}</legend>
+        <label class="suggestion-field"><span>{{ t.get("ill-container") }}</span><input type="text" name="em" value="{{ typed.container }}" maxlength="500"></label>
+        <label class="suggestion-field"><span>{{ t.get("ill-issue") }}</span><input type="text" name="fasciculo" value="{{ typed.issue }}" maxlength="50"></label>
+        <label class="suggestion-field"><span>{{ t.get("ill-pages-asked") }}</span><input type="text" name="paginas" value="{{ typed.pages }}" maxlength="50"></label>
+      </fieldset>
+      <label class="suggestion-field"><span>{{ t.get("opac-ill-pickup") }}</span><select name="unidade" required>{% for one in branches %}<option value="{{ one.id }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
+      <label class="suggestion-field"><span>{{ t.get("opac-ill-needed-by") }}</span><input type="date" name="ate" value="{{ typed.needed_by }}"></label>
+      <label class="suggestion-field suggestion-note"><span>{{ t.get("opac-ill-note") }}</span><textarea name="nota" rows="3" maxlength="1000">{{ typed.note }}</textarea></label>
+    </div>
+    <div class="suggestion-actions">
+      <button type="submit">{% if found.is_empty() %}{{ t.get("opac-ill-send") }}{% else %}{{ t.get("opac-ill-send-anyway") }}{% endif %}</button>
+      <a href="{{ url }}">{{ t.get("opac-suggestion-cancel") }}</a>
+    </div>
+  </form>{% endif %}
+</section>
+</div>
+{% endblock %}

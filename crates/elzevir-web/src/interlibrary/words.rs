@@ -2,10 +2,12 @@
 //! What the pages call the parts of a request between libraries
 //! (docs/specs/circulation/interlibrary-loan.md, section 3).
 
+use elzevir_app::interlibrary::own::OwnCommand;
 use elzevir_app::interlibrary::requests::{
     Act, Asker, AskerSeen, Next, Place, RequestCommand, RequestField, RequestRefusal,
 };
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState, Step};
+use elzevir_domain::interlibrary_limits::{AskBar, LimitOf, LimitSpan};
 use elzevir_web_templates::I18n;
 
 use crate::patrons::shown;
@@ -166,6 +168,30 @@ pub(super) fn refusal(t: &I18n, direction: Direction, refusal: &RequestRefusal) 
         RequestRefusal::NotOurs => t.get("ill-refused-not-ours"),
         // The page of the request says each reason with its source, as the desk does.
         RequestRefusal::NotLent(why) => t.get(why.message_key()),
+        RequestRefusal::MayNotAsk(AskBar::Category) => t.get("opac-ill-bar-category"),
+        RequestRefusal::MayNotAsk(AskBar::Expired(day)) => {
+            t.get_with("opac-ill-bar-expired", "day", &shown(t, *day))
+        }
+        RequestRefusal::OverLimit(limit) => {
+            let key = match (limit.of, limit.span) {
+                (LimitOf::Patron, LimitSpan::Open) => "ill-refused-limit-patron-open",
+                (LimitOf::Patron, LimitSpan::Year) => "ill-refused-limit-patron-year",
+                (LimitOf::Branch, LimitSpan::Open) => "ill-refused-limit-branch-open",
+                (LimitOf::Branch, LimitSpan::Year) => "ill-refused-limit-branch-year",
+            };
+            t.get_numbers(key, &[("limit", u64::from(limit.limit))])
+        }
+    }
+}
+
+/// What a patron did on the OPAC, for the History, which names no patron.
+pub(super) fn logged_own(t: &I18n, command: &OwnCommand) -> String {
+    match command {
+        OwnCommand::Ask { details, .. } => {
+            t.get_with("trail-ill-own-asked", "title", details.work.title.trim())
+        }
+        OwnCommand::GiveUp { .. } => t.get("trail-ill-own-gave-up"),
+        OwnCommand::Say { .. } => t.get("trail-ill-own-said"),
     }
 }
 

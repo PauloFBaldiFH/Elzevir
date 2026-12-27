@@ -4,6 +4,7 @@
 
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, PolicyId};
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState, Step};
+use elzevir_domain::interlibrary_limits::{AskBar, LimitReached};
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -346,6 +347,9 @@ pub enum RequestCommand {
         details: RequestDetails,
         /// The day.
         on: Date,
+        /// Whether whoever writes it goes past the limit of the patron or branch (item 56).
+        #[serde(default)]
+        past_limit: bool,
     },
     /// Changes what was described.
     Change {
@@ -457,6 +461,12 @@ pub enum RequestRefusal {
     /// No patron has this number, or the account does not see them.
     #[error("no such patron")]
     UnknownPatron,
+    /// The patron does not ask on their own (item 48).
+    #[error("the patron does not ask on their own: {0:?}")]
+    MayNotAsk(AskBar),
+    /// There is no room under a limit (item 51).
+    #[error("no room under the limit {0:?}")]
+    OverLimit(LimitReached),
     /// The patron who asked is no longer there: only giving it up is left (item 28).
     #[error("the patron who asked is no longer there")]
     NoPatron,
@@ -702,6 +712,19 @@ pub struct RequestRow {
     pub asked_on: Date,
     /// Until which day it is of use.
     pub needed_by: Option<Date>,
+    /// What came of it on the OPAC.
+    pub portal: Portal,
+}
+
+/// What a request has of the patron who asked for it on the OPAC (item 56).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Portal {
+    /// Whether it was asked there.
+    pub asked: bool,
+    /// Whether it waits because it was over a limit.
+    pub over_limit: bool,
+    /// The day the patron wanted it no more.
+    pub given_up_on: Option<Date>,
 }
 
 /// What the page of the queue asks for (item 25).
@@ -772,6 +795,8 @@ pub struct Request {
     pub row: RequestRow,
     /// What may change.
     pub details: RequestDetails,
+    /// What the patron told the library on the OPAC (item 55).
+    pub patron_note: String,
     /// The number the partner gave it.
     pub reference: String,
     /// Why it was refused or given up.

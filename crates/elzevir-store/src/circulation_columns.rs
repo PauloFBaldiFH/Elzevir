@@ -641,6 +641,54 @@ pub(crate) fn add_part_order_column(connection: &Connection) -> rusqlite::Result
     )
 }
 
+/// Migration 455: what patrons ask of other libraries on the OPAC
+/// (interlibrary-loan.md, section 6): on each request, whether it came from there, whether
+/// it was over a limit, what the patron said and when they gave it up; and two choices,
+/// empty at first.
+pub(crate) fn add_portal_request_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "interlibrary_requests",
+        &[
+            (
+                "from_portal",
+                "ALTER TABLE interlibrary_requests
+                   ADD COLUMN from_portal INTEGER NOT NULL DEFAULT 0 CHECK (from_portal IN (0, 1))",
+            ),
+            (
+                "over_limit",
+                "ALTER TABLE interlibrary_requests
+                   ADD COLUMN over_limit INTEGER NOT NULL DEFAULT 0 CHECK (over_limit IN (0, 1))",
+            ),
+            (
+                "patron_note",
+                "ALTER TABLE interlibrary_requests
+                   ADD COLUMN patron_note TEXT NOT NULL DEFAULT ''",
+            ),
+            (
+                "cancel_asked_on",
+                "ALTER TABLE interlibrary_requests ADD COLUMN cancel_asked_on TEXT",
+            ),
+        ],
+    )?;
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[
+            (
+                "approved_at_once",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN approved_at_once INTEGER CHECK (approved_at_once IN (0, 1))",
+            ),
+            (
+                "over_limit_waits",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN over_limit_waits INTEGER CHECK (over_limit_waits IN (0, 1))",
+            ),
+        ],
+    )
+}
+
 /// For how many days the library usually lends to a partner (migration 449;
 /// interlibrary-loan.md, item 6), said by nobody at first.
 pub(crate) fn add_borrow_days_column(connection: &Connection) -> rusqlite::Result<()> {

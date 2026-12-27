@@ -309,6 +309,7 @@ pub(crate) async fn account(
         savings,
         suggestions: crate::opac_suggestions::offers(&state, standing)
             .then_some("/conta/sugestoes"),
+        interlibrary: crate::interlibrary::portal::link(&state, patron).await,
         discharges: crate::opac_discharges::link(&state, patron, &policy).await,
         lists: state.patron_lists.is_some().then_some("/conta/listas"),
         serial_alerts: serial_alerts_link(&state),

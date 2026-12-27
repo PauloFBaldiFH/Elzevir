@@ -1739,6 +1739,9 @@ const MIGRATIONS: &[&str] = &[
     // 454: the branch an overdue notice is of, and where the texts of the notices open; the
     // columns are added by `circulation_columns::add_notice_branch_columns`.
     "",
+    // 455: what patrons ask of other libraries on the OPAC (circulation/interlibrary-loan.md,
+    // section 6): columns added by `circulation_columns::add_portal_request_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2147,6 +2150,8 @@ const BORROW_DAYS_VERSION: i64 = 449;
 
 /// The migration that adds the rules of the patrons' purchase suggestions.
 const SUGGESTION_RULES_VERSION: i64 = 452;
+/// The migration that adds what patrons ask of other libraries on the OPAC.
+const PORTAL_REQUESTS_VERSION: i64 = 455;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2697,6 +2702,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == SUGGESTION_RULES_VERSION {
         crate::circulation_columns::add_suggestion_rule_columns(connection)?;
+    }
+    if version == PORTAL_REQUESTS_VERSION {
+        crate::circulation_columns::add_portal_request_columns(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

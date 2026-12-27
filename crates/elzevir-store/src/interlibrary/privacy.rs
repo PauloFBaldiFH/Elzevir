@@ -50,7 +50,8 @@ fn forget(connection: &Connection, requests: &[i64]) -> rusqlite::Result<()> {
     for request in requests {
         connection
             .prepare_cached(
-                "UPDATE interlibrary_requests SET patron_id = NULL, note = '' WHERE id = ?1",
+                "UPDATE interlibrary_requests SET patron_id = NULL, note = '', patron_note = ''
+                 WHERE id = ?1",
             )?
             .execute([request])?;
         connection
@@ -62,7 +63,12 @@ fn forget(connection: &Connection, requests: &[i64]) -> rusqlite::Result<()> {
                      '$.Interlibrary.Request.Create.asker.Patron', NULL,
                      '$.Interlibrary.Request.Create.details.note', '',
                      '$.Interlibrary.Request.Change.details.note', '',
-                     '$.Interlibrary.Request.Comment.text', '')
+                     '$.Interlibrary.Request.Comment.text', '',
+                     '$.Interlibrary.Own.Ask.patron', NULL,
+                     '$.Interlibrary.Own.Ask.details.note', '',
+                     '$.Interlibrary.Own.GiveUp.patron', NULL,
+                     '$.Interlibrary.Own.Say.patron', NULL,
+                     '$.Interlibrary.Own.Say.note', '')
                  WHERE seq IN (SELECT audit_seq FROM audit_entities
                                WHERE entity_kind = ?1 AND entity_id = ?2)",
             )?

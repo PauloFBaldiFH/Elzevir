@@ -14,6 +14,7 @@ use super::cash_pages::{Person, never, says};
 use super::{Server, assert_status, library, sign_in, start, value_of};
 use crate::store_access::{open, submit};
 
+mod portal;
 mod sendings;
 
 const REQUESTS: &str = "/equipe/circulacao/emprestimo-entre-bibliotecas";

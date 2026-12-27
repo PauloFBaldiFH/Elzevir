@@ -198,6 +198,8 @@
     "opac.account.virtual_card": false,
     "opac.account.virtual_card_code": "code39",
     "opac.catalog.opac_search_order": "relevance",
+    "opac.interlibrary.approved_at_once": false,
+    "opac.interlibrary.over_limit_waits": true,
     "opac.portal.library_networks": "",
     "opac.portal.maintenance": false,
     "opac.portal.patron_accounts": true,

@@ -1,3 +1,5 @@
+-- Undo migration 455 (what patrons ask of other libraries on the OPAC). Two columns go
+-- with `opac_account_settings`, and four with `interlibrary_requests`, below.
 -- Undo migration 454 (the branch an overdue notice is of).
 ALTER TABLE staff_settings DROP COLUMN notice_texts_at_session_branch;
 ALTER TABLE circulation_settings DROP COLUMN overdue_notice_of;

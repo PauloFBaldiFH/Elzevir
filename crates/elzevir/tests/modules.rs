@@ -197,6 +197,8 @@ fn built() -> Site {
     .with_course_desk(Arc::clone(&store) as _)
     .with_partners(Arc::clone(&store) as _)
     .with_interlibrary_requests(Arc::clone(&store) as _)
+    .with_own_interlibrary_requests(Arc::clone(&store) as _)
+    .with_patron_accounts(Arc::clone(&store) as _)
     .with_reading_lists(Arc::clone(&store) as _);
     let state = state.with_module_switches(modules.clone());
     Site {
@@ -278,6 +280,7 @@ fn keep_partner(store: &ElzevirStore, actor: StaffId) {
         kind: RequestKind::Loan,
         details,
         on: jiff::civil::date(2026, 12, 1),
+        past_limit: false,
     };
     store.write_request(actor, asked).unwrap();
 }
@@ -383,7 +386,9 @@ impl Site {
         if route.starts_with("/equipe/circulacao/parceiras") {
             return route.replace("{partner}", "1");
         }
-        if route.starts_with("/equipe/circulacao/emprestimo-entre-bibliotecas") {
+        if route.starts_with("/equipe/circulacao/emprestimo-entre-bibliotecas")
+            || route.starts_with("/conta/pedidos-a-outras-bibliotecas")
+        {
             return route.replace("{request}", "1");
         }
         let of_courses = [

@@ -1557,6 +1557,13 @@
     to `staff_settings` (Koha: `DefaultToLoggedInLibraryNoticesSlips`, no),
     beside the two of item 72. Its effect is in
     [staff profiles](staff-profiles.md), item 61.
+128. **Requests to other libraries, in the group "Books from other libraries"**
+    (evolution roadmap item `W6-03`), shown while the module `interlibrary_loan`
+    is on. Migration 455 adds two columns to `opac_account_settings`, empty at
+    first: `opac.interlibrary.approved_at_once` (Koha: `ILLModuleUnmediated`,
+    no) and `opac.interlibrary.over_limit_waits` (yes, as Koha always does; no
+    Koha origin). They have no key in the file. Their effect is in [interlibrary
+    loan](../circulation/interlibrary-loan.md), item 52.
 
 ## 2. Koha origins
 

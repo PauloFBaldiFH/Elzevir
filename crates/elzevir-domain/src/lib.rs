@@ -50,6 +50,7 @@ pub mod hold_reminder;
 pub mod holds_to_pull;
 pub mod initial_articles;
 pub mod interlibrary;
+pub mod interlibrary_limits;
 pub mod inventory;
 pub mod item_fields;
 pub mod item_note;

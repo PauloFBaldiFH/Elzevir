@@ -10,6 +10,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse as _, Response};
 use elzevir_app::cash::CashDesk;
 use elzevir_app::courses::CourseDesk;
+use elzevir_app::interlibrary::own::OwnRequests;
 use elzevir_app::interlibrary::partners::Partners;
 use elzevir_app::interlibrary::requests::Requests;
 use elzevir_app::modules::{ModuleSettings, ModuleSwitches};
@@ -33,6 +34,7 @@ pub(crate) struct Modules {
     reading_lists: Option<Arc<dyn ReadingLists>>,
     partners: Option<Arc<dyn Partners>>,
     requests: Option<Arc<dyn Requests>>,
+    own_requests: Option<Arc<dyn OwnRequests>>,
     /// The day the bar of the OPAC was last told whether a reading list is open.
     bar_told: Arc<Mutex<Option<Date>>>,
     /// Where the library switches them.
@@ -84,6 +86,17 @@ impl Modules {
     pub(crate) fn requests(&self) -> Option<&Arc<dyn Requests>> {
         let on = self.switches.is_on(Module::InterlibraryLoan);
         self.requests.as_ref().filter(|_| on)
+    }
+
+    /// What patrons ask of other libraries on the OPAC.
+    pub(crate) fn own_requests(&self) -> Option<&Arc<dyn OwnRequests>> {
+        let on = self.has_interlibrary_loan();
+        self.own_requests.as_ref().filter(|_| on)
+    }
+
+    /// Whether the library lends and borrows between libraries.
+    pub(crate) fn has_interlibrary_loan(&self) -> bool {
+        self.switches.is_on(Module::InterlibraryLoan)
     }
 
     /// Whether the bar still has to learn if a reading list is open on `today`, which it
@@ -199,6 +212,14 @@ impl AppState {
         self
     }
 
+    /// Lets patrons ask for books of other libraries on the OPAC
+    /// (docs/specs/circulation/interlibrary-loan.md, section 6).
+    #[must_use]
+    pub fn with_own_interlibrary_requests(mut self, port: Arc<dyn OwnRequests>) -> Self {
+        self.modules.own_requests = Some(port);
+        self
+    }
+
     /// Connect public deposit pages and downloads for this institution.
     #[must_use]
     pub fn with_repository(mut self, port: Arc<dyn PublicRepository>) -> Self {
@@ -235,6 +256,10 @@ pub(crate) async fn gate(State(state): State<AppState>, request: Request, next: 
         .inner
         .i18n
         .set_repository(state.modules.repository().is_some());
+    state
+        .inner
+        .i18n
+        .set_asks_elsewhere(state.has_accounts() && state.modules.own_requests().is_some());
     link_reading_lists(&state).await;
     let changes = module == Some(Module::CourseReserves) && request.method() == Method::POST;
     let response = next.run(request).await;

@@ -268,6 +268,11 @@ pub const fn rule_effect(kind: RuleKind) -> RuleEffect {
         | K::Hardduedatecompare
         | K::HoldFulfillmentPolicy
         | K::Holdallowed
+        | K::InterlibraryBranchOpen
+        | K::InterlibraryBranchYear
+        | K::InterlibraryPatronOpen
+        | K::InterlibraryPatronYear
+        | K::InterlibraryRequests
         | K::HoldsPerDay
         | K::HoldsPerRecord
         | K::HoldsPickupPeriod
@@ -480,14 +485,14 @@ mod tests {
     }
 
     #[test]
-    fn the_declared_effects_count_48_shown_and_12_hidden() {
+    fn the_declared_effects_count_53_shown_and_12_hidden() {
         let effects: Vec<RuleEffect> = RuleKind::ALL
             .iter()
             .map(|kind| rule_effect(*kind))
             .collect();
         let count = |wanted: fn(&RuleEffect) -> bool| effects.iter().filter(|e| wanted(e)).count();
-        assert_eq!(effects.len(), 61);
-        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 48);
+        assert_eq!(effects.len(), 66);
+        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 53);
         assert_eq!(count(|e| matches!(e, RuleEffect::Note)), 1);
         assert_eq!(
             count(|e| matches!(e, RuleEffect::StoredWithoutEffect(_))),

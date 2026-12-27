@@ -9,7 +9,8 @@
 <p class="muted">{{ about }}</p>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
 <p><strong>{{ state }}</strong></p>
-{% if let Some(late) = late %}<p>{{ late }}</p>{% endif %}
+{% for mark in marks %}<p>{{ mark }}</p>
+{% endfor %}{% if let Some(late) = late %}<p>{{ late }}</p>{% endif %}
 {% if let Some(way_back) = way_back %}<p>{{ t.get("ill-ours-way-back") }} <a href="{{ way_back }}">{{ t.get("ill-ours-check-in") }}</a></p>{% endif %}
 {% if forgotten %}<p>{{ t.get("ill-forgotten-hint") }}</p>{% endif %}
 {% if !steps.is_empty() %}<section aria-labelledby="ill-steps"><h2 id="ill-steps">{{ t.get("ill-steps") }}</h2>
@@ -18,7 +19,8 @@
   <input type="hidden" name="versao" value="{{ row_version }}">
   {% if step.asks == IllAsks::Partner %}{% if partners.is_empty() %}<p>{{ t.get("ill-no-supplier") }}</p>{% else %}<label>{{ t.get("ill-partner") }} <select name="parceira" required><option value="">{{ t.get("ill-choose") }}</option>{% for one in partners %}<option value="{{ one.id }}">{{ one.name }}</option>{% endfor %}</select></label>{% endif %}{% endif %}
   {% if step.asks == IllAsks::Partner && !partners.is_empty() || step.asks == IllAsks::Reference %}<label>{{ t.get("ill-reference") }} <input type="text" name="referencia" maxlength="60" autocomplete="off"></label>{% endif %}
-  {% if step.asks == IllAsks::Reason %}<label>{{ t.get("ill-reason") }} <input type="text" name="motivo" value="{{ typed }}" maxlength="500" required autocomplete="off"></label>{% endif %}
+  {% if step.asks == IllAsks::Reason %}<label>{{ t.get("ill-reason") }} <input type="text" name="motivo" value="{{ typed }}" maxlength="500" required autocomplete="off"{% if step.hint.is_some() %} aria-describedby="ill-{{ step.act }}-hint"{% endif %}></label>{% if let Some(hint) = &step.hint %}
+  <p class="muted" id="ill-{{ step.act }}-hint">{{ hint }}</p>{% endif %}{% endif %}
   {% if step.asks == IllAsks::Arrival %}{% if let Some(arrival) = arrival %}
   <label>{{ t.get("ill-arrival-barcode") }} <input type="text" name="codigo" value="{{ arrival.barcode }}" maxlength="64" required autocomplete="off" aria-describedby="ill-arrival-barcode-hint"></label>
   <p class="muted" id="ill-arrival-barcode-hint">{{ t.get("ill-arrival-barcode-hint") }}</p>
@@ -49,6 +51,7 @@
 </form></section>{% endif %}
 <section aria-labelledby="ill-facts"><h2 id="ill-facts">{{ t.get("ill-facts") }}</h2>
 <dl class="account-facts">{% for fact in facts %}<dt>{{ fact.label }}</dt><dd>{% if let Some(href) = fact.href %}<a href="{{ href }}">{{ fact.value }}</a>{% else %}{{ fact.value }}{% endif %}</dd>{% endfor %}</dl>
+{% if !patron_note.is_empty() %}<h3>{{ t.get("ill-patron-note") }}</h3><p class="ill-text">{{ patron_note }}</p>{% endif %}
 {% if !note.is_empty() %}<h3>{{ t.get("ill-note") }}</h3><p class="ill-text">{{ note }}</p>{% endif %}
 </section>
 {% if !asks.is_empty() %}<section aria-labelledby="ill-asks"><h2 id="ill-asks">{{ t.get("ill-asks") }}</h2>

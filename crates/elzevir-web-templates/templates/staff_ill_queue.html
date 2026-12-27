@@ -24,7 +24,7 @@
 {% else %}
 <div class="table-scroll"><table class="waiting-table">
   <thead><tr><th scope="col">{{ t.get("ill-what") }}</th><th scope="col">{{ t.get("ill-asker") }}</th><th scope="col">{{ t.get("ill-partner-asked") }}</th><th scope="col">{{ t.get("ill-branch") }}</th><th scope="col">{{ t.get("ill-days") }}</th><th scope="col">{{ t.get("ill-state") }}</th></tr></thead>
-  <tbody>{% for row in rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.title }}</a>{% if !row.author.is_empty() %}<div class="muted">{{ row.author }}</div>{% endif %}<div class="muted">{{ row.number }} · {{ row.kind }}</div></th><td>{{ row.asker }}</td><td>{{ row.partner }}</td><td>{{ row.branch }}</td><td>{{ row.asked_on }}{% if !row.needed_by.is_empty() %}<div>{% if row.late %}<strong>{{ row.needed_by }}</strong>{% else %}{{ row.needed_by }}{% endif %}</div>{% endif %}</td><td>{{ row.state }}</td></tr>
+  <tbody>{% for row in rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.title }}</a>{% if !row.author.is_empty() %}<div class="muted">{{ row.author }}</div>{% endif %}<div class="muted">{{ row.number }} · {{ row.kind }}</div></th><td>{{ row.asker }}</td><td>{{ row.partner }}</td><td>{{ row.branch }}</td><td>{{ row.asked_on }}{% if !row.needed_by.is_empty() %}<div>{% if row.late %}<strong>{{ row.needed_by }}</strong>{% else %}{{ row.needed_by }}{% endif %}</div>{% endif %}</td><td>{{ row.state }}{% for mark in row.marks %}<div class="muted">{{ mark }}</div>{% endfor %}</td></tr>
   {% endfor %}</tbody>
 </table></div>
 {% endif %}

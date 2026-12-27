@@ -175,6 +175,10 @@ pub struct OpacRow {
     pub renewals: Option<bool>,
     /// `opac.account.hold_requests` (Koha: `OPACHoldRequests`).
     pub hold_requests: Option<bool>,
+    /// `opac.interlibrary.approved_at_once` (Koha: `ILLModuleUnmediated`).
+    pub approved_at_once: Option<bool>,
+    /// `opac.interlibrary.over_limit_waits`.
+    pub over_limit_waits: Option<bool>,
     /// `opac.suggestions.others_suggestions` (Koha: `OPACViewOthersSuggestions`).
     pub others_suggestions: Option<bool>,
     /// `opac.suggestions.visitor_suggestions` (Koha: `AnonSuggestions`).
@@ -240,6 +244,8 @@ impl OpacRow {
         patron_accounts: None,
         renewals: None,
         hold_requests: None,
+        approved_at_once: None,
+        over_limit_waits: None,
         others_suggestions: None,
         visitor_suggestions: None,
         new_suggestion_mail: None,
@@ -349,6 +355,8 @@ pub struct OpacPolicy {
     patron_accounts: Resolved<bool>,
     renewals: Resolved<bool>,
     hold_requests: Resolved<bool>,
+    approved_at_once: Resolved<bool>,
+    over_limit_waits: Resolved<bool>,
     others_suggestions: Resolved<bool>,
     visitor_suggestions: Resolved<bool>,
     new_suggestion_mail: Resolved<SuggestionMail>,
@@ -443,6 +451,8 @@ impl OpacPolicy {
                 row.reading_list_instructors,
                 ChoiceKey::ReadingListInstructors,
             ),
+            approved_at_once: row.saved_or_koha(row.approved_at_once, ChoiceKey::ApprovedAtOnce),
+            over_limit_waits: row.saved_or_koha(row.over_limit_waits, ChoiceKey::OverLimitWaits),
             others_suggestions: row
                 .saved_or_koha(row.others_suggestions, ChoiceKey::OthersSuggestions),
             visitor_suggestions: row
@@ -644,6 +654,21 @@ impl OpacPolicy {
     #[must_use]
     pub const fn renewals(&self) -> Resolved<bool> {
         self.renewals
+    }
+
+    /// Whether what a patron asks of another library is approved with nobody deciding
+    /// (Koha: `ILLModuleUnmediated`, off; docs/specs/circulation/interlibrary-loan.md, item
+    /// 52).
+    #[must_use]
+    pub const fn approved_at_once(&self) -> Resolved<bool> {
+        self.approved_at_once
+    }
+
+    /// Whether a request past the limit waits for the library to decide, and is not refused
+    /// (docs/specs/circulation/interlibrary-loan.md, item 52).
+    #[must_use]
+    pub const fn over_limit_waits(&self) -> Resolved<bool> {
+        self.over_limit_waits
     }
 
     /// Whether the OPAC lists the titles others asked the library to buy, never by whom

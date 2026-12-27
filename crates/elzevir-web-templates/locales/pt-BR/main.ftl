@@ -1263,6 +1263,7 @@ rules-group-fines = Multas e suspensão
 rules-group-fees = Tarifas
 rules-group-holds = Reservas
 rules-group-returns = Devolução
+rules-group-interlibrary = Livros de outras bibliotecas
 rules-group-recalls = Chamadas de volta
 rules-group-bookings = Agendamentos
 rules-group-articles = Pedidos de artigo
@@ -1794,6 +1795,12 @@ choice-preview-suggestion-branches = { $without ->
 }
 choice-missing-mail-server = Está ligado, mas o servidor não tem por onde enviar e-mail: quem cuida dele define [notices.email] no arquivo do servidor.
 choice-group-purchase-suggestions = Sugestões de compra
+choice-group-interlibrary = Livros de outras bibliotecas
+choice-approved-at-once = O que o leitor pede de outra biblioteca pelo OPAC é aprovado na hora, sem a biblioteca decidir antes?
+choice-approved-at-once-search = empréstimo entre bibliotecas, pedido, aprovar, decidir, sem mediação, opac, portal, ILLModuleUnmediated
+choice-over-limit-waits = Um pedido acima do limite espera a biblioteca decidir? Sem isso, o OPAC recusa o pedido.
+choice-over-limit-waits-search = empréstimo entre bibliotecas, pedido, limite, máximo, esperar, recusar, opac, portal
+choice-over-limit-waits-no-origin = O Koha não tem essa escolha: lá o pedido sempre espera.
 choice-preview-suggested-titles = { $titles ->
     [0] Nenhum título foi pedido ainda.
     [one] O OPAC mostraria o { $titles } título pedido até agora, com o dia e a situação.
@@ -2547,6 +2554,7 @@ choice-expired-patron-may-not = O que o leitor com a inscrição vencida deixa d
 choice-expired-patron-may-not-search = inscrição, vencida, vencido, OPAC, reserva, renovar, renovação, impedimento, BlockExpiredPatronOpacActions
 choice-expired-patron-may-not-hold = Reservar
 choice-expired-patron-may-not-renew = Renovar empréstimos, também pela renovação automática
+choice-expired-patron-may-not-ill_request = Pedir livros de outras bibliotecas, enquanto o empréstimo entre bibliotecas estiver ligado
 choice-enrolment-renewal-base = A partir de quando a inscrição renovada conta o novo período?
 choice-enrolment-renewal-base-search = inscrição, validade, renovar, período, vencimento, BorrowerRenewalPeriodBase
 choice-enrolment-renewal-base-now = Do dia da renovação
@@ -3501,6 +3509,11 @@ rule-kind-chargeperiod_charge_at = Quando cobrar
 rule-kind-daysmode = Cálculo do vencimento (calendário)
 rule-kind-decreaseloanholds = Prazo menor com muitas reservas (dias)
 rule-kind-enrolment_fee = Tarifa de inscrição
+rule-kind-interlibrary_requests = Leitores pedem livros de outras bibliotecas pelo OPAC (0 para não, 1 para sim)
+rule-kind-interlibrary_patron_open = Pedidos em aberto de cada leitor
+rule-kind-interlibrary_patron_year = Pedidos de cada leitor no ano
+rule-kind-interlibrary_branch_open = Pedidos em aberto da unidade
+rule-kind-interlibrary_branch_year = Pedidos da unidade no ano
 rule-kind-expire_reserves_charge = Tarifa de reserva expirada
 rule-kind-fill_other_biblio_holds_policy = Atender reservas de outros registros
 rule-kind-fine = Valor da multa
@@ -5180,6 +5193,13 @@ ill-needed-by-hint = Deixe vazio quando não há pressa. Um pedido com data vem 
 ill-needed-until = Serve até { $day }
 ill-needed-late = Servia até { $day }
 ill-late = A data até quando servia já passou. Pergunte se ainda interessa antes de continuar.
+ill-mark-portal = Pedido pelo leitor no catálogo.
+ill-mark-over-limit = O leitor passou do limite de pedidos. Aprovar abre uma exceção; recusar diz o motivo a ele.
+ill-mark-given-up = O leitor não quer mais desde { $day }. Avise a parceira e cancele o pedido.
+ill-mark-gave-up = O leitor desistiu em { $day }.
+ill-patron-note = O que o leitor disse à biblioteca
+ill-reason-hint = O leitor lê este motivo na conta dele.
+ill-save-anyway = Salvar mesmo assim
 ill-forgotten-hint = O leitor deste pedido não está mais guardado, então não há a quem entregar. Só dá para cancelar.
 ill-kind = O que se pede
 ill-kind-loan = Empréstimo de um livro
@@ -5265,6 +5285,22 @@ ill-refused-no-books = Não foi feito: a biblioteca parceira "{ $name }" não em
 ill-refused-no-copies = Não foi feito: a biblioteca parceira "{ $name }" não manda cópias, segundo a página dela. Escolha outra, ou corrija a página.
 ill-refused-branch = Não foi salvo: esta unidade não existe. Escolha uma da lista.
 ill-refused-other-branch = Não foi feito: a sua conta não trabalha na unidade deste pedido. Peça a alguém que trabalhe lá.
+ill-refused-limit-patron-open = Ainda não foi salvo: o leitor já tem { $limit } { $limit ->
+    [one] pedido em aberto, que é
+   *[other] pedidos em aberto, que são
+} o limite. Origem: a regra de circulação da categoria dele. Próximo passo: salve de novo para abrir uma exceção, ou espere um pedido terminar.
+ill-refused-limit-patron-year = Ainda não foi salvo: o leitor já fez { $limit } { $limit ->
+    [one] pedido neste ano, que é
+   *[other] pedidos neste ano, que são
+} o limite. Origem: a regra de circulação da categoria dele. Próximo passo: salve de novo para abrir uma exceção, ou espere o ano que vem.
+ill-refused-limit-branch-open = Ainda não foi salvo: a unidade de retirada já tem { $limit } { $limit ->
+    [one] pedido em aberto, que é
+   *[other] pedidos em aberto, que são
+} o limite. Origem: a regra de circulação da unidade. Próximo passo: salve de novo para abrir uma exceção, ou escolha outra unidade.
+ill-refused-limit-branch-year = Ainda não foi salvo: a unidade de retirada já teve { $limit } { $limit ->
+    [one] pedido neste ano, que é
+   *[other] pedidos neste ano, que são
+} o limite. Origem: a regra de circulação da unidade. Próximo passo: salve de novo para abrir uma exceção, ou escolha outra unidade.
 ill-arrival-barcode = Código de barras
 ill-arrival-barcode-hint = O balcão empresta o livro por este código. Fique com o proposto e escreva-o numa tira de papel, ou leia a etiqueta da parceira.
 ill-arrival-policy = Política de circulação
@@ -5969,6 +6005,9 @@ trail-partner-deleted = Apagada
 trail-ill-about = Pedido entre bibliotecas { $name }
 trail-ill-gone = Pedido entre bibliotecas de número { $number }, que não existe mais
 trail-ill-asked-ours = Pedido pela equipe para um leitor: { $title }
+trail-ill-own-asked = Pedido pelo leitor no catálogo: { $title }
+trail-ill-own-gave-up = O leitor disse que não quer mais
+trail-ill-own-said = O leitor mudou o que disse à biblioteca
 trail-ill-asked-theirs = Pedido por uma biblioteca parceira: { $title }
 trail-ill-changed = Mudado: { $title }
 trail-ill-approved = Aprovado
@@ -16780,6 +16819,61 @@ staff-suggestion-queue-note = Fila de reservas em { $date }: { $holds ->
 }
 staff-suggestion-saved = Sugestão salva.
 opac-account-suggestions = Sugestões de aquisição
+opac-ill-title = Pedidos a outras bibliotecas
+opac-ill-new = Pedir a outra biblioteca
+opac-ill-hint = Quando esta biblioteca não tem o que você procura, ela pode pedir a outra. Diga o que souber; só o título é obrigatório.
+opac-ill-pickup = Unidade em que você retira
+opac-ill-needed-by = Serve até (deixe vazio se não há pressa)
+opac-ill-note = Recado para a biblioteca
+opac-ill-note-change = Mudar o recado para a biblioteca
+opac-ill-note-save = Salvar o recado
+opac-ill-note-saved = Recado salvo.
+opac-ill-send = Enviar o pedido
+opac-ill-send-anyway = Enviar mesmo assim
+opac-ill-sent = Pedido enviado. Acompanhe por aqui o que acontece com ele.
+opac-ill-give-up = Não quero mais
+opac-ill-gave-up = Anotado: você não quer mais este pedido.
+opac-ill-none = Você ainda não pediu nada a outras bibliotecas.
+opac-ill-about = { $kind } · pedido em { $day }
+opac-ill-pickup-at = Retirada em { $branch }
+opac-ill-over = Passou do limite de pedidos, então espera a biblioteca decidir.
+opac-ill-given-up = Você disse em { $day } que não quer mais. A biblioteca vai cancelar.
+opac-ill-reason = Motivo: { $reason }
+opac-ill-said = Seu recado: { $note }
+opac-ill-state-asked = Esperando a biblioteca decidir
+opac-ill-state-approved = Aprovado
+opac-ill-state-sent = Pedido a outra biblioteca
+opac-ill-state-promised = Vai chegar
+opac-ill-state-waits = Chegou, venha retirar
+opac-ill-state-lent = Com você
+opac-ill-state-back = Devolvido
+opac-ill-state-delivered = Entregue
+opac-ill-state-refused = Recusado
+opac-ill-state-cancelled = Cancelado
+opac-ill-found-own = Você já tem um pedido em aberto que parece ser do mesmo:
+opac-ill-found-here = Esta biblioteca parece ter o que você procura:
+opac-ill-found-confirm = Se não for isso, envie de novo para confirmar.
+opac-ill-bar-category = A sua categoria de leitor não faz pedidos a outras bibliotecas por aqui. Origem: as regras da biblioteca. Próximo passo: fale com o balcão, que pode pedir por você.
+opac-ill-bar-expired = A sua inscrição venceu em { $day }, e a biblioteca só aceita pedidos por aqui de quem está com ela em dia. Próximo passo: renove a inscrição no balcão.
+opac-ill-limit-patron-open = Você já tem { $limit ->
+    [one] um pedido em aberto, que é o limite
+   *[other] { $limit } pedidos em aberto, que são o limite
+} da sua categoria.
+opac-ill-limit-patron-year = Você já fez { $limit ->
+    [one] um pedido neste ano, que é o limite
+   *[other] { $limit } pedidos neste ano, que são o limite
+} da sua categoria.
+opac-ill-limit-branch-open = Esta unidade já tem { $limit ->
+    [one] um pedido em aberto, que é o limite
+   *[other] { $limit } pedidos em aberto, que são o limite
+} dela.
+opac-ill-limit-branch-year = Esta unidade já teve { $limit ->
+    [one] um pedido neste ano, que é o limite
+   *[other] { $limit } pedidos neste ano, que são o limite
+} dela.
+opac-ill-limit-waits = Você pode pedir mesmo assim: a biblioteca decide se abre uma exceção.
+opac-ill-limit-refused = O pedido não pode ser enviado agora. Origem: as regras da biblioteca. Próximo passo: espere um pedido terminar ou fale com o balcão.
+opac-ill-refused-now = Não foi feito: este pedido já mudou. Agora ele está assim: { $state }. Fale com o balcão se precisar.
 suggestion-field-title = Título
 suggestion-field-author = Autor
 suggestion-field-publisher = Editora

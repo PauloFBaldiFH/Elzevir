@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Interlibrary loan at the staff side: the partner libraries and the requests
-//! (docs/specs/circulation/interlibrary-loan.md, sections 2 and 3).
+//! Interlibrary loan: the partner libraries, the requests, and what patrons ask on
+//! the OPAC (docs/specs/circulation/interlibrary-loan.md, sections 2, 3 and 6).
 
 use std::sync::Arc;
 
 use axum::Router;
-use axum::routing::get;
+use axum::routing::{get, post};
 use elzevir_app::interlibrary::InterlibraryCommand;
 use elzevir_app::interlibrary::requests::{CameBack, PartnerBook, Place};
 use elzevir_app::staff::Permission;
@@ -16,6 +16,7 @@ use crate::AppState;
 use crate::session::ActiveSession;
 
 mod partners;
+pub(crate) mod portal;
 mod requests;
 mod sendings;
 mod words;
@@ -25,6 +26,9 @@ pub(crate) const PARTNERS: &str = "/equipe/circulacao/parceiras";
 
 /// The queue of the requests; the others are under it.
 pub(crate) const REQUESTS: &str = "/equipe/circulacao/emprestimo-entre-bibliotecas";
+
+/// What the patron asked, on the OPAC; the others are under it.
+pub(crate) const OWN: &str = "/conta/pedidos-a-outras-bibliotecas";
 
 /// The addresses of the interlibrary loans.
 pub(crate) fn routes() -> Router<AppState> {
@@ -62,6 +66,19 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/historico",
             get(requests::history),
         )
+        .route("/conta/pedidos-a-outras-bibliotecas", get(portal::list))
+        .route(
+            "/conta/pedidos-a-outras-bibliotecas/nova",
+            get(portal::new).post(portal::ask),
+        )
+        .route(
+            "/conta/pedidos-a-outras-bibliotecas/{request}/desistir",
+            post(portal::give_up),
+        )
+        .route(
+            "/conta/pedidos-a-outras-bibliotecas/{request}/nota",
+            post(portal::say),
+        )
 }
 
 /// Whether the operator keeps the partner libraries.
@@ -87,6 +104,7 @@ pub(crate) fn logged(t: &I18n, command: &InterlibraryCommand, asked: Option<&str
     match command {
         InterlibraryCommand::Partner(command) => partners::logged(t, command),
         InterlibraryCommand::Request(command) => words::logged(t, command, asked),
+        InterlibraryCommand::Own(command) => words::logged_own(t, command),
     }
 }
 

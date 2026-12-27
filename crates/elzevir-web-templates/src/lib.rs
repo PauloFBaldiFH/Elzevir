@@ -24,6 +24,7 @@ mod staff_repository;
 pub use opac_discharges::{
     DischargeAnswer, OpacDischargeCheck, OpacDischargeRow, OpacDischargeWaiting, OpacDischarges,
 };
+pub use opac_interlibrary::{OpacIllForm, OpacIllFound, OpacIllList, OpacIllRow};
 pub use search_feed::{FeedItem, SearchFeed};
 pub use staff_discharge_class::{
     DischargeClassLine, DischargeClassPatron, DischargeClassPreview, DischargeClassStatement,
@@ -159,6 +160,7 @@ mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
 mod opac_discharges;
+mod opac_interlibrary;
 mod page_problems;
 mod patron_sections;
 mod record_reports;
@@ -833,6 +835,9 @@ struct Site {
     // Whether the institution has the repository, which adds the Repository scope to the
     // OPAC bar on every page (docs/specs/repository/deposit.md, stage 5, item 4).
     repository: AtomicBool,
+    // Whether patrons ask for books of other libraries there
+    // (docs/specs/circulation/interlibrary-loan.md, item 49).
+    asks_elsewhere: AtomicBool,
     // Whether the library has published a list, which adds "Lists" to the OPAC bar on
     // every page (docs/specs/opac/lists.md, item 12).
     public_lists: AtomicBool,
@@ -862,6 +867,7 @@ impl Site {
             discovery: RwLock::default(),
             brand: RwLock::default(),
             repository: AtomicBool::default(),
+            asks_elsewhere: AtomicBool::default(),
             public_lists: AtomicBool::default(),
             reading_lists: AtomicBool::default(),
             popular_page: AtomicBool::default(),
@@ -1116,6 +1122,17 @@ impl I18n {
     /// Offers the Repository scope in the OPAC bar from now on, or stops offering it.
     pub fn set_repository(&self, enabled: bool) {
         self.site.repository.store(enabled, Ordering::Relaxed);
+    }
+
+    /// Whether the OPAC leads to the requests to other libraries.
+    #[must_use]
+    pub fn asks_elsewhere(&self) -> bool {
+        self.site.asks_elsewhere.load(Ordering::Relaxed)
+    }
+
+    /// Leads the OPAC to those requests from now on, or not.
+    pub fn set_asks_elsewhere(&self, enabled: bool) {
+        self.site.asks_elsewhere.store(enabled, Ordering::Relaxed);
     }
 
     /// Whether the OPAC bar links to the library's lists.
@@ -1797,6 +1814,15 @@ impl OpacResults<'_> {
         !self.query.is_empty() || !self.chips.is_empty() || self.total > 0
     }
 
+    /// Where who found nothing asks another library for it
+    /// (docs/specs/circulation/interlibrary-loan.md, item 49).
+    fn elsewhere_url(&self) -> Option<String> {
+        (self.t.asks_elsewhere() && !self.query.is_empty()).then(|| {
+            let title = url_encode(self.query);
+            format!("/conta/pedidos-a-outras-bibliotecas/nova?titulo={title}")
+        })
+    }
+
     /// The address of the search as a feed (docs/specs/opac/search-feed.md, item 1); a
     /// browse of headings has none.
     #[must_use]
@@ -1973,6 +1999,9 @@ pub struct OpacRecord<'a> {
     /// Where a reader suggests buying this title, while suggestions are on
     /// (docs/specs/acquisitions/suggestions.md, items 8 and 14).
     pub suggest_url: Option<String>,
+    /// Where the patron asks another library for it, while this one has no Item
+    /// (docs/specs/circulation/interlibrary-loan.md, item 49).
+    pub elsewhere_url: Option<String>,
     /// The form that reports a mistake in the record, while the library takes reports
     /// (docs/specs/opac/record-reports.md, item 2).
     pub report_url: Option<String>,

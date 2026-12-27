@@ -5,19 +5,21 @@
 use serde::{Deserialize, Serialize};
 
 /// Something a patron does without the desk (Koha: an action of
-/// `BlockExpiredPatronOpacActions`). Koha's third one, `ill_request`, is about interlibrary
-/// loans, which Elzevir does not have.
+/// `BlockExpiredPatronOpacActions`). The third is of the interlibrary
+/// loans, while the library uses them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum OwnAction {
     /// Placing a hold (`hold`).
     Hold,
     /// Renewing a loan, also by itself (`renew`).
     Renew,
+    /// Asking for a book of another library (`ill_request`).
+    AskElsewhere,
 }
 
 impl OwnAction {
     /// Every action, in Koha's order.
-    pub const ALL: [Self; 2] = [Self::Hold, Self::Renew];
+    pub const ALL: [Self; 3] = [Self::Hold, Self::Renew, Self::AskElsewhere];
 
     /// The action for Koha's name; `const` so the registry's default resolves at compile
     /// time.
@@ -26,6 +28,7 @@ impl OwnAction {
         match value.as_bytes() {
             b"hold" => Some(Self::Hold),
             b"renew" => Some(Self::Renew),
+            b"ill_request" => Some(Self::AskElsewhere),
             _ => None,
         }
     }
@@ -36,6 +39,7 @@ impl OwnAction {
         match self {
             Self::Hold => "hold",
             Self::Renew => "renew",
+            Self::AskElsewhere => "ill_request",
         }
     }
 }
@@ -45,6 +49,7 @@ impl OwnAction {
 pub struct ExpiredPatronBlocks {
     hold: bool,
     renew: bool,
+    ask_elsewhere: bool,
 }
 
 impl ExpiredPatronBlocks {
@@ -52,6 +57,7 @@ impl ExpiredPatronBlocks {
     pub const NONE: Self = Self {
         hold: false,
         renew: false,
+        ask_elsewhere: false,
     };
 
     /// The set with `action` added.
@@ -60,6 +66,7 @@ impl ExpiredPatronBlocks {
         match action {
             OwnAction::Hold => self.hold = true,
             OwnAction::Renew => self.renew = true,
+            OwnAction::AskElsewhere => self.ask_elsewhere = true,
         }
         self
     }
@@ -70,6 +77,7 @@ impl ExpiredPatronBlocks {
         match action {
             OwnAction::Hold => self.hold,
             OwnAction::Renew => self.renew,
+            OwnAction::AskElsewhere => self.ask_elsewhere,
         }
     }
 
@@ -110,25 +118,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn koha_s_text_gives_the_actions_elzevir_has() {
-        let both = ExpiredPatronBlocks::NONE
-            .with(OwnAction::Hold)
-            .with(OwnAction::Renew);
+    fn koha_s_text_gives_the_actions() {
+        let every = OwnAction::ALL
+            .into_iter()
+            .fold(ExpiredPatronBlocks::NONE, ExpiredPatronBlocks::with);
         for text in [
             "hold,renew,ill_request",
-            "renew , hold",
+            "renew , hold,ill_request",
             "ill_request,hold,renew",
         ] {
-            assert_eq!(ExpiredPatronBlocks::from_koha(text), both, "{text}");
+            assert_eq!(ExpiredPatronBlocks::from_koha(text), every, "{text}");
         }
-        for text in ["", "ill_request", "1", "holds"] {
+        for text in ["", "ill", "1", "holds"] {
             assert_eq!(
                 ExpiredPatronBlocks::from_koha(text),
                 ExpiredPatronBlocks::NONE,
                 "{text}"
             );
         }
-        assert!(both.iter().map(OwnAction::koha_name).eq(["hold", "renew"]));
+        assert!(
+            every
+                .iter()
+                .map(OwnAction::koha_name)
+                .eq(["hold", "renew", "ill_request"])
+        );
         assert_eq!(
             ExpiredPatronBlocks::from_names(&["renew"]).iter().count(),
             1

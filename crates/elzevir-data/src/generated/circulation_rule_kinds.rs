@@ -58,6 +58,16 @@ pub enum RuleKind {
     HoldsPerRecord,
     /// Koha rule `holds_pickup_period`.
     HoldsPickupPeriod,
+    /// Rule `interlibrary_branch_open`; Koha: `koha-conf.xml interlibrary_loans.branch.count, active`.
+    InterlibraryBranchOpen,
+    /// Rule `interlibrary_branch_year`; Koha: `koha-conf.xml interlibrary_loans.branch.count, annual`.
+    InterlibraryBranchYear,
+    /// Rule `interlibrary_patron_open`; Koha: `koha-conf.xml interlibrary_loans.borrower_category.count, active`.
+    InterlibraryPatronOpen,
+    /// Rule `interlibrary_patron_year`; Koha: `koha-conf.xml interlibrary_loans.borrower_category.count, annual`.
+    InterlibraryPatronYear,
+    /// Rule `interlibrary_requests`; Koha: `categories.can_place_ill_in_opac`.
+    InterlibraryRequests,
     /// Koha rule `issuelength`.
     Issuelength,
     /// Koha rule `lengthunit`.
@@ -136,7 +146,7 @@ pub enum RuleKind {
 
 impl RuleKind {
     /// Every rule kind, sorted by name.
-    pub const ALL: [Self; 61] = [
+    pub const ALL: [Self; 66] = [
         Self::ArticleRequestFee,
         Self::ArticleRequests,
         Self::AutoRenew,
@@ -161,6 +171,11 @@ impl RuleKind {
         Self::HoldsPerDay,
         Self::HoldsPerRecord,
         Self::HoldsPickupPeriod,
+        Self::InterlibraryBranchOpen,
+        Self::InterlibraryBranchYear,
+        Self::InterlibraryPatronOpen,
+        Self::InterlibraryPatronYear,
+        Self::InterlibraryRequests,
         Self::Issuelength,
         Self::Lengthunit,
         Self::LostItemProcessingFee,
@@ -414,6 +429,36 @@ impl RuleKind {
                     RuleScope::ItemType,
                 ],
                 can_be_blank: true,
+                is_monetary: false,
+            },
+            Self::InterlibraryBranchOpen => &RuleKindInfo {
+                koha_name: "interlibrary_branch_open",
+                scope: &[RuleScope::Branch],
+                can_be_blank: true,
+                is_monetary: false,
+            },
+            Self::InterlibraryBranchYear => &RuleKindInfo {
+                koha_name: "interlibrary_branch_year",
+                scope: &[RuleScope::Branch],
+                can_be_blank: true,
+                is_monetary: false,
+            },
+            Self::InterlibraryPatronOpen => &RuleKindInfo {
+                koha_name: "interlibrary_patron_open",
+                scope: &[RuleScope::PatronCategory],
+                can_be_blank: true,
+                is_monetary: false,
+            },
+            Self::InterlibraryPatronYear => &RuleKindInfo {
+                koha_name: "interlibrary_patron_year",
+                scope: &[RuleScope::PatronCategory],
+                can_be_blank: true,
+                is_monetary: false,
+            },
+            Self::InterlibraryRequests => &RuleKindInfo {
+                koha_name: "interlibrary_requests",
+                scope: &[RuleScope::PatronCategory],
+                can_be_blank: false,
                 is_monetary: false,
             },
             Self::Issuelength => &RuleKindInfo {
@@ -785,6 +830,11 @@ impl RuleKind {
             "holds_per_day" => Some(Self::HoldsPerDay),
             "holds_per_record" => Some(Self::HoldsPerRecord),
             "holds_pickup_period" => Some(Self::HoldsPickupPeriod),
+            "interlibrary_branch_open" => Some(Self::InterlibraryBranchOpen),
+            "interlibrary_branch_year" => Some(Self::InterlibraryBranchYear),
+            "interlibrary_patron_open" => Some(Self::InterlibraryPatronOpen),
+            "interlibrary_patron_year" => Some(Self::InterlibraryPatronYear),
+            "interlibrary_requests" => Some(Self::InterlibraryRequests),
             "issuelength" => Some(Self::Issuelength),
             "lengthunit" => Some(Self::Lengthunit),
             "lost_item_processing_fee" => Some(Self::LostItemProcessingFee),

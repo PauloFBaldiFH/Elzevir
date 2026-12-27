@@ -2231,31 +2231,6 @@ document.addEventListener("invalid", (event) => {
   if (part) part.open = true;
 }, true);
 
-// A form marked data-warn-unsaved asks before the page is left with what was typed in it
-// (interaction patterns, "form with unsaved changes"). The value "typed" says the server gave
-// back a form it refused, whose fields hold what was typed already.
-(() => {
-  "use strict";
-  let sending = null;
-  const changed = field => {
-    if (field instanceof HTMLSelectElement) {
-      return [...field.options].some(option => option.selected && !option.defaultSelected && option.index > 0);
-    }
-    if (field.type === "checkbox" || field.type === "radio") return field.checked !== field.defaultChecked;
-    return field.type !== "hidden" && "defaultValue" in field && field.value !== field.defaultValue;
-  };
-  document.addEventListener("submit", (event) => { sending = event.target; });
-  window.addEventListener("pageshow", () => { sending = null; });
-  window.addEventListener("beforeunload", (event) => {
-    const lost = [...document.querySelectorAll("form[data-warn-unsaved]")].some(form =>
-      form !== sending && (form.dataset.warnUnsaved === "typed" || [...form.elements].some(changed)));
-    if (!lost) return;
-    event.preventDefault();
-    // Older browsers show the prompt only when a value is returned.
-    event.returnValue = "";
-  });
-})();
-
 // A part of the page that the server did not finish (503): htmx would leave the screen as it
 // was, and nobody would know (docs/specs/operations/system-health.md, item 16). The focus
 // stays where it is, so that the next barcode is not lost; the alert is read aloud.

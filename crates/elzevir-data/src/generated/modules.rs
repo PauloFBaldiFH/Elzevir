@@ -115,6 +115,10 @@ impl Module {
                 starts_on: false,
                 hub: None,
                 routes: &[
+                    "/conta/pedidos-a-outras-bibliotecas",
+                    "/conta/pedidos-a-outras-bibliotecas/nova",
+                    "/conta/pedidos-a-outras-bibliotecas/{request}/desistir",
+                    "/conta/pedidos-a-outras-bibliotecas/{request}/nota",
                     "/equipe/circulacao/emprestimo-entre-bibliotecas",
                     "/equipe/circulacao/emprestimo-entre-bibliotecas/nova",
                     "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}",
@@ -126,7 +130,7 @@ impl Module {
                     "/equipe/circulacao/parceiras/{partner}/historico",
                 ],
                 commands: &["interlibrary."],
-                choices: &[],
+                choices: &["opac.interlibrary."],
                 permissions: &[
                     "interlibrary_partners",
                     "interlibrary_view",

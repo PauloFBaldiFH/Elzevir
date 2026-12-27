@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Interlibrary loan (docs/specs/circulation/interlibrary-loan.md; evolution roadmap item
 // W6-03): the module switched on and a partner library added, corrected after a refusal,
-// found and deleted, then a copy it asks for taken from the first step to the last, by
-// keyboard alone, with the focus where the work goes on.
+// found and deleted, then a copy it asks for taken from the first step to the last,
+// and what a patron asks for on the OPAC, by keyboard alone, with the focus where the work
+// goes on.
 //
 // Usage: node interlibrary.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -20,6 +21,7 @@ const browsers = names.length > 0 ? names : ["chromium", "firefox"];
 const password = "synthetic-interlibrary-password";
 const PARTNERS = "/equipe/circulacao/parceiras";
 const REQUESTS = "/equipe/circulacao/emprestimo-entre-bibliotecas";
+const OWN = "/conta/pedidos-a-outras-bibliotecas";
 
 function library() {
   const dir = mkdtempSync(join(tmpdir(), "elzevir-interlibrary-"));
@@ -33,6 +35,8 @@ function library() {
   db.exec("INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Adult', 12)");
   db.exec(`INSERT INTO patrons (cardnumber, surname, branch_id, category_id, enrolled, expires)
     VALUES ('000123', 'Fictional', 1, 1, '2026-01-31', '2999-12-31')`);
+  // The patron's password is the one of the account, by its hash.
+  db.exec("UPDATE patrons SET password_hash = (SELECT password_hash FROM staff_accounts WHERE login = 'adm')");
   db.exec("INSERT INTO works (id, title) VALUES (900, 'Our Own Book')");
   db.exec("INSERT INTO instances (id, work_id, title) VALUES (900, 900, 'Our Own Book')");
   db.exec(`INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id)
@@ -244,6 +248,73 @@ async function sendings(name, page, base, { said }) {
   assert.equal(await page.getByRole("heading", { name: "What to do now" }).count(), 0);
 }
 
+// A patron asks on the OPAC, from a search that found nothing, and gives it up.
+async function portal(name, browser, base) {
+  const context = await browser.newContext({ viewport: { width: 1100, height: 700 } });
+  const page = await context.newPage();
+  const enter = async (address) => {
+    await page.keyboard.press("Enter");
+    await page.waitForURL(address);
+  };
+  const said = (text) => page.getByRole("status").filter({ hasText: text }).waitFor();
+  await page.goto(`${base}/search?q=${encodeURIComponent("a book nobody has")}`);
+  await page.getByRole("link", { name: "Ask another library" }).focus();
+  await enter(/\/conta\/entrar\?voltar=/);
+  await page.locator('.patron-login-form [name="card"]').focus();
+  await page.keyboard.type("000123");
+  await page.locator('.patron-login-form [name="password"]').focus();
+  await page.keyboard.type(password);
+  await enter(/\/conta\/pedidos-a-outras-bibliotecas\/nova\?titulo=/);
+  assert.equal((await focused(page)).name, "titulo", `${name}: the form starts at the title`);
+  assert.equal(await page.locator('[name="titulo"]').inputValue(), "a book nobody has");
+  await page.getByLabel("Message to the library").focus();
+  await page.keyboard.type("For a class");
+  await page.getByRole("button", { name: "Send the request" }).focus();
+  await enter((url) => url.pathname === OWN);
+  await said("Request sent.");
+  assert.equal((await focused(page)).text, "Requests to other libraries", `${name}: after it was sent`);
+  await page.getByText("Waiting for the library to decide").waitFor();
+
+  // What was typed is not lost by a link without a word.
+  await page.getByRole("link", { name: "Ask another library" }).focus();
+  await enter(`${base}${OWN}/nova`);
+  assert.equal((await focused(page)).name, "titulo", `${name}: ready for the title`);
+  await page.keyboard.type("Something else");
+  const asked = page.waitForEvent("dialog");
+  await page.getByRole("link", { name: "Requests to other libraries" }).focus();
+  const pressed = page.keyboard.press("Enter");
+  const dialog = await asked;
+  assert.equal(dialog.type(), "beforeunload", `${name}: asked before it is lost`);
+  await dialog.accept();
+  await pressed;
+  await page.waitForURL(base + OWN);
+
+  // The same again is said first, and sent when confirmed.
+  await page.getByRole("link", { name: "Ask another library" }).focus();
+  await enter(`${base}${OWN}/nova`);
+  assert.equal((await focused(page)).name, "titulo", `${name}: ready for the title`);
+  await page.keyboard.type("A Book Nobody Has");
+  await page.keyboard.press("Enter");
+  await page.getByRole("alert").filter({ hasText: "seems to be for the same" }).waitFor();
+  assert.match((await focused(page)).text, /seems to be for the same/, `${name}: what was found is read first`);
+  await page.getByRole("button", { name: "Send anyway" }).focus();
+  await enter((url) => url.pathname === OWN);
+  await page.getByRole("button", { name: "I no longer want it" }).first().focus();
+  await enter((url) => url.searchParams.get("aviso") === "desistencia");
+  await said("Noted: you no longer want this request.");
+  await page.getByText("Cancelled", { exact: true }).waitFor();
+
+  await page.locator("summary", { hasText: "Change the message to the library" }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByLabel("Message to the library").focus();
+  await page.keyboard.type("Any edition");
+  await page.keyboard.press("Tab");
+  await enter((url) => url.searchParams.get("aviso") === "nota");
+  await page.getByText("Your message: ").waitFor();
+  await phone(name, page, base, [OWN, `${OWN}/nova`]);
+  await context.close();
+}
+
 // The forms and the lists fit a phone.
 async function phone(name, page, base, paths) {
   const wide = page.viewportSize();
@@ -272,6 +343,9 @@ async function walk(name, browser, base) {
   await requests(name, page, base, { enter, said });
   await arrivals(name, page, base, { enter, said });
   await sendings(name, page, base, { said });
+  await portal(name, browser, base);
+  await page.goto(base + REQUESTS);
+  await page.getByText("Asked for by the patron on the catalog.").first().waitFor();
   await phone(name, page, base, [PARTNERS, `${PARTNERS}/1`, REQUESTS, `${REQUESTS}/nova`, `${REQUESTS}/1`]);
   await page.close();
 }
@@ -282,7 +356,7 @@ for (const name of browsers) {
   const browser = await playwright[name].launch();
   try {
     await walk(name, browser, base);
-    console.log(`${name}: ${PARTNERS} and ${REQUESTS} passed`);
+    console.log(`${name}: ${PARTNERS}, ${REQUESTS} and ${OWN} passed`);
   } finally {
     await browser.close();
     server.removeAllListeners("exit");

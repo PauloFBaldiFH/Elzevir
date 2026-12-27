@@ -151,7 +151,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     suggestion_series, suggestion_isbn, suggestion_year, suggestion_quantity,
                     suggestion_format, suggestion_reason, suggestion_note, suggestion_branch,
                     max_open_suggestions, max_total_suggestions, suggestion_period_days,
-                    public_reading_lists, reading_list_instructors
+                    public_reading_lists, reading_list_instructors,
+                    approved_at_once, over_limit_waits
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -180,6 +181,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     self_registration_waiting_days: row.get(18)?,
                     registration_category_marked: row.get(19)?,
                     opac_search_order: named(row, 20, Sort::from_name)?,
+                    approved_at_once: flag(row, 42)?,
+                    over_limit_waits: flag(row, 43)?,
                     others_suggestions: flag(row, 21)?,
                     visitor_suggestions: flag(row, 22)?,
                     new_suggestion_mail: named(row, 23, SuggestionMail::from_name)?,
