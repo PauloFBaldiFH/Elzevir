@@ -129,6 +129,10 @@ jobs:
         if: matrix.part == 1
         working-directory: e2e
         run: npm run repository-view -- ../target/debug/elzevir chromium firefox
+      - name: Check the desk without a server of the desktop window by keyboard in Chromium and Firefox
+        if: matrix.part == 1
+        working-directory: e2e
+        run: npm run desktop-desk -- chromium firefox
       - name: Check the home cover carousel by keyboard and with reduced motion in Chromium and Firefox
         if: matrix.part == 1
         working-directory: e2e

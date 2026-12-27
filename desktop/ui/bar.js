@@ -5,9 +5,12 @@
 import { invoke, Channel } from "./vendor/tauri/core.js";
 import { Terminal } from "./vendor/xterm/xterm.mjs";
 import { FitAddon } from "./vendor/xterm/addon-fit.mjs";
+import * as desk from "./desk.js";
 
 const gear = document.getElementById("gear");
 const area = document.getElementById("panel");
+const deskArea = document.getElementById("desk");
+const deskButton = document.getElementById("desk-open");
 const terminal = new Terminal({
   fontFamily: "'Cascadia Mono', Consolas, 'DejaVu Sans Mono', ui-monospace, monospace",
   fontSize: 14,
@@ -39,6 +42,7 @@ function report(error) {
 // The gear is named after what it does next, in the window's language.
 function markView(view) {
   area.hidden = view !== "panel";
+  deskArea.hidden = view !== "desk";
   document.body.dataset.view = view;
   const label = view === "panel" ? labels.show_catalog : labels.show_panel;
   gear.setAttribute("aria-label", label);
@@ -144,6 +148,31 @@ async function showWeb() {
   await invoke("show_web");
 }
 
+async function showDesk() {
+  await invoke("show_desk");
+  markView("desk");
+  await desk.start();
+}
+
+// Offered while no server answers, and for as long as this computer has something to send.
+let deskTexts = {};
+let kept = false;
+
+function offerDesk() {
+  deskButton.hidden = running && !kept;
+  deskButton.textContent = deskTexts[running || kept ? "desk-open-kept" : "desk-open"];
+}
+
+deskButton.addEventListener("click", () => {
+  (deskArea.hidden ? showDesk() : showWeb()).catch(report);
+});
+desk.leaveButton.addEventListener("click", () => showWeb().catch(report));
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "F12" || deskArea.hidden) return;
+  event.preventDefault();
+  showWeb().catch(report);
+});
+
 gear.addEventListener("click", () => {
   (area.hidden ? showPanel() : showWeb()).catch(report);
 });
@@ -217,6 +246,7 @@ changes.onmessage = (event) => {
       break;
     case "server":
       running = event.running;
+      offerDesk();
       if (!pending) idle();
       break;
     case "saved":
@@ -251,6 +281,13 @@ const state = await invoke("bar_open", { changes });
 labels = state.labels;
 running = state.running;
 update = state.update;
+deskTexts = state.desk;
+kept = state.kept;
+desk.prepare(state, labels, (holds) => {
+  kept = holds;
+  offerDesk();
+});
+offerDesk();
 idle();
 markView("web");
 if (state.view === "panel") await showPanel();
