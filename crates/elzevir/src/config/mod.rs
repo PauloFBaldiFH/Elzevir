@@ -29,6 +29,7 @@ use crate::notice_mail::{MailSettings, Security};
 use crate::notice_phone::{Channel, Gateway};
 
 pub(crate) mod ai;
+mod keys;
 
 /// Most bytes of `elzevir.toml`.
 const MAX_CONFIG: u64 = 1 << 20;
@@ -1036,6 +1037,8 @@ struct CallNumber {
 pub(crate) struct Loaded {
     /// Inert profile from the same snapshot as the rest of the institution.
     pub(crate) ai: ai::Section,
+    /// What the file says for each of its keys, fit to be shown.
+    pub(crate) file_says: elzevir_app::file_keys::FileSays,
     /// The author table, when one is configured.
     pub(crate) author_table: Option<Arc<AuthorTable>>,
     /// What reading the table found, to show at start.
@@ -1239,6 +1242,7 @@ pub(crate) fn from_text(
         .unzip();
     let circulation = &config.circulation;
     Ok(Loaded {
+        file_says: text.map(keys::said).unwrap_or_default(),
         ai: ai::Section::new(config.ai, config.ai_profiles, config.ai_daily_limit)?,
         author_table,
         table_report,

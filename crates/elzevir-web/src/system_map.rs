@@ -140,7 +140,7 @@ fn link(screen: &Screen, state: &AppState, session: &ActiveSession) -> HubLink {
 }
 
 /// The words of a filter, folded as names compare: lower case and without accents.
-fn query_words(query: &str) -> Vec<String> {
+pub(crate) fn query_words(query: &str) -> Vec<String> {
     folded(query)
         .split(|c: char| !c.is_alphanumeric())
         .filter(|word| !word.is_empty())
@@ -151,7 +151,7 @@ fn query_words(query: &str) -> Vec<String> {
 /// Whether every word of the filter starts a word of the screen's name or one of its search
 /// words, so "feriado" finds the calendar and "regr circ" the circulation rules. An empty
 /// filter keeps every screen.
-fn matches(query: &[String], name: &str, words: &[&str]) -> bool {
+pub(crate) fn matches(query: &[String], name: &str, words: &[&str]) -> bool {
     let name = folded(name);
     let own: Vec<String> = words.iter().map(|word| folded(word)).collect();
     let known: Vec<&str> = name

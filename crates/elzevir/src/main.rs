@@ -996,6 +996,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
             .is_some_and(|mail| mail.notice_copy_to.is_some()),
         notices_by_email: loaded.mail.is_some(),
         auto_barcode: loaded.auto_barcode,
+        file_says: loaded.file_says.clone(),
         receipt_item_statuses: loaded.receipt_item_statuses,
         marc_order: loaded.marc_order.clone(),
         list_sharing: loaded.list_sharing.clone(),

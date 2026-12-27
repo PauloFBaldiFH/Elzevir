@@ -49,7 +49,7 @@ Elzevir serves libraries of every size, many of them small, with one person who 
 
 10. **What a block is.** A block is a third kind of content, beside news and pages ([news and pages](news-and-pages.md), items 1 to 9): it has a title, a Markdown text with the same rules (or, in the home areas and the footer, blocks: [page builder](page-builder.md), item 32), a branch, a position and its author, and no days. In place of an audience it has a **place**, which also decides the interface it belongs to:
     - **OPAC home**, shown on the OPAC home page under the noticeboard (Koha `OpacMainUserBlock`, `OpacNav`, `OpacNavBottom` and `OpacNavRight`);
-    - **OPAC footer**, shown at the foot of every OPAC page (Koha `opaccredits`); Elzevir's OPAC has a footer only when it has such a block;
+    - **OPAC footer**, shown at the foot of every OPAC page (Koha `opaccredits`); Elzevir's OPAC has a footer only when it has such a block, or something else to put there, such as the link to its branches ([branches](../opac/branches.md), item 10);
     - **OPAC sign-in**, shown in the patron sign-in panel, on the home and on the sign-in page (Koha `OpacLoginInstructions`);
     - **OPAC while closed for maintenance**, in place of the text of that page (Koha `OpacMaintenanceNotice`; [maintenance](../opac/maintenance.md), item 3);
     - **OPAC search without a result**, shown under a search that found nothing, with the words searched where the text has `{words}` (Koha's preference `OPACNoResultsFound`; [searches without a result](../opac/searches-without-result.md), items 23 to 26); Markdown only;
@@ -75,7 +75,7 @@ Elzevir serves libraries of every size, many of them small, with one person who 
 6. A staff member without that permission gets 403 on every appearance page, and the administration menu does not link it.
 7. A Koha `LibraryName` of 120 characters comes cut at a word under 80; one of spaces leaves the name empty.
 8. A dump with `OPACUserCSS` and `OPACUserJS` set reports both by name and copies neither value into the report.
-9. A block for the OPAC footer appears at the foot of the home, a record page and the search results; with no footer block, the OPAC has no footer.
+9. A block for the OPAC footer appears at the foot of the home, a record page and the search results; with no footer block and nothing else to put there, the OPAC has no footer.
 10. A branch block for the OPAC home is hidden from a visitor and from a patron of another branch, and shown to a patron of its branch.
 11. A Koha `opacheader` block is listed, not brought; a Koha `OpacNavRight` block comes as an OPAC home block; a Koha block that expired yesterday or starts tomorrow is listed.
 12. A footer or sign-in block for one branch is refused in the form with the reason and the typed text kept; from Koha it is listed.
