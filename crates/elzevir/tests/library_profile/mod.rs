@@ -4,7 +4,9 @@
 
 use super::*;
 
+mod file;
 mod people;
+mod without_fines;
 
 const PROFILE: &str = "/equipe/admin/perfil-da-biblioteca";
 

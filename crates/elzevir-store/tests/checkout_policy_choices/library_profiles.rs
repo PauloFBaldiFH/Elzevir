@@ -8,7 +8,9 @@ use elzevir_app::circulation_settings::{
     CirculationSettingsRefusal as Refusal, CirculationSettingsStore as _,
 };
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::library_profiles::{ProfileChange, Standing, answers, undoable};
+use elzevir_app::library_profiles::{
+    Applied, ProfileChange, Proposal, Standing, answers, undoable,
+};
 use elzevir_data::library_profile::LibraryProfile;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_store::{CommandFailed, ElzevirStore};
@@ -21,7 +23,7 @@ const REASON: &str = "The team agreed";
 /// The changes of `profile` where the library differs, all of them or the open ones.
 fn changes(store: &ElzevirStore, profile: LibraryProfile, all: bool) -> Vec<ProfileChange> {
     answers(
-        profile,
+        Proposal::of(profile),
         &store.policies_in_force().unwrap(),
         &store.rules().unwrap(),
     )
@@ -33,7 +35,7 @@ fn changes(store: &ElzevirStore, profile: LibraryProfile, all: bool) -> Vec<Prof
 
 fn applying(profile: LibraryProfile, changes: Vec<ProfileChange>, origin: bool) -> Command {
     Command::ApplyProfile {
-        profile,
+        profile: Applied::Kind(profile),
         changes,
         origin,
         reason: if origin { "" } else { REASON }.to_owned(),
@@ -237,4 +239,40 @@ fn the_switch_from_koha_takes_out_the_profile_of_the_installation() {
     // A second batch of the switch takes nothing more out.
     change(&library, Command::MigrateKoha { values: Vec::new() }).unwrap();
     assert_eq!(saved(ChoiceKey::ReturnBeforeExpiry).value, brought.1);
+}
+
+/// A library without fines: every rule that charges goes to zero where it holds, the fines
+/// owed stay, and undoing gives each amount back (items 29 to 31).
+#[test]
+fn without_fines_each_rule_goes_to_zero_and_comes_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let store = &library.store;
+    set_rule(&library, "fine", "0.50");
+    assert!(store.open_fines().unwrap().charged);
+    let before = state(store);
+    let rules = store.rules().unwrap();
+    let policies = store.policies_in_force().unwrap();
+    let changes: Vec<ProfileChange> = answers(Proposal::without_fines(&rules), &policies, &rules)
+        .into_iter()
+        .filter(|answer| answer.standing != Standing::Same)
+        .map(|answer| answer.change)
+        .collect();
+    let command = Command::ApplyProfile {
+        profile: Applied::WithoutFines,
+        changes,
+        origin: false,
+        reason: REASON.to_owned(),
+        at: "2026-06-01T12:00:00Z".parse().unwrap(),
+    };
+    change(&library, command).unwrap();
+    let open = store.open_fines().unwrap();
+    assert!(!open.charged);
+    assert_eq!(open.fines, 0);
+    assert_eq!(
+        store.profile_applications().unwrap()[0].profile,
+        Applied::WithoutFines
+    );
+    change(&library, undoing(store)).unwrap();
+    assert_eq!(state(store), before);
 }

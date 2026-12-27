@@ -492,18 +492,18 @@ fn answer_as(store: &elzevir_store::ElzevirStore, profile: LibraryProfile) -> Re
     use elzevir_app::circulation_settings::{
         CirculationSettingsCommand, CirculationSettingsStore as _,
     };
-    use elzevir_app::library_profiles::{Standing, answers};
+    use elzevir_app::library_profiles::{Applied, Proposal, Standing, answers};
     let policies = store
         .policies_in_force()
         .map_err(|error| error.to_string())?;
     let rules = store.rules().map_err(|error| error.to_string())?;
-    let changes = answers(profile, &policies, &rules)
+    let changes = answers(Proposal::of(profile), &policies, &rules)
         .into_iter()
         .filter(|answer| answer.standing == Standing::Open)
         .map(|answer| answer.change)
         .collect();
     let command = CirculationSettingsCommand::ApplyProfile {
-        profile,
+        profile: Applied::Kind(profile),
         changes,
         origin: true,
         reason: String::new(),

@@ -15259,6 +15259,38 @@ profile-error-nothing = Nothing was marked, so nothing changed. Mark at least on
 profile-error-reason = Nothing changed: write the reason, with up to 500 characters.
 profile-error-undo = Nothing changed: this profile is not the last one applied, or was already undone.
 profile-error-rule = Nothing changed: the rule “{ $rule }” does not take the value of the profile.
+profile-without-fines = Library without fines
+profile-without-fines-about = For any kind of library. Being overdue charges nothing, and what a patron owes does not stop a loan, a renewal, or a hold.
+profile-imported = Choices of another library
+profile-imported-about = The answers in the file you sent. The rules for a branch, a category, or a policy are not in it.
+profile-rule-at = { $rule } (branch: { $branch }; category: { $category }; policy: { $policy })
+profile-rule-somewhere = { $rule } (for a branch, a category, or a policy)
+profile-fines-none = No patron owes a fine now.
+profile-fines-open = { $fines ->
+    [one] { $fines } fine is still owed
+   *[other] { $fines } fines are still owed
+}, by { $patrons ->
+    [one] { $patrons } patron
+   *[other] { $patrons } patrons
+}. It does not forgive them: whoever has the permission to write off does that in each patron's account.
+profile-fines-report = The report "The 50 patrons who owe the most" starts with who owes most.
+profile-file-title = Bring or take the choices of a library
+profile-file-about = The file holds what your library answered, and serves another library. It has no patron, name, address, or password.
+profile-file-left-out = It leaves out { $texts ->
+    [one] { $texts } text
+   *[other] { $texts } texts
+} and { $rules ->
+    [one] { $rules } rule
+   *[other] { $rules } rules
+} that are only of your library.
+profile-file-download = Download my library's choices
+profile-file-choose = File of another library
+profile-file-look = See what it would change
+profile-file-unknown = This version does not take these answers from the file, and they stay out:
+profile-file-not-one = Nothing was read: this is not a file of a library's choices, or it is over 256 KB.
+profile-file-newer = Nothing was read: a newer version of Elzevir wrote this file. Update this one first.
+profile-file-nothing = Nothing was read: this version knows no answer in the file.
+choice-without-fines = It has no effect now: no circulation rule of your library charges an overdue fine.
 profile-people-title = Staff profiles and patron categories to start with
 profile-people-intro = Each kind of library usually needs the same staff profiles and patron categories. Mark the ones you want to create. After that they are yours: change, rename, or delete them on their own pages.
 profile-people-unchecked = These are a suggestion: no librarian of this kind of library has checked them yet.
