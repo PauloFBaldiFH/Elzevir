@@ -36,6 +36,8 @@ use jiff::civil::{Date, date};
 
 #[path = "interlibrary_requests/arrivals.rs"]
 mod arrivals;
+#[path = "interlibrary_requests/notices.rs"]
+mod notices;
 #[path = "interlibrary_requests/own.rs"]
 mod own;
 #[path = "interlibrary_requests/sendings.rs"]
@@ -252,6 +254,7 @@ impl Library {
             row_version: self.read(request).row_version,
             act,
             on,
+            tell: None,
         })?;
         Ok(self.read(request).row.state)
     }
@@ -364,6 +367,7 @@ fn a_step_out_of_place_or_over_an_older_version_is_refused() {
             reason: why("Desistiu"),
         },
         on: TODAY,
+        tell: None,
     });
     assert_eq!(stale, Err(RequestRefusal::Stale));
     let silent = Act::Cancel { reason: why("  ") };

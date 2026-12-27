@@ -5,6 +5,7 @@
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, PolicyId};
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState, Step};
 use elzevir_domain::interlibrary_limits::{AskBar, LimitReached};
+use elzevir_domain::interlibrary_notices::Reach;
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -370,6 +371,9 @@ pub enum RequestCommand {
         act: Act,
         /// The day.
         on: Date,
+        /// The moment the patron is told of it; `None` when they are not (item 59).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tell: Option<Zoned>,
     },
     /// Our book goes to the partner that asked for it (item 41).
     Send {
@@ -411,6 +415,15 @@ pub enum RequestCommand {
         /// The day.
         on: Date,
     },
+    /// Writes to the patron, and keeps it as a comment (item 63).
+    Tell {
+        /// Of which request.
+        request: RequestId,
+        /// What it says.
+        text: String,
+        /// When.
+        at: Zoned,
+    },
 }
 
 impl RequestCommand {
@@ -425,6 +438,7 @@ impl RequestCommand {
             Self::Lose { .. } => "interlibrary.lose_ours",
             Self::WantBack { .. } => "interlibrary.partner_wants_back",
             Self::Comment { .. } => "interlibrary.comment_request",
+            Self::Tell { .. } => "interlibrary.tell_patron",
         }
     }
 }
@@ -470,6 +484,9 @@ pub enum RequestRefusal {
     /// The patron who asked is no longer there: only giving it up is left (item 28).
     #[error("the patron who asked is no longer there")]
     NoPatron,
+    /// The message would not reach the patron (item 63).
+    #[error("the patron is not reached: {0:?}")]
+    NotReached(Reach),
     /// No partner has this number.
     #[error("no such partner")]
     UnknownPartner,
@@ -786,6 +803,8 @@ pub struct CommentMade {
     pub by: Option<String>,
     /// What it says.
     pub text: String,
+    /// Whether it was sent to the patron (item 63).
+    pub told: bool,
 }
 
 /// A request with everything its page shows.
@@ -811,6 +830,8 @@ pub struct Request {
     pub asks: Vec<AskMade>,
     /// The comments, the first one first.
     pub comments: Vec<CommentMade>,
+    /// Whether the patron who asked can be told; `None` when no patron is there.
+    pub reach: Option<Reach>,
     /// The version, for a change.
     pub row_version: i64,
 }

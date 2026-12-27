@@ -8,6 +8,7 @@ use elzevir_app::interlibrary::requests::{
 };
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState, Step};
 use elzevir_domain::interlibrary_limits::{AskBar, LimitOf, LimitSpan};
+use elzevir_domain::interlibrary_notices::Reach;
 use elzevir_web_templates::I18n;
 
 use crate::patrons::shown;
@@ -143,6 +144,10 @@ pub(super) fn refusal(t: &I18n, direction: Direction, refusal: &RequestRefusal) 
         RequestRefusal::PastDay(day) => t.get_with("ill-refused-day", "day", &shown(t, *day)),
         RequestRefusal::UnknownPatron => t.get("ill-refused-patron"),
         RequestRefusal::NoPatron => t.get("ill-refused-no-patron"),
+        RequestRefusal::NotReached(why) => t.get(match why {
+            Reach::NoAddress => "ill-refused-no-address",
+            Reach::Unwanted | Reach::Reached => "ill-refused-unwanted",
+        }),
         RequestRefusal::UnknownPartner => t.get("ill-refused-partner"),
         RequestRefusal::PartnerOutOfUse(name) => t.get_with("ill-refused-out-of-use", "name", name),
         RequestRefusal::PartnerDoesNot { name, kind } => t.get_with(
@@ -243,5 +248,6 @@ pub(super) fn logged(t: &I18n, command: &RequestCommand, asked: Option<&str>) ->
             None => t.get("trail-ill-wanted-back-none"),
         },
         RequestCommand::Comment { .. } => t.get("trail-ill-commented"),
+        RequestCommand::Tell { .. } => t.get("trail-ill-told"),
     }
 }

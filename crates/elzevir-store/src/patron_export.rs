@@ -239,6 +239,12 @@ const LISTS: &[(&str, &str)] = &[
          WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
          ORDER BY notice_id",
     ),
+    (
+        "notice_requests",
+        "SELECT * FROM notice_requests
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
+         ORDER BY notice_id",
+    ),
     // The patron's Telegram chats (message-preferences.md, item 27).
     (
         "telegram_links",

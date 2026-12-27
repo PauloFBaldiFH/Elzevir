@@ -16,7 +16,7 @@ use elzevir_app::notice_center::{DailyRun, NoticeAsk, NoticesPage};
 use elzevir_app::notices::{
     CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem, NoticeOutcome,
     NoticeQueue, NoticeQueueError, OverdueReport, PassedOnReport, PendingNotice, PlacedHoldAbout,
-    SerialIssueAbout, SuggestionAbout, SuggestionHold,
+    RequestAbout, SerialIssueAbout, SuggestionAbout, SuggestionHold,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::tasks::Task;
@@ -25,6 +25,7 @@ use elzevir_domain::calendar::Calendar;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::due_notice::Transports as MessageBy;
+use elzevir_domain::interlibrary_notices::RequestNotice;
 use elzevir_domain::language::Language;
 use elzevir_domain::notice::{
     NoticeLevel, NoticeSettings, OverdueLevel, OverdueNoticeOf, OverdueRestrictionEnd,
@@ -600,7 +601,8 @@ fn pending_sql() -> String {
                 c.title, c.reason, p.cardnumber, q.title, q.pickup, o.title, o.barcode, o.note,
                 coalesce(nullif(trim(p.email), ''), p.second_email), g.hold,
                 p.notice_language, coalesce(bv.subject, v.subject, ''),
-                coalesce(bv.body, v.body, bw.body, w.body), b.address, b.phone, b.url
+                coalesce(bv.body, v.body, bw.body, w.body), b.address, b.phone, b.url,
+                u.request_id, u.title, u.author, u.said
          FROM notices n
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
@@ -609,6 +611,7 @@ fn pending_sql() -> String {
          LEFT JOIN notice_cancelled_holds c ON c.notice_id = n.id
          LEFT JOIN notice_placed_holds q ON q.notice_id = n.id
          LEFT JOIN notice_loan_notes o ON o.notice_id = n.id
+         LEFT JOIN notice_requests u ON u.notice_id = n.id
          LEFT JOIN notice_texts t
              ON n.transport <> 'mobile'
             AND t.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
@@ -731,6 +734,7 @@ struct Kept {
     cancelled: (Option<String>, Option<String>),
     placed: (Option<String>, Option<String>),
     loan_note: (Option<String>, Option<String>, Option<String>),
+    request: Option<RequestAbout>,
     card: String,
     payment: Option<PaymentAbout>,
 }
@@ -749,6 +753,10 @@ fn kept(connection: &Connection, row: &Row<'_>, kind: &str) -> rusqlite::Result<
         card: row.get(24)?,
         placed: (row.get(25)?, row.get(26)?),
         loan_note: (row.get(27)?, row.get(28)?, row.get(29)?),
+        request: match NoticeTextKind::from_name(kind) {
+            Some(NoticeTextKind::Request(notice)) => request(row, notice)?,
+            _ => None,
+        },
         payment: match NoticeTextKind::from_name(kind) {
             Some(NoticeTextKind::Payment) => {
                 payment(connection, row.get(0)?, PaymentKind::Payment)?
@@ -759,6 +767,21 @@ fn kept(connection: &Connection, row: &Row<'_>, kind: &str) -> rusqlite::Result<
             _ => None,
         },
     })
+}
+
+/// The request between libraries the message of `row` is about.
+fn request(row: &Row<'_>, notice: RequestNotice) -> rusqlite::Result<Option<RequestAbout>> {
+    let Some(number) = row.get(38)? else {
+        return Ok(None);
+    };
+    Ok(Some(RequestAbout {
+        notice,
+        number,
+        title: row.get(39)?,
+        author: row.get(40)?,
+        said: row.get(41)?,
+        card: row.get(24)?,
+    }))
 }
 
 /// The language the patron of `row` reads their notices in, when the library still offers
@@ -855,6 +878,7 @@ fn about(
                 note: note?,
             }));
         }
+        Some(NoticeTextKind::Request(_)) => return kept.request.map(NoticeAbout::Request),
         Some(NoticeTextKind::Renewed) => return Some(NoticeAbout::Renewed),
         Some(NoticeTextKind::Welcome) => return Some(NoticeAbout::Welcome(kept.card)),
         Some(NoticeTextKind::PasswordChange) => return Some(NoticeAbout::PasswordChange),

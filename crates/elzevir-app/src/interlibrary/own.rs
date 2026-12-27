@@ -6,6 +6,7 @@ use elzevir_domain::catalog::{BranchId, isbn13};
 use elzevir_domain::interlibrary::{RequestKind, RequestState};
 use elzevir_domain::interlibrary_limits::{AskBar, LimitReached};
 use elzevir_domain::patron::PatronId;
+use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -35,6 +36,9 @@ pub enum OwnCommand {
         request: RequestId,
         /// The day.
         on: Date,
+        /// The moment, for the message to the library (item 64); a log from before it has none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<Zoned>,
     },
     /// Changes what they tell the library (item 55).
     Say {
@@ -44,6 +48,9 @@ pub enum OwnCommand {
         request: RequestId,
         /// What it says from now on.
         note: String,
+        /// The moment, for the message to the library (item 64); a log from before it has none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<Zoned>,
     },
 }
 

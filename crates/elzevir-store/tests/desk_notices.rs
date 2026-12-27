@@ -54,6 +54,7 @@ const BOTH: DueNotices = DueNotices {
     serial: None,
     expiry: None,
     hold_reminder: None,
+    request: None,
 };
 
 struct Library {
@@ -409,7 +410,8 @@ fn migration_132_keeps_the_notices_and_their_items() {
     connection
         // Later migrations run again too, so their tables go as well.
         .execute_batch(
-            "DROP TRIGGER appearance_carousel_list_deleted; ALTER TABLE appearance DROP COLUMN carousel_model; ALTER TABLE appearance DROP COLUMN carousel_list_id; ALTER TABLE appearance DROP COLUMN carousel_count; ALTER TABLE appearance DROP COLUMN carousel_moves; DROP TRIGGER cover_index_added; DROP TRIGGER cover_index_removed; DROP TRIGGER cover_index_moved; DROP TRIGGER cover_index_link_added; DROP TRIGGER cover_index_link_removed; DROP TRIGGER cover_index_link_changed; DROP TABLE card_print_defaults; DROP TABLE card_batch_entries; DROP TABLE card_batches; DROP TABLE card_printed_fields; DROP TABLE card_designs; DROP TABLE label_print_defaults; DROP TABLE label_batch_entries; DROP TABLE label_batches; DROP TABLE label_designs; DROP TABLE print_sheets; DROP TABLE printer_adjustments; DROP TABLE record_list_invitations; DROP TABLE record_list_sharees; DROP TABLE record_list_entries; DROP TABLE record_lists; DROP TABLE subscription_vendors; DROP TABLE vendor_contacts; DROP TABLE vendors; DROP TABLE serial_items; DROP TABLE subscription_policies;
+            "DELETE FROM due_notice_preferences WHERE kind = 'REQUEST';
+             DROP TRIGGER appearance_carousel_list_deleted; ALTER TABLE appearance DROP COLUMN carousel_model; ALTER TABLE appearance DROP COLUMN carousel_list_id; ALTER TABLE appearance DROP COLUMN carousel_count; ALTER TABLE appearance DROP COLUMN carousel_moves; DROP TRIGGER cover_index_added; DROP TRIGGER cover_index_removed; DROP TRIGGER cover_index_moved; DROP TRIGGER cover_index_link_added; DROP TRIGGER cover_index_link_removed; DROP TRIGGER cover_index_link_changed; DROP TABLE card_print_defaults; DROP TABLE card_batch_entries; DROP TABLE card_batches; DROP TABLE card_printed_fields; DROP TABLE card_designs; DROP TABLE label_print_defaults; DROP TABLE label_batch_entries; DROP TABLE label_batches; DROP TABLE label_designs; DROP TABLE print_sheets; DROP TABLE printer_adjustments; DROP TABLE record_list_invitations; DROP TABLE record_list_sharees; DROP TABLE record_list_entries; DROP TABLE record_lists; DROP TABLE subscription_vendors; DROP TABLE vendor_contacts; DROP TABLE vendors; DROP TABLE serial_items; DROP TABLE subscription_policies;
              DROP TABLE suggestion_costs; DROP TABLE notice_suggestions; DROP TABLE authority_distinct; DROP TABLE saved_searches;
              DROP TABLE instance_parts; DROP TABLE part_keys; DROP TABLE instance_hosts; DROP TABLE host_keys; DROP TABLE control_numbers; DROP TABLE fund_users; DROP TABLE funds; DROP TABLE budgets;
              DROP TABLE koha_currencies; DROP TABLE currencies;
@@ -739,7 +741,8 @@ fn migration_177_keeps_the_notices_and_their_items() {
     let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
     connection
         .execute_batch(
-            "DROP TABLE notice_serial_issues; ALTER TABLE notices DROP COLUMN expires;
+            "DELETE FROM due_notice_preferences WHERE kind = 'REQUEST';
+             DROP TABLE notice_serial_issues; ALTER TABLE notices DROP COLUMN expires;
              PRAGMA user_version = 176;",
         )
         .unwrap();

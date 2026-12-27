@@ -17,9 +17,9 @@ use elzevir_domain::catalog::Money;
 use elzevir_domain::guarantor::{GuaranteeLimits, GuaranteeRule};
 use elzevir_domain::patron::{Enrolment, PatronCategoryId};
 use elzevir_web_templates::{CategoryLine, I18n, StaffPatronCategories, StaffPatrons};
-use jiff::Timestamp;
 use jiff::civil::{Date, DateTime, Time};
 use jiff::tz::TimeZone;
+use jiff::{Timestamp, Zoned};
 use serde::Deserialize;
 
 use crate::patron_account::typed_amount;
@@ -112,9 +112,12 @@ pub(crate) fn clock(t: &I18n, time: Time) -> String {
 
 /// Today in the library's time zone.
 pub(crate) fn today(state: &AppState) -> Date {
-    Timestamp::now()
-        .to_zoned(state.inner.config.time_zone.clone())
-        .date()
+    now(state).date()
+}
+
+/// The moment, in the library's time zone.
+pub(crate) fn now(state: &AppState) -> Zoned {
+    Timestamp::now().to_zoned(state.inner.config.time_zone.clone())
 }
 
 pub(crate) fn full_name(surname: &str, first_name: Option<&str>) -> String {

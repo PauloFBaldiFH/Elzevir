@@ -133,6 +133,10 @@ pub struct DueNotices {
     /// docs/specs/circulation/hold-reminder.md, item 2); never a digest.
     #[serde(default)]
     pub hold_reminder: Option<DueNotice>,
+    /// What becomes of a request to another library (Koha: `Ill_ready`, `Ill_unavailable` and
+    /// `Ill_update`; docs/specs/circulation/interlibrary-loan.md, item 60); never a digest.
+    #[serde(default)]
+    pub request: Option<DueNotice>,
 }
 
 /// Why preferences are refused.
@@ -141,10 +145,10 @@ pub enum DueNoticesError {
     /// Days before the due date outside 1 to [`MAX_DAYS_BEFORE`].
     #[error("the days before the due date are 1 to 30")]
     Days,
-    /// A digest of the checkout, check-in, suggestion, serial, enrolment or hold reminder
-    /// message, which have none.
+    /// A digest of the checkout, check-in, suggestion, serial, enrolment, hold reminder or
+    /// request message, which have none.
     #[error(
-        "the checkout, check-in, suggestion, serial, enrolment and hold reminder messages have no digest"
+        "the checkout, check-in, suggestion, serial, enrolment, hold reminder and request messages have no digest"
     )]
     Digest,
 }
@@ -169,6 +173,7 @@ pub fn checked(mut notices: DueNotices) -> Result<DueNotices, DueNoticesError> {
         notices.serial,
         notices.expiry,
         notices.hold_reminder,
+        notices.request,
     ]
     .iter()
     .flatten()
@@ -187,6 +192,7 @@ pub fn checked(mut notices: DueNotices) -> Result<DueNotices, DueNoticesError> {
         &mut notices.serial,
         &mut notices.expiry,
         &mut notices.hold_reminder,
+        &mut notices.request,
     ] {
         *notice = notice.filter(|notice| notice.by.any());
     }

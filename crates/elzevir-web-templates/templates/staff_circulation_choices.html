@@ -35,8 +35,8 @@
     <label>{{ t.get("choice-number") }} <input type="text" name="amount" inputmode="numeric" pattern="[0-9]*" maxlength="10" size="6" value="{{ choice.amount }}"></label>
     {% else if choice.field == "text" %}
     <input type="hidden" name="value" value="text">
-    <label>{{ t.get("choice-networks") }} <input type="text" name="amount" maxlength="800" size="40" spellcheck="false" autocomplete="off" value="{{ choice.amount }}" aria-describedby="{{ choice.anchor }}-text"></label>
-    <p class="form-hint" id="{{ choice.anchor }}-text">{{ t.get("choice-networks-hint") }}</p>
+    {% if let Some((label, hint)) = choice.reads %}<label>{{ label }} <input type="text" name="amount" maxlength="800" size="40" spellcheck="false" autocomplete="off" value="{{ choice.amount }}" aria-describedby="{{ choice.anchor }}-text"></label>
+    <p class="form-hint" id="{{ choice.anchor }}-text">{{ hint }}</p>{% endif %}
     {% else if choice.field == "set" %}
     {% for (name, label) in choice.options %}<label><input type="checkbox" name="value" value="{{ name }}"{% if choice.checked.contains(name) %} checked{% endif %}> {{ label }}</label>
     {% endfor %}

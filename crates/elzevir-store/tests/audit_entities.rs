@@ -318,7 +318,10 @@ fn migration_216_backfills_from_the_log_what_the_store_links_live() {
         .execute("DELETE FROM audit_entities WHERE audit_seq > ?1", [before])
         .unwrap();
     connection
-        .execute_batch("PRAGMA user_version = 215;")
+        .execute_batch(
+            "DELETE FROM due_notice_preferences WHERE kind = 'REQUEST';
+             PRAGMA user_version = 215;",
+        )
         .unwrap();
     drop(connection);
     drop(ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap());
@@ -352,7 +355,10 @@ fn migration_216_backfills_from_the_log_what_the_store_links_live() {
     // Running it again adds nothing.
     let connection = rusqlite::Connection::open(&path).unwrap();
     connection
-        .execute_batch("PRAGMA user_version = 215;")
+        .execute_batch(
+            "DELETE FROM due_notice_preferences WHERE kind = 'REQUEST';
+             PRAGMA user_version = 215;",
+        )
         .unwrap();
     drop(connection);
     drop(ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap());

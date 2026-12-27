@@ -1484,9 +1484,8 @@
       "nota": "Before a request is sent, the patron is told of the record the library already has, and sending it again confirms (docs/specs/circulation/interlibrary-loan.md, item 50). It refuses nothing, so there is no switch."
     },
     "ILLDefaultStaffEmail": {
-      "destino": "planejada",
-      "item": "W6-03",
-      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
+      "destino": "escolha",
+      "nota": "`opac.interlibrary.request_mail_address` of data/elzevir/policy-choices.json (docs/specs/circulation/interlibrary-loan.md, item 64), set under Administration."
     },
     "ILLHiddenRequestStatuses": {
       "destino": "planejada",
@@ -1535,9 +1534,8 @@
       "nota": "The queue of requests groups them by next step, so the library does not write tabs (ADR 0040)."
     },
     "ILLSendStaffNotices": {
-      "destino": "planejada",
-      "item": "W6-03",
-      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
+      "destino": "escolha",
+      "nota": "`opac.interlibrary.request_mails` of data/elzevir/policy-choices.json (docs/specs/circulation/interlibrary-loan.md, item 64), set under Administration."
     },
     "ILS-DI": {
       "destino": "plataforma",

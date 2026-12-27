@@ -567,7 +567,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AutoILLBackendPriority` | (empty) | Platform: They choose among Perl programs of third parties. Here a request goes by e-mail or by ISO 18626, chosen for each partner (ADR 0040). |
 | `CirculateILL` | `0` | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
 | `ILLCheckAvailability` | `0` | Library data: Before a request is sent, the patron is told of the record the library already has, and sending it again confirms (docs/specs/circulation/interlibrary-loan.md, item 50). It refuses nothing, so there is no switch. |
-| `ILLDefaultStaffEmail` | (empty) | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `ILLDefaultStaffEmail` | (empty) | Policy choice: `opac.interlibrary.request_mail_address` of data/elzevir/policy-choices.json (docs/specs/circulation/interlibrary-loan.md, item 64), set under Administration. |
 | `ILLHiddenRequestStatuses` | (empty) | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
 | `ILLHistoryCheck` | `0` | Library data: Before a request is sent, the patron is told of their own open request for the same, and sending it again confirms (docs/specs/circulation/interlibrary-loan.md, item 50). It refuses nothing, so there is no switch. |
 | `ILLModule` | `0` | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
@@ -577,7 +577,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ILLOpacbackends` | (empty) | Platform: They choose among Perl programs of third parties. Here a request goes by e-mail or by ISO 18626, chosen for each partner (ADR 0040). |
 | `ILLPartnerCode` | `IL` | Library data (`W6-03`): Partner libraries are a registry of their own, with address, loan period and what each one lends, and not a category of patrons (ADR 0040). |
 | `ILLRequestsTabs` | (empty) | Planned choice (`W6-03`): The queue of requests groups them by next step, so the library does not write tabs (ADR 0040). |
-| `ILLSendStaffNotices` | (empty) | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `ILLSendStaffNotices` | (empty) | Policy choice: `opac.interlibrary.request_mails` of data/elzevir/policy-choices.json (docs/specs/circulation/interlibrary-loan.md, item 64), set under Administration. |
 
 ## Logging
 

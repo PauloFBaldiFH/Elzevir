@@ -170,6 +170,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::HoldRequests => "hold_requests",
         ChoiceKey::ApprovedAtOnce => "approved_at_once",
         ChoiceKey::OverLimitWaits => "over_limit_waits",
+        ChoiceKey::RequestMails => "request_mails",
+        ChoiceKey::RequestMailAddress => "request_mail_address",
         ChoiceKey::OthersSuggestions => "others_suggestions",
         ChoiceKey::VisitorSuggestions => "visitor_suggestions",
         ChoiceKey::NewSuggestionMail => "new_suggestion_mail",
@@ -708,6 +710,9 @@ impl ElzevirStore {
                 if name.0 == SuggestionMail::Branch.name() =>
             {
                 crate::hold_placed_notices::impact(connection).map(Some)
+            }
+            (ChoiceKey::RequestMails, ChoiceValue::OptionSet(_)) => {
+                crate::interlibrary::mail_impact(connection)
             }
             (ChoiceKey::CreateItems, _) => {
                 let baskets: i64 = connection.query_row(

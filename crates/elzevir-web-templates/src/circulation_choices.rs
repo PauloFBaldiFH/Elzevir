@@ -59,6 +59,8 @@ pub struct ChoiceShown {
     /// the options), `number` (a whole number typed) or `set` (any of the options checked,
     /// none included).
     pub field: &'static str,
+    /// For a text, the name of its field and what is typed in it.
+    pub reads: Option<(String, String)>,
     /// The values of a list or set choice, by name with their label; empty for another
     /// type.
     pub options: Vec<(&'static str, String)>,

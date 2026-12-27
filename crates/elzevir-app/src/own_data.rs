@@ -38,6 +38,7 @@ pub const SECTIONS: &[&str] = &[
     "notice_payment_lines",
     "notice_placed_holds",
     "notice_loan_notes",
+    "notice_requests",
     "message_preferences",
     "telegram_links",
     "suggestions",

@@ -1789,6 +1789,10 @@ choice-new-suggestion-mail-KohaAdminEmailAddress = O endereço da própria bibli
 choice-new-suggestion-mail-EmailAddressForSuggestions = O endereço da próxima escolha
 choice-suggestion-mail-address = Que endereço recebe as sugestões de compra?
 choice-suggestion-mail-address-search = sugestão, compra, aquisição, e-mail, endereço, EmailAddressForSuggestions
+choice-preview-request-branches = { $without ->
+    [0] Todas as filiais têm um endereço de e-mail para receber.
+   *[other] { $without } de { $branches } filiais não têm endereço de e-mail: ninguém seria avisado dos pedidos com retirada nelas. O endereço fica no cadastro de filiais, ou escolha um só endereço para todas na escolha abaixo.
+}
 choice-preview-suggestion-branches = { $without ->
     [0] Todas as filiais têm um endereço de e-mail para receber.
    *[other] { $without } de { $branches } filiais não têm endereço de e-mail: o endereço da própria biblioteca receberia as delas. O endereço fica no cadastro de filiais.
@@ -1851,6 +1855,12 @@ choice-approved-at-once-search = empréstimo entre bibliotecas, pedido, aprovar,
 choice-over-limit-waits = Um pedido acima do limite espera a biblioteca decidir? Sem isso, o OPAC recusa o pedido.
 choice-over-limit-waits-search = empréstimo entre bibliotecas, pedido, limite, máximo, esperar, recusar, opac, portal
 choice-over-limit-waits-no-origin = O Koha não tem essa escolha: lá o pedido sempre espera.
+choice-request-mails = Que mensagens sobre pedidos a outras bibliotecas a biblioteca recebe por e-mail?
+choice-request-mails-search = empréstimo entre bibliotecas, pedido, e-mail, aviso, equipe, leitor, desistência, ILLSendStaffNotices
+choice-request-mails-ILL_REQUEST_CANCEL = O leitor não quer mais
+choice-request-mails-ILL_REQUEST_MODIFIED = O leitor mudou o que diz à biblioteca
+choice-request-mail-address = Que endereço recebe as mensagens sobre pedidos a outras bibliotecas? Vazio, elas vão para o e-mail da unidade de cada pedido.
+choice-request-mail-address-search = empréstimo entre bibliotecas, pedido, e-mail, endereço, equipe, ILLDefaultStaffEmail
 choice-preview-suggested-titles = { $titles ->
     [0] Nenhum título foi pedido ainda.
     [one] O OPAC mostraria o { $titles } título pedido até agora, com o dia e a situação.
@@ -2625,6 +2635,10 @@ choice-limit-of = Limite de
 choice-number = Número
 choice-networks = Endereços dos computadores
 choice-networks-hint = Até 16, separados por espaços: um computador (10.0.0.7) ou o começo dos endereços de uma rede (10.0.0.*). Deixe vazio para nenhum.
+choice-address = Endereço de e-mail
+choice-address-hint = Um endereço, como biblioteca@biblioteca.example, com um nome antes dele se quiser: Biblioteca <biblioteca@biblioteca.example>. Deixe vazio para nenhum.
+choice-code = Código
+choice-code-hint = Até 40 caracteres, sem parênteses, como BR-RjBN. Deixe vazio para nenhum.
 choice-none = Nenhum
 choice-reason = Justificativa da mudança
 choice-reason-hint = Obrigatória: esta escolha mexe com dinheiro ou impede leitores. A justificativa fica no Histórico.
@@ -2839,6 +2853,11 @@ notices-text-checkout = Aviso de empréstimo
 notices-text-renewed = Aviso de renovação
 notices-text-checkin = Aviso de devolução
 notices-text-checkout-note = Nota sobre um empréstimo, para a biblioteca
+notices-text-ill-pickup-ready = Chegou o livro de outra biblioteca
+notices-text-ill-request-unavail = Pedido a outra biblioteca não atendido
+notices-text-ill-request-update = Notícia de um pedido a outra biblioteca
+notices-text-ill-request-cancel = Desistência de um pedido a outra biblioteca, para a biblioteca
+notices-text-ill-request-modified = Mensagem de um pedido mudada, para a biblioteca
 notices-text-suggestion-accepted = Sugestão de aquisição aceita
 notices-text-suggestion-rejected = Sugestão de aquisição recusada
 notices-text-suggestion-ordered = Sugestão de aquisição encomendada
@@ -2876,6 +2895,8 @@ notices-preview-cut = Cortado: o texto tem { $count } caracteres e este canal ac
 notices-sample-title-1 = As cartas do farol
 notices-sample-title-2 = Rios do interior
 notices-sample-note = A página 32 está rasgada.
+notices-sample-news = A biblioteca parceira diz que chega na semana que vem.
+notices-sample-request-note = Qualquer edição serve.
 notices-sample-author = Clara Imaginária
 notices-sample-reason = Edição esgotada
 notices-sample-hold-reason = Exemplar extraviado
@@ -5326,6 +5347,12 @@ ill-answer-no = Não pode, disse em { $day }: { $reason }
 ill-comments = Comentários
 ill-comment = Novo comentário
 ill-comment-add = Acrescentar o comentário
+ill-comment-tell = Acrescentar e mandar ao leitor
+ill-comment-told = Mandado ao leitor
+ill-tell = Avisar o leitor
+ill-tell-unwanted = O leitor não quer mensagens sobre estes pedidos, como diz a ficha dele. Avise de outro jeito.
+ill-tell-no-address = O leitor não tem e-mail nem celular para receber as mensagens. Avise de outro jeito, ou preencha a ficha dele.
+ill-told = Mandado ao leitor e guardado nos comentários. Sai com os próximos avisos.
 ill-created = Pedido salvo.
 ill-saved = Mudanças salvas.
 ill-commented = Comentário acrescentado.
@@ -5340,6 +5367,8 @@ ill-refused-day = Não foi salvo: { $day } já passou. Escolha hoje ou um dia de
 ill-refused-no-day = Não foi salvo: a data até quando serve não existe no calendário. Escolha de novo ou deixe o campo vazio.
 ill-refused-patron = Não foi salvo: nenhum leitor que você pode ver tem este cartão. Confira o número do cartão.
 ill-refused-no-patron = Não foi feito: o leitor deste pedido não está mais guardado, então não há a quem entregar. Cancele o pedido.
+ill-refused-unwanted = Não foi mandado: o leitor não quer mensagens sobre estes pedidos, como diz a ficha dele. Avise de outro jeito e acrescente o que escreveu como comentário.
+ill-refused-no-address = Não foi mandado: o leitor não tem e-mail nem celular para receber as mensagens. Preencha a ficha dele e mande de novo, ou avise de outro jeito.
 ill-refused-partner = Não foi feito: esta biblioteca parceira não existe. Escolha uma da lista.
 ill-refused-out-of-use = Não foi feito: a biblioteca parceira "{ $name }" está fora de uso. Escolha outra, ou volte a pôr esta em uso na página dela.
 ill-refused-no-books = Não foi feito: a biblioteca parceira "{ $name }" não empresta livros, segundo a página dela. Escolha outra, ou corrija a página.
@@ -6080,6 +6109,7 @@ trail-ill-delivered = A cópia foi entregue
 trail-ill-cancelled = Cancelado: { $reason }
 trail-ill-reopened = Retomado
 trail-ill-commented = Um comentário foi acrescentado
+trail-ill-told = Uma mensagem foi mandada ao leitor
 trail-course-about = Curso { $name }
 trail-course-gone = Curso de número { $number }, que não existe mais
 trail-course-period-about = Período { $name }
@@ -6814,6 +6844,9 @@ notice-mobile-suggestion-rejected = { $library }: sua sugestão { $title } foi r
 notice-mobile-suggestion-ordered = { $library }: sua sugestão { $title } foi encomendada. { $hold }
 notice-mobile-suggestion-available = { $library }: sua sugestão { $title } está disponível para empréstimo. { $hold }
 notice-mobile-serial-alert = { $library }: chegou o fascículo { $issue } de { $title }, em { $branch }.
+notice-mobile-request-arrived = { $library }: chegou o livro que você pediu: { $title }. Venha retirar.
+notice-mobile-request-unavailable = { $library }: não conseguimos { $title }. Motivo: { $reason }
+notice-mobile-request-news = { $library }: sobre { $title }: { $message }
 notice-serial-alert-subject = Novo fascículo disponível: { $title }
 notice-serial-alert-body =
     Olá, { $name }.
@@ -6827,6 +6860,56 @@ notice-serial-alert-body =
 
     { $library }
 notice-serial-alert-no-date = não informado
+notice-request-no-note = (nada agora)
+notice-request-arrived-subject = Chegou o livro que você pediu
+notice-request-arrived-body =
+    Olá, { $name }.
+
+    Chegou o livro que a biblioteca pediu a outra biblioteca para você. Ele espera por você em { $library }:
+
+    { $title }
+    Pedido número { $number }
+
+    O livro é de outra biblioteca, então o prazo para ficar com ele pode ser diferente.
+notice-request-unavailable-subject = Seu pedido a outra biblioteca não foi atendido
+notice-request-unavailable-body =
+    Olá, { $name }.
+
+    A biblioteca não conseguiu o que você pediu:
+
+    { $title }
+    Pedido número { $number }
+
+    Motivo: { $reason }
+
+    { $library }
+notice-request-news-subject = Notícia do seu pedido número { $number }
+notice-request-news-body =
+    Olá, { $name }.
+
+    Sobre o seu pedido a outra biblioteca:
+
+    { $title }
+
+    { $message }
+
+    { $library }
+notice-request-given-up-subject = O leitor não quer mais o pedido número { $number }
+notice-request-given-up-body =
+    O leitor do cartão { $card } não quer mais isto:
+
+    { $title }
+    Pedido número { $number }, em { $library }
+
+    Se uma biblioteca parceira já foi consultada, avise-a e encerre o pedido na página dele.
+notice-request-note-subject = O leitor mudou a mensagem do pedido número { $number }
+notice-request-note-body =
+    O leitor do cartão { $card } mudou o que diz à biblioteca sobre este pedido:
+
+    { $title }
+    Pedido número { $number }, em { $library }
+
+    Agora diz: { $note }
 due-notices-title = Avisos sobre empréstimos
 due-notices-hint = E-mails sobre empréstimos e reservas: empréstimos perto de vencer ou que vencem hoje, o resultado das renovações automáticas, a reserva que aguarda retirada e cada empréstimo e devolução. "Um e-mail para todos" manda um só e-mail do dia, em vez de um por empréstimo ou reserva.
 due-notices-language = Idioma das mensagens da biblioteca
@@ -6845,6 +6928,7 @@ due-notices-suggestion = E-mail com a resposta da biblioteca a cada sugestão de
 due-notices-serial = E-mail quando chegar fascículo novo de um periódico com aviso pedido
 due-notices-expiry = E-mail quando a inscrição estiver perto do fim
 due-notices-hold-reminder = E-mail para lembrar de uma reserva ainda não retirada
+due-notices-request = E-mail com o que acontece com cada pedido a outra biblioteca
 due-notices-mobile = Mensagem no celular
 auto-renew-patron = Renovar automaticamente os empréstimos deste leitor
 auto-renew-own = Renovar meus empréstimos automaticamente
@@ -6988,6 +7072,7 @@ opac-privacy-kept-notice-suggestions = Decisões sobre sugestões de compra nos 
 opac-privacy-kept-notice-serial-issues = Fascículos novos citados nos seus alertas
 opac-privacy-kept-notice-cancelled-holds = Reservas canceladas citadas nos seus avisos
 opac-privacy-kept-notice-placed-holds = Reservas novas citadas nos seus avisos
+opac-privacy-kept-notice-requests = Seus pedidos a outras bibliotecas nas mensagens sobre eles
 opac-privacy-kept-notice-payments = Pagamentos citados nos seus recibos por e-mail
 opac-privacy-kept-notice-payment-lines = Valores listados nos seus recibos por e-mail
 opac-privacy-kept-message-preferences = Suas escolhas de mensagens

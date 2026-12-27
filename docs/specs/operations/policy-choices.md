@@ -1612,6 +1612,16 @@
     [routing lists](../serials/routing-lists.md), items 7 and 14,
     [history and alerts](../serials/history-and-alerts.md), item 5, and
     [late issues](../serials/late-issues.md), item 18.
+131. **The messages to the library about requests, in the group "Books from other
+    libraries"** (evolution roadmap item `W6-03`, sixth part), shown while the
+    module `interlibrary_loan` is on. Migration 459 adds
+    `opac.interlibrary.request_mails` (Koha: `ILLSendStaffNotices`, none) and
+    `opac.interlibrary.request_mail_address` (Koha: `ILLDefaultStaffEmail`,
+    empty, which is the e-mail of the branch of the request) to
+    `opac_account_settings`, empty at first. They have no key in the file. The
+    preview of the first says how many branches have no e-mail, while no address
+    is chosen. Their effect is in [interlibrary
+    loan](../circulation/interlibrary-loan.md), item 64.
 
 ## 2. Koha origins
 

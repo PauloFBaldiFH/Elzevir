@@ -24,6 +24,7 @@ use elzevir_data::policy_choice::{
     Channel, ChoiceInfo, ChoiceType, Moment, Sensitivity, TextFormat,
 };
 use elzevir_domain::catalog::Money;
+use elzevir_domain::interlibrary_notices::RequestMails;
 use elzevir_domain::opac_policy::SUGGESTION_FIELDS;
 use elzevir_domain::policy::Source;
 use elzevir_domain::suggestion::SuggestionMail;
@@ -265,10 +266,10 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             );
         }
         Impact::BranchesWithoutEmail { branches, without } => {
-            let key = if choice == ChoiceKey::NewSuggestionMail {
-                "choice-preview-suggestion-branches"
-            } else {
-                "choice-preview-branches-without-email"
+            let key = match choice {
+                ChoiceKey::NewSuggestionMail => "choice-preview-suggestion-branches",
+                ChoiceKey::RequestMails => "choice-preview-request-branches",
+                _ => "choice-preview-branches-without-email",
             };
             return t.get_numbers(key, &[("branches", branches), ("without", without)]);
         }
@@ -540,6 +541,8 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::HoldRequests => rows.opac.hold_requests.is_some(),
         ChoiceKey::ApprovedAtOnce => rows.opac.approved_at_once.is_some(),
         ChoiceKey::OverLimitWaits => rows.opac.over_limit_waits.is_some(),
+        ChoiceKey::RequestMails => rows.opac.request_mails.is_some(),
+        ChoiceKey::RequestMailAddress => rows.opac.request_mail_address.is_some(),
         ChoiceKey::OthersSuggestions => rows.opac.others_suggestions.is_some(),
         ChoiceKey::VisitorSuggestions => rows.opac.visitor_suggestions.is_some(),
         ChoiceKey::NewSuggestionMail => rows.opac.new_suggestion_mail.is_some(),
@@ -829,6 +832,15 @@ const fn picked(value: &ChoiceValue) -> &'static str {
     }
 }
 
+/// The name of the field of a text and what is typed in it, by what it reads.
+const fn text_field(format: TextFormat) -> (&'static str, &'static str) {
+    match format {
+        TextFormat::Networks => ("choice-networks", "choice-networks-hint"),
+        TextFormat::Email => ("choice-address", "choice-address-hint"),
+        TextFormat::OrganizationCode => ("choice-code", "choice-code-hint"),
+    }
+}
+
 fn choice_shown(t: &I18n, names: &Names, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
     let info = choice.info();
     let resolved = in_force(&shown.policy, choice);
@@ -858,6 +870,13 @@ fn choice_shown(t: &I18n, names: &Names, shown: &Shown, choice: ChoiceKey) -> Ch
             ChoiceType::WholeNumber { .. } => "number",
             ChoiceType::OptionSet { .. } => "set",
             ChoiceType::Text { .. } => "text",
+        },
+        reads: match info.value {
+            ChoiceType::Text { format, .. } => {
+                let (label, hint) = text_field(format);
+                Some((t.get(label), t.get(hint)))
+            }
+            _ => None,
         },
         options: match info.value {
             ChoiceType::Options { values, .. } | ChoiceType::OptionSet { values, .. } => values
@@ -940,6 +959,11 @@ fn missing(state: &AppState, choice: ChoiceKey, policy: &Policies) -> Option<Str
                 _ => policy.technical.claims_reply_to(),
             };
             return (!address.value.is_empty() && !config.notices_by_email)
+                .then(|| state.inner.i18n.get("choice-missing-mail-server"));
+        }
+        ChoiceKey::RequestMails => {
+            let on = policy.opac.request_mails().value != RequestMails::NONE;
+            return (on && !config.notices_by_email)
                 .then(|| state.inner.i18n.get("choice-missing-mail-server"));
         }
         ChoiceKey::NewSuggestionMail => {

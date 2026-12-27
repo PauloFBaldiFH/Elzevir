@@ -463,12 +463,13 @@ pub(super) async fn give_up(
     Path(number): Path<i64>,
     Form(said): Form<Said>,
 ) -> Response {
-    let on = today(&state);
+    let (on, at) = (today(&state), Some(crate::patrons::now(&state)));
     write(&state, &headers, (said, None), "desistencia", |patron| {
         OwnCommand::GiveUp {
             patron,
             request: RequestId(number),
             on,
+            at,
         }
     })
     .await
@@ -482,11 +483,13 @@ pub(super) async fn say(
     Form(said): Form<Said>,
 ) -> Response {
     let (request, note) = (RequestId(number), said.nota.clone());
+    let at = Some(crate::patrons::now(&state));
     write(&state, &headers, (said, Some(request)), "nota", |patron| {
         OwnCommand::Say {
             patron,
             request,
             note,
+            at,
         }
     })
     .await

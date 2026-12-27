@@ -7,6 +7,7 @@ use std::net::IpAddr;
 
 use elzevir_data::policy_choice::ChoiceKey;
 
+use crate::interlibrary_notices::RequestMails;
 use crate::policy::{Resolved, Source, koha_boolean, koha_whole_number, saved_or_file};
 use crate::search_order::Sort;
 use crate::suggestion::{FieldUse, SuggestionLimits, SuggestionMail};
@@ -222,6 +223,10 @@ pub struct OpacRow {
     pub approved_at_once: Option<bool>,
     /// `opac.interlibrary.over_limit_waits`.
     pub over_limit_waits: Option<bool>,
+    /// `opac.interlibrary.request_mails` (Koha: `ILLSendStaffNotices`).
+    pub request_mails: Option<RequestMails>,
+    /// `opac.interlibrary.request_mail_address` (Koha: `ILLDefaultStaffEmail`).
+    pub request_mail_address: Option<String>,
     /// `opac.suggestions.others_suggestions` (Koha: `OPACViewOthersSuggestions`).
     pub others_suggestions: Option<bool>,
     /// `opac.suggestions.visitor_suggestions` (Koha: `AnonSuggestions`).
@@ -293,6 +298,8 @@ impl OpacRow {
         hold_requests: None,
         approved_at_once: None,
         over_limit_waits: None,
+        request_mails: None,
+        request_mail_address: None,
         others_suggestions: None,
         visitor_suggestions: None,
         new_suggestion_mail: None,
@@ -422,6 +429,8 @@ pub struct OpacPolicy {
     hold_requests: Resolved<bool>,
     approved_at_once: Resolved<bool>,
     over_limit_waits: Resolved<bool>,
+    request_mails: Resolved<RequestMails>,
+    request_mail_address: Resolved<String>,
     others_suggestions: Resolved<bool>,
     visitor_suggestions: Resolved<bool>,
     new_suggestion_mail: Resolved<SuggestionMail>,
@@ -520,6 +529,20 @@ impl OpacPolicy {
             ),
             approved_at_once: row.saved_or_koha(row.approved_at_once, ChoiceKey::ApprovedAtOnce),
             over_limit_waits: row.saved_or_koha(row.over_limit_waits, ChoiceKey::OverLimitWaits),
+            request_mails: match row.request_mails {
+                Some(value) => Resolved {
+                    value,
+                    source: row.source(),
+                },
+                None => Resolved::koha_default(RequestMails::NONE),
+            },
+            request_mail_address: match &row.request_mail_address {
+                Some(value) => Resolved {
+                    value: value.clone(),
+                    source: row.source(),
+                },
+                None => Resolved::koha_default(String::new()),
+            },
             others_suggestions: row
                 .saved_or_koha(row.others_suggestions, ChoiceKey::OthersSuggestions),
             visitor_suggestions: row
@@ -738,6 +761,19 @@ impl OpacPolicy {
     #[must_use]
     pub const fn over_limit_waits(&self) -> Resolved<bool> {
         self.over_limit_waits
+    }
+
+    /// The messages about requests to other libraries that the library asks for
+    /// (docs/specs/circulation/interlibrary-loan.md, item 64).
+    #[must_use]
+    pub const fn request_mails(&self) -> Resolved<RequestMails> {
+        self.request_mails
+    }
+
+    /// Where they go; empty is the e-mail of the branch of the request.
+    #[must_use]
+    pub const fn request_mail_address(&self) -> &Resolved<String> {
+        &self.request_mail_address
     }
 
     /// Whether the OPAC lists the titles others asked the library to buy, never by whom

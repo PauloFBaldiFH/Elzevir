@@ -489,6 +489,7 @@ pub(crate) async fn form_page_with(
             section.form.expiries = boxes.expiry;
             section.form.hold_reminders = boxes.hold_reminder;
             section.form.renewals = boxes.renewal;
+            section.form.requests = boxes.request;
             section
         }),
     });

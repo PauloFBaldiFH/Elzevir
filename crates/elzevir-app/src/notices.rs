@@ -3,6 +3,7 @@
 
 use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::interlibrary_notices::RequestNotice;
 use elzevir_domain::language::Language;
 use elzevir_domain::notice::NoticeLevel;
 use elzevir_domain::notice_text::NoticeText;
@@ -194,6 +195,24 @@ pub struct LoanNoteAbout {
     pub note: String,
 }
 
+/// The request between libraries a message is about, as it was then
+/// (docs/specs/circulation/interlibrary-loan.md, item 58).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RequestAbout {
+    /// Which message.
+    pub notice: RequestNotice,
+    /// The number of the request.
+    pub number: i64,
+    /// The title asked for.
+    pub title: String,
+    /// Its author; empty when nobody said.
+    pub author: String,
+    /// The reason, the news, or the patron's note; empty when the message has none.
+    pub said: String,
+    /// The patron's card number, as it is now.
+    pub card: String,
+}
+
 /// What a notice is about.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NoticeAbout {
@@ -241,6 +260,9 @@ pub enum NoticeAbout {
     HoldPlaced(PlacedHoldAbout),
     /// A patron wrote a note about a loan (loan-notes.md, item 9).
     LoanNote(LoanNoteAbout),
+    /// Something came of a request to another library
+    /// (docs/specs/circulation/interlibrary-loan.md, item 58).
+    Request(RequestAbout),
 }
 
 /// A notice waiting to go out, by e-mail or on paper.

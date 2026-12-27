@@ -1,0 +1,89 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/interlibrary_notices.pl
+patron	ILL_PICKUP_READY	none	e-mail	none	-
+patron	ILL_PICKUP_READY	none	no e-mail	none	-
+patron	ILL_PICKUP_READY	email	e-mail	email	of the request
+patron	ILL_PICKUP_READY	email	no e-mail	email	of the request
+patron	ILL_PICKUP_READY	sms	e-mail	sms	of the request
+patron	ILL_PICKUP_READY	sms	no e-mail	sms	of the request
+patron	ILL_PICKUP_READY	email,sms	e-mail	email,sms	of the request
+patron	ILL_PICKUP_READY	email,sms	no e-mail	email,sms	of the request
+patron	ILL_REQUEST_UNAVAIL	none	e-mail	none	-
+patron	ILL_REQUEST_UNAVAIL	none	no e-mail	none	-
+patron	ILL_REQUEST_UNAVAIL	email	e-mail	email	of the request
+patron	ILL_REQUEST_UNAVAIL	email	no e-mail	email	of the request
+patron	ILL_REQUEST_UNAVAIL	sms	e-mail	sms	of the request
+patron	ILL_REQUEST_UNAVAIL	sms	no e-mail	sms	of the request
+patron	ILL_REQUEST_UNAVAIL	email,sms	e-mail	email,sms	of the request
+patron	ILL_REQUEST_UNAVAIL	email,sms	no e-mail	email,sms	of the request
+patron	ILL_REQUEST_UPDATE	none	e-mail	none	-
+patron	ILL_REQUEST_UPDATE	none	no e-mail	none	-
+patron	ILL_REQUEST_UPDATE	email	e-mail	email	of the request
+patron	ILL_REQUEST_UPDATE	email	no e-mail	email	of the request
+patron	ILL_REQUEST_UPDATE	sms	e-mail	sms	of the request
+patron	ILL_REQUEST_UPDATE	sms	no e-mail	sms	of the request
+patron	ILL_REQUEST_UPDATE	email,sms	e-mail	email,sms	of the request
+patron	ILL_REQUEST_UPDATE	email,sms	no e-mail	email,sms	of the request
+staff	none	ILL_REQUEST_CANCEL	-	-	-	nobody
+staff	none	ILL_REQUEST_CANCEL	-	-	unidade@example.org	nobody
+staff	none	ILL_REQUEST_CANCEL	-	geral@example.org	-	nobody
+staff	none	ILL_REQUEST_CANCEL	-	geral@example.org	unidade@example.org	nobody
+staff	none	ILL_REQUEST_CANCEL	pedidos@example.org	-	-	nobody
+staff	none	ILL_REQUEST_CANCEL	pedidos@example.org	-	unidade@example.org	nobody
+staff	none	ILL_REQUEST_CANCEL	pedidos@example.org	geral@example.org	-	nobody
+staff	none	ILL_REQUEST_CANCEL	pedidos@example.org	geral@example.org	unidade@example.org	nobody
+staff	none	ILL_REQUEST_MODIFIED	-	-	-	nobody
+staff	none	ILL_REQUEST_MODIFIED	-	-	unidade@example.org	nobody
+staff	none	ILL_REQUEST_MODIFIED	-	geral@example.org	-	nobody
+staff	none	ILL_REQUEST_MODIFIED	-	geral@example.org	unidade@example.org	nobody
+staff	none	ILL_REQUEST_MODIFIED	pedidos@example.org	-	-	nobody
+staff	none	ILL_REQUEST_MODIFIED	pedidos@example.org	-	unidade@example.org	nobody
+staff	none	ILL_REQUEST_MODIFIED	pedidos@example.org	geral@example.org	-	nobody
+staff	none	ILL_REQUEST_MODIFIED	pedidos@example.org	geral@example.org	unidade@example.org	nobody
+staff	ILL_REQUEST_CANCEL	ILL_REQUEST_CANCEL	-	-	-	nobody
+staff	ILL_REQUEST_CANCEL	ILL_REQUEST_CANCEL	-	-	unidade@example.org	unidade@example.org
+staff	ILL_REQUEST_CANCEL	ILL_REQUEST_CANCEL	-	geral@example.org	-	geral@example.org
+staff	ILL_REQUEST_CANCEL	ILL_REQUEST_CANCEL	-	geral@example.org	unidade@example.org	geral@example.org
+staff	ILL_REQUEST_CANCEL	ILL_REQUEST_CANCEL	pedidos@example.org	-	-	pedidos@example.org
+staff	ILL_REQUEST_CANCEL	ILL_REQUEST_CANCEL	pedidos@example.org	-	unidade@example.org	pedidos@example.org
+staff	ILL_REQUEST_CANCEL	ILL_REQUEST_CANCEL	pedidos@example.org	geral@example.org	-	pedidos@example.org
+staff	ILL_REQUEST_CANCEL	ILL_REQUEST_CANCEL	pedidos@example.org	geral@example.org	unidade@example.org	pedidos@example.org
+staff	ILL_REQUEST_CANCEL	ILL_REQUEST_MODIFIED	-	-	-	nobody
+staff	ILL_REQUEST_CANCEL	ILL_REQUEST_MODIFIED	-	-	unidade@example.org	nobody
+staff	ILL_REQUEST_CANCEL	ILL_REQUEST_MODIFIED	-	geral@example.org	-	nobody
+staff	ILL_REQUEST_CANCEL	ILL_REQUEST_MODIFIED	-	geral@example.org	unidade@example.org	nobody
+staff	ILL_REQUEST_CANCEL	ILL_REQUEST_MODIFIED	pedidos@example.org	-	-	nobody
+staff	ILL_REQUEST_CANCEL	ILL_REQUEST_MODIFIED	pedidos@example.org	-	unidade@example.org	nobody
+staff	ILL_REQUEST_CANCEL	ILL_REQUEST_MODIFIED	pedidos@example.org	geral@example.org	-	nobody
+staff	ILL_REQUEST_CANCEL	ILL_REQUEST_MODIFIED	pedidos@example.org	geral@example.org	unidade@example.org	nobody
+staff	ILL_REQUEST_MODIFIED	ILL_REQUEST_CANCEL	-	-	-	nobody
+staff	ILL_REQUEST_MODIFIED	ILL_REQUEST_CANCEL	-	-	unidade@example.org	nobody
+staff	ILL_REQUEST_MODIFIED	ILL_REQUEST_CANCEL	-	geral@example.org	-	nobody
+staff	ILL_REQUEST_MODIFIED	ILL_REQUEST_CANCEL	-	geral@example.org	unidade@example.org	nobody
+staff	ILL_REQUEST_MODIFIED	ILL_REQUEST_CANCEL	pedidos@example.org	-	-	nobody
+staff	ILL_REQUEST_MODIFIED	ILL_REQUEST_CANCEL	pedidos@example.org	-	unidade@example.org	nobody
+staff	ILL_REQUEST_MODIFIED	ILL_REQUEST_CANCEL	pedidos@example.org	geral@example.org	-	nobody
+staff	ILL_REQUEST_MODIFIED	ILL_REQUEST_CANCEL	pedidos@example.org	geral@example.org	unidade@example.org	nobody
+staff	ILL_REQUEST_MODIFIED	ILL_REQUEST_MODIFIED	-	-	-	nobody
+staff	ILL_REQUEST_MODIFIED	ILL_REQUEST_MODIFIED	-	-	unidade@example.org	unidade@example.org
+staff	ILL_REQUEST_MODIFIED	ILL_REQUEST_MODIFIED	-	geral@example.org	-	geral@example.org
+staff	ILL_REQUEST_MODIFIED	ILL_REQUEST_MODIFIED	-	geral@example.org	unidade@example.org	geral@example.org
+staff	ILL_REQUEST_MODIFIED	ILL_REQUEST_MODIFIED	pedidos@example.org	-	-	pedidos@example.org
+staff	ILL_REQUEST_MODIFIED	ILL_REQUEST_MODIFIED	pedidos@example.org	-	unidade@example.org	pedidos@example.org
+staff	ILL_REQUEST_MODIFIED	ILL_REQUEST_MODIFIED	pedidos@example.org	geral@example.org	-	pedidos@example.org
+staff	ILL_REQUEST_MODIFIED	ILL_REQUEST_MODIFIED	pedidos@example.org	geral@example.org	unidade@example.org	pedidos@example.org
+staff	ILL_REQUEST_CANCEL|ILL_REQUEST_MODIFIED	ILL_REQUEST_CANCEL	-	-	-	nobody
+staff	ILL_REQUEST_CANCEL|ILL_REQUEST_MODIFIED	ILL_REQUEST_CANCEL	-	-	unidade@example.org	unidade@example.org
+staff	ILL_REQUEST_CANCEL|ILL_REQUEST_MODIFIED	ILL_REQUEST_CANCEL	-	geral@example.org	-	geral@example.org
+staff	ILL_REQUEST_CANCEL|ILL_REQUEST_MODIFIED	ILL_REQUEST_CANCEL	-	geral@example.org	unidade@example.org	geral@example.org
+staff	ILL_REQUEST_CANCEL|ILL_REQUEST_MODIFIED	ILL_REQUEST_CANCEL	pedidos@example.org	-	-	pedidos@example.org
+staff	ILL_REQUEST_CANCEL|ILL_REQUEST_MODIFIED	ILL_REQUEST_CANCEL	pedidos@example.org	-	unidade@example.org	pedidos@example.org
+staff	ILL_REQUEST_CANCEL|ILL_REQUEST_MODIFIED	ILL_REQUEST_CANCEL	pedidos@example.org	geral@example.org	-	pedidos@example.org
+staff	ILL_REQUEST_CANCEL|ILL_REQUEST_MODIFIED	ILL_REQUEST_CANCEL	pedidos@example.org	geral@example.org	unidade@example.org	pedidos@example.org
+staff	ILL_REQUEST_CANCEL|ILL_REQUEST_MODIFIED	ILL_REQUEST_MODIFIED	-	-	-	nobody
+staff	ILL_REQUEST_CANCEL|ILL_REQUEST_MODIFIED	ILL_REQUEST_MODIFIED	-	-	unidade@example.org	unidade@example.org
+staff	ILL_REQUEST_CANCEL|ILL_REQUEST_MODIFIED	ILL_REQUEST_MODIFIED	-	geral@example.org	-	geral@example.org
+staff	ILL_REQUEST_CANCEL|ILL_REQUEST_MODIFIED	ILL_REQUEST_MODIFIED	-	geral@example.org	unidade@example.org	geral@example.org
+staff	ILL_REQUEST_CANCEL|ILL_REQUEST_MODIFIED	ILL_REQUEST_MODIFIED	pedidos@example.org	-	-	pedidos@example.org
+staff	ILL_REQUEST_CANCEL|ILL_REQUEST_MODIFIED	ILL_REQUEST_MODIFIED	pedidos@example.org	-	unidade@example.org	pedidos@example.org
+staff	ILL_REQUEST_CANCEL|ILL_REQUEST_MODIFIED	ILL_REQUEST_MODIFIED	pedidos@example.org	geral@example.org	-	pedidos@example.org
+staff	ILL_REQUEST_CANCEL|ILL_REQUEST_MODIFIED	ILL_REQUEST_MODIFIED	pedidos@example.org	geral@example.org	unidade@example.org	pedidos@example.org

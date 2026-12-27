@@ -33,10 +33,11 @@ function library() {
   db.exec("INSERT INTO branches (id, name) VALUES (1, 'Central')");
   db.exec("INSERT INTO circulation_policies (id, name) VALUES (1, 'Two weeks')");
   db.exec("INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Adult', 12)");
-  db.exec(`INSERT INTO patrons (cardnumber, surname, branch_id, category_id, enrolled, expires)
-    VALUES ('000123', 'Fictional', 1, 1, '2026-01-31', '2999-12-31')`);
+  db.exec(`INSERT INTO patrons (cardnumber, surname, branch_id, category_id, enrolled, expires, email)
+    VALUES ('000123', 'Fictional', 1, 1, '2026-01-31', '2999-12-31', 'fictional@example.org')`);
   // The patron's password is the one of the account, by its hash.
   db.exec("UPDATE patrons SET password_hash = (SELECT password_hash FROM staff_accounts WHERE login = 'adm')");
+  db.exec("INSERT INTO due_notice_preferences (patron_id, kind, digest) SELECT id, 'REQUEST', 0 FROM patrons");
   db.exec("INSERT INTO works (id, title) VALUES (900, 'Our Own Book')");
   db.exec("INSERT INTO instances (id, work_id, title) VALUES (900, 900, 'Our Own Book')");
   db.exec(`INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id)
@@ -180,16 +181,33 @@ async function arrivals(name, page, base, { enter, said }) {
   await page.keyboard.press("Enter");
   await said("Done. Now:");
 
+  // The staff write to the patron, and what was said stays on the page.
+  await page.locator('[name="texto"]').focus();
+  await page.keyboard.type("It comes next week");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  assert.equal((await focused(page)).text, "Add it and send it to the patron", `${name}: the second button`);
+  await page.keyboard.press("Enter");
+  await said("Sent to the patron, and kept among the comments.");
+  assert.equal((await focused(page)).text, "A Borrowed Book", `${name}: after the message`);
+  await page.getByText("It comes next week").waitFor();
+
   // What is proposed is taken as it is: only the policy is chosen.
   assert.equal(await page.getByLabel("Barcode", { exact: true }).inputValue(), "ILL-2");
   assert.notEqual(await page.getByLabel("The partner wants it back by").inputValue(), "");
   await page.getByLabel("Circulation policy").focus();
   await page.keyboard.type("Two");
+  assert.equal(await page.getByLabel("Tell the patron").first().isChecked(), true, `${name}: told unless unticked`);
   await page.getByRole("button", { name: "The book arrived", exact: true }).focus();
   await page.keyboard.press("Enter");
   await said("Done. Now: The book arrived, waiting for the patron.");
   assert.equal((await focused(page)).text, "A Borrowed Book", `${name}: after the arrival`);
   await phone(name, page, base, [`${REQUESTS}/2`]);
+
+  // Both messages wait to go.
+  await page.goto(`${base}/equipe/circulacao/central-de-avisos`);
+  await page.getByText("Book from another library arrived").first().waitFor();
+  await page.getByText("News of a request to another library").first().waitFor();
 
   // Read at the return page, it says whose it is, and the field waits for the next one.
   await page.goto(`${base}/equipe/circulacao/devolucao`);

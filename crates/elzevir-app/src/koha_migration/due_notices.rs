@@ -40,6 +40,7 @@ enum Message {
     Checkin,
     Expiry,
     HoldReminder,
+    Request,
 }
 
 /// The owner of a preference row.
@@ -49,13 +50,9 @@ enum Owner {
     Category(String),
 }
 
-/// Gives each migrated patron and category Koha's preferences, by e-mail and SMS: a
-/// preference by phone only is counted, not brought.
-///
-/// Koha: `C4::Members::Messaging::GetMessagingPreferences`, as `advance_notices.pl` reads it.
-pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
-    let rows = |table| tables.get(&table).map_or(&[][..], Vec::as_slice);
-    let messages: BTreeMap<String, Message> = rows(Table::MessageAttributes)
+/// The message each attribute of Koha is about, by its id.
+fn messages(attributes: &[Row]) -> BTreeMap<String, Message> {
+    attributes
         .iter()
         .filter_map(|row| {
             let message = match text(row, "message_name")?.as_str() {
@@ -67,11 +64,34 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
                 "Item_Check_in" => Message::Checkin,
                 "Patron_Expiry" => Message::Expiry,
                 "Hold_Reminder" => Message::HoldReminder,
+                "Ill_ready" | "Ill_unavailable" | "Ill_update" => Message::Request,
                 _ => return None,
             };
             Some((text(row, "message_attribute_id")?, message))
         })
-        .collect();
+        .collect()
+}
+
+/// The one message about requests to other libraries, which stands for the three of Koha: any
+/// of them brings it, by each way one of them goes.
+fn about_requests(kept: Option<DueNotice>, by: Transports) -> DueNotice {
+    let kept = kept.map(|kept| kept.by);
+    DueNotice {
+        digest: false,
+        by: Transports {
+            email: by.email || kept.is_some_and(|kept| kept.email),
+            sms: by.sms || kept.is_some_and(|kept| kept.sms),
+        },
+    }
+}
+
+/// Gives each migrated patron and category Koha's preferences, by e-mail and SMS: a
+/// preference by phone only is counted, not brought.
+///
+/// Koha: `C4::Members::Messaging::GetMessagingPreferences`, as `advance_notices.pl` reads it.
+pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    let rows = |table| tables.get(&table).map_or(&[][..], Vec::as_slice);
+    let messages = messages(rows(Table::MessageAttributes));
     let mut transports: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for row in rows(Table::MessageTransports) {
         if let (Some(id), Some(transport)) = (
@@ -83,6 +103,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     }
     let mut wanted: BTreeMap<Owner, DueNotices> = BTreeMap::new();
     let mut phone_only = BTreeSet::new();
+    let mut asked_requests = false;
     for row in rows(Table::MessagePreferences) {
         let Some(message) = text(row, "message_attribute_id").and_then(|id| messages.get(&id))
         else {
@@ -134,6 +155,10 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
             (Message::Checkin, _) => notices.checkin = notice(false),
             (Message::Expiry, _) => notices.expiry = notice(false),
             (Message::HoldReminder, _) => notices.hold_reminder = notice(false),
+            (Message::Request, _) => {
+                asked_requests = true;
+                notices.request = Some(about_requests(notices.request, by));
+            }
             (Message::Advance, None) => {}
         }
     }
@@ -144,6 +169,10 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     // So does it send the new-issue alerts to whoever asked (`C4::Letters::SendAlerts`;
     // docs/specs/serials/history-and-alerts.md, item 28).
     let serial = Some(DueNotice::email(false));
+    // A Koha where nobody chose the messages of a request to another library never used them,
+    // so everyone starts with them, as in a new library
+    // (docs/specs/circulation/interlibrary-loan.md, item 60).
+    let request = (!asked_requests).then(|| DueNotice::email(false));
     for category in &mut plan.categories {
         if let Some(notices) = wanted.get(&Owner::Category(category.code.clone())) {
             category.due_notices = *notices;
@@ -151,6 +180,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
         }
         category.due_notices.suggestion = suggestion;
         category.due_notices.serial = serial;
+        category.due_notices.request = category.due_notices.request.or(request);
     }
     for patron in &mut plan.patrons {
         let owner = Owner::Patron(patron.borrowernumber);
@@ -162,5 +192,6 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
         }
         patron.due_notices.suggestion = suggestion;
         patron.due_notices.serial = serial;
+        patron.due_notices.request = patron.due_notices.request.or(request);
     }
 }

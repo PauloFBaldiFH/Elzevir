@@ -1,3 +1,9 @@
+-- Undo migration 459 (the notices of a request to another library; the kinds of notices,
+-- texts and preferences keep no list, so the older rebuilds take back what they know).
+DROP TABLE notice_requests;
+DELETE FROM notice_texts WHERE kind LIKE 'ILL_%';
+DELETE FROM notice_short_texts WHERE kind LIKE 'ILL_%';
+DELETE FROM due_notice_preferences WHERE kind = 'REQUEST';
 -- Undo migration 458 (the choices about serials).
 ALTER TABLE technical_settings DROP COLUMN claims_reply_to;
 ALTER TABLE technical_settings DROP COLUMN claims_from;
