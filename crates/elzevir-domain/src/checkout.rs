@@ -330,6 +330,9 @@ pub enum LoanHolder {
         /// Where `AllowReturnToBranch`, which refuses, comes from.
         origin: Source,
     },
+    /// At a partner library, which asked for it (interlibrary-loan.md, item 44). In Koha the
+    /// partner is another patron.
+    Partner,
 }
 
 impl LoanHolder {
@@ -646,6 +649,9 @@ pub enum Confirm {
     Renew,
     /// Another patron has the Item; it is returned first (`ISSUED_TO_ANOTHER`).
     IssuedToAnother,
+    /// A partner library has the Item; it is returned first (`ISSUED_TO_ANOTHER`, for the
+    /// partner is a patron in Koha).
+    WithPartner,
     /// The patron has overdue loans (`USERBLOCKEDOVERDUE`).
     Overdue(OverdueLoans),
     /// The patron's guarantees owe this (`DEBT_GUARANTEES`).
@@ -736,6 +742,7 @@ impl Confirm {
             Self::TooMany(_) | Self::NotForLoan(_) | Self::DueBeyond { .. } => true,
             Self::Renew
             | Self::IssuedToAnother
+            | Self::WithPartner
             | Self::Overdue(_)
             | Self::DuePast(_)
             | Self::PatronCannotBorrow
@@ -772,7 +779,7 @@ impl Confirm {
     pub const fn koha_key(&self) -> &'static str {
         match self {
             Self::Renew => "RENEW_ISSUE",
-            Self::IssuedToAnother => "ISSUED_TO_ANOTHER",
+            Self::IssuedToAnother | Self::WithPartner => "ISSUED_TO_ANOTHER",
             Self::Overdue(_) => "USERBLOCKEDOVERDUE",
             Self::GuaranteesDebt(_) => "DEBT_GUARANTEES",
             Self::FamilyDebt(_) => "DEBT_GUARANTORS",
@@ -900,6 +907,8 @@ impl HeldFor {
 pub enum Alert {
     /// Another patron had the Item; it is returned first (`RETURNED_FROM_ANOTHER`).
     ReturnedFromAnother,
+    /// A partner library had the Item; it is returned first (`RETURNED_FROM_ANOTHER`).
+    ReturnedFromPartner,
     /// The patron used the Item inside the library, and that loan ends as this one starts
     /// (`ONSITE_CHECKOUT_WILL_BE_SWITCHED`, a message in Koha).
     SwitchedFromOnSite,
@@ -1197,6 +1206,10 @@ pub fn check_checkout(facts: &CheckoutFacts, settings: &CheckoutSettings) -> Che
             check.alerts.push(Alert::ReturnedFromAnother);
         }
         Some(LoanHolder::AnotherPatron) => check.confirm.push(Confirm::IssuedToAnother),
+        Some(LoanHolder::Partner) if settings.auto_return_checked_out => {
+            check.alerts.push(Alert::ReturnedFromPartner);
+        }
+        Some(LoanHolder::Partner) => check.confirm.push(Confirm::WithPartner),
         None => {}
     }
     let renewing = facts.item.on_loan == Some(LoanHolder::ThisPatron);

@@ -881,6 +881,11 @@ fn checked_in(request: &crate::loans::CheckinRequest, output: &CirculationOutput
                 .and_then(|done| done.hold.as_ref())
                 .map(|hold| hold.found.hold().0),
         )
+        .maybe(
+            AuditEntity::InterlibraryRequest,
+            done.and_then(|done| done.from_partner.as_ref())
+                .map(|back| back.request.0),
+        )
         .or(Untouched::Run)
 }
 
@@ -979,14 +984,16 @@ fn course(output: &WriteOutput) -> Touched {
 /// what they want to read (docs/specs/circulation/interlibrary-loan.md, item 29).
 fn interlibrary(output: &WriteOutput) -> Touched {
     use crate::interlibrary::InterlibraryOutput;
-    let (partner, request) = match as_variant!(output, WriteOutput::Interlibrary) {
-        Some(InterlibraryOutput::Partner(partner)) => (Some(partner.0), None),
-        Some(InterlibraryOutput::Request(request)) => (None, Some(request.0)),
-        None => (None, None),
+    let (partner, request, item) = match as_variant!(output, WriteOutput::Interlibrary) {
+        Some(InterlibraryOutput::Partner(partner)) => (Some(partner.0), None, None),
+        Some(InterlibraryOutput::Request(request)) => (None, Some(request.0), None),
+        Some(InterlibraryOutput::Ours(request, item, _)) => (None, Some(request.0), Some(item.0)),
+        None => (None, None, None),
     };
     Touches::default()
         .maybe(AuditEntity::PartnerLibrary, partner)
         .maybe(AuditEntity::InterlibraryRequest, request)
+        .maybe(AuditEntity::Item, item)
         .or(Untouched::Internal)
 }
 

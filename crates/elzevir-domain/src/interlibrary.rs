@@ -37,6 +37,10 @@ pub enum RequestState {
     Received,
     /// The book went back to the partner.
     SentBack,
+    /// Our book is with the partner that asked for it.
+    AtPartner,
+    /// Our book came back.
+    CameBack,
     /// The copy was delivered.
     Delivered,
     /// It will not be done.
@@ -47,13 +51,15 @@ pub enum RequestState {
 
 impl RequestState {
     /// Every state.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 11] = [
         Self::Asked,
         Self::Approved,
         Self::Sent,
         Self::Promised,
         Self::Received,
         Self::SentBack,
+        Self::AtPartner,
+        Self::CameBack,
         Self::Delivered,
         Self::Refused,
         Self::Cancelled,
@@ -69,6 +75,8 @@ impl RequestState {
             Self::Promised => "promised",
             Self::Received => "received",
             Self::SentBack => "sent_back",
+            Self::AtPartner => "at_partner",
+            Self::CameBack => "came_back",
             Self::Delivered => "delivered",
             Self::Refused => "refused",
             Self::Cancelled => "cancelled",
@@ -86,7 +94,12 @@ impl RequestState {
     pub const fn is_open(self) -> bool {
         matches!(
             self,
-            Self::Asked | Self::Approved | Self::Sent | Self::Promised | Self::Received
+            Self::Asked
+                | Self::Approved
+                | Self::Sent
+                | Self::Promised
+                | Self::Received
+                | Self::AtPartner
         )
     }
 }
@@ -108,6 +121,10 @@ pub enum Step {
     Receive,
     /// The book goes back to the partner.
     SendBack,
+    /// Our book goes to the partner that asked for it.
+    Send,
+    /// The partner will not give our book back.
+    Lose,
     /// The copy was delivered.
     Deliver,
     /// It is given up.
@@ -118,23 +135,28 @@ pub enum Step {
 
 impl Step {
     /// Every step, in the order a page offers them.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 12] = [
         Self::Approve,
         Self::Ask,
         Self::Receive,
         Self::SendBack,
+        Self::Send,
         Self::PartnerAccepts,
         Self::PartnerRefuses,
         Self::Deliver,
         Self::Reopen,
         Self::Refuse,
+        Self::Lose,
         Self::Cancel,
     ];
 
     /// Whether whoever takes it says why.
     #[must_use]
     pub const fn says_why(self) -> bool {
-        matches!(self, Self::Refuse | Self::PartnerRefuses | Self::Cancel)
+        matches!(
+            self,
+            Self::Refuse | Self::PartnerRefuses | Self::Lose | Self::Cancel
+        )
     }
 }
 
@@ -173,6 +195,13 @@ pub const fn after(
             K::Copy => None,
         },
         (Step::SendBack, D::Ours, S::Received) => Some(S::SentBack),
+        (Step::Send, D::Theirs, S::Approved) => match kind {
+            K::Loan => Some(S::AtPartner),
+            K::Copy => None,
+        },
+        // Our book is not forgotten there: it comes back, or it is lost.
+        (Step::Cancel, _, S::AtPartner) => None,
+        (Step::Lose, D::Theirs, S::AtPartner) => Some(S::Cancelled),
         (Step::Cancel, _, open) if open.is_open() => Some(S::Cancelled),
         (Step::Reopen, D::Theirs, S::Refused | S::Cancelled) => Some(S::Asked),
         _ => None,
@@ -221,7 +250,11 @@ mod tests {
             [T::PartnerRefuses, T::Deliver, T::Cancel]
         );
         assert_eq!(fit((Ours, Loan), S::Received), [T::SendBack, T::Cancel]);
-        assert_eq!(fit((Theirs, Loan), S::Approved), [T::Refuse, T::Cancel]);
+        assert_eq!(
+            fit((Theirs, Loan), S::Approved),
+            [T::Send, T::Refuse, T::Cancel]
+        );
+        assert_eq!(fit((Theirs, Loan), S::AtPartner), [T::Lose]);
         assert_eq!(
             fit((Theirs, Copy), S::Approved),
             [T::Deliver, T::Refuse, T::Cancel]
@@ -229,18 +262,20 @@ mod tests {
         for what in EVERY {
             assert_eq!(fit(what, S::Delivered), []);
             assert_eq!(fit(what, S::SentBack), []);
+            assert_eq!(fit(what, S::CameBack), []);
             assert_eq!(fit(what, S::Refused), [T::Reopen]);
             assert_eq!(fit(what, S::Cancelled), [T::Reopen]);
         }
     }
 
     #[test]
-    fn every_open_request_can_be_given_up_and_every_state_is_read_back() {
+    fn every_open_request_but_that_of_a_book_away_can_be_given_up() {
         for state in RequestState::ALL {
             assert_eq!(RequestState::from_name(state.as_str()), Some(state));
             for what in EVERY {
                 let given_up = after(what, state, Step::Cancel);
-                assert_eq!(given_up.is_some(), state.is_open(), "{state:?}");
+                let stays = state.is_open() && state != RequestState::AtPartner;
+                assert_eq!(given_up.is_some(), stays, "{state:?}");
             }
         }
         assert_eq!(RequestState::from_name("lent"), None);

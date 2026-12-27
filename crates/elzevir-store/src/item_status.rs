@@ -192,7 +192,7 @@ pub(crate) fn kept_from_withdrawal(
 ) -> rusqlite::Result<Option<WithdrawalBlock>> {
     let (on_loan, in_transit) = connection
         .prepare_cached(
-            "SELECT EXISTS (SELECT 1 FROM loans WHERE item_id = ?1),
+            "SELECT EXISTS (SELECT 1 FROM items_out WHERE item_id = ?1),
                     EXISTS (SELECT 1 FROM transfers
                             WHERE item_id = ?1 AND arrived_at IS NULL)",
         )?
@@ -427,12 +427,11 @@ impl ItemStatusDesk for ElzevirStore {
             .read(|c| {
                 c.query_row(
                     "SELECT i.id, i.barcode, n.title, i.call_number, i.holding_branch, b.name,
-                            l.due, i.lost, i.lost_on, i.damaged, i.damaged_on, i.withdrawn,
+                            (SELECT o.due FROM items_out o WHERE o.item_id = i.id), i.lost, i.lost_on, i.damaged, i.damaged_on, i.withdrawn,
                             i.withdrawn_on, i.home_branch
                      FROM items i
                      JOIN instances n ON n.id = i.instance_id
                      JOIN branches b ON b.id = i.holding_branch
-                     LEFT JOIN loans l ON l.item_id = i.id
                      WHERE i.barcode = ?1",
                     [crate::policy::scanned_barcode(c, barcode)?],
                     |row| {

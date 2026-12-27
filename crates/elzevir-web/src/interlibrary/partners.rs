@@ -221,6 +221,9 @@ fn typed(details: &PartnerDetails) -> PartnerTyped {
         loan_days: details
             .loan_days
             .map_or_else(String::new, |days| days.to_string()),
+        borrow_days: details
+            .borrow_days
+            .map_or_else(String::new, |days| days.to_string()),
         note: details.note.clone(),
         in_use: details.in_use,
     }
@@ -287,6 +290,8 @@ pub(super) struct Sent {
     #[serde(default)]
     dias: String,
     #[serde(default)]
+    dias_nossos: String,
+    #[serde(default)]
     nota: String,
     /// Any value when it is ticked.
     em_uso: Option<String>,
@@ -304,17 +309,16 @@ impl Sent {
             lends_books: self.empresta.is_some(),
             sends_copies: self.copias.is_some(),
             loan_days: self.dias.clone(),
+            borrow_days: self.dias_nossos.clone(),
             note: self.nota.clone(),
             in_use: self.em_uso.is_some(),
         }
     }
 
     fn details(&self) -> Result<PartnerDetails, PartnerRefusal> {
-        let days = self.dias.trim();
-        let loan_days = if days.is_empty() {
-            None
-        } else {
-            Some(days.parse().map_err(|_| PartnerRefusal::LoanDays)?)
+        let days = |typed: &str| match typed.trim() {
+            "" => Ok(None),
+            days => days.parse().map(Some).map_err(|_| PartnerRefusal::LoanDays),
         };
         Ok(PartnerDetails {
             name: self.nome.clone(),
@@ -325,7 +329,8 @@ impl Sent {
             address: self.endereco.clone(),
             lends_books: self.empresta.is_some(),
             sends_copies: self.copias.is_some(),
-            loan_days,
+            loan_days: days(&self.dias)?,
+            borrow_days: days(&self.dias_nossos)?,
             note: self.nota.clone(),
             in_use: self.em_uso.is_some(),
         })

@@ -1,14 +1,16 @@
-{# A request between libraries (docs/specs/circulation/interlibrary-loan.md, items 19 to 28). #}
+{# A request between libraries (docs/specs/circulation/interlibrary-loan.md, items 19 to 47). #}
 {% extends "staff_base.html" %}
+{% import "exception_fields.html" as asking %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <div class="registries">
 <p class="back-link"><a href="/equipe/circulacao/emprestimo-entre-bibliotecas">{{ t.get("ill-title") }}</a> · <a href="{{ url }}/historico">{{ t.get("trail-patron-title") }}</a>{% if let Some(change) = change %} · <a href="{{ change }}">{{ t.get("ill-change") }}</a>{% endif %}</p>
 <h1 tabindex="-1" autofocus>{{ title }}</h1>
 <p class="muted">{{ about }}</p>
-{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
 <p><strong>{{ state }}</strong></p>
-{% if late %}<p>{{ t.get("ill-late") }}</p>{% endif %}
+{% if let Some(late) = late %}<p>{{ late }}</p>{% endif %}
+{% if let Some(way_back) = way_back %}<p>{{ t.get("ill-ours-way-back") }} <a href="{{ way_back }}">{{ t.get("ill-ours-check-in") }}</a></p>{% endif %}
 {% if forgotten %}<p>{{ t.get("ill-forgotten-hint") }}</p>{% endif %}
 {% if !steps.is_empty() %}<section aria-labelledby="ill-steps"><h2 id="ill-steps">{{ t.get("ill-steps") }}</h2>
 {% for step in steps %}<form method="post" action="{{ url }}" class="content-form">
@@ -25,15 +27,24 @@
   <p class="muted" id="ill-wanted-back-hint">{{ t.get("ill-wanted-back-hint") }}</p>
   <label>{{ t.get("ill-reference") }} <input type="text" name="referencia" value="{{ arrival.reference }}" maxlength="60" autocomplete="off"></label>
   {% endif %}{% endif %}
+  {% if step.asks == IllAsks::Sending %}{% if let Some(sending) = sending %}
+  <label>{{ t.get("ill-ours-barcode") }} <input type="text" name="codigo" value="{{ sending.barcode }}" maxlength="64" required autocomplete="off" aria-describedby="ill-ours-barcode-hint"></label>
+  <p class="muted" id="ill-ours-barcode-hint">{{ t.get("ill-ours-barcode-hint") }}</p>
+  <label>{{ t.get("ill-ours-until") }} <input type="date" name="devolver" value="{{ sending.until }}" required aria-describedby="ill-ours-until-hint"></label>
+  <p class="muted" id="ill-ours-until-hint">{{ t.get("ill-ours-until-hint") }}</p>
+  {% if sending.confirms %}<input type="hidden" name="confirmado" value="{{ sending.barcode.trim() }}">{% endif %}
+  {% if let Some(fields) = &sending.exception %}<input type="hidden" name="excecao" value="1">
+  {% call asking::exception_fields("ill-", fields, false) %}{% endcall %}{% endif %}
+  {% endif %}{% endif %}
   {% if step.asks != IllAsks::Partner || !partners.is_empty() %}<div class="form-actions"><button type="submit" name="acao" value="{{ step.act }}"{% if !step.forward %} class="quiet"{% endif %}>{{ step.label }}</button></div>{% endif %}
 </form>
 {% endfor %}</section>{% endif %}
-{% if let Some((day, lent)) = wanted_back %}<section aria-labelledby="ill-day"><h2 id="ill-day">{{ t.get("ill-day-title") }}</h2>
-{% if let Some(lent) = lent %}<p>{{ lent }}</p>{% endif %}
+{% if let Some(day) = day %}<section aria-labelledby="ill-day"><h2 id="ill-day">{{ t.get("ill-day-title") }}</h2>
+{% if let Some(note) = &day.note %}<p>{{ note }}</p>{% endif %}
 <form method="post" action="{{ url }}" class="content-form">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="versao" value="{{ row_version }}">
-  <label>{{ t.get("ill-wanted-back") }} <input type="date" name="devolver" value="{{ day }}"></label>
+  <label>{{ day.label }} <input type="date" name="devolver" value="{{ day.day }}"{% if day.required %} required{% endif %}></label>
   <div class="form-actions"><button type="submit" name="acao" value="prazo" class="quiet">{{ t.get("ill-day-save") }}</button></div>
 </form></section>{% endif %}
 <section aria-labelledby="ill-facts"><h2 id="ill-facts">{{ t.get("ill-facts") }}</h2>

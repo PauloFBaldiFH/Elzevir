@@ -24,6 +24,8 @@
   </fieldset>
   <label>{{ t.get("partners-loan-days") }} <input type="number" name="dias" value="{{ typed.loan_days }}" min="1" max="{{ most_days }}" aria-describedby="partners-loan-days-hint"></label>
   <p class="form-hint" id="partners-loan-days-hint">{{ t.get("partners-loan-days-hint") }}</p>
+  <label>{{ t.get("partners-borrow-days") }} <input type="number" name="dias_nossos" value="{{ typed.borrow_days }}" min="1" max="{{ most_days }}" aria-describedby="partners-borrow-days-hint"></label>
+  <p class="form-hint" id="partners-borrow-days-hint">{{ t.get("partners-borrow-days-hint") }}</p>
   <label>{{ t.get("partners-note") }} <textarea name="nota" rows="3" maxlength="1000">{{ typed.note }}</textarea></label>
   <label><input type="checkbox" name="em_uso" value="sim"{% if typed.in_use %} checked{% endif %} aria-describedby="partners-in-use-hint"> {{ t.get("partners-in-use") }}</label>
   <p class="form-hint" id="partners-in-use-hint">{{ t.get("partners-in-use-hint") }}</p>

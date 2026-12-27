@@ -14,6 +14,8 @@ use super::cash_pages::{Person, never, says};
 use super::{Server, assert_status, library, sign_in, start, value_of};
 use crate::store_access::{open, submit};
 
+mod sendings;
+
 const REQUESTS: &str = "/equipe/circulacao/emprestimo-entre-bibliotecas";
 const PARTNERS: &str = "/equipe/circulacao/parceiras";
 
@@ -265,13 +267,13 @@ fn a_book_that_arrives_is_lent_to_who_asked_and_sent_back() {
         &[
             "Now: The book arrived, waiting for the patron.",
             "/equipe/acervo?q=ILL-1",
-            "The date of the partner",
+            "The date to give the book back",
             "The book was sent back to the partner",
         ],
     );
     never(
         &sees.get(&one),
-        &["The date of the partner", "sent back to the partner"],
+        &["The date to give the book back", "sent back to the partner"],
     );
 
     its_record_says_whose_it_is(&all);

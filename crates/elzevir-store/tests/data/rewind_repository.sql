@@ -1,3 +1,7 @@
+-- Undo migration 445 (our books that went to partner libraries).
+DROP VIEW items_out;
+DROP TABLE interlibrary_sendings;
+ALTER TABLE partner_libraries DROP COLUMN borrow_days;
 -- Undo migration 444 (the books of partner libraries that arrived).
 DROP TRIGGER interlibrary_arrival_takes_no_key;
 DROP TRIGGER interlibrary_arrival_stays_hidden;

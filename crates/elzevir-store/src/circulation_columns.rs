@@ -622,6 +622,20 @@ pub(crate) fn add_part_order_column(connection: &Connection) -> rusqlite::Result
     )
 }
 
+/// For how many days the library usually lends to a partner (migration 445;
+/// interlibrary-loan.md, item 6), said by nobody at first.
+pub(crate) fn add_borrow_days_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "partner_libraries",
+        &[(
+            "borrow_days",
+            "ALTER TABLE partner_libraries ADD COLUMN borrow_days INTEGER
+             CHECK (borrow_days BETWEEN 1 AND 365)",
+        )],
+    )
+}
+
 /// The order a search starts in, for the staff and on the OPAC (migration 441;
 /// policy-choices.md, item 119), empty at first.
 pub(crate) fn add_search_order_columns(connection: &Connection) -> rusqlite::Result<()> {

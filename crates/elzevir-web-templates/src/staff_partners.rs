@@ -63,6 +63,8 @@ pub struct PartnerTyped {
     pub sends_copies: bool,
     /// For how many days it lends.
     pub loan_days: String,
+    /// For how many days we lend to it.
+    pub borrow_days: String,
     /// A note for the staff.
     pub note: String,
     /// Whether it is in use.

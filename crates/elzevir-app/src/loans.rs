@@ -261,6 +261,8 @@ pub struct CheckedIn {
     /// The Item is of a partner library
     /// (docs/specs/circulation/interlibrary-loan.md, item 38).
     pub partner_book: Option<Box<crate::interlibrary::requests::PartnerBook>>,
+    /// The partner library our book was with, until this reading.
+    pub from_partner: Option<Box<crate::interlibrary::requests::CameBack>>,
 }
 
 /// Why a checkin did not happen.

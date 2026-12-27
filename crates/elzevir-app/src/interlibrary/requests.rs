@@ -5,11 +5,14 @@
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, PolicyId};
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState, Step};
 use elzevir_domain::patron::PatronId;
+use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use super::partners::PartnerId;
 use crate::authority_duplicates::folded;
+use crate::circulation_rules::CirculationRefusal;
+use crate::desk_exceptions::DeskException;
 use crate::listing::MAX_CODE_CHARS;
 use crate::staff::StaffId;
 
@@ -237,6 +240,21 @@ impl Arrival {
     }
 }
 
+/// What the desk says of our book that goes to a partner (items 41 and 42).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sending {
+    /// The barcode of the Item.
+    pub barcode: String,
+    /// The day we want it back.
+    pub until: Option<Date>,
+    /// Whether the desk confirmed what the rules ask it to.
+    #[serde(default)]
+    pub confirmed: bool,
+    /// The desk exception that goes past an Item not for loan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exception: Option<DeskException>,
+}
+
 /// What is done to a request, with what each step says (item 19).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Act {
@@ -349,7 +367,29 @@ pub enum RequestCommand {
         /// The day.
         on: Date,
     },
-    /// The partner wants its book back on another day (item 37).
+    /// Our book goes to the partner that asked for it (item 41).
+    Send {
+        /// Which request.
+        request: RequestId,
+        /// The version the person read.
+        row_version: i64,
+        /// Which book, and until when.
+        sending: Sending,
+        /// When.
+        at: Zoned,
+    },
+    /// The partner will not give our book back (item 47).
+    Lose {
+        /// Which request.
+        request: RequestId,
+        /// The version the person read.
+        row_version: i64,
+        /// Why.
+        reason: String,
+        /// When.
+        at: Zoned,
+    },
+    /// Whose the book is wants it back on another day (items 37 and 46).
     WantBack {
         /// Which request.
         request: RequestId,
@@ -377,6 +417,8 @@ impl RequestCommand {
             Self::Create { .. } => "interlibrary.create_request",
             Self::Change { .. } => "interlibrary.change_request",
             Self::Act { .. } => "interlibrary.act_on_request",
+            Self::Send { .. } => "interlibrary.send_ours",
+            Self::Lose { .. } => "interlibrary.lose_ours",
             Self::WantBack { .. } => "interlibrary.partner_wants_back",
             Self::Comment { .. } => "interlibrary.comment_request",
         }
@@ -462,6 +504,15 @@ pub enum RequestRefusal {
     /// The book cannot leave the catalog, for a reason of the catalog.
     #[error("the book cannot be taken off the catalog")]
     BookStays,
+    /// Nobody said until when our book may stay with the partner (item 41).
+    #[error("the day our book comes back is missing")]
+    NoReturnDay,
+    /// The book is of another partner (item 42).
+    #[error("the book is of another partner")]
+    NotOurs,
+    /// The rules of the desk do not let our book go, or ask first (item 42).
+    #[error(transparent)]
+    NotLent(Box<CirculationRefusal>),
 }
 
 /// Where the book of a partner is, as its loans say (item 34).
@@ -484,6 +535,32 @@ pub struct PartnerBook {
     pub partner: String,
     /// Where it is, once the desk read it.
     pub place: Place,
+}
+
+/// A book of ours the desk has in its hands, which was with a partner (item 45).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CameBack {
+    /// The request it had gone for.
+    pub request: RequestId,
+    /// The name of the partner.
+    pub partner: String,
+    /// The day it was due, when it came after it.
+    pub late_since: Option<Date>,
+}
+
+/// Our book that went to a partner, as the page of the request shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sent {
+    /// Its barcode.
+    pub barcode: String,
+    /// The title it has in the catalog, while the Item is there.
+    pub title: Option<String>,
+    /// The day it went.
+    pub sent_on: Date,
+    /// The day we want it back.
+    pub due_on: Date,
+    /// Whether it is still there.
+    pub away: bool,
 }
 
 /// The book of a partner that arrived, as the page of the request shows it.
@@ -522,13 +599,15 @@ pub enum Next {
     SendBack,
     /// Send what a partner asked for.
     Supply,
+    /// Wait for the partner to give our book back.
+    ComeBack,
     /// Nothing: it has ended.
     Finished,
 }
 
 impl Next {
     /// Every one, in the order of the queue.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Decide,
         Self::Ask,
         Self::Answer,
@@ -537,6 +616,7 @@ impl Next {
         Self::Return,
         Self::SendBack,
         Self::Supply,
+        Self::ComeBack,
         Self::Finished,
     ];
 
@@ -555,8 +635,10 @@ impl Next {
                 Some(Place::Lent) => Self::Return,
                 Some(Place::Back) | None => Self::SendBack,
             },
+            (RequestState::AtPartner, _) => Self::ComeBack,
             (
                 RequestState::SentBack
+                | RequestState::CameBack
                 | RequestState::Delivered
                 | RequestState::Refused
                 | RequestState::Cancelled,
@@ -604,6 +686,8 @@ pub struct RequestRow {
     pub state: RequestState,
     /// Where the book of the partner is, while it is here.
     pub place: Option<Place>,
+    /// The day our book is due back, while it is with the partner.
+    pub due: Option<Date>,
     /// What is asked for.
     pub title: String,
     /// Its author.
@@ -696,6 +780,8 @@ pub struct Request {
     pub finished_on: Option<Date>,
     /// The book that arrived.
     pub arrived: Option<Arrived>,
+    /// Our book that went.
+    pub sent: Option<Sent>,
     /// The partners that were asked, the first one first.
     pub asks: Vec<AskMade>,
     /// The comments, the first one first.
@@ -759,8 +845,9 @@ pub trait Requests: Send + Sync {
     /// [`RequestError::Unavailable`] when storage fails.
     fn policies(&self) -> Result<Vec<(PolicyId, String)>, RequestError>;
 
-    /// The number of days the partner of `request` lends for, and the policy the last book
-    /// arrived under: what the form of the arrival proposes.
+    /// The number of days the partner of `request` lends for, or we lend to it when it asks,
+    /// and the policy the last book arrived under: what the form of the arrival, or of our
+    /// book that goes, proposes.
     ///
     /// # Errors
     ///
@@ -777,6 +864,18 @@ pub trait Requests: Send + Sync {
         &self,
         kind: Option<RequestKind>,
     ) -> Result<Vec<(PartnerId, String)>, RequestError>;
+
+    /// Sends our book to the partner that asked for it, by a [`RequestCommand::Send`], and
+    /// says what the desk is told of it. Blocking.
+    ///
+    /// # Errors
+    ///
+    /// Why it was refused, or that it could not be written.
+    fn send_ours(
+        &self,
+        actor: StaffId,
+        command: RequestCommand,
+    ) -> Result<Vec<elzevir_domain::checkout::Alert>, RequestError>;
 
     /// Applies `command` for the staff account `actor`. Blocking.
     ///
@@ -864,10 +963,10 @@ mod tests {
     #[test]
     fn the_total_of_the_queue_leaves_out_what_ended() {
         let queue = Queue {
-            counts: [1, 2, 3, 4, 5, 6, 7, 8, 100],
+            counts: [1, 2, 3, 4, 5, 6, 7, 8, 9, 100],
             rows: Vec::new(),
         };
-        assert_eq!(queue.total(None), 36);
+        assert_eq!(queue.total(None), 45);
         assert_eq!(queue.total(Some(Next::Arrival)), 4);
         assert_eq!(queue.total(Some(Next::Finished)), 100);
     }

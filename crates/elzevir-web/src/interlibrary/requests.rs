@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use axum::Form;
 use axum::extract::{Path, Query, State};
+use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::interlibrary::partners::PartnerId;
@@ -18,12 +19,13 @@ use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{BranchId, PolicyId};
 use elzevir_domain::interlibrary::{Direction, RequestKind, Step, steps};
 use elzevir_web_templates::{
-    I18n, IllArrival, IllAsk, IllAsks, IllChoice, IllComment, IllFact, IllFormPage, IllQueuePage,
-    IllRequestPage, IllRow, IllStep, IllTab, IllTyped, Notice, url_encode,
+    I18n, IllArrival, IllAsk, IllAsks, IllChoice, IllComment, IllDay, IllFact, IllFormPage,
+    IllQueuePage, IllRequestPage, IllRow, IllStep, IllTab, IllTyped, Notice, url_encode,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
 
+use super::sendings::{self, Stage, Tried};
 use super::{REQUESTS, words};
 use crate::after_post::{self, Kept};
 use crate::circulation::{ok, refused};
@@ -41,7 +43,7 @@ const SEES: [Permission; 2] = [
 ];
 const HANDLES: [Permission; 1] = [Permission::InterlibraryRequests];
 
-type Port = Arc<dyn Requests>;
+pub(super) type Port = Arc<dyn Requests>;
 
 fn address(request: RequestId) -> String {
     format!("{REQUESTS}/{}", request.0)
@@ -68,7 +70,7 @@ fn opened(
 }
 
 /// Does `what` with the port away from the async threads.
-async fn with<T: Send + 'static>(
+pub(super) async fn with<T: Send + 'static>(
     port: &Port,
     what: impl FnOnce(&dyn Requests) -> Result<T, RequestError> + Send + 'static,
 ) -> Result<T, RequestError> {
@@ -103,15 +105,10 @@ fn failed(error: &RequestError) -> Response {
 }
 
 /// What the last operation left for `page`.
-fn notice(
-    state: &AppState,
-    headers: &HeaderMap,
-    session: &ActiveSession,
-    page: &str,
-) -> Option<Notice> {
+fn left(state: &AppState, headers: &HeaderMap, session: &ActiveSession, page: &str) -> Vec<Notice> {
     match after_post::take(state, headers, session, page) {
-        Some(Kept::Notices(notices)) => notices.into_iter().next(),
-        _ => None,
+        Some(Kept::Notices(notices)) => notices,
+        _ => Vec::new(),
     }
 }
 
@@ -120,9 +117,9 @@ fn go(
     state: &AppState,
     (headers, session): (&HeaderMap, &ActiveSession),
     address: &str,
-    said: Notice,
+    said: Vec<Notice>,
 ) -> Response {
-    let kept = Kept::Notices(vec![said]);
+    let kept = Kept::Notices(said);
     // The session may end meanwhile; what was done stays done, and the page asks to sign in.
     after_post::see_other(state, (headers, session), (address, address), kept)
         .unwrap_or_else(|_| Redirect::to(address).into_response())
@@ -220,7 +217,7 @@ pub(super) async fn queue(
     let (names, day) = (sees_patrons(&session), today(&state));
     render(&IllQueuePage {
         t,
-        notice: notice(&state, &headers, &session, REQUESTS),
+        notice: left(&state, &headers, &session, REQUESTS).pop(),
         handles: super::handles_requests(&state, &session),
         tabs,
         step: step.to_owned(),
@@ -240,7 +237,26 @@ pub(super) async fn queue(
 
 /// Whether what was asked for is no longer of use, and still waits.
 fn late(row: &RequestRow, day: Date) -> bool {
+    if row.due.is_some() {
+        return sendings::late(row.state, row.due, day);
+    }
     row.state.is_open() && row.needed_by.is_some_and(|needed| needed < day)
+}
+
+/// The day the queue is in the order of: when our book should be back, or until when what
+/// was asked for is of use.
+fn row_day(t: &I18n, row: &RequestRow, day: Date) -> String {
+    match row.due {
+        Some(due) => {
+            let key = if late(row, day) {
+                "ill-ours-late"
+            } else {
+                "ill-ours-due"
+            };
+            t.get_with(key, "day", &shown(t, due))
+        }
+        None => needed_by(t, row, day),
+    }
 }
 
 fn needed_by(t: &I18n, row: &RequestRow, day: Date) -> String {
@@ -265,7 +281,7 @@ fn row(t: &I18n, row: &RequestRow, names: bool, day: Date) -> IllRow {
         partner: row.partner.clone().unwrap_or_default(),
         branch: row.branch.clone(),
         asked_on: shown(t, row.asked_on),
-        needed_by: needed_by(t, row, day),
+        needed_by: row_day(t, row, day),
         late: late(row, day),
         state: words::state(t, row.direction, (row.state, row.place)),
     }
@@ -521,7 +537,7 @@ pub(super) async fn create(
     });
     match done.await {
         Ok(request) => {
-            let said = ok(t.get("ill-created"));
+            let said = vec![ok(t.get("ill-created"))];
             go(&state, (&headers, &session), &address(request), said)
         }
         Err(RequestError::Refused(refusal)) => {
@@ -564,7 +580,7 @@ pub(super) async fn change(
     };
     let why = match done {
         Ok(_) => {
-            let said = ok(t.get("ill-saved"));
+            let said = vec![ok(t.get("ill-saved"))];
             return go(&state, (&headers, &session), &address(request), said);
         }
         Err((Some(RequestError::Refused(refusal)), _)) => Err(refusal),
@@ -594,8 +610,8 @@ pub(super) async fn show(
         Ok(kept) => kept,
         Err(response) => return *response,
     };
-    let notice = notice(&state, &headers, &session, &address(kept.row.id));
-    page(&state, (&session, &port), &kept, (notice, Done::default())).await
+    let notices = left(&state, &headers, &session, &address(kept.row.id));
+    page(&state, (&session, &port), &kept, (notices, Done::default())).await
 }
 
 /// `GET /equipe/circulacao/emprestimo-entre-bibliotecas/{request}/historico`.
@@ -621,9 +637,10 @@ const fn asks(step: Step) -> (IllAsks, bool) {
     match step {
         Step::Approve | Step::SendBack | Step::Deliver => (IllAsks::Nothing, true),
         Step::Receive => (IllAsks::Arrival, true),
+        Step::Send => (IllAsks::Sending, true),
         Step::Ask => (IllAsks::Partner, true),
         Step::PartnerAccepts => (IllAsks::Reference, true),
-        Step::PartnerRefuses | Step::Refuse | Step::Cancel => (IllAsks::Reason, false),
+        Step::PartnerRefuses | Step::Refuse | Step::Cancel | Step::Lose => (IllAsks::Reason, false),
         Step::Reopen => (IllAsks::Nothing, false),
     }
 }
@@ -651,12 +668,20 @@ async fn page(
     state: &AppState,
     (session, port): (&ActiveSession, &Port),
     kept: &Request,
-    (notice, typed): (Option<Notice>, Done),
+    (notices, typed): (Vec<Notice>, Done),
 ) -> Response {
     let t = &state.inner.i18n;
     let (row, day) = (&kept.row, today(state));
     let handles = super::handles_requests(state, session);
-    let steps = if handles { fitting(t, row) } else { Vec::new() };
+    let mut steps = if handles { fitting(t, row) } else { Vec::new() };
+    if typed.stage != Stage::Typing {
+        for step in steps
+            .iter_mut()
+            .filter(|step| step.asks == IllAsks::Sending)
+        {
+            step.label = t.get("ill-do-send-anyway");
+        }
+    }
     let kind = row.kind;
     let partners = if steps.iter().any(|step| step.asks == IllAsks::Partner) {
         match with(port, move |port| port.partners_for(Some(kind))).await {
@@ -674,12 +699,21 @@ async fn page(
     } else {
         None
     };
-    let refused = notice.as_ref().is_some_and(|notice| notice.refused);
+    let sending = if steps.iter().any(|step| step.asks == IllAsks::Sending) {
+        match sendings::form(state, (session, port), (row.id, day), &typed).await {
+            Ok(sending) => Some(sending),
+            Err(Ok(error)) => return failed(&error),
+            Err(Err(response)) => return response,
+        }
+    } else {
+        None
+    };
+    let refused = notices.iter().any(|notice| notice.refused);
     let page = IllRequestPage {
         t,
         csrf: &session.csrf,
         url: address(row.id),
-        notice,
+        notices,
         title: row.title.clone(),
         about: t.get_texts(
             "ill-about",
@@ -689,7 +723,13 @@ async fn page(
             ],
         ),
         state: words::state(t, row.direction, (row.state, row.place)),
-        late: late(row, day),
+        late: late(row, day).then(|| {
+            t.get(if row.due.is_some() {
+                "ill-ours-late-hint"
+            } else {
+                "ill-late"
+            })
+        }),
         forgotten: row.asker == AskerSeen::Forgotten && row.state.is_open(),
         row_version: kept.row_version,
         facts: facts(t, session, kept, day),
@@ -700,9 +740,9 @@ async fn page(
         change: (handles && row.state.is_open()).then(|| format!("{}/alterar", address(row.id))),
         typed: typed.motivo,
         arrival,
-        wanted_back: (kept.arrived.as_ref())
-            .filter(|book| handles && book.item.is_some())
-            .map(|book| wanted_back(t, book)),
+        sending,
+        day: if handles { book_day(t, kept) } else { None },
+        way_back: sendings::way_back(kept),
         asks: kept.asks.iter().map(|ask| ask_made(t, ask)).collect(),
         comments: kept.comments.iter().map(|one| comment(t, one)).collect(),
     };
@@ -746,14 +786,21 @@ async fn arrival(
     })
 }
 
-/// The day the partner wants its book back, to be changed, and what that does to a loan
-/// under way (item 37).
-fn wanted_back(t: &I18n, book: &Arrived) -> (String, Option<String>) {
-    let day = |day: Option<Date>| day.map_or_else(String::new, |day| day.to_string());
-    let due = book
-        .due_on
-        .map(|due| t.get_with("ill-day-lent", "day", &shown(t, due)));
-    (day(book.wanted_back), due)
+/// The day the book of the request goes back to whose it is, to be changed: the one the
+/// partner said, with what that does to a loan under way (item 37), or ours (item 46).
+fn book_day(t: &I18n, kept: &Request) -> Option<IllDay> {
+    let Some(book) = kept.arrived.as_ref().filter(|book| book.item.is_some()) else {
+        return sendings::day(t, kept);
+    };
+    let day = book.wanted_back;
+    Some(IllDay {
+        label: t.get("ill-wanted-back"),
+        day: day.map_or_else(String::new, |day| day.to_string()),
+        note: book
+            .due_on
+            .map(|due| t.get_with("ill-day-lent", "day", &shown(t, due))),
+        required: false,
+    })
 }
 
 /// What the page says of a request; what nobody said is left out.
@@ -806,6 +853,9 @@ fn facts(t: &I18n, session: &ActiveSession, kept: &Request, day: Date) -> Vec<Il
     );
     if let Some(book) = &kept.arrived {
         facts.extend(book_facts(t, book));
+    }
+    if let Some(book) = &kept.sent {
+        facts.extend(sendings::facts(t, book));
     }
     facts
 }
@@ -860,23 +910,34 @@ fn comment(t: &I18n, one: &CommentMade) -> IllComment {
 }
 
 /// A step, or a comment.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(default)]
 pub(super) struct Done {
     csrf: String,
-    versao: i64,
-    acao: String,
+    pub(super) versao: i64,
+    pub(super) acao: String,
     parceira: String,
     referencia: String,
-    motivo: String,
+    pub(super) motivo: String,
     texto: String,
-    codigo: String,
+    pub(super) codigo: String,
     politica: String,
-    devolver: String,
+    pub(super) devolver: String,
+    /// The barcode whose reasons the desk read and confirms.
+    pub(super) confirmado: String,
+    /// Anything, when the form has the fields of an exception.
+    pub(super) excecao: String,
+    pub(super) exception_reason: String,
+    pub(super) exception_note: String,
+    pub(super) authorizer_login: String,
+    pub(super) authorizer_password: String,
+    /// What the page asks of our book next; no form sends it.
+    #[serde(skip)]
+    pub(super) stage: Stage,
 }
 
 impl Done {
-    /// The day the partner wants its book back, when one was given.
+    /// The day whose the book is wants it back, when one was given.
     ///
     /// # Errors
     ///
@@ -915,6 +976,8 @@ impl Done {
                 reference: reference(),
             }),
             Step::SendBack => Act::SendBack,
+            // A book of ours is no act: it goes by the rules of the desk.
+            Step::Send | Step::Lose => return None,
             Step::Deliver => Act::Deliver,
             Step::Cancel => Act::Cancel { reason: reason() },
             Step::Reopen => Act::Reopen,
@@ -925,12 +988,13 @@ impl Done {
 /// `POST /equipe/circulacao/emprestimo-entre-bibliotecas/{request}`.
 pub(super) async fn act(
     State(state): State<AppState>,
-    headers: HeaderMap,
+    parts: Parts,
     Path(number): Path<i64>,
     Form(done): Form<Done>,
 ) -> Response {
     let request = RequestId(number);
-    let (session, port) = match opened(&state, &headers, &HANDLES) {
+    let headers = &parts.headers;
+    let (session, port) = match opened(&state, headers, &HANDLES) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
@@ -946,6 +1010,10 @@ pub(super) async fn act(
         }
     } else if done.day().is_err() {
         return (StatusCode::BAD_REQUEST, "not a day").into_response();
+    } else if done.acao == words::step(Step::Send).0 {
+        return send(&state, (&parts, &session, &port), request, done).await;
+    } else if let Some(lost) = sendings::lost(&state, request, &done) {
+        lost
     } else if done.acao == "prazo" {
         RequestCommand::WantBack {
             request,
@@ -978,11 +1046,46 @@ pub(super) async fn act(
     };
     let t = &state.inner.i18n;
     let Some(refusal) = refusal else {
-        let said = said(t, &done, &kept.row);
-        return go(&state, (&headers, &session), &address(request), ok(said));
+        let said = vec![ok(said(t, &done, &kept.row))];
+        return go(&state, (headers, &session), &address(request), said);
     };
     let why = refused(words::refusal(t, kept.row.direction, &refusal));
-    page(&state, (&session, &port), &kept, (Some(why), done)).await
+    page(&state, (&session, &port), &kept, (vec![why], done)).await
+}
+
+/// Sends our book to the partner, or says what the desk still has to answer.
+async fn send(
+    state: &AppState,
+    (parts, session, port): (&Parts, &ActiveSession, &Port),
+    request: RequestId,
+    done: Done,
+) -> Response {
+    let kept = match there(port, session, request).await {
+        Ok(kept) => kept,
+        Err(response) => return *response,
+    };
+    let day = done.day().ok().flatten();
+    let tried = sendings::send(state, (parts, session, port), &kept, (&done, day)).await;
+    // Read again: the page says where it is now, whoever took it there.
+    let kept = match there(port, session, request).await {
+        Ok(kept) => kept,
+        Err(response) => return *response,
+    };
+    match tried {
+        Ok(Tried::Went(told)) => {
+            let mut said = vec![ok(said(&state.inner.i18n, &done, &kept.row))];
+            said.extend(told);
+            go(state, (&parts.headers, session), &address(request), said)
+        }
+        Ok(Tried::Stayed(why, next)) => {
+            let done = Done {
+                stage: next,
+                ..done
+            };
+            page(state, (session, port), &kept, (why, done)).await
+        }
+        Err(error) => failed(&error),
+    }
 }
 
 /// What was just done: a comment, or where the request is now.

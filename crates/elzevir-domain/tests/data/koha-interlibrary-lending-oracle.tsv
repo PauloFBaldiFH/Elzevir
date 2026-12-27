@@ -1,0 +1,32 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/interlibrary_lending.pl
+ask	partner	free	-	-
+ask	partner	not for loan	-	NOT_FOR_LOAN_FORCING
+ask	partner	restricted	RESTRICTED	-
+ask	partner	withdrawn	WTHDRAWN	-
+ask	partner	lost	-	ITEM_LOST
+ask	partner	damaged	-	-
+ask	partner	lent to a patron	-	ISSUED_TO_ANOTHER
+ask	partner	a hold waits for the title	-	RESERVED
+ask	partner	set aside for a hold	-	RESERVE_WAITING
+ask	partner	in transit	-	-
+ask	patron	free	-	-
+ask	patron	not for loan	-	NOT_FOR_LOAN_FORCING
+ask	patron	restricted	RESTRICTED	-
+ask	patron	withdrawn	WTHDRAWN	-
+ask	patron	lost	-	ITEM_LOST
+ask	patron	damaged	-	-
+ask	patron	lent to a patron	-	ISSUED_TO_ANOTHER
+ask	patron	a hold waits for the title	-	RESERVED
+ask	patron	set aside for a hold	-	RESERVE_WAITING
+ask	patron	in transit	-	-
+lent	days until it is due	14 23:59
+lent	on loan	yes
+lent	times lent	1
+lent	may be deleted	no: book_on_loan
+lent	a patron may ask for it	OK
+lent	to another patron	-	ISSUED_TO_ANOTHER
+lent	days until it is due once renewed	21 23:59
+lent	once lent to another patron, who has it	that patron
+back	returned	yes
+back	what the desk is told	RESFOUND WASRETURNED
+back	on loan	no

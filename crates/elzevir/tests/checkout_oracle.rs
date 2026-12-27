@@ -211,7 +211,7 @@ fn elzevir_keys(outcome: &Result<CheckedOut, CheckoutRefusal>) -> Keys {
             for reason in reasons {
                 let key = match reason {
                     Confirm::Renew => "RENEW_ISSUE",
-                    Confirm::IssuedToAnother => "ISSUED_TO_ANOTHER",
+                    Confirm::IssuedToAnother | Confirm::WithPartner => "ISSUED_TO_ANOTHER",
                     Confirm::TitleOnLoan { .. } => "BIBLIO_ALREADY_ISSUED",
                     Confirm::TooYoung(_) => "AGE_RESTRICTION",
                     Confirm::PreviousLoan { .. } => reason.koha_key(),

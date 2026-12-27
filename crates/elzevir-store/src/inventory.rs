@@ -28,7 +28,7 @@ use crate::{CommandFailed, StoreError, WriteTx};
 pub(crate) const ITEMS: &str =
     "SELECT i.id, i.instance_id, i.barcode, i.home_branch, i.holding_branch,
             i.sublocation_id, i.collection_id, i.call_number, i.lost, i.withdrawn, i.last_seen,
-            EXISTS (SELECT 1 FROM loans WHERE item_id = i.id),
+            EXISTS (SELECT 1 FROM items_out WHERE item_id = i.id),
             EXISTS (SELECT 1 FROM holds WHERE item_id = i.id AND found = 'W'),
             n.title, i.damaged, i.not_for_loan, i.policy_id,
             EXISTS (SELECT 1 FROM interlibrary_arrivals WHERE item_id = i.id)

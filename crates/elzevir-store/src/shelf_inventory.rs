@@ -126,7 +126,7 @@ const ITEM: &str = "SELECT i.id, i.instance_id, n.title, i.call_number,
         coalesce(b.name, ''), s.name, c.name,
         CASE WHEN ?1 THEN i.holding_branch ELSE i.home_branch END,
         i.sublocation_id, i.collection_id, i.lost <> 0, i.withdrawn <> 0,
-        EXISTS (SELECT 1 FROM loans WHERE item_id = i.id),
+        EXISTS (SELECT 1 FROM items_out WHERE item_id = i.id),
         EXISTS (SELECT 1 FROM holds WHERE item_id = i.id AND found = 'W')
     FROM items i
     JOIN instances n ON n.id = i.instance_id
@@ -368,7 +368,7 @@ const SHELF: &str = "SELECT i.id, i.call_number FROM items i
       AND (?3 IS NULL OR CASE WHEN ?2 THEN i.holding_branch ELSE i.home_branch END = ?3)
       AND (?4 IS NULL OR i.sublocation_id = ?4)
       AND (?5 IS NULL OR i.collection_id = ?5)
-      AND NOT EXISTS (SELECT 1 FROM loans WHERE item_id = i.id)
+      AND NOT EXISTS (SELECT 1 FROM items_out WHERE item_id = i.id)
       AND NOT EXISTS (SELECT 1 FROM holds WHERE item_id = i.id AND found = 'W')";
 
 fn neighbor(row: &Row<'_>) -> rusqlite::Result<ShelfNeighbor> {

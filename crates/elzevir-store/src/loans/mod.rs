@@ -3,7 +3,9 @@
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::desk_statuses::DeskMoment;
+use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{
     CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanId, MovementKind, RecentLoan,
     checked_barcode,
@@ -48,6 +50,10 @@ use crate::patron_reading_history::consents;
 use crate::rental_fees::LentBy;
 use crate::restrictions::restricted;
 use crate::{CommandFailed, StoreError};
+
+mod partners;
+
+pub(crate) use partners::{ToPartner, send};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 
@@ -252,21 +258,39 @@ pub(crate) fn current_loans(
     rows.collect()
 }
 
+/// Who the Item is for: a patron, or a partner library, which has none of the loans.
+#[derive(Clone, Copy)]
+struct Borrower {
+    patron: Option<PatronId>,
+    on_site: bool,
+}
+
+impl Borrower {
+    const fn of(request: &CheckoutRequest) -> Self {
+        Self {
+            patron: Some(request.patron),
+            on_site: request.on_site,
+        }
+    }
+}
+
+/// Who has the Item, as whoever asks for it at the desk sees it.
 fn holder(
     connection: &Connection,
     item: &Item,
-    request: &CheckoutRequest,
+    who: Borrower,
+    (desk, at): (BranchId, &Zoned),
     policy: &CirculationPolicy,
 ) -> rusqlite::Result<Option<LoanHolder>> {
     let places = item.places();
     let return_at = policy.return_at();
-    connection
+    let lent = connection
         .query_row(
             "SELECT patron_id, on_site, issued_at FROM loans WHERE item_id = ?1",
             [item.id],
             |row| {
-                if row.get::<_, i64>(0)? != request.patron.0 {
-                    let elsewhere = return_at.value.refused(places, request.desk);
+                if who.patron != Some(PatronId(row.get(0)?)) {
+                    let elsewhere = return_at.value.refused(places, desk);
                     return Ok(elsewhere.map_or(LoanHolder::AnotherPatron, |return_to| {
                         LoanHolder::AnotherPatronElsewhere {
                             return_to,
@@ -277,12 +301,17 @@ fn holder(
                 let issued = crate::returns::moment(row, 2)?;
                 Ok(LoanHolder::this_patron(
                     row.get::<_, bool>(1)?.then_some(&issued),
-                    (&request.at, request.on_site),
+                    (at, who.on_site),
                     policy.switch_on_site().value,
                 ))
             },
         )
-        .optional()
+        .optional()?;
+    if lent.is_some() {
+        return Ok(lent);
+    }
+    let away = crate::interlibrary::is_away(connection, ItemId(item.id))?;
+    Ok(away.then_some(LoanHolder::Partner))
 }
 
 /// Whether the patron has another Item of the Item's Instance on loan. An Instance the
@@ -376,11 +405,16 @@ pub(crate) fn item_hold(
 fn held_for_another(answered: Option<ItemHold>, patron: PatronId) -> Option<HeldFor> {
     answered
         .filter(|found| found.patron != patron)
-        .map(|found| match found.found {
-            HoldMatch::Waiting(_) => HeldFor::Waiting,
-            HoldMatch::InTransit(_) => HeldFor::InTransit,
-            HoldMatch::Reserved(_) => HeldFor::Reserved,
-        })
+        .map(held_for)
+}
+
+/// How the Item answers the hold.
+const fn held_for(found: ItemHold) -> HeldFor {
+    match found.found {
+        HoldMatch::Waiting(_) => HeldFor::Waiting,
+        HoldMatch::InTransit(_) => HeldFor::InTransit,
+        HoldMatch::Reserved(_) => HeldFor::Reserved,
+    }
 }
 
 /// Stores the loan with the exception it was made through, queues the checkout notice from
@@ -428,24 +462,45 @@ fn record_loan(
     crate::returns::note_checkout(connection, request.patron.0, &request.at.to_string())?;
     let active = (request.patron, Activity::CheckOut, request.at.date());
     crate::patron_activity::note(connection, policy, active)?;
-    let lost_on = crate::lost_found::lost_on(connection, item, &request.at)?;
+    let from = (request.desk, &request.at);
+    if let Some(found) = leaves(connection, (item, before.lost), from, policy)? {
+        before.settled = crate::undo_checkout::settled(&found);
+    }
+    Ok((loan, before))
+}
+
+/// The Item goes out by `desk`: it is of that branch now, found there when it was `lost`, and
+/// passes by the rules of the desk. Says what finding it did.
+fn leaves(
+    connection: &Connection,
+    (item, lost): (i64, i64),
+    (desk, at): (BranchId, &Zoned),
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<Option<LostFound>> {
+    let lost_on = crate::lost_found::lost_on(connection, item, at)?;
     connection.execute(
         "UPDATE items SET holding_branch = ?2, lost = 0, lost_on = NULL,
                           row_version = row_version + 1
          WHERE id = ?1",
-        params![item, request.desk.0],
+        params![item, desk.0],
     )?;
-    if before.lost != 0 {
-        // Koha: `AddIssue` sets `itemlost` to 0, and `Koha::Item::store` runs the finding.
-        let place = crate::lost_found::FoundAt::desk(request.desk, lost_on);
+    // Koha: `AddIssue` sets `itemlost` to 0, and `Koha::Item::store` runs the finding.
+    let found = if lost == 0 {
+        None
+    } else {
+        let place = crate::lost_found::FoundAt::desk(desk, lost_on);
         let rules = read_rules(connection)?;
-        let found =
-            crate::lost_found::found(connection, &rules, item, place, (&request.at, policy))?;
-        before.settled = crate::undo_checkout::settled(&found);
-    }
-    crate::desk_statuses::pass(connection, DeskMoment::CheckOut, (item, request.at.date()))?;
+        Some(crate::lost_found::found(
+            connection,
+            &rules,
+            item,
+            place,
+            (at, policy),
+        )?)
+    };
+    crate::desk_statuses::pass(connection, DeskMoment::CheckOut, (item, at.date()))?;
     crate::shelf_rules::pass(connection, DeskMoment::CheckOut, item)?;
-    Ok((loan, before))
+    Ok(found)
 }
 
 /// Returns an Item on loan to another patron before it is lent, and says who had it. An
@@ -456,7 +511,8 @@ fn record_loan(
 /// Koha: `C4::Circulation::AddIssue`, which calls `AddReturn` at the desk's branch.
 fn return_first(
     connection: &Connection,
-    request: &CheckoutRequest,
+    (barcode, patron): (&str, Option<PatronId>),
+    (desk, at): (BranchId, &Zoned),
     holder: Option<LoanHolder>,
     policy: &CirculationPolicy,
 ) -> Result<Option<PatronId>, CommandFailed<WriteRefusal>> {
@@ -466,13 +522,14 @@ fn return_first(
         Some(
             LoanHolder::AnotherPatron
             | LoanHolder::AnotherPatronElsewhere { .. }
+            | LoanHolder::Partner
             | LoanHolder::ThisPatronOnSite,
         ) => {}
     }
     let checkin = CheckinRequest {
-        barcode: request.barcode.clone(),
-        desk: request.desk,
-        at: request.at.clone(),
+        barcode: barcode.to_owned(),
+        desk,
+        at: at.clone(),
         returned: None,
         at_desk: false,
         fill_hold: false,
@@ -480,9 +537,30 @@ fn return_first(
     let settings = policy.checkin().at_checkout();
     match crate::returns::checkin_with(connection, &checkin, (policy, settings))? {
         WriteOutput::Circulation(CirculationOutput::CheckedIn(back)) => {
-            Ok(back.patron.filter(|patron| *patron != request.patron))
+            Ok(back.patron.filter(|had| Some(*had) != patron))
         }
         _ => Err(refused(CheckoutRefusal::OnLoan)),
+    }
+}
+
+/// What the desk said of what a checkout asks to confirm, where, and by which account; no
+/// account is the code itself (tests, the command line), as for every command.
+#[derive(Clone, Copy)]
+pub(crate) struct Confirmation<'a> {
+    pub(crate) confirmed: bool,
+    pub(crate) exception: Option<&'a DeskException>,
+    pub(crate) desk: BranchId,
+    pub(crate) actor: Option<i64>,
+}
+
+impl<'a> Confirmation<'a> {
+    const fn of(request: &'a CheckoutRequest, actor: Option<i64>) -> Self {
+        Self {
+            confirmed: request.confirmed,
+            exception: request.exception.as_ref(),
+            desk: request.desk,
+            actor,
+        }
     }
 }
 
@@ -492,13 +570,14 @@ fn return_first(
 /// itself (tests, the command line), as for every command.
 fn check_exception(
     connection: &Connection,
-    (request, actor): (&CheckoutRequest, Option<i64>),
+    agreed: Confirmation<'_>,
     confirm: &[Confirm],
 ) -> Result<(), CommandFailed<WriteRefusal>> {
-    let Some(exception) = &request.exception else {
+    let Some(exception) = agreed.exception else {
         return Err(refused(CheckoutRefusal::NeedsException(confirm.to_vec())));
     };
-    if !crate::desk_exceptions::allowed(connection, (actor, Some(request.desk)), Some(exception))? {
+    let who = (agreed.actor, Some(agreed.desk));
+    if !crate::desk_exceptions::allowed(connection, who, Some(exception))? {
         return Err(refused(CheckoutRefusal::ExceptionNotPermitted(
             confirm.to_vec(),
         )));
@@ -616,14 +695,14 @@ fn shortened_loan(
 /// when one is needed or given.
 fn confirmed(
     connection: &Connection,
-    (request, actor): (&CheckoutRequest, Option<i64>),
+    agreed: Confirmation<'_>,
     check: CheckoutCheck,
 ) -> Result<CheckoutCheck, CommandFailed<WriteRefusal>> {
-    if !check.confirm.is_empty() && !request.confirmed {
+    if !check.confirm.is_empty() && !agreed.confirmed {
         return Err(refused(CheckoutRefusal::NeedsConfirmation(check.confirm)));
     }
-    if check.confirm.iter().any(Confirm::needs_exception) || request.exception.is_some() {
-        check_exception(connection, (request, actor), &check.confirm)?;
+    if check.confirm.iter().any(Confirm::needs_exception) || agreed.exception.is_some() {
+        check_exception(connection, agreed, &check.confirm)?;
     }
     Ok(check)
 }
@@ -936,6 +1015,7 @@ fn past_the_rules(
             // is no rule and nobody else's to read, the fee of the loan is asked later and
             // charged, and the rest is about dates that an offline line does not choose.
             Confirm::Renew
+            | Confirm::WithPartner
             | Confirm::RentalFee { .. }
             | Confirm::IssuedToAnother
             | Confirm::HighHolds { .. }
@@ -1001,7 +1081,8 @@ fn checked(
         .map_err(storage)?
         .ok_or_else(|| refused(CheckoutRefusal::UnknownPatron))?;
     known_branch(connection, request.desk)?;
-    item.facts.on_loan = holder(connection, &item, request, policy).map_err(storage)?;
+    let (who, place) = (Borrower::of(request), (request.desk, &request.at));
+    item.facts.on_loan = holder(connection, &item, who, place, policy).map_err(storage)?;
     let rules = read_rules(connection).map_err(storage)?;
     let (rules_branch, excepted) = lent_by(connection, &item, (request, category), policy)?;
     let of = (policy.loan_branches(), request.at.date());
@@ -1083,7 +1164,7 @@ fn checked(
     let until = due.as_ref().ok().map(|due| agreed_due(due, other, request));
     let period = until.as_ref().map(|until| (&request.at, until));
     let rental = ask_rental_fee(&mut check, &lent, period, policy);
-    let check = confirmed(connection, (request, actor), check)?;
+    let check = confirmed(connection, Confirmation::of(request, actor), check)?;
     let due = due.map_err(|_| refused(CheckoutRefusal::NoDueDate))?;
     Ok(Checked {
         due: chosen.unwrap_or(due),
@@ -1125,7 +1206,13 @@ pub(crate) fn lend(
         shortened,
         rental,
     } = checked(connection, (request, actor), policy, past)?;
-    let returned_from = return_first(connection, request, item.facts.on_loan, policy)?;
+    let returned_from = return_first(
+        connection,
+        (&request.barcode, Some(request.patron)),
+        (request.desk, &request.at),
+        item.facts.on_loan,
+        policy,
+    )?;
     let due = shorten(due, shortened, request, &mut check.alerts);
     let agreed = Agreed {
         rules: &rules,

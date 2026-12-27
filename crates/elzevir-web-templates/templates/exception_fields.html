@@ -1,0 +1,10 @@
+{# The reason and the note of a desk exception and, when the account may not open one, who authorizes it here with their password, which is never written back (desk-exceptions.md, items 10 and 39). #}
+{% macro exception_fields(prefix, fields, focus) %}{% if !fields.reasons.is_empty() %}<label for="{{ prefix }}exception-reason">{{ t.get("desk-exception-reason") }}</label>
+  <select id="{{ prefix }}exception-reason" name="exception_reason"{% if focus %} autofocus{% endif %}><option value="">{{ t.get("desk-exception-pick") }}</option>{% for (reason, name) in &fields.reasons %}<option value="{{ reason }}|{{ name }}"{% if *reason == fields.chosen %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>{% endif %}
+  <label for="{{ prefix }}exception-note">{% if fields.reasons.is_empty() %}{{ t.get("desk-exception-note-required") }}{% else %}{{ t.get("desk-exception-note") }}{% endif %}</label>
+  <textarea id="{{ prefix }}exception-note" name="exception_note" maxlength="500" rows="2"{% if fields.reasons.is_empty() && focus %} autofocus{% endif %}>{{ fields.note }}</textarea>
+  {% if let Some(login) = &fields.authorizer %}<p id="{{ prefix }}authorizer-hint" class="form-hint">{{ t.get("desk-exception-authorize-hint") }}</p>
+  <label for="{{ prefix }}authorizer-login">{{ t.get("desk-exception-authorize-login") }}</label>
+  <input type="text" id="{{ prefix }}authorizer-login" name="authorizer_login" value="{{ login }}" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="{{ prefix }}authorizer-hint">
+  <label for="{{ prefix }}authorizer-password">{{ t.get("staff-login-password") }}</label>
+  <input type="password" id="{{ prefix }}authorizer-password" name="authorizer_password" autocomplete="new-password">{% endif %}{% endmacro %}

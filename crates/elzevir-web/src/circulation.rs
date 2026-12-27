@@ -1421,22 +1421,7 @@ pub(crate) fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Ve
         "checkout-done",
         &[("date", &due_text(t, &lent.due)), ("barcode", barcode)],
     ));
-    let alerts = lent.alerts.iter().map(|alert| {
-        ok(match alert {
-            Alert::Lost(_) => t.get("checkout-alert-lost"),
-            Alert::LoanShortened(shortened) => {
-                shortened_text(t, "checkout-alert-shortened", shortened)
-            }
-            Alert::LoanNotShortened(shortened) => {
-                shortened_text(t, "checkout-alert-not-shortened", shortened)
-            }
-            Alert::ReturnedFromAnother => t.get("checkout-alert-returned"),
-            Alert::SwitchedFromOnSite => t.get("checkout-alert-switched-from-on-site"),
-            Alert::OnSiteAnyway(reason) => crate::loan_refusals::on_site_anyway(t, reason),
-            // The library chose to warn only below the limit (desk-exceptions.md, item 9).
-            Alert::Debt(owed) => t.get_with("checkout-alert-debt", "amount", &money(t, owed.owed)),
-        })
-    });
+    let alerts = lent.alerts.iter().map(|alert| alert_notice(t, alert));
     let fee = lent
         .hold_fee
         .map(|fee| ok(t.get_with("checkout-hold-fee", "amount", &money(t, fee))));
@@ -1445,6 +1430,23 @@ pub(crate) fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Ve
         .chain(fee)
         .chain(rental_fee_texts::lent(t, lent.rental))
         .collect()
+}
+
+/// What the desk is told of an Item that went out.
+pub(crate) fn alert_notice(t: &I18n, alert: &Alert) -> Notice {
+    ok(match alert {
+        Alert::Lost(_) => t.get("checkout-alert-lost"),
+        Alert::LoanShortened(shortened) => shortened_text(t, "checkout-alert-shortened", shortened),
+        Alert::LoanNotShortened(shortened) => {
+            shortened_text(t, "checkout-alert-not-shortened", shortened)
+        }
+        Alert::ReturnedFromAnother => t.get("checkout-alert-returned"),
+        Alert::ReturnedFromPartner => t.get("checkout-alert-returned-from-partner"),
+        Alert::SwitchedFromOnSite => t.get("checkout-alert-switched-from-on-site"),
+        Alert::OnSiteAnyway(reason) => crate::loan_refusals::on_site_anyway(t, reason),
+        // The library chose to warn only below the limit (desk-exceptions.md, item 9).
+        Alert::Debt(owed) => t.get_with("checkout-alert-debt", "amount", &money(t, owed.owed)),
+    })
 }
 
 /// Whether nothing in the collection has the code read, so it may be a patron's card.
@@ -1729,9 +1731,12 @@ fn lends_once_confirmed(refusal: &CirculationRefusal) -> bool {
             CheckoutRefusal::NeedsConfirmation(confirms)
             | CheckoutRefusal::NeedsException(confirms)
             | CheckoutRefusal::ExceptionNotPermitted(confirms),
-        ) => !confirms
-            .iter()
-            .any(|reason| matches!(reason, Confirm::Renew | Confirm::IssuedToAnother)),
+        ) => !confirms.iter().any(|reason| {
+            matches!(
+                reason,
+                Confirm::Renew | Confirm::IssuedToAnother | Confirm::WithPartner
+            )
+        }),
         CirculationRefusal::Checkout(_) => true,
         _ => false,
     }

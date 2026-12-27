@@ -13,6 +13,7 @@ use elzevir_app::interlibrary::requests::{
 use elzevir_app::interlibrary::{InterlibraryCommand, InterlibraryOutput, InterlibraryRefusal};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{BranchId, InstanceId, PolicyId};
+use elzevir_domain::checkout::Alert;
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState};
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
@@ -101,7 +102,8 @@ const NEXT: &str = concat!(
     "
             WHEN 'waits' THEN 4 WHEN 'lent' THEN 5 ELSE 6 END
         WHEN r.state = 'approved' THEN 7
-        ELSE 8 END"
+        WHEN r.state = 'at_partner' THEN 8
+        ELSE 9 END"
 );
 
 /// Those of the words (`?1`, a JSON list), number (`?2`), card (`?3`), branch (`?4`) and
@@ -124,11 +126,12 @@ const ROW: &str = concat!(
             r.partner_id, l.name, b.name, r.asked_on, r.needed_by,
             CASE WHEN r.state = 'received' THEN ",
     place!(),
-    " END
+    " END, s.due
      FROM interlibrary_requests r
      JOIN branches b ON b.id = r.branch_id
      LEFT JOIN patrons p ON p.id = r.patron_id
-     LEFT JOIN partner_libraries l ON l.id = r.partner_id"
+     LEFT JOIN partner_libraries l ON l.id = r.partner_id
+     LEFT JOIN interlibrary_sendings s ON s.request_id = r.id AND s.ended_at IS NULL"
 );
 
 fn row_at(row: &Row<'_>) -> rusqlite::Result<RequestRow> {
@@ -154,6 +157,7 @@ fn row_at(row: &Row<'_>) -> rusqlite::Result<RequestRow> {
         asked_on: a_day_at(row, 14)?,
         needed_by: day_at(row, 15)?,
         place: place_at(row, 16)?,
+        due: crate::catalog::due_day(row, 17)?,
     })
 }
 
@@ -211,8 +215,9 @@ fn queue(connection: &Connection, query: &QueueQuery) -> Result<Queue, StoreErro
         .map(|(place, _)| place);
     let page = |count: usize| i64::try_from(count).unwrap_or(i64::MAX);
     let mut statement = connection.prepare_cached(&format!(
-        "{ROW} WHERE {FILTERED} AND CASE WHEN ?7 IS NULL THEN {NEXT} < 8 ELSE {NEXT} = ?7 END
-         ORDER BY r.finished_on DESC, r.needed_by IS NULL, r.needed_by, r.asked_on, r.id
+        "{ROW} WHERE {FILTERED} AND CASE WHEN ?7 IS NULL THEN {NEXT} < 9 ELSE {NEXT} = ?7 END
+         ORDER BY r.finished_on DESC, coalesce(s.due, r.needed_by) IS NULL,
+                  coalesce(substr(s.due, 1, 10), r.needed_by), r.asked_on, r.id
          LIMIT ?8 OFFSET ?9"
     ))?;
     let rows = statement
@@ -280,6 +285,7 @@ fn one(
                 reason: found.get(14)?,
                 finished_on: day_at(found, 15)?,
                 arrived: None,
+                sent: None,
                 asks: Vec::new(),
                 comments: Vec::new(),
                 row_version: found.get(16)?,
@@ -290,6 +296,7 @@ fn one(
     }
     Ok(Some(Request {
         arrived: super::arrivals::arrived(connection, request)?,
+        sent: super::sendings::sent(connection, request)?,
         asks: asks(connection, request)?,
         comments: comments(connection, request)?,
         ..read
@@ -361,7 +368,8 @@ fn proposed(
 ) -> Result<(Option<u16>, Option<PolicyId>), StoreError> {
     let days = connection
         .prepare_cached(
-            "SELECT l.loan_days FROM interlibrary_requests r
+            "SELECT CASE r.direction WHEN 'ours' THEN l.loan_days ELSE l.borrow_days END
+             FROM interlibrary_requests r
              JOIN partner_libraries l ON l.id = r.partner_id WHERE r.id = ?1",
         )?
         .query_row([request.0], |row| row.get(0))
@@ -449,29 +457,49 @@ impl Requests for ElzevirStore {
             .map_err(unavailable)
     }
 
+    fn send_ours(
+        &self,
+        actor: StaffId,
+        command: RequestCommand,
+    ) -> Result<Vec<Alert>, RequestError> {
+        write(self, actor, command).map(|(_, alerts)| alerts)
+    }
+
     fn write_request(
         &self,
         actor: StaffId,
         command: RequestCommand,
     ) -> Result<RequestId, RequestError> {
-        let command = WriteCommand::Interlibrary(InterlibraryCommand::Request(command));
-        let pending = self
-            .submit_as(actor.0, command)
-            .map_err(|error| match error {
-                SubmitError::Busy => RequestError::Busy,
-                SubmitError::Closed => unavailable(error),
-            })?;
-        match pending.wait() {
-            Ok(WriteOutput::Interlibrary(InterlibraryOutput::Request(request))) => Ok(request),
-            Ok(_) => Err(unavailable("another command's answer")),
-            Err(CommandFailed::Rejected(WriteRefusal::Interlibrary(
-                InterlibraryRefusal::Request(refusal),
-            ))) => Err(refusal.into()),
-            Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(_))) => {
-                Err(RequestError::Denied)
-            }
-            Err(failure) => Err(unavailable(failure)),
+        write(self, actor, command).map(|(request, _)| request)
+    }
+}
+
+/// Writes `command`: the request, and what the desk is told of a book of ours.
+fn write(
+    store: &ElzevirStore,
+    actor: StaffId,
+    command: RequestCommand,
+) -> Result<(RequestId, Vec<Alert>), RequestError> {
+    let command = WriteCommand::Interlibrary(InterlibraryCommand::Request(command));
+    let pending = store
+        .submit_as(actor.0, command)
+        .map_err(|error| match error {
+            SubmitError::Busy => RequestError::Busy,
+            SubmitError::Closed => unavailable(error),
+        })?;
+    match pending.wait() {
+        Ok(WriteOutput::Interlibrary(InterlibraryOutput::Request(request))) => {
+            Ok((request, Vec::new()))
         }
+        Ok(WriteOutput::Interlibrary(InterlibraryOutput::Ours(request, _, alerts))) => {
+            Ok((request, alerts))
+        }
+        Ok(_) => Err(unavailable("another command's answer")),
+        Err(CommandFailed::Rejected(WriteRefusal::Interlibrary(InterlibraryRefusal::Request(
+            refusal,
+        )))) => Err(refusal.into()),
+        Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(_))) => Err(RequestError::Denied),
+        Err(failure) => Err(unavailable(failure)),
     }
 }
 

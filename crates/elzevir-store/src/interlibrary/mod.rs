@@ -6,6 +6,7 @@ mod partners;
 pub(crate) mod privacy;
 mod request_reads;
 mod requests;
+mod sendings;
 
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::interlibrary::{InterlibraryCommand, InterlibraryOutput};
@@ -13,6 +14,8 @@ use elzevir_app::modules::InterlibraryUse;
 use rusqlite::{Connection, Row};
 
 pub(crate) use arrivals::{at_the_desk, lent, not_ours, of_partner, wanted_back};
+
+pub(crate) use sendings::{came_back, is_away, last_back};
 
 use crate::{CommandFailed, WriteTx};
 
@@ -25,9 +28,7 @@ pub(crate) fn apply(
         InterlibraryCommand::Partner(command) => {
             InterlibraryOutput::Partner(partners::apply(tx.connection(), command)?)
         }
-        InterlibraryCommand::Request(command) => {
-            InterlibraryOutput::Request(requests::apply(tx, command)?)
-        }
+        InterlibraryCommand::Request(command) => requests::apply(tx, command)?,
     };
     Ok(WriteOutput::Interlibrary(output))
 }

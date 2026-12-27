@@ -341,6 +341,12 @@ fn other_branch_patron(
     )
 }
 
+/// The Item is with somebody else, who gives it back first.
+fn somebody_has_it(t: &I18n, fact: &str, source: &str) -> Explained {
+    let next = t.get("loan-next-check-in-first");
+    line(t.get(fact), t.get(source), next)
+}
+
 /// The parts of a reason a checkout asks to confirm.
 pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Explained {
     match reason {
@@ -349,11 +355,12 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             t.get("loan-source-loan"),
             t.get("loan-next-renew-instead"),
         ),
-        Confirm::IssuedToAnother => line(
-            t.get("checkout-confirm-issued-to-another"),
-            t.get("loan-source-loan"),
-            t.get("loan-next-check-in-first"),
-        ),
+        Confirm::IssuedToAnother => {
+            somebody_has_it(t, "checkout-confirm-issued-to-another", "loan-source-loan")
+        }
+        Confirm::WithPartner => {
+            somebody_has_it(t, "checkout-confirm-with-partner", "loan-source-partner")
+        }
         Confirm::Overdue(overdue) => {
             overdue_loans(t, overdue, "loan-next-return-overdue-or-confirm", sources)
         }

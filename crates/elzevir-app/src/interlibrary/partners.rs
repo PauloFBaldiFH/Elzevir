@@ -46,6 +46,9 @@ pub struct PartnerDetails {
     pub sends_copies: bool,
     /// For how many days it usually lends.
     pub loan_days: Option<u16>,
+    /// For how many days we usually lend to it.
+    #[serde(default)]
+    pub borrow_days: Option<u16>,
     /// A note for the staff.
     pub note: String,
     /// Whether it is offered for a new request.
@@ -119,9 +122,10 @@ impl PartnerDetails {
         if !details.email.is_empty() && !is_email(&details.email) {
             return Err(PartnerRefusal::BadEmail(details.email));
         }
-        if details
-            .loan_days
-            .is_some_and(|days| days == 0 || days > MAX_LOAN_DAYS)
+        if [details.loan_days, details.borrow_days]
+            .into_iter()
+            .flatten()
+            .any(|days| days == 0 || days > MAX_LOAN_DAYS)
         {
             return Err(PartnerRefusal::LoanDays);
         }

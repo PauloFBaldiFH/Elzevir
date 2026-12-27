@@ -119,6 +119,7 @@ fn confirm_reasons() -> Vec<Confirm> {
     vec![
         Confirm::Renew,
         Confirm::IssuedToAnother,
+        Confirm::WithPartner,
         Confirm::Overdue(OverdueLoans {
             count: 2,
             origin: Source::Institution { row_version: 3 },

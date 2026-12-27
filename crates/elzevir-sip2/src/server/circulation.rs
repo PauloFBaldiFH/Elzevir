@@ -474,9 +474,11 @@ fn confirmation_refusal(
             }
             Confirm::Held(held) if policy.terminal_lends_held_items().value.lends(*held) => {}
             Confirm::Held(held) => blocked = Some(held_message(*held).to_owned()),
-            // The checkout returns the Item from the other patron first.
-            Confirm::IssuedToAnother if policy.terminal_lends_lent_items().value => {}
-            Confirm::IssuedToAnother => {
+            // The checkout returns the Item from the other patron, or from the partner library,
+            // which is one of Koha's patrons, first.
+            Confirm::IssuedToAnother | Confirm::WithPartner
+                if policy.terminal_lends_lent_items().value => {}
+            Confirm::IssuedToAnother | Confirm::WithPartner => {
                 return Err(Some(
                     "Item already checked out to another patron.  Please return item for check-in."
                         .to_owned(),

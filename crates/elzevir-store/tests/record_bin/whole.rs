@@ -311,6 +311,10 @@ const FATES: &[(&str, Fate)] = &[
         ),
     ),
     (
+        "interlibrary_sendings",
+        Elsewhere("the loan to a partner, whose book is not deleted while it is away"),
+    ),
+    (
         "shipment_items",
         Elsewhere("history, which keeps the number"),
     ),
