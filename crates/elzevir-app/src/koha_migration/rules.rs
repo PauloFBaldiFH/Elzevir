@@ -356,6 +356,22 @@ mod tests {
     }
 
     #[test]
+    fn legacy_text_survives_but_amounts_that_do_not_fit_stay_out() {
+        let plan = plan_with_rules(
+            "(1,NULL,NULL,NULL,'issuelength','two'),(2,NULL,NULL,NULL,'fine','92233720368547758.074'),\
+             (3,NULL,NULL,NULL,'fine','92233720368547758.075'),\
+             (4,NULL,NULL,NULL,'expire_reserves_charge','9223372036854775808')",
+        );
+        assert_eq!(plan.rules[0].value, "two");
+        assert_eq!(plan.rules[1].value, "92233720368547758.074");
+        assert_eq!(plan.rules.len(), 2);
+        assert_eq!(
+            plan.rules_left.iter().map(|r| r.0).collect::<Vec<_>>(),
+            [3, 4]
+        );
+    }
+
+    #[test]
     fn rules_come_as_koha_keeps_them_or_with_the_reason_they_do_not() {
         let plan = plan_with_rules(
             "(1,NULL,NULL,NULL,'issuelength','21'),(2,'CTR','ADU','LIV','issuelength','14'),\

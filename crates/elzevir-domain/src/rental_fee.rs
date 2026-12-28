@@ -181,6 +181,19 @@ mod tests {
     }
 
     #[test]
+    fn missing_and_blank_units_charge_days_even_when_hours_have_a_price() {
+        let mut rules = vec![
+            rule(RuleKind::RentalFeeDaily, None, "0.50"),
+            rule(RuleKind::RentalFeeHourly, None, "0.10"),
+        ];
+        assert_eq!(fees(&rules, None, 7).by_time, Some(Money(350)));
+        rules.push(rule(RuleKind::Lengthunit, None, "hours"));
+        assert_eq!(fees(&rules, None, 7).by_time, Some(Money(1680)));
+        rules.push(rule(RuleKind::Lengthunit, Some(1), ""));
+        assert_eq!(fees(&rules, None, 7).by_time, Some(Money(350)));
+    }
+
+    #[test]
     fn a_library_with_no_fee_charges_nothing() {
         let rules = [
             rule(RuleKind::Lengthunit, None, "days"),

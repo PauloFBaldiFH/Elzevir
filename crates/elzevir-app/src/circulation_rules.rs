@@ -1227,6 +1227,48 @@ mod tests {
     }
 
     #[test]
+    fn staff_rules_reject_unusable_values() {
+        for (kind, value) in [
+            ("issuelength", "two"),
+            ("issuelength", "2 weeks"),
+            ("maxissueqty", "five"),
+            ("lengthunit", "Hours"),
+            ("hardduedate", "2026-02-29"),
+            ("auto_renew", "no"),
+            ("rentaldiscount", "-10"),
+            ("lost_item_processing_fee", "4,5.0"),
+            ("expire_reserves_charge", "0,"),
+            ("fine", "92233720368547758.075"),
+            ("hold_fee", "9223372036854775808"),
+        ] {
+            assert!(
+                matches!(
+                    checked_rules(&change(&[(kind, Some(value))])),
+                    Err(CirculationRefusal::BadValue { .. })
+                ),
+                "{kind}: {value}"
+            );
+        }
+    }
+
+    #[test]
+    fn staff_rules_keep_cents_and_supported_discounts() {
+        for kind in [
+            RuleKind::Fine,
+            RuleKind::LostItemProcessingFee,
+            RuleKind::ExpireReservesCharge,
+        ] {
+            assert_eq!(
+                checked_rules(&change(&[(kind.koha_name(), Some("4,50"))])),
+                Ok(vec![(kind, Some("4.50".to_owned()))])
+            );
+        }
+        for discount in ["12.5", "100", "110"] {
+            assert!(checked_rules(&change(&[("rentaldiscount", Some(discount))])).is_ok());
+        }
+    }
+
+    #[test]
     fn rules_are_known_once_and_fit_their_kind() {
         assert_eq!(
             checked_rules(&change(&[("issuelength", Some("14")), ("fine", None)])),

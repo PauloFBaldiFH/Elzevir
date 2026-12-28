@@ -289,6 +289,75 @@ fn recorded_entries(data: &Path) -> i64 {
 }
 
 #[test]
+fn oversized_fees_are_named_in_the_switch_report_and_never_applied() {
+    use elzevir_app::circulation_rules::RuleBook;
+    use elzevir_data::RuleKind;
+
+    let dir = tempfile::tempdir().unwrap();
+    let sql = dir.path().join("library.sql");
+    let source = dump()
+        .replace("NULL,0.000000,1,'A'", "NULL,9223372036854775808,1,'A'")
+        .replace("2.500000,0.750000,0", "92233720368547758.075,0.750000,0")
+        .replace(
+            "('useDaysMode','Days')",
+            "('ExpireReservesMaxPickUpDelayCharge','9223372036854775808')",
+        )
+        .replace("'issuelength','21'", "'issuelength','two'")
+        .replace("'rentaldiscount','10'", "'hold_fee','9223372036854775808'");
+    std::fs::write(&sql, source).unwrap();
+    let data = dir.path().join("data");
+    let switch = elzevir(&[
+        "switch-from-koha",
+        "--rehearsal",
+        "--data-dir",
+        data.to_str().unwrap(),
+        sql.to_str().unwrap(),
+    ]);
+    assert!(switch.status.success(), "{}", text(&switch.stderr));
+    let report = text(&switch.stdout);
+    for field in [
+        "id 3",
+        "enrolment_fee",
+        "rental_fee =",
+        "expire_reserves_charge",
+    ] {
+        assert!(
+            report
+                .lines()
+                .any(|line| line.contains(field) && line.contains("amount is too large")),
+            "{field}"
+        );
+    }
+    let store = open_store(&data);
+    let stored = store.latest_switch_report().unwrap().unwrap().report;
+    let left: Vec<_> = stored
+        .rules
+        .iter()
+        .filter(|line| line.fate.outcome() == Outcome::NotBrought)
+        .collect();
+    assert_eq!(left.len(), 7);
+    let rules = RuleBook::rules(&store).unwrap();
+    assert!(
+        rules
+            .iter()
+            .any(|r| r.kind == RuleKind::Issuelength && r.value == "two")
+    );
+    assert!(
+        rules
+            .iter()
+            .any(|r| r.kind == RuleKind::RentalFeeDaily && r.value == "0.75")
+    );
+    assert!(!rules.iter().any(|r| matches!(
+        r.kind,
+        RuleKind::EnrolmentFee
+            | RuleKind::RentalFee
+            | RuleKind::HoldFee
+            | RuleKind::ExpireReservesCharge
+    )));
+    store.shutdown().unwrap();
+}
+
+#[test]
 fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     let dir = tempfile::tempdir().unwrap();
     let sql = dir.path().join("library.sql");
