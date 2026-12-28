@@ -1773,6 +1773,7 @@ history-mistake-reported-by-staff = The staff reported a mistake
 history-report-solved = A mistake reported was marked as solved
 history-report-reopened = A mistake reported was reopened
 history-cataloging-finished = Cataloging said to be done
+history-created-from-photographs = Created from photographs of the publication, after review
 history-created-at-desk = Created at the desk, as a minimal record
 history-desk-record-shown = Minimal record reviewed: shown to the public
 history-desk-record-kept = Minimal record reviewed: kept hidden

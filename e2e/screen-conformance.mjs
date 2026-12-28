@@ -34,6 +34,7 @@ const WRITERS = ["writer-1", "writer-2", "writer-3", "writer-4"];
 
 // The addresses that are not the route with 1 in place of each parameter.
 const ADDRESSES = {
+  "/equipe/admin/perfis/contas/{id}": "/equipe/admin/perfis/contas/8",
   "/equipe/historico/{register}": "/equipe/historico/currencies",
   "/equipe/acervo/cordas/{block}": "/equipe/acervo/cordas/obra-1",
   "/equipe/acervo/exemplares/numeros/{id}": "/equipe/acervo/exemplares/numeros/904",
@@ -95,7 +96,9 @@ function library() {
   );
   const key = { endpoint: PROVIDER, saved_at: "2026-12-01T10:00:00Z", key: "fictional-key-0123456789" };
   writeFileSync(join(dir, "ai-key.json"), JSON.stringify(key), { mode: 0o600 });
-  for (const login of ["everything", "terminal", "newcomer", ...WRITERS]) {
+  // "another" comes first in the list of accounts, so it is the one whose password and access
+  // the walk changes: that ends the sessions of the account.
+  for (const login of ["everything", "terminal", "newcomer", ...WRITERS, "another"]) {
     execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", login], {
       env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
     });

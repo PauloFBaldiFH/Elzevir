@@ -218,6 +218,7 @@ fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
         Change::MistakeReportedByStaff => t.get("history-mistake-reported-by-staff"),
         Change::ReportSolved { solved: true } => t.get("history-report-solved"),
         Change::ReportSolved { solved: false } => t.get("history-report-reopened"),
+        Change::CreatedFromPhotographs => t.get("history-created-from-photographs"),
         Change::CreatedAtDesk => t.get("history-created-at-desk"),
         Change::DeskRecordReviewed { shown: true } => t.get("history-desk-record-shown"),
         Change::DeskRecordReviewed { shown: false } => t.get("history-desk-record-kept"),

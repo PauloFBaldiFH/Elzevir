@@ -22,7 +22,7 @@
 
 4. The focused Work or Instance block form, visible only to catalogers ([editing](editing.md), item 25), ends with a **History** button that shows and hides the list. On first use the screen reads `GET /equipe/acervo/obra/{id}/historico` or `.../instancia/{id}/historico` (no session: 401. No `cataloguing` permission: 403) and shows up to 100 rows newest first.
 5. Each row reports when (UTC from the server, displayed by the script in the viewer's time zone and format), who (account login, or "import or command line" without an account), and what: "Created", "Copied from" with the name of the server ([copy cataloging](copy-cataloging.md), item 30), "Imported from file", "Changed:" with form labels for the edited parts in edit order (BIBFRAME properties by ontology label), "Description replaced", or the number of saved items.
-6. The changes for each command come from that command's JSON in `audit_log`. Commands this version cannot describe show "Other change" without error.
+6. The changes for each command come from that command's JSON in `audit_log`. Commands this version cannot describe show "Other change" without error. A record made from photographs of the publication is known by its kind, because its entry keeps only where each part came from, and its line says so.
 
 ## 2. Source in Koha
 

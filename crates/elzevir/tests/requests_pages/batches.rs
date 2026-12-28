@@ -101,7 +101,7 @@ fn a_batch_is_made_filled_followed_and_deleted() {
         &all.get(&format!("{REQUESTS}/1/historico")),
         &[
             "class=\"history-who\"",
-            "Asked for by the staff for a patron: First book",
+            "2 requests made together, in the batch",
         ],
     );
 

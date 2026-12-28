@@ -500,14 +500,13 @@ fn a_file_is_sent_confirmed_and_decided() {
         "<button type=\"submit\" autofocus>",
     ]);
     // Nobody else confirms it, and nothing was written: who tries is told why.
-    all.get(&preview).is(303);
+    let gone = "That file is no longer here to be confirmed";
+    let back = all.get(&preview).is(303).location;
+    let told = all.get(&back).is(422).says(&[gone]);
     let (page, token) = preview.split_once("?envio=").unwrap();
-    let csrf = all.csrf(PATH);
-    let refused = all.post(page, &format!("csrf={csrf}&envio={token}"));
-    let back = refused.is(303).location;
-    all.get(&back)
-        .is(200)
-        .says(&["That file is no longer here to be confirmed"]);
+    let form = format!("csrf={}&envio={token}", hidden(&told.text(), "csrf"));
+    let back = all.post(page, &form).is(303).location;
+    all.get(&back).is(422).says(&[gone]);
     desk.get(PATH).is(200).says(&["No file was sent"]);
     let file = desk.confirm(&preview);
     assert_eq!(file, format!("{PATH}/arquivos/1"));

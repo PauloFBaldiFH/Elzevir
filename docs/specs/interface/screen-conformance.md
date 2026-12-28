@@ -23,6 +23,8 @@
 4. `e2e/screen-conformance.mjs` fills one fictional library (`e2e/screen-library.sql`, with one of everything and lists longer than a page), starts one server, and opens every screen in Chromium with an account that may do everything. It opens them again with an account that only signs in.
 4a. A second library answers question 5 for the screens where the first one shows no long list: `e2e/long-library.mjs` adds `e2e/screen-library-long.sql` to it, then copies the rows of each table about 60 times, with other names and numbers, while the server is stopped. A copy that a rule of the table refuses is left out. A list of 20 lines a page is long there when it has a next page.
 4b. Questions 8 and 9 are answered each in a library of its own, equal to the first and served beside it: what one question saves does not decide what is left to save for another.
+4c. What only an operation makes, the walk makes by the same pages a person uses: a batch of records changed, a table brought by a recipe and reviewed. The account that made it is the one that opens it, and sends its forms.
+4d. The forms that change a staff account change one that signs in nowhere: a new password or access ends the sessions of the account, and the walk would lose its own.
 5. The server of the walk reaches no network: a screen that asks an outside source shows its answer for a source that does not reply.
 6. A screen the fictional library cannot open yet is `?` in the questions about its page. It is not a "no", and it is not hidden.
 7. What each question measures:
@@ -37,7 +39,7 @@
 | 6. Refusals | Each form is sent about something that is gone, which someone else took away while the page was open: the number in its address, or of the first thing it names, is of nothing. Each with a field to write in is also sent with the fields empty and with what no field takes. `yes` when every answer of 400 and above, and every alert, is in a page of the staff frame that says something; the refusals met by questions 8 and 9 count too. `n/a` without a form that writes, or when the forms write only what the account keeps for itself | A form nothing sent was refused; whether the words name the rule and the next step |
 | 7. Without permission | The refusal is a page with the header and a heading, with status 403. `n/a` when every account may open the screen | |
 | 8. Unsaved text and conflict | `no` when a form with more than one field lets the page go without asking; or, when a form carries a version, once two sessions open it, change the same field, and save: the second must be refused in words and keep what it typed, unless what it was about is gone. `yes` when it asks and passes the conflict, carries no version, or makes a new record for each | A form with a version whose first save the walk could not make |
-| 9. History | `n/a` without a form that writes, or when the forms write only what the account keeps for itself (the columns of a list). Each form is sent with what a person could write in it (item 13a); for each command it left in the log, `yes` when a History shows it: that of an entity it touched, or that of the register, opened from the screen, with the account that made the change | A screen where no form could be saved |
+| 9. History | `n/a` without a form that writes, or when the forms write only what the account keeps for itself (the columns of a list). Each form is sent with what a person could write in it (item 13a); for each command it left in the log, `yes` when a History shows it: that of an entity it touched, or that of the register, opened from the screen, with the account that made the change. What an import wrote is shown by the report of that import, which names the account ([history](../catalog/history.md), item 5) | A screen where no form could be saved |
 | 10. Terms | No raw message or empty value on the page. `cargo xtask check-terms` checks the words of the language files | |
 
 8. The measures are signs, not judgments. A form whose fields save by themselves, for example, is answered by correcting the measure or the screen, never by editing a measured cell.
@@ -60,7 +62,12 @@ node e2e/screen-conformance.mjs target/debug/elzevir --write
 13a. A form that asks for something that exists, a card or a barcode, or for a file that can be read, has its values by route in `e2e/screen-fillings.mjs`, with the form of the page that follows, as after a preview. Any other form takes any text.
 14. Correct each `no` in the line. For each `?`, write the proof or the reason by hand, and run the walk once more: it keeps what was written.
 
-## 5. Out of scope
+## 5. Where the report stands
+
+14a. Every screen of the registry is answered: no `no`, no `?`, and no waiver asked for. A new screen that arrives with a `?` is answered in the pull request that brings it.
+14b. One page is not opened by the walk: the review of a record read from photographs, which needs a provider that reads them. Its answers are proven by the tests its line names.
+
+## 6. Out of scope
 
 15. Whether a screen serves the people at the desk is class N4, a session with people. Desk and cataloging screens stay "awaiting N4" whatever this report says.
 16. The OPAC. The registry and the ten questions are of the staff interface.

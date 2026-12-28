@@ -36,29 +36,29 @@ impl HistoryReader for ElzevirStore {
                     .query_map(
                         params![kind_number(entity.entity), entity.id, limit],
                         |row| {
-                            Ok((
-                                LoggedCommand {
-                                    seq: row.get(4)?,
-                                    at: row.get(0)?,
-                                    actor: row.get(1)?,
-                                    command: row.get(2)?,
-                                    deleted_items: Vec::new(),
-                                },
-                                row.get::<_, String>(3)?,
-                                row.get::<_, i64>(4)?,
-                            ))
+                            Ok(LoggedCommand {
+                                seq: row.get(4)?,
+                                at: row.get(0)?,
+                                actor: row.get(1)?,
+                                kind: row.get(3)?,
+                                command: row.get(2)?,
+                                deleted_items: Vec::new(),
+                            })
                         },
                     )?
                     .collect::<Result<Vec<_>, _>>()?;
                 rows.into_iter()
-                    .map(|(mut logged, kind, seq)| {
-                        if kind == "catalog.delete_items" && entity.entity == EntityKind::Instance {
-                            logged.deleted_items =
-                                deleted_from(c, entity.id, seq, &logged.command)?;
-                        }
-                        if kind == "catalog.purge_deletion" && entity.entity == EntityKind::Instance
+                    .map(|mut logged| {
+                        if logged.kind == "catalog.delete_items"
+                            && entity.entity == EntityKind::Instance
                         {
-                            logged.deleted_items = purged_of(c, entity.id, seq)?;
+                            logged.deleted_items =
+                                deleted_from(c, entity.id, logged.seq, &logged.command)?;
+                        }
+                        if logged.kind == "catalog.purge_deletion"
+                            && entity.entity == EntityKind::Instance
+                        {
+                            logged.deleted_items = purged_of(c, entity.id, logged.seq)?;
                         }
                         Ok(logged)
                     })

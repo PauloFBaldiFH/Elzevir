@@ -12681,6 +12681,7 @@ history-mistake-reported-by-staff = A equipe apontou um erro
 history-report-solved = Um erro apontado foi marcado como resolvido
 history-report-reopened = Um erro apontado foi reaberto
 history-cataloging-finished = Catalogação dada como pronta
+history-created-from-photographs = Criado a partir de fotografias da publicação, depois de conferido
 history-created-at-desk = Criado no balcão, como registro mínimo
 history-desk-record-shown = Registro mínimo revisado: mostrado ao público
 history-desk-record-kept = Registro mínimo revisado: mantido oculto

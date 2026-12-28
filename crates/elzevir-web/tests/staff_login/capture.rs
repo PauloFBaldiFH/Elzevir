@@ -155,6 +155,15 @@ async fn capture_requires_the_displayed_revision_and_retries_the_same_command() 
             .status(),
         StatusCode::UNPROCESSABLE_ENTITY
     );
+    // In the browser, the same refusal keeps the frame and says what is missing.
+    let mut unanswered = post(&approve, &cookie, &format!("csrf={csrf}"));
+    unanswered
+        .headers_mut()
+        .insert(header::ACCEPT, "text/html".parse().unwrap());
+    let refused = send(&app, unanswered).await;
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let refused = body(refused).await;
+    assert!(refused.contains("bar-query") && refused.contains("I reviewed these matches"));
     let form = format!("csrf={csrf}&distinct=yes");
     let uncertain = send(&app, post(&approve, &cookie, &form)).await;
     assert_eq!(uncertain.status(), StatusCode::SERVICE_UNAVAILABLE);
@@ -178,6 +187,11 @@ async fn capture_requires_the_displayed_revision_and_retries_the_same_command() 
         send(&app, get(&path2, Some(&cookie))).await.status(),
         StatusCode::CONFLICT
     );
+    let mut late = get(&path2, Some(&cookie));
+    late.headers_mut()
+        .insert(header::ACCEPT, "text/html".parse().unwrap());
+    let late = body(send(&app, late).await).await;
+    assert!(late.contains("bar-query") && late.contains("Open a fresh preview"));
     let seen = writer.0.lock().unwrap();
     assert_eq!(seen.len(), 3);
     assert!(seen.iter().all(|f| f == &seen[0]));
