@@ -1,0 +1,37 @@
+{# The system of a partner library (docs/specs/circulation/interlibrary-loan.md, items 114 to 116). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("partner-system-title") }}{% endblock %}
+{% block content %}
+<div class="registries partners">
+<p class="back-link"><a href="{{ back }}">{{ name }}</a></p>
+<h1 tabindex="-1"{% if !warns %} autofocus{% endif %}>{{ t.get("partner-system-title") }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<p>{{ t.get("partner-system-hint") }}</p>
+<form method="post" action="{{ url }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  <label>{{ t.get("partner-system-address") }} <input type="url" name="endereco" value="{{ typed.address }}" maxlength="2000" required aria-describedby="partner-system-address-hint"{% if warns %} autofocus{% endif %}></label>
+  <p class="form-hint" id="partner-system-address-hint">{{ t.get("partner-system-address-hint") }}</p>
+  <fieldset aria-describedby="partner-system-symbols-hint"><legend>{{ t.get("partner-system-symbols") }}</legend>
+    <p class="form-hint" id="partner-system-symbols-hint">{{ t.get("partner-system-symbols-hint") }}</p>
+    <label>{{ t.get("partner-system-our-list") }} <select name="lista_nossa">{% for list in lists %}<option{% if *list == typed.our_list %} selected{% endif %}>{{ list }}</option>{% endfor %}</select></label>
+    <label>{{ t.get("partner-system-ours") }} <input type="text" name="nosso" value="{{ typed.ours }}" maxlength="50" required></label>
+    <label>{{ t.get("partner-system-their-list") }} <select name="lista_dela">{% for list in lists %}<option{% if *list == typed.their_list %} selected{% endif %}>{{ list }}</option>{% endfor %}</select></label>
+    <label>{{ t.get("partner-system-theirs") }} <input type="text" name="dela" value="{{ typed.theirs }}" maxlength="50" required></label>
+  </fieldset>
+  <label>{{ t.get("partner-system-account") }} <input type="text" name="conta" value="{{ typed.account }}" maxlength="80" required aria-describedby="partner-system-account-hint"></label>
+  <p class="form-hint" id="partner-system-account-hint">{{ t.get("partner-system-account-hint") }}</p>
+  <label>{{ t.get("partner-system-code") }} <input type="password" name="codigo" maxlength="80" autocomplete="new-password"{% if needs_code %} required{% endif %} aria-describedby="partner-system-code-state"></label>
+  <p class="form-hint" id="partner-system-code-state">{{ code }}</p>
+  <label><input type="checkbox" name="rede" value="1"{% if typed.own_network %} checked{% endif %} aria-describedby="partner-system-network-hint"> {{ t.get("partner-system-network") }}</label>
+  <p class="form-hint" id="partner-system-network-hint">{{ t.get("partner-system-network-hint") }}</p>
+  <div class="form-actions"><button type="submit" name="acao" value="salvar">{{ t.get("partners-save") }}</button></div>
+</form>
+{% if is_there %}<form method="post" action="{{ url }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  <p class="form-hint" id="partner-system-remove-hint">{{ t.get("partner-system-remove-hint") }}</p>
+  <button type="submit" name="acao" value="tirar" class="quiet" aria-describedby="partner-system-remove-hint">{{ t.get("partner-system-remove") }}</button>
+</form>{% endif %}
+</div>
+{% endblock %}

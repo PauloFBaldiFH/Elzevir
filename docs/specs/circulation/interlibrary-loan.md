@@ -1,6 +1,6 @@
 # Interlibrary loan
 
-> Status: v0, evolution roadmap item `W6-03` ([doc 03](../../architecture/03-reconstruction-strategy.md)), in fourteen pull requests. Decision: [ADR 0040](../../adr/0040-interlibrary-loan.md). Study: [Koha modules left out of the roadmap](../../architecture/koha-modules-study.md), section 3. Based on Koha 26.05.06 `Koha/ILL/*` and `C4/Circulation.pm`.
+> Status: v0, evolution roadmap item `W6-03` ([doc 03](../../architecture/03-reconstruction-strategy.md)), in fifteen pull requests. Decision: [ADR 0040](../../adr/0040-interlibrary-loan.md). Study: [Koha modules left out of the roadmap](../../architecture/koha-modules-study.md), section 3. Based on Koha 26.05.06 `Koha/ILL/*` and `C4/Circulation.pm`.
 
 A patron needs a book the library does not have, and another library does. The library asks for it, receives it, lends it for no longer than the other one allows, and sends it back. The other direction is the same: a library asks for a book of ours.
 
@@ -283,10 +283,56 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_lendi
 
 113. **Why the book serves only who asked, with no choice for the library.** A partner lends a book for one request and until one day. Lent or held for somebody else, it stays past what was agreed, and the partner is not told. This is not a policy that a library may want for its own books; it is somebody else's book. Whoever else wants the title asks for it, and the partner decides.
 
-## 15. What comes next
+## 15. Asking through the partner's own system: ISO 18626 (pull request 14)
 
-The ninth pull request was planned with what is now in six, the last of them below. It was divided, because each is a subject of its own and together they pass what can be reviewed at once.
+ISO 18626 is the standard by which two library systems exchange requests, one message at a time over the web. Koha has the side that supplies. The side that asks is "to be done" there, and it is the one brought here first (ADR 0040, item 8). What the partner answers by its system arrives with pull request 15; until then its answer is kept by hand, as that of a partner asked by telephone.
+
+114. **The system of a partner** has a page of its own, `/equipe/circulacao/parceiras/{partner}/sistema`, for who keeps the partners. It is all given or all blank:
+
+     | Field | Rule |
+     |---|---|
+     | Address | where its system takes requests; `https` alone, with no login in it; at most 2,000 characters |
+     | Our symbol, and its symbol | how each library is known, with the list it is from: `ISIL`, `ICOLC` or `DNUCNI`; at most 50 characters each. The symbol proposed for the partner is its code |
+     | Account | the one the partner gave to this library; at most 80 characters |
+     | Security code | the one the partner gave with it; at most 80 characters |
+     | On the library's own network | off unless ticked, by the rule of the [servers records are copied from](../catalog/copy-cataloging.md) (items 22 and 22a) |
+
+115. **Where the security code is.** In a file of its own in the folder `partner-codes` of the data folder, by the rules of the passwords of servers ([copy cataloging](../catalog/copy-cataloging.md), items 10a to 11c): the database has only the name of the file, drawn at random, and no backup, export, History, log, page or error has the code. The field is always blank, and blank keeps the one kept. It goes only to the address it was typed for, so another address asks for it again, as does a library restored from a backup.
+116. **Taking the system off** erases the code. What was asked by it stays. A partner that is deleted loses it too.
+117. **The page** `/{request}/pedir-pelo-sistema`, reached from the step "Ask a partner", is there while a partner can be asked and one of those that supply the kind has a system. It shows what goes, lists those partners each with a box, and has a note to them, of at most 1,000 characters. One that has not answered yet, or whose code is missing, is named apart with why it has no box. Asking by e-mail and by hand stay beside it. One chosen that cannot be asked stops all of them, before anything goes.
+118. **What goes**, and nothing else:
+
+     | In the message | From |
+     |---|---|
+     | `requestingAgencyRequestId` | the number of the request, a hyphen, and twelve characters drawn at random, one for each partner and each time it is asked |
+     | `serviceType` | `Loan` or `Copy` |
+     | `title`, `author`, `edition`, `publisher`, `publicationDate` | what was described |
+     | `titleOfComponent`, `authorOfComponent`, `volume`, `issue`, `pagesRequested` | of a copy of a part: then `title` is what the part is in |
+     | `bibliographicItemId` | the ISBN or the ISSN, when it is one |
+     | `needBeforeDate` | the end of the day until when it is of use, in the time of the library |
+     | `requestingAgencyInfo` | the name of the branch of the request |
+     | `note` | what was typed |
+
+     **It never has who asked**, nor the notes of the request: `patronInfo` is not written, and the page says so beside the note.
+119. **What comes back** is read whatever the order of its elements, up to 64 KiB, in at most 20 seconds, with no address followed to another place:
+     - **confirmed**: the partner is kept as asked by its system, on the day, with the number that went;
+     - **refused**: nothing is kept, and the page gives the reason of the partner in words, with what it said. An answer that is not one of the standard, with a status from 300 to 499, is a refusal too: there is no system for requests at the address, and the page gives the status;
+     - **not reached**: nothing went, and nothing is kept;
+     - **no confirmation**: the message may have arrived, for the line fell after it went or any other answer came that is not one of the standard. Nothing is kept, and the page says to look with the partner before asking again.
+     With several, each has its line. One confirmed that could not be kept, for the request was changed meanwhile, is said too, and the ones after it are not tried (item 69).
+120. **History.** The page of the partner says that its system was given, changed or taken off, and whether the code changed, never the code. Asking by a system is a line of the request, with the partner.
+121. **What Koha does** was recorded on the oracle (`tools/koha-parity/interlibrary_iso18626.pl`, `crates/elzevir-sources/tests/data/koha-iso18626-oracle.tsv`: 37 messages to it with its answers, and what it sends back), and `crates/elzevir-sources/tests/iso18626.rs` compares: what we write for the same request is the message Koha took, and each answer is read. What it showed:
+     - Koha confirms with no number of its own, which comes only with its first message. Until then it refuses every action on the request, for it knows a request by its own number alone.
+     - Koha takes the same number twice, as two requests. That is why each asking has a number of its own.
+     - Koha refuses a request with the e-mail of the library in it, which the standard has. So it is not sent.
+     - Koha takes any security code with an account it knows, right or wrong. This is a fault of Koha as supplier, and nothing here depends on it: we send the code, and what arrives here with pull request 15 is checked whole.
+     - Koha installed from the packages of 26.05.06 answers no request at all: it looks for the description of the messages in a folder the packages do not make. The recording gives it that file. A library that asks such a partner reads that its system answered with an error.
+122. **Not here, and why.** Costs offered, levels of service, formats, and copyright declarations of the standard are agreed between the libraries, and no field of a request has them; the note says what is special. A receiving side, by which partners would ask us through our system, is not planned: nobody asked for it, and a request of a partner is registered by hand (section 5).
+
+## 16. What comes next
+
+The ninth pull request was planned with what is now in seven, the last of them below. It was divided, because each is a subject of its own and together they pass what can be reviewed at once.
 
 | Pull request | What it brings |
 |---|---|
-| 14 | ISO 18626, the side that asks |
+| 15 | ISO 18626, what the partner answers by its system, and what is told to it: that the book came, that it was sent back, that it is no longer needed |

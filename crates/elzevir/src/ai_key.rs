@@ -23,6 +23,9 @@ pub const KEY_FILE: &str = "ai-key.json";
 pub const OWN_KEYS: &str = "ai-keys";
 /// Name of the folder with the passwords of the servers records are copied from.
 pub const SERVER_PASSWORDS: &str = "server-passwords";
+/// Name of the folder with the security codes of the systems of partner libraries
+/// (docs/specs/circulation/interlibrary-loan.md, item 115).
+pub const PARTNER_CODES: &str = "partner-codes";
 const MAX_FILE: u64 = 8 * 1024;
 const MAX_KEY: usize = 4096;
 /// A shorter key would give away too much of itself.
@@ -98,6 +101,8 @@ pub enum Secrets {
     OwnKeys,
     /// The passwords of the servers records are copied from.
     ServerPasswords,
+    /// The security codes of the systems of partner libraries.
+    PartnerCodes,
 }
 
 impl Secrets {
@@ -105,6 +110,7 @@ impl Secrets {
         match self {
             Self::OwnKeys => OWN_KEYS,
             Self::ServerPasswords => SERVER_PASSWORDS,
+            Self::PartnerCodes => PARTNER_CODES,
         }
     }
 }
@@ -144,6 +150,7 @@ impl KeyFile {
             secret_of: match secrets {
                 Secrets::OwnKeys => key_of,
                 Secrets::ServerPasswords => password_of,
+                Secrets::PartnerCodes => code_of,
             },
         }
     }
@@ -309,6 +316,13 @@ impl StagedKey {
 /// part of it.
 fn password_of(typed: &str) -> Option<&str> {
     elzevir_app::source_servers::ServerPassword::new(typed).map(|_| typed)
+}
+
+/// The rule of [`elzevir_app::interlibrary::partner_system::SecurityCode`].
+fn code_of(typed: &str) -> Option<&str> {
+    elzevir_app::interlibrary::partner_system::SecurityCode::new(typed)
+        .ok()
+        .map(|_| typed.trim())
 }
 
 fn key_of(typed: &str) -> Option<&str> {

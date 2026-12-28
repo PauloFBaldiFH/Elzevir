@@ -3,7 +3,7 @@
 {% block title %}{% if let Some(title) = title %}{{ title }}{% else %}{{ t.get("partners-new") }}{% endif %}{% endblock %}
 {% block content %}
 <div class="registries partners">
-<p class="back-link"><a href="/equipe/circulacao/parceiras">{{ t.get("partners-title") }}</a>{% if title.is_some() %} · <a href="{{ url }}/historico">{{ t.get("trail-patron-title") }}</a>{% endif %}</p>
+<p class="back-link"><a href="/equipe/circulacao/parceiras">{{ t.get("partners-title") }}</a>{% if title.is_some() %} · <a href="{{ url }}/historico">{{ t.get("trail-patron-title") }}</a>{% endif %}{% if let Some(system) = system %} · <a href="{{ system }}">{{ t.get("partner-system-title") }}</a>{% endif %}</p>
 <h1 tabindex="-1"{% if title.is_some() && !warns %} autofocus{% endif %}>{% if let Some(title) = title %}{{ title }}{% else %}{{ t.get("partners-new") }}{% endif %}</h1>
 {% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
 {% if no_email %}<p>{{ t.get("partners-no-email") }}</p>{% endif %}

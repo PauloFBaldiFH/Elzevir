@@ -529,7 +529,14 @@ fn take(
             partner,
             reference,
             by_mail,
-        } => super::asks::ask(connection, &kept, (*partner, reference, *by_mail), on)?,
+            system_number,
+        } => {
+            let way = super::asks::Way {
+                by_mail: *by_mail,
+                system_number,
+            };
+            super::asks::ask(connection, &kept, (*partner, reference, way), on)?;
+        }
         Act::PartnerAccepts { reference, partner } => {
             super::asks::promised(connection, kept.id, *partner, on)?;
             refer(connection, kept.id, reference)?;

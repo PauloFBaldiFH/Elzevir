@@ -118,6 +118,7 @@ mod overdue_run;
 mod panel_cli;
 mod panel_startup;
 mod parity_cli;
+mod partner_line;
 mod patron_sheet_cli;
 mod personal_update;
 mod previous_copies;
@@ -1060,6 +1061,28 @@ fn purchase_files(
     ))
 }
 
+/// The partner libraries, and their systems when this computer can check the certificate of a
+/// site (docs/specs/circulation/interlibrary-loan.md, section 15).
+fn with_partners(state: AppState, store: &Arc<ElzevirStore>, data_dir: &Path) -> AppState {
+    use elzevir::partner_systems::PartnerDirectory;
+    match partner_line::WebLine::new() {
+        Ok(line) => {
+            let directory = Arc::new(PartnerDirectory::open(
+                Arc::clone(store) as _,
+                data_dir.to_owned(),
+                Box::new(line),
+            ));
+            state
+                .with_partners(Arc::clone(&directory) as _)
+                .with_partner_systems(directory)
+        }
+        Err(error) => {
+            eprintln!("elzevir: partner libraries are not asked by their systems: {error}");
+            state.with_partners(Arc::clone(store) as _)
+        }
+    }
+}
+
 /// The covers, the hosts and parts, the relations and the appearance, which the
 /// catalog's pages draw.
 fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
@@ -1083,7 +1106,6 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_module_settings(Arc::clone(store) as _)
         .with_cash_desk(Arc::clone(store) as _)
         .with_course_desk(Arc::clone(store) as _)
-        .with_partners(Arc::clone(store) as _)
         .with_interlibrary_requests(Arc::clone(store) as _)
         .with_request_batches(Arc::clone(store) as _)
         .with_own_interlibrary_requests(Arc::clone(store) as _)
@@ -1270,7 +1292,8 @@ fn web_app(
     .with_page_index(pages)
     .with_authority_lookup(found_authorities);
     let printer = Arc::new(printer);
-    let state = with_patron_account(with_catalog_extras(state, store), store);
+    let state = with_partners(with_catalog_extras(state, store), store, data_dir);
+    let state = with_patron_account(state, store);
     let state = with_acquisitions(state, store)
         .with_serial_settings(Arc::clone(store) as _)
         .with_subscriptions(Arc::clone(store), subscriptions)

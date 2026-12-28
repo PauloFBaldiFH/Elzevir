@@ -47,6 +47,8 @@ INSERT INTO course_offerings (id, course_id, first_day, last_day, term) SELECT i
 INSERT INTO course_entries (id, offering_id, position, instance_id, title, had_record) VALUES (1, 1, 1, 1, 'Fictional reading', 1);
 INSERT INTO partner_libraries (id, name, email, lends_books, sends_copies)
   SELECT i, 'Partner library ' || i, 'partner@example.org', 1, 1 FROM n WHERE i <= 60;
+INSERT INTO partner_systems (partner_id, address, our_list, our_symbol, their_list, their_symbol, account, code_file)
+  VALUES (1, 'https://ill.example.org/iso18626', 'ISIL', 'XX-REQ', 'ISIL', 'XX-SUP', 'fictional', 'none');
 INSERT INTO interlibrary_requests (id, direction, kind, state, patron_id, partner_id, branch_id, title, searched, asked_on)
   SELECT i, 'ours', 'loan', 'approved', 1, 1, 1, 'Fictional work ' || i, 'fictional work ' || i, '2026-12-10' FROM n WHERE i <= 60;
 INSERT INTO offline_files (id, branch_id, sent_by, sent_at, digest, lines_read, lines_new, unread)

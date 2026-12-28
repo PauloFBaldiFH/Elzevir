@@ -408,6 +408,44 @@ async function byMail(name, page, base, { enter, said }, taken) {
   assert.match(taken[0], /Subject: Can you lend it\?/);
 }
 
+// A partner asked by its own system, whose address is this machine: nothing goes there, and
+// the page says so and keeps what was typed.
+async function bySystem(name, page, base, { enter, said }) {
+  const system = `${PARTNERS}/1/sistema`;
+  await page.goto(`${base}${PARTNERS}/1`);
+  await page.getByRole("link", { name: "Its system" }).focus();
+  await enter(base + system);
+  assert.equal((await focused(page)).text, "Its system", `${name}: the page starts at its title`);
+  await page.getByLabel("Address of the system").fill("https://127.0.0.1:1/iso18626");
+  await page.getByLabel("Our symbol", { exact: true }).fill("XX-REQ");
+  await page.getByLabel("Its symbol", { exact: true }).fill("XX-SUP");
+  await page.getByLabel("Account", { exact: true }).fill("fictional");
+  await page.getByLabel("Security code").fill("fictional-code");
+  await page.getByLabel("Security code").press("Enter");
+  await said("System saved.");
+  assert.equal(await page.getByLabel("Security code").inputValue(), "", `${name}: the code is not shown`);
+  await phone(name, page, base, [system]);
+
+  await page.goto(`${base}${REQUESTS}/nova`);
+  await page.locator('[name="cartao"]').fill("000123");
+  await page.locator('[name="titulo"]').fill("A Book by System");
+  await page.locator('[name="titulo"]').press("Enter");
+  await said("Request saved.");
+  const request = page.url();
+  await page.getByRole("link", { name: "Ask by its system" }).focus();
+  await enter(`${request}/pedir-pelo-sistema`);
+  assert.equal((await focused(page)).text, "Ask by its system", `${name}: it starts at its title`);
+  await phone(name, page, base, [new URL(page.url()).pathname]);
+  await page.getByLabel("Note to the library").fill("Careful with it");
+  await page.getByRole("checkbox").focus();
+  await page.keyboard.press("Space");
+  await page.getByRole("button", { name: "Ask", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("alert").filter({ hasText: "Nothing went to" }).waitFor();
+  assert.equal(await page.getByLabel("Note to the library").inputValue(), "Careful with it");
+  assert.equal(await page.getByRole("checkbox").isChecked(), true, `${name}: still chosen`);
+}
+
 // The library writes its terms, a request accepts them, and what it costs is charged.
 async function costs(name, page, base, { enter, said }) {
   await page.goto(`${base}/equipe/admin/escolhas`);
@@ -486,6 +524,7 @@ async function walk(name, browser, base, taken) {
   await sendings(name, page, base, { said });
   await portal(name, browser, base);
   await byMail(name, page, base, { enter, said }, taken);
+  await bySystem(name, page, base, { enter, said });
   await costs(name, page, base, { enter, said });
   await page.goto(base + REQUESTS);
   await page.getByText("Asked for by the patron on the catalog.").first().waitFor();

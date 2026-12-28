@@ -50,6 +50,8 @@ mod notices;
 mod own;
 #[path = "interlibrary_requests/partner_mail.rs"]
 mod partner_mail;
+#[path = "interlibrary_requests/partner_system.rs"]
+mod partner_system;
 #[path = "interlibrary_requests/sendings.rs"]
 mod sendings;
 
@@ -80,6 +82,7 @@ fn asking(partner: PartnerId) -> Act {
         partner,
         reference: String::new(),
         by_mail: false,
+        system_number: String::new(),
     }
 }
 
@@ -323,6 +326,7 @@ fn a_second_partner_is_asked_when_the_first_cannot() {
         partner: library.first,
         reference: "P-1".to_owned(),
         by_mail: false,
+        system_number: String::new(),
     };
     assert_eq!(library.act(request, ask), Ok(RequestState::Sent));
     assert_eq!(library.read(request).reference, "P-1");

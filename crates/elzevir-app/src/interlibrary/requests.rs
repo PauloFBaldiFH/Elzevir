@@ -281,6 +281,10 @@ pub enum Act {
         /// Whether a message to its address asked for it (item 69).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         by_mail: bool,
+        /// The number by which its system was asked for it (item 118); empty when it was asked
+        /// in another way.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        system_number: String,
     },
     /// The partner will send it.
     PartnerAccepts {
@@ -577,6 +581,12 @@ pub enum RequestRefusal {
     /// The partner has no e-mail address (item 67).
     #[error("the partner {0:?} has no e-mail address")]
     NoPartnerMail(String),
+    /// The security code of the partner's system is missing (item 117).
+    #[error("the code of the system of the partner {0:?} is missing")]
+    NoPartnerCode(String),
+    /// The note to the partners is not taken (item 117).
+    #[error("the note is too long or has a control character")]
+    SystemNote,
     /// What the message to the partners says is not taken.
     #[error(transparent)]
     MailText(NoticeTextError),
@@ -877,6 +887,8 @@ pub struct AskMade {
     pub reference: String,
     /// The address a message asked it at; empty when it was asked in another way.
     pub mailed_to: String,
+    /// The number its system was asked by; empty when it was asked in another way.
+    pub system_number: String,
     /// The day it was asked.
     pub asked_on: Date,
     /// The day of its answer, and whether it will send it.
@@ -1136,6 +1148,7 @@ mod tests {
                 partner: PartnerId(1),
                 reference: String::new(),
                 by_mail: false,
+                system_number: String::new(),
             },
             Act::PartnerAccepts {
                 reference: String::new(),

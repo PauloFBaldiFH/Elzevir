@@ -23,6 +23,14 @@ struct Waiting {
     reference: String,
 }
 
+/// How a partner was asked, when not by hand.
+pub(super) struct Way<'a> {
+    /// By a message to its e-mail address.
+    pub(super) by_mail: bool,
+    /// By its system, with this number; empty when not.
+    pub(super) system_number: &'a str,
+}
+
 /// Those that have not answered, the first one asked first.
 fn waiting(connection: &Connection, request: RequestId) -> Result<Vec<Waiting>, Failed> {
     let read = || -> rusqlite::Result<Vec<Waiting>> {
@@ -48,7 +56,7 @@ fn waiting(connection: &Connection, request: RequestId) -> Result<Vec<Waiting>, 
 pub(super) fn ask(
     connection: &Connection,
     kept: &Kept,
-    (asked, reference, by_mail): (PartnerId, &str, bool),
+    (asked, reference, way): (PartnerId, &str, Way<'_>),
     on: Date,
 ) -> Result<(), Failed> {
     let found = partner(connection, asked)?;
@@ -67,7 +75,7 @@ pub(super) fn ask(
     let reference = RequestField::Reference
         .checked(reference)
         .map_err(refused)?;
-    let mailed_to = if by_mail {
+    let mailed_to = if way.by_mail {
         found.details.email
     } else {
         String::new()
@@ -75,10 +83,17 @@ pub(super) fn ask(
     connection
         .execute_cached(
             "INSERT INTO interlibrary_asks
-                 (request_id, position, partner_id, asked_on, reference, mailed_to)
-             SELECT ?1, coalesce(max(position), 0) + 1, ?2, ?3, ?4, ?5
+                 (request_id, position, partner_id, asked_on, reference, mailed_to, system_number)
+             SELECT ?1, coalesce(max(position), 0) + 1, ?2, ?3, ?4, ?5, ?6
              FROM interlibrary_asks WHERE request_id = ?1",
-            params![kept.id.0, found.id.0, on.to_string(), reference, mailed_to],
+            params![
+                kept.id.0,
+                found.id.0,
+                on.to_string(),
+                reference,
+                mailed_to,
+                way.system_number
+            ],
         )
         .map_err(storage)?;
     is_of(connection, kept.id, Some((found.id, &reference)))

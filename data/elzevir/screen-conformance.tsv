@@ -41,6 +41,7 @@
 /equipe/circulacao/emprestimo-entre-bibliotecas/{request}	yes	yes	yes	n/a	n/a	yes	yes	?	yes	yes
 /equipe/circulacao/emprestimo-entre-bibliotecas/{request}/alterar	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/circulacao/emprestimo-entre-bibliotecas/{request}/pedir-por-email	yes	yes	yes	n/a	n/a	yes	yes	?	yes	yes
+/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/pedir-pelo-sistema	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/emprestimo-entre-bibliotecas/{request}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/emprestimo-entre-bibliotecas/lotes	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/emprestimo-entre-bibliotecas/lotes/novo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
@@ -50,6 +51,7 @@
 /equipe/circulacao/parceiras	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/parceiras/nova	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/circulacao/parceiras/{partner}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/circulacao/parceiras/{partner}/sistema	yes	yes	yes	n/a	n/a	yes	yes	?	yes	yes
 /equipe/circulacao/parceiras/{partner}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/offline	yes	yes	?	n/a	yes	?	yes	yes	?	yes
 /equipe/circulacao/offline/conferir	?	?	?	?	?	?	yes	?	?	?

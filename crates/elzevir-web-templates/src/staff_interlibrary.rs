@@ -381,6 +381,8 @@ pub struct IllRequestPage<'a> {
     pub way_back: Option<String>,
     /// The page that asks partners by e-mail, while they can be.
     pub by_mail: Option<String>,
+    /// The page that asks partners by their own system; `None` when none of them has one.
+    pub by_system: Option<String>,
     /// Who still has to be told that the request is no longer theirs to answer.
     pub still_waits: Option<String>,
     /// The partners that were asked.
