@@ -693,6 +693,32 @@ async fn unknown_records_are_404() {
     }
 }
 
+/// A browser gets a page with a way back; a script keeps the empty answer
+/// (docs/specs/opac/search-and-record.md, item 8).
+#[tokio::test]
+async fn an_address_nothing_answers_leads_a_browser_back_to_the_catalog() {
+    let app = app(Arc::new(catalog()), Vec::new());
+    for (accept, page) in [("text/html,*/*;q=0.8", true), ("*/*", false)] {
+        let request = Request::builder()
+            .uri("/no-such-page")
+            .header("accept", accept)
+            .body(Body::empty())
+            .unwrap();
+        let answer = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(answer.status(), StatusCode::NOT_FOUND, "{accept}");
+        let bytes = axum::body::to_bytes(answer.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert_eq!(html.is_empty(), !page, "{accept}: {html}");
+        if page {
+            assert!(html.contains("Page not found"), "{html}");
+            assert!(html.contains("/static/elzevir-searching-crab.svg"));
+            assert!(html.contains(r#"<a href="/">Back to the catalog</a>"#));
+        }
+    }
+}
+
 // The REST API (docs/specs/opac/api.md).
 
 async fn call(
