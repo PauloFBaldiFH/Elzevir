@@ -2918,7 +2918,7 @@ Nestes, o Elzevir copiou o resultado do Koha, e o resultado prejudica o leitor o
 
 ### 4.5. O que foi conferido no Koha de teste
 
-O roteiro do apêndice rodou uma vez em 28/12/2026 e parou na preparação, por um erro meu nele, antes do primeiro caso. Nada ficou gravado no Koha de teste. A versão do apêndice já está corrigida e ainda não rodou. Até lá, toda frase "no Koha" deste relatório vem da leitura do código dele.
+O roteiro do apêndice rodou uma vez em 28/12/2026 e parou na preparação, por um erro meu nele, antes do primeiro caso. Nada ficou gravado no Koha de teste. A versão corrigida está no apêndice, sem nenhuma linha que mexa na numeração das tabelas, e espera a nova rodada.
 
 ---
 
@@ -3202,9 +3202,6 @@ eval {
 };
 my $failure = $@;
 $schema->storage->txn_rollback;
-$dbh->do("ALTER TABLE $_ AUTO_INCREMENT = 1") for qw( borrowers biblio biblioitems biblio_metadata items circulation_rules statistics action_logs accountlines account_offsets branchtransfers message_queue );
-$dbh->do( 'ALTER TABLE issues AUTO_INCREMENT = ' . $dbh->selectrow_array('SELECT 1 + GREATEST(COALESCE((SELECT MAX(issue_id) FROM old_issues),0), COALESCE((SELECT MAX(issue_id) FROM issues),0))') );
-$dbh->do( 'ALTER TABLE reserves AUTO_INCREMENT = ' . $dbh->selectrow_array('SELECT 1 + GREATEST(COALESCE((SELECT MAX(reserve_id) FROM old_reserves),0), COALESCE((SELECT MAX(reserve_id) FROM reserves),0))') );
 say 'desfeito: ' . ( $before eq $counts->() ? 'SIM, contagens iguais as de antes' : "NAO!\nantes  $before\ndepois " . $counts->() );
 say "FALHA GERAL $failure" if $failure;
 ```
