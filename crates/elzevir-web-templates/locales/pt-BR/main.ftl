@@ -16298,6 +16298,7 @@ terminals-account-no-desk = Não consegue se conectar: a conta da equipe não po
 terminals-last-message = { $message }, { $outcome }, { $when }
 terminals-outcome-answered = respondida
 terminals-outcome-refused = recusada: confira o login e a senha na máquina
+terminals-outcome-waiting = não conferida: muitas senhas erradas seguidas. Corrija a senha na máquina; ela entra sozinha em até 15 minutos
 terminals-outcome-unavailable = sem resposta: o banco de dados não respondeu, e a máquina foi avisada para tentar de novo
 terminals-outcome-closed = conexão encerrada, para entrar de novo
 terminals-message-block = Bloqueio de cartão

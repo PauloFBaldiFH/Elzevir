@@ -296,6 +296,7 @@ fn every_recorded_message_is_answered_as_koha_answered_it() {
         policy: Arc::clone(&store) as _,
         currency: Some("REA".to_owned()),
         terminals: Arc::clone(&store) as _,
+        sign_ins: Arc::default(),
         clock: Arc::new(|| {
             "2026-12-19T20:37:36-03:00[America/Sao_Paulo]"
                 .parse::<Zoned>()
@@ -317,7 +318,7 @@ fn every_recorded_message_is_answered_as_koha_answered_it() {
         sent: Cursor::new(sent),
         answered: Vec::new(),
     };
-    serve(&mut wire, &desk).unwrap();
+    serve(&mut wire, None, &desk).unwrap();
     let answered = String::from_utf8(wire.answered).unwrap();
     let ours: Vec<&str> = answered.split_terminator('\r').collect();
     assert_eq!(ours.len(), recording.exchanges.len(), "{answered}");

@@ -205,7 +205,7 @@ pub(crate) async fn submit(
         page(&state, &session.csrf, step, status)
     };
     let attempts = &state.inner.attempts;
-    if attempts.locked(&own.cardnumber, Instant::now()) {
+    if !attempts.begin(&own.cardnumber, Instant::now()) {
         return refused("opac-login-locked", StatusCode::TOO_MANY_REQUESTS);
     }
     let card = own.cardnumber.clone();
@@ -219,6 +219,10 @@ pub(crate) async fn submit(
         change(passwords.as_ref(), patron, &own, form)
     })
     .await;
+    if !matches!(done, Ok(Ok(()) | Err(ChangeRefused::WrongCurrent))) {
+        // The current password was right, or nobody looked at it.
+        attempts.unjudged(&card);
+    }
     match done {
         Ok(Ok(())) => {
             attempts.succeeded(&card);
@@ -226,13 +230,10 @@ pub(crate) async fn submit(
             password_replaced(&state, Some(patron), session_id(&headers).as_deref());
             page(&state, &session.csrf, OwnPasswordStep::Done, StatusCode::OK)
         }
-        Ok(Err(ChangeRefused::WrongCurrent)) => {
-            attempts.failed(&card, Instant::now());
-            refused(
-                "opac-password-wrong-current",
-                StatusCode::UNPROCESSABLE_ENTITY,
-            )
-        }
+        Ok(Err(ChangeRefused::WrongCurrent)) => refused(
+            "opac-password-wrong-current",
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
         Ok(Err(ChangeRefused::Mismatch)) => {
             refused("opac-password-mismatch", StatusCode::UNPROCESSABLE_ENTITY)
         }

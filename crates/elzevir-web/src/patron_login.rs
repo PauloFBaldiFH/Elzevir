@@ -3,16 +3,20 @@
 //! (docs/specs/opac/patron-account.md, items 5 to 12).
 
 use std::collections::HashMap;
+use std::hash::Hash;
+use std::net::{IpAddr, Ipv6Addr};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use axum::Form;
 use axum::extract::{Query, State};
+use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::identity::{IdentityProvider, Proof};
 use elzevir_app::patron_account::{PatronIdentity, PatronLoginRefused};
+use elzevir_app::sign_in_guard::Origin;
 use elzevir_domain::opac_policy::SignInWith;
 use elzevir_domain::patron::{Cpf, PatronId};
 use elzevir_web_templates::{OpacLogin, PatronPanel};
@@ -40,6 +44,9 @@ const MAX_FAILURES: u32 = 5;
 pub(crate) const WINDOW: Duration = Duration::from_mins(15);
 /// Most cards followed at once, so that random card numbers cannot fill memory.
 const MAX_FOLLOWED: usize = 10_000;
+/// Refusals from one address, for any card, that make the address wait (spec, item 7a). Many
+/// people may share one, as in a school, so it is far above what they mistype in a window.
+const MOST_FROM_AN_ADDRESS: u32 = 100;
 
 /// The longest address the sign-in leads back to.
 const MAX_RETURN: usize = 2_048;
@@ -68,9 +75,41 @@ pub(crate) fn sign_in_then(path: &str) -> Response {
     }
 }
 
+/// Refusals counted, and the moment they are remembered from.
+type Tally = (u32, Instant);
+
+/// Leaves room in `counts` for one more, when there are as many as are followed: what ended
+/// goes first, and then the smallest count, the oldest of its size.
+fn make_room<K: Clone + Eq + Hash>(counts: &mut HashMap<K, Tally>, now: Instant) {
+    if counts.len() < MAX_FOLLOWED {
+        return;
+    }
+    counts.retain(|_, (_, since)| now.duration_since(*since) < WINDOW);
+    if counts.len() < MAX_FOLLOWED {
+        return;
+    }
+    let least = counts
+        .iter()
+        .min_by_key(|(_, tally)| **tally)
+        .map(|(key, _)| key.clone());
+    if let Some(least) = least {
+        counts.remove(&least);
+    }
+}
+
+/// Takes one refusal back from the count of `key`.
+fn take_back<K: Eq + Hash>(counts: &mut HashMap<K, Tally>, key: &K) {
+    if let Some((count, _)) = counts.get_mut(key) {
+        *count = count.saturating_sub(1);
+        if *count == 0 {
+            counts.remove(key);
+        }
+    }
+}
+
 /// Refused sign-ins by card number, in memory (spec, item 7).
 pub(crate) struct Attempts {
-    failures: Mutex<HashMap<String, (u32, Instant)>>,
+    failures: Mutex<HashMap<String, Tally>>,
     /// Refusals that start the wait.
     most: AtomicU32,
 }
@@ -97,26 +136,50 @@ impl Attempts {
         self.most.store(wrong, Ordering::Relaxed);
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, (u32, Instant)>> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, Tally>> {
         // A poisoned lock only means a request panicked mid-update of one count.
         self.failures.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn locks(&self, (count, last): &Tally, now: Instant) -> bool {
+        *count >= self.most.load(Ordering::Relaxed) && now.duration_since(*last) < WINDOW
+    }
+
     /// Whether `card` is locked at `now`.
     pub(crate) fn locked(&self, card: &str, now: Instant) -> bool {
-        self.lock().get(card).is_some_and(|(count, last)| {
-            *count >= self.most.load(Ordering::Relaxed) && now.duration_since(*last) < WINDOW
-        })
+        self.lock()
+            .get(card)
+            .is_some_and(|tally| self.locks(tally, now))
+    }
+
+    /// Counts a try of `card` at `now`, before its password is checked; `false`, and nothing
+    /// counted, when the card is locked. A try that was not refused is taken back with
+    /// [`Self::succeeded`] or [`Self::unjudged`].
+    pub(crate) fn begin(&self, card: &str, now: Instant) -> bool {
+        let mut failures = self.lock();
+        if failures
+            .get(card)
+            .is_some_and(|tally| self.locks(tally, now))
+        {
+            return false;
+        }
+        Self::count(&mut failures, card, now);
+        true
+    }
+
+    /// The try counted for `card` had no answer about its password.
+    pub(crate) fn unjudged(&self, card: &str) {
+        take_back(&mut self.lock(), &card.to_owned());
     }
 
     /// Counts one refusal of `card` at `now`.
     pub(crate) fn failed(&self, card: &str, now: Instant) {
-        let mut failures = self.lock();
-        if failures.len() >= MAX_FOLLOWED {
-            failures.retain(|_, (_, last)| now.duration_since(*last) < WINDOW);
-        }
-        if failures.len() >= MAX_FOLLOWED && !failures.contains_key(card) {
-            return;
+        Self::count(&mut self.lock(), card, now);
+    }
+
+    fn count(failures: &mut HashMap<String, Tally>, card: &str, now: Instant) {
+        if !failures.contains_key(card) {
+            make_room(failures, now);
         }
         let entry = failures.entry(card.to_owned()).or_insert((0, now));
         if now.duration_since(entry.1) >= WINDOW {
@@ -128,6 +191,95 @@ impl Attempts {
     /// Clears the refusals of `card` after a sign-in.
     pub(crate) fn succeeded(&self, card: &str) {
         self.lock().remove(card);
+    }
+}
+
+/// Refused sign-ins of patrons by the network address they come from, whatever the card
+/// (spec, item 7a), beside the count of each card.
+#[derive(Default)]
+pub(crate) struct Addresses(Mutex<HashMap<IpAddr, Tally>>);
+
+impl Addresses {
+    /// What `from` is counted under: a home has a whole range of IPv6 addresses, which count
+    /// as one.
+    fn place(from: Origin) -> Option<IpAddr> {
+        Some(match from? {
+            IpAddr::V6(address) => IpAddr::V6(Ipv6Addr::from(u128::from(address) >> 64 << 64)),
+            address @ IpAddr::V4(_) => address,
+        })
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<IpAddr, Tally>> {
+        // A poisoned lock only means a request panicked mid-update of one count.
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Counts a try that comes `from` an address at `now`, before it is checked; `false`, and
+    /// nothing counted, while the address waits. A count is of one window, from its first
+    /// refusal on, so the mistakes of a day in a busy place do not add up.
+    fn begin(&self, from: Origin, now: Instant) -> bool {
+        let Some(place) = Self::place(from) else {
+            return true;
+        };
+        let mut counts = self.lock();
+        if !counts.contains_key(&place) {
+            make_room(&mut counts, now);
+        }
+        let entry = counts.entry(place).or_insert((0, now));
+        if now.duration_since(entry.1) >= WINDOW {
+            *entry = (0, now);
+        }
+        if entry.0 >= MOST_FROM_AN_ADDRESS {
+            return false;
+        }
+        entry.0 = entry.0.saturating_add(1);
+        true
+    }
+
+    /// The try counted for `from` was not refused.
+    fn not_refused(&self, from: Origin) {
+        if let Some(place) = Self::place(from) {
+            take_back(&mut self.lock(), &place);
+        }
+    }
+}
+
+/// Whether `address` is of this computer or of a network of its own, and not of the internet.
+fn is_local(address: IpAddr) -> bool {
+    match address {
+        IpAddr::V4(address) => {
+            // The range the carriers and the private networks over the internet share.
+            let [first, second, ..] = address.octets();
+            let is_shared = first == 100 && second & 0xC0 == 64;
+            address.is_loopback() || address.is_private() || address.is_link_local() || is_shared
+        }
+        IpAddr::V6(address) => {
+            address.is_loopback() || address.is_unique_local() || address.is_unicast_link_local()
+        }
+    }
+}
+
+/// Where a visitor is, for the count of [`Addresses`] alone; `None` when it is not known, and
+/// then nothing is counted (spec, item 7a).
+///
+/// It is the address of the connection. When the connection is of a local network and says
+/// that it passes the visit on, it is a tunnel or a server of the library, shared by everyone,
+/// and the visitor is the last address it wrote in `X-Forwarded-For`: what comes before that
+/// one the visitor may have written. The header is believed only here, where the worst that a
+/// false one does is a count under another address, and never from the internet.
+pub(crate) fn visitor(parts: &Parts) -> Origin {
+    let peer = crate::staff::origin(parts)?;
+    if !is_local(peer) {
+        return Some(peer);
+    }
+    let said = parts.headers.get_all("x-forwarded-for").iter().next_back();
+    match said {
+        Some(said) => {
+            let last = said.to_str().ok()?.rsplit(',').next()?.trim();
+            last.parse::<IpAddr>().ok().map(|last| last.to_canonical())
+        }
+        None if peer.is_loopback() || crate::opac_closed::passed_on(&parts.headers) => None,
+        None => Some(peer),
     }
 }
 
@@ -282,7 +434,7 @@ pub(crate) struct LoginFields {
 /// Why a sign-in failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NotSignedIn {
-    /// Too many refusals of what was typed (spec, item 7).
+    /// Too many refusals of what was typed, or from the address (spec, items 7 and 7a).
     Locked,
     /// The pair is wrong, or stands for a card that is locked (item 5a).
     Invalid,
@@ -302,82 +454,92 @@ fn counted_as(typed: &str, with: SignInWith) -> String {
     }
 }
 
-/// The patron of the pair, by the page of the OPAC or by the API (items 5a, 6 and 7).
+/// The patron of the pair, by the page of the OPAC or by the API (items 5a, 6, 7 and 7a).
 ///
 /// The refusals count for what was typed and for the card it stands for, so an address and
 /// an ID number give no more tries than the card. A card locked by another way of writing it
 /// answers as a wrong pair: "locked" at the first try would tell that the address has a card.
+///
+/// Koha: `C4::Auth::checkpw`, which counts in `borrowers.login_attempts` and locks the card
+/// for good after `FailedLoginAttempts`, off unless the library sets it. It has no count by
+/// address.
 pub(crate) async fn checked(
     state: &AppState,
     typed: &str,
     password: String,
+    from: Origin,
 ) -> Result<PatronIdentity, NotSignedIn> {
     let with = state.inner.i18n.portal().sign_in_with;
-    let attempts = &state.inner.attempts;
+    let (attempts, addresses) = (&state.inner.attempts, &state.inner.patron_addresses);
     let counted = counted_as(typed, with);
-    if attempts.locked(&counted, Instant::now()) {
+    // The address first: while it waits, it adds no card to the ones followed.
+    if !addresses.begin(from, Instant::now()) {
+        return Err(NotSignedIn::Locked);
+    }
+    if !attempts.begin(&counted, Instant::now()) {
+        addresses.not_refused(from);
         return Err(NotSignedIn::Locked);
     }
     // Argon2 and the lookups are blocking work.
     let (accounts, identities) = (state.accounts.clone(), state.identities());
-    let name = typed.to_owned();
+    let (name, shared) = (typed.to_owned(), Arc::clone(&state.inner));
     let answer = tokio::task::spawn_blocking(move || {
-        let behind =
-            match accounts {
-                Some(accounts) if with != SignInWith::CardNumber => accounts
-                    .card_behind(&name, with)
-                    .map_err(|_| None::<Option<String>>)?,
-                _ => None,
-            };
+        let behind = match accounts {
+            Some(accounts) if with != SignInWith::CardNumber => {
+                accounts.card_behind(&name, with).map_err(drop)?
+            }
+            _ => None,
+        };
+        // The password is checked even for a locked card, which would answer sooner.
+        let open = behind
+            .as_ref()
+            .is_none_or(|card| shared.attempts.begin(card, Instant::now()));
         let found = identities.patron(Proof::Password {
             name: behind.as_deref().unwrap_or(&name),
             password: &password,
         });
-        match found {
-            Ok(identity) => Ok((behind, identity)),
-            Err(PatronLoginRefused::InvalidCredentials) => Err(Some(behind)),
-            Err(PatronLoginRefused::Unavailable(_)) => Err(None),
-        }
+        Ok::<_, ()>((behind.filter(|_| open), open, found))
     })
     .await;
-    let now = Instant::now();
+    let unjudged = |card: Option<&String>| {
+        addresses.not_refused(from);
+        attempts.unjudged(&counted);
+        if let Some(card) = card {
+            attempts.unjudged(card);
+        }
+        Err(NotSignedIn::Unavailable)
+    };
     match answer {
-        Ok(Ok((behind, identity))) => {
-            if let Some(card) = &behind {
-                if attempts.locked(card, now) {
-                    return Err(NotSignedIn::Invalid);
-                }
+        Ok(Ok((card, true, Ok(identity)))) => {
+            addresses.not_refused(from);
+            attempts.succeeded(&counted);
+            if let Some(card) = &card {
                 attempts.succeeded(card);
             }
-            attempts.succeeded(&counted);
             Ok(identity)
         }
-        Ok(Err(Some(behind))) => {
-            attempts.failed(&counted, now);
-            if let Some(card) = &behind {
-                attempts.failed(card, now);
-            }
-            Err(NotSignedIn::Invalid)
-        }
-        Ok(Err(None)) | Err(_) => Err(NotSignedIn::Unavailable),
+        Ok(Ok((card, _, Err(PatronLoginRefused::Unavailable(_))))) => unjudged(card.as_ref()),
+        Ok(Ok(_)) => Err(NotSignedIn::Invalid),
+        Ok(Err(())) | Err(_) => unjudged(None),
     }
 }
 
 /// `POST /conta/entrar`.
 pub(crate) async fn log_in_patron(
     State(state): State<AppState>,
-    headers: HeaderMap,
+    parts: Parts,
     Form(form): Form<LoginFields>,
 ) -> Response {
     if state.accounts.is_none() {
         return StatusCode::NOT_FOUND.into_response();
     }
-    if !form_token_matches(&headers, &form.csrf) {
+    if !form_token_matches(&parts.headers, &form.csrf) {
         return (StatusCode::FORBIDDEN, "invalid form token").into_response();
     }
     let card = form.card.trim().to_owned();
     let back = return_path(&form.voltar).map(str::to_owned);
-    let identity = match checked(&state, &card, form.password).await {
+    let from = visitor(&parts);
+    let identity = match checked(&state, &card, form.password, from).await {
         Ok(identity) => identity,
         Err(refused) => {
             let (error, status) = match refused {
@@ -479,6 +641,114 @@ mod tests {
         assert!(!attempts.locked("0045", start));
         attempts.failed("0045", start);
         assert!(attempts.locked("0045", start));
+    }
+
+    #[test]
+    fn the_counts_near_the_limit_are_the_last_to_be_forgotten() {
+        let attempts = Attempts::default();
+        let start = Instant::now();
+        for number in 0..MAX_FOLLOWED {
+            attempts.failed(&format!("one-{number}"), start);
+        }
+        for _ in 0..5 {
+            assert!(attempts.begin("0042", start));
+        }
+        assert!(!attempts.begin("0042", start));
+        for number in 0..MAX_FOLLOWED {
+            attempts.failed(&format!("another-{number}"), start);
+        }
+        assert!(attempts.locked("0042", start));
+        assert_eq!(attempts.lock().len(), MAX_FOLLOWED);
+        assert!(!attempts.locked("0042", start + WINDOW));
+    }
+
+    #[test]
+    fn a_try_counts_before_its_answer() {
+        let attempts = Attempts::default();
+        let start = Instant::now();
+        // None of them has an answer yet.
+        let checked = (0..50).filter(|_| attempts.begin("0042", start)).count();
+        assert_eq!(checked, 5);
+        // One that had no answer about the password gives its place back.
+        attempts.unjudged("0042");
+        assert!(attempts.begin("0042", start));
+        assert!(!attempts.begin("0042", start));
+        attempts.succeeded("0042");
+        attempts.unjudged("0042");
+        assert!(attempts.lock().is_empty());
+    }
+
+    #[test]
+    fn an_address_waits_after_a_hundred_refusals_in_one_window() {
+        let addresses = Addresses::default();
+        let start = Instant::now();
+        let from = |address: &str| Some(address.parse().unwrap());
+        let refused = |address: &str, times: u32, at: Instant| {
+            (0..times)
+                .filter(|_| addresses.begin(from(address), at))
+                .count()
+        };
+        assert_eq!(refused("192.0.2.7", 150, start), 100);
+        assert!(addresses.begin(from("192.0.2.8"), start));
+        assert!(addresses.begin(from("192.0.2.7"), start + WINDOW));
+        // Sign-ins that work take nothing.
+        for _ in 0..150 {
+            assert!(addresses.begin(from("192.0.2.9"), start));
+            addresses.not_refused(from("192.0.2.9"));
+        }
+        // A few mistakes at a time never add up to a wait.
+        for quarter in 0..12 {
+            let at = start + WINDOW * quarter;
+            assert_eq!(refused("198.51.100.1", 40, at), 40);
+        }
+        // One home, one count; the next home, another.
+        assert_eq!(refused("2001:db8:0:1::1", 60, start), 60);
+        assert_eq!(refused("2001:db8:0:1:ffff::2", 60, start), 40);
+        assert_eq!(refused("2001:db8:0:2::1", 60, start), 60);
+        // A visitor whose address is not known is not counted.
+        assert_eq!(
+            (0..150).filter(|_| addresses.begin(None, start)).count(),
+            150
+        );
+    }
+
+    #[test]
+    fn a_visitor_is_where_the_connection_or_the_librarys_own_tunnel_says() {
+        let at = |peer: &str, headers: &[(&str, &str)]| {
+            let mut request = axum::http::Request::post("/conta/entrar");
+            for (name, value) in headers {
+                request = request.header(*name, *value);
+            }
+            let (mut parts, ()) = request.body(()).unwrap().into_parts();
+            let peer: std::net::SocketAddr = peer.parse().unwrap();
+            parts.extensions.insert(axum::extract::ConnectInfo(peer));
+            visitor(&parts).map(|address| address.to_string())
+        };
+        let said = |address: &str| Some(address.to_owned());
+        let forwarded = |by: &'static str| [("x-forwarded-for", by)];
+        // From the internet nothing else is believed.
+        assert_eq!(at("192.0.2.7:9000", &[]), said("192.0.2.7"));
+        assert_eq!(
+            at("192.0.2.7:9000", &forwarded("198.51.100.9")),
+            said("192.0.2.7")
+        );
+        // A computer of the library, and what its tunnel or server passes on, which writes the
+        // visitor last.
+        assert_eq!(at("10.0.0.5:9000", &[]), said("10.0.0.5"));
+        for local in [
+            "127.0.0.1:9",
+            "10.0.0.1:9",
+            "100.100.1.1:9",
+            "[::1]:9",
+            "[fd00::1]:9",
+        ] {
+            let through = at(local, &forwarded("203.0.113.1, 198.51.100.9"));
+            assert_eq!(through, said("198.51.100.9"), "{local}");
+        }
+        // Who passes the visit on without saying whose it is.
+        assert_eq!(at("127.0.0.1:9000", &[]), None);
+        assert_eq!(at("10.0.0.1:9000", &[("via", "1.1 proxy")]), None);
+        assert_eq!(at("10.0.0.1:9000", &forwarded("unknown")), None);
     }
 
     #[test]

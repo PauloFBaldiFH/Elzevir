@@ -17,6 +17,9 @@ pub enum Outcome {
     Answered,
     /// The terminal could not sign in.
     Refused,
+    /// The terminal could not sign in, and its password was not looked at: too many wrong
+    /// ones came before (docs/specs/circulation/sip2.md, item 18a).
+    Waiting,
     /// The storage failed, and the terminal was asked to send it again.
     Unavailable,
     /// The connection was closed: the terminal must sign in again.
@@ -30,6 +33,7 @@ impl Outcome {
         match self {
             Self::Answered => "answered",
             Self::Refused => "refused",
+            Self::Waiting => "waiting",
             Self::Unavailable => "unavailable",
             Self::Closed => "closed",
         }

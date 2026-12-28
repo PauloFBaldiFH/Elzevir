@@ -8,6 +8,8 @@
     reason = "integration helpers fail the test on error"
 )]
 
+mod patron_addresses;
+
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;

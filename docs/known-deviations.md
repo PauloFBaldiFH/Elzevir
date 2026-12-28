@@ -723,3 +723,16 @@ date: 2026-12-28
 ```
 
 In Koha what a copy of a record has depends on the way it goes out. What the OPAC downloads goes through `ViewPolicy`, which takes out what the framework marks as hidden there; OAI-PMH, Z39.50 and SRU do not call it. In Elzevir every public copy has the same closed list of fields, by whatever way it goes ([what the public does not see](specs/catalog/opac-visibility.md), item 11b). Beside what Koha's OPAC sends with its standard framework, Elzevir also keeps in: the local notes that the record does not say the public reads (`590`; Koha shows them), the source of acquisition and the prices (`037`, `020 $c`, `024 $c`, `350`, `365`, `366`), the action and the copyright notes that do not say they are not private (`583`, `542`), what signs in at an address (`856 $k $l`), the local added entries (`79X`, `89X`), and the fields of other systems (`9XX` but `942`, `952` and `999`; `886`, `887`). What Koha's framework hides in the OPAC stays in here too, and a test compares the two field by field. A Koha library can change its framework; here the list is the program's. The staff's exports and the backup keep everything. Paulo approved it on 2026-12-28, with the audit's plan of corrections, and that what Koha leaves out of its own filter is corrected here and recorded as a deviation. DEV-0032 is the same choice for the subfields of an Item.
+
+## DEV-0054: A self-check terminal waits after wrong passwords in a row
+
+```deviation
+id: DEV-0054
+area: sip2
+koha: C4::SIP::Sip::MsgType::login_core, C4::Auth::checkpw, Koha::Patron::account_locked
+scenarios: crates/elzevir/tests/sip2_server.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+Koha counts the wrong passwords of a terminal's login only when the library sets `FailedLoginAttempts`, which comes empty, and then locks the account until the staff unlock it, wherever the wrong passwords came from. In Elzevir they always count, together with those of the staff interface: the answer is the same `940`, after a wait that grows up to 15 minutes and ends by itself, counted by login and address, so that a machine of the library that is already working is not kept out by what comes from another address ([SIP2](specs/circulation/sip2.md), item 18a). A machine that had the right password from the start notices nothing; one whose password was just corrected, in the machine or in Elzevir, may wait up to 15 minutes to sign in, and the screen of the terminals says so. Paulo approved it on 2026-12-28, with the audit's plan of corrections.

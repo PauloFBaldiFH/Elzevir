@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Refused staff sign-ins and the wait they earn
-//! (docs/specs/operations/staff-profiles.md, items 21 to 26).
+//! Refused sign-ins with a staff password and the wait they earn, on the staff interface
+//! (docs/specs/operations/staff-profiles.md, items 21 to 26) and at the self-check terminals
+//! (docs/specs/circulation/sip2.md, item 18a), which count together.
 //!
 //! Koha: `Koha::Patron::account_locked` locks the account for good after
 //! `FailedLoginAttempts` wrong passwords, which lets anyone lock a login they know. Here the
@@ -30,7 +31,7 @@ const MAX_FOLLOWED: usize = 10_000;
 const MAX_LOGIN: usize = 64;
 
 /// Where a sign-in comes from: the connection's address, when the listener knows it.
-pub(crate) type Origin = Option<IpAddr>;
+pub type Origin = Option<IpAddr>;
 
 /// What refusals are counted under.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -88,16 +89,16 @@ fn wait_after(refusals: u32, free: u32) -> Option<Duration> {
 
 /// An attempt that may have its password checked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Counted {
+pub struct Counted {
     /// Refusals of this login from this origin, this attempt included.
-    pub(crate) refusals: u32,
+    pub refusals: u32,
     /// The wait this attempt starts if its password is refused.
-    pub(crate) wait: Option<Duration>,
+    pub wait: Option<Duration>,
     /// Attempts refused unchecked during the wait before this one.
-    pub(crate) unchecked: u32,
+    pub unchecked: u32,
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct Counts {
     counts: HashMap<Key, Count>,
     /// Pairs that signed in since the server started (spec, item 23).
@@ -105,7 +106,8 @@ struct Counts {
 }
 
 /// Refused staff sign-ins by login and origin, in memory.
-pub(crate) struct SignInGuard {
+#[derive(Debug)]
+pub struct SignInGuard {
     counts: Mutex<Counts>,
     /// Refusals that cost a pair nothing.
     free: AtomicU32,
@@ -140,9 +142,15 @@ fn keys(login: &str, origin: Origin, proven: bool) -> Vec<Key> {
 }
 
 impl SignInGuard {
+    /// Starts the waits where `other` does.
+    pub fn wait_as(&self, other: &Self) {
+        self.free
+            .store(other.free.load(Ordering::Relaxed), Ordering::Relaxed);
+    }
+
     /// Starts a wait at the `wrong`th refusal of a pair (spec, item 22). The counts already
     /// kept go on under the new number.
-    pub(crate) fn wait_after(&self, wrong: u32) {
+    pub fn wait_after(&self, wrong: u32) {
         self.free.store(wrong.saturating_sub(1), Ordering::Relaxed);
     }
 
@@ -161,12 +169,7 @@ impl SignInGuard {
     /// # Errors
     ///
     /// The time left to wait, when the attempt must be refused unchecked.
-    pub(crate) fn attempt(
-        &self,
-        login: &str,
-        origin: Origin,
-        now: Instant,
-    ) -> Result<Counted, Duration> {
+    pub fn attempt(&self, login: &str, origin: Origin, now: Instant) -> Result<Counted, Duration> {
         let mut guard = self.lock();
         let state = &mut *guard;
         let pair = (counted_login(login).to_owned(), origin);
@@ -248,13 +251,13 @@ impl SignInGuard {
     }
 
     /// The attempt counted for `login` from `origin` was not a refused password.
-    pub(crate) fn not_refused(&self, login: &str, origin: Origin, now: Instant) {
+    pub fn not_refused(&self, login: &str, origin: Origin, now: Instant) {
         self.uncount(&mut self.lock(), login, origin, now);
     }
 
     /// `login` signed in from `origin`: the pair starts again from nothing and, from now
     /// on, answers only for its own count (spec, item 23).
-    pub(crate) fn signed_in(&self, login: &str, origin: Origin, now: Instant) {
+    pub fn signed_in(&self, login: &str, origin: Origin, now: Instant) {
         let mut guard = self.lock();
         let state = &mut *guard;
         self.uncount(state, login, origin, now);

@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use elzevir_app::sign_in_guard::SignInGuard;
 use elzevir_app::sip_terminals::{
     Encoding, FileEntered, FiledTerminal, LeftOut, SipTerminals, TerminalCommand, TerminalOutput,
     TerminalWays, Terminator, is_payment_type,
@@ -208,9 +209,12 @@ impl Drop for Listener {
     }
 }
 
+/// What the terminals share with the screens: what each is doing, and the refused passwords.
+pub(crate) type Shared = (Arc<TerminalBoard>, Arc<SignInGuard>);
+
 /// Opens the listener when `[sip2]` is set, and says where.
 pub(crate) fn open(
-    settings: Option<(&Sip2Settings, &Arc<TerminalBoard>)>,
+    settings: Option<(&Sip2Settings, &Shared)>,
     store: &Arc<ElzevirStore>,
     time_zone: &TimeZone,
     instance: &str,
@@ -226,9 +230,10 @@ pub(crate) fn open(
     Ok(Some(listener))
 }
 
-/// Opens the listener of `settings` on `store`; what the terminals do goes to `board`.
+/// Opens the listener of `settings` on `store`; what the terminals do goes to `board`, and
+/// their refused passwords to `sign_ins`.
 pub(crate) fn start(
-    (settings, board): (&Sip2Settings, &Arc<TerminalBoard>),
+    (settings, (board, sign_ins)): (&Sip2Settings, &Shared),
     store: &Arc<ElzevirStore>,
     time_zone: TimeZone,
     instance: &str,
@@ -259,6 +264,7 @@ pub(crate) fn start(
         policy: Arc::clone(store) as _,
         currency: settings.currency.clone(),
         terminals: Arc::clone(store) as _,
+        sign_ins: Arc::clone(sign_ins),
         clock: Arc::new(move || jiff::Timestamp::now().to_zoned(time_zone.clone())),
         board: Arc::clone(board),
         log: Arc::new(move |event: SipEvent| {
@@ -310,8 +316,8 @@ fn accept(
     doors: &Doors,
 ) {
     while !stop.load(Ordering::SeqCst) {
-        let stream = match listener.accept() {
-            Ok((stream, _)) => stream,
+        let (stream, peer) = match listener.accept() {
+            Ok(accepted) => accepted,
             Err(error) if error.kind() == ErrorKind::WouldBlock => {
                 std::thread::sleep(POLL);
                 continue;
@@ -336,7 +342,8 @@ fn accept(
                 move || {
                     if let Ok(mut connection) = Connection::new(stream, stop, doors, &desk.board) {
                         // A write that fails means the terminal is gone.
-                        let _closed = serve(&mut connection, &desk).is_ok();
+                        let from = Some(peer.ip().to_canonical());
+                        let _closed = serve(&mut connection, from, &desk).is_ok();
                     }
                     active.fetch_sub(1, Ordering::SeqCst);
                 }

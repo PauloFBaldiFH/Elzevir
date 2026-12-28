@@ -16297,6 +16297,7 @@ terminals-account-no-desk = Cannot connect: its staff account may not operate th
 terminals-last-message = { $message }, { $outcome }, { $when }
 terminals-outcome-answered = answered
 terminals-outcome-refused = refused: check the login and the password in the machine
+terminals-outcome-waiting = not checked: too many wrong passwords in a row. Correct the password in the machine; it signs in by itself within 15 minutes
 terminals-outcome-unavailable = not answered: the database did not respond, and the machine was asked to try again
 terminals-outcome-closed = connection closed, to sign in again
 terminals-message-block = Block of a card

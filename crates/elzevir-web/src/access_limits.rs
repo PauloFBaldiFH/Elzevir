@@ -13,7 +13,7 @@ use crate::AppState;
 /// Puts `policy` in force, for the open sessions and the running counts too.
 pub(crate) fn set(state: &AppState, policy: &StaffPolicy) {
     let wrong = policy.wrong_passwords();
-    state.inner.staff_sign_ins.wait_after(wrong);
+    state.sign_ins.wait_after(wrong);
     state.inner.attempts.wait_after(wrong);
     state.inner.sessions.last_for(policy.session_length());
     let sounds = policy.desk_sounds().value;

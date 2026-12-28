@@ -333,17 +333,19 @@ async fn checked_password(
         Ok(Err(_)) | Err(_) => return Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
     };
     let attempts = &state.inner.attempts;
-    if attempts.locked(&own.cardnumber, Instant::now()) {
+    // Counted as a sign-in, so an open session cannot be used to guess (item 68).
+    if !attempts.begin(&own.cardnumber, Instant::now()) {
         return Ok(Err(("opac-login-locked", StatusCode::TOO_MANY_REQUESTS)));
     }
     let card = own.cardnumber.clone();
     // Argon2 is blocking work.
     let confirmed = tokio::task::spawn_blocking(move || confirms(&own, &typed))
         .await
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE.into_response())?;
+        .map_err(|_| {
+            attempts.unjudged(&card);
+            StatusCode::SERVICE_UNAVAILABLE.into_response()
+        })?;
     if !confirmed {
-        // Counted as a wrong sign-in, so an open session cannot be used to guess (item 68).
-        attempts.failed(&card, Instant::now());
         return Ok(Err((
             "opac-privacy-wrong-password",
             StatusCode::UNPROCESSABLE_ENTITY,

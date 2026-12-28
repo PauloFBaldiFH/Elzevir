@@ -67,7 +67,7 @@ fn answers(setup: &Setup, steps: Vec<Step<'_>>) -> (Vec<String>, &'static str) {
         steps: steps.into_iter(),
         answered: Vec::new(),
     };
-    serve(&mut line, &desk).unwrap();
+    serve(&mut line, None, &desk).unwrap();
     let answered = String::from_utf8(line.answered).unwrap();
     let codes = answered
         .split(['\r', '\n'])
@@ -186,7 +186,7 @@ fn a_terminal_out_of_the_register_does_not_sign_in_whatever_its_account_may_do()
             steps: steps().into_iter(),
             answered: Vec::new(),
         };
-        serve(&mut line, &desk(setup, "2026-11-26T14:30:05", &log)).unwrap();
+        serve(&mut line, None, &desk(setup, "2026-11-26T14:30:05", &log)).unwrap();
         String::from_utf8(line.answered).unwrap()
     };
     assert_eq!(refused(&setup).matches("940").count(), 2);
