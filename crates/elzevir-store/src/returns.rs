@@ -368,9 +368,9 @@ fn suspend_late(
 }
 
 /// Charges the fine of a late return and stops it growing, and returns the fine. A lost
-/// Item is not fined. A return date the desk gave brings a fine the daily run had grown to
-/// the fine on that date, down to nothing when the date is not late, and what was paid over
-/// it goes back to the patron.
+/// Item is not fined. A fine the daily run had grown is brought to the fine on the return
+/// date, down to nothing when it is worth nothing, and what was paid over it goes back to
+/// the patron.
 ///
 /// Koha: `C4::Circulation::_CalculateAndUpdateFine`, `C4::Circulation::_FixOverduesOnReturn`.
 fn fine_late(
@@ -381,11 +381,6 @@ fn fine_late(
     (returned, request, policy): Late<'_>,
 ) -> rusqlite::Result<Option<FineNow>> {
     let mut fine = None;
-    let moment = if returned == request.at {
-        FineMoment::Return
-    } else {
-        FineMoment::BackdatedReturn
-    };
     if policy.fine().on_return && item.lost == 0 {
         let late = LateLoan {
             loan: loan.id,
@@ -396,7 +391,8 @@ fn fine_late(
             replacement_price: item.replacement_price,
             due: loan.due.clone(),
         };
-        fine = update_overdue_fine(connection, rules, &late, returned, (moment, policy))?;
+        let of = (FineMoment::Return, policy);
+        fine = update_overdue_fine(connection, rules, &late, returned, of)?;
     }
     close_overdue(
         connection,

@@ -46,19 +46,32 @@ pub(crate) struct LateLoan {
 /// When the fine is worked out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FineMoment {
-    /// At a late return, or at the renewal of a late loan: always charged.
+    /// At a return: always charged, and a fine the daily run had grown is brought to it even
+    /// when it is nothing. Koha: `_CalculateAndUpdateFine` with the `return_date` that
+    /// `AddReturn` always gives.
     Return,
-    /// At a return the desk dated earlier: always charged, and a fine the daily run had
-    /// grown is brought to it even when it is nothing (Koha: `_CalculateAndUpdateFine`
-    /// with a `return_date`).
-    BackdatedReturn,
+    /// At the renewal of a loan: always charged, and brought to nothing only while the loan is
+    /// late (DEV-0057).
+    Renewal,
     /// By the daily run: not on a day the branch is closed, unless
-    /// `ChargeFinesOnClosedDays`.
+    /// `ChargeFinesOnClosedDays`. It leaves a fine now worth nothing to the return.
     DailyRun,
 }
 
-/// Works out the loan's fine at `at` and charges it, or brings its growing fine to it;
-/// returns the fine as it stands, or `None` when nothing was charged.
+impl FineMoment {
+    /// Whether a growing fine of a loan due at `due` stays as it was when the delay is worth
+    /// nothing at `at` (docs/specs/circulation/account.md, item 5b).
+    fn keeps_a_fine_worth_nothing(self, due: &Zoned, at: &Zoned) -> bool {
+        match self {
+            Self::Return => false,
+            Self::Renewal => due >= at,
+            Self::DailyRun => true,
+        }
+    }
+}
+
+/// Works out the loan's fine at `at` and charges it, or brings its growing fine to it; returns
+/// the fine as it stands, or `None` when nothing was charged.
 ///
 /// The rules, the calendar and the branch of the fine are those of `late.branch`.
 ///
@@ -81,9 +94,10 @@ pub(crate) fn update_overdue_fine(
     let Some(amount) = overdue_fine(connection, rules, late, (at, policy))? else {
         return Ok(None);
     };
-    if amount.0 <= 0 && moment != FineMoment::BackdatedReturn {
+    if amount.0 <= 0 && moment.keeps_a_fine_worth_nothing(&late.due, at) {
         return Ok(None);
     }
+    let amount = Money(amount.0.max(0));
     let overdue = OverdueLoan {
         loan: late.loan,
         patron: late.patron,

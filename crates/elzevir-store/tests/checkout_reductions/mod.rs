@@ -10,6 +10,7 @@ use elzevir_domain::account::{ManualKind, Reduction, RefundTo};
 use super::*;
 
 mod overpaid;
+mod worth_nothing;
 
 const AT: &str = "2026-12-22T10:00:00-03:00[America/Sao_Paulo]";
 const HANDED: Reduction = Reduction::Refund(RefundTo::Patron);

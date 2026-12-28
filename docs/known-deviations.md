@@ -762,3 +762,16 @@ date: 2026-12-28
 ```
 
 When a fine that was paid goes down below what was paid of it, Koha gives the difference back as an `OVERPAYMENT` credit, less what was written off, and Elzevir does the same. Koha works the difference out from what the fine owed just before and takes the write-offs off it each time, so a fine that goes down twice gives back too little: 8.00 with 2.00 written off and 6.00 paid that becomes 5.00 and then 3.00 gives back 1.00 and then nothing, and the library keeps 5.00 for a fine of 3.00; the oracle did the same with 6.00, 3.00 and 2.00 (`tools/koha-parity/overpaid_fines.pl`). Elzevir counts what was given for the fine, less what came back already, so it gives back 1.00 and then 2.00, and it does not give back again what the desk had refunded ([account](specs/circulation/account.md), item 5a, edge cases 21 and 22). Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.
+
+## DEV-0057: A late loan's fine worth nothing goes to zero at the renewal too
+
+```deviation
+id: DEV-0057
+area: multas
+koha: C4::Circulation::_CalculateAndUpdateFine
+scenarios: crates/elzevir-store/tests/data/koha-fines-worth-nothing-oracle.tsv, crates/elzevir-store/tests/checkout_reductions/worth_nothing.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+A fine that had grown may be worth less later on: closed days recorded after the fact, a longer grace period, or a rule with no fine. Koha lowers it at the return and at the renewal, but when nothing is left of it only the return does so. The renewal leaves the old fine and closes it as `RENEWED`, so nothing lowers it afterwards: with four days late, one day of grace and a fine of 4.00, two days recorded as closed leave 2.00, and three days leave the 4.00. Elzevir brings the fine of a late loan to zero at the renewal as at the return, and what had been paid of it becomes a credit ([account](specs/circulation/account.md), items 5a and 5b). A loan renewed before it is late keeps its fine, as in Koha. Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.

@@ -763,7 +763,7 @@ fn settle_fine(
             replacement_price: loan.replacement_price,
             due: loan.due.clone(),
         };
-        fine = update_overdue_fine(connection, rules, &late, now, (FineMoment::Return, policy))?;
+        fine = update_overdue_fine(connection, rules, &late, now, (FineMoment::Renewal, policy))?;
     }
     close_overdue(
         connection,
