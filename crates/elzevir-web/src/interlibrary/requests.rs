@@ -28,6 +28,7 @@ use elzevir_web_templates::{
 use jiff::civil::Date;
 use serde::Deserialize;
 
+use super::partner_told::{self, Reached};
 use super::sendings::{self, Stage, Tried};
 use super::{REQUESTS, costs, words};
 use crate::after_post::{self, Kept};
@@ -169,6 +170,8 @@ pub(super) struct Asked {
     unidade: String,
     /// The batch whose requests are shown alone.
     lote: String,
+    /// Anything, for those alone with news of a partner nobody saw.
+    novidades: String,
     pagina: Option<usize>,
 }
 
@@ -202,6 +205,7 @@ pub(super) async fn queue(
         words: typed.clone(),
         branch,
         batch,
+        news: !asked.novidades.is_empty(),
         offset: (page - 1).saturating_mul(REQUESTS_PAGE_SIZE),
     };
     let read = match with(&port, move |port| port.queue(&query)).await {
@@ -212,9 +216,14 @@ pub(super) async fn queue(
     let place = branch.map_or_else(String::new, |branch| branch.0.to_string());
     let step = next.map_or("", |next| words::tab(next).0);
     let lot = batch.map_or_else(String::new, |batch| batch.0.to_string());
+    let news = if asked.novidades.is_empty() {
+        ""
+    } else {
+        "&novidades=1"
+    };
     let at = |step: &str, page: usize| {
         let words = url_encode(&typed);
-        format!("{REQUESTS}?passo={step}&q={words}&unidade={place}&lote={lot}&pagina={page}")
+        format!("{REQUESTS}?passo={step}&q={words}&unidade={place}&lote={lot}{news}&pagina={page}")
     };
     let mut tabs = vec![IllTab {
         url: at("", 1),
@@ -244,7 +253,9 @@ pub(super) async fn queue(
         of_batch,
         batch: lot.clone(),
         batches: state.modules.request_batches().is_some(),
-        filtered: !typed.is_empty() || branch.is_some(),
+        filtered: !typed.is_empty() || branch.is_some() || !news.is_empty(),
+        news: (super::messages::may_arrive(&state).await || !news.is_empty())
+            .then_some(!news.is_empty()),
         branches: branches(&state, &session, branch, false).await,
         total: t.get_numbers("ill-total", &[("count", total)]),
         rows: read
@@ -318,6 +329,7 @@ fn marks(t: &I18n, row: &RequestRow) -> Vec<String> {
     let open = row.state.is_open();
     let label = Some(row.label.name.clone()).filter(|name| !name.is_empty());
     [
+        row.news.then(|| t.get("ill-mark-news")),
         label,
         (row.batch.as_ref()).map(|(_, name)| t.get_with("ill-mark-batch", "name", name)),
         portal.asked.then(|| t.get("ill-mark-portal")),
@@ -827,7 +839,8 @@ const fn asks(step: Step) -> (IllAsks, bool) {
 
 /// The steps that fit; with no patron left, only giving it up does, or sending the book
 /// back (item 28). The book of the partner is sent back or given up when it is not lent.
-fn fitting(t: &I18n, row: &RequestRow) -> Vec<IllStep> {
+fn fitting(t: &I18n, kept: &Request, reached: &Reached) -> Vec<IllStep> {
+    let row = &kept.row;
     let forgotten = row.asker == AskerSeen::Forgotten;
     steps((row.direction, row.kind), row.state)
         .filter(|step| !forgotten || matches!(step, Step::Cancel | Step::SendBack))
@@ -840,6 +853,7 @@ fn fitting(t: &I18n, row: &RequestRow) -> Vec<IllStep> {
                 asks,
                 forward,
                 tells: tells(step, row),
+                partners: reached.with(t, kept, step),
                 answers: Vec::new(),
                 hint: (matches!(step, Step::Refuse | Step::Cancel)
                     && row.direction == Direction::Ours)
@@ -884,6 +898,26 @@ async fn other_ways(
     )
 }
 
+/// The partners left to ask, when one of `steps` asks one; that step is taken off once every
+/// partner was asked and none has answered.
+async fn left_to_ask(
+    port: &Port,
+    kept: &Request,
+    steps: &mut Vec<IllStep>,
+) -> Result<Vec<IllChoice>, RequestError> {
+    if steps.iter().all(|step| step.asks != IllAsks::Partner) {
+        return Ok(Vec::new());
+    }
+    let kind = kept.row.kind;
+    let mut partners = with(port, move |port| port.partners_for(Some(kind))).await?;
+    let any = !partners.is_empty();
+    partners.retain(|(id, _)| !kept.waits_for(*id));
+    if any && partners.is_empty() {
+        steps.retain(|step| step.asks != IllAsks::Partner);
+    }
+    Ok(choices(partners, ""))
+}
+
 async fn page(
     state: &AppState,
     (session, port): (&ActiveSession, &Port),
@@ -893,7 +927,12 @@ async fn page(
     let t = &state.inner.i18n;
     let (row, day) = (&kept.row, today(state));
     let handles = super::handles_requests(state, session);
-    let mut steps = if handles { fitting(t, row) } else { Vec::new() };
+    let reached = Reached::of(state, kept).await;
+    let mut steps = if handles {
+        fitting(t, kept, &reached)
+    } else {
+        Vec::new()
+    };
     if typed.stage != Stage::Typing {
         for step in steps
             .iter_mut()
@@ -902,28 +941,15 @@ async fn page(
             step.label = t.get("ill-do-send-anyway");
         }
     }
-    let kind = row.kind;
     for step in &mut steps {
         step.answers = answering(kept, step.act, &typed.parceira);
     }
-    let partners = if steps.iter().any(|step| step.asks == IllAsks::Partner) {
-        match with(port, move |port| port.partners_for(Some(kind))).await {
-            Ok(mut partners) => {
-                let any = !partners.is_empty();
-                partners.retain(|(id, _)| !kept.waits_for(*id));
-                if any && partners.is_empty() {
-                    // Every one was asked, and none has answered: nobody is left to ask.
-                    steps.retain(|step| step.asks != IllAsks::Partner);
-                }
-                choices(partners, "")
-            }
-            Err(error) => return failed(&error),
-        }
-    } else {
-        Vec::new()
+    let partners = match left_to_ask(port, kept, &mut steps).await {
+        Ok(partners) => partners,
+        Err(error) => return failed(&error),
     };
     let arrival = if steps.iter().any(|step| step.asks == IllAsks::Arrival) {
-        match arrival(port, row.id, day, &typed).await {
+        match arrival(port, kept, day, &typed).await {
             Ok(arrival) => Some(arrival),
             Err(error) => return failed(&error),
         }
@@ -982,6 +1008,8 @@ async fn page(
         by_system,
         still_waits: still_waits(t, kept),
         asks: kept.asks.iter().map(|ask| ask_made(t, ask)).collect(),
+        messages: super::messages::section(t, kept, handles),
+        tells: reached.section(t, kept).filter(|_| handles),
         reached: kept.reach == Some(Reach::Reached),
         unreached: unreached(t, kept).filter(|_| row.state.is_open()),
         typed_comment: typed.texto,
@@ -1049,22 +1077,25 @@ fn still_waits(t: &I18n, kept: &Request) -> Option<String> {
 /// The form of the book that arrives, with what was typed or what is proposed (item 31).
 async fn arrival(
     port: &Port,
-    request: RequestId,
+    kept: &Request,
     day: Date,
     typed: &Done,
 ) -> Result<IllArrival, RequestError> {
+    let request = kept.row.id;
     let (policies, (days, last)) = with(port, move |port| {
         Ok((port.policies()?, port.proposed(request)?))
     })
     .await?;
     let again = !typed.codigo.is_empty();
     let chosen: Option<i64> = typed.politica.parse().ok();
-    let back = days.and_then(|days| day.checked_add(jiff::Span::new().days(days)).ok());
+    // What the partner said of this book is more than what it does in general.
+    let (due, label) = super::messages::proposed(kept);
+    let in_general = days.and_then(|days| day.checked_add(jiff::Span::new().days(days)).ok());
     Ok(IllArrival {
         barcode: if again {
             typed.codigo.clone()
         } else {
-            Arrival::proposed_barcode(request)
+            label.unwrap_or_else(|| Arrival::proposed_barcode(request))
         },
         policies: policies
             .into_iter()
@@ -1077,7 +1108,8 @@ async fn arrival(
         wanted_back: if again {
             typed.devolver.clone()
         } else {
-            back.map_or_else(String::new, |back| back.to_string())
+            due.or(in_general)
+                .map_or_else(String::new, |back| back.to_string())
         },
         reference: typed.referencia.clone(),
     })
@@ -1248,6 +1280,13 @@ pub(super) struct Done {
     nome: String,
     /// The batch it goes in; empty for none.
     lote: String,
+    /// The last message of a partner on the page.
+    ate: i64,
+    /// Filled when the partners are told of the step by their systems.
+    contar: String,
+    /// What a partner is told by itself, and of which of the times it was asked.
+    conta: String,
+    vez: i64,
     /// What it costs, and what was paid.
     pub(super) custo: String,
     pub(super) pago: String,
@@ -1338,6 +1377,9 @@ pub(super) async fn act(
     if !tokens_match(&session.csrf, &done.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
+    if done.acao == "contar" {
+        return tell_partner(&state, (headers, &session, &port), request, &done).await;
+    }
     let (actor, on) = (session.identity.id, today(&state));
     let command = if done.acao == "comentar" {
         RequestCommand::Comment {
@@ -1351,6 +1393,8 @@ pub(super) async fn act(
             text: done.texto.clone(),
             at: crate::patrons::now(&state),
         }
+    } else if let Some(seen) = super::messages::seen(&done.acao, request, done.ate) {
+        seen
     } else if done.day().is_err() {
         return (StatusCode::BAD_REQUEST, "not a day").into_response();
     } else if done.acao == words::step(Step::Send).0 {
@@ -1408,11 +1452,35 @@ pub(super) async fn act(
     };
     let t = &state.inner.i18n;
     let Some(refusal) = refusal else {
-        let said = vec![ok(said(t, &done, &kept.row))];
+        let mut said = vec![ok(said(t, &done, &kept.row))];
+        if !done.contar.is_empty() {
+            match partner_told::with_step(&state, (&session, &port), &kept).await {
+                Ok(told) => said.extend(told),
+                Err(response) => return response,
+            }
+        }
         return go(&state, (headers, &session), &address(request), said);
     };
     let why = refused(words::refusal(t, kept.row.direction, &refusal));
     page(&state, (&session, &port), &kept, (vec![why], done)).await
+}
+
+/// Tells a partner by its system what the button is for (item 133).
+async fn tell_partner(
+    state: &AppState,
+    (headers, session, port): (&HeaderMap, &ActiveSession, &Port),
+    request: RequestId,
+    done: &Done,
+) -> Response {
+    let kept = match there(port, session, request).await {
+        Ok(kept) => kept,
+        Err(response) => return *response,
+    };
+    let what = (done.vez, done.conta.as_str());
+    match partner_told::alone(state, (session, port), &kept, what).await {
+        Ok(said) => go(state, (headers, session), &address(request), said),
+        Err(response) => response,
+    }
 }
 
 /// Sends our book to the partner, or says what the desk still has to answer.
@@ -1466,6 +1534,9 @@ fn said(t: &I18n, done: &Done, row: &RequestRow) -> String {
     }
     if done.acao == "nome" {
         return t.get("ill-name-saved");
+    }
+    if done.acao == "visto" {
+        return t.get("ill-news-were-seen");
     }
     if done.acao == "lote" {
         return t.get("ill-batch-placed");

@@ -29,7 +29,7 @@ use crate::patron_sight::{branches, sight};
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError};
 
 /// A stored text the code does not know.
-fn unknown(column: usize, text: &str) -> rusqlite::Error {
+pub(super) fn unknown(column: usize, text: &str) -> rusqlite::Error {
     let said = format!("{text:?} is not known here");
     rusqlite::Error::FromSqlConversionFailure(column, Type::Text, said.into())
 }
@@ -113,7 +113,7 @@ const NEXT: &str = concat!(
 /// Those of the words (`?1`, a JSON list), number (`?2`), card or the library's own name for
 /// where it is (`?3`), branch (`?4`) and
 /// branches of the account (`?5`) and batch (`?7`) asked for. The card finds only who the account sees
-/// (`?6`).
+/// (`?6`). With `?8`, those alone with news of a partner nobody saw.
 const FILTERED: &str = "(NOT EXISTS (SELECT 1 FROM json_each(?1) w
                          WHERE instr(r.searched, w.value) = 0)
          OR r.id = ?2
@@ -123,7 +123,9 @@ const FILTERED: &str = "(NOT EXISTS (SELECT 1 FROM json_each(?1) w
                AND (?6 IS NULL OR p.branch_id IN (SELECT value FROM json_each(?6)))))
      AND (?4 IS NULL OR r.branch_id = ?4)
      AND (?5 IS NULL OR r.branch_id IN (SELECT value FROM json_each(?5)))
-     AND (?7 IS NULL OR r.batch_id = ?7)";
+     AND (?7 IS NULL OR r.batch_id = ?7)
+     AND (NOT ?8 OR EXISTS (SELECT 1 FROM interlibrary_messages m
+                            WHERE m.request_id = r.id AND m.seen = 0))";
 
 /// What [`row_at`] reads. `?6` is the branches whose patrons the account sees.
 const ROW: &str = concat!(
@@ -134,7 +136,8 @@ const ROW: &str = concat!(
             CASE WHEN r.state = 'received' THEN ",
     place!(),
     " END, s.due, r.from_portal, r.over_limit, r.cancel_asked_on,
-            r.label, r.public_label, g.id, g.name
+            r.label, r.public_label, g.id, g.name,
+            EXISTS (SELECT 1 FROM interlibrary_messages m WHERE m.request_id = r.id AND m.seen = 0)
      FROM interlibrary_requests r
      JOIN branches b ON b.id = r.branch_id
      LEFT JOIN patrons p ON p.id = r.patron_id
@@ -180,6 +183,7 @@ fn row_at(row: &Row<'_>) -> rusqlite::Result<RequestRow> {
             .get::<_, Option<i64>>(23)?
             .map(BatchId)
             .zip(row.get(24)?),
+        news: row.get(25)?,
     })
 }
 
@@ -201,7 +205,7 @@ fn patron_at(row: &Row<'_>) -> rusqlite::Result<AskerSeen> {
     })
 }
 
-/// What [`FILTERED`] and [`ROW`] are asked with, from `?1` to `?7`.
+/// What [`FILTERED`] and [`ROW`] are asked with, from `?1` to `?8`.
 struct Filters {
     words: String,
     number: Option<i64>,
@@ -210,6 +214,7 @@ struct Filters {
     kept: Option<String>,
     seen: Option<String>,
     batch: Option<i64>,
+    news: bool,
 }
 
 impl Filters {
@@ -228,10 +233,11 @@ impl Filters {
             kept: branches(&kept_to_actor(connection, actor)?),
             seen: branches(&sight(connection, actor)?),
             batch: query.batch.map(|batch| batch.0),
+            news: query.news,
         })
     }
 
-    fn values(&self) -> [&dyn ToSql; 7] {
+    fn values(&self) -> [&dyn ToSql; 8] {
         [
             &self.words,
             &self.number,
@@ -240,6 +246,7 @@ impl Filters {
             &self.kept,
             &self.seen,
             &self.batch,
+            &self.news,
         ]
     }
 }
@@ -285,10 +292,10 @@ fn queue(connection: &Connection, query: &QueueQuery) -> Result<Queue, StoreErro
     let page = |count: usize| i64::try_from(count).unwrap_or(i64::MAX);
     let (size, offset) = (page(REQUESTS_PAGE_SIZE), page(query.offset));
     let mut statement = connection.prepare_cached(&format!(
-        "{ROW} WHERE {FILTERED} AND CASE WHEN ?8 IS NULL THEN {NEXT} < 9 ELSE {NEXT} = ?8 END
+        "{ROW} WHERE {FILTERED} AND CASE WHEN ?9 IS NULL THEN {NEXT} < 9 ELSE {NEXT} = ?9 END
          ORDER BY r.finished_on DESC, coalesce(s.due, r.needed_by) IS NULL,
                   coalesce(substr(s.due, 1, 10), r.needed_by), r.asked_on, r.id
-         LIMIT ?9 OFFSET ?10"
+         LIMIT ?10 OFFSET ?11"
     ))?;
     let mut asked = filters.values().to_vec();
     asked.extend([&place as &dyn ToSql, &size, &offset]);
@@ -347,6 +354,7 @@ fn one(
                 arrived: None,
                 sent: None,
                 asks: Vec::new(),
+                messages: Vec::new(),
                 comments: Vec::new(),
                 terms: None,
                 cost: found.get::<_, Option<i64>>(18)?.map(Money),
@@ -365,6 +373,7 @@ fn one(
         arrived: super::arrivals::arrived(connection, request)?,
         sent: super::sendings::sent(connection, request)?,
         asks: asks(connection, request)?,
+        messages: super::messages::of(connection, request)?,
         comments: comments(connection, request)?,
         terms: super::costs::terms(connection, request)?,
         // What was charged is of the account of a patron: for who sees them (item 83).
@@ -394,12 +403,13 @@ fn asks(connection: &Connection, request: RequestId) -> rusqlite::Result<Vec<Ask
     connection
         .prepare_cached(
             "SELECT l.name, a.asked_on, a.answered_on, a.accepted, a.reason, l.id, a.reference,
-                    a.mailed_to, a.system_number
+                    a.mailed_to, a.system_number, a.position
              FROM interlibrary_asks a JOIN partner_libraries l ON l.id = a.partner_id
              WHERE a.request_id = ?1 ORDER BY a.position",
         )?
         .query_map([request.0], |row| {
             Ok(AskMade {
+                position: row.get(9)?,
                 id: PartnerId(row.get(5)?),
                 reference: row.get(6)?,
                 mailed_to: row.get(7)?,

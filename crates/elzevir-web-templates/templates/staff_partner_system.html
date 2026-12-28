@@ -27,7 +27,10 @@
   <p class="form-hint" id="partner-system-network-hint">{{ t.get("partner-system-network-hint") }}</p>
   <div class="form-actions"><button type="submit" name="acao" value="salvar">{{ t.get("partners-save") }}</button></div>
 </form>
-{% if is_there %}<form method="post" action="{{ url }}">
+{% if is_there %}<h2>{{ t.get("partner-system-answers") }}</h2>
+<p>{{ t.get("partner-system-answers-hint") }}</p>
+<p><code>{{ answers_at }}</code></p>
+<form method="post" action="{{ url }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="versao" value="{{ row_version }}">
   <p class="form-hint" id="partner-system-remove-hint">{{ t.get("partner-system-remove-hint") }}</p>

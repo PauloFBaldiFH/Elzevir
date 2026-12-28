@@ -8,6 +8,7 @@ use elzevir_app::interlibrary::partner_system::{
     AskedOne, CodeState, PartnerSystem, PartnerSystems, SecurityCode, Symbol, SymbolList,
     SystemAnswer, SystemAsk, SystemField, SystemProblem, ask_by_system,
 };
+use elzevir_app::interlibrary::partner_told::ToTell;
 use elzevir_app::interlibrary::partners::{PartnerError, PartnerRefusal};
 
 use super::*;
@@ -116,6 +117,10 @@ impl PartnerSystems for Systems<'_> {
     fn ask_system(&self, _: PartnerId, _: RequestId, _: &SystemAsk) -> SystemAnswer {
         (self.first)();
         self.answers.lock().unwrap().remove(0)
+    }
+
+    fn tell_system(&self, _: &ToTell) -> SystemAnswer {
+        panic!("nothing is told here")
     }
 }
 

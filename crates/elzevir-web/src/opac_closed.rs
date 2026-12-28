@@ -20,7 +20,7 @@ const READING_LISTS: [&str; 2] = ["/bibliografias", "/api/v1/reading-lists"];
 
 /// What answers without a sign-in while the catalog is closed (item 3). Any other address
 /// is closed, so that a new page is closed until somebody decides otherwise.
-const OPEN: [&str; 10] = [
+const OPEN: [&str; 11] = [
     // Each asks for its own sign-in, session, token or key.
     "/equipe",
     "/conta",
@@ -34,6 +34,8 @@ const OPEN: [&str; 10] = [
     "/idioma",
     // Whoever receives a discharge checks that it is genuine.
     "/nada-consta",
+    // The systems of the partner libraries answer what they were asked for.
+    "/iso18626",
     "/robots.txt",
 ];
 

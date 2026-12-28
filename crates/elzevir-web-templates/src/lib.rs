@@ -501,8 +501,9 @@ pub use staff_instance_orders::InstanceOrdersDialog;
 pub use staff_instance_subscriptions::{InstanceSubscriptionView, InstanceSubscriptionsDialog};
 pub use staff_interlibrary::{
     IllArrival, IllAsk, IllAsks, IllBatchPage, IllBatchRow, IllBatchesPage, IllChoice, IllComment,
-    IllCost, IllDay, IllFact, IllFillPage, IllFormPage, IllMailPage, IllMailed, IllQueuePage,
-    IllRequestPage, IllRow, IllSending, IllStep, IllTab, IllTerms, IllTyped,
+    IllCost, IllDay, IllFact, IllFillPage, IllFormPage, IllMailPage, IllMailed, IllMessage,
+    IllMessages, IllQueuePage, IllRequestPage, IllRow, IllSending, IllStep, IllTab, IllTell,
+    IllTells, IllTerms, IllTyped,
 };
 pub use staff_inventory::{
     InventoryChoice, InventoryForm, InventoryRow, InventoryView, StaffInventory,

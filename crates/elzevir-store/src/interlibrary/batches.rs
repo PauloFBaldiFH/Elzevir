@@ -352,6 +352,7 @@ fn one(
         words: String::new(),
         branch: None,
         batch: Some(batch),
+        news: false,
         offset: 0,
     };
     let counts = super::request_reads::counts(connection, &of_batch)?;

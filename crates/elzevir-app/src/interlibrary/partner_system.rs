@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
 use super::partner_mail::{NotMailed, Supplier};
+use super::partner_told::ToTell;
 use super::partners::{PartnerError, PartnerId};
 use super::requests::{
     Act, RequestCommand, RequestError, RequestId, RequestRefusal, Requests, WorkAsked,
@@ -332,6 +333,8 @@ pub enum SystemRefusal {
     Message,
     /// It does not know a value of the message.
     Value,
+    /// It does not take what it is told, or not now.
+    Action,
     /// It answered, not by the standard, that it takes nothing at the address.
     Status(u16),
     /// Something else.
@@ -387,6 +390,11 @@ pub trait PartnerSystems: Send + Sync {
     ///
     /// Koha: none; it has the side that supplies alone.
     fn ask_system(&self, partner: PartnerId, request: RequestId, ask: &SystemAsk) -> SystemAnswer;
+
+    /// Tells a partner's system something of what it was asked for (item 134). Blocking.
+    ///
+    /// Koha: none; it has the side that supplies alone.
+    fn tell_system(&self, told: &ToTell) -> SystemAnswer;
 }
 
 /// What became of each partner asked, by its name.

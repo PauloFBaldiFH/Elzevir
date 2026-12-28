@@ -90,6 +90,8 @@ pub struct IllQueuePage<'a> {
     pub rows: Vec<IllRow>,
     /// Whether words or a branch were asked for.
     pub filtered: bool,
+    /// Whether only those with news of a partner show; `None` when no partner has a system.
+    pub news: Option<bool>,
     /// The page before.
     pub previous: Option<String>,
     /// The page after.
@@ -247,6 +249,8 @@ pub struct IllStep {
     pub hint: Option<String>,
     /// For a step the patron is told of, whether the box starts ticked.
     pub tells: Option<bool>,
+    /// What the box that tells the partners by their systems says, when it has one.
+    pub partners: Option<String>,
     /// The partners one of which it is an answer of, when there are several.
     pub answers: Vec<IllChoice>,
 }
@@ -262,6 +266,52 @@ pub struct IllAsk {
     pub reference: String,
     /// What it answered, and when.
     pub answer: String,
+}
+
+/// What was said by the systems of the partners, from them and to them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IllMessages {
+    /// The last one, for the button that says they were seen; `None` with none to see.
+    pub last: Option<i64>,
+    /// Each of them, the last one first.
+    pub rows: Vec<IllMessage>,
+}
+
+/// What a partner said by its system, or was told.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IllMessage {
+    /// The day, and the partner.
+    pub when: String,
+    /// What it said.
+    pub says: String,
+    /// Why, when it cannot.
+    pub why: Option<String>,
+    /// The days and the label it gave.
+    pub facts: Vec<String>,
+    /// Its note.
+    pub note: String,
+    /// Whether nobody saw it.
+    pub unseen: bool,
+}
+
+/// What the partners can be told by their systems.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IllTells {
+    /// Each of them.
+    pub rows: Vec<IllTell>,
+    /// Why others cannot.
+    pub no_code: Vec<String>,
+}
+
+/// Something a partner can be told by its system.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IllTell {
+    /// Which of the times a partner was asked it is about.
+    pub position: i64,
+    /// What the form sends.
+    pub what: &'static str,
+    /// What the button says.
+    pub label: String,
 }
 
 /// A partner that can be asked by e-mail.
@@ -387,6 +437,10 @@ pub struct IllRequestPage<'a> {
     pub still_waits: Option<String>,
     /// The partners that were asked.
     pub asks: Vec<IllAsk>,
+    /// What they said by their systems.
+    pub messages: Option<IllMessages>,
+    /// What they can be told by them, for who may.
+    pub tells: Option<IllTells>,
     /// Whether the patron is told of what is done, and can be written to.
     pub reached: bool,
     /// Why the patron is not told, when they are not.

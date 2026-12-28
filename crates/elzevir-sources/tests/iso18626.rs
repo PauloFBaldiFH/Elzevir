@@ -11,9 +11,11 @@
 use elzevir_app::interlibrary::partner_system::{
     PartnerSystem, SecurityCode, Symbol, SymbolList, SystemAsk, SystemRefusal,
 };
+use elzevir_app::interlibrary::partner_told::{ToTell, Told};
+use elzevir_app::interlibrary::partners::PartnerId;
 use elzevir_app::interlibrary::requests::WorkAsked;
 use elzevir_domain::interlibrary::RequestKind;
-use elzevir_sources::iso18626::{Confirmation, MAX_ANSWER_BYTES, confirmation, request};
+use elzevir_sources::iso18626::{Confirmation, MAX_ANSWER_BYTES, action, confirmation, request};
 
 const RECORDED: &str = include_str!("data/koha-iso18626-oracle.tsv");
 
@@ -107,6 +109,38 @@ fn what_is_written_is_what_koha_took() {
 }
 
 #[test]
+fn what_is_told_is_what_koha_took() {
+    let code = SecurityCode::new("codigo-ficticio").unwrap();
+    let now = "2026-12-27T12:00:00Z".parse().unwrap();
+    let written = |what: Told, reference: &str| {
+        let told = ToTell {
+            position: 1,
+            partner: PartnerId(1),
+            name: "Fictional partner".to_owned(),
+            number: "E-8".to_owned(),
+            reference: reference.to_owned(),
+            what,
+        };
+        action((&system(), &code), &told, now)
+            .strip_prefix("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
+            .unwrap()
+            .replace("2026-12-27T12:00:00Z", "HOUR")
+    };
+    for (what, case) in [
+        (Told::Arrived, "action Received"),
+        (Told::SentBack, "action ShippedReturn"),
+        (Told::NoLonger, "action Cancel"),
+        (Told::WhereIsIt, "action StatusRequest"),
+    ] {
+        assert_eq!(written(what, "KOHA-ID"), recorded("sent", case));
+        assert!(recorded("answer", case).starts_with("201\t"), "{case}");
+    }
+    // One that gave no number is told all the same, though Koha refuses it.
+    let case = "with no number of Koha";
+    assert_eq!(written(Told::WhereIsIt, ""), recorded("sent", case));
+}
+
+#[test]
 fn a_text_is_only_text_and_a_number_that_is_none_does_not_go() {
     let mut ask = book();
     ask.work.title = "A & B <c> \"d\"".to_owned();
@@ -129,15 +163,11 @@ fn every_answer_of_koha_to_a_request_is_read() {
         else {
             continue;
         };
-        if body.contains("requestingAgencyMessageConfirmation") {
-            assert_eq!(confirmation(body.as_bytes()), None, "{case}");
-            continue;
-        }
         read += 1;
         let found = confirmation(body.as_bytes()).unwrap();
         assert_eq!(found == Confirmation::Taken, status == "201", "{case}");
     }
-    assert_eq!(read, 25);
+    assert_eq!(read, 37);
 
     let why = |case: &str| match confirmation(recorded("answer", case).as_bytes_after_status()) {
         Some(Confirmation::Refused { why, said }) => (why, said),
@@ -147,6 +177,11 @@ fn every_answer_of_koha_to_a_request_is_read() {
     assert_eq!(account, SystemRefusal::Account);
     assert!(said.contains("Invalid accountId or securityCode"));
     assert_eq!(why("with no kind of service").0, SystemRefusal::Message);
+    assert_eq!(why("action Renew").0, SystemRefusal::Action);
+    assert_eq!(why("an action once it ended").0, SystemRefusal::Action);
+    let (unknown, said) = why("with no number of Koha");
+    assert_eq!(unknown, SystemRefusal::Value);
+    assert!(said.contains("supplyingAgencyRequestId"));
 }
 
 trait AfterStatus {

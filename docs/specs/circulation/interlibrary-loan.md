@@ -1,6 +1,6 @@
 # Interlibrary loan
 
-> Status: v0, evolution roadmap item `W6-03` ([doc 03](../../architecture/03-reconstruction-strategy.md)), in fifteen pull requests. Decision: [ADR 0040](../../adr/0040-interlibrary-loan.md). Study: [Koha modules left out of the roadmap](../../architecture/koha-modules-study.md), section 3. Based on Koha 26.05.06 `Koha/ILL/*` and `C4/Circulation.pm`.
+> Status: v0, evolution roadmap item `W6-03` ([doc 03](../../architecture/03-reconstruction-strategy.md)), in sixteen pull requests. Decision: [ADR 0040](../../adr/0040-interlibrary-loan.md). Study: [Koha modules left out of the roadmap](../../architecture/koha-modules-study.md), section 3. Based on Koha 26.05.06 `Koha/ILL/*` and `C4/Circulation.pm`.
 
 A patron needs a book the library does not have, and another library does. The library asks for it, receives it, lends it for no longer than the other one allows, and sends it back. The other direction is the same: a library asks for a book of ours.
 
@@ -329,10 +329,46 @@ ISO 18626 is the standard by which two library systems exchange requests, one me
      - Koha installed from the packages of 26.05.06 answers no request at all: it looks for the description of the messages in a folder the packages do not make. The recording gives it that file. A library that asks such a partner reads that its system answered with an error.
 122. **Not here, and why.** Costs offered, levels of service, formats, and copyright declarations of the standard are agreed between the libraries, and no field of a request has them; the note says what is special. A receiving side, by which partners would ask us through our system, is not planned: nobody asked for it, and a request of a partner is registered by hand (section 5).
 
-## 16. What comes next
+## 16. What the partner answers by its system (pull request 15)
 
-The ninth pull request was planned with what is now in seven, the last of them below. It was divided, because each is a subject of its own and together they pass what can be reviewed at once.
+A partner asked by its system says there what it will do, and its system sends each change to an address of the library that asked. Kept by hand until here, these answers now arrive by themselves.
 
-| Pull request | What it brings |
-|---|---|
-| 15 | ISO 18626, what the partner answers by its system, and what is told to it: that the book came, that it was sent back, that it is no longer needed |
+123. **The address** is `/iso18626` on the site of the OPAC, by `POST` alone. The page of the partner's system (item 114) shows it, for the library to give to the partner, and says that the library has to be reached from outside for an answer to arrive. With the module off, or with no partner that has a system, the address does not exist.
+124. **Who may speak.** The message has no code of the partner in it: the standard has none for this direction. What proves where it comes from is the number the request went by (item 118), whose twelve characters drawn at random only that partner was given. A number we never gave is answered like any other we do not know, and nothing is kept. **The symbol in the message is not compared**, because Koha writes the fixed text `sup_agency_value` in its place, whatever the library. A message has at most 64 KiB, and an address that sent 30 wrong numbers waits, by the rule of the sign-in.
+125. **What each message does.**
+
+     | The partner says | Here |
+     |---|---|
+     | it will send it, or when it expects to; it was lent; the copy was sent | the step "the partner will send it", when that partner still waits to answer |
+     | it cannot, or it could if asked in another way; it agrees to a cancellation | the step "the partner cannot", with the reason in words, when it had not refused yet |
+     | it received the request; it does not agree to a cancellation; it wants the book back sooner; it is late; it was completed; or anything else | nothing moves |
+
+     The step is the same that the staff would take, with the same rules, and **the system never does more than write down an answer**. It receives no book, ends no request, and changes no day: a day in the message is shown for a person to use. When the step does not fit any more, for the staff wrote the answer first or another partner had promised it, the message is only kept.
+126. **What is kept** of each: which request and partner, when it arrived, what it says in the library's own words, the note of the partner (its first 1,000 characters), the day the book is due back, the day it is expected, and the label it has there. The table has none of the codes of the standard (ADR 0040, item 8): what the standard says and we have no word for is kept as "other news". The same message sent again, with the same moment and the same news, is confirmed and not repeated, and a request keeps at most 200.
+127. **What the staff see.** The page of the request lists what each partner said, the last one first. The queue marks a request with news nobody saw, and a filter, there while a partner has a system, shows those alone; opening the page and pressing "Seen" takes the mark off, for a page may be opened by who does not handle requests. When the book arrives, the form proposes the day and the label the partner gave, to be read against the book.
+128. **What goes back** is a confirmation of the standard: that it was received, or that it was not and why. A message that cannot be read, or of a kind we do not take, is refused as such.
+129. **History and privacy.** The step has "the partner's system" as who did it. The note may name somebody, so forgetting the patron of a request empties the notes of its messages too.
+130. **What Koha sends** is in the recording of item 121. Three things of it matter here, besides the fixed symbol: its elements come in any order; its moments have no time zone and a space in place of the `T`, and are read in the time of the library; and a retry with a day to try again never leaves Koha, because its own check refuses it.
+
+## 17. What is told to the partner by its system (pull request 16)
+
+A partner that was asked by its system waits to hear from here too: that its book came, that it is on its way back, or that it is no longer needed. Without that it sends what nobody wants, or counts as lost what is in the mail.
+
+131. **What can be told**, each to a partner that was asked by its system and still has one, about the time it was asked:
+
+     | What is told | When |
+     |---|---|
+     | it arrived | the book is here, or the copy was delivered, and it came from this partner |
+     | it was sent back | the book went back to this partner, or the request was given up with the book here |
+     | it is no longer needed | the request was given up, or it is with another partner, and this one did not refuse it |
+     | where is it? | this partner still has to answer, or promised it and nothing arrived |
+
+     Nothing is told to one that refused, or that said that the request ended there. Each is told once for each time it was asked, but the question may be asked again.
+132. **With the step.** The forms of the arrival, of the way back, of the delivery of a copy and of giving up have a box, ticked, that names the partners that will be told. The step is written first, and what is told comes after it: a system that does not answer never holds back what the desk did. A request given up while the book is here has no box, for only a person knows where the book is; the page then offers it.
+133. **By itself.** The page of the request has a button for each thing that can still be told, for who handles requests. What did not go with the step waits there. When the security code has to be typed again, the page says so in place of the button.
+134. **What goes**: the two symbols, the account and the code (item 118), the number the request went by, the number the partner gave it, when there is one, and what is told. No text goes, and nothing about who asked.
+135. **What comes back** is read as in item 119. Only what the partner confirmed is kept, on the day, and appears with what the partner said, in the order in which it happened. When it refuses, was not reached or did not confirm, the page says which, and the button stays: telling the same thing twice does no harm.
+136. **Its answers** to a question or to "no longer needed" arrive by the address of section 16. One that agrees, and one that does not, are in the table of item 125.
+137. **What Koha does** with each was recorded (item 121): it takes the four, and refuses every one before it gave its own number to the request, which comes with its first message, and once the request ended there. The page says so when it happens. It does not take the other actions of the standard: renewal, a notice in words, a loss, and forwarding to a third library. They are not here: each would be refused by the only system this was proved against, and a renewal is agreed with the partner and written with the day it wants the book back (item 37).
+
+The ninth pull request was planned with what is in the eight that end here. Each is a subject of its own, and together they pass what can be reviewed at once. Nothing of this module is left to bring.
