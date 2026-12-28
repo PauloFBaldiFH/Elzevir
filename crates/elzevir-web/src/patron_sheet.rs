@@ -194,6 +194,8 @@ pub(crate) async fn import(
                 line.cells.remove("password");
             }
         }
+        let brings_passwords = options.overwrite_passwords
+            && sheet.lines.iter().any(|line| line.password_hash.is_some());
         let import = SheetImport {
             options,
             lines: std::mem::take(&mut sheet.lines),
@@ -202,13 +204,20 @@ pub(crate) async fn import(
             confirm,
         };
         match desk.apply(actor, PatronCommand::ImportSheet(Box::new(import)))? {
-            PatronOutput::SheetImported(report) => Ok(Some((sheet, report))),
+            PatronOutput::SheetImported(report) => {
+                let signs_out = brings_passwords && report.written && report.totals().1 > 0;
+                Ok(Some((sheet, report, signs_out)))
+            }
             _ => Err(PatronDeskError::Unavailable("unexpected answer".to_owned())),
         }
     })
     .await;
     match outcome {
-        Ok(Ok(Some((sheet, report)))) => {
+        Ok(Ok(Some((sheet, report, signs_out)))) => {
+            if signs_out {
+                // The report says how many patrons, not which ones (item 14).
+                crate::patron_login::password_replaced(&state, None, None);
+            }
             let result = result(&sheet, &report);
             show(&state, &session, &chosen, Some(result), None)
         }

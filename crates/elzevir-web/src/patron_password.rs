@@ -18,6 +18,7 @@ use serde::Deserialize;
 use crate::AppState;
 use crate::account_messages::tell;
 use crate::patron_form::{FormPage, form_page, manages, stored_values};
+use crate::patron_login::password_replaced;
 use crate::patrons::{failed, open};
 use crate::security::tokens_match;
 
@@ -129,6 +130,7 @@ pub(crate) async fn set_password(
     .await;
     match outcome {
         Ok(Ok(_)) => {
+            password_replaced(&state, Some(PatronId(id)), None);
             if !removing {
                 tell(&state, PatronId(id), AccountMessage::PasswordChange).await;
             }

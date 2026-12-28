@@ -43,7 +43,7 @@ An app, a municipal website, or another library's dashboard reads the public cat
 ### Patron account with tokens (4.7b)
 
 8. `POST /api/v1/patron/tokens` with JSON body `{"card": "…", "password": "…"}` (every API body is up to 4 KiB; invalid body gives `bad_request`) signs in as OPAC login does ([patron account](patron-account.md), items 5 to 8): same Argon2 verification using a dummy hash, same rejection count. On acceptance, respond **201** with `{"token": "…", "expires_in": 1800}`.
-9. The token is random (256 bits, as with the OPAC session ID), kept in memory only, separate from cookie sessions. It expires after **30 minutes of inactivity** (account item 9), and each request using it renews the period. Restarting the server clears all tokens.
+9. The token is random (256 bits, as with the OPAC session ID), kept in memory only, separate from cookie sessions. It expires after **30 minutes of inactivity** (account item 9), and each request using it renews the period, up to **12 hours** after it was given: then the application asks for the card number and password again. It ends before that when another password takes the place of the patron's ([patron account](patron-account.md), item 63). Restarting the server clears all tokens.
 10. Patron routes require `Authorization: Bearer <token>`. Missing, unknown, or expired token gives `unauthorized` with `WWW-Authenticate: Bearer`. The token is not in a cookie, so there is no CSRF.
 11. `DELETE /api/v1/patron/tokens/current` ends the request's token (**204**).
 12. Responses with patron data carry `Cache-Control: no-store` (patron account, item 11).

@@ -17,11 +17,11 @@ use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore,
 };
-use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
-use elzevir_app::staff::hash_password;
+use elzevir_app::staff::{Permission, hash_password};
 use elzevir_domain::patron::{Cpf, Enrolment};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
@@ -253,6 +253,73 @@ fn a_signed_in_patron_changes_their_password_and_other_sessions_end() {
     assert!(!logged.contains("argon2"), "{logged}");
 }
 
+/// Signs in through the API with `password`: the `Authorization:` line of the token.
+fn token(address: SocketAddr, password: &str) -> String {
+    let issued = request(
+        address,
+        "POST",
+        "/api/v1/patron/tokens",
+        "Content-Type: application/json\r\n",
+        &format!("{{\"card\":\"00012345\",\"password\":\"{password}\"}}"),
+    );
+    assert_eq!(status(&issued), 201, "{issued}");
+    let token = running_server::between(&issued, "\"token\":\"", '"');
+    format!("Authorization: Bearer {token}\r\n")
+}
+
+/// Item 63: whoever puts another password in place of the old one, the patron or the staff,
+/// ends what the old one opened, on the site and in applications.
+#[test]
+fn another_password_ends_what_the_old_one_opened() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), "");
+    let store = ElzevirStore::open(
+        &data.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    submit(
+        &store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: "pat".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: [Permission::StaffInterface, Permission::EditPatrons].into(),
+        }),
+    );
+    store.shutdown().unwrap();
+    let (_server, address) = start(data.path());
+    let site = |session: &str| status(&request(address, "GET", "/conta", session, ""));
+    let api = |bearer: &str| {
+        let account = "/api/v1/patron/account";
+        status(&request(address, "GET", account, bearer, ""))
+    };
+
+    // The patron, at one place on the site.
+    let (here, phone) = (sign_in(address, OLD).unwrap(), token(address, OLD));
+    assert_eq!(api(&phone), 200);
+    assert_eq!(status(&change(address, &here, OLD, NEW, NEW)), 200);
+    assert_eq!((site(&here), api(&phone)), (200, 401));
+
+    // The staff, who have no place of the patron's to keep, by setting one and by taking it.
+    let (staff, csrf) = running_server::sign_in(address, "pat", "synthetic-password");
+    for (form, now) in [
+        (format!("csrf={csrf}&password={OLD}"), NEW),
+        (format!("csrf={csrf}&remove=1"), OLD),
+    ] {
+        let (here, phone) = (sign_in(address, now).unwrap(), token(address, now));
+        let set = request(
+            address,
+            "POST",
+            "/equipe/leitores/1/senha",
+            &format!("{staff}{FORM}"),
+            &form,
+        );
+        assert_eq!(status(&set), 303, "{set}");
+        assert_eq!((site(&here), api(&phone)), (303, 401), "{form}");
+    }
+}
+
 #[test]
 fn wrong_current_passwords_count_toward_the_sign_in_limit() {
     let data = tempfile::tempdir().unwrap();
@@ -351,16 +418,7 @@ fn the_api_waits_for_the_change_too() {
     library(data.path(), "");
     asks_for_another(data.path());
     let (_server, address) = start(data.path());
-    let issued = request(
-        address,
-        "POST",
-        "/api/v1/patron/tokens",
-        "Content-Type: application/json\r\n",
-        &format!("{{\"card\":\"00012345\",\"password\":\"{OLD}\"}}"),
-    );
-    assert_eq!(status(&issued), 201, "{issued}");
-    let token = running_server::between(&issued, "\"token\":\"", '"');
-    let bearer = format!("Authorization: Bearer {token}\r\n");
+    let bearer = token(address, OLD);
     let loans = request(address, "GET", "/api/v1/patron/loans", &bearer, "");
     assert_eq!(status(&loans), 403, "{loans}");
     assert!(loans.contains("password_change_required"), "{loans}");

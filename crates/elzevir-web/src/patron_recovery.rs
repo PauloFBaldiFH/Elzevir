@@ -22,7 +22,7 @@ use jiff::Timestamp;
 use serde::Deserialize;
 
 use crate::account_messages::tell;
-use crate::patron_login::{form_token, form_token_matches, with_panel_cookie};
+use crate::patron_login::{form_token, form_token_matches, password_replaced, with_panel_cookie};
 use crate::patron_password::refusal_key;
 use crate::security::random_token;
 use crate::{AppState, render};
@@ -245,6 +245,7 @@ pub(crate) async fn choose(
     .await;
     match done {
         Ok(Some(RecoveryOutput::Finished(Some(patron)))) => {
+            password_replaced(&state, Some(patron), None);
             tell(&state, patron, AccountMessage::PasswordChange).await;
             state.inner.attempts.succeeded(&link.cardnumber);
             new_page(&state, NewPasswordStep::Done, StatusCode::OK)

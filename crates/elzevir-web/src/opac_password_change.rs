@@ -21,7 +21,7 @@ use elzevir_web_templates::{OpacPasswordChange, OwnPasswordStep};
 use serde::Deserialize;
 
 use crate::account_messages::tell;
-use crate::patron_login::{current_patron, no_store, session_id};
+use crate::patron_login::{current_patron, no_store, password_replaced, session_id};
 use crate::patron_password::refusal_key;
 use crate::security::tokens_match;
 use crate::{AppState, render};
@@ -223,12 +223,7 @@ pub(crate) async fn submit(
         Ok(Ok(())) => {
             attempts.succeeded(&card);
             tell(&state, patron, AccountMessage::PasswordChange).await;
-            if let Some(current) = session_id(&headers) {
-                state
-                    .inner
-                    .patron_sessions
-                    .end_patron_except(patron, &current);
-            }
+            password_replaced(&state, Some(patron), session_id(&headers).as_deref());
             page(&state, &session.csrf, OwnPasswordStep::Done, StatusCode::OK)
         }
         Ok(Err(ChangeRefused::WrongCurrent)) => {

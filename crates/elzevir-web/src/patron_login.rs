@@ -14,7 +14,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::identity::{IdentityProvider, Proof};
 use elzevir_app::patron_account::{PatronIdentity, PatronLoginRefused};
 use elzevir_domain::opac_policy::SignInWith;
-use elzevir_domain::patron::Cpf;
+use elzevir_domain::patron::{Cpf, PatronId};
 use elzevir_web_templates::{OpacLogin, PatronPanel};
 use serde::Deserialize;
 
@@ -30,6 +30,9 @@ const LOGIN_CSRF_COOKIE: &str = "elzevir_patron_csrf";
 
 /// A patron session ends after this long without use (spec, item 9).
 pub(crate) const PATRON_IDLE: Duration = Duration::from_mins(30);
+/// An API token ends this long after it was given, however much it is used
+/// (docs/specs/opac/api.md, item 9).
+pub(crate) const TOKEN_LONGEST: Duration = Duration::from_hours(12);
 
 /// Refusals in a row that lock a card (spec, item 7).
 const MAX_FAILURES: u32 = 5;
@@ -140,6 +143,14 @@ pub(crate) fn current_patron(
 /// The id of the patron session the request carries, live or not.
 pub(crate) fn session_id(headers: &HeaderMap) -> Option<String> {
     cookie(headers, SESSION_COOKIE)
+}
+
+/// Ends what the password of `patron` opened, on the site and in applications, after another
+/// one took its place; `keep` is the session on the site that changed it (item 63). Without a
+/// patron, everybody signs in again.
+pub(crate) fn password_replaced(state: &AppState, patron: Option<PatronId>, keep: Option<&str>) {
+    state.inner.patron_sessions.end_of(patron, keep);
+    state.inner.api_tokens.end_of(patron, None);
 }
 
 /// Pages with a patron's data are never stored by a cache (spec, item 11).
@@ -397,7 +408,7 @@ pub(crate) async fn log_in_patron(
 }
 
 /// Counts the sign-in for the reports of the library, without keeping who.
-async fn count(state: &AppState, patron: elzevir_domain::patron::PatronId) {
+async fn count(state: &AppState, patron: PatronId) {
     let (Some(accounts), day) = (state.accounts.clone(), crate::patrons::today(state)) else {
         return;
     };
