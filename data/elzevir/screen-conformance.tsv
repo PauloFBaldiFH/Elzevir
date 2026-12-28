@@ -246,7 +246,7 @@
 /equipe/relatorios/estudio/modelos	yes	yes	yes	n/a	?	?	yes	yes	yes	yes
 /equipe/relatorios/estudio/modelo	yes	yes	yes	n/a	n/a	yes	yes	?	yes	yes
 /equipe/relatorios/estudio/assistente	?	yes	?	?	?	?	yes	?	?	?
-/equipe/relatorios/estudio/montar	yes	yes	yes	n/a	n/a	yes	yes	?	?	yes
+/equipe/relatorios/estudio/montar	yes	yes	?	n/a	n/a	?	yes	?	?	yes
 /equipe/relatorios/estudio/{id}/montar	yes	yes	yes	n/a	n/a	yes	yes	yes	?	yes
 /equipe/relatorios/estudio/sql	yes	yes	yes	n/a	n/a	yes	yes	?	?	yes
 /equipe/relatorios/estudio/{id}/sql	yes	?	yes	n/a	n/a	?	yes	yes	?	yes

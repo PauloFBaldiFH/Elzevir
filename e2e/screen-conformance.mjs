@@ -403,6 +403,12 @@ function writing(written) {
   });
 }
 
+/** Whether a person could send the form: a page may keep its buttons off until its script starts. */
+function ready(at) {
+  const buttons = [...(document.querySelectorAll("main form")[at]?.elements ?? [])].filter((field) => field.type === "submit");
+  return buttons.length === 0 || buttons.some((button) => !button.disabled);
+}
+
 /** Sends the form `at` with its fields emptied, or with what no field takes, by its button. */
 function sendWrong([at, how, written]) {
   const form = document.querySelectorAll("main form")[at];
@@ -513,6 +519,7 @@ async function sendAll(browser, base, screens, addressOf) {
             await visit(page, base + addressOf(screen));
             // What was sent before may have taken the form from the page, and a script may keep
             // one from being sent wrong: there is no answer to look at.
+            await page.waitForFunction(ready, at, { timeout: 4000 }).catch(() => {});
             const status = await sending(page, () => page.evaluate(sendWrong, [at, how, WRITTEN]));
             if (status === undefined) continue;
             // A desk that sends each reading by a script writes its answer a moment later.
