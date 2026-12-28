@@ -7,6 +7,7 @@ pub mod own;
 pub mod partner_answers;
 pub mod partner_mail;
 pub mod partner_system;
+pub mod partner_told;
 pub mod partners;
 pub mod requests;
 
@@ -48,14 +49,18 @@ impl InterlibraryCommand {
         }
     }
 
-    /// The partner it asks for a book or a copy, or whose answer it keeps.
+    /// The partner it asks for a book or a copy, whose answer it keeps, or that it tells
+    /// something.
     #[must_use]
     pub fn asked(&self) -> Option<PartnerId> {
         match self {
-            Self::Request(RequestCommand::Act {
-                act: requests::Act::Ask { partner, .. },
-                ..
-            }) => Some(*partner),
+            Self::Request(
+                RequestCommand::Act {
+                    act: requests::Act::Ask { partner, .. },
+                    ..
+                }
+                | RequestCommand::TellPartner { partner, .. },
+            ) => Some(*partner),
             Self::Request(RequestCommand::Act {
                 act:
                     requests::Act::PartnerAccepts { partner, .. }

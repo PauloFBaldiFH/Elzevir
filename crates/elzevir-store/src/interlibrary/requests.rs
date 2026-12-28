@@ -128,6 +128,16 @@ pub(super) fn apply(
             let kept = there(tx, *request)?;
             super::messages::seen(tx.connection(), kept.id, *last)
         }
+        RequestCommand::TellPartner {
+            request,
+            position,
+            partner,
+            what,
+            on,
+        } => {
+            let kept = there(tx, *request)?;
+            super::messages::told(tx.connection(), kept.id, (*position, *partner, *what), *on)
+        }
         RequestCommand::Tell { request, text, at } => tell(tx, *request, text, at),
     }?;
     Ok(InterlibraryOutput::Request(request))

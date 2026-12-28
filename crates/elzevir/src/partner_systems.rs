@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The systems of the partner libraries as the running program uses them
-//! (docs/specs/circulation/interlibrary-loan.md, section 15): what the library said of them
+//! (docs/specs/circulation/interlibrary-loan.md, sections 15 and 17): what the library said of them
 //! is in the database, each security code in a private file of the data folder (item 115),
 //! and the messages are those of ISO 18626.
 
@@ -11,12 +11,13 @@ use elzevir_app::interlibrary::partner_system::{
     CodeState, PartnerSystem, PartnerSystems, SecurityCode, SystemAnswer, SystemAsk, SystemField,
     SystemProblem, SystemRefusal,
 };
+use elzevir_app::interlibrary::partner_told::ToTell;
 use elzevir_app::interlibrary::partners::{
     Partner, PartnerCommand, PartnerError, PartnerId, PartnerPage, Partners,
 };
 use elzevir_app::interlibrary::requests::RequestId;
 use elzevir_app::staff::StaffId;
-use elzevir_sources::iso18626::{Confirmation, confirmation, request};
+use elzevir_sources::iso18626::{Confirmation, action, confirmation, request};
 use jiff::Timestamp;
 
 use crate::ai_key::{KeyFile, Secrets, StagedKey};
@@ -99,6 +100,24 @@ impl PartnerDirectory {
             .into_iter()
             .find(|(id, _)| *id == partner)
             .map(|(_, system)| system))
+    }
+
+    /// Sends `message`, about the request that goes by `number`, and says what came of it
+    /// (item 119).
+    fn answer(&self, system: &PartnerSystem, message: &str, number: String) -> SystemAnswer {
+        match self.line.post(&system.address, system.own_network, message) {
+            Posted::NotSent => SystemAnswer::NotReached,
+            Posted::Unanswered => SystemAnswer::Unconfirmed,
+            Posted::Answered { status, body } => match confirmation(&body) {
+                Some(Confirmation::Taken) => SystemAnswer::Confirmed { number },
+                Some(Confirmation::Refused { why, said }) => SystemAnswer::Refused { why, said },
+                None if (300..500).contains(&status) => SystemAnswer::Refused {
+                    why: SystemRefusal::Status(status),
+                    said: String::new(),
+                },
+                None => SystemAnswer::Unconfirmed,
+            },
+        }
     }
 
     /// Writes `code` in a file of its own, for `address`.
@@ -231,22 +250,19 @@ impl PartnerSystems for PartnerDirectory {
             return SystemAnswer::NotReached;
         };
         let message = request((&system, &code), (&number, Timestamp::now()), ask);
-        match self
-            .line
-            .post(&system.address, system.own_network, &message)
-        {
-            Posted::NotSent => SystemAnswer::NotReached,
-            Posted::Unanswered => SystemAnswer::Unconfirmed,
-            Posted::Answered { status, body } => match confirmation(&body) {
-                Some(Confirmation::Taken) => SystemAnswer::Confirmed { number },
-                Some(Confirmation::Refused { why, said }) => SystemAnswer::Refused { why, said },
-                None if (300..500).contains(&status) => SystemAnswer::Refused {
-                    why: SystemRefusal::Status(status),
-                    said: String::new(),
-                },
-                None => SystemAnswer::Unconfirmed,
-            },
-        }
+        self.answer(&system, &message, number)
+    }
+
+    fn tell_system(&self, told: &ToTell) -> SystemAnswer {
+        // As above: what the page showed may have been taken off since then.
+        let Ok(Some(system)) = self.system(told.partner) else {
+            return SystemAnswer::NotReached;
+        };
+        let Some(code) = self.code(&system) else {
+            return SystemAnswer::NotReached;
+        };
+        let message = action((&system, &code), told, Timestamp::now());
+        self.answer(&system, &message, told.number.clone())
     }
 }
 

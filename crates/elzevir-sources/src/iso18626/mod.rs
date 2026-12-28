@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The messages of ISO 18626 (2021-3) between this library and a partner's system
-//! (docs/specs/circulation/interlibrary-loan.md, sections 15 and 16).
+//! (docs/specs/circulation/interlibrary-loan.md, sections 15 to 17).
 //!
 //! This is the only place with the words of the standard: no table and no other module has
 //! them (ADR 0040, item 8). It writes and reads text; who sends it is elsewhere.
@@ -8,6 +8,7 @@
 use elzevir_app::interlibrary::partner_system::{
     PartnerSystem, SecurityCode, Symbol, SystemAsk, SystemRefusal,
 };
+use elzevir_app::interlibrary::partner_told::{ToTell, Told};
 use elzevir_domain::catalog::isbn13;
 use elzevir_domain::interlibrary::RequestKind;
 use elzevir_domain::serial::cover_code::Issn;
@@ -85,21 +86,8 @@ pub fn request(
     (number, now): (&str, Timestamp),
     ask: &SystemAsk,
 ) -> Zeroizing<String> {
-    let mut out = Writer::new();
-    out.raw(&format!(
-        "<ISO18626Message xmlns=\"{NAMESPACE}\" xmlns:ill=\"{NAMESPACE}\" ill:version=\"{VERSION}\">"
-    ));
-    out.within("request", |out| {
-        out.within("header", |out| {
-            out.agency("supplyingAgencyId", &system.theirs);
-            out.agency("requestingAgencyId", &system.ours);
-            out.text("timestamp", &hour(now));
-            out.text("requestingAgencyRequestId", number);
-            out.within("requestingAgencyAuthentication", |out| {
-                out.text("accountId", &system.account);
-                out.text("securityCode", code.expose());
-            });
-        });
+    enveloped("request", |out| {
+        header(out, (system, code), (number, ""), now);
         described(out, ask);
         out.within("serviceInfo", |out| {
             out.text("requestType", "New");
@@ -118,9 +106,60 @@ pub fn request(
         if !ask.branch.trim().is_empty() {
             out.within("requestingAgencyInfo", |out| out.text("name", &ask.branch));
         }
-    });
-    out.raw("</ISO18626Message>");
+    })
+}
+
+/// The message that tells `system`, with its `code`, what `told` says, sent at `now`
+/// (item 134).
+#[must_use]
+pub fn action(
+    from: (&PartnerSystem, &SecurityCode),
+    told: &ToTell,
+    now: Timestamp,
+) -> Zeroizing<String> {
+    enveloped("requestingAgencyMessage", |out| {
+        header(out, from, (&told.number, &told.reference), now);
+        out.text(
+            "action",
+            match told.what {
+                Told::Arrived => "Received",
+                Told::SentBack => "ShippedReturn",
+                Told::NoLonger => "Cancel",
+                Told::WhereIsIt => "StatusRequest",
+            },
+        );
+    })
+}
+
+/// A whole document with the message `name`.
+fn enveloped(name: &str, children: impl FnOnce(&mut Writer)) -> Zeroizing<String> {
+    let mut out = Writer::new();
+    out.raw(&format!(
+        "<{ENVELOPE} xmlns=\"{NAMESPACE}\" xmlns:ill=\"{NAMESPACE}\" ill:version=\"{VERSION}\">"
+    ));
+    out.within(name, children);
+    out.raw(&format!("</{ENVELOPE}>"));
     out.0
+}
+
+/// Who writes to whom, about the request that is `ours` here and `theirs` there.
+fn header(
+    out: &mut Writer,
+    (system, code): (&PartnerSystem, &SecurityCode),
+    (ours, theirs): (&str, &str),
+    now: Timestamp,
+) {
+    out.within("header", |out| {
+        out.agency("supplyingAgencyId", &system.theirs);
+        out.agency("requestingAgencyId", &system.ours);
+        out.text("timestamp", &hour(now));
+        out.text("requestingAgencyRequestId", ours);
+        out.text("supplyingAgencyRequestId", theirs);
+        out.within("requestingAgencyAuthentication", |out| {
+            out.text("accountId", &system.account);
+            out.text("securityCode", code.expose());
+        });
+    });
 }
 
 /// What is asked for. Of a part, the title is that of what it is in.
@@ -183,7 +222,7 @@ pub enum Confirmation {
     },
 }
 
-/// The confirmation of a request in `body`, whatever the order of its elements; `None` when
+/// The confirmation of a request, or of an action on one, in `body`, whatever the order of its elements; `None` when
 /// it is not one.
 ///
 /// Koha: `Koha::ILL::ISO18626::confirmation_response` writes it.
@@ -231,6 +270,7 @@ fn refusal(kind: &str, value: &str) -> SystemRefusal {
         | "UnrecognizedDataElement"
         | "UnrecognisedDataValue"
         | "UnrecognisedDataElement" => SystemRefusal::Value,
+        "UnsupportedActionType" | "UnsupportedReasonForMessageType" => SystemRefusal::Action,
         _ => SystemRefusal::Other,
     }
 }
@@ -293,14 +333,20 @@ fn character(reference: &BytesRef<'_>) -> Option<String> {
 }
 
 impl Found {
-    /// Keeps `text`, that of the innermost of `open`, when it is one of a confirmation of a
-    /// request.
+    /// Keeps `text`, that of the innermost of `open`, when it is one of a confirmation.
     fn keep(&mut self, open: &[&str], text: &str) {
-        let field = match open {
-            ["requestConfirmation", "confirmationHeader", "messageStatus"] => &mut self.status,
-            ["requestConfirmation", "errorData", "errorType"] => &mut self.kind,
-            ["requestConfirmation", "errorData", "errorValue"] => &mut self.value,
-            ["requestConfirmation", "errorData", "errorMessage"] => &mut self.message,
+        let [
+            "requestConfirmation" | "requestingAgencyMessageConfirmation",
+            inside @ ..,
+        ] = open
+        else {
+            return;
+        };
+        let field = match inside {
+            ["confirmationHeader", "messageStatus"] => &mut self.status,
+            ["errorData", "errorType"] => &mut self.kind,
+            ["errorData", "errorValue"] => &mut self.value,
+            ["errorData", "errorMessage"] => &mut self.message,
             _ => return,
         };
         *field = Some(text.to_owned());

@@ -22,7 +22,7 @@ fn message(number: &str, status: &str, rest: &str) -> String {
 
 impl Site {
     /// Asks partner 1 for request 2, and gives the number it goes by.
-    fn asked(&self) -> String {
+    pub(super) fn asked(&self) -> String {
         self.ask_of_a_patron();
         with_system(self);
         self.line.answers([answered(201, &confirmation("OK", ""))]);

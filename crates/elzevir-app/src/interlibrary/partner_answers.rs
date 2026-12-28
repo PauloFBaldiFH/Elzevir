@@ -8,6 +8,7 @@ use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use super::partner_told::Told;
 use super::partners::PartnerId;
 
 /// Most characters kept of the note of a partner (item 126).
@@ -275,17 +276,28 @@ pub enum NotKept {
     Full,
 }
 
-/// A message of a partner, as the page of the request shows it (item 127).
+/// What a message says, by who says it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Said {
+    /// The partner.
+    Partner(News),
+    /// This library (item 135).
+    Us(Told),
+}
+
+/// A message of a partner, or to it, as the page of the request shows it (items 127 and 135).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MessageKept {
     /// Which one.
     pub id: MessageId,
+    /// Which of the times a partner was asked it is about.
+    pub position: i64,
     /// The name of the partner.
     pub partner: String,
-    /// The day it arrived.
+    /// The day it arrived, or went.
     pub on: Date,
     /// What it says.
-    pub news: News,
+    pub said: Said,
     /// Why, when it cannot.
     pub why: Option<WhyNot>,
     /// Its note.
@@ -377,6 +389,11 @@ mod tests {
         }
         for why in WhyNot::ALL {
             assert_eq!(WhyNot::named(why.as_str()), Some(why));
+        }
+        // Those of both sides are in one column.
+        for told in Told::ALL {
+            assert_eq!(Told::named(told.as_str()), Some(told));
+            assert_eq!(News::named(told.as_str()), None);
         }
     }
 }

@@ -487,6 +487,17 @@ async function answers(name, page, base, { request, number }, { enter, said }) {
   assert.equal(await page.getByRole("button", { name: "Seen", exact: true }).count(), 0);
 }
 
+// The partner is told by its system: what does not go says why, and its button stays.
+async function told(name, page, { request }) {
+  await page.goto(request);
+  assert.equal(await page.getByRole("checkbox", { name: /^Tell by the system: / }).first().isChecked(), true, `${name}: with the step`);
+  const where = page.getByRole("button", { name: /^Ask .* where the request is$/ });
+  await where.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("alert").filter({ hasText: "was not told: its system was not found" }).waitFor();
+  assert.equal(await where.count(), 1, `${name}: it can be asked again`);
+}
+
 // The library writes its terms, a request accepts them, and what it costs is charged.
 async function costs(name, page, base, { enter, said }) {
   await page.goto(`${base}/equipe/admin/escolhas`);
@@ -567,6 +578,7 @@ async function walk(name, browser, base, dir, taken) {
   await byMail(name, page, base, { enter, said }, taken);
   const asked = await bySystem(name, page, base, dir, { enter, said });
   await answers(name, page, base, asked, { enter, said });
+  await told(name, page, asked);
   await costs(name, page, base, { enter, said });
   await page.goto(base + REQUESTS);
   await page.getByText("Asked for by the patron on the catalog.").first().waitFor();
