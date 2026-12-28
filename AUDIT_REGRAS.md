@@ -44,7 +44,7 @@ No fim há dois apêndices: a conferência dos achados de outras auditorias e o 
 
 **Os 10 ainda existem na main atual?** Sim, os 10. Em 28/12/2026 a main estava em `b1ad5efc` (depois do PR 2188). Montei essa versão, repeti os 10 casos e os 10 erros aconteceram igual.
 
-**Andamento:** o plano da parte 7 foi aprovado em 28/12/2026, com uma ordem nova, e as perguntas 1, 2, 5, 8 e 10 foram respondidas. **O que recomendo:** começar pelos PRs obrigatórios, que tratam de dinheiro, dados pessoais e segurança, e não fazer nenhuma troca de verdade do Koha antes dos PRs 5, 9, 10, 16 e 17.
+**Andamento:** o plano da parte 7 foi aprovado em 28/12/2026, com uma ordem nova, e as perguntas 1, 2, 5, 8 e 10 foram respondidas. No mesmo dia, os PRs 12, 21 e 16 passaram para o Codex. **O que recomendo:** começar pelos PRs obrigatórios, que tratam de dinheiro, dados pessoais e segurança, e não fazer nenhuma troca de verdade do Koha antes dos PRs 5, 9, 10, 16 e 17.
 
 ---
 
@@ -3224,9 +3224,13 @@ Só a lista, sem propor redesenho.
 
 **Aprovado pelo Paulo em 28/12/2026, com ajustes.** Os números continuam os mesmos; o que mudou foi a ordem.
 
-**Ordem:** 4, 13, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 21, 14, 15 e 34a. Depois vêm os importantes, na ordem da parte 7.2.
+**Ordem:** 4, 13, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 14, 15 e 34a. Depois vêm os importantes, na ordem da parte 7.2.
 
-- Um por vez. Antes de abrir cada um eu mostro o que muda e espero o "aprovo", porque PR aberto entra sozinho na main.
+**Os PRs 12, 21 e 16 são do Codex.** O Paulo passou os três para ele em 28/12/2026, num ramo separado. Eles continuam no plano, com o mesmo escopo e os mesmos testes, e saem desta fila. Nenhum tinha sido começado aqui. Dos que ficam, nenhum depende deles.
+
+**Já na main:** o PR 4 (no GitHub, 2190) e a parte 1 do PR 13 (2191), os dois em 28/12/2026.
+
+- Um por vez, começando sempre da main do momento. Antes de abrir cada um eu mostro o que muda e espero o "aprovo", porque PR aberto entra sozinho na main.
 - Todos começam pelo teste que mostra o erro.
 - Todo desvio do Koha fica registrado em `docs/known-deviations.md` e aparece no resumo do PR.
 - Se uma pergunta ainda sem resposta segurar um PR, eu aviso antes de começar esse PR.
@@ -3249,8 +3253,8 @@ Só a lista, sem propor redesenho.
 | 9 | KOH-3 | Exemplar de tipo "não emprestar" chega marcado, e o relatório conta quantos. Quem catalogar depois um exemplar novo de um tipo que veio assim do Koha recebe um aviso na hora | pergunta 10, respondida: sim | Tipo marcado com e sem situação própria; empréstimo, reserva e site; exemplar novo de tipo marcado avisa, e de tipo comum não | Baixo | Reverter; quem já trocou precisa desmarcar em lote |
 | 10 | KOH-6, KOH-7 | "Cartão perdido" e "endereço incorreto" viram restrição; conta bloqueada chega bloqueada ou listada | nada | Uma marca, as duas, conta bloqueada | Baixo | Reverter |
 | 11 | RES-1 | Emprestar a outra pessoa devolve a reserva ao primeiro lugar da fila, e a tela diz | pergunta 5, respondida: sim | Esperando, em viagem, desfazer o empréstimo | Médio: mexe na fila | Reverter |
-| 12 | CFG-1, CFG-2 | A gravação das regras recusa o que não entende e diz o que serve; vírgula aceita no dinheiro; desconto negativo recusado; tarifa por dia com a unidade em branco vale como "dias" | nada; as listas na tela ficam para o chat 2 | Cada tipo de regra com valor errado, em branco e negativo; o que veio do Koha continua lido | Médio: uma regra antiga mal escrita vai pedir correção quando for editada | Reverter |
-| 21 | EMP-6 | Número enorme numa regra não derruba o programa | PR 12 | Maior valor aceito em cada modo | Baixo | Reverter |
+| 12 (Codex) | CFG-1, CFG-2 | A gravação das regras recusa o que não entende e diz o que serve; vírgula aceita no dinheiro; desconto negativo recusado; tarifa por dia com a unidade em branco vale como "dias" | nada; as listas na tela ficam para o chat 2 | Cada tipo de regra com valor errado, em branco e negativo; o que veio do Koha continua lido | Médio: uma regra antiga mal escrita vai pedir correção quando for editada | Reverter |
+| 21 (Codex) | EMP-6 | Número enorme numa regra não derruba o programa | PR 12 | Maior valor aceito em cada modo | Baixo | Reverter |
 | 14 | ACQ-1, ACQ-2 | Linha recebida não pode ser cancelada; apagar cesta com recebidos é recusado e explicado | nada | Nota aberta e fechada; recebida em parte | Baixo | Reverter |
 | 15 | DIN-4, DIN-5 | Retirar a alegação desfaz só a cobrança daquele empréstimo, e o livro perdido depois é cobrado | PR 3 | Os três caminhos da perda; cobrança antiga de outra pessoa | Baixo | Reverter |
 | 34a | CFG-6 | Trocar um nome não impede o servidor de ligar (a parte do PR 34 que virou obrigatória) | nada | Nome trocado, apagado e repetido; o servidor liga e diz o que ficou sem dono | Baixo | Reverter |
@@ -3259,7 +3263,7 @@ Só a lista, sem propor redesenho.
 
 | PR | O que corrige | Escopo | Depende de | Testes | Risco | Como desfazer |
 |---|---|---|---|---|---|---|
-| 16 | KOH-2, KOH-5 | Categorias com o mesmo nome chegam separadas; a segunda reserva da mesma obra não se perde | nada | Regras diferentes, volumes, rodar a troca duas vezes | Baixo | Reverter |
+| 16 (Codex) | KOH-2, KOH-5 | Categorias com o mesmo nome chegam separadas; a segunda reserva da mesma obra não se perde | nada | Regras diferentes, volumes, rodar a troca duas vezes | Baixo | Reverter |
 | 17 | KOH-4 | Exemplar com problema não derruba a obra inteira | nada | 11 registros inventados, com empréstimo e reserva | Médio | Reverter |
 | 18 | KOH-8 | Toda coluna do Koha tem destino declarado, a perda aparece no relatório, e a tela da troca mostra tudo o que o terminal mostra, em português; os dois dizem em palavras simples que as multas não vieram e onde ligar | nada | Coluna sem destino faz o teste falhar; terminal e tela com as mesmas linhas | Baixo | Reverter |
 | 19 | KOH-9 a KOH-17 | As outras perdas da troca, em PRs pequenos | PR 18 | Um banco com todos os casos | Baixo; KOH-11 e KOH-17 podem pedir coluna nova no banco | Se houver coluna nova, eu pergunto antes |
