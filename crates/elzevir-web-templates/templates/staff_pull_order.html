@@ -9,7 +9,7 @@
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
 <form method="post" action="/equipe/circulacao/ordem-de-separacao">
 <input type="hidden" name="csrf" value="{{ csrf }}">
-<table class="codes-table">
+<table class="codes-table" data-fixed-order="{{ t.get("list-order-pull") }}">
 <thead><tr><th scope="col">{{ t.get("pull-order-column-place") }}</th><th scope="col">{{ t.get("pull-order-column-branch") }}</th></tr></thead>
 <tbody>
 {% for row in rows %}<tr><td><input type="number" name="place-{{ row.id }}" value="{{ row.place }}" min="1" max="9999" aria-label="{{ row.label }}"></td><th scope="row">{{ row.name }}</th></tr>

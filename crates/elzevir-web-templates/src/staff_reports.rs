@@ -52,8 +52,12 @@ pub struct DailyReturns<'a> {
     pub day: String,
     /// Receiving branch name, barcode, title and return time.
     pub rows: Vec<[String; 4]>,
-    /// Exclusive cursor for the next page.
-    pub next: Option<i64>,
+    /// "Returns 1 to 50 of 120, the first returned first".
+    pub range: String,
+    /// The previous page, when there is one.
+    pub previous_url: Option<String>,
+    /// The next page, when there is one.
+    pub next_url: Option<String>,
     /// Which branches the account reads, and why (reports.md, "Report branches").
     pub scope: String,
 }

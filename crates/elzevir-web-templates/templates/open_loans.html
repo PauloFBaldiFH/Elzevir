@@ -11,7 +11,7 @@
 {% if filtered %}<a href="/equipe/relatorios/emprestimos">{{ t.get("reports-all-open") }}</a>{% endif %}
 </form>
 {% if rows.is_empty() %}<p>{{ t.get("reports-open-loans-empty") }}</p>
-{% else %}<p class="muted" role="status">{% if let Some(range) = range %}{{ range }} {% endif %}{{ t.get("reports-open-loans-order") }}</p>
+{% else %}<p class="muted" role="status" data-order>{% if let Some(range) = range %}{{ range }} {% endif %}{{ t.get("reports-open-loans-order") }}</p>
 <table class="report-lines">
 <thead><tr><th scope="col">{{ t.get("reports-branch") }}</th><th scope="col">{{ t.get("waiting-barcode") }}</th><th scope="col">{{ t.get("waiting-hold-title") }}</th><th scope="col">{{ t.get("reports-due-date") }}</th>{% if filtered %}<th scope="col">{{ t.get("reports-days-overdue") }}</th>{% endif %}</tr></thead>
 <tbody>{% for (cells,days) in rows %}<tr>{% for cell in cells %}<td>{{ cell }}</td>{% endfor %}{% if filtered %}<td>{% if let Some(n) = days %}{{ n }}{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody>

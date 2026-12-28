@@ -10,10 +10,14 @@
 <button>{{ t.get("reports-show") }}</button>
 </form>
 {% if rows.is_empty() %}<p>{{ t.get("reports-returns-empty") }}</p>
-{% else %}<table class="report-lines">
+{% else %}<p class="muted" role="status" data-order>{{ range }}</p>
+<table class="report-lines">
 <thead><tr><th scope="col">{{ t.get("reports-receiving-branch") }}</th><th scope="col">{{ t.get("waiting-barcode") }}</th><th scope="col">{{ t.get("waiting-hold-title") }}</th><th scope="col">{{ t.get("reports-return-time") }}</th></tr></thead>
 <tbody>{% for row in rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody>
 </table>{% endif %}
-{% if let Some(id) = next %}<a href="?day={{ day }}&amp;after={{ id }}">{{ t.get("studio-next") }}</a>{% endif %}
+{% if previous_url.is_some() || next_url.is_some() %}<nav class="patron-pages" aria-label="{{ t.get("waiting-pages") }}">
+{% if let Some(url) = previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("waiting-previous") }}</a>{% endif %}
+{% if let Some(url) = next_url %}<a href="{{ url }}" rel="next">{{ t.get("waiting-next") }}</a>{% endif %}
+</nav>{% endif %}
 </div>
 {% endblock %}

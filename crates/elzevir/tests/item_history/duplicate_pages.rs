@@ -47,6 +47,7 @@ fn records_with_one_number_are_listed_until_they_are_told_apart() {
     for said in [
         "Same ISBN 9788573260007",
         "1 group",
+        "those with the most copies first",
         "Garnier · 1 Item · Instance ",
         merge.as_str(),
         "Most Items",
@@ -90,7 +91,7 @@ fn records_with_one_number_are_listed_until_they_are_told_apart() {
     assert!(lines.contains("Marked as not the same record"), "{lines}");
 
     let apart = request(address, "GET", &format!("{LIST}?ver=separados"), &une, "");
-    for said in ["1 pair", "List again", "Dom Casmurro"] {
+    for said in ["1 pair", "the newest first", "List again", "Dom Casmurro"] {
         assert!(apart.contains(said), "{said}: {apart}");
     }
     let again = tell(address, &une, token, (one, other), true);

@@ -1166,7 +1166,10 @@ fn the_groups_of_the_network(
     assert_status(&refused, 422);
     assert!(refused.contains("already a group called"), "{refused}");
     // What was typed stays, in the open form of the new group.
-    assert!(refused.contains("<details open>"), "{refused}");
+    assert!(
+        refused.contains("<details class=\"registry-new\" open>"),
+        "{refused}"
+    );
     let group = refused
         .split_once("name=\"grupo\" value=\"")
         .and_then(|(_, rest)| rest.split_once('"'))

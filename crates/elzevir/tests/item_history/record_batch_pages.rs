@@ -330,7 +330,10 @@ fn a_batch_is_found_in_the_list_and_undone_by_its_number() {
     // Asked again, there is nothing: the page of the batch says it was undone.
     assert_status(&cat.get(&undoing), 303);
     assert_status(&press(&cat.token), 303);
-    says(&cat.get(LIST), &["Undone; 2 of 2 records had changed"]);
+    says(
+        &cat.get(LIST),
+        &["the newest first", "Undone; 2 of 2 records had changed"],
+    );
     let history = cat.get(&format!("/equipe/acervo/instancia/{one}/historico"));
     says(&history, &["Undid batch 1", "Changed in batch 1"]);
 

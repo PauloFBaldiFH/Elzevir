@@ -95,6 +95,14 @@ impl List {
         }
     }
 
+    /// In which order it comes.
+    const fn order(self) -> &'static str {
+        match self {
+            Self::Funds => "list-order-funds",
+            Self::Baskets | Self::Prices => "list-order-oldest",
+        }
+    }
+
     /// Whether the person may read it: the funds with the budgets, the others with the
     /// baskets (item 8).
     fn allowed(self, state: &AppState, session: &ActiveSession) -> bool {
@@ -377,6 +385,7 @@ async fn show(
         days: (list == List::Baskets).then(|| days.to_string()),
         list: list.name(),
         count: t.get_numbers("purchase-pendings-count", &[("count", table.total)]),
+        order: t.get(list.order()),
         columns: table.columns,
         rows: table.rows,
         previous: (page > 1).then(|| address(page - 1)),

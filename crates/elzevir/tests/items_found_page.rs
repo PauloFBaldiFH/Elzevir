@@ -362,6 +362,11 @@ fn a_search_is_seen_as_items_with_their_own_filters_order_and_pages() {
     assert_status(&request(address, "GET", items, &desk, ""), 403);
     let titles = request(address, "GET", "/equipe/acervo", &desk, "");
     assert!(!titles.contains(items), "{titles}");
+    // The whole catalog says how many families it has, and in which order they come.
+    assert!(
+        titles.contains(" families</span>") && titles.contains("by title, from A to Z"),
+        "{titles}"
+    );
 }
 
 /// The first page of a search by words follows the order asked, as the other pages do

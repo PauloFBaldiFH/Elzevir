@@ -12,7 +12,7 @@
   <button type="submit" class="tool-btn">{{ t.get("authority-list-search") }}</button>
 </form>
 {% if !tabs.is_empty() %}<nav class="authority-tabs" aria-label="{{ t.get("authority-list-classes") }}">{% for tab in tabs %}<a href="{{ tab.href }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.text }}</a>{% endfor %}</nav>{% endif %}
-<p id="authority-total" class="muted" role="status">{{ status }}</p>
+<p id="authority-total" class="muted" role="status"{% if !rows.is_empty() %} data-order{% endif %}>{{ status }}</p>
 {% if let Some(export) = export %}<p><a href="{{ export }}">{{ t.get("authority-list-export") }}</a></p>{% endif %}
 {% if !rows.is_empty() %}
 <ul class="authority-list">
@@ -26,6 +26,6 @@
   {% endfor %}
 </ul>
 {% endif %}
-{% if previous.is_some() || next.is_some() %}<nav class="duplicate-pages" aria-label="{{ t.get("authority-list-pages") }}">{% if let Some(previous) = previous %}<a href="{{ previous }}">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(next) = next %}<a href="{{ next }}">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
+{% if previous.is_some() || next.is_some() %}<nav class="duplicate-pages" aria-label="{{ t.get("authority-list-pages") }}">{% if let Some(previous) = previous %}<a href="{{ previous }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(next) = next %}<a href="{{ next }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
 </div>
 {% endblock %}

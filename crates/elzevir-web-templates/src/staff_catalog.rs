@@ -403,6 +403,18 @@ impl StaffCatalog<'_> {
         self.strip.as_ref().is_some_and(|strip| strip.list_empty)
     }
 
+    /// Whether the page is the whole catalog, by title: any other view names its order in the
+    /// strip, or shows what a search found.
+    #[must_use]
+    pub fn by_title(&self) -> bool {
+        self.total.is_none()
+            && self
+                .strip
+                .as_ref()
+                .and_then(|strip| strip.lists.first())
+                .is_some_and(|whole| whole.current)
+    }
+
     /// How many records matched, as a sentence, for a search.
     #[must_use]
     pub fn count_text(&self) -> Option<String> {

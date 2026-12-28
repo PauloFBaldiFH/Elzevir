@@ -1150,6 +1150,11 @@ fn printed_notices_are_listed_and_marked_as_sent() {
         page.contains("<h2>Overdue items at ") && page.contains("(0001), due "),
         "{page}"
     );
+    assert!(
+        page.contains("1 notice on this page") && page.contains("the oldest first"),
+        "{page}"
+    );
+    assert!(!page.contains("More notices are waiting"), "{page}");
     let id = page
         .split_once("name=\"n\" value=\"")
         .unwrap()

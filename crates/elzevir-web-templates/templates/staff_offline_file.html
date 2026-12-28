@@ -21,6 +21,7 @@
 {% endif %}
 <ul>{% for line in counts %}<li>{{ line }}</li>{% endfor %}</ul>
 {% if !rows.is_empty() %}
+<p class="muted" data-order>{{ total }}</p>
 <div class="table-scroll">
 <table class="waiting-table">
   <thead><tr><th scope="col">{{ t.get("offline-when") }}</th><th scope="col">{{ t.get("offline-act") }}</th><th scope="col">{{ t.get("offline-what") }}</th><th scope="col">{{ t.get("offline-patron") }}</th><th scope="col">{{ t.get("offline-state") }}</th></tr></thead>

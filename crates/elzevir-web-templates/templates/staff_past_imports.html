@@ -6,7 +6,7 @@
 <h1>{{ t.get("past-imports-title") }}</h1>
 <p class="form-hint">{{ t.get("past-imports-hint") }}</p>
 <p class="form-hint">{{ t.get("past-imports-koha") }}</p>
-<p class="muted" role="status">{{ summary }}</p>
+<p class="muted" role="status"><span>{{ summary }}</span>{% if !rows.is_empty() %} · <span data-order>{{ t.get("list-order-latest") }}</span>{% endif %}</p>
 {% if !rows.is_empty() %}
 <table>
   <thead><tr><th scope="col">{{ t.get("past-imports-number") }}</th><th scope="col">{{ t.get("past-imports-from") }}</th><th scope="col">{{ t.get("past-imports-made") }}</th><th scope="col">{{ t.get("past-imports-state") }}</th></tr></thead>

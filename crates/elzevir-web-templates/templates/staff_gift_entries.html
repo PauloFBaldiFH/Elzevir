@@ -15,7 +15,7 @@
 <p class="currency-empty">{{ t.get("gifts-empty") }}</p>
 {% else %}
 <nav class="authority-tabs" aria-label="{{ t.get("gifts-views") }}">{% for view in views %}<a href="{{ view.url }}"{% if view.current %} aria-current="page"{% endif %}>{{ view.label }}</a> {% endfor %}</nav>
-<p class="vendors-count" role="status">{{ count }}</p>
+<p class="vendors-count" role="status"><span>{{ count }}</span>{% if !rows.is_empty() %} · <span data-order>{{ t.get("list-order-latest") }}</span>{% endif %}</p>
 {% if !rows.is_empty() %}
 <div class="table-scroll" tabindex="0" role="region" aria-label="{{ t.get("gifts-title") }}">
 <div data-list-choices></div>

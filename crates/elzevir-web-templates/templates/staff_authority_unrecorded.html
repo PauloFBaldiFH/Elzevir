@@ -13,7 +13,7 @@
 {% if rows.is_empty() %}
 <p class="muted">{{ t.get("unrecorded-headings-none") }}</p>
 {% else %}
-<p class="muted">{{ self.total_text() }}</p>
+<p class="muted"><span>{{ self.total_text() }}</span> · <span data-order>{{ t.get("list-order-duplicates") }}</span></p>
 <ul class="unused-authorities">
   {% for row in rows %}
   <li class="unused-authority">
@@ -22,7 +22,7 @@
   </li>
   {% endfor %}
 </ul>
-<nav class="duplicate-pages" aria-label="{{ t.get("unrecorded-headings-pages") }}">{% if page > 1 %}<a href="/equipe/acervo/autoridades/sem-registro?pagina={{ page - 1 }}">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if page < pages %}<a href="/equipe/acervo/autoridades/sem-registro?pagina={{ page + 1 }}">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>
+<nav class="duplicate-pages" aria-label="{{ t.get("unrecorded-headings-pages") }}">{% if page > 1 %}<a href="/equipe/acervo/autoridades/sem-registro?pagina={{ page - 1 }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if page < pages %}<a href="/equipe/acervo/autoridades/sem-registro?pagina={{ page + 1 }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>
 {% endif %}
 {% endif %}
 <dialog class="move-dialog" aria-labelledby="move-title"></dialog>

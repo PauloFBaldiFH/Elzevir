@@ -104,6 +104,19 @@ list-order-courses = those open today first, then by name
 list-order-partners = those in use first, then by name
 list-order-interlibrary = the finished ones first, the latest of them on top, then by due date
 list-order-missed = the most searched first
+list-order-invoices = the open ones first, then the last shipped
+list-order-duplicates = those with the most works first
+list-order-queue = in the order they will be met
+list-order-funds = by budget, then by the code of the fund
+list-order-waiting = in each group, the first to end first
+list-order-stands = by where they stand
+list-order-copies = those with the most copies first
+list-order-ordered = the last ordered first
+list-order-latest = the newest first
+list-order-surname = By surname, from A to Z
+list-order-call-number = by call number
+list-order-call-batch = Those left out first, then by title
+list-order-pull = in the order the branches are asked
 bar-ai = AI
 help-title = AI · Local help
 help-loading = Looking up instructions…
@@ -5896,6 +5909,11 @@ patron-notices-title = Notices sent
 patron-notices-all = Every notice to this patron, to see and send again
 print-notices-title = Printed notices
 print-notices-empty = No printed notice is waiting.
+print-notices-count = { $count ->
+    [one] { $count } notice on this page
+   *[other] { $count } notices on this page
+}
+print-notices-more = More notices are waiting than fit on one page. Mark these as sent to see the next ones.
 print-notices-hint = Print this page with the browser (one notice per page), then mark the notices as sent. Only the notices shown here are marked.
 print-notices-mark = Mark these notices as sent
 print-notices-marked = { $count ->
@@ -9983,6 +10001,10 @@ offline-files-total = { $count ->
    *[other] { $count } files, the last sent first.
 }
 offline-files-pages = Pages of the files sent
+offline-file-lines = { $count ->
+    [one] 1 new line, listed by when it was done.
+   *[other] { $count } new lines, listed by when they were done.
+}
 offline-lines-pages = Pages of the lines of the file
 offline-number = File
 offline-sent = Sent
@@ -10661,6 +10683,7 @@ reports-bad-period = The period ends before it starts.
 reports-unknown = There is no such report.
 reports-daily-returns = Daily returns at assigned branches
 reports-return-date = Return date
+reports-returns-range = Returns { $first } to { $last } of { $total }, the first returned first.
 reports-returns-empty = No returns on this page for the selected day and assigned branches.
 reports-receiving-branch = Receiving branch
 reports-return-time = Returned at

@@ -10,7 +10,7 @@
 {% if groups.is_empty() %}
 <p class="muted">{{ t.get("authority-duplicates-none") }}</p>
 {% else %}
-<p class="muted">{{ self.total_text() }}</p>
+<p class="muted"><span>{{ self.total_text() }}</span> · <span data-order>{{ t.get("list-order-duplicates") }}</span></p>
 <ol class="duplicate-groups">
   {% for group in groups %}
   <li class="duplicate-group">
@@ -34,7 +34,7 @@
   </li>
   {% endfor %}
 </ol>
-<nav class="duplicate-pages" aria-label="{{ t.get("authority-duplicates-pages") }}">{% if let Some(previous) = previous %}<a href="{{ previous }}">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(next) = next %}<a href="{{ next }}">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>
+<nav class="duplicate-pages" aria-label="{{ t.get("authority-duplicates-pages") }}">{% if let Some(previous) = previous %}<a href="{{ previous }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(next) = next %}<a href="{{ next }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>
 {% endif %}
 <dialog class="move-dialog" aria-labelledby="move-title"></dialog>
 </div>

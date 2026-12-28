@@ -97,6 +97,19 @@ list-order-courses = os abertos hoje primeiro, depois por nome
 list-order-partners = as que estão em uso primeiro, depois por nome
 list-order-interlibrary = os encerrados primeiro, do mais recente ao mais antigo, depois por data de devolução
 list-order-missed = as mais procuradas primeiro
+list-order-invoices = as abertas primeiro, depois as de envio mais recente
+list-order-duplicates = os que têm mais obras primeiro
+list-order-queue = na ordem em que serão atendidas
+list-order-funds = por orçamento, depois pelo código do fundo
+list-order-waiting = em cada grupo, as que vencem primeiro vêm antes
+list-order-stands = pelo lugar onde estão
+list-order-copies = os que têm mais exemplares primeiro
+list-order-ordered = os últimos pedidos primeiro
+list-order-latest = do mais recente ao mais antigo
+list-order-surname = Por sobrenome, de A a Z
+list-order-call-number = por número de chamada
+list-order-call-batch = Os que ficaram de fora primeiro, depois por título
+list-order-pull = na ordem em que as unidades são chamadas
 bar-ai = IA
 help-title = IA · Ajuda local
 help-loading = Consultando orientações…
@@ -4025,6 +4038,11 @@ patron-notices-title = Avisos enviados
 patron-notices-all = Todos os avisos deste leitor, para ver e enviar de novo
 print-notices-title = Avisos impressos
 print-notices-empty = Nenhum aviso impresso esperando.
+print-notices-count = { $count ->
+    [one] { $count } aviso nesta página
+   *[other] { $count } avisos nesta página
+}
+print-notices-more = Há mais avisos esperando do que cabem em uma página. Marque estes como enviados para ver os próximos.
 print-notices-hint = Imprima esta página pelo navegador (um aviso por página) e depois marque os avisos como enviados. Só os avisos mostrados aqui são marcados.
 print-notices-mark = Marcar estes avisos como enviados
 print-notices-marked = { $count ->
@@ -8119,6 +8137,10 @@ offline-files-total = { $count ->
    *[other] { $count } arquivos, o último enviado primeiro.
 }
 offline-files-pages = Páginas dos arquivos enviados
+offline-file-lines = { $count ->
+    [one] 1 linha nova, listada pela hora em que foi feita.
+   *[other] { $count } linhas novas, listadas pela hora em que foram feitas.
+}
 offline-lines-pages = Páginas das linhas do arquivo
 offline-number = Arquivo
 offline-sent = Envio
@@ -8947,6 +8969,7 @@ reports-bad-period = O período termina antes de começar.
 reports-unknown = Esse relatório não existe.
 reports-daily-returns = Devoluções do dia nas unidades atribuídas
 reports-return-date = Data de devolução
+reports-returns-range = Devoluções { $first } a { $last } de { $total }, da primeira à última do dia.
 reports-returns-empty = Nenhuma devolução nesta página para o dia selecionado e as unidades atribuídas.
 reports-receiving-branch = Unidade de devolução
 reports-return-time = Devolvido em

@@ -28,6 +28,7 @@
 </section>{% endif %}
 {% if let Some(erasures) = erasures %}<h2>{{ t.get("erasure-requests-title") }}</h2>
 {% if erasures.is_empty() %}<p class="muted">{{ t.get("erasure-requests-none") }}</p>{% else %}<p class="muted">{{ t.get("patron-anonymize-hint") }}</p>
+<div data-listed="{{ t.get("list-order-oldest") }}">
 {% for request in erasures %}<section class="patron-request" aria-labelledby="erasure-{{ request.id }}">
   <h3 id="erasure-{{ request.id }}"><a href="/equipe/leitores/{{ request.id }}">{{ request.name }}</a> <span class="muted">{{ request.cardnumber }} · {{ request.asked }}</span></h3>
   {% if let Some(owed) = request.owed %}<p>{{ t.get_with("erasure-requests-owed", "amount", owed) }}</p>{% endif %}
@@ -42,9 +43,11 @@
       <textarea name="resposta" required maxlength="500" rows="2"></textarea></label>
     <button type="submit" name="acao" value="recusar">{{ t.get("erasure-requests-decline") }}</button>
   </form>
-</section>{% endfor %}{% endif %}{% endif %}
+</section>{% endfor %}
+</div>{% endif %}{% endif %}
 {% if let Some(requests) = requests %}<h2>{{ t.get("detail-requests-title") }}</h2>
 {% if requests.is_empty() %}<p class="muted">{{ t.get("detail-requests-none") }}</p>{% endif %}
+<div data-listed="{{ t.get("list-order-oldest") }}">
 {% for request in requests %}<section class="patron-request" aria-labelledby="request-{{ request.id }}">
   <h3 id="request-{{ request.id }}"><a href="/equipe/leitores/{{ request.id }}">{{ request.name }}</a> <span class="muted">{{ request.cardnumber }} · {{ request.asked }}</span></h3>
   <table class="codes-table">
@@ -56,6 +59,7 @@
     <button type="submit" name="acao" value="aprovar">{{ t.get("detail-requests-approve") }}</button>
     <button type="submit" name="acao" value="recusar" class="danger">{{ t.get("detail-requests-deny") }}</button>
   </form>
-</section>{% endfor %}{% endif %}
+</section>{% endfor %}
+</div>{% endif %}
 </div>
 {% endblock %}

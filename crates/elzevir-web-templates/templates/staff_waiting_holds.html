@@ -71,7 +71,7 @@
 </section>{% endif %}
 <p class="muted" role="status">{{ counts }}</p>
 {% if groups.is_empty() %}<p class="form-hint">{{ t.get("waiting-empty") }}</p>{% else %}
-{% if let Some(range) = range %}<p class="muted">{{ range }}</p>{% endif %}
+{% if let Some(range) = range %}<p class="muted"><span>{{ range }}</span> · <span data-order>{{ t.get("list-order-waiting") }}</span></p>{% endif %}
 <div data-list-choices></div>
 <form method="post" action="/equipe/circulacao/aguardando" class="waiting-actions">
 <input type="hidden" name="csrf" value="{{ csrf }}">

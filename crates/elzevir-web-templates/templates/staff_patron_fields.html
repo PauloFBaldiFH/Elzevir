@@ -29,7 +29,7 @@
 <p class="form-hint">{{ t.get("patron-fields-intro") }}</p>
 {% if saved %}<p class="codes-alert codes-saved" role="status">{{ t.get("registries-saved") }}</p>{% endif %}
 {% if let Some(text) = refused %}<p class="codes-alert codes-refused" role="alert">{{ text }}</p>{% endif %}
-<ul class="code-rows">
+<ul class="code-rows" data-listed="{{ t.get("list-order-name") }}">
 {% for field in fields %}
   <li>
     <form method="post" action="/equipe/leitores/campos" class="registry-row">

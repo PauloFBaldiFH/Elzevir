@@ -22,6 +22,7 @@
 </details>
 {% endif %}
 {% if rows.is_empty() %}<p class="muted">{{ t.get("call-batch-nothing") }}</p>{% else %}
+  <p class="muted" data-order>{{ t.get("list-order-call-batch") }}</p>
   <div class="item-batch-scroll">
   <table class="currency-table item-batch-table">
     <thead><tr>

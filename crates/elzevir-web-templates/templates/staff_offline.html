@@ -25,7 +25,7 @@
   <label>{{ t.get("offline-branch") }} <select name="biblioteca">{% if every %}<option value="">{{ t.get("waiting-every-branch") }}</option>{% endif %}{% for branch in at %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
   <button type="submit">{{ t.get("loan-notes-filter") }}</button>
 </form>
-<p class="muted">{{ status }}</p>
+<p class="muted" data-order>{{ status }}</p>
 {% if !rows.is_empty() %}
 <div class="table-scroll">
 <table class="waiting-table">
@@ -43,7 +43,7 @@
 </section>
 <section aria-labelledby="offline-files">
 <h2 id="offline-files">{{ t.get("offline-files") }}</h2>
-<p class="muted">{{ files_status }}</p>
+<p class="muted" data-order>{{ files_status }}</p>
 {% if !files.is_empty() %}
 <div class="table-scroll">
 <table class="waiting-table">

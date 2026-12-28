@@ -200,6 +200,10 @@ pub struct StaffPrintNotices<'a> {
     pub csrf: &'a str,
     /// The notices, oldest first.
     pub notices: Vec<PrintedNotice>,
+    /// How many are on the page, as shown.
+    pub count: String,
+    /// Whether others wait after these.
+    pub more: bool,
     /// How many were just marked as sent, as shown.
     pub marked: Option<String>,
 }

@@ -13,7 +13,7 @@
 {% if groups.is_empty() && pairs.is_empty() %}
 <p class="muted">{% if apart %}{{ t.get("record-duplicates-apart-none") }}{% else %}{{ t.get("record-duplicates-none") }}{% endif %}</p>
 {% else %}
-<p class="muted">{{ total }}</p>
+<p class="muted"><span>{{ total }}</span> · <span data-order>{% if apart %}{{ t.get("list-order-latest") }}{% else %}{{ t.get("list-order-copies") }}{% endif %}</span></p>
 {% if apart %}
 <ul class="duplicate-groups">
   {% for pair in pairs %}

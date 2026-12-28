@@ -21,7 +21,7 @@
   </div>
   <div class="currency-buttons"><button type="submit">{{ t.get("invoices-filter") }}</button></div>
 </form>
-<p class="form-hint">{{ count }}</p>
+<p class="form-hint"><span>{{ count }}</span>{% if !rows.is_empty() %} · <span data-order>{{ t.get("list-order-invoices") }}</span>{% endif %}</p>
 {% if !rows.is_empty() %}
 <div data-list-choices></div>
 {% if let Some(url) = merge %}<form class="invoice-merge-pick" method="get" action="{{ url }}">{% endif %}

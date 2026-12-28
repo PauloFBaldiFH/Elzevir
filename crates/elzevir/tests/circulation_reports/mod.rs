@@ -24,10 +24,12 @@ fn check_daily_returns(db: &rusqlite::Connection, address: SocketAddr, cir: &str
     assert!(first.contains("cache-control: no-store"));
     assert_eq!(first.matches("<td>Biblioteca Central</td>").count(), 50);
     assert!(!first.contains("<td>Anexo</td>") && !first.contains("<td>0001</td>"));
-    assert!(first.contains("href=\"?day=2026-03-09&amp;after=51\""));
-    let last = get(cir, "?day=2026-03-09&after=51");
+    assert!(first.contains("href=\"/equipe/relatorios/devolucoes?day=2026-03-09&#38;pagina=2\""));
+    let last = get(cir, "?day=2026-03-09&pagina=2");
     assert_eq!(last.matches("<td>Biblioteca Central</td>").count(), 1);
     assert!(last.contains("<td>B52</td><td>Dom Casmurro</td><td>2026-03-09</td>"));
+    assert!(first.contains("1 to 50 of 51") && last.contains("51 to 51 of 51"));
+    assert_status(&get(cir, "?day=2026-03-09&pagina=9"), 303);
     let midnight = get(cir, "?day=2026-03-10");
     assert_eq!(midnight.matches("<td>Biblioteca Central</td>").count(), 1);
     assert!(midnight.contains("<td>0001</td><td>Dom Casmurro</td><td>2026-03-10 00:00</td>"));
@@ -135,13 +137,13 @@ fn individual_loan_reports_use_the_assigned_lending_branches_on_every_page() {
     assert_status(&revoked, 200);
     assert!(revoked.contains("No open loans at your assigned branches."));
     assert!(!revoked.contains("<td>"));
-    let revoked_returns = request(
-        address,
-        "GET",
-        "/equipe/relatorios/devolucoes?day=2026-03-09&after=51",
-        &cir,
-        "",
-    );
+    let returns = |number: u8| {
+        let day = format!("/equipe/relatorios/devolucoes?day=2026-03-09&pagina={number}");
+        request(address, "GET", &day, &cir, "")
+    };
+    // The second page is past the end now, and the first one shows nothing.
+    assert_status(&returns(2), 303);
+    let revoked_returns = returns(1);
     assert_status(&revoked_returns, 200);
     assert!(!revoked_returns.contains("<td>"));
 }

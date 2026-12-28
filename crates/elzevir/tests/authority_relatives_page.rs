@@ -173,6 +173,7 @@ fn link(address: SocketAddr, session: &str, csrf: &str) {
         session,
         "",
     );
+    assert!(page.contains("by name, from A to Z"), "{page}");
     let field = |name: &str| {
         let (_, rest) = page
             .split_once(&format!("name=\"{name}\" value=\""))

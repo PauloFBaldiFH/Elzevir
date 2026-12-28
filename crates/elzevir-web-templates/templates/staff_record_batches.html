@@ -5,7 +5,7 @@
 <div class="registries record-batch">
 <h1>{{ t.get("record-batches-title") }}</h1>
 <p class="form-hint">{{ t.get("record-batches-hint") }}</p>
-<p class="muted" role="status">{{ summary }}</p>
+<p class="muted" role="status"><span>{{ summary }}</span>{% if !rows.is_empty() %} · <span data-order>{{ t.get("list-order-latest") }}</span>{% endif %}</p>
 {% if !rows.is_empty() %}
 <table>
   <thead><tr><th scope="col">{{ t.get("record-batches-number") }}</th><th scope="col">{{ t.get("record-batches-change") }}</th><th scope="col">{{ t.get("record-batches-made") }}</th><th scope="col">{{ t.get("record-batches-state") }}</th></tr></thead>

@@ -138,6 +138,7 @@
     {% if let Some(list) = strip.deletable %}<button type="button" class="saved-list-delete" data-list="{{ list }}" data-confirm="{{ t.get("saved-list-delete-confirm") }}">{{ t.get("saved-list-delete") }}</button>{% endif %}
     {% if !strip.deposits.is_empty() %}<nav class="work-lists deposit-states" aria-label="{{ t.get("facet-deposit") }}">{% for segment in strip.deposits %}<a href="{{ segment.url }}"{% if segment.current %} aria-current="page"{% endif %}>{{ segment.label }}</a>{% endfor %}</nav>{% endif %}
     {% if let Some(text) = strip.families_text(t) %}<span class="facet-families muted">{{ text }}</span>{% endif %}
+    {% if by_title() %}<span class="muted" data-order>{{ t.get("list-order-title") }}</span>{% endif %}
     {% if let Some(url) = strip.items_url.as_ref() %}<a class="facet-items" href="{{ url }}">{{ t.get("items-found-as-items") }}</a>{% endif %}
     {% if let Some(own) = strip.own_items.as_ref() %}<form class="own-items" method="post" action="/equipe/preferencias/exemplares"><input type="hidden" name="csrf" value="{{ own.csrf }}"><input type="hidden" name="volta" value="{{ own.back }}"><button type="submit" id="own-items" name="exemplares" value="{% if own.on %}todos{% else %}meus{% endif %}">{% if own.on %}{{ t.get("own-items-all") }}{% else %}{{ t.get("own-items-only") }}{% endif %}</button></form>{% endif %}
     {% if let Some(url) = strip.batch_url.as_ref() %}<a class="facet-batch" href="{{ url }}">{{ t.get("record-batch-all") }}</a>{% endif %}

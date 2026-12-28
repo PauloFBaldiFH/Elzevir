@@ -5,7 +5,7 @@
 <h1>{{ t.get("call-batches-title") }}</h1>
 <p class="form-hint">{{ t.get("call-batches-hint") }}</p>
 <p><a class="currency-link" href="/equipe/acervo/exemplares/lote">{{ t.get("call-audit-back") }}</a></p>
-<p class="muted" role="status">{{ summary }}</p>
+<p class="muted" role="status"><span>{{ summary }}</span>{% if !rows.is_empty() %} · <span data-order>{{ t.get("list-order-latest") }}</span>{% endif %}</p>
 {% if !rows.is_empty() %}
 <div class="table-scroll">
 <table class="code-table">
