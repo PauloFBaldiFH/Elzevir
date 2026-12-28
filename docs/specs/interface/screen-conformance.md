@@ -65,7 +65,7 @@ node e2e/screen-conformance.mjs target/debug/elzevir --write
 ## 5. Where the report stands
 
 14a. Every screen of the registry is answered: no `no`, no `?`, and no waiver asked for. A new screen that arrives with a `?` is answered in the pull request that brings it.
-14b. One page is not opened by the walk: the review of a record read from photographs, which needs a provider that reads them. Its answers are proven by the tests its line names.
+14b. The walk opens no page in three: two answer with a file to print, and their lines are answered by hand; the third is the review of a record read from photographs, which needs a provider that reads them. Its answers are proven by the tests its line names.
 
 ## 6. Out of scope
 
