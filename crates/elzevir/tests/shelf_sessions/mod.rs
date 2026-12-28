@@ -90,12 +90,6 @@ fn a_session_at_the_shelf_answers_each_reading() {
         file.contains("content-type: text/csv") && file.contains("\r\nZZZ,,,no Item has this"),
         "{file}"
     );
-    let unknown = format!("{path}/99/faltantes");
-    // In the frame of the staff, and not on the public page of an address of nothing.
-    let reader = format!("{cat}Accept: text/html\r\n");
-    let gone = request(address, "GET", &unknown, &reader, "");
-    assert_status(&gone, 404);
-    assert!(gone.contains("id=\"bar-query\""), "{gone}");
     assert_status(
         &request(address, "GET", &format!("{session}/atencao"), &cir, ""),
         403,
@@ -110,14 +104,34 @@ fn a_session_at_the_shelf_answers_each_reading() {
         !shown.contains("shelf-form") && shown.contains("ended on"),
         "{shown}"
     );
-    assert_status(
-        &request(address, "GET", &format!("{path}/99"), &cat, ""),
-        404,
-    );
-    let reader = format!("{form}Accept: text/html\r\n");
+    drop(server);
+}
+
+/// A session that is gone is told in the frame of the staff, and not on the public page of an
+/// address of nothing.
+#[test]
+fn a_session_that_is_gone_is_told_in_the_frame_of_the_staff() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let cat = sign_in(address, "cat");
+    let path = "/equipe/acervo/inventario/estante";
+    let token = csrf(&request(address, "GET", path, &cat, "")).to_owned();
+    let reader = format!("{cat}Accept: text/html\r\n");
+    for page in ["99", "99/faltantes"] {
+        let gone = request(address, "GET", &format!("{path}/{page}"), &reader, "");
+        assert_status(&gone, 404);
+        assert!(gone.contains("id=\"bar-query\""), "{gone}");
+    }
+    let form = format!("{reader}Content-Type: application/x-www-form-urlencoded\r\n");
     let body = format!("csrf={token}");
-    let gone = format!("{path}/99/encerrar");
-    let ended = request(address, "POST", &gone, &reader, &body);
+    let ended = request(
+        address,
+        "POST",
+        &format!("{path}/99/encerrar"),
+        &form,
+        &body,
+    );
     assert_status(&ended, 404);
     assert!(ended.contains("no longer exists"), "{ended}");
     drop(server);
