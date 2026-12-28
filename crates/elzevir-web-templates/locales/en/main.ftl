@@ -19138,6 +19138,7 @@ receipt-undo-error-invoice-closed = The receipt is on a closed invoice. Reopen t
 receipt-undo-error-item-kept = An Item made on receiving cannot be deleted (it is on loan, asked for by a hold, linked or in transit), so the receipt stays.
 order-line-error-unknown = This line no longer exists.
 order-line-error-stale = Someone changed this line while you were editing it. Open it again to see the changes.
+order-line-error-stale-kept = Nothing was saved: someone changed this line after you opened it. What you typed is still here; compare it with the History and save again to keep yours.
 order-line-error-unknown-basket = This basket no longer exists.
 order-line-error-not-yours = Only the basket's creator, its managers and staff with permission for every basket may change its lines.
 order-line-error-basket-closed = The basket is closed, so its lines are not changed here.

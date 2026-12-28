@@ -648,11 +648,14 @@ fn line_is_changed(address: SocketAddr, buyer: &str, line: &str) {
     assert!(body(&page).contains("uncertain"), "{page}");
     let stale = change("1", "4");
     assert_status(&stale, 422);
-    assert!(body(&stale).contains("Someone changed this line"));
-    assert!(
-        body(&stale).contains("name=\"quantity\" value=\"3\""),
-        "{stale}"
-    );
+    assert!(body(&stale).contains("someone changed this line after you opened it"));
+    // What was typed stays, over the line as it is now: saving again puts it in place.
+    for kept in [
+        "name=\"quantity\" value=\"4\"",
+        "name=\"row_version\" value=\"2\"",
+    ] {
+        assert!(body(&stale).contains(kept), "{kept}: {stale}");
+    }
 }
 
 /// The budget's page counts the line as ordered by its fund and links to it, and what

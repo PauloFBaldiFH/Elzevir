@@ -1821,25 +1821,32 @@ pub(crate) async fn save(
             .await;
         }
     };
-    refused_again(&state, &opened, lines, id, posted, refusal).await
+    refused_again(&state, &opened, lines, id, Some(posted), refusal).await
 }
 
-/// The line's page after the writer refused a change: read again, the form keeping
-/// `posted` unless it was stale.
+/// The line's page after the writer refused a change: read again, the form keeping `posted`,
+/// what was typed. When someone else changed the line first, saving again puts it in place of
+/// what the page now shows.
 async fn refused_again(
     state: &AppState,
     opened: &Opened,
     lines: Arc<dyn OrderLines>,
     id: LineId,
-    posted: Posted,
+    posted: Option<Posted>,
     refusal: LineChangeRefusal,
 ) -> Response {
     let shown = match stored_line(opened, &lines, id).await {
         Ok(shown) => shown,
         Err(response) => return *response,
     };
-    // A stale form starts again from what is stored now.
-    let kept = (refusal != LineChangeRefusal::Stale).then_some(posted);
+    let mut refused = Refusal::from(refusal);
+    let mut kept = posted;
+    if let (LineChangeRefusal::Stale, Shown::Stored { line, .. }, Some(posted)) =
+        (refusal, &shown, &mut kept)
+    {
+        posted.row_version = Some(line.row_version);
+        refused = Refusal::new("", "order-line-error-stale-kept");
+    }
     line_page(
         state,
         opened,
@@ -1847,7 +1854,7 @@ async fn refused_again(
         shown,
         kept,
         Vec::new(),
-        Some(refusal.into()),
+        Some(refused),
     )
     .await
 }
@@ -1892,7 +1899,7 @@ pub(crate) async fn remove(
         }
         Ok(Err(LineChangeRefusal::Unknown(_))) => StatusCode::NOT_FOUND.into_response(),
         Ok(Err(refusal)) => {
-            refused_again(&state, &opened, lines, id, Posted::default(), refusal).await
+            refused_again(&state, &opened, lines, id, None, refusal).await
         }
         Err(response) => *response,
     }

@@ -267,7 +267,7 @@ function answers(screen, seen, { reached, refused, read, sent = [], saved = [], 
   const back = screen.kind === "hub" || screen.hub === "home" || seen.back.some((path) => ways.includes(routeOf(path)));
   const typed = seen.asks.filter((asked) => asked !== null);
   // A list may refuse by going back to itself with the reason in an alert.
-  const wrong = sent.filter((one) => one.status >= 400 || (one.how === "gone" && one.alerted));
+  const wrong = [...sent.filter((one) => one.status >= 400 || one.alerted), ...[...saved, ...wrote].filter((one) => one.status >= 400)];
   const rows = wrote.flatMap((one) => one.rows);
   // Every form was taken, and none wrote more than what the account keeps for itself.
   const own = wrote.some((one) => one.own) && wrote.every((one) => one.status < 400);
@@ -468,7 +468,7 @@ function sendGone(at) {
   if (/\/\d+(?=\/|$)/.test(address)) {
     form.setAttribute("action", address.replace(/\/\d+(?=\/|$)/, `/${GONE}`));
     changed = true;
-  } else for (const field of form.elements) {
+  } else for (const field of [...form.elements].sort((a, b) => (a.value === "0") - (b.value === "0"))) {
     if (!["hidden", "radio", "checkbox", "select-one"].includes(field.type) || field.disabled) continue;
     const one = field.type === "select-one" ? [...field.options].find((option) => /^\d+$/.test(option.value)) : field;
     if (!one || !names({ name: field.name, value: one.value })) continue;
@@ -493,22 +493,70 @@ function answered() {
   };
 }
 
-/** Changes the first form that carries the version it was read at, and saves it by its button. */
-function changeOne([mark, versioned]) {
+/**
+ * Changes the form that carries the version it was read at, and saves it by its button: what
+ * `filling` says when the form has its fields, or else what it requires, and then one field
+ * with `mark`. Gives what was written, or null when there is no such form.
+ */
+function changeOne([mark, versioned, filling]) {
   const usable = (field) => !field.disabled && !field.readOnly;
-  const text = (field) => ["text", "textarea"].includes(field.type) && usable(field) && field.checkVisibility() && !/code|codigo|barcode|date|data/.test(field.name);
+  const text = (field) => ["text", "textarea"].includes(field.type) && usable(field) && field.checkVisibility() && !["decimal", "numeric"].includes(field.inputMode) && !/code|codigo|barcode|date|data|cartao|card|login/.test(field.name);
   const box = (field) => field.type === "checkbox" && usable(field);
-  for (const form of document.querySelectorAll("main form[method=post]")) {
-    const fields = [...form.elements];
-    if (!fields.some((field) => field.type === "hidden" && new RegExp(versioned).test(field.name))) continue;
-    const field = fields.find(text) ?? fields.find(box);
-    if (!field) continue;
-    if (field.type === "checkbox") field.checked = !field.checked;
-    else field.value = `${field.value.slice(0, 20)} ${mark}`.trim();
-    form.requestSubmit(fields.find((one) => one.type === "submit" && usable(one)) ?? null);
-    return field.type === "checkbox" ? "" : field.value;
+  const choice = (field) => field.type === "select-one" && usable(field) && field.options.length > 1;
+  const figure = (field) => ["number", "date", "time"].includes(field.type) && usable(field);
+  const radio = (field) => field.type === "radio" && usable(field) && !field.checked;
+  const { press, then, ...fields } = filling ?? {};
+  const plain = { number: "1", date: "2030-06-03", time: "08:00", email: "fictional@example.org", url: "https://example.org/" };
+  const read = [...document.querySelectorAll("main form[method=post]")].filter((form) => [...form.elements].some((field) => field.type === "hidden" && new RegExp(versioned).test(field.name)));
+  const takes = (form) => [text, box, choice, figure, radio].some((kind) => [...form.elements].some(kind));
+  // Some forms only do something to what was read, and have nothing to fill in.
+  for (const form of [...read.filter(takes), ...read].slice(0, 1)) {
+    const all = [...form.elements];
+    if (Object.keys(fields).every((name) => all.some((field) => field.name === name.split("=")[0]))) {
+      for (const [name, value] of Object.entries(fields)) {
+        const [key, option] = value === true ? name.split(/=(.*)/) : [name];
+        const field = all.find((one) => one.name === key && (option === undefined || one.value === option));
+        if (!field) continue;
+        if (value === true) field.checked = true;
+        else if (!value.file) field.value = value;
+      }
+    }
+    const field = all.find((one) => text(one) && one.name in fields) ?? all.find(text) ?? all.find(box) ?? all.find(choice) ?? all.find(figure) ?? all.find(radio);
+    for (const blank of all.filter((one) => one.required && usable(one) && one.value === "")) {
+      blank.value = blank.type === "select-one" ? [...blank.options].find((one) => one.value !== "")?.value : plain[blank.type] ?? "1";
+    }
+    const written = field && text(field) ? `${field.value.slice(0, 20)} ${mark}`.trim() : "";
+    if (written !== "") field.value = written;
+    else if (field && (box(field) || radio(field))) field.checked = !field.checked;
+    else if (field && choice(field)) field.selectedIndex = (field.selectedIndex + 1) % field.options.length;
+    else if (field?.type === "number") field.stepUp();
+    const buttons = all.filter((one) => one.type === "submit" && usable(one));
+    form.requestSubmit(buttons.find((one) => `${one.name}=${one.value}` === press) ?? buttons.find((one) => /^(salvar|save|guardar)$/.test(one.value)) ?? buttons[0] ?? null);
+    return written;
   }
   return null;
+}
+
+/**
+ * What `work` finds in a new library, served apart, where no other question was answered by
+ * saving something.
+ */
+async function apart(browser, work) {
+  const dir = library();
+  const { server, base } = await serve(dir);
+  const db = new DatabaseSync(join(dir, "elzevir.db"), { readOnly: true });
+  try {
+    const context = await signIn(browser, base, "everything");
+    const addressOf = addresses(await operate(context, base));
+    await context.close();
+    return await work(base, addressOf, db);
+  } finally {
+    db.close();
+    const closed = once(server, "exit");
+    server.kill();
+    await closed;
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /**
@@ -531,12 +579,12 @@ async function changeTogether(browser, base, screens, addressOf) {
         for (const [at, page] of pages.entries()) {
           let typed = "";
           const status = await sending(page, async () => {
-            typed = await page.evaluate(changeOne, [["first", "second"][at], VERSIONED]);
+            typed = await page.evaluate(changeOne, [["first", "second"][at], VERSIONED, FILLINGS[screen.route]]);
             return typed !== null;
           });
           if (status === undefined) break;
           const kept = typed === "" || await page.evaluate((value) => [...document.querySelectorAll("main input, main textarea")].some((field) => field.value.includes(value)), typed);
-          saved.push({ status, kept, ...(await page.evaluate(answered)) });
+          saved.push({ status, kept, at: page.url().split(/[?#]/)[0], ...(await page.evaluate(answered)) });
         }
         answers.set(screen.route, saved);
         // Another screen of the same record may have saved it between the opening and the first.
@@ -548,19 +596,21 @@ async function changeTogether(browser, base, screens, addressOf) {
   return answers;
 }
 
-/** What two people saving the same thing got, for question 8. */
+/**
+ * What two people saving the same thing got, for question 8. What the first one finished or took
+ * away (404) leaves nothing to write what the second typed in.
+ */
 function together(screen, saved) {
   const [first, second] = saved;
   if (!second || first.status >= 400) return "?";
-  if (second.status >= 400) return answer(second.framed && second.explained && second.kept);
+  if (second.status >= 400) return answer(second.framed && second.explained && (second.kept || second.status === 404));
   // Each made one of its own: there was nothing to change under the other.
-  return /\/nov[ao]$/.test(screen.route) ? "yes" : "?";
+  return first.status === 303 && (first.at !== second.at || /\/nov[ao]$/.test(screen.route)) ? "yes" : "?";
 }
 
 /**
  * Sends each form of each of `screens` about what is gone, and each with a field to write in
- * wrong, twice, and notes how it was answered. It is the
- * last use of the library: some take it. Each page has a session of its own, because what an
+ * wrong, twice, and notes how it was answered. It is the last use of the library: some take it. Each page has a session of its own, because what an
  * operation says waits in the session for the next page.
  */
 async function sendAll(browser, base, screens, addressOf) {
@@ -640,6 +690,8 @@ function sendFilled([at, filling]) {
   for (const [name, value] of Object.entries(fields)) {
     const [key, option] = value === true ? name.split(/=(.*)/) : [name];
     const field = named(key).find((one) => option === undefined || one.value === option);
+    // What it chooses may be gone, taken by what was sent before.
+    if (!field) return false;
     if (value === true) field.checked = true;
     else if (value.file) {
       const chosen = new DataTransfer();
@@ -677,26 +729,10 @@ function posting() {
 /**
  * Sends each form of each of `screens` as a person would, and reads in the library, for each
  * command it left, whether some History shows it. Each page has an account of its own, which
- * tells its commands from the others', and the library is a new one, where no other question
- * was answered by saving something.
+ * tells its commands from the others'.
  */
-async function saveAll(browser, screens, seen) {
-  const dir = library();
-  const { server, base } = await serve(dir);
-  const db = new DatabaseSync(join(dir, "elzevir.db"), { readOnly: true });
-  try {
-    const context = await signIn(browser, base, "everything");
-    const addressOf = addresses(await operate(context, base));
-    await context.close();
-    return await writeAll(browser, base, db, screens, addressOf, seen);
-  } finally {
-    db.close();
-    const closed = once(server, "exit");
-    server.kill();
-    await closed;
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
+const saveAll = (browser, screens, seen) =>
+  apart(browser, (base, addressOf, db) => writeAll(browser, base, db, screens, addressOf, seen));
 
 /** What [`saveAll`] does, in the library served at `base`. */
 async function writeAll(browser, base, db, screens, addressOf, seen) {
@@ -725,7 +761,7 @@ async function writeAll(browser, base, db, screens, addressOf, seen) {
     if (status === undefined) return;
     // Another form of the same record was saved between the opening and the answer.
     if (known && status === 422 && !again) return later.push({ screen, at, again: true });
-    const { focused } = await page.evaluate(answered);
+    const stands = await page.evaluate(answered);
     const left = wrote.all(seq, login);
     const rows = left.filter(({ kind }) => ![OPENING, OWN, READING].some((other) => other.test(kind)));
     // A register's History is reached from the screen, or from where the form led, and names
@@ -737,7 +773,7 @@ async function writeAll(browser, base, db, screens, addressOf, seen) {
       await visit(page, base + link);
       row.shown = await page.evaluate((who) => [...document.querySelectorAll("main .history-who")].some((part) => part.textContent === who), login);
     }
-    commands.get(screen.route).push({ at, status, focused, rows, own: left.some(({ kind }) => OWN.test(kind)) });
+    commands.get(screen.route).push({ at, status, ...stands, rows, own: left.some(({ kind }) => OWN.test(kind)) });
   };
   await all(async (own, screen) => {
     await visit(own.page, base + addressOf(screen));
@@ -802,11 +838,15 @@ async function walk(browser, base) {
     const explains = await page.evaluate(() => document.querySelector("#bar-query") !== null && document.querySelectorAll("main h1").length === 1);
     refused.set(screen.route, answer(explains));
   });
-  // In a library of its own, so beside the others.
+  // Each in a library of its own, so beside the others.
   const posts = registry.screens.filter(({ route }) => seen.get(route)?.posts > 0);
+  const together = registry.screens.filter(({ route }) => seen.get(route)?.versions);
+  const changing = apart(browser, (base, addressOf) => changeTogether(browser, base, together, addressOf));
   const saving = saveAll(browser, posts, seen);
+  // A failure is told where it is awaited, and does not hide one of the others.
+  for (const work of [changing, saving]) work.catch(() => {});
   const codes = await readTwo(context, base, registry.screens.filter(({ route }) => seen.get(route)?.codes), addressOf);
-  const saved = await changeTogether(browser, base, registry.screens.filter(({ route }) => seen.get(route)?.versions), addressOf);
+  const saved = await changing;
   const sent = await sendAll(browser, base, posts, addressOf);
   const wrote = await saving;
   const lines = new Map();
