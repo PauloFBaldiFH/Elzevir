@@ -184,7 +184,11 @@ async fn the_headings_without_a_record_are_listed_by_page_with_their_works_and_m
     assert!(page.contains(r#"data-works="/equipe/acervo/autoridade/5/obras""#));
     assert!(page.contains(r#"data-merge="/equipe/acervo/autoridade/5/fundir""#));
     assert!(page.contains(r#"<a href="/equipe/acervo/autoridades/ligar">"#));
-    assert!(page.contains(r#"<a href="/equipe/acervo/autoridades/sem-registro?pagina=2">Next"#));
+    assert!(
+        page.contains(
+            r#"<a href="/equipe/acervo/autoridades/sem-registro?pagina=2" rel="next">Next"#
+        )
+    );
     // A page past the end shows the last one, which has no next.
     let last = body(
         send(
