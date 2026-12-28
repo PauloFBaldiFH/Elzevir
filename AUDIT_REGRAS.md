@@ -3228,7 +3228,7 @@ Só a lista, sem propor redesenho.
 
 **Os PRs 12, 21 e 16 são do Codex.** O Paulo passou os três para ele em 28/12/2026, num ramo separado. Eles continuam no plano, com o mesmo escopo e os mesmos testes, e saem desta fila. Nenhum tinha sido começado aqui. Dos que ficam, nenhum depende deles.
 
-**Já na main:** o PR 4 (no GitHub, 2190) e a parte 1 do PR 13 (2191), os dois em 28/12/2026. A parte 2 do PR 13 está aberta e entra sozinha quando as checagens passarem.
+**Já na main, em 28/12/2026:** o PR 4 (no GitHub, 2190), o PR 13 inteiro (2191 e 2192), o PR 1 (2197) e, do Codex, o PR 12 (2194).
 
 - Um por vez, começando sempre da main do momento. Antes de abrir cada um eu mostro o que muda e espero o "aprovo", porque PR aberto entra sozinho na main.
 - Todos começam pelo teste que mostra o erro.
