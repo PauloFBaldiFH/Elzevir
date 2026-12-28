@@ -705,7 +705,7 @@ id: DEV-0052
 area: reservas
 koha: C4::Circulation::CanBookBeIssued, C4::Circulation::AddReturn, C4::Reserves::CanItemBeReserved
 scenarios: crates/elzevir-domain/tests/data/koha-interlibrary-item-oracle.tsv, crates/elzevir-store/tests/interlibrary_requests.rs
-decided_by: awaiting Paulo's confirmation (provisional choice of the coordination)
+decided_by: Paulo
 date: 2026-12-27
 ```
 
