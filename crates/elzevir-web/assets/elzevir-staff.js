@@ -2424,7 +2424,10 @@ document.addEventListener("invalid", (event) => {
   };
   const textOf = (row, at) => {
     const cell = row.cells[at];
-    return cell ? cell.querySelector("time[datetime]")?.dateTime ?? plain(cell.textContent) : "";
+    if (!cell) return "";
+    // A name to change in its own line is sorted by what is written, not by its button.
+    const written = cell.querySelector("input[type=text]")?.value.trim();
+    return written ?? cell.querySelector("time[datetime]")?.dateTime ?? plain(cell.textContent);
   };
   // The empty ones stay last both ways.
   const sort = (table, at, down) => {
@@ -2450,7 +2453,28 @@ document.addEventListener("invalid", (event) => {
   const start = () => {
     const words = document.querySelector("body > header.staff-bar")?.dataset;
     const main = document.querySelector("main");
-    if (!words?.listTotal || !main || main.querySelector("a[rel=next], a[rel=prev], [data-order], [name=ordem]")) return;
+    if (!words?.listTotal || !main) return;
+    const say = (list, count, order) => {
+      const total = document.createElement("p");
+      total.className = "muted list-total";
+      total.textContent = `${words.listTotal}: ${count.toLocaleString(language)}`;
+      if (order) {
+        const said = document.createElement("span");
+        said.dataset.order = "";
+        said.textContent = order;
+        total.append(" · ", said);
+      }
+      list.before(total);
+    };
+    // A register written as a list, whose last line may be the one to add another.
+    for (const list of main.querySelectorAll("ul[data-listed]")) {
+      const lines = list.querySelectorAll(":scope > li:not(.registry-new)").length;
+      if (lines >= FEWEST && !list.dataset.sorts) {
+        list.dataset.sorts = "true";
+        say(list, lines, list.dataset.listed);
+      }
+    }
+    if (main.querySelector("a[rel=next], a[rel=prev], [data-order]:not(.list-total *), [name=ordem]")) return;
     const address = new URL(location.href);
     const [wanted, column] = (address.searchParams.get(PARAM) ?? "").split(".").map(Number);
     [...main.querySelectorAll("table")].forEach((table, place) => {
@@ -2473,16 +2497,7 @@ document.addEventListener("invalid", (event) => {
           history.replaceState(history.state, "", address);
         });
       });
-      const total = document.createElement("p");
-      total.className = "muted list-total";
-      total.textContent = `${words.listTotal}: ${table.tBodies[0].rows.length.toLocaleString(language)}`;
-      if (fixed) {
-        const order = document.createElement("span");
-        order.dataset.order = "";
-        order.textContent = fixed;
-        total.append(" · ", order);
-      }
-      table.before(total);
+      say(table, table.tBodies[0].rows.length, fixed);
       if (wanted === place && column && table.tHead.rows[0].cells[Math.abs(column) - 1]?.querySelector(".sort-heading")) {
         sort(table, Math.abs(column) - 1, column < 0);
       }

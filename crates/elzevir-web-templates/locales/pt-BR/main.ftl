@@ -97,6 +97,11 @@ list-order-courses = os abertos hoje primeiro, depois por nome
 list-order-partners = as que estão em uso primeiro, depois por nome
 list-order-interlibrary = os encerrados primeiro, do mais recente ao mais antigo, depois por data de devolução
 list-order-missed = as mais procuradas primeiro
+list-order-latest = do mais recente ao mais antigo
+list-order-surname = Por sobrenome, de A a Z
+list-order-call-number = por número de chamada
+list-order-call-batch = Os que ficaram de fora primeiro, depois por título
+list-order-pull = na ordem em que as unidades são chamadas
 bar-ai = IA
 help-title = IA · Ajuda local
 help-loading = Consultando orientações…
@@ -7991,6 +7996,10 @@ offline-files-total = { $count ->
    *[other] { $count } arquivos, o último enviado primeiro.
 }
 offline-files-pages = Páginas dos arquivos enviados
+offline-file-lines = { $count ->
+    [one] 1 linha nova, listada pela hora em que foi feita.
+   *[other] { $count } linhas novas, listadas pela hora em que foram feitas.
+}
 offline-lines-pages = Páginas das linhas do arquivo
 offline-number = Arquivo
 offline-sent = Envio

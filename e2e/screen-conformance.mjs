@@ -196,7 +196,7 @@ function look() {
   const tables = all("table").map((table) => [...table.tBodies].reduce((sum, body) => sum + body.rows.length, 0));
   // A menu, a detail inside a line of a table, or a list of things to tick, is no list of what the library has.
   const menu = (list) => list.closest("nav, .hub-sections, table") !== null || all(":scope > li > label:only-child", list).length === list.children.length;
-  const lists = all("ul, ol").filter((list) => !menu(list)).map((list) => list.children.length);
+  const lists = all("ul, ol").filter((list) => !menu(list)).map((list) => list.querySelectorAll(":scope > li:not(.registry-new)").length);
   const outside = main?.cloneNode(true);
   for (const table of all("table, ul, ol, select, script", outside)) table.remove();
   const heads = all("h1");

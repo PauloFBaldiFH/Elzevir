@@ -104,6 +104,11 @@ list-order-courses = those open today first, then by name
 list-order-partners = those in use first, then by name
 list-order-interlibrary = the finished ones first, the latest of them on top, then by due date
 list-order-missed = the most searched first
+list-order-latest = the newest first
+list-order-surname = By surname, from A to Z
+list-order-call-number = by call number
+list-order-call-batch = Those left out first, then by title
+list-order-pull = in the order the branches are asked
 bar-ai = AI
 help-title = AI · Local help
 help-loading = Looking up instructions…
@@ -9855,6 +9860,10 @@ offline-files-total = { $count ->
    *[other] { $count } files, the last sent first.
 }
 offline-files-pages = Pages of the files sent
+offline-file-lines = { $count ->
+    [one] 1 new line, listed by when it was done.
+   *[other] { $count } new lines, listed by when they were done.
+}
 offline-lines-pages = Pages of the lines of the file
 offline-number = File
 offline-sent = Sent

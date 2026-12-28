@@ -9,7 +9,7 @@
 {% if rows.is_empty() %}
 <p class="muted">{{ t.get("unused-authorities-none") }}</p>
 {% else %}
-<p class="muted">{{ self.total_text() }}</p>
+<p class="muted"><span>{{ self.total_text() }}</span> · <span data-order>{{ t.get("list-order-name") }}</span></p>
 <ul class="unused-authorities">
   {% for row in rows %}
   <li class="unused-authority">
@@ -28,7 +28,7 @@
   <input type="hidden" name="pagina" value="{{ page }}">
   <button type="submit">{{ t.get("unused-authorities-delete-selected") }}</button>
 </form>
-<nav class="duplicate-pages" aria-label="{{ t.get("unused-authorities-pages") }}">{% if let Some(previous) = self.previous() %}<a href="/equipe/acervo/autoridades/sem-uso?pagina={{ previous }}">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if more %}<a href="/equipe/acervo/autoridades/sem-uso?pagina={{ page + 1 }}">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>
+<nav class="duplicate-pages" aria-label="{{ t.get("unused-authorities-pages") }}">{% if let Some(previous) = self.previous() %}<a href="/equipe/acervo/autoridades/sem-uso?pagina={{ previous }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if more %}<a href="/equipe/acervo/autoridades/sem-uso?pagina={{ page + 1 }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>
 {% endif %}
 </div>
 {% endblock %}

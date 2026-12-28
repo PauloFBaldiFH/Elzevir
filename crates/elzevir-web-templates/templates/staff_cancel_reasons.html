@@ -12,7 +12,7 @@
   {% if reasons.is_empty() %}
   <p class="reason-empty">{{ t.get("cancel-reasons-empty") }}</p>
   {% else %}
-  <ul class="reason-rows">
+  <ul class="reason-rows" data-listed="{{ t.get("list-order-name") }}">
     {% for (id, name) in reasons %}
     <li class="reason-row">
       <form method="post" action="/equipe/aquisicao/motivos-de-cancelamento" class="reason-rename">

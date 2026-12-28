@@ -12,7 +12,7 @@
   {% if methods.is_empty() %}
   <p class="reason-empty">{{ t.get("payment-methods-empty") }}</p>
   {% else %}
-  <ul class="reason-rows">
+  <ul class="reason-rows" data-listed="{{ t.get("list-order-name") }}">
     {% for (id, name) in methods %}
     <li class="reason-row">
       <form method="post" action="/equipe/aquisicao/formas-de-pagamento" class="reason-rename">

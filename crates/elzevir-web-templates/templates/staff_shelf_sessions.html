@@ -8,7 +8,7 @@
 {% for (title, rows) in self.sections() %}{% if !rows.is_empty() %}
 <section aria-label="{{ t.get(title) }}">
   <h2>{{ t.get(title) }}</h2>
-  <ul class="shelf-list">
+  <ul class="shelf-list" data-listed="{{ t.get("list-order-latest") }}">
   {% for row in rows %}<li><a href="{{ row.url }}">{{ row.title }}</a> <span>{{ row.plan }}</span> <span class="muted">{{ row.stamp }}</span> <span class="muted">{{ row.counts }}</span></li>
   {% endfor %}</ul>
 </section>

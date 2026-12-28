@@ -11,7 +11,7 @@
   <label>{{ t.get("loan-notes-branch") }} <select name="biblioteca">{% if every %}<option value="">{{ t.get("loan-notes-every-branch") }}</option>{% endif %}{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
   <button type="submit">{{ t.get("loan-notes-filter") }}</button>
 </form>
-<p class="muted">{{ status }}</p>
+<p class="muted"><span>{{ status }}</span>{% if !rows.is_empty() %} · <span data-order>{{ t.get("list-order-oldest") }}</span>{% endif %}</p>
 {% if !rows.is_empty() %}
 <div data-list-choices></div>
 <form method="post" action="{{ path }}">

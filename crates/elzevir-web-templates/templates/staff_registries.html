@@ -99,12 +99,12 @@
     </form>
     {% endif %}
     <h3>{{ t.get("registries-sublocations") }}</h3>
-    <ul class="code-rows">
+    <ul class="code-rows" data-listed="{{ t.get("list-order-name") }}">
       {% for row in branch.sublocations %}{% call rename("sublocations", row) %}{% endcall %}{% endfor %}
       {% call create("sublocations", branch.row.id) %}{% endcall %}
     </ul>
     <h3>{{ t.get("registries-collections") }}</h3>
-    <ul class="code-rows">
+    <ul class="code-rows" data-listed="{{ t.get("list-order-name") }}">
       {% for row in branch.collections %}{% call rename("collections", row) %}{% endcall %}{% endfor %}
       {% call create("collections", branch.row.id) %}{% endcall %}
     </ul>
@@ -116,7 +116,7 @@
 <section id="registry-policies">
   <h2>{{ t.get("registries-policies") }}</h2>
   <p class="form-hint">{{ t.get("registries-policies-hint") }}</p>
-  <ul class="code-rows">
+  <ul class="code-rows" data-listed="{{ t.get("list-order-name") }}">
     {% for row in policies %}{% call rename("policies", row) %}{% endcall %}{% endfor %}
     {% call create("policies", 0) %}{% endcall %}
   </ul>

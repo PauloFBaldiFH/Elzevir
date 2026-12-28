@@ -21,7 +21,7 @@
   <label>{{ t.get("notice-center-channel") }} <select name="canal"><option value="">{{ t.get("notice-center-every-channel") }}</option>{% for (value, name, chosen) in channels %}<option value="{{ value }}"{% if *chosen %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
   <button type="submit">{{ t.get("notice-center-show") }}</button>
 </form>
-{% if let Some(range) = range %}<p class="muted" role="status">{{ range }}</p>{% else %}<p class="form-hint">{{ t.get("notice-center-empty") }}</p>{% endif %}
+{% if let Some(range) = range %}<p class="muted" role="status" data-order>{{ range }}</p>{% else %}<p class="form-hint">{{ t.get("notice-center-empty") }}</p>{% endif %}
 {% if !rows.is_empty() %}
 <form method="post" action="/equipe/circulacao/central-de-avisos">
 <input type="hidden" name="csrf" value="{{ csrf }}">

@@ -7,7 +7,7 @@
 <h1>{{ t.get("discharge-requests-title") }}</h1>
 <p class="form-hint">{{ t.get("discharge-requests-hint") }}</p>
 <p><a href="{{ class_url }}">{{ t.get("discharge-class-title") }}</a></p>
-<p class="muted" role="status">{{ status }}</p>
+<p class="muted" role="status"><span>{{ status }}</span>{% if !rows.is_empty() %} · <span data-order>{{ t.get("list-order-oldest") }}</span>{% endif %}</p>
 {% if !rows.is_empty() %}
 <table class="waiting-table">
   <thead><tr>

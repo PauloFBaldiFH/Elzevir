@@ -4,7 +4,7 @@
 <div class="registries claims-to-look-for">
 <h1>{{ t.get("claims-list-title") }}</h1>
 <p class="form-hint">{% if let Some(branch) = branch %}{{ t.get_with("claims-list-intro-branch", "branch", branch) }}{% else %}{{ t.get("claims-list-intro") }}{% endif %}</p>
-<p class="muted" role="status">{{ status }}</p>
+<p class="muted" role="status"><span>{{ status }}</span>{% if !rows.is_empty() %} · <span data-order>{{ t.get("list-order-call-number") }}</span>{% endif %}</p>
 {% if !rows.is_empty() %}
 <p class="form-hint">{{ t.get("claims-list-next") }}</p>
 <table class="waiting-table">

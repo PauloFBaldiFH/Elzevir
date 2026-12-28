@@ -144,6 +144,8 @@ pub struct OfflineFilePage<'a> {
     pub progress: Option<PastImportProgress>,
     /// How many lines nobody looked at, when the applying stopped.
     pub stopped: Option<String>,
+    /// How many new lines there are, and in which order.
+    pub total: String,
     /// The new lines of this page.
     pub rows: Vec<OfflineDoneRow>,
     /// The pages beside it.
