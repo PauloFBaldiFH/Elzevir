@@ -9,6 +9,7 @@ use elzevir_domain::account::{ManualKind, Reduction, RefundTo};
 
 use super::*;
 
+mod loss_money;
 mod overpaid;
 mod worth_nothing;
 
@@ -186,6 +187,24 @@ fn what_the_library_let_go_is_not_given_back() {
     assert_eq!(refundable(&library, 1), 300);
     void(&library, paid.credit.0, None).unwrap();
     assert_eq!(refundable(&library, 1), 0);
+}
+
+/// The credit a refund leaves is the patron's money, whatever charge it pays next.
+#[test]
+fn a_refund_that_pays_another_charge_was_given_for_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    charge(&library, 1_000, 1);
+    charge(&library, 600, 2);
+    pay(&library, PaymentKind::Payment, 1_000, &[1]).unwrap();
+    reduce(&library, asked(&library, 1, CREDITED, 1_000, 3)).unwrap();
+    let command = CirculationCommand::UseCredits(UseCredits {
+        patron: library.patron,
+        desk: library.central,
+        at: AT.parse().unwrap(),
+    });
+    submit(&library.store, WriteCommand::Circulation(command)).unwrap();
+    assert_eq!((refundable(&library, 1), refundable(&library, 2)), (0, 600));
 }
 
 #[test]

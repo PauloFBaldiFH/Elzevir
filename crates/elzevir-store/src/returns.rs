@@ -629,7 +629,7 @@ pub(crate) fn checkin_with(
             hold,
             set_aside,
             withdrawn: item.withdrawn != 0,
-            cancelled_on_request,
+            cancelled_on_request: cancelled_on_request.map(Box::new),
             local_use,
             note: note.map(Box::new),
             repeats: repeats.map(|done| done.datetime()),

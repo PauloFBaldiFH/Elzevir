@@ -11105,6 +11105,7 @@ checkin-status-told = Status of this Item: { $status }.
 checkin-lost-refunded = The replacement charge was refunded: { $amount }.
 checkin-processing-refunded = The processing fee was refunded: { $amount }.
 checkin-lost-fine-restored = The overdue fine stopped by the loss counts again.
+found-item-settled-in-kind = { $amount } of the charge had been settled without money, by replacement or compensation, and is not given back by itself. Decide it with the patron; to give it back in money, refund the charge on the patron's account.
 found-item-came-back-late = No money was given back: the item was lost for { $days } days, and the library gives nothing back from { $limit } days on (Administration, Debt and fines). To give it back anyway, refund the charge on the patron's account.
 found-item-paid-long-ago = No money was given back: the replacement was paid { $days } days ago, and the library gives it back only up to { $limit } days after the payment (Administration, Debt and fines). To give it back anyway, refund the charge on the patron's account.
 credits-paid-by-themselves = Credits paid { $amount } of what the patron owed.

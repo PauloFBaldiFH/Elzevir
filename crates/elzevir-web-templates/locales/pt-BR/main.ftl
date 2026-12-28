@@ -9390,6 +9390,7 @@ checkin-status-told = Situação deste exemplar: { $status }.
 checkin-lost-refunded = A cobrança da reposição foi devolvida: { $amount }.
 checkin-processing-refunded = A tarifa de processamento foi devolvida: { $amount }.
 checkin-lost-fine-restored = A multa interrompida pela perda volta a valer.
+found-item-settled-in-kind = { $amount } da cobrança tinham sido acertados sem dinheiro, por reposição ou compensação, e não voltam sozinhos. Decida com o leitor; para devolver em dinheiro, reembolse a cobrança na conta do leitor.
 found-item-came-back-late = Nenhum valor foi devolvido: o exemplar ficou perdido por { $days } dias, e a biblioteca não devolve nada a partir de { $limit } dias (Administração, Dívida e multa). Para devolver mesmo assim, reembolse a cobrança na conta do leitor.
 found-item-paid-long-ago = Nenhum valor foi devolvido: a reposição foi paga há { $days } dias, e a biblioteca só devolve até { $limit } dias depois do pagamento (Administração, Dívida e multa). Para devolver mesmo assim, reembolse a cobrança na conta do leitor.
 credits-paid-by-themselves = Os créditos pagaram { $amount } do que o leitor devia.

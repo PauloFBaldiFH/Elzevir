@@ -285,11 +285,7 @@ fn give_back_overpaid(
         branch: loan.branch,
     };
     let credit = credit_debit(connection, &about, CreditType::Overpayment, (back, 0), at)?;
-    connection.execute(
-        "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
-         VALUES (?1, ?2, 'APPLY', 0, ?3)",
-        params![credit, line, at],
-    )?;
+    crate::lost_credits::tie(connection, (credit, line), at)?;
     Ok(Some(back))
 }
 

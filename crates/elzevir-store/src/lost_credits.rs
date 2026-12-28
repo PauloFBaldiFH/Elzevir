@@ -69,6 +69,21 @@ pub(crate) fn credit_debit(
     Ok(line)
 }
 
+/// Ties a credit to the debit it is about with a movement of zero, when it cancelled nothing
+/// of it: whoever reads the debit then finds what came back of it.
+pub(crate) fn tie(
+    connection: &Connection,
+    (credit, debit): (i64, i64),
+    at: &str,
+) -> rusqlite::Result<()> {
+    connection.execute(
+        "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
+         VALUES (?1, ?2, 'APPLY', 0, ?3)",
+        params![credit, debit, at],
+    )?;
+    Ok(())
+}
+
 /// Forgives what is still owed of the loan's growing fine, before the loss stops it.
 /// Returns how much, `None` when nothing was owed. The credit is of `desk`, the branch of
 /// who says the Item is lost.

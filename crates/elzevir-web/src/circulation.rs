@@ -263,6 +263,13 @@ pub(crate) fn found_notices(t: &I18n, found: &LostFound) -> Vec<Notice> {
             &money(t, amount),
         )));
     }
+    if let Some(amount) = found.in_kind {
+        notices.push(refused(t.get_with(
+            "found-item-settled-in-kind",
+            "amount",
+            &money(t, amount),
+        )));
+    }
     if found.restored {
         notices.push(ok(t.get("checkin-lost-fine-restored")));
     }
@@ -2376,6 +2383,7 @@ mod tests {
                 restored: true,
                 charged: Some(Money(500)),
                 no_refund: None,
+                in_kind: None,
                 credits_used: None,
                 renewed: 0,
             },

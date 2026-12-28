@@ -107,18 +107,37 @@ pub(crate) fn charge_lost(
     }
     let fee = processing_fee(rules, about.branch, policy);
     let price = crate::loss_charges::price(connection, policy, replacement_price)?;
-    let charges = lost_charges(fee, price);
+    let charges = not_yet_charged(connection, about.loan, lost_charges(fee, price))?;
     post_charges(connection, about, policy, &charges, at)?;
     Ok(charges)
 }
 
-/// Whether the loan was already charged for the loss of its Item.
+/// Whether the loan was already charged for the loss of its Item. A charge given back, as when
+/// a claim is withdrawn, does not count: the Item may be lost for good later on.
 pub(crate) fn charged_for_loss(connection: &Connection, loan: i64) -> rusqlite::Result<bool> {
+    charged(connection, loan, DebitType::Lost)
+}
+
+fn charged(connection: &Connection, loan: i64, kind: DebitType) -> rusqlite::Result<bool> {
     connection.query_row(
-        "SELECT EXISTS (SELECT 1 FROM account_lines WHERE loan_id = ?1 AND debit_type = ?2)",
-        params![loan, DebitType::Lost.code()],
+        "SELECT EXISTS (SELECT 1 FROM account_lines
+                        WHERE loan_id = ?1 AND debit_type = ?2 AND coalesce(status, '') <> ?3)",
+        params![loan, kind.code(), OverdueStatus::Found.code()],
         |row| row.get(0),
     )
+}
+
+/// The charges of a loss without the processing fee when the loan was charged for it already,
+/// as an Item without a price is by a claim. Koha charges it again (DEV-0061).
+pub(crate) fn not_yet_charged(
+    connection: &Connection,
+    loan: i64,
+    mut charges: Vec<(DebitType, Money)>,
+) -> rusqlite::Result<Vec<(DebitType, Money)>> {
+    if charged(connection, loan, DebitType::Processing)? {
+        charges.retain(|(kind, _)| *kind != DebitType::Processing);
+    }
+    Ok(charges)
 }
 
 /// The lost item processing fee of the branch and policy; without a branch, the one for

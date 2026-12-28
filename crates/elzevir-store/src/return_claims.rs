@@ -32,7 +32,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::accounts::{OverdueLoan, close_overdue};
 use crate::circulation_rules::read_rules;
-use crate::long_overdue::{charged_for_loss, post_charges, processing_fee};
+use crate::long_overdue::{charged_for_loss, not_yet_charged, post_charges, processing_fee};
 use crate::lost_credits::{forgive_growing_fine, take_back_forgiven};
 use crate::lost_found::{FoundAt, give_back, lost_on, undo_charges};
 use crate::returns::{LoanEnd, close_loan};
@@ -181,7 +181,7 @@ fn make(
         .map_err(storage)?;
     }
     let charged = if choices.charges {
-        made.charges
+        not_yet_charged(connection, asked.loan.0, made.charges).map_err(storage)?
     } else {
         Vec::new()
     };
@@ -403,7 +403,7 @@ fn withdraw(connection: &Connection, asked: &SettleClaim, claim: &Claim) -> Appl
     }
     let at = asked.at.to_string();
     let given_back = if claim.charged {
-        undo_charges(connection, asked.item.0, asked.desk, &at).map_err(storage)?
+        undo_charges(connection, (asked.item.0, claim.loan), asked.desk, &at).map_err(storage)?
     } else {
         LostFound::default()
     };

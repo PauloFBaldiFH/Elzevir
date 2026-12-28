@@ -2667,6 +2667,7 @@ fn a_lost_item_found_at_the_checkin_gives_back_what_was_owed_and_paid_but_not_wr
             restored: false,
             charged: None,
             no_refund: None,
+            in_kind: None,
             credits_used: None,
             renewed: 0,
         }
@@ -2739,14 +2740,14 @@ fn the_lostreturn_rule_chooses_what_finding_the_item_gives_back() {
     );
     assert_eq!(
         item_lines(&library, "0002"),
-        "OVERDUE LOST 100 100, PROCESSING - 300 300, LOST FOUND 4500 0, LOST_FOUND - -3500 0"
+        "OVERDUE LOST 100 100, PROCESSING FOUND 300 300, LOST FOUND 4500 0, LOST_FOUND - -3500 0"
     );
-    // "0": nothing is given back and the charges stay as they were.
+    // "0": nothing is given back, and what was owed of the charges stays owed (DEV-0063).
     library.rules(&[("lostreturn", "0")]);
     assert_eq!(find("0003"), LostFound::default());
     assert_eq!(
         item_lines(&library, "0003"),
-        "OVERDUE LOST 100 100, PROCESSING - 300 300, LOST - 4500 4500"
+        "OVERDUE LOST 100 100, PROCESSING FOUND 300 300, LOST FOUND 4500 4500"
     );
     // `restore`: the refund, and the fine stopped by the loss counts again.
     library.rules(&[("lostreturn", "restore"), ("processingreturn", "refund")]);
@@ -2758,6 +2759,7 @@ fn the_lostreturn_rule_chooses_what_finding_the_item_gives_back() {
             restored: true,
             charged: None,
             no_refund: None,
+            in_kind: None,
             credits_used: None,
             renewed: 0,
         }
@@ -2788,7 +2790,8 @@ fn the_charge_rule_charges_the_fine_of_the_last_loan_up_to_the_checkin() {
     let found = library
         .give_back("0001", library.annex, "2026-12-06T10:00:00-03:00")
         .unwrap();
-    // Due on 2026-11-26: ten days at 0.50, as a new fine, already returned.
+    // Due on 2026-11-26: ten days at 0.50 in the fine that the loss had stopped at 1.00
+    // (Koha makes another fine, and charges the first days twice: DEV-0062).
     assert_eq!(
         found.found,
         LostFound {
@@ -2797,14 +2800,15 @@ fn the_charge_rule_charges_the_fine_of_the_last_loan_up_to_the_checkin() {
             restored: false,
             charged: Some(Money(500)),
             no_refund: None,
+            in_kind: None,
             credits_used: None,
             renewed: 0,
         }
     );
     assert_eq!(
         item_lines(&library, "0001"),
-        "OVERDUE LOST 100 100, PROCESSING FOUND 300 0, LOST FOUND 4500 0, \
-         LOST_FOUND - -4500 0, OVERDUE RETURNED 500 500, PROCESSING_FOUND - -300 0"
+        "OVERDUE RETURNED 500 500, PROCESSING FOUND 300 0, LOST FOUND 4500 0, \
+         LOST_FOUND - -4500 0, PROCESSING_FOUND - -300 0"
     );
 }
 

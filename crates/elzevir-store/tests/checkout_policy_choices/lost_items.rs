@@ -126,10 +126,10 @@ fn an_item_back_on_the_last_day_of_the_term_gives_nothing_back() {
             })
         );
         if !given {
-            // The Item is found, and its charges stay as they were.
+            // The Item is found, and its charges are settled with all they owed (DEV-0063).
             assert_eq!(
                 item_lines(&library, "0001"),
-                "OVERDUE LOST 100 100, PROCESSING - 300 300, LOST - 4500 4500"
+                "OVERDUE LOST 100 100, PROCESSING FOUND 300 300, LOST FOUND 4500 4500"
             );
             assert_eq!(
                 library.read::<i64>("SELECT lost FROM items WHERE barcode = '0001'"),
@@ -324,6 +324,11 @@ fn losing_and_finding_write_the_same_account_lines_as_koha() {
             &moment(&found_at),
         )
         .unwrap();
+        // Koha leaves the charges that it does not give back open to another finding
+        // (DEV-0063).
+        let found = found
+            .replace("PROCESSING - ", "PROCESSING FOUND ")
+            .replace("LOST - ", "LOST FOUND ");
         assert_eq!(account(&library), found, "{case:?}");
     }
 }

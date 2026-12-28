@@ -1,0 +1,17 @@
+# PROVISIONAL: read in the code, not recorded
+# case	settings	steps	lines
+paid	-	lose, pay 45.00 LOST, find	PROCESSING FOUND 300 0, LOST FOUND 4500 0, PAYMENT - -4500 0, LOST_FOUND - -4500 -4500, PROCESSING_FOUND - -300 0
+paid, void and paid again	-	lose, pay 45.00 LOST, void, pay 45.00 LOST, find	PROCESSING FOUND 300 0, LOST FOUND 4500 0, PAYMENT VOID -4500 0, VOID - 4500 0, PAYMENT - -4500 0, LOST_FOUND - -4500 -4500, PROCESSING_FOUND - -300 0
+paid, void and written off	-	lose, pay 45.00 LOST, void, writeoff 45.00 LOST, find	PROCESSING FOUND 300 0, LOST FOUND 4500 0, PAYMENT VOID -4500 0, VOID - 4500 0, WRITEOFF - -4500 0, PROCESSING_FOUND - -300 0
+fee paid, void and paid again	-	lose, pay 3.00 PROCESSING, void, pay 3.00 PROCESSING, find	PROCESSING FOUND 300 0, LOST FOUND 4500 0, PAYMENT VOID -300 0, VOID - 300 0, PAYMENT - -300 0, LOST_FOUND - -4500 0, PROCESSING_FOUND - -300 -300
+discounted whole	-	lose, discount 45.00 LOST, find	PROCESSING FOUND 300 0, LOST FOUND 4500 0, DISCOUNT - -4500 0, LOST_FOUND - -4500 -4500, PROCESSING_FOUND - -300 0
+discounted in part and paid	-	lose, discount 20.00 LOST, pay 25.00 LOST, find	PROCESSING FOUND 300 0, LOST FOUND 4500 0, DISCOUNT - -2000 0, PAYMENT - -2500 0, LOST_FOUND - -4500 -4500, PROCESSING_FOUND - -300 0
+paid and refunded before	-	lose, pay 45.00 LOST, refund 45.00 LOST, find	PROCESSING FOUND 300 0, LOST FOUND 4500 0, PAYMENT - -4500 0, REFUND - -4500 -4500, LOST_FOUND - -4500 -4500, PROCESSING_FOUND - -300 0
+paid and refunded in part	-	lose, pay 45.00 LOST, refund 10.00 LOST, find	PROCESSING FOUND 300 0, LOST FOUND 4500 0, PAYMENT - -4500 0, REFUND - -1000 -1000, LOST_FOUND - -4500 -4500, PROCESSING_FOUND - -300 0
+no price, claimed and then lost	price=0	claim, lose	PROCESSING - 300 300, PROCESSING - 300 300
+fine at the cap, back in time	cap=5.00	grow 5.00, early	OVERDUE RETURNED 500 500
+fine charged when found	rule=charge	grow 8.00, lose, find	OVERDUE LOST 800 800, PROCESSING FOUND 300 0, LOST FOUND 4500 0, LOST_FOUND - -4500 0, PROCESSING_FOUND - -300 0, OVERDUE RETURNED 1000 1000
+fine charged when found, paid	rule=charge	grow 8.00, lose, pay 8.00 OVERDUE, find	OVERDUE LOST 800 0, PROCESSING FOUND 300 0, LOST FOUND 4500 0, PAYMENT - -800 0, LOST_FOUND - -4500 0, PROCESSING_FOUND - -300 0, OVERDUE RETURNED 1000 1000
+fine charged when found, forgiven	rule=charge forgive=1	grow 8.00, lose, find	OVERDUE LOST 800 0, FORGIVEN - -800 0, PROCESSING FOUND 300 0, LOST FOUND 4500 0, LOST_FOUND - -4500 0, PROCESSING_FOUND - -300 0, OVERDUE RETURNED 1000 1000
+back after the term, lost again	term=30	lose, wait 72, find, shelf, wait 2, find	PROCESSING FOUND 300 0, LOST FOUND 4500 0, LOST_FOUND - -4500 0, PROCESSING_FOUND - -300 0
+no refund by the rule, lost again	rule=0	lose, find, rule refund, shelf, find	PROCESSING FOUND 300 0, LOST FOUND 4500 0, PROCESSING_FOUND - -300 0, LOST_FOUND - -4500 0

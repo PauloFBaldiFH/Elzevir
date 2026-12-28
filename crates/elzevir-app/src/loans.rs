@@ -253,7 +253,7 @@ pub struct CheckedIn {
     pub withdrawn: bool,
     /// The hold that waited for the Item and was cancelled first, as its patron had asked
     /// (docs/specs/circulation/holds.md, item 44).
-    pub cancelled_on_request: Option<crate::holds::CancelledOnRequest>,
+    pub cancelled_on_request: Option<Box<crate::holds::CancelledOnRequest>>,
     /// The check-in was recorded as an in-house use (Koha: `LocalUse`).
     pub local_use: bool,
     /// What the patron wrote about the loan that ended
