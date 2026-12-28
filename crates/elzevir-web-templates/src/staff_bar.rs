@@ -57,6 +57,9 @@ pub struct StaffBar<'a> {
     /// The way back to the service in progress, when the session has one: the same address
     /// whoever the patron is (interface §24.4, item 5).
     pub service: Option<&'static str>,
+    /// Where the menu of the last patrons opened is read from, when the library keeps them
+    /// and the account sees patrons (docs/specs/circulation/lgpd.md, item 67).
+    pub last_patrons: Option<&'static str>,
     /// The keyboard help: the keys this operator may use, scopes first (§22 item 6).
     pub keys: Vec<BarKey>,
     /// The keys of the screen the header is drawn on, under the header's own (§13).

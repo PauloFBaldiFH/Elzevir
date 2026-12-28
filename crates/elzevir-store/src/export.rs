@@ -16,8 +16,8 @@ use elzevir_app::repository::{DepositId, DigitalCollectionId, FileId};
 use elzevir_app::subscriptions::SubscriptionId;
 use elzevir_data::module::Module;
 use elzevir_domain::catalog::{
-    AgentKind, AuthorityLinkKind, BranchId, HubId, IdentifierKind, InstanceId, ItemId, Money,
-    NoteKind, SubjectKind, WorkId,
+    AgentId, AgentKind, AuthorityLinkKind, BranchId, HubId, IdentifierKind, InstanceId, ItemId,
+    Money, NoteKind, SubjectId, SubjectKind, WorkId,
 };
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
@@ -383,11 +383,8 @@ impl Head {
     }
 }
 
-pub(crate) fn records_after(
-    c: &Connection,
-    after: Option<InstanceId>,
-    limit: NonZeroUsize,
-) -> Result<Vec<StoredRecord>, ReadFailure> {
+/// What is read of the Instances after `after`, `limit` at most.
+fn heads(c: &Connection, after: i64, limit: NonZeroUsize) -> Result<Vec<Head>, ReadFailure> {
     let mut statement = c.prepare_cached(
         "SELECT instances.id, works.id, instances.title, edition, place, publisher, date,
                 extent, series, works.title, works.hub_id, works.classification, terms.code, works.summary, works.audience,
@@ -400,9 +397,49 @@ pub(crate) fn records_after(
          LIMIT ?2",
     )?;
     let limit = i64::try_from(limit.get()).unwrap_or(i64::MAX);
-    let heads = statement
-        .query_map(params![after.map_or(0, |id| id.0), limit], Head::from_row)?
-        .collect::<Result<Vec<_>, _>>()?;
+    Ok(statement
+        .query_map(params![after, limit], Head::from_row)?
+        .collect::<Result<_, _>>()?)
+}
+
+/// The stored record of `instance` with the authority each heading is linked to, for another
+/// record to change part of it (docs/specs/catalog/record-matching.md, item 22).
+pub(crate) fn record_of(
+    c: &Connection,
+    instance: InstanceId,
+) -> Result<Option<NewRecord>, ReadFailure> {
+    let head = heads(c, instance.0.saturating_sub(1), NonZeroUsize::MIN)?
+        .into_iter()
+        .find(|head| head.instance == instance.0);
+    let Some(head) = head else {
+        return Ok(None);
+    };
+    let StoredRecord {
+        work, mut record, ..
+    } = stored(c, head)?;
+    let linked = |select: &'static str| -> rusqlite::Result<Vec<i64>> {
+        c.prepare_cached(select)?
+            .query_map([work.0], |row| row.get(0))?
+            .collect()
+    };
+    let agents = linked("SELECT agent_id FROM contributions WHERE work_id = ?1 ORDER BY position")?;
+    for (contribution, agent) in record.contributions.iter_mut().zip(agents) {
+        contribution.authority = Some(AgentId(agent));
+    }
+    let subjects =
+        linked("SELECT subject_id FROM work_subjects WHERE work_id = ?1 ORDER BY position")?;
+    for (subject, id) in record.subjects.iter_mut().zip(subjects) {
+        subject.authority = Some(SubjectId(id));
+    }
+    Ok(Some(record))
+}
+
+pub(crate) fn records_after(
+    c: &Connection,
+    after: Option<InstanceId>,
+    limit: NonZeroUsize,
+) -> Result<Vec<StoredRecord>, ReadFailure> {
+    let heads = heads(c, after.map_or(0, |id| id.0), limit)?;
     let code = crate::policy::organization_code(c)?;
     heads
         .into_iter()

@@ -47,6 +47,7 @@ fn renew_alone(library: &Library) -> Result<(), RenewRefusal> {
             as_shown: None,
             self_check: false,
             through_api: false,
+            chosen_due: None,
         })),
     ) {
         Ok(WriteOutput::Circulation(CirculationOutput::Renewed(_))) => Ok(()),

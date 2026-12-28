@@ -26,6 +26,7 @@ fn renewed_by_patron(library: &Library, through_api: bool) -> (Option<i64>, i64)
             as_shown: None,
             self_check: false,
             through_api,
+            chosen_due: None,
         })),
     )
     .unwrap();

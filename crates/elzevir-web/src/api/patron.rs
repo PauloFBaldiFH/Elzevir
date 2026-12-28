@@ -844,6 +844,7 @@ pub(crate) async fn renew(
             as_shown: None,
             self_check: false,
             through_api: true,
+            chosen_due: None,
         };
         desk.renew_own(patron, request).map(Some)
     })

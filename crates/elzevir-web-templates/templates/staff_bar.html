@@ -21,6 +21,11 @@
     <div class="top-tools">
       {%- if let Some(url) = service %}
       <a class="tool-btn service-back" href="{{ url }}" data-shortcut="u" aria-keyshortcuts="Alt+U" title="{{ t.get("service-back") }} · Alt+U">{% call icon("bar-patrons") %}{% endcall %}<span>{{ t.get("service-back") }}</span></a>{% endif %}
+      {%- if let Some(url) = last_patrons %}
+      <details class="menu last-patrons">
+        <summary class="tool-btn">{% call icon("bar-patrons") %}{% endcall %}<span>{{ t.get("last-patrons") }}</span>{% call icon("bar-chevron") %}{% endcall %}</summary>
+        <div class="dropdown dropdown-end" hx-get="{{ url }}" hx-trigger="toggle from:closest details" hx-sync="this:replace"><p class="dropdown-note" role="status">{{ t.get("last-patrons-loading") }}</p></div>
+      </details>{% endif %}
       {% if let AiButton::Conversation(screen) = self.ai_button %}<button type="button" class="tool-btn ai-btn"{% if let Some((route, name)) = screen %} data-screen="{{ route }}" data-screen-name="{{ name }}"{% endif %} aria-expanded="false" aria-controls="assistant" aria-keyshortcuts="Alt+I" aria-label="{{ t.get("assistant-title") }}" title="{{ t.get("assistant-title") }} · Alt+I">{% call icon("tool-ai") %}{% endcall %}<span>{{ t.get("bar-ai") }}</span></button>{% else %}<button type="button" class="tool-btn ai-btn" aria-haspopup="dialog" aria-controls="staff-help" aria-keyshortcuts="Alt+I" aria-label="{{ t.get("help-title") }}" title="{{ t.get("help-title") }} · Alt+I">{% call icon("tool-ai") %}{% endcall %}<span>{{ t.get("bar-ai") }}</span></button>{% endif %}
       {% if lists %}<a class="tool-btn" href="/equipe/listas" data-shortcut="l" aria-keyshortcuts="Alt+L" title="{{ t.get("bar-lists") }} · Alt+L">{% call icon("tool-lists") %}{% endcall %}<span>{{ t.get("bar-lists") }}</span></a>{% endif %}
       <a class="icon-btn" href="/" aria-label="{{ t.get("nav-to-opac") }}" title="{{ t.get("nav-to-opac") }}">{% call icon("nav-opac") %}{% endcall %}</a>

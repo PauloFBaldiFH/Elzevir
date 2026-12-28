@@ -36,7 +36,7 @@ The authority file is the library's own work: names told apart, variant forms ga
     - leader `nz`, encoding level `o` (incomplete), and `008` with the export's date, an established heading, and the fill character in every position Elzevir does not know;
     - `040 $a` and `$c` with the agency of the record, and `$f` with the subject's thesaurus;
     - the heading in `100`, `110`, `111`, `130`, `148`, `150`, `151` or `155`, cut into its subfields as the catalog export cuts it;
-    - its variant forms as `4XX`, its links as `5XX` with `$0`, and its sources as `670`;
+    - its variant forms as `4XX`, its links as `5XX` with `$0` and, for a broader or a narrower heading, `$w` `g` or `h`, and its sources as `670`;
     - the identifiers its headings carry in the catalog: an address as `024 7_ $a … $2 uri`, with `$1` when it names the entity itself and `$0` when it names a record; a control number with its agency as `035 $a`; anything else as `024 8_ $a`. The authority format has no `$0` or `$1` in the `1XX`.
 14. **The thesaurus** goes in `008/11` when the format has a code for it (`a` lcsh, `b` lcac, `c` mesh, `d` nal, `k` cash, `r` aat, `s` sears, `v` rvm), else `z`, and always in `040 $f`.
 
@@ -47,7 +47,7 @@ The authority file is the library's own work: names told apart, variant forms ga
 20. **Its class** is the one of its heading: `PersonalName`, `FamilyName`, `CorporateName`, `ConferenceName`, `Title`, `Temporal`, `Topic`, `Geographic` or `GenreForm`; `ComplexSubject` for a subject with subdivisions, and `NameTitle` for a name with a title. The text is the `madsrdf:authoritativeLabel`. A name with parts has them as a `madsrdf:elementList`; a complex subject and a name with a title have their parts as a `madsrdf:componentList`, each with its class.
 21. **Each variant form** is a `madsrdf:hasVariant` with a `madsrdf:Variant` of its own class, its `madsrdf:variantLabel` and its parts.
 22. **What identifies it.** The key it came with (item 7, also when another record has it) is a `madsrdf:hasIdentifier`, with the agency as `madsrdf:idScheme` and the number as `madsrdf:idValue`. The identifiers of its record, or, without a record, of its headings (item 13), follow: an address of the entity itself is `madsrdf:identifiesRWO`, the address of another file's record is `madsrdf:hasExactExternalAuthority`, and anything else is a `madsrdf:hasIdentifier`.
-23. **Each link** (item 11) is a `madsrdf:hasRelatedAuthority` to the IRI of the other authority, also when `--class` leaves that one out. The relation is the general one because a link says only "see also".
+23. **Each link** (item 11) is a `madsrdf:hasRelatedAuthority` to the IRI of the other authority, also when `--class` leaves that one out. A broader heading is a `madsrdf:hasBroaderAuthority` and a narrower one a `madsrdf:hasNarrowerAuthority` ([authorities](authorities.md), item 74). Any other link says only "see also", so its relation is the general one.
 24. **The thesaurus** is a `madsrdf:isMemberOfMADSScheme` with a `madsrdf:MADSScheme` labelled with its code, and each source a `madsrdf:hasSource` with its `madsrdf:citationSource`.
 
 ### The staff screen

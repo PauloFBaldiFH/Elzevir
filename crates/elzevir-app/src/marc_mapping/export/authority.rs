@@ -2,6 +2,7 @@
 //! An authority back to a MARC21 authority record (docs/specs/catalog/authority-export.md,
 //! items 10 to 14).
 
+use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::{AuthorityLinkKind, SubjectKind};
 use elzevir_marc::{Field, Record, Subfield, Tag};
 use jiff::civil::Date;
@@ -357,6 +358,18 @@ fn from_model(authority: &StoredAuthority, today: Date) -> Record {
     for link in &authority.links {
         let mut field = form_field(b'5', &link.form);
         if let Field::Data { subfields, .. } = &mut field {
+            let direction = match link.relation {
+                AuthorityRelation::Related => None,
+                AuthorityRelation::Broader => Some(b'g'),
+                AuthorityRelation::Narrower => Some(b'h'),
+            };
+            if let Some(direction) = direction {
+                let control = Subfield {
+                    code: b'w',
+                    value: vec![direction],
+                };
+                subfields.insert(0, control);
+            }
             subfields.push(Subfield {
                 code: b'0',
                 value: link.target.qualified().into_bytes(),

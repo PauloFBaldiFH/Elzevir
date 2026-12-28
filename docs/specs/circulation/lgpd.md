@@ -186,12 +186,20 @@ Decided by Paulo on 2026-12-21, before the Microsoft Store release: what a patro
 64. **The patron is told.** Where the library keeps the day, the privacy page of the account says so, and the copy of the patron's data has it. Merging two records keeps the later day.
 65. **The switch from Koha.** It saves the choice, without `article`, and brings the day of `lastseen`. In a library that marked nothing, the first daily run erases what came.
 
+### The last patrons opened
+
+66. **Only when the library wants it (evolution roadmap item `W2-10`).** `staff.interface.last_patrons` ([policy choices](../operations/policy-choices.md), item 150) is how many of the last patrons opened the session offers to go back to: zero, the default, keeps none, and 50 is the most. The numbers of the patrons are kept in the memory of the staff session and nowhere else, as the service in progress is (item 51): two sessions of an account do not share them, signing out or the end of the session erases them, and so does a restart of the server.
+67. **The menu.** The header has "Last patrons" for who may see patrons. The page carries no name: opening the menu asks the server, which reads the names and card numbers at that moment and leaves out a patron who was deleted or merged and one whom the account does not see any more ([staff profiles](../operations/staff-profiles.md), item 42b). The latest one opened comes first, each once. It shows what the search of patrons shows, so it is not logged; choosing a patron opens the record, which is.
+68. **"Clear the list"** erases them at once, for a desk that changes hands without signing out. Turning the choice off erases them at the next record opened, and no menu shows them meanwhile.
+69. **In Koha** the names and cards stay in the browser's storage (`showLastPatron`, off, and `showLastPatronCount`), where whoever uses that computer reads them without signing in. The switch from Koha saves the number, or zero when the link was off.
+
 ### The index of names
 
 40. **An anonymized patron leaves the index of names (evolution roadmap item W2-08).** The search by name reads a text index inside the database ([patrons](patrons.md), item 52). Anonymizing, merging away or deleting a patron takes them out of it in the same transaction, and the words leave the index's own pages at once (`secure-delete`), not when a later compaction reaches them: a test looks for the name in the raw pages of the index. The declaration of item 22 covers the tables with a column that references a patron; the index has none, so this item and its test cover it. The index is made only of what the `patrons` and `patron_field_values` tables hold, so it adds nothing to the patron's copy (item 9).
 
 ## 2. Origin in Koha
 
+- `includes/last-borrower.inc` and `js/staff-global.js` of the staff interface: the last patrons opened (items 66 to 69).
 - `Koha::Item::last_returned_by`, called by `C4::Circulation::MarkIssueReturned`, and `Koha::Patrons::anonymize_last_borrowers`, run by `misc/cronjobs/anonymize_last_borrowers.pl`: who returned an item last (items 56 to 60).
 - `Koha::Patron::update_lastseen`, called with each activity by `C4::Auth::checkpw`, `C4::Circulation::AddIssue`, `AddRenewal` and `AddReturn`, `C4::Reserves::AddReserve`, `C4::SIP::Sip::MsgType` and `Koha::REST::V1::Auth::Password` (items 61 to 65).
 - `members/readingrec.pl`, `intranetreadinghistory` and `borrowers.view_checkout_history`: the history for the staff (item 55). In Koha it shows the loans of any patron who did not ask never to keep them; here, only of who agreed.

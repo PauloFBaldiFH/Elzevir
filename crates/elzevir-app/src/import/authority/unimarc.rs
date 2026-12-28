@@ -7,6 +7,7 @@ use crate::{
     catalog::{NamePart, NewSubject},
     import::marc_input,
 };
+use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::{NamePartKind, SubjectKind};
 use elzevir_marc::{Field, Record, Subfield};
 use std::io::BufRead;
@@ -18,10 +19,25 @@ fn text(value: &[u8]) -> Result<&str, &'static str> {
         .ok_or("invalid or empty authority value")
 }
 
+/// What the target of a `5XX` is to its record, by its tracing control (`$5`): `g` for a
+/// broader term and `h` for a narrower one, when it says nothing else.
+fn direction(subfields: &[Subfield]) -> Option<AuthorityRelation> {
+    let mut controls = subfields.iter().filter(|s| s.code == b'5');
+    let (Some(control), None) = (controls.next(), controls.next()) else {
+        return None;
+    };
+    match control.value.trim_ascii() {
+        b"g" => Some(AuthorityRelation::Broader),
+        b"h" => Some(AuthorityRelation::Narrower),
+        _ => None,
+    }
+}
+
 fn form(
     tag: [u8; 3],
     indicators: [u8; 2],
     fields: &[Subfield],
+    directed: bool,
 ) -> Result<(NewSubject, bool), &'static str> {
     let kind = match (tag[1], tag[2]) {
         (b'0', b'0') => SubjectKind::Person,
@@ -80,6 +96,7 @@ fn form(
                 b'z' => SubjectKind::Temporal,
                 b'j' => SubjectKind::GenreForm,
                 b'3' if tag[0] == b'5' => continue,
+                b'5' if directed => continue,
                 _ => {
                     additional = true;
                     continue;
@@ -103,6 +120,23 @@ fn form(
         },
         additional,
     ))
+}
+
+/// The record a reference names in `$3`, and whether it names another besides.
+fn linked(
+    subfields: &[Subfield],
+    agency: &str,
+) -> Result<(Option<ControlKey>, bool), &'static str> {
+    let mut ids = subfields.iter().filter(|s| s.code == b'3');
+    let target = ids
+        .next()
+        .map(|s| text(&s.value))
+        .transpose()?
+        .map(|number| ControlKey {
+            agency: agency.into(),
+            number: number.into(),
+        });
+    Ok((target, ids.next().is_some()))
 }
 
 fn project(
@@ -144,7 +178,8 @@ fn project(
                 subfields,
                 ..
             } if matches!(t[0], b'2' | b'4' | b'5') => {
-                let (value, additional) = form(*t, *indicators, subfields)?;
+                let relation = direction(subfields).filter(|_| t[0] == b'5');
+                let (value, additional) = form(*t, *indicators, subfields, relation.is_some())?;
                 if additional || indicators.iter().any(|i| *i != b' ') {
                     unprojected.push(position);
                 }
@@ -156,20 +191,13 @@ fn project(
                     }
                     b'4' => variants.push(value),
                     _ => {
-                        let mut ids = subfields.iter().filter(|s| s.code == b'3');
-                        let target =
-                            ids.next()
-                                .map(|s| text(&s.value))
-                                .transpose()?
-                                .map(|n| ControlKey {
-                                    agency: agency.into(),
-                                    number: n.into(),
-                                });
+                        let (target, several) = linked(subfields, agency)?;
                         relations.push(Reference {
                             form: Some(value),
                             target,
                             field: position,
-                            needs_review: additional || ids.next().is_some(),
+                            needs_review: additional || several,
+                            relation: relation.unwrap_or_default(),
                         });
                     }
                 }
@@ -204,6 +232,8 @@ fn project(
         authorized,
         variants,
         identifiers: Vec::new(),
+        heading_use: None,
+        facts: Vec::new(),
         unprojected: with_unfollowed(unprojected, &relations),
         relations,
         sources,

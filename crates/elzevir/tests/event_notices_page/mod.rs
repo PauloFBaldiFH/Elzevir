@@ -136,6 +136,7 @@ fn renewal_and_hold(data: &Path, patron: PatronId) {
             as_shown: None,
             self_check: false,
             through_api: false,
+            chosen_due: None,
         }),
         CirculationCommand::PlaceHold(HoldRequest {
             patron,

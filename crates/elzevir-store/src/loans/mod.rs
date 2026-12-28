@@ -610,6 +610,21 @@ fn kept_apart(
     }))
 }
 
+/// Whether `actor` may choose a due date; the command line, which has no account, may.
+pub(crate) fn chooses_due_date(
+    connection: &Connection,
+    actor: Option<i64>,
+) -> Result<bool, CommandFailed<WriteRefusal>> {
+    let Some(actor) = actor else { return Ok(true) };
+    let standing = crate::staff_profiles::standing(connection, actor)?;
+    Ok(match standing {
+        crate::staff_profiles::Standing::Active(granted) => {
+            granted.contains(&Permission::ChooseDueDate)
+        }
+        _ => true,
+    })
+}
+
 /// The due date the desk chose, from an account that may choose it. An on-site loan ends
 /// today whatever the form says (docs/specs/circulation/checkout.md, items 20 and 33).
 fn chosen_date(
@@ -619,11 +634,7 @@ fn chosen_date(
     let Some(day) = request.chosen_due.filter(|_| !request.on_site) else {
         return Ok(None);
     };
-    if let Some(actor) = actor
-        && let crate::staff_profiles::Standing::Active(granted) =
-            crate::staff_profiles::standing(connection, actor)?
-        && !granted.contains(&Permission::ChooseDueDate)
-    {
+    if !chooses_due_date(connection, actor)? {
         return Err(refused(CheckoutRefusal::DueDateNotPermitted));
     }
     chosen_due(day, &request.at)

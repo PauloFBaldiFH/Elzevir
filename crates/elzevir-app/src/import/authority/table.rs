@@ -5,6 +5,7 @@ use crate::{
     catalog::{AuthorityLink, NewSubject},
     import::table::{Delimiter, Encoding, TableReader},
 };
+use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::{AuthorityLinkKind, SubjectKind};
 use serde::{Deserialize, Serialize};
 
@@ -98,6 +99,8 @@ fn project(
         sources: Vec::new(),
         relations: Vec::new(),
         identifiers: Vec::new(),
+        heading_use: None,
+        facts: Vec::new(),
         unprojected: Vec::new(),
         original: Vec::new(),
         offset,
@@ -135,6 +138,7 @@ fn project(
                     }),
                     field: position + 1,
                     needs_review: false,
+                    relation: AuthorityRelation::Related,
                 });
             }
             Column::Omit => unit.unprojected.push(position + 1),

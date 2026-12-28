@@ -27,6 +27,10 @@ pub(crate) fn set(state: &AppState, policy: &StaffPolicy) {
         .store(order as u8, Ordering::Relaxed);
     let own = policy.own_branch_items().value;
     state.inner.own_branch_items.store(own, Ordering::Relaxed);
+    let browses = policy.browse_results().value;
+    state.inner.browse_results.store(browses, Ordering::Relaxed);
+    let last = policy.last_patrons_kept();
+    state.inner.last_patrons.store(last, Ordering::Relaxed);
     let patrons = policy.patron_suggestions().value;
     let suggested = &state.inner.patron_suggestions;
     suggested.store(patrons, Ordering::Relaxed);

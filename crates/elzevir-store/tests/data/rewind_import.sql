@@ -1,3 +1,21 @@
+-- Undo migration 483 (the fields an import treats apart).
+ALTER TABLE technical_settings DROP COLUMN import_keeps_missing;
+ALTER TABLE technical_settings DROP COLUMN import_joins;
+ALTER TABLE technical_settings DROP COLUMN import_fills;
+ALTER TABLE technical_settings DROP COLUMN import_protected;
+-- Undo migration 482 (the next result and the last patrons opened).
+ALTER TABLE staff_settings DROP COLUMN last_patrons;
+ALTER TABLE staff_settings DROP COLUMN browse_results;
+-- Undo migration 481 (what an authority record says of its heading and of a person).
+DROP TABLE authority_facts;
+ALTER TABLE opac_account_settings DROP COLUMN author_information;
+ALTER TABLE technical_settings DROP COLUMN show_heading_use;
+ALTER TABLE technical_settings DROP COLUMN consider_heading_use;
+ALTER TABLE authority_nodes DROP COLUMN heading_use;
+-- Undo migration 480 (the broader and narrower terms); the wider check of the links
+-- stays, and refuses none of those from before.
+ALTER TABLE technical_settings DROP COLUMN related_terms_in_search;
+ALTER TABLE technical_settings DROP COLUMN authority_hierarchy;
 -- Undo migration 479 (the content warnings' field and the help for the fields).
 ALTER TABLE technical_settings DROP COLUMN field_help_address;
 ALTER TABLE technical_settings DROP COLUMN content_warning_field;

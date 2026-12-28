@@ -111,6 +111,54 @@ pub trait AuthorityReader: Send + Sync {
         authority: crate::authority_unlink::LinkedAuthority,
     ) -> Result<Option<crate::authority_works::AuthorityWorks>, CatalogReadError>;
 
+    /// The broader, narrower and related terms of the authority (authorities.md, items 74 to
+    /// 80); none when it does not exist or has no record.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn relatives(
+        &self,
+        authority: crate::authority_unlink::LinkedAuthority,
+    ) -> Result<crate::authority_relatives::Relatives, CatalogReadError> {
+        let _ = authority;
+        Ok(crate::authority_relatives::Relatives::default())
+    }
+
+    /// The uses the records of these authorities say their headings are appropriate for
+    /// (authorities.md, items 81 to 84), without those whose record says none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn heading_uses(
+        &self,
+        authorities: &[crate::authority_unlink::LinkedAuthority],
+    ) -> Result<
+        Vec<(
+            crate::authority_unlink::LinkedAuthority,
+            elzevir_domain::heading_use::HeadingUse,
+        )>,
+        CatalogReadError,
+    > {
+        let _ = authorities;
+        Ok(Vec::new())
+    }
+
+    /// What is known of who contributes to the Work of `instance`, besides their names
+    /// (authorities.md, item 86).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn author_facts(
+        &self,
+        instance: InstanceId,
+    ) -> Result<Vec<crate::author_facts::AuthorFacts>, CatalogReadError> {
+        let _ = instance;
+        Ok(Vec::new())
+    }
+
     /// What an operation of `scope` on the authority changes and what else shows its name
     /// (authorities.md, items 42 to 49); `None` when the authority does not exist.
     ///

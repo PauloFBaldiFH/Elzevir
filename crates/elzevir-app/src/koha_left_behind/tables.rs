@@ -275,6 +275,7 @@ pub(super) enum Table {
     CreditTypes,
     DebitTypes,
     RecordSources,
+    OverlayRules,
     MessageQueue,
     ReturnClaims,
     Consents,
@@ -402,6 +403,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "account_credit_types" => Place::Read(Table::CreditTypes),
         "account_debit_types" => Place::Read(Table::DebitTypes),
         "record_sources" => Place::Read(Table::RecordSources),
+        "marc_overlay_rules" => Place::Read(Table::OverlayRules),
         "message_queue" => Place::Read(Table::MessageQueue),
         "return_claims" => Place::Read(Table::ReturnClaims),
 
@@ -575,7 +577,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "advanced_editor_macros" => counted(Topic::EditorMacros),
         "item_editor_templates" => counted(Topic::ItemTemplates),
         "marc_matchers" => counted(Topic::MatchingRules),
-        "marc_overlay_rules" => counted(Topic::OverlayRules),
         "import_batch_profiles" => counted(Topic::ImportProfiles),
         "export_format" => counted(Topic::ExportProfiles),
 

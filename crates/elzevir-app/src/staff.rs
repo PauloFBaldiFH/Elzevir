@@ -912,7 +912,7 @@ pub trait SignInJournal: Send + Sync {
 }
 
 /// A staff member changed the active branch of their session (interface §22 item 2;
-/// docs/specs/operations/staff-profiles.md, items 50 to 54).
+/// docs/specs/operations/staff-profiles.md, items 51 to 55).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ActiveBranchChanged {
     /// The account whose session changed branch.

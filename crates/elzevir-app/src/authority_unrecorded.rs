@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Headings the Works use that no authority record of the library names
-//! (docs/specs/catalog/authority-merge.md, items 50 to 54).
+//! (docs/specs/catalog/authority-merge.md, items 51 to 55).
 
 use crate::authority_unlink::LinkedAuthority;
 

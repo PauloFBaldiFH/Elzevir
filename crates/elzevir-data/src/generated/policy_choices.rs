@@ -4955,6 +4955,39 @@ const STATUS_NAMES: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `opac.portal.author_information`.
+const AUTHOR_INFORMATION: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.author_information",
+    domain: ChoiceDomain::Opac,
+    column: "author_information",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "identifiers",
+            "activity",
+            "occupation",
+            "associated_group",
+            "place_of_birth",
+            "place_of_death",
+            "address",
+            "email_address",
+            "uri",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACAuthorIdentifiersAndInformation"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-author-information",
+    search_words: "choice-author-information-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `opac.portal.branch_facets`.
 const BRANCH_FACETS: ChoiceInfo = ChoiceInfo {
     key: "opac.portal.branch_facets",
@@ -6186,6 +6219,28 @@ const STAFF_SEARCH_ORDER: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `staff.interface.browse_results`.
+const BROWSE_RESULTS: ChoiceInfo = ChoiceInfo {
+    key: "staff.interface.browse_results",
+    domain: ChoiceDomain::Staff,
+    column: "browse_results",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["BrowseResultSelection"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-interface",
+    question: "choice-browse-results",
+    search_words: "choice-browse-results-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
 /// `staff.interface.desk_sounds`.
 const DESK_SOUNDS: ChoiceInfo = ChoiceInfo {
     key: "staff.interface.desk_sounds",
@@ -6226,6 +6281,26 @@ const FIRST_WEEKDAY: ChoiceInfo = ChoiceInfo {
     group: "choice-group-staff-interface",
     question: "choice-first-weekday",
     search_words: "choice-first-weekday-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.interface.last_patrons`.
+const LAST_PATRONS: ChoiceInfo = ChoiceInfo {
+    key: "staff.interface.last_patrons",
+    domain: ChoiceDomain::Staff,
+    column: "last_patrons",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["showLastPatron", "showLastPatronCount"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-interface",
+    question: "choice-last-patrons",
+    search_words: "choice-last-patrons-search",
     permission: ChoicePermission::System,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk],
@@ -6427,6 +6502,50 @@ const PRICE_ROUNDING: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `technical.cataloging.authority_hierarchy`.
+const AUTHORITY_HIERARCHY: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.authority_hierarchy",
+    domain: ChoiceDomain::Technical,
+    column: "authority_hierarchy",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AuthDisplayHierarchy"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-authority-hierarchy",
+    search_words: "choice-authority-hierarchy-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.cataloging.consider_heading_use`.
+const CONSIDER_HEADING_USE: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.consider_heading_use",
+    domain: ChoiceDomain::Technical,
+    column: "consider_heading_use",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ConsiderHeadingUse"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-consider-heading-use",
+    search_words: "choice-consider-heading-use-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
 /// `technical.cataloging.content_warning_field`.
 const CONTENT_WARNING_FIELD: ChoiceInfo = ChoiceInfo {
     key: "technical.cataloging.content_warning_field",
@@ -6490,6 +6609,210 @@ const FIELD_HELP_ADDRESS: ChoiceInfo = ChoiceInfo {
     group: "choice-group-cataloging",
     question: "choice-field-help-address",
     search_words: "choice-field-help-address-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.cataloging.import_fills`.
+const IMPORT_FILLS: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.import_fills",
+    domain: ChoiceDomain::Technical,
+    column: "import_fills",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "title",
+            "contribution",
+            "language",
+            "subject",
+            "genre_form",
+            "classification",
+            "summary",
+            "audience",
+            "edition",
+            "publication",
+            "extent",
+            "series",
+            "identifiers",
+            "note",
+            "online",
+            "other",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-import-fields-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-import-fills",
+    search_words: "choice-import-fills-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.cataloging.import_joins`.
+const IMPORT_JOINS: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.import_joins",
+    domain: ChoiceDomain::Technical,
+    column: "import_joins",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "title",
+            "contribution",
+            "language",
+            "subject",
+            "genre_form",
+            "classification",
+            "summary",
+            "audience",
+            "edition",
+            "publication",
+            "extent",
+            "series",
+            "identifiers",
+            "note",
+            "online",
+            "other",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-import-fields-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-import-joins",
+    search_words: "choice-import-joins-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.cataloging.import_keeps_missing`.
+const IMPORT_KEEPS_MISSING: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.import_keeps_missing",
+    domain: ChoiceDomain::Technical,
+    column: "import_keeps_missing",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "title",
+            "contribution",
+            "language",
+            "subject",
+            "genre_form",
+            "classification",
+            "summary",
+            "audience",
+            "edition",
+            "publication",
+            "extent",
+            "series",
+            "identifiers",
+            "note",
+            "online",
+            "other",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-import-fields-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-import-keeps-missing",
+    search_words: "choice-import-keeps-missing-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.cataloging.import_protected`.
+const IMPORT_PROTECTED: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.import_protected",
+    domain: ChoiceDomain::Technical,
+    column: "import_protected",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "title",
+            "contribution",
+            "language",
+            "subject",
+            "genre_form",
+            "classification",
+            "summary",
+            "audience",
+            "edition",
+            "publication",
+            "extent",
+            "series",
+            "identifiers",
+            "note",
+            "online",
+            "other",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-import-fields-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-import-protected",
+    search_words: "choice-import-protected-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.cataloging.related_terms_in_search`.
+const RELATED_TERMS_IN_SEARCH: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.related_terms_in_search",
+    domain: ChoiceDomain::Technical,
+    column: "related_terms_in_search",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["IncludeSeeAlsoFromInSearches"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-related-terms-in-search",
+    search_words: "choice-related-terms-in-search-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.cataloging.show_heading_use`.
+const SHOW_HEADING_USE: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.show_heading_use",
+    domain: ChoiceDomain::Technical,
+    column: "show_heading_use",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ShowHeadingUse"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-show-heading-use",
+    search_words: "choice-show-heading-use-search",
     permission: ChoicePermission::CatalogPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Catalog],
@@ -7220,6 +7543,8 @@ pub enum ChoiceKey {
     RequestMails,
     /// `opac.interlibrary.status_names`.
     StatusNames,
+    /// `opac.portal.author_information`.
+    AuthorInformation,
     /// `opac.portal.branch_facets`.
     BranchFacets,
     /// `opac.portal.branch_pages`.
@@ -7322,10 +7647,14 @@ pub enum ChoiceKey {
     PartOrder,
     /// `staff.catalog.staff_search_order`.
     StaffSearchOrder,
+    /// `staff.interface.browse_results`.
+    BrowseResults,
     /// `staff.interface.desk_sounds`.
     DeskSounds,
     /// `staff.interface.first_weekday`.
     FirstWeekday,
+    /// `staff.interface.last_patrons`.
+    LastPatrons,
     /// `staff.interface.own_branch_items`.
     OwnBranchItems,
     /// `staff.interface.patron_suggestions`.
@@ -7344,12 +7673,28 @@ pub enum ChoiceKey {
     OrdersReplyTo,
     /// `technical.acquisitions.price_rounding`.
     PriceRounding,
+    /// `technical.cataloging.authority_hierarchy`.
+    AuthorityHierarchy,
+    /// `technical.cataloging.consider_heading_use`.
+    ConsiderHeadingUse,
     /// `technical.cataloging.content_warning_field`.
     ContentWarningField,
     /// `technical.cataloging.existing_headings_only`.
     ExistingHeadingsOnly,
     /// `technical.cataloging.field_help_address`.
     FieldHelpAddress,
+    /// `technical.cataloging.import_fills`.
+    ImportFills,
+    /// `technical.cataloging.import_joins`.
+    ImportJoins,
+    /// `technical.cataloging.import_keeps_missing`.
+    ImportKeepsMissing,
+    /// `technical.cataloging.import_protected`.
+    ImportProtected,
+    /// `technical.cataloging.related_terms_in_search`.
+    RelatedTermsInSearch,
+    /// `technical.cataloging.show_heading_use`.
+    ShowHeadingUse,
     /// `technical.cataloging.unique_inventory_number`.
     UniqueInventoryNumber,
     /// `technical.printing.order_columns`.
@@ -7380,7 +7725,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 286] = [
+    pub const ALL: [Self; 297] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7589,6 +7934,7 @@ impl ChoiceKey {
         Self::RequestMailAddress,
         Self::RequestMails,
         Self::StatusNames,
+        Self::AuthorInformation,
         Self::BranchFacets,
         Self::BranchPages,
         Self::CopiesShow,
@@ -7640,8 +7986,10 @@ impl ChoiceKey {
         Self::OrganizationCode,
         Self::PartOrder,
         Self::StaffSearchOrder,
+        Self::BrowseResults,
         Self::DeskSounds,
         Self::FirstWeekday,
+        Self::LastPatrons,
         Self::OwnBranchItems,
         Self::PatronSuggestions,
         Self::HidePatronContacts,
@@ -7651,9 +7999,17 @@ impl ChoiceKey {
         Self::OrdersFrom,
         Self::OrdersReplyTo,
         Self::PriceRounding,
+        Self::AuthorityHierarchy,
+        Self::ConsiderHeadingUse,
         Self::ContentWarningField,
         Self::ExistingHeadingsOnly,
         Self::FieldHelpAddress,
+        Self::ImportFills,
+        Self::ImportJoins,
+        Self::ImportKeepsMissing,
+        Self::ImportProtected,
+        Self::RelatedTermsInSearch,
+        Self::ShowHeadingUse,
         Self::UniqueInventoryNumber,
         Self::OrderColumns,
         Self::OrderText,
@@ -7884,6 +8240,7 @@ impl ChoiceKey {
             Self::RequestMailAddress => &REQUEST_MAIL_ADDRESS,
             Self::RequestMails => &REQUEST_MAILS,
             Self::StatusNames => &STATUS_NAMES,
+            Self::AuthorInformation => &AUTHOR_INFORMATION,
             Self::BranchFacets => &BRANCH_FACETS,
             Self::BranchPages => &BRANCH_PAGES,
             Self::CopiesShow => &COPIES_SHOW,
@@ -7935,8 +8292,10 @@ impl ChoiceKey {
             Self::OrganizationCode => &ORGANIZATION_CODE,
             Self::PartOrder => &PART_ORDER,
             Self::StaffSearchOrder => &STAFF_SEARCH_ORDER,
+            Self::BrowseResults => &BROWSE_RESULTS,
             Self::DeskSounds => &DESK_SOUNDS,
             Self::FirstWeekday => &FIRST_WEEKDAY,
+            Self::LastPatrons => &LAST_PATRONS,
             Self::OwnBranchItems => &OWN_BRANCH_ITEMS,
             Self::PatronSuggestions => &PATRON_SUGGESTIONS,
             Self::HidePatronContacts => &HIDE_PATRON_CONTACTS,
@@ -7946,9 +8305,17 @@ impl ChoiceKey {
             Self::OrdersFrom => &ORDERS_FROM,
             Self::OrdersReplyTo => &ORDERS_REPLY_TO,
             Self::PriceRounding => &PRICE_ROUNDING,
+            Self::AuthorityHierarchy => &AUTHORITY_HIERARCHY,
+            Self::ConsiderHeadingUse => &CONSIDER_HEADING_USE,
             Self::ContentWarningField => &CONTENT_WARNING_FIELD,
             Self::ExistingHeadingsOnly => &EXISTING_HEADINGS_ONLY,
             Self::FieldHelpAddress => &FIELD_HELP_ADDRESS,
+            Self::ImportFills => &IMPORT_FILLS,
+            Self::ImportJoins => &IMPORT_JOINS,
+            Self::ImportKeepsMissing => &IMPORT_KEEPS_MISSING,
+            Self::ImportProtected => &IMPORT_PROTECTED,
+            Self::RelatedTermsInSearch => &RELATED_TERMS_IN_SEARCH,
+            Self::ShowHeadingUse => &SHOW_HEADING_USE,
             Self::UniqueInventoryNumber => &UNIQUE_INVENTORY_NUMBER,
             Self::OrderColumns => &ORDER_COLUMNS,
             Self::OrderText => &ORDER_TEXT,

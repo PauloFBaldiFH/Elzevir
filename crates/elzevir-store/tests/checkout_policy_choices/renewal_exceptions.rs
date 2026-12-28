@@ -6,7 +6,7 @@
 use elzevir_app::staff::Permission;
 
 use super::desk_blocks::{account, turn, written};
-use super::overdue_renewals::renew_as;
+use super::overdue_renewals::{renew_as, renew_until};
 use super::*;
 
 const LIMIT: Choice = Choice(ChoiceKey::AllowRenewalLimitOverride);
@@ -94,4 +94,33 @@ fn a_hold_behind_an_open_row_still_refuses() {
     assert_eq!(by_exception(&library, head).unwrap().renewals, 1);
     assert_eq!(count("SELECT COUNT(*) FROM holds"), 1);
     assert_eq!(count("SELECT COUNT(*) FROM desk_exceptions"), 1);
+}
+
+/// An exception renews until the day the desk chose, past the loan period, and only from an
+/// account that may choose it; a day without an exception renews nothing (item 46b).
+#[test]
+fn an_exception_renews_until_a_chosen_day() {
+    let dir = tempfile::tempdir().unwrap();
+    let (library, head) = spent(&dir);
+    turn(&library, LIMIT, true);
+    let both = account(
+        &library,
+        "gerente",
+        &[Permission::DeskException, Permission::ChooseDueDate],
+    );
+    let day = Some(date(2027, 1, 3));
+    let given = || Some(written("course reading"));
+    for (actor, exception) in [(head, given()), (both, None)] {
+        assert_eq!(
+            renew_until(&library, actor, "0001", (false, exception), day),
+            Err(RenewRefusal::DueDateNotPermitted)
+        );
+    }
+    assert_eq!(library.read::<i64>("SELECT renewals FROM loans"), 0);
+    let renewed = renew_until(&library, both, "0001", (false, given()), day).unwrap();
+    assert_eq!(
+        renewed.due.to_string(),
+        "2027-01-03T23:59:00-03:00[America/Sao_Paulo]"
+    );
+    assert_eq!(library.read::<i64>("SELECT renewals FROM loans"), 1);
 }

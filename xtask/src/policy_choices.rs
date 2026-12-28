@@ -379,13 +379,16 @@ fn each_default(
     Ok(())
 }
 
-/// Koha's text of a default, checked against every Koha origin.
+/// Koha's text of a default, checked against every Koha origin, or against `koha_defaults`
+/// when the choice joins preferences that say different things.
 fn same_default<'a>(value: &'a Value, at: &str, koha_defaults: &[&str]) -> Result<&'a str, String> {
     let default = value
         .get("koha_default")
         .and_then(Value::as_str)
         .ok_or_else(|| format!("{JSON}: {at}: `koha_default` is Koha's text"))?;
-    if let Some(other) = koha_defaults.iter().find(|found| **found != default) {
+    if let Some(each) = value.get("koha_defaults") {
+        each_default(value, each, at, koha_defaults)?;
+    } else if let Some(other) = koha_defaults.iter().find(|found| **found != default) {
         return Err(format!(
             "{JSON}: {at}: `koha_default` is {default:?}, but Koha installs {other:?}"
         ));

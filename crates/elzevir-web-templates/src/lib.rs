@@ -6,7 +6,7 @@
 
 mod advanced_panel;
 mod bar_suggestions;
-pub use bar_suggestions::{BarSuggestion, BarSuggestions};
+pub use bar_suggestions::{BarSuggestion, BarSuggestions, LastPatrons};
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod report_delivery;
@@ -98,6 +98,7 @@ pub use self_check_terminals::{
     TerminalPage, TerminalPreview, TerminalRow, TerminalsPage,
 };
 mod found_by;
+mod opac_authors;
 mod opac_cite;
 mod opac_lists;
 mod opac_own_searches;
@@ -294,6 +295,7 @@ pub use opac_account::{
     OpacRequestEdition, OpacSeveralHolds, OpacVirtualCard, OwnPasswordStep, PatronPanel,
     PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep, RegistrationValues,
 };
+pub use opac_authors::{AuthorBlock, AuthorFactLine};
 pub use opac_cite::{AddressCode, CitedReference, OpacCite};
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
@@ -434,8 +436,8 @@ pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, DepositSegment,
     DigitalFiles, FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine,
     ListAdding, LoneWorkLine, LoneWorksLine, OwnItemsSwitch, PhotoSubjects, PillInstance, PillLine,
-    SavedListLink, SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog, StaffItemPill,
-    StaffLendServed, WorkLine, WorkListLink,
+    ResultWalk, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog,
+    StaffItemPill, StaffLendServed, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, LossPart, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
@@ -637,7 +639,7 @@ pub use staff_record_form::{
     FormColumn, FormField, FormInput, FormOption, FormPart, FormSection, History, HistoryLine,
     IdentifierChip, ImpactLine, ImpactNote, ImportOriginPanel, JoinedLine, JoinedLines,
     JoinedRecord, LibraryNote, LibraryOffer, NewRecordForm, OriginLine, RecordForm, RelationChoice,
-    RelationOption, RelatorList, StartOption,
+    RelationOption, RelativesLine, RelatorList, StartOption,
 };
 pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
 pub use staff_refusal::{
@@ -795,6 +797,8 @@ pub struct PortalOffers {
     pub results_show: ItemPlace,
     /// The kinds of note a record leaves out (docs/specs/catalog/opac-visibility.md, item 30).
     pub hidden_notes: elzevir_domain::hidden_notes::HiddenNotes,
+    /// What a record tells of its authors (docs/specs/catalog/authorities.md, item 86).
+    pub author_information: elzevir_domain::author_facts::ShownFacts,
     /// Which branches narrow a search (item 2 of the same).
     pub branch_facets: ItemPlace,
     /// Which Items a branch stands for when a search looks there (item 7 of the same).
@@ -854,6 +858,7 @@ impl Default for PortalOffers {
             registration_category: false,
             copies_show: ItemPlace::Holding,
             hidden_notes: elzevir_domain::hidden_notes::HiddenNotes::default(),
+            author_information: elzevir_domain::author_facts::ShownFacts::default(),
             branch_facets: ItemPlace::Holding,
             results_show: ItemPlace::Home,
             place_looks_at: ItemPlace::Home,
@@ -2086,6 +2091,8 @@ pub struct OpacRecord<'a> {
     /// The reading lists that ask for the record, as address and course
     /// (docs/specs/circulation/course-reserves.md, item 26b).
     pub reading_lists: Vec<(String, String)>,
+    /// What the library tells of its authors (docs/specs/catalog/authorities.md, item 86).
+    pub authors: Vec<AuthorBlock>,
     /// Where a reader suggests buying this title, while suggestions are on
     /// (docs/specs/acquisitions/suggestions.md, items 8 and 14).
     pub suggest_url: Option<String>,

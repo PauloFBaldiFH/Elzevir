@@ -11,15 +11,16 @@ use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_domain::catalog::{AgentId, SubjectId, WorkId};
+use elzevir_domain::heading_use::HeadingUse;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::refused;
 use crate::{CommandFailed, StoreError, WriteTx};
 
-/// The record authorities of one class: node, authority, kind, heading, version.
-const AGENT_RECORDS: &str = "SELECT n.id, a.id, a.kind, a.heading, a.row_version
+/// The record authorities of one class: node, authority, kind, heading, version, uses.
+const AGENT_RECORDS: &str = "SELECT n.id, a.id, a.kind, a.heading, a.row_version, n.heading_use
                              FROM authority_nodes n JOIN agents a ON a.id = n.agent_id";
-const SUBJECT_RECORDS: &str = "SELECT n.id, s.id, s.kind, s.heading, s.row_version
+const SUBJECT_RECORDS: &str = "SELECT n.id, s.id, s.kind, s.heading, s.row_version, n.heading_use
                                FROM authority_nodes n JOIN subjects s ON s.id = n.subject_id";
 /// The candidates of one class: authority, kind, heading, version, Works.
 const AGENT_CANDIDATES: &str = "SELECT a.id, a.kind, a.heading, a.row_version,
@@ -44,7 +45,9 @@ const fn linked(agent: bool, id: i64) -> LinkedAuthority {
     }
 }
 
-/// The records' authorities with their variant forms, and the candidates (item 29).
+/// The records' authorities with their variant forms, and the candidates (item 29). While
+/// the library considers the uses of the headings, a record that says another use is left
+/// out (authorities.md, item 83).
 pub(crate) fn link_input(connection: &Connection) -> Result<LinkInput, rusqlite::Error> {
     let mut variants: BTreeMap<i64, Vec<String>> = BTreeMap::new();
     let mut statement = connection
@@ -54,21 +57,29 @@ pub(crate) fn link_input(connection: &Connection) -> Result<LinkInput, rusqlite:
         let (node, heading) = row?;
         variants.entry(node).or_default().push(heading);
     }
+    let considers = crate::policy::technical_row(connection)?.consider_heading_use == Some(true);
     let mut input = LinkInput::default();
     for (sql, agent) in [(AGENT_RECORDS, true), (SUBJECT_RECORDS, false)] {
         let mut statement = connection.prepare(sql)?;
         let rows = statement.query_map([], |row| {
             let node: i64 = row.get(0)?;
-            Ok(RecordHeading {
+            let uses: Option<u8> = row.get(5)?;
+            let fits = uses
+                .map(HeadingUse::from_code)
+                .is_none_or(|uses| if agent { uses.name } else { uses.subject });
+            if considers && !fits {
+                return Ok(None);
+            }
+            Ok(Some(RecordHeading {
                 authority: linked(agent, row.get(1)?),
                 kind: row.get(2)?,
                 heading: row.get(3)?,
                 version: row.get(4)?,
                 variants: variants.get(&node).cloned().unwrap_or_default(),
-            })
+            }))
         })?;
         for row in rows {
-            input.records.push(row?);
+            input.records.extend(row?);
         }
     }
     for (sql, agent) in [(AGENT_CANDIDATES, true), (SUBJECT_CANDIDATES, false)] {

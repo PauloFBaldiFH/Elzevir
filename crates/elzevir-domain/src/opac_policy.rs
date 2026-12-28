@@ -7,6 +7,7 @@ use std::net::IpAddr;
 
 use elzevir_data::policy_choice::ChoiceKey;
 
+use crate::author_facts::ShownFacts;
 use crate::hidden_notes::HiddenNotes;
 use crate::interlibrary::RequestKind;
 use crate::interlibrary_labels::{Label, labels};
@@ -289,6 +290,8 @@ pub struct OpacRow {
     pub hidden_records_networks: Option<LibraryNetworks>,
     /// `opac.portal.hidden_notes` (Koha: `NotesToHide`).
     pub hidden_notes: Option<HiddenNotes>,
+    /// `opac.portal.author_information` (Koha: `OPACAuthorIdentifiersAndInformation`).
+    pub author_information: Option<ShownFacts>,
     /// `opac.account.password_reset` (Koha: `OpacResetPassword`).
     pub password_reset: Option<bool>,
     /// `opac.catalog.opac_search_order` (Koha: `OPACdefaultSortField`,
@@ -372,6 +375,7 @@ impl OpacRow {
         library_networks: None,
         hidden_records_networks: None,
         hidden_notes: None,
+        author_information: None,
         password_reset: None,
         opac_search_order: None,
         list_sharing: None,
@@ -541,6 +545,7 @@ pub struct OpacPolicy {
     library_networks: Resolved<LibraryNetworks>,
     hidden_records_networks: Resolved<LibraryNetworks>,
     hidden_notes: Resolved<HiddenNotes>,
+    author_information: Resolved<ShownFacts>,
     password_reset: Resolved<bool>,
     opac_search_order: Resolved<Sort>,
     list_sharing: Resolved<bool>,
@@ -755,6 +760,13 @@ impl OpacPolicy {
             },
             library_networks: row.networks(row.library_networks.as_ref()),
             hidden_records_networks: row.networks(row.hidden_records_networks.as_ref()),
+            author_information: row.author_information.map_or(
+                Resolved::koha_default(ShownFacts::default()),
+                |value| Resolved {
+                    value,
+                    source: row.source(),
+                },
+            ),
             hidden_notes: match row.hidden_notes {
                 Some(value) => Resolved {
                     value,
@@ -1118,6 +1130,14 @@ impl OpacPolicy {
     #[must_use]
     pub const fn hidden_records_networks(&self) -> &Resolved<LibraryNetworks> {
         &self.hidden_records_networks
+    }
+
+    /// What the record in the OPAC tells of its authors besides their names (Koha:
+    /// `OPACAuthorIdentifiersAndInformation`, nothing; docs/specs/catalog/authorities.md,
+    /// items 86 to 88).
+    #[must_use]
+    pub const fn author_information(&self) -> Resolved<ShownFacts> {
+        self.author_information
     }
 
     /// The kinds of note the record in the OPAC leaves out (Koha: `NotesToHide`, none; same

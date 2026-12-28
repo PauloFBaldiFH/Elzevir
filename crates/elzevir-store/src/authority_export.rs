@@ -13,6 +13,7 @@ use elzevir_app::authority_export::{
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{AuthorityLink, CatalogReadError, NewSubject};
 use elzevir_app::import::authority::{ControlKey, original_record};
+use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::{AgentId, AgentKind, AuthorityLinkKind, SubjectId, SubjectKind};
 use elzevir_marc::{Field, Record};
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -496,28 +497,34 @@ impl<'c> Batch<'c> {
             .collect())
     }
 
-    /// The see-also links of a record, each with its target as it is now.
+    /// The links of a record to other authorities, each with its target as it is now.
     fn links(&self, node: i64) -> Result<Vec<AuthorityLinkOut>, ReadFailure> {
-        let rows: Vec<(i64, bool, NodeRow)> = self
+        let rows: Vec<(i64, String, bool, NodeRow)> = self
             .c
             .prepare_cached(&format!(
-                "SELECT {NODE_COLUMNS}, r.position,
+                "SELECT {NODE_COLUMNS}, r.position, r.kind,
                         s.row_version <> n.subject_version OR a.row_version IS NOT n.agent_version
                  FROM authority_relations r JOIN authority_nodes n ON n.id = r.target {NODE_TABLES}
                  WHERE r.source = ?1 ORDER BY r.position"
             ))?
             .query_map([node], |row| {
-                Ok((row.get(14)?, row.get(15)?, NodeRow::read(row)?))
+                Ok((
+                    row.get(14)?,
+                    row.get(15)?,
+                    row.get(16)?,
+                    NodeRow::read(row)?,
+                ))
             })?
             .collect::<Result<_, _>>()?;
         rows.into_iter()
-            .map(|(position, changed, target)| {
+            .map(|(position, relation, changed, target)| {
                 Ok(AuthorityLinkOut {
                     field: usize::try_from(position).unwrap_or_default(),
                     entity: target.entity(),
                     target: self.record_key(target.id, &target.key)?,
                     form: target.form()?,
                     changed,
+                    relation: AuthorityRelation::from_name(&relation).unwrap_or_default(),
                 })
             })
             .collect()

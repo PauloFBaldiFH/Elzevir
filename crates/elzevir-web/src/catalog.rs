@@ -41,8 +41,8 @@ use elzevir_domain::catalog::{AgentKind, BranchId, InstanceId};
 use elzevir_domain::serial::cover_code::{CoverCode, Issn};
 use elzevir_web_templates::{
     AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, FacetStrip, FamilyLine,
-    HeadingsView, HubLine, I18n, InstanceLine, ListAdding, PhotoSubjects, PillLine, ScanLine,
-    SignalCountLine, SourceSlot, StaffCatalog, WorkLine, url_encode,
+    HeadingsView, HubLine, I18n, InstanceLine, ListAdding, PhotoSubjects, PillLine, ResultWalk,
+    ScanLine, SignalCountLine, SourceSlot, StaffCatalog, WorkLine, url_encode,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -333,6 +333,16 @@ impl Page {
             Self::List(page, _) => &page.rows,
             Self::Headings(..) => &[],
         }
+    }
+}
+
+/// Whether the library chose to lead from a result to the next.
+fn result_walk(state: &AppState) -> ResultWalk {
+    let chosen = &state.inner.browse_results;
+    if chosen.load(std::sync::atomic::Ordering::Relaxed) {
+        ResultWalk::Offered
+    } else {
+        ResultWalk::Hidden
     }
 }
 
@@ -729,6 +739,7 @@ pub(crate) async fn catalog(
         can_catalogue,
         block_deleting: offer(&session, Permission::DeleteRecords),
         block_merging: offer(&session, Permission::MergeRecords),
+        browse_results: result_walk(&state),
         can_circulate,
         lend_served: crate::service::lend_served(&session).filter(|_| can_circulate),
         can_subscribe: state.subscriptions.is_some()

@@ -270,14 +270,14 @@ impl<'de> Deserialize<'de> for OptionName {
 /// the set stays `Copy`. It is kept as places among every name the set choices of the
 /// registry declare, and logged as the names.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub struct OptionSet(u128);
+pub struct OptionSet([u128; 2]);
 
 impl OptionSet {
     /// No value.
-    pub const EMPTY: Self = Self(0);
+    pub const EMPTY: Self = Self([0; 2]);
 
     /// Every name the set choices of the registry declare, each once, in the registry's
-    /// order. A test keeps them within the 128 places of the set.
+    /// order. A test keeps them within the 256 places of the set.
     fn declared() -> Vec<&'static str> {
         let mut names: Vec<&'static str> = Vec::new();
         for choice in ChoiceKey::ALL {
@@ -297,9 +297,22 @@ impl OptionSet {
         let declared = Self::declared();
         names.into_iter().try_fold(Self::EMPTY, |set, name| {
             let place = declared.iter().position(|value| *value == name)?;
-            let bit = 1_u128.checked_shl(u32::try_from(place).ok()?)?;
-            Some(Self(set.0 | bit))
+            set.with(place)
         })
+    }
+
+    /// The same set and the name at `place`, or `None` past the last place.
+    fn with(mut self, place: usize) -> Option<Self> {
+        let half = self.0.get_mut(place / 128)?;
+        *half |= 1_u128 << (place % 128);
+        Some(self)
+    }
+
+    /// Whether it has the name at `place`.
+    fn has(self, place: usize) -> bool {
+        self.0
+            .get(place / 128)
+            .is_some_and(|half| half & (1_u128 << (place % 128)) != 0)
     }
 
     /// The set of Koha's text, names joined by commas and empty for none, or `None` when a
@@ -315,12 +328,7 @@ impl OptionSet {
         Self::declared()
             .into_iter()
             .enumerate()
-            .filter(|(place, _)| {
-                u32::try_from(*place)
-                    .ok()
-                    .and_then(|place| 1_u128.checked_shl(place))
-                    .is_some_and(|bit| self.0 & bit != 0)
-            })
+            .filter(|(place, _)| self.has(*place))
             .map(|(_, name)| name)
             .collect()
     }
@@ -1258,8 +1266,25 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::OrderText => written(policies.technical.order_text()),
         ChoiceKey::UniqueInventoryNumber => boolean(policies.technical.unique_inventory_number()),
         ChoiceKey::ExistingHeadingsOnly => boolean(policies.technical.existing_headings_only()),
+        ChoiceKey::ConsiderHeadingUse => boolean(policies.technical.consider_heading_use()),
+        ChoiceKey::ShowHeadingUse => boolean(policies.technical.show_heading_use()),
+        ChoiceKey::AuthorityHierarchy => boolean(policies.technical.authority_hierarchy()),
+        ChoiceKey::RelatedTermsInSearch => boolean(policies.technical.related_terms_in_search()),
         ChoiceKey::ContentWarningField => written(policies.technical.content_warning_field()),
         ChoiceKey::FieldHelpAddress => written(policies.technical.field_help_address()),
+        ChoiceKey::ImportProtected
+        | ChoiceKey::ImportFills
+        | ChoiceKey::ImportJoins
+        | ChoiceKey::ImportKeepsMissing => {
+            let [protected, fills, joins, keeps_missing] = policies.technical.overlay_answers();
+            let groups = match choice {
+                ChoiceKey::ImportProtected => protected,
+                ChoiceKey::ImportFills => fills,
+                ChoiceKey::ImportJoins => joins,
+                _ => keeps_missing,
+            };
+            set_of(groups.value.names(), groups.source)
+        }
         ChoiceKey::CopyLeavesEmpty => {
             let empty = policies.technical.copy_leaves_empty();
             set_of(empty.value.names(), empty.source)
@@ -1346,6 +1371,10 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         }
         ChoiceKey::LibraryNetworks => networks(policies.opac.library_networks()),
         ChoiceKey::HiddenRecordsNetworks => networks(policies.opac.hidden_records_networks()),
+        ChoiceKey::AuthorInformation => {
+            let facts = policies.opac.author_information();
+            set_of(facts.value.names(), facts.source)
+        }
         ChoiceKey::HiddenNotes => {
             let hidden = policies.opac.hidden_notes();
             set_of(hidden.value.names(), hidden.source)
@@ -1381,6 +1410,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::BranchesKeptApart => boolean(policies.staff.branches_kept_apart()),
         ChoiceKey::DeskSounds => boolean(policies.staff.desk_sounds()),
         ChoiceKey::OwnBranchItems => boolean(policies.staff.own_branch_items()),
+        ChoiceKey::BrowseResults => boolean(policies.staff.browse_results()),
+        ChoiceKey::LastPatrons => whole(policies.staff.last_patrons()),
         ChoiceKey::PatronSuggestions => boolean(policies.staff.patron_suggestions()),
         ChoiceKey::HidePatronContacts => boolean(policies.staff.hide_patron_contacts()),
         ChoiceKey::StaffSeeHistory => boolean(policies.staff.staff_see_history()),
@@ -2117,11 +2148,11 @@ mod tests {
         }
     }
 
-    /// Every name of the set choices fits the 128 places of a set, and every Item status
+    /// Every name of the set choices fits the 256 places of a set, and every Item status
     /// the domain knows is a declared name, so a status in force is never dropped.
     #[test]
     fn a_set_keeps_its_names_and_logs_them() {
-        assert!(OptionSet::declared().len() <= 128);
+        assert!(OptionSet::declared().len() <= 256);
         for status in IgnoredStatus::ALL {
             assert!(OptionSet::of([status.koha_name()]).is_some(), "{status:?}");
         }

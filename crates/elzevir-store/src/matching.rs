@@ -2,14 +2,16 @@
 //! Importing a record against the stored ones, and replacing a stored record
 //! (docs/specs/catalog/record-matching.md).
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use elzevir_app::catalog::{
     CatalogRefusal, ImportOutcome, ImportRecord, ImportedItems, ItemData, NewRecord, RecordItem,
-    RefusedItem,
+    RefusedItem, TitleCounts,
 };
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::matching::{ItemsDecision, MatchResult, RecordAction, decide, match_keys};
+use elzevir_app::overlay::{keeps_title, overlaid};
 use elzevir_domain::catalog::{InstanceId, ItemId, Vocabulary};
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -552,13 +554,12 @@ pub(crate) fn replace_description(
     let connection = tx.connection();
     let work: i64 = lookup_work(connection, instance)?
         .ok_or_else(|| crate::catalog::refused(CatalogRefusal::UnknownInstance(instance)))?;
+    let (record, nonsort) = &with_what_stays(connection, instance, record)?;
     let scheme = optional_term(
         connection,
         Vocabulary::ClassificationScheme,
         record.classification_scheme.as_deref(),
     )?;
-    let titles = crate::catalog::source_titles(record);
-    let nonsort = titles.of(&record.work_title);
     connection
         .execute(
             "UPDATE works SET title = ?2, classification = ?3, classification_scheme = ?4,
@@ -572,8 +573,12 @@ pub(crate) fn replace_description(
                 scheme,
                 record.summary,
                 record.audience,
-                elzevir_app::listing::filing_key(&record.work_title, nonsort, &record.languages),
-                nonsort
+                elzevir_app::listing::filing_key(
+                    &record.work_title,
+                    nonsort.work,
+                    &record.languages
+                ),
+                nonsort.work
             ],
         )
         .map_err(StoreError::from)?;
@@ -608,7 +613,7 @@ pub(crate) fn replace_description(
                 description.date,
                 description.extent,
                 description.series,
-                titles.of(&description.title)
+                nonsort.instance
             ],
         )
         .map_err(StoreError::from)?;
@@ -632,6 +637,39 @@ pub(crate) fn replace_description(
         record_changed(tx, InstanceId(id))?;
     }
     Ok(())
+}
+
+/// The record that replaces the description of `instance`: `arriving` as it is, or with the
+/// fields the library keeps (docs/specs/catalog/record-matching.md, items 18 to 25), and the
+/// characters of its titles that do not count in their order.
+fn with_what_stays<'a>(
+    connection: &Connection,
+    instance: InstanceId,
+    arriving: &'a NewRecord,
+) -> Result<(Cow<'a, NewRecord>, TitleCounts), StoreError> {
+    let titles = crate::catalog::source_titles(arriving);
+    let of_source = |record: &NewRecord| TitleCounts {
+        work: titles.of(&record.work_title),
+        hub: None,
+        instance: titles.of(&record.instance.title),
+    };
+    let rules = crate::policy::overlay_rules(connection)?;
+    let stored = if rules.replaces_all() {
+        None
+    } else {
+        crate::export::record_of(connection, instance)
+            .map_err(|error| StoreError::Sqlite(error.to_string()))?
+    };
+    let Some(stored) = stored else {
+        return Ok((Cow::Borrowed(arriving), of_source(arriving)));
+    };
+    let record = overlaid(&stored, arriving, rules);
+    let nonsort = if keeps_title(rules) {
+        stored.instance.nonsort
+    } else {
+        of_source(&record)
+    };
+    Ok((Cow::Owned(record), nonsort))
 }
 
 /// Deletes the lists of the Work and of the Instance that a new description replaces.

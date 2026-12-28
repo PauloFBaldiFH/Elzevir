@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The list of headings that no authority record names, with their Works and the merge
-//! (docs/specs/catalog/authority-merge.md, items 50 to 54).
+//! (docs/specs/catalog/authority-merge.md, items 51 to 55).
 
 use std::sync::Arc;
 

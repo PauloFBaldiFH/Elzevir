@@ -199,6 +199,7 @@ mod label_print_defaults;
 mod label_ranges;
 mod language_settings;
 mod last_fields;
+mod last_patrons;
 mod late_orders;
 mod library_configuration;
 mod library_list_adding;
@@ -233,6 +234,7 @@ mod on_the_spot;
 mod opac;
 mod opac_account;
 mod opac_any_edition;
+mod opac_authors;
 mod opac_closed;
 mod opac_discharges;
 mod opac_ended_holds;
@@ -778,6 +780,10 @@ struct Shared {
     opac_search_order: std::sync::atomic::AtomicU8,
     /// Whether they see in the catalog only the Items of their branch.
     own_branch_items: std::sync::atomic::AtomicBool,
+    /// Whether an open record of the catalog leads to the next result.
+    browse_results: std::sync::atomic::AtomicBool,
+    /// How many of the last patrons opened a session goes back to.
+    last_patrons: std::sync::atomic::AtomicU32,
     /// Whether the search of patrons suggests while someone types.
     patron_suggestions: std::sync::atomic::AtomicBool,
     /// The home carousel's titles, kept until the index commits
@@ -846,6 +852,8 @@ impl Shared {
             staff_search_order: std::sync::atomic::AtomicU8::new(0),
             opac_search_order: std::sync::atomic::AtomicU8::new(0),
             own_branch_items: std::sync::atomic::AtomicBool::new(false),
+            browse_results: std::sync::atomic::AtomicBool::new(false),
+            last_patrons: std::sync::atomic::AtomicU32::new(0),
             patron_suggestions: std::sync::atomic::AtomicBool::new(true),
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
             missed: Arc::default(),
@@ -2009,7 +2017,7 @@ fn routes(state: AppState) -> Router {
         .route("/equipe", get(staff::home))
         .route("/equipe/acervo", get(catalog::catalog))
         .route("/equipe/acervo/contagem", get(advanced_panel::count))
-        .merge(report_studio::routes())
+        .merge(report_studio::routes().merge(last_patrons::routes()))
         .route("/equipe/leitores", get(patrons::search))
         .route(patron_suggestions::PATH, get(patron_suggestions::suggest))
         .route("/equipe/leitores/carteirinhas", get(patron_cards::print))

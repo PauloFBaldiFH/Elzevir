@@ -24,6 +24,16 @@ Koha 26.05.06 has **916 system preferences**. Elzevir gives each one a **destina
 | `plataforma` | Out by architecture: Koha needs it for something Elzevir does not have (Perl templates, Zebra, MARC frameworks) or that the platform does itself |
 | `revisar` | Still to be decided. Used only while an entry is being studied: `check-sysprefs` refuses it |
 
+## Planned choices and the stable version
+
+> The coordination thread's reading of RC-2 (2026-12-27), not a decision of Paulo, who may change it.
+
+RC-2 ([doc 03](03-reconstruction-strategy.md#evolution-roadmap-v75-audit), "Release candidate") accepts a preference that ended as a choice, a declared fixed value, deferred with its condition, or out by architecture. The same section says that the stable version does not require enabler U, wave 6, the conditional items or the horizon.
+
+- **`planejada` under a card that comes after the stable version** (`U-`, `W6-`, `W7-`, `H-`, `X-`, but for `W7-01`, `W6-02` and `W7-02`, which Paulo put before it) counts as deferred with its condition: the condition is the card in `item`.
+- **`planejada` under any other card does not meet RC-2.** The stable version requires that card, so the choice must exist first. `cargo xtask check-sysprefs` refuses it.
+- The counts do not change: such a preference is planned in `cargo xtask sysprefs-rate`, and never offered.
+
 ## Fields of an entry
 
 | Field | Taken by | Content |
