@@ -44,7 +44,7 @@ No fim há dois apêndices: a conferência dos achados de outras auditorias e o 
 
 **Os 10 ainda existem na main atual?** Sim, os 10. Em 28/12/2026 a main estava em `b1ad5efc` (depois do PR 2188). Montei essa versão, repeti os 10 casos e os 10 erros aconteceram igual.
 
-**O que recomendo:** aprovar primeiro os PRs obrigatórios da parte 7, que tratam de dinheiro, dados pessoais e segurança, e não fazer nenhuma troca de verdade do Koha antes dos PRs 5, 9, 10, 16 e 17.
+**Andamento:** o plano da parte 7 foi aprovado em 28/12/2026, com uma ordem nova, e as perguntas 1, 2, 5, 8 e 10 foram respondidas. **O que recomendo:** começar pelos PRs obrigatórios, que tratam de dinheiro, dados pessoais e segurança, e não fazer nenhuma troca de verdade do Koha antes dos PRs 5, 9, 10, 16 e 17.
 
 ---
 
@@ -81,7 +81,7 @@ São 125: 90 defeitos confirmados, 7 riscos possíveis, 21 melhorias e 7 dúvida
 | AUT-3 | alta | defeito confirmado | Os avisos enviados formam um segundo histórico de leitura, sem prazo, até para quem não guarda histórico | difere | 27 |
 | AUT-5 | alta | defeito confirmado | A limpeza automática apaga o responsável de uma criança ativa | difere | 6 |
 | AUT-8 | alta | risco possível | Mudar em lote a data de fim da inscrição para o passado pode apagar muitos leitores no dia seguinte | igual ao Koha | 44 |
-| CFG-6 | alta | defeito confirmado | Trocar o nome de uma categoria na tela impede o servidor de ligar de novo | difere | 34 |
+| CFG-6 | alta | defeito confirmado | Trocar o nome de uma categoria na tela impede o servidor de ligar de novo | difere | 34a |
 | CFG-7 | alta | risco possível | No arquivo, zero dias quer dizer "apagar já"; na tela, zero quer dizer "nunca" | igual ao Koha | 6 |
 | CFG-13 | alta | defeito confirmado | "Dar por perdido" com zero dias tira o livro da pessoa e cobra já no dia seguinte ao vencimento | igual ao Koha | 6 |
 | KOH-2 | alta | defeito confirmado | Duas categorias de leitor com a mesma descrição viram uma só, e o prazo e o limite saem errados | chega diferente | 16 |
@@ -3222,7 +3222,14 @@ Só a lista, sem propor redesenho.
 
 ## 7. Plano de PRs
 
-Um por vez, nesta ordem. Antes de abrir cada um eu mostro o que muda e espero o seu "aprovo". Todos começam pelo teste que mostra o erro.
+**Aprovado pelo Paulo em 28/12/2026, com ajustes.** Os números continuam os mesmos; o que mudou foi a ordem.
+
+**Ordem:** 4, 13, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 21, 14, 15 e 34a. Depois vêm os importantes, na ordem da parte 7.2.
+
+- Um por vez. Antes de abrir cada um eu mostro o que muda e espero o "aprovo", porque PR aberto entra sozinho na main.
+- Todos começam pelo teste que mostra o erro.
+- Todo desvio do Koha fica registrado em `docs/known-deviations.md` e aparece no resumo do PR.
+- Se uma pergunta ainda sem resposta segurar um PR, eu aviso antes de começar esse PR.
 
 **Como desfazer:** salvo quando a coluna diz outra coisa, reverter o PR basta, porque ele não muda o banco. O que já foi gravado enquanto ele valeu continua gravado.
 
@@ -3230,21 +3237,23 @@ Um por vez, nesta ordem. Antes de abrir cada um eu mostro o que muda e espero o 
 
 | PR | O que corrige | Escopo | Depende de | Testes | Risco | Como desfazer |
 |---|---|---|---|---|---|---|
+| 4 | BIB-12 | Toda cópia pública do registro usa a mesma lista fechada do que pode sair, sem filtro próprio em nenhuma | nada | A mesma ficha, com notas internas na obra, na edição e no exemplar, por todas as saídas públicas | Médio: algum campo útil pode deixar de sair | Reverter |
+| 13 | AUT-S1 a AUT-S4 | As quatro proteções de acesso. Dois PRs, se passar do tamanho | nada | Um teste por proteção, com a conta limitada | Médio: trava forte demais pode segurar gente certa | Reverter |
 | 1 | DIN-1 | Multa que diminui abaixo do que foi pago gera crédito, e a devolução diz isso | nada | Paga inteira, em parte e com perdão; caixa, data anterior e fechamento lançado depois; saldo igual à soma dos movimentos | Médio: mexe na conta do leitor | Reverter; os créditos já dados ficam |
 | 2 | DIN-3 | Na devolução, a multa que passou a valer zero vai a zero | PR 1, senão some o que foi pago | Resultado zero e maior que zero, carência, cobrança por semana | Baixo | Reverter |
-| 3 | DIN-2, DIN-10 | O livro achado devolve só o que a pessoa pagou: não conta pagamento anulado, desconto nem o que já foi reembolsado | pergunta 2, só para o DIN-10 | Pagar, anular, pagar de novo, achar; desconto de 100% e de parte; reembolso antes de achar; o mesmo com a taxa | Baixo | Reverter |
-| 4 | BIB-12 | Toda cópia pública do registro usa a mesma lista fechada do que pode sair, sem filtro próprio em nenhuma | nada | A mesma ficha, com notas internas na obra, na edição e no exemplar, por todas as saídas públicas | Médio: algum campo útil pode deixar de sair | Reverter |
-| 5 | KOH-1, KOH-24 | A troca deixa a anonimização e o "dar por perdido" desligados, conta quantos leitores e livros seriam atingidos e pede a decisão | pergunta 8 | Só um prazo, os dois e zero; o primeiro início não apaga nem cobra ninguém | Baixo | Reverter |
+| 3 | DIN-2, DIN-10 | O livro achado devolve só o que a pessoa pagou: não conta pagamento anulado, desconto nem o que já foi reembolsado | pergunta 2, respondida: sim | Pagar, anular, pagar de novo, achar; desconto de 100% e de parte; reembolso antes de achar; o mesmo com a taxa | Baixo | Reverter |
+| 5 | KOH-1, KOH-24 | A troca deixa a anonimização e o "dar por perdido" desligados, conta quantos leitores e livros seriam atingidos e pede a decisão | pergunta 8, respondida: sim | Só um prazo, os dois e zero; o primeiro início não apaga nem cobra ninguém | Baixo | Reverter |
 | 6 | AUT-5, CFG-7, CFG-13, CFG-14 | A limpeza poupa quem é responsável por outro leitor e quem tem valor em aberto, a favor ou contra; a tela avisa antes de anonimizar um responsável; zero dias é recusado com explicação, na limpeza e no "dar por perdido"; prazo em branco aparece como "guarda para sempre" | nada | Dependente ativo, vencido e já anonimizado; crédito, débito e os dois; 0 recusado, 1 aceito; dias acima do limite recusados | Baixo; quem escreveu 0 no arquivo precisa mudar a linha | Reverter |
 | 7 | EMP-2 | Data-limite já passada pergunta no balcão e é recusada no autoatendimento | nada | Três comparações, balcão, lista de códigos, autoatendimento e simulador | Baixo | Reverter |
-| 8 | EMP-3, EMP-14 | Renovação que não aumenta o prazo é recusada, com o motivo | pergunta 2 | Teto alcançado, cadastro vencido, prazo zero, várias noites seguidas | Médio: muda uma regra igual à do Koha | Reverter |
-| 9 | KOH-3 | Exemplar de tipo "não emprestar" chega marcado, e o relatório conta quantos | pergunta 10 | Tipo marcado com e sem situação própria; empréstimo, reserva e site | Baixo | Reverter; quem já trocou precisa desmarcar em lote |
+| 8 | EMP-3, EMP-14 | Renovação que não aumenta o prazo é recusada, com o motivo | pergunta 2, respondida: sim | Teto alcançado, cadastro vencido, prazo zero, várias noites seguidas | Médio: muda uma regra igual à do Koha | Reverter |
+| 9 | KOH-3 | Exemplar de tipo "não emprestar" chega marcado, e o relatório conta quantos. Quem catalogar depois um exemplar novo de um tipo que veio assim do Koha recebe um aviso na hora | pergunta 10, respondida: sim | Tipo marcado com e sem situação própria; empréstimo, reserva e site; exemplar novo de tipo marcado avisa, e de tipo comum não | Baixo | Reverter; quem já trocou precisa desmarcar em lote |
 | 10 | KOH-6, KOH-7 | "Cartão perdido" e "endereço incorreto" viram restrição; conta bloqueada chega bloqueada ou listada | nada | Uma marca, as duas, conta bloqueada | Baixo | Reverter |
-| 11 | RES-1 | Emprestar a outra pessoa devolve a reserva ao primeiro lugar da fila, e a tela diz | pergunta 5 | Esperando, em viagem, desfazer o empréstimo | Médio: mexe na fila | Reverter |
+| 11 | RES-1 | Emprestar a outra pessoa devolve a reserva ao primeiro lugar da fila, e a tela diz | pergunta 5, respondida: sim | Esperando, em viagem, desfazer o empréstimo | Médio: mexe na fila | Reverter |
 | 12 | CFG-1, CFG-2 | A gravação das regras recusa o que não entende e diz o que serve; vírgula aceita no dinheiro; desconto negativo recusado; tarifa por dia com a unidade em branco vale como "dias" | nada; as listas na tela ficam para o chat 2 | Cada tipo de regra com valor errado, em branco e negativo; o que veio do Koha continua lido | Médio: uma regra antiga mal escrita vai pedir correção quando for editada | Reverter |
-| 13 | AUT-S1 a AUT-S4 | As quatro proteções de acesso. Dois PRs, se passar do tamanho | nada | Um teste por proteção, com a conta limitada | Médio: trava forte demais pode segurar gente certa | Reverter |
+| 21 | EMP-6 | Número enorme numa regra não derruba o programa | PR 12 | Maior valor aceito em cada modo | Baixo | Reverter |
 | 14 | ACQ-1, ACQ-2 | Linha recebida não pode ser cancelada; apagar cesta com recebidos é recusado e explicado | nada | Nota aberta e fechada; recebida em parte | Baixo | Reverter |
 | 15 | DIN-4, DIN-5 | Retirar a alegação desfaz só a cobrança daquele empréstimo, e o livro perdido depois é cobrado | PR 3 | Os três caminhos da perda; cobrança antiga de outra pessoa | Baixo | Reverter |
+| 34a | CFG-6 | Trocar um nome não impede o servidor de ligar (a parte do PR 34 que virou obrigatória) | nada | Nome trocado, apagado e repetido; o servidor liga e diz o que ficou sem dono | Baixo | Reverter |
 
 ### 7.2. Importantes
 
@@ -3255,20 +3264,19 @@ Um por vez, nesta ordem. Antes de abrir cada um eu mostro o que muda e espero o 
 | 18 | KOH-8 | Toda coluna do Koha tem destino declarado, a perda aparece no relatório, e a tela da troca mostra tudo o que o terminal mostra, em português; os dois dizem em palavras simples que as multas não vieram e onde ligar | nada | Coluna sem destino faz o teste falhar; terminal e tela com as mesmas linhas | Baixo | Reverter |
 | 19 | KOH-9 a KOH-17 | As outras perdas da troca, em PRs pequenos | PR 18 | Um banco com todos os casos | Baixo; KOH-11 e KOH-17 podem pedir coluna nova no banco | Se houver coluna nova, eu pergunto antes |
 | 20 | EMP-1 | Mudança na lei do fuso não trava devolução nem rodada | nada | Banco com fuso diferente do da tabela | Baixo | Reverter |
-| 21 | EMP-6 | Número enorme numa regra não derruba o programa | PR 12 | Maior valor aceito em cada modo | Baixo | Reverter |
 | 22 | EMP-9, EMP-16 | À noite, renovar antes de multar; renovação feita ao pagar a multa entra no histórico e avisa o leitor | nada | Rodada completa com limite de dívida baixo; pagamento inteiro e em parte | Baixo | Reverter |
-| 23 | RES-3 | Aviso e bloqueio de atraso recuperam os dias perdidos | pergunta 2 | Desligado 1, 3 e 10 dias; primeira rodada depois da troca | Médio: não pode disparar tudo de uma vez | Reverter |
+| 23 | RES-3 | Aviso e bloqueio de atraso recuperam os dias perdidos | pergunta 2, respondida: sim | Desligado 1, 3 e 10 dias; primeira rodada depois da troca | Médio: não pode disparar tudo de uma vez | Reverter |
 | 24 | RES-4, RES-6 | Aviso que já não vale não sai; falha do servidor de e-mail não culpa o leitor | nada | Livro devolvido, reserva retirada, senha recusada, cota esgotada | Baixo | Reverter |
 | 25 | RES-2, RES-7, RES-8 | Rede: livro que chega sem reserva volta para casa; empréstimo encerra a viagem | PR 11 | Cancelada e vencida na viagem; desfazer | Médio | Reverter |
 | 26 | RES-5 | Rede: a lista mostra toda reserva a separar | nada | Quadro e lista com o mesmo número | Baixo | Reverter |
 | 27 | AUT-1, AUT-3, AUT-4 | Histórico de leitura não sobra em avisos nem no registro de ações | perguntas 6 e 7 | Quem guarda, quem não guarda, "Esquecer" | Médio: apaga dado de propósito | Não volta. Peço confirmação antes |
 | 28 | AUT-2, AUT-7, AUT-10 | Juntar cadastros respeita a privacidade, leva o responsável e não repete reserva | pergunta 7 | Quatro combinações | Médio | Reverter |
-| 29 | DIN-6 a DIN-9 | Cobranças e devoluções em dobro que o Koha também tem | pergunta 2 | Um caso por achado, gravado no oráculo | Médio: desvios de valor | Reverter |
-| 30 | ACQ-3, ACQ-4, ACQ-5, ACQ-6 | Dinheiro dos fundos: sobra somada uma vez, cancelamento que continua valendo, conflito de edição e envio repetido | pergunta 2 | Enviar duas vezes; desfazer recebimento parcial | Médio; pode pedir coluna nova no banco | Se houver coluna nova, eu pergunto antes |
+| 29 | DIN-6 a DIN-9 | Cobranças e devoluções em dobro que o Koha também tem | pergunta 2, respondida: sim | Um caso por achado, gravado no oráculo | Médio: desvios de valor | Reverter |
+| 30 | ACQ-3, ACQ-4, ACQ-5, ACQ-6 | Dinheiro dos fundos: sobra somada uma vez, cancelamento que continua valendo, conflito de edição e envio repetido | pergunta 2, respondida: sim | Enviar duas vezes; desfazer recebimento parcial | Médio; pode pedir coluna nova no banco | Se houver coluna nova, eu pergunto antes |
 | 31 | BIB-1 | Corrigir um nome não apaga o segundo papel nem o título da obra contida | nada | Renomear, juntar e separar com campos repetidos | Médio | Reverter |
 | 32 | BIB-3, BIB-4 | Artigo só se liga ao periódico certo; ISBN de coleção não junta volumes | nada | Sigla de fora, volumes 1 e 2 | Médio; refazer ligações erradas mexe nos dados | As ligações refeitas não voltam sozinhas |
 | 33 | BIB-2 | A importação conta os campos que ficaram só no original, e a busca os encontra | um bibliotecário para a lista de campos | Tese, filme, coletânea | Médio: índice maior | Reverter e reindexar |
-| 34 | CFG-3, CFG-4, CFG-5, CFG-6 | "Desfazer" volta ao valor anterior; página velha é recusada; nenhuma caixinha se perde; trocar um nome não impede o servidor de ligar | nada | Um caso por achado | Baixo | Reverter |
+| 34 | CFG-3, CFG-4, CFG-5 | "Desfazer" volta ao valor anterior; página velha é recusada; nenhuma caixinha se perde | nada | Um caso por achado | Baixo | Reverter |
 
 ### 7.3. Opcionais
 
@@ -3293,16 +3301,18 @@ Um por vez, nesta ordem. Antes de abrir cada um eu mostro o que muda e espero o 
 
 Cada uma traz a minha recomendação. Pode responder só pelo número.
 
-1. **Aprovo a ordem dos PRs obrigatórios?** Recomendo que sim, na ordem da parte 7.1. Cada PR ainda espera o seu "aprovo" antes de abrir.
-2. **Quando o Koha também erra contra o leitor ou contra o caixa, posso corrigir e registrar como desvio?** São os casos da parte 4.4. Recomendo que sim: o Koha é referência, e cobrar os mesmos dias duas vezes não serve a ninguém.
+**Já respondidas em 28/12/2026:** 1, 2, 5, 8 e 10. As outras continuam abertas.
+
+1. **Aprovo a ordem dos PRs obrigatórios?** Recomendo que sim, na ordem da parte 7.1. Cada PR ainda espera o seu "aprovo" antes de abrir. **Resposta: aprovada, com a ordem nova da parte 7.**
+2. **Quando o Koha também erra contra o leitor ou contra o caixa, posso corrigir e registrar como desvio?** São os casos da parte 4.4. Recomendo que sim: o Koha é referência, e cobrar os mesmos dias duas vezes não serve a ninguém. **Resposta: sim, com cada desvio registrado e dito no resumo do PR.**
 3. **Renovar um livro muito atrasado: o prazo novo conta de quando?** Hoje conta do vencimento antigo e pode nascer vencido, cobrando os mesmos dias de novo (EMP-7). Recomendo contar de hoje quando o vencimento novo já tiver passado.
 4. **Renovação automática que sempre custa um dia de multa** quando um campo fica em branco (EMP-10). Recomendo renovar no próprio dia do vencimento nesse caso.
-5. **Livro separado para uma pessoa e emprestado a outra: o que acontece com a reserva?** Recomendo devolvê-la ao primeiro lugar da fila, com "cancelar" como segunda opção, igual ao que a tela do Koha já traz marcado.
+5. **Livro separado para uma pessoa e emprestado a outra: o que acontece com a reserva?** Recomendo devolvê-la ao primeiro lugar da fila, com "cancelar" como segunda opção, igual ao que a tela do Koha já traz marcado. **Resposta: sim, volta ao primeiro lugar.**
 6. **Quem para de guardar o histórico quer também apagar o passado?** Recomendo perguntar na hora, com "apagar também" já sugerido.
 7. **Por quanto tempo guardar os avisos já enviados, e o que fazer ao juntar cadastros?** Recomendo 30 dias, como o Koha faz de fábrica, sem tocar nas cobranças em aberto. Ao juntar, recomendo levar o responsável e respeitar a escolha de quem fica.
-8. **A troca do Koha pode deixar a limpeza de vencidos e a cobrança automática de atraso longo desligadas até alguém confirmar?** Recomendo que sim (KOH-1 e KOH-24).
+8. **A troca do Koha pode deixar a limpeza de vencidos e a cobrança automática de atraso longo desligadas até alguém confirmar?** Recomendo que sim (KOH-1 e KOH-24). **Resposta: sim.**
 9. **Empréstimo por hora deve suspender?** Hoje nunca suspende, e a tela não diz (DIN-11). Recomendo manter assim e escrever isso na tela.
-10. **Tipo "não emprestar" do Koha: marcar cada exemplar ou criar uma regra de limite zero?** Recomendo marcar cada exemplar, porque aparece na ficha e vale em todos os lugares.
+10. **Tipo "não emprestar" do Koha: marcar cada exemplar ou criar uma regra de limite zero?** Recomendo marcar cada exemplar, porque aparece na ficha e vale em todos os lugares. **Resposta: sim, e com aviso para quem catalogar um exemplar novo de um tipo que veio assim do Koha.**
 11. **Quem trouxe outro exemplar no lugar do perdido recebe crédito em dinheiro quando o original aparece?** Hoje recebe (DIN-14). Recomendo que não seja automático: a tela avisa e a equipe decide.
 12. **O leitor "estatístico" do Koha:** recomendo que chegue com uma restrição e um aviso no relatório, para ninguém emprestar de verdade nele (KOH-16).
 13. **Fascículo perdido deve continuar na lista do que a biblioteca tem, inclusive no MARC?** Recomendo que não (ACQ-8).
