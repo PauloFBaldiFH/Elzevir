@@ -31,6 +31,12 @@ INSERT INTO holds (id, patron_id, instance_id, pickup_id, priority, placed_on, c
 INSERT INTO account_lines (id, patron_id, debit_type, status, amount, outstanding, created_at, updated_at)
   SELECT i, 1, 'OVERDUE', 'RETURNED', 600, 600, '2026-11-01T10:00:00-03:00[America/Sao_Paulo]',
     '2026-11-01T10:00:00-03:00[America/Sao_Paulo]' FROM n WHERE i <= 60;
+-- One charge paid already, which may be given back.
+UPDATE account_lines SET outstanding = 0 WHERE id = 60;
+INSERT INTO account_lines (id, patron_id, credit_type, amount, outstanding, created_at, updated_at)
+  VALUES (61, 1, 'PAYMENT', -600, 0, '2026-11-02T10:00:00-03:00[America/Sao_Paulo]', '2026-11-02T10:00:00-03:00[America/Sao_Paulo]');
+INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
+  VALUES (61, 60, 'APPLY', -600, '2026-11-02T10:00:00-03:00[America/Sao_Paulo]');
 INSERT INTO return_claims (id, patron_id, loan_id, item_id, made_at, note, charged)
   VALUES (1, 1, 1, 1, '2026-12-01T10:00:00-03:00[America/Sao_Paulo]', 'Says it was returned', 0);
 INSERT INTO shipments (id, from_branch, to_branch, sent_at) VALUES (1, 1, 2, '2026-12-20T10:00:00-03:00[America/Sao_Paulo]');
@@ -42,6 +48,8 @@ INSERT INTO shipment_items (shipment_id, item_id, transfer_id) VALUES (1, 130, 1
 INSERT INTO cash_registers (id, branch_id, name, is_default) VALUES (1, 1, 'Front desk', 1);
 INSERT INTO cash_sessions (id, register_id, float, opened_by, opened_at)
   VALUES (1, 1, 5000, 1, '2026-12-20T08:00:00-03:00[America/Sao_Paulo]');
+INSERT INTO cash_sessions (id, register_id, state, float, opened_by, opened_at, expected, closed_by, closed_at)
+  VALUES (900, 1, 'closed', 5000, 1, '2026-12-19T08:00:00-03:00[America/Sao_Paulo]', 5000, 1, '2026-12-19T18:00:00-03:00[America/Sao_Paulo]');
 INSERT INTO courses (id, department, number, name) SELECT i, 'Letters', 'L' || i, 'Fictional course ' || i FROM n WHERE i <= 60;
 INSERT INTO course_offerings (id, course_id, first_day, last_day, term) SELECT i, i, '2026-08-01', '2099-12-20', 'Second term' FROM n WHERE i <= 60;
 INSERT INTO course_entries (id, offering_id, position, instance_id, title, had_record) VALUES (1, 1, 1, 1, 'Fictional reading', 1);
@@ -103,7 +111,7 @@ INSERT INTO operation_batches (id, domain, change, author_id, started_at, finish
   (903, 'subscriptions', '"renew"', 1, 1766000000, 1766000001, 1, 1),
   (904, 'items', '{}', 1, 1766000000, 1766000001, 1, 1);
 INSERT INTO record_batches (batch_id, entity_kind) VALUES (901, 3);
-INSERT INTO record_batch_rows (batch_id, entity_id, state) VALUES (901, 1, 1);
+INSERT INTO record_batch_rows (batch_id, entity_id, state, before, after) VALUES (901, 1, 0, 'false', 'true');
 INSERT INTO patron_batch_rows (batch_id, patron_id, before, after, state) VALUES (902, 1, '"2099-01-31"', '"2099-12-31"', 1);
 INSERT INTO call_batches (batch_id, rules) VALUES (904, '{}');
 INSERT INTO call_batch_rows (batch_id, item_id, state, after) VALUES (904, 1, 1, '869.3 F1');
@@ -122,7 +130,7 @@ INSERT INTO card_batch_entries (batch_id, position, patron_id) SELECT 1, i, i FR
 INSERT INTO contents (id, kind, title, body, audience, published_on, author_id, updated_at)
   SELECT i, 'news', 'Fictional news ' || i, 'Fictional text.', 'both', '2026-12-01', 1, 1766000000 FROM n WHERE i <= 60;
 INSERT INTO contents (id, kind, title, body, audience, author_id, updated_at, slug, state, on_home, in_footer)
-  VALUES (61, 'page', 'Fictional page', 'Fictional text.', 'staff', 1, 1766000000, 'fictional-page', 'published', 0, 0);
+  VALUES (61, 'page', 'Fictional page', 'Fictional text.', 'staff', 1, 1766000000, 'fictional-page', 'published', 1, 0);
 INSERT INTO content_translations (content_id, language, title, format, body, author_id, updated_at)
   VALUES (1, 'pt-BR', 'Fictional news in another language', 'markdown', 'Fictional text.', 1, 1766000000);
 -- The staff see the reading history of who keeps one.
@@ -145,12 +153,14 @@ INSERT INTO missed_searches (day, term, searches) SELECT date('now', '-2 days'),
 INSERT INTO board_notes (id, kind, audience, text, author_id, day) VALUES (1, 'staff', 'staff', 'Fictional note', 1, '2026-12-20');
 
 -- Reports.
-INSERT INTO report_definitions (id, owner, revision, name) VALUES (1, 1, 1, 'Fictional report'), (3, 4, 1, 'Fictional report of another account');
+INSERT INTO report_definitions (id, owner, revision, name) VALUES (1, 1, 1, 'Fictional report'), (3, 4, 1, 'Fictional report of another account'),
+  (4, 1, 1, 'Fictional report in SQL');
 INSERT INTO report_definitions (id, owner, revision, name) VALUES (2, NULL, 1, 'Report of the institution');
 INSERT INTO report_revisions (report_id, revision, mode, body, saved_by) VALUES
   (1, 1, 'blocks', '{"version":2,"entity":"instance","show":{"rows":{"columns":[{"field":"title"}]}}}', 1),
   (2, 1, 'blocks', '{"version":2,"entity":"instance","show":{"rows":{"columns":[{"field":"title"}]}}}', 1),
   (3, 1, 'blocks', '{"version":2,"entity":"instance","show":{"rows":{"columns":[{"field":"title"}]}}}', 4);
+INSERT INTO report_revisions (report_id, revision, mode, body, saved_by) VALUES (4, 1, 'sql', 'SELECT title FROM instances', 1);
 INSERT INTO report_shares (report_id, revision, recipient) VALUES (3, 1, 1);
 -- Reports of the desk read the branches given to the account.
 INSERT INTO report_branch_grants (staff_id, branch_id) SELECT id, 1 FROM staff_accounts WHERE login NOT IN ('terminal', 'newcomer');
@@ -185,3 +195,11 @@ INSERT INTO instance_identifiers (instance_id, position, kind, value) VALUES (1,
 INSERT INTO circulation_rules (branch_id, category_id, policy_id, kind, value) VALUES (1, 1, 1, 'renewalsallowed', '9');
 UPDATE patron_categories SET guarantee = 1 WHERE id = 1;
 UPDATE circulation_settings SET use_discharge = 1;
+
+-- AI with every function tried, by a provider whose address `screen-conformance.mjs` gives.
+INSERT INTO ai_center (id, enabled, provider, protocol, endpoint, conversation_model, conversation_proven, conversation_on,
+    photos_model, photos_proven, photos_on, suggestions_model, suggestions_on, own_keys)
+  VALUES (1, 1, 'Fictional provider', 'chat-completions', 'https://provider.invalid', 'fictional-writer', 1, 1, 'fictional-reader', 1, 1, 'fictional-writer', 1, 1)
+  ON CONFLICT (id) DO UPDATE SET enabled = 1, provider = excluded.provider, protocol = excluded.protocol, endpoint = excluded.endpoint,
+    conversation_model = excluded.conversation_model, conversation_proven = 1, conversation_on = 1, photos_model = excluded.photos_model,
+    photos_proven = 1, photos_on = 1, suggestions_model = excluded.suggestions_model, suggestions_on = 1, own_keys = 1;

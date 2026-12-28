@@ -21,7 +21,7 @@
 /equipe/circulacao/caixa/sessoes/{session}	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/caixa/{register}/usos	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/caixa/{register}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
-/equipe/circulacao/caixa/sessoes/{session}/resumo	yes	?	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/circulacao/caixa/sessoes/{session}/resumo	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/caixa/sessoes/{session}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/cursos	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/cursos/novo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
@@ -54,7 +54,7 @@
 /equipe/circulacao/parceiras/{partner}/sistema	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/circulacao/parceiras/{partner}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/offline	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
-/equipe/circulacao/offline/conferir	yes	?	?	n/a	n/a	?	yes	yes	?	yes
+/equipe/circulacao/offline/conferir	yes	yes	?	n/a	n/a	?	yes	yes	?	yes
 /equipe/circulacao/offline/arquivos/{file}	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/offline/linhas/{line}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/leitores	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
@@ -63,7 +63,7 @@
 /equipe/leitores/{id}/reservas/{hold}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/leitores/{id}/conta/{line}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/acervo/autoridade/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
-/equipe/acervo/assunto/{id}/historico	yes	?	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/acervo/assunto/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/doacoes/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/doadores/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/fornecedores/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
@@ -142,7 +142,7 @@
 /equipe/acervo/registros-minimos	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/acervo/erros-apontados	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/acervo/a-catalogar	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
-/equipe/acervo/desfazer/{save}	yes	?	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/acervo/desfazer/{save}	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/acervo/registros/lote	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/acervo/registros/lote/{number}	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/acervo/registros/lotes	yes	yes	yes	n/a	yes:crates/elzevir/tests/item_history/record_batch_pages.rs	n/a	yes	n/a	n/a	yes
@@ -150,8 +150,8 @@
 /equipe/acervo/importacoes/{number}	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/acervo/importacoes/{number}/desfazer	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/acervo/registros/modelos	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
-/equipe/acervo/registros/lote/{number}/desfazer	yes	?	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
-/equipe/acervo/desfazer/{save}/{removed}	yes	?	yes	n/a	n/a	yes	yes	yes	?	yes
+/equipe/acervo/registros/lote/{number}/desfazer	?	yes	?	?	?	?	yes	?	?	?
+/equipe/acervo/desfazer/{save}/{removed}	yes	yes	yes	n/a	n/a	yes	yes	yes	?	yes
 /equipe/acervo/duplicados	yes	yes	yes	n/a	yes:crates/elzevir/tests/item_history/duplicate_pages.rs	yes	yes	yes	yes	yes
 /equipe/acervo/lixeira	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/acervo/lixeira/descricao/{block}	yes	yes	yes	n/a	n/a	?	yes	yes	yes	yes
@@ -194,7 +194,7 @@
 /equipe/leitores/{id}/conta/debito	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/leitores/{id}/conta/credito	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/leitores/{id}/conta/{line}/desconto	yes	yes	yes	n/a	n/a:one charge of the account	yes	yes	yes	yes	yes
-/equipe/leitores/{id}/conta/{line}/reembolso	yes	?	yes	n/a	n/a:one charge of the account	n/a	yes	n/a	n/a	yes
+/equipe/leitores/{id}/conta/{line}/reembolso	yes	yes	yes	n/a	n/a:one charge of the account	n/a	yes	n/a	n/a	yes
 /equipe/leitores/{id}/simular	yes	yes	yes	yes	n/a	n/a	yes	n/a	n/a	yes
 /equipe/leitores/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/leitores/{id}/reservas/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
@@ -203,8 +203,8 @@
 /equipe/leitores/alteracoes	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/leitores/carteirinhas	n/a:answers with a file to print	yes	n/a:answers with a file to print	n/a:answers with a file to print	n/a:answers with a file to print	n/a:answers with a file to print	yes	n/a:answers with a file to print	n/a:answers with a file to print	n/a:answers with a file to print
 /equipe/leitores/quitacoes	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
-/equipe/leitores/quitacoes/turma	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
-/equipe/leitores/quitacoes/turma/{id}	yes	?	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/leitores/quitacoes/turma	yes	yes	yes	n/a	no	yes	yes	yes	yes	yes
+/equipe/leitores/quitacoes/turma/{id}	yes	yes	yes	n/a	?	yes	yes	yes	yes	yes
 /equipe/leitores/vencimentos	yes	yes	yes	n/a	yes	n/a	yes	yes	n/a	yes
 /equipe/leitores/idades	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/leitores/lotes	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
@@ -215,7 +215,7 @@
 /equipe/leitores/categorias/{id}/renovacao	yes	yes	yes	n/a	n/a:the enrolment of one category	yes	yes	yes	yes	yes
 /equipe/leitores/categorias	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/circulacao/exemplar	yes	yes	yes	yes	n/a	n/a	yes	n/a	n/a	yes
-/equipe/circulacao/exemplar/{id}/historico	yes	?	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/circulacao/exemplar/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/remessas	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/remessas/{id}	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/circulacao/transferencias	yes	yes	yes	yes	yes	yes	yes	yes	yes	yes
@@ -234,11 +234,11 @@
 /equipe/historico/{register}	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/navegacao	yes	yes	yes	n/a	n/a	?	n/a	yes	yes	yes
 /equipe/preferencias	yes	yes	yes	n/a	n/a	yes	n/a	yes	yes	yes
-/equipe/ia/minha-chave	?	?	?	?	?	?	?	?	?	?
+/equipe/ia/minha-chave	yes	yes	yes	n/a	n/a	yes	yes	?	yes	yes
 /equipe/mapa	yes	yes	yes	n/a	n/a:the map of the screens, always whole	n/a	n/a	n/a	n/a	yes
 /equipe/mural/{id}	yes	yes	yes	n/a	n/a	yes	n/a	yes	yes	yes
 /equipe/noticia/{id}	yes	yes	yes	n/a	n/a	n/a	n/a	n/a	n/a	yes
-/equipe/pagina/{address}	yes	?	yes	n/a	n/a	n/a	n/a	n/a	n/a	yes
+/equipe/pagina/{address}	yes	yes	yes	n/a	n/a	n/a	n/a	n/a	n/a	yes
 /equipe/listas/{id}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/relatorios/devolucoes	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/relatorios/emprestimos	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
@@ -251,9 +251,9 @@
 /equipe/relatorios/estudio/montar	yes	yes	yes:crates/elzevir/tests/report_questions/editor.rs	n/a	n/a	yes:crates/elzevir/tests/report_questions/editor.rs	yes	yes:crates/elzevir/tests/report_questions/editor.rs	yes:crates/elzevir/tests/report_questions/editor.rs	yes
 /equipe/relatorios/estudio/{id}/montar	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/relatorios/estudio/sql	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
-/equipe/relatorios/estudio/{id}/sql	yes	?	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/relatorios/estudio/{id}/sql	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/relatorios/estudio/{id}/rodar	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
-/equipe/relatorios/estudio/{id}/guardados/{result}	yes	?	yes	n/a	no	yes	yes	yes	yes	yes
+/equipe/relatorios/estudio/{id}/guardados/{result}	yes	yes	yes	n/a	no	yes	yes	yes	yes	yes
 /equipe/relatorios/estudio/{id}/agendas	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/relatorios/estudio/{id}/agendas/{schedule}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/relatorios/estudio/{id}/historico	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
@@ -391,7 +391,7 @@
 /equipe/acervo/captura/{id}/{revision}	?	?	?	?	?	?	?	?	?	?
 /equipe/acervo/instancia/{id}/capas	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/acervo/instancia/{id}/capas/procurar	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
-/equipe/acervo/instancia/{id}/assuntos-por-foto	yes	yes	yes	n/a	n/a	yes	yes	yes	?	yes
+/equipe/acervo/instancia/{id}/assuntos-por-foto	yes	yes	?	n/a	n/a	?	yes	yes	?	yes
 /equipe/acervo/instancia/{id}/apontar-erro	yes	?	yes	n/a	n/a	yes	n/a	yes	yes	yes
 /equipe/acervo/instancia/{instance}/deposito	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/repositorio/{deposit}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes

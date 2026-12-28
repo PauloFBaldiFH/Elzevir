@@ -26,7 +26,7 @@ WITH RECURSIVE count (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM count WHERE i 
 
 -- Patrons.
 INSERT INTO patron_detail_requests (patron_id, changes, asked_at) VALUES (1, '{}', 1766000000);
-INSERT INTO patron_discharges (id, patron_id, kind, requested_at) VALUES (1, 1, 'on_date', '2026-12-20T10:00:00-03:00[America/Sao_Paulo]');
+INSERT INTO patron_discharges (patron_id, kind, requested_at) VALUES (1, 'on_date', '2026-12-20T10:00:00-03:00[America/Sao_Paulo]');
 INSERT INTO patron_fields (id, name, kind, repeatable, is_unique, required, opac_shown, searchable) VALUES (1, 'Fictional field', 1, 0, 0, 0, 0, 0);
 
 -- Acquisitions.

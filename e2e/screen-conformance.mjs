@@ -60,6 +60,22 @@ const ADDRESSES = {
   "/equipe/aquisicao/notas-fiscais/{id}/receber/{line}": "/equipe/aquisicao/notas-fiscais/1/receber/2",
 };
 
+/**
+ * More of what links from one screen to another: a list with what was searched for, or a screen
+ * about what has that link, where the walk opens the same screen about another thing.
+ */
+const SHOWING = [
+  "/equipe/leitores?q=Fictional",
+  "/equipe/leitores/1",
+  "/equipe/acervo?q=norte",
+  "/equipe/acervo/autoridades?q=poesia",
+  "/equipe/acervo/autoridade/9001/historico",
+  "/equipe/acervo/obra/100/historico",
+  "/equipe/circulacao/exemplar?codigo=000001",
+  "/equipe/circulacao/caixa/sessoes/900",
+  "/equipe/relatorios/estudio/2/rodar",
+];
+
 /** The addresses that show a list of the long library where the plain one asks for a search first. */
 const LISTED = {
   "/equipe/acervo/autoridades": "/equipe/acervo/autoridades?q=unused",
@@ -75,9 +91,10 @@ function library() {
   // Nothing listens at these addresses: the screens that need them only have to open.
   writeFileSync(
     join(dir, "elzevir.toml"),
-    '[notices.email]\nfrom = "library@example.org"\nhost = "127.0.0.1"\nport = 9\nsecurity = "none"\n' +
-      `[ai]\nenabled = true\nprovider = "Fictional provider"\nprotocol = "chat-completions"\nendpoint = "${PROVIDER}"\ncredential = "SCREENS"\nvision_model = "fictional-reader"\ntext_model = "fictional-writer"\ntimeout_seconds = 5\n`,
+    '[notices.email]\nfrom = "library@example.org"\nhost = "127.0.0.1"\nport = 9\nsecurity = "none"\n',
   );
+  const key = { endpoint: PROVIDER, saved_at: "2026-12-01T10:00:00Z", key: "fictional-key-0123456789" };
+  writeFileSync(join(dir, "ai-key.json"), JSON.stringify(key), { mode: 0o600 });
   for (const login of ["everything", "terminal", "newcomer", ...WRITERS]) {
     execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", login], {
       env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
@@ -92,6 +109,7 @@ function library() {
   const switchOn = db.prepare("INSERT INTO module_settings VALUES (?, 1, 1)");
   for (const { key } of modules) switchOn.run(key);
   db.exec(readFileSync(new URL("screen-library.sql", import.meta.url), "utf8"));
+  db.prepare("UPDATE ai_center SET endpoint = ? WHERE id = 1").run(PROVIDER);
   db.close();
   return dir;
 }
@@ -100,7 +118,7 @@ async function serve(dir) {
   // Every way out goes to an address where nothing listens: no answer depends on the network.
   const closed = Object.fromEntries(["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "https_proxy", "http_proxy", "all_proxy"].map((name) => [name, "http://127.0.0.1:9"]));
   const server = spawn(binary, ["serve", "--data-dir", dir, "--listen", "127.0.0.1:0", "--insecure-cookies"], {
-    env: { ...process.env, ...closed, NO_PROXY: "", no_proxy: "", ELZEVIR_AI_SCREENS_ENDPOINT: PROVIDER, ELZEVIR_AI_SCREENS_KEY: "fictional-key" },
+    env: { ...process.env, ...closed, NO_PROXY: "", no_proxy: "" },
   });
   const base = await new Promise((resolve, reject) => {
     let output = "";
@@ -249,7 +267,7 @@ function look() {
     table: tables.length > 0,
     more: all("a[rel=next], button[name=page]").length > 0,
     numbers: (plain(`${outside?.textContent ?? ""} ${all("caption").map((caption) => caption.textContent).join(" ")}`).match(/\d[\d,.]*/g) ?? []).map((text) => Number(text.replace(/[,.]/g, ""))),
-    ordered: all("[aria-sort], .sort-heading, a[href*='ordem='], select[name=ordem], select[name=order], [data-order]").length > 0,
+    ordered: all("[aria-sort], .sort-heading, th button[name=sort], a[href*='ordem='], select[name=ordem], select[name=order], [data-order]").length > 0,
     raw: /\{\$|⟨|\b(?:undefined|NaN)\b/.test(main?.textContent ?? ""),
   };
 }
@@ -343,11 +361,15 @@ async function readTwo(context, base, screens, addressOf) {
   return answers;
 }
 
+/** By screen, the screens a form sent from it leads to: they are reached from it as by a link. */
+const LEADS = new Map();
+
 /** Makes, by the screens themselves, what is not worth writing in SQL. */
 async function operate(context, base) {
   const made = {};
   const make = async (route, ...how) => {
     made[route] = await submit(context, base, ...how);
+    LEADS.set(routeOf(how[0]), [...(LEADS.get(routeOf(how[0])) ?? []), route]);
   };
   const shelf = "/equipe/acervo/inventario/estante";
   await make(`${shelf}/{id}`, shelf, shelf, { call_number_from: "869" });
@@ -358,7 +380,7 @@ async function operate(context, base) {
   const run = "/equipe/relatorios/estudio/2/rodar";
   made["/equipe/relatorios/estudio/{id}/guardados/{result}"] = await submit(context, base, run, run, {}, {}, "/equipe/relatorios/estudio/2/guardados");
   const group = "/equipe/leitores/quitacoes/turma";
-  await make(`${group}/{id}`, group, group, { cards: "900370" });
+  made[`${group}/{id}`] = await submit(context, base, group, group, { cards: "900370" }, {}, group);
   const staged = { origin: "Fictional source" };
   const csv = (name, text) => ({ file: { name, mimeType: "text/csv", buffer: Buffer.from(text) } });
   const patrons = "/equipe/importar/leitores";
@@ -396,7 +418,12 @@ async function operate(context, base) {
   const second = await bring("149");
   assert.ok(second && second !== made[`${bin}/{deletion}`], "the deleted Instances are in the bin, the last one first");
   made[`${bin}/{deletion}/para-sempre`] = `${second}/para-sempre`;
-  // One heading is merged into another, which can be undone.
+  // The title of a Work is changed, and one heading is merged into another: both can be undone.
+  await page.evaluate(async () => {
+    const headers = { "X-Elzevir-CSRF": document.querySelector("input[name=csrf]").value, "Content-Type": "application/json" };
+    const changed = await fetch("/equipe/acervo/obra/100", { method: "POST", headers, body: JSON.stringify({ version: 1, changes: [{ Title: "Fictional title, changed" }] }) });
+    if (!changed.ok) throw new Error(`the title was not changed: ${changed.status} ${await changed.text()}`);
+  });
   made["/equipe/acervo/desfazer/{save}/{removed}"] = await page.evaluate(async () => {
     const csrf = document.querySelector("input[name=csrf]").value;
     const body = JSON.stringify({ into: 9001, from_version: 1, into_version: 1 });
@@ -850,17 +877,18 @@ async function walk(browser, base) {
   const queue = ["/equipe", ...found, ...searches];
   const read = new Set();
   const extra = new Map();
-  for (const address of ["/equipe/leitores?q=Fictional", "/equipe/acervo?q=norte"]) {
+  for (const address of SHOWING) {
     const page = await context.newPage();
     await page.goto(base + address);
-    extra.set(address.split("?")[0], (await page.evaluate(look)).links.map((link) => link.split(/[?#]/)[0]));
+    const route = routeOf(address.split("?")[0]);
+    extra.set(route, [...(extra.get(route) ?? []), ...(await page.evaluate(look)).links.map((link) => link.split(/[?#]/)[0])]);
     await page.close();
   }
   while (queue.length > 0) {
     const route = queue.shift();
     if (read.has(route)) continue;
     read.add(route);
-    for (const link of [...(seen.get(route)?.links ?? []), ...(extra.get(route) ?? [])]) {
+    for (const link of [...(seen.get(route)?.links ?? []), ...(extra.get(route) ?? []), ...(LEADS.get(route) ?? [])]) {
       const to = routeOf(link);
       if (to && !read.has(to)) queue.push(to);
     }
