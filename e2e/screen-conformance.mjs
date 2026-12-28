@@ -381,6 +381,9 @@ async function operate(context, base) {
   return made;
 }
 
+/** The longest a page that is on its way may take, in milliseconds: only a busy machine gets near it. */
+const PATIENCE = 20000;
+
 /**
  * Does `act`, which sends a form of `page`, and gives the status of the answer once the page
  * that shows it is drawn; undefined when nothing was sent.
@@ -389,9 +392,14 @@ async function sending(page, act) {
   await page.evaluate(() => (window.beforeSending = true));
   const post = page.waitForResponse((response) => response.request().method() === "POST", { timeout: 4000 }).catch(() => null);
   if (!(await act())) return undefined;
-  const status = (await post)?.status();
-  if (status === undefined) return undefined;
-  // A desk that sends by a script stays on its page.
+  const response = await post;
+  if (!response) return undefined;
+  const status = response.status();
+  // A page that carries much, as the editor of reports, takes its time on a busy machine. A desk
+  // that sends by a script stays on its page.
+  if (response.request().isNavigationRequest()) {
+    await page.waitForFunction(() => !window.beforeSending && document.readyState === "complete", null, { timeout: PATIENCE }).catch(() => {});
+  }
   await page
     .waitForFunction(() => !window.beforeSending && document.readyState === "complete" && document.activeElement !== document.body, null, { timeout: 1500 })
     .catch(() => {});
@@ -632,7 +640,7 @@ async function sendAll(browser, base, screens, addressOf) {
             await visit(page, base + addressOf(screen));
             // What was sent before may have taken the form from the page, and a script may keep
             // one from being sent wrong: there is no answer to look at.
-            await page.waitForFunction(ready, at, { timeout: 4000 }).catch(() => {});
+            await page.waitForFunction(ready, at, { timeout: PATIENCE }).catch(() => {});
             const status = await sending(page, () => (how === "gone" ? page.evaluate(sendGone, at) : page.evaluate(sendWrong, [at, how, WRITTEN])));
             if (status === undefined) continue;
             // A desk that sends each reading by a script writes its answer a moment later.

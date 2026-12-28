@@ -248,7 +248,7 @@
 /equipe/relatorios/estudio/modelos	yes	yes	yes	n/a	n/a:a fixed set of templates of the program	n/a:each button makes a ready report, with nothing to type or choose	yes	yes	yes	yes
 /equipe/relatorios/estudio/modelo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/relatorios/estudio/assistente	?	yes	?	?	?	?	yes	?	?	?
-/equipe/relatorios/estudio/montar	yes	yes	yes	n/a	n/a	yes	yes	yes:crates/elzevir/tests/report_questions/editor.rs	yes:crates/elzevir/tests/report_questions/editor.rs	yes
+/equipe/relatorios/estudio/montar	yes	yes	yes:crates/elzevir/tests/report_questions/editor.rs	n/a	n/a	yes:crates/elzevir/tests/report_questions/editor.rs	yes	yes:crates/elzevir/tests/report_questions/editor.rs	yes:crates/elzevir/tests/report_questions/editor.rs	yes
 /equipe/relatorios/estudio/{id}/montar	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/relatorios/estudio/sql	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/relatorios/estudio/{id}/sql	yes	?	yes	n/a	n/a	yes	yes	yes	yes	yes

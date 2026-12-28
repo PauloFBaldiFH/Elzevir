@@ -116,6 +116,9 @@ fn blocks_that_are_not_saved_come_back_with_the_reason() {
         let page = save(addr, &sender, path, &form(revision, name, body));
         assert_status(&page, status);
         assert!(page.contains(why), "{why}: {page}");
+        // The page starts at the reason, and the name does not take the focus from it.
+        assert!(!page.contains(r#"autocomplete="off" autofocus>"#), "{page}");
+        assert!(page.contains(r#"role="alert" tabindex="-1" autofocus>"#));
         let kept = body.replace('&', "&#38;").replace('"', "&#34;");
         assert!(page.contains(&kept), "{why}: the blocks are gone");
         assert!(page.contains(&format!(r#"name="revision" value="{revision}""#)));
