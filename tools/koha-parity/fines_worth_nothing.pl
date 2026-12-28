@@ -88,6 +88,7 @@ my @cases = (
     [ 'written off',                      4, 'run, writeoff 4.00, close 3, back' ],
     [ 'nothing had grown',                4, 'close 3, back' ],
     [ 'the daily run again',              4, 'run, close 3, run' ],
+    [ 'the daily run again, and back',    4, 'run, close 3, run, back' ],
     [ 'the daily run again, something left', 4, 'run, close 2, run' ],
     [ 'the daily run again, paid',        4, 'run, pay 4.00, close 3, run' ],
     [ 'renewed, nothing left',            4, 'run, close 3, renew' ],
