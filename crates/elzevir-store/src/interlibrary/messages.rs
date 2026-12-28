@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! What a partner says by its system of what it was asked for
-//! (docs/specs/circulation/interlibrary-loan.md, section 16).
+//! What a partner says by its system of what it was asked for, and what it is told
+//! (docs/specs/circulation/interlibrary-loan.md, sections 16 and 17).
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::interlibrary::partner_answers::{
     Heard, MAX_MESSAGES, MessageId, MessageKept, News, NotKept, NotTaken, PartnerAnswers,
-    PartnerSays, WhyNot,
+    PartnerSays, Said, WhyNot,
 };
+use elzevir_app::interlibrary::partner_told::Told;
 use elzevir_app::interlibrary::partners::PartnerId;
-use elzevir_app::interlibrary::requests::{RequestField, RequestId};
+use elzevir_app::interlibrary::requests::{RequestField, RequestId, RequestRefusal};
 use elzevir_app::interlibrary::{InterlibraryCommand, InterlibraryOutput, InterlibraryRefusal};
 use elzevir_domain::interlibrary::{RequestState, Step};
 use jiff::Zoned;
@@ -16,7 +17,7 @@ use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 
 use super::request_reads::{a_day_at, day_at, unknown};
-use super::requests::{Failed, Kept, now_is, storage, there};
+use super::requests::{Failed, Kept, now_is, refused, storage, there};
 use crate::cached::CachedStatements;
 use crate::{CommandFailed, ElzevirStore, WriteTx};
 
@@ -185,6 +186,37 @@ fn answer(
     Ok(true)
 }
 
+/// Keeps that `partner` was told `what` of the time it was asked at `position` (item 135). It
+/// is as seen: the staff said it.
+pub(super) fn told(
+    connection: &Connection,
+    request: RequestId,
+    (position, partner, what): (i64, PartnerId, Told),
+    on: Date,
+) -> Result<RequestId, Failed> {
+    let kept = connection
+        .execute_cached(
+            "INSERT INTO interlibrary_messages
+                 (request_id, position, partner_id, arrived_on, sent, news, note, label, seen)
+             SELECT request_id, position, partner_id, ?4, '', ?5, '', '', 1
+             FROM interlibrary_asks
+             WHERE request_id = ?1 AND position = ?2 AND partner_id = ?3 AND system_number <> ''",
+            params![
+                request.0,
+                position,
+                partner.0,
+                on.to_string(),
+                what.as_str()
+            ],
+        )
+        .map_err(storage)?;
+    if kept == 1 {
+        Ok(request)
+    } else {
+        Err(refused(RequestRefusal::NotAsked))
+    }
+}
+
 /// Says that the messages of `request` up to `last` were seen.
 pub(super) fn seen(
     connection: &Connection,
@@ -201,7 +233,7 @@ pub(super) fn seen(
     Ok(request)
 }
 
-/// What the partners said of `request`, the last one first.
+/// What the partners said of `request` and were told, the last one first.
 pub(super) fn of(
     connection: &Connection,
     request: RequestId,
@@ -209,7 +241,7 @@ pub(super) fn of(
     connection
         .prepare_cached(
             "SELECT m.id, l.name, m.arrived_on, m.news, m.why, m.note, m.due_on, m.expected_on,
-                    m.label, m.seen
+                    m.label, m.seen, m.position
              FROM interlibrary_messages m JOIN partner_libraries l ON l.id = m.partner_id
              WHERE m.request_id = ?1 ORDER BY m.id DESC",
         )?
@@ -222,9 +254,13 @@ fn message_at(row: &Row<'_>) -> rusqlite::Result<MessageKept> {
     let why: Option<String> = row.get(4)?;
     Ok(MessageKept {
         id: MessageId(row.get(0)?),
+        position: row.get(10)?,
         partner: row.get(1)?,
         on: a_day_at(row, 2)?,
-        news: News::named(&news).ok_or_else(|| unknown(3, &news))?,
+        said: News::named(&news)
+            .map(Said::Partner)
+            .or_else(|| Told::named(&news).map(Said::Us))
+            .ok_or_else(|| unknown(3, &news))?,
         why: why
             .map(|why| WhyNot::named(&why).ok_or_else(|| unknown(4, &why)))
             .transpose()?,

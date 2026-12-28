@@ -20,6 +20,7 @@ mod costs;
 mod messages;
 pub(crate) mod partner_mail;
 mod partner_system;
+mod partner_told;
 mod partners;
 pub(crate) mod portal;
 mod requests;

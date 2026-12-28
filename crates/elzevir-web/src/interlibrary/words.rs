@@ -342,6 +342,16 @@ pub(super) fn logged(t: &I18n, command: &RequestCommand, asked: Option<&str>) ->
                 None => t.get_with("trail-ill-taken-out", "number", &number),
             }
         }
+        RequestCommand::TellPartner { partner, what, .. } => {
+            let number = partner.0.to_string();
+            t.get_texts(
+                "trail-ill-partner-told",
+                &[
+                    ("partner", asked.unwrap_or(&number)),
+                    ("what", &super::partner_told::told(t, *what)),
+                ],
+            )
+        }
         RequestCommand::SeeNews { .. } => t.get("trail-ill-news-seen"),
         RequestCommand::Comment { .. } => t.get("trail-ill-commented"),
         RequestCommand::Tell { .. } => t.get("trail-ill-told"),

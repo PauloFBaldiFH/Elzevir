@@ -24,6 +24,7 @@ use elzevir_domain::patron::{Enrolment, PatronId};
 use super::*;
 
 mod answers;
+mod told;
 
 /// A network that keeps what goes and gives back the answers it was given.
 #[derive(Clone, Default)]

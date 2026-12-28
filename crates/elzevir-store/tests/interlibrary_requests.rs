@@ -56,6 +56,8 @@ mod partner_mail;
 mod partner_system;
 #[path = "interlibrary_requests/sendings.rs"]
 mod sendings;
+#[path = "interlibrary_requests/told.rs"]
+mod told;
 
 const TODAY: Date = date(2026, 12, 26);
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! What the systems of the partner libraries say: the address where it arrives, and the page
+//! What the systems of the partner libraries say, and what they are told: the address where it arrives, and the page
 //! of the request (docs/specs/circulation/interlibrary-loan.md, section 16).
 
 use std::net::SocketAddr;
@@ -12,7 +12,7 @@ use axum::extract::{ConnectInfo, State};
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::interlibrary::partner_answers::{
-    AnswerDoor, MAX_LABEL_CHARS, MAX_MESSAGE_BYTES, MessageId, MessageKept, News, WhyNot,
+    AnswerDoor, MAX_LABEL_CHARS, MAX_MESSAGE_BYTES, MessageId, MessageKept, News, Said, WhyNot,
 };
 use elzevir_app::interlibrary::requests::{Request, RequestCommand, RequestId};
 use elzevir_web_templates::{I18n, IllMessage, IllMessages};
@@ -99,8 +99,8 @@ pub(super) fn news(t: &I18n, news: News) -> String {
     t.get(&format!("ill-news-{}", news.as_str().replace('_', "-")))
 }
 
-/// What the partners said of a request, for its page; `None` when they said nothing by their
-/// systems. Who `handles` it says that it was seen.
+/// What the partners said of a request and were told, for its page; `None` when nothing went
+/// by their systems. Who `handles` it says that it was seen.
 pub(super) fn section(t: &I18n, kept: &Request, handles: bool) -> Option<IllMessages> {
     let last = kept.messages.first()?;
     Some(IllMessages {
@@ -112,9 +112,16 @@ pub(super) fn section(t: &I18n, kept: &Request, handles: bool) -> Option<IllMess
 fn message(t: &I18n, one: &MessageKept) -> IllMessage {
     let day = |key: &str, day: Option<Date>| day.map(|day| t.get_with(key, "day", &shown(t, day)));
     let label = (!one.label.is_empty()).then(|| t.get_with("ill-news-label", "label", &one.label));
+    let (who, says) = match one.said {
+        Said::Partner(said) => (one.partner.clone(), news(t, said)),
+        Said::Us(what) => (
+            t.get_with("ill-told-to", "partner", &one.partner),
+            super::partner_told::told(t, what),
+        ),
+    };
     IllMessage {
-        when: format!("{} · {}", shown(t, one.on), one.partner),
-        says: news(t, one.news),
+        when: format!("{} · {who}", shown(t, one.on)),
+        says,
         why: one.why.map(|reason| why(t, Some(reason))),
         facts: [
             day("ill-news-due", one.due),

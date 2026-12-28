@@ -32,7 +32,7 @@ use crate::session::ActiveSession;
 
 /// The systems the library described; none when they are not here or cannot be read, and then
 /// a partner is still asked by e-mail or by hand.
-async fn systems(state: &AppState) -> Vec<(PartnerId, PartnerSystem)> {
+pub(super) async fn systems(state: &AppState) -> Vec<(PartnerId, PartnerSystem)> {
     let (Some(port), Some(_)) = (state.modules.partners(), state.modules.partner_systems()) else {
         return Vec::new();
     };
@@ -204,7 +204,7 @@ fn told(t: &I18n, name: &str, one: &AskedOne) -> Notice {
         AskedOne::NotKept => refused(said("ill-system-not-kept")),
         AskedOne::NotTried => refused(said("ill-system-not-tried")),
         AskedOne::Not(SystemAnswer::Refused { why, said }) => {
-            refused(turned_down(t, name, (*why, said)))
+            refused(turned_down(t, "ill-system", name, (*why, said)))
         }
         AskedOne::Not(SystemAnswer::NotReached) => refused(said("ill-system-not-reached")),
         // One that confirmed is never here; were it, looking with the partner is right too.
@@ -214,20 +214,26 @@ fn told(t: &I18n, name: &str, one: &AskedOne) -> Notice {
     }
 }
 
-/// Why a partner's system refused, and what it said.
-fn turned_down(t: &I18n, name: &str, (why, said): (SystemRefusal, &str)) -> String {
-    let key = match why {
-        SystemRefusal::Account => "ill-system-refused-account",
-        SystemRefusal::Message => "ill-system-refused-message",
-        SystemRefusal::Value => "ill-system-refused-value",
+/// Why a partner's system refused what was asked or told, by the texts that start with
+/// `start`, and what it said.
+pub(super) fn turned_down(
+    t: &I18n,
+    start: &str,
+    name: &str,
+    (why, said): (SystemRefusal, &str),
+) -> String {
+    let key = |why: &str| format!("{start}-refused-{why}");
+    let text = match why {
+        SystemRefusal::Account => t.get_with(&key("account"), "partner", name),
+        SystemRefusal::Message => t.get_with(&key("message"), "partner", name),
+        SystemRefusal::Value => t.get_with(&key("value"), "partner", name),
+        SystemRefusal::Action => t.get_with(&key("action"), "partner", name),
         SystemRefusal::Status(status) => {
             let status = status.to_string();
-            let both = [("partner", name), ("status", &status)];
-            return t.get_texts("ill-system-refused-status", &both);
+            t.get_texts(&key("status"), &[("partner", name), ("status", &status)])
         }
-        SystemRefusal::Other => "ill-system-refused-other",
+        SystemRefusal::Other => t.get_with(&key("other"), "partner", name),
     };
-    let text = t.get_with(key, "partner", name);
     if said.is_empty() {
         text
     } else {

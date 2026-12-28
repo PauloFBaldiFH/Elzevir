@@ -28,6 +28,7 @@ use elzevir_web_templates::{
 use jiff::civil::Date;
 use serde::Deserialize;
 
+use super::partner_told::{self, Reached};
 use super::sendings::{self, Stage, Tried};
 use super::{REQUESTS, costs, words};
 use crate::after_post::{self, Kept};
@@ -838,7 +839,8 @@ const fn asks(step: Step) -> (IllAsks, bool) {
 
 /// The steps that fit; with no patron left, only giving it up does, or sending the book
 /// back (item 28). The book of the partner is sent back or given up when it is not lent.
-fn fitting(t: &I18n, row: &RequestRow) -> Vec<IllStep> {
+fn fitting(t: &I18n, kept: &Request, reached: &Reached) -> Vec<IllStep> {
+    let row = &kept.row;
     let forgotten = row.asker == AskerSeen::Forgotten;
     steps((row.direction, row.kind), row.state)
         .filter(|step| !forgotten || matches!(step, Step::Cancel | Step::SendBack))
@@ -851,6 +853,7 @@ fn fitting(t: &I18n, row: &RequestRow) -> Vec<IllStep> {
                 asks,
                 forward,
                 tells: tells(step, row),
+                partners: reached.with(t, kept, step),
                 answers: Vec::new(),
                 hint: (matches!(step, Step::Refuse | Step::Cancel)
                     && row.direction == Direction::Ours)
@@ -895,6 +898,26 @@ async fn other_ways(
     )
 }
 
+/// The partners left to ask, when one of `steps` asks one; that step is taken off once every
+/// partner was asked and none has answered.
+async fn left_to_ask(
+    port: &Port,
+    kept: &Request,
+    steps: &mut Vec<IllStep>,
+) -> Result<Vec<IllChoice>, RequestError> {
+    if steps.iter().all(|step| step.asks != IllAsks::Partner) {
+        return Ok(Vec::new());
+    }
+    let kind = kept.row.kind;
+    let mut partners = with(port, move |port| port.partners_for(Some(kind))).await?;
+    let any = !partners.is_empty();
+    partners.retain(|(id, _)| !kept.waits_for(*id));
+    if any && partners.is_empty() {
+        steps.retain(|step| step.asks != IllAsks::Partner);
+    }
+    Ok(choices(partners, ""))
+}
+
 async fn page(
     state: &AppState,
     (session, port): (&ActiveSession, &Port),
@@ -904,7 +927,12 @@ async fn page(
     let t = &state.inner.i18n;
     let (row, day) = (&kept.row, today(state));
     let handles = super::handles_requests(state, session);
-    let mut steps = if handles { fitting(t, row) } else { Vec::new() };
+    let reached = Reached::of(state, kept).await;
+    let mut steps = if handles {
+        fitting(t, kept, &reached)
+    } else {
+        Vec::new()
+    };
     if typed.stage != Stage::Typing {
         for step in steps
             .iter_mut()
@@ -913,25 +941,12 @@ async fn page(
             step.label = t.get("ill-do-send-anyway");
         }
     }
-    let kind = row.kind;
     for step in &mut steps {
         step.answers = answering(kept, step.act, &typed.parceira);
     }
-    let partners = if steps.iter().any(|step| step.asks == IllAsks::Partner) {
-        match with(port, move |port| port.partners_for(Some(kind))).await {
-            Ok(mut partners) => {
-                let any = !partners.is_empty();
-                partners.retain(|(id, _)| !kept.waits_for(*id));
-                if any && partners.is_empty() {
-                    // Every one was asked, and none has answered: nobody is left to ask.
-                    steps.retain(|step| step.asks != IllAsks::Partner);
-                }
-                choices(partners, "")
-            }
-            Err(error) => return failed(&error),
-        }
-    } else {
-        Vec::new()
+    let partners = match left_to_ask(port, kept, &mut steps).await {
+        Ok(partners) => partners,
+        Err(error) => return failed(&error),
     };
     let arrival = if steps.iter().any(|step| step.asks == IllAsks::Arrival) {
         match arrival(port, kept, day, &typed).await {
@@ -994,6 +1009,7 @@ async fn page(
         still_waits: still_waits(t, kept),
         asks: kept.asks.iter().map(|ask| ask_made(t, ask)).collect(),
         messages: super::messages::section(t, kept, handles),
+        tells: reached.section(t, kept).filter(|_| handles),
         reached: kept.reach == Some(Reach::Reached),
         unreached: unreached(t, kept).filter(|_| row.state.is_open()),
         typed_comment: typed.texto,
@@ -1266,6 +1282,11 @@ pub(super) struct Done {
     lote: String,
     /// The last message of a partner on the page.
     ate: i64,
+    /// Filled when the partners are told of the step by their systems.
+    contar: String,
+    /// What a partner is told by itself, and of which of the times it was asked.
+    conta: String,
+    vez: i64,
     /// What it costs, and what was paid.
     pub(super) custo: String,
     pub(super) pago: String,
@@ -1356,6 +1377,9 @@ pub(super) async fn act(
     if !tokens_match(&session.csrf, &done.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
+    if done.acao == "contar" {
+        return tell_partner(&state, (headers, &session, &port), request, &done).await;
+    }
     let (actor, on) = (session.identity.id, today(&state));
     let command = if done.acao == "comentar" {
         RequestCommand::Comment {
@@ -1428,11 +1452,35 @@ pub(super) async fn act(
     };
     let t = &state.inner.i18n;
     let Some(refusal) = refusal else {
-        let said = vec![ok(said(t, &done, &kept.row))];
+        let mut said = vec![ok(said(t, &done, &kept.row))];
+        if !done.contar.is_empty() {
+            match partner_told::with_step(&state, (&session, &port), &kept).await {
+                Ok(told) => said.extend(told),
+                Err(response) => return response,
+            }
+        }
         return go(&state, (headers, &session), &address(request), said);
     };
     let why = refused(words::refusal(t, kept.row.direction, &refusal));
     page(&state, (&session, &port), &kept, (vec![why], done)).await
+}
+
+/// Tells a partner by its system what the button is for (item 133).
+async fn tell_partner(
+    state: &AppState,
+    (headers, session, port): (&HeaderMap, &ActiveSession, &Port),
+    request: RequestId,
+    done: &Done,
+) -> Response {
+    let kept = match there(port, session, request).await {
+        Ok(kept) => kept,
+        Err(response) => return *response,
+    };
+    let what = (done.vez, done.conta.as_str());
+    match partner_told::alone(state, (session, port), &kept, what).await {
+        Ok(said) => go(state, (headers, session), &address(request), said),
+        Err(response) => response,
+    }
 }
 
 /// Sends our book to the partner, or says what the desk still has to answer.

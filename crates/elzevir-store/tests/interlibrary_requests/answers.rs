@@ -3,13 +3,13 @@
 //! (docs/specs/circulation/interlibrary-loan.md, section 16).
 
 use elzevir_app::interlibrary::partner_answers::{
-    MAX_MESSAGES, News, NotKept, PartnerAnswers as _, PartnerSays, WhyNot,
+    MAX_MESSAGES, News, NotKept, PartnerAnswers as _, PartnerSays, Said, WhyNot,
 };
 
 use super::*;
 
 /// The answer to the one asked by `number`, written at `sent`.
-fn says(number: &str, sent: &str, news: News) -> PartnerSays {
+pub(super) fn says(number: &str, sent: &str, news: News) -> PartnerSays {
     PartnerSays {
         number: number.to_owned(),
         reference: String::new(),
@@ -24,7 +24,7 @@ fn says(number: &str, sent: &str, news: News) -> PartnerSays {
 }
 
 impl Library {
-    fn asked(&self, request: RequestId, partner: PartnerId, number: &str) {
+    pub(super) fn asked(&self, request: RequestId, partner: PartnerId, number: &str) {
         let ask = Act::Ask {
             partner,
             reference: String::new(),
@@ -34,17 +34,17 @@ impl Library {
         self.act(request, ask).unwrap();
     }
 
-    fn hears(&self, says: PartnerSays) -> Result<Option<Step>, NotKept> {
+    pub(super) fn hears(&self, says: PartnerSays) -> Result<Option<Step>, NotKept> {
         let at = TODAY.at(10, 0, 0, 0).in_tz("America/Bahia").unwrap();
         let reason = "Não tem o livro".to_owned();
         self.store.take(says, reason, at).unwrap()
     }
 
-    fn state(&self, request: RequestId) -> RequestState {
+    pub(super) fn state(&self, request: RequestId) -> RequestState {
         self.read(request).row.state
     }
 
-    fn logged(&self) -> i64 {
+    pub(super) fn logged(&self) -> i64 {
         rusqlite::Connection::open(self.dir.path().join("elzevir.db"))
             .unwrap()
             .query_row("SELECT count(*) FROM audit_log", [], |row| row.get(0))
@@ -76,7 +76,10 @@ fn an_answer_is_the_step_the_staff_would_take_and_brings_what_it_says() {
     assert_eq!(kept.row.state, RequestState::Promised);
     assert_eq!(kept.asks[0].answer, Some((TODAY, true)));
     let last = &kept.messages[0];
-    assert_eq!((last.news, last.partner.as_str()), (News::Lent, "Primeira"));
+    assert_eq!(
+        (last.said, last.partner.as_str()),
+        (Said::Partner(News::Lent), "Primeira")
+    );
     assert_eq!(last.due, Some(date(2027, 1, 20)));
     assert_eq!(last.label, "FICTICIO-1");
 

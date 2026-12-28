@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use super::batches::BatchId;
 use super::partner_answers::{MessageId, MessageKept};
 use super::partner_mail::PartnerMail;
+use super::partner_told::Told;
 use super::partners::PartnerId;
 use crate::authority_duplicates::folded;
 use crate::circulation_rules::CirculationRefusal;
@@ -473,6 +474,19 @@ pub enum RequestCommand {
         /// The last message the person had on the page.
         last: MessageId,
     },
+    /// Keeps what a partner was told by its system, and confirmed (item 135).
+    TellPartner {
+        /// Of which request.
+        request: RequestId,
+        /// Which of the times a partner was asked.
+        position: i64,
+        /// The partner.
+        partner: PartnerId,
+        /// What it was told.
+        what: Told,
+        /// The day.
+        on: Date,
+    },
     /// Writes to the patron, and keeps it as a comment (item 63).
     Tell {
         /// Of which request.
@@ -500,6 +514,7 @@ impl RequestCommand {
             Self::Place { .. } => "interlibrary.place_request",
             Self::Comment { .. } => "interlibrary.comment_request",
             Self::SeeNews { .. } => "interlibrary.see_news",
+            Self::TellPartner { .. } => "interlibrary.tell_partner",
             Self::Tell { .. } => "interlibrary.tell_patron",
         }
     }
@@ -892,6 +907,8 @@ impl Queue {
 /// A time a partner was asked (item 21).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AskMade {
+    /// Its place among the times a partner was asked.
+    pub position: i64,
     /// Which partner.
     pub id: PartnerId,
     /// The name of the partner.
@@ -966,7 +983,7 @@ pub struct Request {
     pub sent: Option<Sent>,
     /// The partners that were asked, the first one first.
     pub asks: Vec<AskMade>,
-    /// What the partners said by their systems, the last one first.
+    /// What the partners said by their systems and were told, the last one first.
     pub messages: Vec<MessageKept>,
     /// The comments, the first one first.
     pub comments: Vec<CommentMade>,

@@ -350,10 +350,25 @@ A partner asked by its system says there what it will do, and its system sends e
 129. **History and privacy.** The step has "the partner's system" as who did it. The note may name somebody, so forgetting the patron of a request empties the notes of its messages too.
 130. **What Koha sends** is in the recording of item 121. Three things of it matter here, besides the fixed symbol: its elements come in any order; its moments have no time zone and a space in place of the `T`, and are read in the time of the library; and a retry with a day to try again never leaves Koha, because its own check refuses it.
 
-## 17. What comes next
+## 17. What is told to the partner by its system (pull request 16)
 
-The ninth pull request was planned with what is now in eight, the last of them below. It was divided, because each is a subject of its own and together they pass what can be reviewed at once.
+A partner that was asked by its system waits to hear from here too: that its book came, that it is on its way back, or that it is no longer needed. Without that it sends what nobody wants, or counts as lost what is in the mail.
 
-| Pull request | What it brings |
-|---|---|
-| 16 | ISO 18626, what is told to the partner by its system: that the book came, that it was sent back, that it is no longer needed, and the question of where the request is |
+131. **What can be told**, each to a partner that was asked by its system and still has one, about the time it was asked:
+
+     | What is told | When |
+     |---|---|
+     | it arrived | the book is here, or the copy was delivered, and it came from this partner |
+     | it was sent back | the book went back to this partner, or the request was given up with the book here |
+     | it is no longer needed | the request was given up, or it is with another partner, and this one did not refuse it |
+     | where is it? | this partner still has to answer, or promised it and nothing arrived |
+
+     Nothing is told to one that refused, or that said that the request ended there. Each is told once for each time it was asked, but the question may be asked again.
+132. **With the step.** The forms of the arrival, of the way back, of the delivery of a copy and of giving up have a box, ticked, that names the partners that will be told. The step is written first, and what is told comes after it: a system that does not answer never holds back what the desk did. A request given up while the book is here has no box, for only a person knows where the book is; the page then offers it.
+133. **By itself.** The page of the request has a button for each thing that can still be told, for who handles requests. What did not go with the step waits there. When the security code has to be typed again, the page says so in place of the button.
+134. **What goes**: the two symbols, the account and the code (item 118), the number the request went by, the number the partner gave it, when there is one, and what is told. No text goes, and nothing about who asked.
+135. **What comes back** is read as in item 119. Only what the partner confirmed is kept, on the day, and appears with what the partner said, in the order in which it happened. When it refuses, was not reached or did not confirm, the page says which, and the button stays: telling the same thing twice does no harm.
+136. **Its answers** to a question or to "no longer needed" arrive by the address of section 16. One that agrees, and one that does not, are in the table of item 125.
+137. **What Koha does** with each was recorded (item 121): it takes the four, and refuses every one before it gave its own number to the request, which comes with its first message, and once the request ended there. The page says so when it happens. It does not take the other actions of the standard: renewal, a notice in words, a loss, and forwarding to a third library. They are not here: each would be refused by the only system this was proved against, and a renewal is agreed with the partner and written with the day it wants the book back (item 37).
+
+The ninth pull request was planned with what is in the eight that end here. Each is a subject of its own, and together they pass what can be reviewed at once. Nothing of this module is left to bring.
