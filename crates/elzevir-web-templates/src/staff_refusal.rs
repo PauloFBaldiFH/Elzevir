@@ -18,6 +18,18 @@ pub struct StaffRefusal<'a> {
     pub lines: Vec<String>,
 }
 
+/// What was sent was refused before the page of its form could answer.
+#[derive(Template)]
+#[template(path = "staff_not_done.html")]
+pub struct StaffNotDone<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// What was refused and why, one sentence.
+    pub fact: String,
+    /// The page it was sent from.
+    pub back: &'a str,
+}
+
 /// The system did not finish what a staff member asked
 /// (docs/specs/operations/system-health.md, item 16).
 #[derive(Template)]

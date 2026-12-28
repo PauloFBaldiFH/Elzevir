@@ -349,6 +349,7 @@ mod record_templates;
 mod record_unmerging;
 mod record_use;
 mod refusal;
+mod register_trail;
 mod registries;
 mod relation_map;
 mod release_inventory;

@@ -31,7 +31,7 @@
 {% if rows.is_empty() %}
 <p class="worklist-empty" role="status">{% if search.is_empty() %}{{ t.get("subscriptions-none") }}{% else %}{{ t.get_with("subscriptions-none-search", "search", search) }}{% endif %}</p>
 {% else %}
-<p class="muted subscription-total" role="status">{{ total }}</p>
+<p class="muted subscription-total" role="status"><span>{{ total }}</span> · <span data-order>{{ t.get("list-order-title") }}</span></p>
 {% if let Some(url) = change_url %}<p><a href="{{ url }}">{{ t.get("subscription-batch-change-these") }}</a></p>{% endif %}
 <div data-list-choices></div>
 <div class="contents-scroll"><table class="contents-table subscription-table">

@@ -49,8 +49,14 @@ function say(results) {
 }
 
 if (chosen) {
-  // The page that answers a reading, on a screen that receives them.
-  if (document.querySelector("main [data-scan]")) say([...document.querySelectorAll(`main :is(${RESULT})`)]);
+  // The page that answers a reading, on a screen that receives them; the lines of the
+  // readings before it sounded in their turn.
+  const answered = () => {
+    if (!document.querySelector("main [data-scan]")) return;
+    say([...document.querySelectorAll(`main :is(${RESULT})`)].filter((line) => !line.closest(".earlier-readings")));
+  };
+  document.addEventListener("elzevir:navigate", answered);
+  answered();
   // The lines that arrive in the page. The live inventory has a sound of its own.
   new MutationObserver((changes) => {
     const added = changes.flatMap((change) => [...change.addedNodes]);

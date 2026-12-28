@@ -18,6 +18,7 @@ use crate::return_claims::{ClaimSettlement, ReturnClaimCommand};
 use crate::sip_terminals::{TerminalCommand, TerminalEntry};
 
 mod records;
+pub mod registers;
 mod servers;
 
 pub use records::{AGENT_HEADING_KINDS, SUBJECT_HEADING_KINDS, VENDOR_RECORD_KINDS, VendorPart};
@@ -95,6 +96,20 @@ pub trait TrailReader: Send + Sync {
         &self,
         entity: AuditEntity,
         id: i64,
+        offset: usize,
+        limit: usize,
+    ) -> Result<TrailPage, CatalogReadError>;
+
+    /// The commands of any of `kinds`, whatever they touched, newest first, skipping `offset`
+    /// and taking at most `limit`, with their total: the History of a register
+    /// ([`registers`]).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn of_kinds(
+        &self,
+        kinds: &[&str],
         offset: usize,
         limit: usize,
     ) -> Result<TrailPage, CatalogReadError>;
@@ -390,6 +405,14 @@ pub enum What {
         kind: String,
         /// The name the row got.
         name: String,
+    },
+    /// A row of a register of the library was added, changed or removed
+    /// (docs/specs/catalog/history.md, section 11).
+    Registered {
+        /// What was done.
+        act: registers::Act,
+        /// The name of the row, where the log has it.
+        name: Option<String>,
     },
     /// A staff account was given or lost a branch's circulation reports.
     Reports {

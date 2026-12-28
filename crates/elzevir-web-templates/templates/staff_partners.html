@@ -14,7 +14,7 @@
 </form>
 <p class="form-hint" id="partners-search-hint">{{ t.get("partners-search-hint") }}</p>
 <p><a href="/equipe/circulacao/parceiras/nova"{% if starts %} autofocus{% endif %}>{{ t.get("partners-new") }}</a></p>
-<p class="muted" role="status">{{ total }}</p>
+<p class="muted" role="status"><span>{{ total }}</span> · <span data-order>{{ t.get("list-order-partners") }}</span></p>
 {% if rows.is_empty() %}<p>{% if asked.is_empty() %}{{ t.get("partners-none") }}{% else %}{{ t.get("partners-none-found") }}{% endif %}</p>
 {% else %}
 <div class="table-scroll"><table class="waiting-table">

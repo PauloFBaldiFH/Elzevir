@@ -4,6 +4,7 @@
 
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
 use elzevir_app::commands::{StaffCommand, WriteCommand};
+use elzevir_app::hold_reasons::{CancellationReasonId, ReasonChange};
 use elzevir_app::patrons::{CategoryChange, PatronCommand};
 use elzevir_app::staff::{Permission, hash_password, with_split_out};
 use elzevir_domain::circulation_rules::RuleScopeKey;
@@ -33,6 +34,7 @@ fn renamed_with_a_rule(data: &std::path::Path) -> i64 {
                 [
                     Permission::StaffInterface,
                     Permission::System,
+                    Permission::CirculationBackOffice,
                     Permission::EditPatrons,
                 ]
                 .into(),
@@ -132,5 +134,55 @@ fn a_category_the_rules_and_the_settings_each_have_a_history() {
     ] {
         assert_status(&request(address, "GET", path, &cir, ""), 403);
     }
+    drop(server);
+}
+
+#[test]
+fn a_register_has_one_history_reached_from_its_screens() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    renamed_with_a_rule(data.path());
+    let store = open(data.path());
+    for change in [
+        ReasonChange::Add {
+            name: "Changed their mind".to_owned(),
+        },
+        ReasonChange::Remove {
+            id: CancellationReasonId(1),
+        },
+    ] {
+        submit(
+            &store,
+            WriteCommand::Circulation(CirculationCommand::ChangeCancellationReason(change)),
+        );
+    }
+    store.shutdown().unwrap();
+    let (server, address) = start(data.path());
+    let adm = sign_in(address, "adm");
+    let get = |path: &str| request(address, "GET", path, &adm, "");
+    let history = "/equipe/historico/hold-cancellation-reasons";
+    let page = get(history);
+    assert_status(&page, 200);
+    for said in [
+        "2 entries",
+        "Added: “Changed their mind”",
+        "Removed",
+        "href=\"/equipe/circulacao/motivos\"",
+    ] {
+        assert!(page.contains(said), "{said}: {page}");
+    }
+    let own = get("/equipe/circulacao/motivos");
+    assert!(own.contains(&format!("href=\"{history}\"")), "{own}");
+    // Another register nobody touched, and one that is not there.
+    assert!(get("/equipe/historico/patron-fields").contains("0 entries"));
+    assert_status(&get("/equipe/historico/nothing"), 404);
+    // The screens of this one ask for a permission the account does not have.
+    assert_status(&get("/equipe/historico/deposits"), 403);
+    // Who may not open the register's screen may not read its History.
+    let cat = sign_in(address, "cat");
+    for path in ["/equipe/circulacao/motivos", history] {
+        assert_status(&request(address, "GET", path, &cat, ""), 403);
+    }
+    assert_status(&request(address, "GET", history, "", ""), 401);
     drop(server);
 }

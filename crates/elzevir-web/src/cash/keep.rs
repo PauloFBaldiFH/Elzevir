@@ -47,15 +47,21 @@ pub(super) async fn list(
     page(&state, &session, &drawers, asked, (notice, None)).await
 }
 
-/// The name, the description and the change of the form of a new register.
-type New = (String, String, String);
+/// The name, the description and the change typed in a form.
+type Words = (String, String, String);
+
+/// What was typed and not saved, with the register it was typed over; none for a new one.
+struct Kept {
+    over: Option<CashRegisterId>,
+    words: Words,
+}
 
 async fn page(
     state: &AppState,
     session: &ActiveSession,
     drawers: &Drawers,
     asked: Option<BranchId>,
-    (notice, typed): (Option<Notice>, Option<New>),
+    (notice, typed): (Option<Notice>, Option<Kept>),
 ) -> Response {
     let (within, at) = match at_branch(state, session, (asked, NEEDED)).await {
         Ok(at) => at,
@@ -72,16 +78,30 @@ async fn page(
     let t = &state.inner.i18n;
     let uses = operates(state, session);
     let refusal = notice.as_ref().is_some_and(|notice| notice.refused);
+    let mut rows: Vec<CashKeptRow> = (registers.into_iter())
+        .map(|one| row(t, one, uses))
+        .collect();
+    let mut new = None;
+    if let Some(Kept { over, words }) = typed {
+        match over {
+            None => new = Some(words),
+            Some(over) => {
+                if let Some(row) = rows.iter_mut().find(|row| row.id == over.0) {
+                    row.typed = Some(words);
+                }
+            }
+        }
+    }
     let page = CashRegistersPage {
         t,
         csrf: &session.csrf,
         notice,
         branches: within,
         branch: at.map_or(0, |at| at.0),
-        total: counted(t, "cash-total", registers.len()),
-        rows: registers.into_iter().map(|one| row(t, one, uses)).collect(),
-        warns: typed.is_some(),
-        typed: typed.unwrap_or_default(),
+        total: counted(t, "cash-total", rows.len()),
+        rows,
+        warns: new.is_some(),
+        typed: new.unwrap_or_default(),
     };
     answered(&page, refusal)
 }
@@ -96,6 +116,7 @@ fn row(t: &I18n, register: CashRegister, uses: bool) -> CashKeptRow {
         float: money(t, register.details.float),
         is_default: register.is_default,
         archived: register.archived,
+        typed: None,
     }
 }
 
@@ -164,9 +185,17 @@ impl Typed {
         })
     }
 
-    /// What the form of a new register goes back with; the others show what is stored.
-    fn kept(self) -> Option<New> {
-        (self.acao == "incluir").then_some((self.nome, self.descricao, self.troco))
+    /// What the form goes back with; a button alone has nothing typed.
+    fn kept(self) -> Option<Kept> {
+        let over = match self.acao.as_str() {
+            "incluir" => None,
+            "salvar" => Some(CashRegisterId(self.caixa?)),
+            _ => return None,
+        };
+        Some(Kept {
+            over,
+            words: (self.nome, self.descricao, self.troco),
+        })
     }
 }
 

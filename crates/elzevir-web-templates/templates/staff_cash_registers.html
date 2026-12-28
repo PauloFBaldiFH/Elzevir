@@ -15,16 +15,17 @@
 <p class="muted">{{ total }}</p>
 {% for row in rows %}
 <section class="cash-kept" aria-label="{{ row.name }}">
-<form method="post" action="/equipe/admin/caixas" class="registry-row" autocomplete="off">
+<form method="post" action="/equipe/admin/caixas" class="registry-row"{% if row.typed.is_some() %} data-warn-unsaved="typed"{% endif %} autocomplete="off">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="biblioteca" value="{{ branch }}">
   <input type="hidden" name="caixa" value="{{ row.id }}">
   <input type="hidden" name="versao" value="{{ row.row_version }}">
-  <label>{{ t.get("cash-registers-name") }} <input type="text" name="nome" value="{{ row.name }}" maxlength="100" required></label>
-  <label>{{ t.get("cash-registers-description") }} <input type="text" name="descricao" value="{{ row.description }}" maxlength="500"></label>
-  <label>{{ t.get("cash-registers-float") }} <input type="text" name="troco" value="{{ row.float }}" inputmode="decimal" maxlength="12"></label>
+  <label>{{ t.get("cash-registers-name") }} <input type="text" name="nome" value="{% if let Some(typed) = row.typed %}{{ typed.0 }}{% else %}{{ row.name }}{% endif %}" maxlength="100" required{% if row.typed.is_some() %} autofocus{% endif %}></label>
+  <label>{{ t.get("cash-registers-description") }} <input type="text" name="descricao" value="{% if let Some(typed) = row.typed %}{{ typed.1 }}{% else %}{{ row.description }}{% endif %}" maxlength="500"></label>
+  <label>{{ t.get("cash-registers-float") }} <input type="text" name="troco" value="{% if let Some(typed) = row.typed %}{{ typed.2 }}{% else %}{{ row.float }}{% endif %}" inputmode="decimal" maxlength="12"></label>
   <button type="submit" name="acao" value="salvar">{{ t.get("cash-registers-save") }}</button>
-</form>
+</form>{% if row.typed.is_some() %}
+<p class="form-hint">{{ t.get("cash-registers-now") }} {{ row.name }}{% if !row.description.is_empty() %} · {{ row.description }}{% endif %} · {{ t.get("cash-registers-float") }}: {{ row.float }}</p>{% endif %}
 <div class="registry-row">
   {% if let Some(uses) = row.uses %}<a href="{{ uses }}" aria-label="{{ t.get_with("cash-uses-of", "name", row.name) }}">{{ t.get("cash-uses") }}</a>{% endif %}
   {% if row.archived %}<span>{{ t.get("cash-registers-archived") }}</span> <form method="post" action="/equipe/admin/caixas"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="biblioteca" value="{{ branch }}"><input type="hidden" name="caixa" value="{{ row.id }}"><input type="hidden" name="versao" value="{{ row.row_version }}"><button type="submit" name="acao" value="restaurar" class="quiet" aria-label="{{ t.get("cash-registers-restore") }}: {{ row.name }}">{{ t.get("cash-registers-restore") }}</button></form>

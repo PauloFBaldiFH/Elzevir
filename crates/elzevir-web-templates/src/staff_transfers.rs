@@ -37,6 +37,8 @@ pub struct StaffTransfers<'a> {
     pub destinations: Vec<DeskOption>,
     /// What the last action did.
     pub notices: Vec<Notice>,
+    /// The barcode just read, when it was refused: the field is already empty.
+    pub refused: Option<String>,
     /// The barcode to send anyway, when a hold held it back.
     pub anyway: Option<String>,
     /// The transfers on their way to the desk's branch.

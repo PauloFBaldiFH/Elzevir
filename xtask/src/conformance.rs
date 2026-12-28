@@ -12,7 +12,7 @@ pub(crate) const REPORT: &str = "data/elzevir/screen-conformance.tsv";
 
 /// How many answers are "no" today. The number only falls: a change that corrects screens lowers
 /// it here, and no change raises it.
-const LEFT: usize = 39;
+const LEFT: usize = 0;
 
 /// The questions of `CLAUDE.md`, "The ten interaction questions".
 const QUESTIONS: usize = 10;
@@ -64,6 +64,7 @@ pub(crate) fn compare(
             (lines.values().flatten())
                 .filter(|answer| **answer == "no")
                 .count(),
+            LEFT,
         )
         .err(),
     );
@@ -81,15 +82,15 @@ fn check(answer: &str, is_file: &dyn Fn(&str) -> bool) -> Result<(), String> {
     }
 }
 
-/// Whether the number of "no" is the one written in [`LEFT`].
-fn left(no: usize) -> Result<(), String> {
-    match no.cmp(&LEFT) {
+/// Whether the number of "no" is `kept`, the one written in [`LEFT`].
+fn left(no: usize, kept: usize) -> Result<(), String> {
+    match no.cmp(&kept) {
         std::cmp::Ordering::Equal => Ok(()),
         std::cmp::Ordering::Less => Err(format!(
-            "{REPORT}: {no} answers are \"no\", fewer than the {LEFT} of xtask/src/conformance.rs; lower LEFT to {no}"
+            "{REPORT}: {no} answers are \"no\", fewer than the {kept} of xtask/src/conformance.rs; lower LEFT to {no}"
         )),
         std::cmp::Ordering::Greater => Err(format!(
-            "{REPORT}: {no} answers are \"no\", more than the {LEFT} there were; correct the screens"
+            "{REPORT}: {no} answers are \"no\", more than the {kept} there were; correct the screens"
         )),
     }
 }
@@ -100,8 +101,8 @@ mod tests {
 
     fn errors(report: &str) -> Vec<String> {
         let mut errors = compare(&["/equipe"], report, &|path| path == "e2e/kept.mjs");
-        // The number of "no" of a small report is never the one of the real report.
-        errors.pop();
+        // The number of "no" has a test of its own.
+        errors.retain(|error| !error.contains("answers are \"no\""));
         errors
     }
 
@@ -137,8 +138,8 @@ mod tests {
 
     #[test]
     fn the_number_of_no_is_the_one_written_down() {
-        assert_eq!(left(LEFT), Ok(()));
-        assert!(left(LEFT + 1).unwrap_err().contains("correct the screens"));
-        assert!(left(LEFT - 1).unwrap_err().contains("lower LEFT"));
+        assert_eq!(left(2, 2), Ok(()));
+        assert!(left(3, 2).unwrap_err().contains("correct the screens"));
+        assert!(left(1, 2).unwrap_err().contains("lower LEFT"));
     }
 }

@@ -223,6 +223,8 @@ pub struct CashKeptRow {
     pub is_default: bool,
     /// Whether it is archived.
     pub archived: bool,
+    /// What was typed over it and not saved: name, description and change.
+    pub typed: Option<(String, String, String)>,
 }
 
 /// The list the library keeps, a branch at a time.

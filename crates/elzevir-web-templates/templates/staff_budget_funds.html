@@ -34,7 +34,7 @@
 {% if rows.is_empty() %}
 <p class="currency-empty">{{ t.get("funds-empty") }}</p>
 {% else %}
-<table class="currency-table fund-table">
+<table class="currency-table fund-table" data-fixed-order="{{ t.get("list-order-tree") }}">
   <thead><tr>
     <th scope="col">{{ t.get("funds-fund") }}</th>
     <th scope="col">{{ t.get("funds-branch") }}</th>
@@ -77,7 +77,7 @@
 <section class="fund-uses" aria-labelledby="fund-uses-title">
 <h2 id="fund-uses-title" class="fund-heading">{{ t.get("funds-use-title") }}</h2>
 <p class="form-hint">{% if with_tax %}{{ t.get("funds-use-with-tax") }}{% else %}{{ t.get("funds-use-without-tax") }}{% endif %}</p>
-<table class="currency-table fund-use-table">
+<table class="currency-table fund-use-table" data-fixed-order="{{ t.get("list-order-tree") }}">
   <thead><tr>
     <th scope="col">{{ t.get("funds-fund") }}</th>
     <th scope="col" class="currency-rate">{{ t.get("funds-allocated") }}</th>

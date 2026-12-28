@@ -40,6 +40,7 @@
   {% if archived %}<input type="hidden" name="arquivadas" value="1">{% endif %}
   {% if !fund.is_empty() %}<input type="hidden" name="fundo" value="{{ fund }}">{% endif %}
   {% if !search.is_empty() %}<input type="hidden" name="busca" value="{{ search }}">{% endif %}
+  <p class="muted" data-order>{{ t.get("list-order-newest") }}</p>
   <ul class="worklist-rows">
   {% for row in rows %}
     <li class="worklist-row{% if row.archived %} worklist-archived-row{% endif %}">

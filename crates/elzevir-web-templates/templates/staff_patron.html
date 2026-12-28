@@ -13,7 +13,7 @@
     <button type="submit" title="{{ t.get("service-end") }} (Esc Esc)">{{ t.get("service-end") }}<kbd>Esc Esc</kbd></button>
   </form>
 </div>
-<form method="post" action="/equipe/leitores/{{ id }}/circulacao" class="wall">
+<form method="post" action="/equipe/leitores/{{ id }}/circulacao" class="wall" data-earlier-readings="{{ t.get("readings-earlier") }}">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <article class="patron-record wall-patron" data-patron="{{ id }}" aria-labelledby="patron-name">
 <span class="cord-port patron-port" aria-hidden="true"></span>

@@ -74,6 +74,13 @@ A class, or a box of books read with a portable collector, arrives as a list of 
     - One page keeps one answer, the last one, and a session keeps eight. A session that ended meanwhile gets the answer directly.
     - The header's result strip is a part of a page and is not sent again by a reload (item 20).
 
+### The answer in the place of the desk (`T-CONF-01`)
+
+32. **Between two pages nothing typed is lost.** While one page gives way to the next, the browser drops what a reader types: a reading made in that moment lost its first characters, or its `Enter`. With scripts, a desk whose form carries `data-earlier-readings` sends the reading without leaving the page and puts the answer in the place of the desk, as prefetched links do; the field of the new page has the focus and the half reading at once. This holds for check-in, renewal, transfers, holds waiting for pickup, the course reserves, and the patron's record. The other buttons of those forms still go by the browser. So does a reading made while something typed elsewhere on the page is not saved, for the browser to ask before losing it. **What was not read stays in sight**: when the server does not answer, when the session ended, and when the refusal has a page of its own (a permission taken away, a page open since before signing in), the desk stays and a line says so with the code, and the way to sign in where that is what is missing. The readings held after it go on.
+33. **The earlier readings of the sequence stay under the last one**, the newest first, with how many they are: each with its code, what was said, and its own action (setting an Item aside for its hold), except what waited for a confirmation, which the next reading dismissed (item 13). They live in the page only: opening another screen or loading it again starts another sequence. Without scripts each reading has a page of its own.
+34. **The held reading goes by the form's own button.** The patron's record has, before the field, buttons that belong to other forms (ending a message, lifting a restriction). A reading held on a record with one of them was put in the field and never sent; it goes by the first button of the form itself, as `Enter` does.
+35. **A screen that looks one code up** (the status of an Item, the loan simulator) keeps the code in the field, chosen whole, so that the next reading takes its place. Its field carries `data-scan-look`.
+
 ## 2. Origin in Koha
 
 - Catalog search by barcode and ISBN: `catalogue/search.pl` (`bc` and `nb` indexes), which shows results. A single result opens the detail (`catalogue/detail.pl`).
@@ -92,6 +99,8 @@ Items 12 to 19 have their proof in `e2e/operate-by-code.mjs`, with a simulated b
 Items 21 to 28 have theirs in `crates/elzevir-app/src/code_list.rs`, `crates/elzevir/tests/loan_refusal_lines.rs` (`code_list`) and `e2e/operate-by-code.mjs`, with 30 codes.
 
 Items 30 and 31 have theirs in `crates/elzevir/tests/operate_by_code/repeated.rs` and `crates/elzevir-store/tests/in_library.rs`, and the reload in a browser in `e2e/operate-by-code.mjs`.
+
+Items 32 to 34 have theirs in `e2e/operate-by-code.mjs` (`bursts`), and 32 to 35 in every desk through `e2e/screen-conformance.mjs`.
 
 Tests: `crates/elzevir-app/src/listing.rs` (decision rule, case by case), `crates/elzevir-store/tests/listing.rs` (barcode and ISBN-10/13 lookup on oracle records), and `crates/elzevir-web/tests/staff_catalog.rs` (page attributes and form with ISBN).
 

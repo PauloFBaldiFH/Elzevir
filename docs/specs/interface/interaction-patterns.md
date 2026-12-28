@@ -15,6 +15,8 @@ The ten interaction questions of the Definition of Done in `CLAUDE.md` refer to 
 3. An empty list says the next step.
 4. A row leads to the record, and going back returns the list as it was.
 5. The response is bounded by the page, not by the size of the database.
+6. A list that comes whole on its page needs nothing of its own: from 10 rows on, `assets/elzevir-staff.js` says how many lines it has and sorts it by any heading, with the order in the address (`por`). It leaves alone a list in pages, one the server sorts, a table to fill in, and the result of a report.
+7. A list whose order the person does not choose says that order beside the total, marked `data-order`. A whole table whose order means something, as a tree of funds, carries the words in `data-fixed-order`.
 
 Reference: the catalog listing. Check: a test per list with more rows than the page shows the total, reaches the second page, and reproduces it from the address. Items: `W1-20` (patron search), `W1-16`, and every list a wave touches.
 
@@ -117,7 +119,7 @@ This holds for every screen that receives scans in sequence: the top bar, the pa
 6. Scanning the same barcode twice in a row is not an error: the second line says it was done a moment ago.
 7. The server answers within the performance budget of the roadmap.
 8. Success and refusal differ by icon, text, and color, and by sound when the account turned it on.
-9. The screen works without script, with one page per scan.
+9. The screen works without script, with one page per scan. With it, a desk's form carries `data-earlier-readings` and its field `data-scan`: the script then shows each answer in the place of the desk and keeps the lines of the readings before ([barcode-scan.md](../catalog/barcode-scan.md), items 32 to 34).
 10. A list of codes, one per line, is the same as reading them one by one: one result line per code, in the order of the list; a refusal does not stop the next code; the limit is said before anything is done; and a paste alone does nothing until `Enter` ([barcode-scan.md](../catalog/barcode-scan.md), items 21 to 29).
 
 Check: the browser scripts in `e2e/` with a simulated scanner, including scans in a burst. Items: `W1-19` (rules 1 to 4), `W2-01` (the complete form, with the result strip), `W2-18`, `W3-17`, `W3-20`, `W3-22`.

@@ -84,6 +84,41 @@ impl TrailReader for ElzevirStore {
             .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
     }
 
+    fn of_kinds(
+        &self,
+        kinds: &[&str],
+        offset: usize,
+        limit: usize,
+    ) -> Result<TrailPage, CatalogReadError> {
+        let kinds = serde_json::json!(kinds).to_string();
+        self.readers()
+            .read(|c| {
+                let total: i64 = c
+                    .prepare_cached(
+                        "SELECT count(*) FROM audit_log
+                         WHERE kind IN (SELECT value FROM json_each(?1))",
+                    )?
+                    .query_row([&kinds], |row| row.get(0))?;
+                let entries = c
+                    .prepare_cached(
+                        "SELECT l.seq, l.kind, l.at, s.login, l.command
+                         FROM audit_log l LEFT JOIN staff_accounts s ON s.id = l.actor
+                         WHERE l.kind IN (SELECT value FROM json_each(?1))
+                         ORDER BY l.seq DESC LIMIT ?2 OFFSET ?3",
+                    )?
+                    .query_map(
+                        params![kinds, sql_number(limit), sql_number(offset)],
+                        entry_of,
+                    )?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                Ok(TrailPage {
+                    entries,
+                    total: usize::try_from(total).unwrap_or(0),
+                })
+            })
+            .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
+    }
+
     fn latest_before(
         &self,
         entity: AuditEntity,

@@ -15,7 +15,7 @@ use axum::{
 };
 use elzevir_app::staff::Permission;
 use elzevir_app::staff_profiles::{StaffMember, StaffProfile};
-use elzevir_web_templates::{I18n, OpacBusy, StaffBusy, StaffNotFound, StaffRefusal};
+use elzevir_web_templates::{I18n, OpacBusy, StaffBusy, StaffNotDone, StaffNotFound, StaffRefusal};
 
 use crate::{AppState, session::ActiveSession, staff::current_session};
 
@@ -84,9 +84,18 @@ fn wanted(headers: &HeaderMap) -> Option<Wanted> {
         .then_some(Wanted::Page)
 }
 
-/// Fills an empty 403 or 404 answered to a signed-in staff member's `GET`, and an empty 503
-/// answered to anyone, with the page that explains it. The status stays; every other answer
-/// passes untouched.
+/// Whether the request reads HTML, so an empty refusal is explained by [`explain`].
+pub(crate) fn reads_html(headers: &HeaderMap) -> bool {
+    wanted(headers).is_some()
+}
+
+/// The most of a bare answer that is read to be explained; ours are one sentence.
+const LONGEST_SENTENCE: usize = 16 * 1024;
+
+/// Puts in the frame that explains it an error answered to a signed-in staff member's
+/// browser with nothing or with bare text: the refusal by permission, the address of
+/// nothing, and what a form sent that was refused before its page could answer. An empty 503
+/// is explained to anyone. The status stays; every other answer passes untouched.
 pub(crate) async fn explain(
     State(state): State<AppState>,
     request: Request,
@@ -94,51 +103,109 @@ pub(crate) async fn explain(
 ) -> Response {
     let path = request.uri().path().to_owned();
     let wanted = wanted(request.headers());
-    let explained = request.method() == Method::GET && of_the_staff(&path);
+    let opened = request.method() == Method::GET;
     let headers = request.headers().clone();
     let response = next.run(request).await;
     let status = response.status();
     let empty = response.body().size_hint().exact() == Some(0);
-    let (Some(wanted), true) = (wanted, empty) else {
+    let Some(wanted) = wanted else {
         return response;
     };
-    if status == StatusCode::SERVICE_UNAVAILABLE {
-        return busy(&state.inner.i18n, &path, &wanted).unwrap_or(response);
+    if status == StatusCode::SERVICE_UNAVAILABLE && empty {
+        return busy(&state.inner.i18n, &path, &wanted, status).unwrap_or(response);
     }
-    if !explained || !(status == StatusCode::FORBIDDEN || status == StatusCode::NOT_FOUND) {
+    let in_part = matches!(wanted, Wanted::Part);
+    let failed = status.is_client_error() || status.is_server_error();
+    // A script's request reads the bare answer by itself; only what it opened with nothing in
+    // it is said for it.
+    let left_bare = empty || (!in_part && bare_text(&response));
+    if !failed || !left_bare || !of_the_staff(&path) || (in_part && !opened) {
         return response;
     }
     let Some(session) = current_session(&state, &headers) else {
         return response;
     };
     let t = &state.inner.i18n;
-    let page = if status == StatusCode::NOT_FOUND {
-        match wanted {
+    let (parts, body) = response.into_parts();
+    let Ok(text) = axum::body::to_bytes(body, LONGEST_SENTENCE).await else {
+        return status.into_response();
+    };
+    let said = std::str::from_utf8(&text)
+        .ok()
+        .filter(|text| sentence(text));
+    let stated = parts.extensions.get::<Lacks>().map(|lacks| lacks.0.clone());
+    let page = match (said, status) {
+        (None, StatusCode::NOT_FOUND) if opened => match wanted {
             Wanted::Page => StaffNotFound { t, address: &path }.render(),
             Wanted::Part => Ok(alert(&t.get_with("staff-not-found-text", "address", &path))),
+        },
+        (None, StatusCode::FORBIDDEN) if opened || stated.is_some() => {
+            let refusal = refusal(&state, &session, &path, stated).await;
+            match wanted {
+                Wanted::Page => refusal.render(),
+                Wanted::Part => Ok(alert(&refusal.fact)),
+            }
         }
-    } else {
-        let stated = response
-            .extensions()
-            .get::<Lacks>()
-            .map(|lacks| lacks.0.clone());
-        let refusal = refusal(&state, &session, &path, stated).await;
-        match wanted {
-            Wanted::Page => refusal.render(),
-            Wanted::Part => Ok(alert(&refusal.fact)),
+        (None, status) if status.is_server_error() => {
+            return busy(t, &path, &wanted, status)
+                .unwrap_or_else(|| Response::from_parts(parts, text.into()));
         }
+        _ if in_part => return Response::from_parts(parts, text.into()),
+        _ => StaffNotDone {
+            t,
+            fact: said.map_or_else(|| t.get(not_done(status)), ToOwned::to_owned),
+            back: came_from(&headers).unwrap_or("/equipe"),
+        }
+        .render(),
     };
     match page {
         Ok(html) => (status, Html(html)).into_response(),
-        // The bare status still tells the truth.
-        Err(_) => response,
+        // The bare answer still tells the truth.
+        Err(_) => Response::from_parts(parts, text.into()),
     }
+}
+
+/// Whether the answer is text with no page around it, and not a file to keep.
+fn bare_text(response: &Response) -> bool {
+    let headers = response.headers();
+    !headers.contains_key(header::CONTENT_DISPOSITION)
+        && headers
+            .get(header::CONTENT_TYPE)
+            .and_then(|kind| kind.to_str().ok())
+            .is_some_and(|kind| kind.starts_with("text/plain"))
+}
+
+/// Whether a bare answer is a sentence of the interface, for the person, and not a word for
+/// who writes programs: those start in lower case, but for the ones of the server's library,
+/// which start with "Failed to".
+fn sentence(text: &str) -> bool {
+    text.chars().next().is_some_and(char::is_uppercase)
+        && text.trim_end().ends_with('.')
+        && !text.starts_with("Failed to")
+}
+
+/// Why something sent was refused before its page could say it.
+fn not_done(status: StatusCode) -> &'static str {
+    match status {
+        StatusCode::FORBIDDEN => "staff-not-done-session",
+        StatusCode::PAYLOAD_TOO_LARGE => "staff-not-done-large",
+        StatusCode::NOT_FOUND | StatusCode::CONFLICT => "staff-not-done-changed",
+        _ => "staff-not-done-unread",
+    }
+}
+
+/// The staff page the browser says the request came from.
+fn came_from(headers: &HeaderMap) -> Option<&str> {
+    let from = headers.get(header::REFERER)?.to_str().ok()?;
+    let (_, address) = from.split_once("://")?;
+    let path = address.get(address.find('/')?..)?;
+    of_the_staff(path.split(['?', '#']).next()?).then_some(path)
 }
 
 /// What to do after the system did not finish: it does not say that nothing was recorded,
 /// because a 503 also answers a change whose end nobody saw
 /// (docs/specs/operations/system-health.md, item 16).
-fn busy(t: &I18n, path: &str, wanted: &Wanted) -> Option<Response> {
+fn busy(t: &I18n, path: &str, wanted: &Wanted, status: StatusCode) -> Option<Response> {
     let html = match wanted {
         Wanted::Page if of_the_staff(path) => StaffBusy { t }.render().ok()?,
         Wanted::Page => OpacBusy { t }.render().ok()?,
@@ -148,7 +215,6 @@ fn busy(t: &I18n, path: &str, wanted: &Wanted) -> Option<Response> {
             t.get("staff-busy-check")
         )),
     };
-    let status = StatusCode::SERVICE_UNAVAILABLE;
     Some((status, [(header::RETRY_AFTER, "5")], Html(html)).into_response())
 }
 
@@ -288,7 +354,7 @@ mod tests {
     use elzevir_app::staff_profiles::{ProfileId, StaffProfile};
     use elzevir_web_templates::I18n;
 
-    use super::{Wanted, busy, holders, of_the_staff, quoted, wanted};
+    use super::{Wanted, busy, came_from, holders, of_the_staff, quoted, sentence, wanted};
 
     fn accepting(accept: &'static str) -> HeaderMap {
         let mut headers = HeaderMap::new();
@@ -311,6 +377,37 @@ mod tests {
     }
 
     #[test]
+    fn only_a_sentence_of_the_interface_is_shown_to_the_person() {
+        assert!(sentence("The file is larger than the limit."));
+        assert!(sentence("É preciso escolher uma biblioteca."));
+        for internal in [
+            "",
+            "unknown action",
+            "invalid form token",
+            "Failed to deserialize form body: missing field `acao`",
+            "Failed to buffer the request body: length limit exceeded.",
+        ] {
+            assert!(!sentence(internal), "{internal}");
+        }
+    }
+
+    #[test]
+    fn the_way_back_is_the_staff_page_the_request_came_from() {
+        let from = |address: &'static str| {
+            let mut headers = HeaderMap::new();
+            headers.insert(header::REFERER, HeaderValue::from_static(address));
+            came_from(&headers).map(ToOwned::to_owned)
+        };
+        assert_eq!(
+            from("http://library.example/equipe/admin/caixas?pagina=2").as_deref(),
+            Some("/equipe/admin/caixas?pagina=2")
+        );
+        assert_eq!(from("http://library.example/record/1"), None);
+        assert_eq!(from("http://library.example"), None);
+        assert_eq!(from("/equipe"), None);
+    }
+
+    #[test]
     fn a_request_the_system_did_not_finish_says_what_to_do() {
         let t = I18n::english().unwrap();
         for (path, wanted, next) in [
@@ -318,7 +415,7 @@ mod tests {
             ("/conta", Wanted::Page, "tell the library"),
             ("/equipe/circulacao", Wanted::Part, "role=\"alert\""),
         ] {
-            let answer = busy(&t, path, &wanted).unwrap();
+            let answer = busy(&t, path, &wanted, StatusCode::SERVICE_UNAVAILABLE).unwrap();
             assert_eq!(answer.status(), StatusCode::SERVICE_UNAVAILABLE);
             assert_eq!(answer.headers()[header::RETRY_AFTER], "5");
             let body = tokio::runtime::Builder::new_current_thread()
