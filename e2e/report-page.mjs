@@ -272,6 +272,8 @@ async function sends(name, page) {
   await records.keyboard.press("Enter");
   await records.locator("#batch-find").fill("Tales");
   await records.locator("#batch-with").fill("Stories");
+  // The page takes Enter once its script runs.
+  await records.locator("form.record-batch-values button[type=submit]:enabled").waitFor();
   await records.keyboard.press("Enter");
   await records.getByRole("button", { name: "Change 1 record" }).waitFor();
   await records.close();
