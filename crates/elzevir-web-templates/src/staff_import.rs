@@ -195,6 +195,15 @@ pub enum ImportView {
     Error,
 }
 
+impl ImportView {
+    /// Whether the page is about one batch or its answer, and so starts by its title: the
+    /// lists of batches start by the form that sends a file.
+    #[must_use]
+    pub const fn is_about_one(&self) -> bool {
+        !matches!(self, Self::Home(..) | Self::ClassHome(..))
+    }
+}
+
 /// Source roles, counts and exact coordinates for a relation review.
 pub struct RelationsView {
     /// Batch ID for review and navigation.

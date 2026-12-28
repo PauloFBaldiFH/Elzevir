@@ -130,6 +130,10 @@ fn a_class_is_previewed_issued_printed_and_reversed_as_a_whole() {
         &["Reversed; 3 of 4 patrons had the statement", "Reversed on "],
     );
     assert!(!reversed.contains("/declaracao"));
+    // The History of the classes, from the page of any of them (history.md, item 13).
+    let history = "/equipe/historico/discharge-classes";
+    contains(&reversed, &[&format!("href=\"{history}\"")]);
+    contains(&get(history), &["Added", "Cancelled: “1”", "cir"]);
     assert_status(&get(&format!("{PAGE}/999")), 404);
 }
 

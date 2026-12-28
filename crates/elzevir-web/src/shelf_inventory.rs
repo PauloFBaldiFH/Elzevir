@@ -306,7 +306,7 @@ async fn session_page(
     let read = tokio::task::spawn_blocking(move || sessions.shelf_session(id)).await;
     let mut page = match read {
         Ok(Ok(Some(page))) => page,
-        Ok(Ok(None)) => return crate::opac::not_found(state),
+        Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
         _ => return unavailable(),
     };
     if let Some(answered) = answered {
@@ -503,7 +503,7 @@ async fn missing(
     });
     let (list, names) = match read.await {
         Ok(Ok((Some(list), names))) => (list, names),
-        Ok(Ok((None, _))) => return crate::opac::not_found(&state),
+        Ok(Ok((None, _))) => return StatusCode::NOT_FOUND.into_response(),
         _ => return unavailable(),
     };
     let t = &state.inner.i18n;
@@ -537,7 +537,7 @@ async fn attention(
     let list = move || sessions.shelf_attention(ShelfSessionId(id), offset, limit);
     let list = match tokio::task::spawn_blocking(list).await {
         Ok(Ok(Some(list))) => list,
-        Ok(Ok(None)) => return crate::opac::not_found(&state),
+        Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
         _ => return unavailable(),
     };
     let lines = list

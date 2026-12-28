@@ -52,7 +52,7 @@
 {% block content %}
 <section id="import-workspace" class="import-workspace" hx-history="false">
   <a href="/equipe/acervo">{{ t.get("staff-home-catalog") }}</a>
-  <h1>{{ t.get("import-title") }}</h1>
+  <h1{% if view.is_about_one() %} tabindex="-1" autofocus{% endif %}>{{ t.get("import-title") }}</h1>
   {% if let Some(key) = notice %}<p role="alert">{{ t.get(key) }}</p>{% endif %}
   {% match detail %}{% when Some(ImportDetail::Explained(text)) %}<p role="alert">{{ text }}</p>{% when Some(ImportDetail::Technical(text)) %}<details><summary>{{ t.get("import-details") }}</summary><pre>{{ text }}</pre></details>{% when None %}{% endmatch %}
   {% match view %}

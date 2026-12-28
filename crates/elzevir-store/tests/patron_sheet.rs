@@ -9,6 +9,7 @@
 
 use std::collections::BTreeMap;
 
+use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::plan;
 use elzevir_app::patron_sheet::{
@@ -249,6 +250,24 @@ fn a_preview_writes_nothing_and_a_confirm_writes_the_same() {
         )
         .unwrap();
     assert_eq!(turno, "Noite");
+    // Only the patron the import wrote has it in their History, and only once: the preview,
+    // the refused lines and the patrons left as they were have nothing to tell (item 14a).
+    assert_eq!(remembered(&connection), ["N0001"]);
+}
+
+/// The cards of the patrons whose History tells of an import, one for each import.
+fn remembered(connection: &Connection) -> Vec<String> {
+    connection
+        .prepare(
+            "SELECT p.cardnumber FROM audit_entities e JOIN audit_log l ON l.seq = e.audit_seq
+             JOIN patrons p ON p.id = e.entity_id
+             WHERE l.kind = 'patrons.import_sheet' AND e.entity_kind = ?1 ORDER BY 1",
+        )
+        .unwrap()
+        .query_map([AuditEntity::Patron.number()], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
 }
 
 #[test]

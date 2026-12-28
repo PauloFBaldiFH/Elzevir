@@ -17,6 +17,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import * as playwright from "playwright";
 import { lengthen } from "./long-library.mjs";
+import { FILLINGS } from "./screen-fillings.mjs";
 
 const [binary, option] = process.argv.slice(2);
 assert.ok(binary, "usage: node screen-conformance.mjs <elzevir binary> [--write]");
@@ -265,8 +266,11 @@ function answers(screen, seen, { reached, refused, read, sent = [], saved = [], 
   // The home and the hub pages have the way back in the header, which every page carries.
   const back = screen.kind === "hub" || screen.hub === "home" || seen.back.some((path) => ways.includes(routeOf(path)));
   const typed = seen.asks.filter((asked) => asked !== null);
-  const wrong = sent.filter((one) => one.status >= 400);
+  // A list may refuse by going back to itself with the reason in an alert.
+  const wrong = [...sent.filter((one) => one.status >= 400 || one.alerted), ...[...saved, ...wrote].filter((one) => one.status >= 400)];
   const rows = wrote.flatMap((one) => one.rows);
+  // Every form was taken, and none wrote more than what the account keeps for itself.
+  const own = wrote.some((one) => one.own) && wrote.every((one) => one.status < 400);
   let lists = "n/a";
   if (screen.kind === "hub") lists = "n/a";
   else if (seen.rows >= 40 || seen.more) lists = answer(wholeList(seen));
@@ -274,13 +278,13 @@ function answers(screen, seen, { reached, refused, read, sent = [], saved = [], 
   return [
     answer(seen.framed && seen.heads === 1 && back),
     reached ? "yes" : "?",
-    seen.focus === "" || sent.some((one) => !one.focused) ? "no" : seen.sent > 0 && sent.length === 0 ? "?" : "yes",
+    seen.focus === "" || [...sent, ...wrote].some((one) => !one.focused) ? "no" : seen.posts > 0 && sent.length + wrote.length === 0 ? "?" : "yes",
     read ? answer(read.sent && read.told && read.ready) : seen.unsaid ? "?" : "n/a",
     lists,
-    wrong.length > 0 ? answer(wrong.every((one) => one.framed && one.explained)) : seen.posts > 0 ? "?" : "n/a",
+    wrong.length > 0 ? answer(wrong.every((one) => one.framed && one.explained)) : own || seen.posts === 0 ? "n/a" : "?",
     refused,
     typed.includes(false) ? "no" : seen.versions ? together(screen, saved) : seen.posts > 0 ? "yes" : "n/a",
-    seen.posts === 0 ? "n/a" : rows.length > 0 ? answer(rows.every(({ shown }) => shown)) : "?",
+    seen.posts === 0 ? "n/a" : rows.length > 0 ? answer(rows.every(({ shown }) => shown)) : own ? "n/a" : "?",
     answer(!seen.raw),
   ];
 }
@@ -353,26 +357,32 @@ async function operate(context, base) {
   const csv = (name, text) => ({ file: { name, mimeType: "text/csv", buffer: Buffer.from(text) } });
   const patrons = "/equipe/importar/leitores";
   await make(`${patrons}/{id}`, patrons, patrons, staged, csv("patrons.csv", "card,name\nF-1,Fictional Person\n"));
-  // The bin receives an Instance, as from the results list: the preview, then the confirmation.
+  // The bin receives two Instances, one to look at and one to delete for good, as from the
+  // results list: the preview, then the confirmation.
   const page = await context.newPage();
   const bin = "/equipe/acervo/lixeira";
   await page.goto(base + bin);
-  made[`${bin}/{deletion}`] = await page.evaluate(async (list) => {
+  const bring = (instance) => page.evaluate(async ([list, instances]) => {
     const parse = async (response) => new DOMParser().parseFromString(await response.text(), "text/html");
     const send = async (address, fields) => parse(await fetch(address, { method: "POST", body: new URLSearchParams(fields) }));
     const csrf = document.querySelector("input[name=csrf]").value;
-    const preview = await send("/equipe/acervo/registros/exclusao", { csrf, instances: "150", works: "" });
+    const preview = await send("/equipe/acervo/registros/exclusao", { csrf, instances, works: "" });
     const form = preview.querySelector('form[action$="/confirmar"]');
     const fields = Object.fromEntries([...form.querySelectorAll("input[type=hidden]")].map((field) => [field.name, field.value]));
     await send(form.getAttribute("action"), { ...fields, emptied: "Stay" });
     const listed = await parse(await fetch(list));
     return [...listed.querySelectorAll("main a[href]")].map((link) => link.getAttribute("href")).find((href) => /lixeira\/\d+$/.test(href));
-  }, bin);
-  assert.ok(made[`${bin}/{deletion}`], "the deleted Instance is in the bin");
-  made[`${bin}/{deletion}/para-sempre`] = `${made[`${bin}/{deletion}`]}/para-sempre`;
+  }, [bin, instance]);
+  made[`${bin}/{deletion}`] = await bring("150");
+  const second = await bring("149");
+  assert.ok(second && second !== made[`${bin}/{deletion}`], "the deleted Instances are in the bin, the last one first");
+  made[`${bin}/{deletion}/para-sempre`] = `${second}/para-sempre`;
   await page.close();
   return made;
 }
+
+/** The longest a page that is on its way may take, in milliseconds: only a busy machine gets near it. */
+const PATIENCE = 20000;
 
 /**
  * Does `act`, which sends a form of `page`, and gives the status of the answer once the page
@@ -382,9 +392,14 @@ async function sending(page, act) {
   await page.evaluate(() => (window.beforeSending = true));
   const post = page.waitForResponse((response) => response.request().method() === "POST", { timeout: 4000 }).catch(() => null);
   if (!(await act())) return undefined;
-  const status = (await post)?.status();
-  if (status === undefined) return undefined;
-  // A desk that sends by a script stays on its page.
+  const response = await post;
+  if (!response) return undefined;
+  const status = response.status();
+  // A page that carries much, as the editor of reports, takes its time on a busy machine. A desk
+  // that sends by a script stays on its page.
+  if (response.request().isNavigationRequest()) {
+    await page.waitForFunction(() => !window.beforeSending && document.readyState === "complete", null, { timeout: PATIENCE }).catch(() => {});
+  }
   await page
     .waitForFunction(() => !window.beforeSending && document.readyState === "complete" && document.activeElement !== document.body, null, { timeout: 1500 })
     .catch(() => {});
@@ -395,18 +410,21 @@ async function sending(page, act) {
 const VERSIONED = "vers|revision";
 
 /** The commands that tell of a page opened, and not of what a form saved. */
-const OPENING = /view|consult|sign|active_branch|end_service|list_view/;
+const OPENING = /\.(view|consult|end_service|active_branch|count_sign_in|sign)/;
 
 /** The kinds of command the History of each register shows, by the register's name. */
 const REGISTERED = new Map(
   [...readFileSync(join(repository, "crates/elzevir-app/src/trail/registers.rs"), "utf8").matchAll(/\n    register\(\s*"([a-z-]+)",\s*&\[([^\]]*)\]/g)].map(([, key, kinds]) => [key, kinds.match(/[a-z_.]+/g)]),
 );
 
-/** What a person keeps for themselves, which no History of the library's shows. */
-const OWN = /^catalog\.change_(saved_search|saved_list|template)$/;
+/** The screens about what one account made, which the others do not open. */
+const MADE = /^\/equipe\/(relatorios\/estudio|importar\/leitores)\//;
 
-/** A code read at the shelf, which is a line of the count's own page. */
-const READING = /^inventory\.read$/;
+/** What a person keeps for themselves, which no History of the library's shows. */
+const OWN = /^(catalog\.change_(saved_search|saved_list|template)|staff\.list_view)$/;
+
+/** What has its own page with who did it: a code read at the shelf, a file of a desk offline. */
+const READING = /^(inventory\.read|offline\.receive)$/;
 
 /** The types of field a person writes in. */
 const WRITTEN = ["text", "textarea", "number", "date", "search", "email", "url", "tel", "password"];
@@ -443,32 +461,110 @@ function sendWrong([at, how, written]) {
   return true;
 }
 
+/**
+ * Sends the form `at` about something that is no longer there: someone else took it away while
+ * the page was open. What it names is a number, of the lines it chooses, or of its address.
+ */
+function sendGone(at) {
+  const form = document.querySelectorAll("main form")[at];
+  if (!form) return false;
+  const GONE = "987654321";
+  const names = (field) => /^\d+$/.test(field.value) && !/^(csrf|.*(vers|revision|token|seen|page|pagina).*)$/.test(field.name);
+  form.noValidate = true;
+  const address = form.getAttribute("action") ?? "";
+  let changed = false;
+  if (/\/\d+(?=\/|$)/.test(address)) {
+    form.setAttribute("action", address.replace(/\/\d+(?=\/|$)/, `/${GONE}`));
+    changed = true;
+  } else for (const field of [...form.elements].sort((a, b) => (a.value === "0") - (b.value === "0"))) {
+    if (!["hidden", "radio", "checkbox", "select-one"].includes(field.type) || field.disabled) continue;
+    const one = field.type === "select-one" ? [...field.options].find((option) => /^\d+$/.test(option.value)) : field;
+    if (!one || !names({ name: field.name, value: one.value })) continue;
+    one.value = GONE;
+    if (field.type === "select-one") one.selected = true;
+    else if (field.type !== "hidden") field.checked = true;
+    changed = true;
+    break;
+  }
+  if (changed) form.requestSubmit([...form.elements].find((field) => field.type === "submit" && !field.disabled) ?? null);
+  return changed;
+}
+
 /** How the page that answered a form stands. */
 function answered() {
   const said = [...document.querySelectorAll('main [role="alert"], main [aria-invalid="true"], main [role="status"], main [aria-live]')];
   return {
     framed: document.querySelector("#bar-query") !== null && document.querySelectorAll("main h1").length === 1,
     focused: document.activeElement !== document.body,
+    alerted: said.some((part) => part.matches('[role="alert"]') && part.checkVisibility() && part.textContent.trim() !== ""),
     explained: said.some((part) => part.checkVisibility() && (part.matches("[aria-invalid]") || part.textContent.trim() !== "")),
   };
 }
 
-/** Changes the first form that carries the version it was read at, and saves it by its button. */
-function changeOne([mark, versioned]) {
+/**
+ * Changes the form that carries the version it was read at, and saves it by its button: what
+ * `filling` says when the form has its fields, or else what it requires, and then one field
+ * with `mark`. Gives what was written, or null when there is no such form.
+ */
+function changeOne([mark, versioned, filling]) {
   const usable = (field) => !field.disabled && !field.readOnly;
-  const text = (field) => ["text", "textarea"].includes(field.type) && usable(field) && field.checkVisibility() && !/code|codigo|barcode|date|data/.test(field.name);
+  const text = (field) => ["text", "textarea"].includes(field.type) && usable(field) && field.checkVisibility() && !["decimal", "numeric"].includes(field.inputMode) && !/code|codigo|barcode|date|data|cartao|card|login/.test(field.name);
   const box = (field) => field.type === "checkbox" && usable(field);
-  for (const form of document.querySelectorAll("main form[method=post]")) {
-    const fields = [...form.elements];
-    if (!fields.some((field) => field.type === "hidden" && new RegExp(versioned).test(field.name))) continue;
-    const field = fields.find(text) ?? fields.find(box);
-    if (!field) continue;
-    if (field.type === "checkbox") field.checked = !field.checked;
-    else field.value = `${field.value.slice(0, 20)} ${mark}`.trim();
-    form.requestSubmit(fields.find((one) => one.type === "submit" && usable(one)) ?? null);
-    return field.type === "checkbox" ? "" : field.value;
+  const choice = (field) => field.type === "select-one" && usable(field) && field.options.length > 1;
+  const figure = (field) => ["number", "date", "time"].includes(field.type) && usable(field);
+  const radio = (field) => field.type === "radio" && usable(field) && !field.checked;
+  const { press, then, ...fields } = filling ?? {};
+  const plain = { number: "1", date: "2030-06-03", time: "08:00", email: "fictional@example.org", url: "https://example.org/" };
+  const read = [...document.querySelectorAll("main form[method=post]")].filter((form) => [...form.elements].some((field) => field.type === "hidden" && new RegExp(versioned).test(field.name)));
+  const takes = (form) => [text, box, choice, figure, radio].some((kind) => [...form.elements].some(kind));
+  // Some forms only do something to what was read, and have nothing to fill in.
+  for (const form of [...read.filter(takes), ...read].slice(0, 1)) {
+    const all = [...form.elements];
+    if (Object.keys(fields).every((name) => all.some((field) => field.name === name.split("=")[0]))) {
+      for (const [name, value] of Object.entries(fields)) {
+        const [key, option] = value === true ? name.split(/=(.*)/) : [name];
+        const field = all.find((one) => one.name === key && (option === undefined || one.value === option));
+        if (!field) continue;
+        if (value === true) field.checked = true;
+        else if (!value.file) field.value = value;
+      }
+    }
+    const field = all.find((one) => text(one) && one.name in fields) ?? all.find(text) ?? all.find(box) ?? all.find(choice) ?? all.find(figure) ?? all.find(radio);
+    for (const blank of all.filter((one) => one.required && usable(one) && one.value === "")) {
+      blank.value = blank.type === "select-one" ? [...blank.options].find((one) => one.value !== "")?.value : plain[blank.type] ?? "1";
+    }
+    const written = field && text(field) ? `${field.value.slice(0, 20)} ${mark}`.trim() : "";
+    if (written !== "") field.value = written;
+    else if (field && (box(field) || radio(field))) field.checked = !field.checked;
+    else if (field && choice(field)) field.selectedIndex = (field.selectedIndex + 1) % field.options.length;
+    else if (field?.type === "number") field.stepUp();
+    const buttons = all.filter((one) => one.type === "submit" && usable(one));
+    form.requestSubmit(buttons.find((one) => `${one.name}=${one.value}` === press) ?? buttons.find((one) => /^(salvar|save|guardar)$/.test(one.value)) ?? buttons[0] ?? null);
+    return written;
   }
   return null;
+}
+
+/**
+ * What `work` finds in a new library, served apart, where no other question was answered by
+ * saving something.
+ */
+async function apart(browser, work) {
+  const dir = library();
+  const { server, base } = await serve(dir);
+  const db = new DatabaseSync(join(dir, "elzevir.db"), { readOnly: true });
+  try {
+    const context = await signIn(browser, base, "everything");
+    const addressOf = addresses(await operate(context, base));
+    await context.close();
+    return await work(base, addressOf, db);
+  } finally {
+    db.close();
+    const closed = once(server, "exit");
+    server.kill();
+    await closed;
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /**
@@ -491,12 +587,12 @@ async function changeTogether(browser, base, screens, addressOf) {
         for (const [at, page] of pages.entries()) {
           let typed = "";
           const status = await sending(page, async () => {
-            typed = await page.evaluate(changeOne, [["first", "second"][at], VERSIONED]);
+            typed = await page.evaluate(changeOne, [["first", "second"][at], VERSIONED, FILLINGS[screen.route]]);
             return typed !== null;
           });
           if (status === undefined) break;
           const kept = typed === "" || await page.evaluate((value) => [...document.querySelectorAll("main input, main textarea")].some((field) => field.value.includes(value)), typed);
-          saved.push({ status, kept, ...(await page.evaluate(answered)) });
+          saved.push({ status, kept, at: page.url().split(/[?#]/)[0], ...(await page.evaluate(answered)) });
         }
         answers.set(screen.route, saved);
         // Another screen of the same record may have saved it between the opening and the first.
@@ -508,18 +604,21 @@ async function changeTogether(browser, base, screens, addressOf) {
   return answers;
 }
 
-/** What two people saving the same thing got, for question 8. */
+/**
+ * What two people saving the same thing got, for question 8. What the first one finished or took
+ * away (404) leaves nothing to write what the second typed in.
+ */
 function together(screen, saved) {
   const [first, second] = saved;
   if (!second || first.status >= 400) return "?";
-  if (second.status >= 400) return answer(second.framed && second.explained && second.kept);
+  if (second.status >= 400) return answer(second.framed && second.explained && (second.kept || second.status === 404));
   // Each made one of its own: there was nothing to change under the other.
-  return /\/nov[ao]$/.test(screen.route) ? "yes" : "?";
+  return first.status === 303 && (first.at !== second.at || /\/nov[ao]$/.test(screen.route)) ? "yes" : "?";
 }
 
 /**
- * Sends each form of each of `screens` wrong, twice, and notes how it was answered. It is the
- * last use of the library: some take it. Each page has a session of its own, because what an
+ * Sends each form of each of `screens` about what is gone, and each with a field to write in
+ * wrong, twice, and notes how it was answered. It is the last use of the library: some take it. Each page has a session of its own, because what an
  * operation says waits in the session for the next page.
  */
 async function sendAll(browser, base, screens, addressOf) {
@@ -534,13 +633,15 @@ async function sendAll(browser, base, screens, addressOf) {
         const screen = left.shift();
         const sent = [];
         await visit(page, base + addressOf(screen));
-        for (const at of await page.evaluate(writing, WRITTEN)) {
-          for (const how of ["empty", "wrong"]) {
+        const fields = await page.evaluate(writing, WRITTEN);
+        const forms = (await page.evaluate(posting)).map((form) => form.at);
+        for (const at of new Set([...fields, ...forms])) {
+          for (const how of fields.includes(at) ? ["gone", "empty", "wrong"] : ["gone"]) {
             await visit(page, base + addressOf(screen));
             // What was sent before may have taken the form from the page, and a script may keep
             // one from being sent wrong: there is no answer to look at.
-            await page.waitForFunction(ready, at, { timeout: 4000 }).catch(() => {});
-            const status = await sending(page, () => page.evaluate(sendWrong, [at, how, WRITTEN]));
+            await page.waitForFunction(ready, at, { timeout: PATIENCE }).catch(() => {});
+            const status = await sending(page, () => (how === "gone" ? page.evaluate(sendGone, at) : page.evaluate(sendWrong, [at, how, WRITTEN])));
             if (status === undefined) continue;
             // A desk that sends each reading by a script writes its answer a moment later.
             let end = await page.evaluate(answered);
@@ -583,6 +684,43 @@ function sendRight([at, written, number]) {
   return true;
 }
 
+/**
+ * Sends the form `at`, or the first that writes, with what `filling` says (screen-fillings.mjs):
+ * its fields, then the ones the form requires.
+ */
+function sendFilled([at, filling]) {
+  const forms = [...document.querySelectorAll("main form")];
+  const { press, then, ...fields } = filling;
+  const has = (one) => Object.keys(fields).every((name) => one.elements.namedItem(name.split("=")[0]) !== null);
+  const form = at === null ? forms.find((one) => one.getAttribute("method")?.toLowerCase() === "post" && has(one)) : forms[at];
+  if (!form) return false;
+  const named = (name) => [...form.elements].filter((field) => field.name === name && !field.disabled);
+  for (const [name, value] of Object.entries(fields)) {
+    const [key, option] = value === true ? name.split(/=(.*)/) : [name];
+    const field = named(key).find((one) => option === undefined || one.value === option);
+    // What it chooses may be gone, taken by what was sent before.
+    if (!field) return false;
+    if (value === true) field.checked = true;
+    else if (value.file) {
+      const chosen = new DataTransfer();
+      chosen.items.add(new File([value.base64 ? Uint8Array.from(atob(value.base64), (one) => one.charCodeAt(0)) : value.text], value.file, { type: value.type }));
+      field.files = chosen.files;
+    } else field.value = value;
+  }
+  for (const field of form.elements) {
+    if (field.required && field.type === "select-one" && field.value === "") field.value = [...field.options].find((one) => one.value !== "" && !one.disabled)?.value ?? "";
+  }
+  const buttons = [...form.elements].filter((field) => field.type === "submit" && !field.disabled);
+  form.requestSubmit((press ? buttons.find((one) => `${one.name}=${one.value}` === press) : buttons[0]) ?? null);
+  return true;
+}
+
+/** Whether the form `at` has every field of `filling`. */
+function takes([at, filling]) {
+  const names = new Set([...(document.querySelectorAll("main form")[at]?.elements ?? [])].map((field) => field.name));
+  return Object.keys(filling).every((name) => ["press", "then"].includes(name) || names.has(name.split("=")[0]));
+}
+
 /** The forms of the page that write, one of each address and button. */
 function posting() {
   const seen = new Set();
@@ -601,24 +739,39 @@ function posting() {
  * command it left, whether some History shows it. Each page has an account of its own, which
  * tells its commands from the others'.
  */
-async function saveAll(browser, base, db, screens, addressOf, seen) {
+const saveAll = (browser, screens, seen) =>
+  apart(browser, (base, addressOf, db) => writeAll(browser, base, db, screens, addressOf, seen));
+
+/** What [`saveAll`] does, in the library served at `base`. */
+async function writeAll(browser, base, db, screens, addressOf, seen) {
   const commands = new Map(screens.map((screen) => [screen.route, []]));
   const last = db.prepare("SELECT max(seq) AS seq FROM audit_log");
   const wrote = db.prepare(`SELECT kind, EXISTS (SELECT 1 FROM audit_entities WHERE audit_seq = seq) AS shown
     FROM audit_log WHERE seq > ? AND actor = (SELECT id FROM staff_accounts WHERE login = ?)`);
   let number = 0;
-  const pages = await Promise.all(WRITERS.map(async (login) => ({ login, page: await (await signIn(browser, base, login)).newPage() })));
+  const pages = await Promise.all([...WRITERS, "everything"].map(async (login) => ({ login, page: await (await signIn(browser, base, login)).newPage() })));
   for (const { page } of pages) page.on("dialog", (dialog) => dialog.accept().catch(() => {}));
-  const all = (work, left) => Promise.all(pages.map(async (own) => {
-    while (left.length > 0) await work(own, left.shift());
-  }));
+  const all = async (work, wanted) => {
+    const [made, others] = [true, false].map((mine) => wanted.filter((one) => MADE.test((one.screen ?? one).route) === mine));
+    await Promise.all(pages.map(async (own) => {
+      const left = own.login === "everything" ? made : others;
+      while (left.length > 0) await work(own, left.shift());
+    }));
+  };
   const later = [];
-  const send = async ({ login, page }, { screen, at }) => {
+  const send = async ({ login, page }, { screen, at, again }) => {
     await visit(page, base + addressOf(screen));
     const { seq } = last.get();
-    const status = await sending(page, () => page.evaluate(sendRight, [at, WRITTEN, ++number]));
+    const filling = FILLINGS[screen.route];
+    const known = filling !== undefined && (await page.evaluate(takes, [at, filling]));
+    let status = await sending(page, () => (known ? page.evaluate(sendFilled, [at, filling]) : page.evaluate(sendRight, [at, WRITTEN, ++number])));
+    for (let next = known && filling.then; next && status < 400; next = next.then) status = await sending(page, () => page.evaluate(sendFilled, [null, next]));
     if (status === undefined) return;
-    const rows = wrote.all(seq, login).filter(({ kind }) => ![OPENING, OWN, READING].some((left) => left.test(kind)));
+    // Another form of the same record was saved between the opening and the answer.
+    if (known && status === 422 && !again) return later.push({ screen, at, again: true });
+    const stands = await page.evaluate(answered);
+    const left = wrote.all(seq, login);
+    const rows = left.filter(({ kind }) => ![OPENING, OWN, READING].some((other) => other.test(kind)));
     // A register's History is reached from the screen, or from where the form led, and names
     // who made the change.
     const links = [...(seen.get(screen.route)?.links ?? []), ...(await page.evaluate(() => [...document.querySelectorAll("main a[href]")].map((link) => link.getAttribute("href"))))];
@@ -628,7 +781,7 @@ async function saveAll(browser, base, db, screens, addressOf, seen) {
       await visit(page, base + link);
       row.shown = await page.evaluate((who) => [...document.querySelectorAll("main .history-who")].some((part) => part.textContent === who), login);
     }
-    commands.get(screen.route).push({ at, status, rows });
+    commands.get(screen.route).push({ at, status, ...stands, rows, own: left.some(({ kind }) => OWN.test(kind)) });
   };
   await all(async (own, screen) => {
     await visit(own.page, base + addressOf(screen));
@@ -642,11 +795,13 @@ async function saveAll(browser, base, db, screens, addressOf, seen) {
   return commands;
 }
 
-async function walk(browser, base, db) {
+/** The address of a screen, given those that `operate` made. */
+const addresses = (made) => ({ route }) => made[route] ?? ADDRESSES[route] ?? route.replace(/\{[^}]+\}/g, "1");
+
+async function walk(browser, base) {
   const context = await signIn(browser, base, "everything");
   const newcomer = await signIn(browser, base, "newcomer");
-  const made = await operate(context, base);
-  const addressOf = ({ route }) => made[route] ?? ADDRESSES[route] ?? route.replace(/\{[^}]+\}/g, "1");
+  const addressOf = addresses(await operate(context, base));
   const seen = new Map();
   const status = new Map();
   const open = async (page, screen) => {
@@ -691,10 +846,17 @@ async function walk(browser, base, db) {
     const explains = await page.evaluate(() => document.querySelector("#bar-query") !== null && document.querySelectorAll("main h1").length === 1);
     refused.set(screen.route, answer(explains));
   });
+  // Each in a library of its own, so beside the others.
+  const posts = registry.screens.filter(({ route }) => seen.get(route)?.posts > 0);
+  const together = registry.screens.filter(({ route }) => seen.get(route)?.versions);
+  const changing = apart(browser, (base, addressOf) => changeTogether(browser, base, together, addressOf));
+  const saving = saveAll(browser, posts, seen);
+  // A failure is told where it is awaited, and does not hide one of the others.
+  for (const work of [changing, saving]) work.catch(() => {});
   const codes = await readTwo(context, base, registry.screens.filter(({ route }) => seen.get(route)?.codes), addressOf);
-  const saved = await changeTogether(browser, base, registry.screens.filter(({ route }) => seen.get(route)?.versions), addressOf);
-  const sent = await sendAll(browser, base, registry.screens.filter(({ route }) => seen.get(route)?.posts > 0), addressOf);
-  const wrote = await saveAll(browser, base, db, registry.screens.filter(({ route }) => seen.get(route)?.posts > 0), addressOf, seen);
+  const saved = await changing;
+  const sent = await sendAll(browser, base, posts, addressOf);
+  const wrote = await saving;
   const lines = new Map();
   for (const screen of registry.screens) {
     const page = seen.get(screen.route);
@@ -778,10 +940,9 @@ const HEADING = `# The ten interaction questions, by screen (docs/specs/interfac
 
 const dir = library();
 const { server, base } = await serve(dir);
-const db = new DatabaseSync(join(dir, "elzevir.db"), { readOnly: true });
 const browser = await playwright.chromium.launch();
 try {
-  const { lines, status, seen, sent, saved, wrote, codes } = await walk(browser, base, db);
+  const { lines, status, seen, sent, saved, wrote, codes } = await walk(browser, base);
   if (process.env.SCREENS_DEBUG) {
     const all = [...lines].map(([route, line]) => ({ route, line, status: status.get(route), answers: sent.get(route), saved: saved.get(route), wrote: wrote.get(route), codes2: codes.get(route), ...seen.get(route) }));
     writeFileSync(process.env.SCREENS_DEBUG, JSON.stringify(all));
