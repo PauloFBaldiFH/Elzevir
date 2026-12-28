@@ -92,6 +92,14 @@
   <thead><tr><th scope="col">{{ t.get("ill-partner") }}</th><th scope="col">{{ t.get("ill-asked-on") }}</th><th scope="col">{{ t.get("ill-reference") }}</th><th scope="col">{{ t.get("ill-answer") }}</th></tr></thead>
   <tbody>{% for ask in asks %}<tr><th scope="row">{{ ask.partner }}</th><td>{{ ask.asked_on }}</td><td>{{ ask.reference }}</td><td>{{ ask.answer }}</td></tr>{% endfor %}</tbody>
 </table></div></section>{% endif %}
+{% if let Some(messages) = messages %}<section aria-labelledby="ill-news"><h2 id="ill-news">{{ t.get("ill-news") }}</h2>
+{% if let Some(last) = messages.last %}<form method="post" action="{{ url }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="ate" value="{{ last }}">
+  <button type="submit" name="acao" value="visto" class="quiet">{{ t.get("ill-news-see") }}</button>
+</form>{% endif %}
+{% for one in messages.rows %}<div><p class="muted">{{ one.when }}{% if one.unseen %} · <strong>{{ t.get("ill-news-unseen") }}</strong>{% endif %}</p><p>{{ one.says }}{% if let Some(why) = &one.why %}: {{ why }}{% endif %}</p>{% for fact in one.facts %}<p>{{ fact }}</p>{% endfor %}{% if !one.note.is_empty() %}<p class="ill-text">{{ t.get("ill-news-note") }} {{ one.note }}</p>{% endif %}</div>
+{% endfor %}</section>{% endif %}
 {% if handles || !comments.is_empty() %}<section aria-labelledby="ill-comments"><h2 id="ill-comments">{{ t.get("ill-comments") }}</h2>
 {% for comment in comments %}<div><p class="muted">{{ comment.when }}{% if comment.told %} · {{ t.get("ill-comment-told") }}{% endif %}</p><p class="ill-text">{{ comment.text }}</p></div>{% endfor %}
 {% if handles %}<form method="post" action="{{ url }}" class="content-form" data-warn-unsaved>

@@ -169,6 +169,8 @@ pub(super) struct Asked {
     unidade: String,
     /// The batch whose requests are shown alone.
     lote: String,
+    /// Anything, for those alone with news of a partner nobody saw.
+    novidades: String,
     pagina: Option<usize>,
 }
 
@@ -202,6 +204,7 @@ pub(super) async fn queue(
         words: typed.clone(),
         branch,
         batch,
+        news: !asked.novidades.is_empty(),
         offset: (page - 1).saturating_mul(REQUESTS_PAGE_SIZE),
     };
     let read = match with(&port, move |port| port.queue(&query)).await {
@@ -212,9 +215,14 @@ pub(super) async fn queue(
     let place = branch.map_or_else(String::new, |branch| branch.0.to_string());
     let step = next.map_or("", |next| words::tab(next).0);
     let lot = batch.map_or_else(String::new, |batch| batch.0.to_string());
+    let news = if asked.novidades.is_empty() {
+        ""
+    } else {
+        "&novidades=1"
+    };
     let at = |step: &str, page: usize| {
         let words = url_encode(&typed);
-        format!("{REQUESTS}?passo={step}&q={words}&unidade={place}&lote={lot}&pagina={page}")
+        format!("{REQUESTS}?passo={step}&q={words}&unidade={place}&lote={lot}{news}&pagina={page}")
     };
     let mut tabs = vec![IllTab {
         url: at("", 1),
@@ -244,7 +252,9 @@ pub(super) async fn queue(
         of_batch,
         batch: lot.clone(),
         batches: state.modules.request_batches().is_some(),
-        filtered: !typed.is_empty() || branch.is_some(),
+        filtered: !typed.is_empty() || branch.is_some() || !news.is_empty(),
+        news: (super::messages::may_arrive(&state).await || !news.is_empty())
+            .then_some(!news.is_empty()),
         branches: branches(&state, &session, branch, false).await,
         total: t.get_numbers("ill-total", &[("count", total)]),
         rows: read
@@ -318,6 +328,7 @@ fn marks(t: &I18n, row: &RequestRow) -> Vec<String> {
     let open = row.state.is_open();
     let label = Some(row.label.name.clone()).filter(|name| !name.is_empty());
     [
+        row.news.then(|| t.get("ill-mark-news")),
         label,
         (row.batch.as_ref()).map(|(_, name)| t.get_with("ill-mark-batch", "name", name)),
         portal.asked.then(|| t.get("ill-mark-portal")),
@@ -923,7 +934,7 @@ async fn page(
         Vec::new()
     };
     let arrival = if steps.iter().any(|step| step.asks == IllAsks::Arrival) {
-        match arrival(port, row.id, day, &typed).await {
+        match arrival(port, kept, day, &typed).await {
             Ok(arrival) => Some(arrival),
             Err(error) => return failed(&error),
         }
@@ -982,6 +993,7 @@ async fn page(
         by_system,
         still_waits: still_waits(t, kept),
         asks: kept.asks.iter().map(|ask| ask_made(t, ask)).collect(),
+        messages: super::messages::section(t, kept, handles),
         reached: kept.reach == Some(Reach::Reached),
         unreached: unreached(t, kept).filter(|_| row.state.is_open()),
         typed_comment: typed.texto,
@@ -1049,22 +1061,25 @@ fn still_waits(t: &I18n, kept: &Request) -> Option<String> {
 /// The form of the book that arrives, with what was typed or what is proposed (item 31).
 async fn arrival(
     port: &Port,
-    request: RequestId,
+    kept: &Request,
     day: Date,
     typed: &Done,
 ) -> Result<IllArrival, RequestError> {
+    let request = kept.row.id;
     let (policies, (days, last)) = with(port, move |port| {
         Ok((port.policies()?, port.proposed(request)?))
     })
     .await?;
     let again = !typed.codigo.is_empty();
     let chosen: Option<i64> = typed.politica.parse().ok();
-    let back = days.and_then(|days| day.checked_add(jiff::Span::new().days(days)).ok());
+    // What the partner said of this book is more than what it does in general.
+    let (due, label) = super::messages::proposed(kept);
+    let in_general = days.and_then(|days| day.checked_add(jiff::Span::new().days(days)).ok());
     Ok(IllArrival {
         barcode: if again {
             typed.codigo.clone()
         } else {
-            Arrival::proposed_barcode(request)
+            label.unwrap_or_else(|| Arrival::proposed_barcode(request))
         },
         policies: policies
             .into_iter()
@@ -1077,7 +1092,8 @@ async fn arrival(
         wanted_back: if again {
             typed.devolver.clone()
         } else {
-            back.map_or_else(String::new, |back| back.to_string())
+            due.or(in_general)
+                .map_or_else(String::new, |back| back.to_string())
         },
         reference: typed.referencia.clone(),
     })
@@ -1248,6 +1264,8 @@ pub(super) struct Done {
     nome: String,
     /// The batch it goes in; empty for none.
     lote: String,
+    /// The last message of a partner on the page.
+    ate: i64,
     /// What it costs, and what was paid.
     pub(super) custo: String,
     pub(super) pago: String,
@@ -1351,6 +1369,8 @@ pub(super) async fn act(
             text: done.texto.clone(),
             at: crate::patrons::now(&state),
         }
+    } else if let Some(seen) = super::messages::seen(&done.acao, request, done.ate) {
+        seen
     } else if done.day().is_err() {
         return (StatusCode::BAD_REQUEST, "not a day").into_response();
     } else if done.acao == words::step(Step::Send).0 {
@@ -1466,6 +1486,9 @@ fn said(t: &I18n, done: &Done, row: &RequestRow) -> String {
     }
     if done.acao == "nome" {
         return t.get("ill-name-saved");
+    }
+    if done.acao == "visto" {
+        return t.get("ill-news-were-seen");
     }
     if done.acao == "lote" {
         return t.get("ill-batch-placed");

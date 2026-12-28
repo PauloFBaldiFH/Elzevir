@@ -4,16 +4,19 @@
 
 pub mod batches;
 pub mod own;
+pub mod partner_answers;
 pub mod partner_mail;
 pub mod partner_system;
 pub mod partners;
 pub mod requests;
 
 use elzevir_domain::catalog::ItemId;
+use elzevir_domain::interlibrary::Step;
 use serde::{Deserialize, Serialize};
 
 use crate::staff::Permission;
 use batches::{BatchCommand, BatchId, BatchRefusal};
+use partner_answers::{Heard, NotKept};
 use partners::{PartnerCommand, PartnerId, PartnerRefusal};
 use requests::{RequestCommand, RequestId, RequestRefusal};
 
@@ -28,6 +31,8 @@ pub enum InterlibraryCommand {
     Own(own::OwnCommand),
     /// Of a batch of requests (section 13).
     Batch(BatchCommand),
+    /// What a partner says by its system (section 16).
+    Heard(Box<Heard>),
 }
 
 impl InterlibraryCommand {
@@ -39,12 +44,13 @@ impl InterlibraryCommand {
             Self::Request(command) => command.kind(),
             Self::Own(command) => command.kind(),
             Self::Batch(command) => command.kind(),
+            Self::Heard(_) => Heard::KIND,
         }
     }
 
     /// The partner it asks for a book or a copy, or whose answer it keeps.
     #[must_use]
-    pub const fn asked(&self) -> Option<PartnerId> {
+    pub fn asked(&self) -> Option<PartnerId> {
         match self {
             Self::Request(RequestCommand::Act {
                 act: requests::Act::Ask { partner, .. },
@@ -56,6 +62,7 @@ impl InterlibraryCommand {
                     | requests::Act::PartnerRefuses { partner, .. },
                 ..
             }) => *partner,
+            Self::Heard(heard) => Some(heard.partner),
             Self::Request(_) | Self::Partner(_) | Self::Own(_) | Self::Batch(_) => None,
         }
     }
@@ -66,7 +73,10 @@ impl InterlibraryCommand {
         match self {
             Self::Partner(_) => Permission::InterlibraryPartners,
             // A member of the staff who does it on the OPAC does it as a patron.
-            Self::Request(_) | Self::Own(_) | Self::Batch(_) => Permission::InterlibraryRequests,
+            // A partner has no account here: what it says is of who handles the requests.
+            Self::Request(_) | Self::Own(_) | Self::Batch(_) | Self::Heard(_) => {
+                Permission::InterlibraryRequests
+            }
         }
     }
 }
@@ -82,6 +92,8 @@ pub enum InterlibraryOutput {
     Placed(RequestId, Vec<BatchId>),
     /// A batch was made, changed or deleted, with the requests that entered it or left it.
     Batch(BatchId, Vec<RequestId>),
+    /// What a partner said was kept, and took this step when there is one.
+    Heard(RequestId, Option<Step>),
     /// Our book went to a partner, with what the desk is told of it, or was lost there.
     Ours(RequestId, ItemId, Vec<elzevir_domain::checkout::Alert>),
 }
@@ -98,4 +110,7 @@ pub enum InterlibraryRefusal {
     /// A batch was not written.
     #[error(transparent)]
     Batch(#[from] BatchRefusal),
+    /// What a partner said was not kept.
+    #[error(transparent)]
+    Heard(#[from] NotKept),
 }

@@ -34,6 +34,8 @@ use elzevir_domain::patron::{Enrolment, PatronId};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::{Date, date};
 
+#[path = "interlibrary_requests/answers.rs"]
+mod answers;
 #[path = "interlibrary_requests/arrivals.rs"]
 mod arrivals;
 #[path = "interlibrary_requests/batches.rs"]
@@ -281,6 +283,7 @@ impl Library {
             words: words.to_owned(),
             branch: None,
             batch: None,
+            news: false,
             offset: 0,
         };
         self.store.queue(&query).unwrap()
@@ -543,6 +546,7 @@ fn the_queue_starts_at_the_nearest_day_and_is_found_by_words_number_and_card() {
         words: String::new(),
         branch: Some(library.central),
         batch: None,
+        news: false,
         offset: 0,
     };
     let rows = library.store.queue(&query).unwrap().rows;

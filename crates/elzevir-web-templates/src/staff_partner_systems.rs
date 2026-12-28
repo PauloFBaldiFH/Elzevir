@@ -75,6 +75,8 @@ pub struct PartnerSystemPage<'a> {
     pub lists: Vec<&'static str>,
     /// Whether the library has said what the system is.
     pub is_there: bool,
+    /// Where its system answers to us, to be given to the partner.
+    pub answers_at: String,
     /// What is known of the code: kept, or to be typed.
     pub code: String,
     /// Whether the code must be typed.

@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use axum::Router;
-use axum::routing::{get, post};
+use axum::routing::{any, get, post};
 use elzevir_app::interlibrary::InterlibraryCommand;
 use elzevir_app::interlibrary::requests::{CameBack, PartnerBook, Place};
 use elzevir_app::staff::Permission;
@@ -17,6 +17,7 @@ use crate::session::ActiveSession;
 
 mod batches;
 mod costs;
+mod messages;
 pub(crate) mod partner_mail;
 mod partner_system;
 mod partners;
@@ -108,6 +109,7 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/circulacao/emprestimo-entre-bibliotecas/lotes/{batch}/historico",
             get(batches::history),
         )
+        .route("/iso18626", any(messages::hear))
         .route("/conta/pedidos-a-outras-bibliotecas", get(portal::list))
         .route(
             "/conta/pedidos-a-outras-bibliotecas/nova",
@@ -148,6 +150,16 @@ pub(crate) fn logged(t: &I18n, command: &InterlibraryCommand, asked: Option<&str
         InterlibraryCommand::Request(command) => words::logged(t, command, asked),
         InterlibraryCommand::Own(command) => words::logged_own(t, command),
         InterlibraryCommand::Batch(command) => batches::logged(t, command),
+        InterlibraryCommand::Heard(heard) => {
+            let number = heard.partner.0.to_string();
+            t.get_texts(
+                "trail-ill-heard",
+                &[
+                    ("partner", asked.unwrap_or(&number)),
+                    ("news", &messages::news(t, heard.says.news)),
+                ],
+            )
+        }
     }
 }
 

@@ -124,6 +124,10 @@ pub(super) fn apply(
         RequestCommand::Comment { request, text, on } => {
             comment(tx, *request, (text, false), *on).map(|(kept, _)| kept.id)
         }
+        RequestCommand::SeeNews { request, last } => {
+            let kept = there(tx, *request)?;
+            super::messages::seen(tx.connection(), kept.id, *last)
+        }
         RequestCommand::Tell { request, text, at } => tell(tx, *request, text, at),
     }?;
     Ok(InterlibraryOutput::Request(request))
@@ -168,8 +172,17 @@ pub(super) struct Kept {
     row_version: i64,
 }
 
+impl Kept {
+    /// The state an answer of a partner leads to by `step`; `None` when it does not fit any
+    /// more, or there is nobody left to receive what was asked for.
+    pub(super) fn answered(&self, step: Step) -> Option<RequestState> {
+        self.patron?;
+        after((self.direction, self.kind), self.state, step)
+    }
+}
+
 /// The request, when it is of a branch where the account works (item 27).
-fn there(tx: &WriteTx<'_>, request: RequestId) -> Result<Kept, Failed> {
+pub(super) fn there(tx: &WriteTx<'_>, request: RequestId) -> Result<Kept, Failed> {
     let found = tx
         .connection()
         .query_row_cached(
@@ -480,7 +493,7 @@ fn at_step(
 
 /// Writes the state the step led to, with why it ended when it did. The name the library
 /// gave to where it was goes with it (item 97).
-fn now_is(
+pub(super) fn now_is(
     connection: &Connection,
     (kept, next): &(Kept, RequestState),
     reason: &str,

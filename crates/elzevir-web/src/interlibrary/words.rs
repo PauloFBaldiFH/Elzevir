@@ -342,6 +342,7 @@ pub(super) fn logged(t: &I18n, command: &RequestCommand, asked: Option<&str>) ->
                 None => t.get_with("trail-ill-taken-out", "number", &number),
             }
         }
+        RequestCommand::SeeNews { .. } => t.get("trail-ill-news-seen"),
         RequestCommand::Comment { .. } => t.get("trail-ill-commented"),
         RequestCommand::Tell { .. } => t.get("trail-ill-told"),
     }

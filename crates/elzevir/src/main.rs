@@ -1064,7 +1064,9 @@ fn purchase_files(
 /// The partner libraries, and their systems when this computer can check the certificate of a
 /// site (docs/specs/circulation/interlibrary-loan.md, section 15).
 fn with_partners(state: AppState, store: &Arc<ElzevirStore>, data_dir: &Path) -> AppState {
+    use elzevir::partner_answers::PartnerDoor;
     use elzevir::partner_systems::PartnerDirectory;
+    let state = state.with_partner_answers(Arc::new(PartnerDoor(Arc::clone(store) as _)));
     match partner_line::WebLine::new() {
         Ok(line) => {
             let directory = Arc::new(PartnerDirectory::open(

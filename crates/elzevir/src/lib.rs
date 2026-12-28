@@ -6,4 +6,5 @@ pub mod ai_center;
 pub mod ai_key;
 pub mod assistant_host;
 pub mod capture_provider;
+pub mod partner_answers;
 pub mod partner_systems;

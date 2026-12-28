@@ -90,6 +90,8 @@ pub struct IllQueuePage<'a> {
     pub rows: Vec<IllRow>,
     /// Whether words or a branch were asked for.
     pub filtered: bool,
+    /// Whether only those with news of a partner show; `None` when no partner has a system.
+    pub news: Option<bool>,
     /// The page before.
     pub previous: Option<String>,
     /// The page after.
@@ -264,6 +266,32 @@ pub struct IllAsk {
     pub answer: String,
 }
 
+/// What the partners said by their systems.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IllMessages {
+    /// The last one, for the button that says they were seen; `None` with none to see.
+    pub last: Option<i64>,
+    /// Each of them, the last one first.
+    pub rows: Vec<IllMessage>,
+}
+
+/// What a partner said by its system.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IllMessage {
+    /// The day, and the partner.
+    pub when: String,
+    /// What it said.
+    pub says: String,
+    /// Why, when it cannot.
+    pub why: Option<String>,
+    /// The days and the label it gave.
+    pub facts: Vec<String>,
+    /// Its note.
+    pub note: String,
+    /// Whether nobody saw it.
+    pub unseen: bool,
+}
+
 /// A partner that can be asked by e-mail.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IllMailed {
@@ -387,6 +415,8 @@ pub struct IllRequestPage<'a> {
     pub still_waits: Option<String>,
     /// The partners that were asked.
     pub asks: Vec<IllAsk>,
+    /// What they said by their systems.
+    pub messages: Option<IllMessages>,
     /// Whether the patron is told of what is done, and can be written to.
     pub reached: bool,
     /// Why the patron is not told, when they are not.

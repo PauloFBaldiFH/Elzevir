@@ -87,6 +87,7 @@ impl Library {
             words: String::new(),
             branch: None,
             batch: Some(batch),
+            news: false,
             offset: 0,
         };
         self.store.queue(&query).unwrap()

@@ -19,8 +19,16 @@ const RETRY_SECONDS: HeaderValue = HeaderValue::from_static("3600");
 
 /// What stays open (item 2): the staff interface, what its pages load, the choice of
 /// language, and what programs use.
-const OPEN: [&str; 8] = [
-    "/equipe", "/static", "/media", "/capa", "/idioma", "/api", "/oai", "/sru",
+const OPEN: [&str; 9] = [
+    "/equipe",
+    "/static",
+    "/media",
+    "/capa",
+    "/idioma",
+    "/api",
+    "/oai",
+    "/sru",
+    "/iso18626",
 ];
 
 /// Whether `path` is a page for readers.
@@ -96,6 +104,7 @@ mod tests {
             "/equipe/login",
             "/static/elzevir.css",
             "/oai",
+            "/iso18626",
             "/api/v1/x",
         ] {
             assert!(!for_readers(path), "{path}");
