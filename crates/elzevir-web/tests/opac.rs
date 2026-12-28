@@ -689,6 +689,7 @@ async fn unknown_records_are_404() {
         let (status, html) = get(&app, uri, false).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{uri}");
         assert!(html.contains("Record not found"));
+        assert!(html.contains("/static/elzevir-searching-crab.svg"));
     }
 }
 

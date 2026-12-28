@@ -208,6 +208,7 @@ async fn static_assets_are_served() {
     for path in [
         "/static/elzevir-mark.svg",
         "/static/elzevir-welcome-crab.svg",
+        "/static/elzevir-searching-crab.svg",
         "/static/prefetch.js",
         "/static/elzevir-theme.js",
         "/static/elzevir-staff.js",
