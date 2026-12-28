@@ -307,7 +307,11 @@ fn rule_name(t: &I18n, rule: &KohaRule, id: &str) -> String {
     let any = t.get("rules-any");
     let code = |code: &Option<String>| code.clone().unwrap_or_else(|| any.clone());
     t.get_texts(
-        "koha-switch-rule-name",
+        if rule.id == 0 {
+            "koha-switch-fee-name"
+        } else {
+            "koha-switch-rule-name"
+        },
         &[
             ("kind", &kind),
             ("id", id),
@@ -341,6 +345,7 @@ const fn leftover_key(why: RuleLeftover) -> &'static str {
         RuleLeftover::UnknownKind => "koha-switch-left-unknown-kind",
         RuleLeftover::OutOfScope => "koha-switch-left-out-of-scope",
         RuleLeftover::BadValue => "koha-switch-left-bad-value",
+        RuleLeftover::AmountOutOfRange => "koha-switch-left-amount-too-large",
         RuleLeftover::Empty => "koha-switch-left-empty",
         RuleLeftover::UnknownBranch => "koha-switch-left-unknown-branch",
         RuleLeftover::UnknownCategory => "koha-switch-left-unknown-category",

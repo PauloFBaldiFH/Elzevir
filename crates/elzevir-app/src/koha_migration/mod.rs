@@ -718,6 +718,8 @@ pub struct KohaPlan {
     pub rules: Vec<KohaRule>,
     /// Circulation rules left out, by `id`.
     pub rules_left: Vec<(u64, RuleLeftover)>,
+    /// Fees without a circulation rule id that cannot be represented in cents.
+    pub oversized_fees: Vec<KohaRule>,
     /// The fine values of a library that charges no fines, by `id` (koha-cutover.md, item
     /// 7c).
     pub fines_off: Vec<KohaRule>,

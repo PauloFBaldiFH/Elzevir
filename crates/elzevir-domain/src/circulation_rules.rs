@@ -6,6 +6,10 @@
 //! circulation policy, each of them given or left as "any". Koha's third dimension is the
 //! item type; in Elzevir it is the circulation policy the Item carries.
 
+mod input;
+
+pub use input::{checked_staff_value, rule_amount_fits};
+
 use elzevir_data::policy_choice::DeclaredEffect;
 use elzevir_data::{RuleKind, RuleScope};
 
@@ -156,6 +160,21 @@ pub enum RuleValueError {
     /// An amount of money that is not digits with an optional decimal part.
     #[error("not an amount of money")]
     NotDecimal,
+    /// The amount cannot be represented after rounding to cents.
+    #[error("the amount is too large")]
+    AmountOutOfRange,
+    /// A count or duration needs a nonnegative integer.
+    #[error("expected a whole number from zero")]
+    WholeNumber,
+    /// A rental discount needs a nonnegative percentage.
+    #[error("expected a nonnegative percentage")]
+    Discount,
+    /// A full calendar date is required.
+    #[error("expected a date in YYYY-MM-DD")]
+    Date,
+    /// The value must be one of these codes.
+    #[error("expected one of {0:?}")]
+    Choice(&'static [&'static str]),
     /// Longer than [`MAX_RULE_VALUE`] characters.
     #[error("the value is too long")]
     TooLong,
@@ -167,7 +186,8 @@ pub enum RuleValueError {
 /// # Errors
 ///
 /// [`RuleValueError`] when the scope names a dimension the kind is not set by, a
-/// monetary value is not a plain decimal, or the value is too long.
+/// marked monetary value is not a plain decimal, an amount overflows cents, or
+/// the value is too long. New staff writes also go through [`checked_staff_value`].
 ///
 /// Koha: `Koha::CirculationRules::set_rule`.
 pub fn checked_value(
@@ -190,6 +210,9 @@ pub fn checked_value(
     };
     if value.is_empty() && !info.can_be_blank {
         return Ok(None);
+    }
+    if input::is_amount(kind) && !rule_amount_fits(value) {
+        return Err(RuleValueError::AmountOutOfRange);
     }
     if value.chars().count() > MAX_RULE_VALUE {
         return Err(RuleValueError::TooLong);

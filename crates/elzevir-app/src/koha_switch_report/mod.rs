@@ -346,6 +346,11 @@ impl SwitchReport {
             rule: Some(rule.clone()),
             fate: RuleFate::Left(RuleLeftover::FinesOff),
         }));
+        lines.extend(plan.oversized_fees.iter().map(|rule| RuleLine {
+            id: rule.id,
+            rule: Some(rule.clone()),
+            fate: RuleFate::Left(RuleLeftover::AmountOutOfRange),
+        }));
         lines.extend(plan.rules_left.iter().map(|(id, why)| RuleLine {
             id: *id,
             rule: None,

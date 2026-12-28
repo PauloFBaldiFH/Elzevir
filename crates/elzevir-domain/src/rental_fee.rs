@@ -100,13 +100,14 @@ fn discounted_fee(fee: Money, percent: &str) -> Money {
 }
 
 /// The fee of the days of the loan, or of its hours when the loan is by the hour. A loan
-/// period with no unit has none.
+/// period with no unit or an explicit blank uses days (DEV-0055).
 fn fee_by_time(
     rules: &[CirculationRule],
     at: &RuleScopeKey,
     period: RentalPeriod<'_>,
 ) -> Option<Money> {
-    let by_days = effective_rule(rules, RuleKind::Lengthunit, at)?.value == "days";
+    let by_days = effective_rule(rules, RuleKind::Lengthunit, at)
+        .is_none_or(|rule| matches!(rule.value.as_str(), "" | "days"));
     let (kind, units) = if by_days {
         (RuleKind::RentalFeeDaily, days(period))
     } else {

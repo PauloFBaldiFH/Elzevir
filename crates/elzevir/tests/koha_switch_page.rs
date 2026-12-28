@@ -318,7 +318,7 @@ fn oversized_fees_are_named_in_the_switch_report_and_never_applied() {
     for field in [
         "id 3",
         "enrolment_fee",
-        "rental_fee =",
+        "rental_fee (",
         "expire_reserves_charge",
     ] {
         assert!(
