@@ -40,8 +40,6 @@ fn main() -> Result<(), DynError> {
     fs::create_dir_all(&output)?;
 
     let mascots: &[(&str, fn() -> String)] = &[
-        ("caranguejo_bibliotecario", assets::caranguejo_bibliotecario::svg),
-        ("caranguejo_bibliotecario_recortado", assets::caranguejo_bibliotecario::svg_recortado),
         ("caranguejo_bibliotecario_busca", assets::caranguejo_bibliotecario_busca::svg),
         ("caranguejo_leitor", assets::caranguejo_leitor::svg),
         ("caranguejo_leitor_com_fundo", assets::caranguejo_leitor::svg_com_fundo),
@@ -121,5 +119,5 @@ fn write_ico(tree: &usvg::Tree, filename: &Path) -> Result<(), DynError> {
 fn help() {
     println!("Elzevir assets (Rust)\n\n\
 USO:\n  cargo run --release -- [--out caminho] [--svg-only] [--only nome]\n\n\
-NOMES:\n  caranguejo_bibliotecario\n  caranguejo_bibliotecario_recortado\n  caranguejo_bibliotecario_busca\n  caranguejo_leitor\n  caranguejo_leitor_com_fundo\n  elzevir_app_icon\n  elzevir_tray_icon\n  elzevir_backup_icon\n  elzevir_backup_icon_unencrypted");
+NOMES:\n  caranguejo_bibliotecario_busca\n  caranguejo_leitor\n  caranguejo_leitor_com_fundo\n  elzevir_app_icon\n  elzevir_tray_icon\n  elzevir_backup_icon\n  elzevir_backup_icon_unencrypted");
 }

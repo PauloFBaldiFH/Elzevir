@@ -862,15 +862,14 @@ fn each_block_shows_in_its_place_and_the_footer_on_every_opac_page() {
     let staff_login = body(&staff_login);
     assert!(staff_login.contains("Entre com o login da rede."));
     assert!(!staff_login.contains("site-footer"));
-    // The welcome and the crab come before the block; the OPAC search stays off (appearance.md, item 14).
+    // The welcome comes before the block; the OPAC search stays off (appearance.md, item 14).
     let welcome = staff_login.find("Welcome to the staff area").unwrap();
     assert!(welcome < staff_login.find("Entre com o login da rede.").unwrap());
-    assert!(staff_login.contains("/static/elzevir-welcome-crab.svg"));
     assert!(!staff_login.contains("search-row"));
     let opac_login = request(address, "GET", "/conta/entrar", "", "");
     let opac_login = body(&opac_login);
     assert!(opac_login.contains("search-row"), "{opac_login}");
-    assert!(!opac_login.contains("elzevir-welcome-crab"));
+    assert!(!opac_login.contains("staff-welcome"));
 
     let list = request(
         address,

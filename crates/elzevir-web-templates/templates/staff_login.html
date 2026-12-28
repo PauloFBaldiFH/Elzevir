@@ -18,7 +18,6 @@
 </header>{% endblock %}
 {% block content %}
 <section class="staff-welcome" aria-labelledby="staff-welcome-title">
-  <img class="welcome-crab" src="/static/elzevir-welcome-crab.svg" alt="" width="240" height="184">
   <h1 id="staff-welcome-title">{{ t.get("staff-login-welcome") }}</h1>
   <p class="welcome-lead">{{ t.get("staff-login-welcome-lead") }}</p>
 {% let sign_in = t.site_blocks().staff_sign_in %}{% for html in sign_in %}<div class="content-body site-block sign-in-block">{{ html|safe }}</div>{% endfor %}
