@@ -100,13 +100,14 @@ fn discounted_fee(fee: Money, percent: &str) -> Money {
 }
 
 /// The fee of the days of the loan, or of its hours when the loan is by the hour. A loan
-/// period with no unit has none.
+/// period with no unit or an explicit blank uses days (DEV-0055).
 fn fee_by_time(
     rules: &[CirculationRule],
     at: &RuleScopeKey,
     period: RentalPeriod<'_>,
 ) -> Option<Money> {
-    let by_days = effective_rule(rules, RuleKind::Lengthunit, at)?.value == "days";
+    let by_days = effective_rule(rules, RuleKind::Lengthunit, at)
+        .is_none_or(|rule| matches!(rule.value.as_str(), "" | "days"));
     let (kind, units) = if by_days {
         (RuleKind::RentalFeeDaily, days(period))
     } else {
@@ -178,6 +179,19 @@ mod tests {
             open_days: None,
         };
         rental_fees(rules, &AT, desk.map(BranchId), period)
+    }
+
+    #[test]
+    fn missing_and_blank_units_charge_days_even_when_hours_have_a_price() {
+        let mut rules = vec![
+            rule(RuleKind::RentalFeeDaily, None, "0.50"),
+            rule(RuleKind::RentalFeeHourly, None, "0.10"),
+        ];
+        assert_eq!(fees(&rules, None, 7).by_time, Some(Money(350)));
+        rules.push(rule(RuleKind::Lengthunit, None, "hours"));
+        assert_eq!(fees(&rules, None, 7).by_time, Some(Money(1680)));
+        rules.push(rule(RuleKind::Lengthunit, Some(1), ""));
+        assert_eq!(fees(&rules, None, 7).by_time, Some(Money(350)));
     }
 
     #[test]

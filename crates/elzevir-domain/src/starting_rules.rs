@@ -44,7 +44,7 @@ impl StartingRules {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::circulation_rules::{RuleEffect, RuleScopeKey, checked_value, rule_effect};
+    use crate::circulation_rules::{RuleEffect, RuleScopeKey, checked_staff_value, rule_effect};
 
     fn every() -> impl Iterator<Item = (Option<LibraryProfile>, StartingRules)> {
         std::iter::once(None)
@@ -57,7 +57,7 @@ mod tests {
         for (profile, rules) in every() {
             for (kind, value) in rules.values() {
                 assert_eq!(
-                    checked_value(*kind, &RuleScopeKey::default(), Some(value)),
+                    checked_staff_value(*kind, &RuleScopeKey::default(), Some(value)),
                     Ok(Some((*value).to_owned())),
                     "{profile:?} {kind:?}"
                 );

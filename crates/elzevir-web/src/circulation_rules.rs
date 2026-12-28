@@ -413,6 +413,16 @@ fn refusal_text(t: &I18n, refusal: &CirculationRefusal) -> String {
         }
         _ => String::new(),
     };
+    if let CirculationRefusal::BadValue {
+        error: elzevir_domain::circulation_rules::RuleValueError::Choice(options),
+        ..
+    } = refusal
+    {
+        return t.get_texts(
+            refusal.message_key(),
+            &[("rule", &rule), ("choices", &options.join(", "))],
+        );
+    }
     t.get_with(refusal.message_key(), "rule", &rule)
 }
 
@@ -895,6 +905,36 @@ mod tests {
     }
 
     #[test]
+    fn staff_rule_errors_name_the_field_and_show_an_accepted_value() {
+        for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
+            for (kind, bad, example) in [
+                (RuleKind::Lengthunit, "hour", "days, hours"),
+                (RuleKind::AutoRenew, "no", "0, 1"),
+                (RuleKind::Issuelength, "two", "0"),
+                (RuleKind::Hardduedate, "2025-02-29", "2026-12-31"),
+                (RuleKind::Rentaldiscount, "-5", "10"),
+                (RuleKind::Fine, "1,5.0", "1,50"),
+                (
+                    RuleKind::HoldFee,
+                    "9223372036854775808",
+                    "92233720368547758",
+                ),
+            ] {
+                let change = RuleChange {
+                    scope: RuleScopeKey::default(),
+                    values: vec![(kind.koha_name().to_owned(), Some(bad.to_owned()))],
+                };
+                let refusal = elzevir_app::circulation_rules::checked_rules(&change).unwrap_err();
+                let message = refusal_text(&t, &refusal);
+                assert!(
+                    message.contains(&label(&t, kind)) && message.contains(example),
+                    "{message}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn every_refusal_has_a_message() {
         let t = I18n::english().unwrap();
         for refusal in [
@@ -933,7 +973,7 @@ mod tests {
                     error: elzevir_domain::circulation_rules::RuleValueError::NotDecimal,
                 }
             ),
-            "Fine amount: write an amount with digits and a dot, such as 1.50."
+            "Fine amount: enter an amount such as 1.50 or 1,50."
         );
     }
 

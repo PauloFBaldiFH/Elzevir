@@ -216,6 +216,9 @@ const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01";
 
 const PAGE: &str = "/equipe/admin/aparencia";
 
+/// The browser tab while the library has neither an icon nor a logo.
+const ICON_LINK: &str = "<link rel=\"icon\" href=\"/static/elzevir-icon.svg\"";
+
 /// Posts the appearance form with `version`, `name` and `accent`.
 fn save(
     address: SocketAddr,
@@ -296,6 +299,7 @@ fn the_name_and_accent_show_on_every_page_and_a_refusal_keeps_what_was_typed() {
     let home = request(address, "GET", "/", "", "");
     assert!(home.contains("data-accent=\"teal\""), "{home}");
     assert!(home.contains("elzevir-mark.svg"), "{home}");
+    assert!(home.contains(ICON_LINK), "{home}");
 
     // A name too long and an accent off the list are refused, keeping what was typed
     // (edge case 1).
@@ -382,6 +386,7 @@ fn the_logo_is_checked_by_its_bytes_and_becomes_the_bar_and_tab_image() {
         "{home}"
     );
     assert!(!home.contains("brand-crab"), "{home}");
+    assert!(!home.contains(ICON_LINK), "{home}");
     let served = raw(address, "GET /media/1 HTTP/1.0\r\nHost: localhost\r\n", b"");
     assert!(served.starts_with(b"HTTP/1.0 200 ") && served.ends_with(PNG));
 
@@ -394,6 +399,7 @@ fn the_logo_is_checked_by_its_bytes_and_becomes_the_bar_and_tab_image() {
     assert_status(&removed, 303);
     let home = request(address, "GET", "/", "", "");
     assert!(home.contains("elzevir-mark.svg"), "{home}");
+    assert!(home.contains(ICON_LINK), "{home}");
     assert!(!home.contains("brand-logo"), "{home}");
 }
 
