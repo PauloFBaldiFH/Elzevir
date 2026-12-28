@@ -17,13 +17,15 @@ Este relatório tem oito partes:
 7. [Plano de PRs](#7-plano-de-prs)
 8. [Perguntas para o Paulo](#8-perguntas-para-o-paulo)
 
+No fim há dois apêndices: a conferência dos achados de outras auditorias e o roteiro usado no Koha de teste.
+
 ---
 
 ## 1. Resumo em uma página
 
 **O básico do balcão está certo.** Emprestar, devolver, renovar, reservar, calcular prazo e multa dão o resultado do Koha nos casos comuns. A multa somada dia a dia, a multa de uma rodada só depois de dias parada e a multa calculada na devolução deram o mesmo total em 22 combinações. Nenhuma das 307 escolhas da tela é enfeite: todas mudam alguma coisa.
 
-**Os erros estão nas combinações, no tempo e na chegada do Koha.** Achei 114 pontos: 4 críticos, 34 altos, 51 médios e 25 baixos. Muitos são silenciosos: o resultado sai errado e ninguém no balcão é avisado.
+**Os erros estão nas combinações, no tempo e na chegada do Koha.** Achei 122 pontos: 4 críticos, 36 altos, 53 médios e 29 baixos. Muitos são silenciosos: o resultado sai errado e ninguém no balcão é avisado.
 
 **Os 10 mais graves**, do pior para o menos pior:
 
@@ -38,7 +40,7 @@ Este relatório tem oito partes:
 9. **Obra de consulta passa a sair emprestada depois da troca do Koha.** A marca "não emprestar" do tipo de material não vem, e o relatório da troca não diz. (KOH-3)
 10. **Multa que deveria cair para zero continua inteira.** Se a biblioteca ficou fechada e isso foi lançado depois, a multa diminui, menos quando a conta certa é exatamente zero. (DIN-3)
 
-**Logo atrás deles:** a limpeza automática pode apagar o responsável de uma criança ativa (AUT-5); cancelar um pedido já recebido tira os livros da estante e o gasto do fundo (ACQ-1); se o computador estiver desligado no dia exato, o aviso de atraso nunca sai (RES-3); avisos antigos saem semanas depois, para livro já devolvido (RES-4); uma mudança na lei do horário de verão pode travar as devoluções (EMP-1).
+**Logo atrás deles:** a limpeza automática pode apagar o responsável de uma criança ativa (AUT-5); cancelar um pedido já recebido tira os livros da estante e o gasto do fundo (ACQ-1); "dar por perdido" com zero dias, que também pode vir do Koha, cobra todos os atrasados na primeira hora (CFG-13); o desconto dado pela equipe vira crédito em dinheiro quando o livro perdido aparece (DIN-10); se o computador estiver desligado no dia exato, o aviso de atraso nunca sai (RES-3); avisos antigos saem semanas depois, para livro já devolvido (RES-4); uma mudança na lei do horário de verão pode travar as devoluções (EMP-1).
 
 **Os 10 ainda existem na main atual?** Sim, os 10. Conferi em 28/12/2026 na main `9ebc7094`: tudo o que mudou desde a versão auditada é do empréstimo entre bibliotecas, e nenhum arquivo dos 10 achados foi tocado. Vou rodar as sondas de novo na versão nova e atualizar esta linha.
 
@@ -50,7 +52,7 @@ Este relatório tem oito partes:
 
 ### 2.1. Índice de todos os achados
 
-São 114: 87 defeitos confirmados, 7 riscos possíveis, 15 melhorias e 5 dúvidas. O texto completo de cada um vem depois, por área e do mais grave para o menos grave.
+São 122: 89 defeitos confirmados, 7 riscos possíveis, 19 melhorias e 7 dúvidas. O texto completo de cada um vem depois, por área e do mais grave para o menos grave.
 
 **Como ler.** "Defeito confirmado" quer dizer que eu fiz o erro acontecer, ou que o código inteiro do caminho não deixa outra saída; quando foi só por leitura, o texto diz. "Onde" traz o arquivo, a linha e a função. Os nomes curtos em "Como reproduzir" (`p02`, `C01`, `a.py`) são as sondas: guardei todas fora deste ramo, para virarem os testes da Fase 2. Valores como `14200` estão em centavos. As pessoas e os livros são inventados. "Diante do Koha": *difere* é erro só do Elzevir; *igual ao Koha* é erro ou limite que o Koha também tem; *chega diferente* é o que muda na troca do Koha para o Elzevir. Salvo aviso, isso vem da leitura do código do Koha (veja a parte 4.5).
 
@@ -70,6 +72,7 @@ São 114: 87 defeitos confirmados, 7 riscos possíveis, 15 melhorias e 5 dúvida
 | EMP-6 | alta | defeito confirmado | Um prazo enorme digitado numa regra derruba o programa inteiro | não conferido | 21 |
 | DIN-4 | alta | defeito confirmado | Depois de uma alegação de devolução cobrada por engano e retirada, o livro nunca mais é cobrado se se perder de verdade | só do Elzevir | 15 |
 | DIN-5 | alta | defeito confirmado | Retirar a alegação de uma pessoa pode devolver a cobrança de outra | só do Elzevir | 15 |
+| DIN-10 | alta | defeito confirmado | Reembolso ou desconto dado pela equipe não conta quando o livro é achado: a pessoa recebe duas vezes | igual ao Koha | 3 |
 | RES-2 | alta | defeito confirmado | Reserva cancelada ou vencida durante a viagem: o livro chega, e o sistema manda guardá-lo na biblioteca errada | difere | 25 |
 | RES-3 | alta | defeito confirmado | Se o computador estiver desligado no dia exato, o aviso de atraso nunca sai e o bloqueio nunca é aplicado | igual ao Koha | 23 |
 | RES-4 | alta | defeito confirmado | Avisos velhos nunca caducam: saem semanas depois, para livro já devolvido e reserva já retirada | difere | 24 |
@@ -80,6 +83,7 @@ São 114: 87 defeitos confirmados, 7 riscos possíveis, 15 melhorias e 5 dúvida
 | AUT-8 | alta | risco possível | Mudar em lote a data de fim da inscrição para o passado pode apagar muitos leitores no dia seguinte | igual ao Koha | 44 |
 | CFG-6 | alta | defeito confirmado | Trocar o nome de uma categoria na tela impede o servidor de ligar de novo | difere | 34 |
 | CFG-7 | alta | risco possível | No arquivo, zero dias quer dizer "apagar já"; na tela, zero quer dizer "nunca" | igual ao Koha | 6 |
+| CFG-13 | alta | defeito confirmado | "Dar por perdido" com zero dias tira o livro da pessoa e cobra já no dia seguinte ao vencimento | igual ao Koha | 6 |
 | KOH-2 | alta | defeito confirmado | Duas categorias de leitor com a mesma descrição viram uma só, e o prazo e o limite saem errados | chega diferente | 16 |
 | KOH-4 | alta | defeito confirmado | Um exemplar com problema de tipo ou unidade faz a obra inteira ficar para trás, com todos os outros exemplares, empréstimos e reservas | chega diferente | 17 |
 | KOH-5 | alta | defeito confirmado | A segunda reserva do mesmo leitor na mesma obra some, contada como "já migrada" | chega diferente | 16 |
@@ -99,11 +103,11 @@ São 114: 87 defeitos confirmados, 7 riscos possíveis, 15 melhorias e 5 dúvida
 | EMP-9 | média | defeito confirmado | À noite, as multas rodam antes das renovações automáticas; no Koha é o contrário | difere | 22 |
 | EMP-10 | média | dúvida para o Paulo | Renovação automática com "antes de" em branco sempre custa um dia de multa | igual ao Koha | 40 |
 | EMP-14 | média | melhoria | Renovar pode encurtar o prazo ou não mudar nada, e a tela diz "renovado" | igual ao Koha | 8 |
+| EMP-16 | média | defeito confirmado | A renovação feita quando a pessoa paga a multa não fica no histórico nem avisa ninguém | difere | 22 |
 | DIN-6 | média | defeito confirmado | Com o teto de multas atingido, a devolução em dia (caixa) não tira a multa | igual ao Koha | 29 |
 | DIN-7 | média | defeito confirmado | Exemplar sem preço: a taxa de processamento é cobrada duas vezes | igual ao Koha | 29 |
 | DIN-8 | média | defeito confirmado | Com a regra "cobrar a multa ao achar", os dias antes da perda são cobrados duas vezes | igual ao Koha | 29 |
 | DIN-9 | média | defeito confirmado | O prazo para devolver o dinheiro do livro perdido deixa de valer se o exemplar sumir da estante e aparecer | igual ao Koha | 29 |
-| DIN-10 | média | defeito confirmado | Reembolso ou desconto dado pela equipe não conta quando o livro é achado: a pessoa recebe duas vezes | igual ao Koha | 29 |
 | DIN-11 | média | defeito confirmado | Empréstimo por hora nunca suspende, e nenhuma tela diz isso | difere | 41 |
 | DIN-14 | média | dúvida para o Paulo | Quem repôs o livro perdido com outro exemplar ganha crédito em dinheiro quando o original aparece | só do Elzevir | 41 |
 | RES-6 | média | defeito confirmado | Senha do e-mail vencida ou cota diária esgotada: os avisos do dia são dados como falhos, e a tela culpa o endereço do leitor | igual ao Koha | 24 |
@@ -133,12 +137,14 @@ São 114: 87 defeitos confirmados, 7 riscos possíveis, 15 melhorias e 5 dúvida
 | KOH-15 | média | defeito confirmado | A descrição e a observação das cobranças feitas à mão se perdem | chega diferente | 19 |
 | KOH-16 | média | defeito confirmado | Leitor "estatístico" do Koha passa a levar livro de verdade | chega diferente | 19 |
 | KOH-17 | média | defeito confirmado | Unidade que não recebe reservas para retirada passa a receber | chega diferente | 19 |
+| KOH-24 | média | dúvida para o Paulo | A cobrança automática de item perdido pode começar onde o Koha não fazia | chega diferente | 5 |
 | BIB-5 | média | defeito confirmado | Corrigir o autor não corrige a mesma pessoa como assunto, e ninguém é avisado | difere | 35 |
 | BIB-6 | média | defeito confirmado | Registro criado no Elzevir sai sem número próprio e, se voltar, duplica | difere | 35 |
 | BIB-7 | média | defeito confirmado | Título uniforme com partes junta obras diferentes como se fossem a mesma | só do Elzevir | 36 |
 | BIB-8 | média | defeito confirmado | "org." (organizador) vira "Originador", e "rev." (revisor) vira "Resenhista" | difere | 35 |
 | BIB-9 | média | defeito confirmado | Procurar pelo ISBN no campo ISBN falha quando o livro tem a outra forma, ou quando o número veio com pontuação | difere | 35 |
 | BIB-10 | média | defeito confirmado | A forma de nome que a biblioteca já rejeitou volta com a próxima importação | só do Elzevir | 35 |
+| BIB-13 | média | melhoria | Exemplar que chega só com CDU ou com a classificação do Congresso fica sem número de chamada | só do Elzevir | 36 |
 | ACQ-5 | média | defeito confirmado | Salvar um fundo aberto antes apaga, sem aviso, o que outra pessoa mudou | igual ao Koha | 30 |
 | ACQ-6 | média | defeito confirmado | Clique duplo grava duas vezes o ajuste da nota, a linha do pedido e o orçamento | igual ao Koha | 30 |
 | ACQ-7 | média | defeito confirmado | "Não sai" marca um fascículo na tela e o sistema pula outro | igual ao Koha | 38 |
@@ -149,9 +155,13 @@ São 114: 87 defeitos confirmados, 7 riscos possíveis, 15 melhorias e 5 dúvida
 | EMP-12 | baixa | defeito confirmado | Desfazer um empréstimo não devolve o estado do exemplar que o próprio empréstimo mudou | só do Elzevir | 40 |
 | EMP-13 | baixa | risco possível | Uma confirmação vale também para o que apareceu depois da pergunta | igual ao Koha | 40 |
 | EMP-15 | baixa | melhoria | Dia fechado lançado depois não adia os vencimentos já dados, e não há como adiar em lote | difere | 40 |
+| EMP-17 | baixa | dúvida para o Paulo | Renovar tira o bloqueio por atraso, mesmo quando a biblioteca escolheu que só a equipe o tira | igual ao Koha | 40 |
 | DIN-12 | baixa | melhoria | A devolução anuncia "Multa por atraso: 5,00" mesmo quando a multa já foi paga | só do Elzevir | 41 |
 | DIN-13 | baixa | defeito confirmado | O recibo por e-mail do pagamento no terminal esquece parte do que foi pago | não conferido | 41 |
+| DIN-15 | baixa | melhoria | Anular um reembolso em dinheiro lançado por engano deixa a pessoa devendo, e a gaveta não volta sozinha | igual ao Koha | 41 |
 | RES-12 | baixa | melhoria | Livro perdido, enviado à mão ou com a viagem cancelada: a reserva separada fica no estado antigo | igual ao Koha | 42 |
+| RES-13 | baixa | dúvida para o Paulo | No autoatendimento, a pessoa escolhe a unidade de retirada mesmo quando a biblioteca não deixa escolher | igual ao Koha | 42 |
+| RES-14 | baixa | melhoria | Em rede, o fim da restrição por atraso é decidido pela regra da unidade do livro devolvido, e não pela de cada livro que ainda falta | igual ao Koha | 42 |
 | AUT-9 | baixa | melhoria | Uma mensagem de empréstimo repetida pelo terminal gasta uma renovação | igual ao Koha | 44 |
 | AUT-10 | baixa | melhoria | Depois de juntar cadastros, a mesma pessoa fica duas vezes na fila do mesmo título | igual ao Koha | 28 |
 | AUT-S4 | baixa | defeito confirmado | Uma proteção de senha dos terminais de autoatendimento está incompleta | difere | 13 |
@@ -164,7 +174,7 @@ São 114: 87 defeitos confirmados, 7 riscos possíveis, 15 melhorias e 5 dúvida
 | KOH-21 | baixa | defeito confirmado | Reserva marcada "sempre por último" perde a marca | chega diferente | 44 |
 | KOH-22 | baixa | risco possível | Opções por categoria e por tipo que o Koha tem somem sem aviso | chega diferente | 44 |
 | KOH-23 | baixa | risco possível | Hora do pedido de cancelamento de reserva chega três horas adiantada | chega diferente | 44 |
-| KOH-24 | baixa | dúvida para o Paulo | A cobrança automática de item perdido pode começar onde o Koha não fazia | chega diferente | 44 |
+| KOH-25 | baixa | melhoria | A biblioteca que não usava "o leitor diz que já devolveu" passa a ter o recurso ligado | chega diferente | 44 |
 | BIB-11 | baixa | defeito confirmado | UNIMARC perde o periódico do artigo, a nota de tese, o elenco e o código de barras do produto, sem dizer | só do Elzevir | 37 |
 | ACQ-11 | baixa | defeito confirmado | Vários conceitos têm dois ou três nomes, e o verificador de termos não percebe | só do Elzevir | 39 |
 | ACQ-12 | baixa | defeito confirmado | O texto do calendário promete uma regra que a biblioteca pode ter desligado | só do Elzevir | 39 |
@@ -268,6 +278,7 @@ São 114: 87 defeitos confirmados, 7 riscos possíveis, 15 melhorias e 5 dúvida
 - Efeito no dia a dia da biblioteca: o leitor que renova com atraso, de boa-fé, paga até o dobro.
 - Correção proposta: quando o vencimento novo também já passou, avisar o balcão e o leitor e, se o Paulo quiser, contar a partir de agora nesse caso (desvio registrado).
 - Testes necessários: atraso maior que o prazo de renovação, no balcão, no portal e na rodada automática.
+- Outro caso, com tarifa por dia: o livro que venceu em 17/12 e foi renovado em 27/12 pagou 10,00 de multa e mais 7,00 de tarifa pelos dias 17 a 24, que já tinham passado e já estavam na multa. O Koha conta igual (`from_date` é o vencimento antigo).
 
 #### EMP-8: Servidor desligado por dias: a renovação automática não recupera os dias perdidos e cobra o período todo
 
@@ -331,6 +342,22 @@ São 114: 87 defeitos confirmados, 7 riscos possíveis, 15 melhorias e 5 dúvida
 - Correção proposta: a mesma do EMP-3: recusar com explicação quando o vencimento novo não for posterior ao atual.
 - Testes necessários: os quatro casos acima no balcão, no portal e no autoatendimento.
 
+#### EMP-16: A renovação feita quando a pessoa paga a multa não fica no histórico nem avisa ninguém
+
+- Classe: defeito confirmado
+- Gravidade: média (só para quem liga "renovar quando a multa é paga", que vem desligado)
+- Onde: `crates/elzevir-store/src/renewals.rs:502` (`renew_paid`), que não chama `note` (`:457`) nem `tell` (`:471`), como a renovação do balcão, a do site e a automática chamam.
+- O que acontece: o prazo muda e o contador de renovações sobe, mas não é gravada a linha da renovação (quando, em que unidade, por quem), e o aviso de renovação não sai para quem pediu para receber.
+- Como reproduzir: mesma pessoa, mesmo livro, renovado no balcão e renovado pelo pagamento:
+```
+balcão:    vence 24/12, renovações 1 | linhas no histórico 1 | avisos: renovado
+pagamento: vence 24/12, renovações 1 | linhas no histórico 0 | avisos: nenhum
+```
+- No Koha: `Koha/Account/Line.pm` (`renew_item`) chama `AddRenewal`, que grava `checkout_renewals` e manda o aviso. A especificação do Elzevir diz "cada renovação é guardada" (`renewal.md`, 6c). Não está nos desvios.
+- Efeito no dia a dia: o relatório de renovações conta de menos, e o leitor não fica sabendo do prazo novo.
+- Correção proposta: gravar a linha e mandar o aviso também nesse caminho.
+- Testes necessários: pagamento inteiro e em parte, no balcão e pelo terminal.
+
 #### EMP-11: O aviso de empréstimo sai em nome da unidade errada quando a rede escolhe outra unidade para as regras
 
 - Classe: defeito confirmado
@@ -376,6 +403,22 @@ São 114: 87 defeitos confirmados, 7 riscos possíveis, 15 melhorias e 5 dúvida
 - No Koha: o cálculo também não muda sozinho, mas existe a ferramenta de adiar em lote (`tools/batch_extend_due_dates.pl`).
 - Correção proposta: ao fechar datas, a tela dizer quantos empréstimos vencem nelas e oferecer adiar.
 - Testes necessários: fechar um período com empréstimos vencendo dentro dele, com e sem multa em dia fechado.
+
+#### EMP-17: Renovar tira o bloqueio por atraso, mesmo quando a biblioteca escolheu que só a equipe o tira
+
+- Classe: dúvida para o Paulo (o Koha faz igual, pela leitura do código)
+- Gravidade: baixa
+- Onde: `crates/elzevir-store/src/renewals.rs:785`; escrito em `docs/specs/circulation/renewal.md`, 6b.
+- O que acontece: a escolha "quando acaba a restrição por atraso" só vale para a devolução. Na renovação, se não sobra nenhum atraso, a restrição cai sempre.
+- Como reproduzir:
+```
+escolha "só a equipe":            devolver mantém a restrição | renovar tira
+escolha "quando nada mais atrasa": devolver tira             | renovar tira
+```
+- No Koha: `AddRenewal` tira sem olhar `AutoRemoveOverduesRestrictions`; o texto da preferência fala só de devolução.
+- Efeito no dia a dia: quem quer conversar com o leitor antes de liberar perde esse momento quando ele renova pelo site.
+- O que recomendo: a renovação obedecer à mesma escolha. Registrar como diferença do Koha.
+- Testes necessários: as três escolhas, no balcão, no site e na renovação automática.
 
 #### EMP: o que conferi e está certo
 
@@ -494,6 +537,23 @@ retirada: devolvido Some(4500) Some(300) ; saldos: Ana -4500 Bia 0
 - Correção proposta: `undo_charges` deve desfazer só as cobranças do empréstimo da alegação (`loan_id`).
 - Testes necessários: exemplar com cobrança antiga não resolvida de outra pessoa, com e sem preço.
 
+#### DIN-10: Reembolso ou desconto dado pela equipe não conta quando o livro é achado: a pessoa recebe duas vezes
+
+- Classe: defeito confirmado (o Koha faz igual, pela leitura do código)
+- Gravidade: alta (era média; subiu com o caso do desconto de 100%)
+- Onde: `crates/elzevir-store/src/lost_found.rs:128` (`paid`) e `crates/elzevir-domain/src/lost_item.rs` (`refund`).
+- O que acontece: o reembolso feito à mão desconta o que o achado já devolveu, mas o achado não desconta o que a equipe já reembolsou. O desconto também é tratado como dinheiro pago.
+- Como reproduzir: P5.
+```
+pagou 45,00, equipe reembolsou 45,00 em dinheiro, livro achado: lost_refunded 4500 (de novo) | saldo -4400
+desconto de 20,00 e pagamento de 25,00, livro achado: lost_refunded 4500 (pagou 25,00)      | saldo -4400
+desconto de 45,00 (100%), nada pago, livro achado: lost_refunded 4500, crédito de 45,00 a quem não pagou nada
+```
+- No Koha: `Koha/Item.pm:1818-1830` (só tira as baixas). O DEV-0022 diz "um reembolso devolve só o que alguém deu", e isso não foi levado para o achado.
+- Efeito no dia a dia: perda de dinheiro da biblioteca, com uma mensagem que parece normal. O caso mais comum é o da equipe que perdoa a cobrança pelo botão de desconto, e o livro aparece semanas depois.
+- Correção proposta: usar no achado a mesma conta do reembolso (`Reducible`): o que foi dado, menos o já reembolsado. É desvio de valor; precisa do "Aprovo". A função é a mesma do DIN-2 (`paid`), então os dois vão no mesmo PR.
+- Testes necessários: reembolso em dinheiro, como crédito, desconto e perdão antes do achado.
+
 #### DIN-6: Com o teto de multas atingido, a devolução em dia (caixa) não tira a multa
 
 - Classe: defeito confirmado (igual ao Koha pela leitura do código, e não registrado)
@@ -546,22 +606,6 @@ teto 500:  devolvido no prazo (caixa): [OVERDUE RETURNED 500 (resta 500)] multa 
 - Correção proposta: ao recusar pelo prazo, marcar a cobrança como resolvida, ou só devolver cobrança da perda atual.
 - Testes necessários: o caso acima, à mão e pelo inventário.
 
-#### DIN-10: Reembolso ou desconto dado pela equipe não conta quando o livro é achado: a pessoa recebe duas vezes
-
-- Classe: defeito confirmado (o Koha faz igual, pela leitura do código)
-- Gravidade: média
-- Onde: `crates/elzevir-store/src/lost_found.rs:128` (`paid`) e `crates/elzevir-domain/src/lost_item.rs` (`refund`).
-- O que acontece: o reembolso feito à mão desconta o que o achado já devolveu, mas o achado não desconta o que a equipe já reembolsou. O desconto também é tratado como dinheiro pago.
-- Como reproduzir: P5.
-```
-pagou 45,00, equipe reembolsou 45,00 em dinheiro, livro achado: lost_refunded 4500 (de novo) | saldo -4400
-desconto de 20,00 e pagamento de 25,00, livro achado: lost_refunded 4500 (pagou 25,00)      | saldo -4400
-```
-- No Koha: `Koha/Item.pm:1818-1830` (só tira as baixas). O DEV-0022 diz "um reembolso devolve só o que alguém deu", e isso não foi levado para o achado.
-- Efeito no dia a dia: perda de dinheiro da biblioteca, com uma mensagem que parece normal.
-- Correção proposta: usar no achado a mesma conta do reembolso (`Reducible`): o que foi dado, menos o já reembolsado. É desvio de valor; precisa do "Aprovo".
-- Testes necessários: reembolso em dinheiro, como crédito, desconto e perdão antes do achado.
-
 #### DIN-11: Empréstimo por hora nunca suspende, e nenhuma tela diz isso
 
 - Classe: defeito confirmado (configuração que existe e não faz nada)
@@ -600,6 +644,23 @@ desconto de 20,00 e pagamento de 25,00, livro achado: lost_refunded 4500 (pagou 
 - No Koha: não conferi o recibo por e-mail desse caso.
 - Efeito no dia a dia: o recibo diz que recebeu 5,50 e explica só 3,00. A conta fica certa.
 - Correção proposta: juntar as linhas das duas aplicações antes de montar o recibo.
+
+#### DIN-15: Anular um reembolso em dinheiro lançado por engano deixa a pessoa devendo, e a gaveta não volta sozinha
+
+- Classe: melhoria (o Koha faz igual, pela leitura do código)
+- Gravidade: baixa
+- Onde: `crates/elzevir-store/src/cash/lines.rs` (`place_of_void`) e a anulação de `REFUND`; regra escrita em `docs/specs/circulation/account.md`, item 48.
+- O que acontece: a anulação do reembolso reabre uma dívida `PAYOUT` no nome da pessoa e não mexe no valor esperado da gaveta. Isso é de propósito e está certo quando a pessoa levou o dinheiro: ela passa a dever o que recebeu, e a gaveta continua com o dinheiro a menos. Falta o outro caso: o reembolso foi digitado por engano e nenhum dinheiro saiu. Aí a gaveta sobra na contagem, e a equipe precisa lançar um recebimento que não existiu para acertar as duas coisas.
+- Como reproduzir: sessão aberta com 50,00, pagamento de 40,00, reembolso de 20,00 em dinheiro, anulação do reembolso:
+```
+4:PAYOUT 2000 (resta 2000) | 5:VOID 2000 (resta 0)     saldo da pessoa: +20,00
+contagem com 70,00 (o dinheiro saiu): diferença 0
+a pessoa devolve os 20,00: contagem com 90,00, diferença 0
+```
+- No Koha: `Koha/Account/Line.pm` (`void`) também deixa o `PAYOUT` em aberto. O DEV-0041 só fala de pagamento anulado, não de reembolso, então não há contradição.
+- Efeito no dia a dia: raro. Quem anula na hora fica sem entender por que a pessoa deve 20,00.
+- Correção proposta: ao anular um reembolso em dinheiro, perguntar "o dinheiro chegou a sair da gaveta?". Se não, anular as duas linhas e tirar as duas do valor esperado.
+- Testes necessários: as duas respostas, com a sessão aberta e já fechada.
 
 #### DIN: o que conferi e está certo
 
@@ -822,6 +883,40 @@ C18 livro de Central na estante de reservas do Anexo: aguardando=0 passados=0 a 
 - Correção proposta: nesses três momentos, perguntar se a reserva volta à fila.
 - Testes necessários: os três casos, com a reserva de volta ao primeiro lugar.
 
+#### RES-13: No autoatendimento, a pessoa escolhe a unidade de retirada mesmo quando a biblioteca não deixa escolher
+
+- Classe: dúvida para o Paulo (parte é diferença já aprovada, parte é igual ao Koha)
+- Gravidade: baixa (só em rede, e só para terminal que manda reserva)
+- Onde: `crates/elzevir-sip2/src/server/hold.rs` (`place`), que faz a reserva como se fosse a equipe.
+- O que acontece: o DEV-0039, aprovado, diz que a reserva no terminal segue as regras do balcão. Por isso ela passa por cima de duas escolhas que valem para o leitor no site: "o leitor escolhe onde retirar" e "não oferecer unidade que tem o livro na estante". O que não fecha: **mudar** a unidade pelo terminal respeita a primeira escolha, e **fazer** a reserva não. A reserva também fica registrada como feita no balcão.
+- O que não se confirmou: leitor com restrição é recusado nos dois casos. Carteirinha vencida é aceita nos dois casos, porque quem barra é a página do site, e o Koha também não barra no terminal.
+- Como reproduzir:
+```
+biblioteca escolhe a retirada:       terminal -> Anexo (o que pediu) | site -> Central (a da biblioteca)
+unidade que tem o livro na estante:  terminal aceita                 | site recusa
+restrição:                           os dois recusam
+carteirinha vencida:                 os dois aceitam nesta camada
+```
+- No Koha: o terminal também não olha essas duas opções (`C4/SIP/ILS/Transaction/Hold.pm`, `do_hold`).
+- O que recomendo: fazer a reserva pelo terminal respeitar as mesmas duas escolhas do leitor, como a mudança já respeita, e anotar isso no DEV-0039.
+- Testes necessários: fazer e mudar reserva pelo terminal com as duas escolhas ligadas e desligadas.
+
+#### RES-14: Em rede, o fim da restrição por atraso é decidido pela regra da unidade do livro devolvido, e não pela de cada livro que ainda falta
+
+- Classe: melhoria (o Koha faz igual, pela leitura do código)
+- Gravidade: baixa (só em rede, com regras diferentes por unidade e a escolha "quando nada mais que restringe está atrasado")
+- Onde: `crates/elzevir-store/src/notices.rs:477` (`end_overdue_restriction`).
+- O que acontece: o código lê a regra e o calendário da unidade do empréstimo que acabou e usa os dois para todos os outros livros da pessoa.
+- Como reproduzir: Central restringe com 3 dias, Anexo só com 30; dois livros com 10 dias de atraso:
+```
+devolve o do Anexo, fica o da Central (que restringe): a restrição cai
+devolve o da Central, fica o do Anexo (que não restringe): a restrição continua
+```
+- No Koha: `Koha/Patron.pm` (`has_restricting_overdues`) recebe só a unidade do empréstimo devolvido.
+- Livro perdido: conferi também. Dar o livro por perdido encerra o empréstimo e passa pela mesma conta, igual ao Koha; não achei erro separado.
+- Correção proposta: olhar cada livro com a regra e o calendário da unidade dele.
+- Testes necessários: os dois casos acima, com e sem dia fechado em uma das unidades.
+
 #### RES: o que conferi e está certo
 
 - **Exemplar lido numa terceira biblioteca, reserva aguardando lida em outra unidade:** volta à fila em primeiro e segue viagem. Leitura do código contra `AddReturn` e `revert_found`; C06 d mostra a volta à fila.
@@ -900,6 +995,15 @@ DEV-0010, 0017, 0018, 0029, 0035 e 0037: registradas, com teste ou gravação qu
 - Efeito no dia a dia: a criança com livro atrasado fica sem ninguém para cobrar, e os avisos que iam para o responsável param, sem ninguém saber.
 - Correção proposta: em `EXPIRED`, não anonimizar quem é responsável por leitor não anonimizado; contar entre os "mantidos", como já acontece com quem tem dívida.
 - Testes necessários: responsável vencido com dependente ativo; com dependente também vencido; com dependente já anonimizado.
+- Outros casos, achados na conferência da segunda auditoria:
+  - **pela tela**, anonimizar o responsável de um leitor ativo também é aceito, e o aviso da tela não fala dos dependentes. Apagar o mesmo cadastro é recusado. A especificação (`guarantors.md`, item 7) prevê que o vínculo caia, então aqui o que falta é avisar;
+  - **quem tem dinheiro a receber** também é apagado: a consulta só poupa quem tem saldo devedor maior que zero.
+```
+crédito de 10,00 a favor da pessoa:             anonimizado
+débito de 5,00 e crédito de 5,00, os dois abertos: anonimizado
+débito de 5,00:                                  mantido
+```
+- Correção para esses casos: poupar quem tem qualquer valor em aberto, a favor ou contra, e, na tela, dizer de quem a pessoa é responsável antes de confirmar.
 
 #### AUT-8: Mudar em lote a data de fim da inscrição para o passado pode apagar muitos leitores no dia seguinte
 
@@ -1118,6 +1222,9 @@ Na página do programa em funcionamento:
 - Efeito no dia a dia da biblioteca: um erro de digitação muda prazo, multa ou bloqueio de todos os leitores e ninguém percebe até alguém reclamar.
 - Correção proposta: cada tipo de regra declarar o que aceita (número, sim/não, lista de nomes, data) no mesmo arquivo gerado das regras; a tela mostrar lista, sim/não ou calendário; a gravação recusar o resto dizendo o que serve. Manter a leitura tolerante só para o que já veio do Koha, e mostrar em "Vale aqui" o valor que o programa entendeu.
 - Testes necessários: um caso por tipo de valor recusado; um que confira que as telas só oferecem valores que o domínio reconhece; o valor herdado do Koha continua lido como hoje.
+- Outros casos, achados na conferência da segunda auditoria:
+  - tarifa por dia com a unidade do prazo escrita "dias" ou em branco: o empréstimo sai com 7 dias e a tarifa **não é cobrada**. Em branco é um caso à parte: o prazo entende "dias", e a tarifa entende "nada". O Koha também não cobra, mas a tela dele sempre grava a unidade;
+  - desconto de tarifa `-10`: a tarifa de 10,00 virou 11,00. No Koha o campo recusa sinal de menos.
 - Outros casos, da área de empréstimo: data-limite `31/12/2026` é ignorada; "antes" na comparação vira "exatamente"; simultâneos "ilimitado" ou "-1" impedem qualquer empréstimo; prazo de renovação em branco herda o da regra geral (DVD com prazo 3 renova por 14 dias), e no Koha usaria o prazo da própria linha.
 
 #### CFG-6: Trocar o nome de uma categoria na tela impede o servidor de ligar de novo
@@ -1172,6 +1279,24 @@ criar unidade: (303, '/equipe/admin/cadastros?saved=1#registry-branches') [('Vis
 - Efeito no dia a dia da biblioteca: perda definitiva do cadastro de quem estava só com a inscrição vencida.
 - Correção proposta: recusar 0 nas três chaves, com a mensagem "para nunca apagar, retire a linha". Quem quiser apagar no dia seguinte usa 1.
 - Testes necessários: 0 recusado nas três; 1 continua valendo.
+
+#### CFG-13: "Dar por perdido" com zero dias tira o livro da pessoa e cobra já no dia seguinte ao vencimento
+
+- Classe: defeito confirmado (a conta do zero é igual à do Koha; o que falta é recusar ou avisar)
+- Gravidade: alta (estava dentro do CFG-9 como média; subiu porque gera cobrança e porque o zero pode vir sozinho do Koha)
+- Onde: `crates/elzevir-domain/src/long_overdue.rs` (`is_long_overdue`), `crates/elzevir/src/config/mod.rs` (`LongOverdue::settings`), `crates/elzevir-app/src/koha_prefs/mod.rs:490` (`long_overdue`).
+- O que acontece: com `days = 0`, tudo o que venceu até ontem é dado por perdido, o empréstimo é encerrado e o preço do livro é cobrado. Quem escreve 0 costuma querer dizer "desligado". E `days` igual ou maior que `max_days` (366 de fábrica) desliga a rotina sem dizer nada.
+- Como reproduzir: exemplar de 45,00 vencido em 27/12, rodada em 28/12:
+```
+days=0   max_days=366: 1 perdido, 1 cobrado | LOST 4500
+days=1   max_days=366: 0 | days=30: 0
+days=366 max_days=366: 0 (nunca roda) | days=400: 0 (nunca roda)
+```
+  Pela troca, com `DefaultLongOverdueDays = 0` num Koha inventado: o relatório só diz "Written to [circulation.long_overdue] days". Segundos depois de ligar o servidor, o livro vencido estava perdido e o empréstimo, encerrado.
+- No Koha: o zero também vale (`longoverdue.pl`, `>= 0`), mas a rotina só roda se alguém a agendou (veja KOH-24).
+- Efeito no dia a dia: na primeira hora, todos os atrasados da biblioteca viram livro perdido e cobrado.
+- Correção proposta: recusar 0 e recusar `days` maior ou igual a `max_days`, dizendo como desligar. Na troca, um 0 fica desligado e aparece no relatório.
+- Testes necessários: 0, 1, igual e maior que o limite; troca com 0.
 
 #### CFG-2: Duas tarifas aceitam vírgula e perdem os centavos
 
@@ -1295,12 +1420,11 @@ criar unidade: (303, '/equipe/admin/cadastros?saved=1#registry-branches') [('Vis
 
 #### CFG-9: Valores do `elzevir.toml` que passam sem erro ou com erro que não ajuda
 
-- Classe: melhoria; os itens 1 e 2 são risco possível
+- Classe: melhoria
 - Gravidade: média
 - Onde: `crates/elzevir/src/config/mod.rs:1182` (`load`), `parse` e `LongOverdue::settings`; `crates/elzevir/src/opac_config.rs` (`known_address`).
 - O que acontece:
-  1. `[circulation.long_overdue] days = 0` é aceito: com `charge = true`, tudo que venceu ontem é dado por perdido e cobrado na próxima hora.
-  2. `max_days` menor que `days` é aceito e a rotina nunca faz nada.
+  1. e 2. O zero e o limite trocado de `[circulation.long_overdue]` viraram um achado próprio, CFG-13.
   3. `[opac] address` errado é ignorado sem aviso quando "esqueci a senha" ou "compartilhar listas" foram ligados pela tela: a função fica ligada e o link não aparece.
   4. Valor errado numa opção mostra só "elzevir.toml at line N: invalid configuration", em inglês, sem dizer a chave nem o que serve.
   5. Existem **dois arquivos chamados `elzevir.toml`**: o que `elzevir init` cria, com endereço e pasta, e o da pasta de dados, com as chaves deste relatório. Uma seção no arquivo errado dá erro, mas a mensagem não diz que o lugar certo é o outro.
@@ -1546,6 +1670,8 @@ verify-koha: the patron already holds the record in the dump: 1 (reserve_id 2)
 - Efeito: a direção assina um relatório que parece completo.
 - Correção proposta: uma lista declarada de colunas das tabelas lidas, cada uma com destino (lida, sem efeito, deixada) e contagem de linhas com valor diferente do padrão; teste que falha quando uma coluna do `kohastructure.sql` não tem destino, como já existe para tabelas. Levar ao relatório da direção as consequências ("3 tipos não emprestáveis, 212 exemplares").
 - Testes necessários: o teste de cobertura de colunas; um banco "cheio de casos" (serve o `a.py`) com o texto esperado do relatório.
+- Conferido de novo na tela da troca (`/equipe/admin/troca-koha`), com um banco inventado: ela mostra só preferências e regras. O que o terminal diz e a tela não mostra: leitores, empréstimos e exemplares que ficaram de fora (2 leitores e 2 empréstimos no teste), aviso de atraso que era por SMS e fica sem forma de envio, categorias unidas pelo nome, permissões da equipe, tipos de cobrança e colunas que não vieram. A tela também chama de "guardada sem efeito" a preferência `DefaultLongOverdueSkipPatronCategories`, que na verdade **foi aplicada** nas categorias.
+- Correção também para isso: a tela mostrar tudo o que o terminal mostra, na mesma ordem e em português.
 
 #### KOH-9: Se o computador da troca não estiver no fuso da biblioteca, todos os empréstimos vencem três horas antes
 
@@ -1646,6 +1772,14 @@ verify-koha: the patron already holds the record in the dump: 1 (reserve_id 2)
 - Correção proposta: guardar a marca na unidade; até lá, listar no relatório.
 - Testes necessários: reserva no balcão, no site e pela API.
 
+#### KOH-24: A cobrança automática de item perdido pode começar onde o Koha não fazia
+
+- Classe: dúvida para o Paulo
+- Gravidade: média (era baixa)
+- O que acontece: a troca liga a rotina diária "atraso longo vira perdido" quando `DefaultLongOverdueDays` está preenchida. No Koha isso só acontece se alguém agendou `longoverdue.pl`, que não está no agendamento padrão (`debian/koha-common.cron.daily`). A cópia do banco não diz se estava agendado.
+- Pergunta: a troca pode deixar essa rotina desligada até alguém confirmar?
+- Conferido na segunda auditoria: com a preferência preenchida, a rotina roda segundos depois de o servidor ligar, encerra os empréstimos e cobra os livros. Se no Koha ela nunca esteve agendada, todos os atrasos antigos (até 366 dias) entram de uma vez. O caso do zero está no CFG-13.
+
 #### KOH-18: Valor recusado não diz o que vai valer no lugar
 
 - Classe: melhoria
@@ -1696,12 +1830,15 @@ verify-koha: the patron already holds the record in the dump: 1 (reserve_id 2)
 - Correção proposta: ler com `zoned_from_utc` (mesmo arquivo, linha 218), que já existe para isso.
 - Testes necessários: um pedido às 22h.
 
-#### KOH-24: A cobrança automática de item perdido pode começar onde o Koha não fazia
+#### KOH-25: A biblioteca que não usava "o leitor diz que já devolveu" passa a ter o recurso ligado
 
-- Classe: dúvida para o Paulo
+- Classe: melhoria (o que o programa faz está escrito em `return-claims.md`, item 3)
 - Gravidade: baixa
-- O que acontece: a troca liga a rotina diária "atraso longo vira perdido" quando `DefaultLongOverdueDays` está preenchida. No Koha isso só acontece se alguém agendou `longoverdue.pl`, que não está no agendamento padrão (`debian/koha-common.cron.daily`). A cópia do banco não diz se estava agendado.
-- Pergunta: a troca pode deixar essa rotina desligada até alguém confirmar?
+- O que acontece: no Koha, `ClaimReturnedLostValue` vazia ou 0 esconde o recurso. No Elzevir ele está sempre ligado e, com 0, usa a situação 1. A tela da troca mostra o texto da pergunta ("zero usa o número 1"), mas não diz que o recurso estava desligado.
+- Como reproduzir: troca com a preferência em 0: "claim_returned_lost_value = 0 from ClaimReturnedLostValue", na lista do que foi aplicado.
+- Efeito no dia a dia: a equipe encontra no balcão um botão que não conhecia, e ele muda a situação do exemplar.
+- Correção proposta: uma linha no relatório da troca: "no Koha isto estava desligado; aqui está ligado". Se você quiser, um "não usar".
+- Testes necessários: troca com vazio, 0 e um número.
 
 #### KOH: o que conferi e está certo
 
@@ -1740,7 +1877,8 @@ Ponto geral: essas diferenças estão nas especificações, mas não na lista ú
 - Efeito no dia a dia da biblioteca: recado interno e dados de quem doou um livro podem ser lidos por gente de fora.
 - No Koha: a cópia feita pelo portal esconde parte desses dados. Não está nos desvios registrados (o DEV-0032 trata só do exemplar).
 - Onde, como reproduzir e a correção em detalhe: enviados ao Paulo na conversa da tarefa, porque este ramo é público.
-- Correção proposta: uma lista fechada do que pode sair, usada por todas as saídas públicas.
+- Conferido de novo, por causa da segunda auditoria: uma das saídas usa um filtro próprio, mais fraco que o do portal, e deixa passar também nota interna e dado de aquisição. Os detalhes foram na conversa.
+- Correção proposta: uma lista fechada do que pode sair, usada por **todas** as saídas públicas, sem filtro próprio em nenhuma.
 - Testes necessários: a mesma ficha, com os campos da equipe preenchidos, por todas as saídas públicas.
 
 #### BIB-1: Corrigir o nome de um autor apaga, no registro exportado, o segundo papel dele e o título da obra contida
@@ -1915,6 +2053,25 @@ outro livro importado:   Iaiá Garcia | 2 | Assis, M.
 - Efeito no dia a dia: o trabalho de padronizar nomes se desfaz aos poucos, sem aviso.
 - Correção proposta: na importação, quando o nome que chega é forma variante de uma única autoridade do mesmo tipo, ligar a ela (ou perguntar na conferência); incluir as variantes na lista de prováveis duplicados.
 - Testes necessários: variante única, variante de duas autoridades, variante que também é nome adotado de outra.
+
+#### BIB-13: Exemplar que chega só com CDU ou com a classificação do Congresso fica sem número de chamada
+
+- Classe: melhoria (o que o programa faz está escrito em `marc21-mapping.md`)
+- Gravidade: média (muitas bibliotecas brasileiras usam CDU). **Precisa de avaliação de um bibliotecário**
+- Onde: `crates/elzevir-app/src/marc_mapping/items.rs:91` (`fallback_call_number`).
+- O que acontece: quando o exemplar vem sem número de chamada, a importação tenta o `090` e depois o `082` (CDD). Os campos `080` (CDU) e `050` (Congresso) não são olhados.
+- Como reproduzir: cinco registros inventados, com exemplar sem `952 $o`:
+```
+080 $a 869.0(81)-3      -> sem número de chamada
+050 $a PQ9697 $b .M18   -> sem número de chamada
+082 $a 869.93           -> 869.93
+090 $a 869.3 $b A848d   -> 869.3 A848d
+080 e 082 juntos        -> usa o 082
+```
+- No Koha: não adivinha nada; o campo em branco continua em branco.
+- Efeito no dia a dia: o livro entra sem etiqueta e fora da ordem da estante, e ninguém é avisado.
+- Correção proposta: contar no resultado da importação quantos exemplares ficaram sem número de chamada, e deixar a biblioteca escolher de qual classificação ele vem (CDD, CDU ou nenhuma). A classificação sozinha não é o número de chamada completo, porque falta a marca do autor: por isso a palavra final é de um bibliotecário.
+- Testes necessários: um registro com cada campo, um com dois, e a contagem.
 
 #### BIB-11: UNIMARC perde o periódico do artigo, a nota de tese, o elenco e o código de barras do produto, sem dizer
 
@@ -2789,7 +2946,7 @@ As 35 chaves que são também uma escolha estão nas tabelas das escolhas. As 47
 5. **Precedência:** exceção da unidade > exceção da categoria > valor gravado pela biblioteca > `elzevir.toml` > padrão. Só quatro escolhas aceitam exceção por unidade e uma delas também por categoria. A exceção **continua** quando a biblioteca muda ou desfaz o valor geral (saída `[E]`).
 6. **Quando a mudança passa a valer:** na operação seguinte, porque cada gravação lê as escolhas na mesma transação. Exceções: `elzevir.toml`, só ao reiniciar; nove valores da equipe (senhas erradas, duração da sessão, sons, primeiro dia da semana, ordem da busca, exemplares da própria unidade, botões anterior e próximo, últimos leitores, sugestão de nomes) ficam na memória e são relidos ao gravar pela tela e a cada entrada da equipe. Rodada diária em andamento: cada empréstimo é uma leitura da mesma transação, então a mudança pega a rodada seguinte. Segundo programa no mesmo banco: ver saída `[F]`.
 7. **Duas pessoas gravando ao mesmo tempo:** todas as páginas de escolhas recusam a gravação velha (saída `[E]`, `Stale`). A página de regras não (CFG-4).
-8. **Padrões que merecem decisão do Paulo:** pergunta 16 da parte 8.
+8. **Padrões que merecem decisão do Paulo:** pergunta 21 da parte 8.
 
 Saídas `[E]` e `[F]` da sonda `probe_cfg_a`:
 
@@ -2881,10 +3038,12 @@ Na troca do Koha para o Elzevir, tudo o que está em KOH chega diferente por err
 Nestes, o Elzevir copiou o resultado do Koha, e o resultado prejudica o leitor ou a biblioteca. Corrigir é um desvio, e precisa do seu "aprovo" (pergunta 2).
 
 - **EMP-3** (alta): Renovação automática que não consegue estender o prazo se repete toda noite e cobra os mesmos dias várias vezes.
+- **DIN-10** (alta): Reembolso ou desconto dado pela equipe não conta quando o livro é achado: a pessoa recebe duas vezes.
 - **RES-3** (alta): Se o computador estiver desligado no dia exato, o aviso de atraso nunca sai e o bloqueio nunca é aplicado.
 - **AUT-1** (alta): Quem para de guardar o histórico de leitura continua com os livros antigos ligados ao nome, e a tela diz o contrário.
 - **AUT-8** (alta): Mudar em lote a data de fim da inscrição para o passado pode apagar muitos leitores no dia seguinte.
 - **CFG-7** (alta): No arquivo, zero dias quer dizer "apagar já"; na tela, zero quer dizer "nunca".
+- **CFG-13** (alta): "Dar por perdido" com zero dias tira o livro da pessoa e cobra já no dia seguinte ao vencimento.
 - **BIB-4** (alta): O ISBN da coleção faz o volume 2 entrar no registro do volume 1.
 - **ACQ-3** (alta): No fechamento do ano, reenviar a página soma a sobra do fundo de novo.
 - **EMP-7** (média): Renovar um livro muito atrasado cobra duas vezes os mesmos dias.
@@ -2895,7 +3054,6 @@ Nestes, o Elzevir copiou o resultado do Koha, e o resultado prejudica o leitor o
 - **DIN-7** (média): Exemplar sem preço: a taxa de processamento é cobrada duas vezes.
 - **DIN-8** (média): Com a regra "cobrar a multa ao achar", os dias antes da perda são cobrados duas vezes.
 - **DIN-9** (média): O prazo para devolver o dinheiro do livro perdido deixa de valer se o exemplar sumir da estante e aparecer.
-- **DIN-10** (média): Reembolso ou desconto dado pela equipe não conta quando o livro é achado: a pessoa recebe duas vezes.
 - **RES-6** (média): Senha do e-mail vencida ou cota diária esgotada: os avisos do dia são dados como falhos, e a tela culpa o endereço do leitor.
 - **RES-10** (média): Depois que a rotina cancela a reserva vencida, ninguém é avisado de tirar o livro da estante de reservas.
 - **RES-11** (média): Ao separar o livro, a equipe não fica sabendo que o leitor não será avisado.
@@ -2909,7 +3067,11 @@ Nestes, o Elzevir copiou o resultado do Koha, e o resultado prejudica o leitor o
 - **ACQ-7** (média): "Não sai" marca um fascículo na tela e o sistema pula outro.
 - **ACQ-8** (média): Fascículo que a biblioteca marcou como perdido continua na lista do que ela tem, no OPAC e no MARC.
 - **EMP-13** (baixa): Uma confirmação vale também para o que apareceu depois da pergunta.
+- **EMP-17** (baixa): Renovar tira o bloqueio por atraso, mesmo quando a biblioteca escolheu que só a equipe o tira.
+- **DIN-15** (baixa): Anular um reembolso em dinheiro lançado por engano deixa a pessoa devendo, e a gaveta não volta sozinha.
 - **RES-12** (baixa): Livro perdido, enviado à mão ou com a viagem cancelada: a reserva separada fica no estado antigo.
+- **RES-13** (baixa): No autoatendimento, a pessoa escolhe a unidade de retirada mesmo quando a biblioteca não deixa escolher.
+- **RES-14** (baixa): Em rede, o fim da restrição por atraso é decidido pela regra da unidade do livro devolvido, e não pela de cada livro que ainda falta.
 - **AUT-9** (baixa): Uma mensagem de empréstimo repetida pelo terminal gasta uma renovação.
 - **AUT-10** (baixa): Depois de juntar cadastros, a mesma pessoa fica duas vezes na fila do mesmo título.
 - **CFG-10** (baixa): Números sem limite máximo nas escolhas da tela.
@@ -2918,7 +3080,7 @@ Nestes, o Elzevir copiou o resultado do Koha, e o resultado prejudica o leitor o
 
 ### 4.5. O que foi conferido no Koha de teste
 
-O roteiro do apêndice rodou em 28/12/2026 no Koha de teste, versão 26.05.06, com dados inventados. Ele desfez tudo no fim, e as contagens de antes e depois ficaram iguais.
+O roteiro do apêndice rodou inteiro em 28/12/2026 no Koha de teste, versão 26.05.06, com dados inventados. Ele desfez tudo no fim, e as contagens de antes e depois ficaram iguais. As duas primeiras tentativas pararam no meio por erros meus no roteiro, já corrigidos.
 
 | Caso | O que o Koha fez | O que o Elzevir faz | Achado |
 |---|---|---|---|
@@ -2931,11 +3093,12 @@ O roteiro do apêndice rodou em 28/12/2026 no Koha de teste, versão 26.05.06, c
 | Tipo de material marcado "não emprestar" | Impede | A marca não chega na troca | KOH-3: confirmado |
 | Leitor com cartão perdido | Impede | A marca não chega na troca | KOH-6: confirmado |
 | Leitor com endereço incorreto | Impede | A marca não chega na troca | KOH-6: confirmado |
-| Multa paga que depois diminui (dois casos) | Não rodou | | DIN-1: só leitura do código |
-| Livro perdido, pagamento anulado e refeito, livro achado | Não rodou | | DIN-2: só leitura do código |
-| Renovação automática com teto já alcançado | Não rodou | | EMP-3: só leitura do código |
+| Multa de 8,00 paga, e a devolução mostra que valia 3,00 | Devolve 5,00 como crédito | Os 5,00 somem | DIN-1: difere |
+| Multa de 2,00 paga, e o livro tinha voltado no prazo | Devolve 2,00 como crédito | Os 2,00 somem | DIN-1: difere |
+| Livro de 45,00 perdido e pago, pagamento anulado, pago de novo, livro achado | Crédito de 45,00, uma vez | Crédito de 90,00 | DIN-2: difere |
+| Renovação automática com a data-limite já alcançada, três noites | Renova para a mesma data e cobra 1,00, depois 2,00, depois 3,00 | Igual | EMP-3: o mesmo erro |
 
-Os quatro últimos pararam por um erro meu no roteiro: ele usava um funcionário que não existe, e o banco recusou o pagamento. A versão do apêndice já corrige isso. Fora desta tabela, "no Koha" quer dizer que li o código dele.
+Fora desta tabela, "no Koha" quer dizer que li o código dele.
 
 ---
 
@@ -3017,16 +3180,16 @@ Um por vez, nesta ordem. Antes de abrir cada um eu mostro o que muda e espero o 
 |---|---|---|---|---|---|---|
 | 1 | DIN-1 | Multa que diminui abaixo do que foi pago gera crédito, e a devolução diz isso | nada | Paga inteira, em parte e com perdão; caixa, data anterior e fechamento lançado depois; saldo igual à soma dos movimentos | Médio: mexe na conta do leitor | Reverter; os créditos já dados ficam |
 | 2 | DIN-3 | Na devolução, a multa que passou a valer zero vai a zero | PR 1, senão some o que foi pago | Resultado zero e maior que zero, carência, cobrança por semana | Baixo | Reverter |
-| 3 | DIN-2 | O livro achado não devolve pagamento anulado | nada | Pagar, anular, pagar de novo, achar; o mesmo com a taxa | Baixo | Reverter |
-| 4 | BIB-12 | Toda cópia pública do registro usa uma lista fechada do que pode sair | nada | A mesma ficha por todas as saídas públicas | Médio: algum campo útil pode deixar de sair | Reverter |
-| 5 | KOH-1 | A troca deixa a anonimização desligada, conta quantos seriam apagados e pede a decisão | pergunta 8 | Só um prazo, os dois e zero; o primeiro início não apaga ninguém | Baixo | Reverter |
-| 6 | AUT-5, CFG-7 | A limpeza poupa quem é responsável por outro leitor; zero dias é recusado com explicação | nada | Dependente ativo, vencido e já anonimizado; 0 recusado, 1 aceito | Baixo; quem escreveu 0 no arquivo precisa mudar a linha | Reverter |
+| 3 | DIN-2, DIN-10 | O livro achado devolve só o que a pessoa pagou: não conta pagamento anulado, desconto nem o que já foi reembolsado | pergunta 2, só para o DIN-10 | Pagar, anular, pagar de novo, achar; desconto de 100% e de parte; reembolso antes de achar; o mesmo com a taxa | Baixo | Reverter |
+| 4 | BIB-12 | Toda cópia pública do registro usa a mesma lista fechada do que pode sair, sem filtro próprio em nenhuma | nada | A mesma ficha, com notas internas na obra, na edição e no exemplar, por todas as saídas públicas | Médio: algum campo útil pode deixar de sair | Reverter |
+| 5 | KOH-1, KOH-24 | A troca deixa a anonimização e o "dar por perdido" desligados, conta quantos leitores e livros seriam atingidos e pede a decisão | pergunta 8 | Só um prazo, os dois e zero; o primeiro início não apaga nem cobra ninguém | Baixo | Reverter |
+| 6 | AUT-5, CFG-7, CFG-13 | A limpeza poupa quem é responsável por outro leitor e quem tem valor em aberto, a favor ou contra; a tela avisa antes de anonimizar um responsável; zero dias é recusado com explicação, na limpeza e no "dar por perdido" | nada | Dependente ativo, vencido e já anonimizado; crédito, débito e os dois; 0 recusado, 1 aceito; dias acima do limite recusados | Baixo; quem escreveu 0 no arquivo precisa mudar a linha | Reverter |
 | 7 | EMP-2 | Data-limite já passada pergunta no balcão e é recusada no autoatendimento | nada | Três comparações, balcão, lista de códigos, autoatendimento e simulador | Baixo | Reverter |
 | 8 | EMP-3, EMP-14 | Renovação que não aumenta o prazo é recusada, com o motivo | pergunta 2 | Teto alcançado, cadastro vencido, prazo zero, várias noites seguidas | Médio: muda uma regra igual à do Koha | Reverter |
 | 9 | KOH-3 | Exemplar de tipo "não emprestar" chega marcado, e o relatório conta quantos | pergunta 10 | Tipo marcado com e sem situação própria; empréstimo, reserva e site | Baixo | Reverter; quem já trocou precisa desmarcar em lote |
 | 10 | KOH-6, KOH-7 | "Cartão perdido" e "endereço incorreto" viram restrição; conta bloqueada chega bloqueada ou listada | nada | Uma marca, as duas, conta bloqueada | Baixo | Reverter |
 | 11 | RES-1 | Emprestar a outra pessoa devolve a reserva ao primeiro lugar da fila, e a tela diz | pergunta 5 | Esperando, em viagem, desfazer o empréstimo | Médio: mexe na fila | Reverter |
-| 12 | CFG-1, CFG-2 | A gravação das regras recusa o que não entende e diz o que serve; vírgula aceita no dinheiro | nada; as listas na tela ficam para o chat 2 | Cada tipo de regra com valor errado, em branco e negativo; o que veio do Koha continua lido | Médio: uma regra antiga mal escrita vai pedir correção quando for editada | Reverter |
+| 12 | CFG-1, CFG-2 | A gravação das regras recusa o que não entende e diz o que serve; vírgula aceita no dinheiro; desconto negativo recusado; tarifa por dia com a unidade em branco vale como "dias" | nada; as listas na tela ficam para o chat 2 | Cada tipo de regra com valor errado, em branco e negativo; o que veio do Koha continua lido | Médio: uma regra antiga mal escrita vai pedir correção quando for editada | Reverter |
 | 13 | AUT-S1 a AUT-S4 | As quatro proteções de acesso. Dois PRs, se passar do tamanho | nada | Um teste por proteção, com a conta limitada | Médio: trava forte demais pode segurar gente certa | Reverter |
 | 14 | ACQ-1, ACQ-2 | Linha recebida não pode ser cancelada; apagar cesta com recebidos é recusado e explicado | nada | Nota aberta e fechada; recebida em parte | Baixo | Reverter |
 | 15 | DIN-4, DIN-5 | Retirar a alegação desfaz só a cobrança daquele empréstimo, e o livro perdido depois é cobrado | PR 3 | Os três caminhos da perda; cobrança antiga de outra pessoa | Baixo | Reverter |
@@ -3037,18 +3200,18 @@ Um por vez, nesta ordem. Antes de abrir cada um eu mostro o que muda e espero o 
 |---|---|---|---|---|---|---|
 | 16 | KOH-2, KOH-5 | Categorias com o mesmo nome chegam separadas; a segunda reserva da mesma obra não se perde | nada | Regras diferentes, volumes, rodar a troca duas vezes | Baixo | Reverter |
 | 17 | KOH-4 | Exemplar com problema não derruba a obra inteira | nada | 11 registros inventados, com empréstimo e reserva | Médio | Reverter |
-| 18 | KOH-8 | Toda coluna do Koha tem destino declarado, e a perda aparece no relatório | nada | Coluna sem destino faz o teste falhar | Baixo | Reverter |
+| 18 | KOH-8 | Toda coluna do Koha tem destino declarado, a perda aparece no relatório, e a tela da troca mostra tudo o que o terminal mostra, em português | nada | Coluna sem destino faz o teste falhar; terminal e tela com as mesmas linhas | Baixo | Reverter |
 | 19 | KOH-9 a KOH-17 | As outras perdas da troca, em PRs pequenos | PR 18 | Um banco com todos os casos | Baixo; KOH-11 e KOH-17 podem pedir coluna nova no banco | Se houver coluna nova, eu pergunto antes |
 | 20 | EMP-1 | Mudança na lei do fuso não trava devolução nem rodada | nada | Banco com fuso diferente do da tabela | Baixo | Reverter |
 | 21 | EMP-6 | Número enorme numa regra não derruba o programa | PR 12 | Maior valor aceito em cada modo | Baixo | Reverter |
-| 22 | EMP-9 | À noite, renovar antes de multar | nada | Rodada completa com limite de dívida baixo | Baixo | Reverter |
+| 22 | EMP-9, EMP-16 | À noite, renovar antes de multar; renovação feita ao pagar a multa entra no histórico e avisa o leitor | nada | Rodada completa com limite de dívida baixo; pagamento inteiro e em parte | Baixo | Reverter |
 | 23 | RES-3 | Aviso e bloqueio de atraso recuperam os dias perdidos | pergunta 2 | Desligado 1, 3 e 10 dias; primeira rodada depois da troca | Médio: não pode disparar tudo de uma vez | Reverter |
 | 24 | RES-4, RES-6 | Aviso que já não vale não sai; falha do servidor de e-mail não culpa o leitor | nada | Livro devolvido, reserva retirada, senha recusada, cota esgotada | Baixo | Reverter |
 | 25 | RES-2, RES-7, RES-8 | Rede: livro que chega sem reserva volta para casa; empréstimo encerra a viagem | PR 11 | Cancelada e vencida na viagem; desfazer | Médio | Reverter |
 | 26 | RES-5 | Rede: a lista mostra toda reserva a separar | nada | Quadro e lista com o mesmo número | Baixo | Reverter |
 | 27 | AUT-1, AUT-3, AUT-4 | Histórico de leitura não sobra em avisos nem no registro de ações | perguntas 6 e 7 | Quem guarda, quem não guarda, "Esquecer" | Médio: apaga dado de propósito | Não volta. Peço confirmação antes |
 | 28 | AUT-2, AUT-7, AUT-10 | Juntar cadastros respeita a privacidade, leva o responsável e não repete reserva | pergunta 7 | Quatro combinações | Médio | Reverter |
-| 29 | DIN-6 a DIN-10 | Cobranças e devoluções em dobro que o Koha também tem | pergunta 2 | Um caso por achado, gravado no oráculo | Médio: desvios de valor | Reverter |
+| 29 | DIN-6 a DIN-9 | Cobranças e devoluções em dobro que o Koha também tem | pergunta 2 | Um caso por achado, gravado no oráculo | Médio: desvios de valor | Reverter |
 | 30 | ACQ-3, ACQ-4, ACQ-5, ACQ-6 | Dinheiro dos fundos: sobra somada uma vez, cancelamento que continua valendo, conflito de edição e envio repetido | pergunta 2 | Enviar duas vezes; desfazer recebimento parcial | Médio; pode pedir coluna nova no banco | Se houver coluna nova, eu pergunto antes |
 | 31 | BIB-1 | Corrigir um nome não apaga o segundo papel nem o título da obra contida | nada | Renomear, juntar e separar com campos repetidos | Médio | Reverter |
 | 32 | BIB-3, BIB-4 | Artigo só se liga ao periódico certo; ISBN de coleção não junta volumes | nada | Sigla de fora, volumes 1 e 2 | Médio; refazer ligações erradas mexe nos dados | As ligações refeitas não voltam sozinhas |
@@ -3060,15 +3223,15 @@ Um por vez, nesta ordem. Antes de abrir cada um eu mostro o que muda e espero o 
 | PR | O que corrige | Risco |
 |---|---|---|
 | 35 | BIB-5, BIB-6, BIB-8, BIB-9, BIB-10: autor e assunto juntos, número próprio na exportação, abreviaturas em português, ISBN de 10 e 13 dígitos, nome já rejeitado | Baixo a médio |
-| 36 | BIB-7: título uniforme, depois de ouvir um bibliotecário | Médio |
+| 36 | BIB-7, BIB-13: título uniforme e número de chamada tirado da CDU, depois de ouvir um bibliotecário | Médio |
 | 37 | BIB-11: UNIMARC sem perdas escondidas | Baixo |
 | 38 | ACQ-7, ACQ-8, ACQ-9, ACQ-13, ACQ-14: periódicos, data de recebimento e avisos de fundo | Baixo |
 | 39 | ACQ-10, ACQ-11, ACQ-12: um nome só para cada coisa, com o glossário vigiando | Baixo |
-| 40 | EMP-7, EMP-8, EMP-10 a EMP-13, EMP-15: ajustes de renovação, confirmação e adiamento em lote | Baixo a médio |
-| 41 | DIN-11 a DIN-14: avisos de suspensão por hora, multa já paga, recibo e reposição | Baixo |
-| 42 | RES-9 a RES-12: horário dos avisos por telefone e livros a recolher | Baixo |
+| 40 | EMP-7, EMP-8, EMP-10 a EMP-13, EMP-15, EMP-17: ajustes de renovação, confirmação, fim da restrição e adiamento em lote | Baixo a médio |
+| 41 | DIN-11 a DIN-15: avisos de suspensão por hora, multa já paga, recibo, reposição e reembolso lançado por engano | Baixo |
+| 42 | RES-9 a RES-14: horário dos avisos por telefone, livros a recolher, reserva pelo terminal e restrição em rede | Baixo |
 | 43 | CFG-8 a CFG-12: filtro do código de barras, mensagens do arquivo e limites | Baixo |
-| 44 | AUT-8, AUT-9, KOH-18 a KOH-24: prévia do lote, repetição do terminal e avisos da troca | Baixo |
+| 44 | AUT-8, AUT-9, KOH-18 a KOH-23, KOH-25: prévia do lote, repetição do terminal e avisos da troca | Baixo |
 | 45 | Levar para a lista única as diferenças que hoje só estão nas especificações | Nenhum: só texto |
 
 ---
@@ -3092,7 +3255,12 @@ Cada uma traz a minha recomendação. Pode responder só pelo número.
 13. **Fascículo perdido deve continuar na lista do que a biblioteca tem, inclusive no MARC?** Recomendo que não (ACQ-8).
 14. **Horário dos avisos por telefone:** recomendo das 8h às 20h, no fuso da biblioteca (RES-9).
 15. **Há um bibliotecário que possa olhar os pontos marcados na parte 5?** Recomendo ouvir um antes dos PRs 33 e 36.
-16. **Valores de uma biblioteca nova.** Nada aqui é defeito. Recomendo mudar estes, que hoje seguem o Koha ou vêm desligados:
+16. **Renovar deve obedecer à escolha "só a equipe tira a restrição por atraso"?** Hoje a renovação tira sempre, como no Koha (EMP-17). Recomendo obedecer.
+17. **Reserva feita no autoatendimento deve respeitar "o leitor não escolhe a unidade de retirada"?** Hoje não respeita (RES-13). Recomendo que sim.
+18. **Backup sem criptografia:** recomendo um aviso claro na tela agora, e a criptografia como opção depois.
+19. **"Edição" no portal e no balcão, "Instância" só na catalogação?** Recomendo que sim, no PR 39.
+20. **Os quatro perfis de biblioteca nova ainda não foram lidos por um bibliotecário.** Recomendo manter a marca e dizer isso na tela de escolha.
+21. **Valores de uma biblioteca nova.** Nada aqui é defeito. Recomendo mudar estes, que hoje seguem o Koha ou vêm desligados:
     - **Prazos de apagamento vêm desligados.** Sem as linhas em `[privacy]`, nenhum leitor vencido é anonimizado. Recomendo que a instalação pergunte e sugira 3 anos para inscrição vencida e 2 anos para histórico, os números do exemplo da especificação.
     - **Fuso horário vem do computador.** Num servidor alugado costuma ser UTC, e depois das 21 h o "hoje" já é amanhã, o que muda vencimento e multa. O painel do servidor já pergunta o fuso nesse caso; a instalação por comando (`elzevir init`) não. Recomendo que ela também pergunte e que a página de saúde avise.
     - **Reserva vencida não é cancelada** (`expire_waiting_holds` = Não). O livro fica parado no balcão. Recomendo Sim em biblioteca nova.
@@ -3107,7 +3275,43 @@ Cada uma traz a minha recomendação. Pode responder só pelo número.
 
 ---
 
-## Apêndice: roteiro para o Koha de teste
+## Apêndice A: conferência dos achados de outras auditorias
+
+Outras IAs auditaram o Elzevir separadamente. Tratei cada item como hipótese: abri o código, tentei reproduzir numa cópia com dados inventados e tentei provar que estava errado. A gravidade é pelo meu critério.
+
+### A.1. Lista do Gemini
+
+| Item | Resultado | Gravidade | Diante do Koha | Onde ficou |
+|---|---|---|---|---|
+| A1. Estorno de reembolso em dinheiro | Confirmado em parte: os números batem, mas é de propósito e a gaveta fecha certo quando o dinheiro saiu. Não contraria o DEV-0041. Falta o caso do reembolso digitado por engano | baixa | igual ao Koha | DIN-15, novo |
+| A2. Renovação ao pagar a multa | Confirmado: sem linha no histórico e sem aviso | média | erro só do Elzevir | EMP-16, novo |
+| A3. Reserva pelo terminal | Confirmado em parte: passa pela unidade de retirada proibida. Restrição é recusada; carteirinha vencida o Koha também aceita ali | baixa | parte é o DEV-0039, aprovado; parte é igual ao Koha | RES-13, novo, e pergunta 17 |
+| A4. Tarifa por dia que vira zero, e desconto negativo | Confirmado: os dois casos. O PR 12 cobria a palavra errada; não cobria a unidade em branco nem o sinal de menos | alta, com o CFG-1 | o Koha também não cobra, mas a tela dele não deixa gravar assim | CFG-1 e PR 12, ampliados |
+| A5. Fim da restrição em rede | Confirmado nos dois sentidos. O problema com itens perdidos não apareceu | baixa | igual ao Koha | RES-14, novo |
+| A6. CDU sem número de chamada | Confirmado; está escrito assim na especificação | média, com bibliotecário | o Koha não preenche nenhum | BIB-13, novo |
+| A7. Avisos da troca só no terminal | Confirmado | alta, com o KOH-8 | não se aplica | KOH-8 e PR 18, ampliados |
+| A8. `ClaimReturnedLostValue = 0` | Confirmado; está escrito assim na especificação | baixa | no Koha o recurso fica escondido | KOH-25, novo |
+| A9. Tarifa por dia na renovação | Já estava no meu relatório quando o prazo encurta. Acrescentei os dias já multados | média | igual ao Koha | EMP-14 e EMP-7 |
+| A10. Restrição que cai ao renovar | Confirmado | baixa | igual ao Koha | EMP-17, novo, e pergunta 16 |
+| B1. Desconto de 100% e livro achado | Já estava (DIN-10), com um caso a mais. Subiu de média para alta e entrou no PR do DIN-2. O prazo vencido (DIN-9) é outra função e continua no PR 29 | alta | igual ao Koha; o DIN-2 é só do Elzevir | DIN-10 e PR 3 |
+| B2. Limpeza e anonimização | Já estava (AUT-5, CFG-7, KOH-1), com dois casos a mais: responsável anonimizado pela tela, e quem tem dinheiro a receber | alta | parte é do Elzevir, parte igual ao Koha | AUT-5 e PR 6 |
+| B3. Informação da equipe em saída pública | Já estava (BIB-12). A lista fechada passa a cobrir essa saída por escrito | crítica | difere | BIB-12 e PR 4 |
+| B4. "Dar por perdido" com zero dias | Já estava (CFG-9, KOH-24). Subiu de média para alta, com número próprio | alta | o zero é igual; no Koha a rotina precisa ser agendada | CFG-13, novo; KOH-24 no PR 5 |
+| B5. Aviso perdido e "fiador" | Já estava, sem caso a mais | alta e baixa | igual ao Koha; só do Elzevir | RES-3 e ACQ-11 |
+
+**As três dúvidas dela, com a minha opinião:**
+
+- **Backup sem criptografia:** concordo com o aviso agora. A cópia tem nome, CPF e dívida de todos, e nenhuma tela diz isso. O programa ainda sabe ler cópias antigas criptografadas, então a opção pode voltar depois, desligada, porque uma senha perdida inutiliza a cópia (pergunta 18).
+- **"Edição" e "Instância":** concordo. No portal e no balcão "Edição" é a palavra que o leitor e a equipe usam; "Instância" fica na catalogação. O glossário já prevê isso para o portal (pergunta 19).
+- **Os quatro perfis de biblioteca:** a marca "não conferido" está certa, porque nenhum bibliotecário leu os valores. Recomendo manter e dizer isso na tela em que a biblioteca escolhe o perfil (pergunta 20).
+
+### A.2. Lista do ChatGPT e do DeepSeek
+
+Em andamento.
+
+---
+
+## Apêndice B: roteiro para o Koha de teste
 
 Roda dentro do contêiner do oráculo, numa única transação desfeita no fim, com biblioteca, leitores e livros inventados. Não envia nada para fora. O roteiro compara as contagens de antes e depois e escreve "desfeito: SIM".
 
