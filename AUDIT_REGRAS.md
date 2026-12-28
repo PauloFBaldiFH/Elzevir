@@ -2918,7 +2918,7 @@ Nestes, o Elzevir copiou o resultado do Koha, e o resultado prejudica o leitor o
 
 ### 4.5. O que foi conferido no Koha de teste
 
-O roteiro do apêndice está pronto e ainda não rodou. Até lá, toda frase "no Koha" deste relatório vem da leitura do código dele.
+O roteiro do apêndice rodou uma vez em 28/12/2026 e parou na preparação, por um erro meu nele, antes do primeiro caso. Nada ficou gravado no Koha de teste. A versão do apêndice já está corrigida e ainda não rodou. Até lá, toda frase "no Koha" deste relatório vem da leitura do código dele.
 
 ---
 
@@ -3150,8 +3150,8 @@ eval {
     $rule = sub { Koha::CirculationRules->set_rules( { branchcode => $A, categorycode => $A, itemtype => $L, rules => {@_} } ) };
     $rule->( maxissueqty => 50, issuelength => 14, lengthunit => 'days', renewalsallowed => 10, renewalperiod => 7, auto_renew => 1,
         fine => '1.00', chargeperiod => 1, firstremind => 0, overduefinescap => undef, cap_fine_to_replacement_price => 0, finedays => 0, reservesallowed => 9, holds_per_record => 9 );
-    Koha::CirculationRules->set_rules( { branchcode => $A, itemtype => $L, rules => { lost_item_processing_fee => 3 } } );
-    Koha::CirculationRules->set_rules( { branchcode => $A, rules => { lostreturn => 'refund', returnbranch => 'homebranch' } } );
+    Koha::CirculationRules->set_rules( { branchcode => $A, itemtype => $L, rules => { lost_item_processing_fee => 3, returnbranch => 'homebranch' } } );
+    Koha::CirculationRules->set_rules( { branchcode => $A, rules => { lostreturn => 'refund' } } );
     my $patron = sub { $n++; Koha::Patron->new( { categorycode => $A, branchcode => $A, surname => 'Ficticio', cardnumber => "FICTAUD$n", dateexpiry => '2099-12-31', @_ } )->store->get_from_storage };
     my $item = sub { $n++; my ($b) = AddBiblio( MARC::Record->new, '' );
         Koha::Item->new( { biblionumber => $b, homebranch => $A, holdingbranch => $A, itype => $L, barcode => "FICTAUD$n", replacementprice => 45, @_ } )->store };
