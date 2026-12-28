@@ -405,7 +405,11 @@ fn paying_the_fines_says_which_loans_it_renewed() {
     assert_eq!(said.len(), 4, "{said:?}");
     assert!(said[0].starts_with("Paid "), "{said:?}");
     assert!(said[1].starts_with("3 loans renewed until "), "{said:?}");
-    assert!(said[2].starts_with("Overdue fine: "), "{said:?}");
+    // Paid a moment before, so the desk does not ask for it again (account.md, item 9).
+    assert!(
+        said[2].starts_with("Overdue fine: ") && said[2].ends_with(", already settled."),
+        "{said:?}"
+    );
     assert!(
         said[3].starts_with("Not renewed: ") && said[3].contains("renewed 1 time"),
         "{said:?}"

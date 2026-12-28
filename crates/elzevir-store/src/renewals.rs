@@ -592,6 +592,7 @@ impl NewPeriod {
         Renewed {
             patron,
             fine: self.charged(),
+            fine_owed: self.fine.map_or(Money(0), |fine| fine.owed),
             due: self.due,
             renewals: self.renewals,
             overpaid: self.fine.and_then(|fine| fine.overpaid),

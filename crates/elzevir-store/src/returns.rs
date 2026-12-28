@@ -581,8 +581,7 @@ pub(crate) fn checkin_with(
         at: returned.clone(),
     };
     let done = decide(&facts, &settings).map_err(domain_refused)?;
-    let mut patron = None;
-    let mut suspended_until = None;
+    let (mut patron, mut suspended_until) = (None, None);
     let (mut fine, mut note) = (None, None);
     let late = (returned, request, circulation);
     if let (LoanOutcome::Ended { overdue }, Some(loan)) = (done.loan, &loan) {
@@ -625,6 +624,7 @@ pub(crate) fn checkin_with(
             destination: done.destination,
             suspended_until,
             fine: fine.map(|fine| fine.amount).filter(|fine| fine.0 > 0),
+            fine_owed: fine.map_or(Money(0), |fine| fine.owed),
             overpaid: fine.and_then(|fine| fine.overpaid),
             hold,
             set_aside,

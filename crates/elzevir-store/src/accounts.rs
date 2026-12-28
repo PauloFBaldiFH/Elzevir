@@ -181,6 +181,8 @@ pub(crate) struct OverdueLoan {
 pub(crate) struct FineNow {
     /// Its amount.
     pub(crate) amount: Money,
+    /// What is left of it to pay (account.md, item 9).
+    pub(crate) owed: Money,
     /// What had been paid over that amount, now a credit of the patron (account.md, item 5a).
     pub(crate) overpaid: Option<Money>,
 }
@@ -197,8 +199,9 @@ pub(crate) fn charge_overdue(
     max_fine: Option<Money>,
     at: &str,
 ) -> rusqlite::Result<Option<FineNow>> {
-    let stands = |amount| FineNow {
+    let stands = |amount, owed| FineNow {
         amount,
+        owed,
         overpaid: None,
     };
     let current = growing(connection, loan.loan)?;
@@ -224,7 +227,7 @@ pub(crate) fn charge_overdue(
                 amount,
                 at,
             )?;
-            Ok(Some(stands(amount)))
+            Ok(Some(stands(amount, amount)))
         }
         (FineUpdate::Adjust(after), Some(line)) => {
             let adjusted = adjust_fine(line.amount, line.outstanding, after);
@@ -244,10 +247,11 @@ pub(crate) fn charge_overdue(
             offset(connection, line.id, kind, difference, at)?;
             Ok(Some(FineNow {
                 amount: after,
+                owed: adjusted.outstanding,
                 overpaid,
             }))
         }
-        (_, current) => Ok(current.map(|line| stands(line.amount))),
+        (_, current) => Ok(current.map(|line| stands(line.amount, line.outstanding))),
     }
 }
 

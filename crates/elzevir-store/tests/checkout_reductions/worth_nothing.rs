@@ -189,11 +189,36 @@ fn a_fine_worth_less_or_nothing_later_on_ends_as_koha_ends_it() {
     assert_eq!(cases.made, 16);
 }
 
-/// The desk hears of no fine when nothing is left of it, and of what goes back.
+/// The desk hears of no fine when nothing is left of it, and of what goes back; of a fine
+/// settled while it grew it hears how much is left to pay (account.md, item 9; finding DIN-12).
 #[test]
 fn the_return_and_the_renewal_say_what_is_left_of_the_fine() {
     let dir = tempfile::tempdir().unwrap();
     let mut cases = Cases::new(&dir);
+    for (settled, owed) in [
+        (None, 400),
+        (Some(("pay", "4.00")), 0),
+        (Some(("writeoff", "4.00")), 0),
+        (Some(("pay", "1.50")), 250),
+    ] {
+        for renews in [false, true] {
+            let loan = cases.late(4);
+            loan.step("run", "");
+            if let Some((how, amount)) = settled {
+                loan.step(how, amount);
+            }
+            let told = if renews {
+                let renewed = loan.renew();
+                (renewed.fine, renewed.fine_owed)
+            } else {
+                let back = loan.back();
+                (back.fine, back.fine_owed)
+            };
+            let expected = (Some(Money(400)), Money(owed));
+            assert_eq!(told, expected, "{settled:?}, renews: {renews}");
+        }
+    }
+
     let loan = cases.late(4);
     loan.step("run", "");
     loan.step("pay", "4.00");

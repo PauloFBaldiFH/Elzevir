@@ -131,7 +131,7 @@ pub(crate) fn facts(
         notices.push(ok(t.get_with("checkin-parts", "parts", parts)));
     }
     notices.extend(patron_note(t, done, zone));
-    notices.extend(fined(t, (done.fine, done.overpaid)));
+    notices.extend(fined(t, (done.fine, done.fine_owed, done.overpaid)));
     if let Some(until) = done.suspended_until {
         notices.push(refused(t.get_with(
             "checkin-suspended",

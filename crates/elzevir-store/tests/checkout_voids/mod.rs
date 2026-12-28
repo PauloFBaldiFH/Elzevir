@@ -6,6 +6,34 @@ use elzevir_app::accounts::LineKind;
 
 use super::*;
 
+/// Voids the credit `line` of the patron at the desk of the first branch.
+pub(super) fn void(
+    library: &Library,
+    line: i64,
+    note: Option<&str>,
+) -> Result<Voided, VoidRefusal> {
+    let at: Zoned = "2026-12-23T10:00:00-03:00[America/Sao_Paulo]"
+        .parse()
+        .unwrap();
+    match submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::VoidCredit(VoidRequest {
+            patron: library.patron,
+            line: AccountLineId(line),
+            note: note.map(str::to_owned),
+            desk: library.central,
+            at,
+            register: None,
+        })),
+    ) {
+        Ok(WriteOutput::Circulation(CirculationOutput::Voided(done))) => Ok(done),
+        Err(CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Void(
+            refusal,
+        )))) => Err(refusal),
+        other => panic!("{other:?}"),
+    }
+}
+
 #[test]
 fn a_void_credit_makes_its_debits_owe_again_and_is_not_voided_twice() {
     let dir = tempfile::tempdir().unwrap();

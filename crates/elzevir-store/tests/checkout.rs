@@ -621,6 +621,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             },
             suspended_until: None,
             fine: None,
+            fine_owed: Money(0),
             overpaid: None,
             hold: None,
             set_aside: None,
@@ -784,6 +785,7 @@ fn a_loan_is_renewed_within_its_count_and_not_too_soon() {
             due: due("2026-12-03T23:59:00-03:00"),
             renewals: 1,
             fine: None,
+            fine_owed: Money(0),
             overpaid: None,
             rental: elzevir_domain::rental_fee::RentalFees::default(),
         }
@@ -1115,29 +1117,6 @@ fn a_settlement_is_a_credit_of_its_own_type_applied_as_a_payment() {
     assert_eq!(voided.owed, Money(600));
 }
 
-fn void(library: &Library, line: i64, note: Option<&str>) -> Result<Voided, VoidRefusal> {
-    let at: Zoned = "2026-12-23T10:00:00-03:00[America/Sao_Paulo]"
-        .parse()
-        .unwrap();
-    match submit(
-        &library.store,
-        WriteCommand::Circulation(CirculationCommand::VoidCredit(VoidRequest {
-            patron: library.patron,
-            line: AccountLineId(line),
-            note: note.map(str::to_owned),
-            desk: library.central,
-            at,
-            register: None,
-        })),
-    ) {
-        Ok(WriteOutput::Circulation(CirculationOutput::Voided(done))) => Ok(done),
-        Err(CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Void(
-            refusal,
-        )))) => Err(refusal),
-        other => panic!("{other:?}"),
-    }
-}
-
 /// docs/specs/circulation/account.md, items 28 to 31 and edge cases 8 to 10.
 mod checkout_manual_entries;
 mod checkout_payment_methods;
@@ -1147,6 +1126,7 @@ mod checkout_policy_choices;
 mod checkout_reductions;
 mod checkout_restrictions;
 mod checkout_voids;
+use checkout_voids::void;
 
 fn charge_overdues(library: &Library, at: &str) -> OverduesCharged {
     let at: Zoned = format!("{at}[America/Sao_Paulo]").parse().unwrap();
