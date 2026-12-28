@@ -85,3 +85,10 @@ INSERT INTO returned_loans (id, item_id, patron_id, branch_id, issued_at, due, o
     '2026-12-01T10:00:00-03:00[America/Sao_Paulo]', 1 FROM items;
 INSERT INTO course_offerings (id, course_id, first_day, last_day, term) VALUES (3000, 2, '2026-01-01', '2026-06-30', 'Ended term');
 INSERT INTO course_item_rules (item_id, offering_id, sublocation_id) SELECT id, 3000, 1 FROM items WHERE id <= 60;
+
+-- Headings in use with no authority record, beside one that has a record.
+INSERT INTO agents (kind, heading) SELECT kind, 'Unrecorded heading ' || courses.id FROM courses, agents WHERE agents.id = 1;
+INSERT INTO contributions (work_id, position, agent_id, is_primary)
+  SELECT 1, 1000 + id, id, 0 FROM agents WHERE heading LIKE 'Unrecorded heading%';
+INSERT INTO authority_nodes (origin, agency, external_id, subject_id, projection, subject_version)
+  SELECT 'Fictional', 'Fictional', '1', id, '{}', row_version FROM subjects WHERE id = 1;
