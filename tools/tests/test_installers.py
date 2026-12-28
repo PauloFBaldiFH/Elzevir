@@ -13,6 +13,15 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class InstallerTests(unittest.TestCase):
+    def test_windows_installer_forces_tls12_before_anything_else(self):
+        # Windows PowerShell 5.1 offers TLS 1.0 by default and GitHub refuses it,
+        # so the protocol must be set before any other statement runs.
+        script = (ROOT / "install.ps1").read_text(encoding="utf-8")
+        _, separator, body = script.partition("\n)\n")
+        self.assertTrue(separator, "install.ps1 must open with its param() block")
+        statements = [line for line in body.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+        self.assertEqual(statements[0], "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12")
+
     def test_plan_and_invalid_arguments_do_not_download(self):
         result = subprocess.run(["bash", str(ROOT / "install.sh"), "--dry-run", "--version", "v1.2.3"], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
