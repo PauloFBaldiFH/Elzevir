@@ -25,7 +25,7 @@ No fim há dois apêndices: a conferência dos achados de outras auditorias e o 
 
 **O básico do balcão está certo.** Emprestar, devolver, renovar, reservar, calcular prazo e multa dão o resultado do Koha nos casos comuns. A multa somada dia a dia, a multa de uma rodada só depois de dias parada e a multa calculada na devolução deram o mesmo total em 22 combinações. Nenhuma das 307 escolhas da tela é enfeite: todas mudam alguma coisa.
 
-**Os erros estão nas combinações, no tempo e na chegada do Koha.** Achei 125 pontos: 4 críticos, 36 altos, 55 médios e 30 baixos. Muitos são silenciosos: o resultado sai errado e ninguém no balcão é avisado.
+**Os erros estão nas combinações, no tempo e na chegada do Koha.** Achei 125 pontos: 4 críticos, 36 altos, 56 médios e 29 baixos. Muitos são silenciosos: o resultado sai errado e ninguém no balcão é avisado.
 
 **Os 10 mais graves**, do pior para o menos pior:
 
@@ -42,7 +42,7 @@ No fim há dois apêndices: a conferência dos achados de outras auditorias e o 
 
 **Logo atrás deles:** a limpeza automática pode apagar o responsável de uma criança ativa (AUT-5); cancelar um pedido já recebido tira os livros da estante e o gasto do fundo (ACQ-1); "dar por perdido" com zero dias, que também pode vir do Koha, cobra todos os atrasados na primeira hora (CFG-13); o desconto dado pela equipe vira crédito em dinheiro quando o livro perdido aparece (DIN-10); se o computador estiver desligado no dia exato, o aviso de atraso nunca sai (RES-3); avisos antigos saem semanas depois, para livro já devolvido (RES-4); uma mudança na lei do horário de verão pode travar as devoluções (EMP-1).
 
-**Os 10 ainda existem na main atual?** Sim, os 10. Em 28/12/2026 a main estava em `b1ad5efc` (depois do PR 2188), e os arquivos em que os 10 estão são iguais aos da versão auditada. Na versão `9ebc7094`, também de hoje, rodei de novo as sondas de sete deles (DIN-1, DIN-2, DIN-3, EMP-2, EMP-3, CFG-1 e RES-1), e os sete erros aconteceram igual. Nos outros três (BIB-12, KOH-1 e KOH-3) a conferência ainda é só pela comparação dos arquivos.
+**Os 10 ainda existem na main atual?** Sim, os 10. Em 28/12/2026 a main estava em `b1ad5efc` (depois do PR 2188). Montei essa versão, repeti os 10 casos e os 10 erros aconteceram igual.
 
 **O que recomendo:** aprovar primeiro os PRs obrigatórios da parte 7, que tratam de dinheiro, dados pessoais e segurança, e não fazer nenhuma troca de verdade do Koha antes dos PRs 5, 9, 10, 16 e 17.
 
@@ -116,6 +116,7 @@ São 125: 90 defeitos confirmados, 7 riscos possíveis, 21 melhorias e 7 dúvida
 | RES-9 | média | melhoria | Num servidor ligado dia e noite, avisos por WhatsApp e SMS saem de madrugada | difere | 42 |
 | RES-10 | média | melhoria | Depois que a rotina cancela a reserva vencida, ninguém é avisado de tirar o livro da estante de reservas | igual ao Koha | 42 |
 | RES-11 | média | melhoria | Ao separar o livro, a equipe não fica sabendo que o leitor não será avisado | igual ao Koha | 42 |
+| RES-13 | média | dúvida para o Paulo | A reserva feita no autoatendimento passa por travas que valem para o leitor no site | igual ao Koha | 42 |
 | AUT-2 | média | defeito confirmado | Juntar cadastros dá histórico de leitura a quem escolheu não ter | igual ao Koha | 28 |
 | AUT-4 | média | defeito confirmado | Quatro ações do registro ainda guardam o leitor depois que o empréstimo ou a reserva acabou | só do Elzevir | 27 |
 | AUT-7 | média | dúvida para o Paulo | Juntar um cadastro duplicado solta os vínculos de responsável dele | igual ao Koha | 28 |
@@ -162,7 +163,6 @@ São 125: 90 defeitos confirmados, 7 riscos possíveis, 21 melhorias e 7 dúvida
 | DIN-13 | baixa | defeito confirmado | O recibo por e-mail do pagamento no terminal esquece parte do que foi pago | não conferido | 41 |
 | DIN-15 | baixa | melhoria | Anular um reembolso em dinheiro lançado por engano deixa a pessoa devendo, e a gaveta não volta sozinha | igual ao Koha | 41 |
 | RES-12 | baixa | melhoria | Livro perdido, enviado à mão ou com a viagem cancelada: a reserva separada fica no estado antigo | igual ao Koha | 42 |
-| RES-13 | baixa | dúvida para o Paulo | No autoatendimento, a pessoa escolhe a unidade de retirada mesmo quando a biblioteca não deixa escolher | igual ao Koha | 42 |
 | RES-14 | baixa | melhoria | Em rede, o fim da restrição por atraso é decidido pela regra da unidade do livro devolvido, e não pela de cada livro que ainda falta | igual ao Koha | 42 |
 | AUT-9 | baixa | melhoria | Uma mensagem de empréstimo repetida pelo terminal gasta uma renovação | igual ao Koha | 44 |
 | AUT-10 | baixa | melhoria | Depois de juntar cadastros, a mesma pessoa fica duas vezes na fila do mesmo título | igual ao Koha | 28 |
@@ -874,6 +874,24 @@ C18 livro de Central na estante de reservas do Anexo: aguardando=0 passados=0 a 
 - Correção proposta: acrescentar "O leitor não recebe este aviso: ligue para ele" ou "O aviso vai em papel: imprima".
 - Testes necessários: sem preferência; sem e-mail; com telefone.
 
+#### RES-13: A reserva feita no autoatendimento passa por travas que valem para o leitor no site
+
+- Classe: dúvida para o Paulo (parte é diferença já aprovada, parte é igual ao Koha)
+- Gravidade: média (só para biblioteca com terminal que manda reserva)
+- Onde: `crates/elzevir-sip2/src/server/hold.rs` (`place`), que faz a reserva como se fosse a equipe.
+- O que acontece: o DEV-0039, aprovado, diz que a reserva no terminal segue as regras do balcão. Por isso ela passa por cima de três escolhas que valem para o leitor no site: "carteirinha vencida não reserva", "o leitor escolhe onde retirar" e "não oferecer unidade que tem o livro na estante" (a do DEV-0031). O que não fecha: **mudar** a unidade pelo terminal respeita a escolha da retirada, e **fazer** a reserva não. A reserva também fica registrada como feita no balcão.
+- O que não se confirmou: leitor com restrição é recusado nos dois casos. Com dívida acima do limite, a reserva é aceita com aviso, como no Koha.
+- Como reproduzir:
+```
+biblioteca escolhe a retirada:       terminal -> Anexo (o que pediu) | site -> Central (a da biblioteca)
+unidade que tem o livro na estante:  terminal aceita                 | site recusa
+restrição:                           os dois recusam
+vencido, e a biblioteca barra:       terminal aceita                 | site recusa
+```
+- No Koha: o terminal também não olha essas três opções (`C4/SIP/ILS/Transaction/Hold.pm`, `do_hold`), só avisa a máquina de que o leitor vencido não pode reservar.
+- O que recomendo: fazer a reserva pelo terminal respeitar as mesmas três escolhas do leitor, como a mudança já respeita, e anotar isso no DEV-0039.
+- Testes necessários: fazer e mudar reserva pelo terminal com as três escolhas ligadas e desligadas.
+
 #### RES-12: Livro perdido, enviado à mão ou com a viagem cancelada: a reserva separada fica no estado antigo
 
 - Classe: melhoria (igual ao Koha)
@@ -885,24 +903,6 @@ C18 livro de Central na estante de reservas do Anexo: aguardando=0 passados=0 a 
 - Efeito no dia a dia da biblioteca: pequeno e corrigível; a próxima leitura do livro conserta os dois últimos.
 - Correção proposta: nesses três momentos, perguntar se a reserva volta à fila.
 - Testes necessários: os três casos, com a reserva de volta ao primeiro lugar.
-
-#### RES-13: No autoatendimento, a pessoa escolhe a unidade de retirada mesmo quando a biblioteca não deixa escolher
-
-- Classe: dúvida para o Paulo (parte é diferença já aprovada, parte é igual ao Koha)
-- Gravidade: baixa (só em rede, e só para terminal que manda reserva)
-- Onde: `crates/elzevir-sip2/src/server/hold.rs` (`place`), que faz a reserva como se fosse a equipe.
-- O que acontece: o DEV-0039, aprovado, diz que a reserva no terminal segue as regras do balcão. Por isso ela passa por cima de duas escolhas que valem para o leitor no site: "o leitor escolhe onde retirar" e "não oferecer unidade que tem o livro na estante". O que não fecha: **mudar** a unidade pelo terminal respeita a primeira escolha, e **fazer** a reserva não. A reserva também fica registrada como feita no balcão.
-- O que não se confirmou: leitor com restrição é recusado nos dois casos. Carteirinha vencida é aceita nos dois casos, porque quem barra é a página do site, e o Koha também não barra no terminal.
-- Como reproduzir:
-```
-biblioteca escolhe a retirada:       terminal -> Anexo (o que pediu) | site -> Central (a da biblioteca)
-unidade que tem o livro na estante:  terminal aceita                 | site recusa
-restrição:                           os dois recusam
-carteirinha vencida:                 os dois aceitam nesta camada
-```
-- No Koha: o terminal também não olha essas duas opções (`C4/SIP/ILS/Transaction/Hold.pm`, `do_hold`).
-- O que recomendo: fazer a reserva pelo terminal respeitar as mesmas duas escolhas do leitor, como a mudança já respeita, e anotar isso no DEV-0039.
-- Testes necessários: fazer e mudar reserva pelo terminal com as duas escolhas ligadas e desligadas.
 
 #### RES-14: Em rede, o fim da restrição por atraso é decidido pela regra da unidade do livro devolvido, e não pela de cada livro que ainda falta
 
@@ -3102,6 +3102,7 @@ Nestes, o Elzevir copiou o resultado do Koha, e o resultado prejudica o leitor o
 - **RES-6** (média): Senha do e-mail vencida ou cota diária esgotada: os avisos do dia são dados como falhos, e a tela culpa o endereço do leitor.
 - **RES-10** (média): Depois que a rotina cancela a reserva vencida, ninguém é avisado de tirar o livro da estante de reservas.
 - **RES-11** (média): Ao separar o livro, a equipe não fica sabendo que o leitor não será avisado.
+- **RES-13** (média): A reserva feita no autoatendimento passa por travas que valem para o leitor no site.
 - **AUT-2** (média): Juntar cadastros dá histórico de leitura a quem escolheu não ter.
 - **AUT-7** (média): Juntar um cadastro duplicado solta os vínculos de responsável dele.
 - **CFG-2** (média): Duas tarifas aceitam vírgula e perdem os centavos.
@@ -3115,7 +3116,6 @@ Nestes, o Elzevir copiou o resultado do Koha, e o resultado prejudica o leitor o
 - **EMP-17** (baixa): Renovar tira o bloqueio por atraso, mesmo quando a biblioteca escolheu que só a equipe o tira.
 - **DIN-15** (baixa): Anular um reembolso em dinheiro lançado por engano deixa a pessoa devendo, e a gaveta não volta sozinha.
 - **RES-12** (baixa): Livro perdido, enviado à mão ou com a viagem cancelada: a reserva separada fica no estado antigo.
-- **RES-13** (baixa): No autoatendimento, a pessoa escolhe a unidade de retirada mesmo quando a biblioteca não deixa escolher.
 - **RES-14** (baixa): Em rede, o fim da restrição por atraso é decidido pela regra da unidade do livro devolvido, e não pela de cada livro que ainda falta.
 - **AUT-9** (baixa): Uma mensagem de empréstimo repetida pelo terminal gasta uma renovação.
 - **AUT-10** (baixa): Depois de juntar cadastros, a mesma pessoa fica duas vezes na fila do mesmo título.
@@ -3151,13 +3151,14 @@ Fora desta tabela, "no Koha" quer dizer que li o código dele.
 
 - **Empréstimo entre bibliotecas:** fora, por sua ordem. As 9 escolhas e 5 regras dele só foram contadas.
 - **Koha em funcionamento:** só os casos da parte 4.5. Nos outros, "no Koha" quer dizer que li o código do Koha.
-- **Telas no navegador:** o programa rodou e respondeu por HTTP em parte dos casos (regras, escolhas, cópia pública do registro, simulador). Botões, F5 e clique duplo foram lidos no código, não clicados.
+- **Telas no navegador:** o programa rodou e respondeu por HTTP em parte dos casos (regras, escolhas, cópia pública do registro, simulador, resultado da troca do Koha, configuração em vigor e importação parada). Botões, F5 e clique duplo foram lidos no código, não clicados.
 - **Envio de verdade** por e-mail, WhatsApp, SMS e Telegram: não enviei nada. Usei um servidor de e-mail de mentira.
 - **Banco real:** a troca do Koha foi feita com bancos inventados, de até 20 leitores. Volume grande e dados reais podem mostrar outros casos.
 - **Na troca do Koha:** assinaturas, aquisições, cursos, caixa e histórico antigo só passaram com zero dados.
-- **Caixa registradora:** só leitura. Duas sessões abertas e anulação no dia seguinte não foram simuladas.
+- **Caixa registradora:** rodei só pagamento, reembolso em dinheiro e reembolso anulado, na mesma sessão. Duas sessões abertas e anulação no dia seguinte não foram simuladas.
 - **Balcão sem internet:** só leitura.
 - **Dívida da família e dos responsáveis:** li a soma, não montei casos.
+- **História longa em rede**, com multa, suspensão, reserva vencida e avisos na mesma sequência: não rodei (pergunta 21).
 - **Reserva de "qualquer edição"** combinada com RES-1 e RES-2: só leitura.
 - **Muita gente ao mesmo tempo:** não medi.
 - **Listas de circulação de periódicos, renovação em lote, contratos, custo de sugestões, arquivos de pedido e impressão:** ficaram de fora por falta de tempo.
@@ -3167,7 +3168,9 @@ Fora desta tabela, "no Koha" quer dizer que li o código dele.
 
 ### Testes do próprio projeto
 
-Em andamento.
+Rodei, na versão auditada, 17 grupos de testes do próprio projeto ligados às áreas da auditoria (reservas, renovação automática e pelo leitor, calendário, caixa, devolução com data anterior, avisos, transferências, alegação de devolução, regras, leitores, junção de cadastros, troca do Koha, comparação de registros, exportação, pedidos e recebimento): **278 testes, todos passaram**. Ou seja, os achados deste relatório são casos que os testes de hoje não cobrem.
+
+O grupo maior, de empréstimo e escolhas da biblioteca, tem 284 testes e não terminou na minha máquina a tempo da entrega. Olhei então a conferência automática do GitHub para a mesma versão: no Linux passaram todos os testes do projeto, inclusive esse grupo e os de navegador. No Windows comum (x86_64) o trabalho de testes falhou; não investiguei por quê.
 
 ---
 
@@ -3306,7 +3309,7 @@ Cada uma traz a minha recomendação. Pode responder só pelo número.
 14. **Horário dos avisos por telefone:** recomendo das 8h às 20h, no fuso da biblioteca (RES-9).
 15. **Há um bibliotecário que possa olhar os pontos marcados na parte 5?** Recomendo ouvir um antes dos PRs 33 e 36.
 16. **Renovar deve obedecer à escolha "só a equipe tira a restrição por atraso"?** Hoje a renovação tira sempre, como no Koha (EMP-17). Recomendo obedecer.
-17. **Reserva feita no autoatendimento deve respeitar "o leitor não escolhe a unidade de retirada"?** Hoje não respeita (RES-13). Recomendo que sim.
+17. **Reserva feita no autoatendimento deve obedecer às mesmas travas do site?** Hoje aceita carteirinha vencida e unidade de retirada proibida, seguindo o DEV-0039 (RES-13). Recomendo que obedeça.
 18. **Backup sem criptografia:** recomendo um aviso claro na tela agora, e a criptografia como opção depois.
 19. **"Edição" no portal e no balcão, "Instância" só na catalogação?** Recomendo que sim, no PR 39.
 20. **Os quatro perfis de biblioteca nova ainda não foram lidos por um bibliotecário.** Recomendo manter a marca e dizer isso na tela de escolha.
@@ -3336,7 +3339,7 @@ Outras IAs auditaram o Elzevir separadamente. Tratei cada item como hipótese: a
 |---|---|---|---|---|
 | A1. Estorno de reembolso em dinheiro | Confirmado em parte: os números batem, mas é de propósito e a gaveta fecha certo quando o dinheiro saiu. Não contraria o DEV-0041. Falta o caso do reembolso digitado por engano | baixa | igual ao Koha | DIN-15, novo |
 | A2. Renovação ao pagar a multa | Confirmado: sem linha no histórico e sem aviso | média | erro só do Elzevir | EMP-16, novo |
-| A3. Reserva pelo terminal | Confirmado em parte: passa pela unidade de retirada proibida. Restrição é recusada; carteirinha vencida o Koha também aceita ali | baixa | parte é o DEV-0039, aprovado; parte é igual ao Koha | RES-13, novo, e pergunta 17 |
+| A3. Reserva pelo terminal | Confirmado em parte: passa pela carteirinha vencida, pela unidade de retirada que a biblioteca escolhe e pela trava do DEV-0031. Leitor com restrição é recusado. "Unidades separadas" não testei | média | igual ao Koha; segue o DEV-0039, que você aprovou | RES-13, novo, e pergunta 17 |
 | A4. Tarifa por dia que vira zero, e desconto negativo | Confirmado: os dois casos. O PR 12 cobria a palavra errada; não cobria a unidade em branco nem o sinal de menos | alta, com o CFG-1 | o Koha também não cobra, mas a tela dele não deixa gravar assim | CFG-1 e PR 12, ampliados |
 | A5. Fim da restrição em rede | Confirmado nos dois sentidos. O problema com itens perdidos não apareceu | baixa | igual ao Koha | RES-14, novo |
 | A6. CDU sem número de chamada | Confirmado; está escrito assim na especificação | média, com bibliotecário | o Koha não preenche nenhum | BIB-13, novo |
@@ -3350,7 +3353,7 @@ Outras IAs auditaram o Elzevir separadamente. Tratei cada item como hipótese: a
 | B4. "Dar por perdido" com zero dias | Já estava (CFG-9, KOH-24). Subiu de média para alta, com número próprio | alta | o zero é igual; no Koha a rotina precisa ser agendada | CFG-13, novo; KOH-24 no PR 5 |
 | B5. Aviso perdido e "fiador" | Já estava, sem caso a mais | alta e baixa | igual ao Koha; só do Elzevir | RES-3 e ACQ-11 |
 
-**As três dúvidas dela, com a minha opinião:**
+**As três dúvidas dessa lista, com a minha opinião:**
 
 - **Backup sem criptografia:** concordo com o aviso agora. A cópia tem nome, CPF e dívida de todos, e nenhuma tela diz isso. O programa ainda sabe ler cópias antigas criptografadas, então a opção pode voltar depois, desligada, porque uma senha perdida inutiliza a cópia (pergunta 18).
 - **"Edição" e "Instância":** concordo. No portal e no balcão "Edição" é a palavra que o leitor e a equipe usam; "Instância" fica na catalogação. O glossário já prevê isso para o portal (pergunta 19).
