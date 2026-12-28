@@ -129,7 +129,10 @@ async function check(name, browser, base, dir, javaScriptEnabled, viewport) {
   await change.focus();
   await page.keyboard.press("Enter");
   await page.waitForURL(/lotes\/nova\?/);
-  assert.equal(await page.locator('input[name="assinatura"]:checked').count(), MANY, `${name}: all ticked`);
+  // The address changes as the page starts to come, before its last lines are there.
+  const ticked = page.locator('input[name="assinatura"]:checked');
+  await ticked.nth(MANY - 1).waitFor({ state: "attached" }).catch(() => {});
+  assert.equal(await ticked.count(), MANY, `${name}: all ticked`);
   await fits(page, name, "the choice");
 
   // By keyboard: the change, the vendor, then the preview.

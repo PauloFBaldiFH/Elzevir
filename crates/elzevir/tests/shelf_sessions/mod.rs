@@ -91,7 +91,10 @@ fn a_session_at_the_shelf_answers_each_reading() {
         "{file}"
     );
     let unknown = format!("{path}/99/faltantes");
-    assert_status(&request(address, "GET", &unknown, &cat, ""), 404);
+    // In the frame of the staff, and not on the public page of an address of nothing.
+    let gone = request(address, "GET", &unknown, &cat, "");
+    assert_status(&gone, 404);
+    assert!(gone.contains("id=\"bar-query\""), "{gone}");
     assert_status(
         &request(address, "GET", &format!("{session}/atencao"), &cir, ""),
         403,
@@ -110,5 +113,8 @@ fn a_session_at_the_shelf_answers_each_reading() {
         &request(address, "GET", &format!("{path}/99"), &cat, ""),
         404,
     );
+    let ended = post(&format!("{path}/99/encerrar"), "");
+    assert_status(&ended, 404);
+    assert!(ended.contains("no longer exists"), "{ended}");
     drop(server);
 }

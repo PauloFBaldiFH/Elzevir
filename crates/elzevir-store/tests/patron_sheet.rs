@@ -9,6 +9,7 @@
 
 use std::collections::BTreeMap;
 
+use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::plan;
 use elzevir_app::patron_sheet::{

@@ -266,7 +266,8 @@ function answers(screen, seen, { reached, refused, read, sent = [], saved = [], 
   // The home and the hub pages have the way back in the header, which every page carries.
   const back = screen.kind === "hub" || screen.hub === "home" || seen.back.some((path) => ways.includes(routeOf(path)));
   const typed = seen.asks.filter((asked) => asked !== null);
-  const wrong = sent.filter((one) => one.status >= 400);
+  // A list may refuse by going back to itself with the reason in an alert.
+  const wrong = sent.filter((one) => one.status >= 400 || (one.how === "gone" && one.alerted));
   const rows = wrote.flatMap((one) => one.rows);
   // Every form was taken, and none wrote more than what the account keeps for itself.
   const own = wrote.some((one) => one.own) && wrote.every((one) => one.status < 400);
@@ -277,10 +278,10 @@ function answers(screen, seen, { reached, refused, read, sent = [], saved = [], 
   return [
     answer(seen.framed && seen.heads === 1 && back),
     reached ? "yes" : "?",
-    seen.focus === "" || sent.some((one) => !one.focused) ? "no" : seen.sent > 0 && sent.length === 0 ? "?" : "yes",
+    seen.focus === "" || [...sent, ...wrote].some((one) => !one.focused) ? "no" : seen.posts > 0 && sent.length + wrote.length === 0 ? "?" : "yes",
     read ? answer(read.sent && read.told && read.ready) : seen.unsaid ? "?" : "n/a",
     lists,
-    wrong.length > 0 ? answer(wrong.every((one) => one.framed && one.explained)) : seen.posts > 0 ? "?" : "n/a",
+    wrong.length > 0 ? answer(wrong.every((one) => one.framed && one.explained)) : own || seen.posts === 0 ? "n/a" : "?",
     refused,
     typed.includes(false) ? "no" : seen.versions ? together(screen, saved) : seen.posts > 0 ? "yes" : "n/a",
     seen.posts === 0 ? "n/a" : rows.length > 0 ? answer(rows.every(({ shown }) => shown)) : own ? "n/a" : "?",
@@ -452,12 +453,42 @@ function sendWrong([at, how, written]) {
   return true;
 }
 
+/**
+ * Sends the form `at` about something that is no longer there: someone else took it away while
+ * the page was open. What it names is a number, of the lines it chooses, or of its address.
+ */
+function sendGone(at) {
+  const form = document.querySelectorAll("main form")[at];
+  if (!form) return false;
+  const GONE = "987654321";
+  const names = (field) => /^\d+$/.test(field.value) && !/^(csrf|.*(vers|revision|token|seen|page|pagina).*)$/.test(field.name);
+  form.noValidate = true;
+  const address = form.getAttribute("action") ?? "";
+  let changed = false;
+  if (/\/\d+(?=\/|$)/.test(address)) {
+    form.setAttribute("action", address.replace(/\/\d+(?=\/|$)/, `/${GONE}`));
+    changed = true;
+  } else for (const field of form.elements) {
+    if (!["hidden", "radio", "checkbox", "select-one"].includes(field.type) || field.disabled) continue;
+    const one = field.type === "select-one" ? [...field.options].find((option) => /^\d+$/.test(option.value)) : field;
+    if (!one || !names({ name: field.name, value: one.value })) continue;
+    one.value = GONE;
+    if (field.type === "select-one") one.selected = true;
+    else if (field.type !== "hidden") field.checked = true;
+    changed = true;
+    break;
+  }
+  if (changed) form.requestSubmit([...form.elements].find((field) => field.type === "submit" && !field.disabled) ?? null);
+  return changed;
+}
+
 /** How the page that answered a form stands. */
 function answered() {
   const said = [...document.querySelectorAll('main [role="alert"], main [aria-invalid="true"], main [role="status"], main [aria-live]')];
   return {
     framed: document.querySelector("#bar-query") !== null && document.querySelectorAll("main h1").length === 1,
     focused: document.activeElement !== document.body,
+    alerted: said.some((part) => part.matches('[role="alert"]') && part.checkVisibility() && part.textContent.trim() !== ""),
     explained: said.some((part) => part.checkVisibility() && (part.matches("[aria-invalid]") || part.textContent.trim() !== "")),
   };
 }
@@ -527,7 +558,8 @@ function together(screen, saved) {
 }
 
 /**
- * Sends each form of each of `screens` wrong, twice, and notes how it was answered. It is the
+ * Sends each form of each of `screens` about what is gone, and each with a field to write in
+ * wrong, twice, and notes how it was answered. It is the
  * last use of the library: some take it. Each page has a session of its own, because what an
  * operation says waits in the session for the next page.
  */
@@ -543,13 +575,15 @@ async function sendAll(browser, base, screens, addressOf) {
         const screen = left.shift();
         const sent = [];
         await visit(page, base + addressOf(screen));
-        for (const at of await page.evaluate(writing, WRITTEN)) {
-          for (const how of ["empty", "wrong"]) {
+        const fields = await page.evaluate(writing, WRITTEN);
+        const forms = (await page.evaluate(posting)).map((form) => form.at);
+        for (const at of new Set([...fields, ...forms])) {
+          for (const how of fields.includes(at) ? ["gone", "empty", "wrong"] : ["gone"]) {
             await visit(page, base + addressOf(screen));
             // What was sent before may have taken the form from the page, and a script may keep
             // one from being sent wrong: there is no answer to look at.
             await page.waitForFunction(ready, at, { timeout: 4000 }).catch(() => {});
-            const status = await sending(page, () => page.evaluate(sendWrong, [at, how, WRITTEN]));
+            const status = await sending(page, () => (how === "gone" ? page.evaluate(sendGone, at) : page.evaluate(sendWrong, [at, how, WRITTEN])));
             if (status === undefined) continue;
             // A desk that sends each reading by a script writes its answer a moment later.
             let end = await page.evaluate(answered);
@@ -691,6 +725,7 @@ async function writeAll(browser, base, db, screens, addressOf, seen) {
     if (status === undefined) return;
     // Another form of the same record was saved between the opening and the answer.
     if (known && status === 422 && !again) return later.push({ screen, at, again: true });
+    const { focused } = await page.evaluate(answered);
     const left = wrote.all(seq, login);
     const rows = left.filter(({ kind }) => ![OPENING, OWN, READING].some((other) => other.test(kind)));
     // A register's History is reached from the screen, or from where the form led, and names
@@ -702,7 +737,7 @@ async function writeAll(browser, base, db, screens, addressOf, seen) {
       await visit(page, base + link);
       row.shown = await page.evaluate((who) => [...document.querySelectorAll("main .history-who")].some((part) => part.textContent === who), login);
     }
-    commands.get(screen.route).push({ at, status, rows, own: left.some(({ kind }) => OWN.test(kind)) });
+    commands.get(screen.route).push({ at, status, focused, rows, own: left.some(({ kind }) => OWN.test(kind)) });
   };
   await all(async (own, screen) => {
     await visit(own.page, base + addressOf(screen));
