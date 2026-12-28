@@ -1847,16 +1847,7 @@ async fn refused_again(
         posted.row_version = Some(line.row_version);
         refused = Refusal::new("", "order-line-error-stale-kept");
     }
-    line_page(
-        state,
-        opened,
-        lines,
-        shown,
-        kept,
-        Vec::new(),
-        Some(refused),
-    )
-    .await
+    line_page(state, opened, lines, shown, kept, Vec::new(), Some(refused)).await
 }
 
 /// `POST /equipe/aquisicao/linhas/{id}/remover` (item 10): takes a new line out of its
@@ -1898,9 +1889,7 @@ pub(crate) async fn remove(
             Redirect::to(&format!("{}?linha-retirada=1", basket_page(basket))).into_response()
         }
         Ok(Err(LineChangeRefusal::Unknown(_))) => StatusCode::NOT_FOUND.into_response(),
-        Ok(Err(refusal)) => {
-            refused_again(&state, &opened, lines, id, None, refusal).await
-        }
+        Ok(Err(refusal)) => refused_again(&state, &opened, lines, id, None, refusal).await,
         Err(response) => *response,
     }
 }

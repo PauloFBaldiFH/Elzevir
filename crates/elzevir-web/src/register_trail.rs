@@ -110,10 +110,7 @@ const KEPT: &[Kept] = &[
     ),
     kept("cancelled-imports", &["/equipe/acervo/importar/todos"]),
     kept("patron-batches", &["/equipe/leitores/lotes/*"]),
-    kept(
-        "discharge-classes",
-        &["/equipe/leitores/quitacoes/turma/*"],
-    ),
+    kept("discharge-classes", &["/equipe/leitores/quitacoes/turma/*"]),
     kept("server-discovery", &["/equipe/admin/servidores/descobrir"]),
     Kept {
         key: "deposits",

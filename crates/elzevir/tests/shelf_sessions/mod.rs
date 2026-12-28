@@ -92,7 +92,8 @@ fn a_session_at_the_shelf_answers_each_reading() {
     );
     let unknown = format!("{path}/99/faltantes");
     // In the frame of the staff, and not on the public page of an address of nothing.
-    let gone = request(address, "GET", &unknown, &cat, "");
+    let reader = format!("{cat}Accept: text/html\r\n");
+    let gone = request(address, "GET", &unknown, &reader, "");
     assert_status(&gone, 404);
     assert!(gone.contains("id=\"bar-query\""), "{gone}");
     assert_status(
@@ -113,7 +114,10 @@ fn a_session_at_the_shelf_answers_each_reading() {
         &request(address, "GET", &format!("{path}/99"), &cat, ""),
         404,
     );
-    let ended = post(&format!("{path}/99/encerrar"), "");
+    let reader = format!("{form}Accept: text/html\r\n");
+    let body = format!("csrf={token}");
+    let gone = format!("{path}/99/encerrar");
+    let ended = request(address, "POST", &gone, &reader, &body);
     assert_status(&ended, 404);
     assert!(ended.contains("no longer exists"), "{ended}");
     drop(server);

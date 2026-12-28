@@ -273,6 +273,7 @@ const ACTS: &[(&str, Act)] = &[
     ("move", Act::Moved),
     ("cancel", Act::Cancelled),
     ("undo", Act::Cancelled),
+    ("reverse", Act::Cancelled),
 ];
 
 /// The act a word tells, such as `AddSheet` or `batch_cancelled`.
@@ -311,6 +312,12 @@ fn name_in(value: &Value) -> Option<String> {
         })
 }
 
+/// The number of the batch or class the command is a part of: what has no name is known by it.
+fn number_in(value: &Value) -> Option<String> {
+    let number = value.get("batch").or_else(|| value.get("class"))?;
+    number.as_i64().map(|number| number.to_string())
+}
+
 /// What the command of `entry` did to its register, with the name of the row where the log
 /// has it.
 #[must_use]
@@ -332,7 +339,9 @@ pub fn registered(entry: &TrailEntry) -> What {
     let private = entry.kind.starts_with("board.");
     What::Registered {
         act: act.or_else(|| act_of(kind)).unwrap_or(Act::Changed),
-        name: name_in(inside).filter(|_| !private),
+        name: name_in(inside)
+            .or_else(|| number_in(inside))
+            .filter(|_| !private),
     }
 }
 
@@ -414,6 +423,11 @@ mod tests {
                 "labels.edit_sheet",
                 r#"{"PrintSettings":{"EditSheet":{"id":1,"row_version":2,"fields":{"name":"A4"}}}}"#,
                 line(Act::Changed, Some("A4")),
+            ),
+            (
+                "patrons.undo_batch",
+                r#"{"PatronBatch":{"Undo":{"batch":7,"at":"2026-12-05T10:00:00Z"}}}"#,
+                line(Act::Cancelled, Some("7")),
             ),
             (
                 "serials.move",

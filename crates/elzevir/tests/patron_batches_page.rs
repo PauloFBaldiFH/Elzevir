@@ -193,6 +193,13 @@ fn a_class_is_extended_and_given_back() {
     let batch = ana.page(&format!("{LIST}/1"));
     assert!(batch.contains("Undone on"), "{batch}");
     assert!(!batch.contains("Undo for"));
+    // The History of the batches, from the page of any of them (history.md, item 13).
+    let trail = "/equipe/historico/patron-batches";
+    assert!(batch.contains(&format!("href=\"{trail}\"")), "{batch}");
+    let trail = ana.page(trail);
+    for said in ["Added", "Changed: “1”", "Cancelled: “1”"] {
+        assert!(trail.contains(said), "{said}: {trail}");
+    }
     assert!(
         ana.page("/equipe/leitores/1/historico")
             .contains("Batch 1 undone:")
