@@ -410,7 +410,7 @@ fn keeps_login(first: &str, next: &str) -> bool {
 
 /// An agent of `config` that connects only to public addresses
 /// (docs/specs/catalog/copy-cataloging.md, item 22).
-fn public_agent(config: ureq::config::Config) -> ureq::Agent {
+pub(crate) fn public_agent(config: ureq::config::Config) -> ureq::Agent {
     ureq::Agent::with_parts(config, DefaultConnector::default(), PublicOnly::default())
 }
 
@@ -422,7 +422,7 @@ struct PublicOnly(DefaultResolver);
 /// A name whose addresses are all inside a private network.
 #[derive(Debug, thiserror::Error)]
 #[error("the address is inside a private network")]
-struct NotPublic;
+pub(crate) struct NotPublic;
 
 impl Resolver for PublicOnly {
     fn resolve(
@@ -448,7 +448,7 @@ impl Resolver for PublicOnly {
 }
 
 /// Whether the host of `url` is written as an address that is not public.
-fn is_inside(url: &str) -> bool {
+pub(crate) fn is_inside(url: &str) -> bool {
     let host = url::Url::parse(url).ok();
     match host.as_ref().and_then(url::Url::host) {
         Some(url::Host::Ipv4(address)) => !is_public(address.into()),
@@ -458,7 +458,7 @@ fn is_inside(url: &str) -> bool {
 }
 
 /// Whether `error` was caused by an `E`.
-fn is_cause<E: std::error::Error + 'static>(error: &io::Error) -> bool {
+pub(crate) fn is_cause<E: std::error::Error + 'static>(error: &io::Error) -> bool {
     error
         .get_ref()
         .is_some_and(<dyn std::error::Error + Send + Sync>::is::<E>)

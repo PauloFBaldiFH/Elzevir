@@ -869,6 +869,21 @@ fn unreached(t: &I18n, kept: &Request) -> Option<String> {
     }))
 }
 
+/// The pages that ask `partners`, those left to ask, by e-mail and by their own systems.
+async fn other_ways(
+    state: &AppState,
+    request: RequestId,
+    partners: &[IllChoice],
+) -> (Option<String>, Option<String>) {
+    let by_mail = state.ask_mail.is_some() && !partners.is_empty();
+    let by_system = super::system_ask::has_supplier(state, partners).await;
+    let there = |way: &str| format!("{}/{way}", address(request));
+    (
+        by_mail.then(|| there("pedir-por-email")),
+        by_system.then(|| there("pedir-pelo-sistema")),
+    )
+}
+
 async fn page(
     state: &AppState,
     (session, port): (&ActiveSession, &Port),
@@ -924,8 +939,7 @@ async fn page(
     } else {
         None
     };
-    let by_mail = (state.ask_mail.is_some() && !partners.is_empty())
-        .then(|| format!("{}/pedir-por-email", address(row.id)));
+    let (by_mail, by_system) = other_ways(state, row.id, &partners).await;
     let refused = notices.iter().any(|notice| notice.refused);
     let page = IllRequestPage {
         t,
@@ -965,6 +979,7 @@ async fn page(
         day: if handles { book_day(t, kept) } else { None },
         way_back: sendings::way_back(kept),
         by_mail,
+        by_system,
         still_waits: still_waits(t, kept),
         asks: kept.asks.iter().map(|ask| ask_made(t, ask)).collect(),
         reached: kept.reach == Some(Reach::Reached),
@@ -1175,7 +1190,11 @@ fn book_facts(t: &I18n, book: &Arrived) -> Vec<IllFact> {
 fn ask_made(t: &I18n, ask: &AskMade) -> IllAsk {
     IllAsk {
         partner: ask.partner.clone(),
-        asked_on: if ask.mailed_to.is_empty() {
+        asked_on: if !ask.system_number.is_empty() {
+            let day = shown(t, ask.asked_on);
+            let said = [("day", day.as_str()), ("number", &ask.system_number)];
+            t.get_texts("ill-asked-by-system", &said)
+        } else if ask.mailed_to.is_empty() {
             shown(t, ask.asked_on)
         } else {
             let day = shown(t, ask.asked_on);
@@ -1277,6 +1296,7 @@ impl Done {
                 partner: partner(),
                 reference: reference(),
                 by_mail: false,
+                system_number: String::new(),
             },
             Step::PartnerAccepts => Act::PartnerAccepts {
                 reference: reference(),

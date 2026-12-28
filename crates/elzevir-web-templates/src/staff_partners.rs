@@ -93,6 +93,8 @@ pub struct PartnerPage<'a> {
     pub typed: PartnerTyped,
     /// Most days of loan.
     pub most_days: u16,
+    /// The page of its system; `None` for a new one.
+    pub system: Option<String>,
     /// Whether the form holds what was typed and not saved.
     pub warns: bool,
 }

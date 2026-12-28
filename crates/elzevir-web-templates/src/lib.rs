@@ -154,6 +154,7 @@ mod staff_koha_switch;
 mod staff_network;
 mod staff_order_search;
 mod staff_order_sheets;
+mod staff_partner_systems;
 mod staff_partners;
 mod staff_purchase_fields;
 mod staff_purchase_files;
@@ -582,6 +583,7 @@ pub use staff_order_sheets::{
 };
 pub use staff_outside_ages::{OutsideAgesCount, OutsideAgesRow, StaffOutsideAges};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
+pub use staff_partner_systems::{IllSystem, IllSystemPage, PartnerSystemPage, PartnerSystemTyped};
 pub use staff_partners::{PartnerPage, PartnerRow, PartnerTyped, PartnersPage};
 pub use staff_past_imports::{
     PastImport, PastImportLeft, PastImportListed, PastImportProgress, PastImportUndo, PastImports,

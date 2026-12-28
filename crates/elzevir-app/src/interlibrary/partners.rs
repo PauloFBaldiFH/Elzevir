@@ -5,6 +5,7 @@
 use elzevir_domain::acquisitions::vendor::is_email;
 use serde::{Deserialize, Serialize};
 
+use super::partner_system::{PartnerSystem, SystemProblem};
 use crate::authority_duplicates::folded;
 use crate::staff::StaffId;
 
@@ -178,6 +179,24 @@ pub enum PartnerCommand {
         /// The version the person read.
         row_version: i64,
     },
+    /// Says what its system is, or says it again (item 114).
+    SetSystem {
+        /// Which partner.
+        partner: PartnerId,
+        /// The version the person read.
+        row_version: i64,
+        /// The system, with the name of the file of its code.
+        system: Box<PartnerSystem>,
+        /// Whether the code is a new one.
+        new_code: bool,
+    },
+    /// Takes its system off (item 116).
+    RemoveSystem {
+        /// Which partner.
+        partner: PartnerId,
+        /// The version the person read.
+        row_version: i64,
+    },
 }
 
 impl PartnerCommand {
@@ -188,6 +207,8 @@ impl PartnerCommand {
             Self::Add(_) => "interlibrary.add_partner",
             Self::Change { .. } => "interlibrary.change_partner",
             Self::Delete { .. } => "interlibrary.delete_partner",
+            Self::SetSystem { .. } => "interlibrary.set_partner_system",
+            Self::RemoveSystem { .. } => "interlibrary.remove_partner_system",
         }
     }
 }
@@ -219,6 +240,12 @@ pub enum PartnerRefusal {
     /// It has requests, or was asked for some (item 24).
     #[error("{0} requests name it")]
     HasRequests(u64),
+    /// What is said of its system is not taken (item 114).
+    #[error(transparent)]
+    System(#[from] SystemProblem),
+    /// It has no system to take off.
+    #[error("it has no system")]
+    NoSystem,
 }
 
 /// A partner as the pages show it.
@@ -301,6 +328,13 @@ pub trait Partners: Send + Sync {
     ///
     /// [`PartnerError::Unavailable`] when storage fails.
     fn partner(&self, partner: PartnerId) -> Result<Option<Partner>, PartnerError>;
+
+    /// The systems of the partners that have one, each with where its code is (item 114).
+    ///
+    /// # Errors
+    ///
+    /// [`PartnerError::Unavailable`] when storage fails.
+    fn systems(&self) -> Result<Vec<(PartnerId, PartnerSystem)>, PartnerError>;
 
     /// Applies `command` for the staff account `actor`. Blocking.
     ///

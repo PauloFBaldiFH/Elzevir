@@ -2,6 +2,9 @@
 //! The registry of partner libraries (docs/specs/circulation/interlibrary-loan.md, section 2).
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::interlibrary::partner_system::{
+    CodeState, PartnerSystem, Symbol, SymbolList, SystemField, SystemProblem,
+};
 use elzevir_app::interlibrary::partners::{
     Partner, PartnerCommand, PartnerDetails, PartnerError, PartnerId, PartnerPage, PartnerRefusal,
     Partners, page_of, repeated,
@@ -83,7 +86,119 @@ pub(super) fn apply(
             partner,
             row_version,
         } => delete(connection, (*partner, *row_version)),
+        PartnerCommand::SetSystem {
+            partner,
+            row_version,
+            system,
+            new_code: _,
+        } => set_system(connection, (*partner, *row_version), system),
+        PartnerCommand::RemoveSystem {
+            partner,
+            row_version,
+        } => remove_system(connection, (*partner, *row_version)),
     }
+}
+
+/// The systems of the partners (item 114).
+fn systems(connection: &Connection) -> rusqlite::Result<Vec<(PartnerId, PartnerSystem)>> {
+    connection
+        .prepare_cached(
+            "SELECT partner_id, address, our_list, our_symbol, their_list, their_symbol, account,
+                    own_network, code_file
+             FROM partner_systems ORDER BY partner_id",
+        )?
+        .query_map([], |row| {
+            Ok((
+                PartnerId(row.get(0)?),
+                PartnerSystem {
+                    address: row.get(1)?,
+                    ours: symbol_at(row, 2)?,
+                    theirs: symbol_at(row, 4)?,
+                    account: row.get(6)?,
+                    own_network: row.get(7)?,
+                    code: CodeState::Kept(row.get(8)?),
+                },
+            ))
+        })?
+        .collect()
+}
+
+/// The symbol whose list is in the column `at`, and its value in the one after.
+fn symbol_at(row: &Row<'_>, at: usize) -> rusqlite::Result<Symbol> {
+    let list: String = row.get(at)?;
+    Ok(Symbol {
+        list: SymbolList::named(&list).ok_or_else(|| {
+            rusqlite::Error::FromSqlConversionFailure(
+                at,
+                rusqlite::types::Type::Text,
+                format!("no list of symbols is called {list:?}").into(),
+            )
+        })?,
+        value: row.get(at + 1)?,
+    })
+}
+
+fn set_system(
+    connection: &Connection,
+    read: (PartnerId, i64),
+    system: &PartnerSystem,
+) -> Result<PartnerId, Failed> {
+    let partner = at(connection, read)?;
+    let system = system
+        .checked()
+        .map_err(|problem| refused(problem.into()))?;
+    let CodeState::Kept(file) = &system.code else {
+        return Err(refused(SystemProblem::Missing(SystemField::Code).into()));
+    };
+    connection
+        .execute_cached(
+            "INSERT INTO partner_systems (partner_id, address, our_list, our_symbol, their_list,
+                                          their_symbol, account, own_network, code_file)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+             ON CONFLICT (partner_id) DO UPDATE SET
+                 address = excluded.address, our_list = excluded.our_list,
+                 our_symbol = excluded.our_symbol, their_list = excluded.their_list,
+                 their_symbol = excluded.their_symbol, account = excluded.account,
+                 own_network = excluded.own_network, code_file = excluded.code_file",
+            params![
+                partner.0,
+                system.address,
+                system.ours.list.name(),
+                system.ours.value,
+                system.theirs.list.name(),
+                system.theirs.value,
+                system.account,
+                system.own_network,
+                file
+            ],
+        )
+        .map_err(storage)?;
+    changed(connection, partner)
+}
+
+fn remove_system(connection: &Connection, read: (PartnerId, i64)) -> Result<PartnerId, Failed> {
+    let partner = at(connection, read)?;
+    let gone = connection
+        .execute_cached(
+            "DELETE FROM partner_systems WHERE partner_id = ?1",
+            [partner.0],
+        )
+        .map_err(storage)?;
+    if gone == 0 {
+        return Err(refused(PartnerRefusal::NoSystem));
+    }
+    changed(connection, partner)
+}
+
+/// Its version goes up, so a page of it read before is not saved over this.
+fn changed(connection: &Connection, partner: PartnerId) -> Result<PartnerId, Failed> {
+    connection
+        .execute_cached(
+            "UPDATE partner_libraries SET row_version = row_version + 1 WHERE id = ?1",
+            [partner.0],
+        )
+        .map_err(storage)?;
+    Ok(partner)
 }
 
 /// The partner, as the person read it.
@@ -213,6 +328,10 @@ impl Partners for ElzevirStore {
         self.readers()
             .read(|connection| one(connection, partner))
             .map_err(unavailable)
+    }
+
+    fn systems(&self) -> Result<Vec<(PartnerId, PartnerSystem)>, PartnerError> {
+        self.readers().read(systems).map_err(unavailable)
     }
 
     fn change_partner(

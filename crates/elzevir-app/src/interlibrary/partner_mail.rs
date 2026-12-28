@@ -193,6 +193,7 @@ fn keep(
             partner,
             reference: String::new(),
             by_mail: true,
+            system_number: String::new(),
         },
         on,
         tell: None,

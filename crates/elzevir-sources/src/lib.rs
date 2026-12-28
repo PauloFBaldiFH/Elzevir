@@ -9,6 +9,7 @@ pub mod ber;
 mod cql;
 mod credentials;
 mod directory;
+pub mod iso18626;
 mod job;
 mod kept;
 mod last_resort;

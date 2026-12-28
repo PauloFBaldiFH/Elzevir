@@ -225,6 +225,10 @@ pub(super) static INTERLIBRARY_ASK: Entity = Entity {
                 "by_mail",
                 "CAST(EXISTS (SELECT 1 WHERE mailed_to <> '') AS INTEGER)",
             ),
+            (
+                "by_system",
+                "CAST(EXISTS (SELECT 1 WHERE system_number <> '') AS INTEGER)",
+            ),
         ],
     }]),
     key: &["request_id", "position"],
@@ -247,6 +251,7 @@ pub(super) static INTERLIBRARY_ASK: Entity = Entity {
         Field::new("reason", "studio-field-ill-ask-reason", Kind::Text).optional(),
         Field::new("reference", "studio-field-ill-reference", Kind::Text).optional(),
         Field::new("by_mail", "studio-field-ill-ask-by-mail", Kind::YesNo),
+        Field::new("by_system", "studio-field-ill-ask-by-system", Kind::YesNo),
     ],
     relations: &[
         Relation {

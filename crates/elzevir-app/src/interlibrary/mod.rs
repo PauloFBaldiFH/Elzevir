@@ -5,6 +5,7 @@
 pub mod batches;
 pub mod own;
 pub mod partner_mail;
+pub mod partner_system;
 pub mod partners;
 pub mod requests;
 
