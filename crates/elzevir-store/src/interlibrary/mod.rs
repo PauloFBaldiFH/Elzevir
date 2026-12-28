@@ -4,6 +4,7 @@
 mod arrivals;
 mod asks;
 mod batches;
+pub(crate) mod columns;
 mod costs;
 pub(crate) mod koha;
 mod labels;

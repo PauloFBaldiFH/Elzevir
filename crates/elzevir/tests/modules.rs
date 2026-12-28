@@ -5,11 +5,13 @@
 #![expect(
     clippy::unwrap_used,
     clippy::expect_used,
+    clippy::panic,
     reason = "integration test: helper functions fail the test on error"
 )]
 
 mod fictional_catalog;
 mod files_desk;
+mod partner_systems;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -17,6 +19,7 @@ use std::sync::Arc;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
+use elzevir::partner_systems::PartnerDirectory;
 use elzevir_app::cash::{CashCommand, CashDesk as _, CashOutput, CashRegisterId, RegisterDetails};
 use elzevir_app::catalog::CatalogReader as _;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteRefusal};
@@ -112,7 +115,10 @@ struct Site {
     /// The session of an account with every permission.
     admin: String,
     instance: i64,
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
+    /// Where the partners with a system are asked.
+    partners: Arc<PartnerDirectory>,
+    line: partner_systems::Line,
 }
 
 /// A mail server nothing is sent to: with none, no partner is asked by e-mail and the
@@ -171,6 +177,8 @@ fn built() -> Site {
     keep_course(&store, account.id);
     modules.set(Module::InterlibraryLoan, true);
     keep_partner(&store, account.id);
+    let line = partner_systems::Line::default();
+    let partners = partner_systems::directory(&store, dir.path(), &line);
     let state = AppState::new(
         Arc::clone(&store) as _,
         Arc::new(NoCounters),
@@ -207,7 +215,8 @@ fn built() -> Site {
     .with_offline_desk(Arc::clone(&store) as _)
     .with_cash_desk(Arc::clone(&store) as _)
     .with_course_desk(Arc::clone(&store) as _)
-    .with_partners(Arc::clone(&store) as _)
+    .with_partners(Arc::clone(&partners) as _)
+    .with_partner_systems(Arc::clone(&partners) as _)
     .with_interlibrary_requests(Arc::clone(&store) as _)
     .with_request_batches(Arc::clone(&store) as _)
     .with_own_interlibrary_requests(Arc::clone(&store) as _)
@@ -221,7 +230,9 @@ fn built() -> Site {
         store,
         admin: String::new(),
         instance,
-        _dir: dir,
+        dir,
+        partners,
+        line,
     }
 }
 

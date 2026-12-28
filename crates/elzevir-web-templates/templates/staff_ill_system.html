@@ -1,0 +1,29 @@
+{# Partner libraries asked by their own systems (docs/specs/circulation/interlibrary-loan.md, section 15). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("ill-system-title") }}{% endblock %}
+{% block content %}
+<div class="registries">
+<p class="back-link"><a href="{{ back }}">{{ t.get("ill-back") }}</a></p>
+<h1 tabindex="-1" autofocus>{{ t.get("ill-system-title") }}</h1>
+<p><strong>{{ title }}</strong></p>
+<p class="muted">{{ about }}</p>
+{% for notice in notices %}<p class="codes-alert codes-refused" role="alert">{{ notice.text }}</p>{% endfor %}
+{% if partners.is_empty() %}<p>{{ t.get("ill-system-nobody") }}</p>
+<ul>{% for one in left_out %}<li>{{ one }}</li>{% endfor %}</ul>{% else %}
+<h2>{{ t.get("ill-system-goes") }}</h2>
+<ul>{% for line in goes %}<li>{{ line }}</li>{% endfor %}</ul>
+<form method="post" action="{{ url }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  <fieldset aria-describedby="ill-system-to-hint"><legend>{{ t.get("ill-mail-to") }}</legend>
+    <p class="form-hint" id="ill-system-to-hint">{{ t.get("ill-system-to-hint") }}</p>
+    {% for one in partners %}<label><input type="checkbox" name="parceira" value="{{ one.id }}"{% if one.ticked %} checked{% endif %}> {{ one.name }}</label>
+    {% endfor %}</fieldset>
+  {% if !left_out.is_empty() %}<ul class="muted">{% for one in left_out %}<li>{{ one }}</li>{% endfor %}</ul>{% endif %}
+  <label>{{ t.get("ill-system-note") }} <textarea name="nota" rows="3" maxlength="{{ most_note }}" aria-describedby="ill-system-note-hint">
+{{ note }}</textarea></label>
+  <p class="form-hint" id="ill-system-note-hint">{{ t.get("ill-system-note-hint") }}</p>
+  <div class="form-actions"><button type="submit">{{ t.get("ill-system-send") }}</button></div>
+</form>{% endif %}
+</div>
+{% endblock %}

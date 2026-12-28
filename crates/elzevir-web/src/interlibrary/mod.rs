@@ -18,10 +18,12 @@ use crate::session::ActiveSession;
 mod batches;
 mod costs;
 pub(crate) mod partner_mail;
+mod partner_system;
 mod partners;
 pub(crate) mod portal;
 mod requests;
 mod sendings;
+mod system_ask;
 mod words;
 
 pub(crate) use costs::charge_about;
@@ -73,6 +75,14 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/pedir-por-email",
             get(partner_mail::show).post(partner_mail::send),
+        )
+        .route(
+            "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/pedir-pelo-sistema",
+            get(system_ask::show).post(system_ask::send),
+        )
+        .route(
+            "/equipe/circulacao/parceiras/{partner}/sistema",
+            get(partner_system::show).post(partner_system::act),
         )
         .route(
             "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/historico",

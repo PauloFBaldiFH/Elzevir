@@ -139,10 +139,12 @@
         "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}",
         "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/alterar",
         "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/historico",
+        "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/pedir-pelo-sistema",
         "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/pedir-por-email",
         "/equipe/circulacao/parceiras",
         "/equipe/circulacao/parceiras/nova",
         "/equipe/circulacao/parceiras/{partner}",
+        "/equipe/circulacao/parceiras/{partner}/sistema",
         "/equipe/circulacao/parceiras/{partner}/historico"
       ],
       "commands": [

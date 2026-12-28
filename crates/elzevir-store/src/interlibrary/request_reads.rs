@@ -394,7 +394,7 @@ fn asks(connection: &Connection, request: RequestId) -> rusqlite::Result<Vec<Ask
     connection
         .prepare_cached(
             "SELECT l.name, a.asked_on, a.answered_on, a.accepted, a.reason, l.id, a.reference,
-                    a.mailed_to
+                    a.mailed_to, a.system_number
              FROM interlibrary_asks a JOIN partner_libraries l ON l.id = a.partner_id
              WHERE a.request_id = ?1 ORDER BY a.position",
         )?
@@ -403,6 +403,7 @@ fn asks(connection: &Connection, request: RequestId) -> rusqlite::Result<Vec<Ask
                 id: PartnerId(row.get(5)?),
                 reference: row.get(6)?,
                 mailed_to: row.get(7)?,
+                system_number: row.get(8)?,
                 partner: row.get(0)?,
                 asked_on: a_day_at(row, 1)?,
                 answer: day_at(row, 2)?.zip(row.get(3)?),

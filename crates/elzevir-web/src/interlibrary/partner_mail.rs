@@ -73,7 +73,7 @@ impl About<'_> {
 }
 
 /// What was described, a line for each thing that was said.
-fn described(t: &I18n, work: &WorkAsked) -> String {
+pub(super) fn described(t: &I18n, work: &WorkAsked) -> String {
     [
         ("ill-work-title", &work.title),
         ("ill-author", &work.author),
@@ -131,7 +131,7 @@ fn proposed(state: &AppState, mail: &PartnerMail) -> NoticeText {
 }
 
 /// Whether a partner can be asked now; else why not.
-fn may_ask(mail: &PartnerMail) -> Result<(), RequestRefusal> {
+pub(super) fn may_ask(mail: &PartnerMail) -> Result<(), RequestRefusal> {
     let row = &mail.request.row;
     match after((row.direction, row.kind), row.state, Step::Ask) {
         Some(_) => Ok(()),
@@ -155,7 +155,7 @@ fn ready(
 }
 
 /// What the message is written from, or the answer when the request is not there.
-async fn read(
+pub(super) async fn read(
     port: &Port,
     session: &ActiveSession,
     request: RequestId,

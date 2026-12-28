@@ -577,6 +577,7 @@ fn private_input(resolved: &Path, include_secrets: bool) -> bool {
         elzevir::ai_key::KEY_FILE,
         elzevir::ai_key::OWN_KEYS,
         elzevir::ai_key::SERVER_PASSWORDS,
+        elzevir::ai_key::PARTNER_CODES,
     ];
     let secrets = [
         "secrets",
@@ -1389,7 +1390,12 @@ mod account_certificate_tests {
             .unwrap()
             .publish()
             .unwrap();
-        let [own, password] = [Secrets::OwnKeys, Secrets::ServerPasswords].map(|secrets| {
+        let all = [
+            Secrets::OwnKeys,
+            Secrets::ServerPasswords,
+            Secrets::PartnerCodes,
+        ];
+        let [own, password, code] = all.map(|secrets| {
             let name = KeyFile::draw(directory.path(), secrets).unwrap();
             KeyFile::own(directory.path(), secrets, &name)
                 .stage(
@@ -1419,16 +1425,18 @@ mod account_certificate_tests {
             !manifest
                 .entries
                 .iter()
-                .any(|e| e.name.contains("server-passwords"))
+                .any(|e| e.name.contains("server-passwords") || e.name.contains("partner-codes"))
         );
         assert!(!allowed("ai-key.json"));
         assert!(!allowed(&format!("server-passwords/{password}.json")));
+        assert!(!allowed(&format!("partner-codes/{code}.json")));
         // Not even when the configuration calls it the author table.
         std::fs::remove_file(&output).unwrap();
         for file in [
             "ai-key.json".to_owned(),
             format!("ai-keys/{own}.json"),
             format!("server-passwords/{password}.json"),
+            format!("partner-codes/{code}.json"),
         ] {
             std::fs::write(
                 directory.path().join("elzevir.toml"),

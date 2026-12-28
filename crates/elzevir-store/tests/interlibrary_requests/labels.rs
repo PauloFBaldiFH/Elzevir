@@ -47,6 +47,7 @@ fn named(library: &Library) -> RequestId {
         partner: library.first,
         reference: String::new(),
         by_mail: false,
+        system_number: String::new(),
     };
     library.act(request, ask).unwrap();
     library.call(request, " At the binder ").unwrap();
@@ -68,6 +69,7 @@ fn a_name_leaves_when_it_leaves_in_koha() {
             partner: library.second,
             reference: String::new(),
             by_mail: false,
+            system_number: String::new(),
         };
         let expected = match done {
             "another status, saved again" => {

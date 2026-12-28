@@ -1,3 +1,6 @@
+-- Undo migration 484 (the systems of the partner libraries): the number a request went by
+-- goes with `interlibrary_asks`, below.
+DROP TABLE partner_systems;
 -- Undo migration 483 (the fields an import treats apart).
 ALTER TABLE technical_settings DROP COLUMN import_keeps_missing;
 ALTER TABLE technical_settings DROP COLUMN import_joins;

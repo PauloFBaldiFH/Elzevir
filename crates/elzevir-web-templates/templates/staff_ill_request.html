@@ -44,7 +44,7 @@
   {% if let Some(ticked) = step.tells %}{% if reached %}<label><input type="checkbox" name="avisar" value="1"{% if *ticked %} checked{% endif %}> {{ t.get("ill-tell") }}</label>{% endif %}{% endif %}
   {% if step.asks != IllAsks::Partner || !partners.is_empty() %}<div class="form-actions"><button type="submit" name="acao" value="{{ step.act }}"{% if !step.forward %} class="quiet"{% endif %}>{{ step.label }}</button></div>{% endif %}
 </form>
-{% if step.asks == IllAsks::Partner %}{% if let Some(by_mail) = by_mail %}<p><a href="{{ by_mail }}">{{ t.get("ill-mail-title") }}</a></p>{% endif %}{% endif %}
+{% if step.asks == IllAsks::Partner %}{% if let Some(by_mail) = by_mail %}<p><a href="{{ by_mail }}">{{ t.get("ill-mail-title") }}</a></p>{% endif %}{% if let Some(by_system) = by_system %}<p><a href="{{ by_system }}">{{ t.get("ill-system-title") }}</a></p>{% endif %}{% endif %}
 {% endfor %}</section>{% endif %}
 {% if !names.is_empty() %}<section aria-labelledby="ill-name"><h2 id="ill-name">{{ t.get("ill-name-title") }}</h2>
 <form method="post" action="{{ url }}" class="content-form">

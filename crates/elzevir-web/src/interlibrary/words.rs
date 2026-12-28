@@ -3,6 +3,7 @@
 //! (docs/specs/circulation/interlibrary-loan.md, section 3).
 
 use elzevir_app::interlibrary::own::OwnCommand;
+use elzevir_app::interlibrary::partner_system::MAX_NOTE_CHARS;
 use elzevir_app::interlibrary::requests::{
     Act, Asker, AskerSeen, Next, Place, RequestCommand, RequestField, RequestRefusal, RequestRow,
 };
@@ -180,6 +181,12 @@ pub(super) fn refusal(t: &I18n, direction: Direction, refusal: &RequestRefusal) 
         RequestRefusal::NotAsked => t.get("ill-refused-not-asked"),
         RequestRefusal::NobodyChosen => t.get("ill-refused-nobody"),
         RequestRefusal::NoPartnerMail(name) => t.get_with("ill-refused-no-mail", "name", name),
+        RequestRefusal::NoPartnerCode(name) => t.get_with("ill-refused-no-code", "name", name),
+        RequestRefusal::SystemNote => t.get_with(
+            "ill-refused-system-note",
+            "most",
+            &MAX_NOTE_CHARS.to_string(),
+        ),
         RequestRefusal::MailText(why) => t.get(match why {
             NoticeTextError::Empty => "notices-error-text-empty",
             NoticeTextError::TooLong => "notices-error-text-long",
@@ -267,10 +274,15 @@ pub(super) fn logged(t: &I18n, command: &RequestCommand, asked: Option<&str>) ->
                 Act::Approve => t.get("trail-ill-approved"),
                 Act::Refuse { reason } => why("trail-ill-refused", reason),
                 Act::Ask {
-                    partner, by_mail, ..
+                    partner,
+                    by_mail,
+                    system_number,
+                    ..
                 } => {
                     let key = if *by_mail {
                         "trail-ill-sent-by-mail"
+                    } else if !system_number.is_empty() {
+                        "trail-ill-sent-by-system"
                     } else {
                         "trail-ill-sent"
                     };

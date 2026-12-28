@@ -29,15 +29,18 @@ use crate::{AppState, render};
 
 const NEEDED: Permission = Permission::InterlibraryPartners;
 
-type Port = Arc<dyn Partners>;
+pub(super) type Port = Arc<dyn Partners>;
 
 /// The page of a partner.
-fn address(partner: PartnerId) -> String {
+pub(super) fn address(partner: PartnerId) -> String {
     format!("{PARTNERS}/{}", partner.0)
 }
 
 /// The session and the partners, for who keeps them; else the answer to who does not.
-fn opened(state: &AppState, headers: &HeaderMap) -> Result<(ActiveSession, Port), Box<Response>> {
+pub(super) fn opened(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<(ActiveSession, Port), Box<Response>> {
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
@@ -52,7 +55,7 @@ fn opened(state: &AppState, headers: &HeaderMap) -> Result<(ActiveSession, Port)
 }
 
 /// Does `what` with the port away from the async threads.
-async fn with<T: Send + 'static>(
+pub(super) async fn with<T: Send + 'static>(
     port: &Port,
     what: impl FnOnce(&dyn Partners) -> Result<T, PartnerError> + Send + 'static,
 ) -> Result<T, PartnerError> {
@@ -63,7 +66,7 @@ async fn with<T: Send + 'static>(
 }
 
 /// The partner, or the answer when it is not there or could not be read.
-async fn there(port: &Port, partner: PartnerId) -> Result<Partner, Box<Response>> {
+pub(super) async fn there(port: &Port, partner: PartnerId) -> Result<Partner, Box<Response>> {
     match with(port, move |port| port.partner(partner)).await {
         Ok(Some(found)) => Ok(found),
         Ok(None) => Err(Box::new(StatusCode::NOT_FOUND.into_response())),
@@ -72,7 +75,7 @@ async fn there(port: &Port, partner: PartnerId) -> Result<Partner, Box<Response>
 }
 
 /// The answer to what the person did not get wrong.
-fn failed(error: &PartnerError) -> Response {
+pub(super) fn failed(error: &PartnerError) -> Response {
     match error {
         PartnerError::Denied => crate::refusal::lacks(&[NEEDED]),
         PartnerError::Refused(_) | PartnerError::Busy | PartnerError::Unavailable(_) => {
@@ -82,7 +85,7 @@ fn failed(error: &PartnerError) -> Response {
 }
 
 /// What the last operation left for `page`.
-fn notice(
+pub(super) fn notice(
     state: &AppState,
     headers: &HeaderMap,
     session: &ActiveSession,
@@ -95,7 +98,7 @@ fn notice(
 }
 
 /// Leaves `said` for the page at `address` and goes there.
-fn go(
+pub(super) fn go(
     state: &AppState,
     (headers, session): (&HeaderMap, &ActiveSession),
     address: &str,
@@ -254,6 +257,9 @@ fn page(
         no_email: partner.is_some_and(|partner| partner.details.email.is_empty()),
         typed: sent.unwrap_or_else(|| typed(&details)),
         most_days: MAX_LOAN_DAYS,
+        system: partner
+            .filter(|_| state.modules.partner_systems().is_some())
+            .map(|one| format!("{}/sistema", address(one.id))),
         warns,
     };
     let mut response = render(&page);
@@ -425,7 +431,7 @@ async fn act(
 }
 
 /// Why a partner was not changed.
-fn said(t: &I18n, refusal: &PartnerRefusal) -> Notice {
+pub(super) fn said(t: &I18n, refusal: &PartnerRefusal) -> Notice {
     refused(match refusal {
         PartnerRefusal::Unknown => t.get("partners-refused-unknown"),
         PartnerRefusal::Stale => t.get("partners-refused-stale"),
@@ -445,6 +451,8 @@ fn said(t: &I18n, refusal: &PartnerRefusal) -> Notice {
         PartnerRefusal::HasRequests(requests) => {
             t.get_numbers("partners-refused-requests", &[("requests", *requests)])
         }
+        PartnerRefusal::System(problem) => super::partner_system::said(t, *problem),
+        PartnerRefusal::NoSystem => t.get("partner-system-refused-none"),
     })
 }
 
@@ -476,5 +484,17 @@ pub(super) fn logged(t: &I18n, command: &PartnerCommand) -> String {
             t.get_with(key, "name", details.name.trim())
         }
         PartnerCommand::Delete { .. } => t.get("trail-partner-deleted"),
+        PartnerCommand::SetSystem {
+            system, new_code, ..
+        } => {
+            let key = match (new_code, system.own_network) {
+                (true, false) => "trail-partner-system-code",
+                (true, true) => "trail-partner-system-code-own-network",
+                (false, false) => "trail-partner-system",
+                (false, true) => "trail-partner-system-own-network",
+            };
+            t.get_with(key, "address", &system.address)
+        }
+        PartnerCommand::RemoveSystem { .. } => t.get("trail-partner-system-removed"),
     }
 }

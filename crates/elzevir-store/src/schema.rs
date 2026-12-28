@@ -1763,7 +1763,7 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_columns::add_branch_page_columns`.
     "",
     // 463: how each partner was asked and the number it gave (circulation/interlibrary-loan.md,
-    // section 8), columns added by `circulation_columns::add_ask_columns`.
+    // section 8), columns added by `interlibrary::columns`.
     "",
     // 464: the profiles of a kind of library applied here (library-profiles.md, item 15).
     include_str!("library_profiles.sql"),
@@ -1771,7 +1771,7 @@ const MIGRATIONS: &[&str] = &[
     // added by `circulation_columns::add_group_staff_columns`.
     "",
     // 466: the terms to accept and what a request costs (circulation/interlibrary-loan.md,
-    // section 9), with columns added by `circulation_columns::add_terms_columns`.
+    // section 9), with columns added by `interlibrary::columns`.
     include_str!("interlibrary_terms.sql"),
     // 467: the copies of an order line shared out among branches
     // (docs/specs/acquisitions/orders.md, item 18a).
@@ -1785,13 +1785,13 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 470: the library's own names for where a request is, and the address of a branch for
     // the messages about requests (circulation/interlibrary-loan.md, section 12), columns
-    // added by `circulation_columns::add_label_columns`.
+    // added by `interlibrary::columns`.
     "",
     // 471: the copy of a patron's notices to their guarantors; the columns are added by
     // `circulation_columns::add_guarantor_copy_columns`.
     "",
     // 472: batches of requests between libraries (section 13 of the same); the batch of a
-    // request is added by `circulation_columns::add_batch_column`.
+    // request is added by `interlibrary::columns`.
     include_str!("interlibrary_batches.sql"),
     // 473: what a return tells of the patron; the columns are added by
     // `circulation_columns::add_checkin_told_columns`.
@@ -1832,6 +1832,9 @@ const MIGRATIONS: &[&str] = &[
     // 483: which fields an import that replaces a record keeps, fills, adds to or never
     // empties; columns added in code when missing.
     "",
+    // 484: the systems of the partner libraries (section 15 of interlibrary-loan.md), with the
+    // number each request went by, `interlibrary::columns`.
+    include_str!("partner_systems.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2286,18 +2289,6 @@ const REQUEST_NOTICES_VERSION: i64 = 459;
 
 /// The migration that adds the choices about the printed order.
 const PRINTING_CHOICES_VERSION: i64 = 461;
-
-/// The migration that adds how each partner was asked.
-const ASKS_VERSION: i64 = 463;
-
-/// The migration that adds the terms to accept and what a request costs.
-const TERMS_VERSION: i64 = 466;
-
-/// The migration of the names of the library for where a request is (W6-03, part 11).
-const LABELS_VERSION: i64 = 470;
-
-/// The migration of the batches of requests (W6-03, part 12).
-const BATCHES_VERSION: i64 = 472;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2871,24 +2862,13 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     if version == SERIAL_CHOICES_VERSION {
         crate::circulation_columns::add_serial_choice_columns(connection)?;
     }
-    if version == ASKS_VERSION {
-        crate::circulation_columns::add_ask_columns(connection)?;
-    }
-    if version == TERMS_VERSION {
-        crate::circulation_columns::add_terms_columns(connection)?;
-    }
-    if version == LABELS_VERSION {
-        crate::circulation_columns::add_label_columns(connection)?;
-    }
-    if version == BATCHES_VERSION {
-        crate::circulation_columns::add_batch_column(connection)?;
-    }
     if version == REQUEST_NOTICES_VERSION {
         crate::circulation_columns::add_request_notice_columns(connection)?;
     }
     if version == PRINTING_CHOICES_VERSION {
         crate::circulation_columns::add_printing_choice_columns(connection)?;
     }
+    crate::interlibrary::columns::add(connection, version)?;
     add_fee_choice_columns(connection, version)
 }
 
