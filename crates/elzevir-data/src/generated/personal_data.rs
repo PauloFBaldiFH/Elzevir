@@ -794,6 +794,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         other: &[
             "id",
             "request_id",
+            "position",
             "partner_id",
             "arrived_on",
             "sent",

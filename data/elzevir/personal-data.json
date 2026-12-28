@@ -392,7 +392,7 @@
       "table": "interlibrary_messages",
       "through": "interlibrary_requests",
       "personal": ["note"],
-      "other": ["id", "request_id", "partner_id", "arrived_on", "sent", "news", "why", "due_on", "expected_on", "label", "seen"],
+      "other": ["id", "request_id", "position", "partner_id", "arrived_on", "sent", "news", "why", "due_on", "expected_on", "label", "seen"],
       "export": ["interlibrary_requests"],
       "anonymize": "custom",
       "why": "The note of a partner may name somebody: it is emptied with the person, here and in the audit log (interlibrary-loan.md, item 129)."
