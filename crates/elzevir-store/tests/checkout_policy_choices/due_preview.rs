@@ -25,6 +25,51 @@ fn told_and_given(library: &Library, barcode: &str) -> [String; 2] {
 }
 
 #[test]
+fn oversized_imported_periods_leave_the_desk_available() {
+    use elzevir_app::koha_migration::{KohaRule, KohaRulesBatch};
+
+    let dir = tempfile::tempdir().unwrap();
+    let library = lending(&dir);
+    library.rules(&[("daysmode", "Datedue"), ("reservesallowed", "5")]);
+    let period = |id, name: &str| KohaRule {
+        id,
+        branch: None,
+        category: None,
+        item_type: None,
+        name: name.into(),
+        value: i32::MAX.to_string(),
+    };
+    let batch = KohaRulesBatch {
+        rules: vec![period(1, "issuelength"), period(2, "holds_pickup_period")],
+        ..KohaRulesBatch::default()
+    };
+    submit(
+        &library.store,
+        WriteCommand::Patrons(PatronCommand::MigrateKohaRules(Box::new(batch))),
+    )
+    .unwrap();
+    assert_eq!(preview(&library, Some("0001")), None);
+    assert_eq!(
+        library.lend("0001", AT, false),
+        Err(CheckoutRefusal::NoDueDate)
+    );
+
+    let reader = library.another_patron("000124", library.central);
+    let hold = library
+        .hold(reader, "0002", HoldLevel::Record, library.annex)
+        .unwrap();
+    let waiting = library
+        .set_aside(hold.hold, "0002", (library.annex, AT))
+        .unwrap();
+    assert_eq!(waiting.expires_on, Some(jiff::civil::Date::MAX));
+
+    library.rules(&[("issuelength", "14")]);
+    let [told, given] = told_and_given(&library, "0001");
+    assert_eq!(told, given);
+    assert!(given.starts_with("2026-12-29T23:59"), "{given}");
+}
+
+#[test]
 fn the_date_told_is_the_date_the_checkout_gives() {
     let dir = tempfile::tempdir().unwrap();
     let library = lending(&dir);

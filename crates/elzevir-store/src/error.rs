@@ -11,6 +11,9 @@ pub enum StoreError {
     /// An external reader prevented the final truncate checkpoint.
     #[error("database checkpoint is busy")]
     CheckpointBusy,
+    /// A command handler failed before the command could be committed.
+    #[error("the writer could not complete the command")]
+    CommandPanicked,
     /// SQLite returned an error.
     #[error("sqlite: {0}")]
     Sqlite(String),

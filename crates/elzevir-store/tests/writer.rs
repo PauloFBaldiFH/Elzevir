@@ -479,8 +479,8 @@ fn a_panicking_command_does_not_undo_its_neighbors() {
     };
     let before = store.submit(add.clone()).unwrap();
     let failed = store.submit(Command::Panic).unwrap();
-    let choice = store.submit(Command::PanicInBatchChoice).unwrap();
     let after = store.submit(add.clone()).unwrap();
+    let choice = store.submit(Command::PanicInBatchChoice).unwrap();
     GATES[2].store(true, Ordering::SeqCst);
     assert_eq!(before.wait(), Ok(1));
     assert!(matches!(failed.wait(), Err(CommandFailed::Storage(_))));

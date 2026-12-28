@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The single writer thread (docs/architecture/05-implementation-decisions.md, §1).
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
@@ -19,7 +20,8 @@ use crate::window::{Place, Window};
 use crate::{CommandFailed, StoreConfig, StoreError, SubmitError};
 
 /// Applies typed commands to the database. Implemented once per application, by the layer
-/// that owns the command enum; the store only runs it on the writer thread.
+/// that owns the command enum. The writer reuses the handler after a failed command,
+/// including a panic. Keep mutable state in the transaction so rollback restores it.
 pub trait CommandHandler: Send + 'static {
     /// The command applied by the writer.
     type Command: Send + 'static;
@@ -388,21 +390,21 @@ fn run<H: CommandHandler>(
 ) -> Result<(), StoreError> {
     // A command that goes alone, taken while a batch was being filled.
     let mut held = None;
-    while let Some(first) = held
+    while let Some((first, alone)) = held
         .take()
-        .or_else(|| requests.recv().ok().map(|request| taken(request, watch)))
+        .or_else(|| requests.iter().find_map(|request| taken(request, watch)))
     {
         let mut batch = Vec::with_capacity(max_batch);
-        let mut open = !H::alone(&first.command);
         batch.push(first);
-        while open && batch.len() < max_batch {
-            match requests.try_recv() {
-                Ok(next) if H::alone(&next.command) => {
-                    held = Some(taken(next, watch));
-                    open = false;
+        while !alone && batch.len() < max_batch {
+            let Ok(next) = requests.try_recv() else { break };
+            match taken(next, watch) {
+                Some((next, false)) => batch.push(next),
+                Some(single) => {
+                    held = Some(single);
+                    break;
                 }
-                Ok(next) => batch.push(taken(next, watch)),
-                Err(_) => open = false,
+                None => break,
             }
         }
         commit_batch(&mut connection, &mut handler, batch, library);
@@ -420,10 +422,25 @@ fn run<H: CommandHandler>(
 }
 
 /// A command out of the queue, which frees its place in the window.
-fn taken<H: CommandHandler>(mut request: Request<H>, watch: &QueueWatch) -> Request<H> {
+fn taken<H: CommandHandler>(
+    mut request: Request<H>,
+    watch: &QueueWatch,
+) -> Option<(Request<H>, bool)> {
     watch.left();
     drop(request.place.take());
-    request
+    match guard_command(|| H::alone(&request.command)) {
+        Ok(alone) => Some((request, alone)),
+        Err(error) => {
+            send(request.reply, Err(CommandFailed::Storage(error)));
+            None
+        }
+    }
+}
+
+/// Handler state lives in SQLite. The transaction or savepoint remains outside
+/// this boundary so a panic follows the same rollback path as any other failure.
+fn guard_command<T>(run: impl FnOnce() -> T) -> Result<T, StoreError> {
+    catch_unwind(AssertUnwindSafe(run)).map_err(|_| StoreError::CommandPanicked)
 }
 
 /// Writes down the commands refused since the last time. When it cannot, they stay to be
@@ -502,21 +519,23 @@ fn apply_in<H: CommandHandler>(
     (actor, library): (Option<i64>, &Library),
     command: &H::Command,
 ) -> Outcome<H> {
-    let json = serde_json::to_string(&H::audit_payload(command)).map_err(StoreError::from)?;
-    tx.execute_cached(
-        // The time is the database's, in UTC: the history shows when (migration 37).
-        "INSERT INTO audit_log (kind, command, actor, at)
+    guard_command(|| {
+        let json = serde_json::to_string(&H::audit_payload(command)).map_err(StoreError::from)?;
+        tx.execute_cached(
+            // The time is the database's, in UTC: the history shows when (migration 37).
+            "INSERT INTO audit_log (kind, command, actor, at)
          VALUES (?1, ?2, ?3, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))",
-        params![H::kind(command), json, actor],
-    )
-    .map_err(StoreError::from)?;
-    let write = WriteTx {
-        connection: tx,
-        library,
-        audit_seq: tx.last_insert_rowid(),
-        actor,
-    };
-    handler.apply(&write, command)
+            params![H::kind(command), json, actor],
+        )
+        .map_err(StoreError::from)?;
+        let write = WriteTx {
+            connection: tx,
+            library,
+            audit_seq: tx.last_insert_rowid(),
+            actor,
+        };
+        handler.apply(&write, command)
+    })?
 }
 
 /// The savepoint around one command. Its statements come from the connection's statement

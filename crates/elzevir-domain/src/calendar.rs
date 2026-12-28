@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use jiff::ToSpan;
+use jiff::Span;
 use jiff::civil::{Date, Weekday};
 
 /// How many steps a search for an open day may take before giving up.
@@ -213,8 +213,8 @@ fn weekday_bit(weekday: Weekday) -> u8 {
 }
 
 /// `date` plus `days`, or `None` past the supported range (year 9999).
-pub(crate) fn add_days(date: Date, days: i32) -> Option<Date> {
-    date.checked_add(days.days()).ok()
+pub(crate) fn add_days(date: Date, days: impl Into<i64>) -> Option<Date> {
+    date.checked_add(Span::new().try_days(days).ok()?).ok()
 }
 
 #[cfg(test)]

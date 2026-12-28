@@ -2,7 +2,7 @@
 //! Due date of a loan or a renewal. See `docs/specs/circulation/due-date.md`.
 
 use jiff::civil::{Date, Time};
-use jiff::{ToSpan, Zoned};
+use jiff::{Span, ToSpan, Zoned};
 
 use crate::calendar::{Calendar, NoOpenDay, Push, add_days};
 
@@ -181,7 +181,8 @@ pub enum DueDateError {
 ///
 /// # Errors
 ///
-/// [`DueDateError::NoOpenDay`] when the calendar has no open day to land on.
+/// [`DueDateError::NoOpenDay`] when the calendar has no open day to land on,
+/// or [`DueDateError::OutOfRange`] when the period or date cannot be represented.
 ///
 /// Koha: `C4::Circulation::CalcDateDue`
 pub fn calc_date_due(
@@ -231,22 +232,17 @@ pub(crate) fn due_day(
     mode: DaysMode,
     calendar: &Calendar,
 ) -> Result<Date, DueDateError> {
-    let days = i32::try_from(days).map_err(|_| DueDateError::OutOfRange)?;
+    // Even counting every day must fit before we walk the calendar for open days.
+    let day = add_days(start, days).ok_or(DueDateError::OutOfRange)?;
     let push = mode.push();
     match mode {
-        DaysMode::Calendar => Ok(open_days_forward(
-            start,
-            days.unsigned_abs(),
-            mode,
-            calendar,
-        )?),
-        DaysMode::Days | DaysMode::Other => plus_days(start, days),
+        DaysMode::Calendar => Ok(open_days_forward(start, days, mode, calendar)?),
+        DaysMode::Days | DaysMode::Other => Ok(day),
         DaysMode::Datedue | DaysMode::Dayweek => {
-            let day = plus_days(start, days)?;
             if !calendar.is_closed(day) {
                 return Ok(day);
             }
-            let first_step = if days % 7 == 0 {
+            let first_step = if days.is_multiple_of(7) {
                 calendar.step_from(day, push)
             } else {
                 1
@@ -271,7 +267,9 @@ fn hourly_due(
         .date()
         .tomorrow()
         .map_err(|_| DueDateError::OutOfRange)?);
-    let span = i64::from(hours).hours();
+    let span = Span::new()
+        .try_hours(hours)
+        .map_err(|_| DueDateError::OutOfRange)?;
     // Koha ignores opening hours when either day has no row, or a time is missing.
     let limits = match (context.consider_hours, today, tomorrow) {
         (ConsiderLibraryHours::Ignore, _, _) | (_, None, _) | (_, _, None) => None,
@@ -313,8 +311,10 @@ fn hourly_due(
     match limits {
         // Koha sets the closing time and adds nothing, so the calendar is not consulted.
         Some((ConsiderLibraryHours::Close, close, _)) => at(start, close.hour(), close.minute()),
-        Some((_, _, open)) => add_hours(&at(start, open.hour(), open.minute())?, 24, context),
-        None => add_hours(start, i64::from(hours), context),
+        Some((_, _, open)) => {
+            add_hours(&at(start, open.hour(), open.minute())?, 24.hours(), context)
+        }
+        None => add_hours(start, span, context),
     }
 }
 
@@ -323,11 +323,11 @@ fn hourly_due(
 /// Koha: `Koha::Calendar::addHours`
 fn add_hours(
     from: &Zoned,
-    hours: i64,
+    hours: Span,
     context: &DueDateContext<'_>,
 ) -> Result<Zoned, DueDateError> {
     let due = from
-        .checked_add(hours.hours())
+        .checked_add(hours)
         .map_err(|_| DueDateError::OutOfRange)?;
     let mode = context.rule.days_mode;
     if mode == DaysMode::Days || !context.calendar.is_closed(due.date()) {
@@ -373,11 +373,6 @@ fn before_expiry(due: Zoned, context: &DueDateContext<'_>) -> Result<Zoned, DueD
         due = with_date(&due, day)?;
     }
     Ok(due)
-}
-
-fn plus_days(date: Date, days: i32) -> Result<Date, DueDateError> {
-    date.checked_add(days.days())
-        .map_err(|_| DueDateError::OutOfRange)
 }
 
 /// `zoned` on another day, at the same wall-clock time.
