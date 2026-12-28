@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% endblock %} · {{ t.site_name() }}</title>
   <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
-  {% let brand = t.brand() %}{% if let Some(icon) = brand.tab_icon() %}<link rel="icon" href="{{ icon }}">{% else %}<link rel="icon" href="/static/elzevir-mark.svg" type="image/svg+xml">{% endif %}
+  {% let brand = t.brand() %}{% if let Some(icon) = brand.tab_icon() %}<link rel="icon" href="{{ icon }}">{% else %}<link rel="icon" href="/static/elzevir-icon.svg" type="image/svg+xml">{% endif %}
   <link rel="stylesheet" href="/static/elzevir.css">
   <script src="/static/elzevir-theme.js"></script>
   <script src="/static/htmx.min.js" defer></script>

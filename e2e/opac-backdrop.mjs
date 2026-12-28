@@ -259,7 +259,7 @@ async function icon(browser, name) {
   const context = await browser.newContext();
   const staff = await appearance(context);
   const shown = () => staff.locator("link[rel=icon]").getAttribute("href");
-  assert.equal(await shown(), "/static/elzevir-mark.svg", name);
+  assert.equal(await shown(), "/static/elzevir-icon.svg", name);
   await staff.locator("#appearance-icon-form input[type=file]").setInputFiles({
     name: "icone.png", mimeType: "image/png", buffer: stripes(400, 200),
   });
@@ -268,7 +268,7 @@ async function icon(browser, name) {
   const size = await staff.locator(".appearance-icon-now").evaluate(async (node) => (await node.decode(), [node.naturalWidth, node.naturalHeight]));
   assert.deepEqual(size, [256, 256], name);
   await Promise.all([staff.waitForURL(/feito=sem-icone/), staff.click("#appearance-icon-remove button")]);
-  assert.equal(await shown(), "/static/elzevir-mark.svg", name);
+  assert.equal(await shown(), "/static/elzevir-icon.svg", name);
   await context.close();
 }
 

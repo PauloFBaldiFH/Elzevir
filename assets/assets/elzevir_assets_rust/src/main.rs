@@ -13,7 +13,7 @@ use resvg::{tiny_skia, usvg};
 
 type DynError = Box<dyn Error>;
 const ICO_SIZES: &[u32] = &[16, 20, 24, 32, 40, 48, 64, 128, 256];
-const PNG_SIZES: &[u32] = &[16, 24, 32, 48, 64, 128, 256, 512];
+const PNG_SIZES: &[u32] = &[16, 24, 32, 48, 64, 128, 256, 512, 1024];
 
 fn main() -> Result<(), DynError> {
     let mut args = env::args().skip(1);
@@ -45,6 +45,7 @@ fn main() -> Result<(), DynError> {
         ("caranguejo_bibliotecario_busca", assets::caranguejo_bibliotecario_busca::svg),
         ("caranguejo_leitor", assets::caranguejo_leitor::svg),
         ("caranguejo_leitor_com_fundo", assets::caranguejo_leitor::svg_com_fundo),
+        ("elzevir_app_icon", assets::elzevir_app_icon::svg),
         ("elzevir_tray_icon", assets::elzevir_tray_icon::svg),
         ("elzevir_backup_icon", assets::elzevir_backup_icon::svg),
         (
@@ -75,7 +76,7 @@ fn main() -> Result<(), DynError> {
             let pixmap = rasterize(&tree, size)?;
             let filename = format!("{name}_{size}.png");
             pixmap.save_png(output.join(filename))?;
-            if name == "elzevir_tray_icon" && size == 32 {
+            if name == "elzevir_app_icon" && size == 32 {
                 let mut argb = pixmap.take_demultiplied();
                 for pixel in argb.chunks_exact_mut(4) {
                     pixel.rotate_right(1);
@@ -120,5 +121,5 @@ fn write_ico(tree: &usvg::Tree, filename: &Path) -> Result<(), DynError> {
 fn help() {
     println!("Elzevir assets (Rust)\n\n\
 USO:\n  cargo run --release -- [--out caminho] [--svg-only] [--only nome]\n\n\
-NOMES:\n  caranguejo_bibliotecario\n  caranguejo_bibliotecario_recortado\n  caranguejo_bibliotecario_busca\n  caranguejo_leitor\n  caranguejo_leitor_com_fundo\n  elzevir_tray_icon\n  elzevir_backup_icon\n  elzevir_backup_icon_unencrypted");
+NOMES:\n  caranguejo_bibliotecario\n  caranguejo_bibliotecario_recortado\n  caranguejo_bibliotecario_busca\n  caranguejo_leitor\n  caranguejo_leitor_com_fundo\n  elzevir_app_icon\n  elzevir_tray_icon\n  elzevir_backup_icon\n  elzevir_backup_icon_unencrypted");
 }
