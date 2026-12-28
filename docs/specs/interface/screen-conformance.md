@@ -22,6 +22,7 @@
 
 4. `e2e/screen-conformance.mjs` fills one fictional library (`e2e/screen-library.sql`, with one of everything and lists longer than a page), starts one server, and opens every screen in Chromium with an account that may do everything. It opens them again with an account that only signs in.
 4a. A second library answers question 5 for the screens where the first one shows no long list: `e2e/long-library.mjs` adds `e2e/screen-library-long.sql` to it, then copies the rows of each table about 60 times, with other names and numbers, while the server is stopped. A copy that a rule of the table refuses is left out. A list of 20 lines a page is long there when it has a next page.
+4b. Question 9 is answered in a third library, equal to the first: what the other questions save by sending forms wrong, or by two people at once, does not decide what is left to save there.
 5. The server of the walk reaches no network: a screen that asks an outside source shows its answer for a source that does not reply.
 6. A screen the fictional library cannot open yet is `?` in the questions about its page. It is not a "no", and it is not hidden.
 7. What each question measures:

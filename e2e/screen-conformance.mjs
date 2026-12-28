@@ -356,23 +356,26 @@ async function operate(context, base) {
   const csv = (name, text) => ({ file: { name, mimeType: "text/csv", buffer: Buffer.from(text) } });
   const patrons = "/equipe/importar/leitores";
   await make(`${patrons}/{id}`, patrons, patrons, staged, csv("patrons.csv", "card,name\nF-1,Fictional Person\n"));
-  // The bin receives an Instance, as from the results list: the preview, then the confirmation.
+  // The bin receives two Instances, one to look at and one to delete for good, as from the
+  // results list: the preview, then the confirmation.
   const page = await context.newPage();
   const bin = "/equipe/acervo/lixeira";
   await page.goto(base + bin);
-  made[`${bin}/{deletion}`] = await page.evaluate(async (list) => {
+  const bring = (instance) => page.evaluate(async ([list, instances]) => {
     const parse = async (response) => new DOMParser().parseFromString(await response.text(), "text/html");
     const send = async (address, fields) => parse(await fetch(address, { method: "POST", body: new URLSearchParams(fields) }));
     const csrf = document.querySelector("input[name=csrf]").value;
-    const preview = await send("/equipe/acervo/registros/exclusao", { csrf, instances: "150", works: "" });
+    const preview = await send("/equipe/acervo/registros/exclusao", { csrf, instances, works: "" });
     const form = preview.querySelector('form[action$="/confirmar"]');
     const fields = Object.fromEntries([...form.querySelectorAll("input[type=hidden]")].map((field) => [field.name, field.value]));
     await send(form.getAttribute("action"), { ...fields, emptied: "Stay" });
     const listed = await parse(await fetch(list));
     return [...listed.querySelectorAll("main a[href]")].map((link) => link.getAttribute("href")).find((href) => /lixeira\/\d+$/.test(href));
-  }, bin);
-  assert.ok(made[`${bin}/{deletion}`], "the deleted Instance is in the bin");
-  made[`${bin}/{deletion}/para-sempre`] = `${made[`${bin}/{deletion}`]}/para-sempre`;
+  }, [bin, instance]);
+  made[`${bin}/{deletion}`] = await bring("150");
+  const second = await bring("149");
+  assert.ok(second && second !== made[`${bin}/{deletion}`], "the deleted Instances are in the bin, the last one first");
+  made[`${bin}/{deletion}/para-sempre`] = `${second}/para-sempre`;
   await page.close();
   return made;
 }
@@ -405,11 +408,14 @@ const REGISTERED = new Map(
   [...readFileSync(join(repository, "crates/elzevir-app/src/trail/registers.rs"), "utf8").matchAll(/\n    register\(\s*"([a-z-]+)",\s*&\[([^\]]*)\]/g)].map(([, key, kinds]) => [key, kinds.match(/[a-z_.]+/g)]),
 );
 
+/** The screens about what one account made, which the others do not open. */
+const MADE = /^\/equipe\/(relatorios\/estudio|importar\/leitores)\//;
+
 /** What a person keeps for themselves, which no History of the library's shows. */
 const OWN = /^(catalog\.change_(saved_search|saved_list|template)|staff\.list_view)$/;
 
-/** A code read at the shelf, which is a line of the count's own page. */
-const READING = /^inventory\.read$/;
+/** What has its own page with who did it: a code read at the shelf, a file of a desk offline. */
+const READING = /^(inventory\.read|offline\.receive)$/;
 
 /** The types of field a person writes in. */
 const WRITTEN = ["text", "textarea", "number", "date", "search", "email", "url", "tel", "password"];
@@ -603,7 +609,7 @@ function sendFilled([at, filling]) {
     if (value === true) field.checked = true;
     else if (value.file) {
       const chosen = new DataTransfer();
-      chosen.items.add(new File([value.text], value.file, { type: value.type }));
+      chosen.items.add(new File([value.base64 ? Uint8Array.from(atob(value.base64), (one) => one.charCodeAt(0)) : value.text], value.file, { type: value.type }));
       field.files = chosen.files;
     } else field.value = value;
   }
@@ -637,19 +643,43 @@ function posting() {
 /**
  * Sends each form of each of `screens` as a person would, and reads in the library, for each
  * command it left, whether some History shows it. Each page has an account of its own, which
- * tells its commands from the others'.
+ * tells its commands from the others', and the library is a new one, where no other question
+ * was answered by saving something.
  */
-async function saveAll(browser, base, db, screens, addressOf, seen) {
+async function saveAll(browser, screens, seen) {
+  const dir = library();
+  const { server, base } = await serve(dir);
+  const db = new DatabaseSync(join(dir, "elzevir.db"), { readOnly: true });
+  try {
+    const context = await signIn(browser, base, "everything");
+    const addressOf = addresses(await operate(context, base));
+    await context.close();
+    return await writeAll(browser, base, db, screens, addressOf, seen);
+  } finally {
+    db.close();
+    const closed = once(server, "exit");
+    server.kill();
+    await closed;
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** What [`saveAll`] does, in the library served at `base`. */
+async function writeAll(browser, base, db, screens, addressOf, seen) {
   const commands = new Map(screens.map((screen) => [screen.route, []]));
   const last = db.prepare("SELECT max(seq) AS seq FROM audit_log");
   const wrote = db.prepare(`SELECT kind, EXISTS (SELECT 1 FROM audit_entities WHERE audit_seq = seq) AS shown
     FROM audit_log WHERE seq > ? AND actor = (SELECT id FROM staff_accounts WHERE login = ?)`);
   let number = 0;
-  const pages = await Promise.all(WRITERS.map(async (login) => ({ login, page: await (await signIn(browser, base, login)).newPage() })));
+  const pages = await Promise.all([...WRITERS, "everything"].map(async (login) => ({ login, page: await (await signIn(browser, base, login)).newPage() })));
   for (const { page } of pages) page.on("dialog", (dialog) => dialog.accept().catch(() => {}));
-  const all = (work, left) => Promise.all(pages.map(async (own) => {
-    while (left.length > 0) await work(own, left.shift());
-  }));
+  const all = async (work, wanted) => {
+    const [made, others] = [true, false].map((mine) => wanted.filter((one) => MADE.test((one.screen ?? one).route) === mine));
+    await Promise.all(pages.map(async (own) => {
+      const left = own.login === "everything" ? made : others;
+      while (left.length > 0) await work(own, left.shift());
+    }));
+  };
   const later = [];
   const send = async ({ login, page }, { screen, at, again }) => {
     await visit(page, base + addressOf(screen));
@@ -657,7 +687,7 @@ async function saveAll(browser, base, db, screens, addressOf, seen) {
     const filling = FILLINGS[screen.route];
     const known = filling !== undefined && (await page.evaluate(takes, [at, filling]));
     let status = await sending(page, () => (known ? page.evaluate(sendFilled, [at, filling]) : page.evaluate(sendRight, [at, WRITTEN, ++number])));
-    for (let next = known && filling.then; next && status === 200; next = next.then) status = await sending(page, () => page.evaluate(sendFilled, [null, next]));
+    for (let next = known && filling.then; next && status < 400; next = next.then) status = await sending(page, () => page.evaluate(sendFilled, [null, next]));
     if (status === undefined) return;
     // Another form of the same record was saved between the opening and the answer.
     if (known && status === 422 && !again) return later.push({ screen, at, again: true });
@@ -686,11 +716,13 @@ async function saveAll(browser, base, db, screens, addressOf, seen) {
   return commands;
 }
 
-async function walk(browser, base, db) {
+/** The address of a screen, given those that `operate` made. */
+const addresses = (made) => ({ route }) => made[route] ?? ADDRESSES[route] ?? route.replace(/\{[^}]+\}/g, "1");
+
+async function walk(browser, base) {
   const context = await signIn(browser, base, "everything");
   const newcomer = await signIn(browser, base, "newcomer");
-  const made = await operate(context, base);
-  const addressOf = ({ route }) => made[route] ?? ADDRESSES[route] ?? route.replace(/\{[^}]+\}/g, "1");
+  const addressOf = addresses(await operate(context, base));
   const seen = new Map();
   const status = new Map();
   const open = async (page, screen) => {
@@ -735,10 +767,13 @@ async function walk(browser, base, db) {
     const explains = await page.evaluate(() => document.querySelector("#bar-query") !== null && document.querySelectorAll("main h1").length === 1);
     refused.set(screen.route, answer(explains));
   });
+  // In a library of its own, so beside the others.
+  const posts = registry.screens.filter(({ route }) => seen.get(route)?.posts > 0);
+  const saving = saveAll(browser, posts, seen);
   const codes = await readTwo(context, base, registry.screens.filter(({ route }) => seen.get(route)?.codes), addressOf);
   const saved = await changeTogether(browser, base, registry.screens.filter(({ route }) => seen.get(route)?.versions), addressOf);
-  const sent = await sendAll(browser, base, registry.screens.filter(({ route }) => seen.get(route)?.posts > 0), addressOf);
-  const wrote = await saveAll(browser, base, db, registry.screens.filter(({ route }) => seen.get(route)?.posts > 0), addressOf, seen);
+  const sent = await sendAll(browser, base, posts, addressOf);
+  const wrote = await saving;
   const lines = new Map();
   for (const screen of registry.screens) {
     const page = seen.get(screen.route);
@@ -822,10 +857,9 @@ const HEADING = `# The ten interaction questions, by screen (docs/specs/interfac
 
 const dir = library();
 const { server, base } = await serve(dir);
-const db = new DatabaseSync(join(dir, "elzevir.db"), { readOnly: true });
 const browser = await playwright.chromium.launch();
 try {
-  const { lines, status, seen, sent, saved, wrote, codes } = await walk(browser, base, db);
+  const { lines, status, seen, sent, saved, wrote, codes } = await walk(browser, base);
   if (process.env.SCREENS_DEBUG) {
     const all = [...lines].map(([route, line]) => ({ route, line, status: status.get(route), answers: sent.get(route), saved: saved.get(route), wrote: wrote.get(route), codes2: codes.get(route), ...seen.get(route) }));
     writeFileSync(process.env.SCREENS_DEBUG, JSON.stringify(all));

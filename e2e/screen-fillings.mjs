@@ -6,6 +6,12 @@
 /** A file chosen in a field. */
 const file = (name, text, type = "text/plain") => ({ file: name, text, type });
 
+/** The smallest picture. */
+const picture = { file: "picture.png", type: "image/png", base64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" };
+
+/** A report in blocks, as the editor writes it. */
+const REPORT = '{"version":2,"entity":"instance","show":{"rows":{"columns":[{"field":"title"}]}}}';
+
 /**
  * By route, the fields of its form. A form is filled this way when it has them all: these, then
  * the ones it requires, and nothing else. `true` ticks a box, and picks the option of that
@@ -45,24 +51,28 @@ export const FILLINGS = {
   "/equipe/aquisicao/cestas/{id}/documentos": { file: file("order.txt", "Fictional document") },
   "/equipe/aquisicao/notas-fiscais/{id}/documentos": { file: file("invoice.txt", "Fictional document") },
   "/equipe/aquisicao/modelos-de-planilha/novo": { name: "Fictional columns" },
-  "/equipe/aquisicao/linhas/{id}": { fund: "2", note: "Fictional note", then: {} },
+  "/equipe/aquisicao/linhas/{id}": { fund: "2", note: "Fictional note" },
   "/equipe/aquisicao/notas-fiscais/{id}/receber/{line}": { exemplares: "1", item_branch: "1", item_policy: "1" },
   "/equipe/aquisicao/sugestoes/nova": { title: "Fictional wish" },
   "/equipe/admin/regras": { "v.issuelength": "15" },
   "/equipe/admin/qualidade": { "regra=obra:content": true, press: "acao=salvar" },
   "/equipe/admin/perfil-da-biblioteca": { arquivo: file("profile.json", '{"elzevir_profile": 1, "choices": {}, "rules": {"renewalsallowed": "7"}}', "application/json"), then: { reason: "Fictional reason", "marcar=renewalsallowed": true } },
   "/equipe/admin/autoatendimento/novo": { nome: "Fictional terminal at the door" },
-  "/equipe/admin/autoatendimento/importar": { texto: '<login id="fictional" password="Fictional-2030-word" />', then: {} },
+  "/equipe/admin/autoatendimento/importar": { texto: '<login id="writer-4" password="Fictional-2030-word" institution="Central" />', then: { "incluir-0=sim": true, "filial-0": "1", press: "acao=incluir" } },
   "/equipe/admin/autoatendimento/separacao/nova": { caixa: "9", politica: "1" },
   "/equipe/admin/servidores/novo": { nome: "Fictional server", host: "127.0.0.1", bases: "fictional", porta: "210" },
   "/equipe/navegacao": {},
   "/equipe/admin/servidores/importar": { arquivo: file("servers.json", '{"servers": [{"name": "Fictional list", "kind": "z3950", "host": "127.0.0.1", "database": "books"}]}', "application/json"), then: {} },
   "/equipe/aquisicao/orcamentos/{id}": { code: "F-NEW", name: "Fictional part", allocated: "0.01" },
-  "/equipe/relatorios/estudio/montar": { name: "Fictional blocks" },
+  "/equipe/relatorios/estudio": { file: file("report.json", `{"version":1,"name":"Fictional report of a file","definition":{"blocks":${REPORT}}}`, "application/json"), then: {} },
+  "/equipe/etiquetas/imagens/nova": { name: "Fictional picture", file: picture, press: "action=save" },
+  "/equipe/acervo/instancia/{id}/capas": { image: picture },
+  "/equipe/circulacao/offline": { biblioteca: "1", arquivo: file("desk.csv", "Date and time,Operation,Card number,Barcode or amount\n2026-12-20 09:30,Return,,000136\n", "text/csv"), then: {} },
   "/equipe/acervo/exemplares/lote": { "kind=barcodes": true, list: "000135", then: { call_number: "F 135" } },
   "/equipe/relatorios/estudio/sql": { name: "Fictional question", press: "format=save" },
   "/equipe/relatorios/estudio/{id}/historico": { login: "writer-1" },
   "/equipe/etiquetas/desenhos/{id}": { description: "Fictional" },
+  "/equipe/acervo/importar": { format: "auto", file: file("records.xml", '<collection xmlns="http://www.loc.gov/MARC21/slim"><record><leader>00000nam a2200000 a 4500</leader><controlfield tag="001">f1</controlfield><datafield tag="245" ind1="0" ind2="0"><subfield code="a">Fictional import</subfield></datafield></record></collection>', "application/xml") },
   "/equipe/importar/autoridades": { origin: "Fictional source", file: file("authorities.csv", "heading\nFictional\n", "text/csv") },
   "/equipe/importar/leitores": { origin: "Another fictional source", file: file("patrons.csv", "card,name\nF-2,Fictional Person\n", "text/csv") },
 };

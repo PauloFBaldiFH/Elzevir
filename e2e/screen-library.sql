@@ -164,5 +164,7 @@ INSERT INTO loans (id, item_id, patron_id, branch_id, issued_at, due, on_site, a
 INSERT INTO course_offerings (id, course_id, first_day, last_day, term) VALUES (301, 2, '2026-01-01', '2026-06-30', 'Ended term');
 INSERT INTO course_item_rules (item_id, offering_id, sublocation_id) VALUES (131, 301, 1);
 INSERT INTO instance_identifiers (instance_id, position, kind, value) VALUES (1, 50, 2, '2049-3630');
+-- Of its own scope, so the page of the rules sent empty leaves it.
+INSERT INTO circulation_rules (branch_id, category_id, policy_id, kind, value) VALUES (1, 1, 1, 'renewalsallowed', '9');
 UPDATE patron_categories SET guarantee = 1 WHERE id = 1;
 UPDATE circulation_settings SET use_discharge = 1;
