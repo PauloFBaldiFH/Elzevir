@@ -94,7 +94,7 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
         preferences: report.lines,
         ..SwitchReport::default()
     };
-    switch.read_by_the_switch(&KohaHiding::default());
+    switch.read_by_the_switch(&KohaHiding::default(), &KohaPlan::default());
     assert!(matches!(
         fate(&switch.preferences, "MARCOrgCode"),
         PreferenceFate::Choice(_)
@@ -117,7 +117,7 @@ fn a_form_koha_does_not_offer_is_refused_also_by_the_switch() {
         preferences: report.lines,
         ..SwitchReport::default()
     };
-    switch.read_by_the_switch(&KohaHiding::default());
+    switch.read_by_the_switch(&KohaHiding::default(), &KohaPlan::default());
     for (name, field) in [
         ("dateformat", "date_form"),
         ("OPACLanguages", "opac_languages"),

@@ -8,7 +8,9 @@ use std::collections::BTreeMap;
 use elzevir_data::RuleKind;
 use elzevir_domain::account::rule_money;
 use elzevir_domain::catalog::{BranchId, PolicyId};
-use elzevir_domain::circulation_rules::{RuleScopeKey, RuleValueError, checked_value};
+use elzevir_domain::circulation_rules::{
+    RuleScopeKey, RuleValueError, checked_value, rule_amount_fits,
+};
 use elzevir_domain::patron::PatronCategoryId;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -30,7 +32,7 @@ pub struct KohaRule {
     pub item_type: Option<String>,
     /// `rule_name`, one of the Elzevir's rule kinds.
     pub name: String,
-    /// `rule_value`, already checked as `circ.set_rules` checks it.
+    /// `rule_value`, preserved for import. An excluded synthetic fee has no value.
     pub value: String,
 }
 
@@ -45,6 +47,8 @@ pub enum RuleLeftover {
     OutOfScope,
     /// A value that is too long or, for money, not a plain decimal.
     BadValue,
+    /// The amount would overflow when read in cents.
+    AmountOutOfRange,
     /// An empty value for a kind that cannot be blank: Koha deletes such a rule.
     Empty,
     /// A `branchcode` the Elzevir does not have.
@@ -151,7 +155,7 @@ fn shape(rule: &KohaRule) -> RuleScopeKey {
     }
 }
 
-/// The rule as `circ.set_rules` would take it, or why not.
+/// The rule as the switch would take it, or why not.
 ///
 /// # Errors
 /// The [`RuleLeftover`] that keeps the rule out.
@@ -163,6 +167,7 @@ pub fn checked(rule: &KohaRule) -> Result<(), RuleLeftover> {
         Ok(Some(_)) => Ok(()),
         Ok(None) => Err(RuleLeftover::Empty),
         Err(RuleValueError::OutOfScope(_)) => Err(RuleLeftover::OutOfScope),
+        Err(RuleValueError::AmountOutOfRange) => Err(RuleLeftover::AmountOutOfRange),
         Err(_) => Err(RuleLeftover::BadValue),
     }
 }
@@ -237,26 +242,40 @@ fn leave_fines_out(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     plan.fines_off = off;
 }
 
+/// Preserve the source in the report before a conversion could lose an oversized fee.
+/// As with rejected rules, leave the raw value out of the report.
+pub(super) fn fee_rule(plan: &mut KohaPlan, mut rule: KohaRule) -> Option<KohaRule> {
+    if !rule_amount_fits(&rule.value) {
+        rule.value.clear();
+        plan.oversized_fees.push(rule);
+        return None;
+    }
+    let fee = rule_money(&rule.value).filter(|fee| fee.0 > 0)?;
+    rule.value = format!("{}.{:02}", fee.0 / 100, fee.0 % 100);
+    Some(rule)
+}
+
 /// Reads the enrolment fee of each patron category as a rule of any branch and item type
 /// (koha-cutover.md, item 7f). No fee and a fee of zero charge nothing, as in Koha.
 ///
 /// Koha: `Koha::Patron::add_enrolment_fee_if_needed`
 fn enrolment_fees(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     for row in tables.get(&Table::Categories).into_iter().flatten() {
-        let fee = text(row, "enrolmentfee")
-            .and_then(|fee| rule_money(&fee))
-            .filter(|fee| fee.0 > 0);
-        let (Some(category), Some(fee)) = (code(row, "categorycode"), fee) else {
+        let (Some(category), Some(value)) = (code(row, "categorycode"), text(row, "enrolmentfee"))
+        else {
             continue;
         };
-        plan.rules_of_categories.push(KohaRule {
+        let rule = KohaRule {
             id: 0,
             branch: None,
             category: Some(category),
             item_type: None,
             name: RuleKind::EnrolmentFee.koha_name().to_owned(),
-            value: format!("{}.{:02}", fee.0 / 100, fee.0 % 100),
-        });
+            value,
+        };
+        if let Some(rule) = fee_rule(plan, rule) {
+            plan.rules_of_categories.push(rule);
+        }
     }
 }
 
@@ -272,7 +291,13 @@ fn take_the_place_of(kind: RuleKind, value: &str, plan: &mut KohaPlan) {
         name: kind.koha_name().to_owned(),
         value: value.to_owned(),
     };
-    if checked(&general).is_err() {
+    if let Err(reason) = checked(&general) {
+        if reason == RuleLeftover::AmountOutOfRange {
+            plan.oversized_fees.push(KohaRule {
+                value: String::new(),
+                ..general
+            });
+        }
         return;
     }
     let mut has_general = false;
@@ -353,6 +378,25 @@ mod tests {
         );
         let zone = jiff::tz::TimeZone::get("America/Sao_Paulo").unwrap();
         super::super::plan(dump.as_bytes(), jiff::civil::date(2026, 11, 27), &zone).unwrap()
+    }
+
+    #[test]
+    fn legacy_text_survives_but_amounts_that_do_not_fit_stay_out() {
+        let plan = plan_with_rules(
+            "(1,NULL,NULL,NULL,'issuelength','two'),(2,NULL,NULL,NULL,'fine','92233720368547758.074'),\
+             (3,NULL,NULL,NULL,'fine','92233720368547758.075'),\
+             (4,NULL,NULL,NULL,'expire_reserves_charge','9223372036854775808')",
+        );
+        assert_eq!(plan.rules[0].value, "two");
+        assert_eq!(plan.rules[1].value, "92233720368547758.074");
+        assert_eq!(plan.rules.len(), 2);
+        assert_eq!(
+            plan.rules_left,
+            [
+                (3, RuleLeftover::AmountOutOfRange),
+                (4, RuleLeftover::AmountOutOfRange)
+            ]
+        );
     }
 
     #[test]

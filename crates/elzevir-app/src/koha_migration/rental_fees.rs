@@ -5,7 +5,6 @@
 use std::collections::BTreeMap;
 
 use elzevir_data::RuleKind;
-use elzevir_domain::account::rule_money;
 
 use super::dump::{Row, Table};
 use super::{KohaPlan, KohaRule, text};
@@ -61,20 +60,21 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
                 RuleKind::RentalFeeHourly,
             ),
         ] {
-            let Some(fee) = text(row, column)
-                .and_then(|fee| rule_money(&fee))
-                .filter(|fee| fee.0 > 0)
-            else {
+            let Some(value) = text(row, column) else {
                 continue;
             };
-            plan.rules_of_item_types.push(KohaRule {
+            let rule = KohaRule {
                 id: 0,
                 branch: None,
                 category: None,
                 item_type: Some(item_type.clone()),
                 name: kind.koha_name().to_owned(),
-                value: format!("{}.{:02}", fee.0 / 100, fee.0 % 100),
-            });
+                value,
+            };
+            let Some(rule) = super::rules::fee_rule(plan, rule) else {
+                continue;
+            };
+            plan.rules_of_item_types.push(rule);
             // On when the dump does not say: Koha's column starts at 1.
             let Some(calendar) = calendar else {
                 continue;

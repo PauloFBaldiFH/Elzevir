@@ -62,7 +62,11 @@ fn lift_restriction(
 /// their values (docs/specs/circulation/rules.md, item 19).
 fn set_rules_by_staff(connection: &Connection, change: &RuleChange) -> Applied {
     elzevir_app::circulation_rules::refuse_hidden(change).map_err(refused)?;
-    set_rules(connection, change)
+    write_rules(
+        connection,
+        &change.scope,
+        checked_rules(change).map_err(refused)?,
+    )
 }
 
 /// Applies one circulation command inside the writer's transaction.
@@ -270,9 +274,16 @@ pub(crate) fn scope_exists(
 }
 
 pub(crate) fn set_rules(connection: &Connection, change: &RuleChange) -> Applied {
-    let rules = checked_rules(change).map_err(refused)?;
-    scope_exists(connection, &change.scope)?;
-    let scope = &change.scope;
+    let rules = elzevir_app::circulation_rules::checked_imported_rules(change).map_err(refused)?;
+    write_rules(connection, &change.scope, rules)
+}
+
+fn write_rules(
+    connection: &Connection,
+    scope: &RuleScopeKey,
+    rules: Vec<(RuleKind, Option<String>)>,
+) -> Applied {
+    scope_exists(connection, scope)?;
     let (branch, category, policy) = (
         scope.branch.map(|id| id.0),
         scope.category.map(|id| id.0),

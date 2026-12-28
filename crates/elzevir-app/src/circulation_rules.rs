@@ -5,8 +5,8 @@ pub use elzevir_data::RuleKind;
 use elzevir_domain::account::{ManualKind, Reduction};
 use elzevir_domain::catalog::{BranchId, PolicyId};
 use elzevir_domain::circulation_rules::{
-    CirculationRule, RuleEffect, RuleScopeKey, RuleValueError, charges_or_blocks, checked_value,
-    rule_effect,
+    CirculationRule, RuleEffect, RuleScopeKey, RuleValueError, charges_or_blocks,
+    checked_staff_value, checked_value, rule_effect,
 };
 use elzevir_domain::due_notice::{DueNotices, DueNoticesError};
 use elzevir_domain::language::Language;
@@ -1014,18 +1014,16 @@ impl CirculationRefusal {
     pub const fn message_key(&self) -> &'static str {
         match self {
             Self::UnknownRule(_) => "rules-error-unknown-rule",
-            Self::BadValue {
-                error: RuleValueError::OutOfScope(_),
-                ..
-            } => "rules-error-out-of-scope",
-            Self::BadValue {
-                error: RuleValueError::NotDecimal,
-                ..
-            } => "rules-error-not-decimal",
-            Self::BadValue {
-                error: RuleValueError::TooLong,
-                ..
-            } => "rules-error-too-long",
+            Self::BadValue { error, .. } => match error {
+                RuleValueError::OutOfScope(_) => "rules-error-out-of-scope",
+                RuleValueError::NotDecimal => "rules-error-not-decimal",
+                RuleValueError::AmountOutOfRange => "rules-error-amount-too-large",
+                RuleValueError::WholeNumber => "rules-error-whole-number",
+                RuleValueError::Discount => "rules-error-discount",
+                RuleValueError::Date => "rules-error-date",
+                RuleValueError::Choice(_) => "rules-error-choice",
+                RuleValueError::TooLong => "rules-error-too-long",
+            },
             Self::Repeated => "rules-error-repeated",
             Self::HiddenRule(_) => "rules-error-hidden",
             Self::UnknownBranch => "rules-error-unknown-branch",
@@ -1085,6 +1083,24 @@ impl CirculationRefusal {
 pub fn checked_rules(
     change: &RuleChange,
 ) -> Result<Vec<(RuleKind, Option<String>)>, CirculationRefusal> {
+    check_values(change, checked_staff_value)
+}
+
+/// Rules from the switch and installation keep the original text conventions.
+///
+/// # Errors
+///
+/// [`CirculationRefusal`] for an unknown or repeated rule or a value that cannot be stored.
+pub fn checked_imported_rules(
+    change: &RuleChange,
+) -> Result<Vec<(RuleKind, Option<String>)>, CirculationRefusal> {
+    check_values(change, checked_value)
+}
+
+fn check_values(
+    change: &RuleChange,
+    check: impl Fn(RuleKind, &RuleScopeKey, Option<&str>) -> Result<Option<String>, RuleValueError>,
+) -> Result<Vec<(RuleKind, Option<String>)>, CirculationRefusal> {
     if change.values.len() > MAX_RULES_PER_CHANGE {
         return Err(CirculationRefusal::Repeated);
     }
@@ -1095,7 +1111,7 @@ pub fn checked_rules(
         if checked.iter().any(|(seen, _)| *seen == kind) {
             return Err(CirculationRefusal::Repeated);
         }
-        let value = checked_value(kind, &change.scope, value.as_deref()).map_err(|error| {
+        let value = check(kind, &change.scope, value.as_deref()).map_err(|error| {
             CirculationRefusal::BadValue {
                 rule: name.clone(),
                 error,
@@ -1223,6 +1239,48 @@ mod tests {
                 .iter()
                 .map(|(name, value)| ((*name).to_owned(), value.map(str::to_owned)))
                 .collect(),
+        }
+    }
+
+    #[test]
+    fn staff_rules_reject_unusable_values() {
+        for (kind, value) in [
+            ("issuelength", "two"),
+            ("issuelength", "2 weeks"),
+            ("maxissueqty", "five"),
+            ("lengthunit", "Hours"),
+            ("hardduedate", "2026-02-29"),
+            ("auto_renew", "no"),
+            ("rentaldiscount", "-10"),
+            ("lost_item_processing_fee", "4,5.0"),
+            ("expire_reserves_charge", "0,"),
+            ("fine", "92233720368547758.075"),
+            ("hold_fee", "9223372036854775808"),
+        ] {
+            assert!(
+                matches!(
+                    checked_rules(&change(&[(kind, Some(value))])),
+                    Err(CirculationRefusal::BadValue { .. })
+                ),
+                "{kind}: {value}"
+            );
+        }
+    }
+
+    #[test]
+    fn staff_rules_keep_cents_and_supported_discounts() {
+        for kind in [
+            RuleKind::Fine,
+            RuleKind::LostItemProcessingFee,
+            RuleKind::ExpireReservesCharge,
+        ] {
+            assert_eq!(
+                checked_rules(&change(&[(kind.koha_name(), Some("4,50"))])),
+                Ok(vec![(kind, Some("4.50".to_owned()))])
+            );
+        }
+        for discount in ["12.5", "100", "110"] {
+            assert!(checked_rules(&change(&[("rentaldiscount", Some(discount))])).is_ok());
         }
     }
 
