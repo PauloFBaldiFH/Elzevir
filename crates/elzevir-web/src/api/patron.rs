@@ -8,6 +8,7 @@
 use axum::Json;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, State};
+use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::accounts::{AccountLine, LineKind};
@@ -40,7 +41,7 @@ use super::error;
 use crate::AppState;
 use crate::circulation::now;
 use crate::opac_account::refusal_code;
-use crate::patron_login::{NotSignedIn, PATRON_IDLE, checked};
+use crate::patron_login::{NotSignedIn, PATRON_IDLE, checked, visitor};
 
 /// What the request brings in the `Authorization` header.
 pub(crate) fn bearer_text(headers: &HeaderMap) -> Option<&str> {
@@ -138,6 +139,7 @@ struct Issued {
 /// `POST /api/v1/patron/tokens` (items 8, 9 and 13).
 pub(crate) async fn issue(
     State(state): State<AppState>,
+    parts: Parts,
     body: Result<Json<Credentials>, JsonRejection>,
 ) -> Response {
     let Some(accounts) = state.accounts.clone() else {
@@ -147,7 +149,8 @@ pub(crate) async fn issue(
         return bad_request();
     };
     let card = credentials.card.trim();
-    let identity = match checked(&state, card, credentials.password).await {
+    let from = visitor(&parts);
+    let identity = match checked(&state, card, credentials.password, from).await {
         Ok(identity) => identity,
         Err(NotSignedIn::Locked) => return error(StatusCode::TOO_MANY_REQUESTS, "locked"),
         Err(NotSignedIn::Invalid) => return unauthorized(),

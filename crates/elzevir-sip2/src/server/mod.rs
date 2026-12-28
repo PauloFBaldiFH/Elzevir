@@ -7,6 +7,7 @@
 
 use std::io::{self, ErrorKind, Read, Write};
 use std::sync::Arc;
+use std::time::Instant;
 
 use elzevir_app::identity::{IdentityProvider, LocalIdentities, Proof};
 use elzevir_app::loans::LoanDesk;
@@ -15,8 +16,9 @@ use elzevir_app::patron_messages::PatronMessages;
 use elzevir_app::patrons::PatronDesk;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_app::self_check::SelfCheck;
+use elzevir_app::sign_in_guard::{Origin, SignInGuard};
 use elzevir_app::sip_terminals::{SipTerminal, SipTerminals, TerminalId, TerminalWays, Terminator};
-use elzevir_app::staff::{Permission, StaffAccount, StaffDirectory, StaffIdentity};
+use elzevir_app::staff::{LoginRefused, Permission, StaffAccount, StaffDirectory, StaffIdentity};
 use elzevir_app::terminal_board::{Connected, LastMessage, Outcome, TerminalBoard};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::policy::CirculationPolicy;
@@ -94,6 +96,8 @@ pub struct Desk {
     pub currency: Option<String>,
     /// The register of the terminals allowed to sign in.
     pub terminals: Arc<dyn SipTerminals>,
+    /// The refused passwords, counted with those of the staff interface.
+    pub sign_ins: Arc<SignInGuard>,
     /// Now, in the library's time zone.
     pub clock: Arc<dyn Fn() -> Zoned + Send + Sync>,
     /// What each terminal is doing, for the screen.
@@ -141,13 +145,13 @@ impl Session<'_> {
 /// Storage failed: the server answers `96`.
 pub(crate) struct Unavailable;
 
-/// Serves one connection until the terminal closes it, a read times out or the
-/// terminal breaks the protocol.
+/// Serves one connection, which comes `from` an address, until the terminal closes it, a
+/// read times out or the terminal breaks the protocol.
 ///
 /// # Errors
 ///
 /// When writing to the connection fails.
-pub fn serve<S: Read + Write>(stream: &mut S, desk: &Desk) -> io::Result<()> {
+pub fn serve<S: Read + Write>(stream: &mut S, from: Origin, desk: &Desk) -> io::Result<()> {
     let mut framer = Framer::default();
     let mut channel = Channel::new(Terminator::CrLf);
     let mut session: Option<Session<'_>> = None;
@@ -166,7 +170,7 @@ pub fn serve<S: Read + Write>(stream: &mut S, desk: &Desk) -> io::Result<()> {
             let Ok(message) = message else {
                 return Ok(());
             };
-            let Some(bytes) = answer(&message, &mut channel, &mut session, desk) else {
+            let Some(bytes) = answer(&message, &mut channel, &mut session, (desk, from)) else {
                 return Ok(());
             };
             let terminal = session.as_ref().map(|session| session.terminal.id);
@@ -184,11 +188,11 @@ fn answer<'desk>(
     message: &[u8],
     channel: &mut Channel,
     session: &mut Option<Session<'desk>>,
-    desk: &'desk Desk,
+    (desk, address): (&'desk Desk, Origin),
 ) -> Option<Vec<u8>> {
     let code = String::from_utf8_lossy(message.get(..2).unwrap_or(message)).into_owned();
     let Some(before) = session.as_ref() else {
-        return sign_in(message, channel, session, desk, code);
+        return sign_in(message, channel, session, (desk, address), code);
     };
     let (from, terminal) = (
         Some(before.terminal.id),
@@ -226,10 +230,18 @@ fn answer<'desk>(
         Received::Reply(bytes) => return Some(bytes),
         Received::Request(request) => *request,
     };
-    let (outcome, bytes) = match respond(signed_in, &request) {
-        Ok(Some(response)) => (Outcome::Answered, channel.reply(&response)),
-        Ok(None) => (Outcome::Answered, channel.ask_again()),
-        Err(Unavailable) => (Outcome::Unavailable, channel.ask_again()),
+    let (outcome, bytes) = if let Request::Login(login) = &request {
+        let signed = check_login(login, desk, address);
+        let outcome = signed.outcome();
+        // One that is refused leaves the terminal signed in as it was.
+        let accepted = signed.session().map(|again| *session = Some(again));
+        (outcome, channel.reply(&Response::Login(accepted.is_some())))
+    } else {
+        match respond(signed_in, &request) {
+            Ok(Some(response)) => (Outcome::Answered, channel.reply(&response)),
+            Ok(None) => (Outcome::Answered, channel.ask_again()),
+            Err(Unavailable) => (Outcome::Unavailable, channel.ask_again()),
+        }
     };
     desk.heard(
         from,
@@ -239,11 +251,6 @@ fn answer<'desk>(
             outcome,
         },
     );
-    if let Request::Login(login) = request
-        && let Some(again) = check_login(&login, desk)
-    {
-        *session = Some(again);
-    }
     Some(bytes)
 }
 
@@ -252,7 +259,7 @@ fn sign_in<'desk>(
     message: &[u8],
     channel: &mut Channel,
     session: &mut Option<Session<'desk>>,
-    desk: &'desk Desk,
+    (desk, address): (&'desk Desk, Origin),
     code: String,
 ) -> Option<Vec<u8>> {
     if !message.starts_with(b"93") {
@@ -270,7 +277,9 @@ fn sign_in<'desk>(
     let Request::Login(login) = *request else {
         return None;
     };
-    let signed = check_login(&login, desk);
+    let signed = check_login(&login, desk, address);
+    let outcome = signed.outcome();
+    let signed = signed.session();
     let ok = signed.is_some();
     if let Some(terminal) = signed.as_ref().map(|session| &session.terminal) {
         channel.set_terminator(terminal.ways.terminator);
@@ -288,11 +297,7 @@ fn sign_in<'desk>(
                 .as_ref()
                 .map(|session| session.terminal.login.clone()),
             message: code,
-            outcome: if ok {
-                Outcome::Answered
-            } else {
-                Outcome::Refused
-            },
+            outcome,
         },
     );
     *session = signed;
@@ -305,28 +310,93 @@ fn named(login: &Login, desk: &Desk) -> Option<TerminalId> {
     terminal.ok().flatten().map(|terminal| terminal.id)
 }
 
-/// The session of a login that names a terminal and a staff account allowed to
-/// circulate; `None` when refused.
+/// What came of a login.
+enum SignIn<'desk> {
+    /// The terminal is in.
+    In(Session<'desk>),
+    /// The login, its password, or the terminal and the account as they are now.
+    Refused,
+    /// The password was not looked at, because too many wrong ones came before.
+    Waiting,
+}
+
+impl<'desk> SignIn<'desk> {
+    /// How the log and the screen say it.
+    const fn outcome(&self) -> Outcome {
+        match self {
+            Self::In(_) => Outcome::Answered,
+            Self::Refused => Outcome::Refused,
+            Self::Waiting => Outcome::Waiting,
+        }
+    }
+
+    fn session(self) -> Option<Session<'desk>> {
+        match self {
+            Self::In(session) => Some(session),
+            Self::Refused | Self::Waiting => None,
+        }
+    }
+}
+
+/// Checks a login that comes from `address`, after the waits that the wrong passwords before
+/// it earned (spec, item 18a). The terminal hears the same `940` for each refusal.
 ///
-/// Koha: `C4::SIP::Sip::MsgType::handle_login` and `login_core`.
-fn check_login<'desk>(login: &Login, desk: &'desk Desk) -> Option<Session<'desk>> {
-    if login.user_algorithm != "0" && !login.user_algorithm.is_empty() {
-        return None;
+/// Koha: `C4::SIP::Sip::MsgType::handle_login` and `login_core`, whose `C4::Auth::checkpw`
+/// refuses an account locked by `FailedLoginAttempts`.
+fn check_login<'desk>(login: &Login, desk: &'desk Desk, address: Origin) -> SignIn<'desk> {
+    let plain = |algorithm: &str| algorithm.is_empty() || algorithm == "0";
+    let Some(user) = login.user.as_deref() else {
+        return SignIn::Refused;
+    };
+    if !plain(&login.user_algorithm) || !plain(&login.password_algorithm) {
+        return SignIn::Refused;
     }
-    if login.password_algorithm != "0" && !login.password_algorithm.is_empty() {
-        return None;
+    let guard = &desk.sign_ins;
+    if guard.attempt(user, address, Instant::now()).is_err() {
+        return SignIn::Waiting;
     }
-    let user = login.user.as_deref()?;
-    let terminal = desk.terminals.terminal_of(user).ok().flatten()?;
+    match admits(user, login.password.as_deref().unwrap_or_default(), desk) {
+        Ok(session) => {
+            guard.signed_in(user, address, Instant::now());
+            SignIn::In(session)
+        }
+        Err(NotIn::Wrong) => SignIn::Refused,
+        Err(NotIn::Closed) => {
+            guard.not_refused(user, address, Instant::now());
+            SignIn::Refused
+        }
+    }
+}
+
+/// Why a login is not in.
+enum NotIn {
+    /// The password is another: it counts.
+    Wrong,
+    /// The password was right or was not looked at: no terminal has the login, the terminal is
+    /// off, its account may not operate the desk, or the storage did not answer. It does not
+    /// count, so that a terminal turned on signs in at once.
+    Closed,
+}
+
+/// The session of a login that names a terminal and a staff account allowed to circulate.
+fn admits<'desk>(user: &str, password: &str, desk: &'desk Desk) -> Result<Session<'desk>, NotIn> {
+    let terminal = desk.terminals.terminal_of(user);
+    let terminal = terminal.map_err(|_| NotIn::Closed)?;
+    let terminal = terminal.ok_or(NotIn::Closed)?;
     // Read before the password is checked: one changed in between ends the session.
-    let account = desk.staff.by_login(user).ok().flatten()?;
+    let account = desk.staff.by_login(user).map_err(|_| NotIn::Closed)?;
+    let account = account.ok_or(NotIn::Closed)?;
+    let proof = Proof::Password {
+        name: user,
+        password,
+    };
     desk.identities()
-        .staff(Proof::Password {
-            name: user,
-            password: login.password.as_deref().unwrap_or_default(),
-        })
-        .ok()?;
-    admitted(desk, account, terminal)
+        .staff(proof)
+        .map_err(|refused| match refused {
+            LoginRefused::InvalidCredentials => NotIn::Wrong,
+            _ => NotIn::Closed,
+        })?;
+    admitted(desk, account, terminal).ok_or(NotIn::Closed)
 }
 
 /// The session of a terminal turned on whose account may operate the desk.
@@ -366,9 +436,9 @@ fn still_in<'desk>(session: &Session<'desk>) -> Result<Option<Session<'desk>>, U
 fn respond(session: &Session<'_>, request: &Request) -> Result<Option<Response>, Unavailable> {
     let now = (session.desk.clock)();
     Ok(Some(match request {
-        Request::Login(login) => Response::Login(check_login(login, session.desk).is_some()),
         Request::ScStatus(_) => Response::AcsStatus(acs_status(session, &now)),
-        Request::Resend => return Ok(None),
+        // A login is answered before it comes here.
+        Request::Login(_) | Request::Resend => return Ok(None),
         Request::PatronStatus(asked) => patron::status(session, asked, &now)?,
         Request::PatronInformation(asked) => patron::information(session, asked, &now)?,
         Request::EndPatronSession(asked) => Response::EndPatronSession(EndSessionResponse {

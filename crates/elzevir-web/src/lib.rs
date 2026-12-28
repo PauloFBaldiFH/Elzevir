@@ -391,7 +391,6 @@ mod staff_preferences;
 mod staff_profiles;
 mod staff_reading_history;
 mod staff_report;
-mod staff_sign_in;
 mod subscription_order_lines;
 mod suggesting;
 mod suggestion_cost;
@@ -700,6 +699,9 @@ pub struct AppState {
     /// The counts of pending work: the home's and each hub's (§22 items 14 and 19).
     pending: Option<Arc<dyn elzevir_app::pending::HubPending>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
+    /// Refused passwords of the staff and their waits (staff-profiles.md, items 21 to 26),
+    /// counted with those of the self-check terminals.
+    sign_ins: Arc<elzevir_app::sign_in_guard::SignInGuard>,
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
     messages: Option<Arc<dyn elzevir_app::patron_messages::PatronMessages>>,
     /// What patrons say about their loans.
@@ -765,12 +767,12 @@ struct Shared {
     /// How many searches count their facets at once (see [`AppState::search_slot`]).
     search_slots: Arc<tokio::sync::Semaphore>,
     attempts: patron_login::Attempts,
+    /// Their refused sign-ins by the address they come from.
+    patron_addresses: patron_login::Addresses,
     /// Codes of discharges not confirmed, by the visitor's address.
     discharge_checks: patron_login::Attempts,
     /// Wrong numbers of requests, by the address they came from.
     partner_numbers: patron_login::Attempts,
-    /// Refused staff sign-ins and their waits (staff-profiles.md, items 21 to 26).
-    staff_sign_ins: staff_sign_in::SignInGuard,
     /// Whether accounts that chose nothing hear the sounds of the desk.
     desk_sounds: std::sync::atomic::AtomicBool,
     /// The day their weeks start on, 0 for Sunday.
@@ -848,11 +850,11 @@ impl Shared {
                 std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
             ))),
             attempts: patron_login::Attempts::default(),
+            patron_addresses: patron_login::Addresses::default(),
             discharge_checks: patron_login::Attempts::of(discharge_check::MOST_WRONG),
             partner_numbers: patron_login::Attempts::of(
                 elzevir_app::interlibrary::partner_answers::MOST_WRONG,
             ),
-            staff_sign_ins: staff_sign_in::SignInGuard::default(),
             desk_sounds: std::sync::atomic::AtomicBool::new(false),
             first_weekday: std::sync::atomic::AtomicU8::new(0),
             staff_search_order: std::sync::atomic::AtomicU8::new(0),
@@ -1009,6 +1011,7 @@ impl AppState {
             trail: None,
             pending: None,
             accounts: None,
+            sign_ins: Arc::default(),
             details: None,
             messages: None,
             erasures: None,

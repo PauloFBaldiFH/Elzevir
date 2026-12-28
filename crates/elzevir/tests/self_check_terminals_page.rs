@@ -125,6 +125,14 @@ fn say(terminal: &mut BufReader<TcpStream>, message: &str) -> String {
         .collect()
 }
 
+/// Four wrong passwords after a first one, and then the right one, which is not looked at.
+fn waits_after_five(connect: &dyn Fn() -> BufReader<TcpStream>, login: &str) {
+    for _ in 0..4 {
+        assert_eq!(say(&mut connect(), "9300CNtotem|COerrada|"), "94");
+    }
+    assert_eq!(say(&mut connect(), login), "94");
+}
+
 #[test]
 fn a_terminal_is_kept_on_the_screen_and_what_it_does_is_seen_there() {
     let data = tempfile::tempdir().unwrap();
@@ -193,6 +201,10 @@ fn a_terminal_is_kept_on_the_screen_and_what_it_does_is_seen_there() {
     for secret in [PASSWORD, "errada"] {
         assert!(!page.contains(secret), "{page}");
     }
+    waits_after_five(&connect, &login);
+    desk.list_saying(
+        "Correct the password in the machine; it signs in by itself within 15 minutes",
+    );
 
     // Changed over an old version: nothing is written, and what was typed stays.
     let one = format!("{LIST}/1");

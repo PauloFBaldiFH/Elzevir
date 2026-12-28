@@ -13,6 +13,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::{Form, Router};
+use elzevir_app::sign_in_guard::SignInGuard;
 use elzevir_app::sip_terminals::{
     Encoding, MAX_TERMINAL_NAME, MAX_TERMINALS, SipTerminal, SipTerminals, TerminalCommand,
     TerminalEntry, TerminalError, TerminalId, TerminalRefusal, TerminalWays, Terminator,
@@ -45,6 +46,9 @@ pub struct SelfCheckTerminals {
     pub terminals: Arc<dyn SipTerminals>,
     /// What each terminal is doing.
     pub board: Arc<TerminalBoard>,
+    /// The refused passwords of the terminals, counted with those of the staff interface
+    /// (docs/specs/circulation/sip2.md, item 18a).
+    pub sign_ins: Arc<SignInGuard>,
     /// Where the machines connect; `None` when the server does not listen to them.
     pub listen: Option<SocketAddr>,
 }
@@ -258,6 +262,7 @@ fn last_text(state: &AppState, last: &LastMessage) -> String {
     let outcome = t.get(match last.outcome {
         Outcome::Answered => "terminals-outcome-answered",
         Outcome::Refused => "terminals-outcome-refused",
+        Outcome::Waiting => "terminals-outcome-waiting",
         Outcome::Unavailable => "terminals-outcome-unavailable",
         Outcome::Closed => "terminals-outcome-closed",
     });

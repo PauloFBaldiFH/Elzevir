@@ -10,6 +10,7 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::identity::{IdentityProvider, Proof};
+use elzevir_app::sign_in_guard::Origin;
 use elzevir_app::staff::{LoginRefused, Permission, SignInRefused, SignedIn, StaffIdentity};
 use elzevir_app::staff_preferences::Preferences;
 use elzevir_web_templates::{BarBranch, PendingChip, StaffHome, StaffLogin};
@@ -19,7 +20,6 @@ use crate::active_branch::Start;
 use crate::patron_card::forget_zooms;
 use crate::security::{random_token, tokens_match};
 use crate::session::ActiveSession;
-use crate::staff_sign_in::Origin;
 use crate::{AppState, render};
 
 pub(crate) const SESSION_COOKIE: &str = "elzevir_session";
@@ -261,7 +261,7 @@ pub(crate) async fn check_password(
     (login, password): (&str, String),
     origin: Origin,
 ) -> Result<StaffIdentity, PasswordRefused> {
-    let guard = &state.inner.staff_sign_ins;
+    let guard = &state.sign_ins;
     let counted = guard
         .attempt(login, origin, Instant::now())
         .map_err(PasswordRefused::Waiting)?;

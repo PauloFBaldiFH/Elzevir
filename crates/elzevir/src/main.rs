@@ -846,11 +846,8 @@ struct OpacExtras {
     asks: Option<notice_mail::VendorMailer>,
     /// The mail server of the results of reports, when the library has one.
     reports: Option<report_mail::ReportMailer>,
-    /// What the self-check terminals are doing, and where they connect.
-    terminals: (
-        Arc<elzevir_app::terminal_board::TerminalBoard>,
-        Option<SocketAddr>,
-    ),
+    /// What the self-check terminals share with their screen, and where they connect.
+    terminals: (sip2_server::Shared, Option<SocketAddr>),
 }
 
 impl OpacExtras {
@@ -871,17 +868,21 @@ impl OpacExtras {
             orders: notice_mail::VendorMailer::orders(loaded, instance),
             asks: notice_mail::VendorMailer::asks(loaded, instance),
             reports: report_mail::ReportMailer::of(loaded, instance),
-            terminals: (Arc::default(), loaded.sip2.as_ref().map(|sip2| sip2.listen)),
+            terminals: (
+                sip2_server::Shared::default(),
+                loaded.sip2.as_ref().map(|sip2| sip2.listen),
+            ),
         }
     }
 
     /// Turns on what the library asked for; a self-registration name that is not a
     /// category or a branch stops the server (item 35).
     fn turn_on(self, state: AppState, store: &Arc<ElzevirStore>) -> Result<AppState, String> {
-        let (board, listen) = self.terminals;
+        let ((board, sign_ins), listen) = self.terminals;
         let state = state.with_self_check(elzevir_web::SelfCheckTerminals {
             terminals: Arc::clone(store) as _,
             board,
+            sign_ins,
             listen,
         });
         let state = match self.recovery {

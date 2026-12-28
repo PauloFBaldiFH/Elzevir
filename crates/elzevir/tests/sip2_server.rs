@@ -261,6 +261,7 @@ fn desk(setup: &Setup, now: &str, log: &Arc<Mutex<Vec<SipEvent>>>) -> Desk {
         policy: Arc::clone(store) as _,
         currency: Some("BRL".to_owned()),
         terminals: Arc::clone(store) as _,
+        sign_ins: Arc::default(),
         clock: Arc::new(move || now.clone()),
         board: Arc::default(),
         log: Arc::new(move |event| log.lock().unwrap().push(event)),
@@ -295,7 +296,7 @@ fn converse_with(
         sent: Cursor::new(sent),
         answered: Vec::new(),
     };
-    serve(&mut wire, &desk).unwrap();
+    serve(&mut wire, None, &desk).unwrap();
     let answers = String::from_utf8(wire.answered)
         .unwrap()
         .split_terminator('\r')
@@ -717,6 +718,72 @@ fn a_login_without_circulation_or_a_wrong_password_is_refused() {
         assert_eq!(answers, ["940"], "{login}");
         assert_eq!(events[0].outcome.as_str(), "refused");
         assert_eq!(events[1].outcome.as_str(), "closed");
+    }
+}
+
+/// Item 18a: a machine that insists on a wrong password waits, and one at another address
+/// with the same login is let in all the same.
+#[test]
+fn wrong_passwords_in_a_row_make_that_machine_wait_and_no_other() {
+    let dir = tempfile::tempdir().unwrap();
+    let setup = library(&dir);
+    keep_terminal(&setup, "term1", &TerminalWays::default());
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let desk = desk(&setup, "2026-11-26T14:30:05", &log);
+    let ask = |machine: [u8; 4], logins: &[&str]| {
+        let sent = [logins, &[""]].concat().join("\r");
+        let mut wire = Wire {
+            sent: Cursor::new(sent.into_bytes()),
+            answered: Vec::new(),
+        };
+        serve(&mut wire, Some(machine.into()), &desk).unwrap();
+        let answered = String::from_utf8(wire.answered).unwrap();
+        let outcomes: Vec<&str> = std::mem::take(&mut *log.lock().unwrap())
+            .iter()
+            .map(|event| event.outcome.as_str())
+            .collect();
+        (answered.matches("941").count(), outcomes)
+    };
+    let (wrong, right) = ("9300CNterm1|COwrong|", "9300CNterm1|COterminal-secret|");
+    let (first, second) = ([192, 0, 2, 1], [192, 0, 2, 2]);
+
+    let (entered, outcomes) = ask(first, &[wrong; 30]);
+    assert_eq!(entered, 0);
+    let expected = [vec!["refused"; 5], vec!["waiting"; 25]].concat();
+    assert_eq!(outcomes, expected);
+    // Not even the right password is looked at there while it waits.
+    assert_eq!(ask(first, &[right]), (0, vec!["waiting"]));
+    // The machine at the other address signs in, and again when it is already in.
+    assert_eq!(ask(second, &[right, right]), (2, vec!["answered"; 2]));
+    // Wrong passwords of a terminal that is in count too, and it stays in as it was.
+    let (entered, outcomes) = ask(
+        second,
+        &[&[right], [wrong; 6].as_slice(), &["9900302.00"]].concat(),
+    );
+    assert_eq!(entered, 1);
+    let expected = [
+        vec!["answered"],
+        vec!["refused"; 5],
+        vec!["waiting", "answered"],
+    ];
+    assert_eq!(outcomes, expected.concat());
+}
+
+/// Item 18a: a login that no terminal has and a right password refused for what the account
+/// may do do not count.
+#[test]
+fn only_a_wrong_password_makes_a_machine_wait() {
+    let dir = tempfile::tempdir().unwrap();
+    let setup = library(&dir);
+    let nobody = "9300CNunknown|COterminal-secret|";
+    for login in [nobody, "9300CNreader|COreader-secret|"] {
+        let (answers, events) = converse(&setup, &[login; 6]);
+        assert_eq!(answers, ["940"; 6]);
+        assert!(
+            events
+                .iter()
+                .all(|event| event.outcome.as_str() == "refused")
+        );
     }
 }
 

@@ -2,7 +2,7 @@
 //! The staff sign-in counts refused passwords and answers with a growing wait
 //! (docs/specs/operations/staff-profiles.md, items 21 to 26; evolution roadmap item W1-18).
 //! The wait's growth and its end are proven on an injected clock in
-//! `crates/elzevir-web/src/staff_sign_in.rs`; here the page answers through the router.
+//! `crates/elzevir-app/src/sign_in_guard.rs`; here the page answers through the router.
 
 use std::sync::{Arc, Mutex};
 

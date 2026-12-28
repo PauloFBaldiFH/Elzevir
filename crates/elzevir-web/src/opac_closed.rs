@@ -285,17 +285,20 @@ pub(crate) fn closed_to(state: &AppState, headers: &HeaderMap) -> bool {
 ///
 /// Koha: `opac/opac-restrictedpage.pl`, which compares `REMOTE_ADDR`
 fn comes_from(networks: &LibraryNetworks, request: &Request) -> bool {
-    let headers = request.headers();
-    let passed_on = [header::FORWARDED, header::VIA]
-        .iter()
-        .any(|name| headers.contains_key(name))
-        || headers.contains_key("x-forwarded-for")
-        || headers.contains_key("x-real-ip");
-    !passed_on
+    !passed_on(request.headers())
         && request
             .extensions()
             .get::<ConnectInfo<SocketAddr>>()
             .is_some_and(|peer| networks.has(peer.0.ip()))
+}
+
+/// Whether another server says that it passes this visit on.
+pub(crate) fn passed_on(headers: &HeaderMap) -> bool {
+    [header::FORWARDED, header::VIA]
+        .iter()
+        .any(|name| headers.contains_key(name))
+        || headers.contains_key("x-forwarded-for")
+        || headers.contains_key("x-real-ip")
 }
 
 impl AppState {
