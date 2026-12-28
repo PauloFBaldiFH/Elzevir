@@ -14,7 +14,7 @@
   <button type="submit">{{ t.get("ill-search-button") }}</button>
 </form>
 {% if handles %}<p><a href="/equipe/circulacao/emprestimo-entre-bibliotecas/lotes/novo"{% if starts %} autofocus{% endif %}>{{ t.get("ill-batch-new") }}</a></p>{% endif %}
-<p class="muted" role="status">{{ total }}</p>
+<p class="muted" role="status"><span>{{ total }}</span>{% if !rows.is_empty() %} · <span data-order>{{ t.get("list-order-latest") }}</span>{% endif %}</p>
 {% if rows.is_empty() %}<p>{% if asked.is_empty() %}{{ t.get("ill-batches-none") }}{% else %}{{ t.get("ill-batches-none-found") }}{% endif %}</p>
 {% else %}
 <div class="table-scroll"><table class="waiting-table">

@@ -2466,9 +2466,9 @@ document.addEventListener("invalid", (event) => {
       }
       list.before(total);
     };
-    // A register written as a list, whose last line may be the one to add another.
-    for (const list of main.querySelectorAll("ul[data-listed]")) {
-      const lines = list.querySelectorAll(":scope > li:not(.registry-new)").length;
+    // A register written as a list or as forms, whose last one may be there to add another.
+    for (const list of main.querySelectorAll("[data-listed]")) {
+      const lines = list.querySelectorAll(":scope > :not(.registry-new)").length;
       if (lines >= FEWEST && !list.dataset.sorts) {
         list.dataset.sorts = "true";
         say(list, lines, list.dataset.listed);

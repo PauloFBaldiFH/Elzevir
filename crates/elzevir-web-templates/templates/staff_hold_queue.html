@@ -37,7 +37,7 @@
 </form>
 {% endif %}
 {% if rows.is_empty() %}<p class="form-hint">{{ t.get("queue-empty") }}</p>{% else %}
-{% if let Some(range) = range %}<p class="muted">{{ range }}</p>{% endif %}
+{% if let Some(range) = range %}<p class="muted"><span>{{ range }}</span> · <span data-order>{{ t.get("list-order-queue") }}</span></p>{% endif %}
 {% if let Some(read_only) = read_only %}<p class="form-hint">{{ read_only }}</p>{% endif %}
 <form method="post" action="{{ address }}" class="waiting-actions"{% if let Some(form) = move_form %} data-hold-queue data-unsaved{% if !form.reason.is_empty() || !form.position.is_empty() %}="true"{% endif %}{% endif %}>
 {% if move_form.is_some() %}

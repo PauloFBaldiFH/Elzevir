@@ -27,7 +27,7 @@
 {% else if rows.is_empty() %}
 <p class="worklist-empty" role="status">{{ t.get("expiry-none") }}</p>
 {% else %}
-<p class="muted subscription-total" role="status">{{ total }}</p>
+<p class="muted subscription-total" role="status"><span>{{ total }}</span> · <span data-order>{{ t.get("list-order-title") }}</span></p>
 {% if let Some(message) = more %}<p class="muted">{{ message }}</p>{% endif %}
 <div data-list-choices></div>
 <form method="post" action="{{ renew_action }}" class="issue-tick-form">

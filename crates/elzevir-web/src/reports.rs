@@ -12,7 +12,7 @@ use elzevir_app::reports::catalog::{
 };
 use elzevir_app::reports::{
     CirculationLine, CollectionLine, GiftLine, MoneyLine, OPEN_LOANS_PER_PAGE, PatronGroup,
-    PatronsLine, PaymentsLine, Period, ReportError, ReportReader,
+    PatronsLine, PaymentsLine, Period, RETURNS_PER_PAGE, ReportError, ReportReader,
 };
 use elzevir_domain::catalog::Money;
 use elzevir_web_templates::{I18n, ReportChart, ReportTable, StaffReports};
@@ -283,19 +283,16 @@ async fn scope(state: &AppState, operator: elzevir_app::staff::StaffId) -> Strin
     }
 }
 
-fn next_page<T>(rows: &mut Vec<T>, id: impl FnOnce(&T) -> i64) -> Option<i64> {
-    if rows.len() <= 50 {
-        return None;
-    }
-    rows.truncate(50);
-    rows.last().map(id)
-}
-
 #[derive(Deserialize)]
 pub(crate) struct ReturnsQuery {
     day: Option<Date>,
     #[serde(default)]
-    after: i64,
+    pagina: String,
+}
+
+/// The address of `page` of the returns of `day`.
+fn returns_url(day: Date, page: usize) -> String {
+    format!("/equipe/relatorios/devolucoes?day={day}&pagina={page}")
 }
 
 pub(crate) async fn daily_returns(
@@ -308,20 +305,30 @@ pub(crate) async fn daily_returns(
         Err(response) => return *response,
     };
     let day = query.day.unwrap_or_else(|| today(&state));
-    let Ok(Ok(mut rows)) =
-        tokio::task::spawn_blocking(move || reader.daily_returns(operator, day, query.after)).await
+    let page: usize = query.pagina.trim().parse().unwrap_or(1).clamp(1, 100_000);
+    let Ok(Ok(read)) =
+        tokio::task::spawn_blocking(move || reader.daily_returns(operator, day, page)).await
     else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let next = next_page(&mut rows, |row| row.id);
+    let last = usize::try_from(read.total)
+        .unwrap_or(usize::MAX)
+        .div_ceil(RETURNS_PER_PAGE)
+        .max(1);
+    if page > last {
+        return Redirect::to(&returns_url(day, last)).into_response();
+    }
     let scope = scope(&state, operator).await;
     let t = &state.inner.i18n;
     let page = elzevir_web_templates::DailyReturns {
         t,
         scope,
         day: day.to_string(),
-        next,
-        rows: rows
+        range: returns_range(t, page, read.rows.len(), read.total),
+        previous_url: (page > 1).then(|| returns_url(day, page - 1)),
+        next_url: (page < last).then(|| returns_url(day, page + 1)),
+        rows: read
+            .rows
             .into_iter()
             .map(|row| {
                 // A deleted Item leaves its returns behind, without its barcode.
@@ -337,6 +344,20 @@ pub(crate) async fn daily_returns(
             .collect(),
     };
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+}
+
+/// "Returns 1 to 50 of 120".
+fn returns_range(t: &I18n, page: usize, shown: usize, total: u64) -> String {
+    let whole = |number: usize| u64::try_from(number).unwrap_or(u64::MAX);
+    let before = whole((page - 1).saturating_mul(RETURNS_PER_PAGE));
+    t.get_numbers(
+        "reports-returns-range",
+        &[
+            ("first", before.saturating_add(1)),
+            ("last", before.saturating_add(whole(shown))),
+            ("total", total),
+        ],
+    )
 }
 
 /// The typed value, else the default day.

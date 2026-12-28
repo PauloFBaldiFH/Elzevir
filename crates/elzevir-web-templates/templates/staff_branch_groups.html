@@ -7,7 +7,8 @@
 <p class="form-hint">{{ t.get("branch-groups-hint") }} <a href="/equipe/circulacao/regras">{{ t.get("branch-groups-rules") }}</a></p>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
 {% if groups.len() < 2 %}<p>{{ t.get("branch-groups-none") }}</p>{% endif %}
-{% for group in groups %}<details{% if group.open %} open{% endif %}>
+<div data-listed="{{ t.get("list-order-name") }}">
+{% for group in groups %}<details{% if group.id.is_none() %} class="registry-new"{% endif %}{% if group.open %} open{% endif %}>
 <summary>{% if group.id.is_some() %}<strong>{{ group.name }}</strong> ({{ group.does(t) }}): {{ group.members }}{% else %}{{ t.get("branch-groups-new") }}{% endif %}</summary>
 <form method="post" action="/equipe/admin/grupos-de-unidades">
 <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -31,4 +32,5 @@
 </form>{% endif %}
 </details>
 {% endfor %}</div>
+</div>
 {% endblock %}

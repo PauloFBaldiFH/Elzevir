@@ -109,7 +109,8 @@ The selected day defaults to today in the institution’s time zone. The report 
 the local date recorded at check-in and lists the receiving branch, the barcode, the title and
 the time for each return. For a cross-branch return, access follows the receiving
 desk. Each page checks current permissions and branch assignments, and displays
-up to 50 returns in return-record ID order. Returns remain countable after
+up to 50 returns, the first returned first, with how many the whole day has and
+links to the page before and the page after. Returns remain countable after
 anonymization. The report never reads the patron ID.
 
 ### Circulation in Report Studio

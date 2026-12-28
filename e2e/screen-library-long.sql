@@ -4,8 +4,9 @@
 -- list is longer than a page and question 5 can be measured. Every person here is invented.
 
 -- Circulation.
+UPDATE holds SET placed_on = date('now');
 INSERT INTO holds (id, patron_id, instance_id, item_id, pickup_id, priority, placed_on, created_at, found, waiting_since, expires_on)
-  VALUES (900, 4, 125, 125, 1, 0, '2026-12-01', '2026-12-01T10:00:00-03:00[America/Sao_Paulo]', 'W', date('now', '-1 days'), date('now', '+6 days'));
+  SELECT 900 + id, 4, instance_id, id, 1, 0, '2026-12-01', '2026-12-01T10:00:00-03:00[America/Sao_Paulo]', 'W', date('now', '-1 days'), date('now', '+6 days') FROM items WHERE id <= 60;
 INSERT INTO holds (id, patron_id, instance_id, pickup_id, priority, placed_on, created_at)
   SELECT 1000 + id, 5, id, 1, 1, date('now'), '2026-12-01T10:00:00-03:00[America/Sao_Paulo]' FROM instances WHERE id BETWEEN 121 AND 124;
 INSERT INTO items_not_found (item_id, noted_at) SELECT id, '2026-12-20T10:00:00-03:00[America/Sao_Paulo]' FROM items WHERE id > 70 LIMIT 50;
@@ -30,7 +31,7 @@ INSERT INTO patron_fields (id, name, kind, repeatable, is_unique, required, opac
 
 -- Acquisitions.
 INSERT INTO currencies VALUES ('BRL', 'R$', 1, 1, 100000, 'active');
-INSERT INTO currencies SELECT value, '¤', 1, 0, 200000, 'offered' FROM json_each('["AED", "ARS", "AUD", "BGN", "BHD", "BOB", "CAD", "CHF", "CLP", "CNY", "COP", "CRC", "CUP", "CZK", "DKK", "DOP", "EGP", "EUR", "GBP", "GTQ", "HKD", "HNL", "HUF", "IDR", "ILS", "INR", "ISK", "JPY", "KES", "KRW", "KWD", "MAD", "MXN", "MYR", "MZN", "NIO", "NOK", "NZD", "PAB", "PEN", "PHP", "PLN", "PYG", "QAR", "RON", "RUB", "SAR", "SEK", "SGD", "THB", "TRY", "TWD", "UAH", "USD", "UYU", "VND", "ZAR"]');
+INSERT INTO currencies SELECT value, '¤', 1, 0, 200000, 'offered' FROM json_each('["AED", "AFN", "ALL", "AMD", "AOA", "ARS", "AUD", "AWG", "AZN", "BAM", "BBD", "BDT", "BHD", "BIF", "BMD", "BND", "BOB", "BSD", "BTN", "BWP", "BYN", "BZD", "CAD", "CDF", "CHF", "CLP", "CNY", "COP", "CRC", "CUP", "CVE", "CZK", "DJF", "DKK", "DOP", "DZD", "EGP", "ERN", "ETB", "EUR", "FJD", "FKP", "GBP", "GEL", "GHS", "GIP", "GMD", "GNF", "GTQ", "GYD", "HKD", "HNL", "HTG", "HUF", "IDR", "ILS", "INR", "IQD", "IRR", "ISK"]');
 INSERT INTO order_cancel_reasons (id, name) VALUES (1, 'Fictional reason');
 INSERT INTO adjustment_reasons (id, name, name_key) VALUES (1, 'Fictional reason', 'fictional reason');
 INSERT INTO suggestion_reasons (id, list, name) VALUES (1, 'reader', 'Fictional reason'), (2, 'staff', 'Fictional reason');
@@ -76,3 +77,11 @@ INSERT INTO report_revisions (report_id, revision, mode, body, saved_by)
   SELECT report_definitions.id, 1, mode, body, 1 FROM report_definitions, report_revisions WHERE report_definitions.id > 1000 AND report_id = 1;
 INSERT INTO report_revisions (report_id, revision, mode, body, saved_by)
   SELECT 1, id + 1, mode, body, 1 FROM courses, report_revisions WHERE report_id = 1 AND revision = 1;
+UPDATE gift_titles SET entry_id = 1 WHERE id % 2 = 0;
+UPDATE interlibrary_requests SET batch_id = 1;
+INSERT INTO instance_identifiers (instance_id, position, kind, value) SELECT id, 90, 1, '97885000' || (10000 + id / 2) FROM instances;
+INSERT INTO returned_loans (id, item_id, patron_id, branch_id, issued_at, due, on_site, returned_at, return_branch_id)
+  SELECT 1000 + id, id, 1, 1, '2026-11-01T10:00:00-03:00[America/Sao_Paulo]', '2026-11-15T23:59:00-03:00[America/Sao_Paulo]', 0,
+    '2026-12-01T10:00:00-03:00[America/Sao_Paulo]', 1 FROM items;
+INSERT INTO course_offerings (id, course_id, first_day, last_day, term) VALUES (3000, 2, '2026-01-01', '2026-06-30', 'Ended term');
+INSERT INTO course_item_rules (item_id, offering_id, sublocation_id) SELECT id, 3000, 1 FROM items WHERE id <= 60;

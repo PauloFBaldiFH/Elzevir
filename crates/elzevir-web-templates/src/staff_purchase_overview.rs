@@ -70,6 +70,8 @@ pub struct StaffPurchasePendings<'a> {
     pub list: &'static str,
     /// How many entries the list has.
     pub count: String,
+    /// In which order they are.
+    pub order: String,
     /// Its columns.
     pub columns: Vec<PendingColumn>,
     /// Its rows, a cell for each column.

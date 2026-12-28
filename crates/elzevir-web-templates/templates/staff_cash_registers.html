@@ -12,7 +12,7 @@
   <label>{{ t.get("cash-branch") }} <select name="biblioteca">{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
   <button type="submit">{{ t.get("cash-show") }}</button>
 </form>{% endif %}
-<p class="muted">{{ total }}</p>
+<p class="muted"><span>{{ total }}</span>{% if !rows.is_empty() %} · <span data-order>{{ t.get("list-order-name") }}</span>{% endif %}</p>
 {% for row in rows %}
 <section class="cash-kept" aria-label="{{ row.name }}">
 <form method="post" action="/equipe/admin/caixas" class="registry-row"{% if row.typed.is_some() %} data-warn-unsaved="typed"{% endif %} autocomplete="off">

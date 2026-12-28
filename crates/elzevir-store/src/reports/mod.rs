@@ -77,9 +77,9 @@ use std::collections::{BTreeMap, HashMap};
 
 use elzevir_app::material::ContentKind;
 use elzevir_app::reports::{
-    BranchQuery, BranchScope, BranchTotal, CirculationLine, CollectionLine, GiftLine, MoneyLine,
-    OPEN_LOANS_PER_PAGE, OpenLoanLine, OpenLoansPage, PatronGroup, PatronsLine, PaymentsLine,
-    Period, ReportError, ReportReader, ReturnLine,
+    BranchQuery, BranchScope, BranchTotal, CirculationLine, CollectionLine, DailyReturnsPage,
+    GiftLine, MoneyLine, OPEN_LOANS_PER_PAGE, OpenLoanLine, OpenLoansPage, PatronGroup,
+    PatronsLine, PaymentsLine, Period, RETURNS_PER_PAGE, ReportError, ReportReader, ReturnLine,
 };
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::labels::dewey_main_class;
@@ -425,32 +425,43 @@ impl ReportReader for ElzevirStore {
         &self,
         operator: StaffId,
         day: Date,
-        after: i64,
-    ) -> Result<Vec<ReturnLine>, ReportError> {
-        const QUERY: &str = "SELECT r.id, b.name, i.barcode, n.title, r.returned_at
-            FROM returned_loans r
+        page: usize,
+    ) -> Result<DailyReturnsPage, ReportError> {
+        const FROM: &str = "FROM returned_loans r
             JOIN report_branch_grants g ON g.branch_id=r.return_branch_id AND g.staff_id=?1
             JOIN branches b ON b.id=r.return_branch_id
             LEFT JOIN items i ON i.id=r.item_id
             LEFT JOIN instances n ON n.id=i.instance_id
-            WHERE substr(r.returned_at,1,10)=?2 AND r.id>?3
+            WHERE substr(r.returned_at,1,10)=?2
               AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='operate_desk')
-              AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='staff_interface')
-            ORDER BY r.id LIMIT 51";
+              AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='staff_interface')";
+        let day = day.to_string();
+        let whole = |number: usize| i64::try_from(number).unwrap_or(i64::MAX);
+        let skipped = page.saturating_sub(1).saturating_mul(RETURNS_PER_PAGE);
         self.readers()
             .read(|db| {
-                let mut statement = db.prepare_cached(QUERY)?;
-                let rows =
-                    statement.query_map(params![operator.0, day.to_string(), after], |row| {
+                let total: i64 = db
+                    .prepare_cached(&format!("SELECT count(*) {FROM}"))?
+                    .query_row(params![operator.0, day], |row| row.get(0))?;
+                let mut statement = db.prepare_cached(&format!(
+                    "SELECT b.name, i.barcode, n.title, r.returned_at {FROM}
+                     ORDER BY r.returned_at, r.id LIMIT ?3 OFFSET ?4"
+                ))?;
+                let rows = statement.query_map(
+                    params![operator.0, day, whole(RETURNS_PER_PAGE), whole(skipped)],
+                    |row| {
                         Ok(ReturnLine {
-                            id: row.get(0)?,
-                            branch: row.get(1)?,
-                            barcode: barcode(row, 2)?,
-                            title: row.get(3)?,
-                            returned_at: crate::pending::civil(&row.get::<_, String>(4)?, 4)?,
+                            branch: row.get(0)?,
+                            barcode: barcode(row, 1)?,
+                            title: row.get(2)?,
+                            returned_at: crate::pending::civil(&row.get::<_, String>(3)?, 3)?,
                         })
-                    })?;
-                rows.collect::<rusqlite::Result<Vec<_>>>()
+                    },
+                )?;
+                Ok::<_, rusqlite::Error>(DailyReturnsPage {
+                    total: u64::try_from(total).unwrap_or(0),
+                    rows: rows.collect::<rusqlite::Result<Vec<_>>>()?,
+                })
             })
             .map_err(failed)
     }

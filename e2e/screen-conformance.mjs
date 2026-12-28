@@ -197,6 +197,10 @@ function look() {
   // A menu, a detail inside a line of a table, or a list of things to tick, is no list of what the library has.
   const menu = (list) => list.closest("nav, .hub-sections, table") !== null || all(":scope > li > label:only-child", list).length === list.children.length;
   const lists = all("ul, ol").filter((list) => !menu(list)).map((list) => list.querySelectorAll(":scope > li:not(.registry-new)").length);
+  // A register may come as one form after another, each in a part of its own.
+  const parts = [...new Set(all("section, details").map((part) => part.parentElement))].map(
+    (parent) => parent.querySelectorAll(":scope > :is(section, details):not(.registry-new)").length,
+  );
   const outside = main?.cloneNode(true);
   for (const table of all("table, ul, ol, select, script", outside)) table.remove();
   const heads = all("h1");
@@ -218,10 +222,10 @@ function look() {
     unsaid: all("input").some(
       (field) => editable(field) && field.autofocus && /barcode|codigo/i.test(field.name) && [...field.form.elements].filter((one) => one.matches("input[type=text], textarea")).length === 1,
     ),
-    rows: Math.max(0, ...tables, ...lists.filter((length) => length >= 40)),
+    rows: Math.max(0, ...tables, ...[...lists, ...parts].filter((length) => length >= 40)),
     table: tables.length > 0,
     more: all("a[rel=next]").length > 0,
-    numbers: (plain(outside?.textContent ?? "").match(/\d[\d,.]*/g) ?? []).map((text) => Number(text.replace(/[,.]/g, ""))),
+    numbers: (plain(`${outside?.textContent ?? ""} ${all("caption").map((caption) => caption.textContent).join(" ")}`).match(/\d[\d,.]*/g) ?? []).map((text) => Number(text.replace(/[,.]/g, ""))),
     ordered: all("[aria-sort], .sort-heading, a[href*='ordem='], select[name=ordem], [data-order]").length > 0,
     raw: /\{\$|⟨|\b(?:undefined|NaN)\b/.test(main?.textContent ?? ""),
   };

@@ -15,7 +15,7 @@
   <label><span>{{ t.get("purchase-pendings-days") }}</span><input type="text" name="dias" value="{{ days }}" inputmode="numeric" maxlength="4" size="5"></label>
   <button type="submit" class="tool-btn">{{ t.get("late-orders-filter") }}</button>
 </form>{% endif %}
-<p role="status">{{ count }}</p>
+<p role="status"><span>{{ count }}</span>{% if !rows.is_empty() %} · <span data-order>{{ order }}</span>{% endif %}</p>
 {% if !rows.is_empty() %}
 <table class="currency-table">
   <thead><tr>{% for column in columns %}<th scope="col"{% if column.number %} class="currency-rate"{% endif %}>{{ column.label }}</th>{% endfor %}</tr></thead>

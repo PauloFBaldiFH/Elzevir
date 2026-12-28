@@ -248,10 +248,20 @@ pub struct OpenLoansPage {
 /// Rows a page of the open loans shows.
 pub const OPEN_LOANS_PER_PAGE: usize = 50;
 
+/// A page of a day's check-ins at the operator's assigned branches, the first returned first.
+#[derive(Default)]
+pub struct DailyReturnsPage {
+    /// How many check-ins the whole day has.
+    pub total: u64,
+    /// The page's rows, at most [`RETURNS_PER_PAGE`].
+    pub rows: Vec<ReturnLine>,
+}
+
+/// Rows a page of the daily returns shows.
+pub const RETURNS_PER_PAGE: usize = 50;
+
 /// A check-in at one of the operator's assigned receiving branches.
 pub struct ReturnLine {
-    /// Return record ID used for pagination, including migrated returns.
-    pub id: i64,
     /// Branch where the item was checked in.
     pub branch: String,
     /// The Item's barcode, if it has one and still exists.
@@ -439,7 +449,8 @@ pub trait ReportReader:
         due_before: Option<Date>,
     ) -> Result<OpenLoansPage, ReportError>;
 
-    /// Reads up to 51 check-ins on the given local day, after the exclusive return ID.
+    /// Page `page` (from 1) of the check-ins on the given local day, with the whole day's
+    /// total; past the end, the total and no rows.
     ///
     /// # Errors
     /// On storage failure.
@@ -447,8 +458,8 @@ pub trait ReportReader:
         &self,
         operator: crate::staff::StaffId,
         day: Date,
-        after: i64,
-    ) -> Result<Vec<ReturnLine>, ReportError>;
+        page: usize,
+    ) -> Result<DailyReturnsPage, ReportError>;
 
     /// Records a prepared response before delivery.
     ///

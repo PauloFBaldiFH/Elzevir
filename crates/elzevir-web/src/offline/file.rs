@@ -120,7 +120,11 @@ pub(super) async fn show(
             of: count(file.new),
         }),
         stopped: (left > 0 && !going_on).then(|| counted(t, "offline-stopped", left)),
-        total: counted(t, "offline-file-lines", u64::try_from(total).unwrap_or(u64::MAX)),
+        total: counted(
+            t,
+            "offline-file-lines",
+            u64::try_from(total).unwrap_or(u64::MAX),
+        ),
         rows: lines.iter().map(|line| row(t, line, pages)).collect(),
         turn: beside(page, total, LINES, |page| format!("{url}?pagina={page}")),
         url,
