@@ -26,7 +26,7 @@ const BACKUP_MIME: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 const ENTRY: &str = "elzevir.desktop";
 const OPENER: &str = "elzevir-backup.desktop";
 const AUTOSTART: &str = "elzevir-background.desktop";
-const ICON: &str = include_str!("../../elzevir-web/assets/elzevir-mark.svg");
+const ICON: &str = include_str!("../../elzevir-web/assets/elzevir-icon.svg");
 
 /// Arguments of `elzevir desktop`.
 #[derive(clap::Args)]

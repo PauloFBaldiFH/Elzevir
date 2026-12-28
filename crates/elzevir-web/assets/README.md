@@ -12,6 +12,7 @@
 | `elzevir.css` | Elzevir | GPL-3.0-or-later |
 | `elzevir-crossing.css` | Elzevir: what animates the crossing between a patron and the catalog, for the staff pages alone (interaction specification, section 24.4) | GPL-3.0-or-later |
 | `elzevir-mark.svg` | Elzevir, from the Rust generator in `assets/assets/elzevir_assets_rust` | GPL-3.0-or-later |
+| `elzevir-icon.svg` | Elzevir: the program icon (browser tab, Linux shortcut), drawn after Paulo's seal, from the same generator (`--only elzevir_app_icon`) | GPL-3.0-or-later |
 | `elzevir-welcome-crab.svg` | Elzevir: the librarian crab on the staff sign-in page, from the same generator (`--only caranguejo_bibliotecario_recortado --svg-only`), with its comments removed and its text alternative in English | GPL-3.0-or-later |
 | `backdrops/*.svg` | Elzevir: the OPAC backgrounds, two masks each, painted by `elzevir.css` with the library's accent (appearance §1, items 15 to 18) | GPL-3.0-or-later |
 | `elzevir-theme.js` | Elzevir: light/dark switch (interface §22) | GPL-3.0-or-later |

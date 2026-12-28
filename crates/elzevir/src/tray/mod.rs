@@ -114,7 +114,7 @@ pub(crate) fn menu(state: State) -> Vec<(Action, &'static str)> {
     entries
 }
 
-/// The institution mascot in ARGB byte order, with a state badge.
+/// The program icon in ARGB byte order, with a state badge.
 pub(crate) fn icon(state: State) -> Vec<u8> {
     let base: &[u8; 32 * 32 * 4] = include_bytes!("elzevir-tray.argb");
     let mut pixels = base.to_vec();

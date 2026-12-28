@@ -90,7 +90,7 @@ async function open(context, base) {
     route.fulfill({
       headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": policy },
       body: `<!doctype html><html lang="en"><head><title>Report</title>
-<link rel="icon" href="/static/elzevir-mark.svg"><link rel="stylesheet" href="/static/elzevir.css">
+<link rel="icon" href="/static/elzevir-icon.svg"><link rel="stylesheet" href="/static/elzevir.css">
 <link rel="stylesheet" href="/static/blockly/blockly.css"><link rel="stylesheet" href="/static/elzevir-report-editor.css">
 <script src="/static/blockly/${LIBRARY}"></script><script src="/static/elzevir-report-blocks.js"></script>
 <script src="/static/elzevir-report-editor.js"></script></head>
