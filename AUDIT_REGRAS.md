@@ -25,7 +25,7 @@ No fim há dois apêndices: a conferência dos achados de outras auditorias e o 
 
 **O básico do balcão está certo.** Emprestar, devolver, renovar, reservar, calcular prazo e multa dão o resultado do Koha nos casos comuns. A multa somada dia a dia, a multa de uma rodada só depois de dias parada e a multa calculada na devolução deram o mesmo total em 22 combinações. Nenhuma das 307 escolhas da tela é enfeite: todas mudam alguma coisa.
 
-**Os erros estão nas combinações, no tempo e na chegada do Koha.** Achei 122 pontos: 4 críticos, 36 altos, 53 médios e 29 baixos. Muitos são silenciosos: o resultado sai errado e ninguém no balcão é avisado.
+**Os erros estão nas combinações, no tempo e na chegada do Koha.** Achei 125 pontos: 4 críticos, 36 altos, 55 médios e 30 baixos. Muitos são silenciosos: o resultado sai errado e ninguém no balcão é avisado.
 
 **Os 10 mais graves**, do pior para o menos pior:
 
@@ -42,7 +42,7 @@ No fim há dois apêndices: a conferência dos achados de outras auditorias e o 
 
 **Logo atrás deles:** a limpeza automática pode apagar o responsável de uma criança ativa (AUT-5); cancelar um pedido já recebido tira os livros da estante e o gasto do fundo (ACQ-1); "dar por perdido" com zero dias, que também pode vir do Koha, cobra todos os atrasados na primeira hora (CFG-13); o desconto dado pela equipe vira crédito em dinheiro quando o livro perdido aparece (DIN-10); se o computador estiver desligado no dia exato, o aviso de atraso nunca sai (RES-3); avisos antigos saem semanas depois, para livro já devolvido (RES-4); uma mudança na lei do horário de verão pode travar as devoluções (EMP-1).
 
-**Os 10 ainda existem na main atual?** Sim, os 10. Conferi em 28/12/2026 na main `9ebc7094`: tudo o que mudou desde a versão auditada é do empréstimo entre bibliotecas, e nenhum arquivo dos 10 achados foi tocado. Vou rodar as sondas de novo na versão nova e atualizar esta linha.
+**Os 10 ainda existem na main atual?** Sim, os 10. Em 28/12/2026 a main estava em `b1ad5efc` (depois do PR 2188), e os arquivos em que os 10 estão são iguais aos da versão auditada. Na versão `9ebc7094`, também de hoje, rodei de novo as sondas de sete deles (DIN-1, DIN-2, DIN-3, EMP-2, EMP-3, CFG-1 e RES-1), e os sete erros aconteceram igual. Nos outros três (BIB-12, KOH-1 e KOH-3) a conferência ainda é só pela comparação dos arquivos.
 
 **O que recomendo:** aprovar primeiro os PRs obrigatórios da parte 7, que tratam de dinheiro, dados pessoais e segurança, e não fazer nenhuma troca de verdade do Koha antes dos PRs 5, 9, 10, 16 e 17.
 
@@ -52,7 +52,7 @@ No fim há dois apêndices: a conferência dos achados de outras auditorias e o 
 
 ### 2.1. Índice de todos os achados
 
-São 122: 89 defeitos confirmados, 7 riscos possíveis, 19 melhorias e 7 dúvidas. O texto completo de cada um vem depois, por área e do mais grave para o menos grave.
+São 125: 90 defeitos confirmados, 7 riscos possíveis, 21 melhorias e 7 dúvidas. O texto completo de cada um vem depois, por área e do mais grave para o menos grave.
 
 **Como ler.** "Defeito confirmado" quer dizer que eu fiz o erro acontecer, ou que o código inteiro do caminho não deixa outra saída; quando foi só por leitura, o texto diz. "Onde" traz o arquivo, a linha e a função. Os nomes curtos em "Como reproduzir" (`p02`, `C01`, `a.py`) são as sondas: guardei todas fora deste ramo, para virarem os testes da Fase 2. Valores como `14200` estão em centavos. As pessoas e os livros são inventados. "Diante do Koha": *difere* é erro só do Elzevir; *igual ao Koha* é erro ou limite que o Koha também tem; *chega diferente* é o que muda na troca do Koha para o Elzevir. Salvo aviso, isso vem da leitura do código do Koha (veja a parte 4.5).
 
@@ -128,6 +128,7 @@ São 122: 89 defeitos confirmados, 7 riscos possíveis, 19 melhorias e 7 dúvida
 | CFG-5 | média | defeito confirmado | Três perguntas têm mais opções do que a tela consegue gravar | difere | 34 |
 | CFG-8 | média | defeito confirmado | O filtro do código de barras não vale em todos os lugares | difere | 43 |
 | CFG-9 | média | melhoria | Valores do `elzevir.toml` que passam sem erro ou com erro que não ajuda | igual ao Koha | 43 |
+| CFG-14 | média | melhoria | Prazo de privacidade em branco aparece como "Não definido", sem dizer que isso é guardar para sempre | difere | 6 |
 | KOH-9 | média | defeito confirmado | Se o computador da troca não estiver no fuso da biblioteca, todos os empréstimos vencem três horas antes | chega diferente | 19 |
 | KOH-10 | média | defeito confirmado | Código escrito com outra caixa ("liv" em vez de "LIV") vira outro tipo, ou perde leitor, empréstimo e obra | chega diferente | 19 |
 | KOH-11 | média | defeito confirmado | Dívida que no Koha não bloqueia passa a bloquear o empréstimo | chega diferente | 19 |
@@ -145,6 +146,7 @@ São 122: 89 defeitos confirmados, 7 riscos possíveis, 19 melhorias e 7 dúvida
 | BIB-9 | média | defeito confirmado | Procurar pelo ISBN no campo ISBN falha quando o livro tem a outra forma, ou quando o número veio com pontuação | difere | 35 |
 | BIB-10 | média | defeito confirmado | A forma de nome que a biblioteca já rejeitou volta com a próxima importação | só do Elzevir | 35 |
 | BIB-13 | média | melhoria | Exemplar que chega só com CDU ou com a classificação do Congresso fica sem número de chamada | só do Elzevir | 36 |
+| BIB-14 | média | melhoria | Importação grande que para no meio não perde nada, mas as telas não mostram o caminho para continuar | só do Elzevir | 46 |
 | ACQ-5 | média | defeito confirmado | Salvar um fundo aberto antes apaga, sem aviso, o que outra pessoa mudou | igual ao Koha | 30 |
 | ACQ-6 | média | defeito confirmado | Clique duplo grava duas vezes o ajuste da nota, a linha do pedido e o orçamento | igual ao Koha | 30 |
 | ACQ-7 | média | defeito confirmado | "Não sai" marca um fascículo na tela e o sistema pula outro | igual ao Koha | 38 |
@@ -168,6 +170,7 @@ São 122: 89 defeitos confirmados, 7 riscos possíveis, 19 melhorias e 7 dúvida
 | CFG-10 | baixa | melhoria | Números sem limite máximo nas escolhas da tela | igual ao Koha | 43 |
 | CFG-11 | baixa | melhoria | A tela de regras não avisa que a multa sem intervalo não cobra nada | igual ao Koha | 43 |
 | CFG-12 | baixa | melhoria | O registro diz menos do que o programa faz em três escolhas | só do Elzevir | 43 |
+| CFG-15 | baixa | defeito confirmado | A página que mostra a configuração em vigor não enxerga o formato de código de barras escolhido na tela | só do Elzevir | 46 |
 | KOH-18 | baixa | melhoria | Valor recusado não diz o que vai valer no lugar | chega diferente | 44 |
 | KOH-19 | baixa | risco possível | No dia da troca, os avisos de "vence amanhã", renovação e carteirinha podem sair duas vezes | chega diferente | 44 |
 | KOH-20 | baixa | defeito confirmado | Com `item-level_itypes` desligado, o prazo muda e o relatório só diz "funciona de um jeito fixo" | chega diferente | 44 |
@@ -1460,6 +1463,17 @@ days=366 max_days=366: 0 (nunca roda) | days=400: 0 (nunca roda)
 - Correção proposta: recusar `days = 0` e `max_days <= days`; validar `[opac] address` sempre que estiver escrito; incluir a chave e os valores aceitos na mensagem; dar nomes diferentes aos dois arquivos, ou citar o outro na mensagem; na página de saúde, dizer quando não há arquivo.
 - Testes necessários: um caso por linha acima.
 
+#### CFG-14: Prazo de privacidade em branco aparece como "Não definido", sem dizer que isso é guardar para sempre
+
+- Classe: melhoria
+- Gravidade: média (é o que a biblioteca responde quando alguém pergunta por quanto tempo guarda os dados)
+- Onde: `/equipe/admin/configuracao`; `crates/elzevir-app/src/file_keys.rs:267-277`; textos `file-key-privacy-*`.
+- O que acontece: sem valor em `reading_history_days`, `anonymize_expired_days` e `donor_days`, nada é apagado. A página mostra "Não definido" nos três, com a nota "decide o que é apagado de vez". Quem lê pode entender que existe um prazo padrão. Na mesma página, uma escolha parecida, a dos resultados de relatório, diz o certo: "até alguém apagar".
+- Como reproduzir: servidor sem a seção `[privacy]` e abrir a página.
+- No Koha: a tela da preferência avisa que vazio não faz nada e que zero é "agora".
+- Correção proposta: mostrar "Em branco: guarda para sempre" nos três e, no zero, a recusa do CFG-7. O padrão não muda.
+- Testes necessários: os três em branco e com valor.
+
 #### CFG-10: Números sem limite máximo nas escolhas da tela
 
 - Classe: melhoria (segurança numa delas)
@@ -1527,6 +1541,18 @@ com 5, 7 senhas erradas:
 - Efeito no dia a dia da biblioteca: quem desliga a renovação "no OPAC" desliga também o aplicativo, sem saber.
 - Correção proposta: completar o campo e criar uma conferência automática entre o campo e o código.
 - Testes necessários: essa conferência.
+
+#### CFG-15: A página que mostra a configuração em vigor não enxerga o formato de código de barras escolhido na tela
+
+- Classe: defeito confirmado
+- Gravidade: baixa
+- Onde: `crates/elzevir-app/src/file_keys.rs:171` (`catalog.auto_barcode` declarado como "só no arquivo").
+- O que acontece: a escolha feita em "Configurações do catálogo" vale e está certa. Mas a página geral da configuração continua mostrando o valor do arquivo, com a nota "Só no arquivo: o servidor lê uma vez, quando é iniciado".
+- Como reproduzir: escolher "Sequencial" em `/equipe/admin/catalogo` e abrir `/equipe/admin/configuracao`: continua `off`.
+- No Koha: não se aplica.
+- Efeito no dia a dia: quem confere a configuração por ali conclui o contrário do que acontece.
+- Correção proposta: declarar a chave como escolha da biblioteca, com o link para a tela.
+- Testes necessários: o valor da tela aparece na página geral; sem valor na tela, aparece o do arquivo.
 
 #### CFG: o que conferi e está certo
 
@@ -2072,6 +2098,25 @@ outro livro importado:   Iaiá Garcia | 2 | Assis, M.
 - Efeito no dia a dia: o livro entra sem etiqueta e fora da ordem da estante, e ninguém é avisado.
 - Correção proposta: contar no resultado da importação quantos exemplares ficaram sem número de chamada, e deixar a biblioteca escolher de qual classificação ele vem (CDD, CDU ou nenhuma). A classificação sozinha não é o número de chamada completo, porque falta a marca do autor: por isso a palavra final é de um bibliotecário.
 - Testes necessários: um registro com cada campo, um com dois, e a contagem.
+
+#### BIB-14: Importação grande que para no meio não perde nada, mas as telas não mostram o caminho para continuar
+
+- Classe: melhoria
+- Gravidade: média
+- Onde: `crates/elzevir-web/src/importing/` (lista de lotes, página do lote) e a página de cada importação em `/equipe/acervo/importacoes/{número}`.
+- O que acontece: a gravação em si está certa (veja abaixo). O botão "Continuar" existe, mas só na página da revisão. Quem fechou o navegador quando o servidor caiu não chega nela: a lista de lotes diz "Aguardando revisão", como se nada tivesse sido gravado; a página do lote não fala da parte já feita; e a página da importação diz "não terminou" e oferece só **desfazer**. O lote é apagado sozinho 30 dias depois da última mexida.
+- Como reproduzir: 5.000 títulos inventados, programa derrubado à força depois de 1.024, servidor ligado de novo:
+```
+banco: 1.024 títulos, todos inteiros, e o marcador parado em 1.024
+lista de lotes:         "Aguardando revisão"
+página da importação 2: "não terminou: parou no meio", 1.024 criados de 5.000, só com "Desfazer"
+página da revisão:      "parou sozinha depois de 1024 de 5000 títulos. O que já foi gravado fica." [Continuar]
+depois de "Continuar":  5.000 títulos, 5.000 diferentes, nenhum repetido e nenhum faltando
+```
+- No Koha: também grava em partes, e mandar importar o mesmo lote de novo pula o que já entrou (`C4/ImportBatch.pm:586`, pela leitura do código).
+- Efeito no dia a dia: a equipe pode desfazer ou refazer do zero uma importação que faltava só continuar.
+- Correção proposta: a lista e a página da importação dizerem "parou em 1.024 de 5.000", com um link para continuar.
+- Testes necessários: servidor reiniciado no meio; o link aparece para quem começou e some quando termina.
 
 #### BIB-11: UNIMARC perde o periódico do artigo, a nota de tese, o elenco e o código de barras do produto, sem dizer
 
@@ -2946,7 +2991,7 @@ As 35 chaves que são também uma escolha estão nas tabelas das escolhas. As 47
 5. **Precedência:** exceção da unidade > exceção da categoria > valor gravado pela biblioteca > `elzevir.toml` > padrão. Só quatro escolhas aceitam exceção por unidade e uma delas também por categoria. A exceção **continua** quando a biblioteca muda ou desfaz o valor geral (saída `[E]`).
 6. **Quando a mudança passa a valer:** na operação seguinte, porque cada gravação lê as escolhas na mesma transação. Exceções: `elzevir.toml`, só ao reiniciar; nove valores da equipe (senhas erradas, duração da sessão, sons, primeiro dia da semana, ordem da busca, exemplares da própria unidade, botões anterior e próximo, últimos leitores, sugestão de nomes) ficam na memória e são relidos ao gravar pela tela e a cada entrada da equipe. Rodada diária em andamento: cada empréstimo é uma leitura da mesma transação, então a mudança pega a rodada seguinte. Segundo programa no mesmo banco: ver saída `[F]`.
 7. **Duas pessoas gravando ao mesmo tempo:** todas as páginas de escolhas recusam a gravação velha (saída `[E]`, `Stale`). A página de regras não (CFG-4).
-8. **Padrões que merecem decisão do Paulo:** pergunta 21 da parte 8.
+8. **Padrões que merecem decisão do Paulo:** pergunta 22 da parte 8.
 
 Saídas `[E]` e `[F]` da sonda `probe_cfg_a`:
 
@@ -3004,7 +3049,7 @@ Pela leitura do código do Koha e pelas gravações do Koha que o projeto já gu
 
 **Diferenças escritas só nas especificações, fora da lista única.** Sugiro levá-las para `docs/known-deviations.md`: anonimizar vencido sem exigir bloqueio; não existir tipo "não emprestável", tipo pai nem leitor estatístico; conta da equipe bloqueada que chega liberada; tipo do material sempre pelo exemplar; uma renovação automática por dia; segunda reserva da mesma obra pulada na troca.
 
-**Trechos das especificações que sugiro rever:** `account.md` §6 (chama de "troco" a devolução do que foi pago a mais, DIN-1); `holds.md` item 16 (a reserva do outro leitor "fica como estava", RES-1); `check-in.md` item 29 (a viagem vem antes da reserva, RES-8); `koha-patrons.md` item 7 (junta categorias pelo nome, KOH-2); `orders.md` item 7 (apagar cesta fechada, ACQ-2); `patrons.md` item 34 (juntar solta os responsáveis, AUT-7); `series.md` e `bibliographic-model.md` (Hub só pelo título uniforme, BIB-7); `koha-sysprefs.md`, `NoRenewalBeforePrecision` (diz que nunca muda nada, e muda a multa, EMP-10).
+**Trechos das especificações que sugiro rever:** `account.md` §6 (chama de "troco" a devolução do que foi pago a mais, DIN-1); `holds.md` item 16 (a reserva do outro leitor "fica como estava", RES-1); `check-in.md` item 29 (a viagem vem antes da reserva, RES-8); `koha-patrons.md` item 7 (junta categorias pelo nome, KOH-2); `orders.md` item 7 (apagar cesta fechada, ACQ-2); `patrons.md` item 34 (juntar solta os responsáveis, AUT-7); `series.md` e `bibliographic-model.md` (Hub só pelo título uniforme, BIB-7); `koha-sysprefs.md`, `NoRenewalBeforePrecision` (diz que nunca muda nada, e muda a multa, EMP-10); `unimarc.md` (fala em 28 registros com perda; o teste tem 29).
 
 ### 4.3. O que difere por erro
 
@@ -3150,6 +3195,9 @@ Só a lista, sem propor redesenho.
 - "Suspensão em dias" aparece igual para política por hora, onde não vale.
 - Escolhas que sozinhas não fazem nada, sem avisar: encurtar empréstimo com muitas reservas, encerrar reserva sozinha, declaração "na data", papeleta ao separar, as três do empréstimo local, dias da pergunta "já pegou antes", passar a reserva vencida adiante, cancelar em dia fechado e as cinco do terminal.
 - Calendário: promete sempre que a multa pula dias fechados, mas há uma escolha que desliga isso.
+- Regras de circulação: a tabela conta as regras escondidas ("22 regras" onde a página mostra 10).
+- Configuração geral: prazo em branco como "Não definido" (CFG-14); formato do código de barras com o valor do arquivo (CFG-15).
+- Backup: nenhuma tela diz que a cópia não é criptografada.
 
 **Aquisições**
 - "Cancelar a linha", "Apagar a cesta" e "Apagar" o ajuste da nota agem com um clique.
@@ -3160,6 +3208,7 @@ Só a lista, sem propor redesenho.
 - Conferência da importação: mostra o registro encontrado só pelo número, com uma linha técnica em inglês, sem título nem autor.
 - O ISBN aparece com " :" no fim quando veio assim.
 - Antologia com três obras do mesmo autor mostra o nome dele três vezes, sem dizer de qual obra.
+- Importação parada no meio: a lista de lotes diz "Aguardando revisão", e a página da importação só oferece desfazer (BIB-14).
 
 **Troca do Koha**
 - O resultado da troca e a conferência saem só em inglês, com nomes internos.
@@ -3183,7 +3232,7 @@ Um por vez, nesta ordem. Antes de abrir cada um eu mostro o que muda e espero o 
 | 3 | DIN-2, DIN-10 | O livro achado devolve só o que a pessoa pagou: não conta pagamento anulado, desconto nem o que já foi reembolsado | pergunta 2, só para o DIN-10 | Pagar, anular, pagar de novo, achar; desconto de 100% e de parte; reembolso antes de achar; o mesmo com a taxa | Baixo | Reverter |
 | 4 | BIB-12 | Toda cópia pública do registro usa a mesma lista fechada do que pode sair, sem filtro próprio em nenhuma | nada | A mesma ficha, com notas internas na obra, na edição e no exemplar, por todas as saídas públicas | Médio: algum campo útil pode deixar de sair | Reverter |
 | 5 | KOH-1, KOH-24 | A troca deixa a anonimização e o "dar por perdido" desligados, conta quantos leitores e livros seriam atingidos e pede a decisão | pergunta 8 | Só um prazo, os dois e zero; o primeiro início não apaga nem cobra ninguém | Baixo | Reverter |
-| 6 | AUT-5, CFG-7, CFG-13 | A limpeza poupa quem é responsável por outro leitor e quem tem valor em aberto, a favor ou contra; a tela avisa antes de anonimizar um responsável; zero dias é recusado com explicação, na limpeza e no "dar por perdido" | nada | Dependente ativo, vencido e já anonimizado; crédito, débito e os dois; 0 recusado, 1 aceito; dias acima do limite recusados | Baixo; quem escreveu 0 no arquivo precisa mudar a linha | Reverter |
+| 6 | AUT-5, CFG-7, CFG-13, CFG-14 | A limpeza poupa quem é responsável por outro leitor e quem tem valor em aberto, a favor ou contra; a tela avisa antes de anonimizar um responsável; zero dias é recusado com explicação, na limpeza e no "dar por perdido"; prazo em branco aparece como "guarda para sempre" | nada | Dependente ativo, vencido e já anonimizado; crédito, débito e os dois; 0 recusado, 1 aceito; dias acima do limite recusados | Baixo; quem escreveu 0 no arquivo precisa mudar a linha | Reverter |
 | 7 | EMP-2 | Data-limite já passada pergunta no balcão e é recusada no autoatendimento | nada | Três comparações, balcão, lista de códigos, autoatendimento e simulador | Baixo | Reverter |
 | 8 | EMP-3, EMP-14 | Renovação que não aumenta o prazo é recusada, com o motivo | pergunta 2 | Teto alcançado, cadastro vencido, prazo zero, várias noites seguidas | Médio: muda uma regra igual à do Koha | Reverter |
 | 9 | KOH-3 | Exemplar de tipo "não emprestar" chega marcado, e o relatório conta quantos | pergunta 10 | Tipo marcado com e sem situação própria; empréstimo, reserva e site | Baixo | Reverter; quem já trocou precisa desmarcar em lote |
@@ -3200,7 +3249,7 @@ Um por vez, nesta ordem. Antes de abrir cada um eu mostro o que muda e espero o 
 |---|---|---|---|---|---|---|
 | 16 | KOH-2, KOH-5 | Categorias com o mesmo nome chegam separadas; a segunda reserva da mesma obra não se perde | nada | Regras diferentes, volumes, rodar a troca duas vezes | Baixo | Reverter |
 | 17 | KOH-4 | Exemplar com problema não derruba a obra inteira | nada | 11 registros inventados, com empréstimo e reserva | Médio | Reverter |
-| 18 | KOH-8 | Toda coluna do Koha tem destino declarado, a perda aparece no relatório, e a tela da troca mostra tudo o que o terminal mostra, em português | nada | Coluna sem destino faz o teste falhar; terminal e tela com as mesmas linhas | Baixo | Reverter |
+| 18 | KOH-8 | Toda coluna do Koha tem destino declarado, a perda aparece no relatório, e a tela da troca mostra tudo o que o terminal mostra, em português; os dois dizem em palavras simples que as multas não vieram e onde ligar | nada | Coluna sem destino faz o teste falhar; terminal e tela com as mesmas linhas | Baixo | Reverter |
 | 19 | KOH-9 a KOH-17 | As outras perdas da troca, em PRs pequenos | PR 18 | Um banco com todos os casos | Baixo; KOH-11 e KOH-17 podem pedir coluna nova no banco | Se houver coluna nova, eu pergunto antes |
 | 20 | EMP-1 | Mudança na lei do fuso não trava devolução nem rodada | nada | Banco com fuso diferente do da tabela | Baixo | Reverter |
 | 21 | EMP-6 | Número enorme numa regra não derruba o programa | PR 12 | Maior valor aceito em cada modo | Baixo | Reverter |
@@ -3233,6 +3282,7 @@ Um por vez, nesta ordem. Antes de abrir cada um eu mostro o que muda e espero o 
 | 43 | CFG-8 a CFG-12: filtro do código de barras, mensagens do arquivo e limites | Baixo |
 | 44 | AUT-8, AUT-9, KOH-18 a KOH-23, KOH-25: prévia do lote, repetição do terminal e avisos da troca | Baixo |
 | 45 | Levar para a lista única as diferenças que hoje só estão nas especificações | Nenhum: só texto |
+| 46 | BIB-14, CFG-15 e textos: caminho para continuar uma importação parada; formato do código de barras certo na página geral; `unimarc.md` com 29 em vez de 28; aviso de backup sem criptografia; perfis "não conferidos" ditos na tela | Baixo |
 
 ---
 
@@ -3260,7 +3310,8 @@ Cada uma traz a minha recomendação. Pode responder só pelo número.
 18. **Backup sem criptografia:** recomendo um aviso claro na tela agora, e a criptografia como opção depois.
 19. **"Edição" no portal e no balcão, "Instância" só na catalogação?** Recomendo que sim, no PR 39.
 20. **Os quatro perfis de biblioteca nova ainda não foram lidos por um bibliotecário.** Recomendo manter a marca e dizer isso na tela de escolha.
-21. **Valores de uma biblioteca nova.** Nada aqui é defeito. Recomendo mudar estes, que hoje seguem o Koha ou vêm desligados:
+21. **Posso acrescentar uma história longa em rede ao roteiro do Koha de teste?** É mais um envio ao oráculo, desfeito no fim (apêndice A). Recomendo fazer antes do PR 11.
+22. **Valores de uma biblioteca nova.** Nada aqui é defeito. Recomendo mudar estes, que hoje seguem o Koha ou vêm desligados:
     - **Prazos de apagamento vêm desligados.** Sem as linhas em `[privacy]`, nenhum leitor vencido é anonimizado. Recomendo que a instalação pergunte e sugira 3 anos para inscrição vencida e 2 anos para histórico, os números do exemplo da especificação.
     - **Fuso horário vem do computador.** Num servidor alugado costuma ser UTC, e depois das 21 h o "hoje" já é amanhã, o que muda vencimento e multa. O painel do servidor já pergunta o fuso nesse caso; a instalação por comando (`elzevir init`) não. Recomendo que ela também pergunte e que a página de saúde avise.
     - **Reserva vencida não é cancelada** (`expire_waiting_holds` = Não). O livro fica parado no balcão. Recomendo Sim em biblioteca nova.
@@ -3307,7 +3358,23 @@ Outras IAs auditaram o Elzevir separadamente. Tratei cada item como hipótese: a
 
 ### A.2. Lista do ChatGPT e do DeepSeek
 
-Em andamento.
+O DEV-0052 e a tela de novo registro ficaram de fora, a seu pedido.
+
+| Item | Resultado | Gravidade | Diante do Koha | Onde ficou |
+|---|---|---|---|---|
+| A1. Senha do Z39.50 sem proteção | Confirmado em parte: a senha viaja aberta, porque o protocolo é assim. Mas a tela **avisa** ao lado do campo: "enviam a senha sem criptografia: não use aqui uma senha que abra outra coisa" | nenhuma ação | o Koha também manda aberta, não avisa e mostra a senha no formulário | não vira achado; o aviso basta |
+| A2. Importação grande que para no meio | Não confirmado quanto aos dados: derrubei o programa com 1.024 de 5.000 e, ao continuar, chegaram os 5.000, sem repetir nem faltar. Confirmado quanto à tela: ela não mostra o caminho para continuar | média | o Koha também grava em partes e pula o que já entrou | BIB-14, novo |
+| A3. Multa desligada no Koha | Confirmado que os valores não vêm, em `off` e em `test`. Não confirmado que falte explicação: a tela da troca diz que o Koha não cobrava e manda escrever o valor nas regras. O terminal diz o motivo, mas não onde ligar | baixa | proposital | ajuste de texto no KOH-8, PR 18 |
+| A4. Doze regras sem efeito | Já estava no meu relatório (parte 3), com a mesma lista. A tela de regras não as mostra; a troca lista as 12, no terminal e na tela, com o motivo | nenhuma ação | módulos que o Elzevir não tem | parte 3 |
+| A5. Prazo de privacidade em branco | Confirmado: a tela diz só "Não definido" | média | o Koha explica na tela | CFG-14, novo, no PR 6 |
+| B1. Circulação longa em rede | O roteiro no Koha de teste não cobre. Veja abaixo | | | pergunta 21 |
+| C1. `unimarc.md` | Confirmado: o texto diz 28 registros com perda, e o teste tem 29 | só texto | | PR 46 |
+| C2. `automatic-barcodes.md` | Não confirmado: o item 16 diz qual valor vence (o da tela, depois que alguém grava). Mas conferindo achei que outra página mostra o valor errado | baixa | | CFG-15, novo, no PR 46 |
+| C3. `rules.md` | Não confirmado: os itens 21 e 23 dizem que a biblioteca nova começa sem multa. `finedays` 1 é verdade em três perfis: pública, escolar e universitária. No perfil especializado e sem perfil, não há suspensão | nenhuma ação | | |
+
+**B1, a história longa em rede: o que já existe e o que falta.** No meu roteiro, cada caso é curto e separado: a multa, a suspensão, a reserva e a viagem nunca aparecem na mesma história. Nas minhas sondas do Elzevir também foram separados. Falta uma história só: duas unidades, feriado em uma, semanas de atraso, multa, suspensão, reserva que vence, a vez que passa ao próximo e os avisos.
+
+O que custa: um roteiro novo no Koha de teste, um pouco maior que o atual, e a mesma história escrita no Elzevir, sem mexer em nada do programa. No oráculo é mais um envio para você liberar, com tudo desfeito no fim. Os avisos são a parte difícil: no Koha eles saem de programas separados, que não enxergam dados ainda não confirmados no banco. Para eles eu compararia só quem recebe e quando, sem gerar nem enviar nada. Recomendo fazer antes do PR 11, porque a história serve de prova para os PRs 11, 23 e 25.
 
 ---
 
