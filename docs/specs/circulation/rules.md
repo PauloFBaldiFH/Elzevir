@@ -14,7 +14,8 @@
    - an empty value deletes the rule when the kind cannot be blank (`can_be_blank` false);
    - unknown or duplicate kinds are rejected;
    - a scope with a dimension the kind does not use is rejected (for example, `max_holds` by policy);
-   - a monetary value outside digits with optional decimal part (`^\d+(\.\d+)?$`) is rejected, as is a value longer than 32 characters;
+   - a value longer than 32 characters is rejected. For new staff entries, counts and durations take whole numbers from zero, switches take `0` or `1`, dates take a calendar date in `YYYY-MM-DD`, and each choice takes one of its supported codes. The note remains free text. Each refusal names the rule and gives the accepted format or codes.
+   - amounts and rental discounts take digits with an optional fractional part. Staff may use a dot or a comma for money. Store a dot, including for the expired hold and lost item processing fees. The amount must fit in signed 64-bit cents after rounding. A discount can reach or exceed 100%.
    - an unknown branch, category, or policy in the scope is rejected.
 6. A branch, patron category, or policy in use by a rule cannot be deleted.
 7. Rules are excluded from the import summary (they are outside catalog content).

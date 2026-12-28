@@ -240,12 +240,13 @@ fn rules_are_changed_by_scope_and_say_where_their_value_comes_from() {
         "POST",
         "/equipe/admin/regras",
         &headers,
-        &form("v.issuelength=14&v.fine=0.50&v.finedays=&b.finedays=1&v.renewalsallowed="),
+        &form("v.issuelength=14&v.fine=0%2C50&v.finedays=&b.finedays=1&v.renewalsallowed="),
     );
     assert_status(&saved, 303);
     assert!(location(&saved).contains("saved=1"), "{saved}");
     let page = request(address, "GET", location(&saved), &adm, "");
     assert!(page.contains("<strong>14</strong> <span class=\"form-hint\">this scope</span>"));
+    assert!(page.contains("<strong>0.50</strong>"));
     assert_eq!(page.matches("Why this rule?").count(), 1);
     assert!(page.contains("A rule for one branch takes priority over a rule for all branches."));
     assert!(page.contains("Next matching rule"));
@@ -265,13 +266,13 @@ fn rules_are_changed_by_scope_and_say_where_their_value_comes_from() {
         "POST",
         "/equipe/admin/regras",
         &headers,
-        &form("v.issuelength=7&v.fine=1%2C50"),
+        &form("v.issuelength=7&v.fine=1%2C5.0"),
     );
     assert_status(&refused, 422);
     assert!(refused.contains("<strong>14</strong>"));
     assert!(refused.contains("21 · from any · any · any"));
-    assert!(refused.contains("Fine amount: write an amount with digits and a dot, such as 1.50."));
-    assert!(refused.contains("value=\"1,50\""));
+    assert!(refused.contains("Fine amount: enter an amount such as 1.50 or 1,50."));
+    assert!(refused.contains("value=\"1,5.0\""));
     let page = request(address, "GET", &scope, &adm, "");
     assert!(page.contains("<strong>14</strong>") && !page.contains("<strong>7</strong>"));
 

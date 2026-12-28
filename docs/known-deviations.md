@@ -736,3 +736,16 @@ date: 2026-12-28
 ```
 
 Koha counts the wrong passwords of a terminal's login only when the library sets `FailedLoginAttempts`, which comes empty, and then locks the account until the staff unlock it, wherever the wrong passwords came from. In Elzevir they always count, together with those of the staff interface: the answer is the same `940`, after a wait that grows up to 15 minutes and ends by itself, counted by login and address, so that a machine of the library that is already working is not kept out by what comes from another address ([SIP2](specs/circulation/sip2.md), item 18a). A machine that had the right password from the start notices nothing; one whose password was just corrected, in the machine or in Elzevir, may wait up to 15 minutes to sign in, and the screen of the terminals says so. Paulo approved it on 2026-12-28, with the audit's plan of corrections.
+
+## DEV-0055: Staff entries must work as entered and blank loan units mean days
+
+```deviation
+id: DEV-0055
+area: circulacao
+koha: Koha::CirculationRules::set_rule, Koha::Charges::Fees::accumulate_rentalcharge
+scenarios: crates/elzevir/tests/circulation_rules.rs, crates/elzevir-domain/src/rental_fee.rs, crates/elzevir/tests/koha_switch_page.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+Koha's rule writer checks the scope, blank handling and decimal syntax of marked amounts. Elzevir also checks the format of each new staff entry and accepts a comma for money, storing a dot. This keeps a typo from changing a loan or charge silently. The switch preserves legacy text and reports amounts that cannot fit in cents. In the pinned Koha source the rental calculation returns zero without a unit rule and selects the daily rate only for an explicit `days`. Elzevir uses days for a missing or deliberately blank effective unit, including on imported rules, so the fee follows the loan period. Only future checkouts and renewals use this default. See [circulation rules](specs/circulation/rules.md) and [fees of loans](specs/circulation/rental-fees.md).

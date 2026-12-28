@@ -130,6 +130,12 @@ pub(crate) fn rule_lists(report: &SwitchReport) -> Vec<String> {
 fn rule_line(line: &RuleLine) -> String {
     let reason = rule_reason(line.fate);
     match &line.rule {
+        Some(rule) if rule.id == 0 => format!(
+            "  {} ({}): {}",
+            rule.name,
+            scope(rule),
+            reason.unwrap_or_default()
+        ),
         Some(rule) => format!(
             "  id {}: {} = {:?} ({}){}",
             line.id,

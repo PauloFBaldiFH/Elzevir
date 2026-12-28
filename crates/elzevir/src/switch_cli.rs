@@ -430,7 +430,7 @@ fn write_preferences(read: &Read, report: &mut Vec<String>) -> Result<SwitchRepo
         preferences: read.config.report.lines.clone(),
         ..SwitchReport::default()
     };
-    lists.read_by_the_switch(&read.config.report.hiding);
+    lists.read_by_the_switch(&read.config.report.hiding, &read.plan);
     report.push(crate::koha_prefs_cli::report(
         &read.config.report,
         &lists.preferences,
@@ -613,6 +613,7 @@ pub(crate) const fn rule_leftover(why: RuleLeftover) -> &'static str {
         RuleLeftover::UnknownKind => "a rule_name Koha 26.05 does not have",
         RuleLeftover::OutOfScope => "a scope the rule is not set by",
         RuleLeftover::BadValue => "a value too long or not a decimal",
+        RuleLeftover::AmountOutOfRange => "the amount is too large to store in cents",
         RuleLeftover::Empty => "empty, which Koha deletes for this rule",
         RuleLeftover::UnknownBranch => "branchcode not in the Elzevir",
         RuleLeftover::UnknownCategory => "categorycode not in the Elzevir",
@@ -623,7 +624,8 @@ pub(crate) const fn rule_leftover(why: RuleLeftover) -> &'static str {
 
 /// The rules set and left out, in the three lists, by Koha's `id` (items 11 and 11a).
 fn rules_report(plan: &KohaPlan, done: &KohaRulesMigrated, lists: &SwitchReport) -> String {
-    let left = plan.rules_left.len() + plan.fines_off.len() + done.left.len();
+    let left =
+        plan.rules_left.len() + plan.oversized_fees.len() + plan.fines_off.len() + done.left.len();
     let mut lines = vec![format!(
         "circulation rules: {} set, {left} left out",
         done.rules.saturating_sub(
