@@ -45,16 +45,16 @@
 /equipe/circulacao/emprestimo-entre-bibliotecas/{request}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/emprestimo-entre-bibliotecas/lotes	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/emprestimo-entre-bibliotecas/lotes/novo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
-/equipe/circulacao/emprestimo-entre-bibliotecas/lotes/{batch}	?	?	?	?	n/a:counts its requests and lists them in the queue	?	yes	?	?	?
-/equipe/circulacao/emprestimo-entre-bibliotecas/lotes/{batch}/pedir	?	?	?	?	n/a:one form to fill for the batch	?	yes	?	?	?
-/equipe/circulacao/emprestimo-entre-bibliotecas/lotes/{batch}/historico	yes	?	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/circulacao/emprestimo-entre-bibliotecas/lotes/{batch}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/circulacao/emprestimo-entre-bibliotecas/lotes/{batch}/pedir	yes	yes	yes	n/a	n/a	yes	yes	yes	?	yes
+/equipe/circulacao/emprestimo-entre-bibliotecas/lotes/{batch}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/parceiras	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/parceiras/nova	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/circulacao/parceiras/{partner}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/circulacao/parceiras/{partner}/sistema	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/circulacao/parceiras/{partner}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/offline	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
-/equipe/circulacao/offline/conferir	?	?	?	?	?	?	yes	?	?	?
+/equipe/circulacao/offline/conferir	yes	?	?	n/a	n/a	?	yes	yes	?	yes
 /equipe/circulacao/offline/arquivos/{file}	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/offline/linhas/{line}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/leitores	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
@@ -62,7 +62,7 @@
 /equipe/leitores/planilha	yes	yes	yes	n/a	n/a	yes:crates/elzevir/tests/patron_sheet_page.rs	yes	yes	yes	yes
 /equipe/leitores/{id}/reservas/{hold}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/leitores/{id}/conta/{line}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
-/equipe/acervo/autoridade/{id}/historico	yes	?	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/acervo/autoridade/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/acervo/assunto/{id}/historico	yes	?	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/doacoes/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/doadores/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
@@ -94,7 +94,7 @@
 /equipe/importar/leitores	yes	yes	yes	n/a	n/a:asks for the file and lists nothing	yes	yes	yes	n/a:keeps the file apart and changes nothing in the library	yes
 /equipe/acervo	yes	yes	yes	n/a	yes:crates/elzevir/tests/items_found_page.rs	yes	n/a	yes	yes	yes
 /equipe/acervo/cordas/{block}	yes	yes	yes	n/a	n/a	yes	n/a	yes	yes	yes
-/equipe/acervo/nova	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/acervo/nova	yes	yes	yes	n/a	?	yes	yes	yes	yes	yes
 /equipe/acervo/importar	yes	yes	yes	n/a	n/a	yes	yes	yes	n/a:keeps a batch apart, which changes nothing in the library until it is recorded	yes
 /equipe/acervo/inventario	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/acervo/inventario/estante	yes	yes	yes	n/a	yes	yes:crates/elzevir/tests/shelf_sessions/mod.rs	yes	yes	yes	yes
@@ -128,7 +128,7 @@
 /equipe/etiquetas/lotes/{id}	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/etiquetas/lotes/adicionar	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/etiquetas/lotes/faixa	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
-/equipe/etiquetas/lotes/faixa/impressao	?	yes	?	?	?	?	yes	?	?	?
+/equipe/etiquetas/lotes/faixa/impressao	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/etiquetas/lotes/{id}/impressao	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/etiquetas/trocar	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/etiquetas/impressao	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
@@ -151,23 +151,23 @@
 /equipe/acervo/importacoes/{number}/desfazer	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/acervo/registros/modelos	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/acervo/registros/lote/{number}/desfazer	yes	?	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
-/equipe/acervo/desfazer/{save}/{removed}	?	?	?	?	?	?	yes	?	?	?
-/equipe/acervo/duplicados	yes	yes	yes	n/a	yes:crates/elzevir/tests/item_history/duplicate_pages.rs	n/a	yes	n/a	n/a	yes
-/equipe/acervo/lixeira	yes	yes	yes	n/a	yes:crates/elzevir/tests/item_history/bin_pages.rs	n/a	yes	n/a	n/a	yes
-/equipe/acervo/lixeira/descricao/{block}	?	?	?	?	?	?	yes	?	?	?
+/equipe/acervo/desfazer/{save}/{removed}	yes	?	yes	n/a	n/a	yes	yes	yes	?	yes
+/equipe/acervo/duplicados	yes	yes	yes	n/a	yes:crates/elzevir/tests/item_history/duplicate_pages.rs	yes	yes	yes	yes	yes
+/equipe/acervo/lixeira	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/acervo/lixeira/descricao/{block}	yes	yes	yes	n/a	n/a	?	yes	yes	yes	yes
 /equipe/acervo/lixeira/fora-do-prazo	yes	yes	yes	n/a	n/a:says how many are past the period; the list is the bin	n/a	yes	n/a	n/a	yes
 /equipe/acervo/lixeira/{deletion}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/acervo/lixeira/{deletion}/para-sempre	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/acervo/autoridades	yes	yes	yes	n/a	yes	n/a	n/a	n/a	n/a	yes
 /equipe/acervo/autoridades/duplicadas	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/acervo/autoridades/sem-registro	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
-/equipe/acervo/autoridades/sem-uso	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/acervo/autoridades/sem-uso	yes	yes	yes	n/a	yes	?	yes	yes	yes	yes
 /equipe/acervo/autoridades/ligar	yes	yes	yes	n/a	yes:crates/elzevir/tests/authority_relatives_page.rs	n/a	yes	n/a	n/a	yes
 /equipe/acervo/autoridades/exportar	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/periodicos/assinaturas	yes	yes	yes	n/a	yes	n/a	yes	yes	n/a	yes
 /equipe/periodicos/receber	yes	yes	yes	yes	n/a	yes:crates/elzevir/tests/receive_by_cover/mod.rs	yes	yes	yes	yes
 /equipe/periodicos/assinaturas/nova	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
-/equipe/periodicos/assinaturas/lotes	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/periodicos/assinaturas/lotes	yes	yes	yes	n/a	?	n/a	yes	n/a	n/a	yes
 /equipe/periodicos/assinaturas/lotes/nova	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/periodicos/assinaturas/lotes/{id}	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/periodicos/reclamacoes	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
@@ -198,7 +198,7 @@
 /equipe/leitores/{id}/simular	yes	yes	yes	yes	n/a	n/a	yes	n/a	n/a	yes
 /equipe/leitores/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/leitores/{id}/reservas/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
-/equipe/leitores/{id}/leituras	?	?	?	?	?	?	yes	?	?	?
+/equipe/leitores/{id}/leituras	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/leitores/{id}/contagens	yes	yes	yes	n/a	yes:e2e/prefetch.mjs	n/a	yes	n/a	n/a	yes
 /equipe/leitores/alteracoes	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/leitores/carteirinhas	n/a:answers with a file to print	yes	n/a:answers with a file to print	n/a:answers with a file to print	n/a:answers with a file to print	n/a:answers with a file to print	yes	n/a:answers with a file to print	n/a:answers with a file to print	n/a:answers with a file to print
@@ -229,12 +229,12 @@
 /equipe/periodicos/assinaturas/{id}	yes	yes	yes	n/a	n/a:the last issues with a link to the whole list	yes	yes	yes	yes	yes
 /equipe/conteudo/nova	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/conteudo/{id}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
-/equipe/conteudo/{id}/idioma/{tag}	?	?	?	?	?	?	yes	?	?	?
+/equipe/conteudo/{id}/idioma/{tag}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/mural/nova	yes	yes	yes	n/a	n/a	yes	n/a	yes	yes	yes
 /equipe/historico/{register}	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/navegacao	yes	yes	yes	n/a	n/a	?	n/a	yes	yes	yes
 /equipe/preferencias	yes	yes	yes	n/a	n/a	yes	n/a	yes	yes	yes
-/equipe/ia/minha-chave	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/ia/minha-chave	?	?	?	?	?	?	?	?	?	?
 /equipe/mapa	yes	yes	yes	n/a	n/a:the map of the screens, always whole	n/a	n/a	n/a	n/a	yes
 /equipe/mural/{id}	yes	yes	yes	n/a	n/a	yes	n/a	yes	yes	yes
 /equipe/noticia/{id}	yes	yes	yes	n/a	n/a	n/a	n/a	n/a	n/a	yes
@@ -247,18 +247,18 @@
 /equipe/relatorios/estudio	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/relatorios/estudio/modelos	yes	yes	yes	n/a	n/a:a fixed set of templates of the program	n/a:each button makes a ready report, with nothing to type or choose	yes	yes	yes	yes
 /equipe/relatorios/estudio/modelo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
-/equipe/relatorios/estudio/assistente	?	yes	?	?	?	?	yes	?	?	?
+/equipe/relatorios/estudio/assistente	yes	yes	yes	n/a	n/a	yes	yes	yes	?	yes
 /equipe/relatorios/estudio/montar	yes	yes	yes:crates/elzevir/tests/report_questions/editor.rs	n/a	n/a	yes:crates/elzevir/tests/report_questions/editor.rs	yes	yes:crates/elzevir/tests/report_questions/editor.rs	yes:crates/elzevir/tests/report_questions/editor.rs	yes
 /equipe/relatorios/estudio/{id}/montar	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/relatorios/estudio/sql	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/relatorios/estudio/{id}/sql	yes	?	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/relatorios/estudio/{id}/rodar	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
-/equipe/relatorios/estudio/{id}/guardados/{result}	?	?	?	?	?	?	yes	?	?	?
+/equipe/relatorios/estudio/{id}/guardados/{result}	yes	?	yes	n/a	no	yes	yes	yes	yes	yes
 /equipe/relatorios/estudio/{id}/agendas	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/relatorios/estudio/{id}/agendas/{schedule}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/relatorios/estudio/{id}/historico	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/relatorios/estudio/{id}/alteracoes	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
-/equipe/relatorios/estudio/{id}/instituicao	?	yes	?	?	?	?	yes	?	?	?
+/equipe/relatorios/estudio/{id}/instituicao	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/relatorios/instituicao	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/relatorios/instituicao/grupos	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/relatorios/entregas	yes	yes	yes	n/a	yes:e2e/prefetch.mjs	yes	yes	yes	yes	yes
@@ -266,7 +266,7 @@
 /equipe/relatorios/destinos/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/relatorios/chaves	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/relatorios/instituicao/{id}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
-/equipe/relatorios/estudio/recebido/{id}/{revision}	?	?	?	?	?	?	yes	?	?	?
+/equipe/relatorios/estudio/recebido/{id}/{revision}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/aquisicao/doacoes/nova	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/aquisicao/doacoes/{id}	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/aquisicao/doacoes/{id}/titulos/{title}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
@@ -383,15 +383,15 @@
 /equipe/admin/perfis/contas/{id}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe	yes	yes	yes	n/a	n/a	n/a	n/a	n/a	n/a	yes
 /equipe/acervo/importar/todos	yes	yes	yes	n/a	yes:e2e/prefetch.mjs	yes	yes	yes	yes	yes
-/equipe/acervo/importar/{id}	?	yes	?	?	?	?	yes	?	?	?
-/equipe/acervo/importar/{id}/resultado	?	?	?	?	?	?	yes	?	?	?
+/equipe/acervo/importar/{id}	yes	yes	yes	n/a	n/a	yes	yes	?	?	yes
+/equipe/acervo/importar/{id}/resultado	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/acervo/importar/{id}/receita/conferencia	?	?	?	?	?	?	yes	?	?	?
-/equipe/importar/autoridades/{id}	?	?	?	?	?	?	yes	?	?	?
+/equipe/importar/autoridades/{id}	yes	yes	yes	n/a	n/a	yes	yes	?	?	yes
 /equipe/importar/leitores/{id}	yes	yes	yes	n/a	n/a	yes	yes	yes:crates/elzevir/tests/staff_import/recipe_patrons.rs	n/a:prepares a batch apart, which changes nothing in the library until it is recorded	yes
 /equipe/acervo/captura/{id}/{revision}	?	?	?	?	?	?	?	?	?	?
 /equipe/acervo/instancia/{id}/capas	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
-/equipe/acervo/instancia/{id}/capas/procurar	?	yes	?	?	?	?	yes	?	?	?
-/equipe/acervo/instancia/{id}/assuntos-por-foto	?	?	?	?	?	?	?	?	?	?
+/equipe/acervo/instancia/{id}/capas/procurar	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/acervo/instancia/{id}/assuntos-por-foto	yes	yes	yes	n/a	n/a	yes	yes	yes	?	yes
 /equipe/acervo/instancia/{id}/apontar-erro	yes	?	yes	n/a	n/a	yes	n/a	yes	yes	yes
 /equipe/acervo/instancia/{instance}/deposito	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/repositorio/{deposit}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes

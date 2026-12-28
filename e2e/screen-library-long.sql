@@ -64,7 +64,7 @@ INSERT INTO course_offerings (id, course_id, first_day, last_day, term)
   SELECT 1000 + id, 1, '2026-08-01', '2099-12-20', 'Term ' || id FROM courses;
 INSERT INTO task_runs (task, day, started_at, ended_at, outcome) SELECT task, day, started_at, ended_at, outcome FROM task_runs, courses
   WHERE task_runs.outcome = 'done';
-INSERT INTO report_branch_grants (staff_id, branch_id) SELECT staff_accounts.id, branches.id FROM staff_accounts, branches;
+INSERT OR IGNORE INTO report_branch_grants (staff_id, branch_id) SELECT staff_accounts.id, branches.id FROM staff_accounts, branches;
 INSERT INTO interlibrary_batches (name, branch_id) SELECT 'Fictional batch ' || id, 1 FROM courses;
 INSERT INTO patron_payment_methods (name) SELECT 'Fictional method ' || id FROM courses;
 INSERT INTO spine_labels (item_id, on_book, state, batch_id, since) SELECT id, '800', 0, 904, 1766000000 FROM items WHERE id <= 60;

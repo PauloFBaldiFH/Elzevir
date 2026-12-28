@@ -26,6 +26,9 @@ const registry = JSON.parse(readFileSync(join(repository, "data/elzevir/staff-sc
 const REPORT = join(repository, "data/elzevir/screen-conformance.tsv");
 const password = "synthetic-conformance-password";
 
+/** The provider of AI of the library, whose name never resolves (RFC 2606): nothing is sent. */
+const PROVIDER = "https://provider.invalid/v1/chat/completions";
+
 /** The accounts that save, one for each page that works at once. */
 const WRITERS = ["writer-1", "writer-2", "writer-3", "writer-4"];
 
@@ -45,20 +48,17 @@ const ADDRESSES = {
   "/equipe/portal/buscas-sem-resultado/autoridade": "/equipe/portal/buscas-sem-resultado/autoridade?termo=fictional",
   "/equipe/relatorios/estudio/modelo": "/equipe/relatorios/estudio/modelo?template=bibliographic",
   "/equipe/relatorios/instituicao/{id}": "/equipe/relatorios/instituicao/2",
-  "/equipe/relatorios/estudio/{id}/instituicao": "/equipe/relatorios/estudio/2/instituicao",
+  "/equipe/relatorios/estudio/{id}/instituicao": "/equipe/relatorios/estudio/1/instituicao",
+  "/equipe/acervo/instancia/{id}/capas/procurar": "/equipe/acervo/instancia/148/capas/procurar",
+  "/equipe/acervo/lixeira/descricao/{block}": "/equipe/acervo/lixeira/descricao/instance.9001",
+  "/equipe/conteudo/{id}/idioma/{tag}": "/equipe/conteudo/1/idioma/pt-BR",
+  "/equipe/etiquetas/lotes/faixa/impressao": "/equipe/etiquetas/lotes/faixa/impressao?modo=numeros&de=900000&ate=900004",
   "/equipe/relatorios/estudio/{id}/agendas": "/equipe/relatorios/estudio/2/agendas",
   "/equipe/relatorios/estudio/{id}/agendas/{schedule}": "/equipe/relatorios/estudio/2/agendas/1",
   "/equipe/relatorios/estudio/{id}/guardados/{result}": "/equipe/relatorios/estudio/2/guardados/1",
   "/equipe/relatorios/estudio/recebido/{id}/{revision}": "/equipe/relatorios/estudio/recebido/3/1",
   "/equipe/aquisicao/notas-fiscais/{id}/receber/{line}": "/equipe/aquisicao/notas-fiscais/1/receber/2",
 };
-
-/**
- * Without a file read, this preview goes back to the list with a refusal kept for its next
- * opening, which would be the walk's own when both open at once: so it opens alone, last, and
- * not at all where only the long lists are looked at.
- */
-const PREVIEW = "/equipe/circulacao/offline/conferir";
 
 /** The addresses that show a list of the long library where the plain one asks for a search first. */
 const LISTED = {
@@ -75,7 +75,8 @@ function library() {
   // Nothing listens at these addresses: the screens that need them only have to open.
   writeFileSync(
     join(dir, "elzevir.toml"),
-    '[notices.email]\nfrom = "library@example.org"\nhost = "127.0.0.1"\nport = 9\nsecurity = "none"\n',
+    '[notices.email]\nfrom = "library@example.org"\nhost = "127.0.0.1"\nport = 9\nsecurity = "none"\n' +
+      `[ai]\nenabled = true\nprovider = "Fictional provider"\nprotocol = "chat-completions"\nendpoint = "${PROVIDER}"\ncredential = "SCREENS"\nvision_model = "fictional-reader"\ntext_model = "fictional-writer"\ntimeout_seconds = 5\n`,
   );
   for (const login of ["everything", "terminal", "newcomer", ...WRITERS]) {
     execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", login], {
@@ -99,7 +100,7 @@ async function serve(dir) {
   // Every way out goes to an address where nothing listens: no answer depends on the network.
   const closed = Object.fromEntries(["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "https_proxy", "http_proxy", "all_proxy"].map((name) => [name, "http://127.0.0.1:9"]));
   const server = spawn(binary, ["serve", "--data-dir", dir, "--listen", "127.0.0.1:0", "--insecure-cookies"], {
-    env: { ...process.env, ...closed, NO_PROXY: "", no_proxy: "" },
+    env: { ...process.env, ...closed, NO_PROXY: "", no_proxy: "", ELZEVIR_AI_SCREENS_ENDPOINT: PROVIDER, ELZEVIR_AI_SCREENS_KEY: "fictional-key" },
   });
   const base = await new Promise((resolve, reject) => {
     let output = "";
@@ -150,21 +151,26 @@ async function each(context, all, work) {
   );
 }
 
-/** Sends the first form of the page at `path` whose action is `action`, with `values`. */
-async function submit(context, base, path, action, values, files = {}) {
+/**
+ * Sends the first form of the page at `path` whose action is `action`, with `values`, and then
+ * presses the button of the page that answers which sends to `next`, as after a preview.
+ */
+async function submit(context, base, path, action, values, files = {}, next = null) {
   const page = await context.newPage();
   await page.goto(base + path);
   const form = page.locator(`main form[action="${action}"]`).first();
   for (const [name, value] of Object.entries(values)) {
     const field = form.locator(`[name="${name}"]`).first();
     if (value === true) await field.check();
+    else if (await field.evaluate((one) => one.matches("select"))) await field.selectOption(value);
     else await field.fill(value);
   }
   for (const [name, file] of Object.entries(files)) await form.locator(`[name="${name}"]`).setInputFiles(file);
-  await Promise.all([page.waitForNavigation(), form.evaluate((sent) => sent.requestSubmit())]);
-  const address = new URL(page.url()).pathname;
+  await Promise.all([page.waitForNavigation(), form.evaluate((sent) => sent.submit())]);
+  if (next) await Promise.all([page.waitForNavigation(), page.locator(`main :is(form[action="${next}"] button, button[formaction="${next}"])`).first().click()]);
+  const { pathname, search } = new URL(page.url());
   await page.close();
-  return address;
+  return pathname + search;
 }
 
 const literal = (route) => route.split("/").filter((part) => !part.startsWith("{")).length;
@@ -350,7 +356,7 @@ async function operate(context, base) {
   const agendas = "/equipe/relatorios/estudio/2/agendas";
   await submit(context, base, agendas, agendas, { nome: "Every Monday", dia: true, hora: "08:00", conta: true });
   const run = "/equipe/relatorios/estudio/2/rodar";
-  await submit(context, base, run, run, {});
+  made["/equipe/relatorios/estudio/{id}/guardados/{result}"] = await submit(context, base, run, run, {}, {}, "/equipe/relatorios/estudio/2/guardados");
   const group = "/equipe/leitores/quitacoes/turma";
   await make(`${group}/{id}`, group, group, { cards: "900370" });
   const staged = { origin: "Fictional source" };
@@ -359,6 +365,19 @@ async function operate(context, base) {
   await make(`${patrons}/{id}`, patrons, patrons, staged, csv("patrons.csv", "card,name\nF-1,Fictional Person\n"));
   // The bin receives two Instances, one to look at and one to delete for good, as from the
   // results list: the preview, then the confirmation.
+  const offline = "/equipe/circulacao/offline";
+  const { biblioteca, arquivo } = FILLINGS[offline];
+  await make(`${offline}/conferir`, offline, offline, { biblioteca }, { arquivo: csv(arquivo.file, arquivo.text.replace("000136", "000137")).file });
+  const authorities = "/equipe/importar/autoridades";
+  await make(`${authorities}/{id}`, authorities, authorities, staged, csv("authorities.csv", "heading\nFictional\n"));
+  const records = "/equipe/acervo/importar";
+  const record = readFileSync(join(repository, "crates/elzevir/tests/data/advanced-search-fictional.mrc"));
+  const drafts = { file: { name: "records.mrc", mimeType: "application/marc", buffer: record } };
+  await make(`${records}/{id}`, records, records, {}, drafts);
+  // What was read once cannot come in a second time, so the batch that is written is another.
+  const written = await submit(context, base, records, records, {}, { file: { ...drafts.file, name: "one.mrc", buffer: record.subarray(0, Number(record.subarray(0, 5))) } });
+  await submit(context, base, written, `${written}/prever`, {}, {}, `${written}/confirmar`);
+  made[`${records}/{id}/resultado`] = `${written}/resultado`;
   const page = await context.newPage();
   const bin = "/equipe/acervo/lixeira";
   await page.goto(base + bin);
@@ -377,6 +396,15 @@ async function operate(context, base) {
   const second = await bring("149");
   assert.ok(second && second !== made[`${bin}/{deletion}`], "the deleted Instances are in the bin, the last one first");
   made[`${bin}/{deletion}/para-sempre`] = `${second}/para-sempre`;
+  // One heading is merged into another, which can be undone.
+  made["/equipe/acervo/desfazer/{save}/{removed}"] = await page.evaluate(async () => {
+    const csrf = document.querySelector("input[name=csrf]").value;
+    const body = JSON.stringify({ into: 9001, from_version: 1, into_version: 1 });
+    const merged = await fetch("/equipe/acervo/autoridade/9002/fundir", { method: "POST", headers: { "X-Elzevir-CSRF": csrf, "Content-Type": "application/json" }, body });
+    if (!merged.ok) throw new Error(`the headings were not merged: ${merged.status} ${await merged.text()}`);
+    const history = await (await fetch("/equipe/acervo/autoridade/9001/historico")).text();
+    return history.match(/\/equipe\/acervo\/desfazer\/\d+\/[^"?]+/)?.[0];
+  });
   await page.close();
   return made;
 }
@@ -815,8 +843,7 @@ async function walk(browser, base) {
     found.links = found.links.map((address) => address.split(/[?#]/)[0]);
     seen.set(screen.route, found);
   };
-  await each(context, registry.screens.filter(({ route }) => route !== PREVIEW), open);
-  await each(context, registry.screens.filter(({ route }) => route === PREVIEW), open);
+  await each(context, registry.screens, open);
   // From each hub's page by links and forms alone, plus the bar's two searches.
   const found = new Set(registry.hubs.map((hub) => hub.route));
   const searches = [...registry.scopes].map((scope) => scope.screen);
@@ -947,7 +974,7 @@ try {
     const all = [...lines].map(([route, line]) => ({ route, line, status: status.get(route), answers: sent.get(route), saved: saved.get(route), wrote: wrote.get(route), codes2: codes.get(route), ...seen.get(route) }));
     writeFileSync(process.env.SCREENS_DEBUG, JSON.stringify(all));
   }
-  const long = await longLists(browser, registry.screens.filter(({ route }) => route !== PREVIEW && lines.get(route)[4] === "?"));
+  const long = await longLists(browser, registry.screens.filter(({ route }) => lines.get(route)[4] === "?"));
   for (const [route, said] of long) lines.get(route)[4] = said;
   const before = kept();
   const now = [...lines].map(([route, line]) => [route, ...settled(proven(line, before.get(route)), before.get(route))]);

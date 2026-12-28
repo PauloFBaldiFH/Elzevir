@@ -51,6 +51,8 @@ INSERT INTO partner_systems (partner_id, address, our_list, our_symbol, their_li
   VALUES (1, 'https://ill.example.org/iso18626', 'ISIL', 'XX-REQ', 'ISIL', 'XX-SUP', 'fictional', 'none');
 INSERT INTO interlibrary_requests (id, direction, kind, state, patron_id, partner_id, branch_id, title, searched, asked_on)
   SELECT i, 'ours', 'loan', 'approved', 1, 1, 1, 'Fictional work ' || i, 'fictional work ' || i, '2026-12-10' FROM n WHERE i <= 60;
+INSERT INTO interlibrary_batches (id, name, branch_id) VALUES (1, 'Fictional batch of requests', 1);
+UPDATE interlibrary_requests SET batch_id = 1 WHERE id BETWEEN 10 AND 12;
 INSERT INTO interlibrary_asks (request_id, position, partner_id, asked_on, answered_on, accepted, reason, system_number)
   VALUES (1, 1, 1, '2026-12-11', '2026-12-12', 0, 'Fictional reason', '1-fictional');
 INSERT INTO interlibrary_messages (request_id, position, partner_id, arrived_on, sent, news, why, note, label)
@@ -121,6 +123,19 @@ INSERT INTO contents (id, kind, title, body, audience, published_on, author_id, 
   SELECT i, 'news', 'Fictional news ' || i, 'Fictional text.', 'both', '2026-12-01', 1, 1766000000 FROM n WHERE i <= 60;
 INSERT INTO contents (id, kind, title, body, audience, author_id, updated_at, slug, state, on_home, in_footer)
   VALUES (61, 'page', 'Fictional page', 'Fictional text.', 'staff', 1, 1766000000, 'fictional-page', 'published', 0, 0);
+INSERT INTO content_translations (content_id, language, title, format, body, author_id, updated_at)
+  VALUES (1, 'pt-BR', 'Fictional news in another language', 'markdown', 'Fictional text.', 1, 1766000000);
+-- The staff see the reading history of who keeps one.
+INSERT OR IGNORE INTO staff_settings (id) VALUES (1);
+UPDATE staff_settings SET staff_see_history = 1;
+UPDATE patrons SET reading_history = 1 WHERE id = 1;
+-- With no letter in its title no cover can be looked for, so the page that would look opens.
+UPDATE instances SET title = '?!' WHERE id = 148;
+-- Deleted before the bin kept everything: only what the record was as MARCXML.
+INSERT INTO deleted_instances (id, work_id, title, marcxml, deleted_at)
+  VALUES (9001, 9001, 'Fictional record deleted long ago', '<record xmlns="http://www.loc.gov/MARC21/slim"><leader>00000nam a2200000 a 4500</leader><controlfield tag="001">9001</controlfield><datafield tag="245" ind1="0" ind2="0"><subfield code="a">Fictional record deleted long ago</subfield></datafield></record>', '2026-11-01 10:00:00');
+-- Two headings of one person, for one to be merged into the other.
+INSERT INTO agents (id, kind, heading) SELECT 9000 + i, kind, 'Merged, Fictional ' || i FROM n, agents WHERE i <= 2 AND agents.id = 1;
 INSERT INTO record_lists (id, name, sort, published, created_at, changed_at)
   SELECT i, 'Fictional list ' || i, 'title', 1, 1766000000, 1766000000 FROM n WHERE i <= 60;
 INSERT INTO record_reports (id, instance_id, note, patron_id, reported_at) SELECT i, i, 'Fictional report', 1, 1766000000 FROM n WHERE i <= 60;
@@ -130,13 +145,15 @@ INSERT INTO missed_searches (day, term, searches) SELECT date('now', '-2 days'),
 INSERT INTO board_notes (id, kind, audience, text, author_id, day) VALUES (1, 'staff', 'staff', 'Fictional note', 1, '2026-12-20');
 
 -- Reports.
-INSERT INTO report_definitions (id, owner, revision, name) VALUES (1, 1, 1, 'Fictional report'), (3, 2, 1, 'Fictional report of another account');
+INSERT INTO report_definitions (id, owner, revision, name) VALUES (1, 1, 1, 'Fictional report'), (3, 4, 1, 'Fictional report of another account');
 INSERT INTO report_definitions (id, owner, revision, name) VALUES (2, NULL, 1, 'Report of the institution');
 INSERT INTO report_revisions (report_id, revision, mode, body, saved_by) VALUES
   (1, 1, 'blocks', '{"version":2,"entity":"instance","show":{"rows":{"columns":[{"field":"title"}]}}}', 1),
   (2, 1, 'blocks', '{"version":2,"entity":"instance","show":{"rows":{"columns":[{"field":"title"}]}}}', 1),
-  (3, 1, 'blocks', '{"version":2,"entity":"instance","show":{"rows":{"columns":[{"field":"title"}]}}}', 2);
+  (3, 1, 'blocks', '{"version":2,"entity":"instance","show":{"rows":{"columns":[{"field":"title"}]}}}', 4);
 INSERT INTO report_shares (report_id, revision, recipient) VALUES (3, 1, 1);
+-- Reports of the desk read the branches given to the account.
+INSERT INTO report_branch_grants (staff_id, branch_id) SELECT id, 1 FROM staff_accounts WHERE login NOT IN ('terminal', 'newcomer');
 INSERT INTO report_destinations (id, name, email) VALUES (1, 'Fictional office', 'office@example.org');
 
 -- Administration.
