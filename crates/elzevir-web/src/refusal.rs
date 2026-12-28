@@ -131,9 +131,10 @@ pub(crate) async fn explain(
     let in_part = matches!(wanted, Wanted::Part);
     if status == StatusCode::NOT_FOUND && empty && opened && !in_part && !of_the_staff(&path) {
         let t = &state.inner.i18n;
-        return OpacNoAddress { t }
-            .render()
-            .map_or(response, |html| (status, Html(html)).into_response());
+        // Never kept: a module that is off answers here too, and may come back.
+        return OpacNoAddress { t }.render().map_or(response, |html| {
+            (status, [(header::CACHE_CONTROL, "no-store")], Html(html)).into_response()
+        });
     }
     let failed = status.is_client_error() || status.is_server_error();
     // A script's request reads the bare answer by itself; only what it opened with nothing in
