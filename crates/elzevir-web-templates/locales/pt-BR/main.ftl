@@ -97,6 +97,7 @@ list-order-courses = os abertos hoje primeiro, depois por nome
 list-order-partners = as que estão em uso primeiro, depois por nome
 list-order-interlibrary = os encerrados primeiro, do mais recente ao mais antigo, depois por data de devolução
 list-order-missed = as mais procuradas primeiro
+list-order-invoices = as abertas primeiro, depois as de envio mais recente
 list-order-latest = do mais recente ao mais antigo
 list-order-surname = Por sobrenome, de A a Z
 list-order-call-number = por número de chamada

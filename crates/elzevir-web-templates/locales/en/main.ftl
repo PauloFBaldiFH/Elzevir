@@ -104,6 +104,7 @@ list-order-courses = those open today first, then by name
 list-order-partners = those in use first, then by name
 list-order-interlibrary = the finished ones first, the latest of them on top, then by due date
 list-order-missed = the most searched first
+list-order-invoices = the open ones first, then the last shipped
 list-order-latest = the newest first
 list-order-surname = By surname, from A to Z
 list-order-call-number = by call number

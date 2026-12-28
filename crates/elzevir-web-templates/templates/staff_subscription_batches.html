@@ -7,7 +7,7 @@
 <p><a href="/equipe/periodicos/assinaturas">{{ t.get("subscriptions-title") }}</a></p>
 <h1>{{ t.get("subscription-batches-title") }}</h1>
 <p class="muted">{{ t.get("subscription-batches-hint") }}</p>
-<p class="muted" role="status">{{ total }}</p>
+<p class="muted" role="status"><span>{{ total }}</span>{% if !rows.is_empty() %} · <span data-order>{{ t.get("list-order-latest") }}</span>{% endif %}</p>
 {% if !rows.is_empty() %}
 <div class="contents-scroll"><table class="contents-table">
 <thead><tr><th scope="col">{{ t.get("subscription-batch-number") }}</th><th scope="col">{{ t.get("subscription-batch-change") }}</th><th scope="col">{{ t.get("subscription-batch-made") }}</th><th scope="col">{{ t.get("subscription-batch-state") }}</th></tr></thead>
