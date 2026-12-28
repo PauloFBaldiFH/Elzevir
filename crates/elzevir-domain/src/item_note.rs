@@ -191,7 +191,8 @@ fn note(text: String, kind: Kind) -> Statement {
     }
 }
 
-/// Whether `statement` is a note only the staff may read, whatever shape it came in.
+/// Whether `statement`, of an Item, of a Work or of an Instance, is a note only the staff
+/// may read, whatever shape it came in: its type in words, or as a term of the list.
 #[must_use]
 pub fn is_staff_note(statement: &Statement) -> bool {
     let Value::Resource(note) = &statement.value else {
@@ -200,7 +201,13 @@ pub fn is_staff_note(statement: &Statement) -> bool {
     statement.property == "note"
         && note.statements.iter().any(|nested| {
             nested.property == "noteType"
-                && matches!(&nested.value, Value::Literal { text, .. } if text == STAFF_NOTE_TYPE)
+                && match &nested.value {
+                    Value::Literal { text, .. } => text == STAFF_NOTE_TYPE,
+                    Value::Concept { scheme, code } => {
+                        scheme == "mnotetype" && code == STAFF_NOTE_TYPE
+                    }
+                    _ => false,
+                }
         })
 }
 
@@ -267,6 +274,24 @@ mod tests {
             vec![public("Autografado"), typed("Doação de 2025", "internal")]
         );
         assert_eq!(ItemNotes::of(&statements), notes);
+    }
+
+    #[test]
+    fn a_staff_note_is_known_by_the_words_or_by_the_term_of_its_type() {
+        let term = |code: &str| {
+            let mut statement = typed("Conferir lombada", "");
+            if let Value::Resource(note) = &mut statement.value {
+                note.statements[0].value = Value::Concept {
+                    scheme: "mnotetype".to_owned(),
+                    code: code.to_owned(),
+                };
+            }
+            statement
+        };
+        assert!(is_staff_note(&typed("Conferir lombada", "internal")));
+        assert!(is_staff_note(&term("internal")));
+        assert!(!is_staff_note(&term("binding")));
+        assert!(!is_staff_note(&public("Autografado")));
     }
 
     #[test]

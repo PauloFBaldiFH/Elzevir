@@ -16,7 +16,7 @@ A catalogue kept in BIBFRAME should be read in BIBFRAME by anyone, not by the st
    - a record the public does not see has no data, as it has no page; a merged one leads to the one that stayed, a withdrawn one says so;
    - the Items the rules hide are not there, nor the hosts and parts the public does not see;
    - of an Item: its library, shelving location, collection, call number, copy, issue and public note. Its barcode, inventory number, policy, condition, date of acquisition and staff note stay with the library, and so does whether it is available, which is true for an hour;
-   - notes typed "internal", at any depth, and how the resource was acquired (`bf:immediateAcquisition`, `bf:acquisitionSource`, `bf:acquisitionTerms`) are taken out;
+   - notes typed "internal", at any depth, and how the resource came to the library, and from whom, are taken out, by the rule of every public copy ([what the public does not see](../catalog/opac-visibility.md), item 11b);
    - the summary holdings of subscriptions stay out, because the public page does not show the received list either.
 5. **From the model**, like every BIBFRAME export, never from the stored MARC record.
 6. **The names inside the data.** The IRIs start as the staff's export starts them: the configured base, or `/bibframe` at the host reached. With the second, `/bibframe/instances/{id}` answers `303` to the record, so the name of an edition leads to it.

@@ -12,6 +12,7 @@
 
 mod branch_portal;
 mod closed_catalog;
+mod public_copy;
 mod restricted_pages;
 mod running_server;
 

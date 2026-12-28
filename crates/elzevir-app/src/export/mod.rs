@@ -25,6 +25,7 @@ mod deposit;
 mod holdings;
 mod holdings_import;
 mod preserved;
+mod public_fields;
 mod public_items;
 
 pub use deposit::{Addressed, deposit_of_page};
@@ -34,7 +35,7 @@ use holdings::place_holdings;
 pub use holdings_import::{RecordedSummary, recorded_summaries, remove_summaries};
 use preserved::place_preserved;
 pub use preserved::{PRESERVED_SOURCE, preserved_cells};
-use public_items::keep_public;
+use public_fields::keep_public;
 
 /// One stored record, as the model holds it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -500,8 +501,8 @@ pub fn marc_record<S: RecordSource + ?Sized>(
 }
 
 /// [`marc_record`] without the Items the rules hide from the public, and without what is
-/// the staff's in the others, for everything that answers a visitor or another library
-/// (docs/specs/catalog/opac-visibility.md, items 11 and 11a).
+/// the staff's in the others and in the rest of the record, for everything that answers a
+/// visitor or another library (docs/specs/catalog/opac-visibility.md, items 11 to 11b).
 ///
 /// # Errors
 ///
@@ -527,7 +528,7 @@ pub fn public_marc_record<S: RecordSource + ?Sized>(
     }
     let mut record = read_back(source, instance, &stored.record, limits)?;
     if let Some(record) = &mut record {
-        keep_public(record);
+        keep_public(record, &stored.record.instance.notes);
     }
     Ok(record)
 }

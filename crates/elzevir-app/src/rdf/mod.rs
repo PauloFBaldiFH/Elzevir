@@ -24,6 +24,7 @@ pub use foreign::{ForeignRecord, foreign_record};
 pub use items::HeldItem;
 pub use parse::{MAX_XML_BYTES, RdfReadError, read_rdf_xml, read_turtle};
 pub(crate) use parse::{foreign_nodes, is_xml};
+pub(crate) use public::keep_public;
 pub use public::public_rdf;
 pub use read::{ReadRecord, records_from};
 pub use record::{foreign_terms, record_graph};

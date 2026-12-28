@@ -20,7 +20,7 @@ An Instance can be exported in RIS, BibTeX, MODS, and Dublin Core for reference 
    | Dublin Core | `elzevir-{id}-dc.xml` | `application/xml` |
 
    All in UTF-8 (`charset=utf-8`).
-4. The source is the MARC21 export record ([listing](listing.md), item 35), read back in. A record that cannot be written as MARC returns 500 with the reason in staff and 404 in the OPAC, with no detail for the visitor.
+4. The source is the MARC21 export record ([listing](listing.md), item 35), read back in; in the OPAC, with the fields every public copy has ([what the public does not see](opac-visibility.md), item 11b). A record that cannot be written as MARC returns 500 with the reason in staff and 404 in the OPAC, with no detail for the visitor.
 
 ### Digital deposit
 

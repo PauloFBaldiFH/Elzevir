@@ -710,3 +710,16 @@ date: 2026-12-27
 ```
 
 Koha lends the book of another library to any patron, takes holds on it, and keeps it for the next hold when it is returned, so it stays past what was agreed and the partner is not told. In Elzevir the desk lends it only to who asked and takes no hold on it, each time with the reason, and the return says to send it back. It is no choice of the library, for the book is not its own ([interlibrary loan](specs/circulation/interlibrary-loan.md), items 35, 38 and 113).
+
+## DEV-0053: One closed list of fields for every public copy of a record
+
+```deviation
+id: DEV-0053
+area: z3950
+koha: Koha::Filter::MARC::ViewPolicy::filter, Koha::Z3950Responder::Session::fetch_handler, Koha::OAI::Server::Repository::get_biblio_marcxml
+scenarios: crates/elzevir-app/src/export/public_fields.rs, crates/elzevir/tests/public_copy/mod.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+In Koha what a copy of a record has depends on the way it goes out. What the OPAC downloads goes through `ViewPolicy`, which takes out what the framework marks as hidden there; OAI-PMH, Z39.50 and SRU do not call it. In Elzevir every public copy has the same closed list of fields, by whatever way it goes ([what the public does not see](specs/catalog/opac-visibility.md), item 11b). Beside what Koha's OPAC sends with its standard framework, Elzevir also keeps in: the local notes that the record does not say the public reads (`590`; Koha shows them), the source of acquisition and the prices (`037`, `020 $c`, `024 $c`, `350`, `365`, `366`), the action and the copyright notes that do not say they are not private (`583`, `542`), what signs in at an address (`856 $k $l`), the local added entries (`79X`, `89X`), and the fields of other systems (`9XX` but `942`, `952` and `999`; `886`, `887`). What Koha's framework hides in the OPAC stays in here too, and a test compares the two field by field. A Koha library can change its framework; here the list is the program's. The staff's exports and the backup keep everything. Paulo approved it on 2026-12-28, with the audit's plan of corrections, and that what Koha leaves out of its own filter is corrected here and recorded as a deviation. DEV-0032 is the same choice for the subfields of an Item.

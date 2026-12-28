@@ -633,6 +633,24 @@ pub fn marc_to_bibframe(
     })
 }
 
+/// The note `field` holds, as the import reads it; `None` for a field that is not one of the
+/// notes the record keeps with who may read them.
+pub(crate) fn note_in(field: &Field) -> Option<NewNote> {
+    let Field::Data {
+        tag,
+        indicators,
+        subfields,
+    } = field
+    else {
+        return None;
+    };
+    let field = DataField {
+        indicators: *indicators,
+        subfields,
+    };
+    instance::note_of(*tag.as_bytes(), field)
+}
+
 /// Read helpers over a record.
 struct Marc<'a>(&'a Record);
 

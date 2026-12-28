@@ -17,7 +17,7 @@ use elzevir_marc::{Limits, Record, Tag};
 
 use crate::catalog::CatalogReadError;
 use crate::export::{RecordExportError, RecordSource, public_marc_record, stored_record};
-use crate::rdf::{IriBase, rdf_xml_element, record_graph};
+use crate::rdf::{IriBase, keep_public, rdf_xml_element, record_graph};
 
 pub use dublin_core::{DcElement, dublin_core};
 pub use request::{Datestamp, ListState, MetadataFormat, OaiErrorCode, Request, Verb, parse};
@@ -179,7 +179,8 @@ pub fn bibframe(
         Vec::new()
     };
     // The summary holdings stay out: their notes are the staff's.
-    let graph = record_graph(&stored, &items, &covers, deposit.as_ref(), &links, base);
+    let mut graph = record_graph(&stored, &items, &covers, deposit.as_ref(), &links, base);
+    keep_public(&mut graph);
     Ok(Some(rdf_xml_element(
         &graph,
         MetadataFormat::Bibframe.schema(),
