@@ -24,7 +24,7 @@ fn check_daily_returns(db: &rusqlite::Connection, address: SocketAddr, cir: &str
     assert!(first.contains("cache-control: no-store"));
     assert_eq!(first.matches("<td>Biblioteca Central</td>").count(), 50);
     assert!(!first.contains("<td>Anexo</td>") && !first.contains("<td>0001</td>"));
-    assert!(first.contains("href=\"/equipe/relatorios/devolucoes?day=2026-03-09&amp;pagina=2\""));
+    assert!(first.contains("href=\"/equipe/relatorios/devolucoes?day=2026-03-09&#38;pagina=2\""));
     let last = get(cir, "?day=2026-03-09&pagina=2");
     assert_eq!(last.matches("<td>Biblioteca Central</td>").count(), 1);
     assert!(last.contains("<td>B52</td><td>Dom Casmurro</td><td>2026-03-09</td>"));

@@ -13,7 +13,7 @@
 {% if rows.is_empty() %}
 <p class="muted">{{ t.get("unrecorded-headings-none") }}</p>
 {% else %}
-<p class="muted">{{ self.total_text() }}</p>
+<p class="muted"><span>{{ self.total_text() }}</span> · <span data-order>{{ t.get("list-order-duplicates") }}</span></p>
 <ul class="unused-authorities">
   {% for row in rows %}
   <li class="unused-authority">
