@@ -678,6 +678,7 @@ pub(crate) fn receive_payment(
             .map_err(storage)?
             .unwrap_or_default();
         let rest = settle(connection, (credit, settled.left), &others, terms).map_err(storage)?;
+        settled.applied.extend(rest.applied);
         settled.items.extend(rest.items);
         settled.renewals.extend(rest.renewals);
     }
