@@ -1016,7 +1016,7 @@
     "/api/v1/patron/tokens": {
       "post": {
         "operationId": "issueToken",
-        "summary": "Sign in with card number and password; the token lasts 30 minutes without use.",
+        "summary": "Sign in with card number and password; the token lasts 30 minutes without use, and 12 hours at most.",
         "tags": [
           "patron"
         ],

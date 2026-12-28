@@ -69,8 +69,15 @@ async fn page(
     typed: Option<(Shown, PatronRefusal)>,
     saved: bool,
 ) -> Response {
+    let actor = session.identity.id;
     let read = tokio::task::spawn_blocking(move || {
-        Ok::<_, PatronDeskError>((desk.patron(patron)?, desk.relationships()?))
+        let stored = desk.patron(patron)?;
+        if stored.is_some() {
+            // The page shows the person and theirs, so it is an opening of the record, which
+            // the writer refuses for a patron the account does not see.
+            desk.apply(actor, PatronCommand::View(patron))?;
+        }
+        Ok::<_, PatronDeskError>((stored, desk.relationships()?))
     })
     .await;
     let (stored, mut relationships) = match read {

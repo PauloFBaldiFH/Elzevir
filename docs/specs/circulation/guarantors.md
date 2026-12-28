@@ -21,6 +21,7 @@ Task 8.3 is delivered in four parts:
 ### The guarantors of a patron (8.3a)
 
 3. **Guarantors.** A patron whose category allows it has up to 5 guarantors. Each is a patron of the library with a relationship, or one person outside the library, by name (1 to 256 characters) and relationship (Koha's `contactname` and `relationship` fields of the guarantee).
+3a. **Opening the form.** The form names the patron and who answers for them, so it is logged as an opening of the record (`patrons.view`), as the edit page is.
 4. **Rules.** Saving the guarantors (`patrons.set_guarantors`, with patrons permission) replaces them all, and is refused when:
    - the category says never;
    - the category says required and none is left (Koha: `NoGuarantor` and `ERROR_cannot_delete_guarantor`);

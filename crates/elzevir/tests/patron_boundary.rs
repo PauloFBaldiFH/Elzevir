@@ -411,6 +411,19 @@ const NAMING_THE_PATRON: [&str; 16] = [
     "/equipe/periodicos/assinaturas/1/circulacao",
 ];
 
+/// Every part of the patron's record is refused to the session of `html`.
+fn every_part_is_refused(address: SocketAddr, html: &str) {
+    let parts: Vec<String> = routed_addresses()
+        .into_iter()
+        .filter(|path| path == "/equipe/leitores/1" || path.starts_with("/equipe/leitores/1/"))
+        .collect();
+    assert!(parts.len() > 25, "{parts:?}");
+    for part in parts {
+        let answer = request(address, "GET", &part, html, "");
+        assert!(answer.starts_with("HTTP/1.0 403"), "{part}: {answer}");
+    }
+}
+
 /// An account limited to a branch that is not the patron's, with every permission but the
 /// one to see the patrons of other branches (staff-profiles.md, item 42b): no address of
 /// the staff interface names the patron to it, and the record says why.
@@ -502,6 +515,7 @@ fn no_staff_page_names_a_patron_of_a_branch_out_of_sight() {
         &format!("csrf={token}"),
     );
     assert!(posted.starts_with("HTTP/1.0 403"), "{posted}");
+    every_part_is_refused(address, &html);
     // The search says whose patrons it looked at, the same for somebody and for nobody.
     let search = |typed: &str| {
         let path = format!("/equipe/leitores?q={typed}");
@@ -523,6 +537,41 @@ fn no_staff_page_names_a_patron_of_a_branch_out_of_sight() {
         )
         .unwrap();
     assert_eq!(opened, 0);
+}
+
+/// The two parts of the record that only read, for an account that sees the patron: each
+/// opening has its line in the History (docs/specs/circulation/guarantors.md, item 3a;
+/// docs/specs/circulation/loan-simulator.md, item 3).
+#[test]
+fn every_part_of_a_record_that_names_the_patron_logs_its_opening() {
+    let data = library();
+    let (server, address) = start(data.path());
+    let (session, _) = sign_in(address, "wide", "synthetic-password");
+    let parts = ["/equipe/leitores/1/fiadores", "/equipe/leitores/1/simular"].map(str::to_owned);
+    assert_eq!(
+        naming_the_patron(address, &session, &parts),
+        parts.into_iter().collect()
+    );
+    let nobody = request(
+        address,
+        "GET",
+        "/equipe/leitores/999/fiadores",
+        &session,
+        "",
+    );
+    assert!(nobody.starts_with("HTTP/1.0 404"), "{nobody}");
+    drop(server);
+    let opened: i64 = Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .query_row(
+            "SELECT count(*) FROM audit_log
+                 WHERE kind = 'patrons.view'
+                   AND actor = (SELECT id FROM staff_accounts WHERE login = 'wide')",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(opened, 2);
 }
 
 /// The branches side by side (docs/specs/operations/branch-groups.md, items 11b and 13 to

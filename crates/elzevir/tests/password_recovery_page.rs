@@ -19,6 +19,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
+use elzevir_app::staff::hash_password;
 use elzevir_domain::patron::{Cpf, Enrolment};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
@@ -342,11 +343,29 @@ fn the_choice_turns_recovery_on_and_off_over_the_file() {
 fn a_patron_chooses_a_new_password_from_the_mailed_link() {
     let data = tempfile::tempdir().unwrap();
     library(data.path());
+    // The password Ana does not remember, which somebody else may know.
+    Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "UPDATE patrons SET password_hash = ?1 WHERE cardnumber = '000123'",
+            [hash_password("leitura-antiga").unwrap()],
+        )
+        .unwrap();
     let (mail_port, mail) = mail_server();
     configure(data.path(), mail_port);
     let (_server, address) = start(data.path());
     let sign_in = request(address, "GET", "/conta/entrar", "", "");
     assert!(sign_in.contains("href=\"/conta/senha\""), "{sign_in}");
+    let (token_cookie, token) = form(address, "/conta/entrar");
+    let entered = request(
+        address,
+        "POST",
+        "/conta/entrar",
+        &format!("{token_cookie}{FORM}"),
+        &format!("csrf={token}&card=000123&password=leitura-antiga"),
+    );
+    let old = cookie(&entered, "elzevir_patron");
+    assert_status(&request(address, "GET", "/conta", &old, ""), 200);
 
     // The same answer for nobody, for an address two patrons share and for Ana (item 29).
     let quiet = Duration::from_millis(300);
@@ -386,6 +405,8 @@ fn a_patron_chooses_a_new_password_from_the_mailed_link() {
     let done = choose(address, &key, "leitura-nova-1", "leitura-nova-1");
     assert_status(&done, 200);
     assert!(done.contains("href=\"/conta/entrar\""), "{done}");
+    // What the old password had opened ended (item 63).
+    assert_status(&request(address, "GET", "/conta", &old, ""), 303);
 
     // Ana is told that the password changed, once and only now (account-messages.md, item 4).
     let told = "SELECT count(*) FROM notices WHERE kind = 'PASSWORD_CHANGE'";

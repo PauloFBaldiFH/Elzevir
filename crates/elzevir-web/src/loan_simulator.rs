@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! What a checkout would give, before it happens and without writing anything: for a patron
+//! What a checkout would give, before it happens and without writing any of it: for a patron
 //! category on the rules page, and for one patron from their record
 //! (docs/specs/circulation/loan-simulator.md).
 
@@ -15,6 +15,7 @@ use elzevir_app::loan_simulator::{
     Answer, Borrower, Lent, NothingToSimulate, Simulated, SimulatedLoan,
 };
 use elzevir_app::loans::CheckoutRefusal;
+use elzevir_app::patrons::{PatronCommand, PatronDeskError};
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{BranchId, PolicyId};
 use elzevir_domain::circulation_rules::CirculationRule;
@@ -110,10 +111,20 @@ async fn of_a_patron(
         return crate::refusal::lacks(&[Permission::OperateDesk]);
     }
     let id = PatronId(id);
-    let patron = match tokio::task::spawn_blocking(move || desk.patron(id)).await {
+    let actor = session.identity.id;
+    let read = tokio::task::spawn_blocking(move || {
+        let patron = desk.patron(id)?;
+        if patron.is_some() {
+            // What a person may borrow is of their record, so this is an opening of it.
+            desk.apply(actor, PatronCommand::View(id))?;
+        }
+        Ok::<_, PatronDeskError>(patron)
+    });
+    let patron = match read.await {
         Ok(Ok(Some(patron))) => patron,
         Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
-        Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        Ok(Err(error)) => return crate::patrons::failed(&error),
+        Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
     let t = &state.inner.i18n;
     let who = Who {

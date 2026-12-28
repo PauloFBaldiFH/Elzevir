@@ -186,14 +186,20 @@ const BOUNDARY: &str = "elzevir-sheet-boundary";
 
 /// The form as the browser sends it, with the file last.
 fn multipart(token: &str, confirm: &str, file: &str) -> String {
+    multipart_with(token, confirm, &[], file)
+}
+
+/// The same form with `more` fields before the file.
+fn multipart_with(token: &str, confirm: &str, more: &[(&str, &str)], file: &str) -> String {
     let mut body = String::new();
-    for (name, value) in [
+    let fields = [
         ("csrf", token),
         ("matchpoint", "cardnumber"),
         ("defaults", "branchcode=Central"),
         ("expiry", "kept"),
         ("confirm", confirm),
-    ] {
+    ];
+    for (name, value) in fields.iter().chain(more) {
         body.push_str("--");
         body.push_str(BOUNDARY);
         body.push_str("\r\nContent-Disposition: form-data; name=\"");
@@ -297,4 +303,36 @@ fn the_staff_previews_then_imports_a_sheet() {
     );
     assert_status(&unreadable, 422);
     drop(server);
+}
+
+/// A file that puts other passwords in place of the ones patrons have ends what those had
+/// opened (docs/specs/opac/patron-account.md, item 63); one that keeps them ends nothing.
+#[test]
+fn a_sheet_that_replaces_passwords_signs_the_patrons_out() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let pat = sign_in(address, "pat");
+    let page = request(address, "/equipe/leitores/planilha", &pat, None);
+    let token = csrf(page.body()).to_owned();
+    let kind = format!("multipart/form-data; boundary={BOUNDARY}");
+    let import = |password: &str, more: &[(&str, &str)]| {
+        let file = format!("cardnumber,surname,categorycode,password\nS1,Lima,Adulto,{password}\n");
+        let form = multipart_with(&token, "1", more, &file);
+        let sent = Some((kind.as_str(), form.as_str()));
+        assert_status(&send(address, "/equipe/leitores/planilha", &pat, sent), 200);
+    };
+    import("leitura-antiga", &[]);
+    let page = request(address, "/conta/entrar", "", None);
+    let form = format!("csrf={}&card=S1&password=leitura-antiga", csrf(page.body()));
+    let cookie = session_cookie(&page, "elzevir_patron_csrf");
+    let entered = request(address, "/conta/entrar", &cookie, Some(&form));
+    let reader = session_cookie(&entered, "elzevir_patron");
+    import("leitura-nova-1", &[("overwrite", "1")]);
+    assert_status(&request(address, "/conta", &reader, None), 200);
+    import(
+        "leitura-nova-1",
+        &[("overwrite", "1"), ("overwrite_passwords", "1")],
+    );
+    assert_status(&request(address, "/conta", &reader, None), 303);
 }

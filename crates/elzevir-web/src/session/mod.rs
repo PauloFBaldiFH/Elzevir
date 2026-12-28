@@ -27,6 +27,8 @@ pub struct SessionStore<T> {
     active: Mutex<HashMap<String, Session<T>>>,
     /// Milliseconds without requests that end a session.
     idle: AtomicU64,
+    /// The longest a session lasts, used or not; `None` while use keeps it open.
+    longest: Option<Duration>,
 }
 
 /// The staff's sessions.
@@ -79,6 +81,7 @@ struct Session<T> {
     kept_due: Option<Date>,
     /// What was lent in that service, to undo it (checkout.md, item 44).
     lent: Vec<LentNow>,
+    started: Instant,
     last_seen: Instant,
     /// What operations left for the pages they send the browser to, by page.
     answers: Vec<(String, Kept)>,
@@ -143,7 +146,25 @@ impl<T: Clone> SessionStore<T> {
         Self {
             active: Mutex::new(HashMap::new()),
             idle: AtomicU64::new(milliseconds(idle)),
+            longest: None,
         }
+    }
+
+    /// The same sessions, none of which lasts more than `longest`, however much it is used.
+    #[must_use]
+    pub(crate) fn at_most(self, longest: Duration) -> Self {
+        Self {
+            longest: Some(longest),
+            ..self
+        }
+    }
+
+    /// Whether `session` still stands at `now`.
+    fn stands(&self, session: &Session<T>, now: Instant) -> bool {
+        now.saturating_duration_since(session.last_seen) < self.idle()
+            && self
+                .longest
+                .is_none_or(|longest| now.saturating_duration_since(session.started) < longest)
     }
 
     /// Changes how long a session lasts without requests, the open ones included.
@@ -170,7 +191,7 @@ impl<T: Clone> SessionStore<T> {
         let csrf = random_token()?;
         let mut active = self.lock();
         let now = Instant::now();
-        active.retain(|_, s| now.duration_since(s.last_seen) < self.idle());
+        active.retain(|_, session| self.stands(session, now));
         active.insert(
             id.clone(),
             Session {
@@ -183,6 +204,7 @@ impl<T: Clone> SessionStore<T> {
                 opened: Vec::new(),
                 kept_due: None,
                 lent: Vec::new(),
+                started: now,
                 last_seen: now,
                 answers: Vec::new(),
                 capture: None,
@@ -203,12 +225,12 @@ impl<T: Clone> SessionStore<T> {
 
     fn touch_at(&self, id: &str, now: Instant) -> Option<Live<T>> {
         let mut active = self.lock();
-        let session = active.get_mut(id)?;
-        let quiet = now.saturating_duration_since(session.last_seen);
-        if quiet >= self.idle() {
+        if !self.stands(active.get(id)?, now) {
             active.remove(id);
             return None;
         }
+        let session = active.get_mut(id)?;
+        let quiet = now.saturating_duration_since(session.last_seen);
         session.serving = session.serving.filter(|service| quiet < service.idle);
         session.last_seen = now;
         Some(Live {
@@ -226,7 +248,7 @@ impl<T: Clone> SessionStore<T> {
     pub(crate) fn peek(&self, id: &str) -> Option<T> {
         self.lock()
             .get(id)
-            .filter(|session| session.last_seen.elapsed() < self.idle())
+            .filter(|session| self.stands(session, Instant::now()))
             .map(|session| session.identity.clone())
     }
 
@@ -243,7 +265,7 @@ impl<T: Clone> SessionStore<T> {
 
     fn count_at(&self, now: Instant) -> usize {
         let mut active = self.lock();
-        active.retain(|_, session| now.saturating_duration_since(session.last_seen) < self.idle());
+        active.retain(|_, session| self.stands(session, now));
         active.len()
     }
 
@@ -255,11 +277,12 @@ impl<T: Clone> SessionStore<T> {
 }
 
 impl SessionStore<elzevir_app::patron_account::PatronIdentity> {
-    /// Ends every open session of `patron` but the one with id `keep`
-    /// (docs/specs/opac/patron-account.md, item 63).
-    pub(crate) fn end_patron_except(&self, patron: PatronId, keep: &str) {
-        self.lock()
-            .retain(|id, session| session.identity.id != patron || id == keep);
+    /// Ends every open session of `patron`, or of everybody without one, but the one with id
+    /// `keep` (docs/specs/opac/patron-account.md, item 63).
+    pub(crate) fn end_of(&self, patron: Option<PatronId>, keep: Option<&str>) {
+        self.lock().retain(|id, session| {
+            patron.is_some_and(|patron| session.identity.id != patron) || keep == Some(id)
+        });
     }
 }
 
@@ -586,7 +609,54 @@ impl Sessions {
 
 #[cfg(test)]
 mod operational_tests {
+    use elzevir_app::patron_account::PatronIdentity;
+
     use super::*;
+
+    fn patron(id: i64) -> PatronIdentity {
+        PatronIdentity {
+            id: PatronId(id),
+            greeting: "Ana".to_owned(),
+        }
+    }
+
+    #[test]
+    fn use_keeps_a_token_open_only_until_its_longest_life() {
+        let (idle, longest) = (Duration::from_mins(30), Duration::from_hours(12));
+        let tokens = SessionStore::new(idle).at_most(longest);
+        let start = Instant::now();
+        let token = tokens.start(patron(1)).unwrap();
+        // Used every 20 minutes, it never goes 30 without a request.
+        let used = |minutes: u32| {
+            let at = start + Duration::from_mins(1) * minutes;
+            tokens.touch_at(&token, at).is_some()
+        };
+        assert!((20..12 * 60).step_by(20).all(used));
+        assert!(!used(12 * 60 + 1));
+        assert_eq!(tokens.count_at(start), 0);
+        // A session without a longest life goes on while it is used.
+        let sessions = SessionStore::new(idle);
+        let session = sessions.start(patron(1)).unwrap();
+        assert!((20..=48 * 60).step_by(20).all(|minutes| {
+            let at = start + Duration::from_mins(1) * minutes;
+            sessions.touch_at(&session, at).is_some()
+        }));
+    }
+
+    #[test]
+    fn the_sessions_of_a_patron_end_and_the_others_go_on() {
+        let sessions = SessionStore::new(Duration::from_mins(30));
+        let open = |id| sessions.start(patron(id)).unwrap();
+        let (here, there, other) = (open(1), open(1), open(2));
+        sessions.end_of(Some(PatronId(1)), Some(&here));
+        assert!(sessions.touch(&here).is_some() && sessions.touch(&other).is_some());
+        assert!(sessions.touch(&there).is_none());
+        sessions.end_of(Some(PatronId(1)), None);
+        assert!(sessions.touch(&here).is_none() && sessions.touch(&other).is_some());
+        sessions.end_of(None, None);
+        assert_eq!(sessions.count(), 0);
+    }
+
     #[test]
     fn operational_count_does_not_extend_session_idle_time() {
         let sessions = Sessions::new(Duration::from_mins(1));
@@ -607,6 +677,7 @@ mod operational_tests {
                 opened: Vec::new(),
                 kept_due: None,
                 lent: Vec::new(),
+                started: now,
                 last_seen: now,
                 answers: Vec::new(),
                 capture: None,

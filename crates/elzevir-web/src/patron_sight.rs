@@ -5,7 +5,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use axum::extract::{Request, State};
+use axum::extract::rejection::RawPathParamsRejection;
+use axum::extract::{MatchedPath, RawPathParams, Request, State};
 use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
@@ -23,24 +24,53 @@ use crate::patrons::sees_patrons;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 
-/// The patron whose record `path` is of, or a part of it.
-fn patron_of(path: &str) -> Option<PatronId> {
-    path.strip_prefix("/equipe/leitores/")?
-        .split('/')
-        .next()?
-        .parse()
-        .ok()
-        .map(PatronId)
+/// What an address of the staff interface asks of a patron's record.
+#[derive(Debug, PartialEq, Eq)]
+enum Asked {
+    /// It is not of one patron's record.
+    Nothing,
+    /// The record of this patron, or a part of it.
+    Record(PatronId),
+    /// A patron's record, of no number that can be read.
+    Unreadable,
+}
+
+/// Whose record the address of `route` is of, by `parameter`, the one the screen receives: the
+/// gate and the screen speak of the same patron.
+fn asked_of(route: &str, parameter: Option<&str>) -> Asked {
+    if !route.starts_with("/equipe/leitores/{") {
+        return Asked::Nothing;
+    }
+    parameter
+        .and_then(|number| number.parse().ok())
+        .map_or(Asked::Unreadable, |number| Asked::Record(PatronId(number)))
 }
 
 /// Answers for a patron the account does not see, whatever the address asks of their record:
 /// nothing is read or done, and the page says which branch they are of. Who may not open
 /// records at all gets the refusal of the screen itself, which says nothing of the patron.
-pub(crate) async fn gate(State(state): State<AppState>, request: Request, next: Next) -> Response {
-    let asked = patron_of(request.uri().path())
-        .zip(current_session(&state, request.headers()))
-        .zip(state.patrons.clone());
-    let Some(((patron, session), desk)) = asked else {
+///
+/// Koha: `C4::Output::output_and_exit_if_error`, which each script calls with the patron it
+/// read, not with the address.
+pub(crate) async fn gate(
+    State(state): State<AppState>,
+    parameters: Result<RawPathParams, RawPathParamsRejection>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let route = request.extensions().get::<MatchedPath>();
+    let first = parameters
+        .as_ref()
+        .ok()
+        .and_then(|parameters| parameters.iter().next().map(|(_, value)| value));
+    let patron = match route.map_or(Asked::Nothing, |route| asked_of(route.as_str(), first)) {
+        Asked::Nothing => return next.run(request).await,
+        Asked::Record(patron) => patron,
+        // No patron has it, so there is nothing to open.
+        Asked::Unreadable => return StatusCode::NOT_FOUND.into_response(),
+    };
+    let asked = current_session(&state, request.headers()).zip(state.patrons.clone());
+    let Some((session, desk)) = asked else {
         return next.run(request).await;
     };
     if !sees_patrons(&session) && !session.identity.can(Permission::EditPatrons) {
@@ -275,10 +305,20 @@ mod tests {
 
     #[test]
     fn the_gate_reads_the_patron_of_a_record_and_of_its_parts() {
-        assert_eq!(patron_of("/equipe/leitores/7"), Some(PatronId(7)));
-        assert_eq!(patron_of("/equipe/leitores/7/conta/3"), Some(PatronId(7)));
-        assert_eq!(patron_of("/equipe/leitores"), None);
-        assert_eq!(patron_of("/equipe/leitores/alteracoes"), None);
-        assert_eq!(patron_of("/equipe/acervo/7"), None);
+        let record = Asked::Record(PatronId(7));
+        assert_eq!(asked_of("/equipe/leitores/{id}", Some("7")), record);
+        let part = "/equipe/leitores/{id}/conta/{line}/recibo";
+        assert_eq!(asked_of(part, Some("7")), record);
+        for (route, parameter) in [
+            ("/equipe/leitores", None),
+            ("/equipe/leitores/alteracoes", None),
+            ("/equipe/acervo/{id}", Some("7")),
+        ] {
+            assert_eq!(asked_of(route, parameter), Asked::Nothing, "{route}");
+        }
+        for unreadable in [None, Some(""), Some("sete"), Some("7 ")] {
+            let asked = asked_of("/equipe/leitores/{id}", unreadable);
+            assert_eq!(asked, Asked::Unreadable, "{unreadable:?}");
+        }
     }
 }

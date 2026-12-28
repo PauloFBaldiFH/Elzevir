@@ -19,7 +19,9 @@ which line applies, what the calendar does to the date, and what the patron's si
    for whoever works the desk. It simulates **that patron**, with their loans, debts, restrictions
    and enrolment. The gate of the patron's record stands in front of the address
    ([staff-profiles.md](../operations/staff-profiles.md), item 42b), and the page of the rules
-   never takes a patron, so patron data stays behind the permission of the desk.
+   never takes a patron, so patron data stays behind the permission of the desk. It names the
+   patron and tells their situation, so it is logged as an opening of the record
+   (`patrons.view`), like the other pages of the record.
 
 ## The answer
 
@@ -40,7 +42,8 @@ which line applies, what the calendar does to the date, and what the patron's si
 7. **The rules that apply** are listed with their value, the scope they come from, and the rule
    that lost to them, as the rules page explains them: loan period and unit, limits of loans,
    renewals, fine and its period, suspension, and holds.
-8. Nothing is written: no loan, no charge, no line in the History, no notice.
+8. Nothing of the loan is written: no loan, no charge, no notice, and no line in the History but
+   the opening of the record (item 3).
 
 ## Failures
 

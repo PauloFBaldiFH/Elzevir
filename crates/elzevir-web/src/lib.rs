@@ -840,7 +840,8 @@ impl Shared {
             records: opac::RecordCache::default(),
             sessions: Sessions::new(config.session_idle),
             patron_sessions: session::SessionStore::new(patron_login::PATRON_IDLE),
-            api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE),
+            api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE)
+                .at_most(patron_login::TOKEN_LONGEST),
             report_slots: Arc::new(tokio::sync::Semaphore::new(REPORT_PLACES)),
             public_report_slot: Arc::new(tokio::sync::Semaphore::new(1)),
             search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(
