@@ -48,11 +48,13 @@ pub(super) fn books(data: &Path) {
 fn an_unsaved_profile_is_tried_with_a_book_of_the_library() {
     let data = tempfile::tempdir().unwrap();
     books(data.path());
+    // The tasks the server runs by itself after it starts are audited with no actor.
     let written = || -> (i64, i64, String) {
         let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
         db.query_row(
             "SELECT (SELECT count(*) FROM call_number_profiles),
-                    (SELECT count(*) FROM audit_log WHERE kind NOT LIKE 'staff%'),
+                    (SELECT count(*) FROM audit_log
+                      WHERE actor IS NOT NULL AND kind NOT LIKE 'staff%'),
                     (SELECT group_concat(coalesce(call_number, '-'), '|') FROM items)",
             [],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
