@@ -13,7 +13,7 @@
 | `elzevir-crossing.css` | Elzevir: what animates the crossing between a patron and the catalog, for the staff pages alone (interaction specification, section 24.4) | GPL-3.0-or-later |
 | `elzevir-mark.svg` | Elzevir, from the Rust generator in `assets/assets/elzevir_assets_rust` | GPL-3.0-or-later |
 | `elzevir-welcome-crab.svg` | Elzevir: the librarian crab on the staff sign-in page, from the same generator (`--only caranguejo_bibliotecario_recortado --svg-only`), with its comments removed and its text alternative in English | GPL-3.0-or-later |
-| `elzevir-searching-crab.svg` | Elzevir: the crab with a magnifying glass on the pages that say nothing was found, from the same generator (`--only caranguejo_bibliotecario_busca --svg-only`), with its comments removed and a text alternative in English | GPL-3.0-or-later |
+| `elzevir-searching-crab.svg` | Elzevir: the crab with a magnifying glass on the pages that say nothing was found, traced into curves from the picture Paulo chose (2026-12-28); the generator in `assets/assets/elzevir_assets_rust` reads this file | GPL-3.0-or-later |
 | `backdrops/*.svg` | Elzevir: the OPAC backgrounds, two masks each, painted by `elzevir.css` with the library's accent (appearance §1, items 15 to 18) | GPL-3.0-or-later |
 | `elzevir-theme.js` | Elzevir: light/dark switch (interface §22) | GPL-3.0-or-later |
 | `elzevir-staff.js` | Elzevir: staff header keyboard (interface §22) | GPL-3.0-or-later |
