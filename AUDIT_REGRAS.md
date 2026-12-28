@@ -2918,7 +2918,24 @@ Nestes, o Elzevir copiou o resultado do Koha, e o resultado prejudica o leitor o
 
 ### 4.5. O que foi conferido no Koha de teste
 
-O roteiro do apêndice rodou uma vez em 28/12/2026 e parou na preparação, por um erro meu nele, antes do primeiro caso. Nada ficou gravado no Koha de teste. A versão corrigida está no apêndice, sem nenhuma linha que mexa na numeração das tabelas, e espera a nova rodada.
+O roteiro do apêndice rodou em 28/12/2026 no Koha de teste, versão 26.05.06, com dados inventados. Ele desfez tudo no fim, e as contagens de antes e depois ficaram iguais.
+
+| Caso | O que o Koha fez | O que o Elzevir faz | Achado |
+|---|---|---|---|
+| Multa de 4,00 e, na devolução de hoje, a conta certa é zero | A multa sumiu | Continua cobrando 4,00 | DIN-3: difere |
+| Data-limite de 30/06 já passada | Pergunta antes de emprestar | Empresta sem perguntar | EMP-2: difere |
+| Livro separado para Bia, emprestado a Ana, sem escolher o destino da reserva | A reserva fica "aguardando" | Igual | RES-1: o mesmo resultado |
+| O mesmo, com a opção que a tela do Koha já traz marcada | A reserva volta ao 1º lugar da fila | Não oferece essa opção | RES-1: difere |
+| Livro em viagem é emprestado | A viagem é encerrada | Continua "a caminho" | RES-7: difere |
+| Livro chega de viagem e a reserva não existe mais | Encerra a viagem e abre outra, de volta para casa | Manda guardar na unidade errada | RES-2: difere |
+| Tipo de material marcado "não emprestar" | Impede | A marca não chega na troca | KOH-3: confirmado |
+| Leitor com cartão perdido | Impede | A marca não chega na troca | KOH-6: confirmado |
+| Leitor com endereço incorreto | Impede | A marca não chega na troca | KOH-6: confirmado |
+| Multa paga que depois diminui (dois casos) | Não rodou | | DIN-1: só leitura do código |
+| Livro perdido, pagamento anulado e refeito, livro achado | Não rodou | | DIN-2: só leitura do código |
+| Renovação automática com teto já alcançado | Não rodou | | EMP-3: só leitura do código |
+
+Os quatro últimos pararam por um erro meu no roteiro: ele usava um funcionário que não existe, e o banco recusou o pagamento. A versão do apêndice já corrige isso. Fora desta tabela, "no Koha" quer dizer que li o código dele.
 
 ---
 
@@ -3155,6 +3172,7 @@ eval {
     my $patron = sub { $n++; Koha::Patron->new( { categorycode => $A, branchcode => $A, surname => 'Ficticio', cardnumber => "FICTAUD$n", dateexpiry => '2099-12-31', @_ } )->store->get_from_storage };
     my $item = sub { $n++; my ($b) = AddBiblio( MARC::Record->new, '' );
         Koha::Item->new( { biblionumber => $b, homebranch => $A, holdingbranch => $A, itype => $L, barcode => "FICTAUD$n", replacementprice => 45, @_ } )->store };
+    C4::Context->set_userenv( $patron->()->borrowernumber, 'oracle', 0, 'Oracle', 'Oracle', $A, 'Ficticia', 0, '', '', '' );
     my $lines = sub { join( ' | ', map { join ' ', $_->debit_type_code || $_->credit_type_code, $_->status || '-', sprintf( '%.2f', $_->amount ), 'resta ' . sprintf( '%.2f', $_->amountoutstanding ) }
                 Koha::Account::Lines->search( { borrowernumber => $_[0]->borrowernumber }, { order_by => 'accountlines_id' } )->as_list ) || 'nada' };
     my $grow = sub { my ( $p, $i, $issue, $amount ) = @_;
