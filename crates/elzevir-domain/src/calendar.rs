@@ -222,6 +222,14 @@ mod tests {
     use super::*;
     use jiff::civil::date;
 
+    #[test]
+    fn oversized_day_offsets_have_no_date() {
+        let today = date(2026, 11, 12);
+        for days in [i32::MIN, i32::MAX] {
+            assert_eq!(add_days(today, days), None);
+        }
+    }
+
     fn weekends_closed() -> Calendar {
         Calendar::always_open()
             .closed_every(Weekday::Saturday)

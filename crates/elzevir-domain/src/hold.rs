@@ -1399,6 +1399,17 @@ impl TerminalCancellation {
 mod tests {
     use super::*;
 
+    #[test]
+    fn oversized_pickup_period_uses_the_last_supported_date() {
+        let since = jiff::civil::date(2026, 11, 12);
+        let calendar = Calendar::always_open();
+        for days in [i32::MAX.unsigned_abs(), u32::MAX] {
+            assert_eq!(last_pickup_day(since, days, None), Date::MAX);
+            let open = Some((DaysMode::Calendar, &calendar));
+            assert_eq!(last_pickup_day(since, days, open), Date::MAX);
+        }
+    }
+
     const CENTRAL: BranchId = BranchId(1);
     const ANNEX: BranchId = BranchId(2);
     const BOOK: PolicyId = PolicyId(1);

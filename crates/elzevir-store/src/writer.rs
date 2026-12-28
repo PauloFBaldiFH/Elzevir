@@ -576,3 +576,29 @@ fn send<T>(reply: oneshot::Sender<T>, outcome: T) {
     )]
     let _ = reply.send(outcome);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use elzevir_app::commands::WriteCommand;
+
+    #[test]
+    fn bulk_work_does_not_wait_for_a_writer_that_is_gone() {
+        // Closing a full queue releases its last bulk place and wakes the next sender.
+        let (queue, requests) = mpsc::sync_channel(1);
+        let writer = WriterHandle::<crate::ElzevirHandler> {
+            queue: Some(queue),
+            thread: None,
+            watch: Arc::new(QueueWatch::of(1)),
+            window: Window::of(1),
+        };
+        let submit = || writer.submit_waiting(None, WriteCommand::BringReportGroups(Vec::new()));
+        let queued = submit().unwrap();
+        std::thread::scope(|scope| {
+            let waiting = scope.spawn(submit);
+            drop(requests);
+            assert_eq!(waiting.join().unwrap().err(), Some(SubmitError::Closed));
+        });
+        assert!(matches!(queued.wait(), Err(CommandFailed::WriterGone)));
+    }
+}

@@ -463,6 +463,49 @@ mod tests {
         }
     }
 
+    fn check_oversized_period(unit: LengthUnit) {
+        let start = thursday();
+        let calendar = Calendar::always_open();
+        let hours = LibraryHours::default();
+        for mode in [
+            DaysMode::Days,
+            DaysMode::Datedue,
+            DaysMode::Dayweek,
+            DaysMode::Calendar,
+            DaysMode::Other,
+        ] {
+            for period in [i32::MAX.unsigned_abs(), u32::MAX] {
+                for renewal in [false, true] {
+                    let mut rule = rule(if renewal { 1 } else { period }, mode);
+                    rule.unit = unit;
+                    rule.renewal_period = renewal.then_some(period);
+                    let context = DueDateContext {
+                        rule: &rule,
+                        calendar: &calendar,
+                        hours: &hours,
+                        consider_hours: ConsiderLibraryHours::Ignore,
+                        return_before_expiry: false,
+                        patron_expiry: None,
+                    };
+                    assert_eq!(
+                        calc_date_due(&start, renewal, &context),
+                        Err(DueDateError::OutOfRange)
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn oversized_days_are_out_of_range() {
+        check_oversized_period(LengthUnit::Days);
+    }
+
+    #[test]
+    fn oversized_hours_are_out_of_range() {
+        check_oversized_period(LengthUnit::Hours);
+    }
+
     fn due_at(start: &Zoned, rule: &LoanRule, calendar: &Calendar) -> Zoned {
         let hours = LibraryHours::default();
         let context = DueDateContext {

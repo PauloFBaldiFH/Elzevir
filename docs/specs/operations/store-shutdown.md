@@ -13,6 +13,13 @@ Shutdown returns an SQLite error, writer panic, or
 The server can then distinguish clean shutdown from incomplete maintenance.
 `Drop` retains best-effort cleanup when it cannot return an error.
 
+## Command failures
+
+When a command handler panics and unwinds, the writer reports a storage failure for
+that command. It rolls back the command, its audit entry and its pending effects.
+Other commands in the batch and later requests still run. The writer never retries
+the failed command.
+
 ## Statistics on opening
 
 `Store::open` runs `PRAGMA optimize = 0x10012` on the writer's connection before the
