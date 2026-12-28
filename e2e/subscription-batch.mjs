@@ -101,6 +101,18 @@ const comes = (page, label) => page
   .waitForFunction((wanted) => document.activeElement.textContent.replace(/\s+/g, " ").trim() === wanted, label)
   .then(() => true, () => false);
 
+/**
+ * Until the last line of the page came: its address and its first lines come before. Asked
+ * from here, because a page with its scripts off cannot wait by itself.
+ */
+async function whole(page) {
+  for (let left = 200; left > 0; left -= 1) {
+    if ((await page.evaluate(() => document.readyState)) === "complete") return;
+    await page.waitForTimeout(50);
+  }
+  assert.fail("the page did not finish coming");
+}
+
 async function fits(page, name, what) {
   const width = page.viewportSize().width;
   const wide = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -129,6 +141,7 @@ async function check(name, browser, base, dir, javaScriptEnabled, viewport) {
   await change.focus();
   await page.keyboard.press("Enter");
   await page.waitForURL(/lotes\/nova\?/);
+  await whole(page);
   assert.equal(await page.locator('input[name="assinatura"]:checked').count(), MANY, `${name}: all ticked`);
   await fits(page, name, "the choice");
 
@@ -141,6 +154,7 @@ async function check(name, browser, base, dir, javaScriptEnabled, viewport) {
   await tabTo(page, name, "See what will change");
   await page.keyboard.press("Enter");
   await page.getByRole("heading", { name: "What will change" }).waitFor();
+  await whole(page);
   assert.ok(await comes(page, "What will change"), `${name}: the focus goes to the preview`);
   await fits(page, name, "the preview");
   const preview = page.locator('section[aria-labelledby="batch-preview"]');
@@ -155,6 +169,7 @@ async function check(name, browser, base, dir, javaScriptEnabled, viewport) {
   await tabTo(page, name, `Change ${MANY - 1} subscriptions`, 1);
   await page.keyboard.press("Enter");
   await page.waitForURL(/lotes\/\d+\?feito=1/);
+  await whole(page);
   assert.deepEqual(vendors(dir), { 1: 1, 2: MANY - 1 }, `${name}: all but the closed one changed`);
   await fits(page, name, "the batch");
 
@@ -164,6 +179,7 @@ async function check(name, browser, base, dir, javaScriptEnabled, viewport) {
   await tabTo(page, name, `Undo it in ${MANY - 1} subscriptions`, 1);
   await page.keyboard.press("Enter");
   await page.waitForURL(/lotes\/\d+\?feito=2/);
+  await whole(page);
   assert.deepEqual(vendors(dir), { 1: MANY }, `${name}: every one has its vendor back`);
   await page.goto(`${base}${LIST}/lotes`);
   assert.match(await page.locator("tbody tr").first().textContent(), /39 subscriptions changed; undone on/);
