@@ -160,7 +160,7 @@
 /equipe/acervo/lixeira/{deletion}/para-sempre	yes	yes	yes	n/a	n/a	?	yes	yes	?	yes
 /equipe/acervo/autoridades	yes	yes	yes	n/a	yes	n/a	n/a	n/a	n/a	yes
 /equipe/acervo/autoridades/duplicadas	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
-/equipe/acervo/autoridades/sem-registro	yes	yes	yes	n/a	no	n/a	yes	n/a	n/a	yes
+/equipe/acervo/autoridades/sem-registro	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/acervo/autoridades/sem-uso	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/acervo/autoridades/ligar	yes	yes	yes	n/a	yes:crates/elzevir/tests/authority_relatives_page.rs	n/a	yes	n/a	n/a	yes
 /equipe/acervo/autoridades/exportar	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes

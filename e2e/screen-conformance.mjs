@@ -52,6 +52,13 @@ const ADDRESSES = {
   "/equipe/aquisicao/notas-fiscais/{id}/receber/{line}": "/equipe/aquisicao/notas-fiscais/1/receber/2",
 };
 
+/**
+ * Without a file read, this preview goes back to the list with a refusal kept for its next
+ * opening, which would be the walk's own when both open at once: so it opens alone, last, and
+ * not at all where only the long lists are looked at.
+ */
+const PREVIEW = "/equipe/circulacao/offline/conferir";
+
 /** The addresses that show a list of the long library where the plain one asks for a search first. */
 const LISTED = {
   "/equipe/acervo/autoridades": "/equipe/acervo/autoridades?q=unused",
@@ -653,11 +660,8 @@ async function walk(browser, base, db) {
     found.links = found.links.map((address) => address.split(/[?#]/)[0]);
     seen.set(screen.route, found);
   };
-  // Without a file read, the preview goes back to the list with a refusal kept for its next
-  // opening, which would be this script's own when both open at once: so it opens alone, last.
-  const preview = "/equipe/circulacao/offline/conferir";
-  await each(context, registry.screens.filter(({ route }) => route !== preview), open);
-  await each(context, registry.screens.filter(({ route }) => route === preview), open);
+  await each(context, registry.screens.filter(({ route }) => route !== PREVIEW), open);
+  await each(context, registry.screens.filter(({ route }) => route === PREVIEW), open);
   // From each hub's page by links and forms alone, plus the bar's two searches.
   const found = new Set(registry.hubs.map((hub) => hub.route));
   const searches = [...registry.scopes].map((scope) => scope.screen);
@@ -782,7 +786,7 @@ try {
     const all = [...lines].map(([route, line]) => ({ route, line, status: status.get(route), answers: sent.get(route), saved: saved.get(route), wrote: wrote.get(route), codes2: codes.get(route), ...seen.get(route) }));
     writeFileSync(process.env.SCREENS_DEBUG, JSON.stringify(all));
   }
-  const long = await longLists(browser, registry.screens.filter(({ route }) => lines.get(route)[4] === "?"));
+  const long = await longLists(browser, registry.screens.filter(({ route }) => route !== PREVIEW && lines.get(route)[4] === "?"));
   for (const [route, said] of long) lines.get(route)[4] = said;
   const before = kept();
   const now = [...lines].map(([route, line]) => [route, ...settled(proven(line, before.get(route)), before.get(route))]);

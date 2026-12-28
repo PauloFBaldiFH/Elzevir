@@ -137,13 +137,13 @@ fn individual_loan_reports_use_the_assigned_lending_branches_on_every_page() {
     assert_status(&revoked, 200);
     assert!(revoked.contains("No open loans at your assigned branches."));
     assert!(!revoked.contains("<td>"));
-    let revoked_returns = request(
-        address,
-        "GET",
-        "/equipe/relatorios/devolucoes?day=2026-03-09&pagina=2",
-        &cir,
-        "",
-    );
+    let returns = |number: u8| {
+        let day = format!("/equipe/relatorios/devolucoes?day=2026-03-09&pagina={number}");
+        request(address, "GET", &day, &cir, "")
+    };
+    // The second page is past the end now, and the first one shows nothing.
+    assert_status(&returns(2), 303);
+    let revoked_returns = returns(1);
     assert_status(&revoked_returns, 200);
     assert!(!revoked_returns.contains("<td>"));
 }
