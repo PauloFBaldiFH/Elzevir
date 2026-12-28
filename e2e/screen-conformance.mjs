@@ -17,6 +17,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import * as playwright from "playwright";
 import { lengthen } from "./long-library.mjs";
+import { FILLINGS } from "./screen-fillings.mjs";
 
 const [binary, option] = process.argv.slice(2);
 assert.ok(binary, "usage: node screen-conformance.mjs <elzevir binary> [--write]");
@@ -267,6 +268,8 @@ function answers(screen, seen, { reached, refused, read, sent = [], saved = [], 
   const typed = seen.asks.filter((asked) => asked !== null);
   const wrong = sent.filter((one) => one.status >= 400);
   const rows = wrote.flatMap((one) => one.rows);
+  // Every form was taken, and none wrote more than what the account keeps for itself.
+  const own = wrote.some((one) => one.own) && wrote.every((one) => one.status < 400);
   let lists = "n/a";
   if (screen.kind === "hub") lists = "n/a";
   else if (seen.rows >= 40 || seen.more) lists = answer(wholeList(seen));
@@ -280,7 +283,7 @@ function answers(screen, seen, { reached, refused, read, sent = [], saved = [], 
     wrong.length > 0 ? answer(wrong.every((one) => one.framed && one.explained)) : seen.posts > 0 ? "?" : "n/a",
     refused,
     typed.includes(false) ? "no" : seen.versions ? together(screen, saved) : seen.posts > 0 ? "yes" : "n/a",
-    seen.posts === 0 ? "n/a" : rows.length > 0 ? answer(rows.every(({ shown }) => shown)) : "?",
+    seen.posts === 0 ? "n/a" : rows.length > 0 ? answer(rows.every(({ shown }) => shown)) : own ? "n/a" : "?",
     answer(!seen.raw),
   ];
 }
@@ -395,7 +398,7 @@ async function sending(page, act) {
 const VERSIONED = "vers|revision";
 
 /** The commands that tell of a page opened, and not of what a form saved. */
-const OPENING = /view|consult|sign|active_branch|end_service|list_view/;
+const OPENING = /\.(view|consult|end_service|active_branch|count_sign_in|sign)/;
 
 /** The kinds of command the History of each register shows, by the register's name. */
 const REGISTERED = new Map(
@@ -403,7 +406,7 @@ const REGISTERED = new Map(
 );
 
 /** What a person keeps for themselves, which no History of the library's shows. */
-const OWN = /^catalog\.change_(saved_search|saved_list|template)$/;
+const OWN = /^(catalog\.change_(saved_search|saved_list|template)|staff\.list_view)$/;
 
 /** A code read at the shelf, which is a line of the count's own page. */
 const READING = /^inventory\.read$/;
@@ -583,6 +586,41 @@ function sendRight([at, written, number]) {
   return true;
 }
 
+/**
+ * Sends the form `at`, or the first that writes, with what `filling` says (screen-fillings.mjs):
+ * its fields, then the ones the form requires.
+ */
+function sendFilled([at, filling]) {
+  const forms = [...document.querySelectorAll("main form")];
+  const { press, then, ...fields } = filling;
+  const has = (one) => Object.keys(fields).every((name) => one.elements.namedItem(name.split("=")[0]) !== null);
+  const form = at === null ? forms.find((one) => one.getAttribute("method")?.toLowerCase() === "post" && has(one)) : forms[at];
+  if (!form) return false;
+  const named = (name) => [...form.elements].filter((field) => field.name === name && !field.disabled);
+  for (const [name, value] of Object.entries(fields)) {
+    const [key, option] = value === true ? name.split(/=(.*)/) : [name];
+    const field = named(key).find((one) => option === undefined || one.value === option);
+    if (value === true) field.checked = true;
+    else if (value.file) {
+      const chosen = new DataTransfer();
+      chosen.items.add(new File([value.text], value.file, { type: value.type }));
+      field.files = chosen.files;
+    } else field.value = value;
+  }
+  for (const field of form.elements) {
+    if (field.required && field.type === "select-one" && field.value === "") field.value = [...field.options].find((one) => one.value !== "" && !one.disabled)?.value ?? "";
+  }
+  const buttons = [...form.elements].filter((field) => field.type === "submit" && !field.disabled);
+  form.requestSubmit((press ? buttons.find((one) => `${one.name}=${one.value}` === press) : buttons[0]) ?? null);
+  return true;
+}
+
+/** Whether the form `at` has every field of `filling`. */
+function takes([at, filling]) {
+  const names = new Set([...(document.querySelectorAll("main form")[at]?.elements ?? [])].map((field) => field.name));
+  return Object.keys(filling).every((name) => ["press", "then"].includes(name) || names.has(name.split("=")[0]));
+}
+
 /** The forms of the page that write, one of each address and button. */
 function posting() {
   const seen = new Set();
@@ -613,12 +651,18 @@ async function saveAll(browser, base, db, screens, addressOf, seen) {
     while (left.length > 0) await work(own, left.shift());
   }));
   const later = [];
-  const send = async ({ login, page }, { screen, at }) => {
+  const send = async ({ login, page }, { screen, at, again }) => {
     await visit(page, base + addressOf(screen));
     const { seq } = last.get();
-    const status = await sending(page, () => page.evaluate(sendRight, [at, WRITTEN, ++number]));
+    const filling = FILLINGS[screen.route];
+    const known = filling !== undefined && (await page.evaluate(takes, [at, filling]));
+    let status = await sending(page, () => (known ? page.evaluate(sendFilled, [at, filling]) : page.evaluate(sendRight, [at, WRITTEN, ++number])));
+    for (let next = known && filling.then; next && status === 200; next = next.then) status = await sending(page, () => page.evaluate(sendFilled, [null, next]));
     if (status === undefined) return;
-    const rows = wrote.all(seq, login).filter(({ kind }) => ![OPENING, OWN, READING].some((left) => left.test(kind)));
+    // Another form of the same record was saved between the opening and the answer.
+    if (known && status === 422 && !again) return later.push({ screen, at, again: true });
+    const left = wrote.all(seq, login);
+    const rows = left.filter(({ kind }) => ![OPENING, OWN, READING].some((other) => other.test(kind)));
     // A register's History is reached from the screen, or from where the form led, and names
     // who made the change.
     const links = [...(seen.get(screen.route)?.links ?? []), ...(await page.evaluate(() => [...document.querySelectorAll("main a[href]")].map((link) => link.getAttribute("href"))))];
@@ -628,7 +672,7 @@ async function saveAll(browser, base, db, screens, addressOf, seen) {
       await visit(page, base + link);
       row.shown = await page.evaluate((who) => [...document.querySelectorAll("main .history-who")].some((part) => part.textContent === who), login);
     }
-    commands.get(screen.route).push({ at, status, rows });
+    commands.get(screen.route).push({ at, status, rows, own: left.some(({ kind }) => OWN.test(kind)) });
   };
   await all(async (own, screen) => {
     await visit(own.page, base + addressOf(screen));

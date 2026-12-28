@@ -6701,6 +6701,7 @@ trail-patrons-ask-erasure = Apagamento dos dados pedido pelo leitor
 trail-patrons-withdraw-erasure = Pedido de apagamento retirado pelo leitor
 trail-patrons-approve-erasure = Anonimizado a pedido do leitor
 trail-patrons-decline-erasure = Pedido de apagamento dos dados recusado
+trail-patrons-import-sheet = Cadastrado ou alterado por planilha
 trail-patrons-open-batch = Lote de leitores aberto
 trail-patrons-change-batch = Alterado no lote { $batch }:
 trail-patrons-undo-batch = Lote { $batch } desfeito:

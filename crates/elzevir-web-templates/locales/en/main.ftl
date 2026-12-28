@@ -8569,6 +8569,7 @@ trail-patrons-ask-erasure = Erasure of data requested by the patron
 trail-patrons-withdraw-erasure = Request to erase data withdrawn by the patron
 trail-patrons-approve-erasure = Anonymized at the patron's request
 trail-patrons-decline-erasure = Request to erase data declined
+trail-patrons-import-sheet = Enrolled or changed from a spreadsheet
 trail-patrons-open-batch = Batch of patrons opened
 trail-patrons-change-batch = Changed in batch { $batch }:
 trail-patrons-undo-batch = Batch { $batch } undone:

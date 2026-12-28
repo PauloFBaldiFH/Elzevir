@@ -36,7 +36,7 @@
 | 6. Refusals | Each form with a field to write in is sent twice by its own button, with the fields empty and with what no field takes. `yes` when every answer of 400 and above is a page of the staff frame that says something: an alert, a message, or a field marked as wrong. `n/a` without a form that writes | A form nothing sent was refused; whether the words name the rule and the next step |
 | 7. Without permission | The refusal is a page with the header and a heading, with status 403. `n/a` when every account may open the screen | |
 | 8. Unsaved text and conflict | `no` when a form with more than one field lets the page go without asking; or, when the form carries a version, once two sessions open it, change the same field, and save: the second must be refused in words and keep what it typed. `yes` when it asks and passes the conflict or carries no version | A form with a version whose first save the walk could not make |
-| 9. History | `n/a` without a form that writes. Each form is sent with what a person could write in it; for each command it left in the log, `yes` when a History shows it: that of an entity it touched, or that of the register, opened from the screen, with the account that made the change | A screen where no form could be saved |
+| 9. History | `n/a` without a form that writes, or when the forms write only what the account keeps for itself (the columns of a list). Each form is sent with what a person could write in it (item 13a); for each command it left in the log, `yes` when a History shows it: that of an entity it touched, or that of the register, opened from the screen, with the account that made the change | A screen where no form could be saved |
 | 10. Terms | No raw message or empty value on the page. `cargo xtask check-terms` checks the words of the language files | |
 
 8. The measures are signs, not judgments. A form whose fields save by themselves, for example, is answered by correcting the measure or the screen, never by editing a measured cell.
@@ -56,6 +56,7 @@ node e2e/screen-conformance.mjs target/debug/elzevir --write
 ```
 
 13. When its address needs more than 1 in place of each parameter, add it to `ADDRESSES` in the script. When it needs data, add the fewest rows to `e2e/screen-library.sql`; one row is enough for its list to be long in the second library, unless it depends on something else, which goes in `e2e/screen-library-long.sql`.
+13a. A form that asks for something that exists, a card or a barcode, or for a file that can be read, has its values by route in `e2e/screen-fillings.mjs`, with the form of the page that follows, as after a preview. Any other form takes any text.
 14. Correct each `no` in the line. For each `?`, write the proof or the reason by hand, and run the walk once more: it keeps what was written.
 
 ## 5. Out of scope

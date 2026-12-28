@@ -198,6 +198,22 @@ pub const REGISTERS: &[Register] = &[
     ),
     register("cancelled-imports", &["import.batch_cancelled"]),
     register(
+        "patron-batches",
+        &[
+            "patrons.open_batch",
+            "patrons.change_batch",
+            "patrons.undo_batch",
+        ],
+    ),
+    register(
+        "discharge-classes",
+        &[
+            "circ.open_discharge_class",
+            "circ.issue_discharge_class",
+            "circ.reverse_discharge_class",
+        ],
+    ),
+    register(
         "server-discovery",
         &[
             "sources.start_discovery",
@@ -256,6 +272,7 @@ const ACTS: &[(&str, Act)] = &[
     ("delete", Act::Removed),
     ("move", Act::Moved),
     ("cancel", Act::Cancelled),
+    ("undo", Act::Cancelled),
 ];
 
 /// The act a word tells, such as `AddSheet` or `batch_cancelled`.

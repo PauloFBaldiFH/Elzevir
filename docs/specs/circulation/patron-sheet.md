@@ -53,6 +53,7 @@ Task 8.4 is delivered in three parts:
 
 13. **Preview.** Without `--confirm` the command reads and checks every line against the store, reports, and writes nothing (Koha: dry run). With `--confirm` it writes, through the writer, as `patrons.import_sheet` with the patrons permission.
 14. **Report.** The totals as Koha gives them: imported, overwritten, already there, invalid; then each refused or partial line by its number with Koha's key and the column, never a value from the file. The audit log keeps the actor and the number of lines, not the patrons: they are in the patron records, each with their own history.
+14a. **History.** Each patron the import enrolled or changed has a line in their History ("Enrolled or changed from a spreadsheet"), with who imported and when. A line left as it was, a refused line, and a preview leave none.
 
 ### The staff page (8.4b)
 

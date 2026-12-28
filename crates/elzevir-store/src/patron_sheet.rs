@@ -4,6 +4,7 @@
 
 use std::borrow::Cow;
 
+use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::patron_fields::{ExtraProblem, ExtraValue, PatronExtra};
 use elzevir_app::patron_sheet::{
@@ -24,6 +25,7 @@ use elzevir_domain::suspension::RestrictionOrigin;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::cached::CachedStatements;
 use crate::koha_migration::{Keyed, key};
 use crate::places::{Coded, by_code};
 use crate::{CommandFailed, StoreError, WriteTx};
@@ -365,7 +367,18 @@ fn one(
         Err(why) => return refused(why),
     };
     after((connection, sight), import, line, id, report)?;
+    remember(tx, id)?;
     Ok(Ended::Done(outcome))
+}
+
+/// Puts the import in the History of a patron it wrote (item 14a): only the line knows whom.
+fn remember(tx: &WriteTx<'_>, patron: i64) -> Result<(), StoreError> {
+    tx.connection().execute_cached(
+        "INSERT OR IGNORE INTO audit_entities (entity_kind, entity_id, audit_seq)
+         VALUES (?1, ?2, ?3)",
+        params![AuditEntity::Patron.number(), patron, tx.audit_seq()],
+    )?;
+    Ok(())
 }
 
 type Written = Result<(i64, LineOutcome), LineRefusal>;

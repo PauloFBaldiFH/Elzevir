@@ -151,3 +151,18 @@ DROP TABLE n;
 
 -- The first patron keeps the list of what was read.
 UPDATE patrons SET reading_history = 1 WHERE id = 1;
+
+-- What the forms of the desk ask for: an Item set aside for its hold, a loan of a patron who
+-- owes nothing, two holds in one queue, an Item a course that ended left out of its place, a
+-- cover to read, a category with guarantors, and the discharge turned on.
+INSERT INTO holds (id, patron_id, instance_id, item_id, pickup_id, priority, placed_on, created_at, found, waiting_since)
+  VALUES (301, 7, 141, 141, 1, 0, '2026-12-01', '2026-12-01T10:00:00-03:00[America/Sao_Paulo]', 'W', '2026-12-20');
+INSERT INTO holds (id, patron_id, instance_id, pickup_id, priority, placed_on, created_at)
+  VALUES (302, 8, 1, 1, 2, '2026-12-02', '2026-12-02T10:00:00-03:00[America/Sao_Paulo]');
+INSERT INTO loans (id, item_id, patron_id, branch_id, issued_at, due, on_site, auto_renew)
+  VALUES (301, 142, 9, 1, '2026-12-20T10:00:00-03:00[America/Sao_Paulo]', '2099-01-15T23:59:00-03:00[America/Sao_Paulo]', 0, 0);
+INSERT INTO course_offerings (id, course_id, first_day, last_day, term) VALUES (301, 2, '2026-01-01', '2026-06-30', 'Ended term');
+INSERT INTO course_item_rules (item_id, offering_id, sublocation_id) VALUES (131, 301, 1);
+INSERT INTO instance_identifiers (instance_id, position, kind, value) VALUES (1, 50, 2, '2049-3630');
+UPDATE patron_categories SET guarantee = 1 WHERE id = 1;
+UPDATE circulation_settings SET use_discharge = 1;
