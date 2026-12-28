@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The messages of ISO 18626 (2021-3) between this library and a partner's system
-//! (docs/specs/circulation/interlibrary-loan.md, section 15).
+//! (docs/specs/circulation/interlibrary-loan.md, sections 15 and 16).
 //!
 //! This is the only place with the words of the standard: no table and no other module has
 //! them (ADR 0040, item 8). It writes and reads text; who sends it is elsewhere.
@@ -23,7 +23,13 @@ const MAX_DEPTH: usize = 16;
 const MAX_SAID_CHARS: usize = 300;
 
 const NAMESPACE: &str = "http://illtransactions.org/2013/iso18626";
+/// The element around every message.
+const ENVELOPE: &str = "ISO18626Message";
 const VERSION: &str = "2021-3";
+
+mod answers;
+
+pub use answers::{Arrived, Fault, Header, arrived, confirm};
 
 /// An element being written, with its children in the order of the standard.
 struct Writer(Zeroizing<String>);
@@ -186,7 +192,10 @@ pub fn confirmation(body: &[u8]) -> Option<Confirmation> {
     if body.len() > MAX_ANSWER_BYTES {
         return None;
     }
-    let found = read(std::str::from_utf8(body).ok()?)?;
+    let mut found = Found::default();
+    read(std::str::from_utf8(body).ok()?, |open, text| {
+        found.keep(open, text);
+    })?;
     match found.status?.as_str() {
         "OK" => Some(Confirmation::Taken),
         "ERROR" => {
@@ -235,13 +244,13 @@ struct Found {
     message: Option<String>,
 }
 
-/// Reads `document`, which is refused when it is not whole, has a DTD, an entity that is not
-/// of XML, or is too deep.
-fn read(document: &str) -> Option<Found> {
+/// Gives `keep` the path and the text of each element of `document`, without the envelope;
+/// `None` when it is refused, which is when it is not whole, has a DTD, an entity that is not of
+/// XML, or is too deep.
+pub(crate) fn read(document: &str, mut keep: impl FnMut(&[&str], &str)) -> Option<()> {
     let mut reader = quick_xml::Reader::from_str(document);
     let mut open: Vec<String> = Vec::new();
     let mut text = String::new();
-    let mut found = Found::default();
     let mut ended = false;
     loop {
         match reader.read_event().ok()? {
@@ -253,7 +262,11 @@ fn read(document: &str) -> Option<Found> {
                 text.clear();
             }
             Event::End(_) => {
-                found.keep(&open, &text);
+                let path: Vec<&str> = open.iter().map(String::as_str).collect();
+                match path.as_slice() {
+                    [ENVELOPE, inside @ ..] => keep(inside, text.trim()),
+                    whole => keep(whole, text.trim()),
+                }
                 open.pop()?;
                 text.clear();
                 ended = open.is_empty();
@@ -262,7 +275,7 @@ fn read(document: &str) -> Option<Found> {
             Event::CData(more) => text.push_str(&more.decode().ok()?),
             Event::GeneralRef(more) => text.push_str(&character(&more)?),
             Event::DocType(_) => return None,
-            Event::Eof => return (ended && open.is_empty()).then_some(found),
+            Event::Eof => return (ended && open.is_empty()).then_some(()),
             Event::Empty(_) | Event::Comment(_) | Event::Decl(_) | Event::PI(_) => {}
         }
     }
@@ -281,20 +294,15 @@ fn character(reference: &BytesRef<'_>) -> Option<String> {
 
 impl Found {
     /// Keeps `text`, that of the innermost of `open`, when it is one of a confirmation of a
-    /// request, in the envelope or without it.
-    fn keep(&mut self, open: &[String], text: &str) {
-        let path: Vec<&str> = open.iter().map(String::as_str).collect();
-        let inside = match path.as_slice() {
-            ["ISO18626Message", inside @ ..] => inside,
-            whole => whole,
-        };
-        let field = match inside {
+    /// request.
+    fn keep(&mut self, open: &[&str], text: &str) {
+        let field = match open {
             ["requestConfirmation", "confirmationHeader", "messageStatus"] => &mut self.status,
             ["requestConfirmation", "errorData", "errorType"] => &mut self.kind,
             ["requestConfirmation", "errorData", "errorValue"] => &mut self.value,
             ["requestConfirmation", "errorData", "errorMessage"] => &mut self.message,
             _ => return,
         };
-        *field = Some(text.trim().to_owned());
+        *field = Some(text.to_owned());
     }
 }

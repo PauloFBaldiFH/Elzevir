@@ -21,6 +21,7 @@
   <p class="form-hint worklist-search-hint" id="ill-search-hint">{{ t.get("ill-search-hint") }}</p>
   {% if branches.len() > 1 %}<label>{{ t.get("ill-branch") }}
     <select name="unidade"><option value="">{{ t.get("ill-branch-all") }}</option>{% for one in branches %}<option value="{{ one.id }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>{% endif %}
+  {% if let Some(only) = news %}<label><input type="checkbox" name="novidades" value="1"{% if *only %} checked{% endif %}> {{ t.get("ill-news-only") }}</label>{% endif %}
   <button type="submit">{{ t.get("ill-search-button") }}</button>
 </form>
 <p class="muted" role="status"><span>{{ total }}</span> · <span data-order>{{ t.get("list-order-interlibrary") }}</span></p>

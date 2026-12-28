@@ -72,7 +72,7 @@ pub(super) async fn show(
         Err(response) => return *response,
     };
     let notice = partners::notice(&state, &headers, &session, &page_of(known.0.id));
-    page(&state, &session, &known, (notice, None))
+    page((&state, &headers), &session, &known, (notice, None))
 }
 
 /// What a person sent. It has the code, so it never shows itself.
@@ -177,7 +177,7 @@ pub(super) async fn act(
         Err(response) => return *response,
     };
     let typed = (sent.acao == "salvar").then(|| sent.typed());
-    page(&state, &session, &known, (Some(said), typed))
+    page((&state, &headers), &session, &known, (Some(said), typed))
 }
 
 /// Does `what` away from the async threads.
@@ -202,12 +202,22 @@ fn typed(system: &PartnerSystem) -> PartnerSystemTyped {
     }
 }
 
+/// Where the system of a partner answers: under the public address of the library, or the
+/// one the page was asked at (item 123).
+fn answers_at(state: &AppState, headers: &HeaderMap) -> String {
+    let site = state.inner.config.public_address.clone();
+    let site = site.or_else(|| crate::catalog::request_origin(state, headers));
+    let site = site.unwrap_or_default();
+    format!("{}/iso18626", site.trim_end_matches('/'))
+}
+
 fn page(
-    state: &AppState,
+    (state, headers): (&AppState, &HeaderMap),
     session: &ActiveSession,
     (partner, system): &Known,
     (notice, sent): (Option<Notice>, Option<PartnerSystemTyped>),
 ) -> Response {
+    let answers_at = answers_at(state, headers);
     let t = &state.inner.i18n;
     let warns = sent.is_some();
     let is_refused = notice.as_ref().is_some_and(|notice| notice.refused);
@@ -231,6 +241,7 @@ fn page(
         typed: sent.unwrap_or_else(|| system.as_ref().map_or_else(fresh, typed)),
         lists: SymbolList::ALL.map(SymbolList::name).to_vec(),
         is_there: system.is_some(),
+        answers_at,
         code: t.get(code),
         needs_code,
         warns,

@@ -1,3 +1,5 @@
+-- Undo migration 485 (what the partners say by their systems).
+DROP TABLE interlibrary_messages;
 -- Undo migration 484 (the systems of the partner libraries): the number a request went by
 -- goes with `interlibrary_asks`, below.
 DROP TABLE partner_systems;

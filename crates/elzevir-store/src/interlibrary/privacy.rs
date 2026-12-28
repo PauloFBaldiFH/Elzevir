@@ -58,6 +58,9 @@ fn forget(connection: &Connection, requests: &[i64]) -> rusqlite::Result<()> {
             .prepare_cached("DELETE FROM interlibrary_comments WHERE request_id = ?1")?
             .execute([request])?;
         connection
+            .prepare_cached("UPDATE interlibrary_messages SET note = '' WHERE request_id = ?1")?
+            .execute([request])?;
+        connection
             .prepare_cached(
                 "UPDATE audit_log SET command = json_replace(command,
                      '$.Interlibrary.Request.Create.asker.Patron', NULL,
@@ -66,6 +69,7 @@ fn forget(connection: &Connection, requests: &[i64]) -> rusqlite::Result<()> {
                      '$.Interlibrary.Request.Comment.text', '',
                      '$.Interlibrary.Request.Tell.text', '',
                      '$.Interlibrary.Batch.Fill.filling.asker.Patron', NULL,
+                     '$.Interlibrary.Heard.says.note', '',
                      '$.Interlibrary.Own.Ask.patron', NULL,
                      '$.Interlibrary.Own.Ask.details.note', '',
                      '$.Interlibrary.Own.GiveUp.patron', NULL,

@@ -163,6 +163,24 @@ pub(super) fn promised(
     is_of(connection, request, Some((one.partner, &one.reference)))
 }
 
+/// Which ask the request was promised by, and the partner it is with.
+pub(super) fn promise(
+    connection: &Connection,
+    request: RequestId,
+) -> Result<Option<(i64, PartnerId)>, Failed> {
+    connection
+        .query_row_cached(
+            "SELECT a.position, a.partner_id FROM interlibrary_asks a
+             JOIN interlibrary_requests r
+               ON r.id = a.request_id AND r.partner_id = a.partner_id
+             WHERE a.request_id = ?1 AND a.accepted = 1 ORDER BY a.position DESC LIMIT 1",
+            [request.0],
+            |row| Ok((row.get(0)?, PartnerId(row.get(1)?))),
+        )
+        .optional()
+        .map_err(storage)
+}
+
 /// One of the partners cannot, or can no longer. The request stays with the one that promised
 /// it, waits for the others that were asked, or goes back to be asked (item 72).
 pub(super) fn cannot(
@@ -172,27 +190,16 @@ pub(super) fn cannot(
     on: Date,
 ) -> Result<RequestState, Failed> {
     let mut asked = waiting(connection, kept.id)?;
-    if kept.state == RequestState::Promised {
-        let promise = connection
-            .query_row_cached(
-                "SELECT a.position, a.partner_id FROM interlibrary_asks a
-                 JOIN interlibrary_requests r
-                   ON r.id = a.request_id AND r.partner_id = a.partner_id
-                 WHERE a.request_id = ?1 AND a.accepted = 1 ORDER BY a.position DESC LIMIT 1",
-                [kept.id.0],
-                |row| Ok((row.get::<_, i64>(0)?, PartnerId(row.get(1)?))),
-            )
-            .optional()
-            .map_err(storage)?;
-        if let Some((position, partner)) = promise {
-            if said.is_some_and(|said| said != partner) {
-                let one = which(asked, said)?;
-                answered(connection, (kept.id, one.position), (false, reason), on)?;
-                return Ok(RequestState::Promised);
-            }
-            answered(connection, (kept.id, position), (false, reason), on)?;
-            return left(connection, kept.id, asked.last());
+    if kept.state == RequestState::Promised
+        && let Some((position, partner)) = promise(connection, kept.id)?
+    {
+        if said.is_some_and(|said| said != partner) {
+            let one = which(asked, said)?;
+            answered(connection, (kept.id, one.position), (false, reason), on)?;
+            return Ok(RequestState::Promised);
         }
+        answered(connection, (kept.id, position), (false, reason), on)?;
+        return left(connection, kept.id, asked.last());
     }
     let one = which(asked, said)?;
     answered(connection, (kept.id, one.position), (false, reason), on)?;

@@ -12,6 +12,7 @@ use elzevir_app::cash::CashDesk;
 use elzevir_app::courses::CourseDesk;
 use elzevir_app::interlibrary::batches::Batches;
 use elzevir_app::interlibrary::own::OwnRequests;
+use elzevir_app::interlibrary::partner_answers::AnswerDoor;
 use elzevir_app::interlibrary::partner_system::PartnerSystems;
 use elzevir_app::interlibrary::partners::Partners;
 use elzevir_app::interlibrary::requests::Requests;
@@ -36,6 +37,7 @@ pub(crate) struct Modules {
     reading_lists: Option<Arc<dyn ReadingLists>>,
     partners: Option<Arc<dyn Partners>>,
     partner_systems: Option<Arc<dyn PartnerSystems>>,
+    answer_door: Option<Arc<dyn AnswerDoor>>,
     requests: Option<Arc<dyn Requests>>,
     request_batches: Option<Arc<dyn Batches>>,
     own_requests: Option<Arc<dyn OwnRequests>>,
@@ -90,6 +92,12 @@ impl Modules {
     pub(crate) fn partner_systems(&self) -> Option<&Arc<dyn PartnerSystems>> {
         let on = self.switches.is_on(Module::InterlibraryLoan);
         self.partner_systems.as_ref().filter(|_| on)
+    }
+
+    /// Where the systems of the partner libraries answer.
+    pub(crate) fn answer_door(&self) -> Option<&Arc<dyn AnswerDoor>> {
+        let on = self.switches.is_on(Module::InterlibraryLoan);
+        self.answer_door.as_ref().filter(|_| on)
     }
 
     /// The requests between libraries.
@@ -226,6 +234,14 @@ impl AppState {
     #[must_use]
     pub fn with_partner_systems(mut self, port: Arc<dyn PartnerSystems>) -> Self {
         self.modules.partner_systems = Some(port);
+        self
+    }
+
+    /// Lets the systems of the partners answer what they were asked for
+    /// (docs/specs/circulation/interlibrary-loan.md, section 16).
+    #[must_use]
+    pub fn with_partner_answers(mut self, door: Arc<dyn AnswerDoor>) -> Self {
+        self.modules.answer_door = Some(door);
         self
     }
 

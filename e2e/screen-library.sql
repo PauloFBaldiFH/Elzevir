@@ -51,6 +51,10 @@ INSERT INTO partner_systems (partner_id, address, our_list, our_symbol, their_li
   VALUES (1, 'https://ill.example.org/iso18626', 'ISIL', 'XX-REQ', 'ISIL', 'XX-SUP', 'fictional', 'none');
 INSERT INTO interlibrary_requests (id, direction, kind, state, patron_id, partner_id, branch_id, title, searched, asked_on)
   SELECT i, 'ours', 'loan', 'approved', 1, 1, 1, 'Fictional work ' || i, 'fictional work ' || i, '2026-12-10' FROM n WHERE i <= 60;
+INSERT INTO interlibrary_asks (request_id, position, partner_id, asked_on, answered_on, accepted, reason, system_number)
+  VALUES (1, 1, 1, '2026-12-11', '2026-12-12', 0, 'Fictional reason', '1-fictional');
+INSERT INTO interlibrary_messages (request_id, position, partner_id, arrived_on, sent, news, why, note, label)
+  VALUES (1, 1, 1, '2026-12-12', '2026-12-12 10:00:00', 'cannot', 'on_loan', 'Fictional note', '');
 INSERT INTO offline_files (id, branch_id, sent_by, sent_at, digest, lines_read, lines_new, unread)
   VALUES (1, 1, 1, '2026-12-20T10:00:00-03:00[America/Sao_Paulo]', 'fictional', 1, 1, 0);
 INSERT INTO offline_lines (id, file_id, identity, branch_id, made_at, act, card, barcode, is_repeat, state, waits)

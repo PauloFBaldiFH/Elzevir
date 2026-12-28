@@ -19,6 +19,7 @@ use std::sync::Arc;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
+use elzevir::partner_answers::PartnerDoor;
 use elzevir::partner_systems::PartnerDirectory;
 use elzevir_app::cash::{CashCommand, CashDesk as _, CashOutput, CashRegisterId, RegisterDetails};
 use elzevir_app::catalog::CatalogReader as _;
@@ -217,6 +218,7 @@ fn built() -> Site {
     .with_course_desk(Arc::clone(&store) as _)
     .with_partners(Arc::clone(&partners) as _)
     .with_partner_systems(Arc::clone(&partners) as _)
+    .with_partner_answers(Arc::new(PartnerDoor(Arc::clone(&store) as _)))
     .with_interlibrary_requests(Arc::clone(&store) as _)
     .with_request_batches(Arc::clone(&store) as _)
     .with_own_interlibrary_requests(Arc::clone(&store) as _)
@@ -465,6 +467,7 @@ fn never(address: &str) -> &'static str {
 #[tokio::test(flavor = "multi_thread")]
 async fn each_address_of_a_module_that_is_off_never_existed() {
     let site = site().await;
+    tokio::task::block_in_place(|| partner_systems::with_system(&site));
     // Switched on, the addresses are there, so the test below asks for real ones.
     for info in MODULES {
         site.modules.set(info.module, true);

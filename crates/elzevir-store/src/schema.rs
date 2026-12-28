@@ -1835,6 +1835,8 @@ const MIGRATIONS: &[&str] = &[
     // 484: the systems of the partner libraries (section 15 of interlibrary-loan.md), with the
     // number each request went by, `interlibrary::columns`.
     include_str!("partner_systems.sql"),
+    // 485: what the partner libraries say by their systems (section 16).
+    include_str!("interlibrary_messages.sql"),
 ];
 
 /// The migration that creates `match_keys`.

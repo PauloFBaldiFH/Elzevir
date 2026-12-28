@@ -767,6 +767,8 @@ struct Shared {
     attempts: patron_login::Attempts,
     /// Codes of discharges not confirmed, by the visitor's address.
     discharge_checks: patron_login::Attempts,
+    /// Wrong numbers of requests, by the address they came from.
+    partner_numbers: patron_login::Attempts,
     /// Refused staff sign-ins and their waits (staff-profiles.md, items 21 to 26).
     staff_sign_ins: staff_sign_in::SignInGuard,
     /// Whether accounts that chose nothing hear the sounds of the desk.
@@ -846,6 +848,9 @@ impl Shared {
             ))),
             attempts: patron_login::Attempts::default(),
             discharge_checks: patron_login::Attempts::of(discharge_check::MOST_WRONG),
+            partner_numbers: patron_login::Attempts::of(
+                elzevir_app::interlibrary::partner_answers::MOST_WRONG,
+            ),
             staff_sign_ins: staff_sign_in::SignInGuard::default(),
             desk_sounds: std::sync::atomic::AtomicBool::new(false),
             first_weekday: std::sync::atomic::AtomicU8::new(0),

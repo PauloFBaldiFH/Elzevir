@@ -15,6 +15,7 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use super::batches::BatchId;
+use super::partner_answers::{MessageId, MessageKept};
 use super::partner_mail::PartnerMail;
 use super::partners::PartnerId;
 use crate::authority_duplicates::folded;
@@ -465,6 +466,13 @@ pub enum RequestCommand {
         /// The day.
         on: Date,
     },
+    /// Says that what a partner said by its system was seen (item 127).
+    SeeNews {
+        /// Of which request.
+        request: RequestId,
+        /// The last message the person had on the page.
+        last: MessageId,
+    },
     /// Writes to the patron, and keeps it as a comment (item 63).
     Tell {
         /// Of which request.
@@ -491,6 +499,7 @@ impl RequestCommand {
             Self::Name { .. } => "interlibrary.name_state",
             Self::Place { .. } => "interlibrary.place_request",
             Self::Comment { .. } => "interlibrary.comment_request",
+            Self::SeeNews { .. } => "interlibrary.see_news",
             Self::Tell { .. } => "interlibrary.tell_patron",
         }
     }
@@ -824,6 +833,8 @@ pub struct RequestRow {
     pub portal: Portal,
     /// The batch it is in, and its name.
     pub batch: Option<(BatchId, String)>,
+    /// Whether a partner said something by its system that nobody saw (item 127).
+    pub news: bool,
 }
 
 /// What a request has of the patron who asked for it on the OPAC (item 56).
@@ -850,6 +861,8 @@ pub struct QueueQuery {
     pub branch: Option<BranchId>,
     /// Only those of this batch.
     pub batch: Option<BatchId>,
+    /// Only those with news of a partner nobody saw.
+    pub news: bool,
     /// How many to skip.
     pub offset: usize,
 }
@@ -953,6 +966,8 @@ pub struct Request {
     pub sent: Option<Sent>,
     /// The partners that were asked, the first one first.
     pub asks: Vec<AskMade>,
+    /// What the partners said by their systems, the last one first.
+    pub messages: Vec<MessageKept>,
     /// The comments, the first one first.
     pub comments: Vec<CommentMade>,
     /// The terms that were accepted for it.

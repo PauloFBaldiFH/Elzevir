@@ -1016,13 +1016,16 @@ fn interlibrary(output: &WriteOutput) -> Touched {
         Some(
             InterlibraryOutput::Partner(_)
             | InterlibraryOutput::Request(_)
+            | InterlibraryOutput::Heard(..)
             | InterlibraryOutput::Ours(..),
         )
         | None => (Vec::new(), Vec::new()),
     };
     let (partner, request, item) = match output {
         Some(InterlibraryOutput::Partner(partner)) => (Some(partner.0), None, None),
-        Some(InterlibraryOutput::Request(request)) => (None, Some(request.0), None),
+        Some(InterlibraryOutput::Request(request) | InterlibraryOutput::Heard(request, _)) => {
+            (None, Some(request.0), None)
+        }
         Some(InterlibraryOutput::Ours(request, item, _)) => (None, Some(request.0), Some(item.0)),
         Some(InterlibraryOutput::Placed(..) | InterlibraryOutput::Batch(..)) | None => {
             (None, None, None)

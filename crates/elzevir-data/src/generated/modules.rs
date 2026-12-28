@@ -120,6 +120,7 @@ impl Module {
                     "/conta/pedidos-a-outras-bibliotecas/nova",
                     "/conta/pedidos-a-outras-bibliotecas/{request}/desistir",
                     "/conta/pedidos-a-outras-bibliotecas/{request}/nota",
+                    "/iso18626",
                     "/equipe/circulacao/emprestimo-entre-bibliotecas",
                     "/equipe/circulacao/emprestimo-entre-bibliotecas/lotes",
                     "/equipe/circulacao/emprestimo-entre-bibliotecas/lotes/novo",

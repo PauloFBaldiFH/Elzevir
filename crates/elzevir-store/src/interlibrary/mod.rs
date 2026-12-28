@@ -8,6 +8,7 @@ pub(crate) mod columns;
 mod costs;
 pub(crate) mod koha;
 mod labels;
+mod messages;
 mod notices;
 mod own;
 mod partners;
@@ -37,6 +38,7 @@ pub(crate) fn apply(
         InterlibraryCommand::Partner(command) => {
             InterlibraryOutput::Partner(partners::apply(tx.connection(), command)?)
         }
+        InterlibraryCommand::Heard(heard) => messages::hear(tx, heard)?,
         InterlibraryCommand::Request(command) => requests::apply(tx, command)?,
         InterlibraryCommand::Own(command) => own::apply(tx, command)?,
         InterlibraryCommand::Batch(command) => batches::apply(tx, command)?,

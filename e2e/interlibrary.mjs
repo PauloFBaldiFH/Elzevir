@@ -2,8 +2,8 @@
 // Interlibrary loan (docs/specs/circulation/interlibrary-loan.md; evolution roadmap item
 // W6-03): the module switched on and a partner library added, corrected after a refusal,
 // found and deleted, then a copy it asks for taken from the first step to the last,
-// what a patron asks for on the OPAC, and a partner asked by e-mail, by keyboard alone, with the focus where the work
-// goes on.
+// what a patron asks for on the OPAC, a partner asked by e-mail, and what the system of another
+// answers, by keyboard alone, with the focus where the work goes on.
 //
 // Usage: node interlibrary.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -410,7 +410,7 @@ async function byMail(name, page, base, { enter, said }, taken) {
 
 // A partner asked by its own system, whose address is this machine: nothing goes there, and
 // the page says so and keeps what was typed.
-async function bySystem(name, page, base, { enter, said }) {
+async function bySystem(name, page, base, dir, { enter, said }) {
   const system = `${PARTNERS}/1/sistema`;
   await page.goto(`${base}${PARTNERS}/1`);
   await page.getByRole("link", { name: "Its system" }).focus();
@@ -444,6 +444,47 @@ async function bySystem(name, page, base, { enter, said }) {
   await page.getByRole("alert").filter({ hasText: "Nothing went to" }).waitFor();
   assert.equal(await page.getByLabel("Note to the library").inputValue(), "Careful with it");
   assert.equal(await page.getByRole("checkbox").isChecked(), true, `${name}: still chosen`);
+
+  // No partner is reached from here, so the number it would have confirmed is written instead.
+  await page.goto(request);
+  await page.locator('[name="parceira"]').first().selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Write down that it was asked" }).focus();
+  await page.keyboard.press("Enter");
+  await said("Done.");
+  const db = new DatabaseSync(join(dir, "elzevir.db"), { timeout: 5000 });
+  const number = `${request.split("/").pop()}-fictional`;
+  db.prepare("UPDATE interlibrary_asks SET system_number = ? WHERE request_id = ?").run(number, Number(request.split("/").pop()));
+  db.close();
+  return { request, number };
+}
+
+// The system of a partner answers, and the staff sees it, uses it, and says so.
+async function answers(name, page, base, { request, number }, { enter, said }) {
+  const message = `<ISO18626Message xmlns="http://illtransactions.org/2013/iso18626"><supplyingAgencyMessage>
+    <header><timestamp>2026-12-20 10:00:00</timestamp><requestingAgencyRequestId>${number}</requestingAgencyRequestId></header>
+    <statusInfo><status>Loaned</status><dueDate>2999-01-20 12:00:00</dueDate></statusInfo>
+    <deliveryInfo><itemId>FICTIONAL-9</itemId></deliveryInfo></supplyingAgencyMessage></ISO18626Message>`;
+  const answer = await fetch(`${base}/iso18626`, { method: "POST", body: message });
+  assert.match(await answer.text(), /<messageStatus>OK</, `${name}: the answer is confirmed`);
+
+  await page.goto(base + REQUESTS);
+  const only = page.getByRole("checkbox", { name: "Only with news of a partner that nobody saw" });
+  await only.focus();
+  await page.keyboard.press("Space");
+  await page.locator(".worklist-filter button").focus();
+  await enter((url) => url.searchParams.get("novidades") === "1");
+  assert.equal(await only.isChecked(), true, `${name}: the filter stays`);
+  await page.getByText("News of the partner, not seen yet.").waitFor();
+  assert.equal(await page.locator("tbody tr").count(), 1, `${name}: the others are left out`);
+  await page.getByRole("link", { name: "A Book by System" }).focus();
+  await enter(request);
+  assert.equal(await page.locator('[name="codigo"]').inputValue(), "FICTIONAL-9");
+  assert.equal(await page.locator('[name="devolver"]').first().inputValue(), "2999-01-20");
+  await phone(name, page, base, [new URL(request).pathname]);
+  await page.getByRole("button", { name: "Seen", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await said("Marked as seen.");
+  assert.equal(await page.getByRole("button", { name: "Seen", exact: true }).count(), 0);
 }
 
 // The library writes its terms, a request accepts them, and what it costs is charged.
@@ -506,7 +547,7 @@ async function phone(name, page, base, paths) {
   await page.setViewportSize(wide);
 }
 
-async function walk(name, browser, base, taken) {
+async function walk(name, browser, base, dir, taken) {
   const page = await browser.newPage({ viewport: { width: 1100, height: 700 } });
   const enter = async (address) => {
     await page.keyboard.press("Enter");
@@ -524,7 +565,8 @@ async function walk(name, browser, base, taken) {
   await sendings(name, page, base, { said });
   await portal(name, browser, base);
   await byMail(name, page, base, { enter, said }, taken);
-  await bySystem(name, page, base, { enter, said });
+  const asked = await bySystem(name, page, base, dir, { enter, said });
+  await answers(name, page, base, asked, { enter, said });
   await costs(name, page, base, { enter, said });
   await page.goto(base + REQUESTS);
   await page.getByText("Asked for by the patron on the catalog.").first().waitFor();
@@ -538,7 +580,7 @@ for (const name of browsers) {
   const { server, base } = await serve(dir);
   const browser = await playwright[name].launch();
   try {
-    await walk(name, browser, base, mail.taken);
+    await walk(name, browser, base, dir, mail.taken);
     console.log(`${name}: ${PARTNERS}, ${REQUESTS} and ${OWN} passed`);
   } finally {
     await browser.close();

@@ -14,7 +14,7 @@ use elzevir_app::interlibrary::partner_system::{
     SystemAsk, SystemField, SystemProblem, SystemRefusal,
 };
 use elzevir_app::interlibrary::partners::{PartnerError, PartnerId, PartnerRefusal};
-use elzevir_app::interlibrary::requests::RequestId;
+use elzevir_app::interlibrary::requests::{Act, RequestId};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
@@ -22,6 +22,8 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::{Enrolment, PatronId};
 
 use super::*;
+
+mod answers;
 
 /// A network that keeps what goes and gives back the answers it was given.
 #[derive(Clone, Default)]
@@ -462,4 +464,9 @@ async fn a_partner_is_asked_by_its_system_from_the_page_of_the_request() {
             "System taken off",
         ],
     );
+}
+
+/// Partner 1 with a system, so that the address of its answers is there.
+pub(super) fn with_system(site: &Site) {
+    site.save(system(), Some(CODE)).unwrap();
 }

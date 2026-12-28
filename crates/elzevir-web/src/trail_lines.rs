@@ -185,14 +185,21 @@ impl<'a> Words<'a> {
             | What::Chose { kind, .. } => kind.clone(),
             _ => entry.kind.clone(),
         };
+        let by_partner = matches!(
+            &what,
+            What::Interlibrary(elzevir_app::interlibrary::InterlibraryCommand::Heard(_))
+        );
         let (what, changes) = self.sentence(&kind, what);
         TrailLine {
             at: entry.at.clone().unwrap_or_default(),
             when,
-            who: entry
-                .actor
-                .clone()
-                .unwrap_or_else(|| t.get("trail-no-account")),
+            who: entry.actor.clone().unwrap_or_else(|| {
+                t.get(if by_partner {
+                    "trail-ill-heard-by"
+                } else {
+                    "trail-no-account"
+                })
+            }),
             desk: entry.desk().map(|desk| self.branch(desk.0)),
             what,
             changes,
