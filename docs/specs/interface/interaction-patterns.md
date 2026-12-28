@@ -16,7 +16,7 @@ The ten interaction questions of the Definition of Done in `CLAUDE.md` refer to 
 4. A row leads to the record, and going back returns the list as it was.
 5. The response is bounded by the page, not by the size of the database.
 6. A list that comes whole on its page needs nothing of its own: from 10 rows on, `assets/elzevir-staff.js` says how many lines it has and sorts it by any heading, with the order in the address (`por`). It leaves alone a list in pages, one the server sorts, a table to fill in, and the result of a report.
-7. A list whose order the person does not choose says that order beside the total, marked `data-order`. A whole table whose order means something, as a tree of funds, carries the words in `data-fixed-order`.
+7. A list whose order the person does not choose says that order beside the total, marked `data-order`. A whole table whose order means something, as a tree of funds, carries the words in `data-fixed-order`. A register written as a list or as one form after another carries them in `data-listed`: from 10 lines on, the script says how many there are and in which order. The line that adds another has the class `registry-new` and does not count.
 
 Reference: the catalog listing. Check: a test per list with more rows than the page shows the total, reaches the second page, and reproduces it from the address. Items: `W1-20` (patron search), `W1-16`, and every list a wave touches.
 

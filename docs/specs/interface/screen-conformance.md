@@ -21,6 +21,7 @@
 ## 2. The walk
 
 4. `e2e/screen-conformance.mjs` fills one fictional library (`e2e/screen-library.sql`, with one of everything and lists longer than a page), starts one server, and opens every screen in Chromium with an account that may do everything. It opens them again with an account that only signs in.
+4a. A second library answers question 5 for the screens where the first one shows no long list: `e2e/long-library.mjs` adds `e2e/screen-library-long.sql` to it, then copies the rows of each table about 60 times, with other names and numbers, while the server is stopped. A copy that a rule of the table refuses is left out. A list of 20 lines a page is long there when it has a next page.
 5. The server of the walk reaches no network: a screen that asks an outside source shows its answer for a source that does not reply.
 6. A screen the fictional library cannot open yet is `?` in the questions about its page. It is not a "no", and it is not hidden.
 7. What each question measures:
@@ -31,7 +32,7 @@
 | 2. Reached from the hub | Links and forms lead to it from the hub pages and the two searches of the bar | A screen reached only by a script or after an operation |
 | 3. Focus | `no` when nothing has the focus once the page is drawn; or once a form sent wrong was answered; `yes` when something has it each time | A page that sends forms with no field to write in |
 | 4. Barcodes | `n/a` without a field for readings (a code that is one more field of a form to fill in is none). Two codes are read in a row, the second before the answer to the first: `yes` when each reached the server alone, once and in order, both have their line, and the field is empty and ready. A screen that looks one code up answers for the last, which stays in the field chosen whole, for the next to take its place | A lone code field that does not say which of the two it is |
-| 5. Lists | From 40 rows on: the total is on the page, it agrees with the rows or there is a next page, and the order can be chosen or is stated | Shorter lists and tables |
+| 5. Lists | From 40 rows on, or with a next page, in either library: the total is on the page, it agrees with the rows or there is a next page, and the order can be chosen or is stated | A list that neither library makes long, or whose lines come from the search index or from a file |
 | 6. Refusals | Each form with a field to write in is sent twice by its own button, with the fields empty and with what no field takes. `yes` when every answer of 400 and above is a page of the staff frame that says something: an alert, a message, or a field marked as wrong. `n/a` without a form that writes | A form nothing sent was refused; whether the words name the rule and the next step |
 | 7. Without permission | The refusal is a page with the header and a heading, with status 403. `n/a` when every account may open the screen | |
 | 8. Unsaved text and conflict | `no` when a form with more than one field lets the page go without asking; or, when the form carries a version, once two sessions open it, change the same field, and save: the second must be refused in words and keep what it typed. `yes` when it asks and passes the conflict or carries no version | A form with a version whose first save the walk could not make |
@@ -54,7 +55,7 @@
 node e2e/screen-conformance.mjs target/debug/elzevir --write
 ```
 
-13. When its address needs more than 1 in place of each parameter, add it to `ADDRESSES` in the script. When it needs data, add the fewest rows to `e2e/screen-library.sql`.
+13. When its address needs more than 1 in place of each parameter, add it to `ADDRESSES` in the script. When it needs data, add the fewest rows to `e2e/screen-library.sql`; one row is enough for its list to be long in the second library, unless it depends on something else, which goes in `e2e/screen-library-long.sql`.
 14. Correct each `no` in the line. For each `?`, write the proof or the reason by hand, and run the walk once more: it keeps what was written.
 
 ## 5. Out of scope
