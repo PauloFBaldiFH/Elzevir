@@ -2223,7 +2223,7 @@ struct Described {
     chain_titles: Vec<String>,
     /// The Instance's cancelled and wrong numbers (cancelled-numbers.md, item 1).
     cancelled_numbers: Vec<(IdentifierKind, String)>,
-    /// The typed notes (item 29, part 5b).
+    /// The typed notes the public reads (item 29, part 5b; opac-visibility.md, item 11b).
     typed_notes: Vec<elzevir_app::description::TypedNote>,
     /// The content warnings (editing.md, item 69).
     content_warnings: Vec<String>,
@@ -2253,7 +2253,7 @@ fn described_texts(c: &Connection, work: i64, instance: i64) -> Result<Described
         other_titles: elzevir_app::description::other_titles(&both),
         chain_titles: elzevir_app::linking::chain_titles(both[0]),
         cancelled_numbers: elzevir_app::marc_mapping::cancelled_numbers(both[1]),
-        typed_notes: elzevir_app::description::typed_notes(&both),
+        typed_notes: elzevir_app::description::public_typed_notes(&both),
         content_warnings: elzevir_app::description::content_warnings(&both),
         material: material_of(both[0], both[1]),
         genres: elzevir_app::description::genres(both[0]),

@@ -60,7 +60,7 @@ On export, when classes have changed, leader 06 and 07 come from the reverse tab
 | control number | any other `035$a` |
 | notes, in order | `500$a` (general), `505` (contents: `$a`, or `$g`, `$t`, and `$r` in field order, joined by spaces), `590$a` (local); punctuation is retained |
 
-New local notes have staff access by default. The recipe can preserve the existing policy on replacement or assign staff or public access. The OPAC, public index, and RDF honor note visibility.
+New local notes have staff access by default. The recipe can preserve the existing policy on replacement or assign staff or public access. The OPAC, the public index, RDF and every public copy of the record honor note visibility ([what the public does not see](opac-visibility.md), item 11b).
 
 ### 1.4 Items (`952`, Koha convention)
 

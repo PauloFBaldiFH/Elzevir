@@ -1760,7 +1760,8 @@ pub struct InstanceView {
     pub cancelled_numbers: Vec<(IdentifierKind, String)>,
     /// Notes with their kind, in order.
     pub notes: Vec<(NoteKind, String)>,
-    /// The notes with a type from the `mnotetype` list, of the Work and of the Instance.
+    /// The notes with a type from the `mnotetype` list, of the Work and of the Instance, but
+    /// the ones that are the staff's.
     pub typed_notes: Vec<crate::description::TypedNote>,
     /// What warns the reader of the content (docs/specs/catalog/editing.md, item 69).
     pub content_warnings: Vec<String>,

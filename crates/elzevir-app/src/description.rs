@@ -186,10 +186,18 @@ pub fn content_warnings(descriptions: &[&Description]) -> Vec<String> {
 /// (bibframe-completo.md, item 29, part 5b).
 #[must_use]
 pub fn typed_notes(descriptions: &[&Description]) -> Vec<TypedNote> {
+    notes_with_type(descriptions, |_| true)
+}
+
+/// The typed notes of `descriptions` that `keep` takes, but the content warnings, in order.
+fn notes_with_type(
+    descriptions: &[&Description],
+    keep: impl Fn(&Statement) -> bool,
+) -> Vec<TypedNote> {
     descriptions
         .iter()
         .flat_map(|description| &description.statements)
-        .filter(|statement| elzevir_domain::statement::is_typed_note(statement))
+        .filter(|statement| elzevir_domain::statement::is_typed_note(statement) && keep(statement))
         .filter(|statement| !elzevir_domain::statement::is_content_warning(statement))
         .filter_map(|statement| match &statement.value {
             Value::Resource(note) if !is_physical(note) => Some(TypedNote {
@@ -199,6 +207,15 @@ pub fn typed_notes(descriptions: &[&Description]) -> Vec<TypedNote> {
             _ => None,
         })
         .collect()
+}
+
+/// [`typed_notes`] that the public reads: without the ones typed "internal", which are the
+/// staff's (docs/specs/catalog/opac-visibility.md, item 11b).
+#[must_use]
+pub fn public_typed_notes(descriptions: &[&Description]) -> Vec<TypedNote> {
+    notes_with_type(descriptions, |statement| {
+        !elzevir_domain::item_note::is_staff_note(statement)
+    })
 }
 
 /// The code of the type of `note`, by its label or as a term of the list.

@@ -554,6 +554,54 @@ fn what_is_the_staffs_in_an_item_is_never_sent() {
     }
 }
 
+/// docs/specs/catalog/opac-visibility.md, item 11b; DEV-0053.
+#[test]
+fn a_record_is_sent_with_the_fields_of_every_public_copy() {
+    use elzevir_app::marc_mapping::marc_to_bibframe;
+    use elzevir_marc::{Field, Record, Subfield, Tag};
+
+    let field = |tag: &[u8; 3], value: &str| Field::Data {
+        tag: Tag::new(*tag),
+        indicators: *b"  ",
+        subfields: vec![Subfield {
+            code: b'a',
+            value: value.as_bytes().to_vec(),
+        }],
+    };
+    let received = Record {
+        leader: *b"00000nam a2200000 i 4500",
+        fields: vec![
+            field(b"245", "Tratado das mares ficticias"),
+            field(b"500", "Nota geral para todos"),
+            field(b"541", "Doadora Imaginaria"),
+            field(b"561", "Antiga Dona Imaginaria"),
+            field(b"590", "Recado imaginario"),
+            field(b"949", "Sistema imaginario"),
+        ],
+    };
+    let mut source = Vec::new();
+    received.write_iso2709(&mut source).unwrap();
+    let record = marc_to_bibframe(&received, Some(source)).unwrap();
+    let catalog = Catalog::new();
+    catalog
+        .store
+        .submit(WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(
+            record,
+        ))))
+        .unwrap()
+        .wait()
+        .unwrap();
+    catalog.reindex();
+    let (address, _) = catalog.listen(100);
+    let mut client = Client::new(address);
+    assert_eq!(total(&client.search("biblios", 4, "tratado mares")), 1);
+    for (syntax, elements) in [(&USMARC[..], "F"), (&MARCXML[..], "marcxml")] {
+        let (_, bytes) = client.ask(&present_request(1, 1, syntax, elements));
+        assert!(contains(&bytes, b"Tratado das mares") && contains(&bytes, b"Nota geral"));
+        assert!(!contains(&bytes, b"maginari"), "{elements}");
+    }
+}
+
 #[test]
 fn a_copy_a_rule_hides_is_left_out_of_the_record_sent() {
     let catalog = Catalog::new();

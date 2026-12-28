@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The Items of a harvested record, when the library chose to send them
-//! (docs/specs/opac/oai-pmh.md, item 15a): what helps to find a copy, and nothing that is
-//! the staff's. In MARC, `export::public_marc_record` already leaves that out.
+//! (docs/specs/opac/oai-pmh.md, item 15a). What of them is the staff's is taken out with the
+//! rest of the record, by the rule of every public copy.
 
 use elzevir_domain::catalog::InstanceId;
-use elzevir_domain::item_note::is_staff_note;
 
 use super::OaiCatalog;
 use crate::catalog::CatalogReadError;
@@ -21,12 +20,6 @@ pub(super) fn shown(
         .into_iter()
         .enumerate()
         .filter(|(position, _)| !hidden.contains(position))
-        .map(|(_, mut item)| {
-            item.source = None;
-            item.description
-                .statements
-                .retain(|statement| !is_staff_note(statement));
-            item
-        })
+        .map(|(_, item)| item)
         .collect())
 }
