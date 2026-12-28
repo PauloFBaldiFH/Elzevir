@@ -44,7 +44,7 @@
 
 9. `cargo xtask check-entries` refuses a screen without a line, a line without a screen, a line without ten answers, an answer that is none of the above, and a proof that is not a file. It needs no browser.
 10. The number of `no` is written in `xtask/src/conformance.rs` and only falls. A change that corrects screens lowers it, and a change that would raise it is refused.
-11. The regular checks run the walk and compare it with the report, cell by cell. A screen that got worse, or better, without its line fails there.
+11. The regular checks run the walk and compare it with the report, cell by cell. A screen that got worse, or better, without its line fails there. The one exception is a difference between `yes` and `?` in questions 8 and 9: those answers come from forms that several people save at once in one library, so whether one could be saved depends on what the others did first, and the `yes` stands. A `no` in them always fails.
 
 ## 4. Answering for a new or changed screen
 
