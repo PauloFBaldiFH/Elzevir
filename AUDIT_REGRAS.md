@@ -3224,16 +3224,16 @@ Só a lista, sem propor redesenho.
 
 **Aprovado pelo Paulo em 28/12/2026, com ajustes.** Os números continuam os mesmos; o que mudou foi a ordem.
 
-**Ordem:** 4, 13, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 14, 15 e 34a. Depois vêm os importantes, na ordem da parte 7.2.
+**Ordem:** 4, 13, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 14, 15 e 34a. Depois vêm os importantes, na ordem da parte 7.2, e por fim os opcionais, na ordem da parte 7.3: em 28/12/2026 o Paulo decidiu que todos entram.
 
 **Os PRs 12, 21 e 16 são do Codex.** O Paulo passou os três para ele em 28/12/2026, num ramo separado. Eles continuam no plano, com o mesmo escopo e os mesmos testes, e saem desta fila. Nenhum tinha sido começado aqui. Dos que ficam, nenhum depende deles.
 
-**Já na main:** o PR 4 (no GitHub, 2190) e a parte 1 do PR 13 (2191), os dois em 28/12/2026.
+**Já na main:** o PR 4 (no GitHub, 2190) e a parte 1 do PR 13 (2191), os dois em 28/12/2026. A parte 2 do PR 13 está aberta e entra sozinha quando as checagens passarem.
 
 - Um por vez, começando sempre da main do momento. Antes de abrir cada um eu mostro o que muda e espero o "aprovo", porque PR aberto entra sozinho na main.
 - Todos começam pelo teste que mostra o erro.
 - Todo desvio do Koha fica registrado em `docs/known-deviations.md` e aparece no resumo do PR.
-- Se uma pergunta ainda sem resposta segurar um PR, eu aviso antes de começar esse PR.
+- Se uma pergunta ainda sem resposta segurar um PR (hoje, o 27 e o 28), ou se ele precisar de um bibliotecário (o 33 e o 36), eu aviso antes de começar esse PR.
 
 **Como desfazer:** salvo quando a coluna diz outra coisa, reverter o PR basta, porque ele não muda o banco. O que já foi gravado enquanto ele valeu continua gravado.
 
@@ -3282,7 +3282,7 @@ Só a lista, sem propor redesenho.
 | 33 | BIB-2 | A importação conta os campos que ficaram só no original, e a busca os encontra | um bibliotecário para a lista de campos | Tese, filme, coletânea | Médio: índice maior | Reverter e reindexar |
 | 34 | CFG-3, CFG-4, CFG-5 | "Desfazer" volta ao valor anterior; página velha é recusada; nenhuma caixinha se perde | nada | Um caso por achado | Baixo | Reverter |
 
-### 7.3. Opcionais
+### 7.3. Opcionais, que também entram, depois dos importantes
 
 | PR | O que corrige | Risco |
 |---|---|---|
