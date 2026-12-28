@@ -8375,6 +8375,10 @@ account-voided = { $what } (void)
 account-void-action = Void
 account-void-note = Note for a void
 account-void-done = Voided { $amount }. The patron owes { $owed }.
+account-void-refund-ask = Did the patron get this money?
+account-void-refund-handed = Yes: the patron will owe it
+account-void-refund-unpaid = No: no money left the drawer
+account-void-unpaid-done = Voided the refund of { $amount } and its payout, for no money left the drawer. The patron owes { $owed }.
 account-error-already-void = That credit is void already; reload the record.
 account-error-note-too-long = The note may have up to 1,000 characters.
 account-error-not-voidable = Only a credit of this patron can be voided; reload the record.
@@ -8607,7 +8611,10 @@ trail-offline-checkout = Lent { $barcode } without the server on { $date }, reco
 trail-offline-return = Returned { $barcode } without the server on { $date }, recorded from the desk's file
 trail-offline-payment = Payment of { $amount } taken without the server on { $date }, recorded from the desk's file
 trail-offline-returned-at-checkout = Returned { $barcode }, when it was lent to someone else without the server
-trail-circ-void = Credit voided
+trail-circ-void = { $state ->
+    [on] Refund voided with its payout: no money had left
+   *[off] Credit voided
+}
 trail-circ-manual-charge = Manual charge posted
 trail-circ-manual-credit = Manual credit posted
 trail-circ-use-credits = Credits used to pay debts

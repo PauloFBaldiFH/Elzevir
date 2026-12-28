@@ -567,6 +567,8 @@ pub struct AccountRow {
     pub refundable: bool,
     /// Whether it is a credit that may be voided (account.md, item 32).
     pub voidable: bool,
+    /// Whether voiding it asks first if the patron got the money (account.md, item 48a).
+    pub asks_if_handed: bool,
     /// Whether it is a credit, which has a receipt (receipts.md, item 6).
     pub receipt: bool,
     /// The number its receipt was given, when it has one of its own (receipts.md, item 7).

@@ -252,12 +252,16 @@ pub struct VoidRequest {
     /// (docs/specs/circulation/cash-register.md, item 18).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub register: Option<CashRegisterId>,
+    /// The staff say that no money had left for this refund handed to the patron, so its payout
+    /// is voided with it (item 48a). Not said, the patron has the money and owes it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_money_left: bool,
 }
 
 /// A void that happened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Voided {
-    /// The `VOID` debit it made.
+    /// The `VOID` debit it made, or the payout voided with a refund no money left for.
     pub void: AccountLineId,
     /// The credit's amount, positive.
     pub amount: Money,
@@ -283,6 +287,9 @@ pub enum VoidRefusal {
     /// The note is longer than [`MAX_VOID_NOTE_CHARS`].
     #[error("the note is too long")]
     NoteTooLong,
+    /// The staff say that no money left, of a credit that is no refund handed to the patron.
+    #[error("the credit was not handed to the patron")]
+    NotHanded,
     /// The payment was in a drawer, and no session is open to take it out of.
     #[error(transparent)]
     NoSession(#[from] NoCashSession),
@@ -294,7 +301,7 @@ impl VoidRefusal {
     pub const fn message_key(self) -> &'static str {
         match self {
             Self::UnknownPatron => "checkout-error-unknown-patron",
-            Self::UnknownLine | Self::NotACredit => "account-error-not-voidable",
+            Self::UnknownLine | Self::NotACredit | Self::NotHanded => "account-error-not-voidable",
             Self::AlreadyVoid => "account-error-already-void",
             Self::NoteTooLong => "account-error-note-too-long",
             Self::NoSession(refusal) => refusal.message_key(),
@@ -698,8 +705,12 @@ pub struct AccountLine {
     pub receipt_number: Option<String>,
     /// How much of a charge may be given back (item 47); zero on any other line.
     pub refundable: Money,
-    /// Whether the line has the status `VOID`: a credit voided (item 32).
+    /// Whether the line has the status `VOID`: a credit voided (item 32), or the payout voided
+    /// with it (item 48a).
     pub void: bool,
+    /// Whether it is a refund handed to the patron, so that a void asks whether the money had
+    /// left (item 48a).
+    pub handed: bool,
 }
 
 /// A debit a credit paid, as its receipt lists it (receipts.md, item 3).

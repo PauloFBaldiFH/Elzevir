@@ -550,6 +550,7 @@ fn void(store: &ElzevirStore, borrowernumber: u64, at: Zoned) -> Replayed {
             desk: branch,
             at,
             register: None,
+            no_money_left: false,
         }),
     )?;
     let answer = match done {

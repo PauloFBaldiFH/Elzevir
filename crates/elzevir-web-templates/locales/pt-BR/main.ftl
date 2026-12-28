@@ -6508,6 +6508,10 @@ account-voided = { $what } (estornado)
 account-void-action = Estornar
 account-void-note = Motivo do estorno
 account-void-done = Estorno de { $amount } registrado. O leitor deve { $owed }.
+account-void-refund-ask = O leitor chegou a receber este dinheiro?
+account-void-refund-handed = Sim: o leitor fica devendo
+account-void-refund-unpaid = Não: nenhum dinheiro saiu da gaveta
+account-void-unpaid-done = Reembolso de { $amount } estornado com o pagamento ao leitor, porque nenhum dinheiro saiu da gaveta. O leitor deve { $owed }.
 account-error-already-void = Esse crédito já foi estornado; recarregue a ficha.
 account-error-note-too-long = O motivo pode ter até 1.000 caracteres.
 account-error-not-voidable = Só um crédito deste leitor pode ser estornado; recarregue a ficha.
@@ -6738,7 +6742,10 @@ trail-offline-checkout = Emprestado { $barcode } sem o servidor em { $date }, la
 trail-offline-return = Devolvido { $barcode } sem o servidor em { $date }, lançado pelo arquivo do balcão
 trail-offline-payment = Pagamento de { $amount } recebido sem o servidor em { $date }, lançado pelo arquivo do balcão
 trail-offline-returned-at-checkout = Devolvido { $barcode }, ao ser emprestado a outra pessoa sem o servidor
-trail-circ-void = Crédito anulado
+trail-circ-void = { $state ->
+    [on] Reembolso anulado com o pagamento ao leitor: nenhum dinheiro tinha saído
+   *[off] Crédito anulado
+}
 trail-circ-manual-charge = Cobrança manual lançada
 trail-circ-manual-credit = Crédito manual lançado
 trail-circ-use-credits = Créditos usados para pagar dívidas

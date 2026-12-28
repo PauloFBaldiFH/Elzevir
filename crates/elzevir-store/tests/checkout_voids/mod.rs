@@ -24,6 +24,7 @@ pub(super) fn void(
             desk: library.central,
             at,
             register: None,
+            no_money_left: false,
         })),
     ) {
         Ok(WriteOutput::Circulation(CirculationOutput::Voided(done))) => Ok(done),

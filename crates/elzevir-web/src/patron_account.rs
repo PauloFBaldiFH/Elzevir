@@ -74,6 +74,7 @@ pub(crate) fn account_rows(t: &I18n, lines: &[AccountLine]) -> Vec<AccountRow> {
                 ) && line.outstanding.0 > 0,
                 refundable: line.refundable.0 > 0,
                 voidable: matches!(line.kind, LineKind::Credit(_)) && !line.void,
+                asks_if_handed: line.handed,
                 receipt: matches!(line.kind, LineKind::Credit(_)),
                 receipt_number: line.receipt_number.clone(),
             }
@@ -128,6 +129,8 @@ struct PayForm {
     csrf: String,
     kind: Option<PaymentKind>,
     void: Option<AccountLineId>,
+    /// The refund to void was not handed to the patron (account.md, item 48a).
+    no_money_left: bool,
     use_credits: bool,
     note: String,
     amount: String,
@@ -161,6 +164,7 @@ fn read_form(fields: Vec<(String, String)>) -> Option<PayForm> {
         csrf: String::new(),
         kind: None,
         void: None,
+        no_money_left: false,
         use_credits: false,
         note: String::new(),
         amount: String::new(),
@@ -183,7 +187,10 @@ fn read_form(fields: Vec<(String, String)>) -> Option<PayForm> {
             "method" | "register" if value.is_empty() => {}
             "method" => form.method = Some(PaymentMethodId(value.parse().ok()?)),
             "register" => form.register = Some(CashRegisterId(value.parse().ok()?)),
-            "void" => form.void = Some(AccountLineId(value.parse().ok()?)),
+            "void" | "void-unpaid" => {
+                form.void = Some(AccountLineId(value.parse().ok()?));
+                form.no_money_left = name == "void-unpaid";
+            }
             "note" => form.note = value,
             "desk" => form.desk = value.parse().ok(),
             "send" => form.send = Some(SendId::parse(&value)?),
@@ -277,16 +284,17 @@ pub(crate) async fn circulate(
     }
 }
 
-/// The notices of a void (account.md, items 28 to 31).
+/// The notices of a void (account.md, items 28 to 31 and 48a), which says `done` when it
+/// happened.
 async fn void_notices(
     loans: &Arc<dyn LoanDesk>,
     actor: StaffId,
-    command: CirculationCommand,
+    (command, done): (CirculationCommand, &str),
     t: &I18n,
 ) -> Result<Vec<Notice>, Response> {
     Ok(match circulate(loans, actor, command, t).await? {
         Ok(CirculationOutput::Voided(voided)) => vec![ok(t.get_texts(
-            "account-void-done",
+            done,
             &[
                 ("amount", &money(t, voided.amount)),
                 ("owed", &money(t, voided.owed)),
@@ -398,8 +406,14 @@ async fn recorded(
             desk,
             at: now(state),
             register: form.register,
+            no_money_left: form.no_money_left,
         });
-        outcome.notices = void_notices(loans, actor, command, t).await?;
+        let done = if form.no_money_left {
+            "account-void-unpaid-done"
+        } else {
+            "account-void-done"
+        };
+        outcome.notices = void_notices(loans, actor, (command, done), t).await?;
         return Ok(outcome);
     }
     if form.use_credits {

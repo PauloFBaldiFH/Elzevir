@@ -1063,6 +1063,11 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             kind: payment.kind,
             amount: payment.amount,
         },
+        // Whether a refund handed to the patron was voided with its payout.
+        CirculationCommand::VoidCredit(void) => What::Turned {
+            kind: entry.kind.clone(),
+            on: void.no_money_left,
+        },
         CirculationCommand::MoveHold(change) => What::MovedInQueue {
             hold: change.hold.0,
             from: change.from,

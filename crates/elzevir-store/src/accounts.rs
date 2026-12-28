@@ -384,6 +384,13 @@ pub(crate) fn add_send_id(connection: &Connection) -> rusqlite::Result<()> {
     )
 }
 
+/// The refunds `a` handed to the patron, each with the payout `d` it paid whole
+/// (account.md, item 46).
+const PAYOUT_OF_REFUND: &str = "account_lines a
+     JOIN account_offsets o ON o.credit_id = a.id AND o.kind = 'APPLY' AND o.amount = a.amount
+     JOIN account_lines d ON d.id = o.debit_id AND d.debit_type = 'PAYOUT'
+         AND d.amount = -a.amount AND a.credit_type = 'REFUND'";
+
 /// What an earlier sending of the same form left on the account, if anything (account.md,
 /// item 37): `kind` is the code of the line the form asks for now.
 pub(crate) fn recorded(
@@ -946,6 +953,9 @@ fn voidable(
 pub(crate) fn void(connection: &Connection, request: &VoidRequest, demand: Demand) -> Applied {
     let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
     let credit_amount = voidable(connection, request)?;
+    if request.no_money_left {
+        return void_unpaid_refund(connection, request, credit_amount);
+    }
     let place = placed(
         session_lines::place_of_void(
             connection,
@@ -970,6 +980,54 @@ pub(crate) fn void(connection: &Connection, request: &VoidRequest, demand: Deman
     Ok(WriteOutput::Circulation(CirculationOutput::Voided(
         Voided {
             void: AccountLineId(void),
+            amount: Money(-credit_amount),
+            owed: owed(connection, request.patron).map_err(storage)?,
+        },
+    )))
+}
+
+/// Voids a refund that was to be handed to the patron and its payout, one against the other,
+/// because no money left: the patron owes nothing of it, and the payout leaves the session of
+/// the cash register (docs/specs/circulation/account.md, item 48a).
+fn void_unpaid_refund(
+    connection: &Connection,
+    request: &VoidRequest,
+    credit_amount: i64,
+) -> Applied {
+    let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
+    let credit = request.line.0;
+    let payout: Option<i64> = connection
+        .query_row(
+            &format!("SELECT d.id FROM {PAYOUT_OF_REFUND} WHERE a.id = ?1"),
+            [credit],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(storage)?;
+    let Some(payout) = payout else {
+        return Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+            CirculationRefusal::Void(VoidRefusal::NotHanded),
+        )));
+    };
+    let at = request.at.to_string();
+    // The refund paid the payout whole, so neither has anything outstanding.
+    connection
+        .execute(
+            "UPDATE account_lines SET status = 'VOID', updated_at = ?3 WHERE id IN (?1, ?2)",
+            params![credit, payout, at],
+        )
+        .and_then(|_| {
+            connection.execute(
+                "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
+                 VALUES (?1, ?2, 'VOID', 0, ?3)",
+                params![credit, payout, at],
+            )
+        })
+        .and_then(|_| session_lines::withdraw(connection, payout))
+        .map_err(storage)?;
+    Ok(WriteOutput::Circulation(CirculationOutput::Voided(
+        Voided {
+            void: AccountLineId(payout),
             amount: Money(-credit_amount),
             owed: owed(connection, request.patron).map_err(storage)?,
         },
@@ -1125,8 +1183,32 @@ pub(crate) fn lines(
             receipt_number,
             refundable: Money(0),
             void,
+            handed: false,
         });
     }
     crate::account_reductions::mark_refundable(connection, patron, &mut lines)?;
+    mark_handed(connection, patron, &mut lines)?;
     Ok(lines)
+}
+
+/// Writes in each refund of the account whether it was handed to the patron (item 48a).
+fn mark_handed(
+    connection: &Connection,
+    patron: PatronId,
+    lines: &mut [AccountLine],
+) -> rusqlite::Result<()> {
+    let is_refund = |line: &AccountLine| line.kind == LineKind::Credit(CreditType::Refund);
+    if !lines.iter().any(is_refund) {
+        return Ok(());
+    }
+    let handed: Vec<i64> = connection
+        .prepare_cached(&format!(
+            "SELECT a.id FROM {PAYOUT_OF_REFUND} WHERE a.patron_id = ?1"
+        ))?
+        .query_map([patron.0], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    for line in lines {
+        line.handed = handed.contains(&line.id.0);
+    }
+    Ok(())
 }
