@@ -54,6 +54,17 @@ pub(super) fn renew_as(
     override_limit: bool,
     exception: Option<DeskException>,
 ) -> Result<Renewed, RenewRefusal> {
+    renew_until(library, actor, barcode, (override_limit, exception), None)
+}
+
+/// As [`renew_as`], until the day the desk chose.
+pub(super) fn renew_until(
+    library: &Library,
+    actor: i64,
+    barcode: &str,
+    (override_limit, exception): (bool, Option<DeskException>),
+    chosen_due: Option<jiff::civil::Date>,
+) -> Result<Renewed, RenewRefusal> {
     let command = WriteCommand::Circulation(CirculationCommand::Renew(RenewRequest {
         barcode: barcode.to_owned(),
         override_limit,
@@ -64,6 +75,7 @@ pub(super) fn renew_as(
         as_shown: None,
         self_check: false,
         through_api: false,
+        chosen_due,
     }));
     match library.store.submit_as(actor, command).unwrap().wait() {
         Ok(WriteOutput::Circulation(CirculationOutput::Renewed(done))) => Ok(done),

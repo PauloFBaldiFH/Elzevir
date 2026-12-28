@@ -7,6 +7,7 @@ use elzevir_data::policy_choice::ChoiceKey;
 
 use crate::acquisitions::basket::ItemsMade;
 use crate::acquisitions::totals::{FundValues, PriceRounding};
+use crate::overlay::{FieldGroups, OverlayRules};
 use crate::policy::{Resolved, Source, koha_boolean, saved_or_file};
 use crate::serial::history::IssueCount;
 use crate::subscription_copy::LeftEmpty;
@@ -85,10 +86,27 @@ pub struct TechnicalRow {
     pub existing_headings_only: Option<bool>,
     /// `technical.serials.copy_leaves_empty` (Koha: `SubscriptionDuplicateDroppedInput`).
     pub copy_leaves_empty: Option<LeftEmpty>,
+    /// `technical.cataloging.import_protected`: the fields an import never changes.
+    pub import_protected: Option<FieldGroups>,
+    /// `technical.cataloging.import_fills`: the fields an import only fills in where nothing is stored.
+    pub import_fills: Option<FieldGroups>,
+    /// `technical.cataloging.import_joins`: the fields an import adds to, keeping what is stored.
+    pub import_joins: Option<FieldGroups>,
+    /// `technical.cataloging.import_keeps_missing`: the fields an import replaces and never leaves empty.
+    pub import_keeps_missing: Option<FieldGroups>,
     /// `technical.cataloging.content_warning_field` (Koha: `ContentWarningField`).
     pub content_warning_field: Option<String>,
     /// `technical.cataloging.field_help_address` (Koha: `MarcFieldDocURL`).
     pub field_help_address: Option<String>,
+    /// `technical.cataloging.consider_heading_use` (Koha: `ConsiderHeadingUse`).
+    pub consider_heading_use: Option<bool>,
+    /// `technical.cataloging.show_heading_use` (Koha: `ShowHeadingUse`).
+    pub show_heading_use: Option<bool>,
+    /// `technical.cataloging.authority_hierarchy` (Koha: `AuthDisplayHierarchy`).
+    pub authority_hierarchy: Option<bool>,
+    /// `technical.cataloging.related_terms_in_search` (Koha:
+    /// `IncludeSeeAlsoFromInSearches`).
+    pub related_terms_in_search: Option<bool>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -115,8 +133,16 @@ impl TechnicalRow {
         unique_inventory_number: None,
         existing_headings_only: None,
         copy_leaves_empty: None,
+        import_protected: None,
+        import_fills: None,
+        import_joins: None,
+        import_keeps_missing: None,
         content_warning_field: None,
         field_help_address: None,
+        consider_heading_use: None,
+        show_heading_use: None,
+        authority_hierarchy: None,
+        related_terms_in_search: None,
         row_version: 0,
     };
 
@@ -148,6 +174,20 @@ impl TechnicalRow {
             (None, None) => (String::new(), Source::KohaDefault),
         };
         Resolved { value, source }
+    }
+
+    /// The groups of fields an import protects, fills, joins and never empties, none at first.
+    fn overlay(&self) -> [Resolved<FieldGroups>; 4] {
+        [
+            self.import_protected,
+            self.import_fills,
+            self.import_joins,
+            self.import_keeps_missing,
+        ]
+        .map(|groups| {
+            self.saved(groups)
+                .unwrap_or(as_koha(FieldGroups::default()))
+        })
     }
 }
 
@@ -207,18 +247,32 @@ pub struct TechnicalPolicy {
     unique_inventory_number: Resolved<bool>,
     existing_headings_only: Resolved<bool>,
     copy_leaves_empty: Resolved<LeftEmpty>,
+    /// Protected, filled, joined and never emptied, in this order.
+    overlay: [Resolved<FieldGroups>; 4],
     content_warning_field: Resolved<String>,
     field_help_address: Resolved<String>,
+    consider_heading_use: Resolved<bool>,
+    show_heading_use: Resolved<bool>,
+    authority_hierarchy: Resolved<bool>,
+    related_terms_in_search: Resolved<bool>,
+}
+
+/// The value Koha starts with, where neither the library nor its file says another.
+const fn as_koha<T>(value: T) -> Resolved<T>
+where
+    T: Copy,
+{
+    Resolved {
+        value,
+        source: Source::KohaDefault,
+    }
 }
 
 impl TechnicalPolicy {
     /// The first value that is set: the row's, the file's, then Koha's default.
     #[must_use]
     pub fn resolve(file: &TechnicalFile, row: &TechnicalRow) -> Self {
-        let off = Resolved {
-            value: false,
-            source: Source::KohaDefault,
-        };
+        let off = as_koha(false);
         Self {
             create_items: saved_or_file(
                 row.saved(row.create_items),
@@ -300,20 +354,23 @@ impl TechnicalPolicy {
                 file.claims_reply_to.as_ref(),
                 "[serials] claims_reply_to",
             ),
-            order_columns: row.saved(row.order_columns).unwrap_or(Resolved {
-                value: OrderColumns::WithTaxes,
-                source: Source::KohaDefault,
-            }),
+            order_columns: row
+                .saved(row.order_columns)
+                .unwrap_or(as_koha(OrderColumns::WithTaxes)),
             // No key of the file holds these texts.
             content_warning_field: row.text(row.content_warning_field.as_ref(), None, ""),
             field_help_address: row.text(row.field_help_address.as_ref(), None, ""),
             order_text: row.text(row.order_text.as_ref(), None, ""),
             unique_inventory_number: row.saved(row.unique_inventory_number).unwrap_or(off),
+            consider_heading_use: row.saved(row.consider_heading_use).unwrap_or(off),
+            show_heading_use: row.saved(row.show_heading_use).unwrap_or(off),
+            authority_hierarchy: row.saved(row.authority_hierarchy).unwrap_or(off),
+            related_terms_in_search: row.saved(row.related_terms_in_search).unwrap_or(off),
             existing_headings_only: row.saved(row.existing_headings_only).unwrap_or(off),
-            copy_leaves_empty: row.saved(row.copy_leaves_empty).unwrap_or(Resolved {
-                value: LeftEmpty::default(),
-                source: Source::KohaDefault,
-            }),
+            copy_leaves_empty: row
+                .saved(row.copy_leaves_empty)
+                .unwrap_or(as_koha(LeftEmpty::default())),
+            overlay: row.overlay(),
         }
     }
 
@@ -443,6 +500,34 @@ impl TechnicalPolicy {
         &self.order_text
     }
 
+    /// Whether the forms and the linking of headings leave out the authorities whose record
+    /// says another use (docs/specs/catalog/authorities.md, items 82 and 83).
+    #[must_use]
+    pub const fn consider_heading_use(&self) -> Resolved<bool> {
+        self.consider_heading_use
+    }
+
+    /// Whether the suggestions and the list of authorities say what each heading is for
+    /// (item 84 of the same).
+    #[must_use]
+    pub const fn show_heading_use(&self) -> Resolved<bool> {
+        self.show_heading_use
+    }
+
+    /// Whether an authority shows the tree of its broader and narrower terms
+    /// (docs/specs/catalog/authorities.md, items 78 and 79).
+    #[must_use]
+    pub const fn authority_hierarchy(&self) -> Resolved<bool> {
+        self.authority_hierarchy
+    }
+
+    /// Whether a search also finds a record by the terms its authorities lead to
+    /// (docs/specs/catalog/authorities.md, item 80).
+    #[must_use]
+    pub const fn related_terms_in_search(&self) -> Resolved<bool> {
+        self.related_terms_in_search
+    }
+
     /// The MARC field where the library's files keep content warnings, empty for the
     /// format's own alone (docs/specs/catalog/marc21-mapping.md).
     #[must_use]
@@ -461,6 +546,26 @@ impl TechnicalPolicy {
     #[must_use]
     pub const fn copy_leaves_empty(&self) -> Resolved<LeftEmpty> {
         self.copy_leaves_empty
+    }
+
+    /// What an import that replaces a record does to each group of fields
+    /// (docs/specs/catalog/record-matching.md, items 18 to 25).
+    #[must_use]
+    pub fn overlay_rules(&self) -> OverlayRules {
+        let [protected, fills, joins, keeps_missing] = self.overlay.map(|groups| groups.value);
+        OverlayRules {
+            protected,
+            fills,
+            joins,
+            keeps_missing,
+        }
+    }
+
+    /// The four answers behind [`Self::overlay_rules`]: protected, filled, joined and never
+    /// emptied.
+    #[must_use]
+    pub const fn overlay_answers(&self) -> [Resolved<FieldGroups>; 4] {
+        self.overlay
     }
 
     /// Whether no two Items have the same inventory number (Koha: `UniqueItemFields`;

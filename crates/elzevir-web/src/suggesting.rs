@@ -12,9 +12,13 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use elzevir_app::catalog::AuthorityLink;
+use elzevir_app::authority_unlink::LinkedAuthority;
+use elzevir_app::catalog::{AuthorityLink, CatalogReadError};
 use elzevir_app::staff::Permission;
-use elzevir_app::suggestions::{SUGGESTION_LIMIT, link_sources, lookup_prefix};
+use elzevir_app::suggestions::{
+    AgentSuggestion, SUGGESTION_LIMIT, SubjectSuggestion, link_sources, lookup_prefix,
+};
+use elzevir_domain::heading_use::HeadingUse;
 use elzevir_web_templates::{FormOption, I18n, RelatorList};
 use serde::{Deserialize, Serialize};
 
@@ -76,6 +80,9 @@ struct Found {
     subdivisions: Vec<&'static str>,
     links: Vec<AuthorityLink>,
     works: u64,
+    /// What its record says the heading is for, while the library shows it (authorities.md,
+    /// item 84).
+    uses: Option<String>,
 }
 
 /// `GET /equipe/acervo/sugestoes/agentes?q=&kind=` (items 33 and 41 to 44).
@@ -91,21 +98,24 @@ pub(crate) async fn suggest_agents(
         .map(|(kind, key)| (agent_name(kind), key));
     suggest(&state, &headers, params.q, create, |state, prefix| {
         let port = Arc::clone(&state.inner.staff_ports.suggestions);
-        port.agents(prefix, SUGGESTION_LIMIT).map(|agents| {
-            agents
-                .into_iter()
-                .map(|agent| Found {
-                    id: agent.id.0,
-                    heading: agent.heading,
-                    kind: agent_name(agent.kind),
-                    kind_key: agent_label_key(agent.kind),
-                    thesaurus: None,
-                    subdivisions: Vec::new(),
-                    links: agent.links,
-                    works: agent.works,
-                })
-                .collect()
-        })
+        let fit = Fit::of(state, |uses| uses.name);
+        let agents = port.agents(prefix, fit.lookup())?;
+        let id = |agent: &AgentSuggestion| LinkedAuthority::Agent(agent.id);
+        Ok(fit
+            .kept(state, agents, id)?
+            .into_iter()
+            .map(|(agent, uses)| Found {
+                uses,
+                id: agent.id.0,
+                heading: agent.heading,
+                kind: agent_name(agent.kind),
+                kind_key: agent_label_key(agent.kind),
+                thesaurus: None,
+                subdivisions: Vec::new(),
+                links: agent.links,
+                works: agent.works,
+            })
+            .collect())
     })
     .await
 }
@@ -123,33 +133,117 @@ pub(crate) async fn suggest_subjects(
         .and_then(subject_names);
     suggest(&state, &headers, params.q, create, |state, prefix| {
         let port = Arc::clone(&state.inner.staff_ports.suggestions);
-        port.subjects(prefix, SUGGESTION_LIMIT).map(|subjects| {
-            subjects
-                .into_iter()
-                .filter_map(|subject| {
-                    let (kind, kind_key) = subject_names(subject.kind)?;
-                    Some(Found {
-                        id: subject.id.0,
-                        heading: subject.heading,
-                        kind,
-                        kind_key,
-                        thesaurus: subject.thesaurus,
-                        subdivisions: subject
-                            .subdivisions
-                            .iter()
-                            .filter_map(|kind| subject_names(*kind).map(|(name, _)| name))
-                            .collect(),
-                        links: subject.links,
-                        works: subject.works,
-                    })
+        let fit = Fit::of(state, |uses| uses.subject);
+        let subjects = port.subjects(prefix, fit.lookup())?;
+        let id = |subject: &SubjectSuggestion| LinkedAuthority::Subject(subject.id);
+        Ok(fit
+            .kept(state, subjects, id)?
+            .into_iter()
+            .filter_map(|(subject, uses)| {
+                let (kind, kind_key) = subject_names(subject.kind)?;
+                Some(Found {
+                    uses,
+                    id: subject.id.0,
+                    heading: subject.heading,
+                    kind,
+                    kind_key,
+                    thesaurus: subject.thesaurus,
+                    subdivisions: subject
+                        .subdivisions
+                        .iter()
+                        .filter_map(|kind| subject_names(*kind).map(|(name, _)| name))
+                        .collect(),
+                    links: subject.links,
+                    works: subject.works,
                 })
-                .collect()
-        })
+            })
+            .collect())
     })
     .await
 }
 
-type Lookup = fn(&AppState, &str) -> Result<Vec<Found>, elzevir_app::catalog::CatalogReadError>;
+/// Which suggestions the library offers for one use of a heading (authorities.md, items 82
+/// and 84).
+struct Fit {
+    fits: fn(HeadingUse) -> bool,
+    considers: bool,
+    shows: bool,
+}
+
+impl Fit {
+    fn of(state: &AppState, fits: fn(HeadingUse) -> bool) -> Self {
+        let technical = state.technical();
+        Self {
+            fits,
+            considers: technical.consider_heading_use().value,
+            shows: technical.show_heading_use().value,
+        }
+    }
+
+    /// How many to look up, so that a list still fills after some are left out.
+    const fn lookup(&self) -> usize {
+        if self.considers {
+            SUGGESTION_LIMIT * 5
+        } else {
+            SUGGESTION_LIMIT
+        }
+    }
+
+    /// The suggestions offered, each with what its heading is for. One whose record says no
+    /// use is offered.
+    fn kept<S>(
+        &self,
+        state: &AppState,
+        found: Vec<S>,
+        authority: impl Fn(&S) -> LinkedAuthority,
+    ) -> Result<Vec<(S, Option<String>)>, CatalogReadError> {
+        let uses = if self.considers || self.shows {
+            let named: Vec<LinkedAuthority> = found.iter().map(&authority).collect();
+            state.inner.staff_ports.authorities.heading_uses(&named)?
+        } else {
+            Vec::new()
+        };
+        let said = |one: &S| {
+            let one = authority(one);
+            let found = uses.iter().find(|(named, _)| *named == one);
+            found.map(|(_, uses)| *uses)
+        };
+        Ok(found
+            .into_iter()
+            .map(|one| {
+                let uses = said(&one);
+                (one, uses)
+            })
+            .filter(|(_, uses)| !self.considers || uses.is_none_or(self.fits))
+            .take(SUGGESTION_LIMIT)
+            .map(|(one, uses)| {
+                let shown = uses.filter(|_| self.shows);
+                (one, shown.map(|uses| uses_text(&state.inner.i18n, uses)))
+            })
+            .collect())
+    }
+}
+
+/// "for name, subject", or "for no use".
+pub(crate) fn uses_text(t: &I18n, uses: HeadingUse) -> String {
+    let each = [
+        (uses.name, "heading-use-name"),
+        (uses.subject, "heading-use-subject"),
+        (uses.series, "heading-use-series"),
+    ];
+    let named: Vec<String> = each
+        .into_iter()
+        .filter(|(used, _)| *used)
+        .map(|(_, key)| t.get(key))
+        .collect();
+    if named.is_empty() {
+        t.get("heading-use-none")
+    } else {
+        t.get_with("heading-use-only", "uses", &named.join(", "))
+    }
+}
+
+type Lookup = fn(&AppState, &str) -> Result<Vec<Found>, CatalogReadError>;
 
 async fn suggest(
     state: &AppState,
@@ -250,6 +344,7 @@ fn detail(t: &I18n, entry: &Found) -> String {
     parts.extend(entry.thesaurus.clone());
     parts.push(source);
     parts.push(t.get_numbers("authority-works", &[("count", entry.works)]));
+    parts.extend(entry.uses.clone());
     parts.join(" · ")
 }
 

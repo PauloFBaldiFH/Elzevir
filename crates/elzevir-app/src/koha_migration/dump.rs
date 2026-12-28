@@ -368,6 +368,8 @@ pub(super) enum Table {
     AccountOffsets,
     /// `account_credit_types`.
     CreditTypes,
+    /// `marc_overlay_rules`: which fields an import may change (record-matching.md, item 25).
+    OverlayRules,
     /// `cash_registers` (cash-register.md, item 44).
     CashRegisters,
     /// `cash_register_actions`, the cash-ups.
@@ -1030,6 +1032,9 @@ impl Table {
             Self::HoldCancellationRequests => &["hold_id", "creation_date"],
             Self::AccountLines => ACCOUNT_LINES,
             Self::CreditTypes => &["code", "credit_number_enabled"],
+            Self::OverlayRules => &[
+                "id", "tag", "module", "filter", "add", "append", "remove", "delete",
+            ],
             Self::CashRegisters => CASH_REGISTERS,
             Self::CashRegisterActions => &[
                 "id",
@@ -1413,6 +1418,7 @@ impl Table {
             | Self::OaiSets
             | Self::Letters
             | Self::BranchGroups
+            | Self::OverlayRules
             | Self::Tickets => "id",
         }
     }
@@ -1628,6 +1634,7 @@ impl Target for KohaTables {
             "accountlines" => Some(Table::AccountLines),
             "account_offsets" => Some(Table::AccountOffsets),
             "account_credit_types" => Some(Table::CreditTypes),
+            "marc_overlay_rules" => Some(Table::OverlayRules),
             "cash_registers" => Some(Table::CashRegisters),
             "cash_register_actions" => Some(Table::CashRegisterActions),
             "old_issues" => Some(Table::OldIssues),

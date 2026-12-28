@@ -540,3 +540,73 @@ fn the_replace_command_keeps_ids_and_items_and_recomputes_keys() {
         ))
     ));
 }
+
+/// Items 18 to 22: what the library keeps when a record arrives over another.
+#[test]
+fn a_replacement_keeps_the_fields_the_library_chose() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ready(&dir);
+    import(&store, STAFF_EXPORT, None);
+    let mut arriving = mapped(records(STAFF_EXPORT).get(1).unwrap());
+    arriving.summary = None;
+    arriving.instance.edition = Some("An edition that arrived".to_owned());
+    let read = |sql: &str| texts(&store, sql);
+    let set = |sql: &str| {
+        let database = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+        database.execute_batch(sql).unwrap();
+    };
+    set("UPDATE works SET summary = 'Our summary' WHERE id = 1;
+         UPDATE instances SET edition = NULL WHERE id = 1;
+         UPDATE technical_settings SET import_protected = 'title,contribution',
+           import_fills = 'edition', import_joins = 'subject,identifiers',
+           import_keeps_missing = 'summary'");
+    let title = read("SELECT title FROM instances WHERE id = 1");
+    let agents = "SELECT position || ':' || agent_id FROM contributions
+                   WHERE work_id = 1 ORDER BY position";
+    let subjects = "SELECT subject_id || '' FROM work_subjects WHERE work_id = 1 ORDER BY position";
+    let numbers = "SELECT value FROM instance_identifiers WHERE instance_id = 1 ORDER BY position";
+    let keys = "SELECT key FROM match_keys WHERE instance_id = 1 AND rule = 1 ORDER BY 1";
+    let (had_agents, had_subjects) = (read(agents), read(subjects));
+    let (had_numbers, had_keys) = (read(numbers), read(keys));
+    assert!(!had_agents.is_empty() && !had_subjects.is_empty());
+
+    store
+        .submit(WriteCommand::Catalog(CatalogCommand::ReplaceRecord {
+            instance: elzevir_domain::catalog::InstanceId(1),
+            record: Box::new(arriving.clone()),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+
+    assert_eq!(read("SELECT title FROM instances WHERE id = 1"), title);
+    assert_eq!(read(agents), had_agents, "each heading keeps its authority");
+    assert_eq!(
+        read("SELECT summary FROM works WHERE id = 1"),
+        ["Our summary"]
+    );
+    assert_eq!(
+        read("SELECT edition FROM instances WHERE id = 1"),
+        ["An edition that arrived"]
+    );
+    // What was there comes first, with its authority, and what arrived follows.
+    let now = read(subjects);
+    assert!(now.starts_with(&had_subjects), "{now:?}");
+    assert!(now.len() <= had_subjects.len() + arriving.subjects.len());
+    let numbers_now = read(numbers);
+    assert!(numbers_now.starts_with(&had_numbers), "{numbers_now:?}");
+    let keys_now = read(keys);
+    assert!(
+        had_keys.iter().all(|key| keys_now.contains(key)),
+        "a kept number still matches: {keys_now:?}"
+    );
+    // Nobody chose the publication, so it is the one that arrived.
+    assert_eq!(
+        read("SELECT coalesce(publisher, '-') FROM instances WHERE id = 1"),
+        [arriving
+            .instance
+            .publisher
+            .clone()
+            .unwrap_or("-".to_owned())]
+    );
+}

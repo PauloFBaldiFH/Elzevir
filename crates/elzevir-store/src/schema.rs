@@ -1808,7 +1808,7 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_columns::add_hidden_from_public_columns`.
     "",
     // 477: what the library asks of who catalogs (docs/specs/catalog/quality-rules.md, items
-    // 34 to 40); the columns are added by `circulation_columns::add_cataloging_choice_columns`.
+    // 34 to 40); the columns are added by `catalog_columns::add_cataloging_choice_columns`.
     "",
     // 478: the fields the copy of a subscription leaves empty (docs/specs/serials/
     // subscriptions.md, item 23.11), a column added by
@@ -1816,7 +1816,21 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 479: the field of the files with the content warnings and the address of the help for
     // the fields of the forms (docs/specs/catalog/editing.md, items 69 and 70), columns added
-    // by `circulation_columns::add_catalog_form_columns`.
+    // by `catalog_columns::add_catalog_form_columns`.
+    "",
+    // 480: the broader and narrower terms of an authority, with whether their tree shows and
+    // whether a search follows the links (docs/specs/catalog/authorities.md, items 74 to
+    // 80), made by `catalog_columns::add_authority_relation_columns`.
+    "",
+    // 481: the uses an authority record says its heading is for, what it says of a person or
+    // an organization, and the three choices about them. The columns are added in code when
+    // missing; the table is made by the same step.
+    "",
+    // 482: whether an open record of the catalog leads to the next result, and how many of the
+    // last patrons opened a session goes back to; columns added in code when missing.
+    "",
+    // 483: which fields an import that replaces a record keeps, fills, adds to or never
+    // empties; columns added in code when missing.
     "",
 ];
 
@@ -2168,6 +2182,14 @@ const CATALOGING_CHOICES_VERSION: i64 = 477;
 const SUBSCRIPTION_COPY_VERSION: i64 = 478;
 /// The migration of the content warnings' field and of the help for the fields.
 const CATALOG_FORM_VERSION: i64 = 479;
+/// The migration of the broader and narrower terms.
+const AUTHORITY_RELATIONS_VERSION: i64 = 480;
+/// The migration of what an authority record says of its heading and of a person.
+const AUTHORITY_RECORD_VERSION: i64 = 481;
+/// The migration of the next result and of the last patrons opened.
+const GOING_BACK_VERSION: i64 = 482;
+/// The migration of the fields an import treats apart.
+const OVERLAY_VERSION: i64 = 483;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2912,14 +2934,22 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         HIDDEN_FROM_PUBLIC_VERSION => {
             crate::circulation_columns::add_hidden_from_public_columns(connection)?;
         }
+        OVERLAY_VERSION => crate::catalog_columns::add_overlay_columns(connection)?,
+        GOING_BACK_VERSION => crate::circulation_columns::add_going_back_columns(connection)?,
+        AUTHORITY_RECORD_VERSION => {
+            crate::catalog_columns::add_authority_record_columns(connection)?;
+        }
+        AUTHORITY_RELATIONS_VERSION => {
+            crate::catalog_columns::add_authority_relation_columns(connection)?;
+        }
         CATALOG_FORM_VERSION => {
-            crate::circulation_columns::add_catalog_form_columns(connection)?;
+            crate::catalog_columns::add_catalog_form_columns(connection)?;
         }
         SUBSCRIPTION_COPY_VERSION => {
             crate::circulation_columns::add_subscription_copy_column(connection)?;
         }
         CATALOGING_CHOICES_VERSION => {
-            crate::circulation_columns::add_cataloging_choice_columns(connection)?;
+            crate::catalog_columns::add_cataloging_choice_columns(connection)?;
         }
         _ => {}
     }

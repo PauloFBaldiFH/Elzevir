@@ -65,6 +65,7 @@ pub(crate) async fn begin(
         .inner
         .sessions
         .serve(&id, &session.identity, Some((patron, idle)));
+    crate::last_patrons::note(state, session, &id, patron);
 }
 
 /// The time without activity in force. Without the choices, or when they cannot be read, the

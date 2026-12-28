@@ -12,6 +12,7 @@ use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::totals::PriceRounding;
 use elzevir_domain::audience::YoungerThanAudience;
+use elzevir_domain::author_facts::ShownFacts;
 use elzevir_domain::barcode_filter::BarcodeFilter;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::catalog::Money;
@@ -40,6 +41,7 @@ use elzevir_domain::notice::{OverdueNoticeOf, OverdueRestrictionEnd};
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::opac_policy::{ItemPlace, LibraryNetworks, OpacRow, SavingsPages, SignInWith};
 use elzevir_domain::organization_code::OrganizationCode;
+use elzevir_domain::overlay::{FieldGroups, OverlayRules};
 use elzevir_domain::part_order::PartOrder;
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron::PatronId;
@@ -64,7 +66,9 @@ use elzevir_domain::subscription_copy::LeftEmpty;
 use elzevir_domain::suggestion::{FieldUse, SuggestionMail};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::symbology::CardCode;
-use elzevir_domain::technical_policy::{OrderColumns, TechnicalRow};
+use elzevir_domain::technical_policy::{
+    OrderColumns, TechnicalFile, TechnicalPolicy, TechnicalRow,
+};
 use elzevir_domain::withdrawal::WithdrawalBlocks;
 use rusqlite::{Connection, OptionalExtension, Row};
 use std::borrow::Cow;
@@ -175,7 +179,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     results_show,
                     status_names,
                     self_registration_unique_email, registration_mail,
-                    registration_mail_address, hidden_records_networks, hidden_notes
+                    registration_mail_address, hidden_records_networks, hidden_notes,
+                    author_information
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -218,6 +223,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     registration_mail_address: text(row, 61)?,
                     hidden_records_networks: text(row, 62)?.as_deref().map(LibraryNetworks::read),
                     hidden_notes: text(row, 63)?.as_deref().map(HiddenNotes::from_text),
+                    author_information: text(row, 64)?.as_deref().map(ShownFacts::from_text),
                     others_suggestions: flag(row, 21)?,
                     visitor_suggestions: flag(row, 22)?,
                     new_suggestion_mail: named(row, 23, SuggestionMail::from_name)?,
@@ -267,7 +273,10 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     claims_from, claims_reply_to,
                     order_columns, order_text,
                     unique_inventory_number, existing_headings_only, copy_leaves_empty,
-                    content_warning_field, field_help_address
+                    content_warning_field, field_help_address,
+                    authority_hierarchy, related_terms_in_search,
+                    consider_heading_use, show_heading_use,
+                    import_protected, import_fills, import_joins, import_keeps_missing
                FROM technical_settings WHERE id = 1",
             [],
             |row| {
@@ -294,11 +303,26 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     copy_leaves_empty: text(row, 19)?.as_deref().map(LeftEmpty::from_text),
                     content_warning_field: text(row, 20)?,
                     field_help_address: text(row, 21)?,
+                    authority_hierarchy: flag(row, 22)?,
+                    related_terms_in_search: flag(row, 23)?,
+                    consider_heading_use: flag(row, 24)?,
+                    show_heading_use: flag(row, 25)?,
+                    import_protected: text(row, 26)?.as_deref().map(FieldGroups::from_text),
+                    import_fills: text(row, 27)?.as_deref().map(FieldGroups::from_text),
+                    import_joins: text(row, 28)?.as_deref().map(FieldGroups::from_text),
+                    import_keeps_missing: text(row, 29)?.as_deref().map(FieldGroups::from_text),
                 })
             },
         )
         .optional()?
         .unwrap_or(TechnicalRow::EMPTY))
+}
+
+/// What an import that replaces a record does to each group of fields
+/// (docs/specs/catalog/record-matching.md, items 18 to 25).
+pub(crate) fn overlay_rules(connection: &Connection) -> rusqlite::Result<OverlayRules> {
+    let row = technical_row(connection)?;
+    Ok(TechnicalPolicy::resolve(&TechnicalFile::default(), &row).overlay_rules())
 }
 
 /// The field where the library's files keep content warnings (docs/specs/catalog/
@@ -340,7 +364,7 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     hide_patron_contacts, staff_see_history, staff_search_order,
                     part_order, organization_code,
                     branches_kept_apart,
-                    notice_texts_at_session_branch
+                    notice_texts_at_session_branch, browse_results, last_patrons
                FROM staff_settings WHERE id = 1",
             [],
             |row| {
@@ -374,6 +398,8 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                         OrganizationCode::read(&code).unwrap_or(OrganizationCode::NONE)
                     }),
                     notice_texts_at_session_branch: flag(row, 23)?,
+                    browse_results: flag(row, 24)?,
+                    last_patrons: row.get(25)?,
                 })
             },
         )

@@ -72,6 +72,9 @@ struct Session<T> {
     /// The patron being served, for a staff session with a service in progress. It is kept
     /// here alone: the browser never receives it.
     serving: Option<Service>,
+    /// The last patrons it opened, the latest first, while the library keeps any
+    /// (docs/specs/circulation/lgpd.md, items 66 to 69). Kept here alone, as the one above.
+    opened: Vec<PatronId>,
     /// The due date kept for the readings of that service (checkout.md, item 35).
     kept_due: Option<Date>,
     /// What was lent in that service, to undo it (checkout.md, item 44).
@@ -177,6 +180,7 @@ impl<T: Clone> SessionStore<T> {
                 preferences: Preferences::default(),
                 lists: ListViews::new(),
                 serving: None,
+                opened: Vec::new(),
                 kept_due: None,
                 lent: Vec::new(),
                 last_seen: now,
@@ -389,6 +393,43 @@ impl Sessions {
         }
     }
 
+    /// Puts `patron` first among the last ones the session `id` of `operator` opened, and
+    /// keeps the first `most` of them (docs/specs/circulation/lgpd.md, items 66 to 69).
+    pub(crate) fn note_opened(
+        &self,
+        id: &str,
+        operator: &StaffIdentity,
+        patron: PatronId,
+        most: usize,
+    ) {
+        let mut active = self.lock();
+        if let Some(session) = active.get_mut(id)
+            && session.identity == *operator
+        {
+            session.opened.retain(|kept| *kept != patron);
+            session.opened.insert(0, patron);
+            session.opened.truncate(most);
+        }
+    }
+
+    /// The last patrons it opened, the latest first.
+    pub(crate) fn opened(&self, id: &str, operator: &StaffIdentity) -> Vec<PatronId> {
+        self.lock()
+            .get(id)
+            .filter(|session| session.identity == *operator)
+            .map_or_else(Vec::new, |session| session.opened.clone())
+    }
+
+    /// Forgets the patrons it opened.
+    pub(crate) fn forget_opened(&self, id: &str, operator: &StaffIdentity) {
+        let mut active = self.lock();
+        if let Some(session) = active.get_mut(id)
+            && session.identity == *operator
+        {
+            session.opened.clear();
+        }
+    }
+
     /// Keeps `due` for the next readings of the service of `patron`, or stops keeping one
     /// (checkout.md, item 35). It goes with that service: nothing changes when the session
     /// serves someone else.
@@ -563,6 +604,7 @@ mod operational_tests {
                 preferences: Preferences::default(),
                 lists: ListViews::new(),
                 serving: None,
+                opened: Vec::new(),
                 kept_due: None,
                 lent: Vec::new(),
                 last_seen: now,
@@ -585,6 +627,34 @@ mod operational_tests {
             login: "fictional".to_owned(),
             permissions: permissions.iter().copied().collect(),
         }
+    }
+
+    #[test]
+    fn the_last_patrons_opened_are_of_one_session_and_as_many_as_the_library_keeps() {
+        let sessions = Sessions::new(Duration::from_hours(8));
+        let desk = operator(&[Permission::StaffInterface, Permission::OperateDesk]);
+        let (here, there) = (
+            sessions.start(desk.clone()).unwrap(),
+            sessions.start(desk.clone()).unwrap(),
+        );
+        for patron in [7, 8, 7, 9] {
+            sessions.note_opened(&here, &desk, PatronId(patron), 2);
+        }
+        // The latest first, each once, and the oldest one left out.
+        assert_eq!(sessions.opened(&here, &desk), [PatronId(9), PatronId(7)]);
+        assert_eq!(sessions.opened(&there, &desk), []);
+        let other = StaffIdentity {
+            id: StaffId(2),
+            ..desk.clone()
+        };
+        assert_eq!(sessions.opened(&here, &other), []);
+        sessions.forget_opened(&here, &other);
+        assert_eq!(sessions.opened(&here, &desk).len(), 2);
+        sessions.forget_opened(&here, &desk);
+        assert_eq!(sessions.opened(&here, &desk), []);
+        sessions.note_opened(&here, &desk, PatronId(7), 2);
+        sessions.end(&here);
+        assert_eq!(sessions.opened(&here, &desk), []);
     }
 
     #[test]

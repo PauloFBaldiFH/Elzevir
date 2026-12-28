@@ -236,6 +236,7 @@ impl Library {
             as_shown: None,
             self_check: false,
             through_api: false,
+            chosen_due: None,
         }));
     }
 

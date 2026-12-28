@@ -172,6 +172,7 @@ fn lend(setup: &Setup, patron: PatronId, barcode: &str, step: &[&str]) {
                         as_shown: None,
                         self_check: false,
                         through_api: false,
+                        chosen_due: None,
                     }),
                 );
             }

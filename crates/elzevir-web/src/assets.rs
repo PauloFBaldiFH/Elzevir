@@ -317,6 +317,18 @@ pub(crate) async fn pile_script() -> impl IntoResponse {
     )
 }
 
+/// The previous and the next result of the staff catalog (docs/specs/catalog/listing.md,
+/// items 51 to 55).
+pub(crate) async fn walk_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-walk.js"),
+    )
+}
+
 /// The suggestions of the top bar (docs/specs/interface/bar-suggestions.md).
 pub(crate) async fn suggest_script() -> impl IntoResponse {
     (
@@ -619,6 +631,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/static/elzevir-catalog.js", get(catalog_script))
         .route("/static/elzevir-cords.js", get(cords_script))
         .route("/static/elzevir-pile.js", get(pile_script))
+        .route("/static/elzevir-walk.js", get(walk_script))
         .route("/static/elzevir-shelf.js", get(shelf_script))
         .route("/static/elzevir-sound.js", get(sound_script))
         .route("/static/elzevir-items.js", get(items_script))

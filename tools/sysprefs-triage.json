@@ -336,9 +336,8 @@
       "nota": "`staff.interface.desk_sounds` of data/elzevir/policy-choices.json (docs/specs/interface/account-preferences.md, item 31), set under Administration > Policy choices; the switch saves what Koha had. It is what the accounts start with: each may choose another sound, or none."
     },
     "AuthDisplayHierarchy": {
-      "destino": "planejada",
-      "item": "W3-13",
-      "nota": "The authority list shows the heading, its variant forms and its Works (authorities.md, item 38). Broader and narrower terms come with the house vocabulary."
+      "destino": "escolha",
+      "nota": "`technical.cataloging.authority_hierarchy` of data/elzevir/policy-choices.json, in the group \"Cataloging\" (docs/specs/catalog/authorities.md, items 78 and 79)."
     },
     "AuthFailureLog": {
       "destino": "fixo",
@@ -585,9 +584,8 @@
       "nota": "Limits go by circulation policy, the item type of Koha. A collection belongs to one branch in Elzevir, so a limit by collection has no meaning (transfers.md, section 3). The switch reads it to bring the limits."
     },
     "BrowseResultSelection": {
-      "destino": "planejada",
-      "item": "W2-10",
-      "nota": "The way back to the results keeps the search and the place. Going to the next result from the record comes with the navigation that follows the work."
+      "destino": "escolha",
+      "nota": "`staff.interface.browse_results` of data/elzevir/policy-choices.json (docs/specs/catalog/listing.md, items 51 to 55), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "BundleLostValue": {
       "destino": "regra",
@@ -766,9 +764,8 @@
       "nota": "`circulation.holds.count_days_ahead` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 3b), set under Administration."
     },
     "ConsiderHeadingUse": {
-      "destino": "planejada",
-      "item": "W3-13",
-      "nota": "A subject that may be used only as subject is not marked. The card brings terms marked \"for searching only\" and the other limits of use."
+      "destino": "escolha",
+      "nota": "The library chooses whether the forms and the linking of headings leave out an authority whose record says another use."
     },
     "ConsiderLibraryHoursInCirculation": {
       "destino": "planejada",
@@ -1531,9 +1528,8 @@
       "nota": "Replaced by a fixed limit: a library keeps at most 50 library images for card designs (patron-cards.md, item 8)."
     },
     "IncludeSeeAlsoFromInSearches": {
-      "destino": "planejada",
-      "item": "W3-13",
-      "nota": "Related terms do not widen a search today. The card uses the authorities as the vocabulary of the search."
+      "destino": "escolha",
+      "nota": "`technical.cataloging.related_terms_in_search` of data/elzevir/policy-choices.json, in the group \"Cataloging\" (docs/specs/catalog/authorities.md, item 80)."
     },
     "IncludeSeeFromInSearches": {
       "destino": "fixo",
@@ -1828,9 +1824,8 @@
       "nota": "`staff.catalog.organization_code` of data/elzevir/policy-choices.json (docs/specs/catalog/authority-export.md, item 4a), set under Administration > Policy > Catalog and search. It signs the authorities and the records made in Elzevir when they leave the system. Koha's own `OSt` comes as no code. The switch also reads the preference to number the library's authority records."
     },
     "MARCOverlayRules": {
-      "destino": "planejada",
-      "item": "W3-06",
-      "nota": "An import that finds the record ignores it, replaces the description or creates another (record-matching.md, item 9). Which fields an import may replace, field by field, is decided with the work on imported batches."
+      "destino": "regra",
+      "nota": "It puts a table of rules in force. Here they are four choices of data/elzevir/policy-choices.json, in the group \"Cataloging\": the fields an import never changes, only fills in, adds to, or replaces and never empties (docs/specs/catalog/record-matching.md, items 18 to 25). With the preference on, the switch reads the rules Koha used for an import into them; off, they come empty. The rules of one person, one category or another way in stay in the report of what does not come."
     },
     "MarkLostItemsAsReturned": {
       "destino": "fixo",
@@ -2112,9 +2107,8 @@
       "nota": "Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28."
     },
     "OPACAuthorIdentifiersAndInformation": {
-      "destino": "planejada",
-      "item": "W3-13",
-      "nota": "Identifiers of a person, such as ORCID or VIAF, are kept and not shown to the public. The card gives the authority its identity on the web."
+      "destino": "escolha",
+      "nota": "The library chooses what the record in the OPAC tells of its authors, from their authority records and identifiers."
     },
     "OpacAuthorities": {
       "destino": "interface",
@@ -3225,19 +3219,16 @@
       "nota": "Always shown, to staff and to the public, when the record has parts (parts-and-host.md, items 20 and 24). A record without parts shows nothing, so hiding them would only keep an article from being found."
     },
     "ShowHeadingUse": {
-      "destino": "planejada",
-      "item": "W3-13",
-      "nota": "A subject that may be used only as subject is not marked. The card brings terms marked \"for searching only\" and the other limits of use."
+      "destino": "escolha",
+      "nota": "The library chooses whether the suggestions and the list of authorities say what each heading may be used for."
     },
     "showLastPatron": {
-      "destino": "planejada",
-      "item": "W2-10",
-      "nota": "There is no list of the last patrons opened. Going back to where the work was comes with the navigation that follows it, and shows only what the account may read."
+      "destino": "escolha",
+      "nota": "`staff.interface.last_patrons` of data/elzevir/policy-choices.json (docs/specs/circulation/lgpd.md, items 66 to 69), one number for the two preferences, set under Administration > Policy choices; the switch saves the number Koha had, or zero when the link was off."
     },
     "showLastPatronCount": {
-      "destino": "planejada",
-      "item": "W2-10",
-      "nota": "There is no list of the last patrons opened. Going back to where the work was comes with the navigation that follows it, and shows only what the account may read."
+      "destino": "escolha",
+      "nota": "`staff.interface.last_patrons` of data/elzevir/policy-choices.json (docs/specs/circulation/lgpd.md, items 66 to 69), one number for the two preferences, set under Administration > Policy choices; the switch saves the number Koha had, or zero when the link was off."
     },
     "ShowPatronFirstnameIfDifferentThanPreferredname": {
       "destino": "escolha",

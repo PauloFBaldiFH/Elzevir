@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Confirm independent authority forms and directed links against native catalog identities.
 use crate::{CommandFailed, ReadPool, StoreError, WriteTx, catalog};
+use elzevir_app::import::authority::Reference;
 use elzevir_app::{
     catalog::NewSubject,
     commands::{WriteOutput, WriteRefusal},
@@ -9,7 +10,9 @@ use elzevir_app::{
         independent::{Review, fingerprint},
     },
 };
+use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::Vocabulary;
+use elzevir_domain::heading_use::HeadingUse;
 use rusqlite::{Connection, OptionalExtension, params};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -216,13 +219,30 @@ pub(crate) fn projection(unit: &Unit) -> Result<String, String> {
     // The same goes for the fields whose identifiers are read since its item 31.
     let mut unprojected = unit.unprojected.clone();
     unprojected.extend(unit.identifiers.iter().map(|found| found.field));
+    // For what it says of a person, read since authorities.md, item 85.
+    unprojected.extend(unit.facts.iter().map(|(field, _)| *field));
+    // And for the broader and narrower terms, read since authorities.md, item 74: they were
+    // left for review, in the original only.
+    let directed = |link: &&Reference| link.relation != AuthorityRelation::Related;
+    unprojected.extend(
+        unit.relations
+            .iter()
+            .filter(directed)
+            .map(|link| link.field),
+    );
     unprojected.sort_unstable();
+    unprojected.dedup();
+    let relations: Vec<Reference> = unit
+        .relations
+        .iter()
+        .map(Reference::as_first_read)
+        .collect();
     fingerprint(&(
         1,
         &authorized,
         unit.compound,
         &unit.variants,
-        &unit.relations,
+        &relations,
         &unit.sources,
         &unprojected,
         digest(&unit.original),
@@ -254,8 +274,8 @@ pub(crate) fn create_node(
         .map_err(StoreError::from)?;
         agent = Some(c.last_insert_rowid());
     }
-    c.execute("INSERT INTO authority_nodes(origin,agency,external_id,subject_id,agent_id,projection,subject_version,agent_version)
-        VALUES(?1,?2,?3,?4,?5,?6,1,?7)",params![origin,key.agency,key.number,subject,agent,projection,agent.map(|_|1)]).map_err(StoreError::from)?;
+    c.execute("INSERT INTO authority_nodes(origin,agency,external_id,subject_id,agent_id,projection,subject_version,agent_version,heading_use)
+        VALUES(?1,?2,?3,?4,?5,?6,1,?7,?8)",params![origin,key.agency,key.number,subject,agent,projection,agent.map(|_|1),unit.heading_use.map(HeadingUse::code)]).map_err(StoreError::from)?;
     let node = c.last_insert_rowid();
     for (i, variant) in (0_i64..).zip(&unit.variants) {
         c.execute("INSERT INTO authority_variants(node_id,position,kind,heading,form) VALUES(?1,?2,?3,?4,?5)",
@@ -269,6 +289,8 @@ pub(crate) fn create_node(
         )
         .map_err(StoreError::from)?;
     }
+    crate::author_facts::write(c, node, unit.facts.iter().map(|(_, fact)| fact))
+        .map_err(StoreError::from)?;
     for (i, citation) in (0_i64..).zip(&unit.sources) {
         c.execute(
             "INSERT INTO authority_sources(node_id,position,citation) VALUES(?1,?2,?3)",
@@ -323,8 +345,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, cmd: &Command) -> Result<WriteOutput, Fail
                 continue;
             };
             let id:i64=c.query_row("SELECT id FROM authority_nodes WHERE origin=?1 AND agency=?2 AND external_id=?3",params![cmd.origin,target.agency,target.number],|r|r.get(0)).map_err(StoreError::from)?;
-            c.execute("INSERT INTO authority_relations(source,position,target,kind,form) VALUES(?1,?2,?3,'related',?4)",
-                params![node,i64::try_from(link.field).map_err(|_|conflict())?,id,link.form.as_ref().map(serde_json::to_string).transpose().map_err(StoreError::from)?]).map_err(StoreError::from)?;
+            c.execute("INSERT INTO authority_relations(source,position,target,kind,form) VALUES(?1,?2,?3,?5,?4)",
+                params![node,i64::try_from(link.field).map_err(|_|conflict())?,id,link.form.as_ref().map(serde_json::to_string).transpose().map_err(StoreError::from)?,link.relation.name()]).map_err(StoreError::from)?;
         }
     }
     authority_occurrences::apply(tx, &links)?;

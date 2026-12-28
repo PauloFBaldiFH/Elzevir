@@ -438,6 +438,23 @@ becomes data.
     reason that is not an open row still refuses, and so does what no
     exception passes (item 46). Koha has no preference for it, so the switch
     leaves it off.
+46b. **Until a day the desk chooses.** An account that may choose a due date
+    ([staff profiles](../operations/staff-profiles.md), item 41) renews by
+    exception until the day in "Return by another date" (`F7`,
+    [checkout](checkout.md), item 33): the loan is due at 23:59 of that day,
+    whatever the loan period and the calendar say. The form of the exception
+    says so. In Koha it is the "Renewal due date" of the renewal past a hold
+    (`renewonholdduedate`); here it serves every row an exception passes, so
+    that the patron in the queue does not wait a whole period.
+    - Without a day, the loan period counts as in any renewal. A plain
+      renewal takes no day: the one in the field stays there for the next
+      reading.
+    - The server refuses a day from an account without the permission, or
+      one sent without an exception, and renews nothing.
+    - A partner's book is never due later than the partner wants it back
+      ([interlibrary loan](interlibrary-loan.md), item 36).
+    - Koha takes the day as it is, and so does this: one before today makes
+      the loan overdue, under the reason of the exception.
 47. **Proof against the oracle.** `tools/koha-parity/renewal_overrides.pl`
     asks Koha to renew a loan with nothing against it, with each of six
     reasons and with six pairs of them: plainly and with `override_limit`
@@ -456,9 +473,9 @@ becomes data.
 
 ## 2. Out of scope
 
-- A due date typed with the renewal past a hold, which Koha's page offers
-  (`renewonholdduedate`): no renewal in Elzevir takes a date yet. It follows
-  in a pull request of its own.
+- A due date chosen for a renewal without an exception, which Koha's renewal
+  page takes with `SpecifyDueDate` on: the renewal desk has no such field, and
+  the desk that needs another date opens an exception with its reason.
 
 - Requests in a queue, answered from another place (form C of S-SEG-02): the
   network study.

@@ -4,6 +4,8 @@
 
 All 916 Koha system preferences and their destinations in Elzevir. Preferences with an `elzevir.toml` field are imported by `elzevir import-koha-prefs` ([koha-preferences.md](koha-preferences.md)). Otherwise, if the library value differs from the Koha default, it goes to `[koha_legacy]` for review.
 
+A **planned choice** names the card of the [roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit) that brings it. The stable version does not require any of those cards: until its card is done, the choice is deferred, and the card is the condition ([doc 06](../../architecture/06-sysprefs-triage.md#planned-choices-and-the-stable-version)).
+
 ## (hidden)
 
 | Preference | Koha default | In Elzevir |
@@ -127,14 +129,14 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | Preference | Koha default | In Elzevir |
 |---|---|---|
 | `AdditionalFieldsInZ3950ResultAuthSearch` | (empty) | Deferred: Drafts come from outside catalogs for records only (draft-sources.md), so there is no list of authorities found where a column could be added. Resumes when authorities can be searched in outside catalogs (card `X-03`). |
-| `AuthDisplayHierarchy` | `0` | Planned choice (`W3-13`): The authority list shows the heading, its variant forms and its Works (authorities.md, item 38). Broader and narrower terms come with the house vocabulary. |
+| `AuthDisplayHierarchy` | `0` | Policy choice: `technical.cataloging.authority_hierarchy` of data/elzevir/policy-choices.json, in the group "Cataloging" (docs/specs/catalog/authorities.md, items 78 and 79). |
 | `AuthorityControlledIndicators` | `# PERSO_NAME  100 600 696 700 796 800 896 marc21, 100, ind1:…` | Platform: It says which MARC indicators of a record follow its authority. The heading is one entity shared by every Work, and the indicators are written at export from its class and thesaurus (marc21-mapping.md). |
 | `AuthorityMergeLimit` | `50` | Platform: Koha copies the heading into each record, and puts large changes in a queue. Here the heading is one row that the Works point to, so a change reaches all of them in one transaction, with a warning of how many (authorities.md). |
 | `AuthorityMergeMode` | `loose` | Platform: It says which subfields survive when Koha copies a heading into a record. Nothing is copied here: what belongs to the Work, such as the role, stays with the Work (authority-merge.md). |
 | `AutoCreateAuthorities` | `0` | Fixed behavior: Always: a name or subject typed for the first time creates its authority, and the list of similar ones is shown while typing (authorities.md, item 9). A heading that exists only as text could never be renamed, merged or searched by its variant forms. |
 | `AutoLinkBiblios` | `0` | Interface: Every heading is an authority from the moment it is saved. What an import brings twice is found by the page of possible duplicates and linked in a batch, with the plan shown first (authority-merge.md, items 17 and 21). |
 | `CatalogModuleRelink` | `0` | Interface: Every heading is an authority from the moment it is saved. What an import brings twice is found by the page of possible duplicates and linked in a batch, with the plan shown first (authority-merge.md, items 17 and 21). |
-| `ConsiderHeadingUse` | `0` | Planned choice (`W3-13`): A subject that may be used only as subject is not marked. The card brings terms marked "for searching only" and the other limits of use. |
+| `ConsiderHeadingUse` | `0` | Policy choice: The library chooses whether the forms and the linking of headings leave out an authority whose record says another use. |
 | `DefaultAuthorityTab` | `0` | Interface: The page of an authority has its heading, forms and Works together, with no tabs by MARC field (authorities.md). |
 | `GenerateAuthorityField667` | `Machine generated authority record` | Platform: They are texts written in the MARC record of an authority made by itself. The History says who created it, when and from which Work (history.md). |
 | `GenerateAuthorityField670` | `Work cat.` | Platform: They are texts written in the MARC record of an authority made by itself. The History says who created it, when and from which Work (history.md). |
@@ -181,7 +183,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `IntranetBiblioDefaultView` | `normal` | Interface: The screens show the description by its names, never by MARC tags. The MARC record is one of the read-only views and exports of the record (citation-and-interchange.md). |
 | `LabelMARCView` | `standard` | Interface: The screens show the description by its names, never by MARC tags. The MARC record is one of the read-only views and exports of the record (citation-and-interchange.md). |
 | `MARCOrgCode` | `OSt` | Policy choice: `staff.catalog.organization_code` of data/elzevir/policy-choices.json (docs/specs/catalog/authority-export.md, item 4a), set under Administration > Policy > Catalog and search. It signs the authorities and the records made in Elzevir when they leave the system. Koha's own `OSt` comes as no code. The switch also reads the preference to number the library's authority records. |
-| `MARCOverlayRules` | `0` | Planned choice (`W3-06`): An import that finds the record ignores it, replaces the description or creates another (record-matching.md, item 9). Which fields an import may replace, field by field, is decided with the work on imported batches. |
+| `MARCOverlayRules` | `0` | Library data: It puts a table of rules in force. Here they are four choices of data/elzevir/policy-choices.json, in the group "Cataloging": the fields an import never changes, only fills in, adds to, or replaces and never empties (docs/specs/catalog/record-matching.md, items 18 to 25). With the preference on, the switch reads the rules Koha used for an import into them; off, they come empty. The rules of one person, one category or another way in stay in the report of what does not come. |
 | `MarcFieldDocURL` | (empty) | Policy choice: `technical.cataloging.field_help_address` of data/elzevir/policy-choices.json, in the group "Cataloging" (docs/specs/catalog/editing.md, item 70). |
 | `MarcFieldForCreatorId` | (empty) | Platform: They write staff names into the MARC record, which then leaves with every export. The History says who created and who changed each record (history.md). |
 | `MarcFieldForCreatorName` | (empty) | Platform: They write staff names into the MARC record, which then leaves with every export. The History says who created and who changed each record (history.md). |
@@ -635,7 +637,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `NotHighlightedWords` | `and\|or\|not` | Fixed behavior: The words searched are not marked. A record is also found by the stem of the word, by a variant form of a name and by a subject that shows only on its page, so marking the typed text alone would mislead about why it came. |
 | `NumberOfSuggestionDays` | (empty) | Policy choice: The days of the period of `MaxTotalSuggestions` (suggestions.md, item 4a). |
 | `OPACAcquisitionDetails` | `0` | Policy choice: `catalog.portal.opac_on_order` of data/elzevir/policy-choices.json (docs/specs/acquisitions/orders.md, item 24a), set under Administration > What the public does not see; the switch saves the value Koha had. |
-| `OPACAuthorIdentifiersAndInformation` | (empty) | Planned choice (`W3-13`): Identifiers of a person, such as ORCID or VIAF, are kept and not shown to the public. The card gives the authority its identity on the web. |
+| `OPACAuthorIdentifiersAndInformation` | (empty) | Policy choice: The library chooses what the record in the OPAC tells of its authors, from their authority records and identifiers. |
 | `OPACBaseURL` | (empty) | **`[oai] base_url, [opac] address`**. With /oai appended, the address reported by OAI-PMH Identify (docs/specs/opac/oai-pmh.md, item 2); without the final /, where e-mailed links point (docs/specs/opac/patron-account.md, item 28). |
 | `OPACComments` | `1` | Deferred: Opinions of readers under their names are personal data, and in a school library most readers are minors. Without someone to moderate them every day the cost is greater than the gain. Resumes when a library in use asks for it and says who will moderate. |
 | `OPACDetailQRCode` | `0` | Fixed behavior: Always on: the page "Cite" of every record has the code of its address (docs/specs/catalog/citation-and-interchange.md, item 19). Elzevir draws it, and nothing is asked of another site. |
@@ -869,7 +871,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AuthorLinkSortBy` | `default` | Interface: The link of an author opens the search with its order at hand, and the title is the order when no words are typed (advanced-search.md, item 10). |
 | `AuthorLinkSortOrder` | `asc` | Interface: The link of an author opens the search with its order at hand, and the title is the order when no words are typed (advanced-search.md, item 10). |
 | `BiblioItemtypeInfo` | `0` | Platform: Item types of Koha do not exist here. Results show the content and the carrier of the edition (search-and-record.md). |
-| `BrowseResultSelection` | `0` | Planned choice (`W2-10`): The way back to the results keeps the search and the place. Going to the next result from the record comes with the navigation that follows the work. |
+| `BrowseResultSelection` | `0` | Policy choice: `staff.interface.browse_results` of data/elzevir/policy-choices.json (docs/specs/catalog/listing.md, items 51 to 55), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `DisplayLibraryFacets` | `holding` | Policy choice: `opac.portal.branch_facets` of data/elzevir/policy-choices.json (docs/specs/opac/branches.md, item 2), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `ElasticsearchBoostFieldMatch` | `0` | Platform: It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings. |
 | `ElasticsearchBoostFieldMatchAmount` | `0` | Platform: It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings. |
@@ -881,7 +883,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `FacetLabelTruncationLength` | `20` | Interface: Each facet is a menu that shows the whole name of each value, so nothing is cut (facets.md). |
 | `FacetMaxCount` | `20` | Fixed behavior: Up to 20 values in each facet, Koha's default, the most frequent first (facets.md, item 3). The rest is found by typing or in the browse mode (advanced-search.md, item 58). |
 | `FacetOrder` | `Alphabetical` | Fixed behavior: By how many families each value has (facets.md, item 3). In alphabetical order the 20 values shown would be the first letters, and not the ones that narrow the search. |
-| `IncludeSeeAlsoFromInSearches` | `0` | Planned choice (`W3-13`): Related terms do not widen a search today. The card uses the authorities as the vocabulary of the search. |
+| `IncludeSeeAlsoFromInSearches` | `0` | Policy choice: `technical.cataloging.related_terms_in_search` of data/elzevir/policy-choices.json, in the group "Cataloging" (docs/specs/catalog/authorities.md, item 80). |
 | `IncludeSeeFromInSearches` | `0` | Fixed behavior: Always on: a record is found by the variant forms of its names and subjects, and the OPAC says which heading the library uses (search-and-record.md, items 26 to 30). |
 | `IntranetNumbersPreferPhrase` | `0` | Platform: It is an operator of Koha's query language. Call numbers and standard numbers are fields compared whole (search.md, item 3). |
 | `LoadSearchHistoryToTheFirstLoggedUser` | `1` | Fixed behavior: Never done: on a computer of the library it would give one person's searches to the next who signs in. The searches of a visit are forgotten at the sign-in (docs/specs/opac/own-searches.md, item 7). |
@@ -906,7 +908,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `SearchLimitLibrary` | `homebranch` | Policy choice: `opac.portal.place_looks_at` of data/elzevir/policy-choices.json (docs/specs/opac/branches.md, item 7), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `SearchWithISBNVariations` | `0` | Fixed behavior: Always: numbers are kept in one form, so any way of writing them finds the record (search.md, item 5). |
 | `SearchWithISSNVariations` | `0` | Fixed behavior: Always: numbers are kept in one form, so any way of writing them finds the record (search.md, item 5). |
-| `ShowHeadingUse` | `0` | Planned choice (`W3-13`): A subject that may be used only as subject is not marked. The card brings terms marked "for searching only" and the other limits of use. |
+| `ShowHeadingUse` | `0` | Policy choice: The library chooses whether the suggestions and the list of authorities say what each heading may be used for. |
 | `TraceCompleteSubfields` | `0` | Interface: A subject of the record leads to the works with that whole heading, subdivisions included, because it is a link to the authority and not a search for its words (authorities.md, item 30). |
 | `TraceSubjectSubdivisions` | `0` | Interface: A subject of the record leads to the works with that whole heading, subdivisions included, because it is a link to the authority and not a search for its words (authorities.md, item 30). |
 | `UNIMARCAuthorsFacetsSeparator` | `, ` | Platform: It joins the subfields of a UNIMARC author. Names are kept whole, whatever the format they came in (unimarc.md). |
@@ -972,8 +974,8 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `intranetbookbag` | `1` | Interface: The list of the catalog has boxes to select families and act on all of them, lists for staff and library lists (batch.md and lists.md), which stay after the browser closes. |
 | `intranetcolorstylesheet` | (empty) | Interface: Elzevir loads no style that the library writes. The logo and the accent color are chosen under Administration, and the switch names it for review when set (appearance.md, item 9). |
 | `intranetstylesheet` | (empty) | Interface: Elzevir loads no style that the library writes. The logo and the accent color are chosen under Administration, and the switch names it for review when set (appearance.md, item 9). |
-| `showLastPatron` | `0` | Planned choice (`W2-10`): There is no list of the last patrons opened. Going back to where the work was comes with the navigation that follows it, and shows only what the account may read. |
-| `showLastPatronCount` | `10` | Planned choice (`W2-10`): There is no list of the last patrons opened. Going back to where the work was comes with the navigation that follows it, and shows only what the account may read. |
+| `showLastPatron` | `0` | Policy choice: `staff.interface.last_patrons` of data/elzevir/policy-choices.json (docs/specs/circulation/lgpd.md, items 66 to 69), one number for the two preferences, set under Administration > Policy choices; the switch saves the number Koha had, or zero when the link was off. |
+| `showLastPatronCount` | `10` | Policy choice: `staff.interface.last_patrons` of data/elzevir/policy-choices.json (docs/specs/circulation/lgpd.md, items 66 to 69), one number for the two preferences, set under Administration > Policy choices; the switch saves the number Koha had, or zero when the link was off. |
 | `staffClientBaseURL` | (empty) | Platform: The addresses of the staff interface and of the catalog are keys of `elzevir.toml`, checked when the server starts (access-addresses.md). |
 | `staffShibOnly` | `0` | Planned choice (`U-01`): The card brings the entry through the institution. The local administration account stays for the day the provider does not answer. |
 | `template` | `prog` | Platform: It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program. |

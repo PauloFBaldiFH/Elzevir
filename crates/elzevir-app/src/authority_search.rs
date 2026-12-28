@@ -406,6 +406,18 @@ pub trait AuthorityLookup: Send + Sync {
         classes: &[AuthorityClass],
         text: &str,
     ) -> Result<Vec<SeeReference>, CatalogReadError>;
+
+    /// The authorities among `classes` whose heading is `text`, whole (search-and-record.md,
+    /// item 27a).
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn headed(
+        &self,
+        classes: &[AuthorityClass],
+        text: &str,
+    ) -> Result<Vec<LinkedAuthority>, CatalogReadError>;
 }
 
 impl<I, S> AuthorityLookup for IndexedSuggestions<I, S>
@@ -496,6 +508,21 @@ where
         }
         references.sort_by_key(|reference| !reference.adopted);
         Ok(references)
+    }
+
+    fn headed(
+        &self,
+        classes: &[AuthorityClass],
+        text: &str,
+    ) -> Result<Vec<LinkedAuthority>, CatalogReadError> {
+        let failed = |error: SearchError| CatalogReadError(error.0);
+        let mut headed = Vec::new();
+        for class in classes {
+            let named = self.index.named(*class, text, SEE_LIMIT).map_err(failed)?;
+            let adopted = named.into_iter().filter(|named| named.adopted);
+            headed.extend(adopted.map(|named| named.authority));
+        }
+        Ok(headed)
     }
 }
 

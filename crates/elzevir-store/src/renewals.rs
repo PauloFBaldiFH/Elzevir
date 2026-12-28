@@ -13,7 +13,7 @@ use elzevir_domain::account::{CreditType, DebitType, OverdueStatus};
 use elzevir_domain::auto_renewal::{AutoRenewal, RunResult, auto_renewal};
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::loan_rule;
-use elzevir_domain::circulation::{RenewalBase, renewal_due};
+use elzevir_domain::circulation::{RenewalBase, chosen_due, renewal_due};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::expired_patron::OwnAction;
 use elzevir_domain::hold::HoldItem;
@@ -370,6 +370,7 @@ pub(crate) fn renew(
     policy: &CirculationPolicy,
 ) -> Applied {
     check_exception(connection, request, actor)?;
+    let until = until(connection, (request, actor), policy)?;
     let barcode =
         checked_barcode(&request.barcode).ok_or_else(|| refused(RenewRefusal::UnknownBarcode))?;
     let loan = find_loan(connection, barcode, request.at.date())
@@ -421,7 +422,7 @@ pub(crate) fn renew(
         &loan,
         (at, expires, desk),
         &request.at,
-        (policy.renewal_base().value, policy),
+        (until, policy),
     )
     .map_err(storage)?
     .ok_or_else(|| refused(RenewRefusal::NoDueDate))?;
@@ -548,7 +549,7 @@ pub(crate) fn renew_paid(
     let outcome = if let Err(refusal) = checked {
         Err(RenewRefusal::Refused(refusal))
     } else {
-        let base = policy.renewal_base().value;
+        let base = Until::Period(policy.renewal_base().value);
         apply(
             connection,
             &rules,
@@ -656,9 +657,35 @@ fn no_later(
     })
 }
 
-/// Renews the loan at `now`: the new due date by the rules and calendar at `at` and the
-/// policy, from `base`, the count plus one and the moment; `None`, writing nothing, when the rules give
-/// no due date. The fine of a late loan is charged up to `now` and stops growing first, and
+/// Until when a renewal goes.
+#[derive(Debug, Clone, Copy)]
+enum Until {
+    /// The loan period, counted from what the library chose.
+    Period(RenewalBase),
+    /// The day the desk chose (desk-exceptions.md, item 46b).
+    Day(Date),
+}
+
+/// The day the desk chose for the renewed loan to end, else its loan period.
+///
+/// Koha: `circ/renew.pl` (`renewonholdduedate`, given to `AddRenewal`)
+fn until(
+    connection: &Connection,
+    (request, actor): (&RenewRequest, Option<i64>),
+    policy: &CirculationPolicy,
+) -> Result<Until, CommandFailed<WriteRefusal>> {
+    let Some(day) = request.chosen_due else {
+        return Ok(Until::Period(policy.renewal_base().value));
+    };
+    if request.exception.is_none() || !crate::loans::chooses_due_date(connection, actor)? {
+        return Err(refused(RenewRefusal::DueDateNotPermitted));
+    }
+    Ok(Until::Day(day))
+}
+
+/// Renews the loan at `now`: the new due date as `until` says, by the rules and calendar at
+/// `at` and the policy, the count plus one and the moment; `None`, writing nothing, when the
+/// rules give no due date. The fine of a late loan is charged up to `now` and stops growing first, and
 /// the fees of the new period are charged at the desk (Koha: `AddRenewal`).
 fn apply(
     connection: &Connection,
@@ -666,18 +693,18 @@ fn apply(
     loan: &Loan,
     (at, expires, desk): (RuleScopeKey, Date, Option<BranchId>),
     now: &Zoned,
-    (base, policy): (RenewalBase, &CirculationPolicy),
+    (until, policy): (Until, &CirculationPolicy),
 ) -> rusqlite::Result<Option<NewPeriod>> {
     let calendar = read_calendar(connection, loan.rules_branch(desk, policy).0)?;
     let rule = loan_rule(rules, &at, USE_DAYS_MODE);
-    let Ok(due) = renewal_due(
-        &loan.due,
-        now,
-        base,
-        &policy.due_date(&rule, &calendar, Some(expires)),
-    ) else {
-        return Ok(None);
+    let due = match until {
+        Until::Day(day) => chosen_due(day, now),
+        Until::Period(base) => {
+            let period = policy.due_date(&rule, &calendar, Some(expires));
+            renewal_due(&loan.due, now, base, &period)
+        }
     };
+    let Ok(due) = due else { return Ok(None) };
     let due = no_later(connection, loan, due, now)?;
     let fine = settle_fine(connection, rules, loan, (now, policy))?;
     let renewals = loan.renewals.saturating_add(1);
@@ -855,7 +882,7 @@ fn auto_renew_loan(
             &loan,
             (at, expires, None),
             now,
-            (policy.automatic_renewal_base().value, policy),
+            (Until::Period(policy.automatic_renewal_base().value), policy),
         )?
         else {
             return Ok(None);

@@ -196,8 +196,16 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::UniqueInventoryNumber => "unique_inventory_number",
         ChoiceKey::ExistingHeadingsOnly => "existing_headings_only",
         ChoiceKey::CarryNotes => "carry_notes",
+        ChoiceKey::ConsiderHeadingUse => "consider_heading_use",
+        ChoiceKey::ShowHeadingUse => "show_heading_use",
+        ChoiceKey::AuthorityHierarchy => "authority_hierarchy",
+        ChoiceKey::RelatedTermsInSearch => "related_terms_in_search",
         ChoiceKey::ContentWarningField => "content_warning_field",
         ChoiceKey::FieldHelpAddress => "field_help_address",
+        ChoiceKey::ImportProtected => "import_protected",
+        ChoiceKey::ImportFills => "import_fills",
+        ChoiceKey::ImportJoins => "import_joins",
+        ChoiceKey::ImportKeepsMissing => "import_keeps_missing",
         ChoiceKey::CopyLeavesEmpty => "copy_leaves_empty",
         ChoiceKey::PreviousIssueLoanable => "previous_issue_loanable",
         ChoiceKey::RenewalAddsSuggestion => "renewal_adds_suggestion",
@@ -226,6 +234,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::SignInWith => "sign_in_with",
         ChoiceKey::LibraryNetworks => "library_networks",
         ChoiceKey::HiddenRecordsNetworks => "hidden_records_networks",
+        ChoiceKey::AuthorInformation => "author_information",
         ChoiceKey::HiddenNotes => "hidden_notes",
         ChoiceKey::PasswordReset => "password_reset",
         ChoiceKey::ListSharing => "list_sharing",
@@ -261,6 +270,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::FirstWeekday => "first_weekday",
         ChoiceKey::LimitedItemFields => "limited_item_fields",
         ChoiceKey::OwnBranchItems => "own_branch_items",
+        ChoiceKey::BrowseResults => "browse_results",
+        ChoiceKey::LastPatrons => "last_patrons",
         ChoiceKey::PatronSuggestions => "patron_suggestions",
         ChoiceKey::HidePatronContacts => "hide_patron_contacts",
         ChoiceKey::StaffSeeHistory => "staff_see_history",
@@ -414,6 +425,7 @@ pub(crate) fn apply(
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     command.check().map_err(refused)?;
     let connection = tx.connection();
+    let searched = crate::authority_relatives::searched(connection).map_err(StoreError::from)?;
     match command {
         CirculationSettingsCommand::Save {
             choice,
@@ -496,6 +508,9 @@ pub(crate) fn apply(
                 .map_err(CirculationSettingsRefusal::ExceptionReason)
                 .map_err(refused)?;
         }
+    }
+    if crate::authority_relatives::searched(connection).map_err(StoreError::from)? != searched {
+        crate::authority_relatives::search_changed(tx)?;
     }
     Ok(WriteOutput::CirculationSettings)
 }

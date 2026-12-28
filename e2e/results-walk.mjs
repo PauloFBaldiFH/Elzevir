@@ -4,7 +4,9 @@
 // back to the results, and no links for a record opened any other way or without scripts.
 // Then the visitor finds their searches again, forgets them, and leaves none to whoever
 // signs in next (docs/specs/opac/own-searches.md, evolution roadmap item W4-12). Last, a
-// patron asks the account to keep theirs (items 9 to 13).
+// patron asks the account to keep theirs (items 9 to 13). And the staff goes from an open
+// record of the catalog to the next one, and through the marked ones alone
+// (docs/specs/catalog/listing.md, items 51 to 55; evolution roadmap item W2-10).
 //
 // Usage: node results-walk.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -172,6 +174,9 @@ function addPatron(dir) {
   execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "balcao", "--circulation"], {
     env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
   });
+  execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "acervo", "--cataloguing"], {
+    env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
+  });
   const db = new DatabaseSync(join(dir, "elzevir.db"));
   db.exec(`
     INSERT INTO branches (id, name) VALUES (901, 'Central');
@@ -234,6 +239,73 @@ async function keptOnTheAccount(browser, base) {
   await context.close();
 }
 
+/** The library asks for the previous and the next result in the staff catalog. */
+function staffWalks(dir) {
+  const db = new DatabaseSync(join(dir, "elzevir.db"));
+  db.exec("INSERT INTO staff_settings (id, browse_results) VALUES (1, 1) ON CONFLICT (id) DO UPDATE SET browse_results = 1");
+  db.close();
+}
+
+/** From an open record of the staff catalog to the next one, and through the marked ones. */
+async function staffWalk(browser, base) {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const page = await context.newPage();
+  await page.goto(`${base}/equipe/login`);
+  await page.fill("[name=login]", "acervo");
+  await page.fill("[name=password]", password);
+  await page.press("[name=password]", "Enter");
+  await page.waitForURL((url) => !url.pathname.endsWith("/login"));
+  const start = `${base}/equipe/acervo`;
+  await page.goto(start);
+  const rows = page.locator("li.family");
+  const heads = await rows.evaluateAll((all) => all.map((row) => row.dataset.head));
+  const openHead = () => page.evaluate(() => document.querySelector(".family-focus[open]")?.closest("li").dataset.head);
+  const step = (at, name) => rows.nth(at).getByRole("button", { name });
+  await rows.first().locator("summary.family-row").press("Enter");
+  await step(0, "Next result").waitFor();
+  assert.ok(await step(0, "Previous result").isDisabled(), "nothing comes before the first");
+  await step(0, "Next result").focus();
+  // The key repeats: the focus goes along.
+  await page.keyboard.press("Enter");
+  assert.equal(await openHead(), heads[1]);
+  await page.keyboard.press("Enter");
+  assert.equal(await openHead(), heads[2]);
+  await step(2, "Previous result").press("Enter");
+  assert.equal(await openHead(), heads[1]);
+
+  // Past the end of the page, the next rows come.
+  await page.route("**/equipe/acervo?after=*", (route) => setTimeout(() => route.continue(), 100));
+  for (let at = 1; at < RECORDS - 1; at += 1) {
+    const before = await openHead();
+    await page.keyboard.press("Tab");
+    await page.locator('.family-focus[open] [data-walk-step="1"]').press("Enter");
+    await page.waitForFunction((head) => {
+      const open = document.querySelector(".family-focus[open]")?.closest("li").dataset.head;
+      return open && open !== head;
+    }, before);
+  }
+  assert.equal(await rows.count(), RECORDS);
+  assert.ok(await step(RECORDS - 1, "Next result").isDisabled(), "nothing comes after the last");
+
+  // The marked ones alone, one of them found by a search and not on the first page.
+  const last = await rows.last().getAttribute("data-head");
+  await page.goto(start);
+  await rows.nth(3).locator(".family-select").check();
+  await page.goto(`${start}?at=${encodeURIComponent(last)}`);
+  await rows.first().locator(".family-select").check();
+  await page.getByRole("button", { name: "Go through the marked records" }).press("Enter");
+  await page.waitForFunction((head) => document.querySelector(".family-focus[open]")?.closest("li").dataset.head === head, heads[3]);
+  await page.locator(".family-focus[open] .walk-place", { hasText: "1 of 2 marked" }).waitFor();
+  await page.locator('.family-focus[open] [data-walk-step="1"]').press("Enter");
+  await page.locator(".family-focus[open] .walk-place", { hasText: "2 of 2 marked" }).waitFor();
+  assert.equal(await openHead(), last);
+  assert.ok(await page.locator('.family-focus[open] [data-walk-step="1"]').isDisabled());
+  await page.locator(".family-focus[open] .walk-end").press("Enter");
+  await page.waitForURL(`${start}?at=${encodeURIComponent(last)}`);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem("elzevir-marked-walk")), null);
+  await context.close();
+}
+
 for (const name of browsers) {
   const dir = mkdtempSync(join(tmpdir(), "elzevir-results-walk-"));
   writeFileSync(join(dir, "elzevir.lock"), "");
@@ -241,6 +313,7 @@ for (const name of browsers) {
   writeFileSync(join(dir, "records.mrc"), Buffer.concat(records));
   execFileSync(binary, ["import", "--data-dir", dir, join(dir, "records.mrc")]);
   addPatron(dir);
+  staffWalks(dir);
   const { server, base } = await serve(dir);
   const browser = await playwright[name].launch();
   try {
@@ -248,6 +321,7 @@ for (const name of browsers) {
     await withoutResults(browser, base);
     await ownSearches(browser, base);
     await keptOnTheAccount(browser, base);
+    await staffWalk(browser, base);
     console.log(`${name}: the results are walked through, and the searches of the visit stay in it`);
   } finally {
     await browser.close();

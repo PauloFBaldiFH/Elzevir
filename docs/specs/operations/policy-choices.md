@@ -1768,6 +1768,48 @@
     [editing](../catalog/editing.md), items 69 and 70, and in the
     [MARC21 mapping](../catalog/marc21-mapping.md), section 1.6.
 
+148. **The tree of terms and the search by it, in the group "Cataloging"**
+    (evolution roadmap item `W3-13`). Migration 480 adds two flags to
+    `technical_settings`, both off at first and changed with the permission
+    `catalog_policy`: `technical.cataloging.authority_hierarchy` (Koha:
+    `AuthDisplayHierarchy`, off) and
+    `technical.cataloging.related_terms_in_search` (Koha:
+    `IncludeSeeAlsoFromInSearches`, off). Neither has a key in the file, and
+    the switch from Koha saves both. A change of the second queues again the
+    records it reaches. Their effect is in
+    [authorities](../catalog/authorities.md), items 78 to 80.
+
+149. **What an authority record says, in the groups "Cataloging" and "Portal"**
+    (evolution roadmap item `W3-13`). Migration 481 adds the three, changed with
+    the permission `catalog_policy`. `technical.cataloging.consider_heading_use`
+    (Koha: `ConsiderHeadingUse`, off) leaves out of the forms' suggestions and of
+    the linking of headings the authorities whose record says another use.
+    `technical.cataloging.show_heading_use` (Koha: `ShowHeadingUse`, off) says
+    what each heading is for. `opac.portal.author_information` (Koha:
+    `OPACAuthorIdentifiersAndInformation`, nothing) is what the record in the OPAC
+    tells of its authors. The rules are in
+    [authorities](../catalog/authorities.md), items 81 to 89.
+150. **Going back to where the work was, in the group "Staff interface"**
+    (evolution roadmap item `W2-10`). Migration 482 adds the two to
+    `staff_settings`, empty at first. `staff.interface.browse_results` (Koha:
+    `BrowseResultSelection`, off) gives an open record of the catalog the
+    previous and the next result ([listing](../catalog/listing.md), items 51 to
+    55). `staff.interface.last_patrons` is how many of the last patrons opened a
+    session goes back to, one number for Koha's `showLastPatron` (off) and
+    `showLastPatronCount` ([patron data](../circulation/lgpd.md), items 66 to
+    69).
+
+151. **What an import does to each field of a stored record, in the group "Cataloging"**
+    (evolution roadmap item `W3-06`). Migration 483 adds four lists of groups of
+    fields to `technical_settings`, empty at first and changed with the permission
+    `catalog_policy`: `technical.cataloging.import_protected`,
+    `technical.cataloging.import_fills`, `technical.cataloging.import_joins` and
+    `technical.cataloging.import_keeps_missing`. Koha has one preference,
+    `MARCOverlayRules` (off), and a table of rules by tag, so none of the four has
+    a preference of its own: the switch from Koha reads the table. The names of the
+    set choices no longer fit 128 places, so a set keeps 256. The rules are in
+    [record matching](../catalog/record-matching.md), items 18 to 25.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,

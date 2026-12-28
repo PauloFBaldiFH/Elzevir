@@ -455,6 +455,13 @@ mod tests {
                         }
                         assert!(values.contains(&koha_default), "{}", choice.key());
                     }
+                    // Koha has a yes or no beside the number, off at first, which is zero here
+                    // (`koha_defaults`, lgpd.md, item 69).
+                    ChoiceType::WholeNumber { koha_default }
+                        if choice.key() == "staff.interface.last_patrons" =>
+                    {
+                        assert_eq!(koha_default, 0);
+                    }
                     ChoiceType::WholeNumber { koha_default } => assert_eq!(
                         preference.default.parse::<u32>().unwrap_or_else(|_| {
                             // Text that is no number is a time; empty is zero.

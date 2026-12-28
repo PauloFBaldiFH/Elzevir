@@ -2362,44 +2362,23 @@ const PRINTING_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 477: adds what the library asks of who catalogs
-/// (docs/specs/operations/policy-choices.md, item 145), empty at first.
-pub(crate) fn add_cataloging_choice_columns(connection: &Connection) -> rusqlite::Result<()> {
+/// Migration 482: adds whether an open record leads to the next result and how many of the
+/// last patrons opened a session goes back to (docs/specs/catalog/listing.md, item 51;
+/// docs/specs/circulation/lgpd.md, item 66).
+pub(crate) fn add_going_back_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing_to(
         connection,
-        "technical_settings",
+        "staff_settings",
         &[
             (
-                "unique_inventory_number",
-                "ALTER TABLE technical_settings ADD COLUMN unique_inventory_number INTEGER
-                   CHECK (unique_inventory_number IN (0, 1))",
+                "browse_results",
+                "ALTER TABLE staff_settings ADD COLUMN browse_results INTEGER
+                   CHECK (browse_results IN (0, 1))",
             ),
             (
-                "existing_headings_only",
-                "ALTER TABLE technical_settings ADD COLUMN existing_headings_only INTEGER
-                   CHECK (existing_headings_only IN (0, 1))",
-            ),
-        ],
-    )
-}
-
-/// Migration 479: adds the field of the files with the content warnings
-/// (docs/specs/catalog/marc21-mapping.md, "Content warnings") and the address of the help for
-/// the fields of the forms (docs/specs/catalog/editing.md, item 70), empty at first.
-pub(crate) fn add_catalog_form_columns(connection: &Connection) -> rusqlite::Result<()> {
-    add_missing_to(
-        connection,
-        "technical_settings",
-        &[
-            (
-                "content_warning_field",
-                "ALTER TABLE technical_settings ADD COLUMN content_warning_field TEXT
-                   CHECK (length(content_warning_field) IN (0, 3))",
-            ),
-            (
-                "field_help_address",
-                "ALTER TABLE technical_settings ADD COLUMN field_help_address TEXT
-                   CHECK (length(field_help_address) <= 500)",
+                "last_patrons",
+                "ALTER TABLE staff_settings ADD COLUMN last_patrons INTEGER
+                   CHECK (last_patrons BETWEEN 0 AND 4294967295)",
             ),
         ],
     )

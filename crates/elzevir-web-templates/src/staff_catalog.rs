@@ -24,6 +24,9 @@ pub struct StaffCatalog<'a> {
     pub block_deleting: BlockOffer,
     /// Whether the blocks offer to be merged.
     pub block_merging: BlockOffer,
+    /// Whether an open record leads to the previous and the next result
+    /// (docs/specs/catalog/listing.md, item 51).
+    pub browse_results: ResultWalk,
     /// Whether the viewer may lend from a pill (interface §18.2).
     pub can_circulate: bool,
     /// Where a pill asks to lend to the patron being served, while the session has a service
@@ -155,6 +158,25 @@ pub enum PhotoSubjects {
 
 impl PhotoSubjects {
     /// Whether the link shows.
+    #[must_use]
+    pub const fn offered(self) -> bool {
+        matches!(self, Self::Offered)
+    }
+}
+
+/// Whether an open record leads to the previous and the next result
+/// (docs/specs/catalog/listing.md, item 51), when the library chose so.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ResultWalk {
+    /// The controls are there.
+    Offered,
+    /// Nothing about it shows.
+    #[default]
+    Hidden,
+}
+
+impl ResultWalk {
+    /// Whether the controls show.
     #[must_use]
     pub const fn offered(self) -> bool {
         matches!(self, Self::Offered)

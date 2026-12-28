@@ -28,6 +28,20 @@ const DESTINATIONS: [&str; 9] = [
     "revisar",
 ];
 
+/// The families of roadmap cards the stable version does not require (doc 03, "Stable"):
+/// enabler U, waves 6 and 7, the horizon and the conditional items. A choice planned under
+/// one of them is deferred with its condition, which is the card.
+const AFTER_STABLE: [&str; 5] = ["U-", "W6-", "W7-", "H-", "X-"];
+
+/// The cards of those families that Paulo put before the stable version (doc 03, "Koha
+/// modules brought back").
+const BEFORE_STABLE: [&str; 3] = ["W7-01", "W6-02", "W7-02"];
+
+/// Whether the stable version requires roadmap card `item`.
+fn required_by_stable(item: &str) -> bool {
+    BEFORE_STABLE.contains(&item) || !AFTER_STABLE.iter().any(|family| item.starts_with(family))
+}
+
 pub(crate) fn run(root: &Path) -> Result<(), String> {
     let lock = read(&root.join("koha-lock.json"))?;
     let (inventory, triage) = sources(root, &lock)?;
@@ -131,6 +145,11 @@ fn check_fields(triage: &Value, roadmap: &str) -> Result<Vec<String>, String> {
         match text("item") {
             Some(item) if !roadmap.contains(&format!("| `{item}` |")) => {
                 problems.push(format!("`{name}` names `{item}`, not a card in {ROADMAP}"));
+            }
+            Some(item) if destination == "planejada" && required_by_stable(item) => {
+                problems.push(format!(
+                    "`{name}` is still planned under `{item}`, which the stable version requires"
+                ));
             }
             None if destination == "planejada" => {
                 problems.push(format!(
@@ -421,7 +440,11 @@ pub(crate) fn page(inventory: &Value, triage: &Value) -> Result<String, String> 
          All {} Koha system preferences and their destinations in Elzevir. Preferences with an \
          `elzevir.toml` field are imported by `elzevir import-koha-prefs` \
          ([koha-preferences.md](koha-preferences.md)). Otherwise, if the library value \
-         differs from the Koha default, it goes to `[koha_legacy]` for review.\n",
+         differs from the Koha default, it goes to `[koha_legacy]` for review.\n\n\
+         A **planned choice** names the card of the [roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit) \
+         that brings it. The stable version does not require any of those cards: until its card is \
+         done, the choice is deferred, and the card is the condition \
+         ([doc 06](../../architecture/06-sysprefs-triage.md#planned-choices-and-the-stable-version)).\n",
         all.len()
     );
     for (tab, sysprefs) in tabs {
@@ -505,7 +528,7 @@ mod tests {
     fn fields_must_fit_the_destination() {
         let triage = json(
             r#"{ "preferencias": {
-                "A": { "destino": "planejada", "item": "W2-28", "nota": "Why." },
+                "A": { "destino": "planejada", "item": "H-02", "nota": "Why." },
                 "B": { "destino": "planejada", "nota": "Why." },
                 "C": { "destino": "planejada", "item": "W9-99", "nota": "Why." },
                 "D": { "destino": "fixo", "retomada": "never", "nota": "Why." },
@@ -516,7 +539,7 @@ mod tests {
             } }"#,
         );
         assert_eq!(
-            check_fields(&triage, "| `W2-28` | 2.3 |").unwrap(),
+            check_fields(&triage, "| `H-02` | 6 |").unwrap(),
             [
                 "`B` is planned with no `item` that creates it".to_owned(),
                 format!("`C` names `W9-99`, not a card in {ROADMAP}"),
@@ -525,6 +548,36 @@ mod tests {
                 "`F` has no `nota` with its reason".to_owned(),
                 "`G` is deferred with no `retomada` that says when it resumes".to_owned(),
                 "`H` is still to be decided".to_owned(),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_choice_stays_planned_only_under_a_card_after_the_stable_version() {
+        let cards = [
+            "W1-3", "W2-28", "W3-01", "W4-18", "R-04", "Q-01", "T-E10", "W6-02", "W7-02", "U-01",
+            "W6-03", "W7-11", "H-02", "X-03",
+        ];
+        let refused: Vec<&str> = cards
+            .into_iter()
+            .filter(|card| {
+                let triage = json(&format!(
+                    r#"{{ "preferencias": {{
+                        "A": {{ "destino": "planejada", "item": "{card}", "nota": "Why." }},
+                        "B": {{ "destino": "regra", "item": "{card}", "nota": "Why." }}
+                    }} }}"#
+                ));
+                let problems = check_fields(&triage, &format!("| `{card}` | 1 |")).unwrap();
+                assert!(problems.len() <= 1, "{problems:?}");
+                problems.first().is_some_and(|problem| {
+                    problem.contains("`A` is still planned") && problem.contains(card)
+                })
+            })
+            .collect();
+        assert_eq!(
+            refused,
+            [
+                "W1-3", "W2-28", "W3-01", "W4-18", "R-04", "Q-01", "T-E10", "W6-02", "W7-02"
             ]
         );
     }

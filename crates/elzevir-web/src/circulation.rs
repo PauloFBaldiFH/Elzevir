@@ -1401,6 +1401,7 @@ fn desk_command(
             as_shown: None,
             self_check: false,
             through_api: false,
+            chosen_due,
         }),
         Some(("renew", barcode)) => CirculationCommand::Renew(RenewRequest {
             barcode: barcode.to_owned(),
@@ -1412,6 +1413,7 @@ fn desk_command(
             as_shown: None,
             self_check: false,
             through_api: false,
+            chosen_due: None,
         }),
         Some(("return", barcode)) => CirculationCommand::Checkin(CheckinRequest {
             barcode: barcode.to_owned(),
@@ -1682,7 +1684,10 @@ async fn told_after(
         Ok(Ok(CirculationOutput::Renewed(renewed))) => {
             outcome.notices = renewed_notices(t, &renewed);
             let fee = rental_fee_texts::renewed(t, renewed.rental.total());
-            outcome.notices.extend(fee);
+            outcome.notices.extend(fee); // Only an exception renewed until the date in the field (desk-exceptions.md, item 46b).
+            if form.op.starts_with("renew-except:") {
+                outcome.chosen_due = Some(chosen.after_checkout(&outcome.codes.text));
+            }
         }
         Ok(Ok(CirculationOutput::CheckedIn(back))) => {
             let barcode = form.op.split_once(':').map_or("", |(_, barcode)| barcode);

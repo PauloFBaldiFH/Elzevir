@@ -118,6 +118,7 @@
   <legend>{% if exception_op == "undo" %}{{ t.get("undo-checkout-why") }}{% else %}{{ t.get("desk-exception-title") }}{% endif %}</legend>
   <span class="pending-barcode">{{ barcode }}</span>{% if let Some(due) = due_awaiting %} <span class="due-awaiting">{{ due }}</span>{% endif %}
   {% call asking::exception_fields("", fields, exception_focus) %}{% endcall %}
+  {% if exception_op == "renew-except" && chosen_due.is_some() %}<p class="form-hint">{{ t.get("desk-exception-renew-due") }}</p>{% endif %}
   <input type="hidden" name="exception_for" value="{{ exception_op }}:{{ barcode }}">
   {% if keep_offer %}<label><input type="checkbox" name="keep_loan_period" value="1"> {{ t.get("checkout-keep-loan-period") }}</label>{% endif %}
   <button type="submit"{% if exception_op == "undo" %} formaction="/equipe/leitores/{{ id }}/desfazer"{% endif %} name="op" value="{{ exception_op }}:{{ barcode }}">{% if exception_op == "undo" %}{{ t.get("undo-checkout") }}{% else if exception_op == "renew-except" %}{{ t.get("desk-exception-renew") }}{% else %}{{ t.get("desk-exception-open") }}{% endif %}</button>

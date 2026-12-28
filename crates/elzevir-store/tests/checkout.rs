@@ -320,6 +320,7 @@ impl Library {
                 as_shown: None,
                 self_check: false,
                 through_api: false,
+                chosen_due: None,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::Renewed(done))) => Ok(done),
@@ -2233,6 +2234,7 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
                 as_shown: None,
                 self_check: false,
                 through_api: false,
+                chosen_due: None,
             },
         )
     };

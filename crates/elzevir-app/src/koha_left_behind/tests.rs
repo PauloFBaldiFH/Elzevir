@@ -57,6 +57,7 @@ fn every_subject_is_counted_by_a_table() {
     counted.extend([
         Topic::ChargeTypes,
         Topic::RecordSources,
+        Topic::OverlayRules,
         Topic::UnsentNotices,
         Topic::SentNotices,
         Topic::ResolvedReturnClaims,

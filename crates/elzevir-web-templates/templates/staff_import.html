@@ -757,6 +757,7 @@
                 <option value="replace"{% if draft.matching.on_match == "replace" %} selected{% endif %}>{{ t.get("import-matching-replace") }}</option>
                 <option value="create"{% if draft.matching.on_match == "create" %} selected{% endif %}>{{ t.get("import-matching-create") }}</option>
               </select></label>
+            <p class="hint">{{ t.get("import-matching-kept") }}</p>
             <label>{{ t.get("import-matching-not-found") }}
               <select name="on_no_match">
                 <option value="create"{% if draft.matching.on_no_match == "create" %} selected{% endif %}>{{ t.get("import-matching-create") }}</option>

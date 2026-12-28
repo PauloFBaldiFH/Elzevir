@@ -396,6 +396,7 @@ fn each_renewal_is_kept_with_who_made_it_after_the_loan_ends() {
         as_shown: None,
         self_check: false,
         through_api: false,
+        chosen_due: None,
     };
     let renew = |day: &str, self_check| {
         let command = CirculationCommand::Renew(RenewRequest {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The MADS/RDF of each case of docs/specs/catalog/authority-export.md, items 18 to 24.
 //! Every name is fictional.
+use elzevir_domain::authority_relation::AuthorityRelation;
 use std::collections::BTreeMap;
 
 use elzevir_domain::catalog::{AgentId, SubjectId, SubjectKind};
@@ -98,6 +99,7 @@ fn a_record_says_its_forms_identifiers_links_and_sources() {
         target: key("ORG", "8"),
         form: form(SubjectKind::Topic, "Poesia", &[]),
         changed: false,
+        relation: AuthorityRelation::Related,
     }];
     stored.sources = vec!["Diário fictício, 2020".into()];
     let expected = r#"
@@ -145,6 +147,29 @@ fn a_record_says_its_forms_identifiers_links_and_sources() {
     ] .
 "#;
     assert_eq!(turtle(&stored), expected);
+}
+
+#[test]
+fn broader_and_narrower_terms_have_their_own_properties() {
+    for (relation, property) in [
+        (AuthorityRelation::Broader, "hasBroaderAuthority"),
+        (AuthorityRelation::Narrower, "hasNarrowerAuthority"),
+    ] {
+        let mut stored = made(form(SubjectKind::Topic, "Aves", &[]));
+        stored.links = vec![AuthorityLinkOut {
+            entity: LinkedAuthority::Subject(SubjectId(8)),
+            field: 1,
+            target: key("ORG", "8"),
+            form: form(SubjectKind::Topic, "Animais", &[]),
+            changed: false,
+            relation,
+        }];
+        let line = format!(
+            "madsrdf:{property} <https://biblioteca.example/bibframe/authorities/subjects/8>"
+        );
+        let text = turtle(&stored);
+        assert!(text.contains(&line), "{text}");
+    }
 }
 
 #[test]
