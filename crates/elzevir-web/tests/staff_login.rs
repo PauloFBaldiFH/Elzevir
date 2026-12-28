@@ -208,7 +208,6 @@ async fn static_assets_are_served() {
     for path in [
         "/static/elzevir-mark.svg",
         "/static/elzevir-icon.svg",
-        "/static/elzevir-welcome-crab.svg",
         "/static/prefetch.js",
         "/static/elzevir-theme.js",
         "/static/elzevir-staff.js",
@@ -232,7 +231,7 @@ async fn the_sign_in_form_has_no_staff_header_and_the_header_needs_a_session() {
     );
 }
 
-/// The staff sign-in greets the staff with the crab above the form and has no search row
+/// The staff sign-in greets the staff in words above the form, with no drawing and no search row
 /// (docs/specs/interface/appearance.md, item 14 and edge case 14).
 #[tokio::test]
 async fn the_staff_sign_in_welcomes_without_a_search_bar() {
@@ -240,11 +239,13 @@ async fn the_staff_sign_in_welcomes_without_a_search_bar() {
     assert!(!html.contains("search-row"), "{html}");
     assert!(!html.contains(r#"type="search""#), "{html}");
     assert!(!html.contains("data-accent"), "{html}");
-    let crab = html.find("/static/elzevir-welcome-crab.svg").unwrap();
+    // No drawing in the card: Paulo took the crab off this page on 2026-12-28.
+    let (_, card) = html.split_once("staff-welcome").unwrap();
+    assert!(!card.contains("<img"), "{card}");
     let welcome = html.find("Welcome to the staff area").unwrap();
     let username = html.find(r#"id="login""#).unwrap();
     let password = html.find(r#"id="password""#).unwrap();
-    assert!(crab < welcome && welcome < username && username < password);
+    assert!(welcome < username && username < password);
     assert!(html.contains("Staff area"));
     assert!(html.contains("data-theme-toggle"));
 }
