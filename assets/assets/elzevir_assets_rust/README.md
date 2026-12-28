@@ -1,8 +1,7 @@
 # Elzevir — gerador de mascotes e ícones em Rust
 
-Este pacote reúne **seis artes originais**, geradas por funções Rust:
+Este pacote reúne **cinco artes originais**, geradas por funções Rust:
 
-- `src/assets/caranguejo_bibliotecario.rs` — caranguejo de óculos, paletó e livro; também versão recortada.
 - `src/assets/caranguejo_bibliotecario_busca.rs` — caranguejo com lupa, expressão de dúvida e estante; usado nas páginas de "não encontrado". O SVG fica em `crates/elzevir-web/assets/elzevir-searching-crab.svg`, traçado em curvas a partir da imagem escolhida por Paulo, e o gerador o lê na compilação.
 - `src/assets/caranguejo_leitor.rs` — caranguejo com óculos lendo um livro; versões com e sem fundo.
 - `src/assets/elzevir_tray_icon.rs` — o novo ícone vetorial do caranguejo leitor, com óculos, livro e patas visíveis, a marca das telas. Mantém o nome e os formatos de saída anteriores.

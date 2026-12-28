@@ -63,7 +63,7 @@ Elzevir serves libraries of every size, many of them small, with one person who 
 
 ### Staff sign-in page
 
-14. **Welcome.** The staff sign-in page (`GET /equipe/login`) greets the staff before the form. Its bar is the staff bar's brand row alone: the library's logo and name (item 2), "Staff area", a link to the catalog and the theme switch. It has **no search row**, since nothing is searched before signing in, and the OPAC's search, scopes and accent stay off this page. Under the bar a card shows, in this order: Elzevir's librarian crab (an image served by the binary, `/static/elzevir-welcome-crab.svg`, drawn as decoration with an empty text alternative), the heading "Welcome to the staff area", one line saying what the area is for, the staff sign-in blocks (item 10), the refusal of the last attempt, if any, and the username and password form. The heading and line are interface text in Fluent, the same for every library; a library that wants its own words writes a staff sign-in block. The crab stays whatever logo the library sends, because the logo already shows in the bar. The OPAC sign-in page and the patron sign-in panel keep the OPAC bar with its search.
+14. **Welcome.** The staff sign-in page (`GET /equipe/login`) greets the staff before the form. Its bar is the staff bar's brand row alone: the library's logo and name (item 2), "Staff area", a link to the catalog and the theme switch. It has **no search row**, since nothing is searched before signing in, and the OPAC's search, scopes and accent stay off this page. Under the bar a card shows, in this order: the heading "Welcome to the staff area", one line saying what the area is for, the staff sign-in blocks (item 10), the refusal of the last attempt, if any, and the username and password form. The heading and line are interface text in Fluent, the same for every library; a library that wants its own words writes a staff sign-in block. The card has no drawing (Paulo, 2026-12-28): the library's logo, or Elzevir's mark, already shows in the bar. The OPAC sign-in page and the patron sign-in panel keep the OPAC bar with its search.
 
 ## 2. Edge cases
 
@@ -80,7 +80,7 @@ Elzevir serves libraries of every size, many of them small, with one person who 
 11. A Koha `opacheader` block is listed, not brought; a Koha `OpacNavRight` block comes as an OPAC home block; a Koha block that expired yesterday or starts tomorrow is listed.
 12. A footer or sign-in block for one branch is refused in the form with the reason and the typed text kept; from Koha it is listed.
 13. A footer block with `<script>` shows that text, escaped, on every OPAC page and never on the staff pages.
-14. The staff sign-in page has no search field, scope or OPAC accent, with or without a library logo; the OPAC sign-in page keeps its search field. A refused sign-in shows the crab, the welcome and the reason above the form, with the typed username kept.
+14. The staff sign-in page has no search field, scope or OPAC accent, with or without a library logo; the OPAC sign-in page keeps its search field. A refused sign-in shows the welcome and the reason above the form, with the typed username kept.
 
 15. A background of 599 pixels on its shorter side, one of 10,001 on a side, one of 12 MiB and one byte, an SVG and a damaged file are refused, the sizes with the value found; what was chosen stays.
 16. The kept image is chosen in a form made by hand when there is none: refused with the reason.
@@ -107,7 +107,7 @@ Elzevir serves libraries of every size, many of them small, with one person who 
 - The staff interface keeps its domain tones whatever the accent: they mark the module, not the library.
 - Koha's blocks have days; Elzevir's have none, so the switch brings those Koha shows on its day and keeps Koha's order by positions (item 13).
 - Koha shows a branch's `opaccredits` and `OpacLoginInstructions` to a patron of that branch; Elzevir's footer and sign-in places show only blocks for every branch (item 11).
-- Koha's staff sign-in page shows Koha's logo above the form; Elzevir's greets the staff with its librarian crab and a welcome, and keeps the library's logo in the bar (item 14).
+- Koha's staff sign-in page shows Koha's logo above the form; Elzevir's greets the staff with a welcome in words, and keeps the library's logo in the bar (item 14).
 - Koha shows `IntranetmainUserblock` by the librarian's signed-in branch; Elzevir's staff home shows every branch's blocks, as with news ([news and pages](news-and-pages.md), item 15).
 - Koha draws `OpacNav`, `OpacNavBottom` and `OpacNavRight` in side columns of its own; Elzevir's OPAC home has one place for them under the board, so they come there.
 

@@ -18,7 +18,6 @@ const IMPORT_SCRIPT: &str = include_str!("../assets/elzevir-import.js");
 const ICONS: &str = include_str!("../assets/elzevir-icons.svg");
 const MARK: &str = include_str!("../assets/elzevir-mark.svg");
 const ICON: &str = include_str!("../assets/elzevir-icon.svg");
-const WELCOME_CRAB: &str = include_str!("../assets/elzevir-welcome-crab.svg");
 const SEARCHING_CRAB: &str = include_str!("../assets/elzevir-searching-crab.svg");
 const THEME_SCRIPT: &str = include_str!("../assets/elzevir-theme.js");
 const STAFF_SCRIPT: &str = include_str!("../assets/elzevir-staff.js");
@@ -542,18 +541,6 @@ pub(crate) async fn icon() -> impl IntoResponse {
     )
 }
 
-/// The librarian crab that greets the staff on the sign-in page
-/// (docs/specs/interface/appearance.md, item 14).
-pub(crate) async fn welcome_crab() -> impl IntoResponse {
-    (
-        [
-            (header::CONTENT_TYPE, "image/svg+xml; charset=utf-8"),
-            (header::CACHE_CONTROL, CACHE),
-        ],
-        WELCOME_CRAB,
-    )
-}
-
 /// The crab with a magnifying glass on the pages that say nothing was found
 /// (docs/specs/opac/search-and-record.md, item 8).
 pub(crate) async fn searching_crab() -> impl IntoResponse {
@@ -697,7 +684,6 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/static/elzevir-mark.svg", get(mark))
         .route("/static/elzevir-icon.svg", get(icon))
         .route("/static/backdrops/{file}", get(backdrop))
-        .route("/static/elzevir-welcome-crab.svg", get(welcome_crab))
         .route("/static/elzevir-searching-crab.svg", get(searching_crab))
         .route("/static/prefetch.js", get(prefetch_script))
         .route("/static/elzevir-theme.js", get(theme_script))
