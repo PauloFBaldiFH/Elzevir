@@ -430,7 +430,7 @@ fn write_preferences(read: &Read, report: &mut Vec<String>) -> Result<SwitchRepo
         preferences: read.config.report.lines.clone(),
         ..SwitchReport::default()
     };
-    lists.read_by_the_switch(&read.config.report.hiding);
+    lists.read_by_the_switch(&read.config.report.hiding, &read.plan);
     report.push(crate::koha_prefs_cli::report(
         &read.config.report,
         &lists.preferences,

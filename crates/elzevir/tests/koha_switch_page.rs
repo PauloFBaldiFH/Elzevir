@@ -315,6 +315,7 @@ fn oversized_fees_are_named_in_the_switch_report_and_never_applied() {
     ]);
     assert!(switch.status.success(), "{}", text(&switch.stderr));
     let report = text(&switch.stdout);
+    assert!(!report.contains("ExpireReservesMaxPickUpDelayCharge: read by the switch"));
     for field in [
         "id 3",
         "enrolment_fee",
@@ -354,7 +355,25 @@ fn oversized_fees_are_named_in_the_switch_report_and_never_applied() {
             | RuleKind::HoldFee
             | RuleKind::ExpireReservesCharge
     )));
+    account(&store, "adm", Permission::System);
     store.shutdown().unwrap();
+
+    let (_server, address) = start(&data);
+    let adm = sign_in(address, "adm");
+    let page = request(
+        address,
+        "GET",
+        "/equipe/admin/troca-koha?lista=nao-trazido&pagina=2",
+        &adm,
+        "",
+    );
+    assert_eq!(
+        page.matches("amount is too large to store in cents")
+            .count(),
+        4
+    );
+    assert!(page.contains("category ADU") && page.contains("circulation policy FLM"));
+    assert!(!page.contains("9223372036854775808"));
 }
 
 #[test]

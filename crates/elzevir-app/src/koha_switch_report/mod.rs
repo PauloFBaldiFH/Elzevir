@@ -296,7 +296,7 @@ impl SwitchReport {
     /// `import-koha-prefs` alone leaves in `[koha_legacy]` (koha-preferences.md, item 10).
     /// `hiding` says how much of `OpacHiddenItems` becomes rules (opac-visibility.md,
     /// item 23).
-    pub fn read_by_the_switch(&mut self, hiding: &KohaHiding) {
+    pub fn read_by_the_switch(&mut self, hiding: &KohaHiding, plan: &KohaPlan) {
         let resolver =
             (self.preferences.iter()).any(|line| line.name.eq_ignore_ascii_case("OPACShowOpenURL"));
         for line in &mut self.preferences {
@@ -310,6 +310,20 @@ impl SwitchReport {
                     .iter()
                     .any(|name| line.name.eq_ignore_ascii_case(name));
             if refused || unused || line.fate.outcome() == Outcome::Applied {
+                continue;
+            }
+            // A fee left out of the rules must not appear as applied in preferences.
+            if line
+                .name
+                .eq_ignore_ascii_case("ExpireReservesMaxPickUpDelayCharge")
+                && plan
+                    .oversized_fees
+                    .iter()
+                    .any(|rule| rule.name == RuleKind::ExpireReservesCharge.koha_name())
+            {
+                line.fate = PreferenceFate::FieldRefuses(
+                    RuleKind::ExpireReservesCharge.koha_name().to_owned(),
+                );
                 continue;
             }
             if line.name.eq_ignore_ascii_case("OpacHiddenItems") {
