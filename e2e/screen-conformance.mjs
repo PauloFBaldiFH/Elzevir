@@ -364,6 +364,29 @@ async function readTwo(context, base, screens, addressOf) {
 /** By screen, the screens a form sent from it leads to: they are reached from it as by a link. */
 const LEADS = new Map();
 
+/** Stages two fictional tables, proposes their recipe, maps it, and reviews every title; the review's address. */
+async function recipe(context, base, records) {
+  const file = (name, text) => ({ name, mimeType: "text/csv", buffer: Buffer.from(text) });
+  const titles = [1, 2, 3, 4].map((number) => `${number},Fictional title of a table ${number}\n`).join("");
+  const copies = "book,barcode\n1,T1\n2,T2\n2,T3\n3,T4\n4,T5\n1,T6\n4,T7\n";
+  const set = await submit(context, base, records, `${records}/conjuntos`, { origin: "Fictional tables" }, { file: [file("books.csv", `id,title\n${titles}`), file("copies.csv", copies)] });
+  const page = await context.newPage();
+  await page.goto(base + set);
+  const press = (selector) => Promise.all([page.waitForEvent("load"), page.locator(selector).first().click()]);
+  await press(`form[action="${set}/receita/propor"] button`);
+  const text = page.locator("textarea[name=recipe]");
+  const proposed = JSON.parse(await text.inputValue());
+  proposed.mapping.columns = [{ position: 1, target: "preserve" }, { position: 2, target: "Work.title" }];
+  proposed.source.members[0].primary_key = [1];
+  await text.fill(JSON.stringify(proposed));
+  await press(`form[action="${set}/receita"] button`);
+  await press(`button[formaction="${set}/receita/conferir"]`);
+  await page.waitForFunction(() => document.querySelector("#import-whole:not([hx-trigger])"), null, { timeout: 20000 });
+  const { pathname } = new URL(page.url());
+  await page.close();
+  return pathname;
+}
+
 /** Makes, by the screens themselves, what is not worth writing in SQL. */
 async function operate(context, base) {
   const made = {};
@@ -401,6 +424,8 @@ async function operate(context, base) {
   await submit(context, base, written, `${written}/prever`, {}, {}, `${written}/confirmar`);
   made[`${records}/{id}/resultado`] = `${written}/resultado`;
   const page = await context.newPage();
+  made[`${records}/{id}/receita/conferencia`] = await recipe(context, base, records);
+  LEADS.set(`${records}/{id}`, [`${records}/{id}/receita/conferencia`]);
   const bin = "/equipe/acervo/lixeira";
   await page.goto(base + bin);
   const bring = (instance) => page.evaluate(async ([list, instances]) => {
@@ -418,6 +443,20 @@ async function operate(context, base) {
   const second = await bring("149");
   assert.ok(second && second !== made[`${bin}/{deletion}`], "the deleted Instances are in the bin, the last one first");
   made[`${bin}/{deletion}/para-sempre`] = `${second}/para-sempre`;
+  // One property is changed in two Instances: a batch that can be undone.
+  const batches = "/equipe/acervo/registros/lote";
+  await page.goto(`${base}${batches}?head=w2&head=w3&what=instance.extent`);
+  const batch = await page.evaluate(async (address) => {
+    const headers = { "X-Elzevir-CSRF": document.querySelector("[data-csrf]").dataset.csrf, "Content-Type": "application/json" };
+    const change = { which: "head=w2&head=w3", what: "instance.extent", how: "add", values: [{ Extent: "99 p." }] };
+    const preview = await (await fetch(`${address}/previa`, { method: "POST", headers, body: JSON.stringify(change) })).text();
+    const seen = new DOMParser().parseFromString(preview, "text/html").querySelector("[data-seen]")?.dataset.seen;
+    if (!seen) throw new Error(`the batch has no preview: ${preview.slice(0, 400)}`);
+    const done = await fetch(address, { method: "POST", headers, body: JSON.stringify({ ...change, seen: JSON.parse(seen) }) });
+    return (await done.json()).url;
+  }, batches);
+  made[`${batches}/{number}`] = batch;
+  made[`${batches}/{number}/desfazer`] = `${batch}/desfazer`;
   // The title of a Work is changed, and one heading is merged into another: both can be undone.
   await page.evaluate(async () => {
     const headers = { "X-Elzevir-CSRF": document.querySelector("input[name=csrf]").value, "Content-Type": "application/json" };
@@ -472,8 +511,11 @@ const REGISTERED = new Map(
   [...readFileSync(join(repository, "crates/elzevir-app/src/trail/registers.rs"), "utf8").matchAll(/\n    register\(\s*"([a-z-]+)",\s*&\[([^\]]*)\]/g)].map(([, key, kinds]) => [key, kinds.match(/[a-z_.]+/g)]),
 );
 
+/** What an import by a recipe writes: its report is the page of the import. */
+const REPORTED = /^recipe\.(confirm|import)$/;
+
 /** The screens about what one account made, which the others do not open. */
-const MADE = /^\/equipe\/(relatorios\/estudio|importar\/leitores)\//;
+const MADE = /^\/equipe\/(relatorios\/estudio|(acervo\/)?importar(\/leitores|\/autoridades)?|circulacao\/offline\/conferir)(\/|$)/;
 
 /** What a person keeps for themselves, which no History of the library's shows. */
 const OWN = /^(catalog\.change_(saved_search|saved_list|template)|staff\.list_view)$/;
@@ -830,6 +872,14 @@ async function writeAll(browser, base, db, screens, addressOf, seen) {
     // A register's History is reached from the screen, or from where the form led, and names
     // who made the change.
     const links = [...(seen.get(screen.route)?.links ?? []), ...(await page.evaluate(() => [...document.querySelectorAll("main a[href]")].map((link) => link.getAttribute("href"))))];
+    // What an import brought has a report of its own (history.md, item 5), once it was written.
+    if (rows.some(({ kind }) => REPORTED.test(kind))) {
+      const report = await page.waitForSelector('main a[href^="/equipe/acervo/importacoes/"]', { timeout: PATIENCE }).catch(() => null);
+      const address = await report?.getAttribute("href");
+      if (address) await visit(page, base + address);
+      const told = address !== undefined && (await page.innerText("main")).includes(login);
+      for (const row of rows) if (REPORTED.test(row.kind)) row.shown = told;
+    }
     for (const row of rows.filter(({ shown }) => shown === 0)) {
       const link = links.find((address) => REGISTERED.get(address.replace("/equipe/historico/", ""))?.includes(row.kind));
       if (!link) continue;

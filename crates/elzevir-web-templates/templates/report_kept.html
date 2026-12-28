@@ -17,6 +17,7 @@
 <button>{{ t.get("report-kept-run-again") }}</button>
 </form>{% endif %}
 {% if let Some(result) = result %}
+{% if !result.lines.is_empty() %}<p class="muted" data-order>{{ t.get("report-kept-order") }}</p>{% endif %}
 {% call shared::lines(result, csrf, action, t) %}{% endcall %}
 {% endif %}
 {% if may_delete %}<details><summary>{{ t.get("report-kept-delete") }}</summary>

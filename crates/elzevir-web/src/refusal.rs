@@ -19,17 +19,29 @@ use elzevir_web_templates::{I18n, OpacBusy, StaffBusy, StaffNotDone, StaffNotFou
 
 use crate::{AppState, session::ActiveSession, staff::current_session};
 
-/// The permissions a handler says its screen asks for, any one of which opens it; carried
-/// by the refusal so the page can name them.
+/// What a handler says of its refusal, carried by it so the page can say it.
 #[derive(Debug, Clone)]
-struct Lacks(Vec<Permission>);
+enum Stated {
+    /// The permissions the screen asks for, any one of which opens it.
+    Permissions(Vec<Permission>),
+    /// The account has the permission, and no branch whose loans it may count.
+    NoReportBranches,
+}
 
 /// A 403 that says which permissions the screen asks for, any one of which opens it.
 pub(crate) fn lacks(permissions: &[Permission]) -> Response {
     let mut response = StatusCode::FORBIDDEN.into_response();
     response
         .extensions_mut()
-        .insert(Lacks(permissions.to_vec()));
+        .insert(Stated::Permissions(permissions.to_vec()));
+    response
+}
+
+/// A 403 to an account that has the permission but none of the report branches the screen
+/// counts the loans of (docs/specs/operations/staff-profiles.md, item 28).
+pub(crate) fn lacks_report_branches() -> Response {
+    let mut response = StatusCode::FORBIDDEN.into_response();
+    response.extensions_mut().insert(Stated::NoReportBranches);
     response
 }
 
@@ -133,7 +145,7 @@ pub(crate) async fn explain(
     let said = std::str::from_utf8(&text)
         .ok()
         .filter(|text| sentence(text));
-    let stated = parts.extensions.get::<Lacks>().map(|lacks| lacks.0.clone());
+    let stated = parts.extensions.get::<Stated>().cloned();
     let page = match (said, status) {
         (None, StatusCode::NOT_FOUND) if opened => match wanted {
             Wanted::Page => StaffNotFound { t, address: &path }.render(),
@@ -244,10 +256,26 @@ async fn refusal<'a>(
     state: &'a AppState,
     session: &ActiveSession,
     path: &str,
-    stated: Option<Vec<Permission>>,
+    stated: Option<Stated>,
 ) -> StaffRefusal<'a> {
     let t = &state.inner.i18n;
     let login = session.identity.login.as_str();
+    let stated = match stated {
+        Some(Stated::NoReportBranches) => {
+            return StaffRefusal {
+                t,
+                fact: t.get_with("staff-refusal-no-branches", "login", login),
+                lines: [
+                    "staff-refusal-no-branches-why",
+                    "staff-refusal-no-branches-next",
+                ]
+                .map(|key| t.get(key))
+                .into(),
+            };
+        }
+        Some(Stated::Permissions(permissions)) => Some(permissions),
+        None => None,
+    };
     let screen = crate::staff_bar::screen_at(state, session, path);
     let fact = match &screen {
         Some(screen) => t.get_texts(

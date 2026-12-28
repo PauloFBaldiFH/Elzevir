@@ -25,6 +25,8 @@ pub struct StaffDischargeClassNew<'a> {
     pub preview: Option<DischargeClassPreview>,
     /// The classes before, the newest first.
     pub classes: Vec<DischargeClassLine>,
+    /// How many classes there are over all the pages.
+    pub total: usize,
     /// The previous page of the classes, when there is one.
     pub previous_url: Option<String>,
     /// The next page, when there is one.
@@ -96,6 +98,8 @@ pub struct StaffDischargeClass<'a> {
     pub typed: Option<String>,
     /// The statements of the page.
     pub statements: Vec<DischargeClassStatement>,
+    /// How many statements there are over all the pages.
+    pub total: usize,
     /// Who was left out.
     pub left_out: Vec<DischargeClassPatron>,
     /// The previous page of the statements, when there is one.

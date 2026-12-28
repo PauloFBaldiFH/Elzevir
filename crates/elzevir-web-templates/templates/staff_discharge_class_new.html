@@ -51,6 +51,7 @@
 <section aria-labelledby="classes-before">
   <h2 id="classes-before">{{ t.get("discharge-class-before") }}</h2>
   {% if classes.is_empty() %}<p class="muted">{{ t.get("discharge-class-none") }}</p>{% else %}
+  <p class="muted"><span>{{ t.get_numbers("discharge-classes-found", [("count", total as u64)]) }}</span> · <span data-order>{{ t.get("list-order-latest") }}</span></p>
   <table class="waiting-table">
     <thead><tr>
       <th scope="col">{{ t.get("discharge-class-number") }}</th>

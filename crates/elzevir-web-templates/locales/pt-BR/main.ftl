@@ -9193,6 +9193,18 @@ discharge-class-stopped = A emissão parou antes do fim. As declarações já em
 discharge-class-closed-before = O cadastro já estava encerrado
 discharge-class-before = Turmas anteriores
 discharge-class-none = Nenhuma turma ainda.
+discharge-classes-found = { $count ->
+    [one] 1 turma
+   *[other] { $count } turmas
+}
+discharge-class-statements = { $count ->
+    [one] 1 declaração
+   *[other] { $count } declarações
+}
+discharge-class-patrons = { $count ->
+    [one] 1 leitor
+   *[other] { $count } leitores
+}
 discharge-class-number = Turma
 discharge-class-when = Quando
 discharge-class-result = Resultado
@@ -9599,7 +9611,7 @@ import-recipe-whole-refused = { $count ->
 import-recipe-whole-backup = Última cópia de segurança automática: { $last }
 import-recipe-whole-no-backup = Nenhuma cópia de segurança automática foi feita ainda. Faça uma antes de gravar.
 import-recipe-whole-undo = O que uma importação grava pode ser desfeito depois, pelo número da importação.
-import-recipe-whole-shown = Cada lista mostra as posições { $first } a { $last }.
+import-recipe-whole-shown = Cada lista mostra as posições { $first } a { $last }, na ordem do arquivo de origem.
 import-recipe-whole-refused-rows = Linhas que não podem ser gravadas
 import-recipe-whole-items-refused-rows = Linhas de exemplar que não podem ser gravadas
 import-recipe-whole-kept = Colunas preservadas guardadas com os registros
@@ -10585,6 +10597,7 @@ report-kept-is-emptied = Esvaziado: um leitor que estava nele foi anonimizado
 report-kept-about = Executado em { $when } por { $who }. Ele não muda e fica guardado até { $until }.
 report-kept-about-no-limit = Executado em { $when } por { $who }. Ele não muda e fica guardado até alguém apagar.
 report-kept-emptied = Executado em { $when } por { $who }. Um leitor que estava nele foi anonimizado, unificado com outro ou apagado, e por isso as linhas, os totais e as respostas não existem mais. Execute o relatório de novo para ter um resultado de hoje.
+report-kept-order = As linhas estão na ordem que tinham quando o resultado foi guardado.
 report-kept-open-report = Abrir o relatório
 report-kept-answers = Respostas com que ele foi executado
 report-kept-run-again = Executar de novo com estas respostas
@@ -13807,6 +13820,9 @@ staff-refusal-own = Esta conta não segue nenhum perfil; tem permissões própri
 staff-refusal-holders = Perfis que têm essa permissão: { $profiles }.
 staff-refusal-no-holder = Nenhum perfil tem essa permissão ainda.
 staff-refusal-next = Peça a quem gerencia as contas da equipe na sua biblioteca que dê a esta conta um desses perfis.
+staff-refusal-no-branches = A conta { $login } não tem unidades de relatório.
+staff-refusal-no-branches-why = Esta tela conta só os empréstimos das unidades de relatório da conta, e por isso não teria o que contar.
+staff-refusal-no-branches-next = Quem gerencia as contas da equipe na sua biblioteca as concede na página da conta, em Perfis da equipe.
 staff-refusal-next-review = Peça a quem gerencia as contas da equipe na sua biblioteca que reveja as permissões desta conta.
 staff-not-found-title = Nada neste endereço
 staff-not-found-text = Nada responde em { $address }. O endereço pode estar digitado errado, ou o que ele mostrava não existe mais.

@@ -328,6 +328,15 @@ async fn only_a_subject_that_the_library_has_and_a_person_marks_goes_in() {
         .get(&who, &format!("/equipe/acervo/desfazer/{undo}"))
         .await;
     assert_eq!(undo.status, StatusCode::OK);
+    // The History of the record says who added it.
+    let history = "/equipe/acervo/instancia/1/historico";
+    let history = library.get(&who, history).await;
+    assert_eq!(history.status, StatusCode::OK);
+    assert!(
+        history.body.contains("fictional-shelver"),
+        "{}",
+        history.body
+    );
     // Again, there is nothing to add.
     let again = library.add(&who, &[other.0]).await;
     assert_eq!(again.status, StatusCode::CONFLICT);

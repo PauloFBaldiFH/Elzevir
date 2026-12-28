@@ -87,6 +87,21 @@ fn a_record_deleted_before_the_bin_is_opened_from_the_list_and_comes_back() {
     for page in [&record, &alone] {
         let gone = request(address, "GET", page, &all, "");
         assert_status(&gone, 404);
+        // Sent from a page left open, the form is told the same.
+        let late = restore(
+            address,
+            &all,
+            page,
+            page.rsplit_once('/')
+                .map(|(_, block)| format!("what={block}"))
+                .as_deref()
+                .unwrap(),
+        );
+        assert_status(&late, 404);
+        assert!(
+            late.contains("It was already restored, or deleted for good."),
+            "{late}"
+        );
     }
     let unknown = request(
         address,

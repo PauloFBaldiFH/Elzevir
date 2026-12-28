@@ -92,3 +92,9 @@ INSERT INTO contributions (work_id, position, agent_id, is_primary)
   SELECT 1, 1000 + id, id, 0 FROM agents WHERE heading LIKE 'Unrecorded heading%';
 INSERT INTO authority_nodes (origin, agency, external_id, subject_id, projection, subject_version)
   SELECT 'Fictional', 'Fictional', '1', id, '{}', row_version FROM subjects WHERE id = 1;
+-- Each kind of batch has a list of its own.
+INSERT INTO operation_batches (domain, change, author_id, started_at, finished_at, asked, changed)
+  WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 60)
+  SELECT domain, change, author_id, started_at + i, finished_at + i, asked, changed FROM operation_batches, n;
+INSERT OR IGNORE INTO record_batches (batch_id, entity_kind) SELECT id, 3 FROM operation_batches WHERE domain = 'records';
+INSERT OR IGNORE INTO call_batches (batch_id, rules) SELECT id, '{}' FROM operation_batches WHERE domain = 'items';

@@ -168,7 +168,7 @@ pub(super) async fn import(
         Body::Blocks(Blocks::Version1(blocks)) => {
             if blocks.branch_sql().is_some() {
                 if let Err(status) = super::circulation_access(&state, &account).await {
-                    return status.into_response();
+                    return super::circulation_refused(&account, status);
                 }
             } else if blocks.sql().is_none() && blocks.fund_sql().is_none() {
                 return invalid(StatusCode::UNPROCESSABLE_ENTITY);

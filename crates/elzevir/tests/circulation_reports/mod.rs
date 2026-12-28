@@ -692,6 +692,29 @@ fn guided_report_opens_scoped_blocks_without_running_or_saving_them() {
     assert!(!list(&cir).contains(path));
 }
 
+#[test]
+fn a_report_of_loans_tells_an_account_without_report_branches_what_is_missing() {
+    let data = tempfile::tempdir().unwrap();
+    let db = studio_library(data.path());
+    db.execute("DELETE FROM report_branch_grants", []).unwrap();
+    let (_server, address) = start(data.path());
+    let cir = format!("{}Accept: text/html\r\n", sign_in(address, "cir"));
+    for path in ["assistente", "modelo?template=circulation"] {
+        let path = format!("/equipe/relatorios/estudio/{path}");
+        let refused = request(address, "GET", &path, &cir, "");
+        assert_status(&refused, 403);
+        for said in [
+            "cir",
+            "has no report branches.",
+            "would have nothing to count",
+            "Whoever manages staff accounts",
+        ] {
+            assert!(refused.contains(said), "{path}: {said}");
+        }
+        assert!(!refused.contains("did not say which permission"));
+    }
+}
+
 fn explanation(page: &str) -> &str {
     page.split_once(r#"<details id="circulation-explanation">"#)
         .unwrap()

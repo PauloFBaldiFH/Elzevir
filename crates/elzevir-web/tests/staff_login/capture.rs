@@ -136,6 +136,7 @@ async fn capture_requires_the_displayed_revision_and_retries_the_same_command() 
         html.contains("Duplicate") && html.contains("sru:North") && html.contains("Photograph")
     );
     assert!(!html.contains("<script>capture</script>"));
+    assert!(html.contains("<a href=\"/equipe/acervo\">") && html.contains("autofocus"));
     let (other, _) = login(&app).await;
     assert_eq!(
         send(&app, get(&path, Some(&other))).await.status(),

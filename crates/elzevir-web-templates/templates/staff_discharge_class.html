@@ -15,12 +15,14 @@
 <section aria-labelledby="class-left">
   <h2 id="class-left">{{ t.get("discharge-class-left") }}</h2>
   <p class="form-hint">{{ t.get("discharge-class-left-hint") }}</p>
+  <p class="muted"><span>{{ t.get_numbers("discharge-class-patrons", [("count", left_out.len() as u64)]) }}</span> · <span data-order>{{ t.get("list-order-name") }}</span></p>
   {% let patrons = left_out.as_slice() %}{% let reasons = true %}{% include "discharge_class_patrons.html" %}
 </section>
 {% endif %}
 <section aria-labelledby="class-issued">
   <h2 id="class-issued">{{ t.get("discharges-issued-title") }}</h2>
   {% if statements.is_empty() %}<p class="muted">{{ t.get("discharge-class-nobody") }}</p>{% else %}
+  <p class="muted"><span>{{ t.get_numbers("discharge-class-statements", [("count", total as u64)]) }}</span> · <span data-order>{{ t.get("list-order-name") }}</span></p>
   <table class="waiting-table">
     <thead><tr>
       <th scope="col">{{ t.get("patron-name") }}</th>

@@ -110,8 +110,10 @@ INSERT INTO operation_batches (id, domain, change, author_id, started_at, finish
   (902, 'patrons', '{"expires":"2099-12-31"}', 1, 1766000000, 1766000001, 1, 1),
   (903, 'subscriptions', '"renew"', 1, 1766000000, 1766000001, 1, 1),
   (904, 'items', '{}', 1, 1766000000, 1766000001, 1, 1);
+-- The batches the walk makes are far from the copies of these in the long library.
+UPDATE sqlite_sequence SET seq = 5000 WHERE name = 'operation_batches';
 INSERT INTO record_batches (batch_id, entity_kind) VALUES (901, 3);
-INSERT INTO record_batch_rows (batch_id, entity_id, state, before, after) VALUES (901, 1, 0, 'false', 'true');
+INSERT INTO record_batch_rows (batch_id, entity_id, state) VALUES (901, 1, 1);
 INSERT INTO patron_batch_rows (batch_id, patron_id, before, after, state) VALUES (902, 1, '"2099-01-31"', '"2099-12-31"', 1);
 INSERT INTO call_batches (batch_id, rules) VALUES (904, '{}');
 INSERT INTO call_batch_rows (batch_id, item_id, state, after) VALUES (904, 1, 1, '869.3 F1');

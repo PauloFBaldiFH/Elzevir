@@ -9,7 +9,7 @@ use elzevir_app::staff::StaffAccount;
 use elzevir_web_templates::GuidedReport;
 use serde::Deserialize;
 
-use super::{Input, access, circulation_access, screen};
+use super::{Input, access, circulation_access, circulation_refused, screen};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render, staff::current_session};
@@ -58,7 +58,7 @@ async fn prepare(state: &AppState, headers: &HeaderMap, request: Option<Request>
         return StatusCode::FORBIDDEN.into_response();
     }
     if let Err(status) = circulation_access(state, &account).await {
-        return status.into_response();
+        return circulation_refused(&account, status);
     }
     if !current_session(state, headers).is_some_and(|live| {
         live.identity == session.identity && tokens_match(&live.csrf, &session.csrf)

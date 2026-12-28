@@ -244,6 +244,11 @@ pub(super) async fn open(
     if state.reports.is_none() {
         return StatusCode::NOT_FOUND.into_response();
     }
+    if matches!(query.template, Template::Circulation | Template::Patrons)
+        && let Err(status) = super::circulation_access(&state, &account).await
+    {
+        return super::circulation_refused(&account, status);
+    }
     let input = match template_input(&state, &account, query).await {
         Ok(input) => input,
         Err(status) => return status.into_response(),
@@ -262,10 +267,6 @@ async fn template_input(
             branch_template(state, kind, query.branch).await
         }
         Template::Withdrawn => withdrawn_template(account, t.get("studio-template-withdrawn")),
-        kind @ (Template::Circulation | Template::Patrons) => {
-            super::circulation_access(state, account).await?;
-            fixed_template(t, kind)
-        }
         // The blocks tell nothing of the funds, but nobody starts what they may not run.
         Template::FundOrders if !super::fund_orders::allowed(account) => Err(StatusCode::FORBIDDEN),
         kind => fixed_template(t, kind),
