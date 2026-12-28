@@ -564,7 +564,7 @@ mod tests {
             match rule_effect(kind) {
                 RuleEffect::Decides => assert!(value(Some("unknown")).is_err(), "{kind:?}"),
                 RuleEffect::Note => {
-                    assert_eq!(value(Some("unknown")), Ok(Some("unknown".to_owned())))
+                    assert_eq!(value(Some("unknown")), Ok(Some("unknown".to_owned())));
                 }
                 _ => {}
             }
