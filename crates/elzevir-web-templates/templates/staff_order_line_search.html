@@ -19,7 +19,7 @@
   <button type="submit" class="tool-btn">{{ t.get("order-search-submit") }}</button>
 </form>
 {% if searched %}
-<p class="vendors-count" role="status">{{ count }}</p>
+<p class="vendors-count" role="status"><span>{{ count }}</span>{% if !rows.is_empty() %} · <span data-order>{{ t.get("list-order-ordered") }}</span>{% endif %}</p>
 {% if !rows.is_empty() %}
 <div data-list-choices></div>
 <form method="get" action="/equipe/aquisicao/linhas/copiar" aria-label="{{ t.get("order-copy-title") }}">

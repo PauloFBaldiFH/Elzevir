@@ -543,15 +543,20 @@ pub(crate) async fn print_notices(
         return StatusCode::NOT_FOUND.into_response();
     };
     let actor = session.identity.id;
-    let read = tokio::task::spawn_blocking(move || queue.pending_prints(actor, PAGE)).await;
-    let Ok(Ok(pending)) = read else {
+    let read = tokio::task::spawn_blocking(move || queue.pending_prints(actor, PAGE + 1)).await;
+    let Ok(Ok(mut pending)) = read else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
+    let more = pending.len() > PAGE;
+    pending.truncate(PAGE);
+    let shown = u64::try_from(pending.len()).unwrap_or(u64::MAX);
     let t = &state.inner.i18n;
     let time_zone = &state.inner.config.time_zone;
     render(&StaffPrintNotices {
         t,
         csrf: &session.csrf,
+        count: t.get_numbers("print-notices-count", &[("count", shown)]),
+        more,
         notices: pending
             .into_iter()
             .map(|mut notice| {

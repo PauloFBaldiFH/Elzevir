@@ -112,16 +112,18 @@ try {
   for (let extra = 0; extra < 6; extra++) lines.push([`z${extra}`, `R$ ${2000 + extra},00`, `0${extra + 1}/05/2026`, ""]);
   const table = (id, rows, attributes = "") => `<table id="${id}" ${attributes}><thead><tr>${["Name", "Price", "Day", "Actions"].map(head => `<th>${head}</th>`).join("")}</tr></thead>
     <tbody>${rows.map(row => `<tr>${row.map(cell => `<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  const register = (id, count) => `<div id="${id}" data-listed="pelo nome">${"<form><input></form>".repeat(count)}<form class="registry-new"></form></div>`;
   const typed = lines.map(([name]) => [name, "<input type=text>", "", ""]);
   await page.route("**/list-test/*", route => route.fulfill({contentType: "text/html; charset=utf-8", body: `<!doctype html><html lang="pt-BR"><title>lists</title>
     <script src="/static/elzevir-staff.js" defer></script>
     <body><header class="staff-bar" data-list-total="Linhas" data-list-sort="Ordenar"></header><main><h1>Lists</h1>
     ${table("whole", lines)}${table("short", lines.slice(0, 3))}${table("tree", lines, 'data-fixed-order="em árvore"')}
     <form method="post">${table("filled", typed)}</form>
+    ${register("register", 10)}${register("few", 9)}
     ${new URL(route.request().url()).pathname.endsWith("paged") ? '<a rel="next" href="?pagina=2">Next</a>' : ""}</main></body></html>`}));
   const column = at => page.locator(`#whole tbody tr td:nth-child(${at})`).allTextContents();
   await page.goto(`${base}/list-test/whole`);
-  assert.deepEqual(await page.locator(".list-total").allTextContents(), ["Linhas: 10", "Linhas: 10 · em árvore"]);
+  assert.deepEqual(await page.locator(".list-total").allTextContents(), ["Linhas: 10", "Linhas: 10 · em árvore", "Linhas: 10 · pelo nome"]);
   assert.deepEqual(await page.locator(".sort-heading").allTextContents(), ["Name", "Price", "Day"], "only the whole list is sorted, by the columns that say something");
   assert.deepEqual((await column(1)).slice(0, 4), ["b", "Á", "10", "9"], "it starts in the order of the server");
   await page.click("#whole th:nth-child(1) button");
@@ -137,7 +139,7 @@ try {
   await page.reload();
   assert.deepEqual(await column(3), newest, "the address keeps the order");
   await page.goto(`${base}/list-test/paged`);
-  assert.equal(await page.locator(".sort-heading, .list-total").count(), 0, "a list in pages is the server's");
+  assert.equal(await page.locator(".sort-heading, table + .list-total, .list-total:has(+ table)").count(), 0, "a list in pages is the server's");
 } finally {
   await browser.close();
 }

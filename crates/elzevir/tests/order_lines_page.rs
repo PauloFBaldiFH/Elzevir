@@ -1916,6 +1916,7 @@ fn lines_are_searched_by_title_vendor_basket_fund_status_and_day() {
     let page = searched(address, &buyer, "titulo=MARES+romance", &found_line);
     for shown in [
         "One line found.",
+        "the last ordered first",
         "Livraria Fictícia",
         &format!("href=\"/equipe/aquisicao/cestas/{}\"", basket.0),
         ">LIV<",

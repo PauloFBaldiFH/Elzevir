@@ -108,6 +108,10 @@ list-order-invoices = the open ones first, then the last shipped
 list-order-duplicates = those with the most works first
 list-order-queue = in the order they will be met
 list-order-funds = by budget, then by the code of the fund
+list-order-waiting = in each group, the first to end first
+list-order-stands = by where they stand
+list-order-copies = those with the most copies first
+list-order-ordered = the last ordered first
 list-order-latest = the newest first
 list-order-surname = By surname, from A to Z
 list-order-call-number = by call number
@@ -5905,6 +5909,11 @@ patron-notices-title = Notices sent
 patron-notices-all = Every notice to this patron, to see and send again
 print-notices-title = Printed notices
 print-notices-empty = No printed notice is waiting.
+print-notices-count = { $count ->
+    [one] { $count } notice on this page
+   *[other] { $count } notices on this page
+}
+print-notices-more = More notices are waiting than fit on one page. Mark these as sent to see the next ones.
 print-notices-hint = Print this page with the browser (one notice per page), then mark the notices as sent. Only the notices shown here are marked.
 print-notices-mark = Mark these notices as sent
 print-notices-marked = { $count ->

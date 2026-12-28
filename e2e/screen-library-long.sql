@@ -77,7 +77,7 @@ INSERT INTO report_revisions (report_id, revision, mode, body, saved_by)
   SELECT report_definitions.id, 1, mode, body, 1 FROM report_definitions, report_revisions WHERE report_definitions.id > 1000 AND report_id = 1;
 INSERT INTO report_revisions (report_id, revision, mode, body, saved_by)
   SELECT 1, id + 1, mode, body, 1 FROM courses, report_revisions WHERE report_id = 1 AND revision = 1;
-UPDATE gift_titles SET entry_id = 1 WHERE id % 2 = 0;
+INSERT INTO gift_titles (entry_id, title, copies) SELECT 1, title, 1 FROM gift_titles;
 UPDATE interlibrary_requests SET batch_id = 1;
 INSERT INTO instance_identifiers (instance_id, position, kind, value) SELECT id, 90, 1, '97885000' || (10000 + id / 2) FROM instances;
 INSERT INTO returned_loans (id, item_id, patron_id, branch_id, issued_at, due, on_site, returned_at, return_branch_id)

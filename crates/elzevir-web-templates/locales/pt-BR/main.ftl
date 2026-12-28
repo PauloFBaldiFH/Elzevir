@@ -101,6 +101,10 @@ list-order-invoices = as abertas primeiro, depois as de envio mais recente
 list-order-duplicates = os que têm mais obras primeiro
 list-order-queue = na ordem em que serão atendidas
 list-order-funds = por orçamento, depois pelo código do fundo
+list-order-waiting = em cada grupo, as que vencem primeiro vêm antes
+list-order-stands = pelo lugar onde estão
+list-order-copies = os que têm mais exemplares primeiro
+list-order-ordered = os últimos pedidos primeiro
 list-order-latest = do mais recente ao mais antigo
 list-order-surname = Por sobrenome, de A a Z
 list-order-call-number = por número de chamada
@@ -4034,6 +4038,11 @@ patron-notices-title = Avisos enviados
 patron-notices-all = Todos os avisos deste leitor, para ver e enviar de novo
 print-notices-title = Avisos impressos
 print-notices-empty = Nenhum aviso impresso esperando.
+print-notices-count = { $count ->
+    [one] { $count } aviso nesta página
+   *[other] { $count } avisos nesta página
+}
+print-notices-more = Há mais avisos esperando do que cabem em uma página. Marque estes como enviados para ver os próximos.
 print-notices-hint = Imprima esta página pelo navegador (um aviso por página) e depois marque os avisos como enviados. Só os avisos mostrados aqui são marcados.
 print-notices-mark = Marcar estes avisos como enviados
 print-notices-marked = { $count ->

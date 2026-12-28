@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import * as playwright from "playwright";
+import { lengthen } from "./long-library.mjs";
 
 const [binary, option] = process.argv.slice(2);
 assert.ok(binary, "usage: node screen-conformance.mjs <elzevir binary> [--write]");
@@ -49,6 +50,14 @@ const ADDRESSES = {
   "/equipe/relatorios/estudio/{id}/guardados/{result}": "/equipe/relatorios/estudio/2/guardados/1",
   "/equipe/relatorios/estudio/recebido/{id}/{revision}": "/equipe/relatorios/estudio/recebido/3/1",
   "/equipe/aquisicao/notas-fiscais/{id}/receber/{line}": "/equipe/aquisicao/notas-fiscais/1/receber/2",
+};
+
+/** The addresses that show a list of the long library where the plain one asks for a search first. */
+const LISTED = {
+  "/equipe/acervo/autoridades": "/equipe/acervo/autoridades?q=unused",
+  "/equipe/periodicos/reclamacoes": "/equipe/periodicos/reclamacoes?fornecedor=1",
+  "/equipe/periodicos/vencimentos": "/equipe/periodicos/vencimentos?ate=2099-01-01&vencidas=1",
+  "/equipe/relatorios/devolucoes": "/equipe/relatorios/devolucoes?day=2026-12-01",
 };
 
 /** The fictional library, with an account that may do everything and one that only signs in. */
@@ -224,9 +233,9 @@ function look() {
     ),
     rows: Math.max(0, ...tables, ...[...lists, ...parts].filter((length) => length >= 40)),
     table: tables.length > 0,
-    more: all("a[rel=next]").length > 0,
+    more: all("a[rel=next], button[name=page]").length > 0,
     numbers: (plain(`${outside?.textContent ?? ""} ${all("caption").map((caption) => caption.textContent).join(" ")}`).match(/\d[\d,.]*/g) ?? []).map((text) => Number(text.replace(/[,.]/g, ""))),
-    ordered: all("[aria-sort], .sort-heading, a[href*='ordem='], select[name=ordem], [data-order]").length > 0,
+    ordered: all("[aria-sort], .sort-heading, a[href*='ordem='], select[name=ordem], select[name=order], [data-order]").length > 0,
     raw: /\{\$|⟨|\b(?:undefined|NaN)\b/.test(main?.textContent ?? ""),
   };
 }
@@ -253,7 +262,7 @@ function answers(screen, seen, { reached, refused, read, sent = [], saved = [], 
   const rows = wrote.flatMap((one) => one.rows);
   let lists = "n/a";
   if (screen.kind === "hub") lists = "n/a";
-  else if (seen.rows >= 40) lists = answer(wholeList(seen));
+  else if (seen.rows >= 40 || seen.more) lists = answer(wholeList(seen));
   else if (seen.table || ["worklist", "register"].includes(screen.kind)) lists = "?";
   return [
     answer(seen.framed && seen.heads === 1 && back),
@@ -705,6 +714,42 @@ async function walk(browser, base, db) {
   return { lines, status, seen, sent, saved, wrote, codes };
 }
 
+/**
+ * What each of `screens` answers to question 5 in a library where every list is long; nothing
+ * for a screen that shows no long list there either.
+ */
+async function longLists(browser, screens) {
+  const dir = library();
+  let { server, base } = await serve(dir);
+  const stop = async () => {
+    const closed = once(server, "exit");
+    server.kill();
+    await closed;
+  };
+  const answers = new Map();
+  try {
+    let context = await signIn(browser, base, "everything");
+    const made = await operate(context, base);
+    await context.close();
+    await stop();
+    lengthen(join(dir, "elzevir.db"));
+    ({ server, base } = await serve(dir));
+    context = await signIn(browser, base, "everything");
+    await each(context, screens, async (page, { route }) => {
+      const response = await visit(page, base + (LISTED[route] ?? made[route] ?? ADDRESSES[route] ?? route.replace(/\{[^}]+\}/g, "1")));
+      if (response?.status() !== 200) return;
+      const seen = await page.evaluate(look);
+      if (process.env.SCREENS_DEBUG) console.log(route, seen.rows, seen.more, seen.ordered);
+      if (seen.rows >= 40 || seen.more) answers.set(route, answer(wholeList(seen)));
+    });
+    await context.close();
+  } finally {
+    if (server.exitCode === null && server.signalCode === null) await stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return answers;
+}
+
 /** The report as it is kept, by route. */
 function kept() {
   const lines = readFileSync(REPORT, "utf8").split("\n").filter((line) => line !== "" && !line.startsWith("#"));
@@ -737,6 +782,8 @@ try {
     const all = [...lines].map(([route, line]) => ({ route, line, status: status.get(route), answers: sent.get(route), saved: saved.get(route), wrote: wrote.get(route), codes2: codes.get(route), ...seen.get(route) }));
     writeFileSync(process.env.SCREENS_DEBUG, JSON.stringify(all));
   }
+  const long = await longLists(browser, registry.screens.filter(({ route }) => lines.get(route)[4] === "?"));
+  for (const [route, said] of long) lines.get(route)[4] = said;
   const before = kept();
   const now = [...lines].map(([route, line]) => [route, ...settled(proven(line, before.get(route)), before.get(route))]);
   if (option === "--write") {

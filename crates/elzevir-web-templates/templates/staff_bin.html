@@ -12,7 +12,7 @@
   <label><span>{{ t.get("bin-to") }}</span><input type="date" name="ate" value="{{ to }}"></label>
   <button type="submit">{{ t.get("bin-filter") }}</button>
 </form>
-<p class="muted" role="status">{{ total }}</p>
+<p class="muted" role="status" data-order>{{ total }}</p>
 {% if !rows.is_empty() %}
 <table class="bin-table">
   <thead><tr>

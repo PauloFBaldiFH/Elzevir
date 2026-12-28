@@ -5,7 +5,7 @@
 <h1>{{ t.get("authority-linking-title") }}</h1>
 <p class="form-hint">{{ t.get("authority-linking-hint") }}</p>
 {% if let Some(notice) = notice %}{% match notice %}{% when UnusedNotice::Done(text) %}<p class="codes-alert codes-saved" role="status">{{ text }}</p>{% when UnusedNotice::Refused(text) %}<p class="form-error" role="alert">{{ text }}</p>{% endmatch %}{% endif %}
-<p class="muted">{{ summary }}</p>
+<p class="muted"><span>{{ summary }}</span>{% if !links.is_empty() || !ambiguous.is_empty() %} · <span data-order>{{ t.get("list-order-name") }}</span>{% endif %}</p>
 {% if links.is_empty() %}
 <p class="muted">{{ t.get("authority-linking-none") }}</p>
 {% else %}

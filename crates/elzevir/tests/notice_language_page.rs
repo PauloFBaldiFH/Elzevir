@@ -221,6 +221,29 @@ impl Desk {
     }
 }
 
+/// More notices than one page takes are never left out in silence.
+#[test]
+fn the_page_of_printed_notices_says_that_others_wait() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), &[Language::English]);
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute(
+        "WITH RECURSIVE more(day) AS (SELECT 1 UNION ALL SELECT day + 1 FROM more WHERE day < 200)
+         INSERT INTO notices (patron_id, kind, branch_id, transport, day, created_at, expires)
+         SELECT patron_id, kind, branch_id, transport, date(notices.day, '-' || more.day || ' days'),
+                created_at, date(expires, '-' || more.day || ' days') FROM notices, more",
+        [],
+    )
+    .unwrap();
+    drop(db);
+    let (_server, address) = start_with(data.path(), &["--lang", "en"]);
+    let (staff, _) = sign_in(address, "ana", PASSWORD);
+    let page = request(address, "GET", PRINTS, &staff, "");
+    assert_eq!(page.matches("class=\"printed-notice\"").count(), 200);
+    assert!(page.contains("200 notices on this page"));
+    assert!(page.contains("More notices are waiting than fit on one page"));
+}
+
 #[test]
 fn a_library_with_one_language_has_no_choice_to_show() {
     let desk = Desk::open(&[Language::English]);
