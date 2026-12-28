@@ -1,7 +1,8 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("capture-review-title") }}{% endblock %}
 {% block content %}
-<h1>{{ t.get("capture-review-title") }}</h1>
+<p class="back-link"><a href="/equipe/acervo">{{ t.get("record-batch-to-catalog") }}</a></p>
+<h1 tabindex="-1" autofocus>{{ t.get("capture-review-title") }}</h1>
 {% if dispatched %}<p role="status">{{ t.get("capture-retry") }}</p>{% endif %}
 <dl>{% for (label, values, origin) in fields %}<dt>{{ t.get(label) }}</dt>
 <dd>{% for value in values %}<div>{{ value }}</div>{% endfor %}{{ origin }}</dd>{% endfor %}</dl>

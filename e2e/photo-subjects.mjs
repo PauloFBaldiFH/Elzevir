@@ -82,6 +82,9 @@ async function serve(dir, lang) {
   return { server, base };
 }
 
+/** Fails when the answer drawn in `page` leaves the keyboard nowhere. */
+const focused = (page, state) => page.waitForFunction(() => document.activeElement !== document.body, null, { timeout: 5000 }).catch(() => assert.fail(`nothing has the focus, ${state}`));
+
 async function signIn(browser, base) {
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   await page.goto(`${base}/equipe/login`);
@@ -201,6 +204,7 @@ async function check(name, browser, base, dir) {
   await fits(page, `${name}, before the photograph`);
 
   assert.equal(await submit(page), 503, "nobody answers at this address");
+  await focused(page, "refused");
   assert.match(await page.innerText('main [role="alert"]'), /No suggestion came back/);
   await fits(page, `${name}, refused`);
   // One from a phone reaches the provider too. As the phone took it, the server refuses it.
@@ -230,6 +234,7 @@ async function check(name, browser, base, dir) {
   await tabTo(page, `form[action="${screen}/acrescentar"] button`);
   await Promise.all([page.waitForURL((url) => url.pathname === screen && url.search !== ""), page.keyboard.press("Enter")]);
   assert.match(await page.innerText('main [role="status"]'), /1 subject was added/);
+  await focused(page, "added");
   assert.match(await page.innerText("main"), /Subjects it has now: Botânica; Educação/);
   assert.ok(subjects(dir).every((one) => one.present));
   await fits(page, `${name}, added`);

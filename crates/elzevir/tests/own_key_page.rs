@@ -211,6 +211,35 @@ async fn a_key_of_ones_own_answers_its_owner_and_nobody_else() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_page_left_open_saves_nothing_over_what_another_saved() {
+    let site = site();
+    site.change(AiChange::OwnKeys(true));
+    let desk = site.sign_in("fictional-desk").await;
+    let open = value(&site.get(&desk, OWN).await.body, "revision");
+    site.register(&desk, KEY, "mine/talker").await;
+    let form = format!(
+        "csrf={}&revision={open}&preset=other&name=Fictional+provider\
+         &address=https%3A%2F%2Flate.example%2Fv1&protocol=chat-completions&key=another",
+        desk.csrf
+    );
+    let late = site.send(OWN, &desk.cookie, &desk.csrf, Some(&form)).await;
+    assert_eq!(late.status, StatusCode::CONFLICT, "{}", late.body);
+    // What was typed stays on the page, but for the key, and what was saved stays saved.
+    holds(
+        &late.body,
+        &[
+            "role=\"alert\"",
+            "Someone else saved a change while this page was open.",
+            "https://late.example/v1",
+        ],
+    );
+    assert!(!late.body.contains("another"), "{}", late.body);
+    assert_eq!(site.key_files(), 1);
+    site.talk(&desk, "first").await;
+    assert_eq!(site.provider.asked(), ["mine/talker"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_question_never_changes_account_by_itself() {
     let site = site();
     site.change(AiChange::OwnKeys(true));

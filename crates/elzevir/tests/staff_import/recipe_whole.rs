@@ -163,6 +163,8 @@ fn staff_page_through_the_titles_that_cannot_be_written() {
     let row = |number: u32| format!("<tr><th scope=\"row\">{number}</th>");
     assert!(review.contains(&row(2)) && review.contains(&row(101)));
     assert!(!review.contains(&row(102)));
+    assert!(review.contains("positions 1 to 100, in the order of the source file."));
+    assert!(review.contains("<h1 tabindex=\"-1\" autofocus>"));
     assert!(review.contains("?pagina=2\" rel=\"next\""));
     let rest = desk.read("?pagina=2");
     assert!(rest.contains(&row(102)) && rest.contains(&row(151)));

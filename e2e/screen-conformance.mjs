@@ -26,11 +26,15 @@ const registry = JSON.parse(readFileSync(join(repository, "data/elzevir/staff-sc
 const REPORT = join(repository, "data/elzevir/screen-conformance.tsv");
 const password = "synthetic-conformance-password";
 
+/** The provider of AI of the library, whose name never resolves (RFC 2606): nothing is sent. */
+const PROVIDER = "https://provider.invalid/v1/chat/completions";
+
 /** The accounts that save, one for each page that works at once. */
 const WRITERS = ["writer-1", "writer-2", "writer-3", "writer-4"];
 
 // The addresses that are not the route with 1 in place of each parameter.
 const ADDRESSES = {
+  "/equipe/admin/perfis/contas/{id}": "/equipe/admin/perfis/contas/8",
   "/equipe/historico/{register}": "/equipe/historico/currencies",
   "/equipe/acervo/cordas/{block}": "/equipe/acervo/cordas/obra-1",
   "/equipe/acervo/exemplares/numeros/{id}": "/equipe/acervo/exemplares/numeros/904",
@@ -45,7 +49,11 @@ const ADDRESSES = {
   "/equipe/portal/buscas-sem-resultado/autoridade": "/equipe/portal/buscas-sem-resultado/autoridade?termo=fictional",
   "/equipe/relatorios/estudio/modelo": "/equipe/relatorios/estudio/modelo?template=bibliographic",
   "/equipe/relatorios/instituicao/{id}": "/equipe/relatorios/instituicao/2",
-  "/equipe/relatorios/estudio/{id}/instituicao": "/equipe/relatorios/estudio/2/instituicao",
+  "/equipe/relatorios/estudio/{id}/instituicao": "/equipe/relatorios/estudio/1/instituicao",
+  "/equipe/acervo/instancia/{id}/capas/procurar": "/equipe/acervo/instancia/148/capas/procurar",
+  "/equipe/acervo/lixeira/descricao/{block}": "/equipe/acervo/lixeira/descricao/instance.9001",
+  "/equipe/conteudo/{id}/idioma/{tag}": "/equipe/conteudo/1/idioma/pt-BR",
+  "/equipe/etiquetas/lotes/faixa/impressao": "/equipe/etiquetas/lotes/faixa/impressao?modo=numeros&de=900000&ate=900004",
   "/equipe/relatorios/estudio/{id}/agendas": "/equipe/relatorios/estudio/2/agendas",
   "/equipe/relatorios/estudio/{id}/agendas/{schedule}": "/equipe/relatorios/estudio/2/agendas/1",
   "/equipe/relatorios/estudio/{id}/guardados/{result}": "/equipe/relatorios/estudio/2/guardados/1",
@@ -54,11 +62,20 @@ const ADDRESSES = {
 };
 
 /**
- * Without a file read, this preview goes back to the list with a refusal kept for its next
- * opening, which would be the walk's own when both open at once: so it opens alone, last, and
- * not at all where only the long lists are looked at.
+ * More of what links from one screen to another: a list with what was searched for, or a screen
+ * about what has that link, where the walk opens the same screen about another thing.
  */
-const PREVIEW = "/equipe/circulacao/offline/conferir";
+const SHOWING = [
+  "/equipe/leitores?q=Fictional",
+  "/equipe/leitores/1",
+  "/equipe/acervo?q=norte",
+  "/equipe/acervo/autoridades?q=poesia",
+  "/equipe/acervo/autoridade/9001/historico",
+  "/equipe/acervo/obra/100/historico",
+  "/equipe/circulacao/exemplar?codigo=000001",
+  "/equipe/circulacao/caixa/sessoes/900",
+  "/equipe/relatorios/estudio/2/rodar",
+];
 
 /** The addresses that show a list of the long library where the plain one asks for a search first. */
 const LISTED = {
@@ -77,7 +94,11 @@ function library() {
     join(dir, "elzevir.toml"),
     '[notices.email]\nfrom = "library@example.org"\nhost = "127.0.0.1"\nport = 9\nsecurity = "none"\n',
   );
-  for (const login of ["everything", "terminal", "newcomer", ...WRITERS]) {
+  const key = { endpoint: PROVIDER, saved_at: "2026-12-01T10:00:00Z", key: "fictional-key-0123456789" };
+  writeFileSync(join(dir, "ai-key.json"), JSON.stringify(key), { mode: 0o600 });
+  // "another" comes first in the list of accounts, so it is the one whose password and access
+  // the walk changes: that ends the sessions of the account.
+  for (const login of ["everything", "terminal", "newcomer", ...WRITERS, "another"]) {
     execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", login], {
       env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
     });
@@ -91,6 +112,7 @@ function library() {
   const switchOn = db.prepare("INSERT INTO module_settings VALUES (?, 1, 1)");
   for (const { key } of modules) switchOn.run(key);
   db.exec(readFileSync(new URL("screen-library.sql", import.meta.url), "utf8"));
+  db.prepare("UPDATE ai_center SET endpoint = ? WHERE id = 1").run(PROVIDER);
   db.close();
   return dir;
 }
@@ -150,21 +172,26 @@ async function each(context, all, work) {
   );
 }
 
-/** Sends the first form of the page at `path` whose action is `action`, with `values`. */
-async function submit(context, base, path, action, values, files = {}) {
+/**
+ * Sends the first form of the page at `path` whose action is `action`, with `values`, and then
+ * presses the button of the page that answers which sends to `next`, as after a preview.
+ */
+async function submit(context, base, path, action, values, files = {}, next = null) {
   const page = await context.newPage();
   await page.goto(base + path);
   const form = page.locator(`main form[action="${action}"]`).first();
   for (const [name, value] of Object.entries(values)) {
     const field = form.locator(`[name="${name}"]`).first();
     if (value === true) await field.check();
+    else if (await field.evaluate((one) => one.matches("select"))) await field.selectOption(value);
     else await field.fill(value);
   }
   for (const [name, file] of Object.entries(files)) await form.locator(`[name="${name}"]`).setInputFiles(file);
-  await Promise.all([page.waitForNavigation(), form.evaluate((sent) => sent.requestSubmit())]);
-  const address = new URL(page.url()).pathname;
+  await Promise.all([page.waitForNavigation(), form.evaluate((sent) => sent.submit())]);
+  if (next) await Promise.all([page.waitForNavigation(), page.locator(`main :is(form[action="${next}"] button, button[formaction="${next}"])`).first().click()]);
+  const { pathname, search } = new URL(page.url());
   await page.close();
-  return address;
+  return pathname + search;
 }
 
 const literal = (route) => route.split("/").filter((part) => !part.startsWith("{")).length;
@@ -243,7 +270,7 @@ function look() {
     table: tables.length > 0,
     more: all("a[rel=next], button[name=page]").length > 0,
     numbers: (plain(`${outside?.textContent ?? ""} ${all("caption").map((caption) => caption.textContent).join(" ")}`).match(/\d[\d,.]*/g) ?? []).map((text) => Number(text.replace(/[,.]/g, ""))),
-    ordered: all("[aria-sort], .sort-heading, a[href*='ordem='], select[name=ordem], select[name=order], [data-order]").length > 0,
+    ordered: all("[aria-sort], .sort-heading, th button[name=sort], a[href*='ordem='], select[name=ordem], select[name=order], [data-order]").length > 0,
     raw: /\{\$|⟨|\b(?:undefined|NaN)\b/.test(main?.textContent ?? ""),
   };
 }
@@ -337,11 +364,38 @@ async function readTwo(context, base, screens, addressOf) {
   return answers;
 }
 
+/** By screen, the screens a form sent from it leads to: they are reached from it as by a link. */
+const LEADS = new Map();
+
+/** Stages two fictional tables, proposes their recipe, maps it, and reviews every title; the review's address. */
+async function recipe(context, base, records) {
+  const file = (name, text) => ({ name, mimeType: "text/csv", buffer: Buffer.from(text) });
+  const titles = [1, 2, 3, 4].map((number) => `${number},Fictional title of a table ${number}\n`).join("");
+  const copies = "book,barcode\n1,T1\n2,T2\n2,T3\n3,T4\n4,T5\n1,T6\n4,T7\n";
+  const set = await submit(context, base, records, `${records}/conjuntos`, { origin: "Fictional tables" }, { file: [file("books.csv", `id,title\n${titles}`), file("copies.csv", copies)] });
+  const page = await context.newPage();
+  await page.goto(base + set);
+  const press = (selector) => Promise.all([page.waitForEvent("load"), page.locator(selector).first().click()]);
+  await press(`form[action="${set}/receita/propor"] button`);
+  const text = page.locator("textarea[name=recipe]");
+  const proposed = JSON.parse(await text.inputValue());
+  proposed.mapping.columns = [{ position: 1, target: "preserve" }, { position: 2, target: "Work.title" }];
+  proposed.source.members[0].primary_key = [1];
+  await text.fill(JSON.stringify(proposed));
+  await press(`form[action="${set}/receita"] button`);
+  await press(`button[formaction="${set}/receita/conferir"]`);
+  await page.waitForFunction(() => document.querySelector("#import-whole:not([hx-trigger])"), null, { timeout: 20000 });
+  const { pathname } = new URL(page.url());
+  await page.close();
+  return pathname;
+}
+
 /** Makes, by the screens themselves, what is not worth writing in SQL. */
 async function operate(context, base) {
   const made = {};
   const make = async (route, ...how) => {
     made[route] = await submit(context, base, ...how);
+    LEADS.set(routeOf(how[0]), [...(LEADS.get(routeOf(how[0])) ?? []), route]);
   };
   const shelf = "/equipe/acervo/inventario/estante";
   await make(`${shelf}/{id}`, shelf, shelf, { call_number_from: "869" });
@@ -350,16 +404,31 @@ async function operate(context, base) {
   const agendas = "/equipe/relatorios/estudio/2/agendas";
   await submit(context, base, agendas, agendas, { nome: "Every Monday", dia: true, hora: "08:00", conta: true });
   const run = "/equipe/relatorios/estudio/2/rodar";
-  await submit(context, base, run, run, {});
+  made["/equipe/relatorios/estudio/{id}/guardados/{result}"] = await submit(context, base, run, run, {}, {}, "/equipe/relatorios/estudio/2/guardados");
   const group = "/equipe/leitores/quitacoes/turma";
-  await make(`${group}/{id}`, group, group, { cards: "900370" });
+  made[`${group}/{id}`] = await submit(context, base, group, group, { cards: "900370" }, {}, group);
   const staged = { origin: "Fictional source" };
   const csv = (name, text) => ({ file: { name, mimeType: "text/csv", buffer: Buffer.from(text) } });
   const patrons = "/equipe/importar/leitores";
   await make(`${patrons}/{id}`, patrons, patrons, staged, csv("patrons.csv", "card,name\nF-1,Fictional Person\n"));
   // The bin receives two Instances, one to look at and one to delete for good, as from the
   // results list: the preview, then the confirmation.
+  const offline = "/equipe/circulacao/offline";
+  const { biblioteca, arquivo } = FILLINGS[offline];
+  await make(`${offline}/conferir`, offline, offline, { biblioteca }, { arquivo: csv(arquivo.file, arquivo.text.replace("000136", "000137")).file });
+  const authorities = "/equipe/importar/autoridades";
+  await make(`${authorities}/{id}`, authorities, authorities, staged, csv("authorities.csv", "heading\nFictional\n"));
+  const records = "/equipe/acervo/importar";
+  const record = readFileSync(join(repository, "crates/elzevir/tests/data/advanced-search-fictional.mrc"));
+  const drafts = { file: { name: "records.mrc", mimeType: "application/marc", buffer: record } };
+  await make(`${records}/{id}`, records, records, {}, drafts);
+  // What was read once cannot come in a second time, so the batch that is written is another.
+  const written = await submit(context, base, records, records, {}, { file: { ...drafts.file, name: "one.mrc", buffer: record.subarray(0, Number(record.subarray(0, 5))) } });
+  await submit(context, base, written, `${written}/prever`, {}, {}, `${written}/confirmar`);
+  made[`${records}/{id}/resultado`] = `${written}/resultado`;
   const page = await context.newPage();
+  made[`${records}/{id}/receita/conferencia`] = await recipe(context, base, records);
+  LEADS.set(`${records}/{id}`, [`${records}/{id}/receita/conferencia`]);
   const bin = "/equipe/acervo/lixeira";
   await page.goto(base + bin);
   const bring = (instance) => page.evaluate(async ([list, instances]) => {
@@ -377,6 +446,34 @@ async function operate(context, base) {
   const second = await bring("149");
   assert.ok(second && second !== made[`${bin}/{deletion}`], "the deleted Instances are in the bin, the last one first");
   made[`${bin}/{deletion}/para-sempre`] = `${second}/para-sempre`;
+  // One property is changed in two Instances: a batch that can be undone.
+  const batches = "/equipe/acervo/registros/lote";
+  await page.goto(`${base}${batches}?head=w2&head=w3&what=instance.extent`);
+  const batch = await page.evaluate(async (address) => {
+    const headers = { "X-Elzevir-CSRF": document.querySelector("[data-csrf]").dataset.csrf, "Content-Type": "application/json" };
+    const change = { which: "head=w2&head=w3", what: "instance.extent", how: "add", values: [{ Extent: "99 p." }] };
+    const preview = await (await fetch(`${address}/previa`, { method: "POST", headers, body: JSON.stringify(change) })).text();
+    const seen = new DOMParser().parseFromString(preview, "text/html").querySelector("[data-seen]")?.dataset.seen;
+    if (!seen) throw new Error(`the batch has no preview: ${preview.slice(0, 400)}`);
+    const done = await fetch(address, { method: "POST", headers, body: JSON.stringify({ ...change, seen: JSON.parse(seen) }) });
+    return (await done.json()).url;
+  }, batches);
+  made[`${batches}/{number}`] = batch;
+  made[`${batches}/{number}/desfazer`] = `${batch}/desfazer`;
+  // The title of a Work is changed, and one heading is merged into another: both can be undone.
+  await page.evaluate(async () => {
+    const headers = { "X-Elzevir-CSRF": document.querySelector("input[name=csrf]").value, "Content-Type": "application/json" };
+    const changed = await fetch("/equipe/acervo/obra/100", { method: "POST", headers, body: JSON.stringify({ version: 1, changes: [{ Title: "Fictional title, changed" }] }) });
+    if (!changed.ok) throw new Error(`the title was not changed: ${changed.status} ${await changed.text()}`);
+  });
+  made["/equipe/acervo/desfazer/{save}/{removed}"] = await page.evaluate(async () => {
+    const csrf = document.querySelector("input[name=csrf]").value;
+    const body = JSON.stringify({ into: 9001, from_version: 1, into_version: 1 });
+    const merged = await fetch("/equipe/acervo/autoridade/9002/fundir", { method: "POST", headers: { "X-Elzevir-CSRF": csrf, "Content-Type": "application/json" }, body });
+    if (!merged.ok) throw new Error(`the headings were not merged: ${merged.status} ${await merged.text()}`);
+    const history = await (await fetch("/equipe/acervo/autoridade/9001/historico")).text();
+    return history.match(/\/equipe\/acervo\/desfazer\/\d+\/[^"?]+/)?.[0];
+  });
   await page.close();
   return made;
 }
@@ -403,6 +500,9 @@ async function sending(page, act) {
   await page
     .waitForFunction(() => !window.beforeSending && document.readyState === "complete" && document.activeElement !== document.body, null, { timeout: 1500 })
     .catch(() => {});
+  // The script that puts the focus in place also takes its time there. A page that never puts
+  // it anywhere still answers "no", after the wait.
+  await page.waitForFunction(() => document.activeElement !== document.body, null, { timeout: PATIENCE }).catch(() => {});
   return status;
 }
 
@@ -417,8 +517,11 @@ const REGISTERED = new Map(
   [...readFileSync(join(repository, "crates/elzevir-app/src/trail/registers.rs"), "utf8").matchAll(/\n    register\(\s*"([a-z-]+)",\s*&\[([^\]]*)\]/g)].map(([, key, kinds]) => [key, kinds.match(/[a-z_.]+/g)]),
 );
 
+/** What an import by a recipe writes: its report is the page of the import. */
+const REPORTED = /^recipe\.(confirm|import)$/;
+
 /** The screens about what one account made, which the others do not open. */
-const MADE = /^\/equipe\/(relatorios\/estudio|importar\/leitores)\//;
+const MADE = /^\/equipe\/(relatorios\/estudio|(acervo\/)?importar(\/leitores|\/autoridades)?|circulacao\/offline\/conferir)(\/|$)/;
 
 /** What a person keeps for themselves, which no History of the library's shows. */
 const OWN = /^(catalog\.change_(saved_search|saved_list|template)|staff\.list_view)$/;
@@ -775,6 +878,14 @@ async function writeAll(browser, base, db, screens, addressOf, seen) {
     // A register's History is reached from the screen, or from where the form led, and names
     // who made the change.
     const links = [...(seen.get(screen.route)?.links ?? []), ...(await page.evaluate(() => [...document.querySelectorAll("main a[href]")].map((link) => link.getAttribute("href"))))];
+    // What an import brought has a report of its own (history.md, item 5), once it was written.
+    if (rows.some(({ kind }) => REPORTED.test(kind))) {
+      const report = await page.waitForSelector('main a[href^="/equipe/acervo/importacoes/"]', { timeout: PATIENCE }).catch(() => null);
+      const address = await report?.getAttribute("href");
+      if (address) await visit(page, base + address);
+      const told = address !== undefined && (await page.innerText("main")).includes(login);
+      for (const row of rows) if (REPORTED.test(row.kind)) row.shown = told;
+    }
     for (const row of rows.filter(({ shown }) => shown === 0)) {
       const link = links.find((address) => REGISTERED.get(address.replace("/equipe/historico/", ""))?.includes(row.kind));
       if (!link) continue;
@@ -815,25 +926,25 @@ async function walk(browser, base) {
     found.links = found.links.map((address) => address.split(/[?#]/)[0]);
     seen.set(screen.route, found);
   };
-  await each(context, registry.screens.filter(({ route }) => route !== PREVIEW), open);
-  await each(context, registry.screens.filter(({ route }) => route === PREVIEW), open);
+  await each(context, registry.screens, open);
   // From each hub's page by links and forms alone, plus the bar's two searches.
   const found = new Set(registry.hubs.map((hub) => hub.route));
   const searches = [...registry.scopes].map((scope) => scope.screen);
   const queue = ["/equipe", ...found, ...searches];
   const read = new Set();
   const extra = new Map();
-  for (const address of ["/equipe/leitores?q=Fictional", "/equipe/acervo?q=norte"]) {
+  for (const address of SHOWING) {
     const page = await context.newPage();
     await page.goto(base + address);
-    extra.set(address.split("?")[0], (await page.evaluate(look)).links.map((link) => link.split(/[?#]/)[0]));
+    const route = routeOf(address.split("?")[0]);
+    extra.set(route, [...(extra.get(route) ?? []), ...(await page.evaluate(look)).links.map((link) => link.split(/[?#]/)[0])]);
     await page.close();
   }
   while (queue.length > 0) {
     const route = queue.shift();
     if (read.has(route)) continue;
     read.add(route);
-    for (const link of [...(seen.get(route)?.links ?? []), ...(extra.get(route) ?? [])]) {
+    for (const link of [...(seen.get(route)?.links ?? []), ...(extra.get(route) ?? []), ...(LEADS.get(route) ?? [])]) {
       const to = routeOf(link);
       if (to && !read.has(to)) queue.push(to);
     }
@@ -922,8 +1033,12 @@ function kept() {
   return new Map(lines.map((line) => line.split("\t")).map(([route, ...line]) => [route, line]));
 }
 
-/** The measured line with the answers that name a proof, where the walk itself has none. */
-const proven = (line, before) => line.map((cell, at) => (cell === "?" && /^(yes|n\/a):/.test(before?.[at] ?? "") ? before[at] : cell));
+/**
+ * The measured line with the answers that name a proof, where the walk itself has none. A "yes"
+ * with its proof also stays when the walk measures the same: a form that a script draws is not
+ * always there to be sent.
+ */
+const proven = (line, before) => line.map((cell, at) => ((cell === "?" && /^(yes|n\/a):/.test(before?.[at] ?? "")) || (cell === "yes" && before?.[at]?.startsWith("yes:")) ? before[at] : cell));
 
 /**
  * The answers to questions 8 and 9 come from forms saved by several people at once in one
@@ -947,7 +1062,7 @@ try {
     const all = [...lines].map(([route, line]) => ({ route, line, status: status.get(route), answers: sent.get(route), saved: saved.get(route), wrote: wrote.get(route), codes2: codes.get(route), ...seen.get(route) }));
     writeFileSync(process.env.SCREENS_DEBUG, JSON.stringify(all));
   }
-  const long = await longLists(browser, registry.screens.filter(({ route }) => route !== PREVIEW && lines.get(route)[4] === "?"));
+  const long = await longLists(browser, registry.screens.filter(({ route }) => lines.get(route)[4] === "?"));
   for (const [route, said] of long) lines.get(route)[4] = said;
   const before = kept();
   const now = [...lines].map(([route, line]) => [route, ...settled(proven(line, before.get(route)), before.get(route))]);

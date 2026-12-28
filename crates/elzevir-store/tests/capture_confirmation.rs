@@ -13,8 +13,10 @@ use elzevir_app::capture_usage::{
 };
 use elzevir_app::commands::{WriteCommand, WriteRefusal};
 use elzevir_app::drafts::{DraftSummary, SourceOutcome, SourceResult};
+use elzevir_app::history::{Change, HistoryReader, entry};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::capture::CaptureFields;
+use elzevir_domain::statement::{EntityKind, EntityRef};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 
 const ISBN: &str = "9780306406157";
@@ -136,6 +138,24 @@ fn concurrent_retry_is_one_creation_and_changed_or_stale_commands_roll_back() {
     assert!(audit.get("assistance").is_none());
     assert_eq!(audit["isbns"]["Edition"]["Draft"]["origin"], "sru:test");
     assert!(!payload.contains("Family"));
+    // The new Work and the new Instance both say in their History where they came from.
+    let made = store.confirm_capture(ACTOR, first.clone()).unwrap();
+    for block in [
+        EntityRef {
+            entity: EntityKind::Work,
+            id: made.work.0,
+        },
+        EntityRef {
+            entity: EntityKind::Instance,
+            id: made.instance.0,
+        },
+    ] {
+        let mut lines = store.history(block, 9).unwrap();
+        assert_eq!(lines.len(), 1);
+        let line = entry(lines.remove(0));
+        assert_eq!(line.actor.as_deref(), Some("tester"));
+        assert_eq!(line.change, Change::CreatedFromPhotographs);
+    }
     store
         .confirm_capture(
             ACTOR,

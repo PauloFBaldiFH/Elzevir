@@ -31,6 +31,12 @@ INSERT INTO holds (id, patron_id, instance_id, pickup_id, priority, placed_on, c
 INSERT INTO account_lines (id, patron_id, debit_type, status, amount, outstanding, created_at, updated_at)
   SELECT i, 1, 'OVERDUE', 'RETURNED', 600, 600, '2026-11-01T10:00:00-03:00[America/Sao_Paulo]',
     '2026-11-01T10:00:00-03:00[America/Sao_Paulo]' FROM n WHERE i <= 60;
+-- One charge paid already, which may be given back.
+UPDATE account_lines SET outstanding = 0 WHERE id = 60;
+INSERT INTO account_lines (id, patron_id, credit_type, amount, outstanding, created_at, updated_at)
+  VALUES (61, 1, 'PAYMENT', -600, 0, '2026-11-02T10:00:00-03:00[America/Sao_Paulo]', '2026-11-02T10:00:00-03:00[America/Sao_Paulo]');
+INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
+  VALUES (61, 60, 'APPLY', -600, '2026-11-02T10:00:00-03:00[America/Sao_Paulo]');
 INSERT INTO return_claims (id, patron_id, loan_id, item_id, made_at, note, charged)
   VALUES (1, 1, 1, 1, '2026-12-01T10:00:00-03:00[America/Sao_Paulo]', 'Says it was returned', 0);
 INSERT INTO shipments (id, from_branch, to_branch, sent_at) VALUES (1, 1, 2, '2026-12-20T10:00:00-03:00[America/Sao_Paulo]');
@@ -42,6 +48,8 @@ INSERT INTO shipment_items (shipment_id, item_id, transfer_id) VALUES (1, 130, 1
 INSERT INTO cash_registers (id, branch_id, name, is_default) VALUES (1, 1, 'Front desk', 1);
 INSERT INTO cash_sessions (id, register_id, float, opened_by, opened_at)
   VALUES (1, 1, 5000, 1, '2026-12-20T08:00:00-03:00[America/Sao_Paulo]');
+INSERT INTO cash_sessions (id, register_id, state, float, opened_by, opened_at, expected, closed_by, closed_at)
+  VALUES (900, 1, 'closed', 5000, 1, '2026-12-19T08:00:00-03:00[America/Sao_Paulo]', 5000, 1, '2026-12-19T18:00:00-03:00[America/Sao_Paulo]');
 INSERT INTO courses (id, department, number, name) SELECT i, 'Letters', 'L' || i, 'Fictional course ' || i FROM n WHERE i <= 60;
 INSERT INTO course_offerings (id, course_id, first_day, last_day, term) SELECT i, i, '2026-08-01', '2099-12-20', 'Second term' FROM n WHERE i <= 60;
 INSERT INTO course_entries (id, offering_id, position, instance_id, title, had_record) VALUES (1, 1, 1, 1, 'Fictional reading', 1);
@@ -51,6 +59,8 @@ INSERT INTO partner_systems (partner_id, address, our_list, our_symbol, their_li
   VALUES (1, 'https://ill.example.org/iso18626', 'ISIL', 'XX-REQ', 'ISIL', 'XX-SUP', 'fictional', 'none');
 INSERT INTO interlibrary_requests (id, direction, kind, state, patron_id, partner_id, branch_id, title, searched, asked_on)
   SELECT i, 'ours', 'loan', 'approved', 1, 1, 1, 'Fictional work ' || i, 'fictional work ' || i, '2026-12-10' FROM n WHERE i <= 60;
+INSERT INTO interlibrary_batches (id, name, branch_id) VALUES (1, 'Fictional batch of requests', 1);
+UPDATE interlibrary_requests SET batch_id = 1 WHERE id BETWEEN 10 AND 12;
 INSERT INTO interlibrary_asks (request_id, position, partner_id, asked_on, answered_on, accepted, reason, system_number)
   VALUES (1, 1, 1, '2026-12-11', '2026-12-12', 0, 'Fictional reason', '1-fictional');
 INSERT INTO interlibrary_messages (request_id, position, partner_id, arrived_on, sent, news, why, note, label)
@@ -100,6 +110,8 @@ INSERT INTO operation_batches (id, domain, change, author_id, started_at, finish
   (902, 'patrons', '{"expires":"2099-12-31"}', 1, 1766000000, 1766000001, 1, 1),
   (903, 'subscriptions', '"renew"', 1, 1766000000, 1766000001, 1, 1),
   (904, 'items', '{}', 1, 1766000000, 1766000001, 1, 1);
+-- The batches the walk makes are far from the copies of these in the long library.
+UPDATE sqlite_sequence SET seq = 5000 WHERE name = 'operation_batches';
 INSERT INTO record_batches (batch_id, entity_kind) VALUES (901, 3);
 INSERT INTO record_batch_rows (batch_id, entity_id, state) VALUES (901, 1, 1);
 INSERT INTO patron_batch_rows (batch_id, patron_id, before, after, state) VALUES (902, 1, '"2099-01-31"', '"2099-12-31"', 1);
@@ -120,7 +132,20 @@ INSERT INTO card_batch_entries (batch_id, position, patron_id) SELECT 1, i, i FR
 INSERT INTO contents (id, kind, title, body, audience, published_on, author_id, updated_at)
   SELECT i, 'news', 'Fictional news ' || i, 'Fictional text.', 'both', '2026-12-01', 1, 1766000000 FROM n WHERE i <= 60;
 INSERT INTO contents (id, kind, title, body, audience, author_id, updated_at, slug, state, on_home, in_footer)
-  VALUES (61, 'page', 'Fictional page', 'Fictional text.', 'staff', 1, 1766000000, 'fictional-page', 'published', 0, 0);
+  VALUES (61, 'page', 'Fictional page', 'Fictional text.', 'staff', 1, 1766000000, 'fictional-page', 'published', 1, 0);
+INSERT INTO content_translations (content_id, language, title, format, body, author_id, updated_at)
+  VALUES (1, 'pt-BR', 'Fictional news in another language', 'markdown', 'Fictional text.', 1, 1766000000);
+-- The staff see the reading history of who keeps one.
+INSERT OR IGNORE INTO staff_settings (id) VALUES (1);
+UPDATE staff_settings SET staff_see_history = 1;
+UPDATE patrons SET reading_history = 1 WHERE id = 1;
+-- With no letter in its title no cover can be looked for, so the page that would look opens.
+UPDATE instances SET title = '?!' WHERE id = 148;
+-- Deleted before the bin kept everything: only what the record was as MARCXML.
+INSERT INTO deleted_instances (id, work_id, title, marcxml, deleted_at)
+  VALUES (9001, 9001, 'Fictional record deleted long ago', '<record xmlns="http://www.loc.gov/MARC21/slim"><leader>00000nam a2200000 a 4500</leader><controlfield tag="001">9001</controlfield><datafield tag="245" ind1="0" ind2="0"><subfield code="a">Fictional record deleted long ago</subfield></datafield></record>', '2026-11-01 10:00:00');
+-- Two headings of one person, for one to be merged into the other.
+INSERT INTO agents (id, kind, heading) SELECT 9000 + i, kind, 'Merged, Fictional ' || i FROM n, agents WHERE i <= 2 AND agents.id = 1;
 INSERT INTO record_lists (id, name, sort, published, created_at, changed_at)
   SELECT i, 'Fictional list ' || i, 'title', 1, 1766000000, 1766000000 FROM n WHERE i <= 60;
 INSERT INTO record_reports (id, instance_id, note, patron_id, reported_at) SELECT i, i, 'Fictional report', 1, 1766000000 FROM n WHERE i <= 60;
@@ -130,13 +155,17 @@ INSERT INTO missed_searches (day, term, searches) SELECT date('now', '-2 days'),
 INSERT INTO board_notes (id, kind, audience, text, author_id, day) VALUES (1, 'staff', 'staff', 'Fictional note', 1, '2026-12-20');
 
 -- Reports.
-INSERT INTO report_definitions (id, owner, revision, name) VALUES (1, 1, 1, 'Fictional report'), (3, 2, 1, 'Fictional report of another account');
+INSERT INTO report_definitions (id, owner, revision, name) VALUES (1, 1, 1, 'Fictional report'), (3, 4, 1, 'Fictional report of another account'),
+  (4, 1, 1, 'Fictional report in SQL');
 INSERT INTO report_definitions (id, owner, revision, name) VALUES (2, NULL, 1, 'Report of the institution');
 INSERT INTO report_revisions (report_id, revision, mode, body, saved_by) VALUES
   (1, 1, 'blocks', '{"version":2,"entity":"instance","show":{"rows":{"columns":[{"field":"title"}]}}}', 1),
   (2, 1, 'blocks', '{"version":2,"entity":"instance","show":{"rows":{"columns":[{"field":"title"}]}}}', 1),
-  (3, 1, 'blocks', '{"version":2,"entity":"instance","show":{"rows":{"columns":[{"field":"title"}]}}}', 2);
+  (3, 1, 'blocks', '{"version":2,"entity":"instance","show":{"rows":{"columns":[{"field":"title"}]}}}', 4);
+INSERT INTO report_revisions (report_id, revision, mode, body, saved_by) VALUES (4, 1, 'sql', 'SELECT title FROM instances', 1);
 INSERT INTO report_shares (report_id, revision, recipient) VALUES (3, 1, 1);
+-- Reports of the desk read the branches given to the account.
+INSERT INTO report_branch_grants (staff_id, branch_id) SELECT id, 1 FROM staff_accounts WHERE login NOT IN ('terminal', 'newcomer');
 INSERT INTO report_destinations (id, name, email) VALUES (1, 'Fictional office', 'office@example.org');
 
 -- Administration.
@@ -168,3 +197,11 @@ INSERT INTO instance_identifiers (instance_id, position, kind, value) VALUES (1,
 INSERT INTO circulation_rules (branch_id, category_id, policy_id, kind, value) VALUES (1, 1, 1, 'renewalsallowed', '9');
 UPDATE patron_categories SET guarantee = 1 WHERE id = 1;
 UPDATE circulation_settings SET use_discharge = 1;
+
+-- AI with every function tried, by a provider whose address `screen-conformance.mjs` gives.
+INSERT INTO ai_center (id, enabled, provider, protocol, endpoint, conversation_model, conversation_proven, conversation_on,
+    photos_model, photos_proven, photos_on, suggestions_model, suggestions_on, own_keys)
+  VALUES (1, 1, 'Fictional provider', 'chat-completions', 'https://provider.invalid', 'fictional-writer', 1, 1, 'fictional-reader', 1, 1, 'fictional-writer', 1, 1)
+  ON CONFLICT (id) DO UPDATE SET enabled = 1, provider = excluded.provider, protocol = excluded.protocol, endpoint = excluded.endpoint,
+    conversation_model = excluded.conversation_model, conversation_proven = 1, conversation_on = 1, photos_model = excluded.photos_model,
+    photos_proven = 1, photos_on = 1, suggestions_model = excluded.suggestions_model, suggestions_on = 1, own_keys = 1;

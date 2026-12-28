@@ -96,6 +96,15 @@ fn a_batch_is_made_filled_followed_and_deleted() {
         ],
     );
 
+    // What was asked in the batch is in the History of each request.
+    says(
+        &all.get(&format!("{REQUESTS}/1/historico")),
+        &[
+            "class=\"history-who\"",
+            "2 requests made together, in the batch",
+        ],
+    );
+
     // The queue of the batch alone, and the mark of each request.
     let queue = all.get(&format!("{REQUESTS}?lote=1"));
     says(

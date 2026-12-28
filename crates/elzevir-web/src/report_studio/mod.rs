@@ -194,6 +194,17 @@ async fn circulation_access(state: &AppState, account: &StaffAccount) -> Result<
     require_assigned_branch(state, account.id).await
 }
 
+/// The answer to a refusal of [`circulation_access`], which says what is missing.
+fn circulation_refused(account: &StaffAccount, status: StatusCode) -> Response {
+    if status != StatusCode::FORBIDDEN {
+        status.into_response()
+    } else if account.permissions.contains(&Permission::OperateDesk) {
+        crate::refusal::lacks_report_branches()
+    } else {
+        crate::refusal::lacks(&[Permission::OperateDesk])
+    }
+}
+
 /// Require a current branch assignment after checking the operator's grants.
 pub(super) async fn require_assigned_branch(
     state: &AppState,
@@ -843,7 +854,7 @@ pub(crate) async fn run(
     if page.period.is_some()
         && let Err(status) = circulation_access(&state, &account).await
     {
-        return status.into_response();
+        return circulation_refused(&account, status);
     }
     if input.format == "to_blocks" {
         return convert(&state, &session, &account, &mut input);

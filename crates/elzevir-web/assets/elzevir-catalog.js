@@ -891,7 +891,8 @@ document.addEventListener("keydown", (event) => {
 });
 
 // A link with a family's fragment opens it, when it is on the page; one that also names a
-// block, `f-w12/obra-12`, gives it the focus (cord-list.md, item 12).
+// block, `f-w12/obra-12`, gives it the focus (cord-list.md, item 12). Without a block, the
+// family's own line takes the focus when nothing has it, as after a new record.
 function openFromFragment() {
   const [id, name] = decodeURIComponent(location.hash.slice(1)).split("/");
   if (!id.startsWith("f-")) return;
@@ -900,14 +901,16 @@ function openFromFragment() {
   openFamily(details);
   details.scrollIntoView({ block: "start" });
   const block = name ? cordBlock(name, id.slice(2)) : null;
-  if (!block) return;
-  reveal(block);
-  if (document.readyState === "complete") return;
+  if (block) reveal(block);
+  const place = () => {
+    if (document.activeElement !== document.body) return;
+    if (block) block.focus();
+    else details.querySelector(":scope > summary")?.focus({ preventScroll: true });
+  };
+  if (document.readyState === "complete") place();
   // While the page loads the browser goes to the fragment too, the family by now, and takes
-  // the focus away from the block.
-  window.addEventListener("load", () => setTimeout(() => {
-    if (document.activeElement === document.body) block.focus();
-  }), { once: true });
+  // the focus away from the block. With a fragment it also ignores the page's `autofocus`.
+  else window.addEventListener("load", () => setTimeout(place), { once: true });
 }
 
 // The zoom button (elzevir-staff.js) only changes the attribute; the families follow it.

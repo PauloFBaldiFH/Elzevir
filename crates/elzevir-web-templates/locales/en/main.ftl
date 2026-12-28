@@ -1773,6 +1773,7 @@ history-mistake-reported-by-staff = The staff reported a mistake
 history-report-solved = A mistake reported was marked as solved
 history-report-reopened = A mistake reported was reopened
 history-cataloging-finished = Cataloging said to be done
+history-created-from-photographs = Created from photographs of the publication, after review
 history-created-at-desk = Created at the desk, as a minimal record
 history-desk-record-shown = Minimal record reviewed: shown to the public
 history-desk-record-kept = Minimal record reviewed: kept hidden
@@ -10907,6 +10908,18 @@ discharge-class-stopped = It stopped before the end. The statements already issu
 discharge-class-closed-before = The record was already closed
 discharge-class-before = Classes before
 discharge-class-none = No class yet.
+discharge-classes-found = { $count ->
+    [one] 1 class
+   *[other] { $count } classes
+}
+discharge-class-statements = { $count ->
+    [one] 1 statement
+   *[other] { $count } statements
+}
+discharge-class-patrons = { $count ->
+    [one] 1 patron
+   *[other] { $count } patrons
+}
 discharge-class-number = Class
 discharge-class-when = When
 discharge-class-result = Result
@@ -11313,7 +11326,7 @@ import-recipe-whole-refused = { $count ->
 import-recipe-whole-backup = Last automatic backup: { $last }
 import-recipe-whole-no-backup = No automatic backup was made yet. Make one before you write.
 import-recipe-whole-undo = What an import writes can be undone afterwards, by the number of the import.
-import-recipe-whole-shown = Each list shows its positions { $first } to { $last }.
+import-recipe-whole-shown = Each list shows its positions { $first } to { $last }, in the order of the source file.
 import-recipe-whole-refused-rows = Rows that cannot be written
 import-recipe-whole-items-refused-rows = Item rows that cannot be written
 import-recipe-whole-kept = Preserved columns kept with the records
@@ -12299,6 +12312,7 @@ report-kept-is-emptied = Emptied: a patron in it was anonymized
 report-kept-about = Run at { $when } by { $who }. It does not change, and it is kept until { $until }.
 report-kept-about-no-limit = Run at { $when } by { $who }. It does not change, and it is kept until somebody deletes it.
 report-kept-emptied = Run at { $when } by { $who }. A patron in it was anonymized, merged into another, or deleted, so its lines, totals, and answers are gone. Run the report again to have a result of today.
+report-kept-order = The lines are in the order they had when the result was kept.
 report-kept-open-report = Open the report
 report-kept-answers = Answers it ran with
 report-kept-run-again = Run again with these answers
@@ -13813,6 +13827,9 @@ staff-refusal-own = This account follows no profile; it has its own permissions.
 staff-refusal-holders = Profiles that have it: { $profiles }.
 staff-refusal-no-holder = No profile has it yet.
 staff-refusal-next = Ask whoever manages staff accounts at your library to give this account one of these profiles.
+staff-refusal-no-branches = The account { $login } has no report branches.
+staff-refusal-no-branches-why = This screen counts only the loans of the report branches of the account, so it would have nothing to count.
+staff-refusal-no-branches-next = Whoever manages staff accounts at your library grants them on the account's page, under Staff profiles.
 staff-refusal-next-review = Ask whoever manages staff accounts at your library to review this account's permissions.
 staff-not-found-title = Nothing at this address
 staff-not-found-text = Nothing answers at { $address }. The address may be mistyped, or what it showed no longer exists.

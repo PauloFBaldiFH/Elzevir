@@ -179,6 +179,8 @@ pub struct LoggedCommand {
     /// The login of the staff account it came from; `None` for imports and the command
     /// line, or when the account is gone.
     pub actor: Option<String>,
+    /// The kind of command, as the log names it.
+    pub kind: String,
     /// The command, as the log stores it.
     pub command: String,
     /// The Items it deleted from the entity, by barcode (or accession number, or
@@ -386,6 +388,9 @@ pub enum Change {
         /// Solved, or waiting again.
         solved: bool,
     },
+    /// It created the record from photographs of the publication, reviewed by a person
+    /// (docs/specs/catalog/ai-proposals.md).
+    CreatedFromPhotographs,
     /// It created the record at the desk (docs/specs/circulation/desk-record.md, item 2).
     CreatedAtDesk,
     /// It said the record of the desk was reviewed, and whether the public sees it (item
@@ -409,10 +414,16 @@ pub struct HistoryEntry {
     pub change: Change,
 }
 
+/// The kind of the command that writes a record read from photographs. The log keeps only
+/// where each part came from, and not the command.
+const PHOTOGRAPHED: &str = "catalog.confirm_capture";
+
 /// The history line of a logged command.
 #[must_use]
 pub fn entry(logged: LoggedCommand) -> HistoryEntry {
-    let change =
+    let change = if logged.kind == PHOTOGRAPHED {
+        Change::CreatedFromPhotographs
+    } else {
         serde_json::from_str::<WriteCommand>(&logged.command).map_or(Change::Other, |command| {
             match command {
                 WriteCommand::Catalog(CatalogCommand::DeleteItems(_)) => {
@@ -423,7 +434,8 @@ pub fn entry(logged: LoggedCommand) -> HistoryEntry {
                 }
                 command => change_of(&command),
             }
-        });
+        })
+    };
     HistoryEntry {
         at: logged.at,
         actor: logged.actor,
@@ -630,6 +642,7 @@ mod tests {
             seq: 1,
             at: Some("2026-11-16T15:00:00Z".to_owned()),
             actor: Some("ana".to_owned()),
+            kind: command.kind().to_owned(),
             command: serde_json::to_string(command).unwrap(),
             deleted_items: Vec::new(),
         }
@@ -683,6 +696,12 @@ mod tests {
             ..logged(&items)
         };
         assert_eq!(entry(unknown).change, Change::Other);
+        let photographed = LoggedCommand {
+            kind: "catalog.confirm_capture".to_owned(),
+            command: r#"{"title":"Photograph"}"#.to_owned(),
+            ..logged(&items)
+        };
+        assert_eq!(entry(photographed).change, Change::CreatedFromPhotographs);
         let deletion = WriteCommand::Catalog(CatalogCommand::DeleteItems(
             crate::item_deletion::ItemDeletion::new(vec![ItemId(4), ItemId(9)]).unwrap(),
         ));

@@ -26,7 +26,7 @@ WITH RECURSIVE count (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM count WHERE i 
 
 -- Patrons.
 INSERT INTO patron_detail_requests (patron_id, changes, asked_at) VALUES (1, '{}', 1766000000);
-INSERT INTO patron_discharges (id, patron_id, kind, requested_at) VALUES (1, 1, 'on_date', '2026-12-20T10:00:00-03:00[America/Sao_Paulo]');
+INSERT INTO patron_discharges (patron_id, kind, requested_at) VALUES (1, 'on_date', '2026-12-20T10:00:00-03:00[America/Sao_Paulo]');
 INSERT INTO patron_fields (id, name, kind, repeatable, is_unique, required, opac_shown, searchable) VALUES (1, 'Fictional field', 1, 0, 0, 0, 0, 0);
 
 -- Acquisitions.
@@ -64,7 +64,7 @@ INSERT INTO course_offerings (id, course_id, first_day, last_day, term)
   SELECT 1000 + id, 1, '2026-08-01', '2099-12-20', 'Term ' || id FROM courses;
 INSERT INTO task_runs (task, day, started_at, ended_at, outcome) SELECT task, day, started_at, ended_at, outcome FROM task_runs, courses
   WHERE task_runs.outcome = 'done';
-INSERT INTO report_branch_grants (staff_id, branch_id) SELECT staff_accounts.id, branches.id FROM staff_accounts, branches;
+INSERT OR IGNORE INTO report_branch_grants (staff_id, branch_id) SELECT staff_accounts.id, branches.id FROM staff_accounts, branches;
 INSERT INTO interlibrary_batches (name, branch_id) SELECT 'Fictional batch ' || id, 1 FROM courses;
 INSERT INTO patron_payment_methods (name) SELECT 'Fictional method ' || id FROM courses;
 INSERT INTO spine_labels (item_id, on_book, state, batch_id, since) SELECT id, '800', 0, 904, 1766000000 FROM items WHERE id <= 60;
@@ -92,3 +92,9 @@ INSERT INTO contributions (work_id, position, agent_id, is_primary)
   SELECT 1, 1000 + id, id, 0 FROM agents WHERE heading LIKE 'Unrecorded heading%';
 INSERT INTO authority_nodes (origin, agency, external_id, subject_id, projection, subject_version)
   SELECT 'Fictional', 'Fictional', '1', id, '{}', row_version FROM subjects WHERE id = 1;
+-- Each kind of batch has a list of its own.
+INSERT INTO operation_batches (domain, change, author_id, started_at, finished_at, asked, changed)
+  WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 60)
+  SELECT domain, change, author_id, started_at + i, finished_at + i, asked, changed FROM operation_batches, n;
+INSERT OR IGNORE INTO record_batches (batch_id, entity_kind) SELECT id, 3 FROM operation_batches WHERE domain = 'records';
+INSERT OR IGNORE INTO call_batches (batch_id, rules) SELECT id, '{}' FROM operation_batches WHERE domain = 'items';

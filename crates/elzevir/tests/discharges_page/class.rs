@@ -92,13 +92,23 @@ fn a_class_is_previewed_issued_printed_and_reversed_as_a_whole() {
         &page,
         &[
             "Statements issued.",
+            "3 statements</span>",
+            "1 patron</span>",
+            "by name, from A to Z",
             "3 of 4 patrons have the statement",
             "TURMA3",
             "Print the statement of ",
             "/declaracao",
         ],
     );
-    contains(&get(PAGE), &["3 of 4 patrons have the statement"]);
+    contains(
+        &get(PAGE),
+        &[
+            "3 of 4 patrons have the statement",
+            "1 class</span>",
+            "the newest first",
+        ],
+    );
     // A closed record is left out of the next class.
     contains(&send(PAGE, &closing), &["The record was already closed"]);
 

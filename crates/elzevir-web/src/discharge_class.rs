@@ -153,6 +153,7 @@ async fn new_page(
         refused: outcome.refused,
         preview: outcome.preview.map(|found| preview(t, found, closing)),
         classes: classes.iter().map(|row| line(state, row)).collect(),
+        total,
         previous_url,
         next_url,
     });
@@ -447,6 +448,7 @@ async fn class_page(
                 }
             })
             .collect(),
+        total,
         left_out: left(t, &elsewhere, left_out),
         previous_url,
         next_url,
