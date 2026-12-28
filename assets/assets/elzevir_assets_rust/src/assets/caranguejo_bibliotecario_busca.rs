@@ -5,7 +5,7 @@ use std::{fs, path::Path};
 pub fn svg() -> String {
     r###"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1536 1147" width="1536" height="1147">
 <defs>
- <linearGradient id="shell" x1="0" y1="0" x2="0.3" y2="1"><stop stop-color="#ff7400"/><stop offset="1" stop-color="#f45100"/></linearGradient>
+ <linearGradient id="shell" x1="0" y1="0" x2=".96" y2="1"><stop stop-color="#fe5900"/><stop offset=".55" stop-color="#f74a00"/><stop offset="1" stop-color="#e94400"/></linearGradient>
  <linearGradient id="lens" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffbe95"/><stop offset="1" stop-color="#ff926d"/></linearGradient>
  <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e4f8fb"/><stop offset="1" stop-color="#b4d6df"/></linearGradient>
 </defs>
@@ -40,23 +40,46 @@ pub fn svg() -> String {
 <path d="M1264 700 L1302 698 L1302 881 L1264 870Z" fill="#5baac4"/>
 <path d="M1302 699 L1341 697 L1341 891 L1302 881Z" fill="#39838b"/>
 </g>
-<!-- Patas do caranguejo, atrás do corpo -->
-<g stroke="#1b1c29" stroke-width="12" stroke-linejoin="round" stroke-linecap="round">
-<path d="M180 789 L89 861 Q73 889 88 946 L121 1012 Q136 1032 140 1002 L138 888 L223 831Z" fill="#f65b00"/>
-<path d="M230 823 L187 903 Q186 940 242 1019 Q262 1040 266 1010 L241 916 L295 853Z" fill="#f65b00"/>
-<path d="M322 847 L284 922 Q289 968 333 1018 Q352 1038 355 1004 L343 915 L379 862Z" fill="#f65b00"/>
-<path d="M393 865 L406 960 Q418 1026 455 1026 Q477 1024 471 1000 L460 874Z" fill="#f65b00"/>
-<path d="M618 856 L613 1008 Q615 1030 634 1020 Q686 984 706 902 L679 855Z" fill="#f65b00"/>
-<path d="M697 834 L709 901 L710 1004 Q719 1032 741 1004 Q778 947 789 886 L751 824Z" fill="#f65b00"/>
-<path d="M755 806 L833 871 L822 1000 Q822 1025 839 1014 Q885 965 885 872 L794 795Z" fill="#f65b00"/>
-<path d="M775 807 L863 870" fill="none"/>
-<path d="M704 876 L758 917 M205 867 L245 904 M296 889 L338 912" fill="none"/>
+<!-- Três pares de patas, atrás do corpo: o lado direito espelha o esquerdo -->
+<g fill="#f74a00" stroke="#1b1c29" stroke-width="12" stroke-linejoin="round" stroke-linecap="round">
+<g>
+<path d="M180 789 L89 861 Q73 889 88 946 L121 1012 Q136 1032 140 1002 L138 888 L223 831Z"/>
+<path d="M89 861 L138 888" fill="none"/>
+<path d="M236 823 L193 903 Q192 940 242 1019 Q262 1040 266 1010 L247 916 L301 853Z"/>
+<path d="M193 903 L247 916" fill="none"/>
+<path d="M336 850 Q318 905 336 962 Q354 1026 378 1026 Q396 1022 391 996 L396 860Z"/>
 </g>
-<!-- Corpo do caranguejo e contorno serrilhado -->
-<path d="M167 591 Q157 580 171 566 L194 551 Q180 532 172 517 Q165 505 181 499 L207 493 Q201 472 193 454 Q191 443 210 441 L237 438 Q236 418 235 399 Q239 385 255 388 L287 390 Q288 365 291 345 Q298 334 313 344 L340 361 Q349 342 349 316 Q355 302 370 313 L400 333 Q415 312 418 285 Q428 270 444 284 L470 311 Q486 294 500 269 Q511 251 524 270 L550 304 Q570 286 585 268 Q596 256 609 276 L632 312 Q654 302 670 289 Q687 278 691 301 L701 330 Q726 321 742 314 Q756 309 760 332 L765 360 Q791 354 804 350 Q823 345 821 367 L820 396 Q842 400 858 402 Q875 408 864 425 L852 446 Q870 456 883 468 Q894 479 880 492 L863 512 Q878 529 885 543 Q891 557 873 566 L852 579 Q864 602 853 621 Q836 646 803 660 L744 698 L240 696 L179 640Z" fill="url(#shell)" stroke="#1b1c29" stroke-width="11" stroke-linejoin="round"/>
-<path d="M184 567 Q268 372 458 379 Q652 373 735 528" fill="none" stroke="#ff931e" stroke-width="11" stroke-linecap="round" opacity=".85"/>
-<!-- Sombra lateral do casco -->
-<path d="M751 484 Q823 582 788 652 L747 693 L703 696 Q771 627 751 484Z" fill="#e84b00" opacity=".65"/>
+<g transform="matrix(-1 0 0 1 904 0)">
+<path d="M180 789 L89 861 Q73 889 88 946 L121 1012 Q136 1032 140 1002 L138 888 L223 831Z"/>
+<path d="M89 861 L138 888" fill="none"/>
+<path d="M236 823 L193 903 Q192 940 242 1019 Q262 1040 266 1010 L247 916 L301 853Z"/>
+<path d="M193 903 L247 916" fill="none"/>
+<path d="M336 850 Q318 905 336 962 Q354 1026 378 1026 Q396 1022 391 996 L396 860Z"/>
+</g>
+</g>
+<!-- Cabeça: a mesma carapaça simétrica do caranguejo bibliotecário -->
+<g transform="translate(-145 99) scale(.97)">
+<path d="
+ M316 538
+ Q314 525 307 516 Q296 498 310 487 Q320 480 342 477
+ Q347 471 338 452 Q327 431 335 424 Q341 420 363 422
+ Q382 424 378 406 Q370 381 376 372 Q381 366 401 374
+ Q423 384 426 366 L427 344 Q427 322 443 328
+ Q470 344 476 334 Q481 325 487 306
+ Q494 287 503 297 L520 311 Q531 319 537 303
+ L548 283 Q558 266 568 283 L586 298
+ Q598 305 607 287 Q622 260 633 277 L650 298
+ Q659 305 670 290 Q688 268 699 280 Q705 286 710 302
+ Q716 316 730 310 L743 299 Q762 288 766 306
+ L771 325 Q775 340 790 335 L803 328
+ Q823 321 824 343 L823 360 Q823 378 841 372
+ L858 369 Q878 365 873 386 L869 403
+ Q868 419 886 420 L902 421 Q918 420 914 438
+ L907 460 Q900 477 916 479 L935 485
+ Q952 491 941 508 L929 536
+ L905 556 Q766 605 627 607 Q467 596 340 551 Z" fill="url(#shell)"/>
+<path d="M330 538 C357 413 473 320 594 320 C756 304 876 412 920 536" fill="none" stroke="#ff9018" stroke-width="12" opacity=".82"/>
+</g>
 <!-- Blazer e braços -->
 <g stroke="#1b1c29" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">
 <path d="M170 610 Q94 649 109 764 Q126 843 218 860 L435 927 L625 924 Q744 907 789 836 Q815 789 780 699 L753 624 Q671 680 458 686 Q273 682 170 610Z" fill="#79594b"/>
@@ -78,38 +101,44 @@ pub fn svg() -> String {
 <path d="M713 783 L720 737 Q722 727 733 733 L731 790" fill="#2b7290"/>
 <path d="M721 756 L723 736" fill="none" stroke="#ffd466" stroke-width="5"/>
 </g>
-<!-- Braço com lupa -->
+<!-- Braço com lupa: a manga sai do ombro e a pinça segura o cabo -->
 <g stroke="#1b1c29" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
-<path d="M775 692 Q809 602 868 599 Q916 599 929 652 Q944 708 893 747 Q845 777 805 734Z" fill="#f65a00"/>
-<path d="M857 684 L904 575" fill="none" stroke-width="26"/>
-<path d="M857 684 L904 575" fill="none" stroke="#666b6c" stroke-width="15"/>
+<path d="M850 712 L913 566" fill="none" stroke-width="28"/>
+<path d="M850 712 L913 566" fill="none" stroke="#666b6c" stroke-width="13"/>
+<g transform="translate(866 680) rotate(23) scale(.92) translate(-1030 -459)">
+<path d="M955 577 Q983 560 991 531 C978 515 970 488 973 457 C976 419 990 393 1018 384 Q1009 428 1030 459 C1046 426 1047 393 1046 353 C1088 373 1110 414 1110 462 C1109 506 1082 540 1044 542 L1048 566 Q1028 600 983 591 Z" fill="#f74a00"/>
+<path d="M985 494 Q1000 471 1022 460 Q1032 455 1036 442" fill="none"/>
+</g>
+<path d="M753 624 Q800 660 822 712 L886 768 Q858 836 787 832 Q766 818 762 770" fill="#79594b"/>
+<path d="M822 712 Q836 752 886 768" fill="none" stroke="#1b1c29" stroke-width="30"/>
+<path d="M822 712 Q836 752 886 768" fill="none" stroke="#fff6d8" stroke-width="10"/>
 <circle cx="946" cy="486" r="84" fill="#c5cfd1"/>
 <circle cx="946" cy="486" r="65" fill="url(#glass)" stroke-width="6"/>
 <path d="M911 460 Q930 433 957 438" fill="none" stroke="#ffffff" stroke-width="13"/>
 <circle cx="906" cy="474" r="7" fill="#fff" stroke="none"/>
 </g>
-<!-- Rosto e óculos -->
+<!-- Rosto e óculos, no mesmo eixo da cabeça -->
 <g stroke="#1b1c29" stroke-linecap="round" stroke-linejoin="round">
-<path d="M230 559 Q269 537 354 547" fill="none" stroke-width="12"/>
-<path d="M490 528 Q510 516 533 528" fill="none" stroke-width="11"/>
-<path d="M679 522 L787 492 Q807 490 815 509" fill="none" stroke-width="12"/>
-<circle cx="427" cy="548" r="78" fill="url(#lens)" stroke-width="13"/>
-<circle cx="620" cy="534" r="78" fill="url(#lens)" stroke-width="13"/>
-<path d="M352 523 L407 478 M550 512 L602 464" fill="none" stroke="#ffceb2" stroke-width="19" opacity=".7"/>
-<ellipse cx="454" cy="549" rx="28" ry="43" fill="#1b1c29" stroke="none"/>
-<ellipse cx="646" cy="534" rx="28" ry="43" fill="#1b1c29" stroke="none"/>
-<ellipse cx="465" cy="531" rx="10" ry="13" fill="white" stroke="none"/>
-<ellipse cx="654" cy="516" rx="10" ry="13" fill="white" stroke="none"/>
-<path d="M506 630 Q536 611 559 632" fill="none" stroke-width="9"/>
+<path d="M292 525 L276 525 M632 525 L648 525" fill="none" stroke-width="26"/>
+<path d="M430 516 Q462 500 494 516" fill="none" stroke-width="13"/>
+<circle cx="364" cy="525" r="68" fill="url(#lens)" stroke-width="13"/>
+<circle cx="560" cy="525" r="68" fill="url(#lens)" stroke-width="13"/>
+<path d="M320 516 L363 477 M516 516 L559 477" fill="none" stroke="#ffe3d2" stroke-width="17" opacity=".7"/>
+<ellipse cx="388" cy="524" rx="25" ry="36" fill="#1b1c29" stroke="none"/>
+<ellipse cx="584" cy="524" rx="25" ry="36" fill="#1b1c29" stroke="none"/>
+<ellipse cx="397" cy="509" rx="9" ry="11" fill="white" stroke="none"/>
+<ellipse cx="593" cy="509" rx="9" ry="11" fill="white" stroke="none"/>
+<path d="M436 612 Q464 590 492 612" fill="none" stroke-width="11"/>
 </g>
 <!-- pinça esquerda, na frente -->
 <g stroke="#1b1c29" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">
-<path d="M218 745 Q263 735 300 774 Q339 816 374 818 Q355 863 307 877 Q254 890 211 856 Q182 832 189 794Z" fill="#f65b00"/>
-<path d="M214 750 Q229 710 257 711 Q293 711 320 747 Q337 769 344 786 Q298 783 276 765 Q266 744 243 748Z" fill="#f65b00"/>
+<path d="M218 745 Q263 735 300 774 Q339 816 374 818 Q355 863 307 877 Q254 890 211 856 Q182 832 189 794Z" fill="#f74a00"/>
+<path d="M214 750 Q229 710 257 711 Q293 711 320 747 Q337 769 344 786 Q298 783 276 765 Q266 744 243 748Z" fill="#f74a00"/>
 <path d="M185 736 Q198 709 226 712" fill="none" stroke="#fff6d8" stroke-width="15"/>
 </g>
-<!-- Interrogação -->
-<text x="760" y="340" font-family="DejaVu Sans,Arial,sans-serif" font-size="170" font-weight="900" text-anchor="middle" fill="#1b1c29">?</text>
+<!-- Interrogação em traço, sem depender de fonte instalada -->
+<path d="M742 232 Q746 188 790 188 Q836 190 836 230 Q836 256 808 270 Q790 280 790 304" fill="none" stroke="#1b1c29" stroke-width="28"/>
+<circle cx="790" cy="342" r="17" fill="#1b1c29"/>
 </svg>
 "###.to_owned()
 }
