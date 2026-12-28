@@ -621,6 +621,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             },
             suspended_until: None,
             fine: None,
+            overpaid: None,
             hold: None,
             set_aside: None,
             withdrawn: false,
@@ -783,6 +784,7 @@ fn a_loan_is_renewed_within_its_count_and_not_too_soon() {
             due: due("2026-12-03T23:59:00-03:00"),
             renewals: 1,
             fine: None,
+            overpaid: None,
             rental: elzevir_domain::rental_fee::RentalFees::default(),
         }
     );

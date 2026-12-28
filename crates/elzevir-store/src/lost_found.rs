@@ -494,5 +494,5 @@ fn charge_last_loan(
         OverdueStatus::Returned,
         &at.to_string(),
     )?;
-    Ok(fine)
+    Ok(fine.map(|fine| fine.amount))
 }

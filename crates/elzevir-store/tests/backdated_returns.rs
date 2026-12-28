@@ -8,6 +8,7 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+use elzevir_app::accounts::{AccountLineId, PaymentRequest, VoidRequest};
 use elzevir_app::calendar::{CalendarAction, CalendarChange, HolidayText};
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemStatus, NewInstance, NewItem,
@@ -24,8 +25,9 @@ use elzevir_app::loans::{
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
+use elzevir_domain::account::PaymentKind;
 use elzevir_domain::calendar::DatedEntry;
-use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::catalog::{BranchId, InstanceId, Money};
 use elzevir_domain::checkin::LoanOutcome;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
@@ -590,4 +592,110 @@ fn a_branch_that_never_opens_has_no_return_box_date() {
         library.store.return_box(library.branch, &zoned(NOW)),
         Ok(None)
     );
+}
+
+/// What Koha leaves on the account when a fine that was paid goes down, recorded on the
+/// oracle by `tools/koha-parity/overpaid_fines.pl` (docs/specs/circulation/account.md, item
+/// 5a).
+const OVERPAID: &str = include_str!("data/koha-overpaid-fines-oracle.tsv");
+
+impl Library {
+    /// The run of the day of December when the loan's fine is `amount`, with 1.00 for each
+    /// day late but Sunday the 20th.
+    fn fine_becomes(&self, amount: &str) {
+        let day = match amount {
+            "3.00" => 17,
+            "5.00" => 19,
+            "6.00" => 21,
+            other => panic!("no day for {other}"),
+        };
+        let at = zoned(&format!("2026-12-{day}T10:00:00"));
+        let run = CirculationCommand::ChargeOverdues { at };
+        submit(&self.store, WriteCommand::Circulation(run)).unwrap();
+    }
+
+    fn settle(&self, patron: PatronId, kind: PaymentKind, amount: &str) {
+        let line = self.line(patron, 1);
+        let paid = CirculationCommand::Pay(PaymentRequest {
+            patron,
+            kind,
+            amount: Money(cents(amount)),
+            lines: vec![line],
+            desk: self.branch,
+            at: zoned("2026-12-21T11:00:00"),
+            method: None,
+            send: None,
+            register: None,
+            terminal: None,
+        });
+        submit(&self.store, WriteCommand::Circulation(paid)).unwrap();
+    }
+
+    fn void(&self, patron: PatronId, number: usize) {
+        let void = CirculationCommand::VoidCredit(VoidRequest {
+            patron,
+            line: self.line(patron, number),
+            note: None,
+            desk: self.branch,
+            at: zoned("2026-12-28T11:00:00"),
+            register: None,
+        });
+        submit(&self.store, WriteCommand::Circulation(void)).unwrap();
+    }
+
+    /// The patron's line of this number, the first being 1.
+    fn line(&self, patron: PatronId, number: usize) -> AccountLineId {
+        let mut account = self.store.account(patron).unwrap();
+        account.sort_by_key(|line| line.id.0);
+        account.get(number - 1).unwrap().id
+    }
+
+    /// The lines of the account, as the recording writes them.
+    fn account(&self, patron: PatronId) -> String {
+        self.read(
+            "SELECT group_concat(coalesce(debit_type, credit_type) || ' ' || coalesce(status, '-')
+                 || ' ' || amount || ' ' || outstanding, ', ')
+             FROM (SELECT * FROM account_lines WHERE patron_id = ?1 ORDER BY id)",
+            patron,
+        )
+        .unwrap_or_default()
+    }
+}
+
+#[test]
+fn a_paid_fine_that_goes_down_leaves_the_account_as_koha_does() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let mut cases = 0;
+    let recorded = OVERPAID.lines().filter(|line| !line.starts_with('#'));
+    for (number, case) in recorded.enumerate() {
+        let [name, steps, lines] = case.split('\t').collect::<Vec<_>>()[..] else {
+            panic!("{case}");
+        };
+        let (patron, barcode) = library.loan(number);
+        for step in steps.split(", ") {
+            match step.split_once(' ').unwrap() {
+                ("fine", amount) => library.fine_becomes(amount),
+                ("pay", amount) => library.settle(patron, PaymentKind::Payment, amount),
+                ("writeoff", amount) => library.settle(patron, PaymentKind::Writeoff, amount),
+                ("back", day) => {
+                    let returned = zoned(&format!("2026-12-{day}T12:00:00"));
+                    library.give_back(&barcode, Some(returned)).unwrap();
+                }
+                ("void", line) => library.void(patron, line.parse().unwrap()),
+                other => panic!("{other:?}"),
+            }
+        }
+        // Koha takes what was let go off the fine again each time it goes down (DEV-0056).
+        let lines = if name == "goes down twice, let go" {
+            format!("{lines}, OVERPAYMENT - -100 -100")
+        } else {
+            lines.to_owned()
+        };
+        assert_eq!(library.account(patron), lines, "{name}: {steps}");
+        // The next case's runs are of its own loan alone.
+        library.give_back(&barcode, None).unwrap();
+        cases += 1;
+    }
+    assert_eq!(cases, 10, "every recorded case is compared");
 }

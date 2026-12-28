@@ -16,7 +16,7 @@ use jiff::civil::Date;
 use rusqlite::Connection;
 use rusqlite::types::Type;
 
-use crate::accounts::{OverdueLoan, charge_overdue};
+use crate::accounts::{FineNow, OverdueLoan, charge_overdue};
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
 use crate::course_rules::current_policy;
@@ -69,7 +69,7 @@ pub(crate) fn update_overdue_fine(
     late: &LateLoan,
     at: &Zoned,
     (moment, policy): (FineMoment, &CirculationPolicy),
-) -> rusqlite::Result<Option<Money>> {
+) -> rusqlite::Result<Option<FineNow>> {
     let policy = &crate::policy_exceptions::at(connection, policy, Some(late.branch), None)?;
     let settings = policy.fine();
     if moment == FineMoment::DailyRun

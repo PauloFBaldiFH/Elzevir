@@ -7217,6 +7217,7 @@ checkin-patron-owes = The patron who returned it owes { $amount } in all.
 checkin-parts = It comes with: { $parts }.
 checkin-suspended = The patron is suspended until { $date }.
 checkin-fined = Overdue fine: { $amount }.
+checkin-overpaid = Overpaid: { $amount }. It stays as the patron's credit.
 shipment-title = Shipments between branches
 shipment-one = Shipment between branches
 shipment-hint = What goes to another branch in one bag, with its list on paper. The destination reads the barcodes at its return desk, and what is on the list and was not read stays marked.
