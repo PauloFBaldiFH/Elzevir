@@ -37,7 +37,7 @@
 {% else if let Some((id, said)) = using %}
 <form class="record-form record-batch-values" data-create="batch" data-csrf="{{ csrf }}" data-which="{{ which }}" data-template="{{ id }}" data-failed="{{ t.get("record-batch-failed") }}" data-working="{{ t.get("record-batch-working") }}" novalidate>
   <p><strong>{{ said }}</strong></p>
-  <button type="submit">{{ t.get("record-batch-see") }}</button>
+  <button type="submit" disabled>{{ t.get("record-batch-see") }}</button>
   <p class="record-batch-status" role="status"></p>
 </form>
 <div class="record-batch-answer"></div>
@@ -56,7 +56,7 @@
   <span class="form-hint" id="batch-with-hint">{{ t.get("record-batch-with-hint") }}</span></p>
   <p><label><input type="checkbox" data-text="whole"> {{ t.get("record-batch-whole") }}</label></p>
   {% endmatch %}
-  <button type="submit">{{ t.get("record-batch-see") }}</button>
+  <button type="submit" disabled>{{ t.get("record-batch-see") }}</button>
   <p class="record-batch-status" role="status"></p>
 </form>
 <div class="record-batch-answer"></div>

@@ -57,7 +57,7 @@ A library writes "Ed. Atica" in 500 records and wants "Ática"; a donation of 30
 30. **The button** says the number of records, "Change 480 records". It sends the records with the versions the preview read. When what was asked no longer counts the same, because a record changed, came or went in the meantime, nothing is written, the answer is 409 and the preview is drawn again with the new count.
 31. **The result** is a page of its own, `/equipe/acervo/registros/lote/{number}`: the number of the batch, who and when, what was asked, how many changed, how many were already right, and every record left out with its reason and a link to it. It reads the register, so it opens again later. A batch that stopped midway says so, and how many records it had not reached or were already right.
 32. When no record would change, the preview says it and has no button.
-33. A form left with something typed warns before it is lost.
+33. A form left with something typed warns before it is lost. The button that asks for the preview is off until the page's script runs, so that an early `Enter` does not leave the page and lose what was typed.
 
 ### Undoing (PR 3)
 

@@ -115,6 +115,28 @@ async function check(name, browser, base, dir) {
   await page.getByRole("button", { name: "Continue" }).focus();
   await page.keyboard.press("Enter");
   await page.waitForURL(/how=replace/);
+  // An Enter pressed before the scripts of the page run loses nothing (item 33).
+  const slow = await context.newPage();
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await slow.route(/\/static\/elzevir-(catalog|record-batch)\.js/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const address = page.url();
+  await slow.goto(address, { waitUntil: "commit" });
+  await slow.locator("#batch-find").fill("Ed. Azul");
+  await slow.locator("#batch-with").fill("Editora Azul");
+  await slow.keyboard.press("Enter");
+  await slow.waitForTimeout(300);
+  assert.equal(slow.url(), address, `${name}: an early Enter does not leave the page`);
+  assert.equal(await slow.locator("#batch-find").inputValue(), "Ed. Azul", `${name}: what was typed stays`);
+  release();
+  await slow.locator(".record-batch-values button[type=submit]:enabled").waitFor();
+  await slow.locator("#batch-with").press("Enter");
+  await slow.locator(".record-batch-answer").getByText("2 records will change").first().waitFor();
+  await slow.close();
+  await page.bringToFront();
   assert.ok(await focused("#batch-find"), `${name}: the focus is on the first field`);
   await page.keyboard.type("Ed. Azul");
   await page.keyboard.press("Tab");

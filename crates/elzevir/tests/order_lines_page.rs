@@ -38,6 +38,7 @@ use elzevir_domain::serial::subscription::Terms;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 mod fund_in_view;
+mod index_ready;
 mod order_line_from_source;
 mod order_on_the_way;
 mod order_sheet_back;
@@ -77,6 +78,7 @@ fn start(data: &Path) -> (Server, SocketAddr) {
             .lines()
             .find_map(|line| line.strip_prefix("elzevir: listening on http://"))
         {
+            index_ready::wait(&path);
             return (server, address.parse().unwrap());
         }
         assert!(server.0.try_wait().unwrap().is_none(), "{output}");

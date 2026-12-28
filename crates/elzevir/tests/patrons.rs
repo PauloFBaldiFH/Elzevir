@@ -55,6 +55,7 @@ mod hold_last_day;
 mod hold_notes;
 mod hold_pickup_change;
 mod holds_filled_at_checkin;
+mod index_ready;
 mod item_history;
 mod limited_items;
 mod loan_simulator;
@@ -121,6 +122,7 @@ fn start_with(data: &Path, more: &[&str]) -> (Server, SocketAddr) {
             .lines()
             .find_map(|line| line.strip_prefix("elzevir: listening on http://"))
         {
+            index_ready::wait(&path);
             return (server, address.parse().unwrap());
         }
         assert!(server.0.try_wait().unwrap().is_none(), "{output}");

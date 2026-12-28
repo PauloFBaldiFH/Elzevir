@@ -10,6 +10,8 @@
 
 #[path = "../after_post/mod.rs"]
 mod after_post;
+#[path = "../index_ready/mod.rs"]
+mod index_ready;
 
 use std::collections::BTreeSet;
 use std::io::{Read, Write};
@@ -55,6 +57,7 @@ pub(crate) fn start_with(data: &Path, more: &[&str]) -> (Server, SocketAddr) {
             .lines()
             .find_map(|line| line.strip_prefix("elzevir: listening on http://"))
         {
+            index_ready::wait(&path);
             return (server, address.parse().unwrap());
         }
         assert!(server.0.try_wait().unwrap().is_none(), "{output}");

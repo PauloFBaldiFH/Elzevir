@@ -73,6 +73,9 @@ async function keep(box, body) {
 
 if (form) {
   const before = JSON.stringify(asked());
+  // The page comes with the button off: an Enter pressed before this script runs would leave
+  // the page and lose what was typed.
+  form.querySelector("button[type=submit]").disabled = false;
   form.querySelector("input:not([type=hidden]), select, textarea, button")?.focus();
   // The catalog's own script saves a record form: this one is only counted.
   form.addEventListener("submit", (event) => {

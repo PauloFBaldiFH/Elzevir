@@ -6,6 +6,8 @@
     reason = "integration helpers fail the test on error"
 )]
 
+mod index_ready;
+
 use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
@@ -50,6 +52,7 @@ fn start(data: &Path) -> (Server, SocketAddr) {
             .lines()
             .find_map(|line| line.strip_prefix("elzevir: listening on http://"))
         {
+            index_ready::wait(&path);
             return (server, address.parse().unwrap());
         }
         assert!(server.0.try_wait().unwrap().is_none(), "{output}");

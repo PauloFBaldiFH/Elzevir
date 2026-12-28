@@ -119,11 +119,13 @@ impl Desk {
     }
 }
 
-/// The audited commands and the call number of every Item.
+/// The audited commands of the staff and the call number of every Item. The tasks the server
+/// runs by itself after it starts are audited with no actor, so they do not count.
 pub(super) fn written(data: &Path) -> (i64, String) {
     let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     db.query_row(
-        "SELECT (SELECT count(*) FROM audit_log WHERE kind NOT LIKE 'staff%'),
+        "SELECT (SELECT count(*) FROM audit_log
+                  WHERE actor IS NOT NULL AND kind NOT LIKE 'staff%'),
                 (SELECT group_concat(coalesce(call_number, '-'), '|') FROM items)",
         [],
         |row| Ok((row.get(0)?, row.get(1)?)),
