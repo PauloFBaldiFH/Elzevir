@@ -162,6 +162,12 @@ fn rule_reason(fate: RuleFate) -> Option<&'static str> {
     Some(match fate {
         RuleFate::Decides => return None,
         RuleFate::Note => "the note of the rule line",
+        RuleFate::SuspendsByTheDay => {
+            "loans by the day only: here a loan by the hour never suspends, and in Koha it does"
+        }
+        RuleFate::NeverSuspends => {
+            "it only covers loans by the hour, which never suspend here, and in Koha they do"
+        }
         RuleFate::Pending(PendingRule::HoldRules) => "no effect until evolution item W2-20",
         RuleFate::Pending(PendingRule::WaitingHoldCancellation) => {
             "no effect until evolution item W2-22"

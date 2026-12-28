@@ -23,6 +23,7 @@ use elzevir_domain::circulation_rules::{
     CirculationRule, RuleEffect, RuleScopeKey, charges_or_blocks, explain_rule, rule_effect,
 };
 use elzevir_domain::patron::PatronCategoryId;
+use elzevir_domain::suspension::lends_by_the_hour;
 use elzevir_web_templates::{
     Choice, I18n, LossPart, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
@@ -876,6 +877,8 @@ pub(crate) fn row(
         effective,
         origin,
         explanation,
+        no_effect: (kind == RuleKind::Finedays && lends_by_the_hour(stored, scope))
+            .then(|| t.get("rules-hourly-never-suspends")),
     }
 }
 

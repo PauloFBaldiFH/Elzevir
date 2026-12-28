@@ -4,7 +4,12 @@
 //! 12; docs/specs/migration/koha-cutover.md, item 11a).
 
 use elzevir_data::{KohaSyspref, RuleKind, SysprefDestination};
-use elzevir_domain::circulation_rules::{AbsentModule, PendingRule, RuleEffect, rule_effect};
+use elzevir_domain::catalog::{BranchId, PolicyId};
+use elzevir_domain::circulation_rules::{
+    AbsentModule, CirculationRule, PendingRule, RuleEffect, RuleScopeKey, rule_effect,
+};
+use elzevir_domain::patron::PatronCategoryId;
+use elzevir_domain::suspension::{SuspensionReach, suspension_reach};
 use serde::{Deserialize, Serialize};
 
 use crate::koha_migration::{KohaPlan, KohaRule, RuleLeftover};
@@ -217,6 +222,11 @@ pub enum RuleFate {
     Decides,
     /// Applied: the note of a rule line.
     Note,
+    /// Applied: a suspension that also covers loans by the hour, which never suspend here
+    /// (docs/specs/circulation/suspension.md, item 2a).
+    SuspendsByTheDay,
+    /// Stored without effect: a suspension of loans by the hour only.
+    NeverSuspends,
     /// Stored without effect: a kind marked "stored, no effect yet".
     Pending(PendingRule),
     /// Stored without effect: a kind of a module this version does not have.
@@ -230,8 +240,10 @@ impl RuleFate {
     #[must_use]
     pub const fn outcome(self) -> Outcome {
         match self {
-            Self::Decides | Self::Note => Outcome::Applied,
-            Self::Pending(_) | Self::Hidden(_) => Outcome::StoredWithoutEffect,
+            Self::Decides | Self::Note | Self::SuspendsByTheDay => Outcome::Applied,
+            Self::NeverSuspends | Self::Pending(_) | Self::Hidden(_) => {
+                Outcome::StoredWithoutEffect
+            }
             Self::Left(_) => Outcome::NotBrought,
         }
     }
@@ -341,13 +353,18 @@ impl SwitchReport {
     /// Adds the circulation rules: those read and offered to the writer, those the reading
     /// left out and those the writer left out (koha-cutover.md, items 7a and 11a).
     pub fn add_rules(&mut self, plan: &KohaPlan, left_at_writing: &[(u64, RuleLeftover)]) {
+        let left_out = |rule: &KohaRule| left_at_writing.iter().find(|(id, _)| *id == rule.id);
+        let suspensions =
+            suspension_fates(plan.rules.iter().filter(|rule| left_out(rule).is_none()));
         let mut lines: Vec<RuleLine> = plan
             .rules
             .iter()
             .map(|rule| {
-                let left = left_at_writing.iter().find(|(id, _)| *id == rule.id);
-                let fate =
-                    left.map_or_else(|| kind_fate(&rule.name), |(_, why)| RuleFate::Left(*why));
+                let written = || {
+                    let suspends = suspensions.iter().find(|(id, _)| *id == rule.id);
+                    suspends.map_or_else(|| kind_fate(&rule.name), |(_, fate)| *fate)
+                };
+                let fate = left_out(rule).map_or_else(written, |(_, why)| RuleFate::Left(*why));
                 RuleLine {
                     id: rule.id,
                     rule: Some(rule.clone()),
@@ -398,6 +415,49 @@ pub trait SwitchReportReader: Send + Sync {
     /// # Errors
     /// The storage failed, or the recorded entry is not a report.
     fn latest_switch_report(&self) -> Result<Option<RecordedSwitch>, SwitchReportError>;
+}
+
+/// The suspension rules among `written` that do nothing for some loan, or for any, because it is
+/// by the hour (docs/specs/circulation/suspension.md, item 2a), by `id`.
+fn suspension_fates<'a>(written: impl Iterator<Item = &'a KohaRule>) -> Vec<(u64, RuleFate)> {
+    // The rules resolve by numbers; here a code's is its place in the list of its kind.
+    let (mut branches, mut categories, mut types) = (Vec::new(), Vec::new(), Vec::new());
+    let mut rules = Vec::new();
+    for rule in written {
+        let Some(kind @ (RuleKind::Finedays | RuleKind::Lengthunit)) =
+            RuleKind::from_koha_name(&rule.name)
+        else {
+            continue;
+        };
+        let scope = RuleScopeKey {
+            branch: place(&mut branches, rule.branch.as_deref()).map(BranchId),
+            category: place(&mut categories, rule.category.as_deref()).map(PatronCategoryId),
+            policy: place(&mut types, rule.item_type.as_deref()).map(PolicyId),
+        };
+        let value = rule.value.clone();
+        rules.push((rule.id, CirculationRule { kind, scope, value }));
+    }
+    let (ids, rules): (Vec<u64>, Vec<CirculationRule>) = rules.into_iter().unzip();
+    ids.into_iter()
+        .zip(&rules)
+        .filter(|(_, rule)| rule.kind == RuleKind::Finedays)
+        .filter_map(|(id, rule)| match suspension_reach(&rules, rule) {
+            SuspensionReach::AsWritten => None,
+            SuspensionReach::NotByTheHour => Some((id, RuleFate::SuspendsByTheDay)),
+            SuspensionReach::NoLoan => Some((id, RuleFate::NeverSuspends)),
+        })
+        .collect()
+}
+
+/// The place of `code` in `codes`, where it is put when it is new.
+fn place<'a>(codes: &mut Vec<&'a str>, code: Option<&'a str>) -> Option<i64> {
+    let code = code?;
+    let known = codes.iter().position(|known| *known == code);
+    let place = known.unwrap_or_else(|| {
+        codes.push(code);
+        codes.len() - 1
+    });
+    i64::try_from(place).ok()
 }
 
 /// The fate of a rule written, by the declared effect of its kind (rules.md, items 16 to

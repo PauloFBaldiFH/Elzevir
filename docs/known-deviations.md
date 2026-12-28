@@ -775,3 +775,16 @@ date: 2026-12-28
 ```
 
 A fine that had grown may be worth less later on: closed days recorded after the fact, a longer grace period, or a rule with no fine. Koha lowers it at the return and at the renewal, but when nothing is left of it only the return does so. The renewal leaves the old fine and closes it as `RENEWED`, so nothing lowers it afterwards: with four days late, one day of grace and a fine of 4.00, two days recorded as closed leave 2.00, and three days leave the 4.00. Elzevir brings the fine of a late loan to zero at the renewal as at the return, and what had been paid of it becomes a credit ([account](specs/circulation/account.md), items 5a and 5b). A loan renewed before it is late keeps its fine, as in Koha. Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.
+
+## DEV-0058: A loan by the hour never suspends
+
+```deviation
+id: DEV-0058
+area: circulacao
+koha: C4::Circulation::_debar_user_on_return, C4::Circulation::_calculate_new_debar_dt
+scenarios: crates/elzevir-domain/src/suspension.rs, crates/elzevir-app/src/koha_switch_report/tests.rs, crates/elzevir/tests/circulation_rules.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+In Koha the suspension in days also holds for a loan by the hour, and there each hour late counts as a day late and the days of the rule are multiplied by 24: with one day of suspension, an Item lent by the hour and returned two hours late suspends the patron for 48 days. The comment beside the calculation expects one day for each hour. This was read in Koha's source and not recorded on the oracle. In Elzevir a loan by the hour never suspends; its late return is fined as usual ([suspension](specs/circulation/suspension.md), item 2a). So that no library counts on a rule that does nothing, the rules screen and the loan simulator say it beside the suspension, and the report of the switch from Koha says it of each suspension rule it brings that covers loans by the hour. Paulo decided on 2026-12-28 to keep this and to say it.
