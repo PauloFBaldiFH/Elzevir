@@ -3230,10 +3230,25 @@ Só a lista, sem propor redesenho.
 
 **Já na main, em 28/12/2026:** o PR 4 (no GitHub, 2190), o PR 13 inteiro (2191 e 2192), o PR 1 (2197) e, do Codex, o PR 12 (2194).
 
-- Um por vez, começando sempre da main do momento. Antes de abrir cada um eu mostro o que muda e espero o "aprovo", porque PR aberto entra sozinho na main.
+**Em lotes, desde 28/12/2026 às 18h16.** O Paulo pediu menos PRs, porque um de cada vez estava demorado demais. As 41 correções que faltavam vão em 8 lotes, cada um com um PR e um "aprovo". Dentro do lote, um commit por assunto. Os números das correções continuam os mesmos.
+
+| Lote | Assunto | Correções | Quem faz |
+|---|---|---|---|
+| 1 | Dinheiro do leitor | 2, 3, 15, 29 e 41 | esta conversa (pronto; espera o "aprovo") |
+| 2 | Troca do Koha | 5, 9, 10, 17, 18 e 19 | esta conversa |
+| 3 | Privacidade e cadastros | 6, 27, 28 e 44 | outra conversa, ao mesmo tempo |
+| 4 | Empréstimo e renovação | 7, 8, 20, 22 e 40 | a definir |
+| 5 | Reservas e avisos | 11, 23, 24, 25, 26 e 42 | a definir |
+| 6 | Aquisições | 14, 30, 38 e 39 | a definir |
+| 7 | Configurações e textos | 34a, 34, 43, 45 e 46 | a definir |
+| 8 | Catálogo | 31, 32, 33, 35, 36 e 37 | a definir (o 33 e o 36 precisam de um bibliotecário) |
+
+Nas perguntas ainda abertas (parte 8), o Paulo decidiu seguir a recomendação do relatório. Cada uma aparece no resumo do lote, antes do "aprovo". O que apaga dados ou muda o banco é perguntado à parte.
+
+- Um PR aberto por vez, começando sempre da main do momento. Antes de abrir cada um eu mostro o que muda e espero o "aprovo", porque PR aberto entra sozinho na main.
 - Todos começam pelo teste que mostra o erro.
 - Todo desvio do Koha fica registrado em `docs/known-deviations.md` e aparece no resumo do PR.
-- Se uma pergunta ainda sem resposta segurar um PR (hoje, o 27 e o 28), ou se ele precisar de um bibliotecário (o 33 e o 36), eu aviso antes de começar esse PR.
+- Se um PR precisar de um bibliotecário (o 33 e o 36), eu aviso antes de começar.
 
 **Como desfazer:** salvo quando a coluna diz outra coisa, reverter o PR basta, porque ele não muda o banco. O que já foi gravado enquanto ele valeu continua gravado.
 
