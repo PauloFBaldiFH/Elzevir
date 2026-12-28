@@ -500,6 +500,9 @@ async function sending(page, act) {
   await page
     .waitForFunction(() => !window.beforeSending && document.readyState === "complete" && document.activeElement !== document.body, null, { timeout: 1500 })
     .catch(() => {});
+  // The script that puts the focus in place also takes its time there. A page that never puts
+  // it anywhere still answers "no", after the wait.
+  await page.waitForFunction(() => document.activeElement !== document.body, null, { timeout: PATIENCE }).catch(() => {});
   return status;
 }
 
@@ -1030,8 +1033,12 @@ function kept() {
   return new Map(lines.map((line) => line.split("\t")).map(([route, ...line]) => [route, line]));
 }
 
-/** The measured line with the answers that name a proof, where the walk itself has none. */
-const proven = (line, before) => line.map((cell, at) => (cell === "?" && /^(yes|n\/a):/.test(before?.[at] ?? "") ? before[at] : cell));
+/**
+ * The measured line with the answers that name a proof, where the walk itself has none. A "yes"
+ * with its proof also stays when the walk measures the same: a form that a script draws is not
+ * always there to be sent.
+ */
+const proven = (line, before) => line.map((cell, at) => ((cell === "?" && /^(yes|n\/a):/.test(before?.[at] ?? "")) || (cell === "yes" && before?.[at]?.startsWith("yes:")) ? before[at] : cell));
 
 /**
  * The answers to questions 8 and 9 come from forms saved by several people at once in one

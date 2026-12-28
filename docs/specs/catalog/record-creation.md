@@ -27,7 +27,7 @@ Deferred: suggesting "Group into a Hub" for Works that already exist (§20 item 
    - Work title (new family) and Instance title.
    Selected classes (`Classes`) must be subclasses of `bf:Work` for the Work and of `bf:Instance` for the Instance. Empty or repeated rows are dropped, and a class outside the allowed set is rejected on the `classes` field ([complete BIBFRAME](complete-bibframe.md), item 14).
 9. For a new family, if the Instance title is omitted, it inherits the Work title (UI spec §6.1: the Instance inherits title and language, and language belongs to the Work).
-10. Successful creation responds with 201 and `{"instance": id}` so the screen can focus on the new family. An unknown Work returns 404.
+10. Successful creation responds with 201 and `{"instance": id}` so the screen can focus on the new family: once its page opens, its line has the focus, for the keyboard to go on from there. An unknown Work returns 404.
 11. Converting the changes into a new record is a pure function in the app layer (`creating.rs`), tested on its own. The route just calls it.
 12. An empty optional field never prevents creation (§20, item 9).
 

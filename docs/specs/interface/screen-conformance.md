@@ -16,7 +16,7 @@
 | `yes:<file>` | Written by hand: the named test or browser script proves it |
 | `n/a:<reason>` | Written by hand: why the question does not apply |
 
-3. An answer written by hand stands only where the walk says `?`. What the walk measures always wins.
+3. An answer written by hand stands where the walk says `?`, and a `yes` with its proof also where the walk measures `yes`. Anywhere else what the walk measures wins, a `no` above all.
 
 ## 2. The walk
 

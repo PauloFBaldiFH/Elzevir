@@ -256,6 +256,8 @@ async function bring(page, base, isbn, key, items = false) {
   assert.equal((await stored).status(), 201);
   await page.locator(".draft-note").waitFor({ state: "detached" });
   if (items) await page.waitForFunction(() => document.activeElement.closest("elz-item-grid"));
+  // The new record has the focus, and not the top of the page (record-creation.md, item 10).
+  else await page.waitForFunction(() => document.activeElement.closest("li.family")?.id === location.hash.slice(1).split("/")[0]);
   return { library: library.join(" "), note };
 }
 
