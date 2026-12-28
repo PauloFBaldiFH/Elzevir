@@ -70,6 +70,8 @@ pub(crate) struct Batch {
     renewed: Vec<Zoned>,
     /// The overdue fines of the loans renewed late.
     fines: i64,
+    /// What had been paid over those fines, now the patron's credit.
+    overpaid: i64,
     /// The fees of the renewals.
     fees: i64,
     not_renewed: Vec<NotRenewed>,
@@ -129,6 +131,7 @@ pub(crate) fn renew_all(
         match loans.circulate(actor, CirculationCommand::Renew(request)) {
             Ok(CirculationOutput::Renewed(renewed)) => {
                 batch.fines += renewed.fine.map_or(0, |fine| fine.0);
+                batch.overpaid += renewed.overpaid.map_or(0, |over| over.0);
                 batch.fees += renewed.rental.total().map_or(0, |fee| fee.0);
                 batch.renewed.push(renewed.due);
             }
@@ -161,6 +164,7 @@ pub(crate) async fn paid_renewals(
         match loan.outcome {
             Ok(renewed) => {
                 batch.fines += renewed.fine.map_or(0, |fine| fine.0);
+                batch.overpaid += renewed.overpaid.map_or(0, |over| over.0);
                 batch.fees += renewed.rental.total().map_or(0, |fee| fee.0);
                 batch.renewed.push(renewed.due);
             }
@@ -226,9 +230,9 @@ pub(crate) async fn lines(state: &AppState, session: &ActiveSession, batch: Batc
             &[("date", date)],
         )));
     }
-    notices.extend(fined(t, (batch.fines > 0).then_some(Money(batch.fines))));
-    let fees = (batch.fees > 0).then_some(Money(batch.fees));
-    notices.extend(crate::rental_fee_texts::renewed(t, fees));
+    let total = |cents: i64| (cents > 0).then_some(Money(cents));
+    notices.extend(fined(t, (total(batch.fines), total(batch.overpaid))));
+    notices.extend(crate::rental_fee_texts::renewed(t, total(batch.fees)));
     let reasons = reasons(state, session, batch.not_renewed).await;
     for (why, loans) in reasons {
         notices.push(refused(t.get_texts(

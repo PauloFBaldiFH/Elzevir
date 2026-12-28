@@ -5350,6 +5350,7 @@ checkin-patron-owes = O leitor que devolveu deve { $amount } ao todo.
 checkin-parts = Ele vem com: { $parts }.
 checkin-suspended = O leitor está suspenso até { $date }.
 checkin-fined = Multa por atraso: { $amount }.
+checkin-overpaid = Pago a mais: { $amount }. O valor ficou como crédito do leitor.
 shipment-title = Remessas entre unidades
 shipment-one = Remessa entre unidades
 shipment-hint = O que vai para outra unidade no mesmo malote, com a lista em papel. O destino lê os códigos no balcão de devolução, e o que está na lista e não foi lido fica apontado.

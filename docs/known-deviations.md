@@ -749,3 +749,16 @@ date: 2026-12-28
 ```
 
 Koha's rule writer checks the scope, blank handling and decimal syntax of marked amounts. Elzevir also checks the format of each new staff entry and accepts a comma for money, storing a dot. This keeps a typo from changing a loan or charge silently. The switch preserves legacy text and reports amounts that cannot fit in cents. In the pinned Koha source the rental calculation returns zero without a unit rule and selects the daily rate only for an explicit `days`. Elzevir uses days for a missing or deliberately blank effective unit, including on imported rules, so the fee follows the loan period. Only future checkouts and renewals use this default. See [circulation rules](specs/circulation/rules.md) and [fees of loans](specs/circulation/rental-fees.md).
+
+## DEV-0056: A fine that goes down twice gives back all that was paid over it
+
+```deviation
+id: DEV-0056
+area: multas
+koha: Koha::Account::Line::adjust
+scenarios: crates/elzevir-store/tests/data/koha-overpaid-fines-oracle.tsv, crates/elzevir-store/tests/checkout_reductions/overpaid.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+When a fine that was paid goes down below what was paid of it, Koha gives the difference back as an `OVERPAYMENT` credit, less what was written off, and Elzevir does the same. Koha works the difference out from what the fine owed just before and takes the write-offs off it each time, so a fine that goes down twice gives back too little: 8.00 with 2.00 written off and 6.00 paid that becomes 5.00 and then 3.00 gives back 1.00 and then nothing, and the library keeps 5.00 for a fine of 3.00; the oracle did the same with 6.00, 3.00 and 2.00 (`tools/koha-parity/overpaid_fines.pl`). Elzevir counts what was given for the fine, less what came back already, so it gives back 1.00 and then 2.00, and it does not give back again what the desk had refunded ([account](specs/circulation/account.md), item 5a, edge cases 21 and 22). Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.

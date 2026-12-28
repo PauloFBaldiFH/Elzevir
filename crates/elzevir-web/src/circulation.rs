@@ -300,9 +300,16 @@ pub(crate) fn found_notices(t: &I18n, found: &LostFound) -> Vec<Notice> {
     notices
 }
 
-/// The line about the overdue fine a late return, or the renewal of a late loan, charged.
-pub(crate) fn fined(t: &I18n, fine: Option<Money>) -> Option<Notice> {
-    fine.map(|fine| refused(t.get_with("checkin-fined", "amount", &money(t, fine))))
+/// The lines about the overdue fine a late return, or the renewal of a late loan, charged, and
+/// about what had been paid over it (docs/specs/circulation/account.md, item 5a).
+pub(crate) fn fined(
+    t: &I18n,
+    (fine, overpaid): (Option<Money>, Option<Money>),
+) -> impl Iterator<Item = Notice> {
+    let fine = fine.map(|fine| refused(t.get_with("checkin-fined", "amount", &money(t, fine))));
+    let overpaid =
+        overpaid.map(|over| ok(t.get_with("checkin-overpaid", "amount", &money(t, over))));
+    fine.into_iter().chain(overpaid)
 }
 
 /// The branches with their names, and the one the desk is at.
@@ -1476,7 +1483,7 @@ const fn is_unknown_code(refusal: &CirculationRefusal) -> bool {
 fn renewed_notices(t: &I18n, renewed: &Renewed) -> Vec<Notice> {
     let until = due_text(t, &renewed.due);
     let mut notices = vec![ok(t.get_with("renew-done", "date", &until))];
-    notices.extend(fined(t, renewed.fine));
+    notices.extend(fined(t, (renewed.fine, renewed.overpaid)));
     notices
 }
 
@@ -2313,6 +2320,25 @@ mod tests {
             })
             .contains("was paid 40 days ago, and the library gives it back only up to 30 days")
         );
+    }
+
+    #[test]
+    fn a_fine_says_what_had_been_paid_over_it() {
+        let english = I18n::english().unwrap();
+        let told = |fine: Option<i64>, overpaid: Option<i64>| -> Vec<(bool, String)> {
+            fined(&english, (fine.map(Money), overpaid.map(Money)))
+                .map(|notice| (notice.refused, notice.text))
+                .collect()
+        };
+        let over = (
+            false,
+            "Overpaid: 5.00. It stays as the patron's credit.".to_owned(),
+        );
+        let fine = (true, "Overdue fine: 3.00.".to_owned());
+        assert_eq!(told(Some(300), Some(500)), [fine, over.clone()]);
+        // The return was not late after all: nothing is charged, and what was paid goes back.
+        assert_eq!(told(None, Some(500)), [over]);
+        assert!(told(None, None).is_empty());
     }
 
     #[test]

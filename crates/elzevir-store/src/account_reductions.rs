@@ -21,7 +21,7 @@ use crate::{CommandFailed, StoreError};
 
 /// The charge `line` of `patron`, with what was given, refunded and discounted of it; `None`
 /// when it is not a charge that takes a reduction (item 48).
-fn reducible(
+pub(crate) fn reducible(
     connection: &Connection,
     patron: PatronId,
     line: AccountLineId,
@@ -52,6 +52,7 @@ fn reducible(
         outstanding,
         given: Money(0),
         refunded: found_again(connection, patron, kind, loan)?,
+        reapplied: Money(0),
         discounted: Money(0),
     };
     // Each credit once, with what it paid of the charge; a void one paid nothing.
@@ -65,7 +66,12 @@ fn reducible(
     while let Some(row) = rows.next()? {
         let (whole, applied): (i64, i64) = (row.get(1)?, row.get(2)?);
         match CreditType::from_code(&row.get::<_, String>(0)?) {
-            Some(CreditType::Refund) => charge.refunded.0 += whole,
+            Some(CreditType::Refund) => {
+                charge.refunded.0 += whole;
+                charge.reapplied.0 += applied;
+            }
+            // What came back when the fine went down (item 5a), and paid it when it grew again.
+            Some(CreditType::Overpayment) => charge.given.0 += applied - whole,
             Some(CreditType::Discount) => charge.discounted.0 += whole,
             Some(kind) if kind.lets_go() => {}
             _ => charge.given.0 += applied,

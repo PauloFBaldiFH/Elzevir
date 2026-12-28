@@ -30,7 +30,7 @@ use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::accounts::close_overdue;
+use crate::accounts::{FineNow, close_overdue};
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
 use crate::course_rules::current_policy;
@@ -369,7 +369,8 @@ fn suspend_late(
 
 /// Charges the fine of a late return and stops it growing, and returns the fine. A lost
 /// Item is not fined. A return date the desk gave brings a fine the daily run had grown to
-/// the fine on that date, down to nothing when the date is not late.
+/// the fine on that date, down to nothing when the date is not late, and what was paid over
+/// it goes back to the patron.
 ///
 /// Koha: `C4::Circulation::_CalculateAndUpdateFine`, `C4::Circulation::_FixOverduesOnReturn`.
 fn fine_late(
@@ -378,7 +379,7 @@ fn fine_late(
     item: &Item,
     loan: &Loan,
     (returned, request, policy): Late<'_>,
-) -> rusqlite::Result<Option<Money>> {
+) -> rusqlite::Result<Option<FineNow>> {
     let mut fine = None;
     let moment = if returned == request.at {
         FineMoment::Return
@@ -395,8 +396,7 @@ fn fine_late(
             replacement_price: item.replacement_price,
             due: loan.due.clone(),
         };
-        fine = update_overdue_fine(connection, rules, &late, returned, (moment, policy))?
-            .filter(|fine| fine.0 > 0);
+        fine = update_overdue_fine(connection, rules, &late, returned, (moment, policy))?;
     }
     close_overdue(
         connection,
@@ -587,8 +587,7 @@ pub(crate) fn checkin_with(
     let done = decide(&facts, &settings).map_err(domain_refused)?;
     let mut patron = None;
     let mut suspended_until = None;
-    let mut fine = None;
-    let mut note = None;
+    let (mut fine, mut note) = (None, None);
     let late = (returned, request, circulation);
     if let (LoanOutcome::Ended { overdue }, Some(loan)) = (done.loan, &loan) {
         note = crate::loan_notes::of_loan(connection, loan.id).map_err(storage)?;
@@ -629,7 +628,8 @@ pub(crate) fn checkin_with(
             found: lost_found,
             destination: done.destination,
             suspended_until,
-            fine,
+            fine: fine.map(|fine| fine.amount).filter(|fine| fine.0 > 0),
+            overpaid: fine.and_then(|fine| fine.overpaid),
             hold,
             set_aside,
             withdrawn: item.withdrawn != 0,

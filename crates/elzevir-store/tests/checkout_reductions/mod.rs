@@ -9,6 +9,8 @@ use elzevir_domain::account::{ManualKind, Reduction, RefundTo};
 
 use super::*;
 
+mod overpaid;
+
 const AT: &str = "2026-12-22T10:00:00-03:00[America/Sao_Paulo]";
 const HANDED: Reduction = Reduction::Refund(RefundTo::Patron);
 const CREDITED: Reduction = Reduction::Refund(RefundTo::Credit);

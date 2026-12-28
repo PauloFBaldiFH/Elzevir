@@ -1,0 +1,12 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/overpaid_fines.pl
+# case	steps	lines
+paid whole	fine 6.00, pay 6.00, back 18	OVERDUE RETURNED 400 0, PAYMENT - -600 0, OVERPAYMENT - -200 -200
+paid whole, not late	fine 6.00, pay 6.00, back 12	OVERDUE RETURNED 0 0, PAYMENT - -600 0, OVERPAYMENT - -600 -600
+paid in part, still owes	fine 6.00, pay 3.00, back 18	OVERDUE RETURNED 400 100, PAYMENT - -300 0
+paid in part, over	fine 6.00, pay 3.00, back 16	OVERDUE RETURNED 200 0, PAYMENT - -300 0, OVERPAYMENT - -100 -100
+written off whole	fine 6.00, writeoff 6.00, back 12	OVERDUE RETURNED 0 0, WRITEOFF - -600 0
+written off and paid	fine 6.00, writeoff 4.00, pay 2.00, back 15	OVERDUE RETURNED 100 0, WRITEOFF - -400 0, PAYMENT - -200 0, OVERPAYMENT - -100 -100
+grows again after going down	fine 6.00, pay 6.00, fine 3.00, fine 5.00	OVERDUE UNRETURNED 500 200, PAYMENT - -600 0, OVERPAYMENT - -300 -300
+goes down twice	fine 6.00, pay 6.00, fine 3.00, back 16	OVERDUE RETURNED 200 0, PAYMENT - -600 0, OVERPAYMENT - -300 -300, OVERPAYMENT - -100 -100
+goes down twice, let go	fine 6.00, writeoff 2.00, pay 4.00, fine 3.00, back 16	OVERDUE RETURNED 200 0, WRITEOFF - -200 0, PAYMENT - -400 0, OVERPAYMENT - -100 -100
+payment voided afterwards	fine 6.00, pay 6.00, back 18, void 2	OVERDUE RETURNED 400 600, PAYMENT VOID -600 0, OVERPAYMENT - -200 -200, VOID - 600 0

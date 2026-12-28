@@ -28,8 +28,8 @@ use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::accounts::close_overdue;
 use crate::accounts::owed;
+use crate::accounts::{FineNow, close_overdue};
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
 use crate::course_rules::current_policy;
@@ -427,7 +427,9 @@ pub(crate) fn renew(
     .map_err(storage)?
     .ok_or_else(|| refused(RenewRefusal::NoDueDate))?;
     // The writer takes a refused command back, this renewal with it.
-    if shown.is_some_and(|shown| shown.after != applied.due.date() || shown.fine != applied.fine) {
+    if shown
+        .is_some_and(|shown| shown.after != applied.due.date() || shown.fine != applied.charged())
+    {
         return Err(refused(RenewRefusal::Changed));
     }
     let from = request.desk.unwrap_or(loan.places.item.holding);
@@ -574,19 +576,25 @@ struct NewPeriod {
     due: Zoned,
     renewals: u32,
     /// The fine of the period that ended, when it was late.
-    fine: Option<Money>,
+    fine: Option<FineNow>,
     /// The fees of the new period.
     rental: RentalFees,
 }
 
 impl NewPeriod {
+    /// The fine of the period that ended, when it is worth something.
+    fn charged(&self) -> Option<Money> {
+        self.fine.map(|fine| fine.amount).filter(|fine| fine.0 > 0)
+    }
+
     /// The renewal, as the command answers it for the loan of `patron`.
     fn of(self, patron: PatronId) -> Renewed {
         Renewed {
             patron,
+            fine: self.charged(),
             due: self.due,
             renewals: self.renewals,
-            fine: self.fine,
+            overpaid: self.fine.and_then(|fine| fine.overpaid),
             rental: self.rental,
         }
     }
@@ -743,7 +751,7 @@ fn settle_fine(
     rules: &[CirculationRule],
     loan: &Loan,
     (now, policy): (&Zoned, &CirculationPolicy),
-) -> rusqlite::Result<Option<Money>> {
+) -> rusqlite::Result<Option<FineNow>> {
     let mut fine = None;
     if policy.fine().on_return {
         let late = LateLoan {
@@ -755,8 +763,7 @@ fn settle_fine(
             replacement_price: loan.replacement_price,
             due: loan.due.clone(),
         };
-        fine = update_overdue_fine(connection, rules, &late, now, (FineMoment::Return, policy))?
-            .filter(|fine| fine.0 > 0);
+        fine = update_overdue_fine(connection, rules, &late, now, (FineMoment::Return, policy))?;
     }
     close_overdue(
         connection,
