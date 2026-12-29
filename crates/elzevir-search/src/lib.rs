@@ -1064,6 +1064,7 @@ mod tests {
 
     use super::*;
 
+    mod isbn_field;
     mod staff_fields;
 
     #[test]
@@ -1366,16 +1367,17 @@ mod tests {
                 .collect(),
         );
         for (request, expected) in [
-            (r#"isbn "0-8044-2957-x""#, vec![1]),
+            // Either form finds the record that has the other one (BIB-9).
+            (r#"isbn "0-8044-2957-x""#, vec![1, 2, 5, 6]),
             (
                 r#"com ISBN "978 0 8044 2957 3" de "Mira" desde 1990"#,
-                vec![2],
+                vec![1, 2],
             ),
             (
                 r#"isbn "080442957X" or "9780804429573" by "Mira" since 1990"#,
                 vec![1, 2],
             ),
-            (r#"by "Mira" except isbn "9780804429573""#, vec![1, 3]),
+            (r#"by "Mira" except isbn "9780804429573""#, vec![3]),
         ] {
             let plan = interpret(request).unwrap();
             assert_eq!(

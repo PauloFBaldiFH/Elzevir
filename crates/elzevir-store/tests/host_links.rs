@@ -148,8 +148,8 @@ fn version(path: &Path, title: &str) -> i64 {
         .unwrap()
 }
 
-/// A host, three parts naming it in each way `$w` can, and two parts whose hosts are not
-/// in the catalog.
+/// A host, two parts naming it in each way `$w` can, a part of a host of another catalog
+/// that has there the number of this one, and two parts whose hosts are not in the catalog.
 fn catalog() -> Vec<Record> {
     vec![
         record("900", "XX-Ficticia", "Revista inventada", Vec::new()),
@@ -195,6 +195,8 @@ fn catalog() -> Vec<Record> {
 
 #[test]
 fn each_dollar_w_links_the_one_record_with_that_control_number() {
+    // "Artigo três" names two records of another catalog: one of them has here the number
+    // of the journal, and is not it.
     let dir = tempfile::tempdir().unwrap();
     let store = open(dir.path());
     import(&store, &catalog());
@@ -203,9 +205,6 @@ fn each_dollar_w_links_the_one_record_with_that_control_number() {
         links(dir.path()),
         [
             link("Artigo dois", 0, "Revista inventada"),
-            // The first entry names no record; the second names the host by number, its
-            // agency unknown here (Koha's second try).
-            link("Artigo três", 1, "Revista inventada"),
             link("Artigo um", 0, "Revista inventada"),
         ]
     );
@@ -230,7 +229,7 @@ fn a_host_stored_after_its_parts_links_them_and_raises_their_version() {
     let before = version(dir.path(), "Artigo um");
     import(&store, &records[..1]);
     drop(store);
-    assert_eq!(links(dir.path()).len(), 3);
+    assert_eq!(links(dir.path()).len(), 2);
     assert_eq!(version(dir.path(), "Artigo um"), before + 1);
     assert_eq!(version(dir.path(), "Artigo quatro"), 1);
 }
@@ -268,15 +267,11 @@ fn a_late_link_queues_the_parts_it_reaches_for_the_index() {
     import(&store, &records[1..]);
     let mark = last_effect(dir.path());
     import(&store, &records[..1]);
-    // The three parts the host's number links, and the host; not the parts it misses.
+    // The two parts the host's number links, and the host; not the parts it misses, nor
+    // "Artigo três", whose host has that number in another catalog.
     assert_eq!(
         reindexed_since(dir.path(), mark),
-        [
-            "Artigo dois",
-            "Artigo três",
-            "Artigo um",
-            "Revista inventada"
-        ]
+        ["Artigo dois", "Artigo um", "Revista inventada"]
     );
     // A part a host names in its `774`, stored after the host, links and is queued too;
     // so is an earlier one when the host comes.
@@ -326,6 +321,52 @@ fn a_number_two_records_share_links_only_with_its_agency() {
     );
     drop(store);
     assert_eq!(links(dir.path()), [link("Parte de B", 0, "Revista B")]);
+}
+
+/// The library's code is the same as none, and the title has a say when a number says no
+/// agency (item 8; audit of rules, BIB-3).
+#[test]
+fn an_article_from_another_catalog_is_in_no_book_of_the_same_number() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    let entry = |w: &str, title: &str| data(*b"773", *b"0 ", &[(b't', title), (b'w', w)]);
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute("UPDATE staff_settings SET organization_code = 'BR-X'", [])
+        .unwrap();
+    let journal = "Revista de história";
+    import(
+        &store,
+        &[
+            record("345", "BR-X", "Culinária paranaense", Vec::new()),
+            record("346", "", journal, Vec::new()),
+            record(
+                "1",
+                "",
+                "De fora",
+                vec![
+                    entry("(BR-OUTRA)345", journal),
+                    entry("(BR-OUTRA)346", journal),
+                ],
+            ),
+            record(
+                "2",
+                "",
+                "Sem sigla, outro título",
+                vec![entry("345", journal)],
+            ),
+            record("3", "", "Sem sigla", vec![entry("346", "Rev. hist.")]),
+            record("4", "", "Sigla daqui", vec![entry("(BR-X)346", journal)]),
+        ],
+    );
+    drop(store);
+    assert_eq!(
+        links(dir.path()),
+        [
+            link("Sem sigla", 0, journal),
+            link("Sigla daqui", 0, journal),
+        ]
+    );
 }
 
 #[test]
@@ -521,6 +562,16 @@ fn the_screens_read_each_instance_s_hosts_and_a_host_s_parts_by_title() {
     let dir = tempfile::tempdir().unwrap();
     let store = open(dir.path());
     let mut records = catalog();
+    // Of the numbers it gives, the second is the journal's.
+    records[3] = record(
+        "903",
+        "XX-Ficticia",
+        "Artigo três",
+        vec![
+            host_field("(XX-Outro)123", "v. 9"),
+            host_field("(XX-Ficticia)900", "v. 2"),
+        ],
+    );
     records.extend(collection());
     import(&store, &records);
     let ids: Vec<InstanceId> = (1..=9).map(InstanceId).collect();

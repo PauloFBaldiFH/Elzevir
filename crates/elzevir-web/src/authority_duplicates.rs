@@ -139,6 +139,9 @@ fn reason(t: &I18n, reasons: &[GroupReason]) -> String {
         .iter()
         .map(|reason| match reason {
             GroupReason::SameHeading => t.get("authority-duplicates-same-heading"),
+            GroupReason::VariantForm(value) => {
+                t.get_with("authority-duplicates-variant-form", "value", value)
+            }
             GroupReason::SameIdentifier(value) => {
                 t.get_with("authority-duplicates-same-identifier", "value", value)
             }

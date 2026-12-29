@@ -92,6 +92,7 @@ enum Rule {
     Isbn,
     Issn,
     KohaBiblionumber,
+    ControlNumber,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -122,6 +123,7 @@ impl ImportArgs {
             Rule::Isbn => MatchRule::Isbn,
             Rule::Issn => MatchRule::Issn,
             Rule::KohaBiblionumber => MatchRule::KohaBiblionumber,
+            Rule::ControlNumber => MatchRule::ControlNumber,
         };
         Some(Matching {
             rule,

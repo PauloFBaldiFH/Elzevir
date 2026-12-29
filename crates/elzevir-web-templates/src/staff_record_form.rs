@@ -85,6 +85,8 @@ pub struct ImpactNote {
     pub roles: String,
     /// The subscriptions, order lines and library lists that show the name, if any.
     pub elsewhere: Option<String>,
+    /// In how many Works the same name is an authority apart on the other side, if any.
+    pub same_name: Option<String>,
     /// Some of the Works.
     pub sample: Vec<ImpactLine>,
     /// Where the other Works are, with what the link says, when there are more.

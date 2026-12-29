@@ -244,6 +244,7 @@ fn matching(form: &RuleForm) -> Result<Option<Matching>, &'static str> {
         "isbn" => MatchRule::Isbn,
         "issn" => MatchRule::Issn,
         "koha" => MatchRule::KohaBiblionumber,
+        "control" => MatchRule::ControlNumber,
         _ => return Err("import-rule-matching"),
     };
     let on_match = match form.on_match.as_str() {
@@ -344,6 +345,7 @@ pub(crate) fn matching_view(matching: Option<Matching>) -> ImportMatching {
             MatchRule::Isbn => "isbn",
             MatchRule::Issn => "issn",
             MatchRule::KohaBiblionumber => "koha",
+            MatchRule::ControlNumber => "control",
         },
         on_match: match matching.on_match {
             OnMatch::Ignore => "ignore",

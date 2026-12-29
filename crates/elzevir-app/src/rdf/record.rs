@@ -16,6 +16,7 @@ use crate::catalog::{AuthorityLink, HubLink, NewContribution, NewRecord, NewSubj
 use crate::covers::CoverId;
 use crate::export::{ExportedDeposit, InstanceLinks, StoredRecord};
 use crate::listing::hub_nonsort;
+use crate::relators::{self, Abbreviated};
 
 /// The Work, the Instance and the Items of `stored`, in that order. The Items are `items`,
 /// read by name (item 28b), not the edge-coded ones of `stored`; the Instance's covers are
@@ -254,7 +255,8 @@ fn contribution_node(contribution: &NewContribution) -> Node {
     }
     node.add("agent", Object::Node(Box::new(agent)));
     if let Some(role) = &contribution.role {
-        node.add("role", role_object(role));
+        let term = relators::term_alone(Some(role), contribution.role_term.as_deref());
+        node.add("role", role_object(role, term));
     }
     if let Some(term) = &contribution.role_term {
         node.node("role", Node::labelled("Role", term));
@@ -262,8 +264,16 @@ fn contribution_node(contribution: &NewContribution) -> Node {
     node
 }
 
-/// A relator code is a concept of the `relators` list; any other role is a term.
-fn role_object(role: &str) -> Object {
+/// A relator code is a concept of the `relators` list, and so is what an abbreviated `term`
+/// means there; any other role is a term.
+fn role_object(role: &str, term: Option<&str>) -> Object {
+    let role = match term.and_then(relators::abbreviated) {
+        Some(Abbreviated::Code(code)) => code,
+        Some(Abbreviated::Word(word)) => {
+            return Object::Node(Box::new(Node::labelled("Role", word)));
+        }
+        None => role,
+    };
     vocabulary::scheme("relators")
         .filter(|scheme| scheme.concept(role).is_some())
         .map_or_else(

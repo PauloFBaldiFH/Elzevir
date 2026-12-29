@@ -8,7 +8,11 @@
 
 use std::collections::BTreeSet;
 
-use elzevir_app::hosts::{ControlNumber, host_keys, own_control_number, part_keys, resolve};
+use elzevir_app::host_view::describe;
+use elzevir_app::hosts::{
+    ControlNumber, TitleFit, described_host, described_part, host_keys, own_control_number,
+    part_keys, resolve, title_fit,
+};
 use elzevir_app::search::REINDEX_INSTANCE;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::statement::{EntityKind, EntityRef, Statement};
@@ -36,6 +40,19 @@ impl Side {
             Side::Hosts => host_keys(statements),
             Side::Parts => part_keys(statements),
         }
+    }
+
+    /// The title each entry gives the Instance it names, in entry order.
+    fn titles(self, statements: &[Statement]) -> Vec<Option<String>> {
+        let described = match self {
+            Side::Hosts => described_host,
+            Side::Parts => described_part,
+        };
+        statements
+            .iter()
+            .filter_map(described)
+            .map(|described| describe(described).title)
+            .collect()
     }
 
     fn delete_keys(self) -> &'static str {
@@ -279,8 +296,22 @@ fn relink(connection: &Connection, side: Side, owner: i64) -> Result<Relinked, S
     let before = links(connection, side, owner)?;
     connection.execute_cached(side.delete_links(), params![owner])?;
     let mut chosen = BTreeSet::new();
-    for (entry, keys) in entry_keys(connection, side, owner)? {
-        let target = resolve(&keys, |number, agency| find(connection, number, agency))?;
+    let entries = entry_keys(connection, side, owner)?;
+    // Only a number without an agency asks for the title.
+    let titles = if entries.iter().any(|(_, keys)| without_agency(keys)) {
+        let entity = EntityRef {
+            entity: EntityKind::Instance,
+            id: owner,
+        };
+        side.titles(&read_statements(connection, entity)?)
+    } else {
+        Vec::new()
+    };
+    let own = own_code(connection)?;
+    for (entry, keys) in entries {
+        let title = usize::try_from(entry).ok().and_then(|at| titles.get(at));
+        let title = title.and_then(Option::as_deref);
+        let target = named(connection, &own, &keys, title)?;
         let Some(target) = target else { continue };
         if target == owner
             || chosen.contains(&target)
@@ -356,6 +387,58 @@ fn entry_keys(
         }
     }
     Ok(keys)
+}
+
+/// Whether one of `keys` says no agency, so that the title has a say in what it names.
+pub(crate) fn without_agency(keys: &[ControlNumber]) -> bool {
+    keys.iter().any(|key| key.agency.is_none())
+}
+
+/// The library's own code, empty while it has none or the column does not exist yet:
+/// migrations older than it resolve entries too.
+pub(crate) fn own_code(connection: &Connection) -> Result<String, StoreError> {
+    let has: bool = connection.query_row_cached(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('staff_settings')
+                        WHERE name = 'organization_code')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !has {
+        return Ok(String::new());
+    }
+    Ok(connection
+        .query_row_cached(
+            "SELECT coalesce(organization_code, '') FROM staff_settings WHERE id = 1",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?
+        .unwrap_or_default())
+}
+
+/// The one Instance that `keys` name (item 8) in an entry that gives it `title`.
+pub(crate) fn named(
+    connection: &Connection,
+    own: &str,
+    keys: &[ControlNumber],
+    title: Option<&str>,
+) -> Result<Option<i64>, StoreError> {
+    let fit = |instance: i64| -> Result<TitleFit, StoreError> {
+        let stored: Option<String> = connection
+            .query_row_cached(
+                "SELECT title FROM instances WHERE id = ?1",
+                [instance],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(stored.map_or(TitleFit::Other, |stored| title_fit(title, &stored)))
+    };
+    resolve(
+        keys,
+        own,
+        |number, agency| find(connection, number, agency),
+        fit,
+    )
 }
 
 /// At most two Instances with `number` and, when given, `agency`. A record that was merged

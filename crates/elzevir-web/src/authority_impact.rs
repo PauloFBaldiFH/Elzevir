@@ -60,6 +60,13 @@ pub(crate) fn note(
         roles: roles.join(" · "),
         elsewhere: (!elsewhere.is_empty())
             .then(|| format!("{}: {}", t.get("impact-elsewhere"), elsewhere.join(" · "))),
+        same_name: (impact.same_name > 0).then(|| {
+            let key = match authority {
+                LinkedAuthority::Agent(_) => "impact-same-name-subject",
+                LinkedAuthority::Subject(_) => "impact-same-name",
+            };
+            t.get_numbers(key, &[("works", count(impact.same_name))])
+        }),
         sample: impact.sample.iter().map(|work| line(t, work)).collect(),
         more: (impact.works > impact.sample.len()).then(|| {
             (

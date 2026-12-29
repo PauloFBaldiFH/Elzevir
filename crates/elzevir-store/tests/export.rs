@@ -274,6 +274,7 @@ fn every_imported_record_reads_back_from_its_turtle_as_stored() {
         IriBase, RdfFormat, ReadRecord, export_rdf_catalog, read_turtle, record_graph,
         records_from, write_turtle,
     };
+    use elzevir_app::relators::{Abbreviated, abbreviated, term_alone};
     use elzevir_domain::initial_articles::skipped;
 
     let dir = tempfile::tempdir().unwrap();
@@ -311,6 +312,16 @@ fn every_imported_record_reads_back_from_its_turtle_as_stored() {
             .instance
             .notes
             .retain(elzevir_app::catalog::NewNote::is_public);
+        // The document says what an abbreviated role means (marc21-mapping.md, "An
+        // abbreviated role").
+        for contribution in &mut record.contributions {
+            let term = contribution.role_term.as_deref();
+            let term = term_alone(contribution.role.as_deref(), term);
+            if let Some(meaning) = term.and_then(abbreviated) {
+                let (Abbreviated::Code(role) | Abbreviated::Word(role)) = meaning;
+                contribution.role = Some(role.to_owned());
+            }
+        }
         let expected = ReadRecord {
             work: stored.work,
             instance,

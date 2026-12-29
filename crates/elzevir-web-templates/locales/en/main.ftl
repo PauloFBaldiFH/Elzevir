@@ -966,6 +966,7 @@ selection-full = The limit is 500 families.
 selection-export-marc21 = Export MARC21
 selection-export-marcxml = Export MARCXML
 selection-export-unimarc = Export UNIMARC
+export-unimarc-leaves-out = UNIMARC has no place for a person's role given only in words, the form of the work, the mode of issuance, and distinctive and portion titles. To keep everything, use MARC21.
 selection-spine-labels = Spine labels (PDF)
 selection-clear = Clear selection
 identifier-correct = Verify on publication
@@ -1557,6 +1558,15 @@ authority-correct = { $works ->
    *[other] Correct in { $works } Works
 }
 authority-drop-old = Forget the old form. Otherwise it becomes a variant form, and a search for it still finds the records.
+authority-same-name = Correct the same name there too
+impact-same-name-subject = { $works ->
+    [one] The same name is also a subject, on its own, in one Work. It changes only if you ask below.
+   *[other] The same name is also a subject, on its own, in { $works } Works. It changes only if you ask below.
+}
+impact-same-name = { $works ->
+    [one] The same name is also, on its own, an author or a subject with subdivisions in one Work. It changes only if you ask below.
+   *[other] The same name is also, on its own, an author or a subject with subdivisions in { $works } Works. It changes only if you ask below.
+}
 impact-role = { $works } as { $role }
 impact-no-role = { $works } with no role
 impact-subject = { $works } as subject
@@ -2462,7 +2472,8 @@ import-items = Items
 import-record = Record
 import-source = Original MARC
 import-edited = Edited MARC
-import-candidate = Possible match with instance
+import-candidate = Matches a record the catalog already has
+import-candidate-differs = The title or the volume is not the same. Look at both before confirming: the Items would go to the record above.
 import-record-pages = Record pages
 import-diagnostic-pages = Diagnostic pages
 import-next = Next page
@@ -2742,6 +2753,8 @@ import-matching = Matching with the catalog
 import-matching-rule = Find existing records by
 import-matching-none = Do not look for matches
 import-matching-koha = Koha biblionumber
+import-matching-control = Control number (001 and 003)
+import-matching-control-hint = The control number finds the records that were exported from here and are coming back. For that, the library needs its code, under Administration, Policy, before it exports.
 import-matching-found = When a match is found
 import-matching-keep = Keep the catalog record
 import-matching-replace = Replace the catalog record
@@ -4859,7 +4872,7 @@ choice-update-messaging-prefs-on-category-change-softyes = Ask, with yes propose
 choice-update-messaging-prefs-on-category-change-softno = Ask, with no proposed
 choice-update-messaging-prefs-on-category-change-no = No: the patron's notices stay
 choice-group-catalog = Catalog and search
-choice-organization-code = Which MARC organization code does the library sign its records with? It goes with the records and authorities made here when they leave the system. Empty: records go out unsigned.
+choice-organization-code = Which MARC organization code does the library sign its records with? It goes with the records and authorities made here when they leave the system, and with it a record that has no control number takes the number it has here, so that a copy corrected elsewhere comes back to its place. Empty: records go out unsigned and with no number.
 choice-organization-code-search = organization, code, MARC, agency, library code, authorities, export, records, MARCOrgCode
 choice-part-order = In what order are the parts of a host listed? The place follows the volume, issue and page each part gives; a part without it comes last. The list on the OPAC follows the same order.
 choice-part-order-search = parts, components, order, sort, title, place, page, volume, issue, host, ComponentSortField, ComponentSortOrder
@@ -15004,7 +15017,7 @@ record-duplicates-too-many = Nothing was marked: at most { $limit } records at a
 record-duplicates-pages = Pages of possible duplicates
 tool-authority-duplicates = Duplicate authorities
 authority-duplicates-title = Likely duplicate authorities
-authority-duplicates-hint = Authorities of one class whose headings match once case, accents and final punctuation are ignored, or that carry the same identifier. Merge them into the most used one, or mark the ones that are not the same.
+authority-duplicates-hint = Authorities of one class whose headings match once case, accents and final punctuation are ignored, or that carry the same identifier, or where the name of one is a variant form of the other. Merge them into the most used one, or mark the ones that are not the same.
 authority-duplicates-views = Which duplicates
 authority-duplicates-view-all = All
 authority-duplicates-view-identifier = Same identifier
@@ -15014,6 +15027,7 @@ authority-duplicates-total = { $count ->
    *[other] { $count } groups
 }
 authority-duplicates-same-heading = Same heading
+authority-duplicates-variant-form = “{ $value }” is a variant form of another
 authority-duplicates-same-identifier = Same identifier { $value }
 authority-duplicates-merge = Merge into the most used
 authority-duplicates-most-used = Most used

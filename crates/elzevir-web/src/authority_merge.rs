@@ -18,9 +18,12 @@ use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::editing::Edit;
 use elzevir_app::suggestions::{AuthoritySuggestions, MIN_PREFIX};
 use elzevir_domain::catalog::{AgentId, SubjectId};
-use elzevir_web_templates::{AuthorityMergeDialog, I18n, MergeSide, MergeSwap, MoveChoice};
+use elzevir_web_templates::{
+    AuthorityMergeDialog, I18n, ImpactNote, MergeSide, MergeSwap, MoveChoice,
+};
 use serde::Deserialize;
 
+use crate::authority_impact::note;
 use crate::editing::{apply, authorize};
 use crate::icons::{agent_icon, subject_icon};
 use crate::item_move::{Destination, MAX_QUERY_CHARS};
@@ -395,7 +398,11 @@ impl Built {
         };
         AuthorityMergeDialog {
             t,
-            impact: crate::authority_impact::note(t, from, &self.from.side.heading, &self.impact),
+            // A merge changes no name, so the same one elsewhere is not its matter.
+            impact: ImpactNote {
+                same_name: None,
+                ..note(t, from, &self.from.side.heading, &self.impact)
+            },
             endpoint: endpoint(from),
             icon: self.from.icon,
             kind_key: self.from.kind_key,

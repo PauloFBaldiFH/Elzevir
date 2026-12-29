@@ -312,6 +312,10 @@ pub enum AgentChange {
     /// Whether the heading replaced is forgotten. It becomes a variant form otherwise, so
     /// a search for it still finds the records (authorities.md, item 46).
     DropOldForm(bool),
+    /// Whether the new heading also goes to the same name on the other side: the subject of
+    /// the name of an agent, with its subdivisions, and the agent of the name of a subject
+    /// (authorities.md, item 46a).
+    SameName(bool),
     /// Every search-only term, in order: words that find the records of the authority and
     /// are shown nowhere as its name (docs/specs/catalog/authorities.md, items 56 to 64).
     SearchTerms(Vec<String>),

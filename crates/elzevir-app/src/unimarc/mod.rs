@@ -45,7 +45,7 @@ pub fn to_marc21(record: &Record) -> Record {
 /// `projection`, the MARC21 projection kept with a UNIMARC record, with the linking entries
 /// of `original` that the version that made it did not read
 /// (docs/specs/catalog/linking-entries.md, item 11); `None` when there is none to add. A
-/// `488` is left out: it was already read, as a `740`.
+/// `464` and a `488` are left out: they were already read, as a `740`.
 #[must_use]
 pub fn with_links(projection: &[u8], original: &[u8]) -> Option<Vec<u8>> {
     let read = |bytes: &[u8]| {
@@ -60,7 +60,9 @@ pub fn with_links(projection: &[u8], original: &[u8]) -> Option<Vec<u8>> {
         .into_iter()
         .filter(|field| {
             let tag = *field.tag().as_bytes();
-            links::is_link(tag) && tag != *b"787" && !projection.fields.contains(field)
+            links::is_link(tag)
+                && !matches!(&tag, b"774" | b"787")
+                && !projection.fields.contains(field)
         })
         .collect();
     if links.is_empty() {
@@ -102,9 +104,17 @@ pub fn from_marc21(record: &Record) -> Record {
 /// Coded fields the projection reads besides the data fields of the table.
 const CODED: [&[u8; 3]; 6] = [b"100", b"101", b"102", b"105", b"106", b"801"];
 
+/// Fields the table came to read after records had been brought without them (audit of rules,
+/// BIB-11).
+const READ_LATER: [&[u8; 3]; 15] = [
+    b"013", b"016", b"017", b"071", b"072", b"073", b"322", b"323", b"328", b"333", b"336", b"337",
+    b"461", b"462", b"463",
+];
+
 /// Adds to `out` the fields of `original`, a UTF-8 UNIMARC record, that the projection
-/// does not read, so that they leave as they came (item 19).
-pub(crate) fn keep_unread(out: &mut Record, original: &Record) {
+/// does not read, so that they leave as they came (item 19). `stored` is the projection kept
+/// with the record: a field that the version that made it did not read is one of them too.
+pub(crate) fn keep_unread(out: &mut Record, original: &Record, stored: Option<&Record>) {
     let unread = original.fields.iter().filter(|field| match field {
         Field::Control { tag, .. } => !SHARED_CONTROL.contains(&tag.as_bytes()),
         Field::Data {
@@ -113,7 +123,10 @@ pub(crate) fn keep_unread(out: &mut Record, original: &Record) {
             subfields,
         } => {
             !CODED.contains(&tag.as_bytes())
-                && fields::to_marc21(*tag, *indicators, subfields).is_none()
+                && fields::to_marc21(*tag, *indicators, subfields).is_none_or(|read| {
+                    READ_LATER.contains(&tag.as_bytes())
+                        && stored.is_some_and(|stored| !stored.fields.contains(&read))
+                })
         }
     });
     out.fields.extend(unread.cloned());

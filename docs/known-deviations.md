@@ -50,6 +50,7 @@ Acquisitions, serials, imports, and the screens of settings are not parity areas
 | The purge of suggestions takes the ones that became an order | Keeps them | [suggestions](specs/acquisitions/suggestions.md), item 28 |
 | The position of an issue is counted from the dates, so a skipped issue can be the one after the one marked | Skips the issue the preview marks | [prediction](specs/serials/prediction.md), item 7.1 |
 | An issue lost after it arrived is still in what the library has, and a corrected number is added beside the old one | Leaves the list, and the new number takes the place of the old | [receiving of serials](specs/serials/receiving.md), items 9.6 and 9.7 |
+| The ISBN of a whole set joins the second volume to the record of the first | An ISBN said to be of the set is no key while the volume has its own | [record matching](specs/catalog/record-matching.md), item 3a |
 | Rules saved from an older page are written over | Only what the person changed is saved, and two changes to one rule are told | [rules](specs/circulation/rules.md), item 12a |
 | A choice left as it was installed has no "undo" of the change before it | Undo goes back to what was installed | [policy choices](specs/operations/policy-choices.md), item 20a |
 
@@ -1135,3 +1136,16 @@ date: 2026-12-29
 ```
 
 Koha merges several records from the patron search and frees the card numbers of the ones that go. Elzevir merges one at a time, from the record that stays, and keeps the numbers: none is given to another person, and at the desk a found card still says whose it was ([patrons](specs/circulation/patrons.md), items 30 to 34).
+
+## DEV-0084: A record without a control number leaves with the library's own
+
+```deviation
+id: DEV-0084
+area: marc
+koha: C4::Biblio::_koha_marc_update_bib_ids
+scenarios: crates/elzevir-store/tests/own_number.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+MARC21 asks every record for a control number (`001`) and for who gave it (`003`). Koha writes one only when `autoControlNumber` is on, which it is not at first, and otherwise relies on its private `999 $c`. In Elzevir a record that has none leaves with its number here and the code of the library, once the library has a code; nothing is stored. The import can look for a record by that pair, so one that was corrected elsewhere comes back to its place even without an ISBN ([authority export](specs/catalog/authority-export.md), item 4b; [record matching](specs/catalog/record-matching.md), item 5a). A library without a code sees no difference.

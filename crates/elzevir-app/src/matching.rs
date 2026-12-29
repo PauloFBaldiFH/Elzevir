@@ -6,7 +6,8 @@ use elzevir_domain::catalog::{IdentifierKind, MatchRule, isbn13};
 use elzevir_marc::{Limits, RecordRef, Tag};
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::{NewInstance, NewRecord};
+use crate::catalog::{NewIdentifier, NewInstance, NewRecord};
+use crate::listing::sort_key;
 use crate::search::normalized_identifier;
 
 /// One match key of a record: records with the same rule and key are the same record.
@@ -27,15 +28,51 @@ pub fn match_keys(record: &NewRecord) -> Vec<MatchKey> {
 /// Every match key of an Instance and the record it came from, without repeats.
 #[must_use]
 pub fn keys_of(instance: &NewInstance, source: Option<&[u8]>) -> Vec<MatchKey> {
+    let isbns = || {
+        let of_kind = |one: &&NewIdentifier| one.kind == IdentifierKind::Isbn;
+        instance.identifiers.iter().filter(of_kind)
+    };
+    // The ISBN of a whole set is on every volume of it: a volume with one of its own is not
+    // the same record as the others (record-matching.md, item 3a).
+    let own_isbn = isbns().any(|one| !of_a_set(one));
     let mut keys: Vec<MatchKey> = instance
         .identifiers
         .iter()
+        .filter(|one| !(own_isbn && of_a_set(one)))
         .filter_map(|identifier| identifier_key(identifier.kind, &identifier.value))
         .chain(source.and_then(koha_biblionumber_key))
         .collect();
     keys.sort();
     keys.dedup();
     keys
+}
+
+/// Whether an ISBN is said to be of a whole set and not of one volume: `(obra completa)`,
+/// `(o.c.)`, `(coleção)`, `(set : broch.)`.
+fn of_a_set(identifier: &NewIdentifier) -> bool {
+    const WHOLE: [&str; 15] = [
+        "set",
+        "conjunto",
+        "colecao",
+        "coleccion",
+        "collection",
+        "o c",
+        "oc",
+        "obra compl",
+        "obra completa",
+        "obras completas",
+        "ed completa",
+        "edicao completa",
+        "serie completa",
+        "complete set",
+        "complete edition",
+    ];
+    identifier.kind == IdentifierKind::Isbn
+        && identifier.qualifier.as_deref().is_some_and(|qualifier| {
+            qualifier
+                .split([':', ';', ',', '(', ')'])
+                .any(|part| WHOLE.contains(&sort_key(part).trim()))
+        })
 }
 
 /// The match key of one Instance identifier, if its kind has a rule.
@@ -407,6 +444,47 @@ mod tests {
         MatchKey {
             rule,
             key: key.to_owned(),
+        }
+    }
+
+    #[test]
+    fn the_isbn_of_a_set_is_a_key_only_when_there_is_no_other() {
+        let set = |qualifier: &str| NewIdentifier {
+            kind: IdentifierKind::Isbn,
+            value: "9788560342013".to_owned(),
+            qualifier: Some(qualifier.to_owned()),
+        };
+        let mut new = record(&[], None);
+        for said in [
+            "obra completa",
+            "o.c.",
+            "Coleção",
+            "set : broch.",
+            "enc. ; conjunto",
+        ] {
+            new.instance.identifiers = vec![set(said)];
+            assert_eq!(
+                match_keys(&new),
+                [key(MatchRule::Isbn, "9788560342013")],
+                "{said}"
+            );
+            let mut volume = set("v. 2");
+            volume.value = "85-359-0277-5".to_owned();
+            new.instance.identifiers.push(volume);
+            assert_eq!(
+                match_keys(&new),
+                [key(MatchRule::Isbn, "9788535902778")],
+                "{said}"
+            );
+        }
+        // What names one volume, its binding or its series is a key as any other.
+        for said in ["v. 1", "broch.", "Coleção Vaga-Lume"] {
+            new.instance.identifiers.truncate(1);
+            new.instance.identifiers[0] = set(said);
+            let mut other = set("enc.");
+            other.value = "85-359-0277-5".to_owned();
+            new.instance.identifiers.push(other);
+            assert_eq!(match_keys(&new).len(), 2, "{said}");
         }
     }
 

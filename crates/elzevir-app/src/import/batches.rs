@@ -247,6 +247,20 @@ pub struct BatchPreview {
     /// The registries read with the preview, to show names in place of identifiers
     /// and edge codes. `None` when the catalog could not be read.
     pub codes: Option<CodeLists>,
+    /// The stored records the shown ones match, by their number (record-matching.md, item
+    /// 8a). Empty on the command line, which prints the numbers.
+    pub found: std::collections::BTreeMap<i64, MatchedRecord>,
+}
+
+/// A record of the catalog that one of an import would be written over or tied to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MatchedRecord {
+    /// Its title, with the number and the name of the part.
+    pub title: String,
+    /// Its date of publication.
+    pub date: Option<String>,
+    /// Its place in the catalog.
+    pub family: crate::listing::FamilyHead,
 }
 
 /// The operator's prepared revision.
