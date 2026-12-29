@@ -12092,6 +12092,7 @@ selection-full = O limite é de 500 famílias.
 selection-export-marc21 = Exportar MARC21
 selection-export-marcxml = Exportar MARCXML
 selection-export-unimarc = Exportar UNIMARC
+export-unimarc-leaves-out = No UNIMARC não cabem o papel de uma pessoa só por extenso, a forma da obra, o modo de publicação e os títulos distintivo e parcial. Para guardar tudo, use MARC21.
 selection-clear = Limpar seleção
 identifier-correct = Conferir na publicação
 identifier-transcribe = Digite o número completo que consta na publicação

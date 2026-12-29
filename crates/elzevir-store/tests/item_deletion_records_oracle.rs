@@ -165,7 +165,10 @@ fn records() -> Vec<u8> {
                 data(*b"245", &[(b'a', &title(name, suffix))]),
             ];
             if let Some(host) = host.take() {
-                fields.push(data(*b"773", &[(b'w', &host), (b't', "Hospedeiro")]));
+                // Without an agency, the title says whether the number is of the record here
+                // (parts-and-host.md, item 8). Koha does not look at it.
+                let of = title(name, " host");
+                fields.push(data(*b"773", &[(b'w', &host), (b't', &of)]));
             }
             if *has == "host" {
                 host = Some(control.clone());

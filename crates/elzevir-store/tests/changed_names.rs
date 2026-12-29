@@ -31,9 +31,9 @@ fn open(dir: &tempfile::TempDir) -> ElzevirStore {
     .unwrap()
 }
 
-fn field(tag: &[u8; 3], indicators: [u8; 2], subfields: &[(u8, &str)]) -> Field {
+fn field(tag: [u8; 3], indicators: [u8; 2], subfields: &[(u8, &str)]) -> Field {
     Field::Data {
-        tag: Tag::new(*tag),
+        tag: Tag::new(tag),
         indicators,
         subfields: subfields
             .iter()
@@ -47,7 +47,7 @@ fn field(tag: &[u8; 3], indicators: [u8; 2], subfields: &[(u8, &str)]) -> Field 
 
 /// Imports a book of `title` with the other `fields`.
 fn import(store: &ElzevirStore, title: &str, fields: Vec<Field>) {
-    let mut all = vec![field(b"245", *b"00", &[(b'a', title)])];
+    let mut all = vec![field(*b"245", *b"00", &[(b'a', title)])];
     all.extend(fields);
     let record = Record {
         leader: *b"00000nam a2200000 a 4500",
@@ -64,7 +64,7 @@ fn import(store: &ElzevirStore, title: &str, fields: Vec<Field>) {
 }
 
 fn by(name: &str) -> Vec<Field> {
-    vec![field(b"100", *b"1 ", &[(b'a', name)])]
+    vec![field(*b"100", *b"1 ", &[(b'a', name)])]
 }
 
 fn rows(store: &ElzevirStore, sql: &str) -> Vec<String> {
@@ -111,7 +111,7 @@ fn correct_agent(
         .unwrap();
     store
         .submit(WriteCommand::Catalog(CatalogCommand::UpdateAgent(
-            AgentUpdate {
+            Box::new(AgentUpdate {
                 agent: AgentId(agent),
                 row_version: version,
                 works: None,
@@ -119,7 +119,7 @@ fn correct_agent(
                     AgentChange::Heading(heading.to_owned()),
                     AgentChange::SameName(same_name),
                 ],
-            },
+            }),
         )))
         .unwrap()
         .wait()
@@ -134,12 +134,12 @@ fn library(dir: &tempfile::TempDir) -> ElzevirStore {
     for (title, subdivision) in [("Uma vida", None), ("Leituras", Some("Critica"))] {
         let mut subfields = vec![(b'a', OLD)];
         subfields.extend(subdivision.map(|text| (b'x', text)));
-        import(&store, title, vec![field(b"600", *b"14", &subfields)]);
+        import(&store, title, vec![field(*b"600", *b"14", &subfields)]);
     }
     import(
         &store,
         "Outra",
-        vec![field(b"600", *b"14", &[(b'a', "Prado, L. M.")])],
+        vec![field(*b"600", *b"14", &[(b'a', "Prado, L. M.")])],
     );
     store
 }
@@ -207,12 +207,12 @@ fn correcting_a_subject_reaches_its_subdivisions_and_the_author() {
         );
         store
             .submit(WriteCommand::Catalog(CatalogCommand::UpdateSubject(
-                SubjectUpdate {
+                Box::new(SubjectUpdate {
                     subject: SubjectId(subject),
                     row_version: version,
                     works: None,
                     changes: vec![AgentChange::Heading(heading), AgentChange::SameName(true)],
-                },
+                }),
             )))
             .unwrap()
             .wait()
@@ -238,14 +238,14 @@ fn another_subject_of_the_new_name_stops_the_whole_correction() {
     import(
         &store,
         "Biografia",
-        vec![field(b"600", *b"14", &[(b'a', NEW)])],
+        vec![field(*b"600", *b"14", &[(b'a', NEW)])],
     );
     let agent = id(&store, "SELECT id FROM agents");
     let refused = correct_agent(&store, agent, NEW, true).unwrap_err();
     assert!(
         matches!(
             refused,
-            CommandFailed::Refused(WriteRefusal::Catalog(
+            CommandFailed::Rejected(WriteRefusal::Catalog(
                 CatalogRefusal::SubjectHeadingTaken { .. }
             ))
         ),
@@ -264,12 +264,12 @@ fn an_old_form_that_comes_back_is_the_authority_that_had_it() {
     import(
         &store,
         "Outra vida",
-        vec![field(b"600", *b"14", &[(b'a', OLD)])],
+        vec![field(*b"600", *b"14", &[(b'a', OLD)])],
     );
     assert_eq!(agents(&store), [NEW]);
     assert_eq!(subjects(&store).len(), 3);
     // An organization of the same words is another authority.
-    import(&store, "Atas", vec![field(b"110", *b"2 ", &[(b'a', OLD)])]);
+    import(&store, "Atas", vec![field(*b"110", *b"2 ", &[(b'a', OLD)])]);
     assert_eq!(agents(&store), [NEW, OLD]);
 }
 

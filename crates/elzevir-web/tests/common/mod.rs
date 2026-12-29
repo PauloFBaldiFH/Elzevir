@@ -1157,6 +1157,7 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
                 subscriptions: 2,
                 orders: 1,
                 lists: 0,
+                same_name: 0,
                 sample: vec![ImpactWork {
                     work: WorkId(1),
                     title: "Memórias da vila".to_owned(),
@@ -1333,6 +1334,7 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
                     LinkedAuthority::Subject(SubjectId(2)),
                 ),
             ],
+            variants: Vec::new(),
             distinct: Vec::new(),
         })
     }

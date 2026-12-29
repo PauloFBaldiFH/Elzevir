@@ -964,6 +964,7 @@ selection-full = The limit is 500 families.
 selection-export-marc21 = Export MARC21
 selection-export-marcxml = Export MARCXML
 selection-export-unimarc = Export UNIMARC
+export-unimarc-leaves-out = UNIMARC has no place for a person's role given only in words, the form of the work, the mode of issuance, and distinctive and portion titles. To keep everything, use MARC21.
 selection-spine-labels = Spine labels (PDF)
 selection-clear = Clear selection
 identifier-correct = Verify on publication
