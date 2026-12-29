@@ -1555,6 +1555,15 @@ authority-correct = { $works ->
    *[other] Correct in { $works } Works
 }
 authority-drop-old = Forget the old form. Otherwise it becomes a variant form, and a search for it still finds the records.
+authority-same-name = Correct the same name there too
+impact-same-name-subject = { $works ->
+    [one] The same name is also a subject, on its own, in one Work. It changes only if you ask below.
+   *[other] The same name is also a subject, on its own, in { $works } Works. It changes only if you ask below.
+}
+impact-same-name = { $works ->
+    [one] The same name is also, on its own, an author or a subject with subdivisions in one Work. It changes only if you ask below.
+   *[other] The same name is also, on its own, an author or a subject with subdivisions in { $works } Works. It changes only if you ask below.
+}
 impact-role = { $works } as { $role }
 impact-no-role = { $works } with no role
 impact-subject = { $works } as subject
@@ -15004,7 +15013,7 @@ record-duplicates-too-many = Nothing was marked: at most { $limit } records at a
 record-duplicates-pages = Pages of possible duplicates
 tool-authority-duplicates = Duplicate authorities
 authority-duplicates-title = Likely duplicate authorities
-authority-duplicates-hint = Authorities of one class whose headings match once case, accents and final punctuation are ignored, or that carry the same identifier. Merge them into the most used one, or mark the ones that are not the same.
+authority-duplicates-hint = Authorities of one class whose headings match once case, accents and final punctuation are ignored, or that carry the same identifier, or where the name of one is a variant form of the other. Merge them into the most used one, or mark the ones that are not the same.
 authority-duplicates-views = Which duplicates
 authority-duplicates-view-all = All
 authority-duplicates-view-identifier = Same identifier

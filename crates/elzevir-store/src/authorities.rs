@@ -53,7 +53,7 @@ pub(crate) fn update_agent(
     let keep = keeps_old_form(&update.changes);
     for change in &update.changes {
         match change {
-            AgentChange::DropOldForm(_) => {}
+            AgentChange::DropOldForm(_) | AgentChange::SameName(_) => {}
             AgentChange::Heading(heading) => {
                 let taken: Option<i64> = connection
                     .query_row(
@@ -71,7 +71,7 @@ pub(crate) fn update_agent(
                         other: AgentId(other),
                     }));
                 }
-                rename(connection, &AGENTS, agent.0, heading, keep)?;
+                let old = rename(connection, &AGENTS, agent.0, heading, keep)?;
                 let subject: Option<i64> = connection
                     .query_row(
                         "SELECT subject_id FROM authority_nodes WHERE agent_id = ?1",
@@ -89,7 +89,11 @@ pub(crate) fn update_agent(
                         )
                         .map_err(StoreError::from)?;
                 }
-                search_terms::drop_names(connection, LinkedAuthority::Agent(agent))?;
+                let authority = LinkedAuthority::Agent(agent);
+                search_terms::drop_names(connection, authority)?;
+                if reaches_same_name(&update.changes) {
+                    crate::authority_same_name::rename_all(tx, authority, (&old, heading), keep)?;
+                }
             }
             AgentChange::SearchTerms(terms) => {
                 search_terms::replace(connection, LinkedAuthority::Agent(agent), terms)?;
@@ -134,7 +138,7 @@ pub(crate) fn update_subject(
     let keep = keeps_old_form(&update.changes);
     for change in &update.changes {
         match change {
-            AgentChange::DropOldForm(_) => {}
+            AgentChange::DropOldForm(_) | AgentChange::SameName(_) => {}
             AgentChange::Heading(heading) => {
                 let subdivisions: String = connection
                     .query_row(
@@ -170,7 +174,7 @@ pub(crate) fn update_subject(
                         other: SubjectId(other),
                     }));
                 }
-                rename(connection, &SUBJECTS, subject.0, heading, keep)?;
+                let old = rename(connection, &SUBJECTS, subject.0, heading, keep)?;
                 let agent: Option<i64> = connection
                     .query_row(
                         "SELECT agent_id FROM authority_nodes
@@ -189,7 +193,11 @@ pub(crate) fn update_subject(
                         )
                         .map_err(StoreError::from)?;
                 }
-                search_terms::drop_names(connection, LinkedAuthority::Subject(subject))?;
+                let authority = LinkedAuthority::Subject(subject);
+                search_terms::drop_names(connection, authority)?;
+                if reaches_same_name(&update.changes) {
+                    crate::authority_same_name::rename_all(tx, authority, (&old, heading), keep)?;
+                }
             }
             AgentChange::SearchTerms(terms) => {
                 search_terms::replace(connection, LinkedAuthority::Subject(subject), terms)?;
@@ -213,7 +221,7 @@ pub(crate) fn update_subject(
 }
 
 /// The statements that rename a class of authority: constants, never built from input.
-struct Names {
+pub(crate) struct Names {
     read: &'static str,
     write: &'static str,
     variants: &'static str,
@@ -221,7 +229,7 @@ struct Names {
     add_variant: &'static str,
 }
 
-const AGENTS: Names = Names {
+pub(crate) const AGENTS: Names = Names {
     read: "SELECT heading, name_parts FROM agents WHERE id = ?1",
     write: "UPDATE agents SET heading = ?2, name_parts = ?3 WHERE id = ?1",
     variants: "SELECT heading FROM agent_variants WHERE agent_id = ?1 ORDER BY position",
@@ -229,7 +237,7 @@ const AGENTS: Names = Names {
     add_variant: "INSERT INTO agent_variants (agent_id, position, heading) VALUES (?1, ?2, ?3)",
 };
 
-const SUBJECTS: Names = Names {
+pub(crate) const SUBJECTS: Names = Names {
     read: "SELECT heading, name_parts FROM subjects WHERE id = ?1",
     write: "UPDATE subjects SET heading = ?2, name_parts = ?3 WHERE id = ?1",
     variants: "SELECT heading FROM subject_variants WHERE subject_id = ?1 ORDER BY position",
@@ -238,12 +246,15 @@ const SUBJECTS: Names = Names {
                   VALUES (?1, ?2, ?3)",
 };
 
-/// Whether the edit has something to store. What to do with the old form says nothing
-/// without a new heading.
+/// Whether the edit has something to store. What to do with the old form and with the same
+/// name on the other side says nothing without a new heading.
 fn stores(changes: &[AgentChange]) -> bool {
-    changes
-        .iter()
-        .any(|change| !matches!(change, AgentChange::DropOldForm(_)))
+    changes.iter().any(|change| {
+        !matches!(
+            change,
+            AgentChange::DropOldForm(_) | AgentChange::SameName(_)
+        )
+    })
 }
 
 /// Whether the heading replaced becomes a variant form (item 46).
@@ -251,6 +262,13 @@ fn keeps_old_form(changes: &[AgentChange]) -> bool {
     !changes
         .iter()
         .any(|change| matches!(change, AgentChange::DropOldForm(true)))
+}
+
+/// Whether the same name on the other side gets the new heading too (item 46a).
+fn reaches_same_name(changes: &[AgentChange]) -> bool {
+    changes
+        .iter()
+        .any(|change| matches!(change, AgentChange::SameName(true)))
 }
 
 /// Refuses an edit that would change another number of Works than the editor was told
@@ -274,14 +292,14 @@ fn check_reach(
 
 /// Gives an authority its new heading, with the parts of the name where they start in it
 /// (authority-export.md, item 17). The old heading goes after its variant forms when
-/// `keep`, and the new one is no longer a variant of itself.
-fn rename(
+/// `keep`, and the new one is no longer a variant of itself. Answers the old heading.
+pub(crate) fn rename(
     connection: &Connection,
     names: &Names,
     id: i64,
     heading: &str,
     keep: bool,
-) -> Result<(), StoreError> {
+) -> Result<String, StoreError> {
     let (old, parts): (String, String) =
         connection.query_row(names.read, [id], |row| Ok((row.get(0)?, row.get(1)?)))?;
     let parts = name_parts_of_column(&parts).map_err(|e| StoreError::Sqlite(e.to_string()))?;
@@ -306,7 +324,7 @@ fn rename(
             connection.execute(names.add_variant, params![id, position, form])?;
         }
     }
-    Ok(())
+    Ok(old)
 }
 
 /// What naming `authority` differently changes: every Work that names it, and the

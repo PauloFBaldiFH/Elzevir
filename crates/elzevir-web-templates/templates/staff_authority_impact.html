@@ -1,4 +1,5 @@
-{% if !impact.roles.is_empty() %}
+{% if let Some(same_name) = &impact.same_name %}<p class="authority-same-name">{{ same_name }}</p>
+{% endif %}{% if !impact.roles.is_empty() %}
 <div class="authority-impact">
   <p>{{ impact.roles }}</p>
   {% if let Some(elsewhere) = impact.elsewhere %}<p>{{ elsewhere }}</p>{% endif %}

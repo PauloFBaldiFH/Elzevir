@@ -297,7 +297,7 @@ pub fn validate_agent_changes(changes: &mut [AgentChange]) -> Result<(), Vec<Fie
                 }
                 *heading = trimmed.to_owned();
             }
-            AgentChange::DropOldForm(_) => {}
+            AgentChange::DropOldForm(_) | AgentChange::SameName(_) => {}
             AgentChange::SearchTerms(terms) => {
                 let mut seen = Vec::with_capacity(terms.len());
                 *terms = std::mem::take(terms)

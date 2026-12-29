@@ -97,7 +97,7 @@ pub(super) fn heading(changes: &[AgentChange], earlier: Option<&str>) -> Option<
     for change in changes {
         match change {
             AgentChange::Heading(heading) => edited.became = Some(heading.clone()),
-            AgentChange::DropOldForm(_) => {}
+            AgentChange::DropOldForm(_) | AgentChange::SameName(_) => {}
             AgentChange::SearchTerms(terms) => edited.terms = Some(terms.clone()),
             AgentChange::Identifiers(values) => edited.identifiers = Some(values.clone()),
         }
@@ -125,9 +125,10 @@ pub(super) fn heading(changes: &[AgentChange], earlier: Option<&str>) -> Option<
 fn last_heading(changes: &[AgentChange]) -> Option<String> {
     changes.iter().rev().find_map(|change| match change {
         AgentChange::Heading(heading) => Some(heading.clone()),
-        AgentChange::DropOldForm(_) | AgentChange::SearchTerms(_) | AgentChange::Identifiers(_) => {
-            None
-        }
+        AgentChange::DropOldForm(_)
+        | AgentChange::SameName(_)
+        | AgentChange::SearchTerms(_)
+        | AgentChange::Identifiers(_) => None,
     })
 }
 

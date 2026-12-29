@@ -149,6 +149,10 @@ pub(crate) fn impact(
             ),
             id,
         )?,
+        same_name: match scope {
+            ImpactScope::Correction => crate::authority_same_name::works(c, authority)?,
+            ImpactScope::Merge => 0,
+        },
         sample: sample(c, works, id, &by_work)?,
     }))
 }

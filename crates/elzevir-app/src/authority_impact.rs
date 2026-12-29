@@ -35,6 +35,9 @@ pub struct AuthorityImpact {
     pub orders: usize,
     /// The library's own lists with one of those records. Patrons' lists are not counted.
     pub lists: usize,
+    /// The Works, of these or others, that have the same name on the other side, in an
+    /// authority of its own that this correction reaches only when asked (item 46a).
+    pub same_name: usize,
     /// Up to [`IMPACT_SAMPLE`] of the Works, by title.
     pub sample: Vec<ImpactWork>,
 }

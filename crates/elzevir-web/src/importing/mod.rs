@@ -16,7 +16,7 @@ use elzevir_app::catalog::{CodeLists, NewRecord, RecordItem};
 use elzevir_app::description::whole_title;
 use elzevir_app::import::batches::{
     BatchCommand, BatchError, BatchPort, BatchPreview, BatchRefusal, BatchReply, BatchState,
-    BatchSummary, BatchView, Completion, FormatChoice, MAX_BATCH_MANIFEST_BYTES,
+    BatchSummary, BatchView, Completion, FormatChoice, MAX_BATCH_MANIFEST_BYTES, MatchedRecord,
 };
 use elzevir_app::import::containers::{Inventory, Kind, Selection};
 use elzevir_app::import::edits::Recipe;
@@ -1473,7 +1473,7 @@ fn record_samples(t: &I18n, preview: &BatchPreview) -> Vec<ImportSample> {
                 .iter()
                 .find(|(source, _)| *source == index)
                 .map(|(_, id)| {
-                    let arriving = sample.map(|sample| &sample.record);
+                    let arriving = sample.map(|sample| &*sample.record);
                     matched(t, id.0, found.get(&id.0), arriving)
                 });
             ImportSample {

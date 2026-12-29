@@ -12700,6 +12700,15 @@ authority-correct = { $works ->
    *[other] Corrigir em { $works } Obras
 }
 authority-drop-old = Descartar a forma antiga. Sem isso, ela vira forma variante, e quem buscar por ela continua achando os registros.
+authority-same-name = Corrigir também o mesmo nome lá
+impact-same-name-subject = { $works ->
+    [one] O mesmo nome também é assunto, em separado, de uma Obra. Ele só muda se você marcar abaixo.
+   *[other] O mesmo nome também é assunto, em separado, de { $works } Obras. Ele só muda se você marcar abaixo.
+}
+impact-same-name = { $works ->
+    [one] O mesmo nome também está, em separado, como autor ou como assunto com subdivisão em uma Obra. Ele só muda se você marcar abaixo.
+   *[other] O mesmo nome também está, em separado, como autor ou como assunto com subdivisão em { $works } Obras. Ele só muda se você marcar abaixo.
+}
 impact-role = { $works } como { $role }
 impact-no-role = { $works } sem papel
 impact-subject = { $works } como assunto
@@ -14998,7 +15007,7 @@ record-duplicates-too-many = Nada foi marcado: no máximo { $limit } registros p
 record-duplicates-pages = Páginas de possíveis duplicados
 tool-authority-duplicates = Autoridades duplicadas
 authority-duplicates-title = Autoridades provavelmente duplicadas
-authority-duplicates-hint = Autoridades da mesma classe cujos nomes coincidem sem contar maiúsculas, acentos e pontuação final, ou que têm o mesmo identificador. Funda-as na mais usada ou marque as que não são a mesma.
+authority-duplicates-hint = Autoridades da mesma classe cujos nomes coincidem sem contar maiúsculas, acentos e pontuação final, ou que têm o mesmo identificador, ou em que o nome de uma é forma variante da outra. Funda-as na mais usada ou marque as que não são a mesma.
 authority-duplicates-views = Quais duplicatas
 authority-duplicates-view-all = Todas
 authority-duplicates-view-identifier = Mesmo identificador

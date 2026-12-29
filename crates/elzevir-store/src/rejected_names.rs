@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A name the library already changed, when a record brings the old form back
-//! (docs/specs/catalog/authorities.md, item 9a).
+//! (docs/specs/catalog/authorities.md, item 46b).
 //!
 //! Correcting a name keeps the old one as a variant form. A record imported later with the
 //! old form names the same authority, as long as nothing says otherwise.
@@ -61,7 +61,7 @@ impl Class {
             connection
                 .query_row_cached(sql, values, |row| row.get::<_, bool>(0))
                 .optional()
-                .map(|found| found.unwrap_or_default())
+                .map(Option::unwrap_or_default)
         };
         // A name in use says itself which authority it is.
         if ask(self.adopted, params![kind, heading])?
