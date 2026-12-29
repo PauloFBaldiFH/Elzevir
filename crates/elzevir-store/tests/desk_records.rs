@@ -13,6 +13,9 @@ use elzevir_app::block_deletion::{BlockDeletion, EmptiedAbove};
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal, InstanceChange, InstanceUpdate,
 };
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, OptionName,
+};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::desk_record::{
@@ -254,6 +257,35 @@ fn a_barcode_in_use_is_refused_and_a_repeated_form_is_not() {
         library.refusal(library.typed("0042", "Romance Fictício")),
         DeskRecordRefusal::BarcodeTaken(record) if record.instance == first
     ));
+}
+
+/// The label is saved as a scan of it is read, so the loan that comes next finds the Item, and
+/// a second scan of it finds the barcode in use (checkout.md, item 12a).
+#[test]
+fn the_barcode_is_saved_as_the_filter_reads_it() {
+    let library = library();
+    library
+        .store
+        .submit(WriteCommand::CirculationSettings(
+            CirculationSettingsCommand::MigrateKoha {
+                values: vec![(
+                    Choice(ChoiceKey::BarcodeFilter),
+                    ChoiceValue::Option(OptionName("EAN13")),
+                )],
+            },
+        ))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let first = library.created(library.typed("036000291452", "Romance Fictício"));
+    let items = library.store.items(first).unwrap();
+    assert_eq!(items[0].barcode.as_deref(), Some("0036000291452"));
+    for scanned in ["036000291452", "0036000291452"] {
+        assert!(matches!(
+            library.refusal(library.typed(scanned, "Romance Fictício")),
+            DeskRecordRefusal::Repeated { instance, .. } if instance == first
+        ));
+    }
 }
 
 /// Item 7: every finding is shown while one of them is new, and confirming goes on.

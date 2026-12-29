@@ -233,6 +233,17 @@ fn link_all(connection: &Connection, items: &[ItemId], line: LineId) -> Checked<
         .try_for_each(|item| link(connection, *item, line))
 }
 
+/// `copies` with the typed barcode as a scan of the label is read
+/// (docs/specs/circulation/checkout.md, item 12a; Koha: `Koha::Item::store`).
+fn with_read_barcode(connection: &Connection, copies: &LineCopies) -> rusqlite::Result<LineCopies> {
+    let mut read = copies.clone();
+    if let Some(typed) = copies.barcode() {
+        let barcode = crate::policy::scanned_barcode(connection, typed)?;
+        read.fields.barcode = Some(barcode.into_owned());
+    }
+    Ok(read)
+}
+
 /// Makes `needed` copies that all take `copies`' fields and the not-for-loan number
 /// `status`: those of a line, and those of a title accepted without a purchase
 /// (gifts.md, item 22).
@@ -242,6 +253,7 @@ pub(crate) fn make_copies(
     copies: &LineCopies,
     (needed, status): (u16, i64),
 ) -> Checked<Vec<ItemId>> {
+    let copies = &with_read_barcode(connection, copies).map_err(storage)?;
     let rule = CopiesFormat {
         format: copies.auto_barcode,
         today: copies.acquired_on,

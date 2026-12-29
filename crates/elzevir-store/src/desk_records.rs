@@ -28,6 +28,14 @@ fn refused(refusal: DeskRecordRefusal) -> Failed {
 /// (items 2, 3 and 5 to 8).
 pub(crate) fn add(tx: &WriteTx<'_>, typed: &DeskRecord) -> Result<CatalogOutput, Failed> {
     let connection = tx.connection();
+    // Saved as a scan of the label is read, so that the loan that comes next finds it
+    // (docs/specs/circulation/checkout.md, item 12a).
+    let read = crate::policy::scanned_barcode(connection, typed.code());
+    let read = read.map_err(StoreError::from)?.into_owned();
+    let typed = &DeskRecord {
+        barcode: read,
+        ..typed.clone()
+    };
     let known: bool = connection
         .prepare_cached("SELECT EXISTS (SELECT 1 FROM circulation_policies WHERE id = ?1)")
         .and_then(|mut known| known.query_row([typed.policy.0], |row| row.get(0)))

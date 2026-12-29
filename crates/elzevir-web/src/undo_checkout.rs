@@ -43,11 +43,11 @@ pub(crate) struct LentNow {
 }
 
 impl LentNow {
-    pub(crate) fn of(barcode: &str, (desk, at): (BranchId, Zoned), lent: &CheckedOut) -> Self {
+    pub(crate) fn of((desk, at): (BranchId, Zoned), lent: &CheckedOut) -> Self {
         Self {
             loan: lent.loan,
             desk,
-            barcode: barcode.trim().to_owned(),
+            barcode: lent.barcode.clone(),
             at,
             before: lent.before.clone(),
         }

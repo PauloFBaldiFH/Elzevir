@@ -107,7 +107,7 @@ pub(crate) async fn lend(
                         });
                         match loans.circulate(actor, command) {
                             Ok(CirculationOutput::CheckedOut(lent)) => {
-                                Lent::Done(patron, Some(LentNow::of(&barcode, (desk, at), &lent)))
+                                Lent::Done(patron, Some(LentNow::of((desk, at), &lent)))
                             }
                             Ok(_) => Lent::Done(patron, None),
                             Err(CirculationDeskError::Refused(refusal)) => Lent::Rules(refusal),

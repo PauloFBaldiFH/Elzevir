@@ -124,6 +124,19 @@ pub(crate) fn make(
     let Some(today) = blocks.first().map(|block| block.acquired_on) else {
         return Ok(made);
     };
+    // A typed barcode is saved as a scan of the label is read (docs/specs/circulation/
+    // checkout.md, item 12a; Koha: `Koha::Item::store`).
+    let mut read = Vec::with_capacity(blocks.len());
+    for block in blocks {
+        let mut block = (*block).clone();
+        if let Some(typed) = block.barcode() {
+            let barcode = crate::policy::scanned_barcode(connection, typed).map_err(storage)?;
+            let barcode = barcode.into_owned();
+            block.fields.barcode = Some(barcode);
+        }
+        read.push(block);
+    }
+    let blocks = &read;
     // Every block is dated today (item 22.4): one run numbers all of them in order.
     let mut run = AutomaticRun::new(auto_barcode, today);
     for block in blocks.iter().filter_map(|block| block.barcode()) {

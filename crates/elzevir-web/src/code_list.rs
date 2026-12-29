@@ -175,7 +175,7 @@ pub(crate) async fn lend(
     for (code, read) in read {
         let (notices, action) = match read {
             Read::Lent(done, at) => {
-                noted.push(LentNow::of(&code, (lending.desk, at), &done));
+                noted.push(LentNow::of((lending.desk, at), &done));
                 lent += 1;
                 (checkout_notices(t, &code, &done), None)
             }

@@ -188,7 +188,7 @@ pub(super) fn put_back(
         WhichItem::Barcode(barcode) => connection
             .query_row_cached(
                 "SELECT id FROM items WHERE barcode = ?1",
-                [barcode],
+                [crate::policy::scanned_barcode(connection, barcode).map_err(storage)?],
                 |row| row.get(0).map(ItemId),
             )
             .optional()
