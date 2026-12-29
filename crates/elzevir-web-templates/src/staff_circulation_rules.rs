@@ -98,6 +98,9 @@ pub struct RuleRow {
     pub label: String,
     /// The value set at this scope, or as typed.
     pub value: String,
+    /// What the page shows of the rule, sent back so that a change made by someone else
+    /// meanwhile is seen (docs/specs/circulation/rules.md, item 12a).
+    pub seen: String,
     /// Whether an empty value is kept on purpose.
     pub blank: bool,
     /// Whether an empty value may be kept.

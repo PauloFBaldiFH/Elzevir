@@ -176,6 +176,17 @@
     the replaced value (`save` of it, or `reset` when it replaced none), at
     the version read. Nothing is deleted from the History: the undo is one
     more entry (ADR 0021, item 7).
+20a. **What the installation saved** (audit of rules, CFG-3). Three choices are
+    born with a value of the library, on purpose not Koha's: staff do not open
+    the reading histories (item 114), a staff session lasts eight hours
+    (item 48), and there is no organization code. The migration writes it and
+    the History has no entry of it, so the first change says it replaced that
+    value and "Undo" saves it again, instead of going to Koha's default. "Use
+    Koha's value" still goes there.
+20b. **A choice of several boxes takes them all** (audit of rules, CFG-5). The
+    form reads as many boxes as the largest set of the registry declares, not a
+    fixed number, and one with more boxes than that is refused, so no box
+    checked is dropped while the page says "Saved".
 21. **History.** `/equipe/admin/escolhas/historico` is the History of the
     row (entity `Settings`, id 3), linked from the screen, newest first,
     with the generic History page. Each line names the choice and the value

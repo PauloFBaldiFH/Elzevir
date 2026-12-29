@@ -18,12 +18,13 @@ use elzevir_app::loss_charges::{LossCharge, LossChargeChange, LossChargeRefusal}
 use elzevir_app::registries::BranchContact;
 use elzevir_app::staff::Permission;
 use elzevir_data::RuleScope;
+use elzevir_domain::account::fine_without_interval;
 use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
 use elzevir_domain::circulation_rules::{
     CirculationRule, RuleEffect, RuleScopeKey, charges_or_blocks, explain_rule, rule_effect,
 };
 use elzevir_domain::patron::PatronCategoryId;
-use elzevir_domain::suspension::lends_by_the_hour;
+use elzevir_domain::suspension::{lends_by_the_hour, longest_is_zero};
 use elzevir_web_templates::{
     Choice, I18n, LossPart, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
@@ -259,12 +260,43 @@ pub(crate) async fn rules(
 /// What a value field holds: the text and whether an empty text is kept on purpose.
 pub(crate) type Typed = BTreeMap<RuleKind, (String, bool)>;
 
-/// The posted form: the scope, then `v.<rule>` for each value and `b.<rule>` for each
-/// empty value kept on purpose.
-fn read_form(fields: &[(String, String)]) -> Option<(String, RuleScopeKey, Typed)> {
+/// What the page showed of each rule, `None` for no rule at the scope.
+type Seen = BTreeMap<RuleKind, Option<String>>;
+
+/// The posted form.
+struct RulesForm {
+    csrf: String,
+    scope: RuleScopeKey,
+    typed: Typed,
+    seen: Seen,
+}
+
+impl RulesForm {
+    /// Leaves in the fields only what the person changed, so that a page shown again has the
+    /// saved value of the others, which someone else may have changed (spec, item 12a).
+    fn changed_alone(self) -> Typed {
+        let Self {
+            mut typed, seen, ..
+        } = self;
+        typed.retain(|kind, field| {
+            seen.get(kind)
+                .is_none_or(|was| wanted(*kind, field) != *was)
+        });
+        typed
+    }
+}
+
+/// How the page writes what it shows of a rule in the hidden field `w.<rule>`.
+fn seen_field(value: Option<&str>) -> String {
+    value.map_or_else(String::new, |value| format!("={value}"))
+}
+
+/// The posted form: the scope, then `v.<rule>` for each value, `b.<rule>` for each empty
+/// value kept on purpose and `w.<rule>` for what the page showed ([`seen_field`]).
+fn read_form(fields: &[(String, String)]) -> Option<RulesForm> {
     let mut csrf = String::new();
     let mut scope = RuleScopeKey::default();
-    let mut typed = Typed::new();
+    let (mut typed, mut seen) = (Typed::new(), Seen::new());
     for (name, value) in fields {
         let id = || value.parse::<i64>().ok().map(Some).map(chosen);
         match name.as_str() {
@@ -281,11 +313,19 @@ fn read_form(fields: &[(String, String)]) -> Option<(String, RuleScopeKey, Typed
                 } else if let Some(rule) = name.strip_prefix("b.") {
                     let kind = RuleKind::from_koha_name(rule)?;
                     typed.entry(kind).or_default().1 = true;
+                } else if let Some(rule) = name.strip_prefix("w.") {
+                    let kind = RuleKind::from_koha_name(rule)?;
+                    seen.insert(kind, value.strip_prefix('=').map(str::to_owned));
                 }
             }
         }
     }
-    Some((csrf, scope, typed))
+    Some(RulesForm {
+        csrf,
+        scope,
+        typed,
+        seen,
+    })
 }
 
 /// The value a field asks for: text, an empty text kept on purpose, or no rule.
@@ -297,24 +337,61 @@ fn wanted(kind: RuleKind, (text, blank): &(String, bool)) -> Option<String> {
     }
 }
 
-/// Only the rules whose value differs from the one stored at `scope` (spec, item 12).
-fn changes(stored: &[CirculationRule], scope: &RuleScopeKey, typed: &Typed) -> RuleChange {
-    let values = typed
-        .iter()
-        .filter(|(kind, _)| settable(**kind, scope))
-        .filter_map(|(kind, field)| {
-            let now = stored
-                .iter()
-                .find(|rule| rule.kind == *kind && rule.scope == *scope)
-                .map(|rule| rule.value.clone());
-            let wanted = wanted(*kind, field);
-            (wanted != now).then(|| (kind.koha_name().to_owned(), wanted))
-        })
-        .collect();
-    RuleChange {
-        scope: *scope,
-        values,
+/// A rule somebody else changed after the page was opened, and that this form changes too.
+#[derive(Debug, PartialEq, Eq)]
+struct Moved {
+    kind: RuleKind,
+    /// The value stored now.
+    now: Option<String>,
+    /// The value the form asks for.
+    wanted: Option<String>,
+}
+
+/// Only the rules the person changed: those whose value differs from the one the page
+/// showed, or from the one stored where the form does not say what it showed (spec, items 12
+/// and 12a). A rule also changed by someone else since then is not overwritten: the form is
+/// refused with every such rule.
+fn changes(stored: &[CirculationRule], form: &RulesForm) -> Result<RuleChange, Vec<Moved>> {
+    let (mut values, mut moved) = (Vec::new(), Vec::new());
+    for (kind, field) in &form.typed {
+        if !settable(*kind, &form.scope) {
+            continue;
+        }
+        let now = stored
+            .iter()
+            .find(|rule| rule.kind == *kind && rule.scope == form.scope)
+            .map(|rule| rule.value.clone());
+        let wanted = wanted(*kind, field);
+        let was = form.seen.get(kind).unwrap_or(&now);
+        if wanted == *was || wanted == now {
+            continue;
+        }
+        if now == *was {
+            values.push((kind.koha_name().to_owned(), wanted));
+        } else {
+            moved.push(Moved {
+                kind: *kind,
+                now,
+                wanted,
+            });
+        }
     }
+    if moved.is_empty() {
+        Ok(RuleChange {
+            scope: form.scope,
+            values,
+        })
+    } else {
+        Err(moved)
+    }
+}
+
+/// Why a form was not saved.
+enum NotSaved {
+    /// Somebody else changed the same rules first.
+    Moved(Vec<Moved>),
+    /// The rule book refused, or could not answer.
+    Desk(CirculationDeskError),
 }
 
 /// The first dimension `scope` names that `kind` is not set by.
@@ -351,57 +428,83 @@ pub(crate) async fn set_rules(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let Some((csrf, scope, typed)) = read_form(&fields) else {
+    let Some(form) = read_form(&fields) else {
         return (StatusCode::BAD_REQUEST, "unknown field").into_response();
     };
-    if !tokens_match(&session.csrf, &csrf) {
+    if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
     // The page offers no field of a rule the account cannot change, so only a form made by
     // hand sends one; the writer checks the rules that change once more.
-    if let Some(kind) = typed
-        .keys()
-        .find(|kind| !session.identity.can(needed(**kind)))
-    {
+    let lacked = |kind: &&RuleKind| !session.identity.can(needed(**kind));
+    if let Some(kind) = form.typed.keys().find(lacked) {
         return crate::refusal::lacks(&[needed(*kind)]);
     }
     let actor = session.identity.id;
     let writer = Arc::clone(&book);
-    let read = typed.clone();
     let outcome = tokio::task::spawn_blocking(move || {
-        let change = changes(&writer.rules()?, &scope, &read);
-        if change.values.is_empty() {
-            return Ok(());
-        }
-        writer.set_rules(actor, change).map(|_| ())
+        let saved = writer
+            .rules()
+            .map_err(NotSaved::Desk)
+            .and_then(|stored| changes(&stored, &form).map_err(NotSaved::Moved))
+            .and_then(|change| {
+                if change.values.is_empty() {
+                    return Ok(());
+                }
+                let done = writer.set_rules(actor, change);
+                done.map(|_| ()).map_err(NotSaved::Desk)
+            });
+        (form, saved)
     })
     .await;
-    match outcome {
-        Ok(Ok(())) => {
-            Redirect::to(&format!("{}&saved=1#rules-scope", url_of(&scope))).into_response()
+    let t = &state.inner.i18n;
+    let (form, message, status) = match outcome {
+        Ok((form, Ok(()))) => {
+            let url = format!("{}&saved=1#rules-scope", url_of(&form.scope));
+            return Redirect::to(&url).into_response();
         }
-        Ok(Err(CirculationDeskError::Refused(refusal))) => {
-            let message = refusal_text(&state.inner.i18n, &refusal);
-            let shown = Shown {
-                scope,
-                typed: Some(typed),
-                loss: None,
-                saved: false,
-                refused: Some(message),
-            };
-            page(
-                &state,
-                &session,
-                book,
-                shown,
-                StatusCode::UNPROCESSABLE_ENTITY,
+        Ok((form, Err(NotSaved::Moved(moved)))) => {
+            (form, moved_text(t, &moved), StatusCode::CONFLICT)
+        }
+        Ok((form, Err(NotSaved::Desk(CirculationDeskError::Refused(refusal))))) => {
+            let message = refusal_text(t, &refusal);
+            (form, message, StatusCode::UNPROCESSABLE_ENTITY)
+        }
+        Ok((_, Err(NotSaved::Desk(_)))) | Err(_) => {
+            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        }
+    };
+    let shown = Shown {
+        scope: form.scope,
+        typed: Some(form.changed_alone()),
+        loss: None,
+        saved: false,
+        refused: Some(message),
+    };
+    page(&state, &session, book, shown, status).await
+}
+
+/// The rules somebody else changed first, each with the value it has now and the one typed.
+fn moved_text(t: &I18n, moved: &[Moved]) -> String {
+    let said = |value: &Option<String>| match value.as_deref() {
+        None => t.get("rules-origin-none"),
+        Some("") => t.get("rules-blank"),
+        Some(value) => value.to_owned(),
+    };
+    let rules: Vec<String> = moved
+        .iter()
+        .map(|rule| {
+            t.get_texts(
+                "rules-moved-rule",
+                &[
+                    ("rule", &label(t, rule.kind)),
+                    ("now", &said(&rule.now)),
+                    ("wanted", &said(&rule.wanted)),
+                ],
             )
-            .await
-        }
-        Ok(Err(CirculationDeskError::Busy | CirculationDeskError::Unavailable(_))) | Err(_) => {
-            StatusCode::SERVICE_UNAVAILABLE.into_response()
-        }
-    }
+        })
+        .collect();
+    t.get_with("rules-moved", "rules", &rules.join(" "))
 }
 
 /// The refusal as the screen says it, with the rule's label where it names one.
@@ -818,12 +921,12 @@ pub(crate) fn row(
     let here = stored
         .iter()
         .find(|rule| rule.kind == kind && rule.scope == *scope);
-    let (value, blank) = match typed {
-        Some(typed) => typed.get(&kind).cloned().unwrap_or_default(),
-        None => here.map_or((String::new(), false), |rule| {
+    let typed = typed.and_then(|typed| typed.get(&kind)).cloned();
+    let (value, blank) = typed.unwrap_or_else(|| {
+        here.map_or((String::new(), false), |rule| {
             (rule.value.clone(), rule.value.is_empty())
-        }),
-    };
+        })
+    });
     let (effective, origin, explanation) = match explain_rule(stored, kind, scope) {
         // Without a rule, `onshelfholds` still decides, as 0 (holds.md, item 4.8).
         None if kind == RuleKind::Onshelfholds => {
@@ -863,6 +966,7 @@ pub(crate) fn row(
         name: kind.koha_name(),
         label: label(t, kind),
         value,
+        seen: seen_field(here.map(|rule| rule.value.as_str())),
         blank,
         can_be_blank: kind.info().can_be_blank,
         stored_only: matches!(rule_effect(kind), RuleEffect::StoredWithoutEffect(_)),
@@ -877,8 +981,28 @@ pub(crate) fn row(
         effective,
         origin,
         explanation,
-        no_effect: (kind == RuleKind::Finedays && lends_by_the_hour(stored, scope))
-            .then(|| t.get("rules-hourly-never-suspends")),
+        no_effect: no_effect(stored, scope, kind).map(|key| t.get(key)),
+    }
+}
+
+/// Why the value of `kind` that applies at `scope` changes nothing there, as a text (spec,
+/// item 16a).
+fn no_effect(
+    stored: &[CirculationRule],
+    scope: &RuleScopeKey,
+    kind: RuleKind,
+) -> Option<&'static str> {
+    match kind {
+        RuleKind::Finedays if lends_by_the_hour(stored, scope) => {
+            Some("rules-hourly-never-suspends")
+        }
+        RuleKind::Finedays => {
+            longest_is_zero(stored, scope).then_some("rules-longest-suspension-zero")
+        }
+        RuleKind::Fine => {
+            fine_without_interval(stored, scope).then_some("rules-fine-without-interval")
+        }
+        _ => None,
     }
 }
 
@@ -1009,14 +1133,39 @@ mod tests {
         ]
         .into_iter()
         .collect();
-        let change = changes(&stored, &scope, &typed);
+        let mut form = RulesForm {
+            csrf: String::new(),
+            scope,
+            typed,
+            seen: Seen::new(),
+        };
         assert_eq!(
-            change.values,
+            changes(&stored, &form).unwrap().values,
             vec![
                 ("fine".to_owned(), Some("0.50".to_owned())),
                 ("maxissueqty".to_owned(), Some(String::new())),
             ]
         );
+        // The page showed 7 days, and someone made them 14 since: untouched, they stay; typed
+        // over, they are asked about (spec, item 12a).
+        form.seen
+            .insert(RuleKind::Issuelength, Some("7".to_owned()));
+        form.typed
+            .insert(RuleKind::Issuelength, ("7".to_owned(), false));
+        assert_eq!(changes(&stored, &form).unwrap().values.len(), 2);
+        form.typed
+            .insert(RuleKind::Issuelength, ("21".to_owned(), false));
+        let moved = Moved {
+            kind: RuleKind::Issuelength,
+            now: Some("14".to_owned()),
+            wanted: Some("21".to_owned()),
+        };
+        assert_eq!(changes(&stored, &form), Err(vec![moved]));
+        // Both typed the same: nothing to ask.
+        form.typed
+            .insert(RuleKind::Issuelength, ("14".to_owned(), false));
+        assert_eq!(changes(&stored, &form).unwrap().values.len(), 2);
+        assert!(!form.changed_alone().is_empty());
     }
 
     #[test]
@@ -1029,11 +1178,20 @@ mod tests {
             ("v.issuelength", " 7 "),
             ("b.finedays", "1"),
             ("v.finedays", ""),
+            ("w.finedays", ""),
+            ("w.issuelength", "=14"),
         ]
         .iter()
         .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
         .collect();
-        let (csrf, scope, typed) = read_form(&fields).unwrap();
+        let RulesForm {
+            csrf,
+            scope,
+            typed,
+            seen,
+        } = read_form(&fields).unwrap();
+        assert_eq!(seen[&RuleKind::Issuelength], Some("14".to_owned()));
+        assert_eq!(seen[&RuleKind::Finedays], None);
         assert_eq!(csrf, "token");
         assert_eq!(scope.branch, Some(BranchId(2)));
         assert_eq!(scope.category, None);

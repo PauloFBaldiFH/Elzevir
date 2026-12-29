@@ -6,7 +6,7 @@ use elzevir_data::RuleKind;
 
 use crate::catalog::Money;
 use crate::checkout::perl_whole;
-use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
+use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule, everywhere};
 use crate::due_date::LengthUnit;
 use crate::fine::FineRule;
 use crate::policy::Resolved;
@@ -505,6 +505,20 @@ pub fn fine_rule(rules: &[CirculationRule], at: &RuleScopeKey, unit: LengthUnit)
     }
 }
 
+/// Whether the `fine` that applies at `at` charges nobody because no loan there has a charging
+/// interval (`chargeperiod`), which an empty value or zero leaves out
+/// (docs/specs/circulation/rules.md, item 16a).
+///
+/// Koha: `C4::Overdues::CalcFine`, which charges the same nothing and does not say so.
+#[must_use]
+pub fn fine_without_interval(rules: &[CirculationRule], at: &RuleScopeKey) -> bool {
+    let fine = effective_rule(rules, RuleKind::Fine, at).and_then(|rule| rule_money(&rule.value));
+    fine.is_some_and(|Money(cents)| cents > 0)
+        && everywhere(rules, RuleKind::Chargeperiod, at, |period| {
+            period.map_or(0, perl_whole) == 0
+        })
+}
+
 /// An amount written in a rule (`0.50`, `1`, `2.5`), in cents; `None` when empty.
 ///
 /// Like Perl, the leading number counts and the rest is ignored; past the cents, the amount
@@ -910,5 +924,37 @@ mod tests {
         assert_eq!(read.cap, None);
         assert!(!read.charge_at_start && !read.cap_to_replacement_price);
         assert_eq!(fine_rule(&[], &at, LengthUnit::Days).fine, None);
+    }
+    /// A fine without an interval charges nobody, unless some loan of the scope has one.
+    #[test]
+    fn a_fine_without_an_interval_is_told() {
+        let any = RuleScopeKey::default();
+        let branch = RuleScopeKey {
+            branch: Some(BranchId(1)),
+            ..any
+        };
+        let rule = |kind, scope, value: &str| CirculationRule {
+            kind,
+            scope,
+            value: value.to_owned(),
+        };
+        let fine = rule(RuleKind::Fine, any, "0.50");
+        assert!(!fine_without_interval(&[], &any));
+        assert!(!fine_without_interval(
+            &[rule(RuleKind::Fine, any, "0.00")],
+            &any
+        ));
+        let mut rules = vec![fine];
+        for interval in ["", "0"] {
+            assert!(fine_without_interval(&rules, &any), "{interval:?}");
+            rules.truncate(1);
+            rules.push(rule(RuleKind::Chargeperiod, any, interval));
+        }
+        rules.push(rule(RuleKind::Chargeperiod, branch, "1"));
+        assert!(!fine_without_interval(&rules, &any), "one branch charges");
+        assert!(!fine_without_interval(&rules, &branch));
+        rules.truncate(1);
+        rules.push(rule(RuleKind::Chargeperiod, any, "7"));
+        assert!(!fine_without_interval(&rules, &any));
     }
 }

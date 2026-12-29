@@ -7,10 +7,10 @@
 use elzevir_app::audit_entities::{AuditEntity, CIRCULATION_SETTINGS};
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsRefusal,
-    CirculationSettingsStore, Impact, OptionName, last_change,
+    CirculationSettingsStore, Impact, OptionName, OptionSet, in_force, installed, last_change,
 };
 use elzevir_app::policy::CirculationPolicies;
-use elzevir_data::policy_choice::ChoiceDomain;
+use elzevir_data::policy_choice::{ChoiceDomain, ChoiceType};
 use elzevir_domain::policy::Source;
 
 use super::*;
@@ -362,4 +362,34 @@ fn the_preview_counts_open_loans_and_the_last_change_names_what_it_replaced() {
         (None, Some(ChoiceValue::Boolean(true)))
     );
     assert!(last.at.is_some());
+}
+
+/// What the migrations save where Elzevir does not start as Koha is what the undo of a first
+/// change goes back to, for every choice (policy-choices.md, item 20a).
+#[test]
+fn a_new_database_holds_what_the_undo_of_a_first_change_goes_back_to() {
+    let library = library();
+    let policies = library.store.policy_in_force().unwrap();
+    for choice in ChoiceKey::ALL {
+        let resolved = in_force(&policies, choice);
+        let saved = matches!(resolved.source, Source::Institution { .. }).then_some(resolved.value);
+        assert_eq!(saved, installed(choice), "{}", choice.key());
+    }
+}
+
+/// Each set choice keeps all of its values at once (policy-choices.md, item 20b).
+#[test]
+fn a_set_choice_keeps_every_value_it_declares() {
+    let library = library();
+    for choice in ChoiceKey::ALL {
+        let ChoiceType::OptionSet { values, .. } = choice.info().value else {
+            continue;
+        };
+        let all = ChoiceValue::OptionSet(OptionSet::of(values.iter().copied()).unwrap());
+        let values = vec![(Choice(choice), all.clone())];
+        let saved = change(&library, CirculationSettingsCommand::MigrateKoha { values });
+        assert!(saved.is_ok(), "{}: {saved:?}", choice.key());
+        let policies = library.store.policy_in_force().unwrap();
+        assert_eq!(in_force(&policies, choice).value, all, "{}", choice.key());
+    }
 }

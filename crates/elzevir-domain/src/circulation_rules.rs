@@ -96,6 +96,23 @@ pub struct CirculationRule {
     pub value: String,
 }
 
+/// Whether `holds` is true of the value of `kind` that applies at `at`, and at every narrower
+/// scope where another rule of `kind` begins to count: whether it is true of every loan that
+/// `at` covers.
+pub(crate) fn everywhere(
+    rules: &[CirculationRule],
+    kind: RuleKind,
+    at: &RuleScopeKey,
+    holds: impl Fn(Option<&str>) -> bool,
+) -> bool {
+    rules
+        .iter()
+        .filter(|rule| rule.kind == kind)
+        .filter_map(|rule| at.meet(&rule.scope))
+        .chain([*at])
+        .all(|at| holds(effective_rule(rules, kind, &at).map(|rule| rule.value.as_str())))
+}
+
 /// The rule of `kind` that applies at `at`: among the rules whose scope covers `at`, the
 /// one with a branch wins over any without, then one with a category, then one with a
 /// policy. The rule returned carries its scope, which says where the value came from.

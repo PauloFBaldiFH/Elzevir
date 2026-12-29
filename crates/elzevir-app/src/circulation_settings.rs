@@ -1113,10 +1113,23 @@ pub struct LoggedChange {
     pub command: CirculationSettingsCommand,
 }
 
+/// What the installation saves for `choice` where Elzevir does not start as Koha does, before
+/// anybody changes it (policy-choices.md, item 20a). The migrations write it, so the log has
+/// no entry of it.
+#[must_use]
+pub const fn installed(choice: ChoiceKey) -> Option<ChoiceValue> {
+    match choice {
+        ChoiceKey::StaffSeeHistory => Some(ChoiceValue::Boolean(false)),
+        ChoiceKey::SessionMinutes => Some(ChoiceValue::WholeNumber(480)),
+        ChoiceKey::OrganizationCode => Some(ChoiceValue::Text(String::new())),
+        _ => None,
+    }
+}
+
 /// The last change of `choice` in `logged` (oldest first), with the value it replaced.
 #[must_use]
 pub fn last_change(logged: &[LoggedChange], choice: ChoiceKey) -> Option<LastChange> {
-    let mut saved: Option<ChoiceValue> = None;
+    let mut saved = installed(choice);
     let mut last = None;
     for entry in logged {
         let after = match &entry.command {
