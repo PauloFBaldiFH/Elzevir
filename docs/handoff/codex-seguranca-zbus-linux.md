@@ -4,13 +4,15 @@
 Address RUSTSEC-2026-0740 in a separate branch, preserving the Linux tray and desktop behavior and keeping the dependency checks enabled.
 
 ## Done
-Started at 08a3c806e2. Both the root workspace and the desktop window lock zbus 6.9.0. The repository's dependency checks reproduced the advisory on both before any update. No open PR touches these lockfiles.
+- 962d05e16c recorded the baseline on 08a3c806e2. The root and desktop dependency checks both reported the advisory for zbus 6.9.0. No open PR touched these lockfiles.
+- Updated both lockfiles to zbus and zbus_macros 6.10.0, zbus_utils 6.2.1 and zruntime 0.3.0. In each project the locked tree contains one zbus, 6.10.0. Both cargo-deny runs now pass with the original policies.
+- The desktop secret service backend built on Linux. Opening a store on a private D-Bus with no provider returned the expected error. The original tray registered, showed the icon and menu in both languages and closed normally in isolated sessions.
 
 ## Next
-Resolve the smallest supported update using Cargo, verify both graphs, test the Linux paths and run the repository checks. Await user approval before opening a ready PR. The circulation changes are on their own branch.
+Finish the workspace checks and run the same isolated tray checks on the rebuilt binary. Await user approval before opening a ready PR. The circulation changes are on their own branch.
 
 ## Decisions and dead ends
-No change to permissions, user data, policies, application behavior or the database. The tray uses ksni and the desktop uses the Linux secret service. Both need zbus 6. No exception to deny.toml.
+The tray uses ksni and the desktop uses the Linux secret service. Both need zbus 6, so use the first patched 6.x version. The desktop still needs zruntime 0.2.5 for secret-service alongside 0.3.0 for zbus. The affected crates are MIT licensed. No changes to manifests, policies, application code or data. This environment lacks GTK and WebKitGTK for the full desktop build.
 
 ## How to check
-Run `cargo deny check` at the root and `cargo deny --config ../deny.toml check` in desktop. Check `cargo tree --locked -i zbus` in each and run the tray tests.
+Run `cargo deny --locked check` at the root and `cargo deny --locked --config ../deny.toml check` in desktop. Check `cargo tree --locked -i zbus` in each. From desktop run `cargo build --locked --package zbus-secret-service-keyring-store` on Linux. Run the root tray tests and verify icon registration and shutdown with and without a tray host.
