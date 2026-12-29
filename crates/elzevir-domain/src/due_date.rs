@@ -458,7 +458,7 @@ mod tests {
         }
     }
 
-    fn check_oversized_period(unit: LengthUnit) {
+    fn check_period_limits(unit: LengthUnit) {
         let start = thursday();
         let calendar = Calendar::always_open();
         let hours = LibraryHours::default();
@@ -469,7 +469,7 @@ mod tests {
             DaysMode::Calendar,
             DaysMode::Other,
         ] {
-            for period in [i32::MAX.unsigned_abs(), u32::MAX] {
+            for period in [3_650, i32::MAX.unsigned_abs(), u32::MAX] {
                 for renewal in [false, true] {
                     let mut rule = rule(if renewal { 1 } else { period }, mode);
                     rule.unit = unit;
@@ -482,10 +482,18 @@ mod tests {
                         return_before_expiry: false,
                         patron_expiry: None,
                     };
-                    assert_eq!(
-                        calc_date_due(&start, renewal, &context),
-                        Err(DueDateError::OutOfRange)
-                    );
+                    let due = calc_date_due(&start, renewal, &context);
+                    if period == 3_650 {
+                        let expected = match unit {
+                            LengthUnit::Days => {
+                                at(&start.checked_add(3650.days()).unwrap(), 23, 59).unwrap()
+                            }
+                            LengthUnit::Hours => start.checked_add(3650.hours()).unwrap(),
+                        };
+                        assert_eq!(due, Ok(expected));
+                    } else {
+                        assert_eq!(due, Err(DueDateError::OutOfRange));
+                    }
                 }
             }
         }
@@ -493,12 +501,12 @@ mod tests {
 
     #[test]
     fn oversized_days_are_out_of_range() {
-        check_oversized_period(LengthUnit::Days);
+        check_period_limits(LengthUnit::Days);
     }
 
     #[test]
     fn oversized_hours_are_out_of_range() {
-        check_oversized_period(LengthUnit::Hours);
+        check_period_limits(LengthUnit::Hours);
     }
 
     fn due_at(start: &Zoned, rule: &LoanRule, calendar: &Calendar) -> Zoned {

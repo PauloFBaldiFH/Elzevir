@@ -1402,6 +1402,19 @@ mod tests {
     fn oversized_pickup_period_uses_the_last_supported_date() {
         let since = jiff::civil::date(2026, 11, 12);
         let calendar = Calendar::always_open();
+        for mode in [
+            DaysMode::Days,
+            DaysMode::Datedue,
+            DaysMode::Dayweek,
+            DaysMode::Calendar,
+            DaysMode::Other,
+        ] {
+            let open = Some((mode, &calendar));
+            assert_eq!(
+                last_pickup_day(since, 3_650, open),
+                jiff::civil::date(2036, 11, 9)
+            );
+        }
         for days in [i32::MAX.unsigned_abs(), u32::MAX] {
             assert_eq!(last_pickup_day(since, days, None), Date::MAX);
             let open = Some((DaysMode::Calendar, &calendar));

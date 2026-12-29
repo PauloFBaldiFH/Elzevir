@@ -583,6 +583,34 @@ mod tests {
     }
 
     #[test]
+    fn staff_period_limits_leave_imports_and_counts_unchanged() {
+        use RuleKind as K;
+        let scope = RuleScopeKey::default();
+        for kind in [
+            K::Issuelength,
+            K::Renewalperiod,
+            K::Decreaseloanholds,
+            K::Norenewalbefore,
+            K::Noautorenewalbefore,
+            K::NoAutoRenewalAfter,
+            K::HoldsPickupPeriod,
+        ] {
+            let staff = |value| checked_staff_value(kind, &scope, Some(value));
+            for value in ["0", "3650", "003650"] {
+                assert_eq!(staff(value), Ok(Some(value.to_owned())), "{kind:?}");
+            }
+            for value in ["3651", "4294967295", "4294967296", "-1", "3.5"] {
+                assert!(staff(value).is_err(), "{kind:?} accepted {value}");
+                assert_eq!(
+                    checked_value(kind, &scope, Some(value)),
+                    Ok(Some(value.to_owned()))
+                );
+            }
+        }
+        assert!(checked_staff_value(K::Renewalsallowed, &scope, Some("3651")).is_ok());
+    }
+
+    #[test]
     fn the_formats_accept_whole_codes_dates_and_amounts_only() {
         use RuleKind as K;
         for (kind, valid, invalid) in [

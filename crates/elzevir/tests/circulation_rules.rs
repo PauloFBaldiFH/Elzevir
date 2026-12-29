@@ -276,6 +276,19 @@ fn rules_are_changed_by_scope_and_say_where_their_value_comes_from() {
     let page = request(address, "GET", &scope, &adm, "");
     assert!(page.contains("<strong>14</strong>") && !page.contains("<strong>7</strong>"));
 
+    let refused = request(
+        address,
+        "POST",
+        "/equipe/admin/regras",
+        &headers,
+        &form("v.issuelength=3651&v.renewalperiod=7"),
+    );
+    assert_status(&refused, 422);
+    assert!(refused.contains("Loan period: enter a whole number from 0 to 3650."));
+    assert!(refused.contains("value=\"3651\""));
+    let page = request(address, "GET", &scope, &adm, "");
+    assert!(page.contains("<strong>14</strong>") && !page.contains("<strong>7</strong>"));
+
     // With a policy chosen, a rule set only per branch and category has no field.
     let by_policy = format!("/equipe/admin/regras?branch=0&category=0&policy={policy}");
     let page = request(address, "GET", &by_policy, &adm, "");
