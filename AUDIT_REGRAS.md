@@ -3235,13 +3235,13 @@ Só a lista, sem propor redesenho.
 | Lote | Assunto | Correções | Quem faz |
 |---|---|---|---|
 | 1 | Dinheiro do leitor | 2, 3, 15, 29 e 41 | esta conversa (pronto; espera o "aprovo") |
-| 2 | Troca do Koha | 5, 9, 10, 17, 18 e 19 | esta conversa |
+| 2 | Troca do Koha | 5, 9, 10, 17, 18 e 19 | esta conversa (pronto; espera o "aprovo") |
 | 3 | Privacidade e cadastros | 6, 27, 28 e 44 | outra conversa, ao mesmo tempo |
-| 4 | Empréstimo e renovação | 7, 8, 20, 22 e 40 | a definir |
-| 5 | Reservas e avisos | 11, 23, 24, 25, 26 e 42 | a definir |
-| 6 | Aquisições | 14, 30, 38 e 39 | a definir |
-| 7 | Configurações e textos | 34a, 34, 43, 45 e 46 | a definir |
-| 8 | Catálogo | 31, 32, 33, 35, 36 e 37 | a definir (o 33 e o 36 precisam de um bibliotecário) |
+| 4 | Empréstimo e renovação | 7, 8, 20, 22 e 40 | outra conversa |
+| 5 | Reservas e avisos | 11, 23, 24, 25, 26 e 42 | esta conversa (pronto; espera o "aprovo") |
+| 6 | Aquisições | 14, 30, 38 e 39 | esta conversa (pronto; espera o "aprovo") |
+| 7 | Configurações e textos | 34a, 34, 43, 45 e 46 | esta conversa (pronto; espera o "aprovo") |
+| 8 | Catálogo | 31, 32, 33, 35, 36 e 37 | esta conversa (31, 32, 35 e 37 prontos, esperam o "aprovo"; o 33 e o 36 esperam a opinião de um bibliotecário) |
 
 Nas perguntas ainda abertas (parte 8), o Paulo decidiu seguir a recomendação do relatório. Cada uma aparece no resumo do lote, antes do "aprovo". O que apaga dados ou muda o banco é perguntado à parte.
 
