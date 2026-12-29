@@ -75,6 +75,9 @@ pub struct CheckoutRequest {
 pub struct CheckedOut {
     /// The new loan.
     pub loan: LoanId,
+    /// The Item's barcode, as it is saved, which the filter may write another way than it
+    /// was scanned (checkout.md, item 12a).
+    pub barcode: String,
     /// When it is due.
     pub due: Zoned,
     /// What the staff should be told.

@@ -115,3 +115,49 @@ fn a_new_library_reads_its_health_and_an_index_that_lost_a_record_is_told() {
     let nobody = request(address, "GET", PAGE, "", "");
     assert!(nobody.contains("/equipe/login"), "{nobody}");
 }
+
+/// `[opac]` and `[suggestions]` write the names of a category and of two branches, and the
+/// library changes them on the screens: the next start goes on, and the page tells.
+#[test]
+fn a_name_of_the_file_that_a_screen_changed_does_not_stop_the_server() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    library(data);
+    std::fs::write(
+        data.join("elzevir.toml"),
+        "[covers]\nsources = []\n[opac]\nself_registration = true\n\
+         self_registration_category = \"Visitante\"\n\
+         self_registration_branches = [\"Bairro\", \"Central\"]\n\
+         [suggestions]\nexcluded_categories = [\"Visitante\"]\n",
+    )
+    .unwrap();
+    let database = || rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    database()
+        .execute_batch(
+            "INSERT INTO branches (name) VALUES ('Bairro'), ('Central');
+             INSERT INTO patron_categories (name, enrolment_months) VALUES ('Visitante', 12);",
+        )
+        .unwrap();
+    let names = "Names in the server&#39;s file";
+    let form = |address| request(address, "GET", "/conta/cadastro", "", "");
+    {
+        let (_server, address) = start(data);
+        assert!(!page(address, "ana").contains(names));
+        assert!(form(address).starts_with("HTTP/1.0 200"));
+        // The change shows before the next start.
+        database()
+            .execute_batch(
+                "UPDATE branches SET name = 'Bairro Novo' WHERE name = 'Bairro';
+                 UPDATE patron_categories SET name = 'Visitante de fora';",
+            )
+            .unwrap();
+        let now = page(address, "ana");
+        let told = row(&now, names);
+        assert_eq!(told.matches("“Visitante”").count(), 2, "{told}");
+        assert!(told.contains("offers the branch “Bairro”"), "{told}");
+        assert!(!told.contains("“Central”"), "{told}");
+    }
+    let (_server, address) = start(data);
+    assert!(row(&page(address, "ana"), names).contains("nobody can enrol there"));
+    assert!(form(address).starts_with("HTTP/1.0 404"));
+}

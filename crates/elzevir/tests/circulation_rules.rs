@@ -7,6 +7,7 @@
     reason = "integration helpers fail the test on error"
 )]
 
+use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
@@ -342,6 +343,66 @@ fn rules_are_changed_by_scope_and_say_where_their_value_comes_from() {
         .unwrap();
     // One from the setup, two from the screen.
     assert_eq!(changes, 3);
+}
+
+/// Ana and Bruno open the same scope. Ana saves the period, and Bruno saves the fine from his
+/// older page: both stay. Over the same rule, Bruno is asked first (rules.md, item 12a).
+#[test]
+fn an_older_page_does_not_undo_the_change_of_a_colleague() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let adm = sign_in(address, "adm");
+    let headers = format!("{adm}Content-Type: application/x-www-form-urlencoded\r\n");
+    let open = || request(address, "GET", "/equipe/admin/regras", &adm, "");
+    let page = open();
+    // Every field of the page, as a browser sends it, with some typed over.
+    let save = |page: &str, typed: &[(&str, &str)]| {
+        let mut body = format!("csrf={}&branch=0&category=0&policy=0", csrf(page));
+        for input in page.split("<input ").skip(1) {
+            let input = input.split_once('>').unwrap().0;
+            let of = |name: &str| {
+                let start = input.split_once(&format!("{name}=\""))?.1;
+                Some(start.split_once('"')?.0.replace('=', "%3D"))
+            };
+            let Some(name) = of(" name").or_else(|| of("name")) else {
+                continue;
+            };
+            if name.starts_with("v.") || name.starts_with("w.") {
+                let value = typed.iter().find(|(rule, _)| *rule == name);
+                let value = value.map_or_else(|| of("value").unwrap(), |(_, v)| (*v).to_owned());
+                write!(body, "&{name}={value}").unwrap();
+            }
+        }
+        request(address, "POST", "/equipe/admin/regras", &headers, &body)
+    };
+    let row = |page: &str, rule: &str| {
+        let from = page.split_once(&format!("id=\"rule-{rule}\"")).unwrap().1;
+        from.split_once("</tr>").unwrap().0.to_owned()
+    };
+    assert_status(&save(&page, &[("v.issuelength", "14")]), 303);
+    assert_status(&save(&page, &[("v.fine", "1.00")]), 303);
+    let now = open();
+    assert!(row(&now, "issuelength").contains("<strong>14</strong>"));
+    assert!(row(&now, "fine").contains("<strong>1.00</strong>"));
+    // The fine has no interval, and the row says that it charges nobody (item 16a).
+    let silent = "This fine charges nobody: the interval is missing.";
+    assert!(row(&now, "fine").contains(silent));
+
+    // Both over the period.
+    let asked = save(&page, &[("v.issuelength", "30"), ("v.chargeperiod", "1")]);
+    assert_status(&asked, 409);
+    let told = "Loan period: it is now 14, and you typed 30.";
+    assert!(asked.contains(told), "{asked}");
+    assert!(row(&asked, "issuelength").contains("value=\"30\""));
+    assert!(row(&asked, "fine").contains("value=\"1.00\""), "{asked}");
+    assert!(row(&open(), "issuelength").contains("<strong>14</strong>"));
+    assert_status(&save(&asked, &[]), 303);
+    let now = open();
+    assert!(row(&now, "issuelength").contains("<strong>30</strong>"));
+    assert!(row(&now, "fine").contains("<strong>1.00</strong>"));
+    assert!(!row(&now, "fine").contains(silent), "{now}");
+    drop(server);
 }
 
 /// Each part of the administration permission changes its own rules: a period needs the

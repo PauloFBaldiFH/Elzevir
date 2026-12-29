@@ -249,7 +249,8 @@ fn read(tx: &WriteTx<'_>, scan: &ShelfScan) -> Checked<ShelfInventoryOutput> {
     let connection = tx.connection();
     let plan = plan_of(connection, scan.session)?;
     let holding = plan.area.side == BranchSide::Holding;
-    let barcode = scan.barcode.trim();
+    let barcode = crate::policy::scanned_barcode(connection, scan.barcode.trim());
+    let barcode = &*barcode.map_err(storage)?;
     let found = find(connection, barcode, plan.area.side).map_err(storage)?;
     let item = found.as_ref().map(|found| found.read.item.0);
     let earlier = connection

@@ -41,7 +41,9 @@
 
 5. **The values are a proposal.** No librarian of any of the four kinds has read
    them, so every profile says `"checked": false`. It changes in the pull request
-   that records who read them, and what they changed.
+   that records who read them, and what they changed. The page that lists the
+   profiles says so before any is opened, and so does the page of each kind
+   (audit of rules, question 20).
 6. The generator refuses an unknown field, a repeated key, a rule kind or a
    choice that does not exist, a profile that does not answer the choices of the
    others, and a value that is not a text. A test of the domain passes every

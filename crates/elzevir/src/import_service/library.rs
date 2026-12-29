@@ -42,7 +42,7 @@ fn list(imports: &WebImports, batches: &Batches) -> Result<BatchReply, BatchErro
         .store
         .staff_logins()
         .map_err(|error| BatchError::Unavailable(error.to_string()))?;
-    let rows = batches
+    let mut rows: Vec<_> = batches
         .library()
         .map_err(BatchError::Unavailable)?
         .into_iter()
@@ -58,6 +58,10 @@ fn list(imports: &WebImports, batches: &Batches) -> Result<BatchReply, BatchErro
             }
         })
         .collect();
+    super::tell_unfinished(
+        Some((imports, StaffId(0))),
+        rows.iter_mut().map(|row: &mut LibraryBatch| &mut row.batch),
+    )?;
     Ok(BatchReply::Library(rows))
 }
 

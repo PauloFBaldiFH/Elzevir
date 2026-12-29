@@ -23,8 +23,8 @@ use std::sync::Arc;
 use elzevir_app::catalog::{CatalogReader, CatalogRefusal, CodeLists};
 use elzevir_app::import::batches::{
     BatchCommand, BatchError, BatchPort, BatchPreview, BatchRefusal, BatchReply,
-    BatchState as State, BatchView, Completion, FormatChoice, OperatorCause, Receipt, Refusal,
-    TableSource,
+    BatchState as State, BatchSummary, BatchView, Completion, FormatChoice, OperatorCause, Receipt,
+    Refusal, TableSource,
 };
 use elzevir_app::import::containers::{self, Selected};
 use elzevir_app::import::edits::{Recipe, RenderReport};
@@ -184,7 +184,7 @@ fn execute_batch(
             let selection = (&plan, approval.as_deref());
             registration::run(data_dir, operator, live, batches, batch, selection)
         }
-        BatchCommand::List => list(&batches, mixed_access),
+        BatchCommand::List => list(&batches, live, mixed_access),
         BatchCommand::ClassList(class) => class_list(&batches, class),
         BatchCommand::ClassView(id, class) => {
             let batch = class_batch(&batches, &id, class)?;
@@ -559,15 +559,38 @@ fn require_mixed_access(allowed: bool) -> Result<(), BatchError> {
     }
 }
 
-fn list(batches: &Batches, mixed_access: bool) -> Result<BatchReply, BatchError> {
-    Ok(BatchReply::List(
-        batches
-            .list()
-            .map_err(BatchError::Unavailable)?
-            .into_iter()
-            .filter(|b| mixed_access || b.format != "SourceSet")
-            .collect(),
-    ))
+fn list(
+    batches: &Batches,
+    live: LiveStore<'_>,
+    mixed_access: bool,
+) -> Result<BatchReply, BatchError> {
+    let mut listed: Vec<_> = batches
+        .list()
+        .map_err(BatchError::Unavailable)?
+        .into_iter()
+        .filter(|b| mixed_access || b.format != "SourceSet")
+        .collect();
+    tell_unfinished(live, listed.iter_mut())?;
+    Ok(BatchReply::List(listed))
+}
+
+/// Says of each batch how far an import that was confirmed and did not end went, on the
+/// pages of the staff.
+fn tell_unfinished<'a>(
+    live: LiveStore<'_>,
+    listed: impl Iterator<Item = &'a mut BatchSummary>,
+) -> Result<(), BatchError> {
+    let Some((imports, _)) = live else {
+        return Ok(());
+    };
+    let mut unfinished = imports
+        .store
+        .unfinished_imports()
+        .map_err(|error| BatchError::Unavailable(error.to_string()))?;
+    for batch in listed {
+        batch.unfinished = unfinished.remove(&batch.id);
+    }
+    Ok(())
 }
 
 fn cancel(
@@ -673,7 +696,11 @@ fn view_from(
     } else {
         None
     };
-    Ok(view(batches, batch, preview))
+    let mut reply = view(batches, batch, preview);
+    if let BatchReply::Batch(view) = &mut reply {
+        tell_unfinished(live, std::iter::once(&mut view.batch))?;
+    }
+    Ok(reply)
 }
 
 fn view(batches: &Batches, batch: Batch, preview: Option<BatchPreview>) -> BatchReply {

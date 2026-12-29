@@ -144,6 +144,7 @@ pub(super) async fn show_set(
 ) -> Response {
     let t = session.translations(state);
     let removal = super::removal_notice(state, t, batch.removal);
+    let unfinished = super::unfinished_import(t, &batch);
     let dumps = super::dump_tables::sources(state, session, &set, dump).await;
     let members = set
         .members
@@ -176,6 +177,7 @@ pub(super) async fn show_set(
             members,
             removal,
             dumps,
+            unfinished,
         ),
         StatusCode::OK,
         notice,

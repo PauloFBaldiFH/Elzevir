@@ -33,7 +33,7 @@ place, and `koha-conf.xml` is seen only on the server.
    - a **choice**, for which the file answers only while the library saved nothing. It shows once,
      among the choices;
    - a **page** of its own, which starts from the file (servers to copy from, the AI services, the
-     marks of categories and branches);
+     marks of categories and branches, the format of automatic barcodes);
    - **the file alone**, with the reason: a file on the disk, what the server offers to other
      machines, an outside service, a secret, what is deleted for good, an automatic task, data
      from another system, or a value read once at the start.
@@ -41,7 +41,8 @@ place, and `koha-conf.xml` is seen only on the server.
    a key added to the file and not to the page fails the build.
 7. The values are those read when the server started, which are the ones in force. The page says
    that a change in the file counts from the next start. A key the file does not set shows what
-   holds without it.
+   holds without it. The format of automatic barcodes shows what the library saved on its page,
+   which stands over the file (audit of rules, CFG-15).
 8. **Secrets.** A password, a key, and the name of the user or of the variable that leads to one
    show only "Configured" or "Not configured": the value never reaches the web layer. Of a web
    address only the server and the path are shown, since a user, a password or a key may travel in

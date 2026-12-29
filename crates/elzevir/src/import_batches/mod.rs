@@ -689,6 +689,7 @@ impl Batch {
             format: self.format.clone(),
             selected: self.selected,
             removal: None,
+            unfinished: None,
         }
     }
 

@@ -207,9 +207,49 @@ pub struct DiskSpace {
     pub database: u64,
 }
 
+/// What a name written in `elzevir.toml` is the name of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FiledNameOf {
+    /// `[opac] self_registration_category`: the patron category new patrons wait in.
+    RegistrationCategory,
+    /// `[opac] self_registration_branches`: a branch who enrols on the OPAC may choose.
+    RegistrationBranch,
+    /// `[suggestions] excluded_categories`: a patron category that suggests no purchase.
+    SuggestionsCategory,
+    /// `[opac] address`: no name but the OPAC's address, here when no link can use it.
+    OpacAddress,
+}
+
+impl FiledNameOf {
+    /// The key of the file, with its section.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::RegistrationCategory => "[opac] self_registration_category",
+            Self::RegistrationBranch => "[opac] self_registration_branches",
+            Self::SuggestionsCategory => "[suggestions] excluded_categories",
+            Self::OpacAddress => "[opac] address",
+        }
+    }
+}
+
+/// A name the file writes for a row the library may rename on a screen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FiledName {
+    /// What it is the name of.
+    pub of: FiledNameOf,
+    /// The name, as written.
+    pub name: String,
+}
+
 /// How the server is, as it says at one moment. A part that could not be read is `None`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerHealth {
+    /// The names written in `elzevir.toml` that the registers no longer have (item 12a);
+    /// `None` when they could not be read.
+    pub names_gone: Option<Vec<FiledName>>,
+    /// Whether the data directory had `elzevir.toml` when the server started.
+    pub has_file: bool,
     /// The search.
     pub search: Option<SearchHealth>,
     /// Each index against the database.
@@ -457,6 +497,8 @@ mod tests {
     #[test]
     fn a_record_from_the_future_says_the_clock_is_behind() {
         let health = |last: Option<&str>| ServerHealth {
+            names_gone: None,
+            has_file: true,
             search: None,
             indexes: Vec::new(),
             notices: None,

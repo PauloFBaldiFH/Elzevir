@@ -198,11 +198,12 @@ pub(super) fn set_aside(
 ) -> Result<CourseOutput, Failed> {
     let connection = tx.connection();
     let at = offering(connection, id)?;
+    let read = crate::policy::scanned_barcode(connection, barcode).map_err(storage)?;
     let found = connection
         .prepare_cached("SELECT id FROM items WHERE barcode = ?1")
         .and_then(|mut query| {
             query
-                .query_row([barcode], |row| row.get(0).map(ItemId))
+                .query_row([read], |row| row.get(0).map(ItemId))
                 .optional()
         })
         .map_err(storage)?;

@@ -57,8 +57,6 @@ pub(crate) struct SelfRegistrationNames {
     pub(crate) category: String,
     /// The branches offered; every branch when empty.
     pub(crate) branches: Vec<String>,
-    /// Whether the file turns self-registration on, which makes a wrong name an error.
-    pub(crate) on: bool,
 }
 
 /// The address of the links that change a password, which need a mail server too,
@@ -129,7 +127,6 @@ impl OpacSection {
                 .iter()
                 .map(|name| name.trim().to_owned())
                 .collect(),
-            on,
         }))
     }
 
@@ -151,6 +148,14 @@ impl OpacSection {
             return self.address("list_sharing").map(Some);
         }
         Ok(self.known_address())
+    }
+
+    /// Whether the file writes an address that no link can use, which only stops the server
+    /// when the file itself turns on what needs it (docs/specs/operations/system-health.md,
+    /// item 12a).
+    pub(crate) fn address_wrong(&self) -> bool {
+        let written = self.address.as_deref().map(str::trim);
+        written.is_some_and(|address| !address.is_empty()) && self.known_address().is_none()
     }
 
     /// The OPAC's public address, when the file has one that can be used.
@@ -257,7 +262,6 @@ mod tests {
             Ok(Some(SelfRegistrationNames {
                 category: "Visitante".to_owned(),
                 branches: vec!["Central".to_owned()],
-                on: true,
             }))
         );
         let verify = section(
@@ -265,7 +269,7 @@ mod tests {
              self_registration_verify = true\nself_registration_waiting_days = 30\n\
              address = \"https://opac.example.org/\"\n",
         );
-        assert!(verify.self_registration(true).unwrap().unwrap().on);
+        assert!(verify.self_registration(true).unwrap().is_some());
         assert_eq!(verify.choices().self_registration_waiting_days, Some(30));
         assert!(
             verify.self_registration(false).is_err(),
@@ -273,8 +277,22 @@ mod tests {
         );
         // The category alone is known, for the library to turn it on by the choice.
         let category = section("self_registration_category = \"Visitante\"\n");
-        let known = category.self_registration(false).unwrap().unwrap();
-        assert!(!known.on);
+        assert!(category.self_registration(false).unwrap().is_some());
+    }
+
+    #[test]
+    fn an_address_no_link_can_use_is_told_without_stopping_the_server() {
+        for (address, wrong) in [
+            ("opac.example.org", true),
+            ("https://opac.example.org/?a=1", true),
+            ("https://opac.example.org/", false),
+            ("", false),
+        ] {
+            let section = section(&format!("address = \"{address}\"\n"));
+            assert_eq!(section.address_wrong(), wrong, "{address:?}");
+            assert!(section.settings(true).is_ok());
+        }
+        assert!(!OpacSection::default().address_wrong());
     }
 
     #[test]

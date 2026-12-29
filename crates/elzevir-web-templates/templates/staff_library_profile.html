@@ -75,6 +75,7 @@
   {% endif %}
 </form>
 {% else %}
+<p class="form-hint">{{ t.get("profiles-unchecked") }}</p>
 {% for offer in offers %}
 <section class="policy-choice" aria-labelledby="profile-{{ offer.key }}">
   <h2 id="profile-{{ offer.key }}">{{ offer.name }}</h2>

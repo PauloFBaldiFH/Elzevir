@@ -157,7 +157,10 @@ fn find(connection: &Connection, wanted: &Wanted) -> Result<Found, Failed> {
 fn typed_records(connection: &Connection, typed: &str) -> rusqlite::Result<Vec<InstanceId>> {
     let of_copy: Option<i64> = connection
         .prepare_cached("SELECT instance_id FROM items WHERE barcode = ?1")?
-        .query_row([typed], |row| row.get(0))
+        .query_row(
+            [crate::policy::scanned_barcode(connection, typed)?],
+            |row| row.get(0),
+        )
         .optional()?;
     if let Some(instance) = of_copy {
         return Ok(vec![InstanceId(instance)]);

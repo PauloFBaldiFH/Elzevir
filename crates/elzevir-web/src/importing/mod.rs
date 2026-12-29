@@ -27,7 +27,7 @@ use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
 use elzevir_web_templates::{
     I18n, I18nError, ImportBatchLink, ImportChoice, ImportDetail, ImportDraft, ImportPage,
     ImportPreview, ImportReceipt, ImportSample, ImportUpload, ImportView, RecordBlocks,
-    RecordFields,
+    RecordFields, UnfinishedImport,
 };
 use serde::Deserialize;
 use tokio::sync::mpsc;
@@ -1311,10 +1311,52 @@ fn batch_link(state: &AppState, t: &I18n, batch: BatchSummary) -> ImportBatchLin
         BatchState::Confirming => "import-interrupted",
         BatchState::Closed => "import-closed",
     };
+    let unfinished = unfinished_import(t, &batch);
+    // What was written says more than that the set waits for a review.
+    let stands = match &unfinished {
+        Some(unfinished) => unfinished.text.clone(),
+        None => t.get(label),
+    };
     ImportBatchLink {
         removal: removal_notice(state, t, batch.removal),
         id: batch.id,
-        label: format!("{} · {}", t.get(format), t.get(label)),
+        label: format!("{} · {stands}", t.get(format)),
+        unfinished,
+    }
+}
+
+/// How far an import of everything that did not end went, and where it goes on
+/// (docs/specs/catalog/import-recipe.md, "Confirming everything at once", item 8a).
+fn unfinished_import(t: &I18n, batch: &BatchSummary) -> Option<UnfinishedImport> {
+    let (done, of) = batch.unfinished?;
+    Some(UnfinishedImport {
+        text: written_of(t, done, of),
+        url: recipe_whole::address(&batch.id),
+    })
+}
+
+/// "1024 of 5000 titles written."
+pub(crate) fn written_of(t: &I18n, done: u64, of: u64) -> String {
+    t.get_numbers("past-import-written-of", &[("done", done), ("of", of)])
+}
+
+/// Where an import of everything goes on, for who confirmed it, while the server still has
+/// its staged set.
+pub(crate) async fn go_on_url(
+    state: &AppState,
+    session: &ActiveSession,
+    staged: &str,
+) -> Option<String> {
+    let imports = state.imports.clone()?;
+    let listed = imports
+        .run_as(session.identity.clone(), BatchCommand::List)
+        .await;
+    match listed {
+        Ok(BatchReply::List(listed)) => listed
+            .iter()
+            .any(|batch| batch.id == staged)
+            .then(|| recipe_whole::address(staged)),
+        _ => None,
     }
 }
 

@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::import::past::{
     IMPORT_PAGE, ImportLine, ImportView, ImportedLeft, LEFT_PAGE, LeftRecords, PastImportReader,
-    WouldUndo,
+    UnfinishedImport, WouldUndo,
 };
 use elzevir_app::import::register::{ImportSource, ImportWay};
 use elzevir_app::import::undoing::ImportObstacle;
@@ -17,6 +17,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::cached::CachedStatements;
 use crate::import_undo::{WAITS, WENT, would_undo};
+use crate::recipe_confirm::count as counted;
 use crate::record_batches_read::{count, family, moment, unread};
 use crate::{ElzevirStore, StoreError};
 
@@ -69,10 +70,44 @@ fn kept(connection: &Connection, until: Date) -> Result<Vec<BatchId>, StoreError
         .collect::<rusqlite::Result<_>>()?)
 }
 
+impl ElzevirStore {
+    /// The staged sets whose last confirmed import has more to write, with the titles written
+    /// and the titles there are. One that was undone has nothing to go on with.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn unfinished_imports(&self) -> Result<BTreeMap<String, (u64, u64)>, StoreError> {
+        self.readers()
+            .read(|c| {
+                c.prepare(
+                    "SELECT r.staged, r.committed, r.total FROM recipe_confirmations r
+                     WHERE r.state <> 'done'
+                       AND r.id = (SELECT max(id) FROM recipe_confirmations
+                                   WHERE staged = r.staged)
+                       AND NOT EXISTS (SELECT 1 FROM import_batches i
+                                       JOIN operation_batches b ON b.id = i.batch_id
+                                       WHERE i.staged = r.staged AND i.selection = r.selection
+                                         AND b.undone_at IS NOT NULL)",
+                )?
+                .query_map([], |row| {
+                    let far = (counted(row, 1)?, counted(row, 2)?);
+                    Ok((row.get(0)?, far))
+                })?
+                .collect::<Result<_, rusqlite::Error>>()
+            })
+            .map_err(StoreError::from)
+    }
+}
+
 /// The columns [`stored`] reads.
 const IMPORTS: &str = "SELECT b.id, i.way, i.name, i.origin, coalesce(a.login, ''), b.started_at,
-            b.finished_at, b.asked, b.changed, b.undone_at, coalesce(u.login, ''), i.emptied_at
+            b.finished_at, b.asked, b.changed, b.undone_at, coalesce(u.login, ''), i.emptied_at,
+            r.staged, r.actor, r.committed, r.total
      FROM operation_batches b JOIN import_batches i ON i.batch_id = b.id
+     LEFT JOIN recipe_confirmations r ON b.undone_at IS NULL AND r.state <> 'done'
+         AND r.id = (SELECT max(c.id) FROM recipe_confirmations c
+                     WHERE c.staged = i.staged AND c.selection = i.selection)
      LEFT JOIN staff_accounts a ON a.id = b.author_id
      LEFT JOIN staff_accounts u ON u.id = b.undone_by";
 
@@ -90,9 +125,21 @@ struct Stored {
     undone: Option<i64>,
     undone_by: String,
     emptied: Option<i64>,
+    unfinished: Option<UnfinishedImport>,
 }
 
 fn stored(row: &Row<'_>) -> rusqlite::Result<Stored> {
+    let staged: Option<String> = row.get(12)?;
+    let unfinished = staged
+        .map(|staged| {
+            Ok::<_, rusqlite::Error>(UnfinishedImport {
+                staged,
+                actor: row.get(13)?,
+                done: counted(row, 14)?,
+                of: counted(row, 15)?,
+            })
+        })
+        .transpose()?;
     Ok(Stored {
         batch: BatchId(row.get(0)?),
         way: row.get(1)?,
@@ -106,6 +153,7 @@ fn stored(row: &Row<'_>) -> rusqlite::Result<Stored> {
         undone: row.get(9)?,
         undone_by: row.get(10)?,
         emptied: row.get(11)?,
+        unfinished,
     })
 }
 
@@ -129,6 +177,7 @@ fn line(row: Stored) -> Result<ImportLine, StoreError> {
             None => None,
         },
         emptied: row.emptied.map(moment).transpose()?,
+        unfinished: row.unfinished,
     })
 }
 

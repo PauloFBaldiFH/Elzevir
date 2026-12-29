@@ -32,7 +32,7 @@
     <input type="text" name="amount" inputmode="decimal" maxlength="16" size="10" value="{{ choice.amount }}" aria-label="{{ t.get("choice-limit-of") }}">
     {% else if choice.field == "number" %}
     <input type="hidden" name="value" value="number">
-    <label>{{ t.get("choice-number") }} <input type="text" name="amount" inputmode="numeric" pattern="[0-9]*" maxlength="10" size="6" value="{{ choice.amount }}"></label>
+    <label>{{ t.get("choice-number") }} <input type="text" name="amount" inputmode="numeric" pattern="[0-9]*" maxlength="10" size="6" value="{{ choice.amount }}" aria-describedby="{{ choice.anchor }}-most"></label> <span class="form-hint" id="{{ choice.anchor }}-most">{{ t.get_with("choice-number-most", "max", choice.most) }}</span>
     {% else if choice.field == "paragraph" %}
     <input type="hidden" name="value" value="text">
     {% if let Some((label, hint)) = choice.reads %}<label>{{ label }} <textarea name="amount" rows="3" cols="60" maxlength="2000" aria-describedby="{{ choice.anchor }}-text">{{ choice.amount }}</textarea></label>

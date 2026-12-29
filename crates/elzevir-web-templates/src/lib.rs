@@ -494,7 +494,7 @@ pub use staff_import::{
     RecipeItemsView, RecipeLinkView, RecipeStepView, RecipeView, RecipeWholeEnded,
     RecipeWholeState, RecipeWholeView, RecipeWriteItems, RecipeWriteView, RecordBlocks,
     RefusedLinkRow, RefusedTitle, RelationView, RelationsView, ReviewExtent, SourceMemberRow,
-    WholeConfirmed, WholeWriting,
+    UnfinishedImport, WholeConfirmed, WholeWriting,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
@@ -587,7 +587,8 @@ pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_partner_systems::{IllSystem, IllSystemPage, PartnerSystemPage, PartnerSystemTyped};
 pub use staff_partners::{PartnerPage, PartnerRow, PartnerTyped, PartnersPage};
 pub use staff_past_imports::{
-    PastImport, PastImportLeft, PastImportListed, PastImportProgress, PastImportUndo, PastImports,
+    PastImport, PastImportGoOn, PastImportLeft, PastImportListed, PastImportProgress,
+    PastImportUndo, PastImports,
 };
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, AutomaticRenewalBox, CategoryLine, CategoryMoveView,

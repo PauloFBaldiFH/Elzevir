@@ -432,22 +432,18 @@ fn a_library_without_suggestions_offers_none() {
     assert!(!get(address, "/record/1", &ana).contains("/conta/sugestoes/nova"));
 }
 
+/// The library renames categories on a screen, so a name of the file that no category has
+/// leaves nobody out and does not stop the server (suggestions.md, `excluded_categories`).
 #[test]
-fn an_unknown_excluded_category_stops_the_server() {
+fn an_unknown_excluded_category_leaves_nobody_out() {
     let data = tempfile::tempdir().unwrap();
     library(
         data.path(),
         "[suggestions]\nexcluded_categories = [\"Nobody\"]\n",
     );
-    let output = Command::new(env!("CARGO_BIN_EXE_elzevir"))
-        .args(["serve", "--data-dir"])
-        .arg(data.path())
-        .args(["--listen", "127.0.0.1:0"])
-        .output()
-        .unwrap();
-    assert!(!output.status.success());
-    let said = String::from_utf8_lossy(&output.stderr);
-    assert!(said.contains("Nobody"), "{said}");
+    let (_server, address) = start(data.path());
+    let bia = reader(address, "000456");
+    assert_status(&get(address, "/conta/sugestoes/nova", &bia), 200);
 }
 
 /// Suggestions, item 24: every reader starts with the suggestion message by e-mail and may

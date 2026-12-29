@@ -259,7 +259,7 @@ async fn page(
     let mut response = render(&StaffRegistries {
         t: &state.inner.i18n,
         csrf: &session.csrf,
-        branches: branches(&codes),
+        branches: branches(state, &codes),
         policies: rows(&codes.policies, |id| id.0),
         saved,
         asks_elsewhere: state.modules.requests().is_some(),
@@ -294,7 +294,7 @@ fn of_branch<Id: Copy>(
         .collect()
 }
 
-fn branches(codes: &CodeLists) -> Vec<BranchPart> {
+fn branches(state: &AppState, codes: &CodeLists) -> Vec<BranchPart> {
     codes
         .branches
         .iter()
@@ -310,6 +310,7 @@ fn branches(codes: &CodeLists) -> Vec<BranchPart> {
                     id: branch.id.0,
                     name: branch.name.clone(),
                 },
+                in_the_file: state.in_the_file(&branch.name, true),
                 address: contact.address.unwrap_or_default(),
                 phone: contact.phone.unwrap_or_default(),
                 email: contact.email.unwrap_or_default(),

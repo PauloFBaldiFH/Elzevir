@@ -39,8 +39,6 @@ pub(crate) struct SuggestionsSection {
 /// The categories `[suggestions]` leaves out, before they are found in the store.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct LeftOut {
-    /// Whether the file has suggestions on, which makes a wrong name an error.
-    pub(crate) on: bool,
     /// The categories, by name.
     pub(crate) categories: Vec<String>,
 }
@@ -119,10 +117,7 @@ impl SuggestionsSection {
             }
             categories.push(name.to_owned());
         }
-        Ok(LeftOut {
-            on: self.enabled.unwrap_or(true),
-            categories,
-        })
+        Ok(LeftOut { categories })
     }
 }
 

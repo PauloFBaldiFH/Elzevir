@@ -17,7 +17,7 @@ use elzevir_app::circulation_settings::{
     Choice, ChoiceException, ChoiceKey, ChoiceValue, CirculationSettingsCommand,
     CirculationSettingsError, CirculationSettingsRefusal, CirculationSettingsStore, Impact,
     LastChange, LoggedChange, MoneyLimit, OptionName, OptionSet, Policies, PolicyRows,
-    choice_permission, in_force, last_change, text_value,
+    choice_permission, in_force, last_change, most, text_value,
 };
 use elzevir_app::staff::Permission;
 use elzevir_data::policy_choice::{
@@ -956,6 +956,7 @@ fn choice_shown(t: &I18n, names: &Names, shown: &Shown, choice: ChoiceKey) -> Ch
             _ => Vec::new(),
         },
         amount,
+        most: most(choice).to_string(),
         reason: typed.map(|typed| typed.reason.clone()).unwrap_or_default(),
         needs_reason: !matches!(info.sensitivity, Sensitivity::Ordinary),
         source: source_text(t, choice, resolved.value.clone(), resolved.source),
@@ -1171,13 +1172,26 @@ pub(crate) struct ChoiceFields {
     undo: String,
 }
 
-/// The most boxes a set's form posts: the most values a set choice declares.
-const MAX_CHECKED: usize = 16;
+/// The most boxes a set's form posts: the most values a set choice of the registry declares.
+fn most_checked() -> usize {
+    ChoiceKey::ALL
+        .into_iter()
+        .map(|choice| match choice.info().value {
+            ChoiceType::OptionSet { values, .. } => values.len(),
+            _ => 1,
+        })
+        .max()
+        .unwrap_or(1)
+}
+
+/// What stands for more boxes than any form has: no set has this name, so the form is
+/// refused, and nothing is dropped in silence (policy-choices.md, item 20b).
+const TOO_MANY: &str = "?";
 
 impl ChoiceFields {
     /// The fields from the form's pairs, where a set's checked boxes repeat `value`; a
-    /// field the form does not send is empty, and past [`MAX_CHECKED`] values the rest
-    /// are dropped (the set then does not fit and is refused).
+    /// field the form does not send is empty, and more than [`most_checked`] values are
+    /// [`TOO_MANY`].
     fn from_pairs(pairs: Vec<(String, String)>) -> Self {
         let mut fields = Self {
             csrf: String::new(),
@@ -1190,13 +1204,15 @@ impl ChoiceFields {
             undo: String::new(),
         };
         let mut values: Vec<String> = Vec::new();
+        let most = most_checked();
         for (name, text) in pairs {
             match name.as_str() {
                 "csrf" => fields.csrf = text,
                 "row_version" => fields.row_version = text.trim().parse().unwrap_or(0),
                 "choice" => fields.choice = text,
                 "action" => fields.action = text,
-                "value" if values.len() < MAX_CHECKED => values.push(text),
+                "value" if values.len() < most => values.push(text),
+                "value" => values = vec![TOO_MANY.to_owned(); most],
                 "amount" => fields.amount = text,
                 "reason" => fields.reason = text,
                 "undo" => fields.undo = text,
@@ -1336,6 +1352,13 @@ pub(crate) fn refusal_text(t: &I18n, refusal: CirculationSettingsRefusal) -> Str
             "choices-error-issue-count",
             "choice",
             &t.get(key.info().question),
+        ),
+        CirculationSettingsRefusal::AboveMost(Choice(key)) => t.get_texts(
+            "choices-error-above-most",
+            &[
+                ("choice", &t.get(key.info().question)),
+                ("max", &most(key).to_string()),
+            ],
         ),
         CirculationSettingsRefusal::ReasonRequired(Choice(key)) => t.get_with(
             "choices-error-reason",
@@ -1502,6 +1525,9 @@ pub(crate) async fn save(
 }
 
 #[cfg(test)]
+mod channel_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1538,6 +1564,37 @@ mod tests {
                     assert!(t.has(&key), "no text for {key}");
                 }
             }
+        }
+    }
+
+    /// Every box of every set choice is saved, and more boxes than the form has are refused
+    /// (policy-choices.md, item 20b).
+    #[test]
+    fn every_box_checked_is_saved() {
+        let posted = |choice: ChoiceKey, values: &[&str]| {
+            let mut pairs = vec![
+                ("choice".to_owned(), choice.key().to_owned()),
+                ("action".to_owned(), "save".to_owned()),
+            ];
+            let checked = values
+                .iter()
+                .map(|value| ("value".to_owned(), (*value).to_owned()));
+            pairs.extend(checked);
+            command(&ChoiceFields::from_pairs(pairs))
+        };
+        for choice in ChoiceKey::ALL {
+            let ChoiceType::OptionSet { values, .. } = choice.info().value else {
+                continue;
+            };
+            let Ok(Asked::Change(CirculationSettingsCommand::Save { value, .. })) =
+                posted(choice, values)
+            else {
+                panic!("{}", choice.key());
+            };
+            let all = OptionSet::of(values.iter().copied()).unwrap();
+            assert_eq!(value, ChoiceValue::OptionSet(all), "{}", choice.key());
+            let more = vec![values[0]; most_checked() + 1];
+            assert_eq!(posted(choice, &more), Err(Unasked::Malformed));
         }
     }
 

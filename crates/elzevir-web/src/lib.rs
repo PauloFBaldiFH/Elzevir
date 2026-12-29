@@ -133,6 +133,7 @@ mod entity_trail;
 mod exception_reasons;
 mod facets;
 mod family_deletion;
+mod filed_names;
 mod form_sections;
 mod form_settings;
 mod found_by;
@@ -642,6 +643,8 @@ pub struct AppState {
     ask_mail: Option<Arc<dyn elzevir_app::interlibrary::partner_mail::AskMail>>,
     /// `[suggestions]` when readers suggest purchases on the OPAC.
     suggestions_left_out: Arc<std::collections::BTreeSet<elzevir_domain::patron::PatronCategoryId>>,
+    /// The names the server's file writes for rows the library may rename on a screen.
+    filed_names: Arc<[elzevir_app::system_health::FiledName]>,
     /// The acquisitions' search index, for the suggestion worklist's search box.
     acquisitions: Option<Arc<dyn elzevir_app::acquisition_search::AcquisitionIndex>>,
     /// The pages' search index, for the OPAC search's "Library pages" box
@@ -976,6 +979,7 @@ impl AppState {
             order_mail: None,
             ask_mail: None,
             suggestions_left_out: Arc::default(),
+            filed_names: Arc::default(),
             acquisitions: None,
             pages: None,
             covers: None,

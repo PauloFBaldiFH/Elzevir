@@ -13,6 +13,8 @@
 <p><a href="{{ url }}">{{ t.get("past-import-refresh") }}</a></p>
 {% endif %}
 {% for text in stopped %}<p class="form-alert" role="alert">{{ text }}</p>{% endfor %}
+{% if let Some(go_on) = go_on %}<p>{{ go_on.written }}{% if let Some(why) = go_on.why_not %} {{ why }}{% endif %}</p>{% if let Some(url) = go_on.url %}
+<p><a class="button-link" href="{{ url }}">{{ t.get("past-import-go-on") }}</a></p>{% endif %}{% endif %}
 <ul>{% for line in did %}<li>{{ line }}</li>{% endfor %}</ul>
 {% if let Some(who) = undone %}<p role="status"><strong>{{ who }}</strong></p>{% endif %}
 {% if let Some(count) = back %}<p>{{ count }}</p>{% endif %}

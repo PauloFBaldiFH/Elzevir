@@ -188,7 +188,7 @@ pub fn recipe_confirmation(path: &Path, staged: &str) -> Result<Option<Confirmat
 }
 
 /// A column that is never negative.
-fn count<T: TryFrom<i64>>(row: &Row<'_>, at: usize) -> rusqlite::Result<T> {
+pub(crate) fn count<T: TryFrom<i64>>(row: &Row<'_>, at: usize) -> rusqlite::Result<T> {
     let number: i64 = row.get(at)?;
     T::try_from(number).map_err(|_| rusqlite::Error::IntegralValueOutOfRange(at, number))
 }

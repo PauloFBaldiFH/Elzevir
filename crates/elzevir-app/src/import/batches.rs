@@ -205,6 +205,9 @@ pub struct BatchSummary {
     /// When the daily removal deletes the batch if nobody touches it before then.
     /// `None` once confirmation began, or where no removal runs (the command line).
     pub removal: Option<jiff::Timestamp>,
+    /// Titles written and titles there are, when everything was confirmed to be written at
+    /// once and there is more to write. `None` on the command line, which does not look.
+    pub unfinished: Option<(u64, u64)>,
 }
 
 /// One operator's staged batch, as the library-wide list shows it.

@@ -57,6 +57,16 @@ pub struct PastImportProgress {
     pub of: usize,
 }
 
+/// An import confirmed to be written at once that has more to write.
+pub struct PastImportGoOn {
+    /// "1024 of 5000 titles written."
+    pub written: String,
+    /// The page that goes on with it, for who may.
+    pub url: Option<String>,
+    /// Why this person cannot go on with it.
+    pub why_not: Option<String>,
+}
+
 /// What one import did (item 30).
 #[derive(Template)]
 #[template(path = "staff_past_import.html")]
@@ -75,6 +85,8 @@ pub struct PastImport<'a> {
     pub did: Vec<String>,
     /// That it, or its undoing, stopped midway.
     pub stopped: Vec<String>,
+    /// How far it went and where it goes on, when it was confirmed whole and did not end.
+    pub go_on: Option<PastImportGoOn>,
     /// How far its undoing is, while it goes on.
     pub progress: Option<PastImportProgress>,
     /// Who undid it and when.

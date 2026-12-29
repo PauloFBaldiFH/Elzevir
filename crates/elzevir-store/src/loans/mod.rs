@@ -1274,6 +1274,9 @@ pub(crate) fn lend(
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedOut(
         CheckedOut {
             loan,
+            barcode: crate::policy::scanned_barcode(connection, &request.barcode)
+                .map_err(storage)?
+                .into_owned(),
             due,
             alerts: check.alerts,
             before,
