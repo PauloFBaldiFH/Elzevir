@@ -92,12 +92,14 @@ fn add_group(
     };
     let request = if let Some(request) = existing {
         // Never extend a different request that happens to share a hold.
-        let members: usize = connection.query_row(
-            "SELECT count(*) FROM holds WHERE request_id = ?1",
+        let members: i64 = connection.query_row(
+            "SELECT count(*) FROM holds h JOIN hold_requests r ON r.id = h.request_id
+             WHERE r.id = ?1 AND r.work_id IS NULL",
             [request],
             |row| row.get(0),
         )?;
-        if holds.iter().filter(|(_, _, r)| *r == existing).count() != members
+        let linked = holds.iter().filter(|(_, _, r)| *r == existing).count();
+        if usize::try_from(members).ok() != Some(linked)
             || holds.iter().any(|(_, _, r)| r.is_some() && *r != existing)
         {
             done.unformed_groups.push(group.hold_group_id);
@@ -265,6 +267,24 @@ fn add_loan(connection: &Connection, loan: &KohaLoan) -> Result<Found<bool>, Sto
     Ok(Ok(true))
 }
 
+/// Before migration 486, imported holds had no source number. Never guess a match.
+fn unnumbered_hold(
+    connection: &Connection,
+    patron: i64,
+    instance: i64,
+) -> Result<bool, StoreError> {
+    let mut older = connection.prepare_cached(
+        "SELECT 1 FROM holds h WHERE h.patron_id = ?1 AND h.instance_id = ?2 AND h.channel = ?3
+         AND NOT EXISTS (SELECT 1 FROM koha_keys k WHERE k.kind = ?4 AND k.local_id = h.id)",
+    )?;
+    Ok(older.exists(params![
+        patron,
+        instance,
+        HoldChannel::Imported.code(),
+        Keyed::ActiveHold as i64
+    ])?)
+}
+
 /// Item 5: only the same reserve number counts as already migrated (`Ok(false)`).
 fn add_hold(connection: &Connection, hold: &KohaHold) -> Result<Found<bool>, StoreError> {
     let number = hold.reserve_id.to_string();
@@ -293,19 +313,7 @@ fn add_hold(connection: &Connection, hold: &KohaHold) -> Result<Found<bool>, Sto
         },
         _ => None,
     };
-    // Before migration 486, imported holds had no source number. Never guess a match.
-    if connection
-        .prepare_cached(
-            "SELECT 1 FROM holds h WHERE h.patron_id = ?1 AND h.instance_id = ?2 AND h.channel = ?3
-         AND NOT EXISTS (SELECT 1 FROM koha_keys k WHERE k.kind = ?4 AND k.local_id = h.id)",
-        )?
-        .exists(params![
-            patron,
-            instance,
-            HoldChannel::Imported.code(),
-            Keyed::ActiveHold as i64
-        ])?
-    {
+    if unnumbered_hold(connection, patron, instance)? {
         return Ok(Err(CirculationLeftover::UnnumberedHold));
     }
     let ends_on = hold.ends_on.map(|day| day.to_string());

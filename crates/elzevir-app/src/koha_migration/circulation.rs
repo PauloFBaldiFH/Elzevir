@@ -343,8 +343,8 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
             reserve_ids.sort_unstable();
             reserve_ids.dedup();
             KohaHoldGroup {
-                hold_group_id,
                 borrowernumber,
+                hold_group_id,
                 reserve_ids,
             }
         })
