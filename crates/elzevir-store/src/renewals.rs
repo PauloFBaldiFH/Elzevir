@@ -47,6 +47,9 @@ use crate::{CommandFailed, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 
+/// How the method of a payment made at a terminal begins (`AtTerminal::method`).
+const TERMINAL_METHOD: &str = "SIP";
+
 fn refused(refusal: RenewRefusal) -> CommandFailed<WriteRefusal> {
     CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Renew(
         refusal,
@@ -539,7 +542,7 @@ pub(crate) fn renew_paid(
     }
     let item = connection
         .query_row(
-            "SELECT i.id, i.barcode, n.title, c.branch_id
+            "SELECT i.id, i.barcode, n.title, c.branch_id, coalesce(c.payment_method, '')
              FROM account_lines a JOIN account_lines c ON c.id = ?1
                                   JOIN loans l ON l.item_id = a.item_id
                                               AND l.patron_id = a.patron_id
@@ -560,11 +563,12 @@ pub(crate) fn renew_paid(
                     row.get::<_, Option<String>>(1)?.unwrap_or_default(),
                     row.get(2)?,
                     row.get::<_, Option<i64>>(3)?.map(BranchId),
+                    row.get::<_, String>(4)?,
                 ))
             },
         )
         .optional()?;
-    let Some((item, barcode, title, desk)) = item else {
+    let Some((item, barcode, title, desk, method)) = item else {
         return Ok(None);
     };
     let Some(loan) = loan_of_item(connection, item.0, now.date())? else {
@@ -580,15 +584,20 @@ pub(crate) fn renew_paid(
         Err(RenewRefusal::Refused(refusal))
     } else {
         let base = Until::Period(policy.renewal_base().value);
-        apply(
-            connection,
-            &rules,
-            &loan,
-            (at, expires, desk),
-            now,
-            (base, policy),
-        )?
-        .map(|period| period.of(loan.patron))
+        let whose = (at, expires, desk);
+        let renewed = apply(connection, &rules, &loan, whose, now, (base, policy))?;
+        if let Ok(period) = &renewed {
+            // Kept and told as any other renewal (items 6c and 6d).
+            let from = desk.unwrap_or(loan.places.item.holding);
+            let channel = if method.starts_with(TERMINAL_METHOD) {
+                RenewalChannel::SelfCheck
+            } else {
+                RenewalChannel::Staff
+            };
+            note(connection, (&loan, Counted::at(from)), now, channel)?;
+            tell(connection, (&loan, from), &period.due, now, policy)?;
+        }
+        renewed.map(|period| period.of(loan.patron))
     };
     Ok(Some(PaidRenewal {
         item,

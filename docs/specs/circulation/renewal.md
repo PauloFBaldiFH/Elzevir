@@ -38,7 +38,7 @@
    - each loan is tried right after its own fine is paid, in the order the debts are paid, so what the patron still owes at that moment counts for the debt limit of item 2. Paying two fines at once may renew only the last;
    - the renewal charges the fine up to that moment (item 6a), so a payment of the amount the last daily run left may renew the loan and leave a small new debt;
    - a refused renewal does not undo the payment. A fine paid in part, or already closed by a return, renews nothing;
-   - the desk says, below the payment, the new due date or why the loan was not renewed, as for a batch (item 19). A check-in that gives money back says how many loans it renewed. The payment shows in the History of each Item it renewed. Voiding the payment later does not undo the renewal.
+   - the desk says, below the payment, the new due date or why the loan was not renewed, as for a batch (item 19). A check-in that gives money back says how many loans it renewed. The renewal is kept as any other (item 6c), made by the staff or, for a payment at a terminal, at the self-check, at the branch of the payment, and the patron who gets notices of renewals gets this one (EMP-16 of the audit of 2026-12: it left neither). The payment shows in the History of each Item it renewed. Voiding the payment later does not undo the renewal.
 7. Renewing through checkout (the item is already with the same patron) is still rejected. Staff use renewal. The desk (3.6) brings both together.
 
 ### Explained refusals (item `W1-14`)
