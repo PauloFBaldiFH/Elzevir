@@ -49,6 +49,12 @@ pub struct Completed {
     pub not_for_loan: Vec<NotForLoanType>,
     /// The values of the Items written in another way than their table writes them.
     pub respelled: Respelled,
+    /// The `biblionumber` of each record that comes.
+    pub records: BTreeSet<u64>,
+    /// The `itemnumber` of each Item that comes.
+    pub items: BTreeSet<u64>,
+    /// How many records stay behind because their MARCXML cannot be read.
+    pub unreadable: u64,
 }
 
 /// What the other tables of the dump say of the types.
@@ -105,6 +111,7 @@ pub(super) fn complete(
             }
         }
         let by_default = record_type(fields).map(str::to_owned);
+        done.records.insert(biblionumber);
         fields.retain_mut(|field| {
             let Field::Data { tag, subfields, .. } = field else {
                 return true;
@@ -141,6 +148,9 @@ pub(super) fn complete(
                 done.left.push((biblionumber, item));
                 return false;
             }
+            done.items
+                .extend(value(subfields, b'9').and_then(|number| number.parse::<u64>().ok()));
+            let kind = value(subfields, b'y').or(by_default.as_deref());
             if let Some(kind) = kind.and_then(|kind| types.not_for_loan.get(kind)) {
                 let (marked, own) = counts.entry(kind).or_default();
                 if value(subfields, b'7').is_none_or(|status| status.parse() == Ok(0_i64)) {
@@ -236,7 +246,7 @@ mod tests {
             .flat_map(|record| &record.record.fields)
             .filter_map(|field| match field {
                 Field::Data { tag, subfields, .. } if *tag == ITEM_TAG => Some(
-                    [b'9', b'a', b'y', b'7', b'c', b'8']
+                    (*b"9ay7c8")
                         .map(|code| value(subfields, code).unwrap_or("-"))
                         .join(" "),
                 ),
@@ -381,6 +391,13 @@ mod tests {
         sql.push_str("INSERT INTO `items` VALUES (10,1,'CTR','LIV');\n");
         let catalog = read(&sql);
         assert_eq!(items(&catalog), ["10 CTR LIV - - -"]);
-        assert_eq!(catalog.completed, Completed::default());
+        assert_eq!(
+            catalog.completed,
+            Completed {
+                records: BTreeSet::from([1]),
+                items: BTreeSet::from([10]),
+                ..Completed::default()
+            }
+        );
     }
 }

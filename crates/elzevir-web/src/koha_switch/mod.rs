@@ -283,6 +283,11 @@ const fn step_key(step: SwitchStep) -> &'static str {
         SwitchStep::CourseReserves => "koha-switch-step-course-reserves",
         SwitchStep::NewItems => "koha-switch-step-new-items",
         SwitchStep::FineValues => "koha-switch-step-fine-values",
+        SwitchStep::PatronCategories => "koha-switch-step-patron-categories",
+        SwitchStep::ItemStatuses => "koha-switch-step-item-statuses",
+        SwitchStep::LostItemCharges => "koha-switch-step-lost-item-charges",
+        SwitchStep::SortBins => "koha-switch-step-sort-bins",
+        SwitchStep::StaffAccounts => "koha-switch-step-staff-accounts",
         SwitchStep::PublicVisibility => "koha-switch-step-public-visibility",
         SwitchStep::GeneralRule => "koha-switch-step-general-rule",
     }

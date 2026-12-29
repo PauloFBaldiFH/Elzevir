@@ -25,14 +25,15 @@ use elzevir_app::import::koha_sql::{
 use elzevir_app::import::{ImportOptions, ImportReport, Parallelism, import_koha_database};
 use elzevir_app::koha_left_behind::LeftBehind;
 use elzevir_app::koha_migration::{
-    HolidayLeftover, HolidayTable, HoursLeftover, KohaCalendarMigrated, KohaPlan,
-    KohaRulesMigrated, RuleLeftover, TransferLimitsLeft, plan_with,
+    CirculationLeftover, HolidayLeftover, HolidayTable, HoursLeftover, KohaCalendarMigrated,
+    KohaCirculationMigrated, KohaMigrated, KohaPlan, KohaRulesMigrated, KohaStaffMigrated,
+    RuleLeftover, TransferLimitsLeft, plan_with,
 };
 use elzevir_app::koha_opac_rules::KohaHiding;
 use elzevir_app::koha_prefs::{PrefsConfig, prefs_config, read_preferences};
-use elzevir_app::koha_switch_report::SwitchReport;
 use elzevir_app::koha_switch_report::notices::{self, ZoneUsed};
 use elzevir_app::koha_switch_report::preview::SwitchStart;
+use elzevir_app::koha_switch_report::{SwitchReport, losses};
 use elzevir_app::koha_types::TypeTranslationSource;
 use elzevir_app::patrons::{PatronCommand, PatronOutput};
 use elzevir_store::ElzevirStore;
@@ -141,22 +142,9 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
             .map_err(|e| format!("cash registers: {e}"))?,
     );
     migrate_patron_details(store, &read.plan, &mut report)?;
-    let preferences = Some(&read.config.report);
-    let (contents, contents_read) =
-        crate::koha_contents_cli::migrate(store, &read.plan, language, read.today, preferences)
-            .map_err(|e| format!("news and pages: {e}"))?;
-    report.push(crate::koha_contents_cli::report(&contents, &contents_read));
-    crate::koha_appearance_cli::migrate(store, &read.config.report)
-        .map_err(|e| format!("appearance: {e}"))?;
-    report.push(crate::koha_appearance_cli::report(&read.config.report));
+    migrate_pages(store, &read, language, &mut report)?;
 
-    let started = Instant::now();
-    let item_types = create_item_types(store, &read.catalog, &read.plan)
-        .map_err(|e| format!("item types: {e}"))?;
-    report.push(step("item types", started.elapsed()));
-    report.push(format!(
-        "item types: {item_types} created with Koha's names\n"
-    ));
+    bring_item_types(store, &read, &mut report)?;
 
     let started = Instant::now();
     let rules = migrate_rules(store, &read.plan).map_err(|e| format!("circulation rules: {e}"))?;
@@ -165,15 +153,11 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     lists.add_rules(&read.plan, &rules.left);
     report.push(rules_report(&read.plan, &rules, &lists));
     report.push(crate::koha_overdue_rules_cli::report(&read.plan, &rules));
-    let notices = lists.notices.clone();
     // Right after the rules, so that a later failure leaves it (item 11a).
-    crate::koha_switch_report_cli::record(store, lists)
+    crate::koha_switch_report_cli::record(store, lists.clone())
         .map_err(|e| format!("switch report: {e}"))?;
 
-    let started = Instant::now();
-    let calendar = migrate_calendar(store, &read.plan).map_err(|e| format!("calendar: {e}"))?;
-    report.push(step("calendar", started.elapsed()));
-    report.push(calendar_report(&read.plan, &calendar));
+    bring_calendar(store, &read.plan, &mut report)?;
 
     // Before the catalog, so its headings find the records (authority-merge.md, item 36).
     let started = Instant::now();
@@ -208,6 +192,18 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     report.push(circulation_report(&read.plan, &circulation));
     report.push(accounts_report(&read.plan, &accounts));
     report.push(history_report(&read.plan, &history));
+    // Again, now with what the writer left out (item 11c).
+    let outcome = outcome(&read.plan, (&patrons, &staff), &imported, &circulation);
+    lists.notices = notices::of_the_dump(
+        &read.plan,
+        read.config.report.turned_off,
+        &completed,
+        read.zone.clone(),
+        Some(&outcome),
+    );
+    let notices = lists.notices.clone();
+    crate::koha_switch_report_cli::record(store, lists)
+        .map_err(|e| format!("switch report: {e}"))?;
     let statuses = crate::koha_statuses_cli::migrate(store, &read.plan)
         .map_err(|e| format!("item statuses: {e}"))?;
     report.push(crate::koha_statuses_cli::report(&read.plan, &statuses));
@@ -215,18 +211,104 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     migrate_files(store, (args, lock), &read.plan, &mut report)?;
     name_and_hide(store, &read.plan, &read.config.report.hiding, &mut report)?;
 
+    index(store, args, &mut report)?;
+    report.push(elzevir_web::koha_switch::report::notices(&texts, &notices));
+    report.push(left_behind_report(&read.left_behind)?);
+    print!("{}", report.concat());
+    Ok(())
+}
+
+/// The news, the pages and the name of the library.
+fn migrate_pages(
+    store: &ElzevirStore,
+    read: &Read,
+    language: &str,
+    report: &mut Vec<String>,
+) -> Result<(), String> {
+    let preferences = &read.config.report;
+    let (contents, contents_read) = crate::koha_contents_cli::migrate(
+        store,
+        &read.plan,
+        language,
+        read.today,
+        Some(preferences),
+    )
+    .map_err(|e| format!("news and pages: {e}"))?;
+    report.push(crate::koha_contents_cli::report(&contents, &contents_read));
+    crate::koha_appearance_cli::migrate(store, preferences)
+        .map_err(|e| format!("appearance: {e}"))?;
+    report.push(crate::koha_appearance_cli::report(preferences));
+    Ok(())
+}
+
+/// The item types of the Items that come, with Koha's names.
+fn bring_item_types(
+    store: &ElzevirStore,
+    read: &Read,
+    report: &mut Vec<String>,
+) -> Result<(), String> {
+    let started = Instant::now();
+    let item_types = create_item_types(store, &read.catalog, &read.plan)
+        .map_err(|e| format!("item types: {e}"))?;
+    report.push(step("item types", started.elapsed()));
+    report.push(format!(
+        "item types: {item_types} created with Koha's names\n"
+    ));
+    Ok(())
+}
+
+/// The closed days and the opening hours of the branches.
+fn bring_calendar(
+    store: &ElzevirStore,
+    plan: &KohaPlan,
+    report: &mut Vec<String>,
+) -> Result<(), String> {
+    let started = Instant::now();
+    let calendar = migrate_calendar(store, plan).map_err(|e| format!("calendar: {e}"))?;
+    report.push(step("calendar", started.elapsed()));
+    report.push(calendar_report(plan, &calendar));
+    Ok(())
+}
+
+/// The search index of what came.
+fn index(
+    store: &ElzevirStore,
+    args: &SwitchFromKohaArgs,
+    report: &mut Vec<String>,
+) -> Result<(), String> {
     let started = Instant::now();
     let indexed = build_index(store, &args.data_dir).map_err(|e| format!("index: {e}"))?;
     report.push(step("search index", started.elapsed()));
     report.push(format!("search index: {indexed} documents\n"));
-    report.push(elzevir_web::koha_switch::report::notices(&texts, &notices));
-    let texts = crate::language_bundle("en")?;
-    report.push(crate::koha_left_behind_cli::report(
-        &texts,
-        &read.left_behind,
-    ));
-    print!("{}", report.concat());
     Ok(())
+}
+
+/// What none of the steps brings, for whoever runs the switch.
+fn left_behind_report(left_behind: &LeftBehind) -> Result<String, String> {
+    let texts = crate::language_bundle("en")?;
+    Ok(crate::koha_left_behind_cli::report(&texts, left_behind))
+}
+
+/// What the writer left out, besides what the reading of the dump did (item 11c).
+fn outcome(
+    plan: &KohaPlan,
+    (patrons, staff): (&KohaMigrated, &KohaStaffMigrated),
+    imported: &ImportReport,
+    circulation: &KohaCirculationMigrated,
+) -> losses::Outcome {
+    let whys = |read: &[(u64, CirculationLeftover)], written: &[(u64, CirculationLeftover)]| {
+        read.iter().chain(written).map(|(_, why)| *why).collect()
+    };
+    losses::Outcome {
+        cards_taken: patrons.cardnumber_taken.len(),
+        loans: whys(&plan.loans_left, &circulation.loans_left),
+        holds: whys(&plan.holds_left, &circulation.holds_left),
+        records: imported.failures.len(),
+        items: imported.item_failures.len(),
+        profiles_to_confirm: (staff.to_confirm.iter())
+            .map(|(profile, _)| profile.clone())
+            .collect(),
+    }
 }
 
 /// The courses, and the names of the places after them, the Items and the subscriptions,
@@ -452,6 +534,7 @@ fn write_preferences(read: &Read, report: &mut Vec<String>) -> Result<SwitchRepo
         read.config.report.turned_off,
         &read.catalog.completed,
         read.zone.clone(),
+        None,
     );
     report.push(crate::koha_prefs_cli::report(
         &read.config.report,

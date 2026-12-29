@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::koha_migration::{KohaPlan, KohaRule, RuleLeftover};
 use crate::koha_opac_rules::KohaHiding;
 
+pub mod losses;
 pub mod notices;
 pub mod preview;
 
@@ -74,6 +75,17 @@ pub enum SwitchStep {
     GeneralRule,
     /// The rules of what the public does not see (opac-visibility.md, item 22).
     PublicVisibility,
+    /// What each patron category says (account.md, item 25a; holds.md, item 4.10).
+    PatronCategories,
+    /// What an Item gets at the desk, and what its status stops (lost-items.md, items 2a and
+    /// 2b; renewal.md, item 9b).
+    ItemStatuses,
+    /// What a lost Item of each type costs (lost-items.md, item 4a).
+    LostItemCharges,
+    /// The bins of the sorters (sip2.md, item 52).
+    SortBins,
+    /// What each staff account may do (staff-profiles.md, item 41).
+    StaffAccounts,
 }
 
 /// The preferences a step of the switch reads, and the step.
@@ -123,6 +135,29 @@ const READ_BY_THE_SWITCH: &[(&str, SwitchStep)] = &[
     ("hidelostitems", SwitchStep::PublicVisibility),
     ("OpacHiddenItemsHidesRecord", SwitchStep::PublicVisibility),
     ("OpacHiddenItemsExceptions", SwitchStep::PublicVisibility),
+    (
+        "DefaultLongOverduePatronCategories",
+        SwitchStep::PatronCategories,
+    ),
+    (
+        "DefaultLongOverdueSkipPatronCategories",
+        SwitchStep::PatronCategories,
+    ),
+    (
+        "OPACHoldsIfAvailableAtPickupExceptions",
+        SwitchStep::PatronCategories,
+    ),
+    ("UpdateNotForLoanStatusOnCheckin", SwitchStep::ItemStatuses),
+    ("UpdateNotForLoanStatusOnCheckout", SwitchStep::ItemStatuses),
+    ("SkipHoldTrapOnNotForLoanValue", SwitchStep::ItemStatuses),
+    ("Reference_NFL_Statuses", SwitchStep::ItemStatuses),
+    ("UpdateItemLocationOnCheckin", SwitchStep::ItemStatuses),
+    ("UpdateItemLocationOnCheckout", SwitchStep::ItemStatuses),
+    ("ItemsDeniedRenewal", SwitchStep::ItemStatuses),
+    ("useDefaultReplacementCost", SwitchStep::LostItemCharges),
+    ("ProcessingFeeNote", SwitchStep::LostItemCharges),
+    ("SIP2SortBinMapping", SwitchStep::SortBins),
+    ("SpecifyDueDate", SwitchStep::StaffAccounts),
 ];
 
 /// What became of one preference that differs from Koha's default, with its reason.

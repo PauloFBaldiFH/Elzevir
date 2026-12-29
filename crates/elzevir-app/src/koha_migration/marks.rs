@@ -91,17 +91,14 @@ impl Marks {
 }
 
 impl KohaPlan {
-    /// How many patrons come with each mark.
-    #[must_use]
-    pub fn marked(&self) -> BTreeMap<PatronMark, usize> {
-        let mut marked = BTreeMap::new();
+    /// Counts the patrons that come with each mark, while the marks are told apart.
+    pub(super) fn count_marks(&mut self) {
         let restrictions = self.patrons.iter().flat_map(|patron| &patron.restrictions);
         for restriction in restrictions {
             if let KohaRestrictionKind::Marked(mark) = restriction.kind {
-                *marked.entry(mark).or_default() += 1;
+                *self.marked.entry(mark).or_default() += 1;
             }
         }
-        marked
     }
 
     /// Writes the restrictions of the marks as the ones the staff place, with `words` as the
@@ -177,14 +174,12 @@ mod tests {
             ]
         );
         assert_eq!(marks(&plan, 3), [&marked(PatronMark::CountsUseOnly)]);
-        assert_eq!(
-            plan.marked(),
-            BTreeMap::from([
-                (PatronMark::CardLost, 2),
-                (PatronMark::AddressWrong, 1),
-                (PatronMark::CountsUseOnly, 1),
-            ])
-        );
+        let marked = BTreeMap::from([
+            (PatronMark::CardLost, 2),
+            (PatronMark::AddressWrong, 1),
+            (PatronMark::CountsUseOnly, 1),
+        ]);
+        assert_eq!(plan.marked, marked);
         plan.word_marks(|mark| format!("{mark:?}"));
         assert_eq!(
             marks(&plan, 1),
@@ -193,7 +188,10 @@ mod tests {
                 comment: Some("CardLost".to_owned()),
             }]
         );
-        assert!(plan.marked().is_empty());
+        assert_eq!(
+            plan.marked, marked,
+            "the report after the switch says them too"
+        );
     }
 
     #[test]

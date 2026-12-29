@@ -47,6 +47,7 @@ const fn group_param(group: PreviewGroup) -> &'static str {
         PreviewGroup::Left(Group::Cataloguing) => "catalogacao",
         PreviewGroup::Left(Group::Plugins) => "plugins",
         PreviewGroup::Left(Group::OtherTables) => "outras-tabelas",
+        PreviewGroup::Left(Group::Columns) => "colunas",
         PreviewGroup::Left(Group::History) => "historico",
         PreviewGroup::RulesNotBrought => "regras-nao-trazidas",
         PreviewGroup::RulesWithoutEffect => "regras-sem-efeito",
@@ -124,7 +125,6 @@ fn report_page(
             .map(|group| SwitchGroup {
                 heading: report::heading(t, group.group, group.total),
                 advice: report::group_advice(t, group.group),
-                examples: group.examples,
                 all: (group.total > group.examples.len()).then(|| {
                     let count = report::number(group.total);
                     (
@@ -132,6 +132,7 @@ fn report_page(
                         t.get_numbers("koha-before-see-all", &[("count", count)]),
                     )
                 }),
+                examples: group.examples,
             })
             .collect(),
         empty: empty.join("; "),

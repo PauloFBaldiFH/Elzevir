@@ -10,6 +10,7 @@ use elzevir_app::koha_left_behind::{
 };
 use elzevir_app::koha_migration::{OverdueLeftover, PatronMark};
 use elzevir_app::koha_spelling::CodeKind;
+use elzevir_app::koha_switch_report::losses::CirculationLeft;
 use elzevir_app::koha_switch_report::notices::SwitchNotice;
 use elzevir_app::koha_switch_report::preview::{
     EXAMPLES, GAPS, GapState, PreviewGroup, PreviewLine, SwitchPreview,
@@ -34,6 +35,7 @@ const fn left_group_key(group: Group) -> &'static str {
         Group::Cataloguing => "koha-left-group-cataloguing",
         Group::Plugins => "koha-left-group-plugins",
         Group::OtherTables => "koha-left-group-other-tables",
+        Group::Columns => "koha-left-group-columns",
         Group::History => "koha-left-group-history",
     }
 }
@@ -144,6 +146,37 @@ pub fn saved_texts(t: &I18n, reports: &[SavedReport]) -> String {
     text
 }
 
+/// A saved report of Koha: its name and number, when it last ran and where it goes.
+fn report_line(
+    t: &I18n,
+    (name, number): (&str, u64),
+    last_run: Option<jiff::civil::Date>,
+    destination: Option<&Destination>,
+) -> String {
+    let report = if number == 0 {
+        t.get_with("koha-left-report-name", "name", name)
+    } else {
+        t.get_texts(
+            "koha-left-report-numbered",
+            &[("name", name), ("number", &number.to_string())],
+        )
+    };
+    let line = match last_run {
+        Some(day) => t.get_texts(
+            "koha-left-report-run",
+            &[("report", &report), ("day", &day.to_string())],
+        ),
+        None => t.get_with("koha-left-report-never", "report", &report),
+    };
+    match destination {
+        Some(destination) => t.get_texts(
+            "koha-left-goes",
+            &[("line", &line), ("destination", &goes(t, destination))],
+        ),
+        None => line,
+    }
+}
+
 /// One line of what stays in Koha, with counts and names of settings only.
 #[must_use]
 pub fn left_line(t: &I18n, line: &LeftLine) -> String {
@@ -161,30 +194,7 @@ pub fn left_line(t: &I18n, line: &LeftLine) -> String {
             last_run,
             number,
             destination,
-        } => {
-            let report = if *number == 0 {
-                t.get_with("koha-left-report-name", "name", name)
-            } else {
-                t.get_texts(
-                    "koha-left-report-numbered",
-                    &[("name", name), ("number", &number.to_string())],
-                )
-            };
-            let line = match last_run {
-                Some(day) => t.get_texts(
-                    "koha-left-report-run",
-                    &[("report", &report), ("day", &day.to_string())],
-                ),
-                None => t.get_with("koha-left-report-never", "report", &report),
-            };
-            match destination {
-                Some(destination) => t.get_texts(
-                    "koha-left-goes",
-                    &[("line", &line), ("destination", &goes(t, destination))],
-                ),
-                None => line,
-            }
-        }
+        } => report_line(t, (name, *number), *last_run, destination.as_ref()),
         LeftLine::Notice {
             module,
             code,
@@ -236,6 +246,15 @@ pub fn left_line(t: &I18n, line: &LeftLine) -> String {
             }
         }
         LeftLine::Plugin { class } => class.clone(),
+        LeftLine::Column {
+            table,
+            column,
+            rows,
+        } => t.get_count_and_texts(
+            "koha-left-column",
+            ("count", *rows),
+            &[("table", table), ("column", column)],
+        ),
         LeftLine::OtherTable { table, rows } => {
             t.get_count_and_texts("koha-left-table", ("count", *rows), &[("table", table)])
         }
@@ -356,6 +375,54 @@ fn notice_words(t: &I18n, notice: &SwitchNotice) -> String {
             "koha-notice-locked-accounts",
             &[("staff", *staff), ("patrons", *patrons)],
         ),
+        SwitchNotice::RecordsLeft { records } => {
+            t.get_numbers("koha-notice-records-left", &[("count", *records)])
+        }
+        SwitchNotice::ItemsRefused { items } => {
+            t.get_numbers("koha-notice-items-refused", &[("count", *items)])
+        }
+        SwitchNotice::PatronsLeft(left) => t.get_numbers(
+            "koha-notice-patrons-left",
+            &[
+                ("count", left.total()),
+                ("card", left.without_card),
+                ("name", left.without_name),
+                ("place", left.unknown_place),
+                ("taken", left.card_taken),
+            ],
+        ),
+        SwitchNotice::LoansLeft(left) => {
+            t.get_numbers("koha-notice-loans-left", &circulation_left(left))
+        }
+        SwitchNotice::HoldsLeft(left) => {
+            t.get_numbers("koha-notice-holds-left", &circulation_left(left))
+        }
+        SwitchNotice::CategoriesJoined { names } => {
+            t.get_with("koha-notice-categories-joined", "names", &listed(names))
+        }
+        SwitchNotice::ChargesAsManual { kinds, lines } => t.get_count_and_texts(
+            "koha-notice-charges-as-manual",
+            ("count", *lines),
+            &[("kinds", &listed(kinds))],
+        ),
+        SwitchNotice::FinesOff { values } => {
+            t.get_numbers("koha-notice-fines-off", &[("count", *values)])
+        }
+        SwitchNotice::OverdueByPhone { notices } => {
+            t.get_numbers("koha-notice-overdue-by-phone", &[("count", *notices)])
+        }
+        SwitchNotice::StaffToSetUp {
+            without_login,
+            without_password,
+        } => t.get_numbers(
+            "koha-notice-staff-to-set-up",
+            &[("login", *without_login), ("password", *without_password)],
+        ),
+        SwitchNotice::ProfilesToConfirm { profiles } => t.get_with(
+            "koha-notice-profiles-to-confirm",
+            "profiles",
+            &listed(profiles),
+        ),
         SwitchNotice::CodesRespelled { kind, values } => {
             let kind = match kind {
                 CodeKind::Branch => "branch",
@@ -371,6 +438,16 @@ fn notice_words(t: &I18n, notice: &SwitchNotice) -> String {
             )
         }
     }
+}
+
+const fn circulation_left(left: &CirculationLeft) -> [(&'static str, u64); 5] {
+    [
+        ("count", left.total()),
+        ("patron", left.patron),
+        ("item", left.item),
+        ("branch", left.branch),
+        ("other", left.incomplete),
+    ]
 }
 
 /// What a mark of Koha says as the reason of a restriction, which the staff and the patron

@@ -126,7 +126,7 @@ const INSTALLER_PREFERENCES: [&str; 3] = ["FrameworksLoaded", "Version", "marcfl
 
 impl PreviewGroup {
     /// Every group, in the order of the report.
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::Notices,
         Self::Left(Group::FinishFirst),
         Self::Left(Group::SetUpAgain),
@@ -145,6 +145,7 @@ impl PreviewGroup {
         Self::Left(Group::Cataloguing),
         Self::Left(Group::Plugins),
         Self::Left(Group::OtherTables),
+        Self::Left(Group::Columns),
         Self::Left(Group::History),
     ];
 

@@ -104,6 +104,11 @@ const fn step_name(step: SwitchStep) -> &'static str {
         SwitchStep::NewItems => "where new items start",
         SwitchStep::FineValues => "the fine values of the circulation rules",
         SwitchStep::PublicVisibility => "what the public does not see",
+        SwitchStep::PatronCategories => "what each patron category says",
+        SwitchStep::ItemStatuses => "the rules of the item statuses",
+        SwitchStep::LostItemCharges => "what a lost item of each item type costs",
+        SwitchStep::SortBins => "the bins of the sorters",
+        SwitchStep::StaffAccounts => "the permission to choose the due date of each staff account",
         SwitchStep::GeneralRule => "the circulation rule for any branch, category and item type",
     }
 }

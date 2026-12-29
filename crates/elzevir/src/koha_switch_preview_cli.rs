@@ -64,6 +64,7 @@ pub(crate) fn run(args: &ReportKohaSwitchArgs) -> Result<(), String> {
         settings.config.report.turned_off,
         &items,
         settings.zone(),
+        None,
     );
     let preview = SwitchPreview {
         dump,

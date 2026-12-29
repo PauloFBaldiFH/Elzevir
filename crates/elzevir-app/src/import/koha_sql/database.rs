@@ -212,7 +212,8 @@ pub fn read_database_catalog(input: impl BufRead) -> Result<DatabaseCatalog, Dum
         names: &target.item_types,
         not_for_loan: &target.not_for_loan,
     };
-    let completed = completed::complete(&mut records, &target.spellings, &types);
+    let mut completed = completed::complete(&mut records, &target.spellings, &types);
+    completed.unreadable = u64::try_from(unreadable.len()).unwrap_or(u64::MAX);
     Ok(DatabaseCatalog {
         completed,
         records,

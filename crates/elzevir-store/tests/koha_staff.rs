@@ -162,6 +162,7 @@ fn koha_staff_become_accounts_that_follow_profiles() {
             profiles_created: 1,
             profiles_reused: 1,
             logins_taken: 1,
+            locked: 0,
             report_branches: 1,
             limited: 0,
             // Item 48: what the library is asked to confirm, in the profiles that came.

@@ -299,12 +299,8 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
         match hold(row, reserve_id, item(row), zone, plan) {
             Some(mut hold) => {
                 if let Some(kind) = text(row, "itemtype") {
-                    of_one_type(
-                        &mut hold,
-                        only.of(hold.biblionumber, &kind),
-                        &barcodes,
-                        plan,
-                    );
+                    let one = only.of(hold.biblionumber, &kind);
+                    of_one_type(&mut hold, one, &barcodes, plan);
                 }
                 if let Some(group) = number(text(row, "hold_group_id").as_deref()) {
                     let members = groups.entry((group, hold.borrowernumber)).or_default();

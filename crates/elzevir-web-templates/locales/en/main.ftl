@@ -2103,6 +2103,8 @@ call-apply = Apply to draft
 call-cancel = Cancel
 items-suggested-call-number = Suggested call number:
 items-suggested-entry = table entry
+items-type-not-lent = { $type } (Koha did not lend it)
+items-not-lent-in-koha = Koha did not lend items of this type: {"{types}"}. Here a new one can be checked out. After saving, open Item status and choose "Not for loan" for each.
 call-why-main = Entry: the Work's main entry.
 call-why-subject = Entry: the person the book is about.
 call-why-writer = The mark is the initial of the writer, { $name }.
@@ -3252,6 +3254,11 @@ koha-switch-step-new-items = Read by the switch for the location where the new i
 koha-switch-step-fine-values = Read by the switch: fine values come only when Koha charges fines (production).
 koha-switch-step-general-rule = Read by the switch: it became the circulation rule for any branch, category and circulation policy, where no rule had a value.
 koha-switch-step-public-visibility = Read by the switch: it became the rules in Administration > What the public does not see.
+koha-switch-step-patron-categories = Read by the switch for what each patron category says.
+koha-switch-step-item-statuses = Read by the switch for the rules on the page of the item statuses.
+koha-switch-step-lost-item-charges = Read by the switch for what each circulation policy charges for a lost item.
+koha-switch-step-sort-bins = Read by the switch for the bins of the sorters.
+koha-switch-step-staff-accounts = Read by the switch for the permission to choose the due date of each staff account.
 koha-switch-columns-left = Not brought whole: no rule in Elzevir hides items by { $columns }. The rest became rules in Administration > What the public does not see.
 koha-switch-unreadable = Not brought: the text is not in the form Koha can use. If something should be hidden, mark it in Administration > What the public does not see.
 koha-switch-no-field = Kept in [koha_legacy]: Elzevir does not have the setting for it yet.
@@ -3333,7 +3340,7 @@ koha-notice-address-wrong = { $count ->
 koha-notice-counts-use-only = { $count ->
     [one] 1 card only counted books used in the library in Koha, and lent nothing. It comes with a restriction, so that no book is lent to it.
    *[other] { $count } cards only counted books used in the library in Koha, and lent nothing. They come with a restriction, so that no book is lent to them.
- } To count that use in Elzevir, check the book in without a loan.
+ } To count that use in Elzevir, the library turns on, under Administration, the choice "When an item that is not on loan is returned, is it counted as used inside the library?" and checks the book in.
 koha-notice-locked-accounts = { $staff ->
     [0] {""}
     [one] 1 staff account that Koha had locked comes disabled. Turn it on again only if that person still works here.
@@ -3359,8 +3366,8 @@ koha-notice-debts-not-counted = In Koha these debts did not stop a loan: { $kind
  }
 koha-notice-summed-types = In Koha the limit of loans of { $name } counted these types together: { $under }. Elzevir counts each type apart, so that limit stops nothing: set a limit for each of them.
 koha-notice-holds-of-type = { $count ->
-    [one] 1 hold was for one item type only.
-   *[other] { $count } holds were for one item type only.
+    [one] In Koha, 1 hold was for items of one type only.
+   *[other] In Koha, { $count } holds were for items of one type only.
  } { $one ->
     [0] {""}
     [one] 1 now asks for the only item of that type.
@@ -3378,10 +3385,53 @@ koha-notice-branches-without-pickup = { $count ->
     [one] In Koha no hold was picked up at { $branches }. In Elzevir every branch offers it, so that a patron can choose this one.
    *[other] In Koha no hold was picked up at these branches: { $branches }. In Elzevir every branch offers it, so that a patron can choose them.
  }
+koha-notice-records-left = { $count ->
+    [one] 1 record stays in Koha, with its items, loans and holds: Elzevir cannot read it.
+   *[other] { $count } records stay in Koha, with their items, loans and holds: Elzevir cannot read them.
+ }
+koha-notice-items-refused = { $count ->
+    [one] 1 item of a record that came was refused.
+   *[other] { $count } items of records that came were refused.
+ } The terminal names each one and why.
+koha-notice-patrons-left = { $count ->
+    [one] 1 patron stays in Koha, with their loans, holds and debts.
+   *[other] { $count } patrons stay in Koha, with their loans, holds and debts.
+ } Without a card number: { $card }. Without a name: { $name }. Of a branch or category that is not there: { $place }. With the card of another patron: { $taken }.
+koha-notice-loans-left = { $count ->
+    [one] 1 loan stays in Koha. In Elzevir its item is not lent.
+   *[other] { $count } loans stay in Koha. In Elzevir their items are not lent.
+ } The patron does not come: { $patron }. The item does not come: { $item }. The branch is not there: { $branch }. Incomplete or repeated: { $other }.
+koha-notice-holds-left = { $count ->
+    [one] 1 hold stays in Koha.
+   *[other] { $count } holds stay in Koha.
+ } The patron does not come: { $patron }. The title or the item does not come: { $item }. The branch is not there: { $branch }. Incomplete or repeated: { $other }.
+koha-notice-categories-joined = Koha had more than one patron category with the same name, and here each name is one category: { $names }. Rename them in Koha before the switch to keep them apart.
+koha-notice-charges-as-manual = The library's own kinds of charge and credit do not come: { $kinds }. { $count ->
+    [one] 1 line of the patrons' accounts comes as a manual charge or credit, with Koha's description.
+   *[other] { $count } lines of the patrons' accounts come as manual charges or credits, with Koha's description.
+ }
+koha-notice-fines-off = Koha charged no overdue fines, so { $count ->
+    [one] 1 fine value of its rules does not come
+   *[other] { $count } fine values of its rules do not come
+ } and Elzevir charges none either. To charge, write the amount in Administration > Circulation rules.
+koha-notice-overdue-by-phone = { $count ->
+    [one] 1 overdue notice went to the phone in Koha.
+   *[other] { $count } overdue notices went to the phone in Koha.
+ } Overdue notices do not go to the phone here, so nobody gets them until you choose e-mail or paper in Administration > Notices.
+koha-notice-staff-to-set-up = { $login ->
+    [0] {""}
+    [one] 1 person of the staff gets no account, for having no login that Elzevir accepts.
+   *[other] { $login } people of the staff get no account, for having no login that Elzevir accepts.
+ } { $password ->
+    [0] {""}
+    [one] 1 staff account comes without a password.
+   *[other] { $password } staff accounts come without a password.
+ } Set them up in Administration > Staff profiles.
+koha-notice-profiles-to-confirm = These staff profiles hold a permission that is given on purpose, such as deleting for good: { $profiles }. Check them in Administration > Staff profiles.
 koha-notice-codes-respelled = { $kind ->
     [branch] Branch codes
     [category] Patron category codes
-    [item_type] Item type codes
+    [item_type] Codes of the types of items
     [location] Location codes
    *[collection] Collection codes
  } written in more than one way in Koha, such as in small letters, come as Koha's own table writes them: { $count ->
@@ -3457,6 +3507,12 @@ koha-left-group-plugins = Plugins
 koha-left-group-plugins-do = Koha plugins do not run in Elzevir: look for the same function before the switch.
 koha-left-group-other-tables = Tables Koha 26.05 does not create
 koha-left-group-other-tables-do = Made by a plugin or by hand: ask who made them whether something in them is needed.
+koha-left-group-columns = Columns that stay in Koha
+koha-left-group-columns-do = Koha's tables that come keep these columns there. The start of this report says in plain words the ones that change something for a patron or an item. If another one matters to you, export it from Koha before turning it off.
+koha-left-column = { $table }, { $column }: { $count ->
+    [one] 1 row says something
+   *[other] { $count } rows say something
+ }
 koha-left-group-history = History that stays in Koha
 koha-left-group-history-do = Consult it in the Koha copy the library keeps.
 koha-before-group-rules-not-brought = Circulation rules that do not come

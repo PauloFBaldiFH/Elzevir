@@ -13,6 +13,8 @@ use crate::koha_prefs::{ExpiredPatrons, TurnedOff};
 use crate::koha_spelling::CodeKind;
 use elzevir_domain::long_overdue::DEFAULT_MAX_DAYS;
 
+use super::losses::{self, CirculationLeft, Outcome, PatronsLeft};
+
 /// The time zone the switch reads the dump's days and hours in (koha-cutover.md, item 4b).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ZoneUsed {
@@ -123,6 +125,57 @@ pub enum SwitchNotice {
         /// The names of the branches.
         branches: Vec<String>,
     },
+    /// Records that stay in Koha: they cannot be read, or were refused.
+    RecordsLeft {
+        /// The records.
+        records: u64,
+    },
+    /// Items refused while the catalog was written, such as one with a repeated barcode.
+    ItemsRefused {
+        /// The Items.
+        items: u64,
+    },
+    /// Patrons that stay in Koha, with their loans, holds and debts.
+    PatronsLeft(PatronsLeft),
+    /// Loans that stay in Koha: here the Item is on the shelf.
+    LoansLeft(CirculationLeft),
+    /// Holds that stay in Koha.
+    HoldsLeft(CirculationLeft),
+    /// Patron categories of one name, which become one.
+    CategoriesJoined {
+        /// The names.
+        names: Vec<String>,
+    },
+    /// Charges and credits of kinds the library made, which come as made by hand.
+    ChargesAsManual {
+        /// The codes of the kinds.
+        kinds: Vec<String>,
+        /// The lines.
+        lines: u64,
+    },
+    /// Koha charged no fines, so the values of its rules do not come (koha-cutover.md, item
+    /// 7c).
+    FinesOff {
+        /// The values.
+        values: u64,
+    },
+    /// Overdue notices Koha sent to the phone, which here have no way to go out (item 7d).
+    OverdueByPhone {
+        /// The notices of the rules.
+        notices: u64,
+    },
+    /// Staff who get no account, or one without a password (staff-profiles.md, item 20).
+    StaffToSetUp {
+        /// Without a login the Elzevir accepts.
+        without_login: u64,
+        /// With an account, but without a password.
+        without_password: u64,
+    },
+    /// Staff profiles that hold a permission given knowingly (staff-profiles.md, item 48).
+    ProfilesToConfirm {
+        /// Their names, given by the switch or by the library.
+        profiles: Vec<String>,
+    },
     /// Codes of one kind written in more than one way, brought as their table writes them
     /// (koha-cutover.md, item 4a).
     CodesRespelled {
@@ -134,13 +187,15 @@ pub enum SwitchNotice {
 }
 
 /// The changes the dump tells before anything is written, in the order they are read.
-/// `items` is what reading the catalog did to them.
+/// `items` is what reading the catalog did to them, and `outcome` what the writer left out,
+/// once the switch is over.
 #[must_use]
 pub fn of_the_dump(
     plan: &KohaPlan,
     off: TurnedOff,
     items: &Completed,
     zone: ZoneUsed,
+    outcome: Option<&Outcome>,
 ) -> Vec<SwitchNotice> {
     let mut notices = vec![SwitchNotice::TimeZone {
         name: zone.name,
@@ -155,15 +210,16 @@ pub fn of_the_dump(
     notices.extend(items_without_place(items));
     notices.extend(not_for_loan_types(items));
     notices.extend(
-        plan.marked()
-            .into_iter()
+        plan.marked
+            .iter()
             .map(|(mark, patrons)| SwitchNotice::MarkedPatrons {
-                mark,
-                patrons: count(patrons),
+                mark: *mark,
+                patrons: count(*patrons),
             }),
     );
     notices.extend(locked_accounts(plan));
     differences(&plan.differences, &mut notices);
+    notices.extend(losses::notices(plan, items, outcome));
     notices.extend(codes_respelled(plan, items));
     notices
 }
@@ -254,7 +310,7 @@ fn codes_respelled(plan: &KohaPlan, items: &Completed) -> impl Iterator<Item = S
         .map(|(kind, values)| SwitchNotice::CodesRespelled { kind, values })
 }
 
-fn count(items: usize) -> u64 {
+pub(super) fn count(items: usize) -> u64 {
     u64::try_from(items).unwrap_or(u64::MAX)
 }
 

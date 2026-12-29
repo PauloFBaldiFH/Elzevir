@@ -1624,6 +1624,16 @@ fn module_table(name: &str) -> Option<Table> {
     }
 }
 
+/// The columns of Koha's `name` that some step of the migration keeps, `None` when no step
+/// reads the table.
+#[cfg(test)]
+pub(crate) fn kept_columns(name: &str) -> Option<&'static [&'static str]> {
+    KohaTables::default()
+        .table(name, false)
+        .ok()?
+        .map(Table::columns)
+}
+
 impl Target for KohaTables {
     type Table = Table;
     type Column = &'static str;

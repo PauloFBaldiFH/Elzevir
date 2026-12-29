@@ -60,6 +60,7 @@ fn named(row: &Row, name: &str, code: &str) -> Option<String> {
 /// Reads the differences, after the rules and the holds.
 pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, today: Date, plan: &mut KohaPlan) {
     let rows = |table| tables.get(&table).map_or(&[][..], Vec::as_slice);
+    plan.count_marks();
     let mut found = std::mem::take(&mut plan.differences);
     lifted_by_payment(
         (rows(Table::RestrictionTypes), rows(Table::Debarments)),

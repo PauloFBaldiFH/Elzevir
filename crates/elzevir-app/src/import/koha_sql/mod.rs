@@ -349,6 +349,7 @@ fn item_column(name: &str) -> Column {
                 matches!(
                     subfield.code,
                     '0' | '1'
+                        | '3'
                         | '4'
                         | '5'
                         | '7'
@@ -359,6 +360,7 @@ fn item_column(name: &str) -> Column {
                         | 'c'
                         | 'd'
                         | 'g'
+                        | 'h'
                         | 'i'
                         | 'o'
                         | 'p'
