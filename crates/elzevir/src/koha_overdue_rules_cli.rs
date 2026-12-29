@@ -75,6 +75,11 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaRulesMigrated) -> String {
         lines
             .push("  the overdue notices of today are Koha's: Elzevir's start tomorrow".to_owned());
     }
+    lines.push(
+        "daily runs of today that are Koha's: the automatic renewals, the notices before and on \
+         the due date and those of enrolments about to end; Elzevir's start tomorrow"
+            .to_owned(),
+    );
     let mut text = lines.join("\n");
     text.push('\n');
     text

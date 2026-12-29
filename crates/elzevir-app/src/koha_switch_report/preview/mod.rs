@@ -126,10 +126,11 @@ const INSTALLER_PREFERENCES: [&str; 3] = ["FrameworksLoaded", "Version", "marcfl
 
 impl PreviewGroup {
     /// Every group, in the order of the report.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::Notices,
         Self::Left(Group::FinishFirst),
         Self::Left(Group::SetUpAgain),
+        Self::Left(Group::WorksDifferently),
         Self::RulesNotBrought,
         Self::RulesWithoutEffect,
         Self::OverdueRules,

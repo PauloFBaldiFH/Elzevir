@@ -24,6 +24,7 @@ use elzevir_app::loans::CheckoutRequest;
 use elzevir_app::patrons::{PatronCommand, PatronDesk, PatronOutput, PatronQuery};
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::circulation_rules::RuleScopeKey;
+use elzevir_domain::due_notice::{AdvanceNotice, DueNotices};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::suspension::RestrictionKind;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -396,6 +397,73 @@ fn the_rules_of_the_switch_send_what_koha_sent_on_each_day() {
             );
         }
     }
+}
+
+/// Koha's own `advance_notices.pl` told this patron this morning that the loan is due
+/// tomorrow (docs/specs/migration/koha-cutover.md, item 7h).
+#[test]
+fn the_other_daily_runs_of_the_day_of_the_switch_are_kohas_too() {
+    let dir = tempfile::tempdir().unwrap();
+    let today = date(2026, 11, 28);
+    let plan = the_plan(today);
+    let (store, _) = switched(&dir, &plan);
+    for card in ["FICTA-FICTX-yes", "FICTC-FICTX-yes"] {
+        // Two days before for one patron, one day before for the other.
+        let days = if card.starts_with("FICTA") { 2 } else { 1 };
+        submit(
+            &store,
+            WriteCommand::Patrons(PatronCommand::SetDueNotices {
+                patron: patron_id(&store, card),
+                notices: DueNotices {
+                    advance: Some(AdvanceNotice::email(days, false)),
+                    ..DueNotices::default()
+                },
+            }),
+        );
+    }
+    let due_soon = |day: Date| match submit(
+        &store,
+        WriteCommand::Circulation(CirculationCommand::QueueDueNotices { at: at(day) }),
+    ) {
+        WriteOutput::Circulation(CirculationOutput::DueNoticesQueued { queued }) => queued,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(due_soon(today), 0);
+    // From the next day on, the notices are Elzevir's.
+    assert_eq!(due_soon(date(2026, 11, 29)), 1);
+}
+
+/// The runs Koha's daily cron makes in every library are held for the day, with or without
+/// overdue notice rules; those rules hold their own run.
+#[test]
+fn the_runs_held_for_the_day_are_those_of_kohas_cron() {
+    let held = |rules: bool| {
+        let dir = tempfile::tempdir().unwrap();
+        let mut plan = the_plan(date(2026, 11, 28));
+        if !rules {
+            plan.overdue_rules.clear();
+        }
+        let (store, _) = switched(&dir, &plan);
+        store
+            .readers()
+            .read(|connection| {
+                connection
+                    .prepare("SELECT name || ' ' || day FROM daily_runs ORDER BY name")?
+                    .query_map([], |row| row.get(0))?
+                    .collect::<rusqlite::Result<Vec<String>>>()
+            })
+            .unwrap()
+    };
+    let others = [
+        "auto_renewals 2026-11-28",
+        "due_notices 2026-11-28",
+        "expiry_notices 2026-11-28",
+    ];
+    assert_eq!(held(false), others);
+    assert_eq!(
+        held(true),
+        [&others[..], &["overdue_notices 2026-11-28"]].concat()
+    );
 }
 
 #[test]

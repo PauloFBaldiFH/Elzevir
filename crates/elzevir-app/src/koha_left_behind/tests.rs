@@ -97,11 +97,8 @@ fn a_column_that_stays_is_counted_by_the_rows_that_say_something() {
     assert_eq!(
         left.lines,
         [
-            LeftLine::Column {
-                table: "itemtypes".to_owned(),
-                column: "checkinmsg".to_owned(),
-                rows: 1,
-            },
+            // The message has a subject of its own (item 6a), and is not told twice.
+            counted(Topic::ItemTypesCheckinMessage, 1),
             LeftLine::Column {
                 table: "itemtypes".to_owned(),
                 column: "checkinmsgtype".to_owned(),
@@ -150,6 +147,16 @@ fn every_subject_is_counted_by_a_table() {
         Topic::PatronConsents,
         Topic::Statistics,
         Topic::EndedTransfers,
+        Topic::LoanNotes,
+        Topic::HoldsKeptLast,
+        Topic::CategoriesExpired,
+        Topic::CategoriesPreviousLoan,
+        Topic::CategoriesHistory,
+        Topic::CategoriesPasswords,
+        Topic::ItemTypesPreviousLoan,
+        Topic::ItemTypesCheckinMessage,
+        Topic::ItemTypesReturnedAlone,
+        Topic::BranchesReplyTo,
     ]);
     assert_eq!(counted, Topic::ALL.iter().copied().collect());
 }
@@ -348,6 +355,63 @@ fn rows_are_told_apart_by_what_they_say() {
     );
 }
 
+/// docs/specs/migration/koha-left-behind.md, item 6a.
+#[test]
+fn the_options_koha_had_and_the_switch_does_not_bring_are_counted() {
+    let left = left(
+        "CREATE TABLE `categories` (`categorycode` varchar(10), `BlockExpiredPatronOpacActions` \
+         varchar(128), `checkprevcheckout` varchar(8), `default_privacy` varchar(8), \
+         `reset_password` tinyint, `min_password_length` smallint);\n\
+         INSERT INTO `categories` VALUES ('ADU','follow_syspref_BlockExpiredPatronOpacActions',\
+         'inherit','default',NULL,NULL),('EST','renew','yes','never',NULL,12),\
+         ('INF','','no','forever',0,NULL);\n\
+         CREATE TABLE `itemtypes` (`itemtype` varchar(10), `checkinmsg` varchar(255), \
+         `automatic_checkin` tinyint, `checkprevcheckout` varchar(8));\n\
+         INSERT INTO `itemtypes` VALUES ('LIV',NULL,0,'inherit'),('KIT','Count the hidden pieces',\
+         0,'yes'),('EBK','',1,'inherit');\n\
+         CREATE TABLE `issues` (`issue_id` int, `note` longtext);\n\
+         INSERT INTO `issues` VALUES (1,NULL),(2,'the hidden page is torn'),(3,'');\n\
+         CREATE TABLE `reserves` (`reserve_id` int, `lowestPriority` tinyint);\n\
+         INSERT INTO `reserves` VALUES (1,0),(2,1);\n\
+         CREATE TABLE `branches` (`branchcode` varchar(10), `branchreplyto` longtext);\n\
+         INSERT INTO `branches` VALUES ('CTR',NULL),('ANX','hidden@example.org');",
+    );
+    assert_eq!(
+        left.lines,
+        [
+            counted(Topic::LoanNotes, 1),
+            counted(Topic::HoldsKeptLast, 1),
+            counted(Topic::CategoriesExpired, 1),
+            counted(Topic::CategoriesPreviousLoan, 2),
+            counted(Topic::CategoriesHistory, 1),
+            counted(Topic::CategoriesPasswords, 2),
+            counted(Topic::ItemTypesPreviousLoan, 1),
+            counted(Topic::ItemTypesCheckinMessage, 1),
+            counted(Topic::ItemTypesReturnedAlone, 1),
+            counted(Topic::BranchesReplyTo, 1),
+        ]
+    );
+    // Only that there is one, never what it says.
+    assert!(!serde_json::to_string(&left).unwrap().contains("hidden"));
+}
+
+/// Elzevir always offers "claims returned" (return-claims.md, item 3), so a library that did
+/// not use it is told.
+#[test]
+fn a_library_that_did_not_use_claims_returned_is_told_that_it_is_on() {
+    let with = |value: &str| {
+        left(&format!(
+            "CREATE TABLE `systempreferences` (`variable` varchar(50), `value` mediumtext);\n\
+             INSERT INTO `systempreferences` VALUES ('ClaimReturnedLostValue',{value});"
+        ))
+        .lines
+    };
+    assert_eq!(with("''"), [LeftLine::ReturnClaimsOn]);
+    assert_eq!(with("NULL"), [LeftLine::ReturnClaimsOn]);
+    assert_eq!(with("'0'"), [LeftLine::ReturnClaimsOn]);
+    assert_eq!(with("'3'"), []);
+}
+
 #[test]
 fn a_plugin_and_its_tables_are_named() {
     let left = left(
@@ -404,6 +468,12 @@ fn what_the_switch_reads_in_part_is_read_here_too() {
         "statistics",
         "patron_consent",
         "branchtransfers",
+        "branches",
+        "categories",
+        "itemtypes",
+        "issues",
+        "reserves",
+        "systempreferences",
     ] {
         assert!(matches!(place(table), Some(Place::Read(_))), "{table}");
     }

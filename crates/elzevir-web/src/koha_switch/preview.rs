@@ -38,6 +38,7 @@ const fn group_param(group: PreviewGroup) -> &'static str {
         PreviewGroup::Notices => "o-que-muda",
         PreviewGroup::Left(Group::FinishFirst) => "terminar-no-koha",
         PreviewGroup::Left(Group::SetUpAgain) => "configurar-de-novo",
+        PreviewGroup::Left(Group::WorksDifferently) => "funciona-diferente",
         PreviewGroup::Left(Group::NotInVersion) => "fora-da-versao",
         PreviewGroup::Left(Group::SqlReports) => "relatorios-sql",
         PreviewGroup::Left(Group::Notices) => "avisos",

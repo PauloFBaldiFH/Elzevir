@@ -2096,6 +2096,7 @@ mod tests {
             ("0.00", MoneyLimit::Above(Money(0))),
             ("20", MoneyLimit::Above(Money(2_000))),
             ("7.5", MoneyLimit::Above(Money(750))),
+            ("20,00", MoneyLimit::Above(Money(2_000))),
         ] {
             let config = prefs_config(&preferences(&[("MaxFine", koha)]));
             assert_eq!(

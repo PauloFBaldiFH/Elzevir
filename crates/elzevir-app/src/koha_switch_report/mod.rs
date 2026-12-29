@@ -86,6 +86,8 @@ pub enum SwitchStep {
     SortBins,
     /// What each staff account may do (staff-profiles.md, item 41).
     StaffAccounts,
+    /// Whose item type counts, the Item's or its record's (koha-cutover.md, item 8d).
+    RecordTypes,
 }
 
 /// The preferences a step of the switch reads, and the step.
@@ -158,6 +160,7 @@ const READ_BY_THE_SWITCH: &[(&str, SwitchStep)] = &[
     ("ProcessingFeeNote", SwitchStep::LostItemCharges),
     ("SIP2SortBinMapping", SwitchStep::SortBins),
     ("SpecifyDueDate", SwitchStep::StaffAccounts),
+    ("item-level_itypes", SwitchStep::RecordTypes),
 ];
 
 /// What became of one preference that differs from Koha's default, with its reason.

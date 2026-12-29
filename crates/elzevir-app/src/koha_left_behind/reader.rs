@@ -39,6 +39,15 @@ const READ_CATEGORIES: [&str; 15] = [
     "WITHDRAWN",
 ];
 
+/// What a patron category of Koha may answer about passwords in the place of the preferences.
+const PASSWORD_COLUMNS: [&str; 5] = [
+    "reset_password",
+    "change_password",
+    "min_password_length",
+    "require_strong_password",
+    "force_password_reset_when_set_by_staff",
+];
+
 /// Koha's notices the library writes in Elzevir (notices.md, item 34).
 const EDITABLE_NOTICES: [&str; 14] = [
     "AUTO_RENEWALS",
@@ -93,6 +102,8 @@ pub(super) struct LeftTables {
     field_values: BTreeMap<String, u64>,
     frameworks: BTreeMap<String, Framework>,
     plugins: BTreeSet<String>,
+    /// Koha did not offer "claims returned".
+    return_claims_off: bool,
     /// Rows by table and column, of the columns that stay in Koha (item 5b).
     columns: BTreeMap<(&'static str, &'static str), u64>,
 }
@@ -227,6 +238,24 @@ impl LeftTables {
                         });
                 }
             }
+            Table::Branches
+            | Table::Categories
+            | Table::ItemTypes
+            | Table::Loans
+            | Table::Holds => {
+                for topic in options_of(table, cells) {
+                    self.count(topic, 1);
+                }
+            }
+            Table::Preferences => {
+                // Koha: `[% IF Koha.Preference('ClaimReturnedLostValue') %]` in `circulation.tt`.
+                if cells
+                    .text("variable")
+                    .eq_ignore_ascii_case("ClaimReturnedLostValue")
+                {
+                    self.return_claims_off = !cells.is_on("value");
+                }
+            }
             Table::CreditTypes
             | Table::DebitTypes
             | Table::RecordSources
@@ -252,6 +281,9 @@ impl LeftTables {
             .filter(|(_, count)| *count > 0)
             .map(|(topic, count)| LeftLine::Counted { topic, count })
             .collect();
+        if self.return_claims_off {
+            lines.push(LeftLine::ReturnClaimsOn);
+        }
         // The reports in use first: the last to run, then those that never ran.
         let mut reports = self.reports;
         reports.sort_by(in_use_first);
@@ -429,6 +461,59 @@ fn topic_of(table: Table, cells: &Cells) -> Option<Topic> {
     }
 }
 
+/// The options of a row that Koha had different from its default and the switch does not
+/// bring (item 6a). A column an older Koha lacks counts as at its default.
+fn options_of(table: Table, cells: &Cells) -> Vec<Topic> {
+    let chosen = |column: &str, default: &str| {
+        let value = cells.text(column);
+        !value.is_empty() && value != default
+    };
+    let options = match table {
+        Table::Branches => vec![(Topic::BranchesReplyTo, chosen("branchreplyto", ""))],
+        Table::Categories => vec![
+            (
+                Topic::CategoriesExpired,
+                chosen(
+                    "blockexpiredpatronopacactions",
+                    "follow_syspref_BlockExpiredPatronOpacActions",
+                ),
+            ),
+            (
+                Topic::CategoriesPreviousLoan,
+                chosen("checkprevcheckout", "inherit"),
+            ),
+            (
+                Topic::CategoriesHistory,
+                // The other two answers start without a history, as here.
+                cells.text("default_privacy") == "forever",
+            ),
+            (
+                Topic::CategoriesPasswords,
+                // `NULL` follows the preference; any number is the category's own answer.
+                PASSWORD_COLUMNS.iter().any(|column| chosen(column, "")),
+            ),
+        ],
+        Table::ItemTypes => vec![
+            (
+                Topic::ItemTypesPreviousLoan,
+                chosen("checkprevcheckout", "inherit"),
+            ),
+            (Topic::ItemTypesCheckinMessage, chosen("checkinmsg", "")),
+            (
+                Topic::ItemTypesReturnedAlone,
+                cells.is_on("automatic_checkin"),
+            ),
+        ],
+        Table::Loans => vec![(Topic::LoanNotes, chosen("note", ""))],
+        Table::Holds => vec![(Topic::HoldsKeptLast, cells.is_on("lowestpriority"))],
+        _ => Vec::new(),
+    };
+    options
+        .into_iter()
+        .filter_map(|(topic, differs)| differs.then_some(topic))
+        .collect()
+}
+
 /// What Elzevir has in the place of the notice `code` (item 11).
 fn counterpart(code: &str) -> NoticeCounterpart {
     if EDITABLE_NOTICES.contains(&code) {
@@ -477,8 +562,12 @@ impl Target for LeftTables {
         cells: Vec<(&'static str, Option<Vec<u8>>)>,
     ) -> Result<(), DumpError> {
         if let Some((name, left)) = table.left {
+            // A column its own subject tells of is not listed again as one that stays (item 5b).
+            let told = |column: &str| table.read.is_some_and(|read| kept(read, column).is_some());
             for (column, value) in &cells {
-                if left.contains(column) && columns::says_something(name, column, value.as_deref())
+                if left.contains(column)
+                    && !told(column)
+                    && columns::says_something(name, column, value.as_deref())
                 {
                     *self.columns.entry((name, column)).or_default() += 1;
                 }
@@ -515,7 +604,8 @@ fn kept(table: Table, name: &str) -> Option<&'static str> {
 }
 
 /// The columns read of each table: names of settings and flags. Of the texts a person
-/// wrote, only that of a saved report is read, to say where it goes (item 7).
+/// wrote, that of a saved report is read, to say where it goes, and those of a loan's note, a
+/// check-in message and a preference, to say whether there is one (item 7).
 const fn columns(table: Table) -> &'static [&'static str] {
     match table {
         Table::Reports => &["id", "report_name", "savedsql", "last_run"],
@@ -534,5 +624,20 @@ const fn columns(table: Table) -> &'static [&'static str] {
         Table::ReturnClaims => &["resolution"],
         Table::Consents | Table::Statistics => &["type"],
         Table::Transfers => &["datearrived", "datecancelled"],
+        Table::Branches => &["branchreplyto"],
+        Table::Categories => &[
+            "blockexpiredpatronopacactions",
+            "checkprevcheckout",
+            "default_privacy",
+            "reset_password",
+            "change_password",
+            "min_password_length",
+            "require_strong_password",
+            "force_password_reset_when_set_by_staff",
+        ],
+        Table::ItemTypes => &["checkprevcheckout", "checkinmsg", "automatic_checkin"],
+        Table::Loans => &["note"],
+        Table::Holds => &["lowestpriority"],
+        Table::Preferences => &["variable", "value"],
     }
 }

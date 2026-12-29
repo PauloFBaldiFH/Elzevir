@@ -11,6 +11,8 @@ pub enum Group {
     FinishFirst,
     /// Settings Elzevir has too, which the library makes again.
     SetUpAgain,
+    /// Options Koha had on, or off, that Elzevir has the other way (item 6a).
+    WorksDifferently,
     /// What this version of Elzevir does not have.
     NotInVersion,
     /// The saved SQL reports.
@@ -37,9 +39,10 @@ pub enum Group {
 
 impl Group {
     /// Every group, in the order of the report.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::FinishFirst,
         Self::SetUpAgain,
+        Self::WorksDifferently,
         Self::NotInVersion,
         Self::SqlReports,
         Self::Notices,
@@ -96,12 +99,34 @@ topics! {
         PatronChanges,
         /// Notices written and not sent yet.
         UnsentNotices,
+        /// What patrons wrote about the loans they still have.
+        LoanNotes,
     }
     SetUpAgain {
         /// The mail servers set on Koha's screens.
         MailServers,
         /// The self-check and gate accounts.
         SipAccounts,
+    }
+    WorksDifferently {
+        /// Holds the staff pinned to the end of the queue.
+        HoldsKeptLast,
+        /// Patron categories with their own answer for whoever's enrolment ended.
+        CategoriesExpired,
+        /// Patron categories with their own answer about a title borrowed before.
+        CategoriesPreviousLoan,
+        /// Patron categories whose new patrons start with their reading history kept.
+        CategoriesHistory,
+        /// Patron categories with their own rules of passwords.
+        CategoriesPasswords,
+        /// Item types with their own answer about a title borrowed before.
+        ItemTypesPreviousLoan,
+        /// Item types with a message at check-in.
+        ItemTypesCheckinMessage,
+        /// Item types returned by themselves when their time is over.
+        ItemTypesReturnedAlone,
+        /// Branches whose e-mail is answered at another address.
+        BranchesReplyTo,
     }
     NotInVersion {
         /// Interlibrary loan requests.
@@ -284,6 +309,12 @@ pub(super) enum Table {
     Consents,
     Statistics,
     Transfers,
+    Branches,
+    Categories,
+    ItemTypes,
+    Loans,
+    Holds,
+    Preferences,
 }
 
 /// Where the rows of `table` go, or `None` for a table Koha 26.05 does not create.
@@ -326,8 +357,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "borrowers"
         | "branch_transfer_limits"
         | "library_groups"
-        | "branches"
-        | "categories"
         | "circulation_rules"
         | "class_sources"
         | "class_split_rules"
@@ -350,9 +379,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "currency"
         | "discharges"
         | "hold_cancellation_requests"
-        | "issues"
         | "items"
-        | "itemtypes"
         | "library_hours"
         | "message_attributes"
         | "misc_files"
@@ -368,7 +395,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         // A group is told by its holds, and its target by the one set aside.
         | "hold_groups"
         | "hold_groups_target_holds"
-        | "reserves"
         | "restriction_types"
         | "search_filters"
         | "serial"
@@ -380,7 +406,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "subscriptionhistory"
         | "subscriptionroutinglist"
         | "suggestions"
-        | "systempreferences"
         | "tickets"
         | "uploaded_files"
         | "user_permissions"
@@ -409,6 +434,13 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "marc_overlay_rules" => Place::Read(Table::OverlayRules),
         "message_queue" => Place::Read(Table::MessageQueue),
         "return_claims" => Place::Read(Table::ReturnClaims),
+        // A step reads each of these too; here only the options it does not bring (item 6a).
+        "branches" => Place::Read(Table::Branches),
+        "categories" => Place::Read(Table::Categories),
+        "itemtypes" => Place::Read(Table::ItemTypes),
+        "issues" => Place::Read(Table::Loans),
+        "reserves" => Place::Read(Table::Holds),
+        "systempreferences" => Place::Read(Table::Preferences),
 
         // Koha's own workings, its shipped lists and what it computes from other tables.
         "audio_alerts"

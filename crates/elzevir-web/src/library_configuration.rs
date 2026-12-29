@@ -296,16 +296,9 @@ impl Shown<'_> {
     /// The value of `key` when the server started, and where it came from.
     fn said(&self, key: &FileKey) -> String {
         let t = self.t;
-        let yes_or_no = |on: bool| {
-            t.get(if on {
-                "configuration-yes"
-            } else {
-                "configuration-no"
-            })
-        };
         let value = match self.state.inner.config.file_says.of(key) {
             Some(FileValue::Configured) => return t.get("configuration-configured"),
-            Some(FileValue::On(on)) => yes_or_no(*on),
+            Some(FileValue::On(on)) => yes_or_no(t, *on),
             Some(FileValue::Said(text)) => text.clone(),
             Some(FileValue::Entries(count)) => t.get_numbers(
                 "configuration-entries",
@@ -314,17 +307,27 @@ impl Shown<'_> {
             None if key.kept == Kept::Server(Why::Secret) => {
                 return t.get("configuration-not-configured");
             }
-            None => {
-                let by_default =
-                    |value: &str| t.get_with("configuration-unset-said", "value", value);
-                return match key.unset {
-                    Unset::On(on) => by_default(&yes_or_no(on)),
-                    Unset::Said(value) => by_default(value),
-                    other => t.get(&format!("configuration-unset-{}", other.name())),
-                };
-            }
+            None => return unset_text(t, key),
         };
         t.get_with("configuration-from-file", "value", &value)
+    }
+}
+
+fn yes_or_no(t: &I18n, on: bool) -> String {
+    t.get(if on {
+        "configuration-yes"
+    } else {
+        "configuration-no"
+    })
+}
+
+/// What holds while the file does not say `key`.
+pub(crate) fn unset_text(t: &I18n, key: &FileKey) -> String {
+    let by_default = |value: &str| t.get_with("configuration-unset-said", "value", value);
+    match key.unset {
+        Unset::On(on) => by_default(&yes_or_no(t, on)),
+        Unset::Said(value) => by_default(value),
+        other => t.get(&format!("configuration-unset-{}", other.name())),
     }
 }
 

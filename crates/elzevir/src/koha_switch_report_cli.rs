@@ -57,9 +57,18 @@ pub(crate) fn preference_lists(lines: &[PreferenceLine]) -> Vec<String> {
 fn preference_reason(fate: &PreferenceFate) -> String {
     let text = match fate {
         PreferenceFate::Field(field) => return format!("-> {field}"),
-        PreferenceFate::FieldRefuses(field) => return format!("{field} does not take this value"),
         PreferenceFate::TurnedOff(field) => {
             return format!("written to {field}, turned off: the library decides");
+        }
+        PreferenceFate::FieldRefuses(field) => {
+            let refused = format!("{field} does not take this value");
+            let held = crate::language_bundle("en")
+                .ok()
+                .and_then(|t| elzevir_web::koha_switch::report::held_meanwhile(&t, field));
+            return match held {
+                Some(value) => format!("{refused}; until the library sets it: {value}"),
+                None => refused,
+            };
         }
         PreferenceFate::Step(step) => return format!("read by the switch: {}", step_name(*step)),
         PreferenceFate::Choice(key) => {
@@ -109,6 +118,7 @@ const fn step_name(step: SwitchStep) -> &'static str {
         SwitchStep::LostItemCharges => "what a lost item of each item type costs",
         SwitchStep::SortBins => "the bins of the sorters",
         SwitchStep::StaffAccounts => "the permission to choose the due date of each staff account",
+        SwitchStep::RecordTypes => "each Item comes with the item type of its record",
         SwitchStep::GeneralRule => "the circulation rule for any branch, category and item type",
     }
 }

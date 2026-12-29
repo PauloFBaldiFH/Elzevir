@@ -11,6 +11,7 @@ use elzevir_app::koha_migration::{
     KohaOverdueRule, KohaRule, KohaRulesBatch, KohaRulesMigrated, OverdueLeftover, RuleLeftover,
 };
 use elzevir_app::patrons::PatronOutput;
+use elzevir_app::tasks::Task;
 use elzevir_domain::catalog::{BranchId, PolicyId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::PatronCategoryId;
@@ -19,6 +20,18 @@ use rusqlite::Connection;
 use crate::koha_migration::{Keyed, key};
 use crate::places::{Coded, by_code};
 use crate::{CommandFailed, StoreError};
+
+/// The runs Koha's own daily cron makes in every library and that must not happen twice on
+/// the day of the switch (koha-cutover.md, item 7h).
+///
+/// Koha: `automatic_renewals.pl`, `overdue_notices.pl`, `advance_notices.pl` and
+/// `membership_expiry.pl` in `debian/koha-common.cron.daily`.
+const KOHA_DAILY_RUNS: [Task; 4] = [
+    Task::AutoRenewals,
+    Task::OverdueNotices,
+    Task::DueNotices,
+    Task::ExpiryNotices,
+];
 
 /// Sets every rule whose scope the Elzevir has; a rule it cannot take is left out alone.
 pub(crate) fn apply(
@@ -115,10 +128,15 @@ pub(crate) fn apply(
             Err(why) => done.overdue_left.push((rule.id, why)),
         }
     }
-    // Koha's cron already sent this day's notices; the Elzevir's first run is tomorrow's.
-    if let Some(day) = batch.notified_by_koha.filter(|_| done.overdue_rules > 0) {
-        crate::notices::first_run_today(connection, crate::notices::DAILY_RUN, day)
-            .map_err(StoreError::from)?;
+    // Koha's cron already went through this day; the Elzevir's first run is tomorrow's.
+    if let Some(day) = batch.notified_by_koha {
+        for task in KOHA_DAILY_RUNS {
+            // Without a rule from Koha, no overdue notice of the day is Koha's.
+            if task != Task::OverdueNotices || done.overdue_rules > 0 {
+                crate::notices::first_run_today(connection, task.as_str(), day)
+                    .map_err(StoreError::from)?;
+            }
+        }
     }
     Ok(PatronOutput::KohaRulesMigrated(done))
 }

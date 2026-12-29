@@ -96,6 +96,8 @@ pub enum LeftLine {
         /// `plugin_class`.
         class: String,
     },
+    /// Koha hid "claims returned", and Elzevir always offers it (return-claims.md, item 3).
+    ReturnClaimsOn,
     /// A table Koha 26.05 does not create, with rows.
     OtherTable {
         /// The table's name.
@@ -126,6 +128,7 @@ impl LeftLine {
             Self::AdditionalField { .. } => Group::AdditionalFields,
             Self::Framework { .. } => Group::Cataloguing,
             Self::Plugin { .. } => Group::Plugins,
+            Self::ReturnClaimsOn => Group::WorksDifferently,
             Self::OtherTable { .. } => Group::OtherTables,
             Self::Column { .. } => Group::Columns,
         }

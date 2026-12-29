@@ -20,7 +20,7 @@ The switch prints what it applied, kept without effect and did not bring when it
    | Group | Where it comes from |
    |---|---|
    | What changes for patrons and Items | [the switch](koha-cutover.md), item 11c |
-   | To finish in Koha before the switch; to set up again in Elzevir | [what stays in Koha](koha-left-behind.md), item 6 |
+   | To finish in Koha before the switch; to set up again in Elzevir; what will work differently | [what stays in Koha](koha-left-behind.md), item 6 |
    | Circulation rules that do not come; circulation rules kept without effect | [the switch](koha-cutover.md), items 7a, 7c and 11a |
    | Overdue notice rules that do not come | the switch, item 7d |
    | Preferences Koha 26.05 does not have; preferences kept without effect; preferences that do not come | [preferences](koha-preferences.md), items 10 to 12 |

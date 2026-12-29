@@ -259,9 +259,11 @@ fn every_loss_is_said_in_portuguese_before_and_after_the_switch() {
         assert!(before.contains(said), "before the switch: {said}\n{before}");
         assert!(after.contains(said), "after the switch: {said}\n{after}");
     }
-    // What stays by column, which no step reads (KOH-8).
+    // What works in another way, and what stays by column, which no step reads (KOH-8).
     assert!(
-        before.contains("itemtypes, checkinmsg: 1 linha preenchida"),
+        before.contains(
+            "políticas de circulação com um recado na devolução; aqui o recado não aparece: 1"
+        ),
         "{before}"
     );
     assert!(

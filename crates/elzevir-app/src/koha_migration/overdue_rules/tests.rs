@@ -129,8 +129,11 @@ fn a_row_koha_sends_nothing_by_stays_with_the_reason() {
             (9, OverdueLeftover::Days),
         ]
     );
-    // Without a rule, the first day is not Koha's: there is nothing to repeat.
-    assert_eq!(plan.rules_batch().notified_by_koha, None);
+    // The day is Koha's all the same, for its other daily runs (koha-cutover.md, item 7h).
+    assert_eq!(
+        plan.rules_batch().notified_by_koha,
+        Some(jiff::civil::date(2026, 12, 3))
+    );
 }
 
 #[test]

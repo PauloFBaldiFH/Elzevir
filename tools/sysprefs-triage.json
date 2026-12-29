@@ -1633,7 +1633,7 @@
     },
     "item-level_itypes": {
       "destino": "fixo",
-      "nota": "The circulation policy belongs to each item (items.md). One policy for the whole record cannot tell the reference copy from the one that is lent."
+      "nota": "The circulation policy belongs to each item (items.md). One policy for the whole record cannot tell the reference copy from the one that is lent. When it was off in Koha, the switch gives each item the item type of its record (koha-cutover.md, item 8d)."
     },
     "itemBarcodeFallbackSearch": {
       "destino": "escolha",

@@ -426,8 +426,9 @@ fn holds_come_in_queue_order() {
     assert_eq!(
         requests,
         [
-            (1, "2026-11-20T08:30:00-03:00[America/Sao_Paulo]"),
-            (3, "2026-11-25T09:00:00-03:00[America/Sao_Paulo]"),
+            // `creation_date` is a `TIMESTAMP`, in UTC in the dump.
+            (1, "2026-11-20T05:30:00-03:00[America/Sao_Paulo]"),
+            (3, "2026-11-25T06:00:00-03:00[America/Sao_Paulo]"),
         ]
     );
     // Hold 3's patron asked twice: the first request comes, and the other is counted.
