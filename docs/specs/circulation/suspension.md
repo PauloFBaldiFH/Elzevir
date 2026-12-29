@@ -6,6 +6,7 @@
 
 1. An overdue [check-in](check-in.md), item 3, can suspend the patron. Circulation rules come from the desk branch (the item is already there when Koha calculates), the patron category, and the item policy. The calendar is that of the same branch.
 2. With no `finedays`, or with `finedays` set to 0, there is no suspension.
+2a. **A loan by the hour never suspends** (DEV-0058). Where the rules lend by the hour (`lengthunit` = `hours`), a late return is fined as [fines](fines.md) say and brings no suspension, whatever `finedays` holds. A rule that does nothing says so, so that nobody counts on it: beside "Suspension in days" on the [rules screen](rules.md), item 17, and in the [loan simulator](loan-simulator.md), item 7, and, for each suspension rule that comes from Koha, in the report of the [switch](../migration/koha-cutover.md), item 11a. The three read the same two functions as the return, `lends_by_the_hour` and `suspension_reach`. Paulo decided on 2026-12-28 to keep it so and to say it.
 3. Overdue days are counted as for [fines](fines.md). With `finesCalendar` = `noFinesWhenClosed` (the default), closed days do not count, and neither do the days after the patron claimed that they had already returned the Item ([return claims](return-claims.md), item 18; DEV-0025). There is no suspension unless overdue days exceed the grace period (`firstremind`).
 4. Suspension is `(overdue days − firstremind) × finedays`: the grace days are not counted (Koha takes the grace away from its duration of days late in place while testing it, and its own test expects `(5 - 1) * 2`; before evolution roadmap item `W1-8d` Elzevir counted them). With `suspension_chargeperiod` above 1, divide by that value and round down. If `maxsuspensiondays` is filled in, the suspension cannot exceed it.
 5. It starts on the check-in date. With `CumulativeRestrictionPeriods` enabled (off by default) and an ongoing suspension, it starts at the end of that suspension.
@@ -70,14 +71,15 @@ Items 25 to 30 are Elzevir's own: Koha keeps no origin of a suspension beyond it
 2. Suspension ending today: the patron can borrow.
 3. Two overdue check-ins on the same day: the longer suspension remains, with its origin.
 4. A rule whose branch, category or policy was deleted since: its scope says so, and not "any".
+5. A suspension for every loan, in a library that also lends by the hour: the loans by the day suspend, and those by the hour do not. The rules screen says it at the scope that lends by the hour, and the report of the switch at the general rule too.
 
 ## 5. Outside this part
 
-- Hourly loans do not yet cause suspension. Koha mixes hours and days in that calculation (`DateTime::Duration` with `finedays × 24`), and the oracle has yet to verify this.
 - Whether a suspension prevents a renewal is a choice of the library, off by default ([desk exceptions](desk-exceptions.md), item 29).
 - Koha's limits by type (`lift_after_payment`, `fee_limit`) come later. When a return ends the suspension an overdue notice made is item 17a of [notices](notices.md).
 
 ## 6. Deviations
 
+- [DEV-0058](../../known-deviations.md): a loan by the hour never suspends (item 2a). Koha suspends by the hour too, for 24 times the days of the rule.
 - Koha accepts a restriction without a comment, one that ended in the past, and lifts without asking why. Here placing and lifting need a reason, and an end that has come is refused (items 15 and 18).
 - Koha shows the patron the comment written by the staff. Here the staff's reason and the text for the patron are two fields (item 17).

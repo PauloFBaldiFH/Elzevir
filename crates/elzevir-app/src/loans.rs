@@ -238,6 +238,9 @@ pub struct CheckedIn {
     pub suspended_until: Option<Date>,
     /// The overdue fine the late return charged, as it stands now.
     pub fine: Option<Money>,
+    /// What is left to pay of that fine; zero when it was settled before the return
+    /// (docs/specs/circulation/account.md, item 9).
+    pub fine_owed: Money,
     /// What had been paid over that fine, which the return made a credit of the patron
     /// (docs/specs/circulation/account.md, item 5a).
     pub overpaid: Option<Money>,
@@ -250,7 +253,7 @@ pub struct CheckedIn {
     pub withdrawn: bool,
     /// The hold that waited for the Item and was cancelled first, as its patron had asked
     /// (docs/specs/circulation/holds.md, item 44).
-    pub cancelled_on_request: Option<crate::holds::CancelledOnRequest>,
+    pub cancelled_on_request: Option<Box<crate::holds::CancelledOnRequest>>,
     /// The check-in was recorded as an in-house use (Koha: `LocalUse`).
     pub local_use: bool,
     /// What the patron wrote about the loan that ended
@@ -500,6 +503,8 @@ pub struct Renewed {
     pub renewals: u32,
     /// The overdue fine of the loan up to the renewal, when it was late.
     pub fine: Option<Money>,
+    /// What is left to pay of that fine; zero when it was settled before the renewal.
+    pub fine_owed: Money,
     /// What had been paid over that fine, which the renewal made a credit of the patron
     /// (docs/specs/circulation/account.md, item 5a).
     pub overpaid: Option<Money>,

@@ -28,7 +28,7 @@ Three things that happen to a patron's account deserve an e-mail: the account no
 1. A choice at no: nothing is queued, and turning it on tells of nothing that happened before.
 2. A payment refused, or a password change refused: nothing is queued.
 3. A payment that covers two fines and part of a third: one receipt with three lines, the third with what is left.
-4. A payment larger than the lines ticked goes on to the others ([account](account.md)): the receipt lists those too.
+4. A payment larger than the lines chosen goes on to the others ([account](account.md), item 12), as one of a self-check terminal may be (item 56 there): the receipt lists those too, after the ones chosen.
 5. The staff remove a patron's password: no message, since there is no new password to warn of.
 6. A patron who registers and chooses a password in the same step: the welcome only.
 7. Patrons brought by the switch or by a spreadsheet: no message, whatever the choice.

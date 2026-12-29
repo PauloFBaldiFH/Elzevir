@@ -762,3 +762,107 @@ date: 2026-12-28
 ```
 
 When a fine that was paid goes down below what was paid of it, Koha gives the difference back as an `OVERPAYMENT` credit, less what was written off, and Elzevir does the same. Koha works the difference out from what the fine owed just before and takes the write-offs off it each time, so a fine that goes down twice gives back too little: 8.00 with 2.00 written off and 6.00 paid that becomes 5.00 and then 3.00 gives back 1.00 and then nothing, and the library keeps 5.00 for a fine of 3.00; the oracle did the same with 6.00, 3.00 and 2.00 (`tools/koha-parity/overpaid_fines.pl`). Elzevir counts what was given for the fine, less what came back already, so it gives back 1.00 and then 2.00, and it does not give back again what the desk had refunded ([account](specs/circulation/account.md), item 5a, edge cases 21 and 22). Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.
+
+## DEV-0057: A late loan's fine worth nothing goes to zero at the renewal too
+
+```deviation
+id: DEV-0057
+area: multas
+koha: C4::Circulation::_CalculateAndUpdateFine
+scenarios: crates/elzevir-store/tests/data/koha-fines-worth-nothing-oracle.tsv, crates/elzevir-store/tests/checkout_reductions/worth_nothing.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+A fine that had grown may be worth less later on: closed days recorded after the fact, a longer grace period, or a rule with no fine. Koha lowers it at the return and at the renewal, but when nothing is left of it only the return does so. The renewal leaves the old fine and closes it as `RENEWED`, so nothing lowers it afterwards: with four days late, one day of grace and a fine of 4.00, two days recorded as closed leave 2.00, and three days leave the 4.00. Elzevir brings the fine of a late loan to zero at the renewal as at the return, and what had been paid of it becomes a credit ([account](specs/circulation/account.md), items 5a and 5b). A loan renewed before it is late keeps its fine, as in Koha. Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.
+
+## DEV-0058: A loan by the hour never suspends
+
+```deviation
+id: DEV-0058
+area: circulacao
+koha: C4::Circulation::_debar_user_on_return, C4::Circulation::_calculate_new_debar_dt
+scenarios: crates/elzevir-domain/src/suspension.rs, crates/elzevir-app/src/koha_switch_report/tests.rs, crates/elzevir/tests/circulation_rules.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+In Koha the suspension in days also holds for a loan by the hour, and there each hour late counts as a day late and the days of the rule are multiplied by 24: with one day of suspension, an Item lent by the hour and returned two hours late suspends the patron for 48 days. The comment beside the calculation expects one day for each hour. This was read in Koha's source and not recorded on the oracle. In Elzevir a loan by the hour never suspends; its late return is fined as usual ([suspension](specs/circulation/suspension.md), item 2a). So that no library counts on a rule that does nothing, the rules screen and the loan simulator say it beside the suspension, and the report of the switch from Koha says it of each suspension rule it brings that covers loans by the hour. Paulo decided on 2026-12-28 to keep this and to say it.
+
+## DEV-0059: A lost Item found gives back only money that was given and did not come back
+
+```deviation
+id: DEV-0059
+area: circulacao
+koha: Koha::Item::_set_found_trigger
+scenarios: crates/elzevir-store/tests/data/koha-loss-money-oracle.tsv, crates/elzevir-store/tests/checkout_reductions/loss_money.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+When a lost Item is found, Koha gives back what is owed of its charge plus every credit applied to it but write-offs. A discount counts as money given, and a refund the desk had made is not taken off: 45.00 discounted whole gives the patron a credit of 45.00 they never paid, and 45.00 paid and refunded gives it a second time (`tools/koha-parity/money_of_a_loss.pl`). Elzevir gives back what is owed and the money that was given and did not come back ([lost items](specs/circulation/lost-items.md), item 11). A charge settled without money, by a copy the patron brought or by work done, gives back no money by itself: the desk is told how much was settled that way, and decides whether to refund it. Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.
+
+## DEV-0060: The cap on fines never holds a fine that goes down
+
+```deviation
+id: DEV-0060
+area: multas
+koha: C4::Overdues::UpdateFine
+scenarios: crates/elzevir-store/tests/data/koha-loss-money-oracle.tsv, crates/elzevir-store/tests/checkout_reductions/loss_money.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+`MaxFine` limits what a patron may owe in fines. Once they owe the cap, Koha leaves every fine as it is, so a return dated earlier, which makes the fine smaller or none, changes nothing: with a cap of 5.00 and a fine of 5.00, an Item returned in time through the book drop keeps the 5.00. In Elzevir the cap stops a fine from growing and never from going down ([account](specs/circulation/account.md), item 6). Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.
+
+## DEV-0061: The processing fee of a lost Item is charged once for each loan
+
+```deviation
+id: DEV-0061
+area: circulacao
+koha: C4::Accounts::chargelostitem
+scenarios: crates/elzevir-store/tests/data/koha-loss-money-oracle.tsv, crates/elzevir-store/tests/checkout_reductions/loss_money.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+Before it charges a loss, Koha looks for the price it may have charged already, and not for the processing fee. An Item with no price that is claimed as returned and then given up as lost pays the fee twice: 3.00 and 3.00. In Elzevir each of the two is charged once for the loan ([lost items](specs/circulation/lost-items.md), item 4). Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.
+
+## DEV-0062: A lost Item found under the rule that charges the fine keeps one fine
+
+```deviation
+id: DEV-0062
+area: multas
+koha: C4::Circulation::AddReturn, C4::Circulation::_FixOverduesOnReturn
+scenarios: crates/elzevir-store/tests/data/koha-loss-money-oracle.tsv, crates/elzevir-store/tests/checkout_reductions/loss_money.rs, crates/elzevir-store/tests/return_claims.rs, crates/elzevir-store/tests/checkout.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+With the rule that charges the fine of a lost Item when it is found, Koha opens a new fine for the whole delay and leaves the one that the loss had stopped: ten days late at 1.00, with 8.00 when the Item was lost, leave 18.00 in fines. In Elzevir the fine that the loss stopped goes on to 10.00, with what was paid of it, and one that the loss forgave is owed again, as that rule means ([lost items](specs/circulation/lost-items.md), item 13). Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.
+
+## DEV-0063: A finding settles the charge of the loss also when nothing is given back
+
+```deviation
+id: DEV-0063
+area: circulacao
+koha: Koha::Item::_set_found_trigger
+scenarios: crates/elzevir-store/tests/data/koha-loss-money-oracle.tsv, crates/elzevir-store/tests/checkout_reductions/loss_money.rs, crates/elzevir-store/tests/checkout_policy_choices/lost_items.rs, crates/elzevir-store/tests/return_claims.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+An Item found after the term for a refund, or under a rule of no refund, gives nothing back in Koha and in Elzevir. Koha leaves its charge open to a refund, so when the same Item is lost on the shelf months later and found within the term, the patron of the old loss gets the money back. In Elzevir the charge becomes `FOUND` at the first finding: what is owed stays owed, and a later finding does not touch it ([lost items](specs/circulation/lost-items.md), item 16). The staff can still refund it on the account. Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.
+
+## DEV-0064: Voiding a refund asks whether the money left
+
+```deviation
+id: DEV-0064
+area: circulacao
+koha: Koha::Account::Line::void
+scenarios: crates/elzevir-store/tests/cash_register.rs, crates/elzevir-store/tests/checkout_payments_report/mod.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+Koha voids a refund handed in cash by making its payout owe again, which is right when the patron took the money. When the refund was only typed by mistake, the patron is left owing money they never got. Elzevir asks the desk whether the patron got the money: "Yes" does what Koha does, and "No" voids the refund and its payout together, so the patron owes what they owed before ([account](specs/circulation/account.md), item 48a). Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.

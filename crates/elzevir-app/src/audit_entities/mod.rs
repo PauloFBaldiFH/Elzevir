@@ -885,7 +885,7 @@ fn collected(
 /// (holds.md, item 44).
 fn checked_in(request: &crate::loans::CheckinRequest, output: &CirculationOutput) -> Touched {
     let done = as_variant!(output, CirculationOutput::CheckedIn);
-    let cancelled = done.and_then(|done| done.cancelled_on_request);
+    let cancelled = done.and_then(|done| done.cancelled_on_request.as_deref());
     let patrons = [
         done.and_then(|done| done.patron),
         cancelled.map(|cancelled| cancelled.patron),

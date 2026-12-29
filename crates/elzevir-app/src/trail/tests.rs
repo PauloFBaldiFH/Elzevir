@@ -264,6 +264,7 @@ fn the_desk_is_the_one_the_command_holds() {
         desk: BranchId(7),
         at: at.clone(),
         register: None,
+        no_money_left: false,
     });
     assert_eq!(desk(voided), Some(BranchId(7)));
     let aside = CirculationCommand::SetHoldAside(crate::holds::HoldAside {

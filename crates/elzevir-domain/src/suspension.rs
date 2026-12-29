@@ -205,6 +205,56 @@ pub struct LateReturn<'a> {
     pub suspended_until: Option<Date>,
 }
 
+/// Whether the rules lend by the hour at `at`, where a late return never suspends, whatever
+/// `finedays` says (docs/specs/circulation/suspension.md, item 2a; DEV-0058).
+#[must_use]
+pub fn lends_by_the_hour(rules: &[CirculationRule], at: &RuleScopeKey) -> bool {
+    effective_rule(rules, RuleKind::Lengthunit, at).is_some_and(|unit| unit.value == "hours")
+}
+
+/// Which loans a `finedays` rule suspends for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SuspensionReach {
+    /// Every late loan it decides, or none because it holds no days.
+    AsWritten,
+    /// Only those by the day: it also decides loans by the hour, which never suspend.
+    NotByTheHour,
+    /// None: every loan it decides is by the hour.
+    NoLoan,
+}
+
+/// Which loans `days`, a `finedays` rule among `rules`, suspends for.
+///
+/// The unit of the loans it decides changes only where a rule of the unit begins to count, so
+/// it is read at the scope of `days` and where that scope meets the one of each such rule.
+#[must_use]
+pub fn suspension_reach(rules: &[CirculationRule], days: &CirculationRule) -> SuspensionReach {
+    if perl_whole(&days.value) == 0 {
+        return SuspensionReach::AsWritten;
+    }
+    let units = rules
+        .iter()
+        .filter(|rule| rule.kind == RuleKind::Lengthunit);
+    let (mut by_the_day, mut by_the_hour) = (false, false);
+    for at in units
+        .filter_map(|unit| days.scope.meet(&unit.scope))
+        .chain([days.scope])
+    {
+        let decides = effective_rule(rules, RuleKind::Finedays, &at)
+            .is_some_and(|rule| rule.scope == days.scope);
+        if decides && lends_by_the_hour(rules, &at) {
+            by_the_hour = true;
+        } else if decides {
+            by_the_day = true;
+        }
+    }
+    match (by_the_hour, by_the_day) {
+        (false, _) => SuspensionReach::AsWritten,
+        (true, true) => SuspensionReach::NotByTheHour,
+        (true, false) => SuspensionReach::NoLoan,
+    }
+}
+
 /// The suspension `late` brings, with what it was calculated from, if the rules suspend at
 /// all.
 ///
@@ -214,8 +264,7 @@ pub struct LateReturn<'a> {
 /// counted from the return, or from the end of the current suspension with
 /// `CumulativeRestrictionPeriods`, over open days with `noSuspensionsWhenClosed`.
 ///
-/// Loans in hours do not suspend yet: Koha mixes hours and days there, and that has not
-/// been checked against the oracle (spec, "Fora desta parte").
+/// A loan by the hour never suspends ([`lends_by_the_hour`]).
 ///
 /// Koha: `C4::Circulation::_calculate_new_debar_dt`.
 #[must_use]
@@ -224,7 +273,7 @@ pub fn late_suspension(
     settings: &SuspensionSettings,
 ) -> Option<LateSuspension> {
     let value = |kind| effective_rule(late.rules, kind, &late.at).map(|rule| rule.value.as_str());
-    if value(RuleKind::Lengthunit) == Some("hours") {
+    if lends_by_the_hour(late.rules, &late.at) {
         return None;
     }
     let rule = effective_rule(late.rules, RuleKind::Finedays, &late.at)?;
@@ -286,6 +335,8 @@ pub fn late_suspension(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::catalog::PolicyId;
+    use crate::patron::PatronCategoryId;
     use jiff::civil::{Weekday, date};
 
     #[test]
@@ -306,6 +357,68 @@ mod tests {
             scope: RuleScopeKey::default(),
             value: value.to_owned(),
         }
+    }
+
+    /// Item 2a and DEV-0058: a rule of suspension says where it does nothing.
+    #[test]
+    fn a_suspension_rule_reaches_no_loan_by_the_hour() {
+        let at = |category: Option<i64>, policy: Option<i64>| RuleScopeKey {
+            branch: None,
+            category: category.map(PatronCategoryId),
+            policy: policy.map(PolicyId),
+        };
+        let set = |kind, value: &str, scope| CirculationRule {
+            kind,
+            scope,
+            value: value.to_owned(),
+        };
+        let days = |value, scope| set(RuleKind::Finedays, value, scope);
+        let unit = |value, scope| set(RuleKind::Lengthunit, value, scope);
+        let any = at(None, None);
+        let laptops = at(None, Some(1));
+        let reach = |others: &[CirculationRule], rule: &CirculationRule| {
+            suspension_reach(&[others, std::slice::from_ref(rule)].concat(), rule)
+        };
+
+        let everywhere = days("1", any);
+        assert_eq!(reach(&[], &everywhere), SuspensionReach::AsWritten);
+        let hourly_laptops = [unit("days", any), unit("hours", laptops)];
+        assert_eq!(
+            reach(&hourly_laptops, &everywhere),
+            SuspensionReach::NotByTheHour
+        );
+        assert_eq!(
+            reach(&hourly_laptops, &days("7", laptops)),
+            SuspensionReach::NoLoan
+        );
+        // Of a category, whose laptops are by the hour too.
+        assert_eq!(
+            reach(&hourly_laptops, &days("7", at(Some(3), None))),
+            SuspensionReach::NotByTheHour
+        );
+        // The laptops have a suspension of their own, so the general one never decides theirs.
+        let own = [hourly_laptops.to_vec(), vec![days("0", laptops)]].concat();
+        assert_eq!(reach(&own, &everywhere), SuspensionReach::AsWritten);
+        // Everything is by the hour, but for what one category borrows.
+        let by_the_hour = [unit("hours", any), unit("days", at(Some(3), None))];
+        assert_eq!(
+            reach(&by_the_hour, &everywhere),
+            SuspensionReach::NotByTheHour
+        );
+        assert_eq!(
+            reach(&[unit("hours", any)], &everywhere),
+            SuspensionReach::NoLoan
+        );
+        // No days to suspend for: nothing is lost.
+        for none in ["0", ""] {
+            assert_eq!(
+                reach(&[unit("hours", any)], &days(none, any)),
+                SuspensionReach::AsWritten
+            );
+        }
+        assert!(lends_by_the_hour(&hourly_laptops, &laptops));
+        assert!(!lends_by_the_hour(&hourly_laptops, &any));
+        assert!(!lends_by_the_hour(&[], &any));
     }
 
     fn on(month: i8, day: i8) -> Zoned {

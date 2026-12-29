@@ -191,3 +191,46 @@ fn each_rule_goes_by_its_declared_effect_or_the_reason_it_was_left_out() {
         .collect();
     assert_eq!(stored, [4]);
 }
+
+/// Item 11a: a suspension Koha gives to loans by the hour has no effect here (DEV-0058).
+#[test]
+fn a_suspension_of_loans_by_the_hour_is_told() {
+    let of = |id, name: &str, value: &str, item_type: Option<&str>| KohaRule {
+        category: None,
+        item_type: item_type.map(str::to_owned),
+        ..rule(id, name, value)
+    };
+    let plan = KohaPlan {
+        rules: vec![
+            of(1, "finedays", "1", None),
+            of(2, "lengthunit", "days", None),
+            of(3, "lengthunit", "hours", Some("FICT-A")),
+            of(4, "finedays", "2", Some("FICT-A")),
+            of(5, "finedays", "3", Some("FICT-B")),
+            of(6, "finedays", "0", Some("FICT-C")),
+            of(7, "lengthunit", "hours", Some("FICT-C")),
+            // Of a category that did not come, so its unit counts for nothing.
+            of(8, "lengthunit", "hours", Some("FICT-B")),
+            of(9, "lengthunit", "hours", Some("FICT-D")),
+        ],
+        ..KohaPlan::default()
+    };
+    let mut report = SwitchReport::default();
+    report.add_rules(&plan, &[(8, RuleLeftover::UnknownCategory)]);
+    let suspensions: Vec<(u64, RuleFate)> = report
+        .rules
+        .iter()
+        .filter(|line| [1, 4, 5, 6].contains(&line.id))
+        .map(|line| (line.id, line.fate))
+        .collect();
+    assert_eq!(
+        suspensions,
+        [
+            (1, RuleFate::SuspendsByTheDay),
+            (4, RuleFate::NeverSuspends),
+            (5, RuleFate::Decides),
+            (6, RuleFate::Decides),
+        ]
+    );
+    assert_eq!(report.counts(), [7, 1, 1]);
+}

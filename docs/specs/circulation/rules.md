@@ -35,6 +35,7 @@
 
 16. Every kind has a **declared effect**, a pure domain function with an exhaustive `match` (`rule_effect`), so a kind added to `$RULE_KINDS` without one does not compile. The effect is not "some code reads it": it is whether a stored value changes a result (Pass 3, document 10, section 3, and decision D3 of the v7.5 audit).
     - **Decides** (53 kinds): a value changes a checkout, renewal, fine, suspension, hold, check-in or enrolment.
+      `finedays` changes nothing where the rules lend by the hour, and its row says so beside the value that applies ([suspension](suspension.md), item 2a; DEV-0058).
     - **Note** (1, `note`): the text that goes with a rule line; it decides nothing and promises nothing.
     - **Stored, no effect yet** (none since W2-33): legitimate Koha rules a version keeps but does not apply. Each names the roadmap item that gives it effect.
     - **Hidden** (12): rules of modules this version does not have. Each names the module.

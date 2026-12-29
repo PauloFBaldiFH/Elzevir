@@ -202,6 +202,7 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
                 desk: BranchId(1),
                 at,
                 register: None,
+                no_money_left: false,
             }))
         }
         _ => discharge_command(permission, at),

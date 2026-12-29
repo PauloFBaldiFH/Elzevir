@@ -121,12 +121,35 @@ fn a_charge_is_discounted_paid_and_refunded_and_who_only_receives_does_neither()
             && done.contains("account-receipt-offer"),
         "{done}"
     );
+    // Voiding it asks first whether the patron got the money (item 48a).
+    let (_, unpaid) = done.split_once("name=\"void-unpaid\" value=\"").unwrap();
+    let (unpaid, _) = unpaid.split_once('"').unwrap();
+    assert!(
+        done.contains("Did the patron get this money?")
+            && done.contains(&format!("name=\"void\" value=\"{unpaid}\"")),
+        "{done}"
+    );
     let again = post(&refund, &form);
     assert_status(&again, 200);
     assert!(again.contains("Already recorded: 8.00"), "{again}");
     let history = get(&format!("/equipe/leitores/{ana}/historico"));
     assert!(
         history.contains("Discount on a charge") && history.contains("Refund of a charge"),
+        "{history}"
+    );
+    let voided = post(&account, &format!("{fixed}&void-unpaid={unpaid}"));
+    assert_status(&voided, 200);
+    assert!(
+        voided.contains("Voided the refund of 8.00 and its payout")
+            && voided.contains("The patron owes 0.00.")
+            && voided.contains("Payout to the patron (void)")
+            && voided.contains("Refund (void)")
+            && !voided.contains("Did the patron get this money?"),
+        "{voided}"
+    );
+    let history = get(&format!("/equipe/leitores/{ana}/historico"));
+    assert!(
+        history.contains("Refund voided with its payout: no money had left"),
         "{history}"
     );
 

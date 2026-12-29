@@ -263,6 +263,13 @@ pub(crate) fn found_notices(t: &I18n, found: &LostFound) -> Vec<Notice> {
             &money(t, amount),
         )));
     }
+    if let Some(amount) = found.in_kind {
+        notices.push(refused(t.get_with(
+            "found-item-settled-in-kind",
+            "amount",
+            &money(t, amount),
+        )));
+    }
     if found.restored {
         notices.push(ok(t.get("checkin-lost-fine-restored")));
     }
@@ -300,13 +307,24 @@ pub(crate) fn found_notices(t: &I18n, found: &LostFound) -> Vec<Notice> {
     notices
 }
 
-/// The lines about the overdue fine a late return, or the renewal of a late loan, charged, and
-/// about what had been paid over it (docs/specs/circulation/account.md, item 5a).
+/// The lines about the overdue fine a late return, or the renewal of a late loan, charged, how
+/// much of it is left to pay, and what had been paid over it (docs/specs/circulation/account.md,
+/// items 5a and 9). A fine with nothing left to pay asks nothing of the desk.
 pub(crate) fn fined(
     t: &I18n,
-    (fine, overpaid): (Option<Money>, Option<Money>),
+    (fine, owed, overpaid): (Option<Money>, Money, Option<Money>),
 ) -> impl Iterator<Item = Notice> {
-    let fine = fine.map(|fine| refused(t.get_with("checkin-fined", "amount", &money(t, fine))));
+    let fine = fine.map(|fine| {
+        let amount = money(t, fine);
+        if owed.0 <= 0 {
+            ok(t.get_with("checkin-fined-settled", "amount", &amount))
+        } else if owed < fine {
+            let texts = [("amount", &*amount), ("owed", &money(t, owed))];
+            refused(t.get_texts("checkin-fined-in-part", &texts))
+        } else {
+            refused(t.get_with("checkin-fined", "amount", &amount))
+        }
+    });
     let overpaid =
         overpaid.map(|over| ok(t.get_with("checkin-overpaid", "amount", &money(t, over))));
     fine.into_iter().chain(overpaid)
@@ -1483,7 +1501,10 @@ const fn is_unknown_code(refusal: &CirculationRefusal) -> bool {
 fn renewed_notices(t: &I18n, renewed: &Renewed) -> Vec<Notice> {
     let until = due_text(t, &renewed.due);
     let mut notices = vec![ok(t.get_with("renew-done", "date", &until))];
-    notices.extend(fined(t, (renewed.fine, renewed.overpaid)));
+    notices.extend(fined(
+        t,
+        (renewed.fine, renewed.fine_owed, renewed.overpaid),
+    ));
     notices
 }
 
@@ -2323,22 +2344,31 @@ mod tests {
     }
 
     #[test]
-    fn a_fine_says_what_had_been_paid_over_it() {
+    fn a_fine_says_what_is_left_to_pay_and_what_had_been_paid_over_it() {
         let english = I18n::english().unwrap();
-        let told = |fine: Option<i64>, overpaid: Option<i64>| -> Vec<(bool, String)> {
-            fined(&english, (fine.map(Money), overpaid.map(Money)))
-                .map(|notice| (notice.refused, notice.text))
-                .collect()
+        let told = |fine: Option<i64>, owed: i64, overpaid: Option<i64>| -> Vec<(bool, String)> {
+            fined(
+                &english,
+                (fine.map(Money), Money(owed), overpaid.map(Money)),
+            )
+            .map(|notice| (notice.refused, notice.text))
+            .collect()
         };
         let over = (
             false,
             "Overpaid: 5.00. It stays as the patron's credit.".to_owned(),
         );
-        let fine = (true, "Overdue fine: 3.00.".to_owned());
-        assert_eq!(told(Some(300), Some(500)), [fine, over.clone()]);
+        let owes_whole = (true, "Overdue fine: 3.00.".to_owned());
+        assert_eq!(told(Some(300), 300, None), [owes_whole]);
+        let owes_part = "Overdue fine: 3.00. Left to pay: 1.00.".to_owned();
+        assert_eq!(told(Some(300), 100, None), [(true, owes_part)]);
+        // Nothing to ask of whoever returned it, so the line asks for no attention.
+        let settled = (false, "Overdue fine: 3.00, already settled.".to_owned());
+        assert_eq!(told(Some(300), 0, None), std::slice::from_ref(&settled));
+        assert_eq!(told(Some(300), 0, Some(500)), [settled, over.clone()]);
         // The return was not late after all: nothing is charged, and what was paid goes back.
-        assert_eq!(told(None, Some(500)), [over]);
-        assert!(told(None, None).is_empty());
+        assert_eq!(told(None, 0, Some(500)), [over]);
+        assert!(told(None, 0, None).is_empty());
     }
 
     #[test]
@@ -2353,6 +2383,7 @@ mod tests {
                 restored: true,
                 charged: Some(Money(500)),
                 no_refund: None,
+                in_kind: None,
                 credits_used: None,
                 renewed: 0,
             },

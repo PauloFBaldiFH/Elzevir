@@ -115,4 +115,6 @@ pub struct RuleRow {
     pub origin: String,
     /// Why this saved value takes priority over another matching rule.
     pub explanation: Option<String>,
+    /// Why the rule changes nothing here, as shown; `None` when it does what it says.
+    pub no_effect: Option<String>,
 }

@@ -592,6 +592,7 @@ impl NewPeriod {
         Renewed {
             patron,
             fine: self.charged(),
+            fine_owed: self.fine.map_or(Money(0), |fine| fine.owed),
             due: self.due,
             renewals: self.renewals,
             overpaid: self.fine.and_then(|fine| fine.overpaid),
@@ -763,7 +764,7 @@ fn settle_fine(
             replacement_price: loan.replacement_price,
             due: loan.due.clone(),
         };
-        fine = update_overdue_fine(connection, rules, &late, now, (FineMoment::Return, policy))?;
+        fine = update_overdue_fine(connection, rules, &late, now, (FineMoment::Renewal, policy))?;
     }
     close_overdue(
         connection,

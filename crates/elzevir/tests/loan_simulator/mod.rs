@@ -4,17 +4,22 @@
 use super::several_items::three_items;
 use super::*;
 
-/// Three Items lent for `length` days, up to `most` at a time.
-fn lending(data: &Path, length: &str, most: &str) -> i64 {
+/// Three Items lent for `length` of `unit`, up to `most` at a time.
+fn lending(data: &Path, (length, unit): (&str, &str), most: &str) -> i64 {
     let ana = three_items(data, false);
     let store = open(data);
     submit(
         &store,
         WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
             scope: RuleScopeKey::default(),
-            values: [("issuelength", length), ("maxissueqty", most)]
-                .map(|(rule, value)| (rule.to_owned(), Some(value.to_owned())))
-                .into(),
+            values: [
+                ("issuelength", length),
+                ("lengthunit", unit),
+                ("maxissueqty", most),
+                ("finedays", "2"),
+            ]
+            .map(|(rule, value)| (rule.to_owned(), Some(value.to_owned())))
+            .into(),
         })),
     );
     store.shutdown().unwrap();
@@ -33,7 +38,7 @@ fn loans(data: &Path) -> i64 {
 #[test]
 fn the_desk_simulates_a_loan_from_the_patrons_record() {
     let data = tempfile::tempdir().unwrap();
-    let ana = lending(data.path(), "14", "5");
+    let ana = lending(data.path(), ("14", "days"), "5");
     let (_server, address) = start(data.path());
     let staff = sign_in(address, "cir");
     let get = |path: &str| request(address, "GET", path, &staff, "");
@@ -50,6 +55,7 @@ fn the_desk_simulates_a_loan_from_the_patrons_record() {
     for text in ["What the loan would give", "<strong>14</strong>", "2026"] {
         assert!(told.contains(text), "{text}: {told}");
     }
+    assert!(!told.contains("never suspends the patron"), "{told}");
     assert_eq!(loans(data.path()), 0);
 
     let unknown = get(&format!("{page}?codigo=9999"));
@@ -66,7 +72,7 @@ fn the_desk_simulates_a_loan_from_the_patrons_record() {
 #[test]
 fn who_changes_the_rules_simulates_a_category() {
     let data = tempfile::tempdir().unwrap();
-    lending(data.path(), "14", "0");
+    lending(data.path(), ("14", "hours"), "0");
     let page = "/equipe/admin/regras/simular";
     {
         let (_server, address) = start(data.path());
@@ -101,6 +107,11 @@ fn who_changes_the_rules_simulates_a_category() {
     assert_status(&told, 200);
     assert!(
         told.contains("No: the rule allows no loan in this case"),
+        "{told}"
+    );
+    // Beside the two days of suspension, that a loan by the hour never gets them.
+    assert!(
+        told.contains("a loan by the hour never suspends the patron"),
         "{told}"
     );
     assert!(!told.contains("name=\"leitor\""), "{told}");

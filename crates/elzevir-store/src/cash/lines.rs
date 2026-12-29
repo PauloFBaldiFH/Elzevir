@@ -138,6 +138,18 @@ pub(crate) fn place_of_void(
     }
 }
 
+/// Takes `line`, for which no money left, out of its session while that one takes money (item
+/// 18a). One that was counted keeps it: the count found the money there and said so.
+pub(crate) fn withdraw(connection: &Connection, line: i64) -> rusqlite::Result<()> {
+    connection.execute_cached(
+        "DELETE FROM cash_session_lines
+         WHERE line_id = ?1
+           AND session_id IN (SELECT id FROM cash_sessions WHERE state = 'open')",
+        [line],
+    )?;
+    Ok(())
+}
+
 /// Keeps `line` in its place.
 pub(crate) fn keep(
     connection: &Connection,

@@ -368,9 +368,9 @@ fn suspend_late(
 }
 
 /// Charges the fine of a late return and stops it growing, and returns the fine. A lost
-/// Item is not fined. A return date the desk gave brings a fine the daily run had grown to
-/// the fine on that date, down to nothing when the date is not late, and what was paid over
-/// it goes back to the patron.
+/// Item is not fined. A fine the daily run had grown is brought to the fine on the return
+/// date, down to nothing when it is worth nothing, and what was paid over it goes back to
+/// the patron.
 ///
 /// Koha: `C4::Circulation::_CalculateAndUpdateFine`, `C4::Circulation::_FixOverduesOnReturn`.
 fn fine_late(
@@ -381,11 +381,6 @@ fn fine_late(
     (returned, request, policy): Late<'_>,
 ) -> rusqlite::Result<Option<FineNow>> {
     let mut fine = None;
-    let moment = if returned == request.at {
-        FineMoment::Return
-    } else {
-        FineMoment::BackdatedReturn
-    };
     if policy.fine().on_return && item.lost == 0 {
         let late = LateLoan {
             loan: loan.id,
@@ -396,7 +391,8 @@ fn fine_late(
             replacement_price: item.replacement_price,
             due: loan.due.clone(),
         };
-        fine = update_overdue_fine(connection, rules, &late, returned, (moment, policy))?;
+        let of = (FineMoment::Return, policy);
+        fine = update_overdue_fine(connection, rules, &late, returned, of)?;
     }
     close_overdue(
         connection,
@@ -585,8 +581,7 @@ pub(crate) fn checkin_with(
         at: returned.clone(),
     };
     let done = decide(&facts, &settings).map_err(domain_refused)?;
-    let mut patron = None;
-    let mut suspended_until = None;
+    let (mut patron, mut suspended_until) = (None, None);
     let (mut fine, mut note) = (None, None);
     let late = (returned, request, circulation);
     if let (LoanOutcome::Ended { overdue }, Some(loan)) = (done.loan, &loan) {
@@ -629,11 +624,12 @@ pub(crate) fn checkin_with(
             destination: done.destination,
             suspended_until,
             fine: fine.map(|fine| fine.amount).filter(|fine| fine.0 > 0),
+            fine_owed: fine.map_or(Money(0), |fine| fine.owed),
             overpaid: fine.and_then(|fine| fine.overpaid),
             hold,
             set_aside,
             withdrawn: item.withdrawn != 0,
-            cancelled_on_request,
+            cancelled_on_request: cancelled_on_request.map(Box::new),
             local_use,
             note: note.map(Box::new),
             repeats: repeats.map(|done| done.datetime()),

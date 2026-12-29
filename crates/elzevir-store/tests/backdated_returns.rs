@@ -639,6 +639,7 @@ impl Library {
             desk: self.branch,
             at: zoned("2026-12-28T11:00:00"),
             register: None,
+            no_money_left: false,
         });
         submit(&self.store, WriteCommand::Circulation(void)).unwrap();
     }

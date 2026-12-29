@@ -41,7 +41,8 @@ which line applies, what the calendar does to the date, and what the patron's si
    without them.
 7. **The rules that apply** are listed with their value, the scope they come from, and the rule
    that lost to them, as the rules page explains them: loan period and unit, limits of loans,
-   renewals, fine and its period, suspension, and holds.
+   renewals, fine and its period, suspension, and holds. Where the loan is by the hour, the
+   suspension says that it has no effect ([suspension.md](suspension.md), item 2a).
 8. Nothing of the loan is written: no loan, no charge, no notice, and no line in the History but
    the opening of the record (item 3).
 

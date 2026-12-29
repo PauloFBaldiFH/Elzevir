@@ -326,6 +326,8 @@ const fn rule_reason_key(fate: RuleFate) -> &'static str {
     match fate {
         RuleFate::Decides => "koha-switch-decides",
         RuleFate::Note => "koha-switch-note",
+        RuleFate::SuspendsByTheDay => "koha-switch-suspends-by-the-day",
+        RuleFate::NeverSuspends => "koha-switch-never-suspends",
         RuleFate::Pending(PendingRule::HoldRules) => "koha-switch-pending-hold-rules",
         RuleFate::Pending(PendingRule::WaitingHoldCancellation) => {
             "koha-switch-pending-waiting-cancellation"

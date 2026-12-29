@@ -270,6 +270,8 @@ pub struct Reducible {
     pub refunded: Money,
     /// What of those refunds went to the charge itself, so that nobody took it away.
     pub reapplied: Money,
+    /// What of `given` was not money: another copy brought in its place, or a compensation.
+    pub in_kind: Money,
     /// The discounts made on it.
     pub discounted: Money,
 }
@@ -295,8 +297,22 @@ impl Reducible {
     /// Koha: `Koha::Account::Line::adjust` (`OVERPAYMENT`; DEV-0056).
     #[must_use]
     pub fn overpaid(self, after: Money, over: Money) -> Money {
-        let kept = self.given.0 - self.refunded.0 + self.reapplied.0;
-        Money((kept - after.0).min(over.0).max(0))
+        Money((self.kept().0 - after.0).min(over.0).max(0))
+    }
+
+    /// What was given for the charge and has not come back.
+    #[must_use]
+    pub const fn kept(self) -> Money {
+        Money(self.given.0 - self.refunded.0 + self.reapplied.0)
+    }
+
+    /// What of [`Self::kept`] was money, which finding the lost Item gives back by itself
+    /// (docs/specs/circulation/lost-items.md, item 11).
+    ///
+    /// Koha: `Koha::Item::_set_found_trigger` (`$total_to_refund`; DEV-0059).
+    #[must_use]
+    pub fn money_kept(self) -> Money {
+        Money((self.kept().0 - self.in_kind.0).max(0))
     }
 }
 
@@ -422,7 +438,9 @@ pub fn update_fine(
     let mut amount = amount.0;
     // Zero is a cap: no overdue fine is charged (Koha's `0.00`, which Perl reads as true);
     // Koha's `0` and empty mean no cap, which reaches here as `None`.
-    if let Some(Money(max)) = max_fine {
+    // It caps what the patron comes to owe, so it never holds a fine that goes down (DEV-0060).
+    let falls = charged.is_some_and(|Money(before)| amount < before);
+    if let Some(Money(max)) = max_fine.filter(|_| !falls) {
         let max_increase = max - overdue_outstanding.0;
         if max_increase <= 0 {
             return FineUpdate::Nothing;
@@ -684,10 +702,15 @@ mod tests {
             update_fine(Money(500), None, Money(200), max),
             FineUpdate::Charge(Money(100))
         );
-        // At the cap nothing changes, not even a decrease.
+        // At the cap nothing grows.
+        assert_eq!(
+            update_fine(Money(200), Some(Money(100)), Money(300), max),
+            FineUpdate::Nothing
+        );
+        // A decrease goes through, where Koha changes nothing (DEV-0060).
         assert_eq!(
             update_fine(Money(0), Some(Money(100)), Money(300), max),
-            FineUpdate::Nothing
+            FineUpdate::Adjust(Money(0))
         );
         // The loan's 1.00 counts in what is owed: it grows by the 1.00 left.
         assert_eq!(
@@ -745,6 +768,7 @@ mod tests {
                 given: Money(given),
                 refunded: Money(0),
                 reapplied: Money(0),
+                in_kind: Money(0),
                 discounted: Money(0),
             };
             let AdjustedFine { over, .. } =
@@ -789,6 +813,7 @@ mod tests {
                 given: Money(0),
                 refunded: Money(0),
                 reapplied: Money(0),
+                in_kind: Money(0),
                 discounted: Money(0),
             };
             for step in steps {
