@@ -149,17 +149,17 @@ pub struct MergeChanges {
     pub guarantors_left: LinksLeft,
 }
 
-/// Guarantor links that did not move.
+/// The people at the other end of guarantor links, as an account may see them.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LinksLeft {
-    /// The people the account that merged may see, by name.
+    /// Those the account may see, by name.
     pub names: Vec<String>,
     /// How many are patrons of branches it does not see.
     pub elsewhere: u32,
 }
 
 impl LinksLeft {
-    /// Whether every link moved.
+    /// Whether there is nobody.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.names.is_empty() && self.elsewhere == 0

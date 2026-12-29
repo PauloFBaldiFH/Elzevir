@@ -416,19 +416,26 @@ pub(crate) async fn form_page_with(
             .map_err(|error| PatronDeskError::Unavailable(error.to_string()))?;
         // What stops the deletion of a record made by mistake (lgpd.md, item 46).
         let movement = deletion.map_or(Ok(Vec::new()), |id| desk.movement(id))?;
+        let guarantees = deletion
+            .map(|id| crate::patron_privacy::guarantees(desk.as_ref(), actor, id))
+            .transpose()?;
         let known = link
             .map(|guarantor| crate::dependents::Known::read(desk.as_ref(), actor, guarantor))
             .transpose()?;
         let categories = desk.categories()?;
         let lists = (codes.branches, categories, desk.fields()?);
-        Ok::<_, PatronDeskError>((lists, movement, known))
+        Ok::<_, PatronDeskError>((lists, movement, guarantees, known))
     })
     .await;
-    let ((branches, categories, fields), movement, known) = match lists {
+    let ((branches, categories, fields), movement, guarantees, known) = match lists {
         Ok(Ok(lists)) => lists,
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
+    if let Some(section) = &mut privacy {
+        section.guarantees = guarantees
+            .and_then(|links| crate::patron_privacy::guarantees_text(&state.inner.i18n, &links));
+    }
     if let Some(delete) = privacy.as_mut().and_then(|section| section.delete.as_mut()) {
         delete.movement = movement
             .into_iter()

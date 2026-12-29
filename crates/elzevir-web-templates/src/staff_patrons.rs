@@ -1324,6 +1324,8 @@ pub struct AnonymizeSection {
     pub action: Option<String>,
     /// Message key of why the last anonymization was refused.
     pub refused: Option<&'static str>,
+    /// Whom the patron answers for, which anonymizing undoes; read with the page.
+    pub guarantees: Option<String>,
     /// The deletion of a record made by mistake; none without the permission to anonymize.
     pub delete: Option<DeleteSection>,
 }

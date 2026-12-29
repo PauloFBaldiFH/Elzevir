@@ -43,6 +43,15 @@ impl LongOverdueSettings {
     }
 }
 
+/// Whether the run can go from `days` to `max_days` past the due date: zero days would take
+/// whatever fell due yesterday, and `days` at or past `max_days` leaves nothing in between.
+///
+/// Koha: `longoverdue.pl` takes both without a word.
+#[must_use]
+pub const fn is_long_overdue_range(days: u32, max_days: u32) -> bool {
+    days > 0 && days < max_days
+}
+
 /// Whether a loan due at `due` is long overdue at `at`: due before midnight `days` days
 /// ago and not before midnight `max_days` days ago, in calendar days.
 ///

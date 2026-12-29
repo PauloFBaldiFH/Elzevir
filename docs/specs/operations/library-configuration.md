@@ -41,8 +41,9 @@ place, and `koha-conf.xml` is seen only on the server.
    a key added to the file and not to the page fails the build.
 7. The values are those read when the server started, which are the ones in force. The page says
    that a change in the file counts from the next start. A key the file does not set shows what
-   holds without it. The format of automatic barcodes shows what the library saved on its page,
-   which stands over the file (audit of rules, CFG-15).
+   holds without it. A period of erasure nobody set shows "Blank: kept forever". The format of
+   automatic barcodes shows what the library saved on its page, which stands over the file
+   (audit of rules, CFG-15).
 8. **Secrets.** A password, a key, and the name of the user or of the variable that leads to one
    show only "Configured" or "Not configured": the value never reaches the web layer. Of a web
    address only the server and the path are shown, since a user, a password or a key may travel in

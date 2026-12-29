@@ -11,7 +11,7 @@ use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::patrons::{
     CategoryChange, NewDependent, PatronCommand, PatronDesk, PatronFields, PatronOutput,
-    PatronRefusal, PatronUpdate, ReadingHistory,
+    PatronRefusal, PatronUpdate, ReadingHistory, Retention,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::guarantor::{GuaranteeRule, Guarantor, GuarantorRefusal};
@@ -375,5 +375,95 @@ fn categories_and_anonymizing_take_the_links_away() {
                AND command LIKE '%\"guarantors\":1%' AND command NOT LIKE '%mother%'"
         ),
         3
+    );
+}
+
+/// The daily run erases nobody who answers for someone on file, nor anyone with money open on
+/// the account, whoever is owed (docs/specs/circulation/lgpd.md, item 14).
+#[test]
+fn the_retention_spares_guarantors_and_open_money() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let expired = |card: &str, category| {
+        let mut fields = fields(&library, card, category);
+        fields.enrolled = date(2020, 1, 31);
+        fields.expires = Some(date(2021, 1, 31));
+        let PatronOutput::Added(patron) =
+            run(&library.store, PatronCommand::Add(Box::new(fields))).unwrap()
+        else {
+            panic!("not added");
+        };
+        patron
+    };
+    let of_active = expired("M1", library.adults);
+    let of_expired = expired("M2", library.adults);
+    let alone = expired("M3", library.adults);
+    let active = patron(&library, "C1", library.minors);
+    let old = expired("C2", library.minors);
+    set(&library, active, vec![by(of_active, "mother")]).unwrap();
+    set(&library, old, vec![by(of_expired, "mother")]).unwrap();
+    let money: Vec<PatronId> = ["P1", "P2", "P3", "P4"]
+        .into_iter()
+        .map(|card| expired(card, library.adults))
+        .collect();
+    let line = |patron: PatronId, kind: &str, cents: i64| {
+        let (debit, credit) = if cents > 0 {
+            (format!("'{kind}'"), "NULL".to_owned())
+        } else {
+            ("NULL".to_owned(), format!("'{kind}'"))
+        };
+        format!(
+            "INSERT INTO account_lines (patron_id, debit_type, credit_type, amount, outstanding,
+                                        branch_id, created_at, updated_at)
+             VALUES ({}, {debit}, {credit}, {cents}, {cents}, {}, '2020-02-01', '2020-02-01');",
+            patron.0, library.branch.0
+        )
+    };
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(&[
+            line(money[0], "OVERDUE", 500),
+            line(money[1], "CREDIT", -1000),
+            line(money[2], "OVERDUE", 500),
+            line(money[2], "CREDIT", -500),
+            line(money[3], "OVERDUE", 500).replace("500, 500", "500, 0"),
+        ]
+        .concat())
+        .unwrap();
+    let retention = |day| {
+        run(
+            &library.store,
+            PatronCommand::ApplyRetention {
+                today: day,
+                retention: Retention {
+                    anonymize_expired_days: Some(365),
+                    ..Retention::default()
+                },
+            },
+        )
+        .unwrap();
+        let mut gone: Vec<i64> = library
+            .store
+            .readers()
+            .read(|c| {
+                c.prepare("SELECT id FROM patrons WHERE anonymized_at IS NOT NULL")?
+                    .query_map([], |row| row.get(0))?
+                    .collect::<rusqlite::Result<_>>()
+            })
+            .unwrap();
+        gone.sort_unstable();
+        gone
+    };
+    // Whoever is alone, the dependent who expired too, and who paid it all.
+    assert_eq!(
+        retention(date(2026, 12, 1)),
+        [alone.0, old.0, money[3].0],
+        "the first run"
+    );
+    // The day after, nobody on file depends on the second mother any more.
+    assert_eq!(
+        retention(date(2026, 12, 2)),
+        [of_expired.0, alone.0, old.0, money[3].0],
+        "the second run"
     );
 }

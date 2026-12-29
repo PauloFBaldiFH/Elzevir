@@ -60,6 +60,8 @@ impl Why {
 pub enum Unset {
     /// Nothing: what the key is for is off, or has no limit.
     Nothing,
+    /// The data is kept for good: the key is a period after which it is erased.
+    Forever,
     /// Yes or no.
     On(bool),
     /// This value.
@@ -82,6 +84,7 @@ impl Unset {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Nothing => "nothing",
+            Self::Forever => "forever",
             Self::On(true) => "yes",
             Self::On(false) => "no",
             Self::Said(_) => "said",
@@ -266,17 +269,17 @@ pub const FILE_KEYS: &[FileKey] = &[
     FileKey {
         path: "privacy.reading_history_days",
         kept: Kept::Server(Why::Deletes),
-        unset: Unset::Nothing,
+        unset: Unset::Forever,
     },
     FileKey {
         path: "privacy.anonymize_expired_days",
         kept: Kept::Server(Why::Deletes),
-        unset: Unset::Nothing,
+        unset: Unset::Forever,
     },
     FileKey {
         path: "privacy.donor_days",
         kept: Kept::Server(Why::Deletes),
-        unset: Unset::Nothing,
+        unset: Unset::Forever,
     },
     FileKey {
         path: "privacy.policy_url",
@@ -636,7 +639,7 @@ pub const FILE_KEYS: &[FileKey] = &[
     FileKey {
         path: "suggestions.keep_days",
         kept: Kept::Server(Why::Deletes),
-        unset: Unset::Nothing,
+        unset: Unset::Forever,
     },
     FileKey {
         path: "import.batch_retention_days",

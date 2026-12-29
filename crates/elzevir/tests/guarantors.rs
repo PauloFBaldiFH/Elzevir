@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::patron_erasure::ErasureCommand;
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
@@ -564,5 +565,59 @@ fn the_guarantee_lets_the_guarantor_see_on_the_opac() {
     let page = request(address, "/conta", &mother, None);
     assert!(page.body().contains("No loans."), "{}", page.body());
     assert!(!page.body().contains("Owes 3.00."));
+    drop(server);
+}
+
+/// Whoever anonymizes a guarantor reads first whom they leave without one, on the edit form
+/// and beside a request to erase the data (item 7).
+#[test]
+fn anonymizing_a_guarantor_says_who_is_left_without_one() {
+    let data = tempfile::tempdir().unwrap();
+    let minor = library(data.path());
+    let store = open(data.path());
+    submit(
+        &store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: "lei".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: [
+                Permission::StaffInterface,
+                Permission::EditPatrons,
+                Permission::AnonymizePatrons,
+            ]
+            .into(),
+        }),
+    );
+    let mother = PatronId(minor - 1);
+    for command in [
+        PatronCommand::SetRelationships(vec!["mother".to_owned()]),
+        PatronCommand::SetGuarantors {
+            patron: PatronId(minor),
+            guarantors: vec![Guarantor::Patron {
+                patron: mother,
+                relationship: "mother".to_owned(),
+            }],
+        },
+        PatronCommand::Erasure(ErasureCommand::Ask {
+            patron: mother,
+            at: "2026-12-28T12:00:00Z".parse().unwrap(),
+        }),
+    ] {
+        submit(&store, WriteCommand::Patrons(command));
+    }
+    store.shutdown().unwrap();
+    let (server, address) = start(data.path());
+    let lei = sign_in(address, "lei");
+    let warning = "This patron answers for: C1 Silva.";
+    let of_mother = format!("/equipe/leitores/{}/editar", mother.0);
+    for path in [of_mother.as_str(), "/equipe/leitores/alteracoes"] {
+        let page = request(address, path, &lei, None);
+        assert_status(&page, 200);
+        assert!(page.body().contains(warning), "{path}: {}", page.body());
+    }
+    let of_minor = format!("/equipe/leitores/{minor}/editar");
+    let page = request(address, &of_minor, &lei, None);
+    assert_status(&page, 200);
+    assert!(!page.body().contains("answers for"), "{}", page.body());
     drop(server);
 }

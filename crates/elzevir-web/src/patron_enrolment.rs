@@ -229,21 +229,32 @@ fn merge_changes(t: &I18n, changed: &MergeChanges) -> impl Iterator<Item = Strin
             &changed.ended_holds.join("; "),
         )
     });
-    let left = |key: &str, links: &LinksLeft| {
-        let elsewhere = (links.elsewhere > 0).then(|| {
-            t.get_numbers(
-                "patron-merged-elsewhere",
-                &[("count", u64::from(links.elsewhere))],
-            )
-        });
-        let people: Vec<String> = links.names.iter().cloned().chain(elsewhere).collect();
-        (!links.is_empty()).then(|| t.get_with(key, "names", &people.join("; ")))
-    };
-    let guarantees = left("patron-merged-guarantees-left", &changed.guarantees_left);
-    let guarantors = left("patron-merged-guarantors-left", &changed.guarantors_left);
+    let guarantees = names_in(
+        t,
+        "patron-merged-guarantees-left",
+        &changed.guarantees_left,
+    );
+    let guarantors = names_in(
+        t,
+        "patron-merged-guarantors-left",
+        &changed.guarantors_left,
+    );
     [unnamed, holds, guarantees, guarantors]
         .into_iter()
         .flatten()
+}
+
+/// The sentence `key` with the people of `links`, those the account does not see only counted;
+/// `None` without anyone.
+pub(crate) fn names_in(t: &I18n, key: &str, links: &LinksLeft) -> Option<String> {
+    let elsewhere = (links.elsewhere > 0).then(|| {
+        t.get_numbers(
+            "patron-merged-elsewhere",
+            &[("count", u64::from(links.elsewhere))],
+        )
+    });
+    let people: Vec<String> = links.names.iter().cloned().chain(elsewhere).collect();
+    (!links.is_empty()).then(|| t.get_with(key, "names", &people.join("; ")))
 }
 
 /// What the record says was done.
