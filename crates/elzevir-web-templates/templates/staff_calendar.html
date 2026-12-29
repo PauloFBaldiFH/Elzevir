@@ -23,6 +23,7 @@
 <div class="registries calendar">
 <h1>{{ t.get("calendar-title") }}</h1>
 <p class="form-hint">{{ t.get("calendar-intro") }}</p>
+{% if let Some(fines) = fines %}<p class="form-hint calendar-fines">{{ fines }} <a href="{{ fines_choice }}">{{ t.get("calendar-fines-choice") }}</a></p>{% endif %}
 {% if saved %}<p class="codes-alert codes-saved" role="status">{{ t.get("rules-saved") }}</p>{% endif %}
 {% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
 {% if branches.is_empty() %}<p class="form-hint">{{ t.get("calendar-no-branch") }}</p>{% else %}

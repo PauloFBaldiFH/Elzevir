@@ -169,7 +169,7 @@ fn a_book_that_waits_on_two_lines_asks_which_and_an_item_names_its_record() {
         data.path(),
         &format!(
             "INSERT INTO baskets (id, vendor_id, name, created_on, closed_on, standing)
-                 VALUES (2, {}, 'Cesta de março', '2027-03-02', '2027-03-03', 0);
+                 VALUES (2, {}, 'Cesta de março', '2026-03-02', '2026-03-03', 0);
              CREATE TEMP TABLE copy AS SELECT * FROM order_lines WHERE id = 1;
              UPDATE copy SET id = 50, basket_id = 2;
              INSERT INTO order_lines SELECT * FROM copy;
@@ -206,7 +206,7 @@ fn a_book_that_was_not_ordered_says_what_is_known_and_the_ways_on() {
         data.path(),
         &format!(
             "INSERT INTO baskets (id, vendor_id, name, created_on, standing)
-                 VALUES (2, {}, 'Cesta de março', '2027-03-02', 0);
+                 VALUES (2, {}, 'Cesta de março', '2026-03-02', 0);
              CREATE TEMP TABLE copy AS SELECT * FROM order_lines WHERE id = 1;
              UPDATE copy SET id = 50, basket_id = 2, instance_id = 20, status = 'new';
              INSERT INTO order_lines SELECT * FROM copy;",
@@ -259,7 +259,7 @@ fn a_book_that_was_not_ordered_says_what_is_known_and_the_ways_on() {
     // A closed invoice reads nothing.
     sql(
         data.path(),
-        "UPDATE invoices SET closed_on = '2027-03-05' WHERE id = 1;",
+        "UPDATE invoices SET closed_on = '2026-03-05' WHERE id = 1;",
     );
     let closed = reading(address, &receiver, "9780000000002");
     assert_status(&closed, 200);

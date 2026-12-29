@@ -6,7 +6,6 @@
 //! the fund, the currency and the version read are checked here, in the command's
 //! transaction, where the currency's rate and the vendor's tax setting are read.
 
-use elzevir_app::accounts::SendId;
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::baskets::BasketId;
 use elzevir_app::catalog::CatalogRefusal;
@@ -57,8 +56,14 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
 }
 
 /// Refuses a form already sent, naming the line it made, while the line is there (item 29).
-fn sent_before(tx: &WriteTx<'_>, at: (&str, &str), send: Option<&SendId>) -> Checked<()> {
-    let Some(entry) = crate::sent_once::earlier(tx, at, send).map_err(storage)? else {
+fn sent_before(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<()> {
+    let (path, send) = match command {
+        LineCommand::Add { send, .. } => ("$.OrderLines.Add.send", send),
+        LineCommand::AddWithRecord { send, .. } => ("$.OrderLines.AddWithRecord.send", send),
+        _ => return Ok(()),
+    };
+    let at = (command.kind(), path);
+    let Some(entry) = crate::sent_once::earlier(tx, at, send.as_ref()).map_err(storage)? else {
         return Ok(());
     };
     let made = crate::sent_once::touched(tx, entry, AuditEntity::OrderLine).map_err(storage)?;
@@ -82,6 +87,7 @@ fn sent_before(tx: &WriteTx<'_>, at: (&str, &str), send: Option<&SendId>) -> Che
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOutput> {
     let connection = tx.connection();
     let manager = Manager::read(connection, tx.actor())?;
+    sent_before(tx, command)?;
     let output = match command {
         LineCommand::Add {
             basket,
@@ -91,9 +97,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
             today,
             suggestion,
             subscription,
-            send,
+            send: _,
         } => {
-            sent_before(tx, (command.kind(), "$.OrderLines.Add.send"), send.as_ref())?;
             let mut facts =
                 open_basket(connection, *basket, manager.as_ref(), suggestion.as_ref())?;
             check_instance(connection, *instance)?;
@@ -128,10 +133,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
             rounding,
             today,
             suggestion,
-            send,
+            send: _,
         } => {
-            let path = "$.OrderLines.AddWithRecord.send";
-            sent_before(tx, (command.kind(), path), send.as_ref())?;
             let facts = open_basket(connection, *basket, manager.as_ref(), suggestion.as_ref())?;
             // Priced first: a refused line is answered before the record is built.
             let priced = priced(connection, tx.actor(), &facts, order, None, *rounding)?;

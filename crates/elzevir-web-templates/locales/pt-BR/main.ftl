@@ -4371,7 +4371,10 @@ renew-why-too-soon = Ainda é cedo para renovar este empréstimo: as renovaçõe
 
 ## Calendário (docs/specs/circulacao/calendario.md)
 calendar-title = Calendário
-calendar-intro = Dias em que a unidade fecha: toda semana, todo ano ou em datas marcadas. Uma data aberta por exceção vale mais que os fechamentos semanais e anuais. Vencimentos e multas pulam os dias fechados.
+calendar-intro = Dias em que a unidade fecha: toda semana, todo ano ou em datas marcadas. Uma data aberta por exceção vale mais que os fechamentos semanais e anuais. Cada regra de empréstimo diz se o vencimento pula os dias fechados.
+calendar-fines-skip = A multa por atraso não conta os dias fechados.
+calendar-fines-count = A multa por atraso conta todos os dias, também os fechados.
+calendar-fines-choice = Mudar esta escolha
 calendar-no-branch = Crie antes uma unidade.
 calendar-month = Mês
 calendar-previous = Mês anterior
@@ -7425,7 +7428,7 @@ title-holds-for = Para quem são as reservas?
 title-holds-place = Fazer as reservas
 title-holds-selection = Reservar os selecionados
 title-holds-one = Reservar
-title-holds-one-label = Reservar esta instância para um leitor
+title-holds-one-label = Reservar esta edição para um leitor
 title-holds-record = Abrir a ficha do leitor, nas reservas
 title-holds-placed = { $count ->
     [one] { $count } reserva feita.

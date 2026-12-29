@@ -37,7 +37,7 @@ fn the_receipt_of_a_shared_line_makes_items_in_each_branch() {
             ("versao_linha", "2"),
             ("versao_nota", "1"),
             ("exemplares", "2"),
-            ("dia", "2027-01-09"),
+            ("dia", "2026-01-09"),
             ("fundo", "1"),
             ("preco", "10"),
             ("imposto", "0"),

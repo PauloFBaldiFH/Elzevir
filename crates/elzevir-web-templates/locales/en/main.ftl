@@ -6245,7 +6245,10 @@ renew-why-too-soon = It is too soon to renew this loan: renewals open on { $date
 
 ## Calendar (docs/specs/circulation/calendar.md)
 calendar-title = Calendar
-calendar-intro = Days a branch is closed: every week, every year or on given dates. A date open as an exception wins over the weekly and yearly closings. Due dates and fines skip closed days.
+calendar-intro = Days a branch is closed: every week, every year or on given dates. A date open as an exception wins over the weekly and yearly closings. Each loan rule says whether a due date skips closed days.
+calendar-fines-skip = An overdue fine does not count the closed days.
+calendar-fines-count = An overdue fine counts every day, the closed ones too.
+calendar-fines-choice = Change this choice
 calendar-no-branch = Create a branch first.
 calendar-month = Month
 calendar-previous = Previous month
@@ -9296,7 +9299,7 @@ title-holds-for = Who are the holds for?
 title-holds-place = Place the holds
 title-holds-selection = Place holds on the selected
 title-holds-one = Place hold
-title-holds-one-label = Place a hold on this instance for a patron
+title-holds-one-label = Place a hold on this edition for a patron
 title-holds-record = Open the patron’s record, with the holds
 title-holds-placed = { $count ->
     [one] { $count } hold placed.

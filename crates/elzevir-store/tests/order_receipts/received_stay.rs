@@ -136,7 +136,8 @@ fn fund(library: &Library) -> (i64, i64) {
         include_tax: true,
         rounding: PriceRounding::Exact,
     };
-    let totals = fund_totals(&nodes, &lines, &[], values)[&FundId(1)].own;
+    let totals = fund_totals(&nodes, &lines, &[], values);
+    let totals = totals.get(&FundId(1)).unwrap().own;
     let units = |balance: Balance| i64::try_from(balance.millionths() / 1_000_000).unwrap();
     (units(totals.ordered), units(totals.spent))
 }

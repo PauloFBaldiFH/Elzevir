@@ -236,10 +236,9 @@ impl Undoable {
             return Err(UndoRefusal::NotReceived);
         }
         match self.parent {
-            None => Ok(UndoShape::Itself),
             Some(Parent::Gone) => Err(UndoRefusal::ParentGone),
             Some(_) if self.standing => Ok(UndoShape::IntoParent { grows: false }),
-            Some(Parent::Cancelled) => Ok(UndoShape::Itself),
+            None | Some(Parent::Cancelled) => Ok(UndoShape::Itself),
             Some(Parent::Received) => Err(UndoRefusal::ParentReceived),
             Some(Parent::Awaiting) => Ok(UndoShape::IntoParent { grows: true }),
         }

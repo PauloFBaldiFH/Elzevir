@@ -424,8 +424,6 @@ mod tests {
             quantity,
             received: quantity,
             received_on: jiff::civil::date(2027, 1, 5),
-            today: None,
-            early: false,
             estimated: Taxed {
                 included: amount(estimated),
                 excluded: amount(estimated),
