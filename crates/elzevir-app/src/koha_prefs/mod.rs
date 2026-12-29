@@ -244,6 +244,9 @@ pub struct PrefsReport {
     pub unknown: Vec<String>,
     /// Passwords and keys not at their default, not copied.
     pub secrets: Vec<String>,
+    /// The two runs that write to patrons and Items by themselves, written turned off
+    /// (item 4a).
+    pub turned_off: TurnedOff,
     /// Whether `[oai]` was written turned off, to review and turn on.
     pub oai_to_review: bool,
     /// Whether `[opac]` has options Koha used e-mail for written turned off, to turn on
@@ -361,6 +364,39 @@ impl PrefsReport {
     }
 }
 
+/// The runs Koha had a period for that come turned off, because the first day of the server
+/// would already erase patrons or charge for Items (koha-preferences.md, item 4a).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TurnedOff {
+    /// The anonymization of expired patrons.
+    pub anonymization: Option<ExpiredPatrons>,
+    /// The days past due after which an Item is declared lost
+    /// (`DefaultLongOverdueDays`).
+    pub long_overdue: Option<u32>,
+}
+
+/// When Koha anonymized the patrons whose enrolment ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExpiredPatrons {
+    /// `PatronAnonymizeDelay`.
+    pub after: u32,
+    /// `LockExpiredDelay`, which locks the account first; `None` when it is empty, and then
+    /// Koha locks, and so anonymizes, nobody for being expired.
+    pub locked_after: Option<u32>,
+}
+
+impl ExpiredPatrons {
+    /// The days after the end of the enrolment at which Koha has both locked and may
+    /// anonymize a patron.
+    ///
+    /// Koha: `Koha::Patrons::search_anonymize_candidates` with `locked`, and
+    /// `cleanup_database.pl`.
+    #[must_use]
+    pub fn days(self) -> u32 {
+        self.after.max(self.locked_after.unwrap_or(0))
+    }
+}
+
 /// A Koha list preference the switch reports without writing a setting
 /// (docs/specs/opac/lists.md, item 37).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -401,6 +437,14 @@ struct Section {
     /// A comment above it.
     note: Option<&'static str>,
     settings: Vec<(&'static str, Setting)>,
+    /// What comes turned off: why, and the settings, each on a line of comment.
+    off: Option<Off>,
+}
+
+/// Settings written as comments, for the library to turn on.
+struct Off {
+    why: &'static str,
+    settings: Vec<(&'static str, Setting)>,
 }
 
 impl Section {
@@ -409,6 +453,7 @@ impl Section {
             name,
             note: None,
             settings,
+            off: None,
         }
     }
 }
@@ -417,6 +462,8 @@ impl Section {
 struct Values<'a> {
     by_name: BTreeMap<&'a str, &'a str>,
     placed: Vec<(String, &'static str)>,
+    /// Written to their field turned off (item 4a).
+    off: Vec<(String, &'static str)>,
 }
 
 impl<'a> Values<'a> {
@@ -431,6 +478,7 @@ impl<'a> Values<'a> {
         Self {
             by_name,
             placed: Vec::new(),
+            off: Vec::new(),
         }
     }
 
@@ -454,6 +502,16 @@ impl<'a> Values<'a> {
         }
     }
 
+    /// Notes that `name` is in its field, turned off.
+    fn turn_off(&mut self, name: &str) {
+        if self.get(name).trim().is_empty() || self.is_placed(name) {
+            return;
+        }
+        if let Some(field) = koha_syspref(name).and_then(|syspref| syspref.field) {
+            self.off.push((name.to_owned(), field));
+        }
+    }
+
     /// The value of `name`, trimmed, noted as placed, unless empty.
     fn take(&mut self, name: &str) -> Option<&'a str> {
         let value = self.get(name).trim();
@@ -465,7 +523,10 @@ impl<'a> Values<'a> {
     }
 
     fn is_placed(&self, name: &str) -> bool {
-        self.placed.iter().any(|(placed, _)| placed == name)
+        self.placed
+            .iter()
+            .chain(&self.off)
+            .any(|(placed, _)| placed == name)
     }
 }
 
@@ -483,19 +544,33 @@ fn is_on(value: &str) -> bool {
     !matches!(value, "" | "0")
 }
 
-/// `[circulation.long_overdue]`, when Koha's cron job would run without `--lost`.
+/// Why the loss of long overdue Items comes turned off.
+const LONG_OVERDUE_OFF: &str = "Koha had these values, and this copy does not say whether \
+     longoverdue.pl was on a schedule there. While this is off, no Item becomes lost by \
+     itself. On, the run declares lost, and charges, every Item already that late within an \
+     hour of the server's start. To turn it on, take the # off each line below.";
+
+/// Why the anonymization of expired patrons comes turned off.
+const ANONYMIZATION_OFF: &str = "Koha anonymized expired patrons, but only the ones it had \
+     locked, and Elzevir looks only at the days. While this is off, nobody is anonymized for \
+     being expired. On, the run erases the name and the contacts of every patron already past \
+     the period within a minute of the server's start, and nothing brings them back. To turn \
+     it on, take the # off the line below.";
+
+/// `[circulation.long_overdue]`, turned off, when Koha's cron job would run without `--lost`
+/// (item 4a).
 ///
 /// Koha: `misc/cronjobs/longoverdue.pl`, which charges only when the charge value equals
 /// the lost value.
-fn long_overdue(values: &mut Values) -> Option<Vec<(&'static str, Setting)>> {
+fn long_overdue(values: &mut Values) -> Option<(u32, Section)> {
     let days = values.get("DefaultLongOverdueDays").trim();
     let lost = values.get("DefaultLongOverdueLostValue");
     let days: u32 = days.parse().ok()?;
     let lost_status: i64 = lost.trim().parse().ok().filter(|status| *status > 0)?;
     let charge = values.get("DefaultLongOverdueChargeValue") == lost;
-    values.place("DefaultLongOverdueDays");
-    values.place("DefaultLongOverdueLostValue");
-    values.place("DefaultLongOverdueChargeValue");
+    values.turn_off("DefaultLongOverdueDays");
+    values.turn_off("DefaultLongOverdueLostValue");
+    values.turn_off("DefaultLongOverdueChargeValue");
     let mut settings = vec![
         ("days", Setting::Integer(i64::from(days))),
         ("lost_status", Setting::Integer(lost_status)),
@@ -510,30 +585,47 @@ fn long_overdue(values: &mut Values) -> Option<Vec<(&'static str, Setting)>> {
         .collect();
     // A status that is no number is left for review with the other preferences.
     if let Ok(skipped) = skipped {
-        values.place("DefaultLongOverdueSkipLostStatuses");
+        values.turn_off("DefaultLongOverdueSkipLostStatuses");
         if !skipped.is_empty() {
             settings.push(("skip_lost_statuses", Setting::Integers(skipped)));
         }
     }
-    Some(settings)
+    let mut section = Section::new("circulation.long_overdue", Vec::new());
+    section.off = Some(Off {
+        why: LONG_OVERDUE_OFF,
+        settings,
+    });
+    Some((days, section))
 }
 
-/// `[privacy]`: when expired patrons are anonymized, and the public page with the library's
-/// policy (docs/specs/opac/privacy-policy-consent.md, item 12). A value the field does not
-/// take stays for review.
-fn privacy(values: &mut Values) -> Vec<(&'static str, Setting)> {
+/// `[privacy]`: when expired patrons are anonymized, turned off (item 4a), and the public
+/// page with the library's policy (docs/specs/opac/privacy-policy-consent.md, item 12). A
+/// value the field does not take stays for review.
+fn privacy(values: &mut Values) -> (Option<ExpiredPatrons>, Option<Section>) {
     let mut settings = Vec::new();
-    if let Ok(days) = values.get("PatronAnonymizeDelay").trim().parse::<u32>() {
-        values.place("PatronAnonymizeDelay");
-        let days = Setting::Integer(i64::from(days));
-        settings.push(("anonymize_expired_days", days));
-    }
+    let days = |values: &Values, name| values.get(name).trim().parse::<u32>().ok();
+    let expired = days(values, "PatronAnonymizeDelay").map(|after| ExpiredPatrons {
+        after,
+        locked_after: days(values, "LockExpiredDelay"),
+    });
+    let off = expired.map(|expired| {
+        values.turn_off("PatronAnonymizeDelay");
+        let days = Setting::Integer(i64::from(expired.days()));
+        Off {
+            why: ANONYMIZATION_OFF,
+            settings: vec![("anonymize_expired_days", days)],
+        }
+    });
     let url = values.get("PrivacyPolicyURL").trim().to_owned();
     if crate::policy_answers::is_policy_url(&url) {
         values.place("PrivacyPolicyURL");
         settings.push(("policy_url", Setting::Text(url)));
     }
-    settings
+    let section = (!settings.is_empty() || off.is_some()).then(|| Section {
+        off,
+        ..Section::new("privacy", settings)
+    });
+    (expired, section)
 }
 
 /// Koha's preference with the address of the file that gives the formats of OAI-PMH, and
@@ -871,8 +963,10 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     let preferences = dump.preferences.as_slice();
     let mut values = Values::new(preferences);
     let mut sections = Vec::new();
-    if let Some(settings) = long_overdue(&mut values) {
-        sections.push(Section::new("circulation.long_overdue", settings));
+    let mut turned_off = TurnedOff::default();
+    if let Some((days, section)) = long_overdue(&mut values) {
+        turned_off.long_overdue = Some(days);
+        sections.push(section);
     }
     sections.extend(search_section(&mut values));
     // `OFF` is the default on both sides; an unknown format stays in `[koha_legacy]`.
@@ -883,10 +977,9 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     }
     sections.extend(order_files::acquisition_sections(&mut values));
     sections.extend(notices(&mut values));
-    let privacy = privacy(&mut values);
-    if !privacy.is_empty() {
-        sections.push(Section::new("privacy", privacy));
-    }
+    let (anonymization, privacy) = privacy(&mut values);
+    turned_off.anonymization = anonymization;
+    sections.extend(privacy);
     let oai = oai(&mut values);
     let oai_to_review = oai.is_some();
     if let Some(settings) = oai {
@@ -896,6 +989,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
             name: "oai",
             note: Some(note),
             settings,
+            off: None,
         });
     }
     let covers = covers(&mut values);
@@ -916,6 +1010,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
             name: "opac",
             note,
             settings: opac.settings,
+            off: None,
         });
     }
     let mut report = PrefsReport {
@@ -939,6 +1034,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
             ),
         appearance_review: appearance_review(&values),
         read: preferences.len(),
+        turned_off,
         oai_to_review,
         opac_to_review: opac.mail,
         opac_codes: opac.codes,
@@ -956,6 +1052,12 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         .extend(values.placed.iter().map(|(name, field)| PreferenceLine {
             name: name.clone(),
             fate: PreferenceFate::Field((*field).to_owned()),
+        }));
+    report
+        .lines
+        .extend(values.off.iter().map(|(name, field)| PreferenceLine {
+            name: name.clone(),
+            fate: PreferenceFate::TurnedOff((*field).to_owned()),
         }));
     report.lines.sort_by(|a, b| a.name.cmp(&b.name));
     report.placed = values.placed;
@@ -1771,11 +1873,8 @@ mod tests {
             ("ExpireReservesAutoFillEmail", "reservas@example.org"),
         ]));
         let toml = table(&config.toml);
-        assert_eq!(
-            toml["circulation"]["long_overdue"],
-            table("days = 30\nlost_status = 2\ncharge = true\nskip_lost_statuses = [3, 4]").into()
-        );
-        assert_eq!(toml["privacy"]["anonymize_expired_days"], 365.into());
+        // These two come turned off: the next test.
+        assert!(!toml.contains_key("circulation") && !toml.contains_key("privacy"));
         assert_eq!(toml["search"]["complete_words"], false.into());
         assert!(!toml.contains_key("acquisitions"), "{toml:?}");
         for saved in [
@@ -2617,6 +2716,69 @@ mod tests {
         assert_eq!(config.report.placed.len(), 3);
     }
 
+    /// What the configuration says once the library takes the `#` off the settings that came
+    /// turned off.
+    fn turned_on(config: &PrefsConfig) -> toml::Table {
+        let on: Vec<&str> = config
+            .toml
+            .lines()
+            .map(|line| {
+                line.strip_prefix("# ")
+                    .filter(|rest| rest.starts_with('[') || rest.contains(" = "))
+                    .unwrap_or(line)
+            })
+            .collect();
+        table(&on.join("\n"))
+    }
+
+    #[test]
+    fn the_runs_that_erase_patrons_or_charge_for_items_come_turned_off() {
+        for (anonymize, lock, days) in [
+            ("365", "", Some(365)),
+            // Koha waits for the lock, which comes later.
+            ("0", "1095", Some(1095)),
+            ("730", "365", Some(730)),
+            ("0", "", Some(0)),
+            ("", "365", None),
+        ] {
+            let config = prefs_config(&preferences(&[
+                ("PatronAnonymizeDelay", anonymize),
+                ("LockExpiredDelay", lock),
+                ("PrivacyPolicyURL", "https://example.org/privacy"),
+            ]));
+            let privacy = &table(&config.toml)["privacy"];
+            assert_eq!(privacy["policy_url"], "https://example.org/privacy".into());
+            assert!(privacy.get("anonymize_expired_days").is_none());
+            let on = turned_on(&config);
+            let written = on["privacy"].get("anonymize_expired_days");
+            assert_eq!(written.cloned(), days.map(|days: i64| days.into()));
+            assert_eq!(
+                config.report.turned_off.anonymization.map(ExpiredPatrons::days),
+                days.map(|days| u32::try_from(days).unwrap())
+            );
+        }
+        let config = prefs_config(&preferences(&[
+            ("DefaultLongOverdueDays", "30"),
+            ("DefaultLongOverdueLostValue", "2"),
+            ("DefaultLongOverdueSkipLostStatuses", "3, 4"),
+            ("DefaultLongOverdueChargeValue", "2"),
+        ]));
+        assert!(table(&config.toml).is_empty(), "{}", config.toml);
+        assert_eq!(
+            turned_on(&config)["circulation"]["long_overdue"],
+            table("days = 30\nlost_status = 2\ncharge = true\nskip_lost_statuses = [3, 4]").into()
+        );
+        assert_eq!(config.report.turned_off.long_overdue, Some(30));
+        // Each is told apart from what has its effect.
+        assert!(config.report.placed.is_empty());
+        assert!(config.report.legacy.is_empty());
+        assert_eq!(config.report.lines.len(), 4);
+        assert!(config.report.lines.iter().all(|line| {
+            matches!(&line.fate, PreferenceFate::TurnedOff(field)
+                     if field.starts_with("[circulation.long_overdue]"))
+        }));
+    }
+
     #[test]
     fn koha_charges_only_at_the_same_lost_value() {
         let config = prefs_config(&preferences(&[
@@ -2625,7 +2787,7 @@ mod tests {
             ("DefaultLongOverdueChargeValue", "2"),
         ]));
         assert_eq!(
-            table(&config.toml)["circulation"]["long_overdue"]["charge"],
+            turned_on(&config)["circulation"]["long_overdue"]["charge"],
             false.into()
         );
     }

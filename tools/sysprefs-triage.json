@@ -891,7 +891,7 @@
     "DefaultLongOverdueDays": {
       "destino": "config",
       "campo": "[circulation.long_overdue] days",
-      "nota": "See docs/specs/circulation/account.md, item 20."
+      "nota": "The switch writes the section turned off, for the library to turn on (docs/specs/migration/koha-preferences.md, item 4a). See docs/specs/circulation/account.md, item 20."
     },
     "DefaultLongOverdueLostValue": {
       "destino": "config",
@@ -1757,7 +1757,7 @@
     },
     "LockExpiredDelay": {
       "destino": "fixo",
-      "nota": "No account locking. An expired patron cannot sign in to the OPAC because of expiry, and anonymization follows [privacy] (docs/specs/circulation/lgpd.md, item 14)."
+      "nota": "No account locking. An expired patron cannot sign in to the OPAC because of expiry, and anonymization follows [privacy] (docs/specs/circulation/lgpd.md, item 14). The switch reads it to write the days of that period (docs/specs/migration/koha-preferences.md, item 4a)."
     },
     "LostChargesControl": {
       "destino": "escolha",
@@ -2662,7 +2662,7 @@
     "PatronAnonymizeDelay": {
       "destino": "config",
       "campo": "[privacy] anonymize_expired_days",
-      "nota": "Does not require a locked account. See docs/specs/circulation/lgpd.md, item 14."
+      "nota": "Does not require a locked account. The switch writes it turned off, with the longer of this period and LockExpiredDelay, for the library to turn on (docs/specs/migration/koha-preferences.md, item 4a). See docs/specs/circulation/lgpd.md, item 14."
     },
     "PatronAutoComplete": {
       "destino": "escolha",

@@ -9,6 +9,7 @@ use elzevir_app::koha_left_behind::{
     Destination, Group, LeftLine, NoSource, NoticeCounterpart, SavedReport,
 };
 use elzevir_app::koha_migration::OverdueLeftover;
+use elzevir_app::koha_switch_report::notices::SwitchNotice;
 use elzevir_app::koha_switch_report::preview::{
     EXAMPLES, GAPS, GapState, PreviewGroup, PreviewLine, SwitchPreview,
 };
@@ -38,6 +39,7 @@ const fn left_group_key(group: Group) -> &'static str {
 
 const fn group_key(group: PreviewGroup) -> &'static str {
     match group {
+        PreviewGroup::Notices => "koha-notice-group",
         PreviewGroup::Left(group) => left_group_key(group),
         PreviewGroup::RulesNotBrought => "koha-before-group-rules-not-brought",
         PreviewGroup::RulesWithoutEffect => "koha-before-group-rules-without-effect",
@@ -253,6 +255,47 @@ const fn overdue_key(why: OverdueLeftover) -> &'static str {
     }
 }
 
+/// What the switch changes for patrons and Items, in plain words (koha-cutover.md, item 11c).
+#[must_use]
+pub fn notice_line(t: &I18n, notice: &SwitchNotice) -> String {
+    match notice {
+        SwitchNotice::AnonymizationOff {
+            days,
+            locked_first,
+            patrons,
+        } => {
+            let key = if *locked_first {
+                "koha-notice-anonymization-off"
+            } else {
+                "koha-notice-anonymization-off-never-locked"
+            };
+            t.get_numbers(key, &[("days", u64::from(*days)), ("count", *patrons)])
+        }
+        SwitchNotice::LongOverdueOff { days, loans } => t.get_numbers(
+            "koha-notice-long-overdue-off",
+            &[("days", u64::from(*days)), ("count", *loans)],
+        ),
+    }
+}
+
+/// The changes for patrons and Items, for the terminal of the switch, in the language of the
+/// library: the page shows the same.
+#[must_use]
+pub fn notices(t: &I18n, notices: &[SwitchNotice]) -> String {
+    let mut lines = vec![format!("== {}", t.get("koha-notice-group"))];
+    if notices.is_empty() {
+        lines.push(t.get("koha-notice-none"));
+    }
+    lines.extend(
+        notices
+            .iter()
+            .map(|notice| format!("  - {}", notice_line(t, notice))),
+    );
+    let mut text = lines.join("\n");
+    text.push('\n');
+    text
+}
+
 /// One line of the report.
 #[must_use]
 pub fn line(t: &I18n, line: PreviewLine<'_>) -> String {
@@ -272,6 +315,7 @@ pub fn line(t: &I18n, line: PreviewLine<'_>) -> String {
         )
     };
     match line {
+        PreviewLine::Notice(notice) => notice_line(t, notice),
         PreviewLine::Left(line) => left_line(t, line),
         PreviewLine::Preference(line) => named(preference_row(t, line)),
         PreviewLine::Rule(line) => named(rule_row(t, line)),
@@ -306,12 +350,18 @@ pub(crate) fn groups(t: &I18n, preview: &SwitchPreview) -> (Vec<Shown>, Vec<Stri
             empty.push(group_name(t, group));
             continue;
         }
+        // Each of these is read before the acceptance, not an example of the others.
+        let few = if group == PreviewGroup::Notices {
+            lines.len()
+        } else {
+            EXAMPLES
+        };
         shown.push(Shown {
             group,
             total: lines.len(),
             examples: lines
                 .iter()
-                .take(EXAMPLES)
+                .take(few)
                 .map(|shown| line(t, *shown))
                 .collect(),
         });

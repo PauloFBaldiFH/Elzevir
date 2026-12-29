@@ -28,8 +28,8 @@ use elzevir_app::koha_migration::{
 };
 use elzevir_app::koha_opac_rules::KohaHiding;
 use elzevir_app::koha_prefs::{PrefsConfig, prefs_config, read_preferences};
-use elzevir_app::koha_switch_report::SwitchReport;
 use elzevir_app::koha_switch_report::preview::SwitchStart;
+use elzevir_app::koha_switch_report::{SwitchReport, notices};
 use elzevir_app::koha_types::TypeTranslationSource;
 use elzevir_app::patrons::{PatronCommand, PatronOutput};
 use elzevir_store::ElzevirStore;
@@ -157,6 +157,7 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     lists.add_rules(&read.plan, &rules.left);
     report.push(rules_report(&read.plan, &rules, &lists));
     report.push(crate::koha_overdue_rules_cli::report(&read.plan, &rules));
+    let notices = lists.notices.clone();
     // Right after the rules, so that a later failure leaves it (item 11a).
     crate::koha_switch_report_cli::record(store, lists)
         .map_err(|e| format!("switch report: {e}"))?;
@@ -204,6 +205,8 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     let indexed = build_index(store, &args.data_dir).map_err(|e| format!("index: {e}"))?;
     report.push(step("search index", started.elapsed()));
     report.push(format!("search index: {indexed} documents\n"));
+    let texts = crate::language_bundle(language)?;
+    report.push(elzevir_web::koha_switch::report::notices(&texts, &notices));
     let texts = crate::language_bundle("en")?;
     report.push(crate::koha_left_behind_cli::report(
         &texts,
@@ -431,6 +434,7 @@ fn write_preferences(read: &Read, report: &mut Vec<String>) -> Result<SwitchRepo
         ..SwitchReport::default()
     };
     lists.read_by_the_switch(&read.config.report.hiding, &read.plan);
+    lists.notices = notices::of_the_dump(&read.plan, read.config.report.turned_off);
     report.push(crate::koha_prefs_cli::report(
         &read.config.report,
         &lists.preferences,

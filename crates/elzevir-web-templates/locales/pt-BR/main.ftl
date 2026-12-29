@@ -1360,6 +1360,7 @@ koha-switch-rule-name = { $kind } (regra { $id }; unidade { $branch }, categoria
 koha-switch-to-rules = Abrir as regras de circulação
 koha-switch-field = Gravada em { $field } no elzevir.toml.
 koha-switch-field-refuses = { $field } não aceita este valor; ele fica em [koha_legacy] para revisão.
+koha-switch-turned-off = Gravada em { $field } no elzevir.toml, desligada: a biblioteca decide se liga.
 koha-switch-choice = Salva como a escolha de política "{ $choice }"; veja Administração > Escolhas de política.
 koha-switch-step-pull-order = Lida pela troca para a ordem em que as unidades são chamadas a separar o exemplar de uma reserva.
 koha-switch-step-transfer-limits = Lida pela troca para os limites de transferência entre unidades.
@@ -1415,6 +1416,24 @@ koha-before-intro = Leia com quem responde pela biblioteca antes da troca. Aqui 
 koha-before-made = Feito em { $when }, sobre a cópia { $copy } do banco do Koha.
 koha-before-copy = Sobre a cópia { $copy } do banco do Koha.
 koha-before-group = { $group } ({ $count })
+koha-notice-group = O que muda para leitores e exemplares
+koha-notice-group-do = Leia cada linha com quem responde pela biblioteca: ela diz o que o Koha fazia, o que o Elzevir faz e quantos são.
+koha-notice-none = Nada.
+koha-notice-anonymization-off = A anonimização de leitores com o cadastro vencido vem desligada. O Koha fazia isso com as contas que ele tinha bloqueado. { $count ->
+    [0] Hoje ninguém passou dos { $days } dias.
+    [one] Ligada com { $days } dias, ela apagaria já no primeiro dia o nome e os contatos de até 1 leitor, sem volta.
+   *[other] Ligada com { $days } dias, ela apagaria já no primeiro dia o nome e os contatos de até { $count } leitores, sem volta.
+ } Para ligar: [privacy] anonymize_expired_days no elzevir.toml.
+koha-notice-anonymization-off-never-locked = A anonimização de leitores com o cadastro vencido vem desligada. O Koha tinha um prazo para isso, mas não bloqueava ninguém por estar vencido, então não anonimizava ninguém por esse motivo. { $count ->
+    [0] Hoje ninguém passou dos { $days } dias.
+    [one] Ligada com { $days } dias, ela apagaria já no primeiro dia o nome e os contatos de até 1 leitor, sem volta.
+   *[other] Ligada com { $days } dias, ela apagaria já no primeiro dia o nome e os contatos de até { $count } leitores, sem volta.
+ } Para ligar: [privacy] anonymize_expired_days no elzevir.toml.
+koha-notice-long-overdue-off = Dar por perdido, sozinho, o exemplar com mais de { $days } dias de atraso vem desligado, porque esta cópia não diz se o Koha fazia mesmo isso. { $count ->
+    [0] Hoje nenhum empréstimo está tão atrasado.
+    [one] Ligado, ele daria por perdido 1 exemplar emprestado já no primeiro dia.
+   *[other] Ligado, ele daria por perdidos { $count } exemplares emprestados já no primeiro dia.
+ } Para ligar: [circulation.long_overdue] no elzevir.toml.
 koha-before-more = e mais { $count }
 koha-before-see-all = Ver os { $count }
 koha-before-empty = Nada em: { $groups }.

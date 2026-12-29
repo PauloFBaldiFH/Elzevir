@@ -7,6 +7,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use super::notices::SwitchNotice;
 use super::{
     Outcome, PreferenceFate, PreferenceLine, ReportLine, RuleLine, SwitchReport, SwitchReportError,
 };
@@ -83,6 +84,8 @@ pub struct SwitchPreview {
 /// A group of the report (item 5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum PreviewGroup {
+    /// What changes for patrons and Items.
+    Notices,
     /// A group of what stays in Koha.
     Left(Group),
     /// Circulation rules that do not come.
@@ -102,6 +105,8 @@ pub enum PreviewGroup {
 /// One line of a group.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PreviewLine<'a> {
+    /// What changes for patrons and Items.
+    Notice(&'a SwitchNotice),
     /// What stays in Koha.
     Left(&'a LeftLine),
     /// A preference.
@@ -121,7 +126,8 @@ const INSTALLER_PREFERENCES: [&str; 3] = ["FrameworksLoaded", "Version", "marcfl
 
 impl PreviewGroup {
     /// Every group, in the order of the report.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
+        Self::Notices,
         Self::Left(Group::FinishFirst),
         Self::Left(Group::SetUpAgain),
         Self::RulesNotBrought,
@@ -173,6 +179,12 @@ impl SwitchPreview {
     #[must_use]
     pub fn lines(&self, group: PreviewGroup) -> Vec<PreviewLine<'_>> {
         match group {
+            PreviewGroup::Notices => self
+                .lists
+                .notices
+                .iter()
+                .map(PreviewLine::Notice)
+                .collect(),
             PreviewGroup::Left(group) => self
                 .left_behind
                 .group(group)

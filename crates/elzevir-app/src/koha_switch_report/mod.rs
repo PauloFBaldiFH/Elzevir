@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::koha_migration::{KohaPlan, KohaRule, RuleLeftover};
 use crate::koha_opac_rules::KohaHiding;
 
+pub mod notices;
 pub mod preview;
 
 /// Most lines of one list on a page.
@@ -133,6 +134,9 @@ pub enum PreferenceFate {
     Step(SwitchStep),
     /// Applied: saved as this policy choice, by its key (policy-choices.md, item 22).
     Choice(String),
+    /// Stored without effect: written to this field turned off, for the library to decide
+    /// (koha-preferences.md, item 4a).
+    TurnedOff(String),
     /// Stored without effect: its field or its planned choice does not exist yet.
     NoFieldYet,
     /// Stored without effect: it becomes the default of a circulation rule.
@@ -166,9 +170,11 @@ impl PreferenceFate {
     pub const fn outcome(&self) -> Outcome {
         match self {
             Self::Field(_) | Self::Step(_) | Self::Choice(_) => Outcome::Applied,
-            Self::NoFieldYet | Self::BecomesRule | Self::LaterModule | Self::ToDecide => {
-                Outcome::StoredWithoutEffect
-            }
+            Self::TurnedOff(_)
+            | Self::NoFieldYet
+            | Self::BecomesRule
+            | Self::LaterModule
+            | Self::ToDecide => Outcome::StoredWithoutEffect,
             Self::Secret
             | Self::FieldRefuses(_)
             | Self::ColumnsLeft(_)
@@ -268,6 +274,10 @@ pub struct SwitchReport {
     pub preferences: Vec<PreferenceLine>,
     /// The circulation rules, sorted by `id`.
     pub rules: Vec<RuleLine>,
+    /// What changes for patrons and Items, with how many (koha-cutover.md, item 11c). A
+    /// report recorded before it existed has none.
+    #[serde(default)]
+    pub notices: Vec<notices::SwitchNotice>,
     /// How the switch started (before-the-switch.md, item 18).
     #[serde(default)]
     pub start: preview::SwitchStart,

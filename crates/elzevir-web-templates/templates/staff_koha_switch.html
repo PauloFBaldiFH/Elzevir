@@ -8,6 +8,12 @@
 <p class="muted">{{ recorded }}</p>
 {% if let Some(started) = started %}<p class="muted">{{ started }}</p>{% endif %}
 {% if let Some(before) = before %}<p><a href="{{ before }}">{{ t.get("koha-before-link") }}</a></p>{% endif %}
+{% if !notices.is_empty() %}
+<h2>{{ t.get("koha-notice-group") }}</h2>
+<ul class="koha-switch-notices">
+  {% for notice in notices %}<li>{{ notice }}</li>{% endfor %}
+</ul>
+{% endif %}
 <nav class="koha-switch-lists" aria-label="{{ t.get("koha-switch-lists") }}">
   {% for list in lists %}<a href="{{ list.url }}"{% if list.current %} aria-current="page"{% endif %}>{{ list.label }}</a>{% endfor %}
 </nav>

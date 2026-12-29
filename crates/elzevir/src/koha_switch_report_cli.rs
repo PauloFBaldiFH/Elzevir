@@ -58,6 +58,9 @@ fn preference_reason(fate: &PreferenceFate) -> String {
     let text = match fate {
         PreferenceFate::Field(field) => return format!("-> {field}"),
         PreferenceFate::FieldRefuses(field) => return format!("{field} does not take this value"),
+        PreferenceFate::TurnedOff(field) => {
+            return format!("written to {field}, turned off: the library decides");
+        }
         PreferenceFate::Step(step) => return format!("read by the switch: {}", step_name(*step)),
         PreferenceFate::Choice(key) => {
             return format!("policy choice {key}, saved by switch-from-koha");

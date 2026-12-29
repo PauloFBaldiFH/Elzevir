@@ -3234,6 +3234,7 @@ koha-switch-rule-name = { $kind } (rule { $id }; branch { $branch }, category { 
 koha-switch-to-rules = Open the circulation rules
 koha-switch-field = Written to { $field } in elzevir.toml.
 koha-switch-field-refuses = { $field } does not take this value; it is kept in [koha_legacy] for review.
+koha-switch-turned-off = Written to { $field } in elzevir.toml, turned off: the library decides whether to turn it on.
 koha-switch-choice = Saved as the policy choice "{ $choice }"; see Administration > Policy choices.
 koha-switch-step-pull-order = Read by the switch for the order in which the branches are asked for the copy of a hold.
 koha-switch-step-transfer-limits = Read by the switch for the branch transfer limits.
@@ -3289,6 +3290,24 @@ koha-before-intro = Read this with whoever answers for the library before the sw
 koha-before-made = Made on { $when }, about the copy { $copy } of the Koha database.
 koha-before-copy = About the copy { $copy } of the Koha database.
 koha-before-group = { $group } ({ $count })
+koha-notice-group = What changes for patrons and items
+koha-notice-group-do = Read each line with who answers for the library: it says what Koha did, what Elzevir does and how many it reaches.
+koha-notice-none = Nothing.
+koha-notice-anonymization-off = Anonymizing patrons whose enrolment ended comes turned off. Koha did it to the accounts it had locked. { $count ->
+    [0] Nobody is past the { $days } days yet.
+    [one] Turned on with { $days } days, it would erase the name and the contacts of up to 1 patron on the first day, for good.
+   *[other] Turned on with { $days } days, it would erase the name and the contacts of up to { $count } patrons on the first day, for good.
+ } To turn it on: [privacy] anonymize_expired_days in elzevir.toml.
+koha-notice-anonymization-off-never-locked = Anonymizing patrons whose enrolment ended comes turned off. Koha had a period for it, but locked nobody for being expired, so it anonymized none of them for that. { $count ->
+    [0] Nobody is past the { $days } days yet.
+    [one] Turned on with { $days } days, it would erase the name and the contacts of up to 1 patron on the first day, for good.
+   *[other] Turned on with { $days } days, it would erase the name and the contacts of up to { $count } patrons on the first day, for good.
+ } To turn it on: [privacy] anonymize_expired_days in elzevir.toml.
+koha-notice-long-overdue-off = Declaring an item lost by itself after { $days } days overdue comes turned off, because this copy does not say whether Koha was really doing it. { $count ->
+    [0] No loan is that late now.
+    [one] Turned on, it would declare 1 loaned item lost on the first day.
+   *[other] Turned on, it would declare { $count } loaned items lost on the first day.
+ } To turn it on: [circulation.long_overdue] in elzevir.toml.
 koha-before-more = and { $count } more
 koha-before-see-all = See all { $count }
 koha-before-empty = Nothing in: { $groups }.
