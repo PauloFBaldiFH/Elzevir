@@ -1185,14 +1185,16 @@ fn parity_after_the_switch(dir: &Path, data: &str) {
 
 /// Koha's day on the switched dump, worked out by hand (docs/specs/migration/desk-day.md):
 /// the renewal and the hold of Item 100 are the answers of `parity_after_the_switch`, and
-/// patron 1 owes the two overdue fines of 2.00 still outstanding. Writes to the folder,
-/// so it runs last.
+/// patron 1 owes the two overdue fines of 2.00 still outstanding. One of them still grew with
+/// the loan of Item 100, whose rule has no fine, so the return brings it to nothing
+/// (`_CalculateAndUpdateFine` with a `return_date`; docs/specs/circulation/account.md,
+/// item 5b). Writes to the folder, so it runs last.
 fn desk_day_after_the_switch(dir: &Path, data: &str) {
     let day = |checkin: &str, owed_after_paying: i64| {
         format!(
             r#"{{"koha_version":"26.05.05.000","steps":[
                 {{"op":"renew","itemnumber":100,"at":"2026-12-15 10:00","answer":"too_many","balance_cents":400}},
-                {{"op":"checkin","itemnumber":100,"at":"2026-12-15 10:01","answer":"{checkin}","balance_cents":400}},
+                {{"op":"checkin","itemnumber":100,"at":"2026-12-15 10:01","answer":"{checkin}","balance_cents":200}},
                 {{"op":"pay","borrowernumber":1,"amount_cents":150,"at":"2026-12-15 10:02","answer":"ok","balance_cents":{owed_after_paying}}},
                 {{"op":"checkin","itemnumber":4242,"at":"2026-12-15 10:03","answer":"unknown","balance_cents":null}}
             ]}}"#
@@ -1207,7 +1209,7 @@ fn desk_day_after_the_switch(dir: &Path, data: &str) {
     );
 
     let different = path(dir, "day.json");
-    std::fs::write(&different, day("ok; Waiting borrowernumber 1", 300)).unwrap();
+    std::fs::write(&different, day("ok; Waiting borrowernumber 1", 100)).unwrap();
     let copy = path(dir, "copy");
     copy_dir(Path::new(data), Path::new(&copy));
     let run = elzevir(&["desk-day", "--data-dir", &copy, "--on-a-copy", &different]);
@@ -1215,9 +1217,9 @@ fn desk_day_after_the_switch(dir: &Path, data: &str) {
     let report = text(&run.stdout);
     for line in [
         "Koha 26.05.05.000: 4 steps, 1 the same, 3 different",
-        "  DIFFERENT step 2 (checkin): Koha ok; Waiting borrowernumber 1 (owes 400), \
-         Elzevir ok; Reserved borrowernumber 2 (owes 400)",
-        "  DIFFERENT step 3 (pay): Koha ok (owes 300), Elzevir ok (owes 250)",
+        "  DIFFERENT step 2 (checkin): Koha ok; Waiting borrowernumber 1 (owes 200), \
+         Elzevir ok; Reserved borrowernumber 2 (owes 200)",
+        "  DIFFERENT step 3 (pay): Koha ok (owes 100), Elzevir ok (owes 50)",
         "  DIFFERENT step 4 (checkin): Koha unknown, Elzevir the Item 4242 did not come",
     ] {
         assert!(
@@ -1229,7 +1231,7 @@ fn desk_day_after_the_switch(dir: &Path, data: &str) {
     let same = path(dir, "same.json");
     std::fs::write(
         &same,
-        day("ok; Reserved borrowernumber 2", 250).replace(
+        day("ok; Reserved borrowernumber 2", 50).replace(
             r#",
                 {"op":"checkin","itemnumber":4242,"at":"2026-12-15 10:03","answer":"unknown","balance_cents":null}"#,
             "",
