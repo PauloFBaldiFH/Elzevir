@@ -42,6 +42,7 @@ mod courses;
 mod covers;
 mod currencies;
 mod desk_statuses;
+mod differences;
 mod discharges;
 mod due_notices;
 mod dump;
@@ -157,6 +158,7 @@ pub use currencies::{
     KohaCurrencyRow,
 };
 pub use desk_statuses::KohaDeskStatus;
+pub use differences::{Differences, SummedType};
 pub use discharges::KohaDischarge;
 pub use due_notices::DueNoticesRead;
 use dump::{KohaTables, Row, Table};
@@ -746,6 +748,8 @@ pub struct KohaPlan {
     /// The codes written in another way than their table writes them, but for those of the
     /// Items, which the catalog counts (koha-cutover.md, item 4a).
     pub respelled: crate::koha_spelling::Respelled,
+    /// What the Elzevir does not do as Koha did, with how many (koha-cutover.md, item 11c).
+    pub differences: Differences,
     /// The library's day the dump was read on, whose overdue notices are Koha's.
     pub read_on: Option<Date>,
     /// Calendar entries that come, weekly and annual first (troca-do-koha.md, item 7b).
@@ -1069,6 +1073,7 @@ pub fn plan_with(
     ended_holds::read(&tables.rows, zone, &mut plan);
     local_uses::read(&tables.rows, zone, &mut plan);
     circulation_rules(&tables.rows, &mut plan);
+    differences::read(&tables.rows, today, &mut plan);
     staff::read(&tables.rows, &marks, &mut plan);
     // After the accounts and the staff, which it names.
     cash::read(&tables.rows, zone, &mut plan);

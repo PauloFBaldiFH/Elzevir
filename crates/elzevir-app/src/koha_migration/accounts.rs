@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use super::circulation::{barcodes, row_item, zoned_from_utc};
 use super::dump::{Row, Table};
 use super::{KohaItem, KohaPlan, number, text};
-use crate::accounts::LineKind;
+use crate::accounts::{LineKind, MAX_ENTRY_REASON_CHARS};
 use crate::patron_payment_methods::MAX_METHOD_CHARS;
 
 /// Most account lines in one write command; a patron's account is never split.
@@ -46,6 +46,9 @@ pub struct KohaAccountLine {
     /// The session of a cash register it belongs to (cash-register.md, item 44).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cash: Option<super::KohaCashPlace>,
+    /// `description`, the reason of a charge or a credit made by hand (item 10c).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
     /// `date`, else `timestamp`, in the library's zone.
     pub created_at: String,
     /// `timestamp`, in the library's zone.
@@ -321,6 +324,7 @@ fn line(
                 .and_then(|issue| loans.get(&issue).cloned()),
             branch: text(row, "branchcode"),
             method: None,
+            reason: reason(row, kind),
             receipt_number: text(row, "credit_number")
                 .filter(|number| !number.trim().is_empty() && credit_line(kind)),
             cash: None,
@@ -328,6 +332,19 @@ fn line(
             created_at,
         },
     ))
+}
+
+/// The reason of a charge or a credit made by hand, which Koha shows to the staff and to the
+/// patron, as the Elzevir does. The other lines say what they are by their type, and Koha's
+/// `note`, which only its staff reads, stays there: here the patron would read it.
+fn reason(row: &Row, kind: LineKind) -> Option<String> {
+    let by_hand = matches!(
+        kind,
+        LineKind::Debit(DebitType::Manual) | LineKind::Credit(CreditType::Credit)
+    );
+    text(row, "description")
+        .filter(|_| by_hand)
+        .map(|reason| reason.chars().take(MAX_ENTRY_REASON_CHARS).collect())
 }
 
 impl KohaPlan {

@@ -59,7 +59,12 @@ pub(crate) fn run(args: &ReportKohaSwitchArgs) -> Result<(), String> {
     let items = read_database_catalog(open(&args.dump)?)
         .map_err(|e| format!("{}: {e}", args.dump.display()))?
         .completed;
-    lists.notices = notices::of_the_dump(&plan, settings.config.report.turned_off, &items);
+    lists.notices = notices::of_the_dump(
+        &plan,
+        settings.config.report.turned_off,
+        &items,
+        settings.zone(),
+    );
     let preview = SwitchPreview {
         dump,
         lists,

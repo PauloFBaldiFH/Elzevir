@@ -333,6 +333,7 @@ const fn rule_reason_key(fate: RuleFate) -> &'static str {
         RuleFate::Note => "koha-switch-note",
         RuleFate::SuspendsByTheDay => "koha-switch-suspends-by-the-day",
         RuleFate::NeverSuspends => "koha-switch-never-suspends",
+        RuleFate::SummedTypes => "koha-switch-summed-types",
         RuleFate::Pending(PendingRule::HoldRules) => "koha-switch-pending-hold-rules",
         RuleFate::Pending(PendingRule::WaitingHoldCancellation) => {
             "koha-switch-pending-waiting-cancellation"

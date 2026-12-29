@@ -8,15 +8,31 @@ use jiff::{ToSpan, Zoned};
 use serde::{Deserialize, Serialize};
 
 use crate::import::koha_sql::{Completed, ItemLeftover};
-use crate::koha_migration::{KohaPlan, PatronMark};
+use crate::koha_migration::{Differences, KohaPlan, PatronMark};
 use crate::koha_prefs::{ExpiredPatrons, TurnedOff};
 use crate::koha_spelling::CodeKind;
 use elzevir_domain::long_overdue::DEFAULT_MAX_DAYS;
+
+/// The time zone the switch reads the dump's days and hours in (koha-cutover.md, item 4b).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ZoneUsed {
+    /// Its name, or none for one the computer has without a name.
+    pub name: Option<String>,
+    /// Whether the library chose it, and not the computer.
+    pub chosen: bool,
+}
 
 /// One of those changes. It has counts, the names of settings and Koha's codes, and never
 /// a patron's value.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SwitchNotice {
+    /// The time zone every day and hour of the dump is read in.
+    TimeZone {
+        /// Its name; none for one without a name.
+        name: Option<String>,
+        /// Whether the library chose it, and not the computer.
+        chosen: bool,
+    },
     /// Expired patrons are not anonymized until the library turns it on.
     AnonymizationOff {
         /// The days written for the library to turn on.
@@ -69,6 +85,44 @@ pub enum SwitchNotice {
         /// Patrons, those with a staff account included.
         patrons: u64,
     },
+    /// Restrictions Koha lifts by itself when the patron pays stay until the staff lift them.
+    LiftedByPayment {
+        /// The names of their types.
+        types: Vec<String>,
+        /// The patrons with one.
+        patrons: u64,
+    },
+    /// The limit of loans of an item type counted the types under it together.
+    SummedTypes {
+        /// The name of the type.
+        name: String,
+        /// The names of the types under it.
+        under: Vec<String>,
+    },
+    /// Holds for one item type.
+    HoldsOfType {
+        /// Those that ask for the only Item of the type.
+        to_item: u64,
+        /// Those that take any Item.
+        any: u64,
+    },
+    /// Holds Koha always kept last, which here take their turn.
+    HoldsAlwaysLast {
+        /// The holds.
+        holds: u64,
+    },
+    /// Kinds of debt that did not count to the limit, and count here.
+    DebtsNotCounted {
+        /// The names of the kinds.
+        kinds: Vec<String>,
+        /// The patrons who owe something of them.
+        patrons: u64,
+    },
+    /// Branches where no hold was picked up, which offer it here.
+    BranchesWithoutPickup {
+        /// The names of the branches.
+        branches: Vec<String>,
+    },
     /// Codes of one kind written in more than one way, brought as their table writes them
     /// (koha-cutover.md, item 4a).
     CodesRespelled {
@@ -82,8 +136,16 @@ pub enum SwitchNotice {
 /// The changes the dump tells before anything is written, in the order they are read.
 /// `items` is what reading the catalog did to them.
 #[must_use]
-pub fn of_the_dump(plan: &KohaPlan, off: TurnedOff, items: &Completed) -> Vec<SwitchNotice> {
-    let mut notices = Vec::new();
+pub fn of_the_dump(
+    plan: &KohaPlan,
+    off: TurnedOff,
+    items: &Completed,
+    zone: ZoneUsed,
+) -> Vec<SwitchNotice> {
+    let mut notices = vec![SwitchNotice::TimeZone {
+        name: zone.name,
+        chosen: zone.chosen,
+    }];
     if let Some(expired) = off.anonymization {
         notices.push(anonymization(plan, expired));
     }
@@ -101,6 +163,7 @@ pub fn of_the_dump(plan: &KohaPlan, off: TurnedOff, items: &Completed) -> Vec<Sw
             }),
     );
     notices.extend(locked_accounts(plan));
+    differences(&plan.differences, &mut notices);
     notices.extend(codes_respelled(plan, items));
     notices
 }
@@ -132,6 +195,47 @@ fn not_for_loan_types(items: &Completed) -> impl Iterator<Item = SwitchNotice> {
             marked: found.marked,
             own_status: found.own_status,
         })
+}
+
+/// What the Elzevir has no place for yet, and the library decides about knowing it.
+fn differences(found: &Differences, notices: &mut Vec<SwitchNotice>) {
+    if found.patrons_lifted_by_payment > 0 {
+        notices.push(SwitchNotice::LiftedByPayment {
+            types: found.lifted_by_payment.clone(),
+            patrons: count(found.patrons_lifted_by_payment),
+        });
+    }
+    if found.patrons_debts_not_counted > 0 {
+        notices.push(SwitchNotice::DebtsNotCounted {
+            kinds: found.debts_not_counted.clone(),
+            patrons: count(found.patrons_debts_not_counted),
+        });
+    }
+    notices.extend(
+        found
+            .summed_types
+            .iter()
+            .map(|summed| SwitchNotice::SummedTypes {
+                name: summed.name.clone(),
+                under: summed.under.clone(),
+            }),
+    );
+    if found.holds_of_type_to_item > 0 || found.holds_of_type > 0 {
+        notices.push(SwitchNotice::HoldsOfType {
+            to_item: count(found.holds_of_type_to_item),
+            any: count(found.holds_of_type),
+        });
+    }
+    if found.holds_always_last > 0 {
+        notices.push(SwitchNotice::HoldsAlwaysLast {
+            holds: count(found.holds_always_last),
+        });
+    }
+    if !found.branches_without_pickup.is_empty() {
+        notices.push(SwitchNotice::BranchesWithoutPickup {
+            branches: found.branches_without_pickup.clone(),
+        });
+    }
 }
 
 fn locked_accounts(plan: &KohaPlan) -> Option<SwitchNotice> {

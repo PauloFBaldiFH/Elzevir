@@ -171,6 +171,9 @@ fn rule_reason(fate: RuleFate) -> Option<&'static str> {
         RuleFate::NeverSuspends => {
             "it only covers loans by the hour, which never suspend here, and in Koha they do"
         }
+        RuleFate::SummedTypes => {
+            "in Koha it counted the types under this one together, and here each is counted apart"
+        }
         RuleFate::Pending(PendingRule::HoldRules) => "no effect until evolution item W2-20",
         RuleFate::Pending(PendingRule::WaitingHoldCancellation) => {
             "no effect until evolution item W2-22"

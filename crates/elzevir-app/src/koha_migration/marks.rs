@@ -36,11 +36,7 @@ pub(super) struct Marks {
 }
 
 impl Marks {
-    pub(super) fn read(
-        tables: &BTreeMap<Table, Vec<Row>>,
-        today: Date,
-        zone: &TimeZone,
-    ) -> Self {
+    pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, today: Date, zone: &TimeZone) -> Self {
         let midnight = today.to_datetime(Time::midnight());
         Self {
             statistical: tables

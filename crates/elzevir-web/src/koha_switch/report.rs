@@ -259,7 +259,54 @@ const fn overdue_key(why: OverdueLeftover) -> &'static str {
 /// What the switch changes for patrons and Items, in plain words (koha-cutover.md, item 11c).
 #[must_use]
 pub fn notice_line(t: &I18n, notice: &SwitchNotice) -> String {
+    // A part with nothing to say leaves its spaces behind.
+    let words = notice_words(t, notice);
+    words.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+#[expect(clippy::too_many_lines, reason = "one arm for each change")]
+fn notice_words(t: &I18n, notice: &SwitchNotice) -> String {
+    let listed = |names: &[String]| names.join(", ");
     match notice {
+        SwitchNotice::TimeZone { name, chosen } => {
+            let key = if *chosen {
+                "koha-notice-time-zone"
+            } else {
+                "koha-notice-time-zone-of-the-computer"
+            };
+            let unnamed = t.get("koha-notice-time-zone-unnamed");
+            t.get_with(key, "zone", name.as_deref().unwrap_or(&unnamed))
+        }
+        SwitchNotice::LiftedByPayment { types, patrons } => t.get_count_and_texts(
+            "koha-notice-lifted-by-payment",
+            ("count", *patrons),
+            &[("types", &listed(types))],
+        ),
+        SwitchNotice::DebtsNotCounted { kinds, patrons } => t.get_count_and_texts(
+            "koha-notice-debts-not-counted",
+            ("count", *patrons),
+            &[("kinds", &listed(kinds))],
+        ),
+        SwitchNotice::SummedTypes { name, under } => t.get_texts(
+            "koha-notice-summed-types",
+            &[("name", name), ("under", &listed(under))],
+        ),
+        SwitchNotice::HoldsOfType { to_item, any } => t.get_numbers(
+            "koha-notice-holds-of-type",
+            &[
+                ("count", to_item.saturating_add(*any)),
+                ("one", *to_item),
+                ("any", *any),
+            ],
+        ),
+        SwitchNotice::HoldsAlwaysLast { holds } => {
+            t.get_numbers("koha-notice-holds-always-last", &[("count", *holds)])
+        }
+        SwitchNotice::BranchesWithoutPickup { branches } => t.get_count_and_texts(
+            "koha-notice-branches-without-pickup",
+            ("count", u64::try_from(branches.len()).unwrap_or(u64::MAX)),
+            &[("branches", &listed(branches))],
+        ),
         SwitchNotice::AnonymizationOff {
             days,
             locked_first,

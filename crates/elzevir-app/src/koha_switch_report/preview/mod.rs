@@ -179,12 +179,7 @@ impl SwitchPreview {
     #[must_use]
     pub fn lines(&self, group: PreviewGroup) -> Vec<PreviewLine<'_>> {
         match group {
-            PreviewGroup::Notices => self
-                .lists
-                .notices
-                .iter()
-                .map(PreviewLine::Notice)
-                .collect(),
+            PreviewGroup::Notices => self.lists.notices.iter().map(PreviewLine::Notice).collect(),
             PreviewGroup::Left(group) => self
                 .left_behind
                 .group(group)

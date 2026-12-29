@@ -372,10 +372,11 @@ mod tests {
 
     #[test]
     fn a_dump_without_the_other_tables_completes_nothing() {
-        let mut sql = "CREATE TABLE `biblio_metadata` (`id` int, `biblionumber` int, `metadata` longtext);\n\
+        let mut sql =
+            "CREATE TABLE `biblio_metadata` (`id` int, `biblionumber` int, `metadata` longtext);\n\
              CREATE TABLE `items` (`itemnumber` int, `biblionumber` int, `homebranch` varchar(10), \
              `itype` varchar(10));\n"
-            .to_owned();
+                .to_owned();
         record(&mut sql, 1, None);
         sql.push_str("INSERT INTO `items` VALUES (10,1,'CTR','LIV');\n");
         let catalog = read(&sql);

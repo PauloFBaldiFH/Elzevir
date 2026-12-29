@@ -1393,6 +1393,7 @@ koha-switch-decides = Aplicada: decide no balcão, no OPAC e nos protocolos.
 koha-switch-note = Aplicada: a anotação da linha de regras.
 koha-switch-suspends-by-the-day = Aplicada aos empréstimos por dia. Aqui um empréstimo por hora nunca suspende; no Koha, suspende.
 koha-switch-never-suspends = Guardada, sem efeito: só vale para empréstimos por hora, que aqui nunca suspendem; no Koha, suspendem.
+koha-switch-summed-types = Guardada, sem efeito: no Koha este limite somava os tipos que ficam abaixo deste, e aqui cada tipo é contado separado.
 koha-switch-pending-hold-rules = Guardada, ainda sem efeito: estas regras de reserva passam a valer numa versão futura.
 koha-switch-pending-waiting-cancellation = Guardada, ainda sem efeito: cancelar uma reserva aguardando retirada passa a valer numa versão futura.
 koha-switch-pending-fees = Guardada, ainda sem efeito: as tarifas de reserva e de locação passam a valer numa versão futura.
@@ -1471,6 +1472,38 @@ koha-notice-locked-accounts = { $staff ->
 koha-mark-card-lost = O cartão estava marcado como perdido no Koha.
 koha-mark-address-wrong = O endereço estava marcado como errado no Koha.
 koha-mark-counts-use-only = No Koha, este cartão só contava uso dentro da biblioteca.
+koha-notice-time-zone = Os dias e as horas do Koha são lidos no fuso { $zone }, que a biblioteca escolheu.
+koha-notice-time-zone-of-the-computer = Os dias e as horas do Koha são lidos no fuso deste computador, { $zone }, porque a biblioteca não escolheu nenhum. Se a biblioteca fica em outro lugar, todos os empréstimos vencem na hora errada, e acertar o fuso depois não os corrige: escreva time_zone em [library] no elzevir.toml antes da troca.
+koha-notice-time-zone-unnamed = sem nome
+koha-notice-lifted-by-payment = O Koha retirava estas restrições sozinho quando o leitor pagava: { $types }. O Elzevir ainda não faz isso. { $count ->
+    [one] 1 leitor tem uma agora: quando ele pagar, retire à mão.
+   *[other] { $count } leitores têm uma agora: quando pagarem, retire à mão.
+ }
+koha-notice-debts-not-counted = No Koha estas dívidas não impediam o empréstimo: { $kinds }. No Elzevir toda dívida conta para o limite. { $count ->
+    [one] 1 leitor deve algo delas agora.
+   *[other] { $count } leitores devem algo delas agora.
+ }
+koha-notice-summed-types = No Koha o limite de empréstimos de { $name } somava estes tipos: { $under }. O Elzevir conta cada tipo separado, então esse limite não impede nada: ponha um limite em cada um deles.
+koha-notice-holds-of-type = { $count ->
+    [one] 1 reserva era só para um tipo de exemplar.
+   *[other] { $count } reservas eram só para um tipo de exemplar.
+ } { $one ->
+    [0] {""}
+    [one] 1 agora pede o único exemplar desse tipo.
+   *[other] { $one } agora pedem o único exemplar desse tipo.
+ } { $any ->
+    [0] {""}
+    [one] 1 agora aceita qualquer exemplar da obra: fale com o leitor antes de ela ser atendida.
+   *[other] { $any } agora aceitam qualquer exemplar da obra: fale com os leitores antes de elas serem atendidas.
+ }
+koha-notice-holds-always-last = { $count ->
+    [one] 1 reserva estava marcada no Koha para ficar sempre por último. Aqui ela entra na vez dela: as novas ficam depois.
+   *[other] { $count } reservas estavam marcadas no Koha para ficar sempre por último. Aqui elas entram na vez delas: as novas ficam depois.
+ }
+koha-notice-branches-without-pickup = { $count ->
+    [one] No Koha não se retirava reserva em { $branches }. No Elzevir toda unidade oferece a retirada, então um leitor pode escolher essa.
+   *[other] No Koha não se retirava reserva nestas unidades: { $branches }. No Elzevir toda unidade oferece a retirada, então um leitor pode escolher uma delas.
+ }
 koha-notice-codes-respelled = { $kind ->
     [branch] Códigos de unidade
     [category] Códigos de categoria de leitor

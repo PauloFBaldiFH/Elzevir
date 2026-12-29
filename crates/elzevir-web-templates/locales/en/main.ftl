@@ -3267,6 +3267,7 @@ koha-switch-decides = Applied: it decides at the desk, in the OPAC and in the pr
 koha-switch-note = Applied: the note of the rule line.
 koha-switch-suspends-by-the-day = Applied to loans by the day. Here a loan by the hour never suspends; in Koha it does.
 koha-switch-never-suspends = Kept, no effect: it only covers loans by the hour, which never suspend here; in Koha they do.
+koha-switch-summed-types = Kept, no effect: in Koha this limit counted the types under this one together, and here each type is counted apart.
 koha-switch-pending-hold-rules = Kept, no effect yet: these hold rules are applied in a later version.
 koha-switch-pending-waiting-cancellation = Kept, no effect yet: cancelling a hold waiting for pickup is applied in a later version.
 koha-switch-pending-fees = Kept, no effect yet: hold and rental fees are applied in a later version.
@@ -3345,6 +3346,38 @@ koha-notice-locked-accounts = { $staff ->
 koha-mark-card-lost = The card was marked as lost in Koha.
 koha-mark-address-wrong = The address was marked as wrong in Koha.
 koha-mark-counts-use-only = In Koha, this card only counted books used in the library.
+koha-notice-time-zone = The days and hours of Koha are read in the time zone { $zone }, which the library chose.
+koha-notice-time-zone-of-the-computer = The days and hours of Koha are read in the time zone of this computer, { $zone }, because the library chose none. If the library is somewhere else, every loan falls due at the wrong hour, and putting the zone right later does not correct them: write time_zone under [library] in elzevir.toml before the switch.
+koha-notice-time-zone-unnamed = without a name
+koha-notice-lifted-by-payment = Koha lifted these restrictions by itself when the patron paid: { $types }. Elzevir does not do it yet. { $count ->
+    [one] 1 patron has one now: when that patron pays, lift it by hand.
+   *[other] { $count } patrons have one now: when they pay, lift it by hand.
+ }
+koha-notice-debts-not-counted = In Koha these debts did not stop a loan: { $kinds }. In Elzevir every debt counts to the limit. { $count ->
+    [one] 1 patron owes something of them now.
+   *[other] { $count } patrons owe something of them now.
+ }
+koha-notice-summed-types = In Koha the limit of loans of { $name } counted these types together: { $under }. Elzevir counts each type apart, so that limit stops nothing: set a limit for each of them.
+koha-notice-holds-of-type = { $count ->
+    [one] 1 hold was for one item type only.
+   *[other] { $count } holds were for one item type only.
+ } { $one ->
+    [0] {""}
+    [one] 1 now asks for the only item of that type.
+   *[other] { $one } now ask for the only item of that type.
+ } { $any ->
+    [0] {""}
+    [one] 1 now takes any item of the title: talk to the patron before it is met.
+   *[other] { $any } now take any item of the title: talk to the patrons before they are met.
+ }
+koha-notice-holds-always-last = { $count ->
+    [one] 1 hold was marked in Koha to stay always last. Here it takes its turn: new holds go after it.
+   *[other] { $count } holds were marked in Koha to stay always last. Here they take their turn: new holds go after them.
+ }
+koha-notice-branches-without-pickup = { $count ->
+    [one] In Koha no hold was picked up at { $branches }. In Elzevir every branch offers it, so that a patron can choose this one.
+   *[other] In Koha no hold was picked up at these branches: { $branches }. In Elzevir every branch offers it, so that a patron can choose them.
+ }
 koha-notice-codes-respelled = { $kind ->
     [branch] Branch codes
     [category] Patron category codes

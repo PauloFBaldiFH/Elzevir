@@ -11,9 +11,7 @@ use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
 /// What a code names.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum CodeKind {
     /// `branches.branchcode`.
     Branch,
@@ -104,10 +102,7 @@ mod tests {
         spellings.declare_value("LOC", "GER");
         spellings.declare_value("CCODE", "FIC");
         spellings.declare_value("LOST", "1");
-        assert_eq!(
-            spellings.corrected(CodeKind::Location, "ger"),
-            Some("GER")
-        );
+        assert_eq!(spellings.corrected(CodeKind::Location, "ger"), Some("GER"));
         assert_eq!(
             spellings.corrected(CodeKind::Collection, "fic"),
             Some("FIC")

@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 use super::*;
 use crate::koha_left_behind::Topic;
 use crate::koha_migration::RuleLeftover;
-use crate::koha_switch_report::notices::SwitchNotice;
 use crate::koha_switch_report::RuleFate;
+use crate::koha_switch_report::notices::SwitchNotice;
 
 const COPY: &str = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 
@@ -42,7 +42,10 @@ fn preview() -> SwitchPreview {
                 rule(2, RuleFate::Left(RuleLeftover::UnknownKind)),
             ],
             start: SwitchStart::default(),
-            notices: vec![SwitchNotice::LongOverdueOff { days: 180, loans: 3 }],
+            notices: vec![SwitchNotice::LongOverdueOff {
+                days: 180,
+                loans: 3,
+            }],
         },
         overdue_left: vec![(7, OverdueLeftover::Days)],
         left_behind: LeftBehind {

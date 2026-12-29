@@ -11,8 +11,8 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::koha_left_behind::Group;
 use elzevir_app::koha_switch_report::LINES_PER_PAGE;
 use elzevir_app::koha_switch_report::preview::{
-    AcceptError, AcceptRefusal, AcceptSwitch, Acceptance, DumpId, PreviewGroup,
-    RecordedPreview, SwitchPreviews,
+    AcceptError, AcceptRefusal, AcceptSwitch, Acceptance, DumpId, PreviewGroup, RecordedPreview,
+    SwitchPreviews,
 };
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{

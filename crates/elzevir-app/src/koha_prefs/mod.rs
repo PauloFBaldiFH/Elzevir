@@ -2753,7 +2753,11 @@ mod tests {
             let written = on["privacy"].get("anonymize_expired_days");
             assert_eq!(written.cloned(), days.map(|days: i64| days.into()));
             assert_eq!(
-                config.report.turned_off.anonymization.map(ExpiredPatrons::days),
+                config
+                    .report
+                    .turned_off
+                    .anonymization
+                    .map(ExpiredPatrons::days),
                 days.map(|days| u32::try_from(days).unwrap())
             );
         }

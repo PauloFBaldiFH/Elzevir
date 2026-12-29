@@ -468,7 +468,14 @@ mod tests {
         let off = with(course).replace("'BR2','yes'", "'BR2','no'");
         assert_eq!(first_item(&off), item("BR1", Some("LIV")));
         // What was empty is empty again, but for the home branch, which no Item is without.
-        let empty = with(course).replace("1,'DVD',1,'BR2',1", "1,NULL,1,NULL,1");
+        // The type is then the record's.
+        let empty = with(course)
+            .replace("1,'DVD',1,'BR2',1", "1,NULL,1,NULL,1")
+            .replace(
+                "<datafield tag=\"999\"",
+                "<datafield tag=\"942\" ind1=\" \" ind2=\" \"><subfield code=\"c\">LIV</subfield>\
+                 </datafield><datafield tag=\"999\"",
+            );
         assert_eq!(first_item(&empty), item("BR1", None));
         // An Item the record already carries is the same one, and gets its own values too.
         let embedded = with(course).replace(

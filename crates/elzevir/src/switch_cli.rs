@@ -30,8 +30,9 @@ use elzevir_app::koha_migration::{
 };
 use elzevir_app::koha_opac_rules::KohaHiding;
 use elzevir_app::koha_prefs::{PrefsConfig, prefs_config, read_preferences};
+use elzevir_app::koha_switch_report::SwitchReport;
+use elzevir_app::koha_switch_report::notices::{self, ZoneUsed};
 use elzevir_app::koha_switch_report::preview::SwitchStart;
-use elzevir_app::koha_switch_report::{SwitchReport, notices};
 use elzevir_app::koha_types::TypeTranslationSource;
 use elzevir_app::patrons::{PatronCommand, PatronOutput};
 use elzevir_store::ElzevirStore;
@@ -96,6 +97,8 @@ struct Read {
     org_code: Option<String>,
     /// What none of the steps brings (item 11b).
     left_behind: LeftBehind,
+    /// The time zone the days and hours were read in (item 4b).
+    zone: ZoneUsed,
 }
 
 /// Reads the dump four times, then writes each step in order and prints the report
@@ -448,6 +451,7 @@ fn write_preferences(read: &Read, report: &mut Vec<String>) -> Result<SwitchRepo
         &read.plan,
         read.config.report.turned_off,
         &read.catalog.completed,
+        read.zone.clone(),
     );
     report.push(crate::koha_prefs_cli::report(
         &read.config.report,
@@ -475,6 +479,14 @@ impl Settings {
         jiff::Timestamp::now()
             .to_zoned(self.loaded.time_zone.clone())
             .date()
+    }
+
+    /// The time zone the dump is read in, and who chose it (item 4b).
+    pub(crate) fn zone(&self) -> ZoneUsed {
+        ZoneUsed {
+            name: self.loaded.time_zone.iana_name().map(str::to_owned),
+            chosen: self.loaded.zone_chosen,
+        }
     }
 
     /// Reads patrons, rules, circulation and the rest of what the steps bring.
@@ -533,6 +545,7 @@ fn read_all(args: &SwitchFromKohaArgs, start: &SwitchStart) -> Result<Read, Stri
         .map_err(|e| format!("{}: {e}", args.dump.display()))?;
     let mut plan = settings.plan(&args.dump)?;
     let today = settings.today();
+    let zone = settings.zone();
     crate::koha_attributes_cli::choose_external_id(
         &mut plan,
         args.external_id_attribute.as_deref(),
@@ -550,6 +563,7 @@ fn read_all(args: &SwitchFromKohaArgs, start: &SwitchStart) -> Result<Read, Stri
         plan,
         org_code: settings.org_code,
         left_behind,
+        zone,
     })
 }
 
@@ -983,7 +997,10 @@ fn catalog_report(
     lines.push(format!(
         "Items: {} stored, {} refused",
         report.items,
-        report.item_failures.len().saturating_add(completed.left.len())
+        report
+            .item_failures
+            .len()
+            .saturating_add(completed.left.len())
     ));
     for (biblionumber, item) in &completed.left {
         lines.push(format!(

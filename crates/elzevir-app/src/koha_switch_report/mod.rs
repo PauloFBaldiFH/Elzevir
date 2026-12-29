@@ -233,6 +233,9 @@ pub enum RuleFate {
     SuspendsByTheDay,
     /// Stored without effect: a suspension of loans by the hour only.
     NeverSuspends,
+    /// Stored without effect: a limit of loans of an item type that counted the types under
+    /// it, and that no Item has itself (koha-cutover.md, item 7g).
+    SummedTypes,
     /// Stored without effect: a kind marked "stored, no effect yet".
     Pending(PendingRule),
     /// Stored without effect: a kind of a module this version does not have.
@@ -247,7 +250,7 @@ impl RuleFate {
     pub const fn outcome(self) -> Outcome {
         match self {
             Self::Decides | Self::Note | Self::SuspendsByTheDay => Outcome::Applied,
-            Self::NeverSuspends | Self::Pending(_) | Self::Hidden(_) => {
+            Self::NeverSuspends | Self::SummedTypes | Self::Pending(_) | Self::Hidden(_) => {
                 Outcome::StoredWithoutEffect
             }
             Self::Left(_) => Outcome::NotBrought,
@@ -371,6 +374,9 @@ impl SwitchReport {
             .iter()
             .map(|rule| {
                 let written = || {
+                    if plan.differences.summed_rules.contains(&rule.id) {
+                        return RuleFate::SummedTypes;
+                    }
                     let suspends = suspensions.iter().find(|(id, _)| *id == rule.id);
                     suspends.map_or_else(|| kind_fate(&rule.name), |(_, fate)| *fate)
                 };
