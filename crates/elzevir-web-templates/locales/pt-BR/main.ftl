@@ -1331,6 +1331,7 @@ rules-error-out-of-scope = { $rule }: esta regra não é definida neste escopo.
 rules-error-not-decimal = { $rule }: digite um valor como 1,50 ou 1.50.
 rules-error-amount-too-large = { $rule }: o valor máximo após arredondar para centavos é 92233720368547758,07.
 rules-error-whole-number = { $rule }: digite um número inteiro de 0 a 4294967295, usando apenas algarismos.
+rules-error-period = { $rule }: digite um número inteiro de 0 a 3650.
 rules-error-discount = { $rule }: digite uma porcentagem a partir de zero, como 10 ou 12.5.
 rules-error-date = { $rule }: digite uma data válida no formato AAAA-MM-DD, como 2026-12-31.
 rules-error-choice = { $rule }: use um destes valores — { $choices }.

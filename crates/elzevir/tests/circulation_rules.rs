@@ -205,6 +205,31 @@ fn location(response: &str) -> &str {
 }
 
 #[test]
+fn a_period_out_of_range_keeps_the_form_and_saves_no_other_rule() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let adm = sign_in(address, "adm");
+    let headers = format!("{adm}Content-Type: application/x-www-form-urlencoded\r\n");
+    let open = || request(address, "GET", "/equipe/admin/regras", &adm, "");
+    let save = |period| {
+        let body = format!(
+            "csrf={}&branch=0&category=0&policy=0&v.issuelength={period}&v.renewalperiod=7",
+            csrf(&open())
+        );
+        request(address, "POST", "/equipe/admin/regras", &headers, &body)
+    };
+    let refused = save("3651");
+    assert_status(&refused, 422);
+    assert!(refused.contains("Loan period: enter a whole number from 0 to 3650."));
+    assert!(refused.contains("value=\"3651\""));
+    let page = open();
+    assert!(page.contains("<strong>21</strong>") && !page.contains("<strong>7</strong>"));
+    assert_status(&save("3650"), 303);
+    assert!(open().contains("<strong>3650</strong>"));
+}
+
+#[test]
 fn rules_are_changed_by_scope_and_say_where_their_value_comes_from() {
     let data = tempfile::tempdir().unwrap();
     let (branch, _category, policy) = library(data.path());
@@ -273,19 +298,6 @@ fn rules_are_changed_by_scope_and_say_where_their_value_comes_from() {
     assert!(refused.contains("21 · from any · any · any"));
     assert!(refused.contains("Fine amount: enter an amount such as 1.50 or 1,50."));
     assert!(refused.contains("value=\"1,5.0\""));
-    let page = request(address, "GET", &scope, &adm, "");
-    assert!(page.contains("<strong>14</strong>") && !page.contains("<strong>7</strong>"));
-
-    let refused = request(
-        address,
-        "POST",
-        "/equipe/admin/regras",
-        &headers,
-        &form("v.issuelength=3651&v.renewalperiod=7"),
-    );
-    assert_status(&refused, 422);
-    assert!(refused.contains("Loan period: enter a whole number from 0 to 3650."));
-    assert!(refused.contains("value=\"3651\""));
     let page = request(address, "GET", &scope, &adm, "");
     assert!(page.contains("<strong>14</strong>") && !page.contains("<strong>7</strong>"));
 

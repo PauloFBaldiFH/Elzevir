@@ -1029,6 +1029,7 @@ impl CirculationRefusal {
                 RuleValueError::NotDecimal => "rules-error-not-decimal",
                 RuleValueError::AmountOutOfRange => "rules-error-amount-too-large",
                 RuleValueError::WholeNumber => "rules-error-whole-number",
+                RuleValueError::PeriodOutOfRange => "rules-error-period",
                 RuleValueError::Discount => "rules-error-discount",
                 RuleValueError::Date => "rules-error-date",
                 RuleValueError::Choice(_) => "rules-error-choice",
