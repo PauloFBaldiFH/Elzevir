@@ -70,6 +70,8 @@ pub struct ChoiceShown {
     pub checked: Vec<&'static str>,
     /// The amount or number shown in the field, as typed or as in force.
     pub amount: String,
+    /// The largest number the field takes.
+    pub most: String,
     /// The reason typed, kept when the page comes back.
     pub reason: String,
     /// Whether a change needs a reason (a money or patron-block choice).

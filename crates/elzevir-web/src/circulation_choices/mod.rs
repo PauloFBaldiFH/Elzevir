@@ -17,7 +17,7 @@ use elzevir_app::circulation_settings::{
     Choice, ChoiceException, ChoiceKey, ChoiceValue, CirculationSettingsCommand,
     CirculationSettingsError, CirculationSettingsRefusal, CirculationSettingsStore, Impact,
     LastChange, LoggedChange, MoneyLimit, OptionName, OptionSet, Policies, PolicyRows,
-    choice_permission, in_force, last_change, text_value,
+    choice_permission, in_force, last_change, most, text_value,
 };
 use elzevir_app::staff::Permission;
 use elzevir_data::policy_choice::{
@@ -956,6 +956,7 @@ fn choice_shown(t: &I18n, names: &Names, shown: &Shown, choice: ChoiceKey) -> Ch
             _ => Vec::new(),
         },
         amount,
+        most: most(choice).to_string(),
         reason: typed.map(|typed| typed.reason.clone()).unwrap_or_default(),
         needs_reason: !matches!(info.sensitivity, Sensitivity::Ordinary),
         source: source_text(t, choice, resolved.value.clone(), resolved.source),
@@ -1352,6 +1353,13 @@ pub(crate) fn refusal_text(t: &I18n, refusal: CirculationSettingsRefusal) -> Str
             "choice",
             &t.get(key.info().question),
         ),
+        CirculationSettingsRefusal::AboveMost(Choice(key)) => t.get_texts(
+            "choices-error-above-most",
+            &[
+                ("choice", &t.get(key.info().question)),
+                ("max", &most(key).to_string()),
+            ],
+        ),
         CirculationSettingsRefusal::ReasonRequired(Choice(key)) => t.get_with(
             "choices-error-reason",
             "choice",
@@ -1515,6 +1523,9 @@ pub(crate) async fn save(
         }
     }
 }
+
+#[cfg(test)]
+mod channel_tests;
 
 #[cfg(test)]
 mod tests {

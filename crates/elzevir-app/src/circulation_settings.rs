@@ -603,6 +603,9 @@ impl CirculationSettingsCommand {
         match self {
             Self::Save { choice, value, .. } => {
                 check(*choice, Some(value.clone()))?;
+                if matches!(value, ChoiceValue::WholeNumber(number) if *number > most(choice.0)) {
+                    return Err(CirculationSettingsRefusal::AboveMost(*choice));
+                }
                 reasoned(*choice)
             }
             Self::Reset { choice, .. } => {
@@ -754,6 +757,9 @@ pub enum CirculationSettingsRefusal {
     /// (docs/specs/serials/history-and-alerts.md, item 5).
     #[error("{} is not one to a hundred", .0.0.key())]
     IssueCount(Choice),
+    /// A number above [`most`] of the choice.
+    #[error("{} takes at most {}", .0.0.key(), most(.0.0))]
+    AboveMost(Choice),
     /// The choice moves money or blocks patrons, and the change gives no reason, or one
     /// longer than [`REASON_MAX_CHARS`].
     #[error("changing {} needs a reason", .0.0.key())]
@@ -796,6 +802,41 @@ pub fn number_fits(choice: ChoiceKey, number: u32) -> bool {
         choice,
         ChoiceKey::StaffIssueCount | ChoiceKey::OpacIssueCount
     ) || IssueCount::typed(number).is_some()
+}
+
+/// The largest number a person may type for `choice`, which guards against a digit too many
+/// and, for the wrong passwords, against a door that never slows a guess
+/// (policy-choices.md, item 20c). What the switch from Koha or the file brings is not
+/// measured by it.
+#[must_use]
+pub const fn most(choice: ChoiceKey) -> u32 {
+    use ChoiceKey as K;
+    match choice {
+        K::WrongPasswordsBeforeWait => 20,
+        K::CardnumberShortest | K::CardnumberLongest => 32,
+        K::LastPatrons => 50,
+        K::StaffIssueCount | K::OpacIssueCount | K::LastBorrowers => 100,
+        // Years of age.
+        K::PatronAgeRestriction | K::PatronSelfRegistrationAgeRestriction => 130,
+        K::CourseEndNoticeDays | K::OfflineOldestDays => 365,
+        // How many of something one patron or one Item has.
+        K::ClaimReturnedWarningThreshold
+        | K::HoldsPerItem
+        | K::DecreaseLoanHighHoldsValue
+        | K::TotalHoldsLimit
+        | K::MaxOpenSuggestions
+        | K::MaxTotalSuggestions
+        | K::PrintNoticesMaxLines => 1_000,
+        // A week, in minutes.
+        K::SessionMinutes => 10_080,
+        // The number of a status of the library's own list.
+        K::ClaimReturnedLostValue
+        | K::UpdateItemLostStatusWhenPaid
+        | K::UpdateItemLostStatusWhenWriteoff
+        | K::UpdateItemWhenLostFromHoldList => 99_999,
+        // The others count days: ten years.
+        _ => 3_650,
+    }
 }
 
 /// The circulation choices failed or were refused.
@@ -2096,6 +2137,39 @@ mod tests {
             (9, Some(on.clone()), None)
         );
         assert_eq!(last.reason.as_deref(), Some("back to Koha"));
+    }
+
+    #[test]
+    fn a_number_goes_up_to_the_most_of_its_choice() {
+        for choice in ChoiceKey::ALL {
+            if !matches!(choice.info().value, ChoiceType::WholeNumber { .. }) {
+                continue;
+            }
+            let save = |number| {
+                let command = CirculationSettingsCommand::Save {
+                    choice: Choice(choice),
+                    value: ChoiceValue::WholeNumber(number),
+                    row_version: 1,
+                    reason: Some("teste".to_owned()),
+                };
+                command.check()
+            };
+            assert_eq!(save(most(choice)), Ok(()), "{}", choice.key());
+            let above = save(most(choice) + 1).unwrap_err();
+            assert!(
+                matches!(
+                    above,
+                    CirculationSettingsRefusal::AboveMost(_)
+                        | CirculationSettingsRefusal::IssueCount(_)
+                ),
+                "{above:?}"
+            );
+            // What Koha had comes whole.
+            let brought = CirculationSettingsCommand::MigrateKoha {
+                values: vec![(Choice(choice), ChoiceValue::WholeNumber(100))],
+            };
+            assert_eq!(brought.check(), Ok(()));
+        }
     }
 
     #[test]
