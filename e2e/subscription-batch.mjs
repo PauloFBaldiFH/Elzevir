@@ -113,6 +113,22 @@ async function whole(page) {
   assert.fail("the page did not finish coming");
 }
 
+/**
+ * Opens the list of what the first vendor sells, once all of it is there. The list is read
+ * from the search index, which follows the database once a second: just after a batch is
+ * undone it still finds only the closed subscription, which had kept its vendor.
+ */
+async function listed(page, name, base) {
+  const deadline = Date.now() + 30000;
+  for (;;) {
+    await page.goto(`${base}${LIST}?situacao=all&fornecedor=1`);
+    const found = await page.locator(".contents-table tbody tr").count();
+    if (found === MANY) return;
+    assert.ok(Date.now() < deadline, `${name}: timed out waiting for the index; the list has ${found} of ${MANY}`);
+    await page.waitForTimeout(250);
+  }
+}
+
 async function fits(page, name, what) {
   const width = page.viewportSize().width;
   const wide = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -136,7 +152,7 @@ async function check(name, browser, base, dir, javaScriptEnabled, viewport) {
   await signIn(page, base);
 
   // From the list of what the vendor sells, every state, to the choice: all 40 ticked.
-  await page.goto(`${base}${LIST}?situacao=all&fornecedor=1`);
+  await listed(page, name, base);
   const change = page.getByRole("link", { name: "Change or renew these subscriptions…" });
   await change.focus();
   await page.keyboard.press("Enter");
