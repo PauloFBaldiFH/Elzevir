@@ -141,7 +141,13 @@ fn grid_row(item: GridItem, codes: &CodeLists) -> GridRow {
     }
 }
 
-fn grid_list<Id: Copy>(name: &'static str, rows: &[Named<Id>], key: fn(Id) -> i64) -> GridList {
+/// `not_lent` says which types Koha lent no Item of (item 48).
+fn grid_list<Id: Copy>(
+    name: &'static str,
+    rows: &[Named<Id>],
+    key: fn(Id) -> i64,
+    not_lent: impl Fn(Id) -> bool,
+) -> GridList {
     GridList {
         name,
         options: rows
@@ -151,6 +157,7 @@ fn grid_list<Id: Copy>(name: &'static str, rows: &[Named<Id>], key: fn(Id) -> i6
                 name: row.name.clone(),
                 branch: None,
                 first: false,
+                not_lent: not_lent(row.id),
             })
             .collect(),
     }
@@ -173,6 +180,7 @@ fn place_list<Id: Copy>(
                 name: place.name.clone(),
                 branch: Some(place.branch.0.to_string()),
                 first: first(place),
+                not_lent: false,
             })
             .collect(),
     }
@@ -199,7 +207,7 @@ pub(crate) async fn item_grid(
     let read = tokio::task::spawn_blocking(move || {
         let view = catalog.instance(instance).map_err(drop)?;
         let rows = items.grid_items(instance).map_err(drop)?;
-        let codes = catalog.codes().map_err(drop)?;
+        let codes = catalog.codes_for_new_items().map_err(drop)?;
         let profiles = settings
             .as_ref()
             .map(|s| s.profiles())
@@ -261,8 +269,13 @@ pub(crate) async fn item_grid(
             .collect(),
         rows: rows.into_iter().map(|row| grid_row(row, &codes)).collect(),
         lists: vec![
-            grid_list("branches", &codes.branches, |id| id.0),
-            grid_list("policies", &codes.policies, |id| id.0),
+            grid_list("branches", &codes.branches, |id| id.0, |_| false),
+            grid_list(
+                "policies",
+                &codes.policies,
+                |id| id.0,
+                |id| codes.not_lent_in_koha.contains(&id),
+            ),
             place_list(
                 "locations",
                 &codes.locations,
@@ -271,6 +284,7 @@ pub(crate) async fn item_grid(
             ),
             place_list("collections", &codes.collections, |id| id.0, |_| false),
         ],
+        not_lent: !codes.not_lent_in_koha.is_empty(),
         has_scopes: profiles.values().any(|p| !p.scope.is_empty()),
         profiles: profiles.into_keys().collect(),
         suggestion: suggestion.map(|suggestion| SuggestedCallNumber {

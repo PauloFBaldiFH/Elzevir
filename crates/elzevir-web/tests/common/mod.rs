@@ -275,6 +275,7 @@ impl CatalogReader for Catalog {
             name: name.to_owned(),
         };
         Ok(CodeLists {
+            not_lent_in_koha: BTreeSet::new(),
             contacts: Vec::new(),
             groups: Vec::new(),
             not_public: BTreeSet::new(),

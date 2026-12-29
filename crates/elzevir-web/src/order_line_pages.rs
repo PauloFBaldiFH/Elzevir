@@ -1057,7 +1057,7 @@ async fn shares_part(
         return Ok(None);
     }
     let catalog = Arc::clone(&state.inner.opac.catalog);
-    let codes = blocking(move || catalog.codes()).await?;
+    let codes = blocking(move || catalog.codes_for_new_items()).await?;
     let typed = match (posted, line) {
         (Some(posted), _) => posted.shares.clone(),
         (None, Some(line)) => SharesTyped::of(&line.branches),
@@ -1093,7 +1093,7 @@ async fn items_part(
     }
     let made = line.map_or((0, None), |line| (line.items, line.instance));
     let catalog = Arc::clone(&state.inner.opac.catalog);
-    let codes = blocking(move || catalog.codes()).await?;
+    let codes = blocking(move || catalog.codes_for_new_items()).await?;
     let auto_barcode = crate::catalog_settings::auto_barcode(state).await?;
     let typed = posted
         .map(|posted| posted.items.clone())

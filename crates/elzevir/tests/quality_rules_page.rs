@@ -488,6 +488,7 @@ fn came_from_koha(data: &Path, required: &[&str]) {
     let preview = SwitchPreview {
         dump: DumpId::from_hex(&"ab".repeat(32)).unwrap(),
         lists: SwitchReport {
+            notices: Vec::new(),
             preferences: Vec::new(),
             rules: Vec::new(),
             start: SwitchStart::default(),

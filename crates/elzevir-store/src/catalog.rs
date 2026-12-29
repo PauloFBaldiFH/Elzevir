@@ -1915,6 +1915,15 @@ impl CatalogReader for ElzevirStore {
         read.map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn codes_for_new_items(&self) -> Result<CodeLists, CatalogReadError> {
+        let mut codes = self.codes()?;
+        codes.not_lent_in_koha = self
+            .readers()
+            .read(crate::koha_switch_report::not_lent)
+            .map_err(|e| CatalogReadError(e.to_string()))?;
+        Ok(codes)
+    }
+
     fn koha_instance(&self, biblionumber: u64) -> Result<Option<InstanceId>, CatalogReadError> {
         self.readers()
             .read(|c| crate::koha_addresses::instance(c, biblionumber))

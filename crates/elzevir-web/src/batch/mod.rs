@@ -314,12 +314,14 @@ pub(crate) fn choices(
         name: name.to_owned(),
         branch: None,
         first: false,
+        not_lent: false,
     };
     let placed = |id: i64, place_branch: BranchId, name: &str| GridOption {
         key: id.to_string(),
         name: name.to_owned(),
         branch: Some(codes.branch(place_branch).to_owned()),
         first: false,
+        not_lent: false,
     };
     BatchChoices {
         branches: codes

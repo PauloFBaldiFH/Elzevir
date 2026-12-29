@@ -159,7 +159,7 @@ async fn read_both(
             == ItemsMade::Receiving
     {
         let catalog = Arc::clone(&state.inner.opac.catalog);
-        let codes = blocking(move || catalog.codes()).await?;
+        let codes = blocking(move || catalog.codes_for_new_items()).await?;
         Some((codes, crate::catalog_settings::auto_barcode(state).await?))
     } else {
         None
@@ -173,7 +173,7 @@ async fn read_both(
         Some((codes, _)) if asks => Some(codes.clone()),
         None if asks => {
             let catalog = Arc::clone(&state.inner.opac.catalog);
-            Some(blocking(move || catalog.codes()).await?)
+            Some(blocking(move || catalog.codes_for_new_items()).await?)
         }
         _ => None,
     };
