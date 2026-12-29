@@ -10,10 +10,12 @@ Show gaps in overdue rules by branch, warn at the desk when an owed suspension h
 
 1f46a63a8f implemented the three approved changes. All 11 focused tests passed. Chromium verified the three questions, gaps in two branches, the return warning, normal suspension if one day opens, no warning when no days count, and the barcode ready for another reading. Formatting and xtask ci passed. All 1,042 selected tests passed. Clippy found the check-in result made the writer response too large.
 
-Store the suspension result separately only when due. A layout check gave 416 bytes instead of 432. Skip building the gap summary when there are no rules.
+92bfd8eb4f stores the suspension result separately only when due. A layout check gave 416 bytes instead of 432. The screen skips building the gap summary when there are no rules.
+
+Formatting, workspace Clippy across all targets, xtask ci and five Chromium runs on fictional data passed again. Of 1,042 selected tests, 1,041 passed on the final run. The return box history assertion in `the_return_box_dates_every_reading_until_the_mode_is_left` failed once and passed unchanged both alone and with all seven desk tests. Cause unconfirmed. No live Koha or full unfiltered workspace run. The filtered run included the recorded check-in, suspension and overdue rule scenarios.
 
 ## Next
-Finish the rerun of the broader suite and static checks after the size adjustment. The dependency check reported an advisory in a dependency already on main. Keep dependency work separate and wait for instructions on it. Wait for approval before opening a ready PR.
+The only outstanding mandatory check failure outside the test rerun is `cargo deny check` on a dependency already on main. Keep dependency work separate and wait for instructions on it. Wait for approval before opening a ready PR.
 
 ## Decisions and dead ends
 An overdue item alone does not prove a suspension is owed. Keep an eligible overdue day and compare a calendar with and without a future opening. No database or parity rule changes.
@@ -22,3 +24,5 @@ An overdue item alone does not prove a suspension is owed. Keep an eligible over
 Use Administration to save a general rule for one category and a branch rule only for another. Return a late daily loan with a day of suspension due and no future opening. Check the three questions about limits in Administration.
 
 `cargo nextest run --workspace --lib --test patrons --test circulation_rules -E "test(no_open_day_warns_at_the_desk) | test(overdue_notice_gaps_follow) | test(portuguese_debt_questions_say)"`
+
+`cargo nextest run --workspace --lib --test patrons --test circulation_rules -E "test(operate_by_code::found::) | test(operate_by_code::return_date::)"`
