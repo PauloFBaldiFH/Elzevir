@@ -1,4 +1,4 @@
-# PROVISIONAL: read in the code, not recorded
+# Koha 26.0506000 on the oracle: tools/koha-parity/fines_worth_nothing.pl
 # case	days late	steps	lines
 closed days, nothing left	4	run, close 3, back	-
 closed days, something left	4	run, close 2, back	OVERDUE RETURNED 200 200
