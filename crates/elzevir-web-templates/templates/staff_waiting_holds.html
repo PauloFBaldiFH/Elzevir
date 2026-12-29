@@ -40,6 +40,23 @@
   </tbody>
 </table>
 </section>{% endif %}
+{% if !left.is_empty() %}<section aria-labelledby="waiting-left">
+<h2 id="waiting-left">{{ left_heading }}</h2>
+<p class="form-hint">{{ t.get("waiting-left-hint") }}</p>
+<table class="waiting-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("waiting-barcode") }}</th>
+    <th scope="col">{{ t.get("waiting-hold-title") }}</th>
+    <th scope="col">{{ t.get("waiting-passed-on-at") }}</th>
+    <th scope="col">{{ t.get("waiting-left-since") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in left %}
+    <tr><td>{{ row.barcode }}</td><td>{{ row.title }}</td><td>{{ row.at }}</td><td>{{ row.since }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</section>{% endif %}
 {% if !queued.is_empty() %}<section aria-labelledby="waiting-queued">
 <h2 id="waiting-queued">{{ queued_heading }}</h2>
 <p class="form-hint">{{ t.get("waiting-queued-hint") }}</p>

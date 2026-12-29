@@ -56,6 +56,8 @@ pub struct OpenTransfer {
     pub from: BranchId,
     /// Where it must arrive.
     pub to: BranchId,
+    /// Whether it travels for a hold to be picked up there (Koha: the reason `Reserve`).
+    pub for_hold: bool,
 }
 
 /// The library's settings for checkins, with Koha's defaults.
@@ -289,7 +291,13 @@ pub fn checkin(
         ReturnPolicy::Holding => Some(TransferReason::ReturnToHolding),
         ReturnPolicy::Stays => None,
     };
-    let destination = match (facts.transfer, reason) {
+    // An Item that arrives for a hold no longer there goes back in the same reading: the
+    // return rules decide, as if it had not travelled (check-in.md, item 8a).
+    // Koha: `AddReturn` (`$validTransfer`).
+    let travels = (facts.transfer)
+        .filter(|transfer| !(transfer.to == facts.desk && transfer.for_hold && !facts.held));
+    let arrived = facts.transfer.filter(|transfer| transfer.to == facts.desk);
+    let destination = match (travels, reason) {
         (Some(transfer), _) if transfer.to == facts.desk => Destination::Arrived {
             from: transfer.from,
         },
@@ -312,7 +320,9 @@ pub fn checkin(
                 }
             }
         }
-        (None, _) => Destination::Stays,
+        (None, _) => arrived.map_or(Destination::Stays, |transfer| Destination::Arrived {
+            from: transfer.from,
+        }),
     };
     Ok(Checkin {
         loan,
@@ -468,6 +478,7 @@ mod tests {
             transfer: Some(OpenTransfer {
                 from: OTHER,
                 to: DESK,
+                for_hold: false,
             }),
             ..facts()
         });
@@ -477,6 +488,7 @@ mod tests {
             transfer: Some(OpenTransfer {
                 from: OTHER,
                 to: HOME,
+                for_hold: false,
             }),
             ..facts()
         });

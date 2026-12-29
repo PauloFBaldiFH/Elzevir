@@ -5,13 +5,14 @@
 //! Koha: `C4::SIP::Sip::MsgType::handle_hold`, `C4::SIP::ILS::add_hold`, `cancel_hold`,
 //! `alter_hold` and `C4::SIP::ILS::Transaction::Hold`.
 
-use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
+use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, CirculationRefusal};
 use elzevir_app::holds::{
-    HoldCancellation, HoldCancellationRequest, HoldLevel, HoldPickupChange, HoldRequest, PatronHold,
+    HoldCancellation, HoldCancellationRequest, HoldLevel, HoldPickupChange, HoldRefused,
+    HoldRequest, PatronHold,
 };
 use elzevir_app::self_check::SelfCheckItem;
 use elzevir_domain::catalog::BranchId;
-use elzevir_domain::hold::Found;
+use elzevir_domain::hold::{Found, HoldRefusal};
 use elzevir_domain::policy::MoneyLimit;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -66,8 +67,14 @@ pub(crate) fn hold(
     };
     response.available = waits_for(&found, &item);
     let until = (asked.expires.as_deref()).and_then(day_wanted);
+    // Whether the library, which chooses the pickup branch, chose another than the one asked.
+    let mut moved = false;
     let outcome = match asked.mode.as_str() {
-        "+" => place(session, asked, (&found, &item, until), now)?,
+        "+" => {
+            let (outcome, elsewhere) = place(session, asked, (&found, &item, until), now)?;
+            moved = elsewhere;
+            outcome
+        }
         "-" => cancel(session, (&found, &item), now)?,
         "*" => change(session, asked, (&found, &item), now)?,
         _ => Err(Some(
@@ -81,7 +88,7 @@ pub(crate) fn hold(
                 .clone_from(&found.patron.fields.cardnumber);
             response.hold = Some(HeldItem {
                 expires: until.filter(|_| asked.mode == "+"),
-                pickup: asked.pickup.clone(),
+                pickup: asked.pickup.clone().filter(|_| !moved),
                 item_id: item.barcode,
                 title: item.title,
             });
@@ -133,13 +140,15 @@ fn pickup(
 }
 
 /// `15+`: always on the title. The hold a debt over the limit would refuse to the patron on
-/// the OPAC is placed, and the screen says what they owe.
+/// the OPAC is placed, and the screen says what they owe. What the library decided for the
+/// patron's own holds holds here too: a card out of date, who chooses the pickup branch and a
+/// branch with the title on the shelf (item 33b).
 fn place(
     session: &Session<'_>,
     asked: &Hold,
     (found, item, until): (&FoundPatron, &SelfCheckItem, Option<Date>),
     now: &Zoned,
-) -> Result<Outcome, Unavailable> {
+) -> Result<(Outcome, bool), Unavailable> {
     let policy = (session.desk.policy)
         .circulation_policy()
         .map_err(|_| Unavailable)?;
@@ -150,9 +159,9 @@ fn place(
         MoneyLimit::Above(_) | MoneyLimit::NoLimit => None,
     };
     let Some(pickup) = pickup(session, asked, found.patron.fields.branch)? else {
-        return Ok(Err(Some("No such pickup location.".to_owned())));
+        return Ok((Err(Some("No such pickup location.".to_owned())), false));
     };
-    let command = CirculationCommand::PlaceHold(HoldRequest {
+    let command = CirculationCommand::PlaceHoldAtTerminal(HoldRequest {
         patron: found.patron.id,
         barcode: item.barcode.clone(),
         level: HoldLevel::Record,
@@ -164,11 +173,24 @@ fn place(
         by_patron: false,
         exception: None,
     });
-    Ok(match circulate(session, command)? {
+    let outcome = match circulate(session, command)? {
+        Ok(CirculationOutput::HoldPlaced(placed)) if placed.pickup != pickup => {
+            let chosen = "The library chooses where this hold is picked up.";
+            let said = warning.map_or_else(|| chosen.to_owned(), |owed| format!("{owed} {chosen}"));
+            return Ok((Ok(Some(said)), true));
+        }
         Ok(CirculationOutput::HoldPlaced(_)) => Ok(warning),
+        // Koha has no words for these: it places the hold.
+        Err(CirculationRefusal::Hold(HoldRefused::Rules(HoldRefusal::Expired))) => Err(Some(
+            "Card out of date. Please see library staff.".to_owned(),
+        )),
+        Err(CirculationRefusal::Hold(HoldRefused::Rules(HoldRefusal::TitleAtPickup))) => Err(Some(
+            "This title is on the shelf at that pickup location.".to_owned(),
+        )),
         // Koha says nothing of a hold the rules refuse.
         Ok(_) | Err(_) => Err(warning),
-    })
+    };
+    Ok((outcome, false))
 }
 
 /// The patron's hold that `item` tells: the one on that very Item or waiting with it, else

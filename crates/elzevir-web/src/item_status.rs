@@ -279,6 +279,9 @@ pub(crate) fn rule_notices(t: &I18n, done: &ItemStatusChanged) -> Vec<Notice> {
     if done.transfer_cancelled {
         notices.push(ok(t.get("item-status-transfer-cancelled")));
     }
+    if done.hold_back {
+        notices.push(ok(t.get("hold-back-in-queue")));
+    }
     notices.extend(crate::circulation::found_notices(t, &done.found));
     notices
 }

@@ -101,6 +101,8 @@ pub(crate) enum Count {
     OverdueLoans,
     /// Circulation: holds waiting for pickup.
     WaitingHolds,
+    /// Circulation: Items on the hold shelf whose hold ended by itself, to collect.
+    LeftOnHoldShelf,
     /// Circulation: notices to print.
     NoticesToPrint,
     /// Circulation: patrons' notes on loans nobody has seen.

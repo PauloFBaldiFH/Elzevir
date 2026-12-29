@@ -166,6 +166,9 @@ fn on_every_list(database: &Path, branch: i64) {
                          '2026-12-20T10:00:00-03:00[America/Sao_Paulo]'),
                         (1, 'OVERDUE', 1, {branch}, 'email', 'zebedeu@example.org', 'failed',
                          '2026-12-20', '2026-12-20T10:00:00-03:00[America/Sao_Paulo]');
+             INSERT INTO notice_items (notice_id, item_id, due)
+                 SELECT n.id, l.item_id, l.due
+                 FROM notices n JOIN loans l ON l.patron_id = n.patron_id;
              INSERT INTO donors (id, kind, patron_id, created_on)
                  VALUES (1, 'person', 1, '2026-12-01');
              INSERT INTO gift_entries (id, kind, donor_id, branch_id, received_on)

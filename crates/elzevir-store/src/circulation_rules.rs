@@ -12,6 +12,7 @@ use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{BranchId, PolicyId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::patron::PatronCategoryId;
+use elzevir_domain::policy::HoldPlacer;
 use rusqlite::{Connection, params};
 
 use crate::cash::lines::demand;
@@ -81,7 +82,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             loans::checkout(connection, (request, tx.actor()), &policy)
         }
         CirculationCommand::CheckoutAtTerminal(request) => {
-            loans::checkout(connection, (request, tx.actor()), &policy.at_terminal())
+            loans::checkout_at_terminal(connection, (request, tx.actor()), &policy)
         }
         CirculationCommand::UndoCheckout(request) => undo(connection, (request, tx.actor())),
         CirculationCommand::Checkin(request) => returns::checkin(connection, request, &policy),
@@ -115,7 +116,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::DischargeClass(command) => crate::discharges::class::apply(tx, command),
         CirculationCommand::ChangeStatusName(name) => item_status::change_name(connection, name),
         CirculationCommand::Transfer(request) => transfers::transfer(connection, request, &policy),
-        CirculationCommand::CancelTransfer(transfer) => transfers::cancel(connection, *transfer),
+        CirculationCommand::CancelTransfer(transfer) => {
+            transfers::cancel(connection, *transfer, &policy)
+        }
         CirculationCommand::SetTransferLimits(change) => transfers::set_limits(connection, change),
         CirculationCommand::SetLossCharge(change) => crate::loss_charges::set(connection, change),
         CirculationCommand::ChangeDeskStatus(change) => {
@@ -128,7 +131,16 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             crate::shelf_rules::change(connection, change)
         }
         CirculationCommand::PlaceHold(request) => {
-            holds::place_hold(connection, (request, tx.actor()), &policy)
+            let placer = if request.by_patron {
+                HoldPlacer::Patron
+            } else {
+                HoldPlacer::Staff
+            };
+            holds::place_hold(connection, (request, tx.actor(), placer), &policy)
+        }
+        CirculationCommand::PlaceHoldAtTerminal(request) => {
+            let asked = (request, tx.actor(), HoldPlacer::Terminal);
+            holds::place_hold(connection, asked, &policy)
         }
         CirculationCommand::HoldAnyEdition(asked) => hold_any_edition(connection, asked, &policy),
         CirculationCommand::TakeEditionOut(removal) => take_edition_out(connection, removal),

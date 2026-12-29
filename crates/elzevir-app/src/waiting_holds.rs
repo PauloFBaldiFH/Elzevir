@@ -65,6 +65,20 @@ pub struct PassedOnHold {
     pub since: Date,
 }
 
+/// An Item still on the hold shelf whose hold the hourly run ended, until someone reads it
+/// (holds.md, item 26a). It names no patron: the hold is over.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeftOnShelf {
+    /// The Instance's title.
+    pub title: String,
+    /// The barcode of the Item; `None` when it has none.
+    pub barcode: Option<String>,
+    /// The name of the branch whose hold shelf has it.
+    pub at: String,
+    /// The day its hold ended.
+    pub since: Date,
+}
+
 /// A hold still in the queue whose patron asked the staff to cancel it (holds.md, item 46).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QueuedRequest {
@@ -359,10 +373,9 @@ impl CollectedDestination {
 /// What collecting did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WaitingHoldCollected {
-    /// The hold cancelled.
-    pub hold: HoldId,
-    /// Its patron.
-    pub patron: PatronId,
+    /// The hold cancelled and its patron; `None` when the hourly run had ended it already
+    /// (holds.md, item 26a).
+    pub hold: Option<(HoldId, PatronId)>,
     /// Where the Item goes now.
     pub destination: CollectedDestination,
 }

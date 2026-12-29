@@ -19,6 +19,7 @@
    - an open transfer to the desk branch arrives (Koha: `TransferArrived`);
    - an open transfer to another branch continues, and the response says where the item should go (`WrongTransfer`);
    - with no open transfer and a different return branch, send the item there (`AutomaticItemReturn` enabled, the default). If the library chose otherwise, the response reports the need (`NeedsTransfer`), and the desk sends the item with a button ([which branch supplies the rule](branch-rules.md), item 8). The reason is `ReturnToHome` or `ReturnToHolding`.
+   - an item that arrives for a hold that is gone, and answers no other, follows the next rule ([transfers](transfers.md), item 8a);
    - an item filling a hold is neither sent nor flagged (Koha: `ResFound`). The hold determines what to do with it. A waiting hold whose patron asked to cancel it is cancelled before the item looks for a hold ([holds](holds.md), item 44).
 9. Closed loans and transfers are excluded from the import summary.
 
@@ -54,9 +55,9 @@
 28. **One line for each reading.** The check-in desk and the header's result strip answer a reading with the same line: the code, the Item's title, everything the check-in found, and the next step. The facts come in this order: returned (with both dates when they differ, item 25) or not on loan; recorded as in-house use; overdue; the note the patron wrote about the loan ([notes about loans](loan-notes.md), item 7); the fine charged, how much of it is left to pay when it was settled before in whole or in part ([account](account.md), item 9), and what had been paid over it; the suspension; a lost Item found or still lost; what the finding did to its charges, with the amounts given back or charged ([lost items](lost-items.md), item 15); a waiting hold cancelled because its patron had asked ([holds](holds.md), item 44); a transfer that arrived; the hold it answers, with the pickup branch.
 29. **The next step ends the line, and there is only one**, the one that comes first:
     1. an Item that stays lost (`BlockReturnOfLostItems`): keep it at the desk until the loss is settled;
-    2. an Item in transit to another branch: send it there;
+    2. an Item in transit to another branch that answers no hold, or travels to where its hold is picked up: send it there;
     3. an Item already waiting for its hold: the hold shelf;
-    4. an Item that answers a hold: set it aside, with the button that does it, or keep it apart when the account does not set Items aside ([staff profiles](../operations/staff-profiles.md), item 41);
+    4. an Item that answers a hold, even on its way elsewhere: set it aside, with the button that does it, or keep it apart when the account does not set Items aside ([staff profiles](../operations/staff-profiles.md), item 41);
     5. an Item sent to another branch, or that belongs at another: send it there;
     6. a withdrawn or damaged Item that stays: look at it before it goes back on the shelf, with the status;
     7. any other: back on the shelf, at the desk's branch.

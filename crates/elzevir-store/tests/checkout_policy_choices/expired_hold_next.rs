@@ -23,6 +23,7 @@ fn expire(library: &Library) -> (usize, Vec<elzevir_app::holds::PassedOn>) {
         Ok(WriteOutput::Circulation(CirculationOutput::HoldsExpired {
             cancelled,
             passed_on,
+            ..
         })) => (cancelled, passed_on),
         other => panic!("{other:?}"),
     }

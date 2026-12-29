@@ -700,7 +700,8 @@ pub use staff_vendors::{
     VendorCurrency, VendorForm, VendorRow, VendorSubscriptions,
 };
 pub use staff_waiting_holds::{
-    PassedOnView, QueuedRequestView, StaffWaitingHolds, WaitingGroupView, WaitingRowView,
+    LeftOnShelfView, PassedOnView, QueuedRequestView, StaffWaitingHolds, WaitingGroupView,
+    WaitingRowView,
 };
 pub use staff_what_changed::{ChangeRow, ChangesNotice, StaffWhatChanged};
 pub use subscription_batches::{

@@ -224,7 +224,7 @@ pub(crate) fn open_transfer(
 ) -> rusqlite::Result<Option<(i64, OpenTransfer)>> {
     connection
         .query_row(
-            "SELECT id, from_branch, to_branch FROM transfers
+            "SELECT id, from_branch, to_branch, reason = 'Reserve' FROM transfers
              WHERE item_id = ?1 AND arrived_at IS NULL",
             [item],
             |row| {
@@ -233,6 +233,7 @@ pub(crate) fn open_transfer(
                     OpenTransfer {
                         from: BranchId(row.get(1)?),
                         to: BranchId(row.get(2)?),
+                        for_hold: row.get(3)?,
                     },
                 ))
             },
@@ -457,11 +458,11 @@ pub(crate) fn close_loan(
     loan: i64,
     end: &LoanEnd<'_>,
 ) -> rusqlite::Result<()> {
-    let (ended, item): ((i64, i64, i64), i64) = connection.query_row(
-        "SELECT l.patron_id, p.category_id, l.branch_id, l.item_id
+    let (ended, item): ((i64, i64), i64) = connection.query_row(
+        "SELECT l.patron_id, p.category_id, l.item_id
          FROM loans l JOIN patrons p ON p.id = l.patron_id WHERE l.id = ?1",
         [loan],
-        |row| Ok(((row.get(0)?, row.get(1)?, row.get(2)?), row.get(3)?)),
+        |row| Ok(((row.get(0)?, row.get(1)?), row.get(2)?)),
     )?;
     connection.execute(
         "INSERT INTO returned_loans (item_id, patron_id, branch_id, issued_at, due, on_site,
@@ -782,7 +783,7 @@ fn note_local_use(
     Ok(())
 }
 
-/// Ends the transfer the Item arrives by, or starts the one it is sent on.
+/// Ends the transfer the Item arrives by, and starts the one it is sent on.
 fn record_transfer(
     connection: &Connection,
     destination: Destination,
@@ -790,27 +791,24 @@ fn record_transfer(
     item: i64,
     request: &CheckinRequest,
 ) -> rusqlite::Result<()> {
-    match (destination, transfer) {
-        (Destination::Arrived { .. }, Some((id, _))) => {
-            connection.execute(
-                "UPDATE transfers SET arrived_at = ?2 WHERE id = ?1",
-                params![id, request.at.to_string()],
-            )?;
-        }
-        (Destination::Sent { to, reason }, _) => {
-            connection.execute(
-                "INSERT INTO transfers (item_id, from_branch, to_branch, reason, sent_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![
-                    item,
-                    request.desk.0,
-                    to.0,
-                    reason_name(reason),
-                    request.at.to_string()
-                ],
-            )?;
-        }
-        _ => {}
+    if let Some((id, _)) = transfer.filter(|(_, transfer)| transfer.to == request.desk) {
+        connection.execute(
+            "UPDATE transfers SET arrived_at = ?2 WHERE id = ?1",
+            params![id, request.at.to_string()],
+        )?;
+    }
+    if let Destination::Sent { to, reason } = destination {
+        connection.execute(
+            "INSERT INTO transfers (item_id, from_branch, to_branch, reason, sent_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                item,
+                request.desk.0,
+                to.0,
+                reason_name(reason),
+                request.at.to_string()
+            ],
+        )?;
     }
     Ok(())
 }

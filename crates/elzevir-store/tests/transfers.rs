@@ -341,7 +341,7 @@ impl Library {
             &self.store,
             WriteCommand::Circulation(CirculationCommand::CancelTransfer(transfer)),
         ) {
-            Ok(WriteOutput::Circulation(CirculationOutput::TransferCancelled)) => Ok(()),
+            Ok(WriteOutput::Circulation(CirculationOutput::TransferCancelled { .. })) => Ok(()),
             Err(CommandFailed::Rejected(WriteRefusal::Circulation(
                 CirculationRefusal::Transfer(refusal),
             ))) => Err(refusal),

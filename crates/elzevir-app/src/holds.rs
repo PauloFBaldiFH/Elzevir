@@ -413,6 +413,19 @@ pub struct SetAside {
     pub pickup: BranchId,
     /// The last day to pick it up, when it is waiting.
     pub expires_on: Option<Date>,
+    /// How the patron learns that it waits; `None` when it was waiting already or travels.
+    pub told: Option<PatronTold>,
+}
+
+/// How a patron learns that a hold waits for them (docs/specs/circulation/holds.md, item 15a).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PatronTold {
+    /// By a message, by e-mail or to the phone.
+    Message,
+    /// By a notice the staff print and hand over: no address takes a message.
+    Paper,
+    /// Not at all: the patron takes no such notice.
+    Nothing,
 }
 
 /// Why a hold was not placed or cancelled.

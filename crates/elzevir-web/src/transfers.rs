@@ -142,6 +142,9 @@ fn sent_notices(
             &branch_name(branches, pickup),
         )),
     });
+    if done.hold_back {
+        notices.push(ok(t.get("hold-back-in-queue")));
+    }
     notices
 }
 
@@ -292,8 +295,11 @@ pub(crate) async fn change(
             }
             view.notices = sent_notices(t, &barcode, &sent, to.unwrap_or(desk), &names);
         }
-        Ok(Ok(CirculationOutput::TransferCancelled)) => {
+        Ok(Ok(CirculationOutput::TransferCancelled { hold_back })) => {
             view.notices = vec![ok(t.get("transfer-cancelled"))];
+            if hold_back {
+                view.notices.push(ok(t.get("hold-back-in-queue")));
+            }
         }
         Ok(Ok(_)) => {}
         Ok(Err(CirculationDeskError::Refused(refusal))) => {

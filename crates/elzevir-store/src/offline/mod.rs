@@ -400,7 +400,7 @@ fn checkout(
         connection,
         (&request, tx.actor()),
         policy,
-        Some(&mut passed),
+        crate::loans::Asked::Past(&mut passed),
     )?;
     let WriteOutput::Circulation(CirculationOutput::CheckedOut(lent)) = lent else {
         return Ok(Verdict::Waits(vec![WaitReason::Refused]));

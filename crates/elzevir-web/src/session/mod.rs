@@ -829,6 +829,8 @@ mod operational_tests {
                 holding_branch: elzevir_domain::catalog::BranchId(1),
                 lost: 0,
                 lost_on: None,
+                put_back: None,
+                transfer: None,
                 settled: false,
                 last_issued_on: None,
                 hold: None,

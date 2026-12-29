@@ -119,6 +119,9 @@ pub struct Transferred {
     pub returned_from: Option<PatronId>,
     /// Sent, or held back by a hold.
     pub outcome: TransferOutcome,
+    /// Whether the hold that had the Item went back to the head of the queue
+    /// (docs/specs/circulation/holds.md, item 16b).
+    pub hold_back: bool,
 }
 
 /// Why a transfer was refused.

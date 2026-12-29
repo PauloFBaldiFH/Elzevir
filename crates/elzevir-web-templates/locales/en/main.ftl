@@ -320,6 +320,10 @@ hub-pending-holds-to-pull = { $count ->
     [one] 1 title with holds to pull
    *[other] { $count } titles with holds to pull
 }
+hub-pending-left-on-hold-shelf = { $count ->
+    [one] 1 book to collect from the hold shelf
+   *[other] { $count } books to collect from the hold shelf
+}
 hub-pending-waiting-holds = { $count ->
     [one] 1 hold waiting for pickup
    *[other] { $count } holds waiting for pickup
@@ -5291,6 +5295,11 @@ pull-whole = Show the whole list, to print
 pull-in-pages = Show it in pages
 pull-swapped = The first day comes after the last day. Swap the dates to see the list.
 pull-empty = No Item on the shelves fills a hold placed in these days.
+pull-older = { $titles ->
+    [one] { $titles } more title has an item on the shelf for a hold placed before these days.
+   *[other] { $titles } more titles have an item on the shelf for holds placed before these days.
+}
+pull-older-show = Show from the oldest
 pull-to-pull = to pull
 pull-pulled = Pulled
 pull-call-number = Call number
@@ -5394,6 +5403,9 @@ waiting-passed-on-next = What to do
 waiting-passed-on-shelf = Keep it on the hold shelf with a new slip.
 waiting-passed-on-send = Send it to { $branch }.
 waiting-passed-on-since = Passed on
+waiting-left = Ended by the daily routine, to collect ({ $count })
+waiting-left-hint = The hold passed its last day and ended by itself, but the item is still on the hold shelf. Scan its barcode in the field above or on the Returns page: the screen says where it goes, and it leaves this part of the list.
+waiting-left-since = Ended on
 waiting-queued = Patron asked to cancel, still in the queue ({ $count })
 waiting-queued-hint = No Item is set aside for these holds, so there is nothing to collect. Until you cancel one, it keeps its place in the queue.
 waiting-queued-asked = Asked on
@@ -5610,6 +5622,7 @@ notice-center-to-send = To send
 notice-center-to-print = To print
 notice-center-sent = Sent
 notice-center-failed = Failed
+notice-center-settled = No longer needed
 notice-center-channel = Channel
 notice-center-every-channel = Every channel
 notice-center-by-email = E-mail
@@ -5628,6 +5641,7 @@ notice-center-is-to-print = To print
 notice-center-is-sent = Sent
 notice-center-is-sent-on = Sent on { $date }
 notice-center-is-failed = Failed
+notice-center-is-settled = Not sent: what it said is over (returned, renewed or picked up)
 notice-center-is-failed-on = Failed on { $date }
 notice-center-again = Send again
 notice-center-print-again = Print again
@@ -5642,6 +5656,7 @@ notice-center-because-bad-address = The address “{ $to }” cannot be read. Ne
 notice-center-because-not-written = The message could not be written. Next: check this notice's text under Administration, Notices, and send again.
 notice-center-because-refused = The mail server refused the address “{ $to }”. Next: check it with the patron, correct the record and send again.
 notice-center-because-refused-code = The mail server refused the address “{ $to }” (code { $code }). Next: check it with the patron, correct the record and send again.
+notice-center-because-not-accepted = The mail server did not accept the message to “{ $to }” (code { $code }), and the address is not the reason: it may have taken it for spam. The record is right. Next: whoever looks after the server checks the library's mail account, then send again.
 notice-center-because-no-channel = The library had no WhatsApp, SMS or Telegram channel configured. Next: whoever looks after the server configures one, then send again.
 notice-center-because-not-taken = No phone channel took the number “{ $to }”. Next: check it with the patron, correct the record and send again.
 notice-center-because-unknown = The reason was not recorded (address “{ $to }”). Next: check the address on the patron record and send again.
@@ -5651,7 +5666,7 @@ notice-center-refused-forgotten = This notice about a hold already went out, and
 notice-center-refused-no-email = The patron record has no e-mail address, so the notice was not sent again. Next: add one to the record and send again.
 notice-center-refused-no-number = The patron record has no mobile number, so the notice was not sent again. Next: add one to the record and send again.
 notice-center-refused-no-branch-email = The branch has no e-mail address, so the message to the library was not sent again. Next: add one in the registry of branches and send again.
-notice-center-refused-not-waiting = No hold of this reminder still waits until the day it tells: it was picked up, cancelled or given another last day. Nothing was sent. Next: see the holds waiting for pickup.
+notice-center-refused-not-waiting = What this notice tells is over: the item was returned or renewed, or the hold was picked up, cancelled or given another last day. Nothing was sent. Next: see the patron's record.
 notice-center-pages = Pages of the list
 notice-center-previous = Previous page
 notice-center-next = Next page
@@ -5868,6 +5883,8 @@ file-key-notices-email-user = The login of the mail server
 file-key-notices-email-password-env = The password of the mail server
 file-key-notices-telegram-token-env = The key of the Telegram bot
 file-key-notices-telegram-api = The address of the Telegram service
+file-key-notices-phone-from-hour = From which hour notices go to the phone
+file-key-notices-phone-until-hour = Until which hour notices go to the phone
 file-key-notices-whatsapp-url = The address of the WhatsApp service
 file-key-notices-whatsapp-gateway = The kind of WhatsApp service
 file-key-notices-whatsapp-instance = The account on the WhatsApp service
@@ -6179,6 +6196,7 @@ undo-checkout-of = Undo the checkout of { $barcode }
 undo-checkout-why = Why undo this checkout?
 undo-checkout-done = Checkout of { $barcode } undone. The item is as it was before.
 undo-checkout-hold-back = The patron's hold is back in its place.
+undo-checkout-aside-again = The item is set aside again for the other patron's hold.
 undo-checkout-error-other-service = The checkout of { $barcode } is not of the service in progress, so it cannot be undone. Return the item instead.
 undo-checkout-error-reason = Choose one of the library's reasons to undo the checkout.
 undo-checkout-error-note = Write why the checkout is undone.
@@ -7042,6 +7060,8 @@ loan-renewal-fee = renewing costs { $amount }
 checkout-confirm-rental-fee = This loan has a fee of { $amount }, added to the patron's account.
 loan-next-confirm-rental-fee = To lend it, tell the patron the amount and confirm.
 checkout-alert-returned = Another patron had this item; it was returned first.
+checkout-hold-put-back = This item was set aside for another patron's hold. The hold is again the first in the queue, for the next copy.
+checkout-transfer-ended = This item was on its way to another branch. That transfer has ended.
 checkout-alert-returned-from-partner = A partner library had this item; it was returned first.
 checkout-alert-switched-from-on-site = It was on loan for use inside the library; that loan ended and this one took its place.
 checkout-alert-on-site-anyway = Lent for use inside the library even so: { $reason }
@@ -7092,8 +7112,8 @@ checkout-confirm-had-before = The patron has borrowed this title before.
 checkout-confirm-parts = This item comes with: { $parts }.
 checkout-too-young = The audience of this title starts at { $age } years, and the patron is younger.
 checkout-confirm-other-branch = The patron is of another branch, { $branch }, and the branches are kept apart.
-checkout-confirm-held-waiting = The item is waiting for another patron's hold.
-checkout-confirm-held-in-transit = The item is in transit for another patron's hold.
+checkout-confirm-held-waiting = The item is waiting for another patron's hold. If you check it out, that hold goes back to the head of the queue.
+checkout-confirm-held-in-transit = The item is in transit for another patron's hold. If you check it out, that hold goes back to the head of the queue.
 checkout-confirm-held = The item can fill another patron's hold.
 # Many patrons wait for the title: the loan is shorter (docs/specs/circulation/high-holds.md).
 checkout-confirm-high-holds = { $holds ->
@@ -7444,6 +7464,7 @@ transfer-returned-first = The loan ended first.
 transfer-hold-found = A hold picked up at { $branch } wants this item; it was not sent.
 transfer-hold-waiting = A hold here wants this item; it was not sent.
 transfer-cancelled = The transfer was cancelled; the item stays where it left from.
+hold-back-in-queue = The hold that had this item went back to the head of the queue; the next item returned fills it.
 transfer-incoming = On their way here
 transfer-incoming-none = Nothing on its way here.
 transfer-sent-on = Sent
@@ -9306,6 +9327,8 @@ checkin-hold-waiting = It is already waiting here for its hold.
 checkin-hold-note = Note of the hold: { $note }
 checkin-hold-set-aside = Set aside for the hold
 hold-set-aside-done = It is set aside for the hold.
+hold-set-aside-not-told = This patron gets no hold notice: they chose not to. Next: call or talk to them, so that they know the item is here.
+hold-set-aside-on-paper = This patron has no e-mail address or phone for the hold notice, so it goes on paper. Next: print it in Circulation > Notices to print, or call them.
 hold-set-aside-waiting = Put it on the hold shelf; it waits until { $date }.
 hold-set-aside-transit = Send it to { $branch } for the hold.
 hold-error-wrong-item = This item cannot fill this hold.

@@ -313,6 +313,10 @@ hub-pending-holds-to-pull = { $count ->
     [one] 1 título com reservas a separar
    *[other] { $count } títulos com reservas a separar
 }
+hub-pending-left-on-hold-shelf = { $count ->
+    [one] 1 livro a recolher da estante de reservas
+   *[other] { $count } livros a recolher da estante de reservas
+}
 hub-pending-waiting-holds = { $count ->
     [one] 1 reserva aguardando retirada
    *[other] { $count } reservas aguardando retirada
@@ -3417,6 +3421,11 @@ pull-whole = Mostrar a lista inteira, para imprimir
 pull-in-pages = Mostrar em páginas
 pull-swapped = O primeiro dia vem depois do último. Inverta as datas para ver a lista.
 pull-empty = Nenhum exemplar nas estantes atende a uma reserva feita nesses dias.
+pull-older = { $titles ->
+    [one] Mais { $titles } título tem exemplar na estante para uma reserva feita antes desses dias.
+   *[other] Mais { $titles } títulos têm exemplar na estante para reservas feitas antes desses dias.
+}
+pull-older-show = Mostrar desde a mais antiga
 pull-to-pull = a separar
 pull-pulled = Separado
 pull-call-number = Número de chamada
@@ -3520,6 +3529,9 @@ waiting-passed-on-next = O que fazer
 waiting-passed-on-shelf = Mantenha na estante de reservas, com papeleta nova.
 waiting-passed-on-send = Envie para { $branch }.
 waiting-passed-on-since = Passou em
+waiting-left = Encerradas pela rotina, a recolher ({ $count })
+waiting-left-hint = A reserva passou do último dia e terminou sozinha, mas o exemplar ainda está na estante de reservas. Leia o código de barras no campo acima ou na devolução: a tela diz para onde ele vai, e ele sai desta parte da lista.
+waiting-left-since = Terminou em
 waiting-queued = Cancelamento pedido pelo leitor, ainda na fila ({ $count })
 waiting-queued-hint = Nenhum exemplar foi separado para estas reservas, então não há o que recolher. Enquanto você não cancelar, a reserva guarda o lugar na fila.
 waiting-queued-asked = Pedido em
@@ -3736,6 +3748,7 @@ notice-center-to-send = A enviar
 notice-center-to-print = A imprimir
 notice-center-sent = Enviados
 notice-center-failed = Falharam
+notice-center-settled = Já resolvidos
 notice-center-channel = Canal
 notice-center-every-channel = Todos os canais
 notice-center-by-email = E-mail
@@ -3754,6 +3767,7 @@ notice-center-is-to-print = A imprimir
 notice-center-is-sent = Enviado
 notice-center-is-sent-on = Enviado em { $date }
 notice-center-is-failed = Falhou
+notice-center-is-settled = Não sai mais: o que ele dizia já se resolveu (devolvido, renovado ou retirado)
 notice-center-is-failed-on = Falhou em { $date }
 notice-center-again = Enviar de novo
 notice-center-print-again = Imprimir de novo
@@ -3768,6 +3782,7 @@ notice-center-because-bad-address = O endereço “{ $to }” não pode ser lido
 notice-center-because-not-written = A mensagem não pôde ser escrita. Próximo passo: confira o texto deste aviso em Administração, Avisos, e envie de novo.
 notice-center-because-refused = O servidor de e-mail recusou o endereço “{ $to }”. Próximo passo: confira com o leitor, corrija a ficha e envie de novo.
 notice-center-because-refused-code = O servidor de e-mail recusou o endereço “{ $to }” (código { $code }). Próximo passo: confira com o leitor, corrija a ficha e envie de novo.
+notice-center-because-not-accepted = O servidor de e-mail não aceitou a mensagem para “{ $to }” (código { $code }), e o motivo não é o endereço: ele pode ter tomado a mensagem por spam. A ficha está certa. Próximo passo: quem cuida do servidor confere a conta de e-mail da biblioteca, e então envie de novo.
 notice-center-because-no-channel = A biblioteca não tinha canal de WhatsApp, SMS ou Telegram configurado. Próximo passo: quem cuida do servidor configura um, e então envie de novo.
 notice-center-because-not-taken = Nenhum canal de telefone aceitou o número “{ $to }”. Próximo passo: confira com o leitor, corrija a ficha e envie de novo.
 notice-center-because-unknown = O motivo não foi gravado (endereço “{ $to }”). Próximo passo: confira o endereço na ficha do leitor e envie de novo.
@@ -3777,7 +3792,7 @@ notice-center-refused-forgotten = Este aviso sobre uma reserva já foi enviado, 
 notice-center-refused-no-email = A ficha do leitor não tem e-mail, então o aviso não foi enviado de novo. Próximo passo: preencha o e-mail na ficha e envie de novo.
 notice-center-refused-no-number = A ficha do leitor não tem celular, então o aviso não foi enviado de novo. Próximo passo: preencha o celular na ficha e envie de novo.
 notice-center-refused-no-branch-email = A unidade não tem e-mail, então a mensagem para a biblioteca não foi enviada de novo. Próximo passo: preencha o e-mail no cadastro de unidades e envie de novo.
-notice-center-refused-not-waiting = Nenhuma reserva deste lembrete ainda espera até o dia que ele informa: foi retirada, cancelada ou ganhou outro último dia. Nada foi enviado. Próximo passo: veja as reservas aguardando retirada.
+notice-center-refused-not-waiting = O que este aviso diz já se resolveu: o exemplar foi devolvido ou renovado, ou a reserva foi retirada, cancelada ou ganhou outro último dia. Nada foi enviado. Próximo passo: veja a ficha do leitor.
 notice-center-pages = Páginas da lista
 notice-center-previous = Página anterior
 notice-center-next = Próxima página
@@ -3994,6 +4009,8 @@ file-key-notices-email-user = O login do servidor de e-mail
 file-key-notices-email-password-env = A senha do servidor de e-mail
 file-key-notices-telegram-token-env = A chave do robô do Telegram
 file-key-notices-telegram-api = O endereço do serviço do Telegram
+file-key-notices-phone-from-hour = A partir de que hora os avisos saem para o telefone
+file-key-notices-phone-until-hour = Até que hora os avisos saem para o telefone
 file-key-notices-whatsapp-url = O endereço do serviço do WhatsApp
 file-key-notices-whatsapp-gateway = O tipo do serviço do WhatsApp
 file-key-notices-whatsapp-instance = A conta no serviço do WhatsApp
@@ -4305,6 +4322,7 @@ undo-checkout-of = Desfazer o empréstimo de { $barcode }
 undo-checkout-why = Por que desfazer este empréstimo?
 undo-checkout-done = Empréstimo de { $barcode } desfeito. O exemplar está como antes.
 undo-checkout-hold-back = A reserva do leitor voltou ao lugar.
+undo-checkout-aside-again = O exemplar está separado de novo para a reserva do outro leitor.
 undo-checkout-error-other-service = O empréstimo de { $barcode } não é do atendimento em curso e não pode ser desfeito. Devolva o exemplar.
 undo-checkout-error-reason = Escolha um dos motivos da biblioteca para desfazer o empréstimo.
 undo-checkout-error-note = Escreva por que o empréstimo é desfeito.
@@ -5173,6 +5191,8 @@ loan-renewal-fee = renovar custa { $amount }
 checkout-confirm-rental-fee = Este empréstimo tem tarifa de { $amount }, lançada na conta do leitor.
 loan-next-confirm-rental-fee = Para emprestar, diga o valor ao leitor e confirme.
 checkout-alert-returned = Outro leitor tinha este exemplar; ele foi devolvido antes.
+checkout-hold-put-back = Este exemplar estava separado para a reserva de outro leitor. A reserva voltou ao primeiro lugar da fila e espera o próximo exemplar.
+checkout-transfer-ended = Este exemplar estava em trânsito para outra unidade. Essa transferência foi encerrada.
 checkout-alert-returned-from-partner = Uma biblioteca parceira estava com este exemplar; ele foi devolvido antes.
 checkout-alert-switched-from-on-site = Estava emprestado para uso dentro da biblioteca; aquele empréstimo terminou e este ficou no lugar.
 checkout-alert-on-site-anyway = Emprestado para uso dentro da biblioteca mesmo assim: { $reason }
@@ -5223,8 +5243,8 @@ checkout-confirm-had-before = O leitor já pegou este título antes.
 checkout-confirm-parts = Este exemplar vem com: { $parts }.
 checkout-too-young = O público-alvo deste título começa aos { $age } anos, e o leitor é mais novo.
 checkout-confirm-other-branch = O leitor é de outra unidade, { $branch }, e as unidades ficam separadas.
-checkout-confirm-held-waiting = O exemplar aguarda a retirada de uma reserva de outro leitor.
-checkout-confirm-held-in-transit = O exemplar está em trânsito para uma reserva de outro leitor.
+checkout-confirm-held-waiting = O exemplar aguarda a retirada de uma reserva de outro leitor. Se você emprestar, essa reserva volta ao primeiro lugar da fila.
+checkout-confirm-held-in-transit = O exemplar está em trânsito para uma reserva de outro leitor. Se você emprestar, essa reserva volta ao primeiro lugar da fila.
 checkout-confirm-held = O exemplar atende a uma reserva de outro leitor.
 # Muitos leitores esperam o título: o empréstimo fica mais curto (docs/specs/circulation/high-holds.md).
 checkout-confirm-high-holds = { $holds ->
@@ -5575,6 +5595,7 @@ transfer-returned-first = O empréstimo foi encerrado antes.
 transfer-hold-found = Uma reserva para retirar em { $branch } aguarda este exemplar; ele não foi enviado.
 transfer-hold-waiting = Uma reserva aqui aguarda este exemplar; ele não foi enviado.
 transfer-cancelled = A transferência foi cancelada; o exemplar fica onde estava.
+hold-back-in-queue = A reserva que tinha este exemplar voltou para o começo da fila; o próximo exemplar devolvido a atende.
 transfer-incoming = A caminho daqui
 transfer-incoming-none = Nada a caminho daqui.
 transfer-sent-on = Enviado em
@@ -7435,6 +7456,8 @@ checkin-hold-waiting = Já aguarda aqui a retirada da reserva.
 checkin-hold-note = Observação da reserva: { $note }
 checkin-hold-set-aside = Separar para a reserva
 hold-set-aside-done = Está separado para a reserva.
+hold-set-aside-not-told = Este leitor não recebe aviso de reserva: a escolha dele não pede esse aviso. Próximo passo: ligue ou fale com ele, para ele saber que o exemplar chegou.
+hold-set-aside-on-paper = Este leitor não tem e-mail nem telefone para o aviso de reserva, então o aviso sai em papel. Próximo passo: imprima em Circulação > Avisos a imprimir, ou ligue para ele.
 hold-set-aside-waiting = Coloque na estante de reservas; aguarda retirada até { $date }.
 hold-set-aside-transit = Envie para { $branch }, para a reserva.
 hold-error-wrong-item = Este exemplar não atende a esta reserva.
