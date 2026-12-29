@@ -46,6 +46,7 @@ mod numbering;
 mod physical;
 mod provision;
 mod relations;
+mod renamed;
 mod temporal;
 mod titles;
 
@@ -600,20 +601,26 @@ fn write_lists(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>) 
         write_languages(out, &model.languages);
     }
     if before.is_none_or(|b| b.contributions != model.contributions) {
-        let current = mapped(out, &CONTRIBUTION_TAGS, |tag, field| {
-            contribution_of(tag, field)
+        let current = mapped_many(out, &CONTRIBUTION_TAGS, |tag, field| {
+            contribution_of(tag, field).into_iter().collect()
         });
-        rebuild(
+        renamed::rebuild(
             out,
             &current,
             &model.contributions,
             contribution_field,
-            |_, _| None,
+            renamed::contribution,
         );
     }
     if before.is_none_or(|b| b.subjects != model.subjects) {
         let current = mapped_many(out, &ALL_SUBJECT_TAGS, subjects_in);
-        rebuild_many(out, &current, &model.subjects, subject_field);
+        renamed::rebuild(
+            out,
+            &current,
+            &model.subjects,
+            subject_field,
+            renamed::subject,
+        );
     }
     if before.is_none_or(|b| b.instance.identifiers != model.instance.identifiers) {
         let current = mapped(out, &IDENTIFIER_TAGS, |tag, field| {
@@ -801,35 +808,6 @@ fn mapped_many<T>(
         let values = map(tag, field);
         (!values.is_empty()).then_some(values)
     })
-}
-
-/// [`rebuild`] for [`mapped_many`]: an original field is reused when the wanted values
-/// that follow are exactly those it gives, in order; any other value gets a new field.
-fn rebuild_many<T: PartialEq>(
-    out: &mut Record,
-    current: &[(usize, Vec<T>, Field)],
-    wanted: &[T],
-    new: impl Fn(&T) -> Field,
-) {
-    let mut used = vec![false; current.len()];
-    let mut fields = Vec::new();
-    let mut rest = wanted;
-    while let Some(value) = rest.first() {
-        let reusable = current
-            .iter()
-            .zip(used.iter_mut())
-            .find(|((_, values, _), used)| !**used && rest.starts_with(values));
-        if let Some(((_, values, field), used)) = reusable {
-            *used = true;
-            fields.push(field.clone());
-            rest = rest.get(values.len()..).unwrap_or_default();
-        } else {
-            fields.push(new(value));
-            rest = rest.get(1..).unwrap_or_default();
-        }
-    }
-    let indexes: Vec<usize> = current.iter().map(|(index, _, _)| *index).collect();
-    replace_fields(out, &indexes, fields);
 }
 
 fn contribution_field(contribution: &NewContribution) -> Field {

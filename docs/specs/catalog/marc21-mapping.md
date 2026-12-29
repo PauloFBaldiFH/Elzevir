@@ -92,6 +92,7 @@ An unambiguous link between the barcode in `876$p` and an `863` via `$8` provide
    - Uniform title: a Work of a Hub given by its uniform title writes the Hub's title in `130$a` if the record has `130`, otherwise in `240$a` (a new record gets `240`, or `130` without a main entry), so the Hub comes back on import; the Work's own title is already in `245`. A Work of a stored Hub keeps the uniform title its record has. A Work with no Hub writes its title in `130$a` or `240$a` only when it differs from the main title (`130` without a main entry).
    - Publication: in the `264` with 2nd indicator `1` or in `260` when the record uses that field.
 4. Lists (contributions, subjects, identifiers, notes, items): each model value reuses the original field that maps exactly to it, without changes, retaining `$0`, `$1`, `$9`, and anything else present. Only new or changed values generate a new field, in place of the first field of the list.
+   - **4a. A corrected name** (audit of rules, BIB-1). A name is shared, so correcting it changes every record that cites it, and the model does not say everything its field said. When a contribution or a subject differs from an original field only in the name (same kind, same place as main or added entry, same role, or same thesaurus) and the two names have a word or a date in common, the new name is written over that field: the subfields of the name change, and the others stay as they were, among them a second relator term, the title of a contained work (`$t`), the parts of a uniform title (`630 $p`), `$5`, `$9` and both indicators. It is what `C4::AuthoritiesMarc::merge` does in Koha. A name with nothing in common with the one it replaces is another person, whose field is new. Before it is used, the field is read back and must say exactly what the model says.
    - Changed item with the same barcode: retains the original `952` and changes only the mapped subfields (`$9`, `$6`, `$l`, `$r`… stay).
    - New item: new `952` after the others.
 5. Category: leader positions 06 and 07 through the reverse §1.1 table (book `am`, serial `as`, map `em`, score `cm`, sound recording `jm`, video `gm`, digital `mm`, visual `km`, mixed `pc`). A digital Instance without `007` gains `007` = `cr`.
@@ -138,7 +139,8 @@ None (area with discretion).
 ## 6. Out of scope
 
 - Exporting a Hub joined in Elzevir (by "+ Work" or an edit) as a uniform title, and relationships between Works.
-- A changed contribution (for example, its role) is generated again and loses `$d`, `$0`, and `$1` from the original field. Preserving these subfields is deferred until authorities exist.
+- A contribution whose role changed, or that names someone else, is generated again from the model: what only its original field said (a second role, the title of a contained work) goes. One whose name was corrected keeps it (§7, item 4a).
+- A second role of one contribution and the title of a contained work stay in the original record and in the export, and are not in the model yet: the screens show the first role only.
 - Records imported before uniform-title Hubs keep no Hub; a re-import that replaces the description keeps the stored Hub ([record matching](record-matching.md), item 16).
 - Authorities (`$0`, `$9`): next phase.
 - UNIMARC records: imported through MARC21 projection ([UNIMARC](unimarc.md)).

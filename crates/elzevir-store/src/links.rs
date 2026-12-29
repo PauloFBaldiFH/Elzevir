@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::host_view::ShownHost;
-use elzevir_app::hosts::{ControlNumber, resolve};
+use elzevir_app::hosts::ControlNumber;
 use elzevir_app::linking::{
     ChainTitle, Link, LinkEntry, LinkKey, LinkReader, MAX_CHAIN, RecordLinks, Side, inverse,
     link_entries, side,
@@ -19,7 +19,7 @@ use elzevir_domain::statement::{EntityKind, EntityRef, Statement};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::cached::CachedStatements;
-use crate::host_links::find;
+use crate::host_links::{named, own_code, without_agency};
 use crate::host_view::linked;
 use crate::schema::LINK_KEYS_VERSION;
 use crate::statements::{kind_number, read_statements};
@@ -194,13 +194,17 @@ fn index(c: &Connection, owner: Owner, statements: &[Statement]) -> Result<(), S
 /// The Instance the numbers of an entry of `owner` name (item 14): a control number by the
 /// rule of a host's, an ISSN or an ISBN when one record has it, or one Work for an entry
 /// between Works. The first number that names something decides; it is not a link when that
-/// is `owner` itself.
-fn target(c: &Connection, owner: Owner, keys: &[LinkKey]) -> Result<Option<i64>, StoreError> {
+/// is `owner` itself. `title` is the one the entry gives.
+fn target(
+    c: &Connection,
+    owner: Owner,
+    keys: &[LinkKey],
+    title: Option<&str>,
+) -> Result<Option<i64>, StoreError> {
     for key in keys {
         let found = match key {
             LinkKey::Control(number) => {
-                let one: [ControlNumber; 1] = [number.clone()];
-                resolve(&one, |number, agency| find(c, number, agency))?
+                named(c, &own_code(c)?, std::slice::from_ref(number), title)?
             }
             LinkKey::Identifier(key) => identified(c, owner, key.rule, &key.key)?,
         };
@@ -261,7 +265,7 @@ pub(crate) fn edges(
         if !wanted(entry.relationship) {
             continue;
         }
-        let to = target(c, owner, &entry.keys)?;
+        let to = target(c, owner, &entry.keys, entry.described.title.as_deref())?;
         if let Some(to) = to
             && let Some(other) = owner.holding(c, to)?
         {
@@ -284,7 +288,9 @@ pub(crate) fn edges(
             continue;
         }
         // The entry may give a number that decides before the one that is `owner`'s.
-        let Some(to) = target(c, other, &indexed_keys(c, other, entry)?)? else {
+        let keys = indexed_keys(c, other, entry)?;
+        let title = entry_title(c, other, entry, &keys)?;
+        let Some(to) = target(c, other, &keys, title.as_deref())? else {
             continue;
         };
         if owner.holding(c, to)? != Some(owner) {
@@ -380,6 +386,28 @@ fn indexed_keys(c: &Connection, owner: Owner, entry: i64) -> Result<Vec<LinkKey>
             _ => MatchRule::from_code(rule).map(|rule| LinkKey::Identifier(MatchKey { rule, key })),
         })
         .collect())
+}
+
+/// The title entry `entry` of `owner` gives, read only when one of its `keys` says no
+/// agency: nothing else asks for it.
+fn entry_title(
+    c: &Connection,
+    owner: Owner,
+    entry: i64,
+    keys: &[LinkKey],
+) -> Result<Option<String>, StoreError> {
+    let asked = keys.iter().any(|key| match key {
+        LinkKey::Control(number) => without_agency(std::slice::from_ref(number)),
+        LinkKey::Identifier(_) => false,
+    });
+    let Some(at) = usize::try_from(entry).ok().filter(|_| asked) else {
+        return Ok(None);
+    };
+    let entries = link_entries(&read_statements(c, owner.entity())?);
+    Ok(entries
+        .into_iter()
+        .nth(at)
+        .and_then(|entry| entry.described.title))
 }
 
 /// The links of `owner`, each with its other end as it is shown.

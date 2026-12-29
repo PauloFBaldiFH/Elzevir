@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Parts and host (docs/specs/catalog/parts-and-host.md): how a host entry of an Instance
-//! looks among its statements, the control numbers that link it, and Koha's rule for
-//! choosing the host a control number names.
+//! looks among its statements, the control numbers that link it, and the rule that chooses
+//! the host a control number names.
 //!
 //! A host entry is a `bf:relation` of the Instance whose `bf:relationship` is `partof`
 //! ("contained in") and whose `bf:associatedResource` is a `bf:Instance` described in
@@ -10,6 +10,8 @@
 //! description, which MARC round-trips, is the only source.
 
 use elzevir_domain::statement::{Resource, Statement, Value};
+
+use crate::listing::sort_key;
 
 /// The `bf:relationship` of a host entry, from the LC relationship list.
 pub const PART_OF: &str = "partof";
@@ -208,27 +210,92 @@ pub fn own_control_number(statements: &[Statement]) -> Option<ControlNumber> {
         })
 }
 
-/// The host that `keys` name (item 8): for each key in order, the one record with that
-/// number and agency, else the one record with that number whatever its agency; the first
-/// key that finds exactly one wins. `find` gives at most two records for a number and, when
-/// given, an agency.
+/// How the title an entry gives the record it names agrees with that record's own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TitleFit {
+    /// The entry gives no title.
+    Unsaid,
+    /// The two are the same, or one begins with the other.
+    Same,
+    /// They have a word in common, whole or abbreviated (`Rev.` and `Revista`).
+    Near,
+    /// They have none.
+    Other,
+}
+
+/// Compares the title an entry gives with the one of the record its number found.
+#[must_use]
+pub fn title_fit(said: Option<&str>, stored: &str) -> TitleFit {
+    let Some(said) = said.map(sort_key).filter(|said| !said.is_empty()) else {
+        return TitleFit::Unsaid;
+    };
+    let stored = sort_key(stored);
+    let begins = |whole: &str, start: &str| {
+        whole
+            .strip_prefix(start)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+    };
+    if begins(&said, &stored) || begins(&stored, &said) {
+        return TitleFit::Same;
+    }
+    let words = |title: &str| -> Vec<String> {
+        title
+            .split(' ')
+            .filter(|word| word.chars().count() > 2)
+            .map(str::to_owned)
+            .collect()
+    };
+    let near = words(&said).iter().any(|one| {
+        words(&stored)
+            .iter()
+            .any(|other| one.starts_with(other.as_str()) || other.starts_with(one.as_str()))
+    });
+    if near {
+        TitleFit::Near
+    } else {
+        TitleFit::Other
+    }
+}
+
+/// The host that `keys` name (item 8); the first key that names one record wins. A key with
+/// an agency names the record with that number and that agency, or the one with that number
+/// and no agency when the agency is `own`, the library's. A key without one names a record
+/// that has none or has `own`, unless `fit` says that the titles differ; any other record of
+/// that number only when the titles are the same. `find` gives at most two records for a
+/// number and, when given, an agency, empty for a record that has none.
 ///
-/// Koha: `Koha::Biblio::get_marc_host` (the search by `Control-number` and its second try
-/// without the agency).
+/// Koha: `Koha::Biblio::get_marc_host`, which takes a `$w` with the library's own code or
+/// with none, and drops only its own code to search again.
 ///
 /// # Errors
-/// Whatever `find` returns.
+/// Whatever `find` or `fit` returns.
 pub fn resolve<E>(
     keys: &[ControlNumber],
+    own: &str,
     mut find: impl FnMut(&str, Option<&str>) -> Result<Vec<i64>, E>,
+    mut fit: impl FnMut(i64) -> Result<TitleFit, E>,
 ) -> Result<Option<i64>, E> {
+    let own_code = Some(own).filter(|own| !own.is_empty());
     for key in keys {
-        if let Some(agency) = key.agency.as_deref()
-            && let [only] = find(&key.number, Some(agency))?.as_slice()
-        {
-            return Ok(Some(*only));
+        if let Some(agency) = key.agency.as_deref() {
+            let without = (Some(agency) == own_code).then_some("");
+            for agency in [Some(agency), without].into_iter().flatten() {
+                if let [only] = find(&key.number, Some(agency))?.as_slice() {
+                    return Ok(Some(*only));
+                }
+            }
+            continue;
         }
-        if let [only] = find(&key.number, None)?.as_slice() {
+        for agency in [Some(""), own_code].into_iter().flatten() {
+            if let [only] = find(&key.number, Some(agency))?.as_slice()
+                && fit(*only)? != TitleFit::Other
+            {
+                return Ok(Some(*only));
+            }
+        }
+        if let [only] = find(&key.number, None)?.as_slice()
+            && fit(*only)? == TitleFit::Same
+        {
             return Ok(Some(*only));
         }
     }
@@ -275,34 +342,68 @@ mod tests {
     }
 
     #[test]
-    fn the_first_key_that_names_one_record_wins() {
-        // Records: 10 is (A)1, 11 is (B)1, 12 is (A)2, 13 is 3 with no agency.
+    fn a_number_names_a_record_of_its_own_agency_only() {
+        // Records: 10 is (A)1, 11 is (B)1, 12 is (A)2, 13 is 3 with no agency, 14 is (OWN)4.
         let stored = [
-            (10, "1", Some("A")),
-            (11, "1", Some("B")),
-            (12, "2", Some("A")),
-            (13, "3", None),
+            (10, "1", "A"),
+            (11, "1", "B"),
+            (12, "2", "A"),
+            (13, "3", ""),
+            (14, "4", "OWN"),
         ];
         let find = |n: &str, a: Option<&str>| -> Result<Vec<i64>, ()> {
             Ok(stored
                 .iter()
-                .filter(|(_, number, agency)| *number == n && (a.is_none() || *agency == a))
+                .filter(|(_, number, agency)| *number == n && a.is_none_or(|a| a == *agency))
                 .map(|(id, _, _)| *id)
                 .take(2)
                 .collect())
         };
-        let resolved = |keys: &[ControlNumber]| resolve(keys, find).unwrap();
-        assert_eq!(resolved(&[number("1", Some("B"))]), Some(11));
+        let resolved = |keys: &[ControlNumber], titles: TitleFit| {
+            resolve(keys, "OWN", find, |_| Ok(titles)).unwrap()
+        };
+        let any = TitleFit::Unsaid;
+        assert_eq!(resolved(&[number("1", Some("B"))], any), Some(11));
+        // Another catalog's number is not the number here, whatever the titles.
+        assert_eq!(resolved(&[number("2", Some("Z"))], TitleFit::Same), None);
+        assert_eq!(resolved(&[number("3", Some("Z"))], TitleFit::Same), None);
+        // The library's own code is the same as none, both ways.
+        assert_eq!(resolved(&[number("3", Some("OWN"))], any), Some(13));
+        assert_eq!(resolved(&[number("4", None)], any), Some(14));
+        // Without an agency, a record from elsewhere needs the same title, and one from here
+        // a title that is not another.
+        assert_eq!(resolved(&[number("2", None)], any), None);
+        assert_eq!(resolved(&[number("2", None)], TitleFit::Near), None);
+        assert_eq!(resolved(&[number("2", None)], TitleFit::Same), Some(12));
+        assert_eq!(resolved(&[number("3", None)], TitleFit::Near), Some(13));
+        assert_eq!(resolved(&[number("3", None)], TitleFit::Other), None);
         // "1" alone names two records: no host, as Koha's search with two hits.
-        assert_eq!(resolved(&[number("1", None)]), None);
-        // An unknown agency falls back to the number alone (Koha's second try).
-        assert_eq!(resolved(&[number("2", Some("Z"))]), Some(12));
-        assert_eq!(resolved(&[number("3", Some("Z"))]), Some(13));
+        assert_eq!(resolved(&[number("1", None)], TitleFit::Same), None);
         // The first key that finds nothing gives way to the next.
         assert_eq!(
-            resolved(&[number("9", Some("A")), number("1", Some("A"))]),
+            resolved(&[number("9", Some("A")), number("1", Some("A"))], any),
             Some(10)
         );
-        assert_eq!(resolved(&[]), None);
+        assert_eq!(resolved(&[], any), None);
+    }
+
+    #[test]
+    fn titles_agree_whole_abbreviated_or_not_at_all() {
+        let fit = |said: &str, stored: &str| title_fit(Some(said), stored);
+        assert_eq!(
+            fit("Revista de História.", "Revista de história"),
+            TitleFit::Same
+        );
+        assert_eq!(
+            fit("Revista de história", "Revista de história (USP)"),
+            TitleFit::Same
+        );
+        assert_eq!(fit("Rev. hist.", "Revista de história"), TitleFit::Near);
+        assert_eq!(
+            fit("Revista de história", "Culinária paranaense"),
+            TitleFit::Other
+        );
+        assert_eq!(title_fit(None, "Culinária"), TitleFit::Unsaid);
+        assert_eq!(title_fit(Some(" . "), "Culinária"), TitleFit::Unsaid);
     }
 }
