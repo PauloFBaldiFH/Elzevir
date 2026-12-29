@@ -12,6 +12,10 @@ param(
     [switch] $OpenFirewall,
     [string] $DownloadOnly
 )
+# Windows PowerShell 5.1 on older Windows and Windows Server still offers
+# SSL 3 and TLS 1.0 by default, and GitHub accepts only TLS 1.2 or later.
+# This is the first statement after param(), which PowerShell requires first.
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 & {
 param($InstallerParameters)
 
@@ -326,7 +330,6 @@ if ($managed -and -not $DownloadOnly) {
     } elseif (-not $Name -or (Test-Path -LiteralPath $data)) { throw 'First installation requires -Name and a new data directory' }
     if (-not (Test-Path -LiteralPath $config) -and (Test-Path -LiteralPath $binary)) { throw 'Existing executable without matching configuration was preserved' }
 }
-[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $repository = 'https://github.com/PauloFBaldiFH/Elzevir'
 if ($Version -ceq 'latest') {
     $Version = Get-ElzevirLatest $repository

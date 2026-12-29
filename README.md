@@ -22,8 +22,9 @@ curl -fsSL https://elzevir.app/install.sh | bash
 ### Windows · PowerShell
 
 ```powershell
-irm https://raw.githubusercontent.com/PauloFBaldiFH/Elzevir/main/install.ps1 -OutFile "$env:TEMP\elzevir-install.ps1"
-powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\elzevir-install.ps1"
+$script = "$env:TEMP\elzevir-install.ps1"
+irm https://elzevir.app/install.ps1 -OutFile $script
+if (Test-Path $script) { powershell -NoProfile -ExecutionPolicy Bypass -File $script }
 ```
 
 <details>
