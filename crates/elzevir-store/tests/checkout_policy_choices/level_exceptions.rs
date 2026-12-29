@@ -329,7 +329,7 @@ fn the_suspension_of_a_branch_counts_by_its_exception() {
             )
             .unwrap();
         }
-        network.late_return().suspended_until.unwrap()
+        network.late_return().suspended_until.unwrap().unwrap()
     };
     let skipping = until(None);
     assert_eq!(until(Some("holding")), skipping);

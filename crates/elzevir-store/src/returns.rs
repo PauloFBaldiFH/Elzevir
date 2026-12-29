@@ -7,7 +7,8 @@ use elzevir_app::desk_statuses::{DeskMoment, StatusMove};
 use elzevir_app::holds::{CheckinHold, HoldAside, SetAside};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{
-    CheckedIn, CheckinRefusal, CheckinRequest, PatronHas, ReturnDate, checked_barcode,
+    CheckedIn, CheckinRefusal, CheckinRequest, NoSuspensionDay, PatronHas, ReturnDate,
+    checked_barcode,
 };
 use elzevir_app::shelf_rules::ShelfMove;
 use elzevir_domain::account::OverdueStatus;
@@ -330,9 +331,9 @@ fn suspend_late(
     item: &Item,
     loan: &Loan,
     (returned, request, policy): Late<'_>,
-) -> rusqlite::Result<Option<Date>> {
+) -> rusqlite::Result<Result<Option<Date>, NoSuspensionDay>> {
     let Some((category, _)) = find_patron(connection, loan.patron)? else {
-        return Ok(None);
+        return Ok(Ok(None));
     };
     // The Item is at the desk by now, so "where it is" is the desk's branch.
     let mut places = loan.places.at(Some(request.desk));
@@ -363,9 +364,14 @@ fn suspend_late(
         suspended_until: current,
     };
     let policy = crate::policy_exceptions::at(connection, policy, Some(branch), Some(category))?;
-    late_suspension(&late, &policy.suspension())
-        .map(|made| suspend(connection, loan.patron, made, &request.at))
-        .transpose()
+    Ok(match late_suspension(&late, &policy.suspension()) {
+        Ok(Some(made)) => Ok(Some(suspend(connection, loan.patron, made, &request.at)?)),
+        Ok(None) => Ok(None),
+        Err(why) => Err(NoSuspensionDay {
+            branch,
+            from: why.from,
+        }),
+    })
 }
 
 /// Charges the fine of a late return and stops it growing, and returns the fine. A lost
@@ -582,7 +588,7 @@ pub(crate) fn checkin_with(
         at: returned.clone(),
     };
     let done = decide(&facts, &settings).map_err(domain_refused)?;
-    let (mut patron, mut suspended_until) = (None, None);
+    let (mut patron, mut suspended_until) = (None, Ok(None));
     let (mut fine, mut note) = (None, None);
     let late = (returned, request, circulation);
     if let (LoanOutcome::Ended { overdue }, Some(loan)) = (done.loan, &loan) {

@@ -270,7 +270,7 @@ impl Network {
     fn suspended(&self) -> &'static str {
         let done = self.late_return();
         self.write("DELETE FROM patron_restrictions");
-        let days = (done.suspended_until.unwrap() - moment(DAY).date()).get_days();
+        let days = (done.suspended_until.unwrap().unwrap() - moment(DAY).date()).get_days();
         whose(days.into(), SUSPENSION_DAYS)
     }
 }

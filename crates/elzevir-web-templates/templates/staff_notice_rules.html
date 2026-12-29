@@ -30,6 +30,15 @@
 {% endif %}
 {% if categories.is_empty() %}<p class="form-hint">{{ t.get("notices-no-categories") }}</p>{% else %}
 <h3 id="notice-rule">{{ t.get("notices-rule") }}</h3>
+{% if !rules.is_empty() && !gaps.is_empty() %}
+<h4>{{ t.get("notices-overdue-gaps") }}</h4>
+<p class="form-hint">{{ t.get("notices-overdue-gaps-hint") }}</p>
+<ul>
+  {% for (branch, missing) in gaps %}
+  <li><strong>{{ branch }}</strong> — {{ missing|join(", ") }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
 <form method="get" action="/equipe/admin/avisos#notice-rule" class="rules-chooser">
   <label>{{ t.get("rules-branch") }} <select name="branch">{% for choice in branches %}<option value="{{ choice.id }}"{% if choice.chosen %} selected{% endif %}>{{ choice.name }}</option>{% endfor %}</select></label>
   <label>{{ t.get("rules-category") }} <select name="category">{% for choice in categories %}<option value="{{ choice.id }}"{% if choice.chosen %} selected{% endif %}>{{ choice.name }}</option>{% endfor %}</select></label>

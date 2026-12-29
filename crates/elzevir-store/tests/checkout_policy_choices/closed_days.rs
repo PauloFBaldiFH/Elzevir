@@ -190,7 +190,10 @@ fn suspended(library: &Library) -> (Option<Date>, Option<Date>) {
     let second = library
         .give_back("0002", library.annex, "2026-12-01T10:00:00-03:00")
         .unwrap();
-    (first.suspended_until, second.suspended_until)
+    (
+        first.suspended_until.unwrap(),
+        second.suspended_until.unwrap(),
+    )
 }
 
 /// By Koha's defaults closed days count neither in the days late nor in the suspension,
