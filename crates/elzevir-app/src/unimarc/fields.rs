@@ -41,6 +41,27 @@ const TITLE: Pairs = &[
     (b'c', b'f'),
 ];
 const NOTE: Pairs = &[(b'a', b'a'), (b'5', b'5')];
+/// The notes of one text, `(MARC21, UNIMARC)`, with no indicator on either side.
+const NOTES: [(&[u8; 3], &[u8; 3]); 12] = [
+    (b"500", b"300"),
+    (b"504", b"320"),
+    (b"508", b"322"),
+    (b"516", b"336"),
+    (b"520", b"330"),
+    (b"521", b"333"),
+    (b"534", b"324"),
+    (b"538", b"337"),
+    (b"546", b"302"),
+    (b"555", b"321"),
+    (b"561", b"317"),
+    (b"590", b"316"),
+];
+/// Dissertation note: `502 $a $b $c $d` to `328 $a $b $e $d`.
+const DISSERTATION: Pairs = &[(b'a', b'a'), (b'b', b'b'), (b'c', b'e'), (b'd', b'd')];
+/// A standard number with its qualification, its terms of availability and the wrong ones.
+const NUMBER: Pairs = &[(b'a', b'a'), (b'q', b'b'), (b'c', b'd'), (b'z', b'z')];
+/// A publisher's number and who gave it.
+const PUBLISHER_NUMBER: Pairs = &[(b'a', b'a'), (b'b', b'b')];
 const PERSON: Pairs = &[
     (b'a', b'a'),
     (b'b', b'd'),
@@ -151,16 +172,24 @@ const fn with(mut target: Target, kind: Kind) -> Target {
 /// for (item 14). A local subject (`690`) is a topic like `650`; `to_unimarc` adds its
 /// `$2 local`.
 fn unimarc_target(tag: [u8; 3], indicators: [u8; 2]) -> Option<Target> {
+    if let Some((_, unimarc)) = NOTES.iter().find(|(marc21, _)| **marc21 == tag) {
+        return Some(target(**unimarc, *b"  ", NOTE));
+    }
     let [first, second] = indicators;
     let surname = if first == b'0' { b'0' } else { b'1' };
     Some(match &tag {
         b"016" => target(*b"020", *b"  ", &[(b'a', b'b'), (b'2', b'a')]),
-        b"020" => target(
-            *b"010",
-            *b"  ",
-            &[(b'a', b'a'), (b'q', b'b'), (b'c', b'd'), (b'z', b'z')],
-        ),
+        b"020" => target(*b"010", *b"  ", NUMBER),
         b"022" => target(*b"011", *b"  ", &[(b'a', b'a'), (b'z', b'z')]),
+        b"024" => match first {
+            b'0' => target(*b"016", *b"  ", NUMBER),
+            b'1' => target(*b"072", *b"  ", NUMBER),
+            b'2' => target(*b"013", *b"  ", NUMBER),
+            b'3' => target(*b"073", *b"  ", NUMBER),
+            b'7' => target(*b"017", *b"7 ", &[(b'a', b'a'), (b'2', b'2'), (b'z', b'z')]),
+            _ => return None,
+        },
+        b"028" => target(*b"071", [first, b' '], PUBLISHER_NUMBER),
         b"035" => target(*b"035", *b"  ", &[(b'a', b'a'), (b'z', b'z')]),
         b"041" => target(
             *b"101",
@@ -206,15 +235,9 @@ fn unimarc_target(tag: [u8; 3], indicators: [u8; 2]) -> Option<Target> {
             if first == b'1' { *b"0 " } else { *b"1 " },
             &[(b'a', b'a'), (b'v', b'v')],
         ),
-        b"500" => target(*b"300", *b"  ", NOTE),
-        b"504" => target(*b"320", *b"  ", NOTE),
+        b"502" => target(*b"328", *b"  ", DISSERTATION),
         b"505" => target(*b"327", [first, b' '], NOTE),
-        b"520" => target(*b"330", *b"  ", NOTE),
-        b"534" => target(*b"324", *b"  ", NOTE),
-        b"546" => target(*b"302", *b"  ", NOTE),
-        b"555" => target(*b"321", *b"  ", NOTE),
-        b"561" => target(*b"317", *b"  ", NOTE),
-        b"590" => target(*b"316", *b"  ", NOTE),
+        b"511" => target(*b"323", *b"  ", NOTE),
         b"600" if first == b'3' => with(target(*b"602", *b"  ", PERSON), Kind::Subject),
         b"600" => with(
             target(*b"600", [b' ', surname], PERSON),
@@ -253,14 +276,23 @@ fn unimarc_target(tag: [u8; 3], indicators: [u8; 2]) -> Option<Target> {
 /// Fields of other agencies' practice that Elzevir does not write are read too (`702`,
 /// `712`, `722`).
 fn marc21_target(tag: [u8; 3], indicators: [u8; 2]) -> Option<Target> {
+    if let Some((marc21, _)) = NOTES.iter().find(|(_, unimarc)| **unimarc == tag) {
+        return Some(target(**marc21, *b"  ", NOTE));
+    }
     let [first, second] = indicators;
     let surname = if second == b'0' { b'0' } else { b'1' };
     let meeting = first == b'1';
     Some(match &tag {
         b"010" => target(*b"020", *b"  ", unimarc_pairs(*b"020")),
         b"011" => target(*b"022", *b"  ", unimarc_pairs(*b"022")),
+        b"013" => target(*b"024", *b"2 ", NUMBER),
+        b"016" => target(*b"024", *b"0 ", NUMBER),
+        b"017" => target(*b"024", *b"7 ", &[(b'a', b'a'), (b'2', b'2'), (b'z', b'z')]),
         b"020" => target(*b"016", *b"7 ", unimarc_pairs(*b"016")),
         b"035" => target(*b"035", *b"  ", unimarc_pairs(*b"035")),
+        b"071" => target(*b"028", [first, b' '], PUBLISHER_NUMBER),
+        b"072" => target(*b"024", *b"1 ", NUMBER),
+        b"073" => target(*b"024", *b"3 ", NUMBER),
         b"101" => target(*b"041", [first, b' '], unimarc_pairs(*b"041")),
         b"181" => target(*b"336", *b"  ", unimarc_pairs(*b"336")),
         b"182" => target(*b"337", *b"  ", unimarc_pairs(*b"337")),
@@ -285,16 +317,10 @@ fn marc21_target(tag: [u8; 3], indicators: [u8; 2]) -> Option<Target> {
             if first == b'0' { *b"1 " } else { *b"0 " },
             unimarc_pairs(*b"490"),
         ),
-        b"300" => target(*b"500", *b"  ", NOTE),
-        b"302" => target(*b"546", *b"  ", NOTE),
-        b"316" => target(*b"590", *b"  ", NOTE),
-        b"317" => target(*b"561", *b"  ", NOTE),
-        b"320" => target(*b"504", *b"  ", NOTE),
-        b"321" => target(*b"555", *b"  ", NOTE),
-        b"324" => target(*b"534", *b"  ", NOTE),
+        b"323" => target(*b"511", *b"0 ", NOTE),
         b"326" => target(*b"310", *b"  ", TERM),
         b"327" => target(*b"505", [first, b' '], NOTE),
-        b"330" => target(*b"520", *b"  ", NOTE),
+        b"328" => target(*b"502", *b"  ", DISSERTATION),
         b"410" => target(*b"830", *b" 0", unimarc_pairs(*b"830")),
         b"451" => target(*b"775", *b"0 ", unimarc_pairs(*b"775")),
         b"500" => target(*b"240", *b"10", unimarc_pairs(*b"240")),

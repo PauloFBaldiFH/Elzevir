@@ -12,6 +12,7 @@ use elzevir_domain::catalog::{AgentKind, InstanceId, SubjectKind, WorkId};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::{exists, record_changed, refused};
+use crate::role_said::role_said;
 use crate::{CommandFailed, StoreError, WriteTx};
 
 /// The statements of one kind of authority: constants, never built from input.
@@ -184,11 +185,13 @@ pub(crate) fn unlinking(
         };
         let (roles, main, named) = match authority {
             LinkedAuthority::Agent(agent) => {
-                let mut statement = c.prepare_cached(
-                    "SELECT c.is_primary, coalesce(c.role_term, t.label, t.code)
+                let mut statement = c.prepare_cached(concat!(
+                    "SELECT c.is_primary, ",
+                    role_said!("c", "t"),
+                    "
                      FROM contributions c LEFT JOIN terms t ON t.id = c.role
-                     WHERE c.work_id = ?1 AND c.agent_id = ?2 ORDER BY c.position",
-                )?;
+                     WHERE c.work_id = ?1 AND c.agent_id = ?2 ORDER BY c.position"
+                ))?;
                 let rows: Vec<(bool, Option<String>)> = statement
                     .query_map(params![work.0, agent.0], |row| {
                         Ok((row.get(0)?, row.get(1)?))

@@ -153,6 +153,33 @@ fn heading_block(
         in_work: (impact.works > 1).then(|| format!("{endpoint}/so-esta-obra")),
         submit: t.get_numbers("authority-correct", &[works]),
     };
+    let fields = block_fields(
+        heading,
+        impact.same_name > 0,
+        (search_terms, own_identifiers),
+    );
+    render(&RecordForm {
+        borrowed: None,
+        t,
+        endpoint,
+        version,
+        sections: vec![FormSection {
+            heading_key: None,
+            fields,
+        }],
+        history: None,
+        authority: Some(note),
+        missing: None,
+    })
+}
+
+/// The fields of the block; the one of the same name on the other side only when there is one
+/// (docs/specs/catalog/authorities.md, item 46a).
+fn block_fields(
+    heading: String,
+    same_name: bool,
+    (search_terms, own_identifiers): (Vec<String>, Vec<String>),
+) -> Vec<FormField> {
     let field = |change, label_key, input| FormField {
         change,
         error: "heading",
@@ -164,58 +191,56 @@ fn heading_block(
         inherited: None,
         expected: false,
     };
-    render(&RecordForm {
-        borrowed: None,
-        t,
-        endpoint,
-        version,
-        sections: vec![FormSection {
-            heading_key: None,
-            fields: vec![
-                field(
-                    "Heading",
-                    "staff-field-authorized-name",
-                    FormInput::Text {
-                        value: heading,
-                        required: true,
-                    },
-                ),
-                FormField {
-                    error: "old-form",
-                    ..field(
-                        "DropOldForm",
-                        "authority-drop-old",
-                        FormInput::Check { checked: false },
-                    )
+    let mut fields = vec![
+        field(
+            "Heading",
+            "staff-field-authorized-name",
+            FormInput::Text {
+                value: heading,
+                required: true,
+            },
+        ),
+        FormField {
+            error: "old-form",
+            ..field(
+                "DropOldForm",
+                "authority-drop-old",
+                FormInput::Check { checked: false },
+            )
+        },
+        FormField {
+            error: "same-name",
+            ..field(
+                "SameName",
+                "authority-same-name",
+                FormInput::Check { checked: false },
+            )
+        },
+        FormField {
+            error: "search-terms",
+            ..field(
+                "SearchTerms",
+                "staff-field-search-terms",
+                FormInput::Texts {
+                    values: search_terms,
+                    max_length: MAX_SEARCH_TERM,
                 },
-                FormField {
-                    error: "search-terms",
-                    ..field(
-                        "SearchTerms",
-                        "staff-field-search-terms",
-                        FormInput::Texts {
-                            values: search_terms,
-                            max_length: MAX_SEARCH_TERM,
-                        },
-                    )
+            )
+        },
+        FormField {
+            error: "identifiers",
+            ..field(
+                "Identifiers",
+                "staff-field-own-identifiers",
+                FormInput::Texts {
+                    values: own_identifiers,
+                    max_length: MAX_IDENTIFIER_CHARS,
                 },
-                FormField {
-                    error: "identifiers",
-                    ..field(
-                        "Identifiers",
-                        "staff-field-own-identifiers",
-                        FormInput::Texts {
-                            values: own_identifiers,
-                            max_length: MAX_IDENTIFIER_CHARS,
-                        },
-                    )
-                },
-            ],
-        }],
-        history: None,
-        authority: Some(note),
-        missing: None,
-    })
+            )
+        },
+    ];
+    fields.retain(|field| same_name || field.change != "SameName");
+    fields
 }
 
 /// The authorities one leads to, a line for each relation there is; with `tree`, also each

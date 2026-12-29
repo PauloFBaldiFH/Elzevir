@@ -45,6 +45,8 @@ pub struct DuplicateInput {
     /// External identifiers (`$0`, `$1`, an authority record's own and its key) and the
     /// authorities that carry each.
     pub identifiers: Vec<(String, LinkedAuthority)>,
+    /// Variant forms and the authorities that have each.
+    pub variants: Vec<(String, LinkedAuthority)>,
     /// Pairs marked "Not the same".
     pub distinct: Vec<(LinkedAuthority, LinkedAuthority)>,
 }
@@ -54,6 +56,8 @@ pub struct DuplicateInput {
 pub enum GroupReason {
     /// The headings are equal once folded.
     SameHeading,
+    /// The heading of one, given here, is a variant form of the other.
+    VariantForm(String),
     /// They carry the same external identifier.
     SameIdentifier(String),
 }
@@ -199,16 +203,42 @@ impl<'a> Pairs<'a> {
         for members in by_heading.values() {
             self.link_all(members, &GroupReason::SameHeading);
         }
+        self.by_variant(&by_heading);
     }
 
-    fn by_identifier(&mut self) {
-        let position: BTreeMap<(bool, i64), usize> = self
-            .input
+    /// Links an authority to those whose heading is one of its variant forms: a name the
+    /// library changed and that came back beside the new one.
+    fn by_variant(&mut self, by_heading: &BTreeMap<(bool, u8, String), Vec<usize>>) {
+        let position = self.positions();
+        let input = self.input;
+        for (variant, authority) in &input.variants {
+            let Some(&at) = position.get(&key(*authority)) else {
+                continue;
+            };
+            let Some(row) = input.rows.get(at) else {
+                continue;
+            };
+            let bucket = (agent(*authority), row.kind, folded(variant));
+            for other in by_heading.get(&bucket).into_iter().flatten() {
+                if *other != at {
+                    self.link(at, *other, &GroupReason::VariantForm(variant.clone()));
+                }
+            }
+        }
+    }
+
+    /// Where each authority is among the rows.
+    fn positions(&self) -> BTreeMap<(bool, i64), usize> {
+        self.input
             .rows
             .iter()
             .enumerate()
             .map(|(at, row)| (key(row.authority), at))
-            .collect();
+            .collect()
+    }
+
+    fn by_identifier(&mut self) {
+        let position = self.positions();
         for (value, carriers) in shared(&self.input.identifiers) {
             let carriers: Vec<usize> = carriers
                 .iter()
@@ -373,7 +403,7 @@ mod tests {
                     LinkedAuthority::Agent(AgentId(5)),
                 ),
             ],
-            distinct: Vec::new(),
+            ..DuplicateInput::default()
         };
         let found = groups(&input);
         assert_eq!(found.len(), 1);
@@ -390,6 +420,39 @@ mod tests {
             ]
         );
         assert_eq!(group.works(), 7);
+    }
+
+    #[test]
+    fn a_name_that_is_a_variant_form_of_another_is_in_its_group() {
+        let a = |id| LinkedAuthority::Agent(AgentId(id));
+        let variant = |text: &str, id| (text.to_owned(), a(id));
+        let input = DuplicateInput {
+            rows: vec![
+                agent_row(1, 0, "Assis, Machado de, 1839-1908", 9),
+                agent_row(2, 0, "Assis, M.", 1),
+                // Another kind.
+                agent_row(3, 1, "Assis, M.", 1),
+                agent_row(4, 0, "Souza, Ana", 1),
+            ],
+            variants: vec![
+                variant("assis, m", 1),
+                variant("Souza, A.", 4),
+                // Of an authority that is no longer there, and a form equal to its own name.
+                variant("Assis, M.", 8),
+                variant("Souza, Ana.", 4),
+            ],
+            ..DuplicateInput::default()
+        };
+        let found = groups(&input);
+        assert_eq!(
+            found.iter().map(ids).collect::<Vec<_>>(),
+            [vec![a(1), a(2)]]
+        );
+        assert_eq!(
+            found[0].reasons,
+            [GroupReason::VariantForm("assis, m".to_owned())]
+        );
+        assert_eq!(identifier_groups(&input), []);
     }
 
     #[test]

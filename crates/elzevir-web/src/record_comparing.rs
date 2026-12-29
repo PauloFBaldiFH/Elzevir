@@ -200,11 +200,11 @@ impl Names<'_> {
                 "staff-fields-contributions",
                 image.contributions.iter().map(|has| FieldValue {
                     text: has.agent.heading.clone(),
-                    qualifier: has
-                        .role_term
-                        .as_deref()
-                        .or(has.role.as_deref())
-                        .map(|role| concepts::relator(self.t, role)),
+                    qualifier: concepts::role_of(
+                        self.t,
+                        has.role.as_deref(),
+                        has.role_term.as_deref(),
+                    ),
                 }),
             ),
             self.list(

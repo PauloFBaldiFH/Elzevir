@@ -8,7 +8,7 @@ use elzevir_marc::{Field, Record};
 
 use super::super::numbering::{Numbering, TAG, of_description, of_field};
 use super::fields::data_field;
-use super::{mapped_many, rebuild_many};
+use super::{mapped_many, renamed};
 
 /// Rewrites the `362` fields when what the Instance says differs from `before`; a field
 /// whose statements did not change is kept as it was.
@@ -18,7 +18,7 @@ pub(super) fn write(out: &mut Record, instance: &Description, before: Option<&De
         return;
     }
     let current = mapped_many(out, &[&TAG], |_, field| of_field(field));
-    rebuild_many(out, &current, &wanted, field_of);
+    renamed::rebuild(out, &current, &wanted, field_of, |_, _, _| None);
 }
 
 /// A first and last issue as a formatted `362 0#` joined by a hyphen, open when the last

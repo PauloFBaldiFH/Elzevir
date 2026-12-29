@@ -406,21 +406,43 @@ fn a_number_another_record_has_is_refused_and_the_host_keeps_none() {
     );
     let host = id_of(dir.path(), "Revista sem número");
     let part = id_of(dir.path(), "Artigo inventado");
-    // A record from another catalog came with the host's record number as its own.
-    import(
-        &store,
-        &[record(
-            &host.0.to_string(),
-            "Livro de outro catálogo",
-            Vec::new(),
-        )],
-    );
+    // A record came with the host's record number as its own and no agency, so nothing
+    // tells the two apart.
+    let mut other = record(&host.0.to_string(), "Livro sem agência", Vec::new());
+    other
+        .fields
+        .retain(|field| *field.tag().as_bytes() != *b"003");
+    import(&store, &[other]);
     assert_eq!(
         set_hosts(&store, part, vec![choice(HostTarget::Record(host), None)]),
         refused(&[(0, HostProblem::Ambiguous)])
     );
     assert_eq!(control_of(&store, host, *b"001"), None);
     assert!(exported(&store, part, *b"773").is_empty());
+}
+
+/// Audit of rules, BIB-3: the agency tells the number of another catalog from the one here.
+#[test]
+fn the_number_of_another_catalog_does_not_stand_in_the_way() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    import(
+        &store,
+        &[
+            record("", "Revista sem número", Vec::new()),
+            record("p1", "Artigo inventado", Vec::new()),
+        ],
+    );
+    let host = id_of(dir.path(), "Revista sem número");
+    let part = id_of(dir.path(), "Artigo inventado");
+    let number = host.0.to_string();
+    import(
+        &store,
+        &[record(&number, "Livro de outro catálogo", Vec::new())],
+    );
+    set_hosts(&store, part, vec![choice(HostTarget::Record(host), None)]).unwrap();
+    assert_eq!(links(dir.path()), [(part.0, 0, host.0)]);
+    assert_eq!(control_of(&store, host, *b"001"), Some(number));
 }
 
 #[test]

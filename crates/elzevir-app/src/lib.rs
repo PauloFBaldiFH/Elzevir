@@ -243,6 +243,7 @@ pub mod record_merge;
 pub mod record_reports;
 pub mod record_use;
 pub mod registries;
+pub mod relators;
 pub mod renewal_rehearsal;
 pub mod reports;
 pub mod repository;

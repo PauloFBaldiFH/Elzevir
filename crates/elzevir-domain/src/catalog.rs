@@ -320,6 +320,9 @@ stable_enum! {
         Issn = 2,
         /// Same Koha `biblionumber` (`999 $c` of the source record).
         KohaBiblionumber = 3,
+        /// Same control number of the same agency (`001` with `003`), the library's own
+        /// included. No key is stored for it: each record's control number is.
+        ControlNumber = 4,
     }
 }
 

@@ -107,11 +107,36 @@ pub(super) fn identifier_of(tag: [u8; 3], field: DataField<'_>) -> Option<NewIde
     let written = field.raw(b'a')?;
     let (value, in_parentheses) = split_qualifier(&written);
     let qualifier = in_parentheses.or_else(|| field.raw(b'q'));
-    Some(NewIdentifier {
+    Some(tidy(&NewIdentifier {
         kind,
         value,
         qualifier,
-    })
+    }))
+}
+
+/// `identifier` without the punctuation that leads to the next subfield, as in `8571642842 :`
+/// before the price (spec §1, rule 1). A record stored before the import took it away still
+/// has it, so the export reads both the same.
+pub(super) fn tidy(identifier: &NewIdentifier) -> NewIdentifier {
+    let bare = |text: &str| -> String {
+        let trimmed = text.trim_end_matches([' ', ':', ';', ',', '=', '/']);
+        // Only an ISBN or an ISSN is known never to end in one: in any other number the
+        // punctuation has to stand apart.
+        let ends = matches!(identifier.kind, IdentifierKind::Isbn | IdentifierKind::Issn)
+            || text
+                .get(trimmed.len()..)
+                .is_some_and(|end| end.starts_with(' '));
+        if ends && !trimmed.is_empty() {
+            trimmed.to_owned()
+        } else {
+            text.to_owned()
+        }
+    };
+    NewIdentifier {
+        kind: identifier.kind,
+        value: bare(&identifier.value),
+        qualifier: identifier.qualifier.as_deref().map(bare),
+    }
 }
 
 /// Tags of the note fields.
@@ -184,6 +209,34 @@ fn split_qualifier(written: &str) -> (String, Option<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_punctuation_before_the_next_subfield_is_no_part_of_a_number() {
+        let read = |kind, value: &str, qualifier: Option<&str>| {
+            let tidy = tidy(&NewIdentifier {
+                kind,
+                value: value.to_owned(),
+                qualifier: qualifier.map(str::to_owned),
+            });
+            (tidy.value, tidy.qualifier)
+        };
+        for written in ["8571642842 :", "8571642842 ;", "8571642842:", "8571642842 "] {
+            assert_eq!(
+                read(IdentifierKind::Isbn, written, Some("(broch.) :")),
+                ("8571642842".to_owned(), Some("(broch.)".to_owned())),
+                "{written}"
+            );
+        }
+        assert_eq!(
+            read(IdentifierKind::Issn, "0378-5955 =", None).0,
+            "0378-5955"
+        );
+        // The number of another system may end in anything.
+        let other = |value| read(IdentifierKind::SystemControlNumber, value, None).0;
+        assert_eq!(other("(XX)ab="), "(XX)ab=");
+        assert_eq!(other("(XX)ab :"), "(XX)ab");
+        assert_eq!(read(IdentifierKind::Isbn, " :", None).0, " :");
+    }
 
     #[test]
     fn isbn_qualifiers_in_parentheses_are_split_off() {

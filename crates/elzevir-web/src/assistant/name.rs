@@ -7,7 +7,7 @@ use std::sync::Arc;
 use elzevir_app::assistant::{NameShown, Named, Shown};
 use elzevir_app::catalog::CatalogRefusal;
 use elzevir_app::editing::EditFailed;
-use elzevir_web_templates::{AssistantNameCard, I18n, Notice};
+use elzevir_web_templates::{AssistantNameCard, I18n, ImpactNote, Notice};
 use jiff::Zoned;
 use tokio::task::spawn_blocking;
 
@@ -47,7 +47,11 @@ pub(super) fn draw(t: &I18n, shown: &NameShown, made: &Zoned) -> AssistantNameCa
         after: shown.after.clone(),
         works: shown.impact.works,
         instances: shown.impact.instances,
-        impact: note(t, shown.authority, &shown.before, &shown.impact),
+        // Correcting the same name on the other side is asked for in the block, not here.
+        impact: ImpactNote {
+            same_name: None,
+            ..note(t, shown.authority, &shown.before, &shown.impact)
+        },
         until: until(t, made),
     }
 }

@@ -19,6 +19,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::ElzevirStore;
 use crate::catalog::ReadFailure;
 use crate::links::Owner;
+use crate::role_said::role_said;
 use crate::statements::read_description;
 
 impl CordReader for ElzevirStore {
@@ -413,11 +414,13 @@ fn roles(
     agent: AgentId,
 ) -> Result<(Vec<String>, usize), ReadFailure> {
     let rows: Vec<Option<String>> = c
-        .prepare_cached(
-            "SELECT coalesce(c.role_term, t.label, t.code)
+        .prepare_cached(concat!(
+            "SELECT ",
+            role_said!("c", "t"),
+            "
              FROM contributions c LEFT JOIN terms t ON t.id = c.role
-             WHERE c.work_id = ?1 AND c.agent_id = ?2 ORDER BY c.position",
-        )?
+             WHERE c.work_id = ?1 AND c.agent_id = ?2 ORDER BY c.position"
+        ))?
         .query_map(params![work.0, agent.0], |row| row.get(0))?
         .collect::<Result<_, _>>()?;
     let contributions = rows.len();

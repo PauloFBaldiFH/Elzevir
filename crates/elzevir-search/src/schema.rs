@@ -274,6 +274,10 @@ pub(crate) fn build() -> (Schema, Fields) {
         cover: builder.add_text_field("cover", STRING),
         usable: builder.add_u64_field("usable", INDEXED),
     };
+    // No document has it: its name says how the values are written, so that an index with
+    // them written another way has another schema and is built again when it opens. Two: the
+    // ISBN and the ISSN lost every sign, not only the hyphen (BIB-9).
+    builder.add_text_field("written_2", TextOptions::default());
     (builder.build(), fields)
 }
 

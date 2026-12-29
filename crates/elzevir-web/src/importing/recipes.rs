@@ -262,8 +262,10 @@ pub(super) fn present_page(
     let rule = match review.choice.rule {
         Some(MatchRule::Isbn) => "import-recipe-match-isbn",
         Some(MatchRule::Issn) => "import-recipe-match-issn",
-        // A recipe's choice never holds the Koha record-number rule.
-        Some(MatchRule::KohaBiblionumber) | None => "import-recipe-match-none",
+        // A recipe's choice never holds the rules of a MARC record's own numbers.
+        Some(MatchRule::KohaBiblionumber | MatchRule::ControlNumber) | None => {
+            "import-recipe-match-none"
+        }
     };
     RecipeWriteView {
         batch,

@@ -11,7 +11,7 @@
 
 | Option | Values | Default |
 |---|---|---|
-| `--match` | `isbn`, `issn`, `koha-biblionumber` | none: writes every record |
+| `--match` | `isbn`, `issn`, `koha-biblionumber`, `control-number` | none: writes every record |
 | `--on-match` | `ignore`, `create-new`, `replace` | `ignore` |
 | `--on-no-match` | `create-new`, `ignore` | `create-new` |
 | `--items` | `always-add`, `add-only-for-matches`, `add-only-for-new`, `replace`, `ignore` | `always-add` |

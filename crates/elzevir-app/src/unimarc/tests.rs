@@ -3,7 +3,7 @@
 
 use elzevir_marc::{Field, Limits, Record, RecordRef, Subfield, Tag};
 
-use super::{from_marc21, to_marc21, with_links};
+use super::{from_marc21, keep_unread, to_marc21, with_links};
 use crate::catalog::{NewRecord, TitleCounts};
 use crate::marc_mapping::{bibframe_to_marc, marc_to_bibframe};
 
@@ -436,6 +436,134 @@ fn another_related_work_is_a_740_by_its_title_and_a_787_by_more() {
         .filter(|tag| tag[0] == b'7')
         .collect();
     assert_eq!(tags, [*b"740", *b"787"]);
+}
+
+/// An article, a thesis, a film and a score say in UNIMARC what they are part of, what they
+/// are and by what number they are sold (items 6 and 9a), and come back the same.
+#[test]
+fn hosts_theses_casts_and_product_numbers_go_and_come_back() {
+    let record = marc21(vec![
+        data(*b"024", *b"0 ", &[(b'a', "BRX979900001")]),
+        data(*b"024", *b"1 ", &[(b'a', "012345678905")]),
+        data(*b"024", *b"2 ", &[(b'a', "9790000000001")]),
+        data(
+            *b"024",
+            *b"3 ",
+            &[(b'a', "7890000000017"), (b'c', "R$ 30,00")],
+        ),
+        data(*b"024", *b"7 ", &[(b'a', "10.5555/farol"), (b'2', "doi")]),
+        data(*b"028", *b"42", &[(b'a', "FV-001"), (b'b', "Farol Video")]),
+        data(*b"245", *b"00", &[(b'a', "O farol")]),
+        data(
+            *b"502",
+            *b"  ",
+            &[(b'a', "Tese (doutorado) - Universidade Ficticia, 2001")],
+        ),
+        data(*b"508", *b"  ", &[(b'a', "Fotografia: Caio Fontes")]),
+        data(*b"511", *b"0 ", &[(b'a', "Ana Lemos, Rui Lima")]),
+        data(*b"521", *b"  ", &[(b'a', "Livre")]),
+        data(*b"538", *b"  ", &[(b'a', "Requer leitor de DVD")]),
+        data(
+            *b"773",
+            *b"0 ",
+            &[
+                (b't', "Revista de historia"),
+                (b'w', "(X)345"),
+                (b'g', "v. 12, p. 45"),
+            ],
+        ),
+        data(
+            *b"774",
+            *b"0 ",
+            &[(b't', "Mapa da costa"), (b'w', "(X)346")],
+        ),
+    ]);
+    let unimarc = from_marc21(&record);
+    assert_eq!(
+        field(&unimarc, *b"461"),
+        &data(
+            *b"461",
+            *b" 1",
+            &[
+                (b't', "Revista de historia"),
+                (b'0', "(X)345"),
+                (b'v', "v. 12, p. 45"),
+            ],
+        )
+    );
+    for tag in [
+        *b"013", *b"016", *b"017", *b"071", *b"072", *b"073", *b"322", *b"323", *b"328", *b"333",
+        *b"337", *b"464",
+    ] {
+        field(&unimarc, tag);
+    }
+    let back = to_marc21(&unimarc);
+    for wanted in record.fields.iter().filter(|field| {
+        // The type of the entry the number makes has no place.
+        *field.tag().as_bytes() != *b"028"
+    }) {
+        assert!(back.fields.contains(wanted), "{wanted:?}");
+    }
+    assert_eq!(
+        field(&back, *b"028"),
+        &data(*b"028", *b"4 ", &[(b'a', "FV-001"), (b'b', "Farol Video")])
+    );
+}
+
+/// An article of another agency may name the issue it is in, and a title alone is still the
+/// title of a part.
+#[test]
+fn every_level_that_holds_an_article_is_its_host() {
+    let unimarc = Record {
+        leader: *b"00000naa  2200000   4500",
+        fields: vec![
+            data(*b"461", *b" 1", &[(b't', "Revista de historia")]),
+            data(*b"463", *b" 1", &[(b't', "N. 12"), (b'v', "p. 45")]),
+            data(*b"464", *b" 1", &[(b't', "O mar")]),
+            data(*b"464", *b" 1", &[(b't', "O rio"), (b'3', "77")]),
+        ],
+    };
+    let tags: Vec<[u8; 3]> = to_marc21(&unimarc)
+        .fields
+        .iter()
+        .map(|field| *field.tag().as_bytes())
+        .filter(|tag| tag >= b"010")
+        .collect();
+    assert_eq!(tags, [*b"740", *b"773", *b"773", *b"774"]);
+}
+
+/// A record brought before a row of the table existed keeps, when it is edited and
+/// exported, the field that the version that read it left out (item 19).
+#[test]
+fn a_field_read_only_now_leaves_as_it_came() {
+    let host = data(*b"461", *b" 1", &[(b't', "Revista de historia")]);
+    let original = Record {
+        leader: *b"00000naa  2200000   4500",
+        fields: vec![
+            data(*b"200", *b"1 ", &[(b'a', "O farol")]),
+            data(*b"300", *b"  ", &[(b'a', "Nota")]),
+            host.clone(),
+        ],
+    };
+    let now = to_marc21(&original);
+    let mut before = now.clone();
+    before
+        .fields
+        .retain(|field| *field.tag().as_bytes() != *b"773");
+    let kept = |stored: &Record| {
+        let mut out = from_marc21(stored);
+        // The note was taken out here.
+        out.fields
+            .retain(|field| *field.tag().as_bytes() != *b"300");
+        keep_unread(&mut out, &original, Some(stored));
+        out
+    };
+    for stored in [&before, &now] {
+        let out = kept(stored);
+        let hosts = out.fields.iter().filter(|field| **field == host).count();
+        assert_eq!(hosts, 1);
+        assert!(out.fields.iter().all(|f| *f.tag().as_bytes() != *b"300"));
+    }
 }
 
 /// What the pass over the stored records does to the projection of one read from UNIMARC

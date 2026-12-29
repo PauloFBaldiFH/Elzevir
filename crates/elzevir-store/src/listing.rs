@@ -25,6 +25,7 @@ use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
 
 use crate::ElzevirStore;
 use crate::catalog::{ReadFailure, status_at};
+use crate::role_said::role_said;
 use crate::statements::read_description;
 
 impl CatalogListing for ElzevirStore {
@@ -494,13 +495,14 @@ fn subjects_of(
 
 /// The contributors of these Works, by Work, in contribution order.
 fn agents_of(c: &Connection, works: &[i64]) -> Result<BTreeMap<i64, Vec<ShownAgent>>, ReadFailure> {
+    const ROLE: &str = role_said!("contributions", "terms");
     let mut grouped: BTreeMap<i64, Vec<ShownAgent>> = BTreeMap::new();
     if works.is_empty() {
         return Ok(grouped);
     }
     let sql = format!(
         "SELECT work_id, agents.id, agents.kind, agents.heading,
-                coalesce(contributions.role_term, terms.label, terms.code)
+                {ROLE}
          FROM contributions
          JOIN agents ON agents.id = contributions.agent_id
          LEFT JOIN terms ON terms.id = contributions.role

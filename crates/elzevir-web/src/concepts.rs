@@ -4,6 +4,7 @@
 //! language and, where a value is chosen, its code.
 
 use elzevir_app::listing::sort_key;
+use elzevir_app::relators::{self, Abbreviated};
 use elzevir_app::statement_rows::concept_choices;
 use elzevir_data::vocabulary;
 use elzevir_web_templates::{FormOption, I18n};
@@ -25,9 +26,21 @@ pub(crate) fn language(t: &I18n, code: &str) -> String {
 
 /// A role as a record gives it, a term or a code of the relators, in the interface's
 /// language; a term the list does not have stays as the record wrote it. It goes in the
-/// middle of a line, so it keeps the small first letter of the term.
+/// middle of a line, so it keeps the small first letter of the term. One that ends in a
+/// period is an abbreviation, whose meaning is not the code it looks like: `org.` is
+/// "organizador", and the code `org` is "originator".
 pub(crate) fn relator(t: &I18n, role: &str) -> String {
     const RELATORS: &str = "relators";
+    let abbreviation = if role.ends_with('.') || role.chars().count() > 3 {
+        relators::abbreviated(role)
+    } else {
+        None
+    };
+    let role = match abbreviation {
+        Some(Abbreviated::Code(code)) => code,
+        Some(Abbreviated::Word(word)) => return word.to_owned(),
+        None => role,
+    };
     let known = vocabulary::scheme(RELATORS).and_then(|scheme| {
         scheme
             .concepts
@@ -44,6 +57,16 @@ pub(crate) fn relator(t: &I18n, role: &str) -> String {
             first.to_lowercase().chain(letters).collect()
         }
         _ => name,
+    }
+}
+
+/// The role of a contribution as the screens show it: its term, read as an abbreviation when
+/// it has three letters, as a code does, else its code.
+pub(crate) fn role_of(t: &I18n, role: Option<&str>, term: Option<&str>) -> Option<String> {
+    match term {
+        Some(term) if term.chars().count() == 3 => Some(relator(t, &format!("{term}."))),
+        Some(term) => Some(relator(t, term)),
+        None => role.map(|role| relator(t, role)),
     }
 }
 
@@ -159,6 +182,28 @@ mod tests {
         assert_eq!(relator(&en, "ill"), "illustrator");
         assert_eq!(relator(&pt, "organizadora"), "organizadora");
         assert_eq!(relator(&pt, "Posfácio de"), "Posfácio de");
+    }
+
+    /// An abbreviation is not the code of three letters it looks like (audit of rules, BIB-8).
+    #[test]
+    fn a_portuguese_abbreviation_is_said_in_full() {
+        let pt = I18n::portuguese().unwrap();
+        assert_eq!(relator(&pt, "org."), "organizador");
+        assert_eq!(relator(&pt, "rev."), "revisor");
+        assert_eq!(relator(&pt, "trad"), "tradutor");
+        assert_eq!(relator(&pt, "dir."), "diretor");
+        assert_eq!(relator(&pt, "xyz."), "xyz.");
+        // The code keeps its own meaning, and a field may give both.
+        assert_eq!(
+            relator(&pt, "org"),
+            name(&pt, "relators", "org").unwrap().to_lowercase()
+        );
+        assert_eq!(
+            role_of(&pt, Some("org"), Some("org")).as_deref(),
+            Some("organizador")
+        );
+        assert_eq!(role_of(&pt, Some("rev"), None), Some(relator(&pt, "rev")));
+        assert_eq!(role_of(&pt, None, None), None);
     }
 
     #[test]

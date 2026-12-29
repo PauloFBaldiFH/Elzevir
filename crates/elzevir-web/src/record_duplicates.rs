@@ -144,7 +144,10 @@ fn group_view(t: &I18n, group: &RecordGroup) -> RecordGroupView {
             .map(|key| {
                 let kind = match key.rule {
                     MatchRule::Issn => "record-duplicates-same-issn",
-                    MatchRule::Isbn | MatchRule::KohaBiblionumber => "record-duplicates-same-isbn",
+                    // The other rules have no pairs here.
+                    MatchRule::Isbn | MatchRule::KohaBiblionumber | MatchRule::ControlNumber => {
+                        "record-duplicates-same-isbn"
+                    }
                 };
                 t.get_with(kind, "value", &key.key)
             })

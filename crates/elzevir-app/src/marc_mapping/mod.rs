@@ -5,7 +5,7 @@
 //! Everything it does not map stays in the preserved source record.
 
 mod admin;
-pub use admin::sign;
+pub use admin::{number, sign};
 pub use content_warning::WarningField;
 mod author_facts;
 mod authority;

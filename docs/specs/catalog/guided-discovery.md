@@ -126,9 +126,11 @@ A number in a title stays literal.
 
 Keep the spelling in the preview and open the existing public identifier
 field. That field matches complete normalized identifiers regardless of
-type. A match does not certify an ISBN assignment. Do not convert the
-number to a different length for search. To look for both forms use
-`isbn "080442957X" or "9780804429573"` as the first group.
+type. A match does not certify an ISBN assignment. The number is kept as
+it was supplied, and the field finds a record that has it in either
+form, ten digits or thirteen ([search](search.md), item 5), so an
+exclusion leaves out both. Asking for the two forms, as in
+`isbn "080442957X" or "9780804429573"`, finds the same.
 Never interpret a barcode, staff number or arbitrary identifier as an
 ISBN without an explicit marker. Ordinary manual search is unchanged.
 

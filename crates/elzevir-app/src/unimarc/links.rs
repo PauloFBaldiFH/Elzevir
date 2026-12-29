@@ -7,13 +7,19 @@
 use elzevir_marc::{Field, Subfield, Tag};
 
 /// The MARC21 tag and second indicator, and the UNIMARC tag. `775`, `830` and a `740`
-/// have their own rows in the table of the other fields.
-const LINKS: [(&[u8; 3], u8, &[u8; 3]); 25] = [
+/// have their own rows in the table of the other fields. UNIMARC tells apart the levels
+/// that hold a part (set, subset and piece), where MARC21 has one host: all three are read
+/// as the host, and the first, the one of a journal, is written.
+const LINKS: [(&[u8; 3], u8, &[u8; 3]); 29] = [
     (b"762", b' ', b"411"),
     (b"765", b' ', b"454"),
     (b"767", b' ', b"453"),
     (b"770", b' ', b"421"),
     (b"772", b' ', b"422"),
+    (b"773", b' ', b"461"),
+    (b"773", b' ', b"462"),
+    (b"773", b' ', b"463"),
+    (b"774", b' ', b"464"),
     (b"776", b' ', b"452"),
     (b"777", b' ', b"423"),
     (b"780", b'0', b"430"),
@@ -103,8 +109,8 @@ pub(super) fn to_unimarc(
     Some(field(**unimarc, [b' ', note], out))
 }
 
-/// A UNIMARC linking entry as MARC21; `None` for any other field, and for a `488` with a
-/// title alone, which is a `740`.
+/// A UNIMARC linking entry as MARC21; `None` for any other field, and for a `464` or a `488`
+/// with a title alone, which is a `740`.
 pub(super) fn to_marc21(
     tag: [u8; 3],
     indicators: [u8; 2],
@@ -112,7 +118,7 @@ pub(super) fn to_marc21(
 ) -> Option<Field> {
     let (marc21, second, _) = LINKS.iter().find(|(_, _, unimarc)| **unimarc == tag)?;
     let subfields = plain(subfields);
-    if tag == *b"488" && subfields.iter().all(|s| s.code == b't') {
+    if matches!(&tag, b"464" | b"488") && subfields.iter().all(|s| s.code == b't') {
         return None;
     }
     let mut out: Vec<Subfield> = Vec::with_capacity(subfields.len());

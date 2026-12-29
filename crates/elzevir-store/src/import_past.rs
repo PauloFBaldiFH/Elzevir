@@ -2,9 +2,11 @@
 //! What the screens of the imports already made read
 //! (docs/specs/catalog/undoing-an-import.md, items 28 to 32).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_app::catalog::CatalogReadError;
+use elzevir_app::description::whole_title;
+use elzevir_app::import::batches::MatchedRecord;
 use elzevir_app::import::past::{
     IMPORT_PAGE, ImportLine, ImportView, ImportedLeft, LEFT_PAGE, LeftRecords, PastImportReader,
     UnfinishedImport, WouldUndo,
@@ -12,6 +14,7 @@ use elzevir_app::import::past::{
 use elzevir_app::import::register::{ImportSource, ImportWay};
 use elzevir_app::import::undoing::ImportObstacle;
 use elzevir_domain::catalog::{BatchId, InstanceId};
+use elzevir_domain::statement::{EntityKind, EntityRef};
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
@@ -19,6 +22,7 @@ use crate::cached::CachedStatements;
 use crate::import_undo::{WAITS, WENT, would_undo};
 use crate::recipe_confirm::count as counted;
 use crate::record_batches_read::{count, family, moment, unread};
+use crate::statements::read_statements;
 use crate::{ElzevirStore, StoreError};
 
 impl PastImportReader for ElzevirStore {
@@ -97,6 +101,50 @@ impl ElzevirStore {
                 .collect::<Result<_, rusqlite::Error>>()
             })
             .map_err(StoreError::from)
+    }
+}
+
+impl ElzevirStore {
+    /// The stored records `instances` as the review of an import names them
+    /// (docs/specs/catalog/record-matching.md, item 8a).
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn matched_records(
+        &self,
+        instances: impl IntoIterator<Item = InstanceId>,
+    ) -> Result<BTreeMap<i64, MatchedRecord>, StoreError> {
+        let instances: BTreeSet<i64> = instances.into_iter().map(|instance| instance.0).collect();
+        self.readers().read(|c| {
+            let mut found = BTreeMap::new();
+            for id in instances {
+                let row = c
+                    .query_row_cached(
+                        "SELECT i.title, i.date, w.id, w.hub_id
+                         FROM instances i JOIN works w ON w.id = i.work_id WHERE i.id = ?1",
+                        [id],
+                        |row| {
+                            Ok(MatchedRecord {
+                                title: row.get(0)?,
+                                date: row.get(1)?,
+                                family: family(row.get(2)?, row.get(3)?),
+                            })
+                        },
+                    )
+                    .optional()?;
+                let Some(mut record) = row else { continue };
+                let entity = EntityRef {
+                    entity: EntityKind::Instance,
+                    id,
+                };
+                if let Some(whole) = whole_title(&read_statements(c, entity)?) {
+                    record.title = whole;
+                }
+                found.insert(id, record);
+            }
+            Ok(found)
+        })
     }
 }
 

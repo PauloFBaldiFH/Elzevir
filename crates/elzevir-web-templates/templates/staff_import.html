@@ -751,7 +751,9 @@
                 <option value="isbn"{% if draft.matching.rule == "isbn" %} selected{% endif %}>ISBN</option>
                 <option value="issn"{% if draft.matching.rule == "issn" %} selected{% endif %}>ISSN</option>
                 <option value="koha"{% if draft.matching.rule == "koha" %} selected{% endif %}>{{ t.get("import-matching-koha") }}</option>
+                <option value="control"{% if draft.matching.rule == "control" %} selected{% endif %}>{{ t.get("import-matching-control") }}</option>
               </select></label>
+            <p class="hint">{{ t.get("import-matching-control-hint") }}</p>
             <label>{{ t.get("import-matching-found") }}
               <select name="on_match">
                 <option value="ignore"{% if draft.matching.on_match == "ignore" %} selected{% endif %}>{{ t.get("import-matching-keep") }}</option>
@@ -824,9 +826,10 @@
                 <button type="submit">{{ t.get("import-exclude") }}</button>
               </form>
             {% endif %}
-            {% if let Some(scope) = entry.scope %}<p>{{ scope }}</p>{% endif %}
+            {% if let Some(scope) = entry.scope %}<details><summary>{{ t.get("import-details") }}</summary><p>{{ scope }}</p></details>{% endif %}
             {% if let Some(candidate) = entry.candidate %}
-              <p class="import-candidate">{{ t.get("import-candidate") }}: {{ candidate }}</p>
+              <p class="import-candidate">{{ t.get("import-candidate") }}: {% if let Some(url) = candidate.url %}<a href="{{ url }}">{{ candidate.title }}</a>{% else %}{{ candidate.title }}{% endif %}</p>
+              {% if let Some(differs) = candidate.differs %}<p class="form-alert" role="alert">{{ differs }}</p>{% endif %}
             {% endif %}
             </div>
             {% if !entry.before.is_empty() %}<aside class="import-source">

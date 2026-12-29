@@ -463,14 +463,18 @@ fn to_unimarc(record: &NewRecord, limits: &Limits) -> Result<Record, ExportFailu
         .map(|parsed| Record::from_ref(&parsed))
         // An original the import read always decodes again; one that does not is left out.
         .and_then(|mut original| crate::unimarc::decode(&mut original).ok().map(|_| original));
-    if let (Some(original), Some(source)) = (&original, record.source.as_deref()) {
-        let projection =
-            Record::from_ref(&RecordRef::parse(source, limits).map_err(ExportFailure::Source)?);
-        if unchanged(record, &projection) {
-            let mut out = original.clone();
-            out.leader[9] = b' ';
-            return Ok(out);
-        }
+    let projection = match (&original, record.source.as_deref()) {
+        (Some(_), Some(source)) => Some(Record::from_ref(
+            &RecordRef::parse(source, limits).map_err(ExportFailure::Source)?,
+        )),
+        _ => None,
+    };
+    if let (Some(original), Some(projection)) = (&original, &projection)
+        && unchanged(record, projection)
+    {
+        let mut out = original.clone();
+        out.leader[9] = b' ';
+        return Ok(out);
     }
     let mut marc21 = Vec::new();
     to_marc(record, limits, &mut marc21)?;
@@ -478,7 +482,7 @@ fn to_unimarc(record: &NewRecord, limits: &Limits) -> Result<Record, ExportFailu
         Record::from_ref(&RecordRef::parse(&marc21, limits).map_err(ExportFailure::Source)?);
     let mut out = crate::unimarc::from_marc21(&marc21);
     if let Some(original) = &original {
-        crate::unimarc::keep_unread(&mut out, original);
+        crate::unimarc::keep_unread(&mut out, original, projection.as_ref());
     }
     Ok(out)
 }

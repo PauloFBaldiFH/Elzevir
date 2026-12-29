@@ -3,6 +3,7 @@
 //! The Works are chosen by the statement the save itself uses, so the preview and the save
 //! cannot count differently.
 
+use crate::role_said::role_said;
 use elzevir_app::authority_impact::{
     AuthorityImpact, IMPACT_SAMPLE, ImpactRole, ImpactRoleName, ImpactScope, ImpactWork,
 };
@@ -24,22 +25,34 @@ pub(crate) const SUBJECT_WORKS: &str = "SELECT work_id FROM work_subjects WHERE 
 
 /// `?1` an agent: each Work that names it, with the role (`NULL` without one) and whether
 /// it is a subject.
-const AGENT_ROLES: &str = "SELECT c.work_id, coalesce(c.role_term, t.label, t.code), 0
+const AGENT_ROLES: &str = concat!(
+    "SELECT c.work_id, ",
+    role_said!("c", "t"),
+    ", 0
      FROM contributions c LEFT JOIN terms t ON t.id = c.role WHERE c.agent_id = ?1
      UNION SELECT w.work_id, NULL, 1 FROM work_subjects w
-           JOIN authority_nodes n ON n.subject_id = w.subject_id WHERE n.agent_id = ?1";
+           JOIN authority_nodes n ON n.subject_id = w.subject_id WHERE n.agent_id = ?1"
+);
 
 /// `?1` a subject: the same the other way round.
-const SUBJECT_ROLES: &str = "SELECT work_id, NULL, 1 FROM work_subjects WHERE subject_id = ?1
-     UNION SELECT c.work_id, coalesce(c.role_term, t.label, t.code), 0 FROM contributions c
+const SUBJECT_ROLES: &str = concat!(
+    "SELECT work_id, NULL, 1 FROM work_subjects WHERE subject_id = ?1
+     UNION SELECT c.work_id, ",
+    role_said!("c", "t"),
+    ", 0 FROM contributions c
            JOIN authority_nodes n ON n.agent_id = c.agent_id
-           LEFT JOIN terms t ON t.id = c.role WHERE n.subject_id = ?1";
+           LEFT JOIN terms t ON t.id = c.role WHERE n.subject_id = ?1"
+);
 
 /// The same with only the agent's own links, and only the subject's: those a merge moves.
 const OWN_AGENT: Statements = Statements {
     works: "SELECT work_id FROM contributions WHERE agent_id = ?1",
-    roles: "SELECT c.work_id, coalesce(c.role_term, t.label, t.code), 0
-            FROM contributions c LEFT JOIN terms t ON t.id = c.role WHERE c.agent_id = ?1",
+    roles: concat!(
+        "SELECT c.work_id, ",
+        role_said!("c", "t"),
+        ", 0
+            FROM contributions c LEFT JOIN terms t ON t.id = c.role WHERE c.agent_id = ?1"
+    ),
 };
 const OWN_SUBJECT: Statements = Statements {
     works: "SELECT work_id FROM work_subjects WHERE subject_id = ?1",
@@ -136,6 +149,10 @@ pub(crate) fn impact(
             ),
             id,
         )?,
+        same_name: match scope {
+            ImpactScope::Correction => crate::authority_same_name::works(c, authority)?,
+            ImpactScope::Merge => 0,
+        },
         sample: sample(c, works, id, &by_work)?,
     }))
 }

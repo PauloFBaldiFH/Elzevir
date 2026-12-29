@@ -69,7 +69,7 @@ Without the stemmer and without the summary there were 6 differences. Stemming a
 2. New index: cursor 0.
 3. Saved cursor that is nonnumeric (corrupt index): error instead of silently resetting to 0.
 4. Two indexers in one directory: the second cannot open (Tantivy lock).
-5. Index created before a new field: rebuilt from scratch on open.
+5. Index created before a new field, or before a value was written another way (its schema says which): rebuilt from scratch on open.
 
 ## 6. Deviations
 

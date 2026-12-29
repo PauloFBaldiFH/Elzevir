@@ -765,6 +765,9 @@ pub(crate) fn link_contributions_at_from(
             agent
         } else if let Some(agent) = shared_agent(connection, origin, contribution)? {
             agent
+        } else if let Some(agent) = crate::rejected_names::agent(connection, origin, contribution)?
+        {
+            agent
         } else {
             let identity = heading_identity(origin, &contribution.identifiers)?;
             let args = params![contribution.kind.code(), contribution.heading, identity];
@@ -948,6 +951,8 @@ pub(crate) fn link_subjects_at_from(
         )? {
             id
         } else if let Some(id) = shared_subject(connection, origin, subject)? {
+            id
+        } else if let Some(id) = crate::rejected_names::subject(connection, origin, subject)? {
             id
         } else {
             let thesaurus = optional_term(

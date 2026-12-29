@@ -13,20 +13,22 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::{Form, Json, Router};
 use elzevir_app::catalog::{CodeLists, NewRecord, RecordItem};
+use elzevir_app::description::whole_title;
 use elzevir_app::import::batches::{
     BatchCommand, BatchError, BatchPort, BatchPreview, BatchRefusal, BatchReply, BatchState,
-    BatchSummary, BatchView, Completion, FormatChoice, MAX_BATCH_MANIFEST_BYTES,
+    BatchSummary, BatchView, Completion, FormatChoice, MAX_BATCH_MANIFEST_BYTES, MatchedRecord,
 };
 use elzevir_app::import::containers::{Inventory, Kind, Selection};
 use elzevir_app::import::edits::Recipe;
 use elzevir_app::import::independent::Class;
 use elzevir_app::import::preview::{IssueKind, MAX_IMPORT_FILE_BYTES, MAX_PREVIEW_RECORDS};
 use elzevir_app::import_detection::{Evidence, ImportFormat};
+use elzevir_app::listing::sort_key;
 use elzevir_app::matching::{ItemAction, Matching, OnMatch};
 use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
 use elzevir_web_templates::{
-    I18n, I18nError, ImportBatchLink, ImportChoice, ImportDetail, ImportDraft, ImportPage,
-    ImportPreview, ImportReceipt, ImportSample, ImportUpload, ImportView, RecordBlocks,
+    I18n, I18nError, ImportBatchLink, ImportChoice, ImportDetail, ImportDraft, ImportMatch,
+    ImportPage, ImportPreview, ImportReceipt, ImportSample, ImportUpload, ImportView, RecordBlocks,
     RecordFields, UnfinishedImport,
 };
 use serde::Deserialize;
@@ -1457,22 +1459,23 @@ fn record_samples(t: &I18n, preview: &BatchPreview) -> Vec<ImportSample> {
         rendered,
         report,
         codes,
+        found,
     } = preview;
     rendered
         .source
         .iter()
         .map(|entry| {
             let index = entry.record - 1;
-            let blocks = report
-                .samples
-                .iter()
-                .find(|sample| sample.index == index)
-                .map(|sample| record_blocks(t, &sample.record, codes.as_ref()));
+            let sample = report.samples.iter().find(|sample| sample.index == index);
+            let blocks = sample.map(|sample| record_blocks(t, &sample.record, codes.as_ref()));
             let candidate = report
                 .matches
                 .iter()
                 .find(|(source, _)| *source == index)
-                .map(|(_, id)| id.0);
+                .map(|(_, id)| {
+                    let arriving = sample.map(|sample| &*sample.record);
+                    matched(t, id.0, found.get(&id.0), arriving)
+                });
             ImportSample {
                 record: entry.record,
                 blocks,
@@ -1487,6 +1490,37 @@ fn record_samples(t: &I18n, preview: &BatchPreview) -> Vec<ImportSample> {
             }
         })
         .collect()
+}
+
+/// The stored record that one of the file matches, beside what arrives: two volumes of a set
+/// can have the number of the set in common (record-matching.md, item 8a).
+fn matched(
+    t: &I18n,
+    id: i64,
+    found: Option<&MatchedRecord>,
+    arriving: Option<&NewRecord>,
+) -> ImportMatch {
+    let Some(found) = found else {
+        return ImportMatch {
+            title: id.to_string(),
+            url: None,
+            differs: None,
+        };
+    };
+    let title = match &found.date {
+        Some(date) => format!("{}, {date}", found.title),
+        None => found.title.clone(),
+    };
+    let differs = arriving.is_some_and(|arriving| {
+        let instance = &arriving.instance;
+        let title = whole_title(&instance.description.statements);
+        sort_key(title.as_deref().unwrap_or(&instance.title)) != sort_key(&found.title)
+    });
+    ImportMatch {
+        title,
+        url: Some(crate::editing::family_page(found.family)),
+        differs: differs.then(|| t.get("import-candidate-differs")),
+    }
 }
 
 /// The Work, Instance and Item blocks of a prepared record, with the same markup as
