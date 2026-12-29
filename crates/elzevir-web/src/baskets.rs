@@ -12,6 +12,7 @@ use axum::Form;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::accounts::SendId;
 use elzevir_app::baskets::{
     BasketChangeRefusal, BasketCommand, BasketHeader, BasketId, BasketOutput, Baskets,
     BasketsError, StoredBasket,
@@ -22,6 +23,7 @@ use elzevir_domain::acquisitions::basket::{
     BasketDraft, BasketPeople, BasketRefusal, ItemsMade, MAX_BASKET_NAME, OrderManager, may_manage,
 };
 use elzevir_domain::acquisitions::currency::CurrencyState;
+use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
     BasketChoice, BasketClosing, BasketDeleting, BasketFact, BasketForm, BasketRow,
@@ -34,7 +36,7 @@ use serde::Deserialize;
 use crate::circulation::{ok, refused};
 use crate::order_line_pages::{line_rows, new_line_of, totals_view};
 use crate::patrons::shown;
-use crate::security::tokens_match;
+use crate::security::{sending, tokens_match};
 use crate::serials::patterns::today;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -282,6 +284,8 @@ async fn offered(
 pub(crate) struct Posted {
     csrf: String,
     row_version: Option<i64>,
+    /// The name of this sending of a new basket's form (item 29).
+    send: String,
     name: String,
     note: String,
     vendor_note: String,
@@ -307,6 +311,7 @@ impl Posted {
             match name.as_str() {
                 "csrf" => posted.csrf = value,
                 "row_version" => posted.row_version = value.parse().ok(),
+                "send" => posted.send = value,
                 "name" => posted.name = value,
                 "note" => posted.note = value,
                 "vendor_note" => posted.vendor_note = value,
@@ -423,6 +428,10 @@ fn form(
     BasketForm {
         action,
         row_version: posted.row_version,
+        send: match posted.row_version {
+            Some(_) => String::new(),
+            None => sending(&posted.send),
+        },
         name: posted.name.clone(),
         note: posted.note.clone(),
         vendor_note: posted.vendor_note.clone(),
@@ -653,14 +662,17 @@ pub(crate) async fn add(
         Err(response) => return *response,
     };
     let command = BasketCommand::Add {
+        send: SendId::parse(&posted.send),
         vendor: vendor.id,
         header: posted.header(),
         today: today(&state),
     };
     match send(&opened, command).await {
-        Ok(Ok(BasketOutput::Saved { id, .. } | BasketOutput::OrderMailed(id))) => {
-            Redirect::to(&format!("{}?salvo=1", basket_page(id))).into_response()
-        }
+        // The same form sent twice: the basket it made is the answer.
+        Ok(
+            Ok(BasketOutput::Saved { id, .. } | BasketOutput::OrderMailed(id))
+            | Err(BasketChangeRefusal::AlreadySent(id)),
+        ) => Redirect::to(&format!("{}?salvo=1", basket_page(id))).into_response(),
         // Not sent from this form.
         Ok(Ok(BasketOutput::Deleted(_) | BasketOutput::Switched(_))) => unavailable(),
         Ok(Err(refusal)) => new_page(&state, &opened, vendor, &posted, Some(refusal)).await,
@@ -851,9 +863,9 @@ pub(crate) async fn basket_page_of(
             Some(t.get_with("basket-managed-by", "creator", &creator)),
         )
     };
-    let (lines, totals) = match basket_lines(state, stored.id).await {
-        Ok(Some((lines, totals))) => (Some(lines), totals),
-        Ok(None) => (None, None),
+    let (lines, totals, received) = match basket_lines(state, stored.id).await {
+        Ok(Some((lines, totals, received))) => (Some(lines), totals, received),
+        Ok(None) => (None, None, 0),
         Err(response) => return *response,
     };
     let new_line =
@@ -881,7 +893,7 @@ pub(crate) async fn basket_page_of(
         form,
         users,
         closing,
-        deleting: deleting_of(&opened.session, &stored, manage),
+        deleting: deleting_of(t, &opened.session, &stored, (manage, received)),
         send_order,
         history: Some(format!(
             "/equipe/aquisicao/cestas/{}/historico",
@@ -915,23 +927,29 @@ fn closing_of(stored: &StoredBasket, manage: bool, group: bool) -> Option<Basket
     })
 }
 
-/// The form that deletes `stored`, for staff with `delete_baskets` who `manage` it (item 7).
+/// The form that deletes `stored`, for staff with `delete_baskets` who `manage` it, or why
+/// it stays while `received` of its lines arrived (item 7).
 fn deleting_of(
+    t: &I18n,
     session: &ActiveSession,
     stored: &StoredBasket,
-    manage: bool,
+    (manage, received): (bool, u64),
 ) -> Option<BasketDeleting> {
     (manage && session.identity.can(Permission::DeleteBaskets)).then(|| BasketDeleting {
         action: format!("{}/apagar", basket_page(stored.id)),
         row_version: stored.row_version,
+        kept: (received > 0).then(|| t.get_numbers("basket-delete-kept", &[("count", received)])),
     })
 }
 
-/// The rows and totals of basket `id`'s lines; `None` when the library keeps no lines.
+/// The rows and totals of a basket's lines, and how many of them were received.
+type BasketLines = (Vec<OrderLineRow>, Option<BasketTotalsView>, u64);
+
+/// The lines of basket `id`; `None` when the library keeps no lines.
 async fn basket_lines(
     state: &AppState,
     id: BasketId,
-) -> Result<Option<(Vec<OrderLineRow>, Option<BasketTotalsView>)>, Box<Response>> {
+) -> Result<Option<BasketLines>, Box<Response>> {
     let Some(lines) = state.order_lines.clone() else {
         return Ok(None);
     };
@@ -946,9 +964,14 @@ async fn basket_lines(
     };
     let t = &state.inner.i18n;
     let rounding = state.technical().price_rounding().value;
+    let received = stored
+        .iter()
+        .filter(|line| line.status == LineStatus::Complete)
+        .count();
     Ok(Some((
         line_rows(t, &stored, rounding),
         totals_view(t, &stored, rounding, currency),
+        u64::try_from(received).unwrap_or(u64::MAX),
     )))
 }
 

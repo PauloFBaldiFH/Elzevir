@@ -10,7 +10,9 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::catalog::CodeLists;
-use elzevir_app::invoices::{InvoiceCommand, InvoiceId, InvoiceOutput, StoredInvoice};
+use elzevir_app::invoices::{
+    InvoiceChangeRefusal, InvoiceCommand, InvoiceId, InvoiceOutput, StoredInvoice,
+};
 use elzevir_app::order_line_items::OrderItems;
 use elzevir_app::order_lines::{LineId, StoredLine};
 use elzevir_app::order_receipts::{
@@ -23,7 +25,7 @@ use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::currency::{CurrencyCode, CurrencyState};
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::rate::TaxRate;
-use elzevir_domain::acquisitions::receipt::ItemStatusChange;
+use elzevir_domain::acquisitions::receipt::{ItemStatusChange, ReceiptRefusal};
 use elzevir_domain::acquisitions::receiving_price::offered_price;
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::ItemId;
@@ -40,6 +42,7 @@ use crate::invoices::{Opened, open_to_post, read, refused_field, send};
 use crate::order_line_items::{self, ItemsTyped};
 use crate::order_line_shares::{self, SharesTyped};
 use crate::patron_sight::Elsewhere;
+use crate::patrons::shown;
 use crate::render;
 use crate::serials::patterns::today;
 use crate::suggestion_cost::fund_groups;
@@ -53,6 +56,8 @@ pub(crate) struct Posted {
     versao_nota: i64,
     exemplares: String,
     dia: String,
+    /// Whether staff said a day before the order is right (item 12).
+    antes_do_pedido: bool,
     fundo: String,
     preco: String,
     moeda: String,
@@ -83,6 +88,7 @@ impl Posted {
                 "versao_nota" => posted.versao_nota = value.trim().parse().unwrap_or(0),
                 "exemplares" => posted.exemplares = value,
                 "dia" => posted.dia = value,
+                "antes_do_pedido" => posted.antes_do_pedido = true,
                 "fundo" => posted.fundo = value,
                 "preco" => posted.preco = value,
                 "moeda" => posted.moeda = value,
@@ -380,7 +386,7 @@ async fn page(
     opened: &Opened,
     read: &Read,
     posted: &Posted,
-    refusal: Option<(&'static str, &str)>,
+    refusal: Option<(&'static str, String)>,
 ) -> Response {
     let t = &state.inner.i18n;
     let invoices = Arc::clone(&opened.invoices);
@@ -395,7 +401,11 @@ async fn page(
         label: t.get(key),
         value,
     };
-    let notices: Vec<_> = refusal.iter().map(|(_, key)| refused(t.get(key))).collect();
+    let (refused_field, notices) = match refusal {
+        Some((field, text)) => (field, vec![refused(text)]),
+        None => ("", Vec::new()),
+    };
+    let wrong = !notices.is_empty();
     let mut response = render(&StaffReceipt {
         t,
         csrf: &opened.session.csrf,
@@ -454,12 +464,10 @@ async fn page(
             let hint = (posted.exemplares.as_str(), "receipt-shares-hint");
             order_line_shares::part(t, codes, &posted.shares, hint)
         }),
-        refused_field: refusal
-            .map(|(field, _)| field)
-            .unwrap_or_default()
-            .to_owned(),
+        early: posted.antes_do_pedido,
+        refused_field: refused_field.to_owned(),
     });
-    if refusal.is_some() && response.status() == StatusCode::OK {
+    if wrong && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
     }
     response
@@ -550,6 +558,8 @@ fn receipt(
         invoice_version: posted.versao_nota,
         copies,
         received_on,
+        today: Some(rules.now.date()),
+        early: posted.antes_do_pedido,
         fund,
         price,
         tax_rate,
@@ -608,7 +618,10 @@ pub(crate) async fn receive(
     };
     let typed = match receipt(t, &read, &posted, &rules) {
         Ok(typed) => typed,
-        Err(problem) => return page(&state, &opened, &read, &posted, Some(problem)).await,
+        Err((field, key)) => {
+            let problem = (field, t.get(key));
+            return page(&state, &opened, &read, &posted, Some(problem)).await;
+        }
     };
     match send(&opened, InvoiceCommand::Receive(Box::new(typed))).await {
         Ok(Ok(InvoiceOutput::Received(done))) => {
@@ -617,12 +630,20 @@ pub(crate) async fn receive(
             Redirect::to(&format!("{page}?recebida={}", line.0)).into_response()
         }
         // Sent twice: the first sending did the work, so the answer is where it led.
-        Ok(Err(elzevir_app::invoices::InvoiceChangeRefusal::AlreadyReceived)) => Redirect::to(
-            &format!("{}?recebida=repetida", receiving_page(read.invoice.id)),
-        )
+        Ok(Err(InvoiceChangeRefusal::AlreadyReceived)) => Redirect::to(&format!(
+            "{}?recebida=repetida",
+            receiving_page(read.invoice.id)
+        ))
         .into_response(),
         Ok(Err(refusal)) => {
-            let problem = (refused_field(refusal), refusal.message_key());
+            let key = refusal.message_key();
+            let text = match refusal {
+                InvoiceChangeRefusal::Receipt(ReceiptRefusal::BeforeOrder { entered }) => {
+                    t.get_with(key, "day", &shown(t, entered))
+                }
+                _ => t.get(key),
+            };
+            let problem = (refused_field(refusal), text);
             page(&state, &opened, &read, &posted, Some(problem)).await
         }
         // A receipt answers only "received".

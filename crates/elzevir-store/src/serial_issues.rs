@@ -212,6 +212,7 @@ struct Receiving<'c> {
 struct Current {
     state: IssueState,
     row_version: i64,
+    number: Option<String>,
 }
 
 impl<'c> Receiving<'c> {
@@ -261,20 +262,24 @@ impl<'c> Receiving<'c> {
 
     /// The state and version of `issue`, refused when it is not one of the subscription's.
     fn current(&self, issue: IssueId) -> Result<Current, Failed> {
-        let row: Option<(String, i64)> = self
+        let row: Option<(String, i64, Option<String>)> = self
             .connection
             .query_row(
-                "SELECT status, row_version FROM serial_issues
+                "SELECT status, row_version, number FROM serial_issues
                  WHERE id = ?1 AND subscription_id = ?2",
                 params![issue.0, self.id.0],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .optional()
             .map_err(storage)?;
-        let (status, row_version) =
+        let (status, row_version, number) =
             row.ok_or_else(|| refused(IssueRefusal::UnknownIssue(issue)))?;
         let state = IssueState::from_name(&status).ok_or_else(|| storage(invalid(0)))?;
-        Ok(Current { state, row_version })
+        Ok(Current {
+            state,
+            row_version,
+            number,
+        })
     }
 
     /// Checks the whole change before any of it is written (items 5 and 6): every issue
@@ -401,6 +406,9 @@ impl<'c> Receiving<'c> {
             let carried = match &change.action {
                 IssueAction::Edit(edit) => {
                     self.write_issue(change.issue, edit)?;
+                    if let Some(old) = self.corrected(&current, edit)? {
+                        lists = lists.renumbered(old, &edit.number);
+                    }
                     lists = lists.after_change(&edit.number, current.state, edit.state);
                     // The expected issue is the only one (the unique index), so no
                     // other is.
@@ -595,6 +603,29 @@ impl<'c> Receiving<'c> {
             )
             .map_err(storage)?;
         Ok(IssueId(id))
+    }
+
+    /// The old number of an issue the library has whose number `edit` corrects, unless another
+    /// of its issues has that number too (item 9.7).
+    fn corrected<'n>(
+        &self,
+        current: &'n Current,
+        edit: &IssueEdit,
+    ) -> Result<Option<&'n str>, Failed> {
+        let old = current.number.as_deref().filter(|old| *old != edit.number);
+        let Some(old) = old.filter(|_| current.state.is_held()) else {
+            return Ok(None);
+        };
+        let shared: bool = self
+            .connection
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM serial_issues
+                 WHERE subscription_id = ?1 AND number = ?2)",
+                params![self.id.0, old],
+                |row| row.get(0),
+            )
+            .map_err(storage)?;
+        Ok((!shared).then_some(old))
     }
 
     /// Deletes `issue`.

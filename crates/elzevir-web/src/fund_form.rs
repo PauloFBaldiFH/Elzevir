@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 
 use elzevir_app::budgets::{BudgetCommand, FundDraft, FundLine};
 use elzevir_app::catalog::Named;
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::acquisitions::amount::{Amount, DecimalMark, NumberRefusal};
 use elzevir_domain::acquisitions::budget::BudgetId;
@@ -61,6 +62,8 @@ pub(crate) struct FundFields {
     pub(crate) users: Vec<String>,
     /// The branch the staff member works at, which a fund's rule may name.
     pub(crate) desk: String,
+    /// The mark of the fund as the form read it (budgets.md, item 28).
+    pub(crate) read: String,
 }
 
 /// Why the form could not become a fund, before the writer saw it.
@@ -108,6 +111,7 @@ impl FundFields {
                 "owner" => &mut fields.owner,
                 "access" => &mut fields.access,
                 "desk" => &mut fields.desk,
+                "read" => &mut fields.read,
                 _ => return None,
             };
             *slot = value;
@@ -143,6 +147,7 @@ impl FundFields {
             access: fund.access.as_str().to_owned(),
             users: line.draft.users.iter().map(|id| id.0.to_string()).collect(),
             desk: desk.to_owned(),
+            read: ReadMark::of(&line.draft).as_str().to_owned(),
         }
     }
 
@@ -196,6 +201,7 @@ impl FundFields {
                 id: FundId(id),
                 draft,
                 desk,
+                read: ReadMark::sent(&self.read),
             },
             None => BudgetCommand::AddFund {
                 budget,
@@ -333,6 +339,7 @@ pub(crate) fn form(
         access,
         users,
         desk: fields.desk.clone(),
+        read: fields.read.clone(),
     }
 }
 
@@ -362,8 +369,9 @@ mod tests {
             ("desk", "2"),
         ]))
         .unwrap();
-        let Ok(BudgetCommand::EditFund { id, draft, desk }) =
-            fields.command(DecimalMark::Comma, BudgetId(1))
+        let Ok(BudgetCommand::EditFund {
+            id, draft, desk, ..
+        }) = fields.command(DecimalMark::Comma, BudgetId(1))
         else {
             panic!("expected an edit")
         };

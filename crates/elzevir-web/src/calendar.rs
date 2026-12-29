@@ -13,10 +13,12 @@ use elzevir_app::calendar::{
     CalendarAction, CalendarBook, CalendarChange, DayHours, Holiday, HolidayText, HolidayWhen,
 };
 use elzevir_app::circulation_rules::{CirculationDeskError, CirculationRefusal};
+use elzevir_app::circulation_settings::ChoiceKey;
 use elzevir_app::staff::Permission;
 use elzevir_domain::calendar::{AnnualHoliday, Calendar, DatedEntry};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::due_date::LibraryHours;
+use elzevir_domain::fine::FinesCalendar;
 use elzevir_web_templates::{Choice, DayCell, EntryLine, HoursLine, I18n, StaffCalendar};
 use jiff::ToSpan;
 use jiff::civil::{Date, Time};
@@ -380,6 +382,12 @@ async fn page(
         None => (Calendar::always_open(), Vec::new(), LibraryHours::default()),
     };
     let t = &state.inner.i18n;
+    let fines = crate::patron_form_rules::policy(state).await.map(|policy| {
+        match policy.fines_calendar().value {
+            FinesCalendar::NoFinesWhenClosed => t.get("calendar-fines-skip"),
+            FinesCalendar::Ignore => t.get("calendar-fines-count"),
+        }
+    });
     let week = first_weekday(state, &session.preferences).week();
     let first = shown.first;
     let (calendar, holidays, hours) = read;
@@ -387,6 +395,8 @@ async fn page(
     let mut response = render(&StaffCalendar {
         t,
         csrf: &session.csrf,
+        fines,
+        fines_choice: crate::circulation_choices::href(ChoiceKey::FinesCalendar),
         branches: codes
             .branches
             .iter()

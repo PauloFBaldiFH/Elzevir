@@ -28,6 +28,7 @@ pub(crate) fn apply(
         AdjustmentChange::Add {
             invoice,
             adjustment,
+            send: _,
         } => {
             let known = connection
                 .query_row(

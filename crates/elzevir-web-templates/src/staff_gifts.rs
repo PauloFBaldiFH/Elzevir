@@ -111,6 +111,9 @@ pub struct GiftTitleRow {
 /// The fields of a title, as typed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GiftTitleFields {
+    /// The name of this sending of a new one's form, so that a form sent twice writes once;
+    /// empty for none.
+    pub send: String,
     /// The ISBN.
     pub isbn: String,
     /// The title.

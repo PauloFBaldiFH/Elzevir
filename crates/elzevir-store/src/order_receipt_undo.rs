@@ -13,6 +13,7 @@ use elzevir_app::order_lines::LineId;
 use elzevir_app::order_receipts::{ReceiptUndo, Undone};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::basket::ItemsMade;
+use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::acquisitions::rate::TaxRate;
 use elzevir_domain::acquisitions::receipt::{Parent, UndoRefusal, UndoShape, Undoable};
 use elzevir_domain::acquisitions::receiving_price::{ordering_tax_value, receiving_tax_value};
@@ -76,7 +77,10 @@ pub(crate) fn undo_receipt(tx: &WriteTx<'_>, undo: &ReceiptUndo) -> Checked<Invo
     if line.invoice_closed {
         return Err(refused(InvoiceChangeRefusal::UndoOnClosedInvoice));
     }
-    let awaiting = parent.map_or(undo.line, |(parent, _)| parent);
+    let awaiting = match (shape, parent) {
+        (UndoShape::IntoParent { .. }, Some((parent, _))) => parent,
+        (UndoShape::IntoParent { .. } | UndoShape::Itself, _) => undo.line,
+    };
     let items = items_on_order(connection, undo.line).map_err(storage)?;
     if line.items_made.unwrap_or(undo.library) == ItemsMade::Receiving {
         delete_made(tx, &items)?;
@@ -145,22 +149,23 @@ fn read_received(connection: &Connection, id: LineId) -> Checked<ReceivedLine> {
     found.ok_or_else(|| refused(InvoiceChangeRefusal::UnknownLine(id)))
 }
 
-/// Whether `parent` still exists and whether it was received in full since.
+/// Whether `parent` still exists, and whether it was cancelled or received in full since.
 fn parent_state(connection: &Connection, parent: LineId) -> Checked<Parent> {
-    let received = connection
+    let found = connection
         .query_row(
-            "SELECT r.received_on IS NOT NULL FROM order_lines l
+            "SELECT l.status = ?2, r.received_on IS NOT NULL FROM order_lines l
              LEFT JOIN order_line_receipts r ON r.line_id = l.id
              WHERE l.id = ?1",
-            [parent.0],
-            |row| row.get::<_, Option<bool>>(0),
+            params![parent.0, LineStatus::Cancelled.as_str()],
+            |row| Ok((row.get::<_, bool>(0)?, row.get::<_, bool>(1)?)),
         )
         .optional()
         .map_err(storage)?;
-    Ok(match received {
+    Ok(match found {
         None => Parent::Gone,
-        Some(Some(true)) => Parent::Received,
-        Some(_) => Parent::Awaiting,
+        Some((true, _)) => Parent::Cancelled,
+        Some((false, true)) => Parent::Received,
+        Some((false, false)) => Parent::Awaiting,
     })
 }
 

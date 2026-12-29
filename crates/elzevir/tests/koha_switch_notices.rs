@@ -220,20 +220,20 @@ fn read(bytes: &[u8]) -> String {
 /// What the library reads of each finding, before and after the switch.
 const SAID: [&str; 15] = [
     "Os dias e as horas do Koha são lidos no fuso America/Sao_Paulo, que a biblioteca escolheu.",
-    "A anonimização de leitores com o cadastro vencido vem desligada.",
+    "A anonimização de leitores com a inscrição vencida vem desligada.",
     "1 exemplar fica no Koha, com o empréstimo e as reservas dele, por estar sem unidade (1) ou sem tipo (0).",
     "O Koha não emprestava nenhum exemplar do tipo Referência.",
     "1 exemplar ficou com a situação \"Não circula\".",
-    "1 leitor estava com o cartão marcado como perdido no Koha",
+    "1 leitor estava com a carteirinha marcada como perdida no Koha",
     "1 leitor estava com o endereço marcado como errado no Koha",
-    "1 cartão só contava uso dentro da biblioteca no Koha",
+    "1 carteirinha só contava uso dentro da biblioteca no Koha",
     "1 leitor com a conta bloqueada vem sem a senha",
     "No Koha estas dívidas não impediam o empréstimo: Fotocópias.",
     "No Koha o limite de empréstimos de Mídia somava estes tipos:",
     "1 agora pede o único exemplar desse tipo.",
     "1 reserva estava marcada no Koha para ficar sempre por último.",
     "No Koha não se retirava reserva em Ramal Norte.",
-    "1 leitor fica no Koha, com os empréstimos, as reservas e as dívidas dele. Sem número de cartão: 1.",
+    "1 leitor fica no Koha, com os empréstimos, as reservas e as dívidas dele. Sem número de carteirinha: 1.",
 ];
 
 #[test]
@@ -310,9 +310,9 @@ fn check_what_came(data: &Path) {
               JOIN patrons ON patrons.id = r.patron_id ORDER BY cardnumber"
         ),
         [
-            "C2: O cartão estava marcado como perdido no Koha.",
+            "C2: A carteirinha estava marcada como perdida no Koha.",
             "C3: O endereço estava marcado como errado no Koha.",
-            "C4: No Koha, este cartão só contava uso dentro da biblioteca."
+            "C4: No Koha, esta carteirinha só contava uso dentro da biblioteca."
         ]
     );
     drop(database);

@@ -167,6 +167,9 @@ pub struct AdjustmentView {
     pub action: Option<String>,
     /// The version read, for an adjustment that exists.
     pub row_version: Option<i64>,
+    /// The name of this sending of a new one's form, so that a form sent twice writes once;
+    /// empty for none.
+    pub send: String,
     /// Its amount, as typed or with every decimal place it holds.
     pub amount: String,
     /// Its amount as the language writes it, for staff who only see it.
@@ -206,6 +209,8 @@ pub struct AdjustmentsView {
     pub new: Option<AdjustmentView>,
     /// Their sum, as the language writes it.
     pub total: String,
+    /// What of the shipping cost and the adjustments no fund counts, in words.
+    pub outside: Option<String>,
 }
 
 /// "Receive a shipment": a vendor's invoices and a new one's form (receiving item 19;
@@ -370,6 +375,8 @@ pub struct StaffReceipt<'a> {
     pub most: u16,
     /// The day received typed, `YYYY-MM-DD`.
     pub received_on: String,
+    /// Whether staff said a day before the order is right.
+    pub early: bool,
     /// The funds to choose from, by budget.
     pub funds: Vec<FundGroup>,
     /// The unit price typed.

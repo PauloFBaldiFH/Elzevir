@@ -9,6 +9,7 @@ use axum::Form;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::accounts::SendId;
 use elzevir_app::baskets::{BasketId, StoredBasket};
 use elzevir_app::catalog::NewRecord;
 use elzevir_app::order_line_items::{OrderItems, made_on_ordering};
@@ -51,7 +52,7 @@ use crate::order_line_record::{TypedRecord, duplicates, field_of};
 use crate::order_line_shares::{self, SharesTyped};
 use crate::order_line_source::{self, Asked, RecordSearch};
 use crate::patrons::shown;
-use crate::security::tokens_match;
+use crate::security::{sending, tokens_match};
 use crate::serials::patterns::today;
 use crate::session::ActiveSession;
 use crate::suggestion_cost::fund_groups;
@@ -261,6 +262,8 @@ impl From<LineChangeRefusal> for Refusal {
 struct Posted {
     csrf: String,
     row_version: Option<i64>,
+    /// The name of this sending of a new line's form (item 29).
+    send: String,
     record: Option<i64>,
     suggestion: Option<i64>,
     /// The serial subscription the line pays for (item 25).
@@ -366,6 +369,7 @@ impl Posted {
                     continue;
                 }
                 "csrf" => &mut posted.csrf,
+                "send" => &mut posted.send,
                 "fund" => &mut posted.fund,
                 "currency" => &mut posted.currency,
                 "quantity" => &mut posted.quantity,
@@ -566,6 +570,10 @@ fn form(t: &I18n, action: String, posted: &Posted, choices: &CostChoices) -> Ord
     OrderLineForm {
         action,
         row_version: posted.row_version,
+        send: match posted.row_version {
+            Some(_) => String::new(),
+            None => sending(&posted.send),
+        },
         record: posted.record,
         suggestion: posted.suggestion,
         subscription: posted.subscription,
@@ -1514,6 +1522,7 @@ async fn add_with_record(
             }
             if found.is_empty() {
                 let command = LineCommand::AddWithRecord {
+                    send: SendId::parse(&posted.send),
                     basket: basket.id,
                     record: Box::new(record),
                     order,
@@ -1522,7 +1531,9 @@ async fn add_with_record(
                     suggestion: from_suggestion(state, posted.suggestion),
                 };
                 match send(opened, &lines, command).await {
-                    Ok(Ok(LineOutput::Saved { id, .. })) => {
+                    Ok(
+                        Ok(LineOutput::Saved { id, .. }) | Err(LineChangeRefusal::AlreadySent(id)),
+                    ) => {
                         return Redirect::to(&format!("{}?salvo=1", line_page_of(id)))
                             .into_response();
                     }
@@ -1663,6 +1674,7 @@ pub(crate) async fn add(
     let refusal = match posted_order(&state, &posted).await {
         Ok(order) => {
             let command = LineCommand::Add {
+                send: SendId::parse(&posted.send),
                 basket: basket.id,
                 instance: record_id,
                 order,
@@ -1672,7 +1684,7 @@ pub(crate) async fn add(
                 subscription: posted.subscription.map(SubscriptionId),
             };
             match send(&opened, &lines, command).await {
-                Ok(Ok(LineOutput::Saved { id, .. })) => {
+                Ok(Ok(LineOutput::Saved { id, .. }) | Err(LineChangeRefusal::AlreadySent(id))) => {
                     return Redirect::to(&format!("{}?salvo=1", line_page_of(id))).into_response();
                 }
                 Ok(Ok(

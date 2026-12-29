@@ -144,6 +144,7 @@ fn library() -> Library {
             BudgetCommand::EditBudget {
                 id: budget,
                 budget: locked,
+                read: None,
             },
         )
         .unwrap();

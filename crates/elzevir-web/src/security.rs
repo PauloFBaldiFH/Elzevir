@@ -5,6 +5,7 @@ use axum::extract::Request;
 use axum::http::{HeaderName, HeaderValue, Method, header};
 use axum::middleware::Next;
 use axum::response::Response;
+use elzevir_app::accounts::SendId;
 
 /// The page security policy: everything from the server itself, and images also from
 /// `image_hosts`, the hosts of the outside cover sources that are on (covers.md,
@@ -170,6 +171,16 @@ pub(crate) fn tokens_match(a: &str, b: &str) -> bool {
             .zip(b.bytes())
             .fold(0_u8, |diff, (x, y)| diff | (x ^ y))
             == 0
+}
+
+/// The name of a form's sending, so that a form sent twice writes once: the one it already has,
+/// when it is shown again after a refusal, or a new one. Without randomness it is empty, and the
+/// form is sent as before.
+pub(crate) fn sending(posted: &str) -> String {
+    SendId::parse(posted).map_or_else(
+        || random_token().unwrap_or_default(),
+        |send| send.as_str().to_owned(),
+    )
 }
 
 /// A fresh 256-bit random token, hex-encoded.

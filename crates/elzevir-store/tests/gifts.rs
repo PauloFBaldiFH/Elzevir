@@ -7,6 +7,7 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+use elzevir_app::accounts::SendId;
 use elzevir_app::catalog::{CatalogCommand, CatalogReader as _, CatalogRefusal};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
@@ -129,6 +130,7 @@ impl Library {
 
     fn title(&self, entry: GiftEntryId, title: &str, copies: u16) -> StoredTitle {
         let output = self.change(GiftCommand::AddTitle {
+            send: None,
             entry,
             title: GiftTitle {
                 title: title.to_owned(),
@@ -729,4 +731,26 @@ fn a_period_counts_from_the_last_gift_and_a_merge_keeps_the_gifts() {
         .unwrap();
     assert_eq!(retained(date(2028, 5, 31)), 0);
     assert_eq!(retained(date(2028, 6, 1)), 1);
+}
+
+/// A double click on "Add" of a title (orders.md, item 29; audit of rules, ACQ-6).
+#[test]
+fn a_title_sent_twice_is_one_title() {
+    let library = Library::open();
+    let entry = library.create(gift(None));
+    let send = |word: &str| {
+        library.change(GiftCommand::AddTitle {
+            send: Some(SendId::of_terminal(&[word])),
+            entry,
+            title: GiftTitle {
+                title: "Dom Casmurro".to_owned(),
+                copies: 1,
+                ..GiftTitle::default()
+            },
+        })
+    };
+    send("first").unwrap();
+    assert_eq!(send("first"), Err(GiftChangeRefusal::AlreadySent));
+    send("second").unwrap();
+    assert_eq!(library.entry(entry).titles.len(), 2);
 }

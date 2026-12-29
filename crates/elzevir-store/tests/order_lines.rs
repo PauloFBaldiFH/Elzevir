@@ -9,6 +9,7 @@
 
 use std::collections::BTreeSet;
 
+use elzevir_app::accounts::SendId;
 use elzevir_app::basket_groups::{BasketGroups, GroupCommand};
 use elzevir_app::basket_mail::prepare_order;
 use elzevir_app::baskets::{
@@ -176,6 +177,7 @@ fn basket(store: &ElzevirStore, buyer: StaffId, vendor: VendorId, standing: bool
         .change_baskets(
             buyer,
             BasketCommand::Add {
+                send: None,
                 vendor,
                 header: BasketHeader {
                     basket: BasketDraft {
@@ -230,6 +232,7 @@ fn add_to(
     library.store.change_lines(
         actor,
         LineCommand::Add {
+            send: None,
             basket,
             instance: NOVEL,
             order,
@@ -328,6 +331,7 @@ fn lines_are_refused_for_their_reasons() {
     let unknown_record = library.store.change_lines(
         library.buyer,
         LineCommand::Add {
+            send: None,
             basket: library.basket,
             instance: InstanceId(77),
             order: order(1, 1),
@@ -523,6 +527,7 @@ fn a_line_brings_its_new_record_in_the_same_write() {
         ..ShortRecord::default()
     };
     let with_record = |fund: i64| LineCommand::AddWithRecord {
+        send: None,
         basket: library.basket,
         record: Box::new(short.record().unwrap()),
         order: order(fund, 1),
@@ -598,6 +603,7 @@ fn a_line_orders_an_accepted_suggestion_and_its_removal_accepts_it_again() {
         })
     };
     let for_suggestion = |id: i64| LineCommand::Add {
+        send: None,
         basket: library.basket,
         instance: NOVEL,
         order: order(1, 2),
@@ -650,6 +656,7 @@ fn a_line_orders_an_accepted_suggestion_and_its_removal_accepts_it_again() {
     let typed = saved(library.store.change_lines(
         library.buyer,
         LineCommand::AddWithRecord {
+            send: None,
             basket: library.basket,
             record: Box::new(short.record().unwrap()),
             order: order(1, 1),
@@ -1597,6 +1604,7 @@ fn cancelling_deletes_the_record_only_when_nothing_else_uses_it() {
         library.store.change_lines(
             library.buyer,
             LineCommand::AddWithRecord {
+                send: None,
                 basket: library.basket,
                 record: Box::new(
                     ShortRecord {
@@ -2116,6 +2124,7 @@ fn add_for_subscription(
     library.store.change_lines(
         library.buyer,
         LineCommand::Add {
+            send: None,
             basket: library.basket,
             instance,
             order,
@@ -2438,6 +2447,7 @@ fn line_of(
     saved(library.store.change_lines(
         library.buyer,
         LineCommand::Add {
+            send: None,
             basket: library.basket,
             instance: InstanceId(instance),
             order,
@@ -2601,4 +2611,58 @@ fn a_line_shared_out_among_branches_orders_items_for_each() {
     // A form without the branches keeps them, and lowering the copies below them is refused.
     let kept = library.store.line(line).unwrap().unwrap().branches;
     assert_eq!(kept.len(), 3);
+}
+
+/// A double click on "Save" of a new line (orders.md, item 29; audit of rules, ACQ-6).
+#[test]
+fn a_new_line_sent_twice_is_one_line() {
+    let library = library();
+    let send = |basket: BasketId| {
+        library.store.change_lines(
+            library.buyer,
+            LineCommand::Add {
+                send: Some(SendId::of_terminal(&["form"])),
+                basket,
+                instance: NOVEL,
+                order: order(1, 2),
+                rounding: PriceRounding::Exact,
+                today: TODAY,
+                suggestion: None,
+                subscription: None,
+            },
+        )
+    };
+    let id = saved(send(library.basket));
+    assert_eq!(
+        refusal(send(library.basket)),
+        LineChangeRefusal::AlreadySent(id)
+    );
+    // A form refused writes nothing, so its word is free for when it is corrected.
+    assert_ne!(saved(add(&library, library.buyer, order(1, 2))), id);
+}
+
+/// The same with a record made with the line: neither is made twice.
+#[test]
+fn a_new_record_and_its_line_sent_twice_are_one() {
+    let library = library();
+    let short = ShortRecord {
+        title: "Mapa fictício das ilhas".to_owned(),
+        ..ShortRecord::default()
+    };
+    let send = |copies| {
+        library.store.change_lines(
+            library.buyer,
+            LineCommand::AddWithRecord {
+                send: Some(SendId::of_terminal(&["form"])),
+                basket: library.basket,
+                record: Box::new(short.record().unwrap()),
+                order: order(1, copies),
+                rounding: PriceRounding::Exact,
+                today: TODAY,
+                suggestion: None,
+            },
+        )
+    };
+    let id = saved(send(2));
+    assert_eq!(refusal(send(2)), LineChangeRefusal::AlreadySent(id));
 }

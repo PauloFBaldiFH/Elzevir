@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
-use elzevir_app::invoice_adjustments::{AdjustmentReason, StoredAdjustment};
+use elzevir_app::invoice_adjustments::{AdjustmentChange, AdjustmentReason, StoredAdjustment};
 use elzevir_app::invoices::{
     FundInvoiceCost, INVOICES_PER_PAGE, InvoiceChangeRefusal, InvoiceCommand, InvoiceFilter,
     InvoiceHeader, InvoiceId, InvoiceOutput, InvoicePage, Invoices, InvoicesError, MAX_MERGED,
@@ -90,6 +90,13 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &InvoiceCommand) -> Checked<Write
             InvoiceOutput::Deleted(*id)
         }
         InvoiceCommand::Adjustment(change) => {
+            if let AdjustmentChange::Add { invoice, send, .. } = change {
+                let at = (command.kind(), "$.Invoices.Adjustment.Add.send");
+                let sent = crate::sent_once::earlier(tx, at, send.as_ref()).map_err(storage)?;
+                if sent.is_some() {
+                    return Err(refused(InvoiceChangeRefusal::AlreadySent(*invoice)));
+                }
+            }
             crate::invoice_adjustments::apply(connection, tx.actor(), change)?
         }
         InvoiceCommand::AdjustmentReason(change) => {

@@ -21,6 +21,7 @@ Prediction says when a subscription's next issue comes out and what number it ca
    4. in years, the whole years of item 6.3.
    Earlier dates give negative units, rounded toward zero.
 7. With one issue every N units, the position is 1 plus the units between divided by N, dropping the remainder. With N issues per unit, it is the units between times N, plus which issue of its unit it is.
+   1. **Deviation, on purpose (audit of rules, ACQ-7).** That count is used only for a date the library changed. An issue on a date prediction itself gives (items 8 and 9, one step at a time from the first issue) has the position of its step, the one the form's preview shows. Koha always counts from the dates. When a month step falls on a shorter month (item 8.1), its count is one short from then on, so it skips the issue after the one staff marked as not published: a monthly from 31 January 2027 with position 7 marked skips 28 August in Koha, while its own preview marks 28 July. The issue that does not exist becomes late and is claimed, and the one that exists is not expected.
 
 ## 3. The next date
 
@@ -46,7 +47,7 @@ Prediction says when a subscription's next issue comes out and what number it ca
 
 ## 6. Proof
 
-15. Every case of Koha's tests above is a unit test, except the ones with more than 99 issues per unit, which the rule cannot hold ([frequencies and patterns](frequencies-and-patterns.md), item 1). The oracle recording `crates/elzevir-domain/tests/data/koha-prediction-oracle.tsv` (from `tools/koha-parity/serials_prediction.pl`, 2026-12-06) holds, for each of Koha's 12 regular factory frequencies and six more with several issues per unit or several units per issue, from 15 January, 29 February and 31 January, without irregular issues, with irregular positions 2, 3 and 7, and with those numbers skipped too, the 24 issues Koha makes as each expected issue arrives (item 12), numbered by Koha's four factory patterns in turn; and the units between 123 pairs of dates. Elzevir predicts the same dates, issues of their unit and numbers.
+15. Every case of Koha's tests above is a unit test, except the ones with more than 99 issues per unit, which the rule cannot hold ([frequencies and patterns](frequencies-and-patterns.md), item 1). The oracle recording `crates/elzevir-domain/tests/data/koha-prediction-oracle.tsv` (from `tools/koha-parity/serials_prediction.pl`, 2026-12-06) holds, for each of Koha's 12 regular factory frequencies and six more with several issues per unit or several units per issue, from 15 January, 29 February and 31 January, without irregular issues, with irregular positions 2, 3 and 7, and with those numbers skipped too, the 24 issues Koha makes as each expected issue arrives (item 12), numbered by Koha's four factory patterns in turn; and the units between 123 pairs of dates. Elzevir predicts the same dates, issues of their unit and numbers, except in the six scenarios with irregular issues whose first month step falls on a shorter month (item 7.1), which the test names.
 
 ## 7. Out of scope
 

@@ -248,7 +248,7 @@ fn library(data: &Path) -> VendorId {
         .unwrap()
         .execute_batch(
             "INSERT INTO budgets (id, description, first_day, last_day, active, locked)
-                 VALUES (1, 'Livros 2027', '2027-01-01', '2027-12-31', 1, 0);
+                 VALUES (1, 'Livros 2026', '2026-01-01', '2026-12-31', 1, 0);
              INSERT INTO funds (id, budget_id, code, code_key, name, allocated, access)
                  VALUES (1, 1, 'FRE', 'fre', 'Frete geral', 0, 'anyone');",
         )
@@ -296,7 +296,7 @@ fn created(address: SocketAddr, clerk: &str, vendor: VendorId) -> String {
         ("csrf", token.as_str()),
         ("fornecedor", vendor.as_str()),
         ("numero", "NF 100"),
-        ("envio", "2027-01-05"),
+        ("envio", "2026-01-05"),
         ("cobranca", ""),
         ("frete", "twelve"),
         ("fundo", "1"),
@@ -357,7 +357,7 @@ fn listed_and_filtered(address: SocketAddr, clerk: &str, vendor: VendorId) {
         address,
         clerk,
         &format!(
-            "{LIST}?fornecedor={}&envio_de=2027-01-01&envio_ate=2027-01-31",
+            "{LIST}?fornecedor={}&envio_de=2026-01-01&envio_ate=2026-01-31",
             vendor.0
         ),
     );
@@ -860,7 +860,7 @@ fn received_line(data: &Path, vendor: VendorId) {
             "INSERT INTO works (id, title) VALUES (1, 'Romance fictício');
              INSERT INTO instances (id, work_id, title) VALUES (10, 1, 'Romance fictício');
              INSERT INTO baskets (id, vendor_id, name, created_on, closed_on, standing)
-                 VALUES (1, {vendor}, 'Cesta de janeiro', '2027-01-02', '2027-01-03', 0);
+                 VALUES (1, {vendor}, 'Cesta de janeiro', '2026-01-02', '2026-01-03', 0);
              INSERT INTO order_lines (id, basket_id, instance_id, fund_id, quantity, rate,
                  list_includes_tax, list_price, discount, tax_rate, retail, replacement,
                  estimated, unit, retail_tax_included, retail_tax_excluded,
@@ -868,7 +868,7 @@ fn received_line(data: &Path, vendor: VendorId) {
                  unit_tax_excluded, tax_value, status, created_on)
                  VALUES (1, 1, 10, 1, 5, 100000, 0, 10000000, 0, 0, 10000000, 10000000,
                      10000000, 10000000, 10000000, 10000000, 10000000, 10000000, 10000000,
-                     10000000, 0, 'ordered', '2027-01-02');
+                     10000000, 0, 'ordered', '2026-01-02');
              INSERT INTO invoices (id, vendor_id, number, number_key)
                  VALUES (1, {vendor}, 'NF 9', 'nf 9');",
             vendor = vendor.0,
@@ -885,7 +885,9 @@ fn received_line(data: &Path, vendor: VendorId) {
                 invoice: InvoiceId(1),
                 invoice_version: 1,
                 copies: 2,
-                received_on: jiff::civil::date(2027, 1, 5),
+                received_on: jiff::civil::date(2026, 1, 5),
+                today: None,
+                early: false,
                 fund: FundId(1),
                 price: ReceiptPrice::Local(ten),
                 tax_rate: TaxRate::from_ten_thousandths(0).unwrap(),
@@ -982,7 +984,7 @@ fn bought_in_part(data: &Path) {
                  VALUES (7, 'FIC0007', 'Sobrenomefictício', 'Lia', 1, 90, '2026-01-01',
                          '2028-01-01');
              INSERT INTO suggestions (id, patron_id, title, status, suggested_on)
-                 VALUES (3, 7, 'O romance que pedi', 'ordered', '2027-01-01');
+                 VALUES (3, 7, 'O romance que pedi', 'ordered', '2026-01-01');
              INSERT INTO order_line_suggestions (line_id, suggestion_id) VALUES (1, 3);
              INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id)
                  VALUES (21, 10, 'R0021', 1, 1, 40);
@@ -1161,7 +1163,7 @@ fn a_shipment_from_the_vendor_starts_an_invoice() {
         &[
             ("csrf", &token),
             ("numero", " nf 9 "),
-            ("envio", "2027-02-01"),
+            ("envio", "2026-02-01"),
         ],
     );
     assert_status(&repeated, 422);
@@ -1183,7 +1185,7 @@ fn a_shipment_from_the_vendor_starts_an_invoice() {
         &[
             ("csrf", &token),
             ("numero", "NF 10"),
-            ("envio", "2027-02-01"),
+            ("envio", "2026-02-01"),
             ("frete", "4.5"),
             ("fundo", "1"),
         ],
@@ -1337,7 +1339,7 @@ fn the_receipt_form_receives_the_copies_left() {
             ("versao_linha", version.to_owned()),
             ("versao_nota", "1".to_owned()),
             ("exemplares", copies.to_owned()),
-            ("dia", "2027-01-09".to_owned()),
+            ("dia", "2026-01-09".to_owned()),
             ("fundo", "1".to_owned()),
             ("preco", "10.00".to_owned()),
             ("imposto", "0".to_owned()),
@@ -1416,7 +1418,7 @@ fn the_receipt_form_ticks_the_items_that_came() {
             ("versao_linha", "2".to_owned()),
             ("versao_nota", "1".to_owned()),
             ("exemplares", copies.to_owned()),
-            ("dia", "2027-01-09".to_owned()),
+            ("dia", "2026-01-09".to_owned()),
             ("fundo", "1".to_owned()),
             ("preco", "12.345".to_owned()),
             ("imposto", "0".to_owned()),
@@ -1467,7 +1469,7 @@ fn the_receipt_form_ticks_the_items_that_came() {
             .unwrap();
     // The two Items ticked left the line with the copies received, available, at the
     // price typed rounded to the cent.
-    let came = |id| (id, 0, Some(1_235), Some("2027-01-09".to_owned()));
+    let came = |id| (id, 0, Some(1_235), Some("2026-01-09".to_owned()));
     assert_eq!(items, [came(21), came(23)]);
     let form = get(address, &receiver, &form_path);
     assert!(body(&form).contains("name=\"item\" value=\"22\" checked"));
@@ -1502,7 +1504,7 @@ fn the_receipt_form_makes_the_items_of_a_basket_that_makes_them_on_receiving() {
             ("versao_linha", "2".to_owned()),
             ("versao_nota", "1".to_owned()),
             ("exemplares", "2".to_owned()),
-            ("dia", "2027-01-09".to_owned()),
+            ("dia", "2026-01-09".to_owned()),
             ("fundo", "1".to_owned()),
             ("preco", "10".to_owned()),
             ("imposto", "0".to_owned()),
@@ -1549,7 +1551,7 @@ fn the_receipt_form_makes_the_items_of_a_basket_that_makes_them_on_receiving() {
             barcode.to_owned(),
             0,
             Some(1_000),
-            Some("2027-01-09".to_owned()),
+            Some("2026-01-09".to_owned()),
         )
     };
     assert_eq!(items, [made("R100"), made("R101")]);
@@ -1567,7 +1569,7 @@ fn the_receipt_form_of_a_subscription_line_makes_no_items() {
              UPDATE baskets SET items_made = 'receiving' WHERE id = 1;
              INSERT INTO subscriptions (id, instance_id, branch_id, frequency_id, pattern_id,
                  value_x, value_y, value_z, inner_x, inner_y, inner_z, first_issue, start_date)
-                 VALUES (1, 10, 1, 7, 1, 1, 0, 0, 0, 0, 0, '2027-01-15', '2027-01-15');
+                 VALUES (1, 10, 1, 7, 1, 1, 0, 0, 0, 0, 0, '2026-01-15', '2026-01-15');
              INSERT INTO order_line_subscriptions (line_id, subscription_id) VALUES (1, 1);",
         )
         .unwrap();
@@ -1590,7 +1592,7 @@ fn the_receipt_form_of_a_subscription_line_makes_no_items() {
             ("versao_linha", "2"),
             ("versao_nota", "1"),
             ("exemplares", "1"),
-            ("dia", "2027-01-09"),
+            ("dia", "2026-01-09"),
             ("fundo", "1"),
             ("preco", "10"),
             ("imposto", "0"),
@@ -1653,7 +1655,7 @@ fn the_receipt_form_makes_the_line_s_suggestion_available() {
             ("versao_linha", "2"),
             ("versao_nota", "1"),
             ("exemplares", "1"),
-            ("dia", "2027-01-09"),
+            ("dia", "2026-01-09"),
             ("fundo", "1"),
             ("preco", "10"),
             ("imposto", "0"),
@@ -1700,7 +1702,7 @@ fn a_receipt_form_sent_twice_says_it_was_already_recorded() {
             ("versao_linha", "2".to_owned()),
             ("versao_nota", "1".to_owned()),
             ("exemplares", copies.to_owned()),
-            ("dia", "2027-01-09".to_owned()),
+            ("dia", "2026-01-09".to_owned()),
             ("fundo", "1".to_owned()),
             ("preco", "10.00".to_owned()),
             ("imposto", "0".to_owned()),

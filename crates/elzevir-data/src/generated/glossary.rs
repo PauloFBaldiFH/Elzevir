@@ -42,19 +42,19 @@ pub static TERMS: &[Term] = &[
         en: "branch",
         pt_br: "unidade",
         definition: "One place of the library where items live and patrons are served; the institution is the library.",
-        avoided: &[],
+        avoided: &["filial", "filiais", "todas as bibliotecas", "biblioteca de origem", "biblioteca de retirada"],
     },
     Term {
         en: "enrolment",
         pt_br: "inscrição",
         definition: "The period in which a patron may use the library; it is the enrolment that expires, not the patron record.",
-        avoided: &[],
+        avoided: &["matrícula", "matrículas", "cadastro vencido", "cadastro válido"],
     },
     Term {
         en: "library card",
         pt_br: "carteirinha",
         definition: "The patron's card and its number; \"cartão\" names only the printed support.",
-        avoided: &[],
+        avoided: &["número do cartão", "números do cartão", "número de cartão", "números de cartão", "cartão do leitor", "cartão de leitor"],
     },
     Term {
         en: "ID number",
@@ -87,10 +87,16 @@ pub static TERMS: &[Term] = &[
         avoided: &[],
     },
     Term {
+        en: "guarantor",
+        pt_br: "fiador",
+        definition: "Another patron, or a person outside the library, who answers for a patron; who takes care of a fund or a suggestion is something else.",
+        avoided: &["responsável do leitor", "responsáveis do leitor"],
+    },
+    Term {
         en: "debt",
         pt_br: "dívida",
         definition: "The total a patron owes; the lines of the account are debits and credits.",
-        avoided: &[],
+        avoided: &["limite de débito", "limites de débito", "nem débito", "nem débitos"],
     },
     Term {
         en: "loan",
@@ -131,7 +137,7 @@ pub static TERMS: &[Term] = &[
     Term {
         en: "Instance",
         pt_br: "Instância",
-        definition: "bf:Instance: a material embodiment of a Work; the staff always read \"Instance\", the public catalog may label it an edition.",
+        definition: "bf:Instance: a material embodiment of a Work; who catalogs always reads \"Instance\"; the desk and the public catalog call it an edition.",
         avoided: &[],
     },
     Term {
@@ -145,6 +151,18 @@ pub static TERMS: &[Term] = &[
         pt_br: "Hub",
         definition: "bf:Hub: groups the Works that share a title, such as translations.",
         avoided: &[],
+    },
+    Term {
+        en: "withdrawn",
+        pt_br: "baixado",
+        definition: "An item the library took out of the collection and still has in its records; it is not lent, held or counted as here. A patron collects a hold, which in Portuguese is \"retirar\".",
+        avoided: &["descartado", "descartados", "retirado do acervo", "retirados do acervo", "retirado de circulação", "exemplar retirado", "exemplares retirados"],
+    },
+    Term {
+        en: "lost",
+        pt_br: "perdido",
+        definition: "An item nobody can find, or that a patron did not bring back.",
+        avoided: &["extraviado", "extraviados"],
     },
     Term {
         en: "circulation policy",
@@ -169,6 +187,12 @@ pub static TERMS: &[Term] = &[
         pt_br: "cesta",
         definition: "Order lines gathered for one vendor; once sent it is an order, and its lines are on order.",
         avoided: &[],
+    },
+    Term {
+        en: "fund",
+        pt_br: "fundo",
+        definition: "A part of a budget an order is charged to.",
+        avoided: &["verba", "verbas"],
     },
     Term {
         en: "manager",

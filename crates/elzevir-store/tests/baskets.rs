@@ -8,8 +8,10 @@
 
 use std::collections::BTreeSet;
 
+use elzevir_app::accounts::SendId;
 use elzevir_app::baskets::{
-    BasketChangeRefusal, BasketCommand, BasketHeader, BasketId, BasketOutput, Baskets, BasketsError,
+    BasketChangeRefusal, BasketCommand, BasketDeletion, BasketHeader, BasketId, BasketOutput,
+    Baskets, BasketsError,
 };
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::staff::{Permission, StaffId};
@@ -120,6 +122,7 @@ fn add(
     library.store.change_baskets(
         actor,
         BasketCommand::Add {
+            send: None,
             vendor: library.vendor,
             header,
             today: TODAY,
@@ -206,6 +209,7 @@ fn a_basket_needs_an_active_vendor_known_branches_and_a_name() {
     let library = library();
     let asleep = vendor(&library.store, library.keeper, "Sebo Fictício", false);
     let to = |vendor: VendorId| BasketCommand::Add {
+        send: None,
         vendor,
         header: header("Cesta"),
         today: TODAY,
@@ -392,4 +396,49 @@ fn only_its_creator_its_users_and_all_orders_manage_a_basket() {
         refusal(library.store.change_baskets(chief, gone)),
         BasketChangeRefusal::Unknown(BasketId(99))
     );
+}
+
+/// A double click on "Save" of a new basket (orders.md, item 29; audit of rules, ACQ-6).
+#[test]
+fn a_new_basket_sent_twice_is_one_basket() {
+    let library = library();
+    let buyer = account(
+        &library.store,
+        "comprador",
+        &[Permission::Orders, Permission::DeleteBaskets],
+    );
+    let send = |word: &str| {
+        library.store.change_baskets(
+            buyer,
+            BasketCommand::Add {
+                send: Some(SendId::of_terminal(&[word])),
+                vendor: library.vendor,
+                header: header("Livros de janeiro"),
+                today: TODAY,
+            },
+        )
+    };
+    let Ok(BasketOutput::Saved { id, .. }) = send("first") else {
+        panic!("expected a basket")
+    };
+    assert_eq!(refusal(send("first")), BasketChangeRefusal::AlreadySent(id));
+    // Another form with the same words is another basket.
+    let Ok(BasketOutput::Saved { id: other, .. }) = send("second") else {
+        panic!("expected another basket")
+    };
+    assert_ne!(other, id);
+    // The basket the form made is gone: the form sent again makes it.
+    library
+        .store
+        .change_baskets(
+            buyer,
+            BasketCommand::Delete(BasketDeletion {
+                id,
+                row_version: 1,
+                delete_records: false,
+                at: TODAY.at(12, 0, 0, 0).in_tz("UTC").unwrap(),
+            }),
+        )
+        .unwrap();
+    assert!(matches!(send("first"), Ok(BasketOutput::Saved { .. })));
 }

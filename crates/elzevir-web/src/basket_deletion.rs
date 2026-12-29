@@ -21,7 +21,7 @@ use crate::AppState;
 use crate::baskets::{
     basket_page_of, blocking, open, send, stored_basket, unavailable, vendor_baskets,
 };
-use crate::circulation::{now, ok};
+use crate::circulation::{now, ok, refused};
 use crate::order_line_cancel::outcome;
 use crate::security::tokens_match;
 
@@ -32,6 +32,8 @@ pub(crate) struct DeleteForm {
     row_version: i64,
     #[serde(default)]
     apagar_registros: Option<String>,
+    #[serde(default)]
+    confirm: Option<String>,
 }
 
 /// `POST /equipe/aquisicao/cestas/{id}/apagar` (item 7): deletes the basket, then shows
@@ -57,6 +59,12 @@ pub(crate) async fn delete(
         Ok(stored) => stored,
         Err(response) => return *response,
     };
+    if form.confirm.is_none() {
+        let notices = vec![refused(
+            state.inner.i18n.get("patron-anonymize-unconfirmed"),
+        )];
+        return basket_page_of(&state, &opened, stored, None, notices, None).await;
+    }
     // The titles, read before the lines go, to name them in the result.
     let titles = match state.order_lines.clone() {
         Some(lines) => match blocking(move || lines.lines(id)).await {

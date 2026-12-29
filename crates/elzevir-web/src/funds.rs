@@ -85,6 +85,7 @@ fn refusal_text(t: &I18n, refusal: &BudgetChangeRefusal) -> String {
             &amount_text(t, *given),
         ),
         BudgetChangeRefusal::Fund(FundRefusal::HasChildren) => t.get("funds-error-has-children"),
+        BudgetChangeRefusal::Stale => t.get("funds-error-stale"),
         BudgetChangeRefusal::Locked => t.get("funds-locked-hint"),
         BudgetChangeRefusal::CodeTaken(code) => {
             t.get_with("funds-error-code-taken", "code", code.as_str())

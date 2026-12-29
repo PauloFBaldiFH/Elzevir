@@ -129,6 +129,7 @@ impl Purchase {
     /// Orders one copy of the record from suggestion `id`; the line and the holds placed.
     fn order(&self, id: i64) -> (LineId, Vec<HoldId>) {
         let command = LineCommand::Add {
+            send: None,
             basket: elzevir_app::baskets::BasketId(1),
             instance: self.library.instance,
             order: LineOrder {
@@ -194,6 +195,8 @@ impl Purchase {
             invoice_version: 1,
             copies: 1,
             received_on: date(2026, 11, 20),
+            today: None,
+            early: false,
             fund: FundId(1),
             price: ReceiptPrice::Local(amount("20")),
             tax_rate: TaxRate::from_ten_thousandths(0).unwrap(),

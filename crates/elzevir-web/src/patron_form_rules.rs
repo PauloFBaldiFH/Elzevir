@@ -29,7 +29,8 @@ pub(crate) async fn with_password_rule(state: &AppState) -> (PatronForm, bool) {
     )
 }
 
-async fn policy(state: &AppState) -> Option<CirculationPolicy> {
+/// The circulation policy in force; none when it cannot be read.
+pub(crate) async fn policy(state: &AppState) -> Option<CirculationPolicy> {
     let settings = state.circulation_settings.clone()?;
     tokio::task::spawn_blocking(move || settings.policy_in_force())
         .await

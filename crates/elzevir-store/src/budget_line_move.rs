@@ -7,6 +7,7 @@
 
 use std::collections::BTreeMap;
 
+use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::budgets::{BudgetChangeRefusal, BudgetOutput, FundLine, FundMoved, LineMove};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_domain::acquisitions::amount::Amount;
@@ -16,9 +17,14 @@ use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::acquisitions::totals::{
     AdjustmentCost, FundValues, InvoiceCost, LineCost, fund_totals, unspent,
 };
+use jiff::civil::Date;
+use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::{CommandFailed, StoreError, funds, order_lines};
+
+/// The name of the close in the History ([`elzevir_app::budgets::BudgetCommand::kind`]).
+const MOVE_LINES: &str = "acquisitions.move_order_lines";
 
 type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
 
@@ -68,6 +74,7 @@ pub(crate) fn move_lines(connection: &Connection, change: &LineMove) -> Checked<
             to,
             lines,
             unspent_moved: Amount::ZERO,
+            carried_on: None,
         });
     }
     if change.move_unspent {
@@ -132,7 +139,8 @@ fn awaited_moved(
 ///
 /// Koha: `C4::Budgets::MoveOrders`, `move_remaining_unspent`, with
 /// `GetBudgetHierarchySpent`; Koha writes the match's amount without checking the budget's
-/// total or the parent's amount, and so does Elzevir.
+/// total or the parent's amount, and so does Elzevir. Koha adds the same money at every run;
+/// Elzevir carries it once (item 25).
 fn add_unspent(
     connection: &Connection,
     budget: BudgetId,
@@ -164,6 +172,10 @@ fn add_unspent(
             .get(&fund.id)
             .map(|totals| totals.subtree.spent)
             .unwrap_or_default();
+        moved.carried_on = carried_on(connection, fund.id, budget).map_err(storage)?;
+        if moved.carried_on.is_some() {
+            continue;
+        }
         let left = unspent(fund.draft.fund.allocated, spent);
         let had = matches
             .get(&fund.draft.fund.code.key())
@@ -178,6 +190,32 @@ fn add_unspent(
         moved.unspent_moved = left;
     }
     Ok(())
+}
+
+/// The day a close of `budget` carried what fund `from` left unspent, as the History has it;
+/// `None` when none did.
+fn carried_on(
+    connection: &Connection,
+    from: FundId,
+    budget: BudgetId,
+) -> Result<Option<Date>, rusqlite::Error> {
+    let day: Option<String> = connection
+        .query_row(
+            "SELECT substr(l.at, 1, 10) FROM audit_entities e
+             JOIN audit_log l ON l.seq = e.audit_seq
+             WHERE e.entity_kind = ?1 AND e.entity_id = ?2 AND l.kind = ?3
+               AND json_extract(l.command, '$.Budgets.MoveLines.from') = ?4
+             ORDER BY l.seq LIMIT 1",
+            params![AuditEntity::Fund.number(), from.0, MOVE_LINES, budget.0],
+            |row| row.get(0),
+        )
+        .optional()?;
+    day.map(|day| {
+        day.parse().map_err(|error| {
+            rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error))
+        })
+    })
+    .transpose()
 }
 
 /// The invoices that charge a cost to the funds of `budget`: their shipping costs and

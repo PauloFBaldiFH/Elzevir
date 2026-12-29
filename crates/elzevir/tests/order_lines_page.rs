@@ -189,6 +189,7 @@ fn library(data: &Path) -> (BasketId, InstanceId) {
         .change_baskets(
             buyer,
             BasketCommand::Add {
+                send: None,
                 vendor,
                 header: BasketHeader {
                     basket: BasketDraft {
@@ -1650,9 +1651,23 @@ fn a_line_is_cancelled_from_its_page() {
         address,
         &buyer,
         &cancel,
-        &[("csrf", &token), ("row_version", "9"), ("motivo", &reason)],
+        &[
+            ("csrf", &token),
+            ("row_version", "9"),
+            ("motivo", &reason),
+            ("confirm", "1"),
+        ],
     );
     assert_status(&stale, 422);
+    // Without the box ticked, nothing is cancelled.
+    let unconfirmed = post(
+        address,
+        &buyer,
+        &cancel,
+        &[("csrf", &token), ("row_version", "1")],
+    );
+    assert_status(&unconfirmed, 422);
+    assert!(body(&unconfirmed).contains("Tick the box to confirm."));
 
     let done = post(
         address,
@@ -1663,6 +1678,7 @@ fn a_line_is_cancelled_from_its_page() {
             ("row_version", "1"),
             ("motivo", &reason),
             ("apagar_registro", "1"),
+            ("confirm", "1"),
         ],
     );
     assert_status(&done, 200);
@@ -1681,7 +1697,7 @@ fn a_line_is_cancelled_from_its_page() {
         address,
         &buyer,
         &cancel,
-        &[("csrf", &token), ("row_version", "2")],
+        &[("csrf", &token), ("row_version", "2"), ("confirm", "1")],
     );
     assert_status(&again, 422);
     assert!(body(&again).contains("This line is already cancelled."));
@@ -1732,15 +1748,47 @@ fn a_basket_is_deleted_from_its_page() {
         address,
         &buyer,
         &delete,
-        &[("csrf", &token), ("row_version", "9")],
+        &[("csrf", &token), ("row_version", "9"), ("confirm", "1")],
     );
     assert_status(&stale, 422);
+
+    // A line received keeps the basket, and itself: the page says to undo the receipt.
+    let database = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    database
+        .execute_batch("UPDATE order_lines SET status = 'complete', received = quantity;")
+        .unwrap();
+    let kept = get(address, &buyer, &basket_page);
+    let page = body(&kept);
+    assert!(!page.contains(&format!("action=\"{delete}\"")), "{page}");
+    assert!(
+        page.contains("1 line of this basket was received"),
+        "{page}"
+    );
+    let line: i64 = database
+        .query_row("SELECT id FROM order_lines", [], |row| row.get(0))
+        .unwrap();
+    let line = format!("/equipe/aquisicao/linhas/{line}");
+    let shown = get(address, &buyer, &line);
+    let page = body(&shown);
+    assert!(!page.contains(&format!("{line}/cancelar")), "{page}");
+    assert!(page.contains("The copies of this line arrived"), "{page}");
+    let received = post(
+        address,
+        &buyer,
+        &delete,
+        &[("csrf", &token), ("row_version", "1"), ("confirm", "1")],
+    );
+    assert_status(&received, 422);
+    assert!(body(&received).contains("Copies of this basket arrived"));
+    database
+        .execute_batch("UPDATE order_lines SET status = 'new', received = 0;")
+        .unwrap();
 
     let deleted = post(
         address,
         &buyer,
         &delete,
-        &[("csrf", &token), ("row_version", "1")],
+        &[("csrf", &token), ("row_version", "1"), ("confirm", "1")],
     );
     assert_status(&deleted, 200);
     let page = body(&deleted);

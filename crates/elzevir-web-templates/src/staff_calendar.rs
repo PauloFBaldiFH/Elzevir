@@ -13,6 +13,11 @@ pub struct StaffCalendar<'a> {
     pub t: &'a I18n,
     /// Anti-forgery token of the session.
     pub csrf: &'a str,
+    /// What closed days do to an overdue fine, by the library's choice; none when it cannot be
+    /// read.
+    pub fines: Option<String>,
+    /// Where that choice is made.
+    pub fines_choice: String,
     /// Branches to choose from; the one shown is chosen.
     pub branches: Vec<Choice>,
     /// Id of the branch shown.

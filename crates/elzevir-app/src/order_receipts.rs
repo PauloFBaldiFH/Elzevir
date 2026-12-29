@@ -72,6 +72,13 @@ pub struct LineReceipt {
     pub copies: u16,
     /// The day received.
     pub received_on: Date,
+    /// Today in the library, against which the day is checked (receiving.md, item 12); none in
+    /// a command written before days were checked, which checks nothing.
+    #[serde(default)]
+    pub today: Option<Date>,
+    /// Whether staff said a day before the line was entered is right.
+    #[serde(default)]
+    pub early: bool,
     /// The fund that pays for the copies received; the line's own when it is the same.
     pub fund: FundId,
     /// The unit price.
@@ -117,6 +124,7 @@ impl LineReceipt {
     #[must_use]
     pub fn repeats(&self, sent_before: &Self) -> bool {
         let mut before = sent_before.clone();
+        before.today = self.today;
         if let (Some(before), Some(now)) = (before.suggestion.as_mut(), self.suggestion.as_ref()) {
             before.at.clone_from(&now.at);
         }

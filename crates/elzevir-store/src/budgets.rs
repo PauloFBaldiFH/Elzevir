@@ -12,6 +12,7 @@ use elzevir_app::budgets::{
     BudgetsError, FundLine,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::budget::{Budget, BudgetId, BudgetRefusal};
@@ -39,7 +40,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BudgetCommand) -> Applied {
     let connection = tx.connection();
     let output = match command {
         BudgetCommand::AddBudget(budget) => add_budget(connection, budget)?,
-        BudgetCommand::EditBudget { id, budget } => edit_budget(connection, *id, budget)?,
+        BudgetCommand::EditBudget { id, budget, read } => {
+            unchanged(connection, *id, read.as_ref())?;
+            edit_budget(connection, *id, budget)?
+        }
         BudgetCommand::DeleteBudget(id) => delete_budget(connection, *id)?,
         BudgetCommand::CopyBudget(copy) => copy_budget(connection, copy)?,
         BudgetCommand::MoveLines(change) => {
@@ -53,8 +57,14 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BudgetCommand) -> Applied {
             let editor = Editor::read(connection, tx.actor(), *desk)?;
             funds::add(connection, editor.as_ref(), *budget, draft)?
         }
-        BudgetCommand::EditFund { id, draft, desk } => {
+        BudgetCommand::EditFund {
+            id,
+            draft,
+            desk,
+            read,
+        } => {
             let editor = Editor::read(connection, tx.actor(), *desk)?;
+            funds::unchanged(connection, *id, read.as_ref())?;
             funds::edit(connection, editor.as_ref(), *id, draft)?
         }
         BudgetCommand::DeleteFund { id, desk } => {
@@ -68,7 +78,32 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BudgetCommand) -> Applied {
 
 fn add_budget(connection: &Connection, budget: &Budget) -> Checked<BudgetOutput> {
     let budget = budget.clone().checked().map_err(refused)?;
+    if let Some(same) = same_budget(connection, &budget)? {
+        return Ok(BudgetOutput::BudgetSaved(same));
+    }
     insert(connection, &budget).map(BudgetOutput::BudgetSaved)
+}
+
+/// The budget equal to `budget` in every field: the form sent twice, since two budgets of the
+/// same name, days and total could not be told apart (item 29).
+fn same_budget(connection: &Connection, budget: &Budget) -> Checked<Option<BudgetId>> {
+    connection
+        .query_row(
+            "SELECT id FROM budgets
+             WHERE description = ?1 AND first_day = ?2 AND last_day = ?3 AND total IS ?4
+               AND active = ?5 AND locked = ?6 ORDER BY id LIMIT 1",
+            params![
+                budget.description,
+                budget.first_day.to_string(),
+                budget.last_day.to_string(),
+                budget.total.map(Amount::millionths),
+                budget.active,
+                budget.locked,
+            ],
+            |row| row.get(0).map(BudgetId),
+        )
+        .optional()
+        .map_err(storage)
 }
 
 fn insert(connection: &Connection, budget: &Budget) -> Checked<BudgetId> {
@@ -156,6 +191,20 @@ fn copy_budget(connection: &Connection, copy: &BudgetCopy) -> Checked<BudgetOutp
         id,
         funds: copied.len(),
     })
+}
+
+/// Refuses an edit of budget `id` when it is not as `read` any more (item 28).
+fn unchanged(connection: &Connection, id: BudgetId, read: Option<&ReadMark>) -> Checked<()> {
+    let Some(read) = read else {
+        return Ok(());
+    };
+    let budgets = read_budgets(connection).map_err(storage)?;
+    match budgets.iter().find(|line| line.id == id) {
+        Some(line) if ReadMark::of(&line.budget) != *read => {
+            Err(refused(BudgetChangeRefusal::Stale))
+        }
+        _ => Ok(()),
+    }
 }
 
 fn edit_budget(connection: &Connection, id: BudgetId, budget: &Budget) -> Checked<BudgetOutput> {

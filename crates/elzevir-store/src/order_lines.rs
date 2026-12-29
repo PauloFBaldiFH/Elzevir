@@ -6,6 +6,7 @@
 //! the fund, the currency and the version read are checked here, in the command's
 //! transaction, where the currency's rate and the vendor's tax setting are read.
 
+use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::baskets::BasketId;
 use elzevir_app::catalog::CatalogRefusal;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
@@ -54,10 +55,39 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
     StoreError::from(error).into()
 }
 
+/// Refuses a form already sent, naming the line it made, while the line is there (item 29).
+fn sent_before(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<()> {
+    let (path, send) = match command {
+        LineCommand::Add { send, .. } => ("$.OrderLines.Add.send", send),
+        LineCommand::AddWithRecord { send, .. } => ("$.OrderLines.AddWithRecord.send", send),
+        _ => return Ok(()),
+    };
+    let at = (command.kind(), path);
+    let Some(entry) = crate::sent_once::earlier(tx, at, send.as_ref()).map_err(storage)? else {
+        return Ok(());
+    };
+    let made = crate::sent_once::touched(tx, entry, AuditEntity::OrderLine).map_err(storage)?;
+    let there = made
+        .map(|id| {
+            tx.connection().query_row(
+                "SELECT EXISTS (SELECT 1 FROM order_lines WHERE id = ?1)",
+                [id],
+                |row| row.get::<_, bool>(0),
+            )
+        })
+        .transpose()
+        .map_err(storage)?;
+    match made {
+        Some(id) if there == Some(true) => Err(refused(LineChangeRefusal::AlreadySent(LineId(id)))),
+        _ => Ok(()),
+    }
+}
+
 /// Applies an order line command.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOutput> {
     let connection = tx.connection();
     let manager = Manager::read(connection, tx.actor())?;
+    sent_before(tx, command)?;
     let output = match command {
         LineCommand::Add {
             basket,
@@ -67,6 +97,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
             today,
             suggestion,
             subscription,
+            send: _,
         } => {
             let mut facts =
                 open_basket(connection, *basket, manager.as_ref(), suggestion.as_ref())?;
@@ -102,6 +133,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
             rounding,
             today,
             suggestion,
+            send: _,
         } => {
             let facts = open_basket(connection, *basket, manager.as_ref(), suggestion.as_ref())?;
             // Priced first: a refused line is answered before the record is built.
@@ -204,6 +236,16 @@ fn remove(
 ) -> Checked<LineOutput> {
     let connection = tx.connection();
     current(connection, id, row_version, manager)?;
+    let received_in_part: bool = connection
+        .query_row(
+            "SELECT EXISTS (SELECT 1 FROM order_line_receipts WHERE parent_id = ?1)",
+            [id.0],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    if received_in_part {
+        return Err(refused(LineChangeRefusal::RemovePartlyReceived));
+    }
     order_line_items::delete_with(tx, id)?;
     order_line_suggestions::unorder(tx, id, at)?;
     connection

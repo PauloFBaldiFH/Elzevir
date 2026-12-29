@@ -9,6 +9,7 @@
 
 use std::collections::BTreeSet;
 
+use elzevir_app::accounts::SendId;
 use elzevir_app::budgets::{BudgetChangeRefusal, BudgetCommand, Budgets, BudgetsError};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::invoice_adjustments::{
@@ -170,6 +171,7 @@ fn add(library: &Library, adjustment: InvoiceAdjustment) -> AdjustmentId {
         library,
         library.clerk,
         AdjustmentChange::Add {
+            send: None,
             invoice: library.invoice,
             adjustment,
         },
@@ -255,6 +257,7 @@ fn an_adjustment_needs_an_amount_or_a_reason_an_invoice_and_a_usable_fund() {
             &library,
             library.clerk,
             AdjustmentChange::Add {
+                send: None,
                 invoice,
                 adjustment,
             },
@@ -285,6 +288,7 @@ fn an_adjustment_needs_an_amount_or_a_reason_an_invoice_and_a_usable_fund() {
         &library,
         library.keeper,
         AdjustmentChange::Add {
+            send: None,
             invoice: library.invoice,
             adjustment: adjustment(5, None, Some(2)),
         },
@@ -484,4 +488,28 @@ fn invoice_charges_reach_the_budget_page_and_the_fund_report() {
             ),
         ]
     );
+}
+
+/// A double click on "Save" of a new adjustment (orders.md, item 29; audit of rules, ACQ-6).
+#[test]
+fn a_new_adjustment_sent_twice_is_one_adjustment() {
+    let library = library();
+    let send = |word: &str| {
+        change(
+            &library,
+            library.clerk,
+            AdjustmentChange::Add {
+                send: Some(SendId::of_terminal(&[word])),
+                invoice: library.invoice,
+                adjustment: adjustment(12_000_000, None, None),
+            },
+        )
+    };
+    send("first").unwrap();
+    assert_eq!(
+        refusal(send("first")),
+        InvoiceChangeRefusal::AlreadySent(library.invoice)
+    );
+    send("second").unwrap();
+    assert_eq!(library.store.adjustments(library.invoice).unwrap().len(), 2);
 }

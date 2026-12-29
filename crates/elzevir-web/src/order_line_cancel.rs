@@ -29,7 +29,7 @@ use crate::patrons::shown;
 use crate::security::tokens_match;
 
 /// The cancel form of `line`, for staff who manage its basket, and the facts of its
-/// cancelling once cancelled.
+/// cancelling once cancelled, or why it is not cancelled once received.
 pub(crate) async fn cancelling(
     t: &I18n,
     opened: &Opened,
@@ -61,6 +61,13 @@ pub(crate) async fn cancelling(
     if !manages(&opened.session, basket) {
         return Ok((None, Vec::new()));
     }
+    if line.status == LineStatus::Complete {
+        let why = BasketFact {
+            label: t.get("order-line-cancel"),
+            value: t.get(LineChangeRefusal::CancelReceived.message_key()),
+        };
+        return Ok((None, vec![why]));
+    }
     let reasons = blocking(move || reader.cancel_reasons()).await?;
     let form = OrderLineCancelling {
         action: format!("/equipe/aquisicao/linhas/{}/cancelar", line.id.0),
@@ -83,6 +90,8 @@ pub(crate) struct CancelForm {
     motivo: String,
     #[serde(default)]
     apagar_registro: Option<String>,
+    #[serde(default)]
+    confirm: Option<String>,
 }
 
 /// `POST /equipe/aquisicao/linhas/{id}/cancelar` (item 19): cancels the line, then shows
@@ -115,6 +124,10 @@ pub(crate) async fn cancel(
         at: now(&state),
     });
     let t = &state.inner.i18n;
+    if form.confirm.is_none() {
+        let notices = vec![refused(t.get("patron-anonymize-unconfirmed"))];
+        return stored_line_page(&state, &opened, lines, LineId(id), notices).await;
+    }
     let notices = match send(&opened, &lines, command).await {
         Ok(Ok(LineOutput::Cancelled(done))) => outcome(t, &done),
         Ok(Err(LineChangeRefusal::Unknown(_))) => return StatusCode::NOT_FOUND.into_response(),
