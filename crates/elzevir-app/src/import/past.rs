@@ -38,6 +38,21 @@ pub struct ImportLine {
     pub undone: Option<(Timestamp, String)>,
     /// When what it kept went for good.
     pub emptied: Option<Timestamp>,
+    /// How far it went, when it was confirmed to be written at once and has more to write.
+    pub unfinished: Option<UnfinishedImport>,
+}
+
+/// An import confirmed to be written at once that has more to write: it stopped, or goes on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnfinishedImport {
+    /// The staged set it is of.
+    pub staged: String,
+    /// The number of who confirmed it: only this person goes on with it.
+    pub actor: i64,
+    /// How many titles were written.
+    pub done: u64,
+    /// How many there are.
+    pub of: u64,
 }
 
 /// A record the undoing leaves as it is, or gave back in part.

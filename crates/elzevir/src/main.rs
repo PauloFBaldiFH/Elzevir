@@ -157,6 +157,7 @@ mod switch_cli;
 mod task_copies;
 mod task_runs;
 mod task_works;
+mod toml_fault;
 mod tools_cli;
 mod tray;
 mod update;
@@ -186,7 +187,7 @@ use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, index_pending_until};
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_app::subscription_search::index_subscriptions_until;
-use elzevir_app::system_health::IndexName;
+use elzevir_app::system_health::{FiledName, FiledNameOf, IndexName};
 use elzevir_search::{
     AcquisitionsIndex, PagesIndex, TantivyAuthorities, TantivyIndex, TantivyLoneWorks,
     TantivySubscriptions,
@@ -846,6 +847,8 @@ struct OpacExtras {
     asks: Option<notice_mail::VendorMailer>,
     /// The mail server of the results of reports, when the library has one.
     reports: Option<report_mail::ReportMailer>,
+    /// What there is to say of `elzevir.toml` itself.
+    file: config::FileState,
     /// What the self-check terminals share with their screen, and where they connect.
     terminals: (sip2_server::Shared, Option<SocketAddr>),
 }
@@ -868,6 +871,7 @@ impl OpacExtras {
             orders: notice_mail::VendorMailer::orders(loaded, instance),
             asks: notice_mail::VendorMailer::asks(loaded, instance),
             reports: report_mail::ReportMailer::of(loaded, instance),
+            file: loaded.file,
             terminals: (
                 sip2_server::Shared::default(),
                 loaded.sip2.as_ref().map(|sip2| sip2.listen),
@@ -875,9 +879,48 @@ impl OpacExtras {
         }
     }
 
-    /// Turns on what the library asked for; a self-registration name that is not a
-    /// category or a branch stops the server (item 35).
+    /// The names the file writes for rows the library may rename on a screen, and the OPAC's
+    /// address when no link can use it.
+    fn filed_names(&self) -> Vec<FiledName> {
+        let registration = self.registration.iter().flat_map(|names| {
+            let category = (FiledNameOf::RegistrationCategory, &names.category);
+            let branches = names.branches.iter();
+            std::iter::once(category)
+                .chain(branches.map(|name| (FiledNameOf::RegistrationBranch, name)))
+        });
+        let suggestions = self.suggestions.categories.iter();
+        let nothing = String::new();
+        let address =
+            (self.file.opac_address_wrong).then_some((FiledNameOf::OpacAddress, &nothing));
+        registration
+            .chain(suggestions.map(|name| (FiledNameOf::SuggestionsCategory, name)))
+            .chain(address)
+            .map(|(of, name)| FiledName {
+                of,
+                name: name.clone(),
+            })
+            .collect()
+    }
+
+    /// Tells the health page what there is to say of the file, and the console which of its
+    /// names no row has.
+    fn told_to(
+        &self,
+        health: health_page::Reader,
+        store: &Arc<ElzevirStore>,
+    ) -> Result<health_page::Reader, String> {
+        let filed = self.filed_names();
+        say_names_gone(store, &filed)?;
+        Ok(health_page::Reader {
+            filed,
+            has_file: self.file.present,
+            ..health
+        })
+    }
+
+    /// Turns on what the library asked for.
     fn turn_on(self, state: AppState, store: &Arc<ElzevirStore>) -> Result<AppState, String> {
+        let filed = self.filed_names();
         let ((board, sign_ins), listen) = self.terminals;
         let state = state.with_self_check(elzevir_web::SelfCheckTerminals {
             terminals: Arc::clone(store) as _,
@@ -926,6 +969,7 @@ impl OpacExtras {
             Some(names) => registration_offer(store, names)?,
             None => None,
         };
+        let state = state.with_filed_names(filed);
         let verify = self.verify.as_ref().map(|(mail, address)| {
             (
                 Arc::new(mail.clone()) as Arc<dyn elzevir_app::notices::MailNow>,
@@ -936,23 +980,20 @@ impl OpacExtras {
     }
 }
 
-/// Where the file says new patrons go. A name that is not a category or a branch stops the
-/// server while the file turns self-registration on (docs/specs/opac/patron-account.md,
-/// item 35); otherwise it is as if the file had no name.
+/// Where the file says new patrons go. With a name that is not a category or a branch, it is
+/// as if the file had no name (docs/specs/opac/patron-account.md, item 35): the library
+/// renames both on a screen, and that must not stop the server at its next start.
 fn registration_offer(
     store: &ElzevirStore,
     names: &opac_config::SelfRegistrationNames,
 ) -> Result<Option<elzevir_app::self_registration::RegistrationOffer>, String> {
-    match store.registration_offer(&names.category, &names.branches) {
-        Ok(offer) => Ok(Some(offer)),
-        Err(reason) if names.on => Err(format!("opac: {reason}")),
-        Err(_) => Ok(None),
-    }
+    store
+        .registration_offer(&names.category, &names.branches)
+        .map_err(|error| format!("opac: {error}"))
 }
 
 /// The categories `[suggestions]` leaves out, found by name; a name that is not a category
-/// stops the server while the file has suggestions on
-/// (docs/specs/acquisitions/suggestions.md, item 4).
+/// leaves nobody out (docs/specs/acquisitions/suggestions.md, item 4).
 fn left_out(
     store: &ElzevirStore,
     names: &suggestions_config::LeftOut,
@@ -964,21 +1005,41 @@ fn left_out(
     let categories = store
         .categories()
         .map_err(|e| format!("suggestions: {e}"))?;
-    let mut found = std::collections::BTreeSet::new();
-    for name in &names.categories {
-        match categories.iter().find(|category| category.name == *name) {
-            Some(category) => {
-                found.insert(category.id);
+    Ok(categories
+        .into_iter()
+        .filter(|category| names.categories.contains(&category.name))
+        .map(|category| category.id)
+        .collect())
+}
+
+/// Tells who starts the server which names of the file the registers do not have. The page
+/// of the system's health tells the library (docs/specs/operations/system-health.md, item
+/// 12a).
+fn say_names_gone(store: &ElzevirStore, filed: &[FiledName]) -> Result<(), String> {
+    let gone = store
+        .names_gone(filed)
+        .map_err(|error| format!("the names of elzevir.toml: {error}"))?;
+    for FiledName { of, name } in gone {
+        let what = match of {
+            FiledNameOf::OpacAddress => {
+                eprintln!(
+                    "elzevir: {}: it is no http:// or https:// address without ? or #; the \
+                     server goes on without it",
+                    of.key()
+                );
+                continue;
             }
-            None if names.on => {
-                return Err(format!(
-                    "[suggestions]: excluded category `{name}` is not a patron category"
-                ));
+            FiledNameOf::RegistrationBranch => "branch",
+            FiledNameOf::RegistrationCategory | FiledNameOf::SuggestionsCategory => {
+                "patron category"
             }
-            None => {}
-        }
+        };
+        eprintln!(
+            "elzevir: {}: there is no {what} \"{name}\"; the server goes on without it",
+            of.key()
+        );
     }
-    Ok(found)
+    Ok(())
 }
 
 /// What the web screens take from the server settings and `elzevir.toml`.
@@ -1204,6 +1265,8 @@ fn health_reader(
             mobile: !phone.is_empty(),
         },
         time_zone: config.time_zone.clone(),
+        filed: Vec::new(),
+        has_file: true,
     }
 }
 
@@ -1228,6 +1291,7 @@ fn web_app(
 ) -> Result<WebRuntime, String> {
     let i18n = language_bundle(language)?;
     let health = health_reader((store, data_dir), &indexes, tasks.server(), &config, &phone);
+    let health = extras.told_to(health, store)?;
     let (index, acquisitions, subscriptions, authorities, pages, lone) = indexes;
     let opac = OpacPorts {
         catalog: Arc::clone(store) as _,
@@ -1579,6 +1643,20 @@ fn source_servers(
     source_directory::Directory::open(Arc::clone(store) as _, data_dir, zone, file).map(Arc::new)
 }
 
+/// Says on the console what was read of the file: the author table, or that there is no file.
+fn say_loaded(data_dir: &Path, loaded: &config::Loaded) {
+    if let Some((path, report)) = &loaded.table_report {
+        println!("{}", config::summary(path, report));
+    }
+    if !loaded.file.present {
+        let file = data_dir.join("elzevir.toml");
+        println!(
+            "elzevir: there is no {}: what it may set has its default",
+            file.display()
+        );
+    }
+}
+
 fn serve_controlled(
     settings: &server_config::Settings,
     control: &shutdown::Control,
@@ -1590,9 +1668,7 @@ fn serve_controlled(
     access_config::check_previous_hosts(&settings.data_dir, &settings.staff)?;
     let data_dir = &settings.data_dir;
     let loaded = config::load(data_dir)?;
-    if let Some((path, report)) = &loaded.table_report {
-        println!("{}", config::summary(path, report));
-    }
+    say_loaded(data_dir, &loaded);
     let DataDir {
         store,
         _lock: institution_lock,

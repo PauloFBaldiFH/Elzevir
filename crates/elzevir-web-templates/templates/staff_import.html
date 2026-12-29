@@ -107,7 +107,7 @@
     <p><a href="/equipe/acervo/importar/todos">{{ t.get("import-library-link") }}</a></p>{% endif %}{% if !batches.is_empty() %}
     <h2>{{ t.get("import-drafts") }}</h2>
     <ul>{% for batch in batches %}
-      <li><a href="/equipe/acervo/importar/{{ batch.id }}">{{ batch.label }} · {{ batch.id }}</a>{% if let Some(removal) = batch.removal %} · {{ removal }}{% endif %}</li>
+      <li><a href="/equipe/acervo/importar/{{ batch.id }}">{{ batch.label }} · {{ batch.id }}</a>{% if let Some(removal) = batch.removal %} · {{ removal }}{% endif %}{% if let Some(unfinished) = batch.unfinished %} · <a href="{{ unfinished.url }}">{{ t.get("past-import-go-on") }}</a>{% endif %}</li>
     {% endfor %}</ul>
     {% endif %}
     <p><a href="/equipe/acervo/importacoes">{{ t.get("past-imports-open") }}</a></p>
@@ -128,7 +128,8 @@
           <td>{% if row.removable %}<form method="post" action="/equipe/acervo/importar/todos/{{ row.id }}/cancelar"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ row.revision }}"><button>{{ t.get("import-cancel") }}</button></form>{% else %}{{ t.get("import-library-interrupted") }}{% endif %}</td></tr>{% endfor %}
       </tbody>
     </table>{% endif %}
-  {% when ImportView::Sources with (id, revision, origin, archive_sha256, members, removal, dumps) %}
+  {% when ImportView::Sources with (id, revision, origin, archive_sha256, members, removal, dumps, unfinished) %}
+    {% if let Some(unfinished) = unfinished %}<p class="form-alert" role="alert">{{ unfinished.text }} <a href="{{ unfinished.url }}">{{ t.get("past-import-go-on") }}</a></p>{% endif %}
     {% if let Some(removal) = removal %}<p>{{ removal }}</p>{% endif %}
     {% if let Some(digest) = archive_sha256 %}<p>{{ t.get("import-source-parent") }} · <code>{{ digest }}</code></p>{% endif %}
     <table>

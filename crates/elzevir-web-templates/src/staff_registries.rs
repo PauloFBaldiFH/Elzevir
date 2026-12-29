@@ -31,6 +31,8 @@ pub struct StaffRegistries<'a> {
 pub struct BranchPart {
     /// The branch.
     pub row: RegistryRow,
+    /// Whether `elzevir.toml` names it, so the file changes with the name.
+    pub in_the_file: bool,
     /// Postal address.
     pub address: String,
     /// Phone.

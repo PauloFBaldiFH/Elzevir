@@ -76,7 +76,7 @@ impl Reviewing {
     }
 }
 
-fn address(batch: &str) -> String {
+pub(super) fn address(batch: &str) -> String {
     format!("/equipe/acervo/importar/{batch}/receita/conferencia")
 }
 

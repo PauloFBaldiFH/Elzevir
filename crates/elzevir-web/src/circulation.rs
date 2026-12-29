@@ -1677,7 +1677,7 @@ pub(crate) async fn operate(
     let writer = Arc::clone(&loans);
     let done = tokio::task::spawn_blocking(move || writer.circulate(actor, command)).await;
     if let Ok(Ok(CirculationOutput::CheckedOut(lent))) = &done {
-        let kept = LentNow::of(form.code(), (desk, at), lent);
+        let kept = LentNow::of((desk, at), lent);
         crate::undo_checkout::note(state, &session, headers, patron, [kept]).await;
     }
     let outcome = Outcome {

@@ -38,7 +38,11 @@
    before creating the data directory or opening the database or index.
    The file must be valid even when the CLI overrides an option. Errors
    report the path and, when available, line and column, without repeating
-   file contents.
+   file contents. They name the section and the key of the line, and say what
+   the key takes when the program knows it: `[opac] self_registration:
+   expected true or false, without quotes` (audit of rules, CFG-9). The two
+   files with the name `elzevir.toml` keep the names they have, and a section
+   that belongs to the other one is refused saying which one that is.
 7. The startup announcement gives the bound listener address, including
    when the configured port is zero and the OS assigns one.
 8. `--iri-base` remains available and overrides `server.iri_base`.
@@ -46,7 +50,9 @@
 9. Explicit operational configuration is separate from the domain file
    `DATA_DIR/elzevir.toml`. The existing routine still loads its
    `[call_number]` section and the author table. This stage keeps
-   the two file schemas separate.
+   the two file schemas separate. Without that second file the server starts
+   with every default and says so when it starts and on the page of the
+   [system's health](system-health.md) (item 13).
 
 10. The optional `[institution]` section accepts `name`, a name
     of 1 to 200 characters after trimming, without control characters.

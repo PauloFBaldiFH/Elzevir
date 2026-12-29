@@ -7,7 +7,7 @@ use jiff::civil::Date;
 
 use crate::calendar::Calendar;
 use crate::checkout::perl_whole;
-use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
+use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule, everywhere};
 use crate::due_date::{DaysMode, LengthUnit, due_day};
 use crate::fine::{FinesCalendar, overdue_units};
 use crate::notice::NoticeLevel;
@@ -210,6 +210,17 @@ pub struct LateReturn<'a> {
 #[must_use]
 pub fn lends_by_the_hour(rules: &[CirculationRule], at: &RuleScopeKey) -> bool {
     effective_rule(rules, RuleKind::Lengthunit, at).is_some_and(|unit| unit.value == "hours")
+}
+
+/// Whether the `finedays` that applies at `at` suspends nobody because the longest suspension
+/// (`maxsuspensiondays`) is zero days for every loan there
+/// (docs/specs/circulation/rules.md, item 16a). An empty value is no limit.
+#[must_use]
+pub fn longest_is_zero(rules: &[CirculationRule], at: &RuleScopeKey) -> bool {
+    effective_rule(rules, RuleKind::Finedays, at).is_some_and(|rule| perl_whole(&rule.value) > 0)
+        && everywhere(rules, RuleKind::Maxsuspensiondays, at, |longest| {
+            longest.is_some_and(|days| !days.is_empty() && perl_whole(days) == 0)
+        })
 }
 
 /// Which loans a `finedays` rule suspends for.
@@ -549,5 +560,17 @@ mod tests {
             ..defaults
         };
         assert_eq!(until(&rules, &sundays, ignore), Some(date(2026, 11, 10)));
+    }
+    #[test]
+    fn a_longest_suspension_of_zero_days_suspends_nobody() {
+        let at = RuleScopeKey::default();
+        let days = rule(RuleKind::Finedays, "2");
+        let told = |rules: &[CirculationRule]| longest_is_zero(rules, &at);
+        assert!(!told(&[]) && !told(std::slice::from_ref(&days)));
+        assert!(!told(&[rule(RuleKind::Maxsuspensiondays, "0")]), "no days");
+        for (longest, zero) in [("0", true), ("", false), ("5", false)] {
+            let rules = [days.clone(), rule(RuleKind::Maxsuspensiondays, longest)];
+            assert_eq!(told(&rules), zero, "{longest:?}");
+        }
     }
 }

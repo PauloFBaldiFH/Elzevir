@@ -53,6 +53,8 @@ fn a_profile_is_previewed_applied_and_undone() {
         &first,
         &["Public library", "School library", "Specialized library"],
     );
+    let t = elzevir_web_templates::I18n::english().unwrap();
+    assert_says(&first, &[&t.get("profiles-unchecked")]);
     // The library decides one of the questions by itself.
     let token = csrf(&get(PAGE));
     let saved = decide(address, &admin, &token, [KEY, "1", "save", "no", ""]);

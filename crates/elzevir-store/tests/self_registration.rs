@@ -23,6 +23,7 @@ use elzevir_app::registries::RegistryChange;
 use elzevir_app::self_registration::{
     RegistrationRequest, SelfRegistration, SelfRegistrations, WAITING_PAGE,
 };
+use elzevir_app::system_health::{FiledName, FiledNameOf};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::due_notice::{DueNotice, DueNotices, Transports};
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
@@ -277,6 +278,7 @@ fn the_offer_names_the_category_and_the_branches() {
     let offer = library
         .store
         .registration_offer("Cadastro pelo catálogo", &[])
+        .unwrap()
         .unwrap();
     assert_eq!(offer.category, library.waiting);
     let names: Vec<&str> = offer
@@ -288,15 +290,57 @@ fn the_offer_names_the_category_and_the_branches() {
     let one = library
         .store
         .registration_offer("Cadastro pelo catálogo", &["Central".to_owned()])
+        .unwrap()
         .unwrap();
     assert_eq!(one.branches, vec![(library.branch, "Central".to_owned())]);
-    assert!(library.store.registration_offer("Visitante", &[]).is_err());
-    assert!(
+    // A name the register does not have closes the offer, and a branch among others only
+    // leaves the list (item 35).
+    let offer = |category: &str, branches: &[&str]| {
+        let branches: Vec<String> = branches.iter().map(|name| (*name).to_owned()).collect();
         library
             .store
-            .registration_offer("Adulto", &["Norte".to_owned()])
-            .is_err()
-    );
+            .registration_offer(category, &branches)
+            .unwrap()
+    };
+    assert_eq!(offer("Visitante", &[]), None);
+    assert_eq!(offer("Adulto", &["Norte"]), None);
+    let left = offer("Adulto", &["Norte", "Central"]).unwrap();
+    assert_eq!(left.branches, one.branches);
+}
+
+/// The names of the file that the registers do not have, for the page of the system's health
+/// (docs/specs/operations/system-health.md, item 12a).
+#[test]
+fn the_names_of_the_file_that_are_gone_are_told() {
+    let library = library();
+    let name = |of, name: &str| FiledName {
+        of,
+        name: name.to_owned(),
+    };
+    let filed = [
+        name(FiledNameOf::RegistrationCategory, "Visitante"),
+        name(FiledNameOf::RegistrationBranch, "Central"),
+        name(FiledNameOf::RegistrationBranch, "Norte"),
+        name(FiledNameOf::SuggestionsCategory, "Adulto"),
+        name(FiledNameOf::SuggestionsCategory, "Infantil"),
+    ];
+    let gone = library.store.names_gone(&filed).unwrap();
+    let names: Vec<&str> = gone.iter().map(|gone| gone.name.as_str()).collect();
+    assert_eq!(names, ["Visitante", "Norte", "Infantil"]);
+    // A mark of the library stands over the names of self-registration.
+    library
+        .store
+        .submit(WriteCommand::Patrons(PatronCommand::ChangeCategory(
+            CategoryChange::SetWaiting {
+                category: library.waiting,
+                waits: true,
+            },
+        )))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let gone = library.store.names_gone(&filed).unwrap();
+    assert_eq!(gone, vec![filed[4].clone()]);
 }
 
 /// The library's marks say where new patrons go: one category at most, and any branch while

@@ -92,7 +92,7 @@ Koha keeps records in only one family, chosen at installation (`marcflavour`), a
 ## 3. Tests
 
 - **Lossless round trip** (task criterion): the 200 records from the staff export become UNIMARC records. Each is read, exported again, and read again. The model is the same, and the fields and Leader of the exported UNIMARC are identical to those read. The first generation differs only in the ISBD punctuation placed by the MARC21 writer before `$e`, which UNIMARC does not have.
-- **MARC21 → UNIMARC:** of the same 200 records, the test lists each record that loses data, with the reason from item 14 (28 records, mostly because of relator terms). Any other differing record fails.
+- **MARC21 → UNIMARC:** of the same 200 records, the test lists each record that loses data, with the reason from item 14 (29 records, mostly because of relator terms). Any other differing record fails.
 - Linking entries: each relation both ways, a full description, a publication of any shape, embedded fields, and a projection stored before the entries were read.
 - Unit: inverted names, title, subject with thesaurus, item, `100 $a` and `105 $a`; reading `702` and `712`, NSB and NSE markers, and local `$2`.
 - Database integration: an imported UNIMARC record is exported as received in ISO 2709 and XML. An ISO 5426 record is exported as UTF-8. An edited record goes through the table and retains local field `930`. Batch in UNIMARC XML.

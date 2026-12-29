@@ -558,6 +558,7 @@ async fn categories_page(
                 };
                 CategoryLine {
                     id: category.id.0,
+                    in_the_file: state.in_the_file(&category.name, false),
                     name: category.name,
                     months,
                     until,

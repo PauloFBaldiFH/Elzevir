@@ -1016,6 +1016,8 @@ pub struct CategoryLine {
     pub id: i64,
     /// Its name.
     pub name: String,
+    /// Whether `elzevir.toml` names it, so the file changes with the name.
+    pub in_the_file: bool,
     /// Months of enrolment, empty for a fixed date.
     pub months: String,
     /// Fixed expiry date (`YYYY-MM-DD`), empty for months.

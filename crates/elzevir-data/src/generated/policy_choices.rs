@@ -1041,7 +1041,7 @@ const HOLD_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     search_words: "choice-hold-debt-limit-search",
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
-    consumers: &[Channel::Opac, Channel::Api],
+    consumers: &[Channel::Opac, Channel::Api, Channel::Sip2],
 };
 
 /// `circulation.debt.list_asks_debt_once`.
@@ -2044,7 +2044,7 @@ const ENROLMENT_RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
     search_words: "choice-enrolment-renewal-base-search",
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Desk],
+    consumers: &[Channel::Desk, Channel::Opac],
 };
 
 /// `circulation.enrolment.expired_patron_may_not`.
@@ -4367,7 +4367,7 @@ const HOLD_REQUESTS: ChoiceInfo = ChoiceInfo {
     search_words: "choice-opac-holds-search",
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Opac],
+    consumers: &[Channel::Opac, Channel::Api],
 };
 
 /// `opac.account.list_sharing`.
@@ -4522,7 +4522,7 @@ const RENEWALS: ChoiceInfo = ChoiceInfo {
     search_words: "choice-opac-renewals-search",
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Opac],
+    consumers: &[Channel::Opac, Channel::Api],
 };
 
 /// `opac.account.savings`.
@@ -5252,7 +5252,7 @@ const PLACE_LOOKS_AT: ChoiceInfo = ChoiceInfo {
     search_words: "choice-place-looks-at-search",
     permission: ChoicePermission::System,
     sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Desk, Channel::Opac],
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
 };
 
 /// `opac.portal.public_catalog`.
@@ -7015,7 +7015,7 @@ const OPAC_ISSUE_COUNT: ChoiceInfo = ChoiceInfo {
     search_words: "choice-opac-issue-count-search",
     permission: ChoicePermission::CatalogPolicy,
     sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Catalog],
+    consumers: &[Channel::Opac, Channel::Catalog],
 };
 
 /// `technical.serials.previous_issue_loanable`.

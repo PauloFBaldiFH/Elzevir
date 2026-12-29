@@ -45,6 +45,8 @@ fn channel(channel: Transport, set_up: bool) -> (ChannelNotices, bool) {
 
 fn well() -> ServerHealth {
     ServerHealth {
+        names_gone: Some(Vec::new()),
+        has_file: true,
         search: Some(SearchHealth {
             changes: WaitingChanges {
                 waiting: 0,
@@ -110,10 +112,11 @@ fn a_part_that_could_not_be_read_says_so_and_the_others_still_show() {
         queue: None,
         disk: None,
         last_change: None,
+        names_gone: None,
         ..well()
     };
     let (parts, named) = troubled(None, &server);
-    assert_eq!((parts, named.len()), (8, 7), "every one but the version");
+    assert_eq!((parts, named.len()), (9, 8), "every one but the version");
 }
 
 #[test]
@@ -125,6 +128,8 @@ fn a_new_library_is_told_of_the_backup_and_of_the_copy_outside() {
     new.rehearsal = copy(None, false, true);
     let row = copies(&t, Some(&new));
     assert_eq!(row.troubles.len(), 2, "{row:?}");
+    let open = t.get("health-backup-open");
+    assert!(!row.now.contains(&open), "there is no file to open");
     // The failure of the last one says more than that there is none.
     new.backup = copy(Some("It failed."), false, false);
     let row = copies(&t, Some(&new));
@@ -133,7 +138,12 @@ fn a_new_library_is_told_of_the_backup_and_of_the_copy_outside() {
     let mut made = tasks();
     made.rehearsal = copy(None, false, false);
     let row = copies(&t, Some(&made));
-    assert_eq!((row.now.len(), row.troubles.len()), (3, 1), "{row:?}");
+    assert_eq!((row.now.len(), row.troubles.len()), (4, 1), "{row:?}");
+    assert_eq!(
+        row.now.last(),
+        Some(&open),
+        "anyone who has the file reads it"
+    );
 }
 
 #[test]

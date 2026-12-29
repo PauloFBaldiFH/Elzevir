@@ -8,6 +8,9 @@
 )]
 
 use elzevir_app::catalog::CatalogCommand;
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, OptionName,
+};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::export::item_codes;
@@ -269,6 +272,33 @@ fn a_reading_sent_twice_is_stored_once() {
     let (again, counts) = scan(&store, ANA, session, ("four", "zzz")).unwrap();
     assert!(again.before.is_some());
     assert_eq!(counts.read, 2);
+}
+
+/// The scan is read as the library chose before the book is looked for, and twice the same
+/// book is one reading however it was scanned (checkout.md, item 12a).
+#[test]
+fn a_scan_is_read_through_the_filter() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = library(&dir);
+    let session = opened(&store, plan(shelf(&dir)));
+    let (unread, _) = scan(&store, ANA, session, ("one", "L 0")).unwrap();
+    assert_eq!(unread.problems, [UnknownBarcode]);
+    store
+        .submit(WriteCommand::CirculationSettings(
+            CirculationSettingsCommand::MigrateKoha {
+                values: vec![(
+                    Choice(ChoiceKey::BarcodeFilter),
+                    ChoiceValue::Option(OptionName("whitespace")),
+                )],
+            },
+        ))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let (read, _) = scan(&store, ANA, session, ("two", "L 0")).unwrap();
+    assert!(read.found.is_some() && read.problems.is_empty(), "{read:?}");
+    let (again, _) = scan(&store, ANA, session, ("three", "L0")).unwrap();
+    assert_eq!(again.number, read.number);
 }
 
 /// Item 21: two people read the same range from opposite ends, each in the order of their

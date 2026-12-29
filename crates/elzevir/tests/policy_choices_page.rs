@@ -1918,3 +1918,46 @@ fn a_choice_that_is_on_says_what_the_server_still_needs() {
         &["Mark the category in which new patrons wait"],
     );
 }
+
+const STAFF_SEE_HISTORY: &str = "staff.privacy.staff_see_history";
+
+/// The installation keeps the reading histories closed to the staff, which Koha does not:
+/// changing it and undoing the change closes them again (policy-choices.md, item 20a).
+#[test]
+fn undoing_a_first_change_goes_back_to_what_the_installation_saved() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let cookie = sign_in(address, "privacy");
+    let get = |path: &str| request(address, "GET", path, &cookie, "");
+    let own = || {
+        let page = get(PAGE);
+        page.split_once(&format!("name=\"choice\" value=\"{STAFF_SEE_HISTORY}\""))
+            .unwrap()
+            .1
+            .split_once("</form>")
+            .unwrap()
+            .0
+            .to_owned()
+    };
+    let token = csrf(&get(PAGE));
+    let send = |version: &str, fields: &[(&str, &str)]| {
+        let mut all = vec![
+            ("csrf", token.as_str()),
+            ("row_version", version),
+            ("choice", STAFF_SEE_HISTORY),
+        ];
+        all.extend_from_slice(fields);
+        post(address, &cookie, PAGE, &all)
+    };
+    assert_says(&own(), &["In force: No"]);
+    let saved = send("1", &[("action", "save"), ("value", "yes")]);
+    assert_status(&saved, 303);
+    assert_says(
+        &own(),
+        &["In force: Yes", "name=\"undo\" value=\"save:no\""],
+    );
+    assert_status(&send("2", &[("undo", "save:no")]), 303);
+    assert_says(&own(), &["In force: No"]);
+    drop(server);
+}

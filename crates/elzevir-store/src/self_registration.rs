@@ -15,6 +15,7 @@ use elzevir_app::self_registration::{
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::staff_profiles::Reach;
+use elzevir_app::system_health::{FiledName, FiledNameOf};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use jiff::Timestamp;
@@ -374,50 +375,77 @@ fn category_marked(connection: &Connection) -> rusqlite::Result<Option<PatronCat
 }
 
 impl ElzevirStore {
-    /// The waiting category and the branches offered, by name (item 35); the error names
-    /// what is not found.
+    /// The waiting category and the branches offered, by name (item 35). A name that is not
+    /// in the register counts as not written, so it closes the offer of self-registration
+    /// and nothing else: `None` without the category, and without any of the branches.
     ///
     /// # Errors
-    /// The reason, for a name that is not a category or a branch, or when storage fails.
+    /// When storage fails.
     pub fn registration_offer(
         &self,
         category: &str,
         branches: &[String],
-    ) -> Result<RegistrationOffer, String> {
-        let (found, all) = self
-            .readers()
-            .read(|c| {
-                let found: Option<i64> = c
-                    .query_row(
-                        "SELECT id FROM patron_categories WHERE name = ?1",
-                        [category],
-                        |row| row.get(0),
-                    )
-                    .optional()?;
-                let mut statement = c.prepare("SELECT id, name FROM branches ORDER BY name")?;
-                let all = statement
-                    .query_map([], |row| Ok((BranchId(row.get(0)?), row.get(1)?)))?
-                    .collect::<rusqlite::Result<Vec<(BranchId, String)>>>()?;
-                Ok((found, all))
-            })
-            .map_err(|error: rusqlite::Error| error.to_string())?;
-        let category = found.map(PatronCategoryId).ok_or_else(|| {
-            format!("self_registration_category: no patron category {category:?}")
-        })?;
-        if let Some(missing) = branches
-            .iter()
-            .find(|name| !all.iter().any(|(_, branch)| branch == *name))
-        {
-            return Err(format!("self_registration_branches: no branch {missing:?}"));
-        }
-        let branches = all
-            .into_iter()
-            .filter(|(_, name)| branches.is_empty() || branches.contains(name))
-            .collect::<Vec<_>>();
-        if branches.is_empty() {
-            return Err("self_registration: there is no branch to offer".to_owned());
-        }
-        Ok(RegistrationOffer { category, branches })
+    ) -> rusqlite::Result<Option<RegistrationOffer>> {
+        self.readers().read(|c| {
+            let found: Option<i64> = c
+                .query_row(
+                    "SELECT id FROM patron_categories WHERE name = ?1",
+                    [category],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            let mut statement = c.prepare("SELECT id, name FROM branches ORDER BY name")?;
+            let offered = statement
+                .query_map([], |row| Ok((BranchId(row.get(0)?), row.get(1)?)))?
+                .filter(|row: &rusqlite::Result<(BranchId, String)>| {
+                    row.as_ref().map_or(true, |(_, name)| {
+                        branches.is_empty() || branches.contains(name)
+                    })
+                })
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            Ok(found
+                .filter(|_| !offered.is_empty())
+                .map(|category| RegistrationOffer {
+                    category: PatronCategoryId(category),
+                    branches: offered,
+                }))
+        })
+    }
+
+    /// Which of the names written in `elzevir.toml` the registers do not have. Those of
+    /// self-registration count only while the library marks no category, because its mark
+    /// stands over them (docs/specs/operations/system-health.md, item 12a).
+    ///
+    /// # Errors
+    /// When storage fails.
+    pub fn names_gone(&self, filed: &[FiledName]) -> rusqlite::Result<Vec<FiledName>> {
+        self.readers().read(|c| {
+            let marked = category_marked(c)?.is_some();
+            let mut gone = Vec::new();
+            for name in filed {
+                let sql = match name.of {
+                    FiledNameOf::RegistrationCategory | FiledNameOf::RegistrationBranch
+                        if marked =>
+                    {
+                        continue;
+                    }
+                    FiledNameOf::RegistrationCategory | FiledNameOf::SuggestionsCategory => {
+                        "SELECT EXISTS (SELECT 1 FROM patron_categories WHERE name = ?1)"
+                    }
+                    FiledNameOf::RegistrationBranch => {
+                        "SELECT EXISTS (SELECT 1 FROM branches WHERE name = ?1)"
+                    }
+                    FiledNameOf::OpacAddress => {
+                        gone.push(name.clone());
+                        continue;
+                    }
+                };
+                if !c.query_row(sql, [&name.name], |row| row.get::<_, bool>(0))? {
+                    gone.push(name.clone());
+                }
+            }
+            Ok(gone)
+        })
     }
 }
 

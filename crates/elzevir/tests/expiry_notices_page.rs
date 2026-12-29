@@ -307,7 +307,7 @@ fn a_category_requires_the_notice_and_the_desk_prints_it() {
 
 /// Items 11 to 13: the record and the patron's account warn within the days chosen, the
 /// record offers the renewal to who edits patrons, and an enrolment that ended is told as
-/// such. The dates are centuries away, so the day of the run does not matter.
+/// such. The day it ends is counted from the day of the run, so that day does not matter.
 #[test]
 fn the_record_and_the_account_warn_that_the_enrolment_is_about_to_end() {
     let data = tempfile::tempdir().unwrap();
@@ -328,7 +328,9 @@ fn the_record_and_the_account_warn_that_the_enrolment_is_about_to_end() {
             .execute("UPDATE patrons SET expires = ?1", [day])
             .unwrap();
     };
-    until("2999-06-30");
+    // Within the most days the choice takes, and far from the thirty it starts with.
+    let ends = (jiff::Zoned::now().date() + jiff::Span::new().days(1_000)).to_string();
+    until(&ends);
     let (server, address) = start(data.path());
     let (staff, csrf) = sign_in(address, "ana", PASSWORD);
     let (desk, _) = sign_in(address, "mesa", PASSWORD);
@@ -340,8 +342,8 @@ fn the_record_and_the_account_warn_that_the_enrolment_is_about_to_end() {
         page
     };
     // Thirty days, Koha's default, are not near.
-    let warned = "The enrolment ends on 2999-06-30.";
-    let told = "Your enrolment ends on 2999-06-30. Please talk to the library to renew it.";
+    let warned = &format!("The enrolment ends on {ends}.");
+    let told = &format!("Your enrolment ends on {ends}. Please talk to the library to renew it.");
     assert!(!page(&record, &staff).contains(warned));
     assert!(!page("/conta", &reader).contains(told));
 
@@ -349,7 +351,7 @@ fn the_record_and_the_account_warn_that_the_enrolment_is_about_to_end() {
         address,
         (&staff, &csrf),
         "notify_borrower_departure",
-        "value=number&amount=4000000000",
+        "value=number&amount=3650",
     );
     let renew = format!("formaction=\"{record}/matricula\"");
     let seen = page(&record, &staff);
@@ -363,7 +365,7 @@ fn the_record_and_the_account_warn_that_the_enrolment_is_about_to_end() {
     let seen = page("/conta", &reader);
     assert!(seen.contains(told), "{seen}");
     let trail = page(CHOICES, &staff);
-    assert!(trail.contains("In force: 4000000000"), "{trail}");
+    assert!(trail.contains("In force: 3650"), "{trail}");
 
     until("2020-01-31");
     let seen = page(&record, &staff);

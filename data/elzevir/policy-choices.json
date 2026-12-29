@@ -305,7 +305,7 @@
       "search_words": "choice-hold-debt-limit-search",
       "permission": "money_policy",
       "sensitivity": "patron_block",
-      "consumers": ["opac", "api"]
+      "consumers": ["opac", "api", "sip2"]
     },
     {
       "key": "circulation.debt.overdue_fine_cap",
@@ -2683,7 +2683,7 @@
       "search_words": "choice-enrolment-renewal-base-search",
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
-      "consumers": ["desk"]
+      "consumers": ["desk", "opac"]
     },
     {
       "key": "circulation.closed_days.pickup_skips_closed_days",
@@ -3128,7 +3128,7 @@
       "search_words": "choice-opac-renewals-search",
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
-      "consumers": ["opac"]
+      "consumers": ["opac", "api"]
     },
     {
       "key": "opac.account.hold_requests",
@@ -3143,7 +3143,7 @@
       "search_words": "choice-opac-holds-search",
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
-      "consumers": ["opac"]
+      "consumers": ["opac", "api"]
     },
     {
       "key": "opac.suggestions.others_suggestions",
@@ -3743,7 +3743,7 @@
       "search_words": "choice-place-looks-at-search",
       "permission": "system",
       "sensitivity": "ordinary",
-      "consumers": ["desk", "opac"]
+      "consumers": ["desk", "opac", "api"]
     },
     {
       "key": "opac.portal.own_branch_first",
@@ -4627,7 +4627,7 @@
       "search_words": "choice-opac-issue-count-search",
       "permission": "catalog_policy",
       "sensitivity": "ordinary",
-      "consumers": ["catalog"]
+      "consumers": ["catalog", "opac"]
     },
     {
       "key": "technical.serials.claims_from",

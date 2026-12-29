@@ -17,7 +17,7 @@ use elzevir_app::catalog::{
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore,
-    OptionName,
+    OptionName, most,
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
@@ -1126,9 +1126,10 @@ fn the_library_chooses_the_age_and_the_payments() {
 
     // However large the number, a line older than its identity is kept waits (item 26).
     library.items(&["0003"]);
+    let largest = most(ChoiceKey::OfflineOldestDays);
     library.choose(
         ChoiceKey::OfflineOldestDays,
-        ChoiceValue::WholeNumber(9_999),
+        ChoiceValue::WholeNumber(largest),
     );
     library.send(vec![lends("2025-12-21 10:00:00", BIA, "0003")]);
     let kept = library.lines(&[LineState::Waiting]).pop().unwrap();

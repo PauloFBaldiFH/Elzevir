@@ -367,7 +367,9 @@ impl LoanDesk for ElzevirStore {
                     "SELECT n.work_id FROM items i JOIN instances n ON n.id = i.instance_id
                      WHERE i.barcode = ?1",
                 )?
-                .query_row([barcode], |row| row.get(0).map(WorkId))
+                .query_row([crate::policy::scanned_barcode(c, barcode)?], |row| {
+                    row.get(0).map(WorkId)
+                })
                 .optional()
             })
             .map_err(|error| unavailable(&error))

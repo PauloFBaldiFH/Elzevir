@@ -9,8 +9,8 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use elzevir_app::staff::Permission;
 use elzevir_app::system_health::{
-    ChannelNotices, ChannelTrouble, DiskSpace, IndexCount, IndexMatch, IndexName, NOTICE_DAYS,
-    REFUSAL_DAYS, SearchTrouble, ServerHealth, WriteQueue,
+    ChannelNotices, ChannelTrouble, DiskSpace, FiledNameOf, IndexCount, IndexMatch, IndexName,
+    NOTICE_DAYS, REFUSAL_DAYS, SearchTrouble, ServerHealth, WriteQueue,
 };
 use elzevir_domain::notice::Transport;
 use elzevir_web_templates::{HealthPart, I18n, StaffHealth};
@@ -136,17 +136,46 @@ fn parts(
             vec![t.get("health-clock-behind")],
         ));
     }
+    parts.extend(names(t, server));
     let since = moment(t, server.up_since, now);
-    parts.push(part(
-        t,
-        "version",
-        vec![
-            t.get_with("health-version-now", "version", &server.version),
-            t.get_with("health-version-since", "since", &since),
-        ],
-        Vec::new(),
-    ));
+    let mut version = vec![
+        t.get_with("health-version-now", "version", &server.version),
+        t.get_with("health-version-since", "since", &since),
+    ];
+    if !server.has_file {
+        version.push(t.get("health-version-no-file"));
+    }
+    parts.push(part(t, "version", version, Vec::new()));
     parts
+}
+
+/// The names of the server's file that the registers no longer have, only when there is one
+/// of something the library uses now (item 12a).
+fn names(t: &I18n, server: &ServerHealth) -> Option<HealthPart> {
+    let Some(gone) = &server.names_gone else {
+        return Some(unread(t, "names"));
+    };
+    let portal = t.portal();
+    let troubles: Vec<String> = gone
+        .iter()
+        .filter(|filed| match filed.of {
+            FiledNameOf::RegistrationCategory | FiledNameOf::RegistrationBranch => {
+                portal.self_registration
+            }
+            FiledNameOf::SuggestionsCategory => portal.suggestions,
+            FiledNameOf::OpacAddress => true,
+        })
+        .map(|filed| {
+            let text = match filed.of {
+                FiledNameOf::RegistrationCategory => "health-names-registration-category",
+                FiledNameOf::RegistrationBranch => "health-names-registration-branch",
+                FiledNameOf::SuggestionsCategory => "health-names-suggestions-category",
+                FiledNameOf::OpacAddress => "health-names-opac-address",
+            };
+            t.get_with(text, "name", &filed.name)
+        })
+        .collect();
+    (!troubles.is_empty()).then(|| part(t, "names", Vec::new(), troubles))
 }
 
 /// The automatic tasks (item 6).
@@ -196,6 +225,9 @@ fn copies(t: &I18n, tasks: Option<&TasksHealth>) -> HealthPart {
     }
     if !tasks.rehearsal.off {
         now.push(t.get_with("health-backup-rehearsal", "last", &tasks.rehearsal.last));
+    }
+    if backup.ever || remote.ever {
+        now.push(t.get("health-backup-open"));
     }
     part(t, "backup", now, troubles)
 }

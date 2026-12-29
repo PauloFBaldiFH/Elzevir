@@ -33,6 +33,26 @@ Por que divergimos, o que o Koha faz, o que o Elzevir faz e como isso aparece pa
 | `decided_by` | yes | Who approved it |
 | `date` | yes | `AAAA-MM-DD` |
 
+## Outside the parity areas
+
+Acquisitions, serials, imports, and the screens of settings are not parity areas: their differences are kept in their own rules, each marked "deviation, on purpose". This is the list of them, so that one page says where Elzevir differs on purpose (audit of rules, item 45).
+
+| What Koha does | What Elzevir does | Rule |
+|---|---|---|
+| A line already received can be cancelled, and a basket with received lines deleted | Refuses both, with what was received | [orders](specs/acquisitions/orders.md), items 7 and 19 |
+| The button pressed twice makes two baskets, lines, adjustments or titles | Makes one | [orders](specs/acquisitions/orders.md), item 29 |
+| The reasons to cancel are authorized values that an administrator keeps | The people who cancel keep the list | [orders](specs/acquisitions/orders.md), item 19 |
+| Moving the lines of a year twice carries what was left twice | Carries it once and says when | [budgets](specs/acquisitions/budgets.md), item 25 |
+| A fund saved from an older page is written over | Whoever saves second is told | [budgets](specs/acquisitions/budgets.md), item 28 |
+| Undoing a receipt brings back what had been cancelled | What was cancelled stays cancelled | [receiving](specs/acquisitions/receiving.md), item 20 |
+| The warning of a repeated invoice is a preference, and lists numbers that contain the one typed | Always warns, of the same number only | [receiving](specs/acquisitions/receiving.md), item 3 |
+| Receiving makes available the suggestion of the same record | Makes available the suggestion linked to the line | [receiving](specs/acquisitions/receiving.md), item 18 |
+| The purge of suggestions takes the ones that became an order | Keeps them | [suggestions](specs/acquisitions/suggestions.md), item 28 |
+| The position of an issue is counted from the dates, so a skipped issue can be the one after the one marked | Skips the issue the preview marks | [prediction](specs/serials/prediction.md), item 7.1 |
+| An issue lost after it arrived is still in what the library has, and a corrected number is added beside the old one | Leaves the list, and the new number takes the place of the old | [receiving of serials](specs/serials/receiving.md), items 9.6 and 9.7 |
+| Rules saved from an older page are written over | Only what the person changed is saved, and two changes to one rule are told | [rules](specs/circulation/rules.md), item 12a |
+| A choice left as it was installed has no "undo" of the change before it | Undo goes back to what was installed | [policy choices](specs/operations/policy-choices.md), item 20a |
+
 ## Deviations
 
 ## DEV-0001: Deleting a weekly or annual closure keeps open exceptions
@@ -1035,3 +1055,81 @@ date: 2026-12-29
 ```
 
 Koha sends its queue every few minutes at any hour. Elzevir's daily runs start right after midnight, so on a server left on the messages would reach the patrons' phones in the small hours. They wait for 8:00 and stop at 20:00, in the library time zone, and the library changes the hours in `elzevir.toml` ([message preferences](specs/circulation/message-preferences.md), item 20a). E-mail goes at any hour, as in Koha.
+
+## DEV-0078: An expired patron is anonymized without a block first, and never with a debt
+
+```deviation
+id: DEV-0078
+area: circulacao
+koha: Koha::Patrons::search_anonymize_candidates, misc/cronjobs/cleanup_database.pl
+scenarios: crates/elzevir-store/tests/patrons.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+Koha anonymizes an expired patron only when the account was also locked (`LockExpiredDelay`), and does not look at what the patron owes. Elzevir locks no account of a patron, so the period since the expiry is enough, and a patron with a loan, a hold or a debt stays until that is settled ([LGPD](specs/circulation/lgpd.md), item 14). The period is off until the library turns it on, also after a switch from Koha, because the same number of days reaches more people here.
+
+## DEV-0079: The circulation policy is always the Item's
+
+```deviation
+id: DEV-0079
+area: circulacao
+koha: Koha::Item::effective_itemtype, preference item-level_itypes
+scenarios: crates/elzevir-store/tests/koha_migration.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+Koha reads the type from the Item or from the record, by `item-level_itypes`. In Elzevir each Item has its own policy and nothing reads one from the record: one policy for the whole record cannot tell the reference copy from the one that is lent ([preferences of Koha](specs/migration/koha-sysprefs.md), `item-level_itypes`). A library that used the record's type gets other due dates after the switch wherever an Item's own type is not the record's.
+
+## DEV-0080: Automatic renewal runs once a day
+
+```deviation
+id: DEV-0080
+area: circulacao
+koha: misc/cronjobs/automatic_renewals.pl
+scenarios: crates/elzevir-store/tests/auto_renewal.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+Koha renews again each time its cron runs, so a second run on one day spends another renewal and sends another notice. Elzevir runs once a day, and the first attempt of the day is the one that counts ([automatic renewal](specs/circulation/automatic-renewal.md), item 3). The library sees the same as with Koha's own schedule, which is daily.
+
+## DEV-0081: The reading history shows only while the patron keeps one
+
+```deviation
+id: DEV-0081
+area: circulacao
+koha: opac/opac-readingrecord.pl, preference opacreadinghistory
+scenarios: crates/elzevir-store/tests/reading_history.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+In Koha the page of the past loans stays whatever the patron chose. In Elzevir the page exists only while the patron keeps a history: withdrawing the consent hides it at once, and agreeing again shows what is still kept ([patron account](specs/opac/patron-account.md), items 54 to 58). A patron who does not find the page chose not to keep one.
+
+## DEV-0082: A new password ends what the old one opened
+
+```deviation
+id: DEV-0082
+area: circulacao
+koha: Koha::Patron::set_password
+scenarios: crates/elzevir/tests/own_password_page.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+In Koha a change of password leaves the other sessions of the patron open. In Elzevir every open session and every token of an application ends, whichever way the password was changed, so who had learned the old one is out ([patron account](specs/opac/patron-account.md), item 63). The patron signs in again on the other devices.
+
+## DEV-0083: Two records of one patron are merged one at a time, and the old card still finds the person
+
+```deviation
+id: DEV-0083
+area: circulacao
+koha: Koha::Patron::merge_with, members/merge-patrons.pl
+scenarios: crates/elzevir-store/tests/patron_merge.rs, crates/elzevir-store/tests/patron_enrolment.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+Koha merges several records from the patron search and frees the card numbers of the ones that go. Elzevir merges one at a time, from the record that stays, and keeps the numbers: none is given to another person, and at the desk a found card still says whose it was ([patrons](specs/circulation/patrons.md), items 30 to 34).

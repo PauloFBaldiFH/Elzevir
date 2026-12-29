@@ -40,7 +40,7 @@
    | `group`, `question`, `search_words` | Fluent IDs of the screen's group, the question the choice answers and the words of the task search, in both languages. |
    | `permission` | The staff permission that changes it: `circulation_policy`, `money_policy`, `privacy_policy` or `system` ([staff profiles](staff-profiles.md), items 43d, 43g and 48a). |
    | `sensitivity` | `ordinary`, `money` or `patron_block`; the last two require a reason and an impact preview when the value changes. |
-   | `consumers` | The channels whose operations it decides: `desk`, `opac`, `api`, `sip2`, `periodic_run`, `catalog` (the staff screens of the catalog), `harvest` (the OAI-PMH server). |
+   | `consumers` | The channels whose operations it decides: `desk`, `opac`, `api`, `sip2`, `periodic_run`, `catalog` (the staff screens of the catalog), `harvest` (the OAI-PMH server). A test reads the code of the OPAC, the API and the terminals and fails when one of them reads a choice that does not name it here (audit of rules, CFG-12). |
 
 4. Circulation rules and choices share one vocabulary of declared effects,
    `DeclaredEffect` in `elzevir-data`. A rule's effect stays the function
@@ -176,6 +176,26 @@
     the replaced value (`save` of it, or `reset` when it replaced none), at
     the version read. Nothing is deleted from the History: the undo is one
     more entry (ADR 0021, item 7).
+20a. **What the installation saved** (audit of rules, CFG-3). Three choices are
+    born with a value of the library, on purpose not Koha's: staff do not open
+    the reading histories (item 114), a staff session lasts eight hours
+    (item 48), and there is no organization code. The migration writes it and
+    the History has no entry of it, so the first change says it replaced that
+    value and "Undo" saves it again, instead of going to Koha's default. "Use
+    Koha's value" still goes there.
+20b. **A choice of several boxes takes them all** (audit of rules, CFG-5). The
+    form reads as many boxes as the largest set of the registry declares, not a
+    fixed number, and one with more boxes than that is refused, so no box
+    checked is dropped while the page says "Saved".
+20c. **The most a number may be** (audit of rules, CFG-10). Each choice of a
+    number has a most, `most` in `circulation_settings.rs`, shown beside its
+    field, and a larger one is refused with it: 20 wrong passwords, because a
+    door that never slows a guess is not offered (item 48); a week for a staff
+    session; 365 days for the lines of an offline desk (item 75) and for the
+    end of a course (item 106); 32 characters for a card number; and, against a
+    digit too many, ten years for the other periods and a thousand for the
+    counts. Koha has none, so what the switch or the file brings is saved as it
+    is.
 21. **History.** `/equipe/admin/escolhas/historico` is the History of the
     row (entity `Settings`, id 3), linked from the screen, newest first,
     with the generic History page. Each line names the choice and the value
