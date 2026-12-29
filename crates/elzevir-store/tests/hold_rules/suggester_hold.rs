@@ -195,6 +195,8 @@ impl Purchase {
             invoice_version: 1,
             copies: 1,
             received_on: date(2026, 11, 20),
+            today: None,
+            early: false,
             fund: FundId(1),
             price: ReceiptPrice::Local(amount("20")),
             tax_rate: TaxRate::from_ten_thousandths(0).unwrap(),

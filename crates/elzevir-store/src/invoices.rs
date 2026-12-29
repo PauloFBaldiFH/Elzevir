@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
-use elzevir_app::invoice_adjustments::{AdjustmentReason, StoredAdjustment};
+use elzevir_app::invoice_adjustments::{AdjustmentChange, AdjustmentReason, StoredAdjustment};
 use elzevir_app::invoices::{
     FundInvoiceCost, INVOICES_PER_PAGE, InvoiceChangeRefusal, InvoiceCommand, InvoiceFilter,
     InvoiceHeader, InvoiceId, InvoiceOutput, InvoicePage, Invoices, InvoicesError, MAX_MERGED,

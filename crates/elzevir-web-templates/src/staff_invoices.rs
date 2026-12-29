@@ -373,6 +373,8 @@ pub struct StaffReceipt<'a> {
     pub most: u16,
     /// The day received typed, `YYYY-MM-DD`.
     pub received_on: String,
+    /// Whether staff said a day before the order is right.
+    pub early: bool,
     /// The funds to choose from, by budget.
     pub funds: Vec<FundGroup>,
     /// The unit price typed.

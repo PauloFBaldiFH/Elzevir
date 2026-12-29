@@ -205,3 +205,41 @@ fn a_line_received_in_part_is_not_removed_from_its_reopened_basket() {
         Err(LinesError::Refused(LineChangeRefusal::RemovePartlyReceived))
     );
 }
+
+/// The day typed becomes the Items' acquisition day (audit of rules, ACQ-9).
+#[test]
+fn a_day_to_come_is_refused_and_one_before_the_order_is_confirmed() {
+    let library = library();
+    library.line(1, 1, 2, true);
+    let entered: String = library
+        .connection()
+        .query_row("SELECT created_on FROM order_lines", [], |row| row.get(0))
+        .unwrap();
+    let entered = entered.parse().unwrap();
+    let today = date(2027, 1, 6);
+    let on = |day, early| {
+        let receipt = LineReceipt {
+            received_on: day,
+            today: Some(today),
+            early,
+            ..receipt(1, 1, 2, "100")
+        };
+        library
+            .store
+            .change_invoices(library.receiver, InvoiceCommand::Receive(Box::new(receipt)))
+    };
+    let refused = |refusal: ReceiptRefusal| {
+        Err(InvoicesError::Refused(InvoiceChangeRefusal::Receipt(
+            refusal,
+        )))
+    };
+    for early in [false, true] {
+        assert_eq!(on(date(2027, 1, 7), early), refused(ReceiptRefusal::NotYet));
+    }
+    // A year with a digit missing, and the year before.
+    let before = ReceiptRefusal::BeforeOrder { entered };
+    assert_eq!(on(date(26, 1, 5), false), refused(before));
+    assert_eq!(on(date(2026, 12, 30), false), refused(before));
+    // The book was here before its order was written.
+    assert!(on(date(2026, 12, 30), true).is_ok());
+}

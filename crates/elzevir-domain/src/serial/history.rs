@@ -66,8 +66,10 @@ pub struct History {
     pub start: Option<Date>,
     /// When it ended for the library.
     pub end: Option<Date>,
-    /// The received and missing lists.
+    /// The received and missing lists, as kept.
     pub lists: HistoryLists,
+    /// What the library still has of the received list (receiving.md, item 9.6).
+    pub held: String,
     /// The note for staff (Koha: `librariannote`).
     pub staff_note: Option<String>,
     /// The note for the public (Koha: `opacnote`).
@@ -163,6 +165,7 @@ impl HistoryForm {
         Ok(History {
             start: self.start,
             end: self.end,
+            held: received.to_owned(),
             lists: HistoryLists {
                 received: received.to_owned(),
                 missing: missing.to_owned(),

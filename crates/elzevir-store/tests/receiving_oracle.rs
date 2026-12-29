@@ -750,6 +750,8 @@ impl Library {
                 invoice_version: self.version("invoices", invoice),
                 copies: receipt.copies,
                 received_on: RECEIVED,
+                today: None,
+                early: false,
                 fund: FundId(self.id("fund", receipt.fund)),
                 price,
                 tax_rate: TaxRate::from_ten_thousandths(receipt.tax).unwrap(),

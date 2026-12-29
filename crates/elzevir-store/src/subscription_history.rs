@@ -7,7 +7,7 @@ use elzevir_app::subscriptions::{
     HistorySettings, SubscriptionId, SubscriptionOutput, SubscriptionRefusal,
 };
 use elzevir_domain::serial::history::{History, HistoryForm};
-use elzevir_domain::serial::receiving::HistoryLists;
+use elzevir_domain::serial::receiving::{HistoryLists, IssueState, still_held};
 use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -31,7 +31,33 @@ pub(crate) fn read_history(
              WHERE s.id = ?1",
         )?
         .query_row([id.0], history)
-        .optional()
+        .optional()?
+        .map(|mut history| {
+            history.held = held(connection, id, &history.lists.received)?;
+            Ok(history)
+        })
+        .transpose()
+}
+
+/// What subscription `id` still has of its `received` list (receiving.md, item 9.6); the whole
+/// list when staff keep it by hand.
+pub(crate) fn held(
+    connection: &Connection,
+    id: SubscriptionId,
+    received: &str,
+) -> rusqlite::Result<String> {
+    let issues: Vec<(String, String)> = connection
+        .prepare_cached(
+            "SELECT i.number, i.status
+             FROM serial_issues i JOIN subscriptions s ON s.id = i.subscription_id
+             WHERE i.subscription_id = ?1 AND i.number IS NOT NULL AND NOT s.manual_history",
+        )?
+        .query_map([id.0], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let states = issues.iter().filter_map(|(number, status)| {
+        IssueState::from_name(status).map(|state| (number.as_str(), state))
+    });
+    Ok(still_held(received, states))
 }
 
 fn history(row: &Row<'_>) -> rusqlite::Result<History> {
@@ -42,6 +68,7 @@ fn history(row: &Row<'_>) -> rusqlite::Result<History> {
             received: row.get(2)?,
             missing: row.get(3)?,
         },
+        held: String::new(),
         staff_note: row.get(4)?,
         public_note: row.get(5)?,
     })

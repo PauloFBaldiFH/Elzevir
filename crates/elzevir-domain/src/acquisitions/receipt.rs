@@ -3,6 +3,7 @@
 //! or split it), and what undoing it does (docs/specs/acquisitions/receiving.md, items
 //! 11, 12, 15 and 20). The prices of the receipt are in [`super::receiving_price`].
 
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use super::order_line::{LineStatus, MAX_QUANTITY};
@@ -53,6 +54,36 @@ pub enum ReceiptRefusal {
         /// The most copies the receipt may take.
         most: u16,
     },
+    /// The day typed has not come yet.
+    #[error("the day received has not come yet")]
+    NotYet,
+    /// The day typed is before the line was entered in its basket, and nobody said it is right.
+    #[error("the day received is before the line was entered, on {entered}")]
+    BeforeOrder {
+        /// The day the line was entered.
+        entered: Date,
+    },
+}
+
+/// Checks the day staff typed for a receipt (receiving.md, item 12): `today` or earlier, and
+/// not before the line was `entered` in its basket unless staff said it is right (`early`), as
+/// when a book that is here is ordered afterwards.
+///
+/// # Errors
+/// [`ReceiptRefusal::NotYet`] and [`ReceiptRefusal::BeforeOrder`].
+pub fn check_day(
+    received: Date,
+    today: Date,
+    entered: Date,
+    early: bool,
+) -> Result<(), ReceiptRefusal> {
+    if received > today {
+        return Err(ReceiptRefusal::NotYet);
+    }
+    if received < entered && !early {
+        return Err(ReceiptRefusal::BeforeOrder { entered });
+    }
+    Ok(())
 }
 
 impl ReceiptRefusal {
@@ -63,6 +94,8 @@ impl ReceiptRefusal {
             Self::NotAwaited => "receipt-error-not-awaited",
             Self::NoCopies => "receipt-error-no-copies",
             Self::TooMany { .. } => "receipt-error-too-many",
+            Self::NotYet => "receipt-error-not-yet",
+            Self::BeforeOrder { .. } => "receipt-error-before-order",
         }
     }
 }

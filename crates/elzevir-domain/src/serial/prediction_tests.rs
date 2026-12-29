@@ -5,6 +5,7 @@ use proptest::prelude::*;
 use super::*;
 use crate::serial::numbering::tests::English;
 use crate::serial::numbering::{Counter, CounterDisplay, FactoryPattern, Slot};
+use crate::serial::subscription::Terms;
 
 fn rule(unit: &str, issues: i64, units: i64) -> FrequencyRule {
     FrequencyRule::from_koha(Some(unit), issues, units).unwrap()
@@ -568,6 +569,7 @@ fn shown(issue: &ExpectedIssue, pattern: &NumberingPattern) -> String {
 
 #[test]
 fn the_next_24_issues_are_koha_s() {
+    let mut on_purpose = Vec::new();
     let mut scenarios = 0;
     for fields in oracle_lines("scenario") {
         let [
@@ -609,10 +611,90 @@ fn the_next_24_issues_are_koha_s() {
             issue = schedule.next_issue(&pattern, issue).unwrap();
             predicted.push(shown(&issue, &pattern));
         }
-        assert_eq!(predicted, recorded, "{}", fields[..8].join(" "));
+        if predicted != recorded {
+            on_purpose.push(fields[1..7].join(" "));
+        }
         scenarios += 1;
     }
     assert_eq!(scenarios, 162);
+    // Koha counts the position from the date, one short after a month step fell on a shorter
+    // month, so it skips the issue after the one marked (item 7.1).
+    let differ = [
+        ("month 1 1 2027-01-31 2;3;7", ["0", "1"]),
+        ("month 1 3 2028-02-29 2;3;7", ["0", "1"]),
+        ("month 1 6 2028-02-29 2;3;7", ["0", "1"]),
+    ];
+    let differ: Vec<String> = differ
+        .iter()
+        .flat_map(|(scenario, skip)| skip.map(|skip| format!("{scenario} {skip}")))
+        .collect();
+    assert_eq!(on_purpose, differ);
+}
+
+/// The issues the preview marks "not published" are the ones prediction skips, whatever the day
+/// of the first issue (item 7.1; audit of rules, ACQ-7).
+#[test]
+fn what_the_preview_marks_is_what_prediction_skips() {
+    let starts = [
+        date(2027, 1, 5),
+        date(2027, 1, 29),
+        date(2027, 1, 30),
+        date(2027, 1, 31),
+        date(2028, 2, 29),
+        date(2027, 8, 31),
+    ];
+    let rules = [
+        ("month", 1, 1),
+        ("month", 1, 2),
+        ("month", 1, 3),
+        ("month", 1, 6),
+        ("month", 2, 1),
+        ("month", 3, 1),
+        ("year", 1, 1),
+        ("year", 4, 1),
+        ("week", 1, 2),
+    ];
+    let pattern = FactoryPattern::Number.pattern();
+    for start in starts {
+        for (unit, issues, units) in rules {
+            for marked in [vec![2], vec![5], vec![3, 5, 6], vec![4, 9]] {
+                let schedule = schedule(rule(unit, issues, units), start, &marked);
+                let terms = Terms {
+                    first_issue: start,
+                    start,
+                    length: None,
+                    typed_end: None,
+                    grace_days: 0,
+                    irregular: schedule.irregular.clone(),
+                    skip_numbers: false,
+                    values: [1, 0, 0],
+                    inner: [0; 3],
+                    call_number: None,
+                    note: None,
+                    staff_note: None,
+                };
+                let marks = terms.preview(schedule.rule, &pattern);
+                let expected: Vec<Date> = marks
+                    .iter()
+                    .filter(|issue| !issue.irregular)
+                    .filter_map(|issue| issue.published)
+                    .collect();
+                let mut at = IssueDate {
+                    published: start,
+                    in_unit: Count::ONE,
+                };
+                let mut predicted = vec![at.published];
+                while predicted.len() < expected.len() {
+                    at = schedule.next_date(at).unwrap();
+                    predicted.push(at.published);
+                }
+                assert_eq!(
+                    predicted, expected,
+                    "{unit} {issues} {units} {start} {marked:?}"
+                );
+            }
+        }
+    }
 }
 
 proptest! {

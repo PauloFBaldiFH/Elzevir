@@ -341,12 +341,10 @@ async fn changed(
         Ok(Ok(_)) => crate::baskets::unavailable(),
         Ok(Err(refusal)) => {
             let field = match refusal {
-                elzevir_app::invoices::InvoiceChangeRefusal::Adjustment(refusal) => {
-                    refused_field(refusal)
-                }
-                elzevir_app::invoices::InvoiceChangeRefusal::UnknownFund(_)
-                | elzevir_app::invoices::InvoiceChangeRefusal::FundClosed
-                | elzevir_app::invoices::InvoiceChangeRefusal::FundNotYours => "fund",
+                InvoiceChangeRefusal::Adjustment(refusal) => refused_field(refusal),
+                InvoiceChangeRefusal::UnknownFund(_)
+                | InvoiceChangeRefusal::FundClosed
+                | InvoiceChangeRefusal::FundNotYours => "fund",
                 _ => "",
             };
             again(state, opened, stored, typed, field, refusal.message_key()).await

@@ -171,8 +171,8 @@ fn preserved_cells(c: &Connection, instance: InstanceId) -> rusqlite::Result<Vec
         .collect())
 }
 
-/// The summary holdings of `instance`'s subscriptions whose received list is not blank, in
-/// subscription order (docs/specs/serials/history-and-alerts.md, item 32).
+/// The summary holdings of `instance`'s subscriptions with something of their received list
+/// still in the library, in subscription order (docs/specs/serials/history-and-alerts.md, item 32).
 fn holdings(c: &Connection, instance: InstanceId) -> rusqlite::Result<Vec<HoldingsSummary>> {
     c.prepare_cached(
         "SELECT s.id, s.branch_id, b.name, p.name, s.call_number, h.received, h.public_note,
@@ -185,17 +185,24 @@ fn holdings(c: &Connection, instance: InstanceId) -> rusqlite::Result<Vec<Holdin
          ORDER BY s.id",
     )?
     .query_map([instance.0], |row| {
+        let subscription = SubscriptionId(row.get(0)?);
+        let received: String = row.get(5)?;
         Ok(HoldingsSummary {
-            subscription: SubscriptionId(row.get(0)?),
+            subscription,
             branch_id: BranchId(row.get(1)?),
             branch: row.get(2)?,
             shelving: row.get(3)?,
             call_number: row.get(4)?,
-            received: row.get(5)?,
+            received: crate::subscription_history::held(c, subscription, &received)?,
             public_note: row.get(6)?,
             staff_note: row.get(7)?,
         })
     })?
+    .filter(|summary| {
+        summary
+            .as_ref()
+            .map_or(true, |summary| !summary.received.is_empty())
+    })
     .collect()
 }
 

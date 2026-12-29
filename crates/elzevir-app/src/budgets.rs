@@ -81,7 +81,7 @@ pub struct FundMoved {
     pub unspent_moved: Amount,
     /// The day an earlier close carried what this fund left unspent, when it was asked for
     /// again: money is carried once (budgets.md, item 25).
-    pub carried_on: Option<jiff::civil::Date>,
+    pub carried_on: Option<Date>,
 }
 
 /// A change to the budgets or their funds.

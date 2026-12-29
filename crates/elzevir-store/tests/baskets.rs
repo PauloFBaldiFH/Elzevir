@@ -10,7 +10,8 @@ use std::collections::BTreeSet;
 
 use elzevir_app::accounts::SendId;
 use elzevir_app::baskets::{
-    BasketChangeRefusal, BasketCommand, BasketHeader, BasketId, BasketOutput, Baskets, BasketsError,
+    BasketChangeRefusal, BasketCommand, BasketDeletion, BasketHeader, BasketId, BasketOutput,
+    Baskets, BasketsError,
 };
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::staff::{Permission, StaffId};
@@ -401,9 +402,14 @@ fn only_its_creator_its_users_and_all_orders_manage_a_basket() {
 #[test]
 fn a_new_basket_sent_twice_is_one_basket() {
     let library = library();
+    let buyer = account(
+        &library.store,
+        "comprador",
+        &[Permission::Orders, Permission::DeleteBaskets],
+    );
     let send = |word: &str| {
         library.store.change_baskets(
-            library.buyer,
+            buyer,
             BasketCommand::Add {
                 send: Some(SendId::of_terminal(&[word])),
                 vendor: library.vendor,
@@ -425,7 +431,7 @@ fn a_new_basket_sent_twice_is_one_basket() {
     library
         .store
         .change_baskets(
-            library.buyer,
+            buyer,
             BasketCommand::Delete(BasketDeletion {
                 id,
                 row_version: 1,

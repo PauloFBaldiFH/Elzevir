@@ -886,6 +886,8 @@ fn received_line(data: &Path, vendor: VendorId) {
                 invoice_version: 1,
                 copies: 2,
                 received_on: jiff::civil::date(2027, 1, 5),
+                today: None,
+                early: false,
                 fund: FundId(1),
                 price: ReceiptPrice::Local(ten),
                 tax_rate: TaxRate::from_ten_thousandths(0).unwrap(),
