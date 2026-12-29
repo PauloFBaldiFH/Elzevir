@@ -78,6 +78,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::SetRules(change) => set_rules_by_staff(connection, change),
         CirculationCommand::SetStartingRules { values } => starting_rules::set(connection, values),
         CirculationCommand::ChangeCalendar(change) => crate::calendar::change(connection, change),
+        CirculationCommand::PostponeDues(asked) => {
+            crate::postponed_dues::apply(connection, asked, &policy)
+        }
         CirculationCommand::Checkout(request) => {
             loans::checkout(connection, (request, tx.actor()), &policy)
         }

@@ -9,6 +9,7 @@ use elzevir_app::koha_migration::{KohaPlaceGiven, KohaPlaceHad, KohaShelfRule};
 use elzevir_app::shelf_rules::{
     PlaceGiven, PlaceHad, ShelfMove, ShelfRule, ShelfRuleChange, ShelfRuleRefusal, checked,
 };
+use elzevir_app::undo_checkout::Stood;
 use elzevir_domain::catalog::{BranchId, SublocationId};
 use elzevir_domain::shelf_rule::{Standing, after_the_desk};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -94,6 +95,63 @@ fn standing(connection: &Connection, item: i64) -> rusqlite::Result<(BranchId, S
         })
 }
 
+/// The status of the Item and where it stands, for a checkout to be undone
+/// (docs/specs/circulation/checkout.md, item 40).
+pub(crate) fn stood(connection: &Connection, item: i64) -> rusqlite::Result<Stood> {
+    let not_for_loan = connection
+        .prepare_cached("SELECT not_for_loan FROM items WHERE id = ?1")?
+        .query_row([item], |row| row.get(0))?;
+    let (at, passing, own) = match standing(connection, item)?.1 {
+        Standing::Own(at) => (at, false, None),
+        Standing::Passing { at, own } => (Some(at), true, own),
+    };
+    Ok(Stood {
+        not_for_loan,
+        at,
+        passing,
+        own,
+    })
+}
+
+/// Gives the Item the status and the location it `stood` with before the checkout.
+pub(crate) fn stand_again(
+    connection: &Connection,
+    item: i64,
+    before: Stood,
+) -> rusqlite::Result<()> {
+    if stood(connection, item)? == before {
+        return Ok(());
+    }
+    note_passing(
+        connection,
+        item,
+        match before.at {
+            Some(at) if before.passing => Standing::Passing {
+                at,
+                own: before.own,
+            },
+            at => Standing::Own(at),
+        },
+    )?;
+    connection.execute(
+        "UPDATE items SET not_for_loan = ?2, sublocation_id = ?3, row_version = row_version + 1
+         WHERE id = ?1",
+        params![item, before.not_for_loan, before.at.map(|place| place.0)],
+    )?;
+    index_again(connection, item)
+}
+
+/// The search filters by location: the record of the Item is indexed again.
+fn index_again(connection: &Connection, item: i64) -> rusqlite::Result<()> {
+    connection
+        .prepare_cached(
+            "INSERT OR IGNORE INTO availability_changes (instance_id)
+             SELECT instance_id FROM items WHERE id = ?1",
+        )?
+        .execute([item])?;
+    Ok(())
+}
+
 /// Notes that the Item is only passing through `at`, or that it is not any more.
 pub(crate) fn note_passing(
     connection: &Connection,
@@ -137,13 +195,7 @@ pub(crate) fn pass(
             "UPDATE items SET sublocation_id = ?2, row_version = row_version + 1 WHERE id = ?1",
         )?
         .execute(params![item, after.at().map(|place| place.0)])?;
-    // The search filters by location: the record is indexed again.
-    connection
-        .prepare_cached(
-            "INSERT OR IGNORE INTO availability_changes (instance_id)
-             SELECT instance_id FROM items WHERE id = ?1",
-        )?
-        .execute([item])?;
+    index_again(connection, item)?;
     Ok(Some(ShelfMove {
         from: before.at(),
         to: after.at(),

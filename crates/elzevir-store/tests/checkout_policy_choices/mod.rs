@@ -46,6 +46,7 @@ mod hold_notes;
 mod hold_override;
 mod hold_subjects;
 mod holds;
+mod late_renewal;
 mod level_exceptions;
 mod library_profiles;
 mod loan_simulator;

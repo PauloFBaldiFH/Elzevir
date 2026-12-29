@@ -2583,8 +2583,8 @@ choice-preview-patrons-without-address = { $patrons ->
 choice-overdue-restriction-end = Quando a suspensão feita por um aviso de atraso termina sozinha?
 choice-overdue-restriction-end-search = suspenso, suspensão, atraso, atrasado, aviso, restrição, devolução, encerrar, terminar, AutoRemoveOverduesRestrictions
 choice-overdue-restriction-end-no = Não termina: a equipe encerra
-choice-overdue-restriction-end-when_no_overdue = Quando um exemplar volta e o leitor não tem mais nada em atraso
-choice-overdue-restriction-end-when_no_overdue_causing_debarment = Quando um exemplar volta e nada do que resta está atrasado o bastante para um aviso que suspende
+choice-overdue-restriction-end-when_no_overdue = Quando um exemplar volta ou é renovado e o leitor não tem mais nada em atraso
+choice-overdue-restriction-end-when_no_overdue_causing_debarment = Quando um exemplar volta ou é renovado e nada do que resta está atrasado o bastante para um aviso que suspende
 choice-group-closed-days = Dias fechados
 choice-fines-calendar = Os dias em que a biblioteca está fechada contam na multa por atraso?
 choice-fines-calendar-search = fechado, feriado, calendário, multa, atraso, dias, finesCalendar
@@ -4443,6 +4443,18 @@ calendar-previous = Mês anterior
 calendar-next = Mês seguinte
 calendar-closed = fechado
 calendar-exception = aberto por exceção
+calendar-dues =
+    { $count ->
+        [one] Um empréstimo vence num dia em que esta unidade fecha, { $date }.
+       *[other] { $count } empréstimos vencem em dias em que esta unidade fecha, o primeiro em { $date }.
+    }
+calendar-dues-postpone = Adiar para o próximo dia aberto
+calendar-dues-postponed =
+    { $count ->
+        [0] Nenhum vencimento precisou ser adiado.
+        [one] Um vencimento adiado para o próximo dia aberto.
+       *[other] { $count } vencimentos adiados para o próximo dia aberto.
+    }
 calendar-add = Acrescentar fechamento
 calendar-first = De
 calendar-last = até
@@ -7313,6 +7325,7 @@ trail-catalog-change-registry-not-in-the-opac = Unidade fora da vista do públic
 trail-circ-set-rules = Regras de circulação alteradas
 trail-circ-set-starting-rules = Regra inicial da biblioteca nova gravada na instalação
 trail-circ-change-calendar = Calendário alterado
+trail-circ-postpone-dues = Vencimentos em dias fechados adiados
 trail-circ-shipment = Uma remessa entre unidades foi formada, desfeita ou recebida
 trail-circ-change-branch-group = Mudou um grupo de unidades
 trail-circ-set-pull-order = Mudou a ordem das unidades que separam

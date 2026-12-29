@@ -4472,8 +4472,8 @@ choice-preview-patrons-without-address = { $patrons ->
 choice-overdue-restriction-end = When does the suspension an overdue notice made end by itself?
 choice-overdue-restriction-end-search = suspended, suspension, overdue, late, notice, restriction, return, lift, end, AutoRemoveOverduesRestrictions
 choice-overdue-restriction-end-no = It does not: the staff end it
-choice-overdue-restriction-end-when_no_overdue = When an item comes back and the patron has nothing else overdue
-choice-overdue-restriction-end-when_no_overdue_causing_debarment = When an item comes back and nothing left is late enough for a notice that suspends
+choice-overdue-restriction-end-when_no_overdue = When an item comes back or is renewed and the patron has nothing else overdue
+choice-overdue-restriction-end-when_no_overdue_causing_debarment = When an item comes back or is renewed and nothing left is late enough for a notice that suspends
 choice-group-closed-days = Closed days
 choice-fines-calendar = Do the days the library is closed count toward an overdue fine?
 choice-fines-calendar-search = closed, holiday, calendar, fine, overdue, days, finesCalendar
@@ -6330,6 +6330,18 @@ calendar-previous = Previous month
 calendar-next = Next month
 calendar-closed = closed
 calendar-exception = open by exception
+calendar-dues =
+    { $count ->
+        [one] One loan is due on a day this branch is closed, { $date }.
+       *[other] { $count } loans are due on days this branch is closed, the first on { $date }.
+    }
+calendar-dues-postpone = Postpone to the next open day
+calendar-dues-postponed =
+    { $count ->
+        [0] No due date had to be postponed.
+        [one] One due date postponed to the next open day.
+       *[other] { $count } due dates postponed to the next open day.
+    }
 calendar-add = Add a closing
 calendar-first = From
 calendar-last = to
@@ -9197,6 +9209,7 @@ trail-catalog-change-registry-not-in-the-opac = Branch no longer shown to the pu
 trail-circ-set-rules = Circulation rules changed
 trail-circ-set-starting-rules = Starting rule of the new library written by the installation
 trail-circ-change-calendar = Calendar changed
+trail-circ-postpone-dues = Due dates on closed days postponed
 trail-circ-shipment = A shipment between branches was formed, undone or received
 trail-circ-change-branch-group = Group of branches changed
 trail-circ-set-pull-order = Order of the branches that pull changed

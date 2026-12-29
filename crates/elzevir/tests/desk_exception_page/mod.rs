@@ -157,5 +157,6 @@ fn the_desk_opens_an_exception_only_with_the_permission() {
     drop(server);
 }
 
+mod asked_again;
 mod on_the_spot;
 mod renewal;

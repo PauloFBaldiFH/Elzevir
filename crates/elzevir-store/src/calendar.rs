@@ -2,8 +2,8 @@
 //! `circ.change_calendar` and each branch's calendar (docs/specs/circulation/calendar.md).
 
 use elzevir_app::calendar::{
-    CalendarAction, CalendarBook, CalendarChange, DayHours, Holiday, HolidayText, HolidayWhen,
-    checked_annual, checked_hours, checked_text, checked_weekday, dates,
+    CalendarAction, CalendarBook, CalendarChange, DayHours, DuesOnClosedDays, Holiday, HolidayText,
+    HolidayWhen, PostponeDues, checked_annual, checked_hours, checked_text, checked_weekday, dates,
 };
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
@@ -13,6 +13,7 @@ use elzevir_app::staff::StaffId;
 use elzevir_domain::calendar::{AnnualHoliday, Calendar, DatedEntry};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::due_date::{LibraryHours, OpeningHours};
+use jiff::Zoned;
 use jiff::civil::{Date, Time, Weekday};
 use rusqlite::{Connection, params};
 
@@ -347,11 +348,40 @@ impl CalendarBook for ElzevirStore {
         actor: StaffId,
         change: CalendarChange,
     ) -> Result<CirculationOutput, CirculationDeskError> {
+        self.write_calendar(actor, CirculationCommand::ChangeCalendar(change))
+    }
+
+    fn dues_on_closed_days(
+        &self,
+        branch: BranchId,
+        at: &Zoned,
+    ) -> Result<Option<DuesOnClosedDays>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::postponed_dues::count(c, branch, (at, &policy))
+            })
+            .map_err(unavailable)
+    }
+
+    fn postpone_dues(
+        &self,
+        actor: StaffId,
+        asked: PostponeDues,
+    ) -> Result<CirculationOutput, CirculationDeskError> {
+        self.write_calendar(actor, CirculationCommand::PostponeDues(asked))
+    }
+}
+
+impl ElzevirStore {
+    /// Runs a command of the calendar page and waits for it.
+    fn write_calendar(
+        &self,
+        actor: StaffId,
+        command: CirculationCommand,
+    ) -> Result<CirculationOutput, CirculationDeskError> {
         let pending = self
-            .submit_as(
-                actor.0,
-                WriteCommand::Circulation(CirculationCommand::ChangeCalendar(change)),
-            )
+            .submit_as(actor.0, WriteCommand::Circulation(command))
             .map_err(|error| match error {
                 SubmitError::Busy => CirculationDeskError::Busy,
                 SubmitError::Closed => unavailable(error),

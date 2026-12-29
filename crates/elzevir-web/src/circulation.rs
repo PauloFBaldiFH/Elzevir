@@ -109,6 +109,9 @@ pub(crate) struct Outcome {
     /// The Item that waits for confirmation and whose due date is told first
     /// (checkout.md, item 31).
     pub(crate) awaiting: Option<String>,
+    /// The marks of what the page asks to confirm, which the confirmation sends back
+    /// (checkout.md, item 24a).
+    pub(crate) asked: Option<String>,
     /// What the answer to a checkout leaves in the "Return by" field; without one, the
     /// field shows what the service keeps (checkout.md, item 35).
     pub(crate) chosen_due: Option<ChosenDue>,
@@ -1158,6 +1161,7 @@ pub(crate) async fn page(
         send: beside.send,
         confirm: outcome.confirm,
         keep_offer: outcome.keep_offer,
+        asked: outcome.asked,
         exception: outcome.exception,
         exception_op: outcome.exception_op,
         desk_record: outcome.desk_record,
@@ -1299,6 +1303,9 @@ pub(crate) struct CirculationForm {
     /// "Keep for this service".
     #[serde(default)]
     keep_due: Option<String>,
+    /// The marks of what the page asked to confirm (checkout.md, item 24a).
+    #[serde(default)]
+    asked: Option<String>,
 }
 
 impl CirculationForm {
@@ -1326,6 +1333,7 @@ impl CirculationForm {
             keep_loan_period: None,
             due,
             keep_due,
+            asked: None,
         }
     }
 
@@ -1675,7 +1683,16 @@ pub(crate) async fn operate(
     };
     let actor = session.identity.id;
     let writer = Arc::clone(&loans);
-    let done = tokio::task::spawn_blocking(move || writer.circulate(actor, command)).await;
+    let asked = form.asked.clone();
+    let done = tokio::task::spawn_blocking(move || {
+        if let (Some(asked), CirculationCommand::Checkout(request)) = (&asked, &command)
+            && let Some(done) = asked_since(writer.as_ref(), actor, request, asked)
+        {
+            return done;
+        }
+        writer.circulate(actor, command)
+    })
+    .await;
     if let Ok(Ok(CirculationOutput::CheckedOut(lent))) = &done {
         let kept = LentNow::of((desk, at), lent);
         crate::undo_checkout::note(state, &session, headers, patron, [kept]).await;
@@ -1705,6 +1722,59 @@ pub(crate) async fn operate(
         }
         Err(response) => response,
     }
+}
+
+/// What a confirmed checkout answers instead when what it asks to confirm is no longer what the
+/// page `asked`: the question again, with what came up since, or the loan itself when nothing
+/// needs confirming any more (checkout.md, item 24a). `None` when the yes still holds.
+///
+/// Koha has only one yes for whatever it finds (`issueconfirmed`).
+fn asked_since(
+    loans: &dyn LoanDesk,
+    actor: StaffId,
+    request: &CheckoutRequest,
+    asked: &str,
+) -> Option<Result<CirculationOutput, CirculationDeskError>> {
+    if !request.confirmed {
+        return None;
+    }
+    let asking = CheckoutRequest {
+        confirmed: false,
+        exception: None,
+        ..request.clone()
+    };
+    let answer = loans.circulate(actor, CirculationCommand::Checkout(asking));
+    let again = match &answer {
+        Ok(_) => true,
+        Err(CirculationDeskError::Refused(CirculationRefusal::Checkout(
+            CheckoutRefusal::NeedsConfirmation(now),
+        ))) => {
+            let asked: Vec<&str> = asked.split_whitespace().collect();
+            now.iter()
+                .any(|reason| !asked.contains(&reason.mark().as_str()))
+        }
+        Err(_) => false,
+    };
+    again.then_some(answer)
+}
+
+/// The marks of what `refusal` asks to confirm; `None` when it asks nothing of the kind.
+fn marks(refusal: &CirculationRefusal) -> Option<String> {
+    let CirculationRefusal::Checkout(
+        CheckoutRefusal::NeedsConfirmation(asked)
+        | CheckoutRefusal::NeedsException(asked)
+        | CheckoutRefusal::ExceptionNotPermitted(asked),
+    ) = refusal
+    else {
+        return None;
+    };
+    Some(
+        asked
+            .iter()
+            .map(Confirm::mark)
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
 }
 
 /// What the page says of a desk operation just asked for.
@@ -1888,6 +1958,8 @@ async fn refused_checkout(
     outcome.on_site = on_site;
     outcome.automatic_renewal = form.automatic_renewal.is_some();
     outcome.keep_offer = asks_shorter_loan(refusal);
+    // A refused reason asks again for the exception the page already explained.
+    outcome.asked = marks(refusal).or_else(|| form.asked.clone());
     // A shorter loan says its own dates, a chosen date is in its field, and an on-site loan
     // ends today.
     let regular = !(on_site || outcome.keep_offer || !form.due.trim().is_empty());

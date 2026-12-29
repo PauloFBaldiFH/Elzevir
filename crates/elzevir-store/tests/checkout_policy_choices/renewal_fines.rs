@@ -3,6 +3,7 @@
 //! against the cases recorded on the Koha oracle by `tools/koha-parity/renewal_closes_fine.pl`
 //! (docs/specs/circulation/renewal.md, items 6a and 6b).
 
+use elzevir_app::circulation_settings::OptionName;
 use elzevir_domain::circulation::RenewalBase;
 use jiff::ToSpan;
 
@@ -189,6 +190,14 @@ fn a_renewal_that_leaves_no_overdue_loan_lifts_the_overdue_restriction_as_koha_d
         };
         let dir = tempfile::tempdir().unwrap();
         let library = counting_from_now(&dir);
+        // Koha does it whatever the preference says; here the library chose it (DEV-0094).
+        save_money(
+            &library,
+            Choice(ChoiceKey::OverdueRestrictionEnd),
+            ChoiceValue::Option(OptionName("when_no_overdue")),
+            Some("fictional"),
+        )
+        .unwrap();
         // Lent a week later, the loan is not late on the day of the renewal.
         for (barcode, late) in [("0001", late), ("0002", another)] {
             library.item(barcode, ItemStatus::default());

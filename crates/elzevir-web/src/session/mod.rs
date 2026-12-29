@@ -834,6 +834,7 @@ mod operational_tests {
                 settled: false,
                 last_issued_on: None,
                 hold: None,
+                stood: elzevir_app::undo_checkout::Stood::default(),
             },
         }
     }

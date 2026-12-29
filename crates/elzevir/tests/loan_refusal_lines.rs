@@ -400,6 +400,7 @@ fn the_desk_refusal_names_the_value_the_rule_and_the_next_step() {
 }
 
 mod chosen_due_page;
+mod closed_day_dues;
 mod code_list;
 mod desk_exception_page;
 mod desk_search;

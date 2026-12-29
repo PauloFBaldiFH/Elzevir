@@ -819,6 +819,24 @@ impl Confirm {
             Self::DueBeyond { .. } => "DUE_BEYOND",
         }
     }
+
+    /// What tells this reason from another of its kind, so that a yes to one is not taken as a
+    /// yes to the other: a debt that grew, one more overdue loan, another status
+    /// (docs/specs/circulation/checkout.md, item 24a). Without spaces.
+    #[must_use]
+    pub fn mark(&self) -> String {
+        let key = self.koha_key();
+        match self {
+            Self::Debt(owed) | Self::GuaranteesDebt(owed) | Self::FamilyDebt(owed) => {
+                format!("{key}:{}", owed.owed.0)
+            }
+            Self::Overdue(loans) => format!("{key}:{}", loans.count),
+            Self::NotForLoan(status) => format!("{key}:{status}"),
+            Self::Lost { lost, .. } => format!("{key}:{lost}"),
+            Self::WithPartner => format!("{key}:PARTNER"),
+            _ => key.to_owned(),
+        }
+    }
 }
 
 /// The patron's overdue loans, when they stop a checkout or ask to confirm it.

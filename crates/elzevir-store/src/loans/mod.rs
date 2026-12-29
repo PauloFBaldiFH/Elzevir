@@ -875,6 +875,8 @@ fn renews_itself(
 struct Agreed<'a> {
     rules: &'a [CirculationRule],
     item: &'a Item,
+    /// The branch whose rules count for the loan.
+    branch: BranchId,
     /// The Item for its queue, and the hold that answered for it.
     hold: (&'a HoldItem, Option<ItemHold>),
     due: &'a Zoned,
@@ -897,7 +899,7 @@ fn write_loan(
     let item = agreed.item;
     let (loan, mut before) = record_loan(
         connection,
-        (item.id, item.holding_branch),
+        (item.id, agreed.branch),
         request,
         agreed.due,
         (agreed.auto_renew, policy, actor),
@@ -1275,6 +1277,7 @@ pub(crate) fn lend(
     let agreed = Agreed {
         rules: &rules,
         item: &item,
+        branch: scope.branch.unwrap_or(item.holding_branch),
         hold: (&hold_item, answered),
         due: &due,
         rental,
