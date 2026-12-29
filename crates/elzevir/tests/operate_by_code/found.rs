@@ -198,6 +198,79 @@ const CASES: [(&str, bool, &[&str], &str); 12] = [
 ];
 
 #[test]
+fn no_open_day_warns_at_the_desk_and_the_return_still_stands() {
+    use elzevir_app::calendar::{CalendarAction, CalendarChange, HolidayText};
+    use elzevir_domain::calendar::DatedEntry;
+    use elzevir_domain::catalog::BranchId;
+    use jiff::civil::date;
+
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    stock(data.path());
+    seed(data.path(), ana);
+    let store = open(data.path());
+    let change = |action| {
+        submit(
+            &store,
+            WriteCommand::Circulation(CirculationCommand::ChangeCalendar(CalendarChange {
+                branch: BranchId(1),
+                action,
+            })),
+        );
+    };
+    let text = HolidayText {
+        title: "Test".to_owned(),
+        description: None,
+    };
+    for weekday in 0..7 {
+        change(CalendarAction::CloseWeekday {
+            weekday,
+            text: text.clone(),
+        });
+    }
+    // C11 was due on the 9th. Keep one day of suspension due, with no day to serve it.
+    change(CalendarAction::SetDates {
+        first: date(2026, 3, 9),
+        last: date(2026, 3, 10),
+        entry: DatedEntry::Open,
+        text,
+    });
+    store.shutdown().unwrap();
+    let (server, address) = start(data.path());
+    let (cir, token) = at_central(address, "cir");
+    let returned = reading(address, &cir, &token, "devolucao", "C11");
+    assert_status(&returned, 200);
+    let line = body(&returned);
+    assert!(
+        line.contains(r#"data-outcome="done""#) && line.contains("Returned: C11."),
+        "{line}"
+    );
+    assert!(
+        line.contains("No open day was found")
+            && line.contains("Check the calendar for Biblioteca Central"),
+        "{line}"
+    );
+    assert!(!line.contains("suspended until"), "{line}");
+    assert_eq!(next(line), SHELF);
+    drop(server);
+
+    let store = open(data.path());
+    let counts: (i64, i64) = store
+        .readers()
+        .read(|db| {
+            db.query_row(
+                "SELECT (SELECT count(*) FROM loans WHERE item_id=11),
+                    (SELECT count(*) FROM patron_restrictions WHERE kind='SUSPENSION')",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+        })
+        .unwrap();
+    assert_eq!(counts, (0, 0));
+    store.shutdown().unwrap();
+}
+
+#[test]
 fn each_situation_is_one_line_with_its_next_step() {
     let data = tempfile::tempdir().unwrap();
     let ana = library(data.path());

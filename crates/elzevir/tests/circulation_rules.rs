@@ -479,6 +479,77 @@ fn count(data: &Path, sql: &str) -> i64 {
 }
 
 #[test]
+fn overdue_notice_gaps_follow_the_saved_rules_of_each_branch() {
+    let data = tempfile::tempdir().unwrap();
+    let (branch, student, _) = library(data.path());
+    let store = open(data.path());
+    let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(child))) = submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Children".to_owned(),
+            enrolment: Enrolment::Months(12),
+        })),
+    ) else {
+        panic!("no category");
+    };
+    submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::CreateBranch {
+            name: "Annex".to_owned(),
+        }),
+    );
+    store.shutdown().unwrap();
+    let (_server, address) = start(data.path());
+    let adm = sign_in(address, "adm");
+    let path = "/equipe/admin/avisos";
+    let page = || request(address, "GET", path, &adm, "");
+    let token = csrf(&page()).to_owned();
+    let save = |at: i64, category: i64, fields: &str| {
+        let answer = request(
+            address,
+            "POST",
+            path,
+            &format!("{adm}Content-Type: application/x-www-form-urlencoded\r\n"),
+            &format!("csrf={token}&branch={at}&category={category}&{fields}"),
+        );
+        assert_status(&answer, 303);
+    };
+    let heading = "Categories without overdue notices";
+    save(0, child.0, "d1=7&p1=1");
+    save(0, student, "d1=5&e1=1");
+    assert!(!page().contains(heading));
+
+    // Only the branch with its own rule loses the general rule for children.
+    save(branch, student, "d1=3&e1=1");
+    let shown = page();
+    let gaps = shown
+        .split_once(heading)
+        .expect("missing coverage")
+        .1
+        .split_once("</ul>")
+        .unwrap()
+        .0;
+    assert!(
+        gaps.contains("Biblioteca Central") && gaps.contains("Children"),
+        "{gaps}"
+    );
+    assert!(
+        !gaps.contains("Annex") && !gaps.contains("Estudante"),
+        "{gaps}"
+    );
+
+    // A restriction by itself delivers nothing. A second level on paper does.
+    save(branch, child.0, "d1=4&r1=1");
+    assert!(page().contains(heading));
+    save(branch, child.0, "d1=4&r1=1&d2=7&p2=1");
+    assert!(!page().contains(heading));
+    save(branch, child.0, "d1=");
+    assert!(page().contains(heading));
+    save(branch, student, "d1=");
+    assert!(!page().contains(heading));
+}
+
+#[test]
 fn notice_rules_and_category_messages_are_set_on_their_screen() {
     let data = tempfile::tempdir().unwrap();
     let (branch, category, _policy) = library(data.path());
