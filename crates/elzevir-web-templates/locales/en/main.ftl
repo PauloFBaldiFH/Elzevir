@@ -657,6 +657,8 @@ opac-record-item-call-number = Call number
 opac-record-item-status = Status
 opac-not-found-title = Record not found
 opac-not-found-back = Back to the catalog
+opac-no-address-title = Page not found
+opac-no-address-text = There is no page at this address. It may be mistyped, or the page no longer exists. You can search the catalog in the field above.
 opac-withdrawn-title = Record withdrawn from the catalog
 opac-withdrawn-text = This record was in the catalog and is no longer. If you still need the material, ask at the library.
 

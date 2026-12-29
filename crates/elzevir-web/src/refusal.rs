@@ -15,7 +15,9 @@ use axum::{
 };
 use elzevir_app::staff::Permission;
 use elzevir_app::staff_profiles::{StaffMember, StaffProfile};
-use elzevir_web_templates::{I18n, OpacBusy, StaffBusy, StaffNotDone, StaffNotFound, StaffRefusal};
+use elzevir_web_templates::{
+    I18n, OpacBusy, OpacNoAddress, StaffBusy, StaffNotDone, StaffNotFound, StaffRefusal,
+};
 
 use crate::{AppState, session::ActiveSession, staff::current_session};
 
@@ -107,7 +109,7 @@ const LONGEST_SENTENCE: usize = 16 * 1024;
 /// Puts in the frame that explains it an error answered to a signed-in staff member's
 /// browser with nothing or with bare text: the refusal by permission, the address of
 /// nothing, and what a form sent that was refused before its page could answer. An empty 503
-/// is explained to anyone. The status stays; every other answer passes untouched.
+/// is explained to anyone, and so is an address of the OPAC that nothing answers. The status stays; every other answer passes untouched.
 pub(crate) async fn explain(
     State(state): State<AppState>,
     request: Request,
@@ -127,6 +129,13 @@ pub(crate) async fn explain(
         return busy(&state.inner.i18n, &path, &wanted, status).unwrap_or(response);
     }
     let in_part = matches!(wanted, Wanted::Part);
+    if status == StatusCode::NOT_FOUND && empty && opened && !in_part && !of_the_staff(&path) {
+        let t = &state.inner.i18n;
+        // Never kept: a module that is off answers here too, and may come back.
+        return OpacNoAddress { t }.render().map_or(response, |html| {
+            (status, [(header::CACHE_CONTROL, "no-store")], Html(html)).into_response()
+        });
+    }
     let failed = status.is_client_error() || status.is_server_error();
     // A script's request reads the bare answer by itself; only what it opened with nothing in
     // it is said for it.

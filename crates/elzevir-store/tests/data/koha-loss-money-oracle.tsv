@@ -1,4 +1,4 @@
-# PROVISIONAL: read in the code, not recorded
+# Koha 26.0506000 on the oracle: tools/koha-parity/money_of_a_loss.pl
 # case	settings	steps	lines
 paid	-	lose, pay 45.00 LOST, find	PROCESSING FOUND 300 0, LOST FOUND 4500 0, PAYMENT - -4500 0, LOST_FOUND - -4500 -4500, PROCESSING_FOUND - -300 0
 paid, void and paid again	-	lose, pay 45.00 LOST, void, pay 45.00 LOST, find	PROCESSING FOUND 300 0, LOST FOUND 4500 0, PAYMENT VOID -4500 0, VOID - 4500 0, PAYMENT - -4500 0, LOST_FOUND - -4500 -4500, PROCESSING_FOUND - -300 0
