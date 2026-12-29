@@ -331,7 +331,7 @@ fn the_names_of_the_file_that_are_gone_are_told() {
     library
         .store
         .submit(WriteCommand::Patrons(PatronCommand::ChangeCategory(
-            CategoryChange::RegistrationWaits {
+            CategoryChange::SetWaiting {
                 category: library.waiting,
                 waits: true,
             },

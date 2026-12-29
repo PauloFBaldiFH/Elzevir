@@ -439,20 +439,18 @@ fn who_waits_past_the_days_chosen_is_anonymized_by_the_daily_run() {
     assert_eq!(anonymized(30), 1);
 }
 
+/// The library renames categories on a screen, so a name of the file that no category has
+/// closes the form and does not stop the server (patron-account.md, item 35).
 #[test]
-fn a_category_that_does_not_exist_stops_the_server() {
+fn a_category_that_does_not_exist_closes_the_form_alone() {
     let data = tempfile::tempdir().unwrap();
     library(data.path());
     configure(data.path(), "Ninguem");
-    let output = Command::new(env!("CARGO_BIN_EXE_elzevir"))
-        .args(["serve", "--data-dir"])
-        .arg(data.path())
-        .args(["--listen", "127.0.0.1:0"])
-        .output()
-        .unwrap();
-    assert!(!output.status.success());
-    let text = String::from_utf8_lossy(&output.stderr);
-    assert!(text.contains("self_registration_category"), "{text}");
+    let (_server, address) = start(data.path());
+    assert_status(&request(address, "GET", "/conta/cadastro", "", ""), 404);
+    let sign_in = request(address, "GET", "/conta/entrar", "", "");
+    assert_status(&sign_in, 200);
+    assert!(!sign_in.contains("/conta/cadastro"), "{sign_in}");
 }
 
 /// Answers one SMTP conversation; each message it takes goes to `messages`.

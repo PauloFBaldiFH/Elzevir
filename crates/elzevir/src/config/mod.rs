@@ -27,6 +27,7 @@ use serde::Deserialize;
 
 use crate::notice_mail::{MailSettings, Security};
 use crate::notice_phone::{Channel, Gateway, PhoneHours};
+use crate::toml_fault::Fault;
 
 pub(crate) mod ai;
 mod keys;
@@ -1043,6 +1044,15 @@ struct CallNumber {
     author_table: Option<PathBuf>,
 }
 
+/// What the server says of the file itself.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct FileState {
+    /// Whether the data directory has the file.
+    pub(crate) present: bool,
+    /// Whether `[opac] address` is written and is no address, so no link can use it.
+    pub(crate) opac_address_wrong: bool,
+}
+
 /// The configuration as the server uses it.
 #[derive(Debug)]
 pub(crate) struct Loaded {
@@ -1050,10 +1060,8 @@ pub(crate) struct Loaded {
     pub(crate) ai: ai::Section,
     /// What the file says for each of its keys, fit to be shown.
     pub(crate) file_says: elzevir_app::file_keys::FileSays,
-    /// Whether the data directory has the file.
-    pub(crate) has_file: bool,
-    /// Whether `[opac] address` is written and is no address, so no link can use it.
-    pub(crate) opac_address_wrong: bool,
+    /// What there is to say of the file itself.
+    pub(crate) file: FileState,
     /// The author table, when one is configured.
     pub(crate) author_table: Option<Arc<AuthorTable>>,
     /// What reading the table found, to show at start.
@@ -1258,8 +1266,10 @@ pub(crate) fn from_text(
     let circulation = &config.circulation;
     Ok(Loaded {
         file_says: text.map(keys::said).unwrap_or_default(),
-        has_file: text.is_some(),
-        opac_address_wrong: config.opac.address_wrong(),
+        file: FileState {
+            present: text.is_some(),
+            opac_address_wrong: config.opac.address_wrong(),
+        },
         ai: ai::Section::new(config.ai, config.ai_profiles, config.ai_daily_limit)?,
         author_table,
         table_report,

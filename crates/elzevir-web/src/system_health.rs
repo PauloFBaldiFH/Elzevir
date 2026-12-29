@@ -226,6 +226,9 @@ fn copies(t: &I18n, tasks: Option<&TasksHealth>) -> HealthPart {
     if !tasks.rehearsal.off {
         now.push(t.get_with("health-backup-rehearsal", "last", &tasks.rehearsal.last));
     }
+    if backup.ever || remote.ever {
+        now.push(t.get("health-backup-open"));
+    }
     part(t, "backup", now, troubles)
 }
 

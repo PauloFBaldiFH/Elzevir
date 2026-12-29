@@ -17,6 +17,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::cached::CachedStatements;
 use crate::import_undo::{WAITS, WENT, would_undo};
+use crate::recipe_confirm::count as counted;
 use crate::record_batches_read::{count, family, moment, unread};
 use crate::{ElzevirStore, StoreError};
 
@@ -89,7 +90,10 @@ impl ElzevirStore {
                                        WHERE i.staged = r.staged AND i.selection = r.selection
                                          AND b.undone_at IS NOT NULL)",
                 )?
-                .query_map([], |row| Ok((row.get(0)?, (row.get(1)?, row.get(2)?))))?
+                .query_map([], |row| {
+                    let far = (counted(row, 1)?, counted(row, 2)?);
+                    Ok((row.get(0)?, far))
+                })?
                 .collect::<Result<_, rusqlite::Error>>()
             })
             .map_err(StoreError::from)
@@ -131,8 +135,8 @@ fn stored(row: &Row<'_>) -> rusqlite::Result<Stored> {
             Ok::<_, rusqlite::Error>(UnfinishedImport {
                 staged,
                 actor: row.get(13)?,
-                done: row.get(14)?,
-                of: row.get(15)?,
+                done: counted(row, 14)?,
+                of: counted(row, 15)?,
             })
         })
         .transpose()?;

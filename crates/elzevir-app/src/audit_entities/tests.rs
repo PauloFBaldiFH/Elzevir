@@ -113,6 +113,7 @@ fn a_checkout_that_returns_the_item_first_is_in_the_history_of_who_had_it() {
     }));
     let output = WriteOutput::Circulation(CirculationOutput::CheckedOut(CheckedOut {
         loan: LoanId(9),
+        barcode: "0001".to_owned(),
         due: now(),
         alerts: Vec::new(),
         before: before(None),

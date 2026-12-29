@@ -847,9 +847,8 @@ struct OpacExtras {
     asks: Option<notice_mail::VendorMailer>,
     /// The mail server of the results of reports, when the library has one.
     reports: Option<report_mail::ReportMailer>,
-    /// Whether the data directory has `elzevir.toml`, and whether it writes an address of the
-    /// OPAC that no link can use.
-    file: (bool, bool),
+    /// What there is to say of `elzevir.toml` itself.
+    file: config::FileState,
     /// What the self-check terminals share with their screen, and where they connect.
     terminals: (sip2_server::Shared, Option<SocketAddr>),
 }
@@ -872,7 +871,7 @@ impl OpacExtras {
             orders: notice_mail::VendorMailer::orders(loaded, instance),
             asks: notice_mail::VendorMailer::asks(loaded, instance),
             reports: report_mail::ReportMailer::of(loaded, instance),
-            file: (loaded.has_file, loaded.opac_address_wrong),
+            file: loaded.file,
             terminals: (
                 sip2_server::Shared::default(),
                 loaded.sip2.as_ref().map(|sip2| sip2.listen),
@@ -891,7 +890,8 @@ impl OpacExtras {
         });
         let suggestions = self.suggestions.categories.iter();
         let nothing = String::new();
-        let address = (self.file.1).then_some((FiledNameOf::OpacAddress, &nothing));
+        let address =
+            (self.file.opac_address_wrong).then_some((FiledNameOf::OpacAddress, &nothing));
         registration
             .chain(suggestions.map(|name| (FiledNameOf::SuggestionsCategory, name)))
             .chain(address)
@@ -900,6 +900,22 @@ impl OpacExtras {
                 name: name.clone(),
             })
             .collect()
+    }
+
+    /// Tells the health page what there is to say of the file, and the console which of its
+    /// names no row has.
+    fn told_to(
+        &self,
+        health: health_page::Reader,
+        store: &Arc<ElzevirStore>,
+    ) -> Result<health_page::Reader, String> {
+        let filed = self.filed_names();
+        say_names_gone(store, &filed)?;
+        Ok(health_page::Reader {
+            filed,
+            has_file: self.file.present,
+            ..health
+        })
     }
 
     /// Turns on what the library asked for.
@@ -1274,13 +1290,8 @@ fn web_app(
     ),
 ) -> Result<WebRuntime, String> {
     let i18n = language_bundle(language)?;
-    let filed = extras.filed_names();
-    say_names_gone(store, &filed)?;
-    let health = health_page::Reader {
-        filed,
-        has_file: extras.file.0,
-        ..health_reader((store, data_dir), &indexes, tasks.server(), &config, &phone)
-    };
+    let health = health_reader((store, data_dir), &indexes, tasks.server(), &config, &phone);
+    let health = extras.told_to(health, store)?;
     let (index, acquisitions, subscriptions, authorities, pages, lone) = indexes;
     let opac = OpacPorts {
         catalog: Arc::clone(store) as _,
@@ -1632,6 +1643,20 @@ fn source_servers(
     source_directory::Directory::open(Arc::clone(store) as _, data_dir, zone, file).map(Arc::new)
 }
 
+/// Says on the console what was read of the file: the author table, or that there is no file.
+fn say_loaded(data_dir: &Path, loaded: &config::Loaded) {
+    if let Some((path, report)) = &loaded.table_report {
+        println!("{}", config::summary(path, report));
+    }
+    if !loaded.file.present {
+        let file = data_dir.join("elzevir.toml");
+        println!(
+            "elzevir: there is no {}: what it may set has its default",
+            file.display()
+        );
+    }
+}
+
 fn serve_controlled(
     settings: &server_config::Settings,
     control: &shutdown::Control,
@@ -1643,16 +1668,7 @@ fn serve_controlled(
     access_config::check_previous_hosts(&settings.data_dir, &settings.staff)?;
     let data_dir = &settings.data_dir;
     let loaded = config::load(data_dir)?;
-    if let Some((path, report)) = &loaded.table_report {
-        println!("{}", config::summary(path, report));
-    }
-    if !loaded.has_file {
-        let file = data_dir.join("elzevir.toml");
-        println!(
-            "elzevir: there is no {}: what it may set has its default",
-            file.display()
-        );
-    }
+    say_loaded(data_dir, &loaded);
     let DataDir {
         store,
         _lock: institution_lock,

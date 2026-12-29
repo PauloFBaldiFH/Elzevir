@@ -4106,6 +4106,7 @@ health-tasks-see = Ver as tarefas automáticas
 health-backup = Cópia de segurança
 health-backup-about = A cópia de todos os dados, e a que sai deste computador.
 health-backup-now = No servidor: { $last }
+health-backup-open = As cópias não são criptografadas: quem abrir o arquivo lê o nome, o CPF e as dívidas de todos os leitores. Guarde-as onde só chegue quem é de confiança.
 health-backup-remote = Fora do computador: { $last }
 health-backup-rehearsal = Ensaio de restauração: { $last }
 health-backup-never = Nenhuma cópia de segurança foi feita até hoje. Quem cuida do servidor escolhe os dias no painel; dá para fazer uma agora em Tarefas automáticas.
@@ -16115,6 +16116,7 @@ profile-specialized = Biblioteca especializada
 profile-specialized-about = Para as pessoas de uma empresa, de um hospital ou de um escritório. O atraso não suspende o leitor nem impede renovar.
 profile-look = Ver o que mudaria
 profile-other = Ver outro perfil
+profiles-unchecked = Os valores dos tipos de biblioteca abaixo são uma sugestão: nenhum bibliotecário os conferiu ainda. Veja o que mudaria antes de aplicar um.
 profile-unchecked = Estes valores são uma sugestão: nenhum bibliotecário desse tipo de biblioteca os conferiu ainda.
 profile-summary = { $changes ->
     [one] Este perfil muda 1 resposta.

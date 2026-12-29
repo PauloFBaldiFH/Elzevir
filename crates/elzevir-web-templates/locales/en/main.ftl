@@ -5981,6 +5981,7 @@ health-tasks-see = See the automatic tasks
 health-backup = Backup
 health-backup-about = The copy of all the data, and the one that leaves this computer.
 health-backup-now = On the server: { $last }
+health-backup-open = The backups are not encrypted: whoever opens the file reads the name, the ID number and the debts of every patron. Keep them where only people you trust can reach.
 health-backup-remote = Outside the computer: { $last }
 health-backup-rehearsal = Restore rehearsal: { $last }
 health-backup-never = No backup was ever made. Whoever looks after the server chooses its days in the panel; one can be made now in Automatic tasks.
@@ -16114,6 +16115,7 @@ profile-specialized = Specialized library
 profile-specialized-about = For the people of a company, a hospital, or an office. A late return does not suspend or stop renewals.
 profile-look = See what would change
 profile-other = See another profile
+profiles-unchecked = The values of the kinds of library below are a suggestion: no librarian has checked them yet. See what would change before applying one.
 profile-unchecked = These values are a suggestion: no librarian of this kind of library has checked them yet.
 profile-summary = { $changes ->
     [one] This profile changes 1 answer.

@@ -370,7 +370,7 @@ fn the_preview_counts_open_loans_and_the_last_change_names_what_it_replaced() {
 fn a_new_database_holds_what_the_undo_of_a_first_change_goes_back_to() {
     let dir = tempfile::tempdir().unwrap();
     let library = library(&dir);
-    let policies = library.store.policy_in_force().unwrap();
+    let policies = library.store.policies_in_force().unwrap();
     for choice in ChoiceKey::ALL {
         let resolved = in_force(&policies, choice);
         let saved = matches!(resolved.source, Source::Institution { .. }).then_some(resolved.value);
@@ -391,7 +391,7 @@ fn a_set_choice_keeps_every_value_it_declares() {
         let values = vec![(Choice(choice), all.clone())];
         let saved = change(&library, CirculationSettingsCommand::MigrateKoha { values });
         assert!(saved.is_ok(), "{}: {saved:?}", choice.key());
-        let policies = library.store.policy_in_force().unwrap();
+        let policies = library.store.policies_in_force().unwrap();
         assert_eq!(in_force(&policies, choice).value, all, "{}", choice.key());
     }
 }

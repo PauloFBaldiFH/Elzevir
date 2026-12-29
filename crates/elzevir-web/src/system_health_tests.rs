@@ -128,6 +128,8 @@ fn a_new_library_is_told_of_the_backup_and_of_the_copy_outside() {
     new.rehearsal = copy(None, false, true);
     let row = copies(&t, Some(&new));
     assert_eq!(row.troubles.len(), 2, "{row:?}");
+    let open = t.get("health-backup-open");
+    assert!(!row.now.contains(&open), "there is no file to open");
     // The failure of the last one says more than that there is none.
     new.backup = copy(Some("It failed."), false, false);
     let row = copies(&t, Some(&new));
@@ -136,7 +138,12 @@ fn a_new_library_is_told_of_the_backup_and_of_the_copy_outside() {
     let mut made = tasks();
     made.rehearsal = copy(None, false, false);
     let row = copies(&t, Some(&made));
-    assert_eq!((row.now.len(), row.troubles.len()), (3, 1), "{row:?}");
+    assert_eq!((row.now.len(), row.troubles.len()), (4, 1), "{row:?}");
+    assert_eq!(
+        row.now.last(),
+        Some(&open),
+        "anyone who has the file reads it"
+    );
 }
 
 #[test]
