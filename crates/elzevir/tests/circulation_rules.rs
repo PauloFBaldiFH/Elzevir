@@ -524,7 +524,7 @@ fn overdue_notice_gaps_follow_the_saved_rules_of_each_branch() {
     let shown = page();
     let gaps = shown
         .split_once(heading)
-        .expect("missing coverage")
+        .unwrap_or_else(|| panic!("missing coverage"))
         .1
         .split_once("</ul>")
         .unwrap()

@@ -8,10 +8,12 @@ Show gaps in overdue rules by branch, warn at the desk when an owed suspension h
 
 51cce2289d wrote the specifications and three regression tests, all failing as expected on main.
 
-Implemented the three approved changes. All 11 focused tests passed. Chromium verified the three questions, gaps in two branches, the return warning, normal suspension if one day opens, no warning when no days count, and the barcode ready for another reading. Formatting passed.
+1f46a63a8f implemented the three approved changes. All 11 focused tests passed. Chromium verified the three questions, gaps in two branches, the return warning, normal suspension if one day opens, no warning when no days count, and the barcode ready for another reading. Formatting and xtask ci passed. All 1,042 selected tests passed. Clippy found the check-in result made the writer response too large.
+
+Store the suspension result separately only when due. A layout check gave 416 bytes instead of 432. Skip building the gap summary when there are no rules.
 
 ## Next
-Collect the broader suite and static checks. The dependency check reported an advisory in a dependency already on main. Keep dependency work separate and wait for instructions on it. Wait for approval before opening a ready PR.
+Finish the rerun of the broader suite and static checks after the size adjustment. The dependency check reported an advisory in a dependency already on main. Keep dependency work separate and wait for instructions on it. Wait for approval before opening a ready PR.
 
 ## Decisions and dead ends
 An overdue item alone does not prove a suspension is owed. Keep an eligible overdue day and compare a calendar with and without a future opening. No database or parity rule changes.

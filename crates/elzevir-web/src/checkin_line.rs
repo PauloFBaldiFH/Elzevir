@@ -132,7 +132,7 @@ pub(crate) fn facts(
     }
     notices.extend(patron_note(t, done, zone));
     notices.extend(fined(t, (done.fine, done.fine_owed, done.overpaid)));
-    match done.suspended_until {
+    match done.suspended_until() {
         Ok(Some(until)) => notices.push(refused(t.get_with(
             "checkin-suspended",
             "date",

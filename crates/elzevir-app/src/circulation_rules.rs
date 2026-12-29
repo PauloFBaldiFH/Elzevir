@@ -542,6 +542,10 @@ impl NoticeRules {
     ) -> Vec<(&'a str, Vec<&'a str>)> {
         use std::collections::{BTreeMap, BTreeSet};
 
+        // The screen already explains the case where nobody receives a notice.
+        if self.overdue.is_empty() {
+            return Vec::new();
+        }
         // Even a restriction alone gives the branch its own set of rules.
         let mut coverage = BTreeMap::new();
         for rule in &self.overdue {

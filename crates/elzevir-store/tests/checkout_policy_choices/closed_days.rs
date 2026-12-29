@@ -191,8 +191,8 @@ fn suspended(library: &Library) -> (Option<Date>, Option<Date>) {
         .give_back("0002", library.annex, "2026-12-01T10:00:00-03:00")
         .unwrap();
     (
-        first.suspended_until.unwrap(),
-        second.suspended_until.unwrap(),
+        first.suspended_until().unwrap(),
+        second.suspended_until().unwrap(),
     )
 }
 

@@ -629,7 +629,7 @@ pub(crate) fn checkin_with(
             lost: done.lost,
             found: lost_found,
             destination: done.destination,
-            suspended_until,
+            suspension: suspended_until.transpose().map(Box::new),
             fine: fine.map(|fine| fine.amount).filter(|fine| fine.0 > 0),
             fine_owed: fine.map_or(Money(0), |fine| fine.owed),
             overpaid: fine.and_then(|fine| fine.overpaid),

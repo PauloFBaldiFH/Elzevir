@@ -402,7 +402,7 @@ fn a_backdated_return_charges_and_suspends_as_koha_does() {
             case.name
         );
         let until = back
-            .suspended_until
+            .suspended_until()
             .unwrap()
             .map_or_else(|| "-".to_owned(), |until| until.to_string());
         assert_eq!(until, case.suspended_until, "{}", case.name);

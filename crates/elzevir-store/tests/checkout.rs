@@ -619,7 +619,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
                 to: library.central,
                 reason: TransferReason::ReturnToHome,
             },
-            suspended_until: Ok(None),
+            suspension: None,
             fine: None,
             fine_owed: Money(0),
             overpaid: None,
@@ -842,7 +842,7 @@ fn a_late_return_suspends_the_patron_from_borrowing() {
         .give_back("0001", library.central, "2026-11-30T10:00:00-03:00")
         .unwrap();
     assert_eq!(back.loan, LoanOutcome::Ended { overdue: true });
-    assert_eq!(back.suspended_until, Ok(Some(date(2026, 12, 8))));
+    assert_eq!(back.suspended_until(), Ok(Some(date(2026, 12, 8))));
     assert_eq!(
         library.lend("0002", "2026-12-01T10:00:00-03:00", true),
         Err(CheckoutRefusal::Impossible(vec![Impossible::Suspended(
@@ -860,11 +860,11 @@ fn a_late_return_suspends_the_patron_from_borrowing() {
     let first = library
         .give_back("0002", library.central, "2026-12-20T10:00:00-03:00")
         .unwrap();
-    assert_eq!(first.suspended_until, Ok(Some(date(2026, 12, 30))));
+    assert_eq!(first.suspended_until(), Ok(Some(date(2026, 12, 30))));
     let second = library
         .give_back("0003", library.central, "2026-12-20T11:00:00-03:00")
         .unwrap();
-    assert_eq!(second.suspended_until, Ok(Some(date(2026, 12, 30))));
+    assert_eq!(second.suspended_until(), Ok(Some(date(2026, 12, 30))));
     assert_eq!(
         library.read::<i64>("SELECT count(*) FROM patron_restrictions"),
         1

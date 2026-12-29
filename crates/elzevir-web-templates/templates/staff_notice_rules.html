@@ -30,7 +30,7 @@
 {% endif %}
 {% if categories.is_empty() %}<p class="form-hint">{{ t.get("notices-no-categories") }}</p>{% else %}
 <h3 id="notice-rule">{{ t.get("notices-rule") }}</h3>
-{% if !rules.is_empty() && !gaps.is_empty() %}
+{% if !gaps.is_empty() %}
 <h4>{{ t.get("notices-overdue-gaps") }}</h4>
 <p class="form-hint">{{ t.get("notices-overdue-gaps-hint") }}</p>
 <ul>

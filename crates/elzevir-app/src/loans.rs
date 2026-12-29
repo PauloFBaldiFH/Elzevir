@@ -247,9 +247,9 @@ pub struct CheckedIn {
     pub found: crate::item_status::LostFound,
     /// Where the Item goes next.
     pub destination: Destination,
-    /// The suspension end, if one was due. A missing open day warns staff without
-    /// refusing the return (suspension.md, item 9a).
-    pub suspended_until: Result<Option<Date>, NoSuspensionDay>,
+    /// Only a return that calls for a suspension carries its date or warning. Keep
+    /// these details off the common path of every writer response.
+    pub suspension: Option<Box<Result<Date, NoSuspensionDay>>>,
     /// The overdue fine the late return charged, as it stands now.
     pub fine: Option<Money>,
     /// What is left to pay of that fine; zero when it was settled before the return
@@ -293,6 +293,17 @@ pub struct CheckedIn {
     pub patron_has: PatronHas,
     /// The parts the Item comes with, for the desk to look at (item 34).
     pub parts: Option<Box<str>>,
+}
+
+impl CheckedIn {
+    /// When this return suspended the patron until, if a suspension was due.
+    ///
+    /// # Errors
+    ///
+    /// A missing open day warns staff without refusing the return (suspension.md, item 9a).
+    pub fn suspended_until(&self) -> Result<Option<Date>, NoSuspensionDay> {
+        self.suspension.as_deref().copied().transpose()
+    }
 }
 
 /// What a return tells the desk of the patron who had the Item, each only when the library
