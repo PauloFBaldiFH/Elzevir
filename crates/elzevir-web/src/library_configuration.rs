@@ -105,7 +105,7 @@ async fn page(
     };
     let screens = shown.screens();
     let groups = shown.groups(&policies, settings);
-    let file = shown.file();
+    let file = shown.file(settings);
     let t = shown.t;
     let found =
         screens.len() + file.len() + groups.iter().map(|group| group.lines.len()).sum::<usize>();
@@ -253,7 +253,7 @@ impl Shown<'_> {
 
     /// The keys of the file that are not choices, found by what they set, their name in the
     /// file or why they stay there. A key that is a choice shows in the choice.
-    fn file(&self) -> Vec<ConfigurationLine> {
+    fn file(&self, settings: Option<CatalogSettings>) -> Vec<ConfigurationLine> {
         let t = self.t;
         FILE_KEYS
             .iter()
@@ -273,13 +273,24 @@ impl Shown<'_> {
                     ConfigurationLine {
                         what,
                         key: Some(key.path),
-                        value: self.said(key),
+                        value: self.saved(key, settings).unwrap_or_else(|| self.said(key)),
                         link,
                         note,
                     }
                 })
             })
             .collect()
+    }
+
+    /// The value the library saved on the page of `key`, which stands over the file
+    /// (docs/specs/catalog/automatic-barcodes.md, item 16).
+    fn saved(&self, key: &FileKey, settings: Option<CatalogSettings>) -> Option<String> {
+        let format = settings
+            .filter(|_| key.path == "catalog.auto_barcode")?
+            .auto_barcode?;
+        let name = self.t.get(crate::catalog_settings::label_key(format));
+        let t = self.t;
+        Some(t.get_with("configuration-from-page", "value", &name))
     }
 
     /// The value of `key` when the server started, and where it came from.

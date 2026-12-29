@@ -3963,6 +3963,7 @@ configuration-entries = { $count ->
    *[other] { $count } linhas
 }
 configuration-from-file = { $value }, do arquivo do servidor
+configuration-from-page = { $value }, gravado pela biblioteca na página
 configuration-unset-nothing = Não definido
 configuration-unset-said = { $value }, padrão do Elzevir
 configuration-unset-computer = O do computador do servidor
@@ -4161,10 +4162,12 @@ health-names-about = O arquivo elzevir.toml cita algumas categorias de leitor e 
 health-names-registration-category = O arquivo diz que quem se cadastra pelo OPAC espera na categoria “{ $name }”, e nenhuma categoria tem esse nome. Depois que o servidor reinicia, ninguém consegue se cadastrar por lá. Marque uma categoria para isso em Categorias de leitor, ou peça a quem cuida do servidor para corrigir o arquivo.
 health-names-registration-branch = O arquivo oferece a unidade “{ $name }” a quem se cadastra pelo OPAC, e nenhuma unidade tem esse nome. Marque as unidades oferecidas em Unidades e políticas, ou peça a quem cuida do servidor para corrigir o arquivo.
 health-names-suggestions-category = O arquivo diz que a categoria “{ $name }” não sugere compras, e nenhuma categoria tem esse nome. Veja em Categorias de leitor quem sugere, e peça a quem cuida do servidor para corrigir o arquivo.
+health-names-opac-address = O endereço do OPAC no arquivo não serve para um link, por isso os e-mails com link, como o de senha esquecida, não são oferecidos. Peça a quem cuida do servidor para escrever o endereço inteiro, começando por https://.
 health-version = Versão
 health-version-about = O Elzevir que roda neste servidor. O painel do servidor diz se há uma mais nova.
 health-version-now = Elzevir { $version }.
 health-version-since = Ligado desde { $since }.
+health-version-no-file = A pasta de dados não tem o arquivo elzevir.toml. O que ele pode definir, como o servidor de e-mail, está no padrão. Se havia um arquivo, avise quem cuida do servidor.
 task-name-fines = Multas
 task-about-fines = Calcula as multas dos empréstimos atrasados, no valor de hoje.
 task-name-expired-holds = Reservas vencidas

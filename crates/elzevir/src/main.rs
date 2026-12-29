@@ -157,6 +157,7 @@ mod switch_cli;
 mod task_copies;
 mod task_runs;
 mod task_works;
+mod toml_fault;
 mod tools_cli;
 mod tray;
 mod update;
@@ -846,6 +847,9 @@ struct OpacExtras {
     asks: Option<notice_mail::VendorMailer>,
     /// The mail server of the results of reports, when the library has one.
     reports: Option<report_mail::ReportMailer>,
+    /// Whether the data directory has `elzevir.toml`, and whether it writes an address of the
+    /// OPAC that no link can use.
+    file: (bool, bool),
     /// What the self-check terminals share with their screen, and where they connect.
     terminals: (sip2_server::Shared, Option<SocketAddr>),
 }
@@ -868,6 +872,7 @@ impl OpacExtras {
             orders: notice_mail::VendorMailer::orders(loaded, instance),
             asks: notice_mail::VendorMailer::asks(loaded, instance),
             reports: report_mail::ReportMailer::of(loaded, instance),
+            file: (loaded.has_file, loaded.opac_address_wrong),
             terminals: (
                 sip2_server::Shared::default(),
                 loaded.sip2.as_ref().map(|sip2| sip2.listen),
@@ -875,7 +880,8 @@ impl OpacExtras {
         }
     }
 
-    /// The names the file writes for rows the library may rename on a screen.
+    /// The names the file writes for rows the library may rename on a screen, and the OPAC's
+    /// address when no link can use it.
     fn filed_names(&self) -> Vec<FiledName> {
         let registration = self.registration.iter().flat_map(|names| {
             let category = (FiledNameOf::RegistrationCategory, &names.category);
@@ -884,8 +890,11 @@ impl OpacExtras {
                 .chain(branches.map(|name| (FiledNameOf::RegistrationBranch, name)))
         });
         let suggestions = self.suggestions.categories.iter();
+        let nothing = String::new();
+        let address = (self.file.1).then_some((FiledNameOf::OpacAddress, &nothing));
         registration
             .chain(suggestions.map(|name| (FiledNameOf::SuggestionsCategory, name)))
+            .chain(address)
             .map(|(of, name)| FiledName {
                 of,
                 name: name.clone(),
@@ -996,6 +1005,14 @@ fn say_names_gone(store: &ElzevirStore, filed: &[FiledName]) -> Result<(), Strin
         .map_err(|error| format!("the names of elzevir.toml: {error}"))?;
     for FiledName { of, name } in gone {
         let what = match of {
+            FiledNameOf::OpacAddress => {
+                eprintln!(
+                    "elzevir: {}: it is no http:// or https:// address without ? or #; the \
+                     server goes on without it",
+                    of.key()
+                );
+                continue;
+            }
             FiledNameOf::RegistrationBranch => "branch",
             FiledNameOf::RegistrationCategory | FiledNameOf::SuggestionsCategory => {
                 "patron category"
@@ -1233,6 +1250,7 @@ fn health_reader(
         },
         time_zone: config.time_zone.clone(),
         filed: Vec::new(),
+        has_file: true,
     }
 }
 
@@ -1260,6 +1278,7 @@ fn web_app(
     say_names_gone(store, &filed)?;
     let health = health_page::Reader {
         filed,
+        has_file: extras.file.0,
         ..health_reader((store, data_dir), &indexes, tasks.server(), &config, &phone)
     };
     let (index, acquisitions, subscriptions, authorities, pages, lone) = indexes;
@@ -1626,6 +1645,13 @@ fn serve_controlled(
     let loaded = config::load(data_dir)?;
     if let Some((path, report)) = &loaded.table_report {
         println!("{}", config::summary(path, report));
+    }
+    if !loaded.has_file {
+        let file = data_dir.join("elzevir.toml");
+        println!(
+            "elzevir: there is no {}: what it may set has its default",
+            file.display()
+        );
     }
     let DataDir {
         store,

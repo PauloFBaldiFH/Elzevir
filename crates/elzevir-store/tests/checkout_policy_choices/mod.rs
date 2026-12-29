@@ -368,7 +368,8 @@ fn the_preview_counts_open_loans_and_the_last_change_names_what_it_replaced() {
 /// change goes back to, for every choice (policy-choices.md, item 20a).
 #[test]
 fn a_new_database_holds_what_the_undo_of_a_first_change_goes_back_to() {
-    let library = library();
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
     let policies = library.store.policy_in_force().unwrap();
     for choice in ChoiceKey::ALL {
         let resolved = in_force(&policies, choice);
@@ -380,7 +381,8 @@ fn a_new_database_holds_what_the_undo_of_a_first_change_goes_back_to() {
 /// Each set choice keeps all of its values at once (policy-choices.md, item 20b).
 #[test]
 fn a_set_choice_keeps_every_value_it_declares() {
-    let library = library();
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
     for choice in ChoiceKey::ALL {
         let ChoiceType::OptionSet { values, .. } = choice.info().value else {
             continue;

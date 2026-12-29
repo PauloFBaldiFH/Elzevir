@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::toml_fault::Fault;
+
 const MAX_BYTES: usize = 64 * 1024;
 
 /// Default port: unassigned in the IANA registry and away from the 8080,
@@ -122,12 +124,8 @@ pub(crate) enum ConfigError {
     },
     #[error("configuration {} exceeds 64 KiB", .0.display())]
     TooLarge(PathBuf),
-    #[error("invalid configuration {} at line {line}, column {column}; check supported keys and value types", path.display())]
-    Invalid {
-        path: PathBuf,
-        line: usize,
-        column: usize,
-    },
+    #[error("invalid configuration {} at line {}, column {}: {fault}", path.display(), fault.line, fault.column)]
+    Invalid { path: PathBuf, fault: Fault },
     #[error("set server.data_dir in the configuration or pass --data-dir")]
     MissingDataDir,
     #[error("data directory must not be empty")]
@@ -218,21 +216,24 @@ fn load(path: &Path) -> Result<FileConfig, ConfigError> {
     if source.len() > MAX_BYTES {
         return Err(ConfigError::TooLarge(path.to_owned()));
     }
-    let mut config: FileConfig = toml::from_str(&source).map_err(|error: toml::de::Error| {
-        // TOML's Display includes source excerpts and values. Only report location.
-        let offset = error.span().map_or(0, |span| span.start);
-        let prefix = source.get(..offset).unwrap_or_default();
-        ConfigError::Invalid {
+    let mut config: FileConfig =
+        toml::from_str(&source).map_err(|error: toml::de::Error| ConfigError::Invalid {
             path: path.to_owned(),
-            line: prefix.bytes().filter(|byte| *byte == b'\n').count() + 1,
-            column: prefix
-                .rsplit('\n')
-                .next()
-                .map_or(1, |line| line.chars().count() + 1),
-        }
-    })?;
+            fault: Fault::of(&source, &error, |name| {
+                crate::config::has_section(name)
+                    .then_some("the other elzevir.toml, the one inside the data directory")
+            }),
+        })?;
     config.validate()?;
     Ok(config)
+}
+
+/// Whether this file, the one of `elzevir init`, takes a section with this name.
+pub(crate) fn has_section(name: &str) -> bool {
+    match toml::from_str::<FileConfig>(&format!("[{name}]\n")) {
+        Ok(_) => true,
+        Err(error) => !error.message().starts_with("unknown field"),
+    }
 }
 
 impl FileConfig {

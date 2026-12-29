@@ -5838,6 +5838,7 @@ configuration-entries = { $count ->
    *[other] { $count } entries
 }
 configuration-from-file = { $value }, from the server's file
+configuration-from-page = { $value }, saved by the library on its page
 configuration-unset-nothing = Not set
 configuration-unset-said = { $value }, Elzevir's default
 configuration-unset-computer = That of the server's computer
@@ -6036,10 +6037,12 @@ health-names-about = The file elzevir.toml names some patron categories and bran
 health-names-registration-category = The file says that who enrols on the OPAC waits in the category “{ $name }”, and no category has this name. Once the server starts again, nobody can enrol there. Mark a category for it in Patron categories, or ask whoever looks after the server to correct the file.
 health-names-registration-branch = The file offers the branch “{ $name }” to who enrols on the OPAC, and no branch has this name. Mark the branches offered in Branches and policies, or ask whoever looks after the server to correct the file.
 health-names-suggestions-category = The file says that the category “{ $name }” suggests no purchases, and no category has this name. See in Patron categories who suggests, and ask whoever looks after the server to correct the file.
+health-names-opac-address = The address of the OPAC in the file cannot be used in a link, so e-mails with a link, such as the one for a forgotten password, are not offered. Ask whoever looks after the server to write it whole, beginning with https://.
 health-version = Version
 health-version-about = The Elzevir that runs on this server. The server's panel says whether there is a newer one.
 health-version-now = Elzevir { $version }.
 health-version-since = On since { $since }.
+health-version-no-file = The data folder has no elzevir.toml file. What it may set, such as the mail server, has its default. If there was one, ask whoever looks after the server.
 task-name-fines = Fines
 task-about-fines = Calculates the fines of overdue loans, as they stand today.
 task-name-expired-holds = Holds not picked up

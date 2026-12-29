@@ -1050,6 +1050,10 @@ pub(crate) struct Loaded {
     pub(crate) ai: ai::Section,
     /// What the file says for each of its keys, fit to be shown.
     pub(crate) file_says: elzevir_app::file_keys::FileSays,
+    /// Whether the data directory has the file.
+    pub(crate) has_file: bool,
+    /// Whether `[opac] address` is written and is no address, so no link can use it.
+    pub(crate) opac_address_wrong: bool,
     /// The author table, when one is configured.
     pub(crate) author_table: Option<Arc<AuthorTable>>,
     /// What reading the table found, to show at start.
@@ -1151,25 +1155,22 @@ fn servers(config: &Config, path: &Path) -> Result<PublicServers, String> {
 // Report the location and simple field names only, never source lines or values.
 fn parse(text: &str, path: &Path) -> Result<Config, String> {
     toml::from_str(text).map_err(|error: toml::de::Error| {
-        let offset = error.span().map_or(0, |span| span.start);
-        let prefix = text.get(..offset).unwrap_or_default();
-        let line = 1 + prefix.bytes().filter(|byte| *byte == b'\n').count();
-        let category = match error.message().split_once('`') {
-            Some((kind @ ("unknown field " | "missing field "), rest)) => {
-                match rest.split_once('`') {
-                    Some((name, _))
-                        if name.len() <= 64
-                            && name.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') =>
-                    {
-                        format!("{kind}{name}")
-                    }
-                    _ => kind.trim().to_owned(),
-                }
-            }
-            _ => "invalid configuration".to_owned(),
-        };
-        format!("{} at line {line}: {category}", path.display())
+        let fault = Fault::of(text, &error, |name| {
+            crate::server_config::has_section(name).then_some(
+                "the other elzevir.toml, the one that `elzevir init` creates and \
+                 `elzevir serve --config` reads",
+            )
+        });
+        format!("{} at line {}: {fault}", path.display(), fault.line)
     })
+}
+
+/// Whether this file, the one of the data directory, takes a section with this name.
+pub(crate) fn has_section(name: &str) -> bool {
+    match toml::from_str::<Config>(&format!("[{name}]\n")) {
+        Ok(_) => true,
+        Err(error) => !error.message().starts_with("unknown field"),
+    }
 }
 
 impl Loaded {
@@ -1257,6 +1258,8 @@ pub(crate) fn from_text(
     let circulation = &config.circulation;
     Ok(Loaded {
         file_says: text.map(keys::said).unwrap_or_default(),
+        has_file: text.is_some(),
+        opac_address_wrong: config.opac.address_wrong(),
         ai: ai::Section::new(config.ai, config.ai_profiles, config.ai_daily_limit)?,
         author_table,
         table_report,

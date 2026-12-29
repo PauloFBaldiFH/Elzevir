@@ -241,6 +241,15 @@ fn only_administrators_choose_the_barcode_format() {
     assert!(form.contains(": 1</span>"), "{form}");
     assert!(form.contains("barcode-format-warns"));
     let token = csrf(&form);
+    // The page of the whole configuration says the format in force, and where it comes from
+    // (library-configuration.md, item 7).
+    let configured = |said: &str| {
+        let page = "/equipe/admin/configuracao?busca=auto_barcode";
+        let page = request(address, "GET", page, &admin, "");
+        assert!(page.contains(said), "{said}: {page}");
+        assert!(page.contains("href=\"/equipe/admin/catalogo\""), "{page}");
+    };
+    configured("off, Elzevir&#39;s default");
 
     assert_status(&save(address, &admin, "wrong", "1", "annual"), 403);
     assert_status(&save(address, &editor, &token, "1", "annual"), 403);
@@ -270,6 +279,7 @@ fn only_administrators_choose_the_barcode_format() {
     assert_status(&save(address, &admin, &token, "2", "ean13"), 303);
     let form = request(address, "GET", PAGE, &admin, "");
     assert_eq!(checked(&form), "ean13");
+    configured("EAN-13, saved by the library on its page");
 }
 
 const BRANCHES: &str = "/equipe/admin/cadastros";

@@ -170,7 +170,7 @@ pub const FILE_KEYS: &[FileKey] = &[
     },
     FileKey {
         path: "catalog.auto_barcode",
-        kept: Kept::Server(Why::Start),
+        kept: Kept::Page("/equipe/admin/catalogo"),
         unset: Unset::Said("off"),
     },
     FileKey {

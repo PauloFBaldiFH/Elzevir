@@ -435,6 +435,10 @@ impl ElzevirStore {
                     FiledNameOf::RegistrationBranch => {
                         "SELECT EXISTS (SELECT 1 FROM branches WHERE name = ?1)"
                     }
+                    FiledNameOf::OpacAddress => {
+                        gone.push(name.clone());
+                        continue;
+                    }
                 };
                 if !c.query_row(sql, [&name.name], |row| row.get::<_, bool>(0))? {
                     gone.push(name.clone());

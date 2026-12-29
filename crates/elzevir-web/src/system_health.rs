@@ -138,15 +138,14 @@ fn parts(
     }
     parts.extend(names(t, server));
     let since = moment(t, server.up_since, now);
-    parts.push(part(
-        t,
-        "version",
-        vec![
-            t.get_with("health-version-now", "version", &server.version),
-            t.get_with("health-version-since", "since", &since),
-        ],
-        Vec::new(),
-    ));
+    let mut version = vec![
+        t.get_with("health-version-now", "version", &server.version),
+        t.get_with("health-version-since", "since", &since),
+    ];
+    if !server.has_file {
+        version.push(t.get("health-version-no-file"));
+    }
+    parts.push(part(t, "version", version, Vec::new()));
     parts
 }
 
@@ -164,12 +163,14 @@ fn names(t: &I18n, server: &ServerHealth) -> Option<HealthPart> {
                 portal.self_registration
             }
             FiledNameOf::SuggestionsCategory => portal.suggestions,
+            FiledNameOf::OpacAddress => true,
         })
         .map(|filed| {
             let text = match filed.of {
                 FiledNameOf::RegistrationCategory => "health-names-registration-category",
                 FiledNameOf::RegistrationBranch => "health-names-registration-branch",
                 FiledNameOf::SuggestionsCategory => "health-names-suggestions-category",
+                FiledNameOf::OpacAddress => "health-names-opac-address",
             };
             t.get_with(text, "name", &filed.name)
         })

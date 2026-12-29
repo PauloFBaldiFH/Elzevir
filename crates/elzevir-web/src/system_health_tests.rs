@@ -46,6 +46,7 @@ fn channel(channel: Transport, set_up: bool) -> (ChannelNotices, bool) {
 fn well() -> ServerHealth {
     ServerHealth {
         names_gone: Some(Vec::new()),
+        has_file: true,
         search: Some(SearchHealth {
             changes: WaitingChanges {
                 waiting: 0,
