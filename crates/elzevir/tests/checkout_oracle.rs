@@ -233,7 +233,7 @@ fn elzevir_keys(outcome: &Result<CheckedOut, CheckoutRefusal>) -> Keys {
                     Confirm::Held(HeldFor::Reserved) => "RESERVED",
                     Confirm::HighHolds { .. } => "HIGHHOLDS",
                     // No recorded case chooses the due date.
-                    Confirm::DuePast(_) => "INVALID_DATE",
+                    Confirm::DuePast(_) | Confirm::RulesDuePast(_) => "INVALID_DATE",
                     Confirm::DueBeyond { .. } => "DUE_BEYOND",
                 };
                 keys.confirms.insert(key.to_owned());

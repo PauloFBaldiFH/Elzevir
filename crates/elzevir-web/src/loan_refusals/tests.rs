@@ -139,6 +139,7 @@ fn confirm_reasons() -> Vec<Confirm> {
             branch: BranchId(2),
             origin: Source::Institution { row_version: 3 },
         },
+        Confirm::RulesDuePast(soonest()),
         Confirm::Held(HeldFor::Waiting),
         Confirm::Held(HeldFor::InTransit),
         Confirm::Held(HeldFor::Reserved),

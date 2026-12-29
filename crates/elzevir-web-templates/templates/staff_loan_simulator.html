@@ -34,7 +34,7 @@
     </tr></thead>
     <tbody>
     {% for row in answer.rules %}
-      <tr><th scope="row">{{ row.label }}</th><td><strong>{{ row.effective }}</strong> <span class="form-hint">{{ row.origin }}{% if let Some(explanation) = row.explanation %}<br>{{ explanation }}{% endif %}{% if let Some(reason) = row.no_effect %}<br>{{ reason }}{% endif %}</span></td></tr>
+      <tr><th scope="row">{{ row.label }}</th><td><strong>{{ row.effective }}</strong> <span class="form-hint">{{ row.origin }}{% if let Some(explanation) = row.explanation %}<br>{{ explanation }}{% endif %}{% if let Some(reason) = row.warning %}<br>{{ reason }}{% endif %}</span></td></tr>
     {% endfor %}
     </tbody>
   </table>

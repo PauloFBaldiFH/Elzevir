@@ -3207,6 +3207,7 @@ rules-origin-here = this scope
 rules-origin-none = no rule
 rules-origin-none-on-shelf = no rule: 0 applies, “If any unavailable”, so only items already out can be held
 rules-origin-none-opac-item = no rule: the patron may choose the item, as with “Y”
+rules-hard-due-date-past = This day has passed: every loan these rules shorten to it starts overdue, and the desk is asked before lending. Write the date of the new term, or leave it blank.
 rules-hourly-never-suspends = These loans are by the hour, and a loan by the hour never suspends the patron. This rule has no effect here.
 rules-longest-suspension-zero = The longest suspension is zero days here, so nobody is suspended. Leave “Longest suspension (days)” empty for no limit.
 rules-fine-without-interval = This fine charges nobody: the interval is missing. Fill in “Fine charging interval”: 1 charges for each day late, 7 for each week.
@@ -7199,6 +7200,7 @@ checkout-confirm-high-holds = { $holds ->
    *[other] { $days } days
   }, until { $date }.
 checkout-confirm-due-past = The date chosen, { $chosen }, is before today, so the loan starts overdue.
+checkout-confirm-rules-due-past = The circulation rules make this loan due { $due }, before today, so it starts overdue.
 checkout-confirm-due-beyond = The date chosen, { $chosen }, is after the loan period, which ends { $period }.
 # Where the value of a refused checkout or renewal comes from, and what resolves it
 # (docs/specs/circulation/checkout.md, items 24 to 29).
@@ -7219,6 +7221,7 @@ loan-source-item = Source: the item's status in the catalog.
 loan-source-loan = Source: the item's current loan.
 loan-source-partner = Source: the request between libraries the item went for.
 loan-source-chosen-date = It comes from the date in “Return by another date”.
+loan-source-hard-due-date = Source: the hard due date of the circulation rules or, where the library asks for the return before the enrolment ends, the end of the enrolment.
 loan-source-loan-period = It comes from the loan period and the calendar of this policy.
 loan-source-hold = Source: the hold queue.
 loan-source-see-limit = Source: the loan limit on the next line.
@@ -7249,6 +7252,7 @@ loan-next-ask-exception-or-sooner = An account with the Desk exceptions permissi
 loan-next-confirm = Next: confirm to lend anyway.
 loan-next-open-exception-or-status = Next: open a desk exception with its reason to lend anyway, or change the item's status in the catalog.
 loan-next-ask-exception-or-status = Next: change the item's status in the catalog, or ask someone with the Desk exceptions permission to open an exception.
+loan-next-confirm-rules-due-past = Next: have the hard due date changed before lending, or confirm to lend it overdue.
 loan-next-confirm-past-date = Next: confirm to lend until that date, such as for a loan written on paper before, or choose another date.
 loan-next-confirm-found = Next: confirm to lend it; the loan marks it found.
 loan-next-confirm-shortened = Next: confirm to lend for the shorter period, or tick “Keep the loan period” before confirming.

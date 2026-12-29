@@ -697,6 +697,9 @@ pub enum Confirm {
     /// The desk chose a due date before the day of the checkout, so the loan starts overdue
     /// (`INVALID_DATE`; docs/specs/circulation/checkout.md, item 34).
     DuePast(jiff::Zoned),
+    /// The rules make the loan due before the day of the checkout, as a hard due date of a term
+    /// that ended does (`INVALID_DATE`; docs/specs/circulation/checkout.md, item 34a).
+    RulesDuePast(jiff::Zoned),
     /// The desk chose a due date after the one the loan period gives; Koha lends for any
     /// date without asking (docs/specs/circulation/checkout.md, item 35).
     DueBeyond {
@@ -755,6 +758,7 @@ impl Confirm {
             | Self::WithPartner
             | Self::Overdue(_)
             | Self::DuePast(_)
+            | Self::RulesDuePast(_)
             | Self::PatronCannotBorrow
             | Self::Lost { .. }
             | Self::OtherBranchPatron { .. }
@@ -810,7 +814,7 @@ impl Confirm {
             Self::RentalFee { .. } => "RENTALCHARGE",
             Self::Held(held) => held.koha_key(),
             Self::HighHolds { .. } => "HIGHHOLDS",
-            Self::DuePast(_) => "INVALID_DATE",
+            Self::DuePast(_) | Self::RulesDuePast(_) => "INVALID_DATE",
             // A name of our own: Koha has no such reason.
             Self::DueBeyond { .. } => "DUE_BEYOND",
         }

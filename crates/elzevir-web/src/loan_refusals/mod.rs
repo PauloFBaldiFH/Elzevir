@@ -476,6 +476,11 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             t.get("loan-source-chosen-date"),
             t.get("loan-next-confirm-past-date"),
         ),
+        Confirm::RulesDuePast(due) => line(
+            t.get_with("checkout-confirm-rules-due-past", "due", &due_text(t, due)),
+            t.get("loan-source-hard-due-date"),
+            next_for_rule(t, "loan-next-confirm-rules-due-past", sources),
+        ),
         Confirm::DueBeyond { chosen, period } => due_beyond(t, (chosen, period), sources),
         Confirm::Held(held) => line(
             t.get(held_key(*held)),

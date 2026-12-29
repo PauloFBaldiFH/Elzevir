@@ -643,11 +643,21 @@ fn chosen_date(
         .map_err(|_| refused(CheckoutRefusal::NoDueDate))
 }
 
-/// A chosen date before the day of the checkout asks to be confirmed, as in Koha.
-fn ask_past_due(check: &mut CheckoutCheck, chosen: Option<&Zoned>, at: &Zoned) {
-    if let Some(chosen) = chosen.filter(|chosen| chosen.date() < at.date()) {
-        check.confirm.push(Confirm::DuePast(chosen.clone()));
-    }
+/// A loan due before the day of the checkout asks to be confirmed, whether the desk chose the
+/// date or the rules give it.
+///
+/// Koha: `C4::Circulation::CanBookBeIssued` (`INVALID_DATE`).
+fn ask_past_due(
+    check: &mut CheckoutCheck,
+    (chosen, regular): (Option<&Zoned>, Option<&Zoned>),
+    at: &Zoned,
+) {
+    let past = |due: &&Zoned| due.date() < at.date();
+    let asked = match chosen {
+        Some(chosen) => Some(chosen).filter(past).cloned().map(Confirm::DuePast),
+        None => regular.filter(past).cloned().map(Confirm::RulesDuePast),
+    };
+    check.confirm.extend(asked);
 }
 
 /// A chosen date after the one the loan period gives asks for a desk exception.
@@ -1042,6 +1052,7 @@ fn past_the_rules(
             | Confirm::PreviousLoan { .. }
             | Confirm::Parts { .. }
             | Confirm::DuePast(_)
+            | Confirm::RulesDuePast(_)
             | Confirm::DueBeyond { .. } => return None,
         })
     }));
@@ -1166,12 +1177,14 @@ fn checked(
     if of_partner.is_none() && (shortened.is_none() || request.keep_loan_period) {
         ask_beyond_the_period(&mut check, chosen.as_ref(), regular_due.as_ref().ok());
     }
-    ask_past_due(&mut check, chosen.as_ref(), &request.at);
     let due = if request.on_site {
         on_site_due(&request.at)
     } else {
         regular_due
     };
+    // Without a due date the checkout is refused below.
+    let dues = (chosen.as_ref(), due.as_ref().ok());
+    ask_past_due(&mut check, dues, &request.at);
     let lent = LentBy {
         rules: &rules,
         at: scope,
@@ -1179,7 +1192,6 @@ fn checked(
         calendar: &calendar,
     };
     let other = (chosen.as_ref(), shortened.as_ref());
-    // Without a due date the checkout is refused below.
     let until = due.as_ref().ok().map(|due| agreed_due(due, other, request));
     let period = until.as_ref().map(|until| (&request.at, until));
     let rental = ask_rental_fee(&mut check, &lent, period, policy);

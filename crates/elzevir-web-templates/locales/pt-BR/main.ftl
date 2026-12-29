@@ -1318,6 +1318,7 @@ rules-origin-here = este escopo
 rules-origin-none = sem regra
 rules-origin-none-on-shelf = sem regra: vale 0, “Se algum indisponível”, e só se reserva exemplar que já saiu
 rules-origin-none-opac-item = sem regra: o leitor pode escolher o exemplar, como em “Y”
+rules-hard-due-date-past = Este dia já passou: todo empréstimo que estas regras encurtam até ele começa em atraso, e o balcão é perguntado antes de emprestar. Escreva a data do novo período, ou deixe em branco.
 rules-hourly-never-suspends = Estes empréstimos são por hora, e empréstimo por hora nunca suspende o leitor. Esta regra não tem efeito aqui.
 rules-longest-suspension-zero = A suspensão máxima aqui é de zero dias, então ninguém fica suspenso. Deixe “Suspensão máxima (dias)” em branco para não ter limite.
 rules-fine-without-interval = Esta multa não cobra de ninguém: falta o intervalo. Preencha “Intervalo de cobrança da multa”: 1 cobra por dia de atraso, 7 por semana.
@@ -5317,6 +5318,7 @@ checkout-confirm-high-holds = { $holds ->
    *[other] { $days } dias
   }, até { $date }.
 checkout-confirm-due-past = A data escolhida, { $chosen }, é anterior a hoje, então o empréstimo já começa em atraso.
+checkout-confirm-rules-due-past = Pelas regras de circulação, este empréstimo venceria em { $due }, antes de hoje, então já começa em atraso.
 checkout-confirm-due-beyond = A data escolhida, { $chosen }, passa do prazo do empréstimo, que termina em { $period }.
 # De onde vem o valor de um empréstimo ou renovação recusados, e o que resolve
 # (docs/specs/circulation/checkout.md, itens 24 a 29).
@@ -5337,6 +5339,7 @@ loan-source-item = Origem: a situação do exemplar no catálogo.
 loan-source-loan = Origem: o empréstimo atual do exemplar.
 loan-source-partner = Origem: o pedido entre bibliotecas que levou o exemplar.
 loan-source-chosen-date = Vem da data em “Devolver em outra data”.
+loan-source-hard-due-date = Origem: a data-limite de devolução das regras de circulação ou, onde a biblioteca pede a devolução antes do fim da inscrição, a validade da inscrição.
 loan-source-loan-period = Vem do prazo e do calendário desta política.
 loan-source-hold = Origem: a fila de reservas.
 loan-source-see-limit = Origem: o limite de empréstimos da linha seguinte.
@@ -5367,6 +5370,7 @@ loan-next-ask-exception-or-sooner = Uma conta com a permissão Exceções no bal
 loan-next-confirm = Próximo passo: confirmar para emprestar mesmo assim.
 loan-next-open-exception-or-status = Próximo passo: abrir uma exceção no balcão, com o motivo, para emprestar mesmo assim, ou mudar a situação do exemplar no catálogo.
 loan-next-ask-exception-or-status = Próximo passo: mudar a situação do exemplar no catálogo, ou pedir a quem tem a permissão Exceções no balcão que abra uma exceção.
+loan-next-confirm-rules-due-past = Próximo passo: pedir que a data-limite seja trocada antes de emprestar, ou confirmar para emprestar já em atraso.
 loan-next-confirm-past-date = Próximo passo: confirmar para emprestar até essa data, como num empréstimo anotado antes no papel, ou escolher outra data.
 loan-next-confirm-found = Próximo passo: confirmar para emprestar; o empréstimo o marca como encontrado.
 loan-next-confirm-shortened = Próximo passo: confirmar para emprestar pelo prazo reduzido, ou marcar “Manter o prazo” antes de confirmar.
