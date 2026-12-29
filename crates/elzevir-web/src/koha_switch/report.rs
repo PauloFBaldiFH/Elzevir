@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use elzevir_app::koha_left_behind::{
     Destination, Group, LeftLine, NoSource, NoticeCounterpart, SavedReport,
 };
-use elzevir_app::koha_migration::OverdueLeftover;
+use elzevir_app::koha_migration::{OverdueLeftover, PatronMark};
 use elzevir_app::koha_spelling::CodeKind;
 use elzevir_app::koha_switch_report::notices::SwitchNotice;
 use elzevir_app::koha_switch_report::preview::{
@@ -297,6 +297,18 @@ pub fn notice_line(t: &I18n, notice: &SwitchNotice) -> String {
                 ("type", *without_type),
             ],
         ),
+        SwitchNotice::MarkedPatrons { mark, patrons } => {
+            let key = match mark {
+                PatronMark::CardLost => "koha-notice-card-lost",
+                PatronMark::AddressWrong => "koha-notice-address-wrong",
+                PatronMark::CountsUseOnly => "koha-notice-counts-use-only",
+            };
+            t.get_numbers(key, &[("count", *patrons)])
+        }
+        SwitchNotice::LockedAccounts { staff, patrons } => t.get_numbers(
+            "koha-notice-locked-accounts",
+            &[("staff", *staff), ("patrons", *patrons)],
+        ),
         SwitchNotice::CodesRespelled { kind, values } => {
             let kind = match kind {
                 CodeKind::Branch => "branch",
@@ -312,6 +324,17 @@ pub fn notice_line(t: &I18n, notice: &SwitchNotice) -> String {
             )
         }
     }
+}
+
+/// What a mark of Koha says as the reason of a restriction, which the staff and the patron
+/// read (koha-patrons.md, item 15b).
+#[must_use]
+pub fn mark_reason(t: &I18n, mark: PatronMark) -> String {
+    t.get(match mark {
+        PatronMark::CardLost => "koha-mark-card-lost",
+        PatronMark::AddressWrong => "koha-mark-address-wrong",
+        PatronMark::CountsUseOnly => "koha-mark-counts-use-only",
+    })
 }
 
 /// The changes for patrons and Items, for the terminal of the switch, in the language of the

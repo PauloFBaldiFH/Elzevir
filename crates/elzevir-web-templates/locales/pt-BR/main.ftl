@@ -1447,6 +1447,30 @@ koha-notice-not-for-loan-type = O Koha não emprestava nenhum exemplar do tipo {
     [one] 1 exemplar já tinha outra situação e ficou com ela.
    *[other] { $own } exemplares já tinham outra situação e ficaram com ela.
  } Um exemplar novo desse tipo também precisa da marca: quem o catalogar recebe um aviso.
+koha-notice-card-lost = { $count ->
+    [one] 1 leitor estava com o cartão marcado como perdido no Koha e não podia pegar livros. Ele vem com uma restrição sem data de fim que diz isso.
+   *[other] { $count } leitores estavam com o cartão marcado como perdido no Koha e não podiam pegar livros. Eles vêm com uma restrição sem data de fim que diz isso.
+ } Retire a restrição quando a pessoa receber outro cartão.
+koha-notice-address-wrong = { $count ->
+    [one] 1 leitor estava com o endereço marcado como errado no Koha e não podia pegar livros. Ele vem com uma restrição sem data de fim que diz isso.
+   *[other] { $count } leitores estavam com o endereço marcado como errado no Koha e não podiam pegar livros. Eles vêm com uma restrição sem data de fim que diz isso.
+ } Retire a restrição quando o endereço for corrigido.
+koha-notice-counts-use-only = { $count ->
+    [one] 1 cartão só contava uso dentro da biblioteca no Koha e não emprestava nada. Ele vem com uma restrição, para nenhum livro sair nele.
+   *[other] { $count } cartões só contavam uso dentro da biblioteca no Koha e não emprestavam nada. Eles vêm com uma restrição, para nenhum livro sair neles.
+ } Para contar esse uso no Elzevir, passe o livro na devolução sem empréstimo.
+koha-notice-locked-accounts = { $staff ->
+    [0] {""}
+    [one] 1 conta da equipe que o Koha tinha bloqueado vem desativada. Ative de novo só se a pessoa ainda trabalha na biblioteca.
+   *[other] { $staff } contas da equipe que o Koha tinha bloqueado vêm desativadas. Ative de novo só as de quem ainda trabalha na biblioteca.
+ } { $patrons ->
+    [0] {""}
+    [one] 1 leitor com a conta bloqueada vem sem a senha, e recebe outra no balcão ou por e-mail.
+   *[other] { $patrons } leitores com a conta bloqueada vêm sem a senha, e recebem outra no balcão ou por e-mail.
+ }
+koha-mark-card-lost = O cartão estava marcado como perdido no Koha.
+koha-mark-address-wrong = O endereço estava marcado como errado no Koha.
+koha-mark-counts-use-only = No Koha, este cartão só contava uso dentro da biblioteca.
 koha-notice-codes-respelled = { $kind ->
     [branch] Códigos de unidade
     [category] Códigos de categoria de leitor

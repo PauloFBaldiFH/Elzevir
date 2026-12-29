@@ -343,6 +343,8 @@ fn add_patron(
             KohaRestrictionKind::Manual { type_name, comment } => {
                 ("MANUAL", type_name.as_deref(), comment.as_deref())
             }
+            // The switch gives every mark its words before writing.
+            KohaRestrictionKind::Marked(_) => ("MANUAL", None, None),
         };
         // One a rule made says that it came from Koha; one of the staff says who and why.
         let origin = (kind != "MANUAL")

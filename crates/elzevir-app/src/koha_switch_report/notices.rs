@@ -8,7 +8,7 @@ use jiff::{ToSpan, Zoned};
 use serde::{Deserialize, Serialize};
 
 use crate::import::koha_sql::{Completed, ItemLeftover};
-use crate::koha_migration::KohaPlan;
+use crate::koha_migration::{KohaPlan, PatronMark};
 use crate::koha_prefs::{ExpiredPatrons, TurnedOff};
 use crate::koha_spelling::CodeKind;
 use elzevir_domain::long_overdue::DEFAULT_MAX_DAYS;
@@ -53,6 +53,22 @@ pub enum SwitchNotice {
         /// Without a type.
         without_type: u64,
     },
+    /// Patrons with a mark that stopped every loan in Koha: here it is a restriction without
+    /// end (koha-patrons.md, item 15b).
+    MarkedPatrons {
+        /// The mark.
+        mark: PatronMark,
+        /// The patrons.
+        patrons: u64,
+    },
+    /// Accounts Koha had locked: those of the staff come disabled, and those of the patrons
+    /// without the password (koha-patrons.md, item 12c; staff-profiles.md, item 19a).
+    LockedAccounts {
+        /// Staff accounts.
+        staff: u64,
+        /// Patrons, those with a staff account included.
+        patrons: u64,
+    },
     /// Codes of one kind written in more than one way, brought as their table writes them
     /// (koha-cutover.md, item 4a).
     CodesRespelled {
@@ -76,6 +92,15 @@ pub fn of_the_dump(plan: &KohaPlan, off: TurnedOff, items: &Completed) -> Vec<Sw
     }
     notices.extend(items_without_place(items));
     notices.extend(not_for_loan_types(items));
+    notices.extend(
+        plan.marked()
+            .into_iter()
+            .map(|(mark, patrons)| SwitchNotice::MarkedPatrons {
+                mark,
+                patrons: count(patrons),
+            }),
+    );
+    notices.extend(locked_accounts(plan));
     notices.extend(codes_respelled(plan, items));
     notices
 }
@@ -107,6 +132,13 @@ fn not_for_loan_types(items: &Completed) -> impl Iterator<Item = SwitchNotice> {
             marked: found.marked,
             own_status: found.own_status,
         })
+}
+
+fn locked_accounts(plan: &KohaPlan) -> Option<SwitchNotice> {
+    let accounts = &plan.staff_accounts.accounts;
+    let staff = count(accounts.iter().filter(|account| account.locked).count());
+    let patrons = count(plan.locked_patrons);
+    (staff > 0 || patrons > 0).then_some(SwitchNotice::LockedAccounts { staff, patrons })
 }
 
 fn codes_respelled(plan: &KohaPlan, items: &Completed) -> impl Iterator<Item = SwitchNotice> {

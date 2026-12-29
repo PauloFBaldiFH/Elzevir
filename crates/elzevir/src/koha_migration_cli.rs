@@ -57,6 +57,8 @@ fn read_plan(
         args.external_id_attribute.as_deref(),
     )?;
     let choices = plan.follow_the_library(library);
+    let texts = crate::language_bundle(library.tag())?;
+    plan.word_marks(|mark| elzevir_web::koha_switch::report::mark_reason(&texts, mark));
     Ok((plan, choices))
 }
 

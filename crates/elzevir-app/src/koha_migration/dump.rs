@@ -954,6 +954,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "AllowRenewalOnHoldOverride",
     "ItemsDeniedRenewal",
     "IndependentBranches",
+    "FailedLoginAttempts",
 ];
 
 impl Table {
@@ -1463,6 +1464,9 @@ const BORROWER_COLUMNS: &[&str] = &[
     "relationship",
     "privacy_guarantor_checkouts",
     "privacy_guarantor_fines",
+    "gonenoaddress",
+    "lost",
+    "login_attempts",
 ];
 
 /// Columns of `borrowers` the Elzevir does not keep, counted for the report when filled
@@ -1500,8 +1504,6 @@ pub const LEFT_OUT_COLUMNS: &[&str] = &[
     "altcontactcountry",
     "altcontactphone",
     "userid",
-    "gonenoaddress",
-    "lost",
 ];
 
 /// One row: the kept columns and their values, `None` for SQL `NULL`.

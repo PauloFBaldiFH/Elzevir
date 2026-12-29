@@ -120,6 +120,9 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     let started = Instant::now();
     let library = crate::koha_contents_cli::library(language);
     let choices = read.plan.follow_the_library(library);
+    let texts = crate::language_bundle(language)?;
+    read.plan
+        .word_marks(|mark| elzevir_web::koha_switch::report::mark_reason(&texts, mark));
     let patrons = migrate_patrons(store, &read.plan).map_err(|e| format!("patrons: {e}"))?;
     report.push(step("branches, categories and patrons", started.elapsed()));
     report.push(patrons_report(&read.plan, &patrons));
@@ -213,7 +216,6 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     let indexed = build_index(store, &args.data_dir).map_err(|e| format!("index: {e}"))?;
     report.push(step("search index", started.elapsed()));
     report.push(format!("search index: {indexed} documents\n"));
-    let texts = crate::language_bundle(language)?;
     report.push(elzevir_web::koha_switch::report::notices(&texts, &notices));
     let texts = crate::language_bundle("en")?;
     report.push(crate::koha_left_behind_cli::report(

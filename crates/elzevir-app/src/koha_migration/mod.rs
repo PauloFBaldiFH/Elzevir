@@ -59,6 +59,7 @@ mod lists;
 mod local_uses;
 mod long_overdue;
 mod loss_charges;
+mod marks;
 mod messages;
 mod no_renewal;
 mod notice_languages;
@@ -193,6 +194,7 @@ pub use lists::{
 };
 pub use local_uses::KohaLocalUse;
 pub use loss_charges::KohaLossCharge;
+pub use marks::PatronMark;
 pub use messages::KohaMessage;
 pub use no_renewal::{KohaNoRenewal, KohaNoRenewalField};
 pub use oai_sets::{KohaOaiSet, KohaSetRule, OaiSetLeftover, OaiSetsPlan};
@@ -350,6 +352,8 @@ pub enum KohaRestrictionKind {
         /// Koha's comment, which the staff and the patron read.
         comment: Option<String>,
     },
+    /// A mark of the patron's record that stopped every loan ([`KohaPlan::word_marks`]).
+    Marked(PatronMark),
 }
 
 /// A restriction of a migrated patron: one of each rule, and every one the staff placed
@@ -671,6 +675,9 @@ pub struct KohaPlan {
     pub cut_comments: usize,
     /// Passwords in a format older than bcrypt, not brought.
     pub old_passwords: usize,
+    /// Patrons whose account Koha had locked: they come without the password (koha-patrons.md,
+    /// item 12c).
+    pub locked_patrons: usize,
     /// The patrons' `smsalertnumber`, by how they came (message-preferences.md, item 14).
     pub mobile_numbers: MobileNumbersRead,
     /// For each column of `borrowers` not kept, how many patrons had it filled.
@@ -1016,6 +1023,7 @@ pub fn plan_with(
     let (mut discharges, unreadable) = discharges::read(rows(Table::Discharges), zone);
     plan.discharges_left = unreadable;
     let mut policy_answers = policy_answers::read(rows(Table::PolicyAnswers), zone);
+    let marks = marks::Marks::read(&tables.rows, today, zone);
     for row in rows(Table::Borrowers) {
         plan.staff += usize::from(number(text(row, "flags").as_deref()).is_some());
         let password = text(row, "password").filter(|hash| hash != "!");
@@ -1034,12 +1042,15 @@ pub fn plan_with(
                 patron.restrictions = restrictions
                     .remove(&patron.borrowernumber)
                     .unwrap_or_default();
+                patron.restrictions.extend(marks.restrictions(row));
                 patron.messages = messages.remove(&patron.borrowernumber).unwrap_or_default();
                 if let Some(rows) = discharges.remove(&patron.borrowernumber) {
                     plan.discharges_left += discharges::give(&mut patron, rows, today, zone);
                 }
                 patron.policy_answer = policy_answers.remove(&patron.borrowernumber);
-                patron.password_hash = bcrypt;
+                let locked = marks.locked(row);
+                plan.locked_patrons += usize::from(locked);
+                patron.password_hash = bcrypt.filter(|_| !locked);
                 patron.password_set_by_staff =
                     !expiring.contains(&patron.category) && password_ended(row, today);
                 patron.mobile_number = text(row, "smsalertnumber")
@@ -1058,7 +1069,7 @@ pub fn plan_with(
     ended_holds::read(&tables.rows, zone, &mut plan);
     local_uses::read(&tables.rows, zone, &mut plan);
     circulation_rules(&tables.rows, &mut plan);
-    staff::read(&tables.rows, &mut plan);
+    staff::read(&tables.rows, &marks, &mut plan);
     // After the accounts and the staff, which it names.
     cash::read(&tables.rows, zone, &mut plan);
     modules(&tables.rows, today, &mut plan);

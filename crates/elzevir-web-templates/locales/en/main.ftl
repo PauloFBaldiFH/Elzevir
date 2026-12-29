@@ -3321,6 +3321,30 @@ koha-notice-not-for-loan-type = Koha lent no item of the type { $name }. Elzevir
     [one] 1 item had another status and kept it.
    *[other] { $own } items had another status and kept it.
  } A new item of this type needs the mark too: whoever catalogs one is told.
+koha-notice-card-lost = { $count ->
+    [one] 1 patron had the card marked as lost in Koha and could not borrow. The patron comes with a restriction without end that says so.
+   *[other] { $count } patrons had the card marked as lost in Koha and could not borrow. They come with a restriction without end that says so.
+ } Lift it when the patron gets another card.
+koha-notice-address-wrong = { $count ->
+    [one] 1 patron had the address marked as wrong in Koha and could not borrow. The patron comes with a restriction without end that says so.
+   *[other] { $count } patrons had the address marked as wrong in Koha and could not borrow. They come with a restriction without end that says so.
+ } Lift it when the address is put right.
+koha-notice-counts-use-only = { $count ->
+    [one] 1 card only counted books used in the library in Koha, and lent nothing. It comes with a restriction, so that no book is lent to it.
+   *[other] { $count } cards only counted books used in the library in Koha, and lent nothing. They come with a restriction, so that no book is lent to them.
+ } To count that use in Elzevir, check the book in without a loan.
+koha-notice-locked-accounts = { $staff ->
+    [0] {""}
+    [one] 1 staff account that Koha had locked comes disabled. Turn it on again only if that person still works here.
+   *[other] { $staff } staff accounts that Koha had locked come disabled. Turn on again only those of people who still work here.
+ } { $patrons ->
+    [0] {""}
+    [one] 1 patron with a locked account comes without the password, and gets a new one at the desk or by e-mail.
+   *[other] { $patrons } patrons with a locked account come without the password, and get a new one at the desk or by e-mail.
+ }
+koha-mark-card-lost = The card was marked as lost in Koha.
+koha-mark-address-wrong = The address was marked as wrong in Koha.
+koha-mark-counts-use-only = In Koha, this card only counted books used in the library.
 koha-notice-codes-respelled = { $kind ->
     [branch] Branch codes
     [category] Patron category codes

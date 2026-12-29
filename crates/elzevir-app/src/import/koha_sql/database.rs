@@ -415,6 +415,7 @@ mod tests {
                     home: Some("BR1".to_owned()),
                     holding: Some("BR1".to_owned()),
                     item_type: Some("LIV".to_owned()),
+                    left: None,
                 }],
             }]
         );
