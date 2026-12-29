@@ -17,6 +17,7 @@ use elzevir_domain::catalog::BranchId;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::read_mark::ReadMark;
 use crate::staff::StaffId;
 
 /// A fund as staff fill it in: its fields, its owner and its users (item 9).
@@ -95,6 +96,9 @@ pub enum BudgetCommand {
         id: BudgetId,
         /// What it becomes.
         budget: Budget,
+        /// What the form had read, so that someone else's change is not undone.
+        #[serde(default)]
+        read: Option<ReadMark>,
     },
     /// Deletes a budget without funds (item 13).
     DeleteBudget(BudgetId),
@@ -122,6 +126,9 @@ pub enum BudgetCommand {
         draft: FundDraft,
         /// The staff member's desk.
         desk: Option<BranchId>,
+        /// What the form had read, so that someone else's change is not undone.
+        #[serde(default)]
+        read: Option<ReadMark>,
     },
     /// Deletes a fund without funds under it (item 13).
     DeleteFund {
@@ -230,6 +237,9 @@ pub enum BudgetChangeRefusal {
     /// No fund has this id.
     #[error("there is no such fund")]
     UnknownFund(FundId),
+    /// Someone changed the budget or the fund since the form read it.
+    #[error("it changed since it was read")]
+    Stale,
     /// The budget is locked, so its funds stay as they are (item 8).
     #[error("the budget is locked")]
     Locked,

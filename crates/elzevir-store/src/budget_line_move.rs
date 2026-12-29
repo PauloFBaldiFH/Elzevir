@@ -206,7 +206,7 @@ fn carried_on(
              WHERE e.entity_kind = ?1 AND e.entity_id = ?2 AND l.kind = ?3
                AND json_extract(l.command, '$.Budgets.MoveLines.from') = ?4
              ORDER BY l.seq LIMIT 1",
-            params![AuditEntity::Fund.code(), from.0, MOVE_LINES, budget.0],
+            params![AuditEntity::Fund.number(), from.0, MOVE_LINES, budget.0],
             |row| row.get(0),
         )
         .optional()?;

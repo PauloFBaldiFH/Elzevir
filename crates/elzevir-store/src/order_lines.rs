@@ -204,6 +204,16 @@ fn remove(
 ) -> Checked<LineOutput> {
     let connection = tx.connection();
     current(connection, id, row_version, manager)?;
+    let received_in_part: bool = connection
+        .query_row(
+            "SELECT EXISTS (SELECT 1 FROM order_line_receipts WHERE parent_id = ?1)",
+            [id.0],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    if received_in_part {
+        return Err(refused(LineChangeRefusal::RemovePartlyReceived));
+    }
     order_line_items::delete_with(tx, id)?;
     order_line_suggestions::unorder(tx, id, at)?;
     connection

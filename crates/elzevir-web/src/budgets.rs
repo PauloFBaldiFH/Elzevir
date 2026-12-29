@@ -10,6 +10,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::budgets::{
     BudgetChangeRefusal, BudgetCommand, BudgetLine, BudgetOutput, Budgets, BudgetsError,
 };
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::staff::Permission;
 use elzevir_domain::acquisitions::amount::{Amount, DecimalMark, NumberRefusal};
 use elzevir_domain::acquisitions::budget::{Budget, BudgetId, BudgetRefusal};
@@ -124,6 +125,9 @@ pub(crate) struct BudgetFields {
     active: Option<String>,
     #[serde(default)]
     locked: Option<String>,
+    /// The mark of the budget as the form read it (budgets.md, item 28).
+    #[serde(default)]
+    read: String,
 }
 
 /// Why the form could not become a budget, before the writer saw it.
@@ -149,6 +153,7 @@ impl BudgetFields {
                 .unwrap_or_default(),
             active: budget.active.then(|| "1".to_owned()),
             locked: budget.locked.then(|| "1".to_owned()),
+            read: ReadMark::of(budget).as_str().to_owned(),
         }
     }
 
@@ -172,6 +177,7 @@ impl BudgetFields {
             Some(id) => BudgetCommand::EditBudget {
                 id: BudgetId(id),
                 budget,
+                read: ReadMark::sent(&self.read),
             },
             None => BudgetCommand::AddBudget(budget),
         })
@@ -200,6 +206,7 @@ fn refusal_text(t: &I18n, refusal: &BudgetChangeRefusal) -> String {
             &amount_text(t, *given),
         ),
         BudgetChangeRefusal::Budget(BudgetRefusal::HasFunds) => t.get("budgets-error-has-funds"),
+        BudgetChangeRefusal::Stale => t.get("budgets-error-stale"),
         // The fund page names the fund refusals; this page sends no fund command.
         BudgetChangeRefusal::UnknownBudget(_)
         | BudgetChangeRefusal::Fund(_)
@@ -255,6 +262,7 @@ fn form(fields: &BudgetFields) -> BudgetForm {
         // A new budget is active unless the form came back unticked.
         active: fields.active.is_some() || (fields.editing.is_none() && fields.csrf.is_empty()),
         locked: fields.locked.is_some(),
+        read: fields.read.clone(),
     }
 }
 
@@ -409,10 +417,12 @@ pub(crate) async fn lock(
         return StatusCode::NOT_FOUND.into_response();
     };
     let mut budget = line.budget;
+    let read = Some(ReadMark::of(&budget));
     budget.locked = form.lock.as_deref() == Some("1");
     let command = BudgetCommand::EditBudget {
         id: line.id,
         budget,
+        read,
     };
     match submit(&state, &session, &budgets, command).await {
         None => StatusCode::SERVICE_UNAVAILABLE.into_response(),

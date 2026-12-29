@@ -116,7 +116,7 @@
   {% endmatch %}
   <form method="post" action="/equipe/aquisicao/orcamentos/{{ budget.id }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    {% match form.editing %}{% when Some((id, _)) %}<input type="hidden" name="editing" value="{{ id }}">{% when None %}{% endmatch %}
+    {% match form.editing %}{% when Some((id, _)) %}<input type="hidden" name="editing" value="{{ id }}"><input type="hidden" name="read" value="{{ form.read }}">{% when None %}{% endmatch %}
     <input type="hidden" name="desk" value="{{ form.desk }}">
     <div class="currency-fields">
       <label class="currency-field">

@@ -371,6 +371,10 @@ pub enum LineChangeRefusal {
     /// `basket.tt` offers no cancelling with `orderstatus` "complete".
     #[error("the order line was received")]
     CancelReceived,
+    /// Part of the line was received while its basket was closed, so the rest is cancelled
+    /// and the line is not removed (item 10).
+    #[error("part of the order line was received")]
+    RemovePartlyReceived,
     /// A line with copies received stays where it is (item 20; Koha: `TransferOrder`
     /// returns for a received order).
     #[error("the order line has copies received")]
@@ -432,6 +436,7 @@ impl LineChangeRefusal {
             Self::SheetModel(refusal) => refusal.message_key(),
             Self::AlreadyCancelled => "order-line-error-already-cancelled",
             Self::CancelReceived => "order-line-error-cancel-received",
+            Self::RemovePartlyReceived => "order-line-error-remove-partly-received",
             Self::Received => "order-line-error-received",
             Self::SameBasket => "order-line-error-same-basket",
             Self::NoLinesChosen => "order-line-error-no-lines",

@@ -68,6 +68,8 @@ pub struct FundChoice {
 /// The form that adds a fund or edits one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FundForm {
+    /// The mark of the record as the form read it (budgets.md, item 28).
+    pub read: String,
     /// The fund being edited and its code; `None` when adding.
     pub editing: Option<(i64, String)>,
     /// The code as typed.

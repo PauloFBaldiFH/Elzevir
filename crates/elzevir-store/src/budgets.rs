@@ -12,6 +12,7 @@ use elzevir_app::budgets::{
     BudgetsError, FundLine,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::budget::{Budget, BudgetId, BudgetRefusal};
@@ -39,7 +40,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BudgetCommand) -> Applied {
     let connection = tx.connection();
     let output = match command {
         BudgetCommand::AddBudget(budget) => add_budget(connection, budget)?,
-        BudgetCommand::EditBudget { id, budget } => edit_budget(connection, *id, budget)?,
+        BudgetCommand::EditBudget { id, budget, read } => {
+            unchanged(connection, *id, read.as_ref())?;
+            edit_budget(connection, *id, budget)?
+        }
         BudgetCommand::DeleteBudget(id) => delete_budget(connection, *id)?,
         BudgetCommand::CopyBudget(copy) => copy_budget(connection, copy)?,
         BudgetCommand::MoveLines(change) => {
@@ -53,8 +57,14 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BudgetCommand) -> Applied {
             let editor = Editor::read(connection, tx.actor(), *desk)?;
             funds::add(connection, editor.as_ref(), *budget, draft)?
         }
-        BudgetCommand::EditFund { id, draft, desk } => {
+        BudgetCommand::EditFund {
+            id,
+            draft,
+            desk,
+            read,
+        } => {
             let editor = Editor::read(connection, tx.actor(), *desk)?;
+            funds::unchanged(connection, *id, read.as_ref())?;
             funds::edit(connection, editor.as_ref(), *id, draft)?
         }
         BudgetCommand::DeleteFund { id, desk } => {
@@ -156,6 +166,20 @@ fn copy_budget(connection: &Connection, copy: &BudgetCopy) -> Checked<BudgetOutp
         id,
         funds: copied.len(),
     })
+}
+
+/// Refuses an edit of budget `id` when it is not as `read` any more (item 28).
+fn unchanged(connection: &Connection, id: BudgetId, read: Option<&ReadMark>) -> Checked<()> {
+    let Some(read) = read else {
+        return Ok(());
+    };
+    let budgets = read_budgets(connection).map_err(storage)?;
+    match budgets.iter().find(|line| line.id == id) {
+        Some(line) if ReadMark::of(&line.budget) != *read => {
+            Err(refused(BudgetChangeRefusal::Stale))
+        }
+        _ => Ok(()),
+    }
 }
 
 fn edit_budget(connection: &Connection, id: BudgetId, budget: &Budget) -> Checked<BudgetOutput> {

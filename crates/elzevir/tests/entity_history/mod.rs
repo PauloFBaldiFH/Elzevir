@@ -242,6 +242,7 @@ fn budget_with_fund(data: &Path) -> (BudgetId, FundId) {
             BudgetCommand::EditBudget {
                 id,
                 budget: budget("Livros 2027", 1_200),
+                read: None,
             },
         )
         .unwrap();

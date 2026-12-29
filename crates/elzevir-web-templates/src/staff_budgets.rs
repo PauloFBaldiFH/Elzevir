@@ -29,6 +29,8 @@ pub struct BudgetRow {
 /// The form that adds a budget or edits one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BudgetForm {
+    /// The mark of the record as the form read it (budgets.md, item 28).
+    pub read: String,
     /// The budget being edited; `None` when adding.
     pub editing: Option<i64>,
     /// The description as typed.

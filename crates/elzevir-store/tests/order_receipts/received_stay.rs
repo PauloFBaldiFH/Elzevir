@@ -155,3 +155,31 @@ fn undoing_a_receipt_leaves_cancelled_what_was_cancelled() {
     library.received(receipt(split.0, library.version(split.0), 2, "90"));
     assert_eq!(fund(&library), (0, 201));
 }
+
+/// The basket is opened again after part of its line arrived (audit of rules, ACQ-13).
+#[test]
+fn a_line_received_in_part_is_not_removed_from_its_reopened_basket() {
+    let library = library();
+    library.line(1, 1, 5, true);
+    let buyer = buyer(&library);
+    library.received(receipt(1, 1, 2, "100"));
+    library
+        .connection()
+        .execute_batch(
+            "UPDATE baskets SET closed_on = NULL WHERE id = 1;
+             UPDATE order_lines SET status = 'new' WHERE id = 1;",
+        )
+        .unwrap();
+    let removed = library.store.change_lines(
+        buyer,
+        LineCommand::Remove {
+            id: LineId(1),
+            row_version: library.version(1),
+            at: date(2027, 1, 6).at(12, 0, 0, 0).in_tz("UTC").unwrap(),
+        },
+    );
+    assert_eq!(
+        removed,
+        Err(LinesError::Refused(LineChangeRefusal::RemovePartlyReceived))
+    );
+}
