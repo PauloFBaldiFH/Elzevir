@@ -54,6 +54,7 @@
 11. `ReturnBeforeExpiry` when the expiry date and the preceding day are closed, mode `noDays`: move back two days.
 12. 3-hour loan at 14:00, library closes at 16:00: `close` gives 16:00. `open` gives 10:00 the following day, or the next open day in `Calendar` mode.
 13. Hard due date before, equal to, and after the calculated due date, for each `hardduedatecompare`.
+14. A stored loan or renewal period in days or hours that exceeds the supported date range returns the same out-of-range error in the preview and at the desk. This leaves the stored rule unchanged.
 
 ## 5. Deviations
 

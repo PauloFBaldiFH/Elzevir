@@ -3231,6 +3231,7 @@ rules-error-out-of-scope = { $rule }: this rule is not set for this scope.
 rules-error-not-decimal = { $rule }: enter an amount such as 1.50 or 1,50.
 rules-error-amount-too-large = { $rule }: enter at most 92233720368547758.07 after rounding to cents.
 rules-error-whole-number = { $rule }: enter a whole number from 0 to 4294967295 using digits only.
+rules-error-period = { $rule }: enter a whole number from 0 to 3650.
 rules-error-discount = { $rule }: enter a percentage of zero or more, such as 10 or 12.5.
 rules-error-date = { $rule }: enter a valid date in YYYY-MM-DD format, such as 2026-12-31.
 rules-error-choice = { $rule }: use one of these values — { $choices }.

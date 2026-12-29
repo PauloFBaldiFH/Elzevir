@@ -9,7 +9,7 @@ use elzevir_data::policy_choice::{ChoiceKey, ChoiceType};
 use jiff::civil::Date;
 
 use crate::branch_group::BranchNetwork;
-use crate::calendar::Calendar;
+use crate::calendar::{Calendar, add_days};
 use crate::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
 use crate::checkout::perl_whole;
 use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
@@ -291,13 +291,12 @@ fn may_fill(
 /// `Koha::Calendar::days_forward`.
 #[must_use]
 pub fn last_pickup_day(since: Date, days: u32, open_days: Option<(DaysMode, &Calendar)>) -> Date {
+    let Some(last) = add_days(since, days) else {
+        return Date::MAX;
+    };
     open_days
         .and_then(|(mode, calendar)| open_days_forward(since, days, mode, calendar).ok())
-        .unwrap_or_else(|| {
-            since
-                .checked_add(jiff::Span::new().days(i64::from(days)))
-                .unwrap_or(Date::MAX)
-        })
+        .unwrap_or(last)
 }
 
 /// Whether a hold whose last day to pick up was `last`, before `today`, is cancelled today
@@ -1398,6 +1397,30 @@ impl TerminalCancellation {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn oversized_pickup_period_uses_the_last_supported_date() {
+        let since = jiff::civil::date(2026, 11, 12);
+        let calendar = Calendar::always_open();
+        for mode in [
+            DaysMode::Days,
+            DaysMode::Datedue,
+            DaysMode::Dayweek,
+            DaysMode::Calendar,
+            DaysMode::Other,
+        ] {
+            let open = Some((mode, &calendar));
+            assert_eq!(
+                last_pickup_day(since, 3_650, open),
+                jiff::civil::date(2036, 11, 9)
+            );
+        }
+        for days in [i32::MAX.unsigned_abs(), u32::MAX] {
+            assert_eq!(last_pickup_day(since, days, None), Date::MAX);
+            let open = Some((DaysMode::Calendar, &calendar));
+            assert_eq!(last_pickup_day(since, days, open), Date::MAX);
+        }
+    }
 
     const CENTRAL: BranchId = BranchId(1);
     const ANNEX: BranchId = BranchId(2);
