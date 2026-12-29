@@ -427,3 +427,82 @@ fn the_field_of_the_hold_shelf_collects_it_too() {
         "{again:?}"
     );
 }
+
+impl Network {
+    /// The hold and the open transfers as the recorder writes them.
+    fn described(&self) -> (String, String) {
+        let one = |sql: &str| -> String {
+            self.library
+                .store
+                .readers()
+                .read(|c| c.query_row(sql, [], |row| row.get(0)))
+                .unwrap()
+        };
+        (
+            one(
+                "SELECT coalesce((SELECT coalesce(found, 'queue') || ' ' || priority
+                        || CASE WHEN item_id IS NULL THEN ' title' ELSE ' item' END
+                        || CASE WHEN waiting_since IS NULL THEN ' -' ELSE ' since' END
+                        || CASE WHEN expires_on IS NULL THEN ' -' ELSE ' until' END
+                     FROM holds), 'gone')",
+            ),
+            one(
+                "SELECT coalesce(group_concat(CASE from_branch WHEN 1 THEN 'here' ELSE 'there' END
+                        || ' > ' || CASE to_branch WHEN 1 THEN 'here' ELSE 'there' END
+                        || ' ' || reason, ', '), '-')
+                 FROM transfers WHERE arrived_at IS NULL",
+            ),
+        )
+    }
+}
+
+/// What `tools/koha-parity/hold_item_gone.pl` recorded on the Koha oracle, case by case. For
+/// the last three, DEV-0073, Koha leaves the hold as it was.
+#[test]
+fn a_hold_whose_item_goes_is_left_as_in_koha() {
+    let recorded = include_str!("../data/koha-hold-item-gone-oracle.tsv");
+    let mut compared = 0;
+    for line in recorded.lines().filter(|line| !line.starts_with('#')) {
+        let row: Vec<&str> = line.split('\t').collect();
+        let [name, pickup, steps, koha @ ..] = row.as_slice() else {
+            panic!("{line}");
+        };
+        let network = network();
+        let (here, there) = (network.library.central, network.annex);
+        let hold = network.hold(if *pickup == "here" { here } else { there });
+        network.set_aside(hold);
+        let mut sent = "-";
+        for step in steps.split(", ") {
+            let mut read = |desk: BranchId| {
+                sent = match network.read(desk, 5).destination {
+                    Destination::Sent { to, .. } if to == here => "here",
+                    Destination::Sent { .. } => "there",
+                    _ => "-",
+                };
+            };
+            match step {
+                "lend revert" => drop(network.lend_to_ana()),
+                "back" => read(here),
+                "arrive" => read(there),
+                "cancel" => network.cancel(hold),
+                "lose" => drop(network.lose()),
+                "send" => drop(network.send_by_hand(here, there)),
+                "stop" => drop(network.stop_the_trip()),
+                other => panic!("{other}"),
+            }
+        }
+        let (holds, transfers) = network.described();
+        let hold_wanted = if ["lose", "send", "stop"].contains(steps) {
+            "queue 1 title - -"
+        } else {
+            koha[0]
+        };
+        assert_eq!(
+            [holds.as_str(), transfers.as_str(), sent],
+            [hold_wanted, koha[1], koha[2]],
+            "{name}"
+        );
+        compared += 1;
+    }
+    assert_eq!(compared, 8);
+}
