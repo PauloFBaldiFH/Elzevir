@@ -22,6 +22,7 @@ use elzevir_domain::acquisitions::basket::{
     BasketDraft, BasketPeople, BasketRefusal, ItemsMade, MAX_BASKET_NAME, OrderManager, may_manage,
 };
 use elzevir_domain::acquisitions::currency::CurrencyState;
+use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
     BasketChoice, BasketClosing, BasketDeleting, BasketFact, BasketForm, BasketRow,
@@ -851,9 +852,9 @@ pub(crate) async fn basket_page_of(
             Some(t.get_with("basket-managed-by", "creator", &creator)),
         )
     };
-    let (lines, totals) = match basket_lines(state, stored.id).await {
-        Ok(Some((lines, totals))) => (Some(lines), totals),
-        Ok(None) => (None, None),
+    let (lines, totals, received) = match basket_lines(state, stored.id).await {
+        Ok(Some((lines, totals, received))) => (Some(lines), totals, received),
+        Ok(None) => (None, None, 0),
         Err(response) => return *response,
     };
     let new_line =
@@ -881,7 +882,7 @@ pub(crate) async fn basket_page_of(
         form,
         users,
         closing,
-        deleting: deleting_of(&opened.session, &stored, manage),
+        deleting: deleting_of(t, &opened.session, &stored, (manage, received)),
         send_order,
         history: Some(format!(
             "/equipe/aquisicao/cestas/{}/historico",
@@ -915,23 +916,29 @@ fn closing_of(stored: &StoredBasket, manage: bool, group: bool) -> Option<Basket
     })
 }
 
-/// The form that deletes `stored`, for staff with `delete_baskets` who `manage` it (item 7).
+/// The form that deletes `stored`, for staff with `delete_baskets` who `manage` it, or why
+/// it stays while `received` of its lines arrived (item 7).
 fn deleting_of(
+    t: &I18n,
     session: &ActiveSession,
     stored: &StoredBasket,
-    manage: bool,
+    (manage, received): (bool, u64),
 ) -> Option<BasketDeleting> {
     (manage && session.identity.can(Permission::DeleteBaskets)).then(|| BasketDeleting {
         action: format!("{}/apagar", basket_page(stored.id)),
         row_version: stored.row_version,
+        kept: (received > 0).then(|| t.get_numbers("basket-delete-kept", &[("count", received)])),
     })
 }
 
-/// The rows and totals of basket `id`'s lines; `None` when the library keeps no lines.
+/// The rows and totals of a basket's lines, and how many of them were received.
+type BasketLines = (Vec<OrderLineRow>, Option<BasketTotalsView>, u64);
+
+/// The lines of basket `id`; `None` when the library keeps no lines.
 async fn basket_lines(
     state: &AppState,
     id: BasketId,
-) -> Result<Option<(Vec<OrderLineRow>, Option<BasketTotalsView>)>, Box<Response>> {
+) -> Result<Option<BasketLines>, Box<Response>> {
     let Some(lines) = state.order_lines.clone() else {
         return Ok(None);
     };
@@ -946,9 +953,14 @@ async fn basket_lines(
     };
     let t = &state.inner.i18n;
     let rounding = state.technical().price_rounding().value;
+    let received = stored
+        .iter()
+        .filter(|line| line.status == LineStatus::Complete)
+        .count();
     Ok(Some((
         line_rows(t, &stored, rounding),
         totals_view(t, &stored, rounding, currency),
+        u64::try_from(received).unwrap_or(u64::MAX),
     )))
 }
 

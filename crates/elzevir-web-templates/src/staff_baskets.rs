@@ -147,6 +147,8 @@ pub struct BasketDeleting {
     pub action: String,
     /// The version read.
     pub row_version: i64,
+    /// Why it is not deleted now: some of its lines were received.
+    pub kept: Option<String>,
 }
 
 /// One fact of a basket shown to staff who may not change it.

@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! What was received is not cancelled, nor deleted with its basket
+//! (docs/specs/acquisitions/orders.md, items 7 and 19; audit of rules, ACQ-1 and ACQ-2).
+
+use elzevir_app::baskets::{
+    BasketChangeRefusal, BasketCommand, BasketDeletion, BasketId, BasketOutput, Baskets,
+    BasketsError,
+};
+use elzevir_app::order_cancellations::LineCancel;
+use elzevir_app::order_lines::{
+    LineChangeRefusal, LineCommand, LineOutput, LinesError, OrderLines,
+};
+
+use super::*;
+
+/// A buyer who may delete baskets.
+fn buyer(library: &Library) -> StaffId {
+    account(
+        &library.store,
+        "compras",
+        &[Permission::AllOrders, Permission::DeleteBaskets],
+    )
+}
+
+fn cancel(library: &Library, buyer: StaffId, line: i64) -> Result<LineOutput, LinesError> {
+    library.store.change_lines(
+        buyer,
+        LineCommand::Cancel(LineCancel {
+            id: LineId(line),
+            row_version: library.version(line),
+            reason: None,
+            delete_record: false,
+            at: date(2027, 1, 6).at(12, 0, 0, 0).in_tz("UTC").unwrap(),
+        }),
+    )
+}
+
+fn delete(library: &Library, buyer: StaffId) -> Result<BasketOutput, BasketsError> {
+    library.store.change_baskets(
+        buyer,
+        BasketCommand::Delete(BasketDeletion {
+            id: BasketId(1),
+            row_version: 1,
+            delete_records: false,
+            at: date(2027, 1, 6).at(12, 0, 0, 0).in_tz("UTC").unwrap(),
+        }),
+    )
+}
+
+/// The lines of basket 1: number, copies, received and status.
+fn lines(library: &Library) -> Vec<String> {
+    let connection = library.connection();
+    let mut statement = connection
+        .prepare(
+            "SELECT id || ' ' || quantity || ' ' || received || ' ' || status
+             FROM order_lines WHERE basket_id = 1 ORDER BY id",
+        )
+        .unwrap();
+    let rows = statement.query_map([], |row| row.get(0)).unwrap();
+    rows.collect::<Result<_, _>>().unwrap()
+}
+
+#[test]
+fn a_received_line_is_not_cancelled_with_its_invoice_open_or_closed() {
+    let library = library();
+    library.line(1, 1, 2, true);
+    let buyer = buyer(&library);
+    library.received(receipt(1, 1, 2, "100"));
+    for close in [false, true] {
+        if close {
+            library
+                .connection()
+                .execute_batch("UPDATE invoices SET closed_on = '2027-01-05' WHERE id = 1;")
+                .unwrap();
+        }
+        assert_eq!(
+            cancel(&library, buyer, 1),
+            Err(LinesError::Refused(LineChangeRefusal::CancelReceived))
+        );
+        assert_eq!(lines(&library), ["1 2 2 complete"]);
+    }
+}
+
+#[test]
+fn what_is_still_awaited_of_a_line_is_cancelled_and_what_arrived_stays() {
+    let library = library();
+    library.line(1, 1, 5, true);
+    let buyer = buyer(&library);
+    let split = library.received(receipt(1, 1, 2, "100")).split.unwrap();
+    cancel(&library, buyer, 1).unwrap();
+    assert_eq!(
+        lines(&library),
+        [
+            "1 3 0 cancelled".to_owned(),
+            format!("{} 2 2 complete", split.0)
+        ]
+    );
+}
+
+#[test]
+fn a_basket_with_a_received_line_is_not_deleted() {
+    let library = library();
+    library.line(1, 1, 5, true);
+    library.line(2, 1, 1, true);
+    let buyer = buyer(&library);
+    library.received(receipt(1, 1, 2, "100"));
+    let before = lines(&library);
+    assert_eq!(
+        delete(&library, buyer),
+        Err(BasketsError::Refused(BasketChangeRefusal::HasReceived(1)))
+    );
+    assert_eq!(lines(&library), before);
+}
+
+/// What fund 1 has ordered and spent, in whole currency units.
+fn fund(library: &Library) -> (i64, i64) {
+    let totals = library.store.fund_totals(FundId(1)).unwrap();
+    let units = |amount: Amount| amount.millionths() / 1_000_000;
+    (units(totals.ordered), units(totals.spent))
+}
+
+#[test]
+fn undoing_a_receipt_leaves_cancelled_what_was_cancelled() {
+    let library = library();
+    library.line(1, 1, 5, true);
+    let buyer = buyer(&library);
+    let split = library.received(receipt(1, 1, 2, "100")).split.unwrap();
+    cancel(&library, buyer, 1).unwrap();
+    let nothing_ordered = fund(&library);
+    // The receipt of the two is undone, to correct its price: they wait on their own line,
+    // and the three cancelled stay so.
+    assert_eq!(
+        library.undone(split, ItemStatusChange::Unchanged),
+        Undone {
+            awaiting: split,
+            merged: false,
+        }
+    );
+    assert_eq!(
+        lines(&library),
+        [
+            "1 3 0 cancelled".to_owned(),
+            format!("{} 2 0 ordered", split.0)
+        ]
+    );
+    let awaiting = library.store.awaiting_lines(library.alfa).unwrap();
+    let waiting: Vec<_> = awaiting
+        .iter()
+        .map(|line| (line.line, line.quantity))
+        .collect();
+    assert_eq!(waiting, [(split, 2)]);
+    assert_eq!(nothing_ordered, (0, 224));
+    assert_eq!(fund(&library), (224, 0));
+    // They are received again, at the right price, on the same line.
+    library.received(receipt(split.0, library.version(split.0), 2, "90"));
+    assert_eq!(fund(&library), (0, 201));
+}

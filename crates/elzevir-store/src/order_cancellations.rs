@@ -114,7 +114,7 @@ struct ToCancel {
 }
 
 /// Cancels the line `asked` names (item 19): the version and who may manage the basket checked, the
-/// reason's name read, the line marked cancelled with its day, its Items deleted when
+/// reason's name read, a received line refused, the line marked cancelled with its day, its Items deleted when
 /// nothing keeps them, its suggestion accepted again and, when asked, its record deleted
 /// when nothing uses it. Koha: `Koha::Acquisition::Order::cancel`, `cancelorder.pl`.
 pub(crate) fn cancel(
@@ -131,6 +131,9 @@ pub(crate) fn cancel(
     }
     if line.status == LineStatus::Cancelled.as_str() {
         return Err(refused(LineChangeRefusal::AlreadyCancelled));
+    }
+    if line.status == LineStatus::Complete.as_str() {
+        return Err(refused(LineChangeRefusal::CancelReceived));
     }
     let reason = asked
         .reason

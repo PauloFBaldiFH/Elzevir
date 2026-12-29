@@ -75,8 +75,12 @@ pub struct FundMoved {
     pub to: Option<FundId>,
     /// How many lines moved.
     pub lines: usize,
-    /// What was added to the match's amount; nothing when not asked or nothing was left.
+    /// What was added to the match's amount; nothing when not asked, nothing was left or an
+    /// earlier close had already carried it.
     pub unspent_moved: Amount,
+    /// The day an earlier close carried what this fund left unspent, when it was asked for
+    /// again: money is carried once (budgets.md, item 25).
+    pub carried_on: Option<jiff::civil::Date>,
 }
 
 /// A change to the budgets or their funds.

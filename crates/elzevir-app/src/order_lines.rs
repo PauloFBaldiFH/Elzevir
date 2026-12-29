@@ -367,6 +367,10 @@ pub enum LineChangeRefusal {
     /// The line is already cancelled. Koha: `error_order_already_cancelled`.
     #[error("the order line is already cancelled")]
     AlreadyCancelled,
+    /// The copies of the line arrived, so its receipt is undone first (item 19). Koha:
+    /// `basket.tt` offers no cancelling with `orderstatus` "complete".
+    #[error("the order line was received")]
+    CancelReceived,
     /// A line with copies received stays where it is (item 20; Koha: `TransferOrder`
     /// returns for a received order).
     #[error("the order line has copies received")]
@@ -427,6 +431,7 @@ impl LineChangeRefusal {
             Self::UnknownCancelReason => "cancel-reason-error-unknown",
             Self::SheetModel(refusal) => refusal.message_key(),
             Self::AlreadyCancelled => "order-line-error-already-cancelled",
+            Self::CancelReceived => "order-line-error-cancel-received",
             Self::Received => "order-line-error-received",
             Self::SameBasket => "order-line-error-same-basket",
             Self::NoLinesChosen => "order-line-error-no-lines",

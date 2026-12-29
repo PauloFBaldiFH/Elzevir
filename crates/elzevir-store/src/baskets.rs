@@ -107,6 +107,10 @@ fn delete(
     if documents > 0 {
         return Err(refused(BasketChangeRefusal::HasDocuments(documents)));
     }
+    let received = received_lines(connection, deletion.id)?;
+    if received > 0 {
+        return Err(refused(BasketChangeRefusal::HasReceived(received)));
+    }
     let mut lines = Vec::new();
     for (line, row_version) in lines_to_cancel(connection, deletion.id)? {
         let cancel = LineCancel {
@@ -132,6 +136,17 @@ fn delete(
         vendor: current.vendor,
         lines,
     })))
+}
+
+/// How many lines of basket `id` were received.
+fn received_lines(connection: &Connection, id: BasketId) -> Checked<u32> {
+    connection
+        .query_row(
+            "SELECT count(*) FROM order_lines WHERE basket_id = ?1 AND status = ?2",
+            params![id.0, LineStatus::Complete.as_str()],
+            |row| row.get(0),
+        )
+        .map_err(storage)
 }
 
 /// The lines of basket `id` that are not cancelled, with their versions, in line order.

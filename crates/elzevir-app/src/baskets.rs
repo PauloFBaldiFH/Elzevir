@@ -247,6 +247,10 @@ pub enum BasketChangeRefusal {
     /// The basket has documents, so it is not deleted (purchase-documents.md, item 7).
     #[error("the basket has {0} documents")]
     HasDocuments(u32),
+    /// Lines of the basket were received, so it is not deleted (item 7). Koha: its basket
+    /// page warns that the Items received are deleted.
+    #[error("{0} lines of the basket were received")]
+    HasReceived(u32),
     /// No contact of the vendor receives orders (item 8; Koha: `no_email`).
     #[error("the vendor has no contact for orders")]
     NoOrdersContact,
@@ -278,6 +282,7 @@ impl BasketChangeRefusal {
             Self::UncertainPrice => "basket-error-uncertain-price",
             Self::NothingToOrder => "basket-error-nothing-to-order",
             Self::HasDocuments(_) => "basket-error-has-documents",
+            Self::HasReceived(_) => "basket-error-has-received",
             Self::NoOrdersContact => "basket-error-no-orders-contact",
             Self::MailAddress => "basket-error-mail-address",
         }

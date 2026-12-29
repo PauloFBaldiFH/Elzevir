@@ -90,15 +90,21 @@
   <div class="currency-buttons"><button type="submit">{{ t.get("basket-users-save") }}</button></div>
 </form>
 {% endif %}
-{% if let Some(deleting) = deleting %}
+{% if let Some(deleting) = deleting %}{% if let Some(kept) = deleting.kept.as_deref() %}
+<section class="currency-form basket-delete" aria-labelledby="basket-delete-title">
+  <h2 id="basket-delete-title">{{ t.get("basket-delete-title") }}</h2>
+  <p class="form-hint">{{ kept }}</p>
+</section>
+{% else %}
 <form class="currency-form basket-delete" method="post" action="{{ deleting.action }}" aria-labelledby="basket-delete-title">
   <h2 id="basket-delete-title">{{ t.get("basket-delete-title") }}</h2>
   <p class="form-hint">{{ t.get("basket-delete-hint") }}</p>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="row_version" value="{{ deleting.row_version }}">
   <label class="currency-check"><input type="checkbox" name="apagar_registros" value="1"><span>{{ t.get("basket-delete-records") }}</span></label>
+  <label class="currency-check"><input type="checkbox" name="confirm" value="1" required><span>{{ t.get("patron-anonymize-confirm") }}</span></label>
   <div class="currency-buttons"><button type="submit" class="danger">{{ t.get("basket-delete") }}</button></div>
 </form>
-{% endif %}
+{% endif %}{% endif %}
 </div>
 {% endblock %}

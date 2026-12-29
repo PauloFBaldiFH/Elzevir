@@ -29,6 +29,7 @@ use crate::source_servers::{Brought, ServerCommand, ServerOutput};
 use crate::staff_profiles::ProfileCommand;
 use crate::subscriptions::{SubscriptionCommand, SubscriptionOutput};
 use crate::vendors::{VendorCommand, VendorOutput};
+use elzevir_domain::acquisitions::amount::Amount;
 
 /// An Instance's covers.
 pub(super) fn cover(command: &CoverCommand) -> Touched {
@@ -428,10 +429,23 @@ pub(super) fn budget(command: &BudgetCommand, output: &WriteOutput) -> Touched {
                 .maybe(E::Budget, copied)
                 .or(Untouched::Run)
         }
-        BudgetCommand::MoveLines(moved) => Touches::default()
-            .id(E::Budget, moved.from.0)
-            .id(E::Budget, moved.to.0)
-            .or(Untouched::Run),
+        BudgetCommand::MoveLines(moved) => {
+            // The funds whose money the close carried, each with the one it went to, so that
+            // it is not carried again (budgets.md, item 25).
+            let carried = done
+                .and_then(|done| as_variant!(done, BudgetOutput::LinesMoved))
+                .into_iter()
+                .flatten()
+                .filter(|fund| fund.unspent_moved > Amount::ZERO)
+                .flat_map(|fund| [Some(fund.fund), fund.to])
+                .flatten()
+                .map(|fund| fund.0);
+            Touches::default()
+                .id(E::Budget, moved.from.0)
+                .id(E::Budget, moved.to.0)
+                .ids(E::Fund, carried)
+                .or(Untouched::Run)
+        }
         BudgetCommand::AddFund { budget, .. } => {
             let fund = done.and_then(|done| {
                 if let BudgetOutput::FundSaved(id) = done {

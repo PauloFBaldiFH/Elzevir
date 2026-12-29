@@ -52,6 +52,8 @@ use rusqlite::Connection;
 mod among_branches;
 #[path = "order_receipts/on_the_way.rs"]
 mod on_the_way;
+#[path = "order_receipts/received_stay.rs"]
+mod received_stay;
 
 fn amount(text: &str) -> Amount {
     Amount::parse(text, DecimalMark::Point).unwrap()

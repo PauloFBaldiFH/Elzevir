@@ -97,6 +97,7 @@
     <label class="currency-field"><span>{{ t.get("order-line-cancel-reason") }}</span><select name="motivo"><option value="">{{ t.get("order-line-cancel-no-reason") }}</option>{% for (id, name) in cancel.reasons %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select>{% if cancel.reasons.is_empty() %}<span class="form-hint"><a class="currency-link" href="/equipe/aquisicao/motivos-de-cancelamento">{{ t.get("order-line-cancel-reasons-link") }}</a></span>{% endif %}</label>
     {% if cancel.record %}<label class="currency-check"><input type="checkbox" name="apagar_registro" value="1"><span>{{ t.get("order-line-cancel-delete-record") }}</span></label>{% endif %}
   </div>
+  <label class="currency-check"><input type="checkbox" name="confirm" value="1" required><span>{{ t.get("order-line-cancel-confirm") }}</span></label>
   <div class="currency-buttons"><button type="submit" class="danger">{{ t.get("order-line-cancel") }}</button></div>
 </form>
 {% endif %}

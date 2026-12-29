@@ -18944,6 +18944,7 @@ basket-error-nothing-to-order = No line is new or ordered, so there is nothing t
 basket-error-no-orders-contact = The vendor has no contact marked to receive orders.
 basket-error-mail-address = The address the order went to does not read as an e-mail address.
 basket-error-has-documents = A basket with documents is not deleted. Delete its documents first, on the Documents page of the basket.
+basket-error-has-received = Copies of this basket arrived, so it is not deleted. Undo their receipts first, on the pages of their invoices.
 invoice-error-number-missing = The invoice needs a number.
 invoice-error-number-too-long = The invoice's number takes 1 to 100 characters.
 invoice-error-already-closed = This invoice is closed already.
@@ -19171,7 +19172,12 @@ basket-close-hint = Closing marks the lines as ordered. No line can be added or 
 basket-reopen = Reopen the basket
 basket-reopen-hint = Reopening turns the lines that are not complete or cancelled back into new lines that can be changed.
 basket-delete-title = Delete the basket
-basket-delete-hint = Deleting cancels each line that is not cancelled, as cancelling a line does, then deletes the basket and its lines. It cannot be undone.
+basket-delete-hint = Deleting cancels each line that is not cancelled, as cancelling a line does, which deletes the Items made for it, then deletes the basket and its lines. It cannot be undone.
+basket-delete-kept =
+    { $count ->
+        [one] 1 line of this basket was received, so the basket is not deleted: its Items and what was spent would go with it. Undo the receipt first, on the page of the invoice.
+       *[other] { $count } lines of this basket were received, so the basket is not deleted: their Items and what was spent would go with it. Undo the receipts first, on the pages of the invoices.
+    }
 basket-delete-records = Delete the lines' records too, when no other line, subscription or Item uses them
 basket-delete = Delete the basket
 basket-deleted = The basket was deleted.
@@ -19375,6 +19381,7 @@ order-line-error-subscription-on-order = This subscription already has a line on
 order-line-error-subscription-vendor = This subscription is bought through another vendor.
 order-line-error-fund-warned = This line takes its fund past its limits. Read the fund's warnings below, then save anyway or change the line.
 order-line-error-already-cancelled = This line is already cancelled.
+order-line-error-cancel-received = The copies of this line arrived, so it is not cancelled. To correct it, undo its receipt first, on the page of its invoice.
 order-line-error-received = Copies of this line were received, so it stays with its vendor.
 order-line-error-same-basket = The line is already in that basket.
 order-line-error-no-lines = Choose at least one line.
@@ -19400,6 +19407,7 @@ order-line-cancel-reason = Reason for cancelling
 order-line-cancel-no-reason = No reason given
 order-line-cancel-reasons-link = Add reasons for cancelling
 order-line-cancel-delete-record = Delete the record too, when no other line, subscription or Item uses it
+order-line-cancel-confirm = I want to cancel this line and delete its Items
 order-line-cancel = Cancel the line
 order-line-cancelled = The line is cancelled.
 order-line-cancelled-on = Cancelled on
@@ -19876,6 +19884,7 @@ budget-move-report = What moved
 budget-move-fund = Fund
 budget-move-lines = Lines moved
 budget-move-added = Amount added
+budget-move-carried = Nothing: an earlier close had already added it, on { $date }.
 budget-move-no-match = No fund with this code: its lines stayed.
 budget-move-error-same = The lines are already in this budget.
 budget-move-error-inactive = Lines go only to an active budget.

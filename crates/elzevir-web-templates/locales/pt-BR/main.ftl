@@ -18948,6 +18948,7 @@ basket-error-nothing-to-order = Nenhuma linha é nova ou encomendada, então nã
 basket-error-no-orders-contact = O fornecedor não tem contato marcado para receber pedidos.
 basket-error-mail-address = O endereço para onde o pedido foi não é um endereço de e-mail.
 basket-error-has-documents = Uma cesta com documentos não é apagada. Apague antes os documentos, na página Documentos da cesta.
+basket-error-has-received = Exemplares desta cesta já chegaram, então ela não é apagada. Desfaça antes os recebimentos, nas páginas das notas fiscais.
 invoice-error-number-missing = A nota fiscal precisa de um número.
 invoice-error-number-too-long = O número da nota fiscal tem de 1 a 100 caracteres.
 invoice-error-already-closed = Esta nota fiscal já está fechada.
@@ -19175,7 +19176,12 @@ basket-close-hint = Fechar marca as linhas como encomendadas. Nenhuma linha pode
 basket-reopen = Reabrir a cesta
 basket-reopen-hint = Reabrir volta as linhas que não estão completas nem canceladas a linhas novas, que podem ser mudadas.
 basket-delete-title = Apagar a cesta
-basket-delete-hint = Apagar cancela cada linha que não está cancelada, como cancelar uma linha faz, e depois apaga a cesta e as linhas. Não pode ser desfeito.
+basket-delete-hint = Apagar cancela cada linha que não está cancelada, como cancelar uma linha faz, o que apaga os exemplares criados para ela, e depois apaga a cesta e as linhas. Não pode ser desfeito.
+basket-delete-kept =
+    { $count ->
+        [one] 1 linha desta cesta já foi recebida, então a cesta não é apagada: os exemplares e o gasto iriam junto. Desfaça antes o recebimento, na página da nota fiscal.
+       *[other] { $count } linhas desta cesta já foram recebidas, então a cesta não é apagada: os exemplares e o gasto iriam junto. Desfaça antes os recebimentos, nas páginas das notas fiscais.
+    }
 basket-delete-records = Apagar também os registros das linhas, quando nenhuma outra linha, assinatura ou exemplar os usar
 basket-delete = Apagar a cesta
 basket-deleted = A cesta foi apagada.
@@ -19379,6 +19385,7 @@ order-line-error-subscription-on-order = Esta assinatura já tem uma linha encom
 order-line-error-subscription-vendor = Esta assinatura é comprada de outro fornecedor.
 order-line-error-fund-warned = Esta linha leva o fundo além dos limites. Leia os avisos do fundo abaixo e salve mesmo assim ou mude a linha.
 order-line-error-already-cancelled = Esta linha já está cancelada.
+order-line-error-cancel-received = Os exemplares desta linha já chegaram, então ela não é cancelada. Para corrigir, desfaça antes o recebimento, na página da nota fiscal.
 order-line-error-received = Exemplares desta linha já foram recebidos, então ela fica com o seu fornecedor.
 order-line-error-same-basket = A linha já está nessa cesta.
 order-line-error-no-lines = Escolha pelo menos uma linha.
@@ -19404,6 +19411,7 @@ order-line-cancel-reason = Motivo do cancelamento
 order-line-cancel-no-reason = Sem motivo informado
 order-line-cancel-reasons-link = Cadastrar motivos de cancelamento
 order-line-cancel-delete-record = Apagar também o registro, quando nenhuma outra linha, assinatura ou exemplar o usar
+order-line-cancel-confirm = Quero cancelar esta linha e apagar os exemplares dela
 order-line-cancel = Cancelar a linha
 order-line-cancelled = A linha foi cancelada.
 order-line-cancelled-on = Cancelada em
@@ -19880,6 +19888,7 @@ budget-move-report = O que foi movido
 budget-move-fund = Fundo
 budget-move-lines = Linhas movidas
 budget-move-added = Valor somado
+budget-move-carried = Nada: um fechamento anterior já tinha somado, em { $date }.
 budget-move-no-match = Nenhum fundo com este código: as linhas ficaram.
 budget-move-error-same = As linhas já estão neste orçamento.
 budget-move-error-inactive = As linhas só vão para um orçamento ativo.

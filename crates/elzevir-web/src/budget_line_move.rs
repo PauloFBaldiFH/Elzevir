@@ -19,6 +19,7 @@ use serde::Deserialize;
 
 use crate::budgets::{amount_text, open};
 use crate::circulation::{ok, refused};
+use crate::patrons::shown as day_shown;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -62,6 +63,9 @@ fn row(t: &I18n, moved: &FundMoved) -> MovedFundRow {
         matched: moved.to.is_some(),
         lines: moved.lines.to_string(),
         added: amount_text(t, moved.unspent_moved),
+        carried: moved
+            .carried_on
+            .map(|day| t.get_with("budget-move-carried", "date", &day_shown(t, day))),
     }
 }
 
@@ -137,7 +141,7 @@ pub(crate) async fn show(
 
 /// `POST /equipe/aquisicao/orcamentos/{id}/mover-linhas`: moves the lines and shows what
 /// moved; a refusal shows the form again with its reason. Sent again, it finds nothing
-/// left to move.
+/// left to move, and carries no money again.
 pub(crate) async fn save(
     State(state): State<AppState>,
     headers: HeaderMap,
