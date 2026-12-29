@@ -124,6 +124,7 @@ fn library(dir: &tempfile::TempDir) -> Library {
         ("onshelfholds", "1"),
         ("maxissueqty", "5"),
         ("renewalsallowed", "2"),
+        ("renewalperiod", "7"),
         ("issuelength", "14"),
     ]
     .iter()

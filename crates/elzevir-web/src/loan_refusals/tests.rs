@@ -197,6 +197,7 @@ fn renewal_reasons() -> Vec<RenewalRefusal> {
             }),
         },
         RenewalRefusal::WantedBack { by: soonest() },
+        RenewalRefusal::NoMoreTime { due: soonest() },
         RenewalRefusal::LeftOut {
             by: NoRenewal::Collection(Some(CollectionId(4))),
         },

@@ -104,6 +104,7 @@ fn names_a_rule(refusal: &CirculationRefusal) -> bool {
             RenewalRefusal::TooMany { rule: Some(_), .. }
                 | RenewalRefusal::LeftOut { .. }
                 | RenewalRefusal::WantedBack { .. }
+                | RenewalRefusal::NoMoreTime { .. }
                 | RenewalRefusal::TooSoon { .. }
                 | RenewalRefusal::AutomaticTooLate { .. }
         ),
@@ -529,6 +530,11 @@ fn why_not_renewed(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) -> 
             t.get_with("renew-why-wanted-back", "date", &due_text(t, by)),
             t.get("loan-source-wanted-back"),
             t.get("loan-next-wanted-back"),
+        ),
+        RenewalRefusal::NoMoreTime { due } => line(
+            t.get_with("renew-why-no-more-time", "date", &due_text(t, due)),
+            t.get("loan-source-no-more-time"),
+            next_for_rule(t, "loan-next-return-by-due", sources),
         ),
         RenewalRefusal::TooMany { renewals, rule } => line(
             t.get_texts(

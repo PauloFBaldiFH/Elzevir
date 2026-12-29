@@ -29,6 +29,8 @@ pub enum AutoRenewalRefusal {
     LeftOut,
     /// The partner library the Item is of wants it back. Koha renews it.
     WantedBack,
+    /// Renewing gives no later due date (renewal.md, item 5a). Koha renews it, every night.
+    NoMoreTime,
     /// The patron's enrolment ended, and the library renews nothing for such a patron
     /// (Koha: `auto_account_expired`).
     Expired,
@@ -53,10 +55,11 @@ pub enum AutoRenewalRefusal {
 
 impl AutoRenewalRefusal {
     /// Every refusal.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::OnSite,
         Self::LeftOut,
         Self::WantedBack,
+        Self::NoMoreTime,
         Self::Expired,
         Self::TooLate,
         Self::DebtFirst,
@@ -75,6 +78,7 @@ impl AutoRenewalRefusal {
             Self::OnSite => "onsite_checkout",
             Self::LeftOut => "item_denied_renewal",
             Self::WantedBack => "partner_wants_back",
+            Self::NoMoreTime => "no_later_due_date",
             Self::Expired => "auto_account_expired",
             Self::TooLate => "auto_too_late",
             Self::TooSoon => "auto_too_soon",
@@ -153,6 +157,7 @@ impl AutoRenewal {
                         | AutoRenewalRefusal::OnHold
                         | AutoRenewalRefusal::LeftOut
                         | AutoRenewalRefusal::WantedBack
+                        | AutoRenewalRefusal::NoMoreTime
                         | AutoRenewalRefusal::Restricted
                         | AutoRenewalRefusal::Overdue
                         | AutoRenewalRefusal::TooLate

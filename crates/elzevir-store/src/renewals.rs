@@ -10,7 +10,8 @@ use elzevir_app::loans::{
 use elzevir_app::patrons::{PatronOutput, PatronRefusal};
 use elzevir_app::tasks::Task;
 use elzevir_domain::account::{CreditType, DebitType, OverdueStatus};
-use elzevir_domain::auto_renewal::{AutoRenewal, RunResult, auto_renewal};
+use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal, RunResult, auto_renewal};
+use elzevir_domain::calendar::Calendar;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::loan_rule;
 use elzevir_domain::circulation::{RenewalBase, chosen_due, renewal_due};
@@ -358,6 +359,33 @@ pub(crate) fn staff_renewal(
     check(connection, rules, &loan, at, now, (false, policy)).map(Some)
 }
 
+/// Whether renewing the loan of the Item at `desk` gives it more time, once nothing else stops
+/// it, writing nothing; `None` as in [`staff_renewal`].
+pub(crate) fn desk_renewal(
+    connection: &Connection,
+    rules: &[CirculationRule],
+    (item, desk): (i64, Option<BranchId>),
+    (now, policy): (&Zoned, &CirculationPolicy),
+) -> rusqlite::Result<Option<Result<(), RenewRefusal>>> {
+    match staff_renewal(connection, rules, (item, desk), (now, policy))? {
+        Some(Ok(())) => {}
+        Some(Err(refusal)) => return Ok(Some(Err(RenewRefusal::Refused(refusal)))),
+        None => return Ok(None),
+    }
+    let Some(loan) = loan_of_item(connection, item, now.date())? else {
+        return Ok(None);
+    };
+    let Some((category, expires)) = find_patron(connection, loan.patron)? else {
+        return Ok(None);
+    };
+    let calendar = read_calendar(connection, loan.rules_branch(desk, policy).0)?;
+    let at = loan.rules_at(category, desk, policy);
+    let by = (rules, at, &calendar, expires);
+    let until = Until::Period(policy.renewal_base().value);
+    let due = renewed_due(connection, &loan, by, now, (until, policy))?;
+    Ok(Some(due.map(|_| ())))
+}
+
 /// Applies `circ.renew` inside the writer's transaction. The rules and the calendar are
 /// those of the branch that supplies them, the patron's category and the Item's policy;
 /// the new period starts at the due date or at the renewal, as the policy says
@@ -425,7 +453,7 @@ pub(crate) fn renew(
         (until, policy),
     )
     .map_err(storage)?
-    .ok_or_else(|| refused(RenewRefusal::NoDueDate))?;
+    .map_err(refused)?;
     // The writer takes a refused command back, this renewal with it.
     if shown
         .is_some_and(|shown| shown.after != applied.due.date() || shown.fine != applied.charged())
@@ -561,7 +589,6 @@ pub(crate) fn renew_paid(
             (base, policy),
         )?
         .map(|period| period.of(loan.patron))
-        .ok_or(RenewRefusal::NoDueDate)
     };
     Ok(Some(PaidRenewal {
         item,
@@ -632,12 +659,11 @@ pub(crate) fn fees(
         };
         let at = loan.rules_at(category, desk, policy);
         let calendar = read_calendar(connection, loan.rules_branch(desk, policy).0)?;
-        let rule = loan_rule(rules, &at, USE_DAYS_MODE);
-        let dates = policy.due_date(&rule, &calendar, Some(expires));
-        let Ok(due) = renewal_due(&loan.due, now, policy.renewal_base().value, &dates) else {
+        let until = Until::Period(policy.renewal_base().value);
+        let by = (rules, at, &calendar, expires);
+        let Ok(due) = renewed_due(connection, &loan, by, now, (until, policy))? else {
             continue;
         };
-        let due = no_later(connection, &loan, due, now)?;
         let lent = LentBy {
             rules,
             at,
@@ -664,6 +690,39 @@ fn no_later(
         Some(wanted) => due.min(wanted),
         None => due,
     })
+}
+
+/// When the loan renewed at `now` is due, or why the rules renew it until no day: they give
+/// none, or none after the one it has, which would spend a renewal and charge the late days
+/// again (docs/specs/circulation/renewal.md, item 5a). A day the desk chose is taken as it is.
+///
+/// Koha: `C4::Circulation::AddRenewal`, which never compares the two dates.
+fn renewed_due(
+    connection: &Connection,
+    loan: &Loan,
+    (rules, at, calendar, expires): (&[CirculationRule], RuleScopeKey, &Calendar, Date),
+    now: &Zoned,
+    (until, policy): (Until, &CirculationPolicy),
+) -> rusqlite::Result<Result<Zoned, RenewRefusal>> {
+    let due = match until {
+        Until::Day(day) => chosen_due(day, now),
+        Until::Period(base) => {
+            let rule = loan_rule(rules, &at, USE_DAYS_MODE);
+            let period = policy.due_date(&rule, calendar, Some(expires));
+            renewal_due(&loan.due, now, base, &period)
+        }
+    };
+    let Ok(due) = due else {
+        return Ok(Err(RenewRefusal::NoDueDate));
+    };
+    let due = no_later(connection, loan, due, now)?;
+    if matches!(until, Until::Period(_)) && due <= loan.due {
+        let due = loan.due.clone();
+        return Ok(Err(RenewRefusal::Refused(RenewalRefusal::NoMoreTime {
+            due,
+        })));
+    }
+    Ok(Ok(due))
 }
 
 /// Until when a renewal goes.
@@ -693,8 +752,8 @@ fn until(
 }
 
 /// Renews the loan at `now`: the new due date as `until` says, by the rules and calendar at
-/// `at` and the policy, the count plus one and the moment; `None`, writing nothing, when the
-/// rules give no due date. The fine of a late loan is charged up to `now` and stops growing first, and
+/// `at` and the policy, the count plus one and the moment; the refusal, writing nothing, when
+/// the rules give no later due date. The fine of a late loan is charged up to `now` and stops growing first, and
 /// the fees of the new period are charged at the desk (Koha: `AddRenewal`).
 fn apply(
     connection: &Connection,
@@ -703,18 +762,13 @@ fn apply(
     (at, expires, desk): (RuleScopeKey, Date, Option<BranchId>),
     now: &Zoned,
     (until, policy): (Until, &CirculationPolicy),
-) -> rusqlite::Result<Option<NewPeriod>> {
+) -> rusqlite::Result<Result<NewPeriod, RenewRefusal>> {
     let calendar = read_calendar(connection, loan.rules_branch(desk, policy).0)?;
-    let rule = loan_rule(rules, &at, USE_DAYS_MODE);
-    let due = match until {
-        Until::Day(day) => chosen_due(day, now),
-        Until::Period(base) => {
-            let period = policy.due_date(&rule, &calendar, Some(expires));
-            renewal_due(&loan.due, now, base, &period)
-        }
+    let by = (rules, at, &calendar, expires);
+    let due = match renewed_due(connection, loan, by, now, (until, policy))? {
+        Ok(due) => due,
+        Err(refusal) => return Ok(Err(refusal)),
     };
-    let Ok(due) = due else { return Ok(None) };
-    let due = no_later(connection, loan, due, now)?;
     let fine = settle_fine(connection, rules, loan, (now, policy))?;
     let renewals = loan.renewals.saturating_add(1);
     connection.execute(
@@ -733,7 +787,7 @@ fn apply(
     let rental = lent.fees((&loan.due, &due), policy);
     let whose = (loan.patron, loan.item.0, desk);
     crate::rental_fees::charge_renewal(connection, rental, whose, &now.to_string())?;
-    Ok(Some(NewPeriod {
+    Ok(Ok(NewPeriod {
         due,
         renewals,
         fine,
@@ -881,33 +935,23 @@ fn auto_renew_loan(
     };
     let at = loan.rules_at(category, None, policy);
     let facts = facts(connection, rules, &loan, at, (now, policy))?;
-    let decided = auto_renewal(&facts, &policy.renewal(), &loan.issued_at);
-    // Rules that give no due date leave the loan as it is, as the desk refuses it.
+    let mut decided = auto_renewal(&facts, &policy.renewal(), &loan.issued_at);
     if let AutoRenewal::Renewed { .. } = decided {
-        let Some(applied) = apply(
-            connection,
-            rules,
-            &loan,
-            (at, expires, None),
-            now,
-            (Until::Period(policy.automatic_renewal_base().value), policy),
-        )?
-        else {
-            return Ok(None);
-        };
-        note(
-            connection,
-            (&loan, Counted::at(loan.places.item.holding)),
-            now,
-            RenewalChannel::Automatic,
-        )?;
-        tell(
-            connection,
-            (&loan, loan.places.item.holding),
-            &applied.due,
-            now,
-            policy,
-        )?;
+        let until = Until::Period(policy.automatic_renewal_base().value);
+        let whose = (at, expires, None);
+        match apply(connection, rules, &loan, whose, now, (until, policy))? {
+            Ok(applied) => {
+                let from = loan.places.item.holding;
+                let counted = Counted::at(from);
+                note(connection, (&loan, counted), now, RenewalChannel::Automatic)?;
+                tell(connection, (&loan, from), &applied.due, now, policy)?;
+            }
+            Err(RenewRefusal::Refused(RenewalRefusal::NoMoreTime { .. })) => {
+                decided = AutoRenewal::Refused(AutoRenewalRefusal::NoMoreTime);
+            }
+            // Rules that give no due date leave the loan as it is, as the desk refuses it.
+            Err(_) => return Ok(None),
+        }
     }
     let previous: Option<String> = connection.query_row(
         "SELECT auto_renew_result FROM loans WHERE id = ?1",

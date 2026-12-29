@@ -172,6 +172,7 @@ fn script(patron: PatronId) -> Vec<WriteCommand> {
                 ("maxissueqty", "5"),
                 ("issuelength", "14"),
                 ("renewalsallowed", "2"),
+                ("renewalperiod", "7"),
             ]
             .iter()
             .map(|(rule, value)| ((*rule).to_owned(), Some((*value).to_owned())))

@@ -102,6 +102,7 @@ fn the_renewal_debt_limit_saved_decides_the_next_renewal() {
         ("fine", "3.00"),
         ("chargeperiod", "1"),
         ("renewalsallowed", "5"),
+        ("renewalperiod", "14"),
     ]);
     library
         .lend("0001", "2026-11-11T10:00:00-03:00", true)

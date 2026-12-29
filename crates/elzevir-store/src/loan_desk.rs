@@ -644,7 +644,7 @@ impl LoanDesk for ElzevirStore {
             .readers()
             .read(|c| {
                 let policy = crate::policy::circulation_policy(c, &self.circulation)?;
-                crate::renewals::staff_renewal(
+                crate::renewals::desk_renewal(
                     c,
                     &read_rules(c)?,
                     (item.0, Some(desk)),
@@ -654,7 +654,7 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))?;
         let refusal = match checked {
             Some(Ok(())) => return Ok(()),
-            Some(Err(refusal)) => RenewRefusal::Refused(refusal),
+            Some(Err(refusal)) => refusal,
             None => RenewRefusal::NotOnLoan,
         };
         Err(CirculationDeskError::Refused(CirculationRefusal::Renew(

@@ -1214,3 +1214,16 @@ date: 2026-12-29
 ```
 
 A library whose language writes `20,50` may have typed a debt limit that way. Perl stops at the comma, so Koha's limit was 20, and nobody was told. The switch takes the 20.50 the library wrote, and brings no value with both a point and a comma or with a currency: the report names it with the value that holds in its place ([policy choices](specs/operations/policy-choices.md), item 23). Paulo decided on 2026-12-29.
+
+## DEV-0090: A renewal that gives no more time is refused
+
+```deviation
+id: DEV-0090
+area: circulacao
+koha: C4::Circulation::AddRenewal
+scenarios: crates/elzevir-store/tests/checkout_policy_choices/no_more_time.rs, crates/elzevir/tests/sip2_choices/mod.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+Koha never compares the new due date with the old one. With a hard due date that was reached, an enrolment that ended, no renewal period, or a period counted from the day of the renewal, a renewal can keep the date or bring it forward: it spends one of the renewals allowed, charges the loan's fee by the day again, and says "renewed". The nightly run does it every night, and closes the fine each time: with a fine of 1.00 a day, ten days late become 55.00. Elzevir refuses such a renewal, says why, and leaves the loan as it is ([renewal](specs/circulation/renewal.md), item 5a; [automatic renewal](specs/circulation/automatic-renewal.md), item 5b). A desk exception with a day of its own still renews until that day. Paulo decided on 2026-12-29.

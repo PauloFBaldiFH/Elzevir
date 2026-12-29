@@ -126,6 +126,7 @@ fn enrol(site: &assistant_site::Site<Simulated>) -> PatronId {
         ("maxissueqty", "9"),
         ("issuelength", "14"),
         ("renewalsallowed", "2"),
+        ("renewalperiod", "7"),
         ("reservesallowed", "9"),
         ("holds_per_record", "9"),
         ("onshelfholds", "1"),

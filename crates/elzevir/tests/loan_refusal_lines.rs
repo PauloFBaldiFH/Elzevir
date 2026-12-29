@@ -490,6 +490,7 @@ fn the_renewal_desk_refuses_with_the_records_lines() {
         data.path(),
         &[
             ("renewalsallowed", Some("1")),
+            ("renewalperiod", Some("7")),
             ("norenewalbefore", Some("3")),
         ],
     );

@@ -49,6 +49,7 @@ mod level_exceptions;
 mod library_profiles;
 mod loan_simulator;
 mod lost_items;
+mod no_more_time;
 mod no_renewal;
 mod on_site;
 mod on_site_use;
@@ -207,10 +208,22 @@ fn return_before_expiry_saved_decides_the_next_checkout_and_renewal() {
         "2027-01-10"
     );
     // A renewal is a due date too (Koha: `AddRenewal` calls `CalcDateDue`).
+    library
+        .lend("0003", "2026-12-05T10:00:00-03:00", false)
+        .unwrap();
     let renewed = library
-        .renew("0001", "2026-12-21T10:00:00-03:00", false)
+        .renew("0003", "2026-12-21T10:00:00-03:00", false)
         .unwrap();
     assert_eq!(renewed.due.date(), date(2026, 12, 31));
+    // It never takes days from a loan that has more (renewal.md, item 5a).
+    let shorter = library.renew("0001", "2026-12-21T10:00:00-03:00", false);
+    assert!(
+        matches!(
+            shorter,
+            Err(RenewRefusal::Refused(RenewalRefusal::NoMoreTime { .. }))
+        ),
+        "{shorter:?}"
+    );
 }
 
 #[test]
