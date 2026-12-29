@@ -90,6 +90,13 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &InvoiceCommand) -> Checked<Write
             InvoiceOutput::Deleted(*id)
         }
         InvoiceCommand::Adjustment(change) => {
+            if let AdjustmentChange::Add { invoice, send, .. } = change {
+                let at = (command.kind(), "$.Invoices.Adjustment.Add.send");
+                let sent = crate::sent_once::earlier(tx, at, send.as_ref()).map_err(storage)?;
+                if sent.is_some() {
+                    return Err(refused(InvoiceChangeRefusal::AlreadySent(*invoice)));
+                }
+            }
             crate::invoice_adjustments::apply(connection, tx.actor(), change)?
         }
         InvoiceCommand::AdjustmentReason(change) => {

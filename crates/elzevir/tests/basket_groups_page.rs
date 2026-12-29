@@ -133,6 +133,7 @@ fn library(data: &Path) -> (VendorId, [BasketId; 3]) {
             .change_baskets(
                 buyer,
                 BasketCommand::Add {
+                    send: None,
                     vendor,
                     header: BasketHeader {
                         basket: BasketDraft {

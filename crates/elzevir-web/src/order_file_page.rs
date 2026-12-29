@@ -591,6 +591,7 @@ async fn make_record(
         let order = line_order(state, context, chosen, fund, line).map_err(Left::Said)?;
         let command = match (instance, new_record.take()) {
             (Some(instance), _) => LineCommand::Add {
+                send: None,
                 basket: context.basket.id,
                 instance,
                 order,
@@ -600,6 +601,7 @@ async fn make_record(
                 subscription: None,
             },
             (None, Some(record)) => LineCommand::AddWithRecord {
+                send: None,
                 basket: context.basket.id,
                 record,
                 order,

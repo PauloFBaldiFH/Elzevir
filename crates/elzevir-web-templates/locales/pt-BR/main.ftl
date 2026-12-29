@@ -19385,6 +19385,7 @@ order-line-error-subscription-on-order = Esta assinatura já tem uma linha encom
 order-line-error-subscription-vendor = Esta assinatura é comprada de outro fornecedor.
 order-line-error-fund-warned = Esta linha leva o fundo além dos limites. Leia os avisos do fundo abaixo e salve mesmo assim ou mude a linha.
 order-line-error-already-cancelled = Esta linha já está cancelada.
+form-already-sent = Isto já tinha sido gravado: o formulário foi enviado duas vezes.
 order-line-error-cancel-received = Os exemplares desta linha já chegaram, então ela não é cancelada. Para corrigir, desfaça antes o recebimento, na página da nota fiscal.
 order-line-error-remove-partly-received = Parte desta linha já foi recebida, então ela não é retirada. Cancele o que falta chegar.
 order-line-error-received = Exemplares desta linha já foram recebidos, então ela fica com o seu fornecedor.

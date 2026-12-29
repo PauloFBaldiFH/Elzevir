@@ -110,6 +110,7 @@ fn basket(library: &Library, vendor: VendorId, name: &str, closed: bool) -> Bask
         .change_baskets(
             library.grouper,
             BasketCommand::Add {
+                send: None,
                 vendor,
                 header: BasketHeader {
                     basket: BasketDraft {

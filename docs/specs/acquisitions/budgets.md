@@ -96,6 +96,7 @@ Order lines arrived with task 11.4, and invoices with their shipping costs and a
 26. **One write.** A copy or a move is one command in one transaction, refused on a locked target budget, and its report names the funds and counts the lines moved.
 27. **Prices and the cent.** [ADR 0012](../../adr/0012-acquisitions-amounts.md) records why acquisitions amounts are integer millionths, computed exactly and rounded once, and shown in cents (doc 03, Phase 11).
 28. **Two people on one form.** The form of a fund and of a budget carries what it had read, and saving is refused when someone changed the record since, as for a basket; the page says so, and nothing is written. Koha writes over (`ModBudget`), so whoever changed only the name of a fund took back the money someone else had just given it (audit of rules, ACQ-5). A command without what was read, such as the switch's, is not checked.
+29. **A budget sent twice.** A new budget equal to a stored one in every field (description, days, total, active and locked) is the same budget: the page answers with the stored one, and no second budget is made. Two of them could not be told apart in any list. A copy (item 24) still asks for its own description and days.
 
 ## 2. Edge cases
 

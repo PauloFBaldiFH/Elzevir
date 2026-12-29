@@ -64,7 +64,14 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &GiftCommand) -> Result<WriteOutp
             today,
         } => edit(connection, (*id, *row_version), entry, *today)?,
         GiftCommand::Delete { id, row_version } => delete(connection, *id, *row_version)?,
-        GiftCommand::AddTitle { entry, title } => add_title(connection, *entry, title)?,
+        GiftCommand::AddTitle { entry, title, send } => {
+            let at = (command.kind(), "$.Gifts.AddTitle.send");
+            let sent = crate::sent_once::earlier(tx, at, send.as_ref()).map_err(storage)?;
+            if sent.is_some() {
+                return Err(refused(GiftChangeRefusal::AlreadySent));
+            }
+            add_title(connection, *entry, title)?
+        }
         GiftCommand::EditTitle {
             entry,
             id,

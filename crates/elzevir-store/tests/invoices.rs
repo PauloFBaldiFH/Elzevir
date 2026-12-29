@@ -640,6 +640,7 @@ fn a_merge_keeps_one_invoice_with_the_others_adjustments() {
         .change_invoices(
             library.clerk,
             InvoiceCommand::Adjustment(AdjustmentChange::Add {
+                send: None,
                 invoice: second,
                 adjustment: InvoiceAdjustment {
                     adjustment: Adjustment {

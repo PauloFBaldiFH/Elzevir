@@ -6,10 +6,14 @@ use elzevir_app::baskets::{
     BasketChangeRefusal, BasketCommand, BasketDeletion, BasketId, BasketOutput, Baskets,
     BasketsError,
 };
+use elzevir_app::budgets::Budgets;
 use elzevir_app::order_cancellations::LineCancel;
 use elzevir_app::order_lines::{
     LineChangeRefusal, LineCommand, LineOutput, LinesError, OrderLines,
 };
+use elzevir_domain::acquisitions::budget::BudgetId;
+use elzevir_domain::acquisitions::fund::FundNode;
+use elzevir_domain::acquisitions::totals::{FundValues, fund_totals};
 
 use super::*;
 
@@ -114,8 +118,26 @@ fn a_basket_with_a_received_line_is_not_deleted() {
 
 /// What fund 1 has ordered and spent, in whole currency units.
 fn fund(library: &Library) -> (i64, i64) {
-    let totals = library.store.fund_totals(FundId(1)).unwrap();
-    let units = |amount: Amount| amount.millionths() / 1_000_000;
+    let budget = BudgetId(1);
+    let nodes: Vec<FundNode> = library
+        .store
+        .funds(budget)
+        .unwrap()
+        .iter()
+        .map(|fund| FundNode {
+            id: fund.id,
+            parent: fund.draft.fund.parent,
+            allocated: fund.draft.fund.allocated,
+        })
+        .collect();
+    let lines = library.store.budget_lines(budget).unwrap();
+    let lines: Vec<_> = lines.into_iter().map(|line| line.cost).collect();
+    let values = FundValues {
+        include_tax: true,
+        rounding: PriceRounding::Exact,
+    };
+    let totals = fund_totals(&nodes, &lines, &[], values)[&FundId(1)].own;
+    let units = |balance: Balance| i64::try_from(balance.millionths() / 1_000_000).unwrap();
     (units(totals.ordered), units(totals.spent))
 }
 

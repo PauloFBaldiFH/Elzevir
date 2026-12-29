@@ -854,6 +854,7 @@ impl Library {
         });
         let output = self
             .invoices(InvoiceCommand::Adjustment(AdjustmentChange::Add {
+                send: None,
                 invoice: InvoiceId(self.id("invoice", invoice)),
                 adjustment: InvoiceAdjustment {
                     adjustment: Adjustment {

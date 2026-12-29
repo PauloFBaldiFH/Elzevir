@@ -167,6 +167,9 @@ pub struct AdjustmentView {
     pub action: Option<String>,
     /// The version read, for an adjustment that exists.
     pub row_version: Option<i64>,
+    /// The name of this sending of a new one's form, so that a form sent twice writes once;
+    /// empty for none.
+    pub send: String,
     /// Its amount, as typed or with every decimal place it holds.
     pub amount: String,
     /// Its amount as the language writes it, for staff who only see it.

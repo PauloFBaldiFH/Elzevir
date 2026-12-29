@@ -150,6 +150,9 @@ pub struct OrderLineForm {
     pub action: String,
     /// The version read, for a stored line.
     pub row_version: Option<i64>,
+    /// The name of this sending of a new one's form, so that a form sent twice writes once;
+    /// empty for none.
+    pub send: String,
     /// The record a new line buys.
     pub record: Option<i64>,
     /// The accepted suggestion a new line is ordered for (item 14).

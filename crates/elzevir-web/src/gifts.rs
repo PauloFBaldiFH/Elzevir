@@ -30,7 +30,7 @@ use serde::Deserialize;
 use crate::circulation::{ok, refused};
 use crate::donors::{called, kind_text};
 use crate::patrons::{names_for, shown, today};
-use crate::security::tokens_match;
+use crate::security::{sending, tokens_match};
 use crate::serials::subscription_form::branches;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -199,7 +199,8 @@ impl Refused {
             | GiftChangeRefusal::HasItems { items: count } => {
                 (t.get_numbers(key, &[("count", u64::from(count))]), "")
             }
-            GiftChangeRefusal::UnknownEntry(_)
+            GiftChangeRefusal::AlreadySent
+            | GiftChangeRefusal::UnknownEntry(_)
             | GiftChangeRefusal::UnknownTitle
             | GiftChangeRefusal::Stale
             | GiftChangeRefusal::TooManyTitles
@@ -532,6 +533,7 @@ fn stored_page<'a>(
                 .collect(),
             summary: summary(t, stored),
             fields: GiftTitleFields {
+                send: sending(""),
                 copies: "1".to_owned(),
                 lead: focus != Focus::Elsewhere && first_waiting.is_none(),
                 ..GiftTitleFields::default()

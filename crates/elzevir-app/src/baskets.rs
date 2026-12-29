@@ -13,6 +13,7 @@ use elzevir_domain::catalog::BranchId;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::accounts::SendId;
 use crate::staff::StaffId;
 use crate::vendors::{ContractId, VendorId};
 
@@ -42,6 +43,10 @@ pub enum BasketCommand {
         /// The library's today, the day it is created on and the day a contract must not
         /// have ended by.
         today: Date,
+        /// The sending of the form, so that the same one sent twice is done once
+        /// (docs/specs/acquisitions/orders.md, item 29).
+        #[serde(default)]
+        send: Option<SendId>,
     },
     /// Saves a basket's header (item 1; Koha: `ModBasketHeader`).
     Edit {
@@ -251,6 +256,9 @@ pub enum BasketChangeRefusal {
     /// page warns that the Items received are deleted.
     #[error("{0} lines of the basket were received")]
     HasReceived(u32),
+    /// The form was already sent, and made this basket (item 29).
+    #[error("the form was already sent")]
+    AlreadySent(BasketId),
     /// No contact of the vendor receives orders (item 8; Koha: `no_email`).
     #[error("the vendor has no contact for orders")]
     NoOrdersContact,
@@ -283,6 +291,7 @@ impl BasketChangeRefusal {
             Self::NothingToOrder => "basket-error-nothing-to-order",
             Self::HasDocuments(_) => "basket-error-has-documents",
             Self::HasReceived(_) => "basket-error-has-received",
+            Self::AlreadySent(_) => "form-already-sent",
             Self::NoOrdersContact => "basket-error-no-orders-contact",
             Self::MailAddress => "basket-error-mail-address",
         }

@@ -21,6 +21,7 @@ use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::accounts::SendId;
 use crate::baskets::BasketId;
 use crate::catalog::NewRecord;
 use crate::holds::HoldId;
@@ -141,6 +142,10 @@ pub enum LineCommand {
         /// issues do.
         #[serde(default)]
         subscription: Option<SubscriptionId>,
+        /// The sending of the form, so that the same one sent twice is done once
+        /// (docs/specs/acquisitions/orders.md, item 29).
+        #[serde(default)]
+        send: Option<SendId>,
     },
     /// Adds a line for a new record, stored with it in one write so that a refused line
     /// leaves no record behind (item 12; Koha: `addorder.pl`, which calls `AddBiblio`
@@ -159,6 +164,10 @@ pub enum LineCommand {
         /// The suggestion it is ordered for, if any.
         #[serde(default)]
         suggestion: Option<FromSuggestion>,
+        /// The sending of the form, so that the same one sent twice is done once
+        /// (docs/specs/acquisitions/orders.md, item 29).
+        #[serde(default)]
+        send: Option<SendId>,
     },
     /// Saves a line of an open basket with new terms, priced again at the currency's
     /// rate now (item 10).
@@ -375,6 +384,9 @@ pub enum LineChangeRefusal {
     /// and the line is not removed (item 10).
     #[error("part of the order line was received")]
     RemovePartlyReceived,
+    /// The form was already sent, and made this line (item 29).
+    #[error("the form was already sent")]
+    AlreadySent(LineId),
     /// A line with copies received stays where it is (item 20; Koha: `TransferOrder`
     /// returns for a received order).
     #[error("the order line has copies received")]
@@ -437,6 +449,7 @@ impl LineChangeRefusal {
             Self::AlreadyCancelled => "order-line-error-already-cancelled",
             Self::CancelReceived => "order-line-error-cancel-received",
             Self::RemovePartlyReceived => "order-line-error-remove-partly-received",
+            Self::AlreadySent(_) => "form-already-sent",
             Self::Received => "order-line-error-received",
             Self::SameBasket => "order-line-error-same-basket",
             Self::NoLinesChosen => "order-line-error-no-lines",

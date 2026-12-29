@@ -215,6 +215,9 @@ pub enum InvoiceChangeRefusal {
     /// No invoice has this number.
     #[error("there is no invoice {}", .0.0)]
     Unknown(InvoiceId),
+    /// The form was already sent, and what it adds is there (orders.md, item 29).
+    #[error("the form was already sent")]
+    AlreadySent(InvoiceId),
     /// Someone changed the invoice since it was read.
     #[error("the invoice changed since it was read")]
     Stale,
@@ -346,6 +349,7 @@ impl InvoiceChangeRefusal {
             Self::Invalid(refusal) => refusal.message_key(),
             Self::State(refusal) => refusal.message_key(),
             Self::Unknown(_) => "invoice-error-unknown",
+            Self::AlreadySent(_) => "form-already-sent",
             Self::Stale => "invoice-error-stale",
             Self::UnknownVendor(_) => "invoice-error-unknown-vendor",
             Self::UnknownFund(_) => "invoice-error-unknown-fund",

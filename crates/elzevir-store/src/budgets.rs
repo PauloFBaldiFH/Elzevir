@@ -78,7 +78,32 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BudgetCommand) -> Applied {
 
 fn add_budget(connection: &Connection, budget: &Budget) -> Checked<BudgetOutput> {
     let budget = budget.clone().checked().map_err(refused)?;
+    if let Some(same) = same_budget(connection, &budget)? {
+        return Ok(BudgetOutput::BudgetSaved(same));
+    }
     insert(connection, &budget).map(BudgetOutput::BudgetSaved)
+}
+
+/// The budget equal to `budget` in every field: the form sent twice, since two budgets of the
+/// same name, days and total could not be told apart (item 29).
+fn same_budget(connection: &Connection, budget: &Budget) -> Checked<Option<BudgetId>> {
+    connection
+        .query_row(
+            "SELECT id FROM budgets
+             WHERE description = ?1 AND first_day = ?2 AND last_day = ?3 AND total IS ?4
+               AND active = ?5 AND locked = ?6 ORDER BY id LIMIT 1",
+            params![
+                budget.description,
+                budget.first_day.to_string(),
+                budget.last_day.to_string(),
+                budget.total.map(Amount::millionths),
+                budget.active,
+                budget.locked,
+            ],
+            |row| row.get(0).map(BudgetId),
+        )
+        .optional()
+        .map_err(storage)
 }
 
 fn insert(connection: &Connection, budget: &Budget) -> Checked<BudgetId> {

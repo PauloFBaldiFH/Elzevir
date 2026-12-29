@@ -83,6 +83,9 @@ pub struct BasketForm {
     pub action: String,
     /// The version read, for a basket that exists.
     pub row_version: Option<i64>,
+    /// The name of this sending of a new one's form, so that a form sent twice writes once;
+    /// empty for none.
+    pub send: String,
     /// The name as typed.
     pub name: String,
     /// The note for staff as typed.

@@ -19381,6 +19381,7 @@ order-line-error-subscription-on-order = This subscription already has a line on
 order-line-error-subscription-vendor = This subscription is bought through another vendor.
 order-line-error-fund-warned = This line takes its fund past its limits. Read the fund's warnings below, then save anyway or change the line.
 order-line-error-already-cancelled = This line is already cancelled.
+form-already-sent = This was already recorded: the form was sent twice.
 order-line-error-cancel-received = The copies of this line arrived, so it is not cancelled. To correct it, undo its receipt first, on the page of its invoice.
 order-line-error-remove-partly-received = Part of this line was received, so it is not removed. Cancel what is still to come instead.
 order-line-error-received = Copies of this line were received, so it stays with its vendor.

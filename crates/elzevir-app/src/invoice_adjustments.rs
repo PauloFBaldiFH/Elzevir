@@ -10,6 +10,7 @@ use elzevir_domain::acquisitions::adjustment::Adjustment;
 use elzevir_domain::acquisitions::fund::FundId;
 use serde::{Deserialize, Serialize};
 
+use crate::accounts::SendId;
 use crate::invoices::InvoiceId;
 
 /// Internal identifier of an adjustment.
@@ -35,6 +36,10 @@ pub enum AdjustmentChange {
         invoice: InvoiceId,
         /// The adjustment.
         adjustment: InvoiceAdjustment,
+        /// The sending of the form, so that the same one sent twice is done once
+        /// (docs/specs/acquisitions/orders.md, item 29).
+        #[serde(default)]
+        send: Option<SendId>,
     },
     /// What an adjustment becomes.
     Edit {

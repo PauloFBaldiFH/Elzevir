@@ -10,11 +10,14 @@ use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::accounts::SendId;
 use elzevir_app::invoice_adjustments::{
     AdjustmentChange, AdjustmentId, AdjustmentReasonChange, AdjustmentReasonId, InvoiceAdjustment,
     StoredAdjustment,
 };
-use elzevir_app::invoices::{InvoiceCommand, InvoiceId, InvoiceOutput, StoredInvoice};
+use elzevir_app::invoices::{
+    InvoiceChangeRefusal, InvoiceCommand, InvoiceId, InvoiceOutput, StoredInvoice,
+};
 use elzevir_app::staff::Permission;
 use elzevir_app::suggestion_cost::FundChoice;
 use elzevir_domain::acquisitions::adjustment::{Adjustment, AdjustmentRefusal};
@@ -30,6 +33,7 @@ use crate::baskets::blocking;
 use crate::budgets::{amount_field, balance_text, decimal_mark};
 use crate::circulation::{ok, refused};
 use crate::invoices::{Opened, Page, invoice_page, open, open_to_post, page, read, send};
+use crate::security::sending;
 use crate::suggestion_cost::fund_groups;
 use crate::{AppState, render};
 
@@ -42,6 +46,9 @@ pub(crate) struct Posted {
     csrf: String,
     #[serde(default)]
     row_version: Option<i64>,
+    /// The name of this sending of a new adjustment's form (orders.md, item 29).
+    #[serde(default)]
+    send: String,
     #[serde(default)]
     valor: String,
     #[serde(default)]
@@ -189,6 +196,10 @@ fn row_view(
     AdjustmentView {
         action,
         row_version,
+        send: match row_version {
+            Some(_) => String::new(),
+            None => sending(&posted.send),
+        },
         amount: posted.valor.clone(),
         amount_text: balance_text(
             t,
@@ -323,9 +334,10 @@ async fn changed(
         }
     };
     match send(opened, InvoiceCommand::Adjustment(change)).await {
-        Ok(Ok(InvoiceOutput::AdjustmentSaved { .. } | InvoiceOutput::AdjustmentDeleted(_))) => {
-            Redirect::to(&format!("{}?ajuste=1", invoice_page(invoice))).into_response()
-        }
+        Ok(
+            Ok(InvoiceOutput::AdjustmentSaved { .. } | InvoiceOutput::AdjustmentDeleted(_))
+            | Err(InvoiceChangeRefusal::AlreadySent(_)),
+        ) => Redirect::to(&format!("{}?ajuste=1", invoice_page(invoice))).into_response(),
         Ok(Ok(_)) => crate::baskets::unavailable(),
         Ok(Err(refusal)) => {
             let field = match refusal {
@@ -377,9 +389,11 @@ pub(crate) async fn add(
         Err(response) => return *response,
     };
     let invoice = InvoiceId(id);
+    let send = SendId::parse(&posted.send);
     let change = posted
         .adjustment(&state.inner.i18n)
         .map(|adjustment| AdjustmentChange::Add {
+            send,
             invoice,
             adjustment,
         });

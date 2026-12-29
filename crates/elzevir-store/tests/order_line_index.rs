@@ -178,6 +178,7 @@ fn library(dir: &tempfile::TempDir) -> Library {
         .change_baskets(
             buyer,
             BasketCommand::Add {
+                send: None,
                 vendor,
                 header: header("Livros 2027"),
                 today: TODAY,
@@ -224,6 +225,7 @@ fn add_line(library: &Library) -> LineId {
         .change_lines(
             library.buyer,
             LineCommand::Add {
+                send: None,
                 basket: library.basket,
                 instance: NOVEL,
                 order: order(),
@@ -379,6 +381,7 @@ fn a_record_counts_and_lists_the_lines_that_buy_it_by_vendor() {
         .change_baskets(
             library.buyer,
             BasketCommand::Add {
+                send: None,
                 vendor: other,
                 header: header("Assinaturas"),
                 today: TODAY,
@@ -394,6 +397,7 @@ fn a_record_counts_and_lists_the_lines_that_buy_it_by_vendor() {
         .change_lines(
             library.buyer,
             LineCommand::Add {
+                send: None,
                 basket: second,
                 instance: NOVEL,
                 order: order(),

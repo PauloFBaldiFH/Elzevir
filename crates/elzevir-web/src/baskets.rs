@@ -12,6 +12,7 @@ use axum::Form;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::accounts::SendId;
 use elzevir_app::baskets::{
     BasketChangeRefusal, BasketCommand, BasketHeader, BasketId, BasketOutput, Baskets,
     BasketsError, StoredBasket,
@@ -35,7 +36,7 @@ use serde::Deserialize;
 use crate::circulation::{ok, refused};
 use crate::order_line_pages::{line_rows, new_line_of, totals_view};
 use crate::patrons::shown;
-use crate::security::tokens_match;
+use crate::security::{sending, tokens_match};
 use crate::serials::patterns::today;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -283,6 +284,8 @@ async fn offered(
 pub(crate) struct Posted {
     csrf: String,
     row_version: Option<i64>,
+    /// The name of this sending of a new basket's form (item 29).
+    send: String,
     name: String,
     note: String,
     vendor_note: String,
@@ -308,6 +311,7 @@ impl Posted {
             match name.as_str() {
                 "csrf" => posted.csrf = value,
                 "row_version" => posted.row_version = value.parse().ok(),
+                "send" => posted.send = value,
                 "name" => posted.name = value,
                 "note" => posted.note = value,
                 "vendor_note" => posted.vendor_note = value,
@@ -424,6 +428,10 @@ fn form(
     BasketForm {
         action,
         row_version: posted.row_version,
+        send: match posted.row_version {
+            Some(_) => String::new(),
+            None => sending(&posted.send),
+        },
         name: posted.name.clone(),
         note: posted.note.clone(),
         vendor_note: posted.vendor_note.clone(),
@@ -654,14 +662,17 @@ pub(crate) async fn add(
         Err(response) => return *response,
     };
     let command = BasketCommand::Add {
+        send: SendId::parse(&posted.send),
         vendor: vendor.id,
         header: posted.header(),
         today: today(&state),
     };
     match send(&opened, command).await {
-        Ok(Ok(BasketOutput::Saved { id, .. } | BasketOutput::OrderMailed(id))) => {
-            Redirect::to(&format!("{}?salvo=1", basket_page(id))).into_response()
-        }
+        // The same form sent twice: the basket it made is the answer.
+        Ok(
+            Ok(BasketOutput::Saved { id, .. } | BasketOutput::OrderMailed(id))
+            | Err(BasketChangeRefusal::AlreadySent(id)),
+        ) => Redirect::to(&format!("{}?salvo=1", basket_page(id))).into_response(),
         // Not sent from this form.
         Ok(Ok(BasketOutput::Deleted(_) | BasketOutput::Switched(_))) => unavailable(),
         Ok(Err(refusal)) => new_page(&state, &opened, vendor, &posted, Some(refusal)).await,

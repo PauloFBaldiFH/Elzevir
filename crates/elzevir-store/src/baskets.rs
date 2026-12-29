@@ -5,6 +5,8 @@
 //! [`elzevir_domain::acquisitions::basket::BasketDraft::checked`] and [`may_manage`]; the vendor, the contract, the branches, the
 //! people and the version read are checked here, in the command's transaction.
 
+use elzevir_app::accounts::SendId;
+use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::baskets::{
     BasketChangeRefusal, BasketCommand, BasketCount, BasketDeleted, BasketDeletion, BasketHeader,
     BasketId, BasketLine, BasketOutput, Baskets, BasketsError, OrderMailed, StoredBasket,
@@ -39,6 +41,31 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
     StoreError::from(error).into()
 }
 
+/// Refuses a form already sent, naming the basket it made, while the basket is there (item 29).
+fn sent_before(tx: &WriteTx<'_>, kind: &str, send: Option<&SendId>) -> Checked<()> {
+    let at = (kind, "$.Baskets.Add.send");
+    let Some(entry) = crate::sent_once::earlier(tx, at, send).map_err(storage)? else {
+        return Ok(());
+    };
+    let made = crate::sent_once::touched(tx, entry, AuditEntity::Basket).map_err(storage)?;
+    let there = made
+        .map(|id| {
+            tx.connection().query_row(
+                "SELECT EXISTS (SELECT 1 FROM baskets WHERE id = ?1)",
+                [id],
+                |row| row.get::<_, bool>(0),
+            )
+        })
+        .transpose()
+        .map_err(storage)?;
+    match made {
+        Some(id) if there == Some(true) => {
+            Err(refused(BasketChangeRefusal::AlreadySent(BasketId(id))))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Applies a basket command.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &BasketCommand) -> Checked<WriteOutput> {
     let connection = tx.connection();
@@ -48,7 +75,11 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BasketCommand) -> Checked<WriteO
             vendor,
             header,
             today,
-        } => add(connection, tx.actor(), *vendor, header, *today)?,
+            send,
+        } => {
+            sent_before(tx, command.kind(), send.as_ref())?;
+            add(connection, tx.actor(), *vendor, header, *today)?
+        }
         BasketCommand::Edit {
             id,
             row_version,

@@ -207,3 +207,16 @@ fn the_audit_log_names_the_change() {
         ["acquisitions.add_budget", "acquisitions.delete_budget"]
     );
 }
+
+/// A double click on "Save" of a new budget (budgets.md, item 29; audit of rules, ACQ-6).
+#[test]
+fn a_new_budget_sent_twice_is_one_budget() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, staff) = open(&dir);
+    let first = add(&store, staff, budget("Livros 2027", 2027, Some(500)));
+    let again = add(&store, staff, budget(" Livros 2027 ", 2027, Some(500)));
+    assert_eq!(again, first);
+    let other = add(&store, staff, budget("Livros 2027", 2027, Some(600)));
+    assert_ne!(other, first);
+    assert_eq!(store.budgets().unwrap().len(), 2);
+}

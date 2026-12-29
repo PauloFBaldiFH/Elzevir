@@ -11,6 +11,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
+use elzevir_app::accounts::SendId;
 use elzevir_app::gifts::{
     Decision, GiftChangeRefusal, GiftCommand, GiftEntryId, GiftOutput, GiftTitleId, StoredEntry,
     StoredTitle,
@@ -25,6 +26,7 @@ use crate::gifts::{
     Opened, Refused, Versioned, entry_name, open, option, page_of, title_refused, unprocessable,
 };
 use crate::patrons::{shown, today};
+use crate::security::sending;
 use crate::{AppState, gift_accept, render};
 
 /// The addresses of the titles.
@@ -110,6 +112,8 @@ pub(crate) fn row(
 struct Posted {
     csrf: String,
     row_version: Option<i64>,
+    /// The name of this sending of a new title's form (orders.md, item 29).
+    send: String,
     isbn: String,
     title: String,
     author: String,
@@ -131,6 +135,10 @@ impl Posted {
 
     fn fields(&self) -> GiftTitleFields {
         GiftTitleFields {
+            send: match self.row_version {
+                Some(_) => String::new(),
+                None => sending(&self.send),
+            },
             isbn: self.isbn.clone(),
             title: self.title.clone(),
             author: self.author.clone(),
@@ -212,7 +220,11 @@ async fn added(
     };
     let refusal = match title {
         Ok(title) => match opened
-            .change(GiftCommand::AddTitle { entry, title })
+            .change(GiftCommand::AddTitle {
+                entry,
+                title,
+                send: SendId::parse(&posted.send),
+            })
             .await?
         {
             Ok(GiftOutput::TitleSaved(_, title)) => {
@@ -220,6 +232,10 @@ async fn added(
                 return Ok(Redirect::to(&page).into_response());
             }
             Ok(_) => return Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response())),
+            // The same form sent twice: the title is already there.
+            Err(GiftChangeRefusal::AlreadySent) => {
+                return Ok(Redirect::to(&page_of(entry)).into_response());
+            }
             Err(refusal) => Refused::new(t, refusal),
         },
         Err(key) => Refused {
