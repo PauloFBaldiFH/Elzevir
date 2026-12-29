@@ -642,6 +642,8 @@ pub struct AppState {
     ask_mail: Option<Arc<dyn elzevir_app::interlibrary::partner_mail::AskMail>>,
     /// `[suggestions]` when readers suggest purchases on the OPAC.
     suggestions_left_out: Arc<std::collections::BTreeSet<elzevir_domain::patron::PatronCategoryId>>,
+    /// The names the server's file writes for rows the library may rename on a screen.
+    filed_names: Arc<[elzevir_app::system_health::FiledName]>,
     /// The acquisitions' search index, for the suggestion worklist's search box.
     acquisitions: Option<Arc<dyn elzevir_app::acquisition_search::AcquisitionIndex>>,
     /// The pages' search index, for the OPAC search's "Library pages" box
@@ -976,6 +978,7 @@ impl AppState {
             order_mail: None,
             ask_mail: None,
             suggestions_left_out: Arc::default(),
+            filed_names: Arc::default(),
             acquisitions: None,
             pages: None,
             covers: None,
@@ -1460,6 +1463,22 @@ impl AppState {
     ) -> Self {
         self.suggestions_left_out = Arc::new(categories);
         self
+    }
+
+    /// The names the server's file writes for patron categories and branches, which the
+    /// screens that rename them show (docs/specs/operations/system-health.md, item 12a).
+    #[must_use]
+    pub fn with_filed_names(mut self, names: Vec<elzevir_app::system_health::FiledName>) -> Self {
+        self.filed_names = names.into();
+        self
+    }
+
+    /// Whether the server's file has this name for a branch, or else for a patron category.
+    pub(crate) fn in_the_file(&self, name: &str, branch: bool) -> bool {
+        use elzevir_app::system_health::FiledNameOf;
+        self.filed_names.iter().any(|filed| {
+            filed.name == name && (filed.of == FiledNameOf::RegistrationBranch) == branch
+        })
     }
 
     /// Whether patrons suggest purchases on the OPAC now (item 4 of the same).

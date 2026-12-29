@@ -57,8 +57,6 @@ pub(crate) struct SelfRegistrationNames {
     pub(crate) category: String,
     /// The branches offered; every branch when empty.
     pub(crate) branches: Vec<String>,
-    /// Whether the file turns self-registration on, which makes a wrong name an error.
-    pub(crate) on: bool,
 }
 
 /// The address of the links that change a password, which need a mail server too,
@@ -129,7 +127,6 @@ impl OpacSection {
                 .iter()
                 .map(|name| name.trim().to_owned())
                 .collect(),
-            on,
         }))
     }
 
@@ -257,7 +254,6 @@ mod tests {
             Ok(Some(SelfRegistrationNames {
                 category: "Visitante".to_owned(),
                 branches: vec!["Central".to_owned()],
-                on: true,
             }))
         );
         let verify = section(
@@ -265,7 +261,7 @@ mod tests {
              self_registration_verify = true\nself_registration_waiting_days = 30\n\
              address = \"https://opac.example.org/\"\n",
         );
-        assert!(verify.self_registration(true).unwrap().unwrap().on);
+        assert!(verify.self_registration(true).unwrap().is_some());
         assert_eq!(verify.choices().self_registration_waiting_days, Some(30));
         assert!(
             verify.self_registration(false).is_err(),
@@ -273,8 +269,7 @@ mod tests {
         );
         // The category alone is known, for the library to turn it on by the choice.
         let category = section("self_registration_category = \"Visitante\"\n");
-        let known = category.self_registration(false).unwrap().unwrap();
-        assert!(!known.on);
+        assert!(category.self_registration(false).unwrap().is_some());
     }
 
     #[test]

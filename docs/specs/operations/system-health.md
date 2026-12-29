@@ -1,6 +1,6 @@
 # The health of the system, on a staff page (v0)
 
-> Status: v0, item `W4-05` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit), in three parts: the reading and the page (items 1 to 13), the changes refused because the write queue was full and the desk without the search index, and the counts in Administration with the restore rehearsal. Based on: [the tasks the system runs by itself](tasks.md), [local health](local-health.md), [diagnostics](diagnostics.md), [notices](../circulation/notices.md) (items 41 to 48).
+> Status: v0, item `W4-05` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit), in three parts: the reading and the page (items 1 to 13; item 12a from the audit of rules, CFG-6), the changes refused because the write queue was full and the desk without the search index, and the counts in Administration with the restore rehearsal. Based on: [the tasks the system runs by itself](tasks.md), [local health](local-health.md), [diagnostics](diagnostics.md), [notices](../circulation/notices.md) (items 41 to 48).
 
 The server's panel tells whoever looks after the computer how it is. The person who answers for the library has no access to it, and still has to know whether the notices go out, whether there is a backup, and whether the search is complete.
 
@@ -27,6 +27,7 @@ The server's panel tells whoever looks after the computer how it is. The person 
     - It links to the notice center for whoever may open it.
 11. **Disk:** the free space where the data is, and the size of the database. It needs attention with less than 1 GB free, or less than twice the size of the database, which is what a backup may need while it is made.
 12. **The computer's clock:** it needs attention when the last change recorded is more than five minutes ahead of now. Due dates, fines and notices follow this clock. The row shows only then.
+12a. **Names in the server's file.** Three keys of `elzevir.toml` write a name that the library changes on a screen: `self_registration_category` and `self_registration_branches` of `[opac]`, and `excluded_categories` of `[suggestions]`. When no category or branch has the name, only what that key does stops, never the server, and this row says which name, what stopped, and where to choose it instead. The row shows only then, and only while the library uses what the key is for; the names of self-registration do not count while a category is marked for it, because the mark stands over the file. It is read each time the page opens, so a change of name shows before the next start. The screens of patron categories and of branches say, beside the row, that the file has its name. Koha keeps codes in these preferences, which a change of name does not touch.
 13. **Version:** the version that runs, and since when this server has been on. Whether there is a newer one is asked in the server's panel, because the server contacts nobody by itself.
 
 ### When the system cannot keep up

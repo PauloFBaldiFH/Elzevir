@@ -7,8 +7,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use elzevir_app::system_health::{
-    DiskSpace, HealthReader, IndexCount, IndexName, IndexedDocuments, NOTICE_DAYS, REFUSAL_DAYS,
-    SearchHealth, ServerHealth, StoredHealth,
+    DiskSpace, FiledName, HealthReader, IndexCount, IndexName, IndexedDocuments, NOTICE_DAYS,
+    REFUSAL_DAYS, SearchHealth, ServerHealth, StoredHealth,
 };
 use elzevir_domain::notice::Transport;
 use elzevir_store::ElzevirStore;
@@ -40,6 +40,8 @@ pub(crate) struct Reader {
     pub set_up: SetUp,
     /// The library's time zone.
     pub time_zone: TimeZone,
+    /// The names `elzevir.toml` writes for rows the library may rename on a screen.
+    pub filed: Vec<FiledName>,
 }
 
 impl Reader {
@@ -103,6 +105,7 @@ impl HealthReader for Reader {
             .map(|(name, index)| self.count(*name, index.as_ref()))
             .collect();
         ServerHealth {
+            names_gone: self.store.names_gone(&self.filed).ok(),
             indexes,
             search: self.search(),
             notices,

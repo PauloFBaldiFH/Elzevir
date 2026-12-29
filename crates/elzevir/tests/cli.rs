@@ -819,6 +819,7 @@ fn self_registration_after_the_switch(dir: &Path, toml: &str) {
     .unwrap();
     let offer = store
         .registration_offer("Estudante", &["Ramal Norte".to_owned()])
+        .unwrap()
         .unwrap();
     assert_eq!(offer.branches.len(), 1);
     // The marks name the same, and stand over the file (patron-account.md, item 35).

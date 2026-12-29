@@ -35,6 +35,7 @@
   {% for branch in branches %}
   <article class="registry-branch" id="branch-{{ branch.row.id }}">
     <ul class="code-rows">{% call rename("branches", branch.row) %}{% endcall %}</ul>
+    {% if branch.in_the_file %}<p class="form-hint">{{ t.get("registries-in-the-file") }}</p>{% endif %}
     <form method="post" action="/equipe/admin/cadastros" class="registry-contact">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="list" value="branches">

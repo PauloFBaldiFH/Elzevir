@@ -45,6 +45,7 @@ fn channel(channel: Transport, set_up: bool) -> (ChannelNotices, bool) {
 
 fn well() -> ServerHealth {
     ServerHealth {
+        names_gone: Some(Vec::new()),
         search: Some(SearchHealth {
             changes: WaitingChanges {
                 waiting: 0,
@@ -110,10 +111,11 @@ fn a_part_that_could_not_be_read_says_so_and_the_others_still_show() {
         queue: None,
         disk: None,
         last_change: None,
+        names_gone: None,
         ..well()
     };
     let (parts, named) = troubled(None, &server);
-    assert_eq!((parts, named.len()), (8, 7), "every one but the version");
+    assert_eq!((parts, named.len()), (9, 8), "every one but the version");
 }
 
 #[test]
