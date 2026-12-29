@@ -3434,6 +3434,8 @@ koha-notice-holds-left = { $count ->
     [one] 1 hold stays in Koha.
    *[other] { $count } holds stay in Koha.
  } The patron does not come: { $patron }. The title or the item does not come: { $item }. The branch is not there: { $branch }. Incomplete or repeated: { $other }.
+koha-notice-categories-separated = Patron categories kept separate despite sharing a name: { $names }.
+koha-notice-hold-groups = Incomplete hold groups: { $partial }. Groups with fewer than two holds that could not form a request: { $unformed }.
 koha-notice-categories-joined = Koha had more than one patron category with the same name, and here each name is one category: { $names }. Rename them in Koha before the switch to keep them apart.
 koha-notice-charges-as-manual = The library's own kinds of charge and credit do not come: { $kinds }. { $count ->
     [one] 1 line of the patrons' accounts comes as a manual charge or credit, with Koha's description.

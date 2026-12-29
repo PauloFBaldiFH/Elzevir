@@ -67,6 +67,7 @@ impl CirculationLeft {
                 CirculationLeftover::Branch => &mut found.branch,
                 CirculationLeftover::Incomplete
                 | CirculationLeftover::ItemOnLoan
+                | CirculationLeftover::UnnumberedHold
                 | CirculationLeftover::LoanEnded => &mut found.incomplete,
             } += 1;
         }
@@ -83,6 +84,10 @@ pub struct Outcome {
     pub loans: Vec<CirculationLeftover>,
     /// The holds left out, whoever left them.
     pub holds: Vec<CirculationLeftover>,
+    /// Requests with missing members.
+    pub partial_groups: usize,
+    /// Groups that could not form requests.
+    pub unformed_groups: usize,
     /// Records refused besides those that cannot be read.
     pub records: usize,
     /// Items refused besides those without a branch or a type.
@@ -106,6 +111,7 @@ fn foreseen(plan: &KohaPlan, items: &Completed) -> Outcome {
         }
     }));
     let mut holds: Vec<_> = plan.holds_left.iter().map(|(_, why)| *why).collect();
+    let mut present = BTreeSet::new();
     holds.extend(plan.holds.iter().filter_map(|hold| {
         let item_left =
             (hold.item.as_ref()).is_some_and(|item| !items.items.contains(&item.itemnumber));
@@ -113,13 +119,32 @@ fn foreseen(plan: &KohaPlan, items: &Completed) -> Outcome {
             Some(CirculationLeftover::Patron)
         } else if !items.records.contains(&hold.biblionumber) || item_left {
             Some(CirculationLeftover::Record)
+        } else if !branches.contains(hold.pickup.as_str()) {
+            Some(CirculationLeftover::Branch)
         } else {
-            (!branches.contains(hold.pickup.as_str())).then_some(CirculationLeftover::Branch)
+            present.insert(hold.reserve_id);
+            None
         }
     }));
+    let mut partial_groups = 0;
+    let mut unformed_groups = 0;
+    for group in &plan.hold_groups {
+        let members = group
+            .reserve_ids
+            .iter()
+            .filter(|id| present.contains(*id))
+            .count();
+        if members < 2 {
+            unformed_groups += 1;
+        } else if members < group.reserve_ids.len() {
+            partial_groups += 1;
+        }
+    }
     Outcome {
         loans,
         holds,
+        partial_groups,
+        unformed_groups,
         ..Outcome::default()
     }
 }
@@ -159,7 +184,13 @@ pub(super) fn notices(
     if holds.total() > 0 {
         notices.push(SwitchNotice::HoldsLeft(holds));
     }
-    notices.extend(categories_joined(plan));
+    if outcome.partial_groups > 0 || outcome.unformed_groups > 0 {
+        notices.push(SwitchNotice::HoldGroups {
+            partial: count(outcome.partial_groups),
+            unformed: count(outcome.unformed_groups),
+        });
+    }
+    notices.extend(categories_separated(plan));
     notices.extend(charges_as_manual(plan));
     notices.extend(fines_off(plan));
     if !plan.overdue_read.by_phone.is_empty() {
@@ -186,8 +217,8 @@ fn patrons_left(plan: &KohaPlan, cards_taken: usize) -> PatronsLeft {
     left
 }
 
-/// Koha tells categories by code and lets two have one name; here the name is the category.
-fn categories_joined(plan: &KohaPlan) -> Option<SwitchNotice> {
+/// Categories with the same name keep their own codes and rules.
+fn categories_separated(plan: &KohaPlan) -> Option<SwitchNotice> {
     let mut names: BTreeMap<String, (&str, usize)> = BTreeMap::new();
     for category in &plan.categories {
         names
@@ -200,7 +231,7 @@ fn categories_joined(plan: &KohaPlan) -> Option<SwitchNotice> {
         .filter(|(_, codes)| *codes > 1)
         .map(|(name, _)| name.to_owned())
         .collect();
-    (!names.is_empty()).then_some(SwitchNotice::CategoriesJoined { names })
+    (!names.is_empty()).then_some(SwitchNotice::CategoriesSeparated { names })
 }
 
 fn charges_as_manual(plan: &KohaPlan) -> Option<SwitchNotice> {

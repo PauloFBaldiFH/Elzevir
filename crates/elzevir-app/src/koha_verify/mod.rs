@@ -331,7 +331,7 @@ pub enum Cause {
     ItemLeftOut,
     /// Another loan of the dump has the same Item and came.
     ItemOnLoan,
-    /// An earlier hold of the dump has the same patron and record.
+    /// An earlier hold of the dump has the same reserve number.
     AlreadyHeld,
     /// The record's MARCXML cannot be read, so the switch set it aside.
     UnreadableRecord,
@@ -1141,10 +1141,9 @@ mod tests {
                         .as_ref()
                         .is_some_and(|i| !item_in(found, i.itemnumber)))
                 || !found.branches.contains_key(&hold.pickup)
-                || found
-                    .holds
-                    .get(&record)
-                    .is_some_and(|holds| holds.iter().any(|h| h.borrowernumber == borrower))
+                || found.holds.get(&record).is_some_and(|holds| {
+                    holds.iter().any(|h| h.reserve_id == Some(hold.reserve_id))
+                })
             {
                 continue;
             }
@@ -1155,6 +1154,7 @@ mod tests {
                 0
             };
             found.holds.entry(record).or_default().push(FoundHold {
+                reserve_id: Some(hold.reserve_id),
                 borrowernumber: borrower,
                 state,
                 priority,

@@ -10,7 +10,7 @@ use elzevir_app::commands::WriteRefusal;
 use elzevir_app::koha_migration::{
     KohaBatch, KohaBranch, KohaCategory, KohaMigrated, KohaPatron, KohaRestrictionKind,
 };
-use elzevir_app::patrons::{CategoryChange, PatronOutput, checked_category};
+use elzevir_app::patrons::{CategoryChange, MAX_NAME, PatronOutput, checked_category};
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::due_notice::DueNotices;
 use elzevir_domain::language::Language;
@@ -34,6 +34,8 @@ pub(crate) enum Keyed {
     AttributeOption = 5,
     /// An ended hold, by `reserve_id` (koha-circulation.md, item 20).
     EndedHold = 6,
+    /// An active hold, by `reserve_id` (koha-circulation.md, item 5).
+    ActiveHold = 31,
 }
 
 pub(crate) fn key(
@@ -197,7 +199,30 @@ fn save_public(connection: &Connection, id: i64, branch: &KohaBranch) -> Result<
     }
 }
 
-/// Item 7: a category migrated before stays; one with the name is used; else a new one.
+/// Keep the code visible even at the name limit. A local category may already have the suffix.
+fn separate_name(connection: &Connection, name: &str, code: &str) -> Result<String, StoreError> {
+    let code: String = code.chars().take(MAX_NAME / 2).collect();
+    let mut taken = connection.prepare_cached("SELECT 1 FROM patron_categories WHERE name = ?1")?;
+    let mut n = 1_usize;
+    loop {
+        let suffix = if n == 1 {
+            format!(" ({code})")
+        } else {
+            format!(" ({code}) {n}")
+        };
+        let prefix: String = name
+            .chars()
+            .take(MAX_NAME.saturating_sub(suffix.chars().count()))
+            .collect();
+        let candidate = format!("{}{suffix}", prefix.trim_end());
+        if !taken.exists([&candidate])? {
+            return Ok(candidate);
+        }
+        n += 1;
+    }
+}
+
+/// Item 7: reuse a category by name only if another code has not claimed it.
 fn save_category(
     connection: &Connection,
     category: &KohaCategory,
@@ -214,18 +239,24 @@ fn save_category(
     let CategoryChange::Create { name, enrolment } = change else {
         return Err(StoreError::Sqlite("a category check changed its kind".to_owned()).into());
     };
-    let named: Option<i64> = connection
+    let named: Option<(i64, bool)> = connection
         .query_row(
-            "SELECT id FROM patron_categories WHERE name = ?1",
-            [&name],
-            |row| row.get(0),
+            "SELECT c.id, EXISTS (SELECT 1 FROM koha_keys WHERE kind = ?2 AND local_id = c.id)
+             FROM patron_categories c WHERE c.name = ?1",
+            params![name, Keyed::Category as i64],
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()
         .map_err(StoreError::from)?;
-    let id = if let Some(id) = named {
+    let id = if let Some((id, false)) = named {
         done.categories_linked += 1;
         id
     } else {
+        let name = if named.is_some() {
+            separate_name(connection, &name, &category.code)?
+        } else {
+            name
+        };
         let (months, until) = crate::patrons::enrolment_columns(enrolment);
         connection
             .execute(

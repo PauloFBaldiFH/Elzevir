@@ -14,6 +14,7 @@ use elzevir_app::patrons::PatronOutput;
 use elzevir_domain::catalog::MatchRule;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::koha_migration::{Keyed, key, set_key};
 use crate::places::{Coded, by_code};
 use crate::{CommandFailed, StoreError};
 
@@ -42,52 +43,91 @@ pub(crate) fn apply(
     crate::koha_transfers::add_transfers(connection, &batch.transfers, &mut done)?;
     crate::koha_return_claims::add_claims(connection, &batch.claims, &mut done)?;
     for group in &batch.groups {
-        done.groups += usize::from(add_group(connection, group)?);
+        add_group(connection, group, &mut done)?;
     }
     Ok(PatronOutput::KohaCirculationMigrated(done))
 }
 
-/// Joins the holds of a Koha group in a request with no Work, unless a former run did or
-/// fewer than two of them came (any-edition.md, item 16).
-fn add_group(connection: &Connection, group: &KohaHoldGroup) -> Result<bool, StoreError> {
+/// Only the numbered members of this group can join. A rerun can finish a partial request
+/// (any-edition.md, item 16).
+fn add_group(
+    connection: &Connection,
+    group: &KohaHoldGroup,
+    done: &mut KohaCirculationMigrated,
+) -> Result<(), StoreError> {
     let Ok(patron) = patron(connection, group.borrowernumber)? else {
-        return Ok(false);
+        done.unformed_groups.push(group.hold_group_id);
+        return Ok(());
     };
-    let mut holds = Vec::new();
-    for biblionumber in &group.records {
-        let Ok(instance) = instance(connection, *biblionumber)? else {
-            continue;
-        };
-        holds.extend(
-            connection
-                .prepare_cached(
-                    "SELECT id, placed_on FROM holds
-                     WHERE patron_id = ?1 AND instance_id = ?2 AND request_id IS NULL",
-                )?
-                .query_map([patron, instance], |row| {
-                    Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
-                })?
-                .collect::<rusqlite::Result<Vec<_>>>()?,
-        );
-    }
-    let Some(placed_on) = holds.iter().map(|(_, day)| day).min() else {
-        return Ok(false);
-    };
-    if holds.len() < 2 {
-        return Ok(false);
-    }
-    connection.execute(
-        "INSERT INTO hold_requests (work_id, placed_on) VALUES (NULL, ?1)",
-        [placed_on],
+    let mut member = connection.prepare_cached(
+        "SELECT h.id, h.placed_on, h.request_id FROM koha_keys k JOIN holds h ON h.id = k.local_id
+         WHERE k.kind = ?1 AND k.koha_key = ?2 AND h.patron_id = ?3",
     )?;
-    let request = connection.last_insert_rowid();
-    for (hold, _) in &holds {
-        connection.execute(
-            "UPDATE holds SET request_id = ?2 WHERE id = ?1",
-            [*hold, request],
-        )?;
+    let mut holds = Vec::new();
+    let mut existing = None;
+    for reserve in &group.reserve_ids {
+        let found = member
+            .query_row(
+                params![Keyed::ActiveHold as i64, reserve.to_string(), patron],
+                |row| {
+                    Ok((
+                        row.get::<_, i64>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, Option<i64>>(2)?,
+                    ))
+                },
+            )
+            .optional()?;
+        if let Some((id, day, request)) = found {
+            existing = existing.or(request);
+            holds.push((id, day, request));
+        }
     }
-    Ok(true)
+    if holds.len() < 2 {
+        done.unformed_groups.push(group.hold_group_id);
+        return Ok(());
+    }
+    let Some(placed_on) = holds.iter().map(|(_, day, _)| day).min() else {
+        return Ok(());
+    };
+    let request = if let Some(request) = existing {
+        // Never extend a different request that happens to share a hold.
+        let members: usize = connection.query_row(
+            "SELECT count(*) FROM holds WHERE request_id = ?1",
+            [request],
+            |row| row.get(0),
+        )?;
+        if holds.iter().filter(|(_, _, r)| *r == existing).count() != members
+            || holds.iter().any(|(_, _, r)| r.is_some() && *r != existing)
+        {
+            done.unformed_groups.push(group.hold_group_id);
+            return Ok(());
+        }
+        connection.execute(
+            "UPDATE hold_requests SET placed_on = ?2 WHERE id = ?1 AND placed_on > ?2",
+            params![request, placed_on],
+        )?;
+        request
+    } else {
+        connection.execute(
+            "INSERT INTO hold_requests (work_id, placed_on) VALUES (NULL, ?1)",
+            [placed_on],
+        )?;
+        done.groups += 1;
+        connection.last_insert_rowid()
+    };
+    if holds.len() < group.reserve_ids.len() {
+        done.partial_groups.push(group.hold_group_id);
+    }
+    for (hold, _, previous) in holds {
+        if previous.is_none() {
+            connection.execute(
+                "UPDATE holds SET request_id = ?2 WHERE id = ?1",
+                [hold, request],
+            )?;
+        }
+    }
+    Ok(())
 }
 
 /// The one id `sql` finds for `key`; none or more than one is `why`.
@@ -225,9 +265,12 @@ fn add_loan(connection: &Connection, loan: &KohaLoan) -> Result<Found<bool>, Sto
     Ok(Ok(true))
 }
 
-/// Item 5: the hold at the end of its Instance's queue, or set aside, unless the patron
-/// already holds the Instance (`Ok(false)`).
+/// Item 5: only the same reserve number counts as already migrated (`Ok(false)`).
 fn add_hold(connection: &Connection, hold: &KohaHold) -> Result<Found<bool>, StoreError> {
+    let number = hold.reserve_id.to_string();
+    if key(connection, Keyed::ActiveHold, &number)?.is_some() {
+        return Ok(Ok(false));
+    }
     let patron = match patron(connection, hold.borrowernumber)? {
         Ok(id) => id,
         Err(why) => return Ok(Err(why)),
@@ -250,16 +293,20 @@ fn add_hold(connection: &Connection, hold: &KohaHold) -> Result<Found<bool>, Sto
         },
         _ => None,
     };
-    let already_held = connection
-        .query_row(
-            "SELECT 1 FROM holds WHERE patron_id = ?1 AND instance_id = ?2",
-            params![patron, instance],
-            |_| Ok(()),
-        )
-        .optional()?
-        .is_some();
-    if already_held {
-        return Ok(Ok(false));
+    // Before migration 486, imported holds had no source number. Never guess a match.
+    if connection
+        .prepare_cached(
+            "SELECT 1 FROM holds h WHERE h.patron_id = ?1 AND h.instance_id = ?2 AND h.channel = ?3
+         AND NOT EXISTS (SELECT 1 FROM koha_keys k WHERE k.kind = ?4 AND k.local_id = h.id)",
+        )?
+        .exists(params![
+            patron,
+            instance,
+            HoldChannel::Imported.code(),
+            Keyed::ActiveHold as i64
+        ])?
+    {
+        return Ok(Err(CirculationLeftover::UnnumberedHold));
     }
     let ends_on = hold.ends_on.map(|day| day.to_string());
     let (found, priority, since, until) = match hold.state {
@@ -308,10 +355,12 @@ fn add_hold(connection: &Connection, hold: &KohaHold) -> Result<Found<bool>, Sto
             hold.note
         ],
     )?;
+    let id = connection.last_insert_rowid();
+    set_key(connection, Keyed::ActiveHold, &number, id)?;
     if let Some(at) = &hold.cancellation_requested_at {
         connection.execute(
             "INSERT INTO hold_cancellation_requests (hold_id, requested_at) VALUES (?1, ?2)",
-            params![connection.last_insert_rowid(), at],
+            params![id, at],
         )?;
     }
     if let (KohaHoldState::InTransit, Some(item)) = (hold.state, item) {
