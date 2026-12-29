@@ -35,6 +35,7 @@ On export, when classes have changed, leader 06 and 07 come from the reverse tab
 
 - **Agent heading**: subfields `a`, `b`, `c`, `d`, `q` (and `n` in `111`/`711`), joined by spaces as they are and cleaned up only at the end (`Ginzberg, Eli, 1911-2002`).
 - **Role**: `$4` (relator code) if present, otherwise lowercase `$e`. With neither, no role.
+- **An abbreviated role** (audit of rules, BIB-8). A term is a word, and is never a code because it has three letters: `$e org.` is `organizador`, and the code `org` of the Library of Congress is "originator". The model keeps the term as it was written, so when the role is only its term (no `$4`), the screens and the RDF read it by a list of the abbreviations of Brazilian records (`crates/elzevir-app/src/relators.rs`: `org.`, `coord.`, `rev.`, `col.`, `trad.`, `il.` and others), then as a code written as a term (`$e ill.`), and else show it as the record has it. The stored records need no change: it is how they are read. Koha shows the text of the record.
 - **Subject heading**: `$a` (and `$b`, `$c`, `$d`, `$t` for agent subjects), followed by the subdivisions `$v`, `$x`, `$y`, `$z` with ` -- `, in field order.
 - **Subject thesaurus** by the 2nd indicator: `0` → `lcsh`, `1` → `lcac`, `2` → `mesh`, `3` → `nal`, `5` → `cash`, `6` → `rvm`, `7` → the value of `$2`. Others: no thesaurus.
 
