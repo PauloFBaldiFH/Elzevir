@@ -4,6 +4,7 @@
 //! W3-01). Only counts and the names of settings leave the dump: never a value of a
 //! patron, a message, the SQL of a report or a password.
 
+mod columns;
 mod reader;
 mod required;
 mod saved_sql;
@@ -102,6 +103,15 @@ pub enum LeftLine {
         /// How many rows.
         rows: u64,
     },
+    /// A column that stays in Koha of a table that comes (item 5b).
+    Column {
+        /// The table's name.
+        table: String,
+        /// The column's name.
+        column: String,
+        /// How many rows say something in it.
+        rows: u64,
+    },
 }
 
 impl LeftLine {
@@ -117,6 +127,7 @@ impl LeftLine {
             Self::Framework { .. } => Group::Cataloguing,
             Self::Plugin { .. } => Group::Plugins,
             Self::OtherTable { .. } => Group::OtherTables,
+            Self::Column { .. } => Group::Columns,
         }
     }
 }

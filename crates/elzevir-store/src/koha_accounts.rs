@@ -107,8 +107,8 @@ fn add_line(
     connection.execute(
         "INSERT INTO account_lines (patron_id, debit_type, credit_type, status, amount,
                                     outstanding, item_id, loan_id, branch_id, created_at,
-                                    updated_at, payment_method)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                                    updated_at, payment_method, note)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
         params![
             patron,
             debit,
@@ -121,7 +121,8 @@ fn add_line(
             branch_id,
             line.created_at,
             line.updated_at,
-            line.method
+            line.method,
+            line.reason
         ],
     )?;
     let id = connection.last_insert_rowid();

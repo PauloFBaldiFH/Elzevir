@@ -463,7 +463,10 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     account(&store, "cir", Permission::OperateDesk);
     store.shutdown().unwrap();
 
-    // A second switch on the same directory is refused and records nothing.
+    // The switch records its lists twice: before it writes, for a switch that stops halfway,
+    // and at the end, with what the writer left out (koha-cutover.md, item 11c). A second
+    // switch on the same directory is refused and records nothing.
+    assert_eq!(recorded_entries(&data), 2);
     let again = elzevir(&[
         "switch-from-koha",
         "--rehearsal",
@@ -472,7 +475,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
         sql.to_str().unwrap(),
     ]);
     assert!(!again.status.success());
-    assert_eq!(recorded_entries(&data), 1);
+    assert_eq!(recorded_entries(&data), 2);
     rules_answer_as_koha_did(&data, sql.to_str().unwrap());
 
     the_page_shows_the_lists(&data);

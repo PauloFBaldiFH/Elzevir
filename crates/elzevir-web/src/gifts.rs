@@ -159,7 +159,7 @@ impl Opened {
 /// The library's branches and other places.
 pub(crate) async fn codes(state: &AppState) -> Result<CodeLists, Box<Response>> {
     let catalog = Arc::clone(&state.inner.opac.catalog);
-    blocking(move || catalog.codes()).await
+    blocking(move || catalog.codes_for_new_items()).await
 }
 
 /// A refusal in words with the field it names.

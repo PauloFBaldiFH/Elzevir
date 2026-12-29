@@ -267,7 +267,9 @@ async fn chosen(
         .collect();
     let items = if context.terms(state).items_now {
         let catalog = Arc::clone(&state.inner.opac.catalog);
-        let codes = blocking(move || catalog.codes()).await.map_err(|r| *r)?;
+        let codes = blocking(move || catalog.codes_for_new_items())
+            .await
+            .map_err(|r| *r)?;
         let auto_barcode = crate::catalog_settings::auto_barcode(state)
             .await
             .map_err(|r| *r)?;

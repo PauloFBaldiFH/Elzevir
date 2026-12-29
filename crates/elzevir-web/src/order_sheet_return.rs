@@ -432,7 +432,7 @@ fn seen(context: &Context) -> BTreeMap<i64, i64> {
 
 async fn item_fields(state: &AppState) -> Answer<elzevir_web_templates::OrderLineItems> {
     let catalog = Arc::clone(&state.inner.opac.catalog);
-    let codes = blocking(move || catalog.codes()).await?;
+    let codes = blocking(move || catalog.codes_for_new_items()).await?;
     let auto_barcode = crate::catalog_settings::auto_barcode(state).await?;
     Ok(order_line_items::fields(
         &state.inner.i18n,

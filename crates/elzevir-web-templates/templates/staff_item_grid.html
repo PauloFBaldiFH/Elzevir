@@ -81,6 +81,7 @@
   </div>
   {% endif %}
   <p class="grid-alert" role="alert" hidden></p>
+  {% if not_lent %}<p class="grid-not-lent" role="status" data-text="{{ t.get("items-not-lent-in-koha") }}" hidden></p>{% endif %}
   <p class="grid-cell-reason" id="grid-cell-reason" aria-live="polite" hidden></p>
   {% if can_label %}<p class="grid-label-batch" hidden><a href="/equipe/etiquetas/impressao" data-labels="/equipe/etiquetas/impressao">{{ t.get("label-print-new-items") }}</a> <a href="/equipe/etiquetas/lotes/adicionar" data-labels="/equipe/etiquetas/lotes/adicionar">{{ t.get("label-batch-add-new-items") }}</a></p>{% endif %}
   {% if can_delete %}<div class="grid-delete" role="alertdialog" data-not-saved="{{ t.get("items-delete-not-saved") }}" data-pending="{{ t.get("items-delete-pending") }}" hidden>
@@ -106,6 +107,6 @@
   {% if !courses.is_empty() %}<p class="grid-courses-title" id="grid-courses">{{ t.get("items-courses") }}</p>
   <ul class="grid-courses" aria-labelledby="grid-courses">{% for line in courses %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
   <template class="grid-columns">{% for column in columns %}<i data-col="{{ column.name }}"{% if let Some(list) = column.list %} data-list="{{ list }}"{% endif %}{% if column.inherited %} data-inherited{% endif %}></i>{% endfor %}</template>
-  {% for list in lists %}<datalist id="grid-list-{{ list.name }}">{% for option in list.options %}<option value="{{ option.name }}" data-code="{{ option.key }}"{% if let Some(branch) = option.branch %} data-branch="{{ branch }}"{% endif %}{% if option.first %} data-first{% endif %}></option>{% endfor %}</datalist>{% endfor %}
+  {% for list in lists %}<datalist id="grid-list-{{ list.name }}">{% for option in list.options %}<option value="{{ option.name }}" data-code="{{ option.key }}"{% if let Some(branch) = option.branch %} data-branch="{{ branch }}"{% endif %}{% if option.first %} data-first{% endif %}{% if option.not_lent %} data-not-lent{% endif %}></option>{% endfor %}</datalist>{% endfor %}
   <p class="form-hint grid-keys">{{ t.get("items-keys-hint") }}</p>
 </elz-item-grid>

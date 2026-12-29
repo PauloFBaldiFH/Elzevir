@@ -3,6 +3,8 @@
 //! read back from the audit log (docs/specs/migration/koha-cutover.md, item 11a;
 //! docs/specs/migration/before-the-switch.md).
 
+use std::collections::BTreeSet;
+
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::koha_switch_report::preview::{
     AcceptError, AcceptRefusal, AcceptSwitch, Acceptance, DumpId, RecordedPreview, SwitchPreview,
@@ -12,7 +14,8 @@ use elzevir_app::koha_switch_report::{
     RecordedSwitch, SwitchReport, SwitchReportError, SwitchReportReader,
 };
 use elzevir_app::staff::StaffId;
-use rusqlite::OptionalExtension;
+use elzevir_domain::catalog::PolicyId;
+use rusqlite::{Connection, OptionalExtension};
 use serde::de::DeserializeOwned;
 
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
@@ -57,6 +60,22 @@ impl ElzevirStore {
             })
             .map_err(|e: rusqlite::Error| SwitchReportError(e.to_string()))
     }
+}
+
+/// The circulation policies of the types Koha lent no Item of, as the last switch recorded
+/// (docs/specs/catalog/items.md, item 48). No table keeps them: the report does.
+pub(crate) fn not_lent(c: &Connection) -> Result<BTreeSet<PolicyId>, rusqlite::Error> {
+    c.prepare_cached(
+        "SELECT k.local_id
+         FROM json_each(
+             (SELECT l.command FROM audit_log l INDEXED BY audit_by_kind
+              WHERE l.kind = ?1 ORDER BY l.at DESC, l.seq DESC LIMIT 1),
+             '$.KohaSwitchReported.notices') n
+         JOIN koha_codes k ON k.kind = 4
+              AND k.code = json_extract(n.value, '$.NotForLoanType.code')",
+    )?
+    .query_map([REPORTED], |row| row.get(0).map(PolicyId))?
+    .collect()
 }
 
 impl SwitchReportReader for ElzevirStore {

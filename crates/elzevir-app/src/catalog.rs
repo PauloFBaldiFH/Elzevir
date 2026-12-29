@@ -1957,6 +1957,9 @@ pub struct CodeLists {
     pub groups: Vec<crate::branch_groups::StoredGroup>,
     /// Circulation policies.
     pub policies: Vec<Named<PolicyId>>,
+    /// The policies of the types Koha lent no Item of, filled by
+    /// [`CatalogReader::codes_for_new_items`] alone (docs/specs/catalog/items.md, item 48).
+    pub not_lent_in_koha: BTreeSet<PolicyId>,
     /// Shelving places of every branch.
     pub locations: Vec<Place<SublocationId>>,
     /// Collections of every branch.
@@ -2166,6 +2169,16 @@ pub trait CatalogReader: Send + Sync {
     ///
     /// When storage fails.
     fn codes(&self) -> Result<CodeLists, CatalogReadError>;
+
+    /// The same lists for a screen that makes Items, with the types Koha lent none of
+    /// (docs/specs/catalog/items.md, item 48).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn codes_for_new_items(&self) -> Result<CodeLists, CatalogReadError> {
+        self.codes()
+    }
 
     /// The Instance the switch from Koha brought from `biblionumber`, for Koha's record
     /// addresses (docs/specs/catalog/advanced-search.md, item 52). A catalog that never

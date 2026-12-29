@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use super::dump::{Row, Table};
+use super::marks::Marks;
 use super::{KohaPlan, number, text};
 use crate::patron_account::is_koha_hash;
 use crate::staff::{Permission, valid_login};
@@ -33,6 +34,10 @@ pub struct KohaStaff {
     /// account was not a superlibrarian: the only branch where it works (item 42d).
     #[serde(default)]
     pub only_branch: Option<String>,
+    /// Koha refused the account although the password was right: it comes disabled (item
+    /// 19a).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
 }
 
 /// The Koha profiles and the accounts that follow them (item 18).
@@ -75,6 +80,8 @@ pub struct KohaStaffMigrated {
     pub report_branches: usize,
     /// Accounts that work only at Koha's home library (item 42d).
     pub limited: usize,
+    /// Accounts Koha had locked, which come disabled (item 19a).
+    pub locked: usize,
     /// The profiles the accounts follow that hold a permission given knowingly
     /// ([`Permission::GIVEN_KNOWINGLY`]), with those permissions (item 48).
     pub to_confirm: Vec<(String, BTreeSet<Permission>)>,
@@ -257,7 +264,7 @@ pub fn koha_permissions(
 }
 
 /// Reads the staff into the plan (items 16 to 20).
-pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, marks: &Marks, plan: &mut KohaPlan) {
     let rows = |table| tables.get(&table).map_or(&[][..], Vec::as_slice);
     let mut granted: BTreeMap<u64, BTreeSet<(u32, String)>> = BTreeMap::new();
     for row in rows(Table::UserPermissions) {
@@ -300,6 +307,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
                         .flatten(),
                     permissions,
                     borrowernumber: borrower.unwrap_or(0),
+                    locked: marks.locked(row),
                 }),
             }
         } else {
@@ -503,6 +511,7 @@ mod tests {
             borrowernumber: 0,
             report_branch: None,
             only_branch: None,
+            locked: false,
         };
         let desk = [Permission::StaffInterface, Permission::OperateDesk];
         let all = Permission::ALL;

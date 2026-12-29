@@ -1360,6 +1360,7 @@ koha-switch-rule-name = { $kind } (regra { $id }; unidade { $branch }, categoria
 koha-switch-to-rules = Abrir as regras de circulação
 koha-switch-field = Gravada em { $field } no elzevir.toml.
 koha-switch-field-refuses = { $field } não aceita este valor; ele fica em [koha_legacy] para revisão.
+koha-switch-turned-off = Gravada em { $field } no elzevir.toml, desligada: a biblioteca decide se liga.
 koha-switch-choice = Salva como a escolha de política "{ $choice }"; veja Administração > Escolhas de política.
 koha-switch-step-pull-order = Lida pela troca para a ordem em que as unidades são chamadas a separar o exemplar de uma reserva.
 koha-switch-step-transfer-limits = Lida pela troca para os limites de transferência entre unidades.
@@ -1377,6 +1378,11 @@ koha-switch-step-new-items = Lida pela troca para a localização inicial dos ex
 koha-switch-step-fine-values = Lida pela troca: os valores de multa só vêm quando o Koha cobra multas (production).
 koha-switch-step-general-rule = Lida pela troca: virou a regra de circulação para qualquer unidade, categoria e política de circulação, onde nenhuma regra tinha valor.
 koha-switch-step-public-visibility = Lida pela troca: virou as regras em Administração > O que o público não vê.
+koha-switch-step-patron-categories = Lida pela troca para o que cada categoria de leitor diz.
+koha-switch-step-item-statuses = Lida pela troca para as regras da página das situações dos exemplares.
+koha-switch-step-lost-item-charges = Lida pela troca para o que cada política de circulação cobra por um exemplar perdido.
+koha-switch-step-sort-bins = Lida pela troca para as caixas dos separadores.
+koha-switch-step-staff-accounts = Lida pela troca para a permissão de escolher a data de devolução de cada conta da equipe.
 koha-switch-columns-left = Não veio inteira: nenhuma regra do Elzevir oculta exemplares por { $columns }. O resto virou regra em Administração > O que o público não vê.
 koha-switch-unreadable = Não veio: o texto não está na forma que o Koha consegue usar. Se algo deve ficar oculto, marque em Administração > O que o público não vê.
 koha-switch-no-field = Guardada em [koha_legacy]: o Elzevir ainda não tem a configuração dela.
@@ -1392,6 +1398,7 @@ koha-switch-decides = Aplicada: decide no balcão, no OPAC e nos protocolos.
 koha-switch-note = Aplicada: a anotação da linha de regras.
 koha-switch-suspends-by-the-day = Aplicada aos empréstimos por dia. Aqui um empréstimo por hora nunca suspende; no Koha, suspende.
 koha-switch-never-suspends = Guardada, sem efeito: só vale para empréstimos por hora, que aqui nunca suspendem; no Koha, suspendem.
+koha-switch-summed-types = Guardada, sem efeito: no Koha este limite somava os tipos que ficam abaixo deste, e aqui cada tipo é contado separado.
 koha-switch-pending-hold-rules = Guardada, ainda sem efeito: estas regras de reserva passam a valer numa versão futura.
 koha-switch-pending-waiting-cancellation = Guardada, ainda sem efeito: cancelar uma reserva aguardando retirada passa a valer numa versão futura.
 koha-switch-pending-fees = Guardada, ainda sem efeito: as tarifas de reserva e de locação passam a valer numa versão futura.
@@ -1415,6 +1422,146 @@ koha-before-intro = Leia com quem responde pela biblioteca antes da troca. Aqui 
 koha-before-made = Feito em { $when }, sobre a cópia { $copy } do banco do Koha.
 koha-before-copy = Sobre a cópia { $copy } do banco do Koha.
 koha-before-group = { $group } ({ $count })
+koha-notice-group = O que muda para leitores e exemplares
+koha-notice-group-do = Leia cada linha com quem responde pela biblioteca: ela diz o que o Koha fazia, o que o Elzevir faz e quantos são.
+koha-notice-none = Nada.
+koha-notice-anonymization-off = A anonimização de leitores com o cadastro vencido vem desligada. O Koha fazia isso com as contas que ele tinha bloqueado. { $count ->
+    [0] Hoje ninguém passou dos { $days } dias.
+    [one] Ligada com { $days } dias, ela apagaria já no primeiro dia o nome e os contatos de até 1 leitor, sem volta.
+   *[other] Ligada com { $days } dias, ela apagaria já no primeiro dia o nome e os contatos de até { $count } leitores, sem volta.
+ } Para ligar: [privacy] anonymize_expired_days no elzevir.toml.
+koha-notice-anonymization-off-never-locked = A anonimização de leitores com o cadastro vencido vem desligada. O Koha tinha um prazo para isso, mas não bloqueava ninguém por estar vencido, então não anonimizava ninguém por esse motivo. { $count ->
+    [0] Hoje ninguém passou dos { $days } dias.
+    [one] Ligada com { $days } dias, ela apagaria já no primeiro dia o nome e os contatos de até 1 leitor, sem volta.
+   *[other] Ligada com { $days } dias, ela apagaria já no primeiro dia o nome e os contatos de até { $count } leitores, sem volta.
+ } Para ligar: [privacy] anonymize_expired_days no elzevir.toml.
+koha-notice-long-overdue-off = Dar por perdido, sozinho, o exemplar com mais de { $days } dias de atraso vem desligado, porque esta cópia não diz se o Koha fazia mesmo isso. { $count ->
+    [0] Hoje nenhum empréstimo está tão atrasado.
+    [one] Ligado, ele daria por perdido 1 exemplar emprestado já no primeiro dia.
+   *[other] Ligado, ele daria por perdidos { $count } exemplares emprestados já no primeiro dia.
+ } Para ligar: [circulation.long_overdue] no elzevir.toml.
+koha-notice-items-without-place = { $count ->
+    [one] 1 exemplar fica no Koha, com o empréstimo e as reservas dele, por estar sem unidade ({ $branch }) ou sem tipo ({ $type }). O registro e os outros exemplares vêm.
+   *[other] { $count } exemplares ficam no Koha, com os empréstimos e as reservas deles, por estarem sem unidade ({ $branch }) ou sem tipo ({ $type }). Os registros e os outros exemplares vêm.
+ } Preencha a unidade e o tipo no Koha e faça outra cópia, e nada deles se perde.
+koha-notice-not-for-loan-type = O Koha não emprestava nenhum exemplar do tipo { $name }. O Elzevir não tem essa marca no tipo, então cada exemplar recebeu a sua: { $count ->
+    [0] nenhum precisou agora.
+    [one] 1 exemplar ficou com a situação "Não circula".
+   *[other] { $count } exemplares ficaram com a situação "Não circula".
+ } { $own ->
+    [0] {""}
+    [one] 1 exemplar já tinha outra situação e ficou com ela.
+   *[other] { $own } exemplares já tinham outra situação e ficaram com ela.
+ } Um exemplar novo desse tipo também precisa da marca: quem o catalogar recebe um aviso.
+koha-notice-card-lost = { $count ->
+    [one] 1 leitor estava com o cartão marcado como perdido no Koha e não podia pegar livros. Ele vem com uma restrição sem data de fim que diz isso.
+   *[other] { $count } leitores estavam com o cartão marcado como perdido no Koha e não podiam pegar livros. Eles vêm com uma restrição sem data de fim que diz isso.
+ } Retire a restrição quando a pessoa receber outro cartão.
+koha-notice-address-wrong = { $count ->
+    [one] 1 leitor estava com o endereço marcado como errado no Koha e não podia pegar livros. Ele vem com uma restrição sem data de fim que diz isso.
+   *[other] { $count } leitores estavam com o endereço marcado como errado no Koha e não podiam pegar livros. Eles vêm com uma restrição sem data de fim que diz isso.
+ } Retire a restrição quando o endereço for corrigido.
+koha-notice-counts-use-only = { $count ->
+    [one] 1 cartão só contava uso dentro da biblioteca no Koha e não emprestava nada. Ele vem com uma restrição, para nenhum livro sair nele.
+   *[other] { $count } cartões só contavam uso dentro da biblioteca no Koha e não emprestavam nada. Eles vêm com uma restrição, para nenhum livro sair neles.
+ } Para contar esse uso no Elzevir, a biblioteca liga em Administração a escolha "Quando chega à devolução um exemplar que não está emprestado, conta como uso dentro da biblioteca?" e passa o livro na devolução.
+koha-notice-locked-accounts = { $staff ->
+    [0] {""}
+    [one] 1 conta da equipe que o Koha tinha bloqueado vem desativada. Ative de novo só se a pessoa ainda trabalha na biblioteca.
+   *[other] { $staff } contas da equipe que o Koha tinha bloqueado vêm desativadas. Ative de novo só as de quem ainda trabalha na biblioteca.
+ } { $patrons ->
+    [0] {""}
+    [one] 1 leitor com a conta bloqueada vem sem a senha, e recebe outra no balcão ou por e-mail.
+   *[other] { $patrons } leitores com a conta bloqueada vêm sem a senha, e recebem outra no balcão ou por e-mail.
+ }
+koha-mark-card-lost = O cartão estava marcado como perdido no Koha.
+koha-mark-address-wrong = O endereço estava marcado como errado no Koha.
+koha-mark-counts-use-only = No Koha, este cartão só contava uso dentro da biblioteca.
+koha-notice-time-zone = Os dias e as horas do Koha são lidos no fuso { $zone }, que a biblioteca escolheu.
+koha-notice-time-zone-of-the-computer = Os dias e as horas do Koha são lidos no fuso deste computador, { $zone }, porque a biblioteca não escolheu nenhum. Se a biblioteca fica em outro lugar, todos os empréstimos vencem na hora errada, e acertar o fuso depois não os corrige: escreva time_zone em [library] no elzevir.toml antes da troca.
+koha-notice-time-zone-unnamed = sem nome
+koha-notice-lifted-by-payment = O Koha retirava estas restrições sozinho quando o leitor pagava: { $types }. O Elzevir ainda não faz isso. { $count ->
+    [one] 1 leitor tem uma agora: quando ele pagar, retire à mão.
+   *[other] { $count } leitores têm uma agora: quando pagarem, retire à mão.
+ }
+koha-notice-debts-not-counted = No Koha estas dívidas não impediam o empréstimo: { $kinds }. No Elzevir toda dívida conta para o limite. { $count ->
+    [one] 1 leitor deve algo delas agora.
+   *[other] { $count } leitores devem algo delas agora.
+ }
+koha-notice-summed-types = No Koha o limite de empréstimos de { $name } somava estes tipos: { $under }. O Elzevir conta cada tipo separado, então esse limite não impede nada: ponha um limite em cada um deles.
+koha-notice-holds-of-type = { $count ->
+    [one] No Koha, 1 reserva era só para exemplares de um tipo.
+   *[other] No Koha, { $count } reservas eram só para exemplares de um tipo.
+ } { $one ->
+    [0] {""}
+    [one] 1 agora pede o único exemplar desse tipo.
+   *[other] { $one } agora pedem o único exemplar desse tipo.
+ } { $any ->
+    [0] {""}
+    [one] 1 agora aceita qualquer exemplar da obra: fale com o leitor antes de ela ser atendida.
+   *[other] { $any } agora aceitam qualquer exemplar da obra: fale com os leitores antes de elas serem atendidas.
+ }
+koha-notice-holds-always-last = { $count ->
+    [one] 1 reserva estava marcada no Koha para ficar sempre por último. Aqui ela entra na vez dela: as novas ficam depois.
+   *[other] { $count } reservas estavam marcadas no Koha para ficar sempre por último. Aqui elas entram na vez delas: as novas ficam depois.
+ }
+koha-notice-branches-without-pickup = { $count ->
+    [one] No Koha não se retirava reserva em { $branches }. No Elzevir toda unidade oferece a retirada, então um leitor pode escolher essa.
+   *[other] No Koha não se retirava reserva nestas unidades: { $branches }. No Elzevir toda unidade oferece a retirada, então um leitor pode escolher uma delas.
+ }
+koha-notice-records-left = { $count ->
+    [one] 1 registro fica no Koha, com os exemplares, empréstimos e reservas dele: o Elzevir não consegue ler.
+   *[other] { $count } registros ficam no Koha, com os exemplares, empréstimos e reservas deles: o Elzevir não consegue ler.
+ }
+koha-notice-items-refused = { $count ->
+    [one] 1 exemplar de um registro que veio foi recusado.
+   *[other] { $count } exemplares de registros que vieram foram recusados.
+ } O terminal diz qual é cada um e o motivo.
+koha-notice-patrons-left = { $count ->
+    [one] 1 leitor fica no Koha, com os empréstimos, as reservas e as dívidas dele.
+   *[other] { $count } leitores ficam no Koha, com os empréstimos, as reservas e as dívidas deles.
+ } Sem número de cartão: { $card }. Sem nome: { $name }. De unidade ou categoria que não existe: { $place }. Com o cartão de outro leitor: { $taken }.
+koha-notice-loans-left = { $count ->
+    [one] 1 empréstimo fica no Koha. No Elzevir o exemplar dele não consta como emprestado.
+   *[other] { $count } empréstimos ficam no Koha. No Elzevir os exemplares deles não constam como emprestados.
+ } O leitor não vem: { $patron }. O exemplar não vem: { $item }. A unidade não existe: { $branch }. Incompleto ou repetido: { $other }.
+koha-notice-holds-left = { $count ->
+    [one] 1 reserva fica no Koha.
+   *[other] { $count } reservas ficam no Koha.
+ } O leitor não vem: { $patron }. A obra ou o exemplar não vem: { $item }. A unidade não existe: { $branch }. Incompleta ou repetida: { $other }.
+koha-notice-categories-joined = O Koha tinha mais de uma categoria de leitor com o mesmo nome, e aqui cada nome é uma categoria só: { $names }. Para continuarem separadas, mude o nome no Koha antes da troca.
+koha-notice-charges-as-manual = Os tipos de cobrança e de crédito criados pela biblioteca não vêm: { $kinds }. { $count ->
+    [one] 1 linha das contas dos leitores vem como cobrança ou crédito manual, com a descrição do Koha.
+   *[other] { $count } linhas das contas dos leitores vêm como cobrança ou crédito manual, com a descrição do Koha.
+ }
+koha-notice-fines-off = O Koha não cobrava multa por atraso, então { $count ->
+    [one] 1 valor de multa das regras dele não vem
+   *[other] { $count } valores de multa das regras dele não vêm
+ } e o Elzevir também não cobra. Para cobrar, escreva o valor em Administração > Regras de circulação.
+koha-notice-overdue-by-phone = { $count ->
+    [one] 1 aviso de atraso ia para o telefone no Koha.
+   *[other] { $count } avisos de atraso iam para o telefone no Koha.
+ } Aqui o aviso de atraso não vai para o telefone, então ninguém recebe até você escolher e-mail ou papel em Administração > Avisos.
+koha-notice-staff-to-set-up = { $login ->
+    [0] {""}
+    [one] 1 pessoa da equipe fica sem conta, por não ter um login que o Elzevir aceite.
+   *[other] { $login } pessoas da equipe ficam sem conta, por não terem um login que o Elzevir aceite.
+ } { $password ->
+    [0] {""}
+    [one] 1 conta da equipe vem sem senha.
+   *[other] { $password } contas da equipe vêm sem senha.
+ } Acerte em Administração > Perfis da equipe.
+koha-notice-profiles-to-confirm = Estes perfis da equipe têm uma permissão que se dá de propósito, como apagar de vez: { $profiles }. Confira em Administração > Perfis da equipe.
+koha-notice-codes-respelled = { $kind ->
+    [branch] Códigos de unidade
+    [category] Códigos de categoria de leitor
+    [item_type] Códigos dos tipos de exemplares
+    [location] Códigos de localização
+   *[collection] Códigos de coleção
+ } escritos de mais de um jeito no Koha, como em letras minúsculas, vêm do jeito que a tabela do próprio Koha escreve: { $count ->
+    [one] 1 foi corrigido.
+   *[other] { $count } foram corrigidos.
+ }
 koha-before-more = e mais { $count }
 koha-before-see-all = Ver os { $count }
 koha-before-empty = Nada em: { $groups }.
@@ -1484,6 +1631,12 @@ koha-left-group-plugins = Plugins
 koha-left-group-plugins-do = Plugins do Koha não funcionam no Elzevir: procure a mesma função antes da troca.
 koha-left-group-other-tables = Tabelas que o Koha 26.05 não cria
 koha-left-group-other-tables-do = Feitas por um plugin ou à mão: pergunte a quem as fez se algo delas ainda é necessário.
+koha-left-group-columns = Colunas que ficam no Koha
+koha-left-group-columns-do = As tabelas do Koha que vêm deixam lá estas colunas. O começo deste relatório diz, em palavras simples, as que mudam algo para um leitor ou um exemplar. Se outra importa para você, exporte do Koha antes de desligá-lo.
+koha-left-column = { $table }, { $column }: { $count ->
+    [one] 1 linha preenchida
+   *[other] { $count } linhas preenchidas
+ }
 koha-left-group-history = Histórico que fica no Koha
 koha-left-group-history-do = Consulte na cópia do Koha que a biblioteca guardar.
 koha-before-group-rules-not-brought = Regras de circulação que não vêm
@@ -13035,6 +13188,8 @@ call-apply = Aplicar ao rascunho
 call-cancel = Cancelar
 items-suggested-call-number = Número de chamada sugerido:
 items-suggested-entry = entrada da tabela
+items-type-not-lent = { $type } (o Koha não emprestava)
+items-not-lent-in-koha = O Koha não emprestava exemplares deste tipo: {"{types}"}. Aqui, um exemplar novo pode sair. Depois de salvar, abra Situação do exemplar e escolha "Não circula" para cada um.
 call-why-main = Entrada: a entrada principal da obra.
 call-why-subject = Entrada: a pessoa de quem o livro trata.
 call-why-writer = A marca é a inicial de quem escreveu, { $name }.

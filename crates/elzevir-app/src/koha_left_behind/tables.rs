@@ -29,13 +29,15 @@ pub enum Group {
     Plugins,
     /// Tables Koha 26.05 does not create, such as a plugin's.
     OtherTables,
+    /// Columns that stay in Koha of tables that come.
+    Columns,
     /// History that stays in Koha for consultation.
     History,
 }
 
 impl Group {
     /// Every group, in the order of the report.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::FinishFirst,
         Self::SetUpAgain,
         Self::NotInVersion,
@@ -47,6 +49,7 @@ impl Group {
         Self::Cataloguing,
         Self::Plugins,
         Self::OtherTables,
+        Self::Columns,
         Self::History,
     ];
 }

@@ -42,6 +42,19 @@ pub(crate) fn report(report: &PrefsReport, lines: &[PreferenceLine]) -> String {
         report.secrets.len()
     )];
     text.extend(crate::koha_switch_report_cli::preference_lists(lines));
+    // koha-preferences.md, item 4a.
+    if report.turned_off.anonymization.is_some() {
+        text.push(
+            "expired patrons are not anonymized until the library takes the comment marks off [privacy] anonymize_expired_days"
+                .to_owned(),
+        );
+    }
+    if report.turned_off.long_overdue.is_some() {
+        text.push(
+            "Items long overdue do not become lost until the library takes the comment marks off [circulation.long_overdue]"
+                .to_owned(),
+        );
+    }
     if report.oai_to_review {
         text.push(
             "OAI-PMH was on in Koha: [oai] is written turned off; check it and set enabled = true"

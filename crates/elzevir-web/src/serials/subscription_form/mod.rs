@@ -804,14 +804,21 @@ pub(crate) fn grouped<Id: Copy>(
 }
 
 /// The circulation policies, for the policies of new Items and of previous issues.
-pub(crate) fn policies(codes: &CodeLists, chosen: &str) -> Vec<ContentChoice> {
+/// The circulation policies a new Item may have; one Koha did not lend says so
+/// (docs/specs/catalog/items.md, item 48).
+pub(crate) fn policies(t: &I18n, codes: &CodeLists, chosen: &str) -> Vec<ContentChoice> {
     codes
         .policies
         .iter()
         .map(|policy| {
             let value = policy.id.0.to_string();
             let selected = value == chosen.trim();
-            choice(value, policy.name.clone(), selected)
+            let name = if codes.not_lent_in_koha.contains(&policy.id) {
+                t.get_texts("items-type-not-lent", &[("type", &policy.name)])
+            } else {
+                policy.name.clone()
+            };
+            choice(value, name, selected)
         })
         .collect()
 }
@@ -939,8 +946,8 @@ fn form_page(state: &AppState, page: &Page<'_>, fields: &Fields, refusals: Refus
             |id: CollectionId| id.0,
         ),
         adds_items: fields.adds_items,
-        item_policies: policies(&settings.codes, &fields.item_policy),
-        previous_policies: policies(&settings.codes, &fields.previous_policy),
+        item_policies: policies(t, &settings.codes, &fields.item_policy),
+        previous_policies: policies(t, &settings.codes, &fields.previous_policy),
         vendors: vendors(t, &settings.vendors, &fields.vendor),
         call_number: fields.call_number.clone(),
         note: fields.note.clone(),
@@ -990,7 +997,7 @@ async fn settings(state: &AppState, ports: &Ports) -> Result<Settings, Box<Respo
         Some(Settings {
             frequencies: serials.frequencies().ok()?,
             patterns: serials.patterns().ok()?,
-            codes: catalog.codes().ok()?,
+            codes: catalog.codes_for_new_items().ok()?,
             // A server without the vendor registry offers no vendor.
             vendors: match vendor_port {
                 Some(port) => port.vendors().ok()?,

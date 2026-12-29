@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use jiff::civil::Date;
 
 use super::tables::{Place, Table, place};
-use super::{LeftBehind, LeftLine, NoticeCounterpart, SavedReport, Topic, saved_sql};
+use super::{LeftBehind, LeftLine, NoticeCounterpart, SavedReport, Topic, columns, saved_sql};
 use crate::import::koha_sql::{DumpError, DumpProblem, MAX_DATABASE_DUMP_BYTES, Target};
 use crate::koha_migration::koha_field_place;
 use crate::koha_migration::policy_answers::PRIVACY_POLICY;
@@ -93,6 +93,17 @@ pub(super) struct LeftTables {
     field_values: BTreeMap<String, u64>,
     frameworks: BTreeMap<String, Framework>,
     plugins: BTreeSet<String>,
+    /// Rows by table and column, of the columns that stay in Koha (item 5b).
+    columns: BTreeMap<(&'static str, &'static str), u64>,
+}
+
+/// A table the reader keeps something of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct Kept {
+    /// What its rows say (items 7 to 14).
+    read: Option<Table>,
+    /// Its name and its columns that stay in Koha.
+    left: Option<(&'static str, &'static [&'static str])>,
 }
 
 /// The kept columns of a row, by name.
@@ -295,6 +306,15 @@ impl LeftTables {
                 .into_iter()
                 .map(|(table, rows)| LeftLine::OtherTable { table, rows }),
         );
+        lines.extend(
+            self.columns
+                .into_iter()
+                .map(|((table, column), rows)| LeftLine::Column {
+                    table: table.to_owned(),
+                    column: column.to_owned(),
+                    rows,
+                }),
+        );
         // Stable, so the order given above stays inside each group.
         lines.sort_by_key(LeftLine::group);
         LeftBehind { lines }
@@ -421,35 +441,53 @@ fn counterpart(code: &str) -> NoticeCounterpart {
 }
 
 impl Target for LeftTables {
-    type Table = Table;
+    type Table = Kept;
     type Column = &'static str;
     const WHOLE_DATABASE: bool = true;
     const MAX_BYTES: u64 = MAX_DATABASE_DUMP_BYTES;
 
-    fn table(&mut self, name: &str, _declared: bool) -> Result<Option<Table>, DumpProblem> {
-        Ok(match place(name) {
-            Some(Place::Read(table)) => Some(table),
-            _ => None,
-        })
+    fn table(&mut self, name: &str, _declared: bool) -> Result<Option<Kept>, DumpProblem> {
+        let table = Kept {
+            read: match place(name) {
+                Some(Place::Read(table)) => Some(table),
+                _ => None,
+            },
+            left: columns::counted(name),
+        };
+        Ok((table.read.is_some() || table.left.is_some()).then_some(table))
     }
 
-    fn column(&self, table: Table, name: &str) -> Option<&'static str> {
-        kept(table, name)
+    fn column(&self, table: Kept, name: &str) -> Option<&'static str> {
+        let left = table.left.map_or(&[][..], |(_, columns)| columns);
+        table
+            .read
+            .and_then(|table| kept(table, name))
+            .or_else(|| left.iter().find(|column| **column == name).copied())
     }
 
     /// An older Koha may lack a column, which then reads as empty (item 8).
-    fn has_keys(&self, _table: Table, _layout: &[Option<&'static str>]) -> bool {
+    fn has_keys(&self, _table: Kept, _layout: &[Option<&'static str>]) -> bool {
         true
     }
 
     fn push(
         &mut self,
-        table: Table,
+        table: Kept,
         offset: u64,
         cells: Vec<(&'static str, Option<Vec<u8>>)>,
     ) -> Result<(), DumpError> {
-        self.row(table, &Cells(cells))
-            .map_err(|problem| DumpError { offset, problem })
+        if let Some((name, left)) = table.left {
+            for (column, value) in &cells {
+                if left.contains(column) && columns::says_something(name, column, value.as_deref())
+                {
+                    *self.columns.entry((name, column)).or_default() += 1;
+                }
+            }
+        }
+        table.read.map_or(Ok(()), |read| {
+            self.row(read, &Cells(cells))
+                .map_err(|problem| DumpError { offset, problem })
+        })
     }
 
     fn skipped_insert(&mut self, table: &str, rows: u64) {

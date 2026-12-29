@@ -866,3 +866,107 @@ date: 2026-12-28
 ```
 
 Koha voids a refund handed in cash by making its payout owe again, which is right when the patron took the money. When the refund was only typed by mistake, the patron is left owing money they never got. Elzevir asks the desk whether the patron got the money: "Yes" does what Koha does, and "No" voids the refund and its payout together, so the patron owes what they owed before ([account](specs/circulation/account.md), item 48a). Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.
+
+## DEV-0065: An Item type is never "not for loan": each Item is
+
+```deviation
+id: DEV-0065
+area: circulacao
+koha: C4::Circulation::CanBookBeIssued
+scenarios: crates/elzevir/tests/koha_switch_notices.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+Koha can mark a whole item type as not for loan, and then no Item of it leaves, whatever its own status. In Elzevir only the status of the Item says so. The switch gives the status to each Item of such a type that had none, and whoever catalogs a new Item of the type is told to do the same ([cutover](specs/migration/koha-cutover.md), item 8c; [Item grid](specs/catalog/items.md), item 48). The library sees it when a new reference book, for instance, could leave until its status is chosen. Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.
+
+## DEV-0066: A limit counts the Items of its own type, never those of a parent type
+
+```deviation
+id: DEV-0066
+area: circulacao
+koha: C4::Circulation::TooMany
+scenarios: crates/elzevir/tests/koha_switch_notices.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+In Koha a limit on an item type that has children counts the loans of all of them together, such as one medium at a time, DVD or CD. Elzevir has no parent types, so each type has its own limit. The report before the switch and the one after it name each parent type with a limit and the types it counted ([cutover](specs/migration/koha-cutover.md), item 7g), and the library writes a limit for each of them. Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.
+
+## DEV-0067: Every debt counts against a new loan
+
+```deviation
+id: DEV-0067
+area: circulacao
+koha: Koha::Account::non_issues_charges
+scenarios: crates/elzevir/tests/koha_switch_notices.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+Koha lets the library say, for each type of charge, whether it counts against new loans (`restricts_checkouts`), and has settings that leave fees out. In Elzevir everything a patron owes counts to the limit. The report of the switch says how many patrons owe such a charge and how much ([cutover](specs/migration/koha-cutover.md), item 11c). Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.
+
+## DEV-0068: Every branch of the library is offered for pickup
+
+```deviation
+id: DEV-0068
+area: reservas
+koha: Koha::Item::pickup_locations
+scenarios: crates/elzevir/tests/koha_switch_notices.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+Koha can leave a branch out of the pickup branches of a hold (`pickup_location`). In Elzevir a patron can choose any branch the public sees and that the rules of the hold allow. The report of the switch names the branches Koha did not offer ([cutover](specs/migration/koha-cutover.md), item 11c). Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.
+
+## DEV-0069: A lost card, a wrong address or a card that only counts use is a restriction
+
+```deviation
+id: DEV-0069
+area: circulacao
+koha: C4::Circulation::CanBookBeIssued
+scenarios: crates/elzevir/tests/koha_switch_notices.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+Koha refuses loans by two marks of the patron's record and by a type of category, each with its own message. Elzevir has one way to keep a patron from borrowing, the restriction, which says why, since when and who placed it. The switch places one for each mark, with the reason in words ([patrons](specs/migration/koha-patrons.md), item 15b). The patron is still refused; the message is that of a restriction, and the staff lift it when the card or the address is right again. Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.
+
+## DEV-0070: A hold asks for a title or for one Item, not for a type of Item
+
+```deviation
+id: DEV-0070
+area: reservas
+koha: C4::Reserves::CheckReserves
+scenarios: crates/elzevir/tests/koha_switch_notices.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+In Koha a hold can ask for any Item of one type, such as the DVD and not the book of a record that has both. In Elzevir a hold asks for the title or for one Item. When the record has one Item of the type, the hold that comes from Koha asks for that Item; otherwise any Item of the title fills it, and the report counts them ([circulation](specs/migration/koha-circulation.md), item 4a). Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.
+
+## DEV-0071: No hold stays always last
+
+```deviation
+id: DEV-0071
+area: reservas
+koha: C4::Reserves::ToggleLowestPriority
+scenarios: crates/elzevir/tests/koha_switch_notices.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+Koha can keep a hold at the end of the queue, behind those placed later (`lowestPriority`). In Elzevir a hold keeps its place in the queue, and the staff move it when they want. Such a hold comes from Koha in the last place it had, and the report counts them ([circulation](specs/migration/koha-circulation.md), item 4b). Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.
+
+## DEV-0072: A payment never lifts a restriction by itself
+
+```deviation
+id: DEV-0072
+area: circulacao
+koha: Koha::Patron::Debarments::del_restrictions_after_payment
+scenarios: crates/elzevir/tests/koha_switch_notices.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+A type of restriction in Koha may end by itself when the patron pays (`lift_after_payment`). In Elzevir a restriction the staff placed ends on its day or when the staff lift it. The report of the switch counts the patrons with a restriction of such a type ([patrons](specs/migration/koha-patrons.md), item 15a). Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.

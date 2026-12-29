@@ -22,9 +22,14 @@ The switch brings a library's records, patrons, circulation, serials and acquisi
 4. The names come from `data/koha-26.05/tables.json`, which `tools/koha-extractor/extract.pl` takes from `installer/data/mysql/kohastructure.sql`. A test fails when a table of that list has no place, so a table added by a later Koha cannot be left out in silence. Another test reads a dump that declares every table of that list, because a whole database must be read to its end.
 5. A table that Koha 26.05 does not create is a plugin's, one made by hand, or one of another version. With rows, it goes to the group "tables Koha 26.05 does not create", by name and number of rows. Without rows it is not listed.
 
+### Every column has a place
+
+5a. **A table that comes may still lose a column** (KOH-8). The columns of the tables a step reads are in one of four places: a step keeps it, another reading of the dump takes it (the catalog, the preferences), it is Koha's own workings, or it stays in Koha (`crates/elzevir-app/src/koha_left_behind/columns.rs`). The names come from `data/koha-26.05/columns.json`, made by the same extractor. A test fails when a column of such a table has no place, so that one added to Koha, or one a step stops reading, cannot be lost in silence.
+5b. **What is counted.** Of a column that stays, the list says how many rows say something in it: not `NULL`, empty or zero, and not the value Koha writes by itself (`inherit` in `checkprevcheckout`, for instance). No value is kept. A column no row fills is not listed.
+
 ### The groups
 
-6. The list has twelve groups, in this order. A group without lines says "none", so that nothing is left to guess.
+6. The list has thirteen groups, in this order. A group without lines says "none", so that nothing is left to guess.
 
    | Group | What is in it | What the library does |
    |---|---|---|
@@ -39,6 +44,7 @@ The switch brings a library's records, patrons, circulation, serials and acquisi
    | Cataloging frameworks and rules over MARC fields | each framework with the fields it requires, modification templates, macros, matching rules, overlay rules of one person, one category or another way in, import and export profiles | nothing, or note what it wants again; the required fields come back as suggested rules ([quality rules](../catalog/quality-rules.md), section 6) |
    | Plugins | each plugin with data or methods | look for the same function in Elzevir |
    | Tables Koha 26.05 does not create | item 5 | ask who made them |
+   | Columns that stay in Koha | items 5a and 5b: each table and column, with how many rows say something in it | export from Koha the ones that matter to it |
    | History that stays in Koha | deleted records, Items, authorities and patrons, the staff log, statistics other than local use, notices sent, each renewal, ended transfers, resolved return claims, import batches, searches made | consult it in the Koha copy kept |
 
 ### How the reader counts

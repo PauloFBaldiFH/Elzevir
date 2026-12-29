@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 
 use elzevir_data::KohaSyspref;
 
-use super::{Section, Setting};
+use super::{Off, Section, Setting};
 
 // Writing to a `String` cannot fail, hence the ignored `fmt::Result`s below.
 pub(super) fn legacy_entry(out: &mut String, syspref: &KohaSyspref, value: &str) {
@@ -62,9 +62,26 @@ pub(super) fn toml_text(sections: &[Section], legacy: &str) -> String {
         if let Some(note) = section.note {
             let _written = writeln!(out, "# {note}");
         }
-        let _written = writeln!(out, "[{}]", section.name);
+        // With nothing on, the table itself is a comment: some are on for being there.
+        let mark = if section.settings.is_empty() && section.off.is_some() {
+            "# "
+        } else {
+            ""
+        };
+        if let (false, Some(off)) = (mark.is_empty(), &section.off) {
+            let _written = writeln!(out, "# {}", off.why);
+        }
+        let _written = writeln!(out, "{mark}[{}]", section.name);
         for (name, value) in &section.settings {
             let _written = writeln!(out, "{name} = {}", setting(value));
+        }
+        if let Some(Off { why, settings }) = &section.off {
+            if mark.is_empty() {
+                let _written = writeln!(out, "# {why}");
+            }
+            for (name, value) in settings {
+                let _written = writeln!(out, "# {name} = {}", setting(value));
+            }
         }
     }
     if !legacy.is_empty() {

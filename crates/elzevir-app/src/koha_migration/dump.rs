@@ -60,6 +60,8 @@ const RESERVES: &[&str] = &[
     "item_level_hold",
     "timestamp",
     "hold_group_id",
+    "lowestpriority",
+    "itemtype",
 ];
 
 /// The columns kept of `old_reserves` (koha-circulation.md, item 18).
@@ -93,6 +95,7 @@ const ACCOUNT_LINES: &[&str] = &[
     "timestamp",
     "branchcode",
     "register_id",
+    "description",
 ];
 
 /// The columns kept of `cash_registers`.
@@ -237,6 +240,7 @@ const BRANCHES: &[&str] = &[
     "branchurl",
     "branchip",
     "public",
+    "pickup_location",
 ];
 
 /// The columns kept of `borrower_message_preferences`.
@@ -368,6 +372,9 @@ pub(super) enum Table {
     AccountOffsets,
     /// `account_credit_types`.
     CreditTypes,
+    /// `account_debit_types`, for the debts that do not count to the limit (koha-cutover.md,
+    /// item 11c).
+    DebitTypes,
     /// `marc_overlay_rules`: which fields an import may change (record-matching.md, item 25).
     OverlayRules,
     /// `cash_registers` (cash-register.md, item 44).
@@ -954,6 +961,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "AllowRenewalOnHoldOverride",
     "ItemsDeniedRenewal",
     "IndependentBranches",
+    "FailedLoginAttempts",
 ];
 
 impl Table {
@@ -987,7 +995,7 @@ impl Table {
             ],
             Self::Borrowers => BORROWER_COLUMNS,
             Self::Debarments => &["borrowernumber", "type", "expiration", "created", "comment"],
-            Self::RestrictionTypes => &["code", "display_text", "is_system"],
+            Self::RestrictionTypes => &["code", "display_text", "is_system", "lift_after_payment"],
             Self::PolicyAnswers => &["borrowernumber", "type", "given_on", "refused_on"],
             Self::Discharges => &["discharge_id", "borrower", "needed", "validated"],
             Self::Messages => &[
@@ -1001,6 +1009,7 @@ impl Table {
             ],
             Self::Items => &[
                 "itemnumber",
+                "biblionumber",
                 "barcode",
                 "itemlost",
                 "itemlost_on",
@@ -1032,6 +1041,7 @@ impl Table {
             Self::HoldCancellationRequests => &["hold_id", "creation_date"],
             Self::AccountLines => ACCOUNT_LINES,
             Self::CreditTypes => &["code", "credit_number_enabled"],
+            Self::DebitTypes => &["code", "description", "restricts_checkouts"],
             Self::OverlayRules => &[
                 "id", "tag", "module", "filter", "add", "append", "remove", "delete",
             ],
@@ -1098,6 +1108,8 @@ impl Table {
             Self::TransferLimits => &["limitid", "tobranch", "frombranch", "itemtype", "ccode"],
             Self::ItemTypes => &[
                 "itemtype",
+                "parent_type",
+                "description",
                 "defaultreplacecost",
                 "rentalcharge",
                 "rentalcharge_daily",
@@ -1355,6 +1367,7 @@ impl Table {
             Self::AttributeTypes
             | Self::RestrictionTypes
             | Self::CreditTypes
+            | Self::DebitTypes
             | Self::RequestBatchStatuses => "code",
             Self::AttributeTypeBranches => "bat_code",
             Self::Currencies => "currency",
@@ -1463,6 +1476,9 @@ const BORROWER_COLUMNS: &[&str] = &[
     "relationship",
     "privacy_guarantor_checkouts",
     "privacy_guarantor_fines",
+    "gonenoaddress",
+    "lost",
+    "login_attempts",
 ];
 
 /// Columns of `borrowers` the Elzevir does not keep, counted for the report when filled
@@ -1500,8 +1516,6 @@ pub const LEFT_OUT_COLUMNS: &[&str] = &[
     "altcontactcountry",
     "altcontactphone",
     "userid",
-    "gonenoaddress",
-    "lost",
 ];
 
 /// One row: the kept columns and their values, `None` for SQL `NULL`.
@@ -1610,6 +1624,16 @@ fn module_table(name: &str) -> Option<Table> {
     }
 }
 
+/// The columns of Koha's `name` that some step of the migration keeps, `None` when no step
+/// reads the table.
+#[cfg(test)]
+pub(crate) fn kept_columns(name: &str) -> Option<&'static [&'static str]> {
+    KohaTables::default()
+        .table(name, false)
+        .ok()?
+        .map(Table::columns)
+}
+
 impl Target for KohaTables {
     type Table = Table;
     type Column = &'static str;
@@ -1634,6 +1658,7 @@ impl Target for KohaTables {
             "accountlines" => Some(Table::AccountLines),
             "account_offsets" => Some(Table::AccountOffsets),
             "account_credit_types" => Some(Table::CreditTypes),
+            "account_debit_types" => Some(Table::DebitTypes),
             "marc_overlay_rules" => Some(Table::OverlayRules),
             "cash_registers" => Some(Table::CashRegisters),
             "cash_register_actions" => Some(Table::CashRegisterActions),

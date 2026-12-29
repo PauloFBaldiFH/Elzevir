@@ -606,6 +606,8 @@ pub(crate) fn code_lists(c: &Connection) -> Result<CodeLists, rusqlite::Error> {
         read_here: crate::desk_statuses::read_here(c)?,
         not_public: crate::registries::not_public(c)?,
         policies,
+        // Read by the screens that make Items.
+        not_lent_in_koha: std::collections::BTreeSet::new(),
         locations: places_of(
             c,
             "SELECT id, branch_id, name FROM sublocations ORDER BY name, id",

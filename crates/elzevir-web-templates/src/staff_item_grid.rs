@@ -7,6 +7,10 @@ use askama::Template;
 use crate::I18n;
 
 /// The grid of one Instance.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says one thing the page shows or hides"
+)]
 #[derive(Template)]
 #[template(path = "staff_item_grid.html")]
 pub struct ItemGrid<'a> {
@@ -37,6 +41,9 @@ pub struct ItemGrid<'a> {
     /// The call number a new Item starts with, from the library's author table
     /// (docs/specs/catalog/call-number.md).
     pub suggestion: Option<SuggestedCallNumber>,
+    /// Whether some type of the list is one Koha lent no Item of
+    /// (docs/specs/catalog/items.md, item 48).
+    pub not_lent: bool,
     /// Named call number layouts in display order.
     pub profiles: Vec<String>,
     /// At least one automatic assignment.
@@ -113,4 +120,6 @@ pub struct GridOption {
     pub branch: Option<String>,
     /// Whether the new Items of `branch` start here when they name no place.
     pub first: bool,
+    /// Whether Koha lent no Item of this type (docs/specs/catalog/items.md, item 48).
+    pub not_lent: bool,
 }

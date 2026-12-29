@@ -153,7 +153,7 @@ impl<'a> ItemsForm<'a> {
             branches: branches(codes, &typed.branch),
             locations: grouped(codes, &codes.locations, &typed.location, |id| id.0),
             collections: grouped(codes, &codes.collections, &typed.collection, |id| id.0),
-            policies: policies(codes, &typed.policy),
+            policies: policies(t, codes, &typed.policy),
             call_number: typed.call_number,
             enumeration: typed.enumeration,
             barcode: typed.barcode,

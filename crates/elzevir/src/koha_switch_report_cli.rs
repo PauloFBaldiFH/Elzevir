@@ -58,6 +58,9 @@ fn preference_reason(fate: &PreferenceFate) -> String {
     let text = match fate {
         PreferenceFate::Field(field) => return format!("-> {field}"),
         PreferenceFate::FieldRefuses(field) => return format!("{field} does not take this value"),
+        PreferenceFate::TurnedOff(field) => {
+            return format!("written to {field}, turned off: the library decides");
+        }
         PreferenceFate::Step(step) => return format!("read by the switch: {}", step_name(*step)),
         PreferenceFate::Choice(key) => {
             return format!("policy choice {key}, saved by switch-from-koha");
@@ -101,6 +104,11 @@ const fn step_name(step: SwitchStep) -> &'static str {
         SwitchStep::NewItems => "where new items start",
         SwitchStep::FineValues => "the fine values of the circulation rules",
         SwitchStep::PublicVisibility => "what the public does not see",
+        SwitchStep::PatronCategories => "what each patron category says",
+        SwitchStep::ItemStatuses => "the rules of the item statuses",
+        SwitchStep::LostItemCharges => "what a lost item of each item type costs",
+        SwitchStep::SortBins => "the bins of the sorters",
+        SwitchStep::StaffAccounts => "the permission to choose the due date of each staff account",
         SwitchStep::GeneralRule => "the circulation rule for any branch, category and item type",
     }
 }
@@ -167,6 +175,9 @@ fn rule_reason(fate: RuleFate) -> Option<&'static str> {
         }
         RuleFate::NeverSuspends => {
             "it only covers loans by the hour, which never suspend here, and in Koha they do"
+        }
+        RuleFate::SummedTypes => {
+            "in Koha it counted the types under this one together, and here each is counted apart"
         }
         RuleFate::Pending(PendingRule::HoldRules) => "no effect until evolution item W2-20",
         RuleFate::Pending(PendingRule::WaitingHoldCancellation) => {

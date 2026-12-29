@@ -63,7 +63,7 @@
 
 ### Outside this part
 
-18. Debt is covered by [patron accounts](account.md). Manual restrictions and current overdue loans come with the patron record. Holds the item fills are in [holds](holds.md), items 16 and 17. Lost card and invalid address (`GNA`, `LOST`) come with patron registration that records them. Elzevir has no parent item types, so Koha's parent-type limit rule does not apply here.
+18. Debt is covered by [patron accounts](account.md). Manual restrictions and current overdue loans come with the patron record. Holds the item fills are in [holds](holds.md), items 16 and 17. Lost card and invalid address (`GNA`, `LOST`) are restrictions here, and the switch from Koha places them ([patrons](../migration/koha-patrons.md), item 15b). Elzevir has no parent item types, so a limit counts the Items of its own type alone ([DEV-0066](../../known-deviations.md)).
 
 ### On-site checkout (task 7.8)
 

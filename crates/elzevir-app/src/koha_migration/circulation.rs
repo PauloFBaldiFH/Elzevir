@@ -10,6 +10,7 @@ use jiff::civil::{Date, DateTime, Time};
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
+use super::differences::OnlyItems;
 use super::dump::{Row, Table};
 use super::{KohaClaim, KohaPlan, KohaTransfer, TransferLeftover, date, number, text};
 use crate::holds::Suspension;
@@ -290,12 +291,17 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
         }
     }
     let requests = cancellation_requests(tables, zone);
+    let only = OnlyItems::read(tables);
     let mut holds = Vec::new();
     let mut groups: BTreeMap<(u64, u64), Vec<u64>> = BTreeMap::new();
     for row in rows(Table::Reserves) {
         let reserve_id = number(text(row, "reserve_id").as_deref()).unwrap_or(0);
         match hold(row, reserve_id, item(row), zone, plan) {
-            Some(hold) => {
+            Some(mut hold) => {
+                if let Some(kind) = text(row, "itemtype") {
+                    let one = only.of(hold.biblionumber, &kind);
+                    of_one_type(&mut hold, one, &barcodes, plan);
+                }
                 if let Some(group) = number(text(row, "hold_group_id").as_deref()) {
                     let members = groups.entry((group, hold.borrowernumber)).or_default();
                     members.push(hold.biblionumber);
@@ -333,6 +339,31 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
         (hold.biblionumber, place, hold.reserve_id)
     });
     plan.holds = holds;
+}
+
+/// A hold for one item type: it asks for the only Item of the type, or takes any Item.
+///
+/// Koha: `C4::Reserves::CheckReserves` (`reserves.itemtype`)
+fn of_one_type(
+    hold: &mut KohaHold,
+    only: Option<u64>,
+    barcodes: &BTreeMap<u64, String>,
+    plan: &mut KohaPlan,
+) {
+    // One set aside or for a given Item already has it.
+    if hold.item.is_some() {
+        return;
+    }
+    let Some(itemnumber) = only else {
+        plan.differences.holds_of_type += 1;
+        return;
+    };
+    plan.differences.holds_of_type_to_item += 1;
+    hold.item_level = true;
+    hold.item = Some(KohaItem {
+        itemnumber,
+        barcode: barcodes.get(&itemnumber).cloned(),
+    });
 }
 
 fn loan(row: &Row, issue_id: u64, item: Option<KohaItem>, zone: &TimeZone) -> Option<KohaLoan> {

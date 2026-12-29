@@ -3153,6 +3153,22 @@ class ItemGridElement extends HTMLElement {
       cell.textContent = value;
     }
     this.tellFirstPlace(cell.parentElement);
+    this.tellNotLent();
+  }
+
+  // The rows not yet saved of a type Koha did not lend: here such an Item leaves on loan
+  // until it has its own status (items.md, item 48). What was told stays after the save,
+  // when the status is given.
+  tellNotLent() {
+    const line = this.querySelector(".grid-not-lent");
+    if (!line) return;
+    const rows = [...this.body.rows].filter((row) => !row.dataset.id);
+    if (rows.length === 0) return;
+    const index = this.columns.findIndex((column) => column.list === "policies");
+    const chosen = new Set(rows.map((row) => this.cells(row)[index]).filter(Boolean).map((cell) => this.value(cell)));
+    const types = [...this.querySelectorAll("#grid-list-policies [data-not-lent]")].filter((option) => chosen.has(option.dataset.code));
+    line.textContent = line.dataset.text.replace("{types}", () => types.map((option) => option.value).join(", "));
+    line.hidden = types.length === 0;
   }
 
   // A new row without a location says where the save puts it: the first location of its
