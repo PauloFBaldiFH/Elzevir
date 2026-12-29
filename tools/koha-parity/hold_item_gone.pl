@@ -116,7 +116,8 @@ eval {
                 },
             }
         );
-        Koha::CirculationRules->set_rules( { branchcode => $branch, rules => { returnbranch => 'homebranch' } } );
+        Koha::CirculationRules->set_rules(
+            { branchcode => $branch, itemtype => $here, rules => { returnbranch => 'homebranch' } } );
     }
     my $number = 0;
     my $person = sub {
