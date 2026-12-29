@@ -977,7 +977,7 @@ A type of restriction in Koha may end by itself when the patron pays (`lift_afte
 id: DEV-0073
 area: reservas
 koha: C4::Circulation::LostItem, circ/branchtransfers.pl, circ/returns.pl
-scenarios: crates/elzevir-store/tests/hold_rules/item_gone.rs
+scenarios: crates/elzevir-store/tests/data/koha-hold-item-gone-oracle.tsv, crates/elzevir-store/tests/hold_rules/item_gone.rs
 decided_by: Paulo
 date: 2026-12-29
 ```
