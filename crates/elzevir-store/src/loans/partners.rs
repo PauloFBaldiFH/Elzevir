@@ -8,7 +8,7 @@ use elzevir_domain::catalog::{BranchId, ItemId, Money};
 use elzevir_domain::checkout::{Alert, BranchesApart, CheckoutFacts, FamilyDebt, check_checkout};
 use elzevir_domain::policy::CirculationPolicy;
 use jiff::Zoned;
-use rusqlite::{Connection, params};
+use rusqlite::Connection;
 
 use super::{
     Borrower, Confirmation, confirmed, find_item, held_for, holder, item_hold, leaves,
@@ -88,13 +88,8 @@ pub(crate) fn send(
         item.facts.on_loan,
         policy,
     )?;
-    // Koha: `AddIssue` ends the transfer of an Item it lends.
-    connection
-        .execute(
-            "UPDATE transfers SET arrived_at = ?2 WHERE item_id = ?1 AND arrived_at IS NULL",
-            params![item.id, at.to_string()],
-        )
-        .map_err(storage)?;
+    crate::transfers::end_at_checkout(connection, item.id, &at.to_string()).map_err(storage)?;
+    crate::holds::put_back(connection, item.id, None, policy).map_err(storage)?;
     let used = (MovementKind::Checkout, item.id, desk.0);
     let (exception, actor) = (asked.agreed.exception, asked.agreed.actor);
     crate::desk_exceptions::note(connection, exception, used, &at.to_string(), actor)

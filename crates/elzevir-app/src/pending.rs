@@ -59,6 +59,9 @@ pub struct CirculationWork {
     pub overdue: u64,
     /// Holds set aside and waiting for pickup; at a branch, those to be picked up there.
     pub waiting_holds: u64,
+    /// Items on the hold shelf whose hold the hourly run ended, to collect; at a branch, those
+    /// on its shelf (docs/specs/circulation/holds.md, item 26a).
+    pub left_on_hold_shelf: u64,
     /// Notices queued to be printed.
     pub notices_to_print: u64,
     /// Patrons' notes on loans that nobody has seen; at a branch, of the loans made there

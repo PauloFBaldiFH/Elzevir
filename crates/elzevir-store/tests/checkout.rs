@@ -25,7 +25,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::hold_reasons::{CancellationReasonId, ReasonChange, ReasonRefusal};
 use elzevir_app::holds::{
     CheckinHold, HoldAside, HoldCancellation, HoldId, HoldLevel, HoldPlaced, HoldRefused,
-    HoldRequest, HoldSuspensionRequest, SetAside, Suspension, SuspensionChange,
+    HoldRequest, HoldSuspensionRequest, PatronTold, SetAside, Suspension, SuspensionChange,
 };
 use elzevir_app::item_status::{
     ItemStatusChange, ItemStatusChanged, ItemStatusDesk, ItemStatusRefusal, LostFound, StatusKind,
@@ -621,6 +621,8 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             },
             suspended_until: None,
             fine: None,
+            fine_owed: Money(0),
+            overpaid: None,
             hold: None,
             set_aside: None,
             withdrawn: false,
@@ -783,6 +785,8 @@ fn a_loan_is_renewed_within_its_count_and_not_too_soon() {
             due: due("2026-12-03T23:59:00-03:00"),
             renewals: 1,
             fine: None,
+            fine_owed: Money(0),
+            overpaid: None,
             rental: elzevir_domain::rental_fee::RentalFees::default(),
         }
     );
@@ -1113,29 +1117,6 @@ fn a_settlement_is_a_credit_of_its_own_type_applied_as_a_payment() {
     assert_eq!(voided.owed, Money(600));
 }
 
-fn void(library: &Library, line: i64, note: Option<&str>) -> Result<Voided, VoidRefusal> {
-    let at: Zoned = "2026-12-23T10:00:00-03:00[America/Sao_Paulo]"
-        .parse()
-        .unwrap();
-    match submit(
-        &library.store,
-        WriteCommand::Circulation(CirculationCommand::VoidCredit(VoidRequest {
-            patron: library.patron,
-            line: AccountLineId(line),
-            note: note.map(str::to_owned),
-            desk: library.central,
-            at,
-            register: None,
-        })),
-    ) {
-        Ok(WriteOutput::Circulation(CirculationOutput::Voided(done))) => Ok(done),
-        Err(CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Void(
-            refusal,
-        )))) => Err(refusal),
-        other => panic!("{other:?}"),
-    }
-}
-
 /// docs/specs/circulation/account.md, items 28 to 31 and edge cases 8 to 10.
 mod checkout_manual_entries;
 mod checkout_payment_methods;
@@ -1145,6 +1126,7 @@ mod checkout_policy_choices;
 mod checkout_reductions;
 mod checkout_restrictions;
 mod checkout_voids;
+use checkout_voids::void;
 
 fn charge_overdues(library: &Library, at: &str) -> OverduesCharged {
     let at: Zoned = format!("{at}[America/Sao_Paulo]").parse().unwrap();
@@ -1579,6 +1561,7 @@ fn a_returned_item_is_set_aside_for_the_first_hold_it_can_fill() {
             found: Found::Waiting,
             pickup: library.central,
             expires_on: Some(date(2026, 11, 23)),
+            told: Some(PatronTold::Nothing),
         }),
         "a record hold takes any Item of its record"
     );
@@ -2059,7 +2042,8 @@ fn the_public_catalog_sees_loans_transfers_and_the_hold_shelf() {
     library
         .lend("0001", "2026-11-20T12:00:00-03:00", true)
         .unwrap();
-    assert_eq!(states()[0], (true, Movement::OnHoldShelf, false));
+    // Lent to someone else at the desk, it left the hold shelf (holds.md, item 16a).
+    assert_eq!(states()[0], (true, Movement::Shelved, false));
 }
 
 #[test]
@@ -2685,6 +2669,7 @@ fn a_lost_item_found_at_the_checkin_gives_back_what_was_owed_and_paid_but_not_wr
             restored: false,
             charged: None,
             no_refund: None,
+            in_kind: None,
             credits_used: None,
             renewed: 0,
         }
@@ -2757,14 +2742,14 @@ fn the_lostreturn_rule_chooses_what_finding_the_item_gives_back() {
     );
     assert_eq!(
         item_lines(&library, "0002"),
-        "OVERDUE LOST 100 100, PROCESSING - 300 300, LOST FOUND 4500 0, LOST_FOUND - -3500 0"
+        "OVERDUE LOST 100 100, PROCESSING FOUND 300 300, LOST FOUND 4500 0, LOST_FOUND - -3500 0"
     );
-    // "0": nothing is given back and the charges stay as they were.
+    // "0": nothing is given back, and what was owed of the charges stays owed (DEV-0063).
     library.rules(&[("lostreturn", "0")]);
     assert_eq!(find("0003"), LostFound::default());
     assert_eq!(
         item_lines(&library, "0003"),
-        "OVERDUE LOST 100 100, PROCESSING - 300 300, LOST - 4500 4500"
+        "OVERDUE LOST 100 100, PROCESSING FOUND 300 300, LOST FOUND 4500 4500"
     );
     // `restore`: the refund, and the fine stopped by the loss counts again.
     library.rules(&[("lostreturn", "restore"), ("processingreturn", "refund")]);
@@ -2776,6 +2761,7 @@ fn the_lostreturn_rule_chooses_what_finding_the_item_gives_back() {
             restored: true,
             charged: None,
             no_refund: None,
+            in_kind: None,
             credits_used: None,
             renewed: 0,
         }
@@ -2806,7 +2792,8 @@ fn the_charge_rule_charges_the_fine_of_the_last_loan_up_to_the_checkin() {
     let found = library
         .give_back("0001", library.annex, "2026-12-06T10:00:00-03:00")
         .unwrap();
-    // Due on 2026-11-26: ten days at 0.50, as a new fine, already returned.
+    // Due on 2026-11-26: ten days at 0.50 in the fine that the loss had stopped at 1.00
+    // (Koha makes another fine, and charges the first days twice: DEV-0062).
     assert_eq!(
         found.found,
         LostFound {
@@ -2815,14 +2802,15 @@ fn the_charge_rule_charges_the_fine_of_the_last_loan_up_to_the_checkin() {
             restored: false,
             charged: Some(Money(500)),
             no_refund: None,
+            in_kind: None,
             credits_used: None,
             renewed: 0,
         }
     );
     assert_eq!(
         item_lines(&library, "0001"),
-        "OVERDUE LOST 100 100, PROCESSING FOUND 300 0, LOST FOUND 4500 0, \
-         LOST_FOUND - -4500 0, OVERDUE RETURNED 500 500, PROCESSING_FOUND - -300 0"
+        "OVERDUE RETURNED 500 500, PROCESSING FOUND 300 0, LOST FOUND 4500 0, \
+         LOST_FOUND - -4500 0, PROCESSING_FOUND - -300 0"
     );
 }
 

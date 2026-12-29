@@ -238,6 +238,12 @@ pub struct CheckedIn {
     pub suspended_until: Option<Date>,
     /// The overdue fine the late return charged, as it stands now.
     pub fine: Option<Money>,
+    /// What is left to pay of that fine; zero when it was settled before the return
+    /// (docs/specs/circulation/account.md, item 9).
+    pub fine_owed: Money,
+    /// What had been paid over that fine, which the return made a credit of the patron
+    /// (docs/specs/circulation/account.md, item 5a).
+    pub overpaid: Option<Money>,
     /// The hold the Item answers, if any (docs/specs/circulation/holds.md).
     pub hold: Option<CheckinHold>,
     /// The hold was set aside with the check-in, as the library chose, and where to.
@@ -247,7 +253,7 @@ pub struct CheckedIn {
     pub withdrawn: bool,
     /// The hold that waited for the Item and was cancelled first, as its patron had asked
     /// (docs/specs/circulation/holds.md, item 44).
-    pub cancelled_on_request: Option<crate::holds::CancelledOnRequest>,
+    pub cancelled_on_request: Option<Box<crate::holds::CancelledOnRequest>>,
     /// The check-in was recorded as an in-house use (Koha: `LocalUse`).
     pub local_use: bool,
     /// What the patron wrote about the loan that ended
@@ -497,6 +503,11 @@ pub struct Renewed {
     pub renewals: u32,
     /// The overdue fine of the loan up to the renewal, when it was late.
     pub fine: Option<Money>,
+    /// What is left to pay of that fine; zero when it was settled before the renewal.
+    pub fine_owed: Money,
+    /// What had been paid over that fine, which the renewal made a credit of the patron
+    /// (docs/specs/circulation/account.md, item 5a).
+    pub overpaid: Option<Money>,
     /// The fees of the renewal, charged now (rental-fees.md, item 7).
     pub rental: RentalFees,
 }
@@ -991,6 +1002,15 @@ pub trait LoanDesk: Send + Sync {
         today: Date,
     ) -> Result<elzevir_domain::loan_counts::LoanCounts, CirculationDeskError>;
 
+    /// The day the list of holds to pull opens with where one branch pulls for each hold:
+    /// that of the oldest hold in the queue (docs/specs/circulation/holds-to-pull.md,
+    /// item 19a). `None` where every branch pulls.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn pull_opens_since(&self) -> Result<Option<Date>, CirculationDeskError>;
+
     /// The Items on the shelves that fill holds in the queue
     /// (docs/specs/circulation/holds-to-pull.md): `part` of the list in `order`, with the
     /// size of the whole list.
@@ -1082,6 +1102,18 @@ pub trait LoanDesk: Send + Sync {
         &self,
         branch: Option<BranchId>,
     ) -> Result<Vec<crate::waiting_holds::PassedOnHold>, CirculationDeskError>;
+
+    /// The Items the hourly run left without a hold on the hold shelf of `branch`, or of every
+    /// branch, that nobody read since, the oldest first (docs/specs/circulation/holds.md,
+    /// item 26a).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn left_on_hold_shelf(
+        &self,
+        branch: Option<BranchId>,
+    ) -> Result<Vec<crate::waiting_holds::LeftOnShelf>, CirculationDeskError>;
 
     /// The holds still in the queue whose patrons asked the staff to cancel them, for
     /// pickup at `branch` or at every branch, the first asked first

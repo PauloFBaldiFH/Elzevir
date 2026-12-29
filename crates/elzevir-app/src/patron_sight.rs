@@ -211,7 +211,8 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
         CirculationCommand::UseCredits(request) => one(request.patron),
         CirculationCommand::ReturnClaim(command) => one(command.about().0),
         CirculationCommand::Discharge(command) => one(command.patron()),
-        CirculationCommand::PlaceHold(request) => one(request.patron),
+        CirculationCommand::PlaceHold(request)
+        | CirculationCommand::PlaceHoldAtTerminal(request) => one(request.patron),
         CirculationCommand::HoldAnyEdition(asked) => one(asked.patron),
         CirculationCommand::TakeEditionOut(removal) => one(removal.patron),
         CirculationCommand::CancelHold(cancel) => one(cancel.patron),

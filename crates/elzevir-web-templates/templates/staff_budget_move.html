@@ -18,7 +18,7 @@
       <th scope="row">{{ row.code }}</th>
       {% if row.matched %}
       <td class="currency-rate">{{ row.lines }}</td>
-      <td class="currency-rate">{{ row.added }}</td>
+      <td class="currency-rate">{% if let Some(carried) = row.carried.as_deref() %}<span class="currency-name">{{ carried }}</span>{% else %}{{ row.added }}{% endif %}</td>
       {% else %}
       <td colspan="2"><span class="currency-name">{{ t.get("budget-move-no-match") }}</span></td>
       {% endif %}

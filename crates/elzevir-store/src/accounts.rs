@@ -12,8 +12,8 @@ use elzevir_app::cash::NoCashSession;
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_domain::account::{
-    CreditType, DebitType, FineUpdate, ManualKind, OverdueStatus, PaymentKind,
-    adjusted_outstanding, apply_credit, check_payment, update_fine,
+    CreditType, DebitType, FineUpdate, ManualKind, OverdueStatus, PaymentKind, adjust_fine,
+    apply_credit, check_payment, update_fine,
 };
 use elzevir_domain::catalog::{BranchId, ItemId, Money};
 use elzevir_domain::patron::PatronId;
@@ -22,10 +22,12 @@ use jiff::Zoned;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::account_reductions::reducible;
 use crate::cash::lines as session_lines;
 use crate::cash::lines::{Demand, NoPlace, Place};
 use crate::catalog::exists;
 use crate::loss_settled::loss_settled;
+use crate::lost_credits::{CreditOn, credit_debit};
 use crate::{CommandFailed, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -174,6 +176,17 @@ pub(crate) struct OverdueLoan {
     pub(crate) branch: Option<BranchId>,
 }
 
+/// The loan's overdue fine after it was charged or brought to what it is worth.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FineNow {
+    /// Its amount.
+    pub(crate) amount: Money,
+    /// What is left of it to pay (account.md, item 9).
+    pub(crate) owed: Money,
+    /// What had been paid over that amount, now a credit of the patron (account.md, item 5a).
+    pub(crate) overpaid: Option<Money>,
+}
+
 /// Charges the loan's overdue fine at `amount`, or brings its growing fine to it, and
 /// returns what the fine is now.
 ///
@@ -185,7 +198,12 @@ pub(crate) fn charge_overdue(
     amount: Money,
     max_fine: Option<Money>,
     at: &str,
-) -> rusqlite::Result<Option<Money>> {
+) -> rusqlite::Result<Option<FineNow>> {
+    let stands = |amount, owed| FineNow {
+        amount,
+        owed,
+        overpaid: None,
+    };
     let current = growing(connection, loan.loan)?;
     let owed_in_fines: i64 = connection.query_row(
         "SELECT coalesce(sum(outstanding), 0) FROM account_lines
@@ -209,14 +227,16 @@ pub(crate) fn charge_overdue(
                 amount,
                 at,
             )?;
-            Ok(Some(amount))
+            Ok(Some(stands(amount, amount)))
         }
         (FineUpdate::Adjust(after), Some(line)) => {
-            let outstanding = adjusted_outstanding(line.amount, line.outstanding, after);
+            let adjusted = adjust_fine(line.amount, line.outstanding, after);
+            let overpaid =
+                give_back_overpaid(connection, loan, (line.id, after, adjusted.over), at)?;
             connection.execute(
                 "UPDATE account_lines SET amount = ?2, outstanding = ?3, updated_at = ?4
                  WHERE id = ?1",
-                params![line.id, after.0, outstanding.0, at],
+                params![line.id, after.0, adjusted.outstanding.0, at],
             )?;
             let difference = after.0 - line.amount.0;
             let kind = if difference > 0 {
@@ -225,10 +245,48 @@ pub(crate) fn charge_overdue(
                 "OVERDUE_DECREASE"
             };
             offset(connection, line.id, kind, difference, at)?;
-            Ok(Some(after))
+            Ok(Some(FineNow {
+                amount: after,
+                owed: adjusted.outstanding,
+                overpaid,
+            }))
         }
-        (_, current) => Ok(current.map(|line| line.amount)),
+        (_, current) => Ok(current.map(|line| stands(line.amount, line.outstanding))),
     }
+}
+
+/// Posts what was paid of the fine `line` over its new amount, `after`, as a credit of the
+/// patron, and returns it; `None` when nothing goes back (account.md, item 5a). Called while
+/// the line has its old amount. A movement of zero ties the credit to the fine, as a refund's
+/// does, so that a fine that goes down again does not give the same money back twice.
+///
+/// Koha: `Koha::Account::Line::adjust` (`OVERPAYMENT`).
+fn give_back_overpaid(
+    connection: &Connection,
+    loan: &OverdueLoan,
+    (line, after, over): (i64, Money, Money),
+    at: &str,
+) -> rusqlite::Result<Option<Money>> {
+    if over.0 == 0 {
+        return Ok(None);
+    }
+    let paid = reducible(connection, loan.patron, AccountLineId(line))?;
+    let Some(back) = paid
+        .map(|fine| fine.overpaid(after, over))
+        .filter(|back| back.0 > 0)
+    else {
+        return Ok(None);
+    };
+    let about = CreditOn {
+        debit: line,
+        patron: loan.patron.0,
+        item: loan.item,
+        loan: Some(loan.loan),
+        branch: loan.branch,
+    };
+    let credit = credit_debit(connection, &about, CreditType::Overpayment, (back, 0), at)?;
+    crate::lost_credits::tie(connection, (credit, line), at)?;
+    Ok(Some(back))
 }
 
 /// Stops the growing fine of the patron's Item: it gets `status` (`RETURNED` or `LOST`),
@@ -321,6 +379,13 @@ pub(crate) fn add_send_id(connection: &Connection) -> rusqlite::Result<()> {
              ON account_lines (send_id) WHERE send_id IS NOT NULL",
     )
 }
+
+/// The refunds `a` handed to the patron, each with the payout `d` it paid whole
+/// (account.md, item 46).
+const PAYOUT_OF_REFUND: &str = "account_lines a
+     JOIN account_offsets o ON o.credit_id = a.id AND o.kind = 'APPLY' AND o.amount = a.amount
+     JOIN account_lines d ON d.id = o.debit_id AND d.debit_type = 'PAYOUT'
+         AND d.amount = -a.amount AND a.credit_type = 'REFUND'";
 
 /// What an earlier sending of the same form left on the account, if anything (account.md,
 /// item 37): `kind` is the code of the line the form asks for now.
@@ -616,6 +681,7 @@ pub(crate) fn receive_payment(
             .map_err(storage)?
             .unwrap_or_default();
         let rest = settle(connection, (credit, settled.left), &others, terms).map_err(storage)?;
+        settled.applied.extend(rest.applied);
         settled.items.extend(rest.items);
         settled.renewals.extend(rest.renewals);
     }
@@ -883,6 +949,9 @@ fn voidable(
 pub(crate) fn void(connection: &Connection, request: &VoidRequest, demand: Demand) -> Applied {
     let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
     let credit_amount = voidable(connection, request)?;
+    if request.no_money_left {
+        return void_unpaid_refund(connection, request, credit_amount);
+    }
     let place = placed(
         session_lines::place_of_void(
             connection,
@@ -907,6 +976,54 @@ pub(crate) fn void(connection: &Connection, request: &VoidRequest, demand: Deman
     Ok(WriteOutput::Circulation(CirculationOutput::Voided(
         Voided {
             void: AccountLineId(void),
+            amount: Money(-credit_amount),
+            owed: owed(connection, request.patron).map_err(storage)?,
+        },
+    )))
+}
+
+/// Voids a refund that was to be handed to the patron and its payout, one against the other,
+/// because no money left: the patron owes nothing of it, and the payout leaves the session of
+/// the cash register (docs/specs/circulation/account.md, item 48a).
+fn void_unpaid_refund(
+    connection: &Connection,
+    request: &VoidRequest,
+    credit_amount: i64,
+) -> Applied {
+    let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
+    let credit = request.line.0;
+    let payout: Option<i64> = connection
+        .query_row(
+            &format!("SELECT d.id FROM {PAYOUT_OF_REFUND} WHERE a.id = ?1"),
+            [credit],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(storage)?;
+    let Some(payout) = payout else {
+        return Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+            CirculationRefusal::Void(VoidRefusal::NotHanded),
+        )));
+    };
+    let at = request.at.to_string();
+    // The refund paid the payout whole, so neither has anything outstanding.
+    connection
+        .execute(
+            "UPDATE account_lines SET status = 'VOID', updated_at = ?3 WHERE id IN (?1, ?2)",
+            params![credit, payout, at],
+        )
+        .and_then(|_| {
+            connection.execute(
+                "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
+                 VALUES (?1, ?2, 'VOID', 0, ?3)",
+                params![credit, payout, at],
+            )
+        })
+        .and_then(|_| session_lines::withdraw(connection, payout))
+        .map_err(storage)?;
+    Ok(WriteOutput::Circulation(CirculationOutput::Voided(
+        Voided {
+            void: AccountLineId(payout),
             amount: Money(-credit_amount),
             owed: owed(connection, request.patron).map_err(storage)?,
         },
@@ -1062,8 +1179,32 @@ pub(crate) fn lines(
             receipt_number,
             refundable: Money(0),
             void,
+            handed: false,
         });
     }
     crate::account_reductions::mark_refundable(connection, patron, &mut lines)?;
+    mark_handed(connection, patron, &mut lines)?;
     Ok(lines)
+}
+
+/// Writes in each refund of the account whether it was handed to the patron (item 48a).
+fn mark_handed(
+    connection: &Connection,
+    patron: PatronId,
+    lines: &mut [AccountLine],
+) -> rusqlite::Result<()> {
+    let is_refund = |line: &AccountLine| line.kind == LineKind::Credit(CreditType::Refund);
+    if !lines.iter().any(is_refund) {
+        return Ok(());
+    }
+    let handed: Vec<i64> = connection
+        .prepare_cached(&format!(
+            "SELECT a.id FROM {PAYOUT_OF_REFUND} WHERE a.patron_id = ?1"
+        ))?
+        .query_map([patron.0], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    for line in lines {
+        line.handed = handed.contains(&line.id.0);
+    }
+    Ok(())
 }

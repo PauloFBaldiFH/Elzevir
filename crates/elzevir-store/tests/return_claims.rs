@@ -552,6 +552,23 @@ fn case_rules(library: &Library, settings: &str) {
     ]);
 }
 
+/// What the check-in leaves owed, and the lines, where Elzevir differs from Koha.
+const FOUND_OTHERWISE: [(&str, &str, &str); 2] = [
+    // A finding settles the charge that it does not give back (DEV-0063).
+    (
+        "charged and found, nothing given back",
+        "4800",
+        "LOST 4500 4500 FOUND; PROCESSING 300 300 FOUND",
+    ),
+    // The fine that the claim stopped goes on, where Koha adds 8.00 to the 5.00 (DEV-0062).
+    (
+        "charged late and found, fine charged",
+        "800",
+        "LOST 4500 0 FOUND; LOST_FOUND -4500 0 -; OVERDUE 800 800 RETURNED; \
+         PROCESSING 300 0 FOUND; PROCESSING_FOUND -300 0 -",
+    ),
+];
+
 /// Replays the recording and returns how many steps and cases it compared.
 fn replay(given_up: GivenUp) -> (usize, usize) {
     let library = library();
@@ -600,13 +617,17 @@ fn replay(given_up: GivenUp) -> (usize, usize) {
         let (_, replay) = current.as_mut().unwrap();
         replay.step(step);
         let lines = sorted(lines);
+        let (owed, lines) = FOUND_OTHERWISE
+            .iter()
+            .find(|(of, _, _)| *of == case && step == "checkin")
+            .map_or((owed, lines.as_str()), |(_, owed, lines)| (*owed, *lines));
         // The suspension stops at the claim, 5 days late, and not at the finding (DEV-0025).
         let suspended = if claims != "-" && suspended == "8" {
             "5"
         } else {
             suspended
         };
-        let koha = [lost, loan, suspended, owed, waiting, &lines].map(str::to_owned);
+        let koha = [lost, loan, suspended, owed, waiting, lines].map(str::to_owned);
         assert_eq!(replay.state(), koha, "{case}, {step} ({given_up:?})");
         // Koha keeps a claim open when the Item is given up, and settles one found only
         // when a preference says how.

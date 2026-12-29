@@ -26,7 +26,7 @@
 ### Payments
 
 9a. **Payments received by method** (evolution roadmap item `W2-13`). For a period, the payments received from patrons ([account](../circulation/account.md), items 35 and 51), by the branch they were received at and by payment method: how many and how much. A payment without a method counts under "Not stated". A voided payment counts for nothing. Write-offs, replacements and compensations receive no money and are not here.
-9b. The refunds handed to the patron (account, item 46) are money that left. They have a row of their own in each branch and a column of their own, so what was received and what was handed back are never mixed in one figure.
+9b. The refunds handed to the patron (account, item 46) are money that left. They have a row of their own in each branch and a column of their own, so what was received and what was handed back are never mixed in one figure. One voided because no money had left (account, item 48a) counts for nothing.
 9c. Rows go by branch name (no branch last), then by method ("Not stated", then the refunds, last), then the total. The totals equal the sums of the account entries they come from. It has no patron data.
 9d. It is read by staff who receive payments. Another account does not see the form, and gets the reason with a 403 when it asks for the address. Koha: `reports/cash_register_stats.pl`.
 

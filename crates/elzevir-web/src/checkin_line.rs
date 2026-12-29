@@ -131,7 +131,7 @@ pub(crate) fn facts(
         notices.push(ok(t.get_with("checkin-parts", "parts", parts)));
     }
     notices.extend(patron_note(t, done, zone));
-    notices.extend(fined(t, done.fine));
+    notices.extend(fined(t, (done.fine, done.fine_owed, done.overpaid)));
     if let Some(until) = done.suspended_until {
         notices.push(refused(t.get_with(
             "checkin-suspended",
@@ -171,15 +171,17 @@ pub(crate) fn facts(
     notices.extend(
         (done.partner_book.as_deref()).map(|book| crate::interlibrary::at_the_desk(t, book)),
     );
-    if done.set_aside.is_some() {
+    if let Some(aside) = done.set_aside {
         notices.push(ok(t.get("hold-set-aside-done")));
+        notices.extend(crate::patron_holds::told_otherwise(t, aside.told));
     }
     notices
 }
 
 /// What to do with the Item at `desk`: one step, the one that comes first. An Item that
-/// stays lost goes nowhere, one on its way to another branch goes on, one that answers a
-/// hold is kept for it, and only then it goes back on the shelf.
+/// stays lost goes nowhere, one that answers a hold is kept for it, unless it is on its way
+/// to where that hold is picked up, one on its way to another branch goes on, and only then
+/// it goes back on the shelf.
 pub(crate) fn next_step(
     t: &I18n,
     done: &CheckedIn,
@@ -202,8 +204,14 @@ pub(crate) fn next_step(
             _ => to("hold-set-aside-transit", aside.pickup),
         });
     }
+    // On its way to the pickup branch of its hold, the Item goes on (check-in.md, item 29).
+    let travels_for_it = |branch: BranchId| {
+        (done.hold.as_ref()).is_some_and(|hold| {
+            matches!(hold.found, HoldMatch::InTransit(_)) && hold.pickup == branch
+        })
+    };
     match (done.destination, done.hold.as_ref().map(|hold| hold.found)) {
-        (Destination::WrongBranch { to: branch }, _) => {
+        (Destination::WrongBranch { to: branch }, _) if travels_for_it(branch) => {
             attention(to("checkin-wrong-branch", branch))
         }
         (_, Some(HoldMatch::Waiting(_))) => attention(t.get("checkin-next-hold-shelf")),
@@ -212,6 +220,9 @@ pub(crate) fn next_step(
         } else {
             "checkin-next-keep-for-hold"
         })),
+        (Destination::WrongBranch { to: branch }, None) => {
+            attention(to("checkin-wrong-branch", branch))
+        }
         (Destination::Sent { to: branch, .. }, None) => attention(to("checkin-send", branch)),
         (Destination::Needs { to: branch, .. }, None) => attention(to("checkin-needs", branch)),
         (Destination::Stays | Destination::Arrived { .. }, None) if done.partner_book.is_some() => {

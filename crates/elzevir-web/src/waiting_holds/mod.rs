@@ -12,8 +12,8 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::patrons::{PatronCommand, PatronDesk};
 use elzevir_app::staff::Permission;
 use elzevir_app::waiting_holds::{
-    PageOf, PassedOnHold, QueuedRequest, ROWS_PER_PAGE, WaitingGroup, WaitingHold, WaitingPage,
-    page_of,
+    LeftOnShelf, PageOf, PassedOnHold, QueuedRequest, ROWS_PER_PAGE, WaitingGroup, WaitingHold,
+    WaitingPage, page_of,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
@@ -21,8 +21,8 @@ use jiff::civil::Date;
 use serde::Deserialize;
 
 use elzevir_web_templates::{
-    I18n, Notice, PassedOnView, QueuedRequestView, StaffWaitingHolds, WaitingGroupView,
-    WaitingRowView,
+    I18n, LeftOnShelfView, Notice, PassedOnView, QueuedRequestView, StaffWaitingHolds,
+    WaitingGroupView, WaitingRowView,
 };
 
 use crate::circulation::unavailable;
@@ -89,6 +89,7 @@ type Read = (
     Vec<elzevir_app::catalog::Named<BranchId>>,
     PageOf,
     Vec<PassedOnHold>,
+    Vec<LeftOnShelf>,
     Vec<QueuedRequest>,
     Vec<elzevir_app::hold_reasons::CancellationReason>,
     BTreeMap<PatronId, BranchId>,
@@ -129,6 +130,16 @@ struct Answer {
     collected: String,
 }
 
+/// An Item still on the hold shelf after its hold ended.
+fn left_view(t: &I18n, item: LeftOnShelf) -> LeftOnShelfView {
+    LeftOnShelfView {
+        barcode: item.barcode.unwrap_or_else(|| "—".to_owned()),
+        title: item.title,
+        at: item.at,
+        since: shown(t, item.since),
+    }
+}
+
 /// The list at `chosen`, page `asked`, under the result lines of an action.
 async fn show(
     state: &AppState,
@@ -159,6 +170,7 @@ async fn show(
         }
         let holds = loans.waiting_holds(chosen).map_err(unavailable)?;
         let passed_on = loans.passed_on_holds(chosen).map_err(unavailable)?;
+        let left = loans.left_on_hold_shelf(chosen).map_err(unavailable)?;
         let queued = loans.queued_requests(chosen).map_err(unavailable)?;
         let page = match page_of(holds.clone(), now, asked) {
             PageOf::PastTheEnd(last) if clamp => page_of(holds, now, last),
@@ -182,13 +194,14 @@ async fn show(
             codes.branches,
             page,
             passed_on,
+            left,
             queued,
             reasons,
             elsewhere,
         )))
     })
     .await;
-    let (branches, page, passed_on, queued, reasons, elsewhere) = match read {
+    let (branches, page, passed_on, left, queued, reasons, elsewhere) = match read {
         Ok(Ok(Some(read))) => read,
         Ok(Ok(None)) => return (StatusCode::NOT_FOUND, "no such branch").into_response(),
         Ok(Err(error)) => return failed(&error),
@@ -225,6 +238,8 @@ async fn show(
             .into_iter()
             .map(|hold| passed_on_view(t, &elsewhere, hold))
             .collect(),
+        left_heading: t.get_numbers("waiting-left", &[("count", number(left.len()))]),
+        left: left.into_iter().map(|item| left_view(t, item)).collect(),
         queued_heading: t.get_numbers("waiting-queued", &[("count", number(queued.len()))]),
         queued: queued
             .into_iter()

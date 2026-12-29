@@ -8,7 +8,7 @@
 )]
 
 use elzevir_app::account_messages::{AccountMessage, AccountMessages, PaymentAbout, PaymentLine};
-use elzevir_app::accounts::{AccountLineId, PaymentRequest};
+use elzevir_app::accounts::{AccountLineId, AtTerminal, PaymentRequest};
 use elzevir_app::catalog::{CatalogCommand, CatalogReader};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
 use elzevir_app::circulation_settings::{ChoiceKey, CirculationSettingsStore};
@@ -340,6 +340,56 @@ fn a_receipt_says_what_the_payment_did_at_that_moment() {
     }
     let again: Vec<_> = library.pending().into_iter().map(|n| n.about).collect();
     assert_eq!(again, receipts);
+}
+
+/// Edge case 4: a terminal takes more than the charge named owes, and the receipt lists every
+/// charge the money went to (finding DIN-13 of the audit of rules).
+#[test]
+fn a_receipt_lists_every_charge_a_terminal_payment_went_to() {
+    let library = library();
+    library.choose(ChoiceKey::PaymentReceiptEmail, true);
+    let ana = library.patron("1", ANA);
+    let named = library.owes(ana, "MANUAL", 300);
+    library.owes(ana, "NEW_CARD", 250);
+    library.owes(ana, "OVERDUE", 100);
+    let paid = submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::Pay(PaymentRequest {
+            send: None,
+            method: None,
+            patron: ana,
+            kind: PaymentKind::Payment,
+            amount: Money(600),
+            lines: vec![named],
+            desk: library.annex,
+            at: at(),
+            register: None,
+            terminal: Some(AtTerminal {
+                paid_by: "02".to_owned(),
+                keeps_excess: true,
+            }),
+        })),
+    );
+    assert!(paid.is_ok(), "{paid:?}");
+    let line = |debit, paid, remaining| PaymentLine {
+        debit,
+        title: None,
+        paid: Money(paid),
+        remaining: Money(remaining),
+    };
+    let told: Vec<_> = library.pending().into_iter().map(|n| n.about).collect();
+    assert_eq!(
+        told,
+        [NoticeAbout::Payment(PaymentAbout {
+            kind: PaymentKind::Payment,
+            amount: Money(600),
+            lines: vec![
+                line(DebitType::Manual, 300, 0),
+                line(DebitType::NewCard, 250, 0),
+                line(DebitType::Overdue, 50, 50),
+            ],
+        })]
+    );
 }
 
 /// Item 5: a copy brought in place of the material and a settlement without money have no

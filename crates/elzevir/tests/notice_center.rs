@@ -75,6 +75,32 @@ fn patron(store: &ElzevirStore, card: &str, name: &str, email: Option<&str>) -> 
     patron
 }
 
+/// The loans the overdue notices 1 and 62 are about, not returned: what they tell is true.
+fn lend_behind(connection: &rusqlite::Connection) {
+    connection
+        .execute_batch(
+            "INSERT INTO works (id, title) VALUES (1, 'Obra fictícia');
+             INSERT INTO instances (id, work_id, title) VALUES (1, 1, 'Obra fictícia');
+             INSERT INTO circulation_policies (id, name) VALUES (1, 'Livro');",
+        )
+        .unwrap();
+    for (item, notice) in [(1, 1), (2, 62)] {
+        let due = "2026-11-30T23:59:00-03:00[America/Sao_Paulo]";
+        for sql in [
+            "INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id)
+             SELECT ?1, 1, 'FICT-' || ?1, id, id, 1 FROM branches WHERE ?2 > 0 AND ?3 <> ''",
+            "INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site)
+             SELECT ?1, patron_id, branch_id, '2026-11-16T10:00:00-03:00[America/Sao_Paulo]',
+                    ?3, 0 FROM notices WHERE id = ?2",
+            "INSERT INTO notice_items (notice_id, item_id, due) VALUES (?2, ?1, ?3)",
+        ] {
+            connection
+                .execute(sql, rusqlite::params![item, notice, due])
+                .unwrap();
+        }
+    }
+}
+
 /// Ana, whose notice the mail server refused, Bia, whose notices on paper wait, and
 /// Caio, whose e-mail notice waits, all fictitious; one account at the desk and one that
 /// only catalogues.
@@ -149,6 +175,7 @@ fn library(data: &Path) -> [PatronId; 3] {
             .unwrap();
     }
     queue(62, caio, "email", Some("caio@example.org"));
+    lend_behind(&connection);
     submit(
         &store,
         WriteCommand::Circulation(CirculationCommand::MarkNotice {

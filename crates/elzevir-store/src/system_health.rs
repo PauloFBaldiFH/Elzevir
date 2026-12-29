@@ -86,12 +86,13 @@ fn of_channel(
         .query_row(params![channel.as_str(), since.to_string()], |row| {
             Ok((row.get(0)?, row.get(1)?))
         })?;
+    // A notice whose loan or hold ended waits for nothing (notices.md, item 21a).
+    let still_true = &*crate::notices::STILL_TRUE;
     let waiting: (u32, Option<String>) = connection
         .prepare_cached(&format!(
-            "SELECT count(*),
-                    (SELECT created_at FROM notices WHERE status = 'pending' AND transport = ?1
-                        {known} ORDER BY id LIMIT 1)
-             FROM notices WHERE status = 'pending' AND transport = ?1 {known}"
+            "SELECT count(*), min(created_at)
+             FROM notices n
+             WHERE status = 'pending' AND transport = ?1 {known} AND {still_true}"
         ))?
         .query_row([channel.as_str()], |row| Ok((row.get(0)?, row.get(1)?)))?;
     let last: Vec<(NoticeId, PatronId, bool, bool)> = connection

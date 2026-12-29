@@ -267,7 +267,9 @@ async fn chosen(
         .collect();
     let items = if context.terms(state).items_now {
         let catalog = Arc::clone(&state.inner.opac.catalog);
-        let codes = blocking(move || catalog.codes()).await.map_err(|r| *r)?;
+        let codes = blocking(move || catalog.codes_for_new_items())
+            .await
+            .map_err(|r| *r)?;
         let auto_barcode = crate::catalog_settings::auto_barcode(state)
             .await
             .map_err(|r| *r)?;
@@ -589,6 +591,7 @@ async fn make_record(
         let order = line_order(state, context, chosen, fund, line).map_err(Left::Said)?;
         let command = match (instance, new_record.take()) {
             (Some(instance), _) => LineCommand::Add {
+                send: None,
                 basket: context.basket.id,
                 instance,
                 order,
@@ -598,6 +601,7 @@ async fn make_record(
                 subscription: None,
             },
             (None, Some(record)) => LineCommand::AddWithRecord {
+                send: None,
                 basket: context.basket.id,
                 record,
                 order,

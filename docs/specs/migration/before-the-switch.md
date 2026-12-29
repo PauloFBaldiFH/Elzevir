@@ -19,6 +19,7 @@ The switch prints what it applied, kept without effect and did not bring when it
 
    | Group | Where it comes from |
    |---|---|
+   | What changes for patrons and Items | [the switch](koha-cutover.md), item 11c |
    | To finish in Koha before the switch; to set up again in Elzevir | [what stays in Koha](koha-left-behind.md), item 6 |
    | Circulation rules that do not come; circulation rules kept without effect | [the switch](koha-cutover.md), items 7a, 7c and 11a |
    | Overdue notice rules that do not come | the switch, item 7d |
@@ -26,7 +27,7 @@ The switch prints what it applied, kept without effect and did not bring when it
    | The other groups of what stays in Koha, history last | what stays in Koha, item 6 |
 
    A preference the triage does not know is in a group of its own, so that it is said and not lost among the others. The three Koha's installer writes in every library (`FrameworksLoaded`, `Version`, `marcflavour`) are not listed there: nobody chose them, and `koha_legacy` keeps them.
-6. **Each group** says how many lines it has, shows the first three, and says what the library does about it. The groups without a line are named together at the end, so that nothing is left to guess.
+6. **Each group** says how many lines it has, shows the first three, and says what the library does about it. The first group shows all its lines: they are few, and they are about people and books. The groups without a line are named together at the end, so that nothing is left to guess.
 7. **The points of the rehearsal.** The gaps G1 to G11 of [the rehearsal](gaps.md) follow, each as resolved, accepted or pending. Those accepted or pending say why. A test compares them with the table of that page, so neither can change alone.
 8. **No value.** Like the lists it is made of, it has counts, names of settings and the values of circulation rules. It never has a patron's value, the value of a preference, the SQL of a report or a password.
 9. **What it cannot know.** A rule whose branch, category or item type does not exist is only found when the rules are written. The report of the switch itself (item 11a of the switch) is the one that names it.

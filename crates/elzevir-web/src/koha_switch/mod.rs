@@ -131,6 +131,9 @@ pub(crate) async fn page(
         started: started_line(t, &recorded.report.start),
         before: preview.map(|_| format!("{PATH}?relatorio={}", preview::BEFORE)),
         refused: None,
+        notices: (recorded.report.notices.iter())
+            .map(|notice| report::notice_line(t, notice))
+            .collect(),
         lists: lists(t, &recorded.report, outcome),
         rows,
         total: u64::try_from(total).unwrap_or(u64::MAX),
@@ -163,6 +166,7 @@ fn nothing_recorded(state: &AppState, refused: Option<(StatusCode, String)>) -> 
         started: None,
         before: None,
         refused,
+        notices: Vec::new(),
         lists: Vec::new(),
         rows: Vec::new(),
         total: 0,
@@ -234,6 +238,7 @@ fn preference_row(t: &I18n, line: &PreferenceLine) -> SwitchRow {
         PreferenceFate::FieldRefuses(field) => {
             t.get_with("koha-switch-field-refuses", "field", field)
         }
+        PreferenceFate::TurnedOff(field) => t.get_with("koha-switch-turned-off", "field", field),
         PreferenceFate::Step(step) => t.get(step_key(*step)),
         PreferenceFate::Choice(key) => {
             let question = elzevir_data::policy_choice::ChoiceKey::from_key(key)
@@ -278,6 +283,11 @@ const fn step_key(step: SwitchStep) -> &'static str {
         SwitchStep::CourseReserves => "koha-switch-step-course-reserves",
         SwitchStep::NewItems => "koha-switch-step-new-items",
         SwitchStep::FineValues => "koha-switch-step-fine-values",
+        SwitchStep::PatronCategories => "koha-switch-step-patron-categories",
+        SwitchStep::ItemStatuses => "koha-switch-step-item-statuses",
+        SwitchStep::LostItemCharges => "koha-switch-step-lost-item-charges",
+        SwitchStep::SortBins => "koha-switch-step-sort-bins",
+        SwitchStep::StaffAccounts => "koha-switch-step-staff-accounts",
         SwitchStep::PublicVisibility => "koha-switch-step-public-visibility",
         SwitchStep::GeneralRule => "koha-switch-step-general-rule",
     }
@@ -326,6 +336,9 @@ const fn rule_reason_key(fate: RuleFate) -> &'static str {
     match fate {
         RuleFate::Decides => "koha-switch-decides",
         RuleFate::Note => "koha-switch-note",
+        RuleFate::SuspendsByTheDay => "koha-switch-suspends-by-the-day",
+        RuleFate::NeverSuspends => "koha-switch-never-suspends",
+        RuleFate::SummedTypes => "koha-switch-summed-types",
         RuleFate::Pending(PendingRule::HoldRules) => "koha-switch-pending-hold-rules",
         RuleFate::Pending(PendingRule::WaitingHoldCancellation) => {
             "koha-switch-pending-waiting-cancellation"

@@ -10,7 +10,7 @@ use elzevir_domain::language::Language;
 use elzevir_domain::notice::OverdueLevel;
 
 use crate::calendar::Holiday;
-use crate::import::koha_sql::KohaCatalogRecord;
+use crate::import::koha_sql::{ItemLeftover, KohaCatalogRecord};
 use crate::item_status::StatusKind;
 use crate::koha_migration::{
     CirculationLeftover, HolidayLeftover, HolidayTable, KohaPlan, Leftover, RuleLeftover,
@@ -319,6 +319,8 @@ pub enum Cause {
     RecordLeftOut,
     /// Another Item of the dump has the same barcode.
     RepeatedBarcode,
+    /// The Item has no branch or no type in the dump (koha-cutover.md, item 8b).
+    ItemIncomplete(ItemLeftover),
     /// The patron came and was anonymized afterwards.
     Anonymized,
     /// The migration of loans and holds left the line out for what the dump lacks.
@@ -714,6 +716,8 @@ fn items(catalog: &[KohaCatalogRecord], found: &Footprint) -> TableCheck {
                 if stored.is_empty() {
                     if !record_in {
                         check.explain(Cause::RecordLeftOut, number);
+                    } else if let Some(why) = item.left {
+                        check.explain(Cause::ItemIncomplete(why), number);
                     } else if item
                         .barcode
                         .as_deref()
@@ -1187,6 +1191,7 @@ mod tests {
             home: Some(branch.to_owned()),
             holding: Some(branch.to_owned()),
             item_type: Some("BK".to_owned()),
+            left: None,
         }
     }
 

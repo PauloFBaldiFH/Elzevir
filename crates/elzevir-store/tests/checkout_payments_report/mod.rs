@@ -48,6 +48,7 @@ fn the_payments_of_a_period_close_with_the_account() {
                 .parse()
                 .unwrap(),
             register: None,
+            no_money_left: false,
         })),
     )
     .unwrap();
@@ -56,7 +57,7 @@ fn the_payments_of_a_period_close_with_the_account() {
     let kept = Reduction::Refund(RefundTo::Credit);
     let handed = Reduction::Refund(RefundTo::Patron);
     reduce(&library, asked(&library, 1, kept, 20, 1)).unwrap();
-    reduce(&library, asked(&library, 1, handed, 30, 2)).unwrap();
+    let back = reduce(&library, asked(&library, 1, handed, 30, 2)).unwrap();
 
     let lines = report(&library, "2026-12-22", "2026-12-22");
     assert_eq!(
@@ -90,4 +91,21 @@ fn the_payments_of_a_period_close_with_the_account() {
     assert_eq!(report(&library, "2026-12-01", "2026-12-22"), lines);
     assert!(report(&library, "2026-12-23", "2026-12-31").is_empty());
     assert!(report(&library, "2026-12-01", "2026-12-21").is_empty());
+
+    // The refund was a mistake and no money left (account.md, item 48a): none was given back.
+    let void = VoidRequest {
+        patron: library.patron,
+        line: back.credit,
+        note: None,
+        desk: library.central,
+        at: "2026-12-22T12:00:00-03:00[America/Sao_Paulo]"
+            .parse()
+            .unwrap(),
+        register: None,
+        no_money_left: true,
+    };
+    let command = WriteCommand::Circulation(CirculationCommand::VoidCredit(void));
+    submit(&library.store, command).unwrap();
+    let received = lines.get(..3).unwrap();
+    assert_eq!(report(&library, "2026-12-22", "2026-12-22"), received);
 }

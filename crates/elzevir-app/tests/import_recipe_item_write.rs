@@ -13,6 +13,7 @@ use elzevir_domain::catalog::{BranchId, Money, PolicyId, SublocationId};
 
 fn codes() -> CodeLists {
     CodeLists {
+        not_lent_in_koha: std::collections::BTreeSet::new(),
         branches: vec![
             Named {
                 id: BranchId(1),

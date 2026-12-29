@@ -320,6 +320,10 @@ hub-pending-holds-to-pull = { $count ->
     [one] 1 title with holds to pull
    *[other] { $count } titles with holds to pull
 }
+hub-pending-left-on-hold-shelf = { $count ->
+    [one] 1 book to collect from the hold shelf
+   *[other] { $count } books to collect from the hold shelf
+}
 hub-pending-waiting-holds = { $count ->
     [one] 1 hold waiting for pickup
    *[other] { $count } holds waiting for pickup
@@ -653,6 +657,8 @@ opac-record-item-call-number = Call number
 opac-record-item-status = Status
 opac-not-found-title = Record not found
 opac-not-found-back = Back to the catalog
+opac-no-address-title = Page not found
+opac-no-address-text = There is no page at this address. It may be mistyped, or the page no longer exists. You can search the catalog in the field above.
 opac-withdrawn-title = Record withdrawn from the catalog
 opac-withdrawn-text = This record was in the catalog and is no longer. If you still need the material, ask at the library.
 
@@ -2103,6 +2109,8 @@ call-apply = Apply to draft
 call-cancel = Cancel
 items-suggested-call-number = Suggested call number:
 items-suggested-entry = table entry
+items-type-not-lent = { $type } (Koha did not lend it)
+items-not-lent-in-koha = Koha did not lend items of this type: {"{types}"}. Here a new one can be checked out. After saving, open Item status and choose "Not for loan" for each.
 call-why-main = Entry: the Work's main entry.
 call-why-subject = Entry: the person the book is about.
 call-why-writer = The mark is the initial of the writer, { $name }.
@@ -3166,6 +3174,7 @@ rules-origin-here = this scope
 rules-origin-none = no rule
 rules-origin-none-on-shelf = no rule: 0 applies, “If any unavailable”, so only items already out can be held
 rules-origin-none-opac-item = no rule: the patron may choose the item, as with “Y”
+rules-hourly-never-suspends = These loans are by the hour, and a loan by the hour never suspends the patron. This rule has no effect here.
 rules-origin-from = from { $branch } · { $category } · { $policy }
 rules-why = Why this rule?
 rules-priority-branch = A rule for one branch takes priority over a rule for all branches.
@@ -3233,6 +3242,7 @@ koha-switch-rule-name = { $kind } (rule { $id }; branch { $branch }, category { 
 koha-switch-to-rules = Open the circulation rules
 koha-switch-field = Written to { $field } in elzevir.toml.
 koha-switch-field-refuses = { $field } does not take this value; it is kept in [koha_legacy] for review.
+koha-switch-turned-off = Written to { $field } in elzevir.toml, turned off: the library decides whether to turn it on.
 koha-switch-choice = Saved as the policy choice "{ $choice }"; see Administration > Policy choices.
 koha-switch-step-pull-order = Read by the switch for the order in which the branches are asked for the copy of a hold.
 koha-switch-step-transfer-limits = Read by the switch for the branch transfer limits.
@@ -3250,6 +3260,11 @@ koha-switch-step-new-items = Read by the switch for the location where the new i
 koha-switch-step-fine-values = Read by the switch: fine values come only when Koha charges fines (production).
 koha-switch-step-general-rule = Read by the switch: it became the circulation rule for any branch, category and circulation policy, where no rule had a value.
 koha-switch-step-public-visibility = Read by the switch: it became the rules in Administration > What the public does not see.
+koha-switch-step-patron-categories = Read by the switch for what each patron category says.
+koha-switch-step-item-statuses = Read by the switch for the rules on the page of the item statuses.
+koha-switch-step-lost-item-charges = Read by the switch for what each circulation policy charges for a lost item.
+koha-switch-step-sort-bins = Read by the switch for the bins of the sorters.
+koha-switch-step-staff-accounts = Read by the switch for the permission to choose the due date of each staff account.
 koha-switch-columns-left = Not brought whole: no rule in Elzevir hides items by { $columns }. The rest became rules in Administration > What the public does not see.
 koha-switch-unreadable = Not brought: the text is not in the form Koha can use. If something should be hidden, mark it in Administration > What the public does not see.
 koha-switch-no-field = Kept in [koha_legacy]: Elzevir does not have the setting for it yet.
@@ -3263,6 +3278,9 @@ koha-switch-interface = Elzevir's interface does this its own way.
 koha-switch-platform = The platform takes care of this.
 koha-switch-decides = Applied: it decides at the desk, in the OPAC and in the protocols.
 koha-switch-note = Applied: the note of the rule line.
+koha-switch-suspends-by-the-day = Applied to loans by the day. Here a loan by the hour never suspends; in Koha it does.
+koha-switch-never-suspends = Kept, no effect: it only covers loans by the hour, which never suspend here; in Koha they do.
+koha-switch-summed-types = Kept, no effect: in Koha this limit counted the types under this one together, and here each type is counted apart.
 koha-switch-pending-hold-rules = Kept, no effect yet: these hold rules are applied in a later version.
 koha-switch-pending-waiting-cancellation = Kept, no effect yet: cancelling a hold waiting for pickup is applied in a later version.
 koha-switch-pending-fees = Kept, no effect yet: hold and rental fees are applied in a later version.
@@ -3286,6 +3304,146 @@ koha-before-intro = Read this with whoever answers for the library before the sw
 koha-before-made = Made on { $when }, about the copy { $copy } of the Koha database.
 koha-before-copy = About the copy { $copy } of the Koha database.
 koha-before-group = { $group } ({ $count })
+koha-notice-group = What changes for patrons and items
+koha-notice-group-do = Read each line with who answers for the library: it says what Koha did, what Elzevir does and how many it reaches.
+koha-notice-none = Nothing.
+koha-notice-anonymization-off = Anonymizing patrons whose enrolment ended comes turned off. Koha did it to the accounts it had locked. { $count ->
+    [0] Nobody is past the { $days } days yet.
+    [one] Turned on with { $days } days, it would erase the name and the contacts of up to 1 patron on the first day, for good.
+   *[other] Turned on with { $days } days, it would erase the name and the contacts of up to { $count } patrons on the first day, for good.
+ } To turn it on: [privacy] anonymize_expired_days in elzevir.toml.
+koha-notice-anonymization-off-never-locked = Anonymizing patrons whose enrolment ended comes turned off. Koha had a period for it, but locked nobody for being expired, so it anonymized none of them for that. { $count ->
+    [0] Nobody is past the { $days } days yet.
+    [one] Turned on with { $days } days, it would erase the name and the contacts of up to 1 patron on the first day, for good.
+   *[other] Turned on with { $days } days, it would erase the name and the contacts of up to { $count } patrons on the first day, for good.
+ } To turn it on: [privacy] anonymize_expired_days in elzevir.toml.
+koha-notice-long-overdue-off = Declaring an item lost by itself after { $days } days overdue comes turned off, because this copy does not say whether Koha was really doing it. { $count ->
+    [0] No loan is that late now.
+    [one] Turned on, it would declare 1 loaned item lost on the first day.
+   *[other] Turned on, it would declare { $count } loaned items lost on the first day.
+ } To turn it on: [circulation.long_overdue] in elzevir.toml.
+koha-notice-items-without-place = { $count ->
+    [one] 1 item stays in Koha, with its loan and holds, for having no branch ({ $branch }) or no type ({ $type }). Its record and the other items come.
+   *[other] { $count } items stay in Koha, with their loans and holds, for having no branch ({ $branch }) or no type ({ $type }). Their records and the other items come.
+ } Fill in the branch and the type in Koha, make another copy and nothing of them is lost.
+koha-notice-not-for-loan-type = Koha lent no item of the type { $name }. Elzevir has no such mark on the type, so each item got it: { $count ->
+    [0] none needed it now.
+    [one] 1 item has the status "Not for loan".
+   *[other] { $count } items have the status "Not for loan".
+ } { $own ->
+    [0] {""}
+    [one] 1 item had another status and kept it.
+   *[other] { $own } items had another status and kept it.
+ } A new item of this type needs the mark too: whoever catalogs one is told.
+koha-notice-card-lost = { $count ->
+    [one] 1 patron had the card marked as lost in Koha and could not borrow. The patron comes with a restriction without end that says so.
+   *[other] { $count } patrons had the card marked as lost in Koha and could not borrow. They come with a restriction without end that says so.
+ } Lift it when the patron gets another card.
+koha-notice-address-wrong = { $count ->
+    [one] 1 patron had the address marked as wrong in Koha and could not borrow. The patron comes with a restriction without end that says so.
+   *[other] { $count } patrons had the address marked as wrong in Koha and could not borrow. They come with a restriction without end that says so.
+ } Lift it when the address is put right.
+koha-notice-counts-use-only = { $count ->
+    [one] 1 card only counted books used in the library in Koha, and lent nothing. It comes with a restriction, so that no book is lent to it.
+   *[other] { $count } cards only counted books used in the library in Koha, and lent nothing. They come with a restriction, so that no book is lent to them.
+ } To count that use in Elzevir, the library turns on, under Administration, the choice "When an item that is not on loan is returned, is it counted as used inside the library?" and checks the book in.
+koha-notice-locked-accounts = { $staff ->
+    [0] {""}
+    [one] 1 staff account that Koha had locked comes disabled. Turn it on again only if that person still works here.
+   *[other] { $staff } staff accounts that Koha had locked come disabled. Turn on again only those of people who still work here.
+ } { $patrons ->
+    [0] {""}
+    [one] 1 patron with a locked account comes without the password, and gets a new one at the desk or by e-mail.
+   *[other] { $patrons } patrons with a locked account come without the password, and get a new one at the desk or by e-mail.
+ }
+koha-mark-card-lost = The card was marked as lost in Koha.
+koha-mark-address-wrong = The address was marked as wrong in Koha.
+koha-mark-counts-use-only = In Koha, this card only counted books used in the library.
+koha-notice-time-zone = The days and hours of Koha are read in the time zone { $zone }, which the library chose.
+koha-notice-time-zone-of-the-computer = The days and hours of Koha are read in the time zone of this computer, { $zone }, because the library chose none. If the library is somewhere else, every loan falls due at the wrong hour, and putting the zone right later does not correct them: write time_zone under [library] in elzevir.toml before the switch.
+koha-notice-time-zone-unnamed = without a name
+koha-notice-lifted-by-payment = Koha lifted these restrictions by itself when the patron paid: { $types }. Elzevir does not do it yet. { $count ->
+    [one] 1 patron has one now: when that patron pays, lift it by hand.
+   *[other] { $count } patrons have one now: when they pay, lift it by hand.
+ }
+koha-notice-debts-not-counted = In Koha these debts did not stop a loan: { $kinds }. In Elzevir every debt counts to the limit. { $count ->
+    [one] 1 patron owes something of them now.
+   *[other] { $count } patrons owe something of them now.
+ }
+koha-notice-summed-types = In Koha the limit of loans of { $name } counted these types together: { $under }. Elzevir counts each type apart, so that limit stops nothing: set a limit for each of them.
+koha-notice-holds-of-type = { $count ->
+    [one] In Koha, 1 hold was for items of one type only.
+   *[other] In Koha, { $count } holds were for items of one type only.
+ } { $one ->
+    [0] {""}
+    [one] 1 now asks for the only item of that type.
+   *[other] { $one } now ask for the only item of that type.
+ } { $any ->
+    [0] {""}
+    [one] 1 now takes any item of the title: talk to the patron before it is met.
+   *[other] { $any } now take any item of the title: talk to the patrons before they are met.
+ }
+koha-notice-holds-always-last = { $count ->
+    [one] 1 hold was marked in Koha to stay always last. Here it takes its turn: new holds go after it.
+   *[other] { $count } holds were marked in Koha to stay always last. Here they take their turn: new holds go after them.
+ }
+koha-notice-branches-without-pickup = { $count ->
+    [one] In Koha no hold was picked up at { $branches }. In Elzevir every branch offers it, so that a patron can choose this one.
+   *[other] In Koha no hold was picked up at these branches: { $branches }. In Elzevir every branch offers it, so that a patron can choose them.
+ }
+koha-notice-records-left = { $count ->
+    [one] 1 record stays in Koha, with its items, loans and holds: Elzevir cannot read it.
+   *[other] { $count } records stay in Koha, with their items, loans and holds: Elzevir cannot read them.
+ }
+koha-notice-items-refused = { $count ->
+    [one] 1 item of a record that came was refused.
+   *[other] { $count } items of records that came were refused.
+ } The terminal names each one and why.
+koha-notice-patrons-left = { $count ->
+    [one] 1 patron stays in Koha, with their loans, holds and debts.
+   *[other] { $count } patrons stay in Koha, with their loans, holds and debts.
+ } Without a card number: { $card }. Without a name: { $name }. Of a branch or category that is not there: { $place }. With the card of another patron: { $taken }.
+koha-notice-loans-left = { $count ->
+    [one] 1 loan stays in Koha. In Elzevir its item is not lent.
+   *[other] { $count } loans stay in Koha. In Elzevir their items are not lent.
+ } The patron does not come: { $patron }. The item does not come: { $item }. The branch is not there: { $branch }. Incomplete or repeated: { $other }.
+koha-notice-holds-left = { $count ->
+    [one] 1 hold stays in Koha.
+   *[other] { $count } holds stay in Koha.
+ } The patron does not come: { $patron }. The title or the item does not come: { $item }. The branch is not there: { $branch }. Incomplete or repeated: { $other }.
+koha-notice-categories-joined = Koha had more than one patron category with the same name, and here each name is one category: { $names }. Rename them in Koha before the switch to keep them apart.
+koha-notice-charges-as-manual = The library's own kinds of charge and credit do not come: { $kinds }. { $count ->
+    [one] 1 line of the patrons' accounts comes as a manual charge or credit, with Koha's description.
+   *[other] { $count } lines of the patrons' accounts come as manual charges or credits, with Koha's description.
+ }
+koha-notice-fines-off = Koha charged no overdue fines, so { $count ->
+    [one] 1 fine value of its rules does not come
+   *[other] { $count } fine values of its rules do not come
+ } and Elzevir charges none either. To charge, write the amount in Administration > Circulation rules.
+koha-notice-overdue-by-phone = { $count ->
+    [one] 1 overdue notice went to the phone in Koha.
+   *[other] { $count } overdue notices went to the phone in Koha.
+ } Overdue notices do not go to the phone here, so nobody gets them until you choose e-mail or paper in Administration > Notices.
+koha-notice-staff-to-set-up = { $login ->
+    [0] {""}
+    [one] 1 person of the staff gets no account, for having no login that Elzevir accepts.
+   *[other] { $login } people of the staff get no account, for having no login that Elzevir accepts.
+ } { $password ->
+    [0] {""}
+    [one] 1 staff account comes without a password.
+   *[other] { $password } staff accounts come without a password.
+ } Set them up in Administration > Staff profiles.
+koha-notice-profiles-to-confirm = These staff profiles hold a permission that is given on purpose, such as deleting for good: { $profiles }. Check them in Administration > Staff profiles.
+koha-notice-codes-respelled = { $kind ->
+    [branch] Branch codes
+    [category] Patron category codes
+    [item_type] Codes of the types of items
+    [location] Location codes
+   *[collection] Collection codes
+ } written in more than one way in Koha, such as in small letters, come as Koha's own table writes them: { $count ->
+    [one] 1 was corrected.
+   *[other] { $count } were corrected.
+ }
 koha-before-more = and { $count } more
 koha-before-see-all = See all { $count }
 koha-before-empty = Nothing in: { $groups }.
@@ -3355,6 +3513,12 @@ koha-left-group-plugins = Plugins
 koha-left-group-plugins-do = Koha plugins do not run in Elzevir: look for the same function before the switch.
 koha-left-group-other-tables = Tables Koha 26.05 does not create
 koha-left-group-other-tables-do = Made by a plugin or by hand: ask who made them whether something in them is needed.
+koha-left-group-columns = Columns that stay in Koha
+koha-left-group-columns-do = Koha's tables that come keep these columns there. The start of this report says in plain words the ones that change something for a patron or an item. If another one matters to you, export it from Koha before turning it off.
+koha-left-column = { $table }, { $column }: { $count ->
+    [one] 1 row says something
+   *[other] { $count } rows say something
+ }
 koha-left-group-history = History that stays in Koha
 koha-left-group-history-do = Consult it in the Koha copy the library keeps.
 koha-before-group-rules-not-brought = Circulation rules that do not come
@@ -5133,6 +5297,11 @@ pull-whole = Show the whole list, to print
 pull-in-pages = Show it in pages
 pull-swapped = The first day comes after the last day. Swap the dates to see the list.
 pull-empty = No Item on the shelves fills a hold placed in these days.
+pull-older = { $titles ->
+    [one] { $titles } more title has an item on the shelf for a hold placed before these days.
+   *[other] { $titles } more titles have an item on the shelf for holds placed before these days.
+}
+pull-older-show = Show from the oldest
 pull-to-pull = to pull
 pull-pulled = Pulled
 pull-call-number = Call number
@@ -5236,6 +5405,9 @@ waiting-passed-on-next = What to do
 waiting-passed-on-shelf = Keep it on the hold shelf with a new slip.
 waiting-passed-on-send = Send it to { $branch }.
 waiting-passed-on-since = Passed on
+waiting-left = Ended by the daily routine, to collect ({ $count })
+waiting-left-hint = The hold passed its last day and ended by itself, but the item is still on the hold shelf. Scan its barcode in the field above or on the Returns page: the screen says where it goes, and it leaves this part of the list.
+waiting-left-since = Ended on
 waiting-queued = Patron asked to cancel, still in the queue ({ $count })
 waiting-queued-hint = No Item is set aside for these holds, so there is nothing to collect. Until you cancel one, it keeps its place in the queue.
 waiting-queued-asked = Asked on
@@ -5452,6 +5624,7 @@ notice-center-to-send = To send
 notice-center-to-print = To print
 notice-center-sent = Sent
 notice-center-failed = Failed
+notice-center-settled = No longer needed
 notice-center-channel = Channel
 notice-center-every-channel = Every channel
 notice-center-by-email = E-mail
@@ -5470,6 +5643,7 @@ notice-center-is-to-print = To print
 notice-center-is-sent = Sent
 notice-center-is-sent-on = Sent on { $date }
 notice-center-is-failed = Failed
+notice-center-is-settled = Not sent: what it said is over (returned, renewed or picked up)
 notice-center-is-failed-on = Failed on { $date }
 notice-center-again = Send again
 notice-center-print-again = Print again
@@ -5484,6 +5658,7 @@ notice-center-because-bad-address = The address “{ $to }” cannot be read. Ne
 notice-center-because-not-written = The message could not be written. Next: check this notice's text under Administration, Notices, and send again.
 notice-center-because-refused = The mail server refused the address “{ $to }”. Next: check it with the patron, correct the record and send again.
 notice-center-because-refused-code = The mail server refused the address “{ $to }” (code { $code }). Next: check it with the patron, correct the record and send again.
+notice-center-because-not-accepted = The mail server did not accept the message to “{ $to }” (code { $code }), and the address is not the reason: it may have taken it for spam. The record is right. Next: whoever looks after the server checks the library's mail account, then send again.
 notice-center-because-no-channel = The library had no WhatsApp, SMS or Telegram channel configured. Next: whoever looks after the server configures one, then send again.
 notice-center-because-not-taken = No phone channel took the number “{ $to }”. Next: check it with the patron, correct the record and send again.
 notice-center-because-unknown = The reason was not recorded (address “{ $to }”). Next: check the address on the patron record and send again.
@@ -5493,7 +5668,7 @@ notice-center-refused-forgotten = This notice about a hold already went out, and
 notice-center-refused-no-email = The patron record has no e-mail address, so the notice was not sent again. Next: add one to the record and send again.
 notice-center-refused-no-number = The patron record has no mobile number, so the notice was not sent again. Next: add one to the record and send again.
 notice-center-refused-no-branch-email = The branch has no e-mail address, so the message to the library was not sent again. Next: add one in the registry of branches and send again.
-notice-center-refused-not-waiting = No hold of this reminder still waits until the day it tells: it was picked up, cancelled or given another last day. Nothing was sent. Next: see the holds waiting for pickup.
+notice-center-refused-not-waiting = What this notice tells is over: the item was returned or renewed, or the hold was picked up, cancelled or given another last day. Nothing was sent. Next: see the patron's record.
 notice-center-pages = Pages of the list
 notice-center-previous = Previous page
 notice-center-next = Next page
@@ -5710,6 +5885,8 @@ file-key-notices-email-user = The login of the mail server
 file-key-notices-email-password-env = The password of the mail server
 file-key-notices-telegram-token-env = The key of the Telegram bot
 file-key-notices-telegram-api = The address of the Telegram service
+file-key-notices-phone-from-hour = From which hour notices go to the phone
+file-key-notices-phone-until-hour = Until which hour notices go to the phone
 file-key-notices-whatsapp-url = The address of the WhatsApp service
 file-key-notices-whatsapp-gateway = The kind of WhatsApp service
 file-key-notices-whatsapp-instance = The account on the WhatsApp service
@@ -6021,6 +6198,7 @@ undo-checkout-of = Undo the checkout of { $barcode }
 undo-checkout-why = Why undo this checkout?
 undo-checkout-done = Checkout of { $barcode } undone. The item is as it was before.
 undo-checkout-hold-back = The patron's hold is back in its place.
+undo-checkout-aside-again = The item is set aside again for the other patron's hold.
 undo-checkout-error-other-service = The checkout of { $barcode } is not of the service in progress, so it cannot be undone. Return the item instead.
 undo-checkout-error-reason = Choose one of the library's reasons to undo the checkout.
 undo-checkout-error-note = Write why the checkout is undone.
@@ -6069,7 +6247,10 @@ renew-why-too-soon = It is too soon to renew this loan: renewals open on { $date
 
 ## Calendar (docs/specs/circulation/calendar.md)
 calendar-title = Calendar
-calendar-intro = Days a branch is closed: every week, every year or on given dates. A date open as an exception wins over the weekly and yearly closings. Due dates and fines skip closed days.
+calendar-intro = Days a branch is closed: every week, every year or on given dates. A date open as an exception wins over the weekly and yearly closings. Each loan rule says whether a due date skips closed days.
+calendar-fines-skip = An overdue fine does not count the closed days.
+calendar-fines-count = An overdue fine counts every day, the closed ones too.
+calendar-fines-choice = Change this choice
 calendar-no-branch = Create a branch first.
 calendar-month = Month
 calendar-previous = Previous month
@@ -6884,6 +7065,8 @@ loan-renewal-fee = renewing costs { $amount }
 checkout-confirm-rental-fee = This loan has a fee of { $amount }, added to the patron's account.
 loan-next-confirm-rental-fee = To lend it, tell the patron the amount and confirm.
 checkout-alert-returned = Another patron had this item; it was returned first.
+checkout-hold-put-back = This item was set aside for another patron's hold. The hold is again the first in the queue, for the next copy.
+checkout-transfer-ended = This item was on its way to another branch. That transfer has ended.
 checkout-alert-returned-from-partner = A partner library had this item; it was returned first.
 checkout-alert-switched-from-on-site = It was on loan for use inside the library; that loan ended and this one took its place.
 checkout-alert-on-site-anyway = Lent for use inside the library even so: { $reason }
@@ -6934,8 +7117,8 @@ checkout-confirm-had-before = The patron has borrowed this title before.
 checkout-confirm-parts = This item comes with: { $parts }.
 checkout-too-young = The audience of this title starts at { $age } years, and the patron is younger.
 checkout-confirm-other-branch = The patron is of another branch, { $branch }, and the branches are kept apart.
-checkout-confirm-held-waiting = The item is waiting for another patron's hold.
-checkout-confirm-held-in-transit = The item is in transit for another patron's hold.
+checkout-confirm-held-waiting = The item is waiting for another patron's hold. If you check it out, that hold goes back to the head of the queue.
+checkout-confirm-held-in-transit = The item is in transit for another patron's hold. If you check it out, that hold goes back to the head of the queue.
 checkout-confirm-held = The item can fill another patron's hold.
 # Many patrons wait for the title: the loan is shorter (docs/specs/circulation/high-holds.md).
 checkout-confirm-high-holds = { $holds ->
@@ -7217,6 +7400,9 @@ checkin-patron-owes = The patron who returned it owes { $amount } in all.
 checkin-parts = It comes with: { $parts }.
 checkin-suspended = The patron is suspended until { $date }.
 checkin-fined = Overdue fine: { $amount }.
+checkin-fined-settled = Overdue fine: { $amount }, already settled.
+checkin-fined-in-part = Overdue fine: { $amount }. Left to pay: { $owed }.
+checkin-overpaid = Overpaid: { $amount }. It stays as the patron's credit.
 shipment-title = Shipments between branches
 shipment-one = Shipment between branches
 shipment-hint = What goes to another branch in one bag, with its list on paper. The destination reads the barcodes at its return desk, and what is on the list and was not read stays marked.
@@ -7283,6 +7469,7 @@ transfer-returned-first = The loan ended first.
 transfer-hold-found = A hold picked up at { $branch } wants this item; it was not sent.
 transfer-hold-waiting = A hold here wants this item; it was not sent.
 transfer-cancelled = The transfer was cancelled; the item stays where it left from.
+hold-back-in-queue = The hold that had this item went back to the head of the queue; the next item returned fills it.
 transfer-incoming = On their way here
 transfer-incoming-none = Nothing on its way here.
 transfer-sent-on = Sent
@@ -8369,6 +8556,10 @@ account-voided = { $what } (void)
 account-void-action = Void
 account-void-note = Note for a void
 account-void-done = Voided { $amount }. The patron owes { $owed }.
+account-void-refund-ask = Did the patron get this money?
+account-void-refund-handed = Yes: the patron will owe it
+account-void-refund-unpaid = No: no money left the drawer
+account-void-unpaid-done = Voided the refund of { $amount } and its payout, for no money left the drawer. The patron owes { $owed }.
 account-error-already-void = That credit is void already; reload the record.
 account-error-note-too-long = The note may have up to 1,000 characters.
 account-error-not-voidable = Only a credit of this patron can be voided; reload the record.
@@ -8601,7 +8792,10 @@ trail-offline-checkout = Lent { $barcode } without the server on { $date }, reco
 trail-offline-return = Returned { $barcode } without the server on { $date }, recorded from the desk's file
 trail-offline-payment = Payment of { $amount } taken without the server on { $date }, recorded from the desk's file
 trail-offline-returned-at-checkout = Returned { $barcode }, when it was lent to someone else without the server
-trail-circ-void = Credit voided
+trail-circ-void = { $state ->
+    [on] Refund voided with its payout: no money had left
+   *[off] Credit voided
+}
 trail-circ-manual-charge = Manual charge posted
 trail-circ-manual-credit = Manual credit posted
 trail-circ-use-credits = Credits used to pay debts
@@ -9107,7 +9301,7 @@ title-holds-for = Who are the holds for?
 title-holds-place = Place the holds
 title-holds-selection = Place holds on the selected
 title-holds-one = Place hold
-title-holds-one-label = Place a hold on this instance for a patron
+title-holds-one-label = Place a hold on this edition for a patron
 title-holds-record = Open the patron’s record, with the holds
 title-holds-placed = { $count ->
     [one] { $count } hold placed.
@@ -9138,6 +9332,8 @@ checkin-hold-waiting = It is already waiting here for its hold.
 checkin-hold-note = Note of the hold: { $note }
 checkin-hold-set-aside = Set aside for the hold
 hold-set-aside-done = It is set aside for the hold.
+hold-set-aside-not-told = This patron gets no hold notice: they chose not to. Next: call or talk to them, so that they know the item is here.
+hold-set-aside-on-paper = This patron has no e-mail address or phone for the hold notice, so it goes on paper. Next: print it in Circulation > Notices to print, or call them.
 hold-set-aside-waiting = Put it on the hold shelf; it waits until { $date }.
 hold-set-aside-transit = Send it to { $branch } for the hold.
 hold-error-wrong-item = This item cannot fill this hold.
@@ -11092,6 +11288,7 @@ checkin-status-told = Status of this Item: { $status }.
 checkin-lost-refunded = The replacement charge was refunded: { $amount }.
 checkin-processing-refunded = The processing fee was refunded: { $amount }.
 checkin-lost-fine-restored = The overdue fine stopped by the loss counts again.
+found-item-settled-in-kind = { $amount } of the charge had been settled without money, by replacement or compensation, and is not given back by itself. Decide it with the patron; to give it back in money, refund the charge on the patron's account.
 found-item-came-back-late = No money was given back: the item was lost for { $days } days, and the library gives nothing back from { $limit } days on (Administration, Debt and fines). To give it back anyway, refund the charge on the patron's account.
 found-item-paid-long-ago = No money was given back: the replacement was paid { $days } days ago, and the library gives it back only up to { $limit } days after the payment (Administration, Debt and fines). To give it back anyway, refund the charge on the patron's account.
 credits-paid-by-themselves = Credits paid { $amount } of what the patron owed.
@@ -18752,6 +18949,7 @@ basket-error-nothing-to-order = No line is new or ordered, so there is nothing t
 basket-error-no-orders-contact = The vendor has no contact marked to receive orders.
 basket-error-mail-address = The address the order went to does not read as an e-mail address.
 basket-error-has-documents = A basket with documents is not deleted. Delete its documents first, on the Documents page of the basket.
+basket-error-has-received = Copies of this basket arrived, so it is not deleted. Undo their receipts first, on the pages of their invoices.
 invoice-error-number-missing = The invoice needs a number.
 invoice-error-number-too-long = The invoice's number takes 1 to 100 characters.
 invoice-error-already-closed = This invoice is closed already.
@@ -18920,6 +19118,9 @@ receipt-fact-estimated = Estimated cost of one copy
 receipt-fact-unit = Unit price on ordering
 receipt-error-copies = Type the number of copies received, a whole number.
 receipt-error-day = Type the day received as a date.
+receipt-error-not-yet = This day has not come yet. Type the day the books arrived, today or before.
+receipt-error-before-order = This day is before { $day }, when the line entered the order. If the books were here before the order was written, confirm it below and receive again.
+receipt-early = The day is right: the books came before the order was written
 receipt-error-price = Type the cost as an amount, such as 12.50.
 receipt-error-tax-rate = Type the tax rate as a percentage from 0 to 99.99.
 receipt-error-replacement = Type the replacement price as an amount.
@@ -18956,6 +19157,7 @@ adjustments-title = Adjustments
 adjustments-hint = Charges and credits beside the lines, such as a discount or a handling fee. An adjustment that encumbers counts as ordered on its fund while the invoice is open; every adjustment counts as spent once it closes.
 adjustments-none = No adjustments.
 adjustments-total = Adjustments in all: { $amount }
+invoice-outside-funds = { $amount } of the shipping cost and the adjustments is in no fund, so no budget shows it as spent. Choose a fund for it.
 adjustment-new = New adjustment
 adjustment-amount = Amount
 adjustment-reason = Reason
@@ -18979,7 +19181,12 @@ basket-close-hint = Closing marks the lines as ordered. No line can be added or 
 basket-reopen = Reopen the basket
 basket-reopen-hint = Reopening turns the lines that are not complete or cancelled back into new lines that can be changed.
 basket-delete-title = Delete the basket
-basket-delete-hint = Deleting cancels each line that is not cancelled, as cancelling a line does, then deletes the basket and its lines. It cannot be undone.
+basket-delete-hint = Deleting cancels each line that is not cancelled, as cancelling a line does, which deletes the Items made for it, then deletes the basket and its lines. It cannot be undone.
+basket-delete-kept =
+    { $count ->
+        [one] 1 line of this basket was received, so the basket is not deleted: its Items and what was spent would go with it. Undo the receipt first, on the page of the invoice.
+       *[other] { $count } lines of this basket were received, so the basket is not deleted: their Items and what was spent would go with it. Undo the receipts first, on the pages of the invoices.
+    }
 basket-delete-records = Delete the lines' records too, when no other line, subscription or Item uses them
 basket-delete = Delete the basket
 basket-deleted = The basket was deleted.
@@ -19183,6 +19390,9 @@ order-line-error-subscription-on-order = This subscription already has a line on
 order-line-error-subscription-vendor = This subscription is bought through another vendor.
 order-line-error-fund-warned = This line takes its fund past its limits. Read the fund's warnings below, then save anyway or change the line.
 order-line-error-already-cancelled = This line is already cancelled.
+form-already-sent = This was already recorded: the form was sent twice.
+order-line-error-cancel-received = The copies of this line arrived, so it is not cancelled. To correct it, undo its receipt first, on the page of its invoice.
+order-line-error-remove-partly-received = Part of this line was received, so it is not removed. Cancel what is still to come instead.
 order-line-error-received = Copies of this line were received, so it stays with its vendor.
 order-line-error-same-basket = The line is already in that basket.
 order-line-error-no-lines = Choose at least one line.
@@ -19208,6 +19418,7 @@ order-line-cancel-reason = Reason for cancelling
 order-line-cancel-no-reason = No reason given
 order-line-cancel-reasons-link = Add reasons for cancelling
 order-line-cancel-delete-record = Delete the record too, when no other line, subscription or Item uses it
+order-line-cancel-confirm = I want to cancel this line and delete its Items
 order-line-cancel = Cancel the line
 order-line-cancelled = The line is cancelled.
 order-line-cancelled-on = Cancelled on
@@ -19653,6 +19864,7 @@ budgets-error-days = The last day cannot come before the first.
 budgets-error-below-funds = The total cannot be below the { $given } already given to its funds.
 budgets-error-has-funds = A budget with funds cannot be deleted. Delete its funds first.
 budgets-error-unknown = This budget is no longer on the list.
+budgets-error-stale = Someone changed this budget while you were editing it. Open it again to see the changes.
 budget-copy-title = Copy budget
 budget-copy-back = Back to budgets
 budget-copy-hint = The copy brings every fund of this budget in the same tree, with its branch, owner, managers, warnings and notes. It starts active, and locked only when this budget is locked.
@@ -19684,6 +19896,7 @@ budget-move-report = What moved
 budget-move-fund = Fund
 budget-move-lines = Lines moved
 budget-move-added = Amount added
+budget-move-carried = Nothing: an earlier close had already added it, on { $date }.
 budget-move-no-match = No fund with this code: its lines stayed.
 budget-move-error-same = The lines are already in this budget.
 budget-move-error-inactive = Lines go only to an active budget.
@@ -19711,6 +19924,7 @@ funds-amount-hint = Amounts in the library's currency, such as { $example }. A f
 funds-warn-hint = Orders warn when what was spent and ordered from the fund passes either threshold. Left empty, there is no warning.
 funds-deleted = Fund deleted.
 funds-error-unknown = This fund is no longer on the list.
+funds-error-stale = Someone changed this fund while you were editing it. Open it again to see the changes.
 funds-error-code = The code takes 1 to 30 characters.
 funds-error-name = The name takes 1 to 80 characters.
 funds-error-notes = The notes take at most 10,000 characters.

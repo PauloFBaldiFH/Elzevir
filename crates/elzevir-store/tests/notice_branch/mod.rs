@@ -171,6 +171,10 @@ fn a_notice_is_of_the_branch_koha_sends_it_for() {
                 from
             },
         );
+        // The day before was looked at, before these loans were there, so the run below looks at
+        // one day, as Koha's does; the days no run saw are DEV-0074.
+        let day = lent_on + (14 + i64::from(days)).days();
+        library.run(&day.yesterday().unwrap().to_string());
         let mut patrons = Vec::new();
         for case in &cases {
             let card = format!("{}", checked + patrons.len());
@@ -184,7 +188,7 @@ fn a_notice_is_of_the_branch_koha_sends_it_for() {
             }
             patrons.push(patron);
         }
-        library.run(&(lent_on + (14 + i64::from(days)).days()).to_string());
+        library.run(&day.to_string());
         for (case, patron) in cases.iter().zip(patrons) {
             assert_eq!(
                 answered(&library, patron, &branches),

@@ -1,0 +1,18 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/fines_worth_nothing.pl
+# case	days late	steps	lines
+closed days, nothing left	4	run, close 3, back	-
+closed days, something left	4	run, close 2, back	OVERDUE RETURNED 200 200
+by the week, closed days	8	week, run, close 2, back	-
+longer grace	4	run, grace 5, back	-
+no fine in the rule any more	4	run, fine 0, back	-
+paid whole	4	run, pay 4.00, close 3, back	OVERDUE RETURNED 0 0, PAYMENT - -400 0, OVERPAYMENT - -400 -400
+paid in part	4	run, pay 1.00, close 3, back	OVERDUE RETURNED 0 0, PAYMENT - -100 0, OVERPAYMENT - -100 -100
+written off	4	run, writeoff 4.00, close 3, back	OVERDUE RETURNED 0 0, WRITEOFF - -400 0
+nothing had grown	4	close 3, back	-
+the daily run again	4	run, close 3, run	OVERDUE UNRETURNED 400 400
+the daily run again, and back	4	run, close 3, run, back	-
+the daily run again, something left	4	run, close 2, run	OVERDUE UNRETURNED 200 200
+the daily run again, paid	4	run, pay 4.00, close 3, run	OVERDUE UNRETURNED 400 0, PAYMENT - -400 0
+renewed, nothing left	4	run, close 3, renew	OVERDUE RENEWED 400 400
+renewed, something left	4	run, close 2, renew	OVERDUE RENEWED 200 200
+renewed, paid	4	run, pay 4.00, close 3, renew	OVERDUE RENEWED 400 0, PAYMENT - -400 0

@@ -18,8 +18,8 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::holds::{ComesFrom, HoldAside, HoldId, HoldLevel, HoldRequest};
 use elzevir_app::holds_to_pull::{
-    NotFoundList, NotOnShelf, NotOnShelfDone, NotOnShelfRefusal, PullFilter, PullListRow,
-    PullOrder, PullOrderChange, PullPart, Reason, StuckReason,
+    NotFoundList, NotOnShelf, NotOnShelfDone, NotOnShelfRefusal, OlderHolds, PullFilter,
+    PullListRow, PullOrder, PullOrderChange, PullPart, Reason, StuckReason,
 };
 use elzevir_app::item_deletion::ItemDeletion;
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest, LoanDesk};
@@ -689,6 +689,56 @@ fn the_hold_goes_on_when_the_copy_is_gone() {
 }
 
 /// Where every branch pulls, a command writes no effect and nothing is designated.
+/// holds-to-pull.md, items 8c and 19a: the audit's probe of finding RES-5 with its assertions
+/// inverted. The hold is of the 20th and the list is opened on the 25th.
+#[test]
+fn a_hold_of_more_than_two_days_ago_is_seen() {
+    let dir = tempfile::tempdir().unwrap();
+    let network = Network::open(&dir);
+    let library = &network.library;
+    library.item("0001", "B1", "869 A1", ItemStatus::default());
+    let silva = library.patron("1", "Silva");
+    library.hold(silva, "0001", HoldLevel::Record);
+    network.answer();
+    let now = "2026-11-25T10:00:00-03:00[America/Sao_Paulo]"
+        .parse::<jiff::Zoned>()
+        .unwrap();
+    let opened = || {
+        let since = library.store.pull_opens_since().unwrap();
+        let page = library
+            .store
+            .holds_to_pull(
+                PullFilter::opening(now.date(), now.date(), since),
+                now.date(),
+                PullOrder::Shelf,
+                PullPart::Page(1),
+            )
+            .unwrap();
+        let counted = library
+            .store
+            .circulation_work(elzevir_app::staff::StaffId(1), &now, None)
+            .unwrap()
+            .holds_to_pull;
+        assert_eq!(u64::try_from(page.titles).unwrap(), counted);
+        (page.titles, page.older)
+    };
+    // One branch pulls: the hold is on that branch's list alone, which opens with all of them.
+    assert_eq!(opened(), (1, None));
+
+    // Every branch pulls: Koha's list, which says what it leaves out.
+    network.choose("every_branch");
+    assert_eq!(
+        opened(),
+        (
+            0,
+            Some(OlderHolds {
+                since: date(2026, 11, 20),
+                titles: 1
+            })
+        )
+    );
+}
+
 #[test]
 fn nothing_is_designated_where_every_branch_pulls() {
     let dir = tempfile::tempdir().unwrap();

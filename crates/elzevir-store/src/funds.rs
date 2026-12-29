@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 
 use elzevir_app::budgets::{BudgetChangeRefusal, BudgetOutput, FundDraft, FundLine};
 use elzevir_app::commands::WriteRefusal;
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::budget::BudgetId;
@@ -349,6 +350,25 @@ fn stored(connection: &Connection, id: FundId) -> Checked<Stored> {
     let mut stored = found.ok_or_else(|| refused(BudgetChangeRefusal::UnknownFund(id)))?;
     stored.users = users_of(connection, id).map_err(storage)?;
     Ok(stored)
+}
+
+/// Refuses an edit of fund `id` when it is not as `read` any more (budgets.md, item 28).
+pub(crate) fn unchanged(
+    connection: &Connection,
+    id: FundId,
+    read: Option<&ReadMark>,
+) -> Checked<()> {
+    let Some(read) = read else {
+        return Ok(());
+    };
+    let budget = stored(connection, id)?.budget;
+    let funds = read_funds(connection, budget).map_err(storage)?;
+    match funds.iter().find(|line| line.id == id) {
+        Some(line) if ReadMark::of(&line.draft) != *read => {
+            Err(refused(BudgetChangeRefusal::Stale))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Whether the staff member `actor` may name the fund `id` on a purchase suggestion:

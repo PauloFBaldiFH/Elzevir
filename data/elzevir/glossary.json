@@ -78,19 +78,87 @@
       "concept": "branch",
       "en": "branch",
       "pt-BR": "unidade",
-      "definition": "One place of the library where items live and patrons are served; the institution is the library."
+      "definition": "One place of the library where items live and patrons are served; the institution is the library.",
+      "avoid": {
+        "pt-BR": [
+          "filial",
+          "filiais",
+          "todas as bibliotecas",
+          "biblioteca de origem",
+          "biblioteca de retirada"
+        ]
+      },
+      "except": {
+        "pt-BR": {
+          "choice-api-renewals-for-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-branch-facets-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-branch-pages-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-copies-show-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-hold-placed-library-email-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-hold-rules-of-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-item-branch-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-loan-rules-of-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-loss-rules-of-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-new-suggestion-mail-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-news-of-any-branch-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-opac-renewals-for-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-overdue-notice-of-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-own-branch-first-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-own-branch-items-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-patrons-choose-pickup-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-place-looks-at-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-refund-rules-of-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-registration-mail-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-results-show-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-return-at-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-return-rules-of-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-send-back-at-once-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-suggestion-branch-search": "words staff may type in the search of the choices, not a text of the screen"
+        }
+      }
     },
     {
       "concept": "enrolment",
       "en": "enrolment",
       "pt-BR": "inscrição",
-      "definition": "The period in which a patron may use the library; it is the enrolment that expires, not the patron record."
+      "definition": "The period in which a patron may use the library; it is the enrolment that expires, not the patron record.",
+      "avoid": {
+        "pt-BR": [
+          "matrícula",
+          "matrículas",
+          "cadastro vencido",
+          "cadastro válido"
+        ]
+      },
+      "except": {
+        "pt-BR": {
+          "choice-fee-on-category-change-search": "words staff may type in the search of the choices, not a text of the screen",
+          "choice-return-before-expiry-search": "words staff may type in the search of the choices, not a text of the screen",
+          "offline-column-card-words": "names a column may have in a file another system wrote"
+        }
+      }
     },
     {
       "concept": "library card",
       "en": "library card",
       "pt-BR": "carteirinha",
-      "definition": "The patron's card and its number; \"cartão\" names only the printed support."
+      "definition": "The patron's card and its number; \"cartão\" names only the printed support.",
+      "avoid": {
+        "pt-BR": [
+          "número do cartão",
+          "números do cartão",
+          "número de cartão",
+          "números de cartão",
+          "cartão do leitor",
+          "cartão de leitor"
+        ]
+      },
+      "except": {
+        "pt-BR": {
+          "choice-sign-in-with-search": "words staff may type in the search of the choices, not a text of the screen",
+          "offline-column-card-words": "names a column may have in a file another system wrote"
+        }
+      }
     },
     {
       "concept": "ID number",
@@ -135,10 +203,30 @@
       "definition": "The percentage of tax on an invoice line."
     },
     {
+      "concept": "guarantor",
+      "en": "guarantor",
+      "pt-BR": "fiador",
+      "definition": "Another patron, or a person outside the library, who answers for a patron; who takes care of a fund or a suggestion is something else.",
+      "avoid": {
+        "pt-BR": [
+          "responsável do leitor",
+          "responsáveis do leitor"
+        ]
+      }
+    },
+    {
       "concept": "debt",
       "en": "debt",
       "pt-BR": "dívida",
-      "definition": "The total a patron owes; the lines of the account are debits and credits."
+      "definition": "The total a patron owes; the lines of the account are debits and credits.",
+      "avoid": {
+        "pt-BR": [
+          "limite de débito",
+          "limites de débito",
+          "nem débito",
+          "nem débitos"
+        ]
+      }
     },
     {
       "concept": "loan",
@@ -195,7 +283,7 @@
       "concept": "Instance",
       "en": "Instance",
       "pt-BR": "Instância",
-      "definition": "bf:Instance: a material embodiment of a Work; the staff always read \"Instance\", the public catalog may label it an edition."
+      "definition": "bf:Instance: a material embodiment of a Work; who catalogs always reads \"Instance\"; the desk and the public catalog call it an edition."
     },
     {
       "concept": "Item",
@@ -227,6 +315,40 @@
       "en": "Hub",
       "pt-BR": "Hub",
       "definition": "bf:Hub: groups the Works that share a title, such as translations."
+    },
+    {
+      "concept": "withdrawn",
+      "en": "withdrawn",
+      "pt-BR": "baixado",
+      "definition": "An item the library took out of the collection and still has in its records; it is not lent, held or counted as here. A patron collects a hold, which in Portuguese is \"retirar\".",
+      "avoid": {
+        "pt-BR": [
+          "descartado",
+          "descartados",
+          "retirado do acervo",
+          "retirados do acervo",
+          "retirado de circulação",
+          "exemplar retirado",
+          "exemplares retirados"
+        ]
+      },
+      "except": {
+        "pt-BR": {
+          "gift-agreement-terms": "what may happen to donated material the library does not keep"
+        }
+      }
+    },
+    {
+      "concept": "lost",
+      "en": "lost",
+      "pt-BR": "perdido",
+      "definition": "An item nobody can find, or that a patron did not bring back.",
+      "avoid": {
+        "pt-BR": [
+          "extraviado",
+          "extraviados"
+        ]
+      }
     },
     {
       "concept": "circulation policy",
@@ -284,6 +406,23 @@
       "en": "basket",
       "pt-BR": "cesta",
       "definition": "Order lines gathered for one vendor; once sent it is an order, and its lines are on order."
+    },
+    {
+      "concept": "fund",
+      "en": "fund",
+      "pt-BR": "fundo",
+      "definition": "A part of a budget an order is charged to.",
+      "avoid": {
+        "pt-BR": [
+          "verba",
+          "verbas"
+        ]
+      },
+      "except": {
+        "pt-BR": {
+          "choice-fund-values-include-tax-search": "words staff may type in the search of the choices, not a text of the screen"
+        }
+      }
     },
     {
       "concept": "manager",

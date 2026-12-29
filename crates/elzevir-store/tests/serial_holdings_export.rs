@@ -200,6 +200,39 @@ fn each_subscription_with_a_received_list_exports_a_linked_pair() {
     assert_eq!(holdings(&read(&selection.bytes)), expected);
 }
 
+/// An issue lost after it arrived is no longer declared (receiving.md, item 9.6; audit of
+/// rules, ACQ-8), unless staff keep the list by hand.
+#[test]
+fn an_issue_lost_since_leaves_the_exported_list() {
+    let (_dir, store, db) = institution();
+    let id = subscribe(&store, &db, 1, false, ("No. 0; No. 1; No. 2", "", ""));
+    db.execute_batch(
+        "UPDATE serial_issues SET number = 'No. 1', status = 'arrived';
+         INSERT INTO serial_issues (subscription_id, status, value_x, value_y, value_z, number)
+             SELECT id, 'missing_lost', 2, 0, 0, 'No. 2' FROM subscriptions;",
+    )
+    .unwrap();
+    let list = || holdings(&read(&exported(&store, RecordFormat::Marc21)));
+    assert_eq!(
+        list(),
+        ["852    $81 $bCentral", "866  0 $81.1 $aNo. 0; No. 1"]
+    );
+    let history = store.subscription_history(id).unwrap().unwrap();
+    assert_eq!(history.held, "No. 0; No. 1");
+    // The list the history form edits is the one kept.
+    assert_eq!(history.lists.received, "No. 0; No. 1; No. 2");
+    db.execute("UPDATE subscriptions SET manual_history = 1", [])
+        .unwrap();
+    assert_eq!(list()[1], "866  0 $81.1 $aNo. 0; No. 1; No. 2");
+    // Nothing of the list is here: there is no pair.
+    db.execute_batch(
+        "UPDATE subscriptions SET manual_history = 0;
+         UPDATE subscription_history SET received = 'No. 2';",
+    )
+    .unwrap();
+    assert!(list().is_empty());
+}
+
 #[test]
 fn unimarc_and_the_public_reading_carry_no_holdings() {
     let (_dir, store, db) = institution();

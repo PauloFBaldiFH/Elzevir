@@ -327,6 +327,7 @@ fn lose(
     }
     if change.to > 0 {
         crate::return_claims::item_given_up(connection, change.item, at)?;
+        done.hold_back = crate::holds::put_back(connection, change.item.0, None, policy)?.is_some();
     }
     // Koha keeps the cancelled transfer with its reason (`ItemLost`); the Elzevir keeps no
     // cancelled transfers.

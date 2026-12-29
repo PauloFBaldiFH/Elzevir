@@ -41,6 +41,8 @@ pub struct StaffHoldsToPull<'a> {
     pub branches: Vec<DeskOption>,
     /// Whether the first day comes after the last.
     pub swapped: bool,
+    /// The titles with holds older than the first day, in words, and the list with them.
+    pub older: Option<(String, String)>,
     /// The rows, in shelf order.
     pub rows: Vec<PullRowView>,
     /// How many titles and Items the whole list asks to pull, in one sentence.

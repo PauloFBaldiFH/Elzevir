@@ -264,10 +264,14 @@ pub struct Reducible {
     /// What it still owes.
     pub outstanding: Money,
     /// What was given for it: every credit that paid it but those by which the library let
-    /// it go.
+    /// it go, less what came back as an overpayment when it went down.
     pub given: Money,
     /// The refunds made of it, by the staff or by finding the lost Item.
     pub refunded: Money,
+    /// What of those refunds went to the charge itself, so that nobody took it away.
+    pub reapplied: Money,
+    /// What of `given` was not money: another copy brought in its place, or a compensation.
+    pub in_kind: Money,
     /// The discounts made on it.
     pub discounted: Money,
 }
@@ -284,6 +288,31 @@ impl Reducible {
             Reduction::Refund(_) => (self.given.0 - self.refunded.0).min(kept),
         };
         Money(most.max(0))
+    }
+
+    /// How much of the `over` that settled a fine beyond its new amount, `after`, was given
+    /// for it and goes back to the patron (account.md, item 5a). What the library let go does
+    /// not, and neither does what a refund gave back already.
+    ///
+    /// Koha: `Koha::Account::Line::adjust` (`OVERPAYMENT`; DEV-0056).
+    #[must_use]
+    pub fn overpaid(self, after: Money, over: Money) -> Money {
+        Money((self.kept().0 - after.0).min(over.0).max(0))
+    }
+
+    /// What was given for the charge and has not come back.
+    #[must_use]
+    pub const fn kept(self) -> Money {
+        Money(self.given.0 - self.refunded.0 + self.reapplied.0)
+    }
+
+    /// What of [`Self::kept`] was money, which finding the lost Item gives back by itself
+    /// (docs/specs/circulation/lost-items.md, item 11).
+    ///
+    /// Koha: `Koha::Item::_set_found_trigger` (`$total_to_refund`; DEV-0059).
+    #[must_use]
+    pub fn money_kept(self) -> Money {
+        Money((self.kept().0 - self.in_kind.0).max(0))
     }
 }
 
@@ -409,7 +438,9 @@ pub fn update_fine(
     let mut amount = amount.0;
     // Zero is a cap: no overdue fine is charged (Koha's `0.00`, which Perl reads as true);
     // Koha's `0` and empty mean no cap, which reaches here as `None`.
-    if let Some(Money(max)) = max_fine {
+    // It caps what the patron comes to owe, so it never holds a fine that goes down (DEV-0060).
+    let falls = charged.is_some_and(|Money(before)| amount < before);
+    if let Some(Money(max)) = max_fine.filter(|_| !falls) {
         let max_increase = max - overdue_outstanding.0;
         if max_increase <= 0 {
             return FineUpdate::Nothing;
@@ -428,14 +459,28 @@ pub fn update_fine(
     }
 }
 
-/// What a fine still owes after its amount changes from `before` to `after`.
+/// A fine whose amount changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AdjustedFine {
+    /// What it still owes.
+    pub outstanding: Money,
+    /// How much of what settled it, paid or let go, is over its new amount. What was paid of
+    /// this goes back to the patron ([`Reducible::overpaid`]).
+    pub over: Money,
+}
+
+/// What a fine owes, and what is over, after its amount changes from `before` to `after`.
 ///
-/// What was paid stays paid; a fine that goes below what was paid owes nothing.
+/// What was paid stays paid; a fine that goes below what settled it owes nothing.
 ///
 /// Koha: `Koha::Account::Line::adjust`
 #[must_use]
-pub fn adjusted_outstanding(before: Money, outstanding: Money, after: Money) -> Money {
-    Money((outstanding.0 + after.0 - before.0).max(0))
+pub fn adjust_fine(before: Money, outstanding: Money, after: Money) -> AdjustedFine {
+    let left = outstanding.0 + after.0 - before.0;
+    AdjustedFine {
+        outstanding: Money(left.max(0)),
+        over: Money(left.saturating_neg().max(0)),
+    }
 }
 
 /// The fine part of the rules that apply at `at`, for loans counted in `unit`.
@@ -550,6 +595,8 @@ pub fn check_debt(owed: Money, settings: &DebtSettings) -> DebtCheck {
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+
     use super::*;
 
     #[test]
@@ -655,10 +702,15 @@ mod tests {
             update_fine(Money(500), None, Money(200), max),
             FineUpdate::Charge(Money(100))
         );
-        // At the cap nothing changes, not even a decrease.
+        // At the cap nothing grows.
+        assert_eq!(
+            update_fine(Money(200), Some(Money(100)), Money(300), max),
+            FineUpdate::Nothing
+        );
+        // A decrease goes through, where Koha changes nothing (DEV-0060).
         assert_eq!(
             update_fine(Money(0), Some(Money(100)), Money(300), max),
-            FineUpdate::Nothing
+            FineUpdate::Adjust(Money(0))
         );
         // The loan's 1.00 counts in what is owed: it grows by the 1.00 left.
         assert_eq!(
@@ -678,18 +730,123 @@ mod tests {
 
     #[test]
     fn an_adjusted_fine_keeps_what_was_paid() {
+        let adjusted = |outstanding, over| AdjustedFine {
+            outstanding: Money(outstanding),
+            over: Money(over),
+        };
         assert_eq!(
-            adjusted_outstanding(Money(100), Money(100), Money(300)),
-            Money(300)
+            adjust_fine(Money(100), Money(100), Money(300)),
+            adjusted(300, 0)
         );
         assert_eq!(
-            adjusted_outstanding(Money(300), Money(100), Money(400)),
-            Money(200)
+            adjust_fine(Money(300), Money(100), Money(400)),
+            adjusted(200, 0)
         );
         assert_eq!(
-            adjusted_outstanding(Money(300), Money(100), Money(100)),
-            Money(0)
+            adjust_fine(Money(300), Money(100), Money(200)),
+            adjusted(0, 0)
         );
+        assert_eq!(
+            adjust_fine(Money(300), Money(100), Money(100)),
+            adjusted(0, 100)
+        );
+    }
+
+    /// Koha's own cases (`t/db_dependent/Koha/Account/Line.t`, `adjust() tests`): 40 paid of a
+    /// fine that goes from 50 to 30, a fine of 100 written off that goes to 0, and one of 100
+    /// with 60 written off and 30 paid that goes to 0.
+    #[test]
+    fn only_what_was_paid_over_the_new_amount_goes_back() {
+        for (amount, outstanding, given, after, back) in [
+            (50, 10, 40, 30, 10),
+            (100, 0, 0, 0, 0),
+            (100, 10, 30, 0, 30),
+        ] {
+            let fine = Reducible {
+                amount: Money(amount),
+                outstanding: Money(outstanding),
+                given: Money(given),
+                refunded: Money(0),
+                reapplied: Money(0),
+                in_kind: Money(0),
+                discounted: Money(0),
+            };
+            let AdjustedFine { over, .. } =
+                adjust_fine(fine.amount, fine.outstanding, Money(after));
+            assert_eq!(
+                fine.overpaid(Money(after), over),
+                Money(back),
+                "{amount} to {after}"
+            );
+        }
+    }
+
+    /// One step of a fine: what it is worth now, a payment or something let go of what it
+    /// still owes, or a refund of what was paid, taken away or left on the fine.
+    #[derive(Debug, Clone, Copy)]
+    enum Step {
+        Worth(i64),
+        Paid(i64),
+        LetGo(i64),
+        Refunded(i64),
+        RefundedToIt(i64),
+    }
+
+    fn step() -> impl Strategy<Value = Step> {
+        (0..5_u8, 0..2_000_i64).prop_map(|(kind, cents)| match kind {
+            0 => Step::Worth(cents),
+            1 => Step::Paid(cents),
+            2 => Step::LetGo(cents),
+            3 => Step::Refunded(cents),
+            _ => Step::RefundedToIt(cents),
+        })
+    }
+
+    proptest! {
+        /// Whatever happens to a fine, after its amount changes the library keeps no more of
+        /// the patron's money than the fine is worth, and gives back no more than it got.
+        #[test]
+        fn a_fine_keeps_no_more_than_it_is_worth(steps in proptest::collection::vec(step(), 1..40)) {
+            let mut fine = Reducible {
+                amount: Money(0),
+                outstanding: Money(0),
+                given: Money(0),
+                refunded: Money(0),
+                reapplied: Money(0),
+                in_kind: Money(0),
+                discounted: Money(0),
+            };
+            for step in steps {
+                let kept = fine.given.0 - fine.refunded.0 + fine.reapplied.0;
+                match step {
+                    Step::Worth(after) => {
+                        let AdjustedFine { outstanding, over } =
+                            adjust_fine(fine.amount, fine.outstanding, Money(after));
+                        let back = fine.overpaid(Money(after), over);
+                        prop_assert!(back.0 >= 0 && back.0 <= kept.max(0));
+                        fine.given.0 -= back.0;
+                        (fine.amount, fine.outstanding) = (Money(after), outstanding);
+                        prop_assert!(kept - back.0 <= after);
+                    }
+                    Step::Paid(cents) => {
+                        let paid = cents.min(fine.outstanding.0);
+                        fine.given.0 += paid;
+                        fine.outstanding.0 -= paid;
+                    }
+                    Step::LetGo(cents) => fine.outstanding.0 -= cents.min(fine.outstanding.0),
+                    Step::Refunded(cents) => {
+                        fine.refunded.0 += cents.min(fine.most(Reduction::Refund(RefundTo::Patron)).0);
+                    }
+                    Step::RefundedToIt(cents) => {
+                        let most = fine.most(Reduction::Refund(RefundTo::Credit)).0;
+                        let refund = cents.min(most).min(fine.outstanding.0);
+                        fine.refunded.0 += refund;
+                        fine.reapplied.0 += refund;
+                        fine.outstanding.0 -= refund;
+                    }
+                }
+            }
+        }
     }
 
     #[test]

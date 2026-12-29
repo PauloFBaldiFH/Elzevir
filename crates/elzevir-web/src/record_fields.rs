@@ -552,6 +552,7 @@ mod tests {
     #[test]
     fn a_native_item_shows_registry_names_and_a_new_item_signal() {
         let codes = CodeLists {
+            not_lent_in_koha: std::collections::BTreeSet::new(),
             branches: vec![
                 Named {
                     id: BranchId(1),

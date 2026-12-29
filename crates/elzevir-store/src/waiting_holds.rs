@@ -6,13 +6,13 @@
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
-use elzevir_app::holds::HoldRefused;
+use elzevir_app::holds::{HoldRefused, PatronTold};
 use elzevir_app::loans::checked_barcode;
 use elzevir_app::notices::PassedOnReport;
 use elzevir_app::waiting_holds::{
-    CollectWaitingHold, CollectedDestination, MOST_HOLDS_AT_ONCE, PassedOnHold, QueuedRequest,
-    WaitingAction, WaitingGroup, WaitingHold, WaitingHoldCollected, WaitingHoldsActed,
-    WaitingHoldsChange, WaitingRefusal,
+    CollectWaitingHold, CollectedDestination, LeftOnShelf, MOST_HOLDS_AT_ONCE, PassedOnHold,
+    QueuedRequest, WaitingAction, WaitingGroup, WaitingHold, WaitingHoldCollected,
+    WaitingHoldsActed, WaitingHoldsChange, WaitingRefusal,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::HoldId;
@@ -117,6 +117,71 @@ pub(crate) fn passed_on_holds(
             })
         })?
         .collect()
+}
+
+/// An Item the hourly run left without a hold: the last thing written about where it is is
+/// that run, in the year before the newest one. `i` is the Item and `l` the entry of the run
+/// in the log, which links the Items it left (holds.md, item 26a).
+const LEFT_BY_THE_RUN: &str = "l.kind = 'circ.expire_holds'
+      AND l.at >= (SELECT date(substr(max(newest.at), 1, 10), '-1 year')
+                   FROM audit_log newest WHERE newest.kind = 'circ.expire_holds')
+      AND i.lost = 0 AND i.withdrawn = 0
+      AND (i.last_seen IS NULL
+           OR substr(i.last_seen, 1, 10)
+              <= substr(json_extract(l.command, '$.Circulation.ExpireHolds.at'), 1, 10))
+      AND NOT EXISTS (SELECT 1 FROM holds h WHERE h.item_id = i.id AND h.found IS NOT NULL)
+      AND NOT EXISTS (SELECT 1 FROM items_out o WHERE o.item_id = i.id)
+      AND NOT EXISTS (SELECT 1 FROM transfers t
+                      WHERE t.item_id = i.id AND t.arrived_at IS NULL)
+      AND NOT EXISTS (
+          SELECT 1 FROM audit_entities later JOIN audit_log since ON since.seq = later.audit_seq
+          WHERE later.entity_kind = 4 AND later.entity_id = i.id AND later.audit_seq > l.seq
+            AND since.kind IN ('circ.checkin', 'circ.checkout', 'circ.undo_checkout',
+                               'circ.transfer', 'circ.shipment', 'circ.collect_waiting_hold',
+                               'circ.set_hold_aside', 'circ.item_found_again',
+                               'circ.expire_holds'))";
+
+/// The Items the hourly run left without a hold on the hold shelf of `branch`, or of every
+/// branch, that nobody read since.
+pub(crate) fn left_on_shelf(
+    connection: &Connection,
+    branch: Option<BranchId>,
+) -> rusqlite::Result<Vec<LeftOnShelf>> {
+    connection
+        .prepare_cached(&format!(
+            "SELECT n.title, i.barcode, b.name,
+                    substr(json_extract(l.command, '$.Circulation.ExpireHolds.at'), 1, 10)
+             FROM audit_log l INDEXED BY audit_by_kind
+             JOIN audit_entities e ON e.audit_seq = l.seq AND e.entity_kind = 4
+             JOIN items i ON i.id = e.entity_id
+             JOIN instances n ON n.id = i.instance_id
+             JOIN branches b ON b.id = i.holding_branch
+             WHERE {LEFT_BY_THE_RUN} AND (?1 IS NULL OR b.id = ?1)
+             ORDER BY l.seq, i.id"
+        ))?
+        .query_map([branch.map(|branch| branch.0)], |row| {
+            Ok(LeftOnShelf {
+                title: row.get(0)?,
+                barcode: row
+                    .get::<_, Option<String>>(1)?
+                    .filter(|barcode| !barcode.is_empty()),
+                at: row.get(2)?,
+                since: date(&row.get::<_, String>(3)?, 3)?,
+            })
+        })?
+        .collect()
+}
+
+/// Whether the hourly run left this Item without a hold and nobody read it since.
+fn was_left(connection: &Connection, item: i64) -> rusqlite::Result<bool> {
+    connection
+        .prepare_cached(&format!(
+            "SELECT 1 FROM audit_entities e
+             JOIN audit_log l ON l.seq = e.audit_seq
+             JOIN items i ON i.id = e.entity_id
+             WHERE e.entity_kind = 4 AND e.entity_id = ?1 AND {LEFT_BY_THE_RUN}"
+        ))?
+        .exists([item])
 }
 
 /// The holds still in the queue whose patrons asked the staff to cancel them.
@@ -284,8 +349,20 @@ pub(crate) fn collect(
             |row| row.get(0).map(HoldId),
         )
         .optional()
-        .map_err(storage)?
-        .ok_or_else(|| refused(HoldRefused::NoWaitingHold))?;
+        .map_err(storage)?;
+    let Some(hold) = hold else {
+        // The hourly run ended its hold already: the reading only says where it goes.
+        if !was_left(connection, item.id).map_err(storage)? {
+            return Err(refused(HoldRefused::NoWaitingHold));
+        }
+        let destination = send_on(connection, &item, (&request.at, policy)).map_err(storage)?;
+        return Ok(WriteOutput::Circulation(
+            CirculationOutput::WaitingHoldCollected(WaitingHoldCollected {
+                hold: None,
+                destination,
+            }),
+        ));
+    };
     let found = waiting(connection, hold)
         .map_err(storage)?
         .ok_or_else(|| refused(HoldRefused::NoWaitingHold))?;
@@ -305,8 +382,7 @@ pub(crate) fn collect(
     let destination = send_on(connection, &item, (&request.at, policy)).map_err(storage)?;
     Ok(WriteOutput::Circulation(
         CirculationOutput::WaitingHoldCollected(WaitingHoldCollected {
-            hold,
-            patron: found.patron,
+            hold: Some((hold, found.patron)),
             destination,
         }),
     ))
@@ -340,7 +416,12 @@ fn send_on(
         item.home,
         item.lost != 0,
     );
+    // An Item that somebody has travels nowhere: its return decides where it goes.
+    let away = connection
+        .prepare_cached("SELECT 1 FROM items_out WHERE item_id = ?1")?
+        .exists([item.id])?;
     if let CollectedDestination::Transfer { to } = destination
+        && !away
         && open_transfer(connection, item.id)?.is_none()
     {
         connection.execute(
@@ -369,10 +450,9 @@ fn notify_again(
         until: date(last_day, 4)?,
     };
     Ok(
-        if crate::notices::queue_hold_notice(connection, &notice, at)? {
-            Ok(())
-        } else {
-            Err(WaitingRefusal::NoNotice)
+        match crate::notices::queue_hold_notice(connection, &notice, at)? {
+            PatronTold::Message | PatronTold::Paper => Ok(()),
+            PatronTold::Nothing => Err(WaitingRefusal::NoNotice),
         },
     )
 }

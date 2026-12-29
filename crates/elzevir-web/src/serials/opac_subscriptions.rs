@@ -243,7 +243,7 @@ fn summary(
         facts.push(fact("opac-serial-issues-ended", shown(t, end)));
     }
     for (key, list) in [
-        ("opac-serial-issues-available", &history.lists.received),
+        ("opac-serial-issues-available", &history.held),
         ("opac-serial-issues-unavailable", &history.lists.missing),
     ] {
         if listed(list) {

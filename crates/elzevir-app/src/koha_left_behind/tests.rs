@@ -4,6 +4,7 @@ use std::fmt::Write as _;
 
 use super::tables::{Place, Table, place};
 use super::*;
+use crate::koha_migration::dump::kept_columns;
 
 /// Every table a fresh Koha 26.05 creates (`tools/koha-extractor`).
 fn koha_tables() -> BTreeSet<String> {
@@ -27,6 +28,91 @@ fn every_table_of_koha_has_a_place() {
         homeless,
         Vec::<String>::new(),
         "say in tables.rs where the rows of these tables go"
+    );
+}
+
+/// Every column of every table of a fresh Koha 26.05, in small letters as a dump is read.
+fn koha_columns() -> Vec<(String, String)> {
+    let json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../data/koha-26.05/columns.json")).unwrap();
+    json["tables"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .flat_map(|(table, columns)| {
+            columns
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|column| (table.clone(), column.as_str().unwrap().to_ascii_lowercase()))
+        })
+        .collect()
+}
+
+#[test]
+fn every_column_of_a_table_the_switch_reads_has_a_place() {
+    let homeless: Vec<String> = koha_columns()
+        .into_iter()
+        .filter(|(table, column)| {
+            kept_columns(table).is_some_and(|kept| {
+                !kept.contains(&column.as_str()) && columns::fate(table, column).is_none()
+            })
+        })
+        .map(|(table, column)| format!("{table}.{column}"))
+        .collect();
+    assert_eq!(
+        homeless,
+        Vec::<String>::new(),
+        "say in columns.rs where these columns go"
+    );
+}
+
+#[test]
+fn every_column_named_is_one_of_koha_that_no_step_keeps() {
+    let koha: BTreeSet<(String, String)> = koha_columns().into_iter().collect();
+    let mut seen = BTreeSet::new();
+    let mut wrong = Vec::new();
+    for (table, _, names) in columns::COLUMNS {
+        for column in *names {
+            let known = koha.contains(&((*table).to_owned(), (*column).to_owned()));
+            let kept = kept_columns(table).is_some_and(|kept| kept.contains(column));
+            if !known || kept || !seen.insert((table, column)) {
+                wrong.push(format!("{table}.{column}"));
+            }
+        }
+    }
+    assert_eq!(wrong, Vec::<String>::new());
+}
+
+/// KOH-8: 277 columns stayed in Koha and nothing said so.
+#[test]
+fn a_column_that_stays_is_counted_by_the_rows_that_say_something() {
+    let left = left(
+        "CREATE TABLE `itemtypes` (\n  `itemtype` varchar(10),\n  `notforloan` tinyint(1),\n  \
+         `checkinmsg` varchar(255),\n  `checkinmsgtype` char(16),\n  `hideinopac` tinyint(1)\n\
+         ) ENGINE=InnoDB;\n\
+         INSERT INTO `itemtypes` VALUES ('A',1,'Confira o CD','message',0),\
+         ('B',0,NULL,'message',1),('C',0,'','alert',1);\n",
+    );
+    assert_eq!(
+        left.lines,
+        [
+            LeftLine::Column {
+                table: "itemtypes".to_owned(),
+                column: "checkinmsg".to_owned(),
+                rows: 1,
+            },
+            LeftLine::Column {
+                table: "itemtypes".to_owned(),
+                column: "checkinmsgtype".to_owned(),
+                rows: 1,
+            },
+            LeftLine::Column {
+                table: "itemtypes".to_owned(),
+                column: "hideinopac".to_owned(),
+                rows: 2,
+            },
+        ]
     );
 }
 

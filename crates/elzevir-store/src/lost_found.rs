@@ -2,9 +2,10 @@
 //! What finding a lost Item does to the charges of its loss, by the rules `lostreturn` and
 //! `processingreturn` (docs/specs/circulation/lost-items.md, items 9 to 16).
 
+use elzevir_app::accounts::AccountLineId;
 use elzevir_app::circulation_rules::RuleKind;
 use elzevir_app::item_status::{LostFound, NoRefund};
-use elzevir_domain::account::{CreditType, DebitType, OverdueStatus};
+use elzevir_domain::account::{CreditType, DebitType, OverdueStatus, Reducible};
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use elzevir_domain::lost_item::{LostReturn, LostSettings, refund};
@@ -16,9 +17,10 @@ use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::account_reductions::reducible;
 use crate::accounts::{close_overdue, reconcile};
 use crate::course_rules::current_policy;
-use crate::lost_credits::{CreditOn, credit_debit, take_back_forgiven};
+use crate::lost_credits::{CreditOn, credit_debit, take_back_forgiven, tie};
 use crate::overdue_fines::{FineMoment, LateLoan, update_overdue_fine};
 
 /// Where the Item was found: the desk's branch, whether at a checkin, where the `charge`
@@ -98,10 +100,11 @@ struct Charge {
     loan: Option<i64>,
 }
 
-/// The newest charge of `kind` for the Item not yet settled by a finding.
+/// The newest charge of `kind` for the Item not yet settled by a finding; of `loan` only,
+/// when there is one.
 fn newest_charge(
     connection: &Connection,
-    item: i64,
+    (item, loan): (i64, Option<i64>),
     kind: DebitType,
 ) -> rusqlite::Result<Option<Charge>> {
     connection
@@ -109,8 +112,9 @@ fn newest_charge(
             "SELECT id, patron_id, amount, outstanding, loan_id FROM account_lines
              WHERE item_id = ?1 AND debit_type = ?2
                AND (status IS NULL OR status <> ?3)
+               AND (?4 IS NULL OR loan_id = ?4)
              ORDER BY created_at DESC, id DESC LIMIT 1",
-            params![item, kind.code(), OverdueStatus::Found.code()],
+            params![item, kind.code(), OverdueStatus::Found.code(), loan],
             |row| {
                 Ok(Charge {
                     id: row.get(0)?,
@@ -124,19 +128,18 @@ fn newest_charge(
         .optional()
 }
 
-/// What was paid on a debit: what credits other than write-offs cancelled of it.
-fn paid(connection: &Connection, debit: i64) -> rusqlite::Result<i64> {
-    connection.query_row(
-        "SELECT coalesce(-sum(o.amount), 0) FROM account_offsets o
-         JOIN account_lines c ON c.id = o.credit_id
-         WHERE o.debit_id = ?1 AND o.kind = 'APPLY' AND c.credit_type <> ?2",
-        params![debit, CreditType::Writeoff.code()],
-        |row| row.get(0),
-    )
+/// What a finding did to one charge.
+#[derive(Default)]
+struct Settled {
+    /// The credit, when there was one.
+    given: Option<Money>,
+    /// What the patron had settled of it without money, left for the staff to decide.
+    in_kind: i64,
 }
 
 /// Gives back what the policy says of the charge with a credit applied to it, and marks
-/// the charge found; returns the credit, when there was one.
+/// the charge found. Of what was paid, only the money that did not come back before is
+/// given: a void payment paid nothing, and a discount or a refund is not paid twice.
 ///
 /// Koha: `Koha::Item::_set_found_trigger`, `Koha::Account::add_credit`,
 /// `Koha::Account::Line::apply`.
@@ -146,14 +149,20 @@ fn settle(
     charge: &Charge,
     (policy, credit_type): (LostReturn, CreditType),
     at: &str,
-) -> rusqlite::Result<Option<Money>> {
+) -> rusqlite::Result<Settled> {
+    let of = reducible(connection, charge.patron, AccountLineId(charge.id))?;
     let credit = refund(
         policy,
         Money(charge.amount),
         Money(charge.outstanding),
-        Money(paid(connection, charge.id)?),
+        of.map_or(Money(0), Reducible::money_kept),
     );
-    let mut given = None;
+    let mut settled = Settled {
+        given: None,
+        in_kind: of
+            .filter(|_| policy != LostReturn::RefundUnpaid)
+            .map_or(0, |of| of.in_kind.0.min(of.kept().0).max(0)),
+    };
     if credit.0 > 0 {
         let about = CreditOn {
             debit: charge.id,
@@ -163,14 +172,35 @@ fn settle(
             branch: desk,
         };
         let cancelled = credit.0.min(charge.outstanding.max(0));
-        credit_debit(connection, &about, credit_type, (credit, cancelled), at)?;
-        given = Some(credit);
+        let line = credit_debit(connection, &about, credit_type, (credit, cancelled), at)?;
+        if cancelled == 0 {
+            tie(connection, (line, charge.id), at)?;
+        }
+        settled.given = Some(credit);
     }
     connection.execute(
         "UPDATE account_lines SET status = ?2, updated_at = ?3 WHERE id = ?1",
         params![charge.id, OverdueStatus::Found.code(), at],
     )?;
-    Ok(given)
+    Ok(settled)
+}
+
+/// Marks as found the charges of the loss that the finding does not give back, by the
+/// library's terms or rules, with their amounts as they are. They are of a loss that is over,
+/// so a later one does not give them back (item 16).
+fn close_charges(connection: &Connection, item: i64, at: &str) -> rusqlite::Result<()> {
+    connection.execute(
+        "UPDATE account_lines SET status = ?2, updated_at = ?3
+         WHERE item_id = ?1 AND debit_type IN (?4, ?5) AND coalesce(status, '') <> ?2",
+        params![
+            item,
+            OverdueStatus::Found.code(),
+            at,
+            DebitType::Lost.code(),
+            DebitType::Processing.code()
+        ],
+    )?;
+    Ok(())
 }
 
 /// Why the library's terms give nothing back for the found Item, if they do not: it came
@@ -186,8 +216,9 @@ fn out_of_term(
     (lost, processing): (LostReturn, LostReturn),
     (at, terms): (&Zoned, LostSettings),
 ) -> rusqlite::Result<Option<OutOfTerm>> {
+    let of = (item, None);
     let replacement = if lost.refunds() {
-        newest_charge(connection, item, DebitType::Lost)?
+        newest_charge(connection, of, DebitType::Lost)?
     } else {
         None
     };
@@ -195,7 +226,7 @@ fn out_of_term(
     if terms.came_back_late(days) {
         let charged = replacement.is_some()
             || (processing.refunds()
-                && newest_charge(connection, item, DebitType::Processing)?.is_some());
+                && newest_charge(connection, of, DebitType::Processing)?.is_some());
         return Ok(Some(OutOfTerm {
             told: charged.then_some(NoRefund::CameBackLate {
                 days,
@@ -284,16 +315,9 @@ pub(crate) fn found(
     give_back(connection, rules, item, place, (at, policy))
 }
 
-/// What a finding does to the charges of the loss (docs/specs/circulation/lost-items.md,
-/// items 10 to 14).
-pub(crate) fn give_back(
-    connection: &Connection,
-    rules: &[CirculationRule],
-    item: i64,
-    place: FoundAt,
-    (at, policy): (&Zoned, &CirculationPolicy),
-) -> rusqlite::Result<LostFound> {
-    let found_item = connection.query_row(
+/// What the rules of a finding read of the Item, on `day`.
+fn found_item(connection: &Connection, item: i64, day: Date) -> rusqlite::Result<FoundItem> {
+    connection.query_row(
         "SELECT home_branch, holding_branch, policy_id, replacement_price_cents
          FROM items WHERE id = ?1",
         [item],
@@ -303,11 +327,39 @@ pub(crate) fn give_back(
                     home: BranchId(row.get(0)?),
                     holding: BranchId(row.get(1)?),
                 },
-                policy: current_policy(connection, ItemId(item), PolicyId(row.get(2)?), at.date())?,
+                policy: current_policy(connection, ItemId(item), PolicyId(row.get(2)?), day)?,
                 replacement_price: row.get(3)?,
             })
         },
-    )?;
+    )
+}
+
+/// The newest fine that a loss of the Item stopped: its line, its patron and its loan.
+fn stopped_fine(
+    connection: &Connection,
+    item: i64,
+) -> rusqlite::Result<Option<(i64, PatronId, Option<i64>)>> {
+    connection
+        .query_row(
+            "SELECT id, patron_id, loan_id FROM account_lines
+             WHERE item_id = ?1 AND debit_type = ?2 AND status = ?3
+             ORDER BY created_at DESC, id DESC LIMIT 1",
+            params![item, DebitType::Overdue.code(), OverdueStatus::Lost.code()],
+            |row| Ok((row.get(0)?, PatronId(row.get(1)?), row.get(2)?)),
+        )
+        .optional()
+}
+
+/// What a finding does to the charges of the loss (docs/specs/circulation/lost-items.md,
+/// items 10 to 14).
+pub(crate) fn give_back(
+    connection: &Connection,
+    rules: &[CirculationRule],
+    item: i64,
+    place: FoundAt,
+    (at, policy): (&Zoned, &CirculationPolicy),
+) -> rusqlite::Result<LostFound> {
+    let found_item = found_item(connection, item, at.date())?;
     let rules_of = policy.refund_rules_of().value;
     let (lost_policy, processing_policy) =
         policies(rules, rules_of.branch(found_item.places, place.desk));
@@ -322,35 +374,30 @@ pub(crate) fn give_back(
         terms,
     )? {
         done.no_refund = late.told;
+        close_charges(connection, item, &when)?;
         return Ok(done);
     }
+    let mut in_kind = 0;
     let lost_charge = if lost_policy.refunds() {
-        let charge = newest_charge(connection, item, DebitType::Lost)?;
+        let charge = newest_charge(connection, (item, None), DebitType::Lost)?;
         if let Some(charge) = &charge {
-            done.lost_refunded = settle(
+            let settled = settle(
                 connection,
                 (item, place.desk),
                 charge,
                 (lost_policy, CreditType::LostFound),
                 &when,
             )?;
+            done.lost_refunded = settled.given;
+            in_kind += settled.in_kind;
             use_credits(connection, &mut done, charge.patron, (at, policy))?;
         }
         charge
     } else {
         None
     };
-    // The fine the loss stopped, newest first.
-    let lost_fine: Option<(i64, PatronId, Option<i64>)> = connection
-        .query_row(
-            "SELECT id, patron_id, loan_id FROM account_lines
-             WHERE item_id = ?1 AND debit_type = ?2 AND status = ?3
-             ORDER BY created_at DESC, id DESC LIMIT 1",
-            params![item, DebitType::Overdue.code(), OverdueStatus::Lost.code()],
-            |row| Ok((row.get(0)?, PatronId(row.get(1)?), row.get(2)?)),
-        )
-        .optional()?;
-    match (lost_policy, &lost_fine) {
+    let stopped = stopped_fine(connection, item)?;
+    match (lost_policy, &stopped) {
         (LostReturn::Restore, Some((fine, patron, _))) => {
             connection.execute(
                 "UPDATE account_lines SET status = ?2, updated_at = ?3 WHERE id = ?1",
@@ -361,19 +408,17 @@ pub(crate) fn give_back(
             use_credits(connection, &mut done, *patron, (at, policy))?;
         }
         (LostReturn::Charge, _) if place.checkin => {
-            let from = lost_fine
-                .map(|(_, patron, loan)| (patron, loan))
-                .or_else(|| {
-                    lost_charge
-                        .as_ref()
-                        .map(|charge| (charge.patron, charge.loan))
-                });
+            let from = stopped.map(|(_, patron, loan)| (patron, loan)).or_else(|| {
+                lost_charge
+                    .as_ref()
+                    .map(|charge| (charge.patron, charge.loan))
+            });
             if let Some((patron, Some(loan))) = from {
                 done.charged = charge_last_loan(
                     connection,
                     rules,
                     item,
-                    &found_item,
+                    (&found_item, place.desk),
                     (patron, loan),
                     (at, policy),
                 )?;
@@ -382,40 +427,47 @@ pub(crate) fn give_back(
         _ => {}
     }
     if processing_policy.refunds()
-        && let Some(charge) = newest_charge(connection, item, DebitType::Processing)?
+        && let Some(charge) = newest_charge(connection, (item, None), DebitType::Processing)?
     {
-        done.processing_refunded = settle(
+        let settled = settle(
             connection,
             (item, place.desk),
             &charge,
             (processing_policy, CreditType::ProcessingFound),
             &when,
         )?;
+        done.processing_refunded = settled.given;
+        in_kind += settled.in_kind;
         use_credits(connection, &mut done, charge.patron, (at, policy))?;
     }
+    done.in_kind = Some(Money(in_kind)).filter(|settled| settled.0 > 0);
+    close_charges(connection, item, &when)?;
     Ok(done)
 }
 
-/// Takes back whole, whatever the rules say, what a claim charged by mistake
-/// (docs/specs/circulation/return-claims.md, item 14).
+/// Takes back whole, whatever the rules say, what a claim about `loan` charged by mistake
+/// (docs/specs/circulation/return-claims.md, item 14). Charges of the Item's other loans stay.
 pub(crate) fn undo_charges(
     connection: &Connection,
-    item: i64,
+    (item, loan): (i64, i64),
     desk: BranchId,
     at: &str,
 ) -> rusqlite::Result<LostFound> {
     let undo = |kind, credit| {
-        newest_charge(connection, item, kind)?
+        newest_charge(connection, (item, Some(loan)), kind)?
             .map(|charge| {
                 let whole = (LostReturn::Refund, credit);
                 settle(connection, (item, Some(desk)), &charge, whole, at)
             })
             .transpose()
-            .map(Option::flatten)
+            .map(Option::unwrap_or_default)
     };
+    let lost = undo(DebitType::Lost, CreditType::LostFound)?;
+    let processing = undo(DebitType::Processing, CreditType::ProcessingFound)?;
     Ok(LostFound {
-        lost_refunded: undo(DebitType::Lost, CreditType::LostFound)?,
-        processing_refunded: undo(DebitType::Processing, CreditType::ProcessingFound)?,
+        lost_refunded: lost.given,
+        processing_refunded: processing.given,
+        in_kind: Some(Money(lost.in_kind + processing.in_kind)).filter(|kept| kept.0 > 0),
         ..LostFound::default()
     })
 }
@@ -443,7 +495,9 @@ fn use_credits(
 }
 
 /// Charges the fine of the Item's last loan up to `at`, when the loss came from that loan,
-/// and stops it as returned (item 13).
+/// and stops it as returned (item 13). The fine that the loss stopped goes on from where it
+/// was, so that no day is charged twice; Koha makes another fine from the due date
+/// (DEV-0062).
 ///
 /// Koha: `C4::Circulation::AddReturn` on the message `lost_charge`, with
 /// `_CalculateAndUpdateFine` and `_FixOverduesOnReturn`.
@@ -451,7 +505,7 @@ fn charge_last_loan(
     connection: &Connection,
     rules: &[CirculationRule],
     item: i64,
-    found_item: &FoundItem,
+    (found_item, desk): (&FoundItem, Option<BranchId>),
     (patron, loan): (PatronId, i64),
     (at, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<Option<Money>> {
@@ -486,6 +540,7 @@ fn charge_last_loan(
         replacement_price: found_item.replacement_price,
         due,
     };
+    reopen_fine(connection, (item, loan), desk, &at.to_string())?;
     let fine = update_overdue_fine(connection, rules, &late, at, (FineMoment::Return, policy))?;
     close_overdue(
         connection,
@@ -494,5 +549,31 @@ fn charge_last_loan(
         OverdueStatus::Returned,
         &at.to_string(),
     )?;
-    Ok(fine)
+    Ok(fine.map(|fine| fine.amount).filter(|fine| fine.0 > 0))
+}
+
+/// Lets the fine that the loss stopped grow again, owed also where the loss forgave it.
+fn reopen_fine(
+    connection: &Connection,
+    (item, loan): (i64, i64),
+    desk: Option<BranchId>,
+    at: &str,
+) -> rusqlite::Result<()> {
+    let fine: Option<i64> = connection
+        .query_row(
+            "SELECT id FROM account_lines
+             WHERE loan_id = ?1 AND debit_type = ?2 AND status = ?3
+             ORDER BY created_at DESC, id DESC LIMIT 1",
+            params![loan, DebitType::Overdue.code(), OverdueStatus::Lost.code()],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let Some(fine) = fine else {
+        return Ok(());
+    };
+    connection.execute(
+        "UPDATE account_lines SET status = ?2, updated_at = ?3 WHERE id = ?1",
+        params![fine, OverdueStatus::Unreturned.code(), at],
+    )?;
+    take_back_forgiven(connection, (fine, item), desk, at)
 }

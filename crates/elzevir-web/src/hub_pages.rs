@@ -207,6 +207,7 @@ impl Counts {
             Count::HoldsToPull,
             Count::OverdueLoans,
             Count::ClaimedItems,
+            Count::LeftOnHoldShelf,
             Count::WaitingHolds,
             Count::NoticesToPrint,
         ]);
@@ -274,6 +275,7 @@ async fn count(
         Count::OverdueLoans => own(counts.circulation.map(|work| work.overdue)),
         Count::ClaimedItems => own(counts.circulation.map(|work| work.claimed_items)),
         Count::WaitingHolds => at_branch(counts.circulation.map(|work| work.waiting_holds)),
+        Count::LeftOnHoldShelf => at_branch(counts.circulation.map(|work| work.left_on_hold_shelf)),
         Count::LoanNotes => at_branch(counts.circulation.map(|work| work.loan_notes)),
         Count::NoticesToPrint => own(counts.circulation.map(|work| work.notices_to_print)),
         Count::CashCounts => at_branch(crate::cash::opening_count(state, counts.branch).await),

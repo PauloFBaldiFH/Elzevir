@@ -23,7 +23,7 @@ pub(crate) struct CreditOn {
 }
 
 /// Writes a credit of `amount` and cancels `cancelled` of the debit with it; what is left
-/// stays as the patron's credit.
+/// stays as the patron's credit. Returns its `account_lines.id`.
 ///
 /// Koha: `Koha::Account::add_credit`, `Koha::Account::Line::apply`.
 pub(crate) fn credit_debit(
@@ -32,7 +32,7 @@ pub(crate) fn credit_debit(
     kind: CreditType,
     (amount, cancelled): (Money, i64),
     at: &str,
-) -> rusqlite::Result<()> {
+) -> rusqlite::Result<i64> {
     connection.execute(
         "INSERT INTO account_lines (patron_id, credit_type, amount, outstanding, item_id,
                                     loan_id, branch_id, created_at, updated_at)
@@ -65,6 +65,21 @@ pub(crate) fn credit_debit(
     connection.execute(
         "UPDATE account_lines SET outstanding = outstanding - ?2 WHERE id = ?1",
         params![about.debit, cancelled],
+    )?;
+    Ok(line)
+}
+
+/// Ties a credit to the debit it is about with a movement of zero, when it cancelled nothing
+/// of it: whoever reads the debit then finds what came back of it.
+pub(crate) fn tie(
+    connection: &Connection,
+    (credit, debit): (i64, i64),
+    at: &str,
+) -> rusqlite::Result<()> {
+    connection.execute(
+        "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
+         VALUES (?1, ?2, 'APPLY', 0, ?3)",
+        params![credit, debit, at],
     )?;
     Ok(())
 }

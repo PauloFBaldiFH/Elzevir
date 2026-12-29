@@ -4,12 +4,19 @@
 //! 12; docs/specs/migration/koha-cutover.md, item 11a).
 
 use elzevir_data::{KohaSyspref, RuleKind, SysprefDestination};
-use elzevir_domain::circulation_rules::{AbsentModule, PendingRule, RuleEffect, rule_effect};
+use elzevir_domain::catalog::{BranchId, PolicyId};
+use elzevir_domain::circulation_rules::{
+    AbsentModule, CirculationRule, PendingRule, RuleEffect, RuleScopeKey, rule_effect,
+};
+use elzevir_domain::patron::PatronCategoryId;
+use elzevir_domain::suspension::{SuspensionReach, suspension_reach};
 use serde::{Deserialize, Serialize};
 
 use crate::koha_migration::{KohaPlan, KohaRule, RuleLeftover};
 use crate::koha_opac_rules::KohaHiding;
 
+pub mod losses;
+pub mod notices;
 pub mod preview;
 
 /// Most lines of one list on a page.
@@ -68,6 +75,17 @@ pub enum SwitchStep {
     GeneralRule,
     /// The rules of what the public does not see (opac-visibility.md, item 22).
     PublicVisibility,
+    /// What each patron category says (account.md, item 25a; holds.md, item 4.10).
+    PatronCategories,
+    /// What an Item gets at the desk, and what its status stops (lost-items.md, items 2a and
+    /// 2b; renewal.md, item 9b).
+    ItemStatuses,
+    /// What a lost Item of each type costs (lost-items.md, item 4a).
+    LostItemCharges,
+    /// The bins of the sorters (sip2.md, item 52).
+    SortBins,
+    /// What each staff account may do (staff-profiles.md, item 41).
+    StaffAccounts,
 }
 
 /// The preferences a step of the switch reads, and the step.
@@ -117,6 +135,29 @@ const READ_BY_THE_SWITCH: &[(&str, SwitchStep)] = &[
     ("hidelostitems", SwitchStep::PublicVisibility),
     ("OpacHiddenItemsHidesRecord", SwitchStep::PublicVisibility),
     ("OpacHiddenItemsExceptions", SwitchStep::PublicVisibility),
+    (
+        "DefaultLongOverduePatronCategories",
+        SwitchStep::PatronCategories,
+    ),
+    (
+        "DefaultLongOverdueSkipPatronCategories",
+        SwitchStep::PatronCategories,
+    ),
+    (
+        "OPACHoldsIfAvailableAtPickupExceptions",
+        SwitchStep::PatronCategories,
+    ),
+    ("UpdateNotForLoanStatusOnCheckin", SwitchStep::ItemStatuses),
+    ("UpdateNotForLoanStatusOnCheckout", SwitchStep::ItemStatuses),
+    ("SkipHoldTrapOnNotForLoanValue", SwitchStep::ItemStatuses),
+    ("Reference_NFL_Statuses", SwitchStep::ItemStatuses),
+    ("UpdateItemLocationOnCheckin", SwitchStep::ItemStatuses),
+    ("UpdateItemLocationOnCheckout", SwitchStep::ItemStatuses),
+    ("ItemsDeniedRenewal", SwitchStep::ItemStatuses),
+    ("useDefaultReplacementCost", SwitchStep::LostItemCharges),
+    ("ProcessingFeeNote", SwitchStep::LostItemCharges),
+    ("SIP2SortBinMapping", SwitchStep::SortBins),
+    ("SpecifyDueDate", SwitchStep::StaffAccounts),
 ];
 
 /// What became of one preference that differs from Koha's default, with its reason.
@@ -128,6 +169,9 @@ pub enum PreferenceFate {
     Step(SwitchStep),
     /// Applied: saved as this policy choice, by its key (policy-choices.md, item 22).
     Choice(String),
+    /// Stored without effect: written to this field turned off, for the library to decide
+    /// (koha-preferences.md, item 4a).
+    TurnedOff(String),
     /// Stored without effect: its field or its planned choice does not exist yet.
     NoFieldYet,
     /// Stored without effect: it becomes the default of a circulation rule.
@@ -161,9 +205,11 @@ impl PreferenceFate {
     pub const fn outcome(&self) -> Outcome {
         match self {
             Self::Field(_) | Self::Step(_) | Self::Choice(_) => Outcome::Applied,
-            Self::NoFieldYet | Self::BecomesRule | Self::LaterModule | Self::ToDecide => {
-                Outcome::StoredWithoutEffect
-            }
+            Self::TurnedOff(_)
+            | Self::NoFieldYet
+            | Self::BecomesRule
+            | Self::LaterModule
+            | Self::ToDecide => Outcome::StoredWithoutEffect,
             Self::Secret
             | Self::FieldRefuses(_)
             | Self::ColumnsLeft(_)
@@ -217,6 +263,14 @@ pub enum RuleFate {
     Decides,
     /// Applied: the note of a rule line.
     Note,
+    /// Applied: a suspension that also covers loans by the hour, which never suspend here
+    /// (docs/specs/circulation/suspension.md, item 2a).
+    SuspendsByTheDay,
+    /// Stored without effect: a suspension of loans by the hour only.
+    NeverSuspends,
+    /// Stored without effect: a limit of loans of an item type that counted the types under
+    /// it, and that no Item has itself (koha-cutover.md, item 7g).
+    SummedTypes,
     /// Stored without effect: a kind marked "stored, no effect yet".
     Pending(PendingRule),
     /// Stored without effect: a kind of a module this version does not have.
@@ -230,8 +284,10 @@ impl RuleFate {
     #[must_use]
     pub const fn outcome(self) -> Outcome {
         match self {
-            Self::Decides | Self::Note => Outcome::Applied,
-            Self::Pending(_) | Self::Hidden(_) => Outcome::StoredWithoutEffect,
+            Self::Decides | Self::Note | Self::SuspendsByTheDay => Outcome::Applied,
+            Self::NeverSuspends | Self::SummedTypes | Self::Pending(_) | Self::Hidden(_) => {
+                Outcome::StoredWithoutEffect
+            }
             Self::Left(_) => Outcome::NotBrought,
         }
     }
@@ -256,6 +312,10 @@ pub struct SwitchReport {
     pub preferences: Vec<PreferenceLine>,
     /// The circulation rules, sorted by `id`.
     pub rules: Vec<RuleLine>,
+    /// What changes for patrons and Items, with how many (koha-cutover.md, item 11c). A
+    /// report recorded before it existed has none.
+    #[serde(default)]
+    pub notices: Vec<notices::SwitchNotice>,
     /// How the switch started (before-the-switch.md, item 18).
     #[serde(default)]
     pub start: preview::SwitchStart,
@@ -341,13 +401,21 @@ impl SwitchReport {
     /// Adds the circulation rules: those read and offered to the writer, those the reading
     /// left out and those the writer left out (koha-cutover.md, items 7a and 11a).
     pub fn add_rules(&mut self, plan: &KohaPlan, left_at_writing: &[(u64, RuleLeftover)]) {
+        let left_out = |rule: &KohaRule| left_at_writing.iter().find(|(id, _)| *id == rule.id);
+        let suspensions =
+            suspension_fates(plan.rules.iter().filter(|rule| left_out(rule).is_none()));
         let mut lines: Vec<RuleLine> = plan
             .rules
             .iter()
             .map(|rule| {
-                let left = left_at_writing.iter().find(|(id, _)| *id == rule.id);
-                let fate =
-                    left.map_or_else(|| kind_fate(&rule.name), |(_, why)| RuleFate::Left(*why));
+                let written = || {
+                    if plan.differences.summed_rules.contains(&rule.id) {
+                        return RuleFate::SummedTypes;
+                    }
+                    let suspends = suspensions.iter().find(|(id, _)| *id == rule.id);
+                    suspends.map_or_else(|| kind_fate(&rule.name), |(_, fate)| *fate)
+                };
+                let fate = left_out(rule).map_or_else(written, |(_, why)| RuleFate::Left(*why));
                 RuleLine {
                     id: rule.id,
                     rule: Some(rule.clone()),
@@ -398,6 +466,49 @@ pub trait SwitchReportReader: Send + Sync {
     /// # Errors
     /// The storage failed, or the recorded entry is not a report.
     fn latest_switch_report(&self) -> Result<Option<RecordedSwitch>, SwitchReportError>;
+}
+
+/// The suspension rules among `written` that do nothing for some loan, or for any, because it is
+/// by the hour (docs/specs/circulation/suspension.md, item 2a), by `id`.
+fn suspension_fates<'a>(written: impl Iterator<Item = &'a KohaRule>) -> Vec<(u64, RuleFate)> {
+    // The rules resolve by numbers; here a code's is its place in the list of its kind.
+    let (mut branches, mut categories, mut types) = (Vec::new(), Vec::new(), Vec::new());
+    let mut rules = Vec::new();
+    for rule in written {
+        let Some(kind @ (RuleKind::Finedays | RuleKind::Lengthunit)) =
+            RuleKind::from_koha_name(&rule.name)
+        else {
+            continue;
+        };
+        let scope = RuleScopeKey {
+            branch: place(&mut branches, rule.branch.as_deref()).map(BranchId),
+            category: place(&mut categories, rule.category.as_deref()).map(PatronCategoryId),
+            policy: place(&mut types, rule.item_type.as_deref()).map(PolicyId),
+        };
+        let value = rule.value.clone();
+        rules.push((rule.id, CirculationRule { kind, scope, value }));
+    }
+    let (ids, rules): (Vec<u64>, Vec<CirculationRule>) = rules.into_iter().unzip();
+    ids.into_iter()
+        .zip(&rules)
+        .filter(|(_, rule)| rule.kind == RuleKind::Finedays)
+        .filter_map(|(id, rule)| match suspension_reach(&rules, rule) {
+            SuspensionReach::AsWritten => None,
+            SuspensionReach::NotByTheHour => Some((id, RuleFate::SuspendsByTheDay)),
+            SuspensionReach::NoLoan => Some((id, RuleFate::NeverSuspends)),
+        })
+        .collect()
+}
+
+/// The place of `code` in `codes`, where it is put when it is new.
+fn place<'a>(codes: &mut Vec<&'a str>, code: Option<&'a str>) -> Option<i64> {
+    let code = code?;
+    let known = codes.iter().position(|known| *known == code);
+    let place = known.unwrap_or_else(|| {
+        codes.push(code);
+        codes.len() - 1
+    });
+    i64::try_from(place).ok()
 }
 
 /// The fate of a rule written, by the declared effect of its kind (rules.md, items 16 to

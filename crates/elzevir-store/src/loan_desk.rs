@@ -415,6 +415,15 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn pull_opens_since(&self) -> Result<Option<Date>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::holds_to_pull::opens_since(c, &policy)
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
     fn holds_to_pull(
         &self,
         filter: elzevir_app::holds_to_pull::PullFilter,
@@ -452,6 +461,15 @@ impl LoanDesk for ElzevirStore {
     ) -> Result<Vec<elzevir_app::waiting_holds::PassedOnHold>, CirculationDeskError> {
         self.readers()
             .read(|c| crate::waiting_holds::passed_on_holds(c, branch))
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn left_on_hold_shelf(
+        &self,
+        branch: Option<BranchId>,
+    ) -> Result<Vec<elzevir_app::waiting_holds::LeftOnShelf>, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::waiting_holds::left_on_shelf(c, branch))
             .map_err(|error| unavailable(&error))
     }
 

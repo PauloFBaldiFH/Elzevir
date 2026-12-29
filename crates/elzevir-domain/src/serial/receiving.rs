@@ -2,6 +2,8 @@
 //! Receiving a subscription's issues: their states, the received and missing lists, and
 //! the next expected issue (docs/specs/serials/receiving.md, items 1 to 21).
 
+use std::collections::BTreeMap;
+
 use jiff::civil::Date;
 
 use super::frequency::Count;
@@ -182,6 +184,15 @@ impl IssueState {
         )
     }
 
+    /// Whether the library has an issue in the state, at hand, on loan or with the binder.
+    #[must_use]
+    pub const fn is_held(self) -> bool {
+        matches!(
+            self,
+            Self::Arrived | Self::Circulating | Self::OutForBinding | Self::Bound
+        )
+    }
+
     /// Whether the state takes an issue off the missing list (item 9.2).
     const fn clears_missing(self) -> bool {
         matches!(
@@ -225,6 +236,27 @@ impl HistoryLists {
         self.strip_leading()
     }
 
+    /// The lists after staff correct the number of an issue the library has, from `old` to `new`
+    /// (item 9.7): the received list says the new number where it said the old one.
+    #[must_use]
+    pub fn renumbered(mut self, old: &str, new: &str) -> Self {
+        if !has_entry(&self.received, new) {
+            let entries: Vec<&str> = self
+                .received
+                .split(';')
+                .map(|entry| {
+                    if entry.trim() == old {
+                        new
+                    } else {
+                        entry.trim()
+                    }
+                })
+                .collect();
+            self.received = entries.join("; ");
+        }
+        self
+    }
+
     /// The lists after an unexpected issue numbered `number` is added in `state` (item
     /// 12).
     ///
@@ -266,6 +298,27 @@ impl HistoryLists {
         }
         self
     }
+}
+
+/// The numbers of the received list the library still has (item 9.6): an entry leaves when the
+/// subscription has an issue of that number and none of them is here. The entries no issue
+/// answers for, from before the system or typed by staff, stay as written.
+#[must_use]
+pub fn still_held<'a, I>(received: &str, issues: I) -> String
+where
+    I: IntoIterator<Item = (&'a str, IssueState)>,
+{
+    let mut here: BTreeMap<&str, bool> = BTreeMap::new();
+    for (number, state) in issues {
+        let held = here.entry(number).or_default();
+        *held = *held || state.is_held();
+    }
+    received
+        .split(';')
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty() && here.get(entry).copied() != Some(false))
+        .collect::<Vec<_>>()
+        .join("; ")
 }
 
 /// Whether `list` has an entry equal to `number`, spaces at its start ignored (item 11).

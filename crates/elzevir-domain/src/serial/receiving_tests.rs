@@ -404,3 +404,39 @@ fn late_claimed_missing_and_due_expected_issues_can_be_claimed() {
         );
     }
 }
+
+/// Audit of rules, ACQ-8 (item 9.6): what the library has is what is here now.
+#[test]
+fn an_issue_lost_after_it_arrived_is_no_longer_held() {
+    const LATE: IssueState = IssueState::Late;
+    const LOST: IssueState = IssueState::Missing(Missing::Lost);
+    let received = "No. 0; No. 1; No. 2; No. 3";
+    let held = |issues: &[(&str, IssueState)]| still_held(received, issues.iter().copied());
+    // Nothing is known of "No. 0", from before the system.
+    assert_eq!(held(&[]), received);
+    assert_eq!(
+        held(&[
+            ("No. 1", IssueState::Bound),
+            ("No. 2", LOST),
+            ("No. 3", LATE)
+        ]),
+        "No. 0; No. 1"
+    );
+    // Another copy of the same number is here.
+    assert_eq!(
+        held(&[("No. 2", LOST), ("No. 2", IssueState::Arrived)]),
+        received
+    );
+    assert_eq!(still_held("; No. 1;", []), "No. 1");
+    assert_eq!(still_held("No. 1", [("No. 1", LOST)]), "");
+}
+
+/// Audit of rules, ACQ-8 (item 9.7).
+#[test]
+fn a_corrected_number_takes_the_old_one_s_place() {
+    let after = lists("No. 1; No. 3; No. 5", "No. 2").renumbered("No. 3", "No. 3/4");
+    assert_eq!(after, lists("No. 1; No. 3/4; No. 5", "No. 2"));
+    // The new number is there already: nothing is written twice.
+    let known = lists("No. 1; No. 3", "").renumbered("No. 1", "No. 3");
+    assert_eq!(known, lists("No. 1; No. 3", ""));
+}

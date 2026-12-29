@@ -14,6 +14,10 @@ use std::time::{Duration, Instant};
 
 use elzevir_app::calendar::CalendarBook;
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore as _,
+    OptionName,
+};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_domain::calendar::{Calendar, DatedEntry};
@@ -322,4 +326,37 @@ fn the_opening_hours_are_saved_and_a_refusal_keeps_what_was_typed() {
     assert_eq!(monday.close.unwrap(), jiff::civil::time(18, 30, 0, 0));
     assert_eq!((stored.0[2], stored.0[4].unwrap().close), (None, None));
     assert_eq!(store.hours(BranchId(bairro)).unwrap(), stored);
+}
+
+/// The page says what closed days do to a fine now, not what they do by default (audit of
+/// rules, ACQ-12).
+#[test]
+fn the_calendar_says_what_closed_days_do_to_a_fine() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let said = |expected: &str, other: &str| {
+        let (server, address) = start(data.path());
+        let adm = sign_in(address, "adm");
+        let page = request(address, "/equipe/admin/calendario", &adm, None);
+        assert_status(&page, 200);
+        assert!(page.body().contains(expected), "{}", page.body());
+        assert!(!page.body().contains(other), "{}", page.body());
+        assert!(page.body().contains("/equipe/admin/escolhas#"));
+        drop(server);
+    };
+    let skips = "An overdue fine does not count the closed days.";
+    let counts = "An overdue fine counts every day, the closed ones too.";
+    said(skips, counts);
+    let store = open(data.path());
+    submit(
+        &store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+            choice: Choice(ChoiceKey::FinesCalendar),
+            value: ChoiceValue::Option(OptionName("ignoreCalendar")),
+            row_version: store.rows().unwrap().version(ChoiceKey::FinesCalendar),
+            reason: Some("board decision".to_owned()),
+        }),
+    );
+    drop(store);
+    said(counts, skips);
 }

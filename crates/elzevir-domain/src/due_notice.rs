@@ -248,7 +248,13 @@ pub struct DueNoticeOut {
 }
 
 /// The notice a loan due in `days` asks for, with whether it is a digest and how it goes.
-fn wanted(notices: DueNotices, days: i32) -> Option<(DueNoticeKind, bool, Transports)> {
+/// The one before the due date also goes when its day was one of the `days_since` the last run
+/// that nobody looked at.
+fn wanted(
+    notices: DueNotices,
+    days: i32,
+    days_since: i32,
+) -> Option<(DueNoticeKind, bool, Transports)> {
     if days == 0 {
         return notices
             .due
@@ -257,12 +263,17 @@ fn wanted(notices: DueNotices, days: i32) -> Option<(DueNoticeKind, bool, Transp
     }
     notices
         .advance
-        .filter(|advance| i32::from(advance.days) == days && advance.by.any())
+        .filter(|advance| {
+            (0..days_since).contains(&(i32::from(advance.days) - days)) && advance.by.any()
+        })
         .map(|advance| (DueNoticeKind::Advance, advance.digest, advance.by))
 }
 
 /// The notices the loans give `today`: a loan due today gives a due notice to a patron who
-/// wants one, and a loan due in exactly the patron's days before gives an advance notice.
+/// wants one, and a loan due in exactly the patron's days before gives an advance notice. The
+/// `last_run` was some days ago when the server was off: an advance notice whose day fell
+/// then goes today, while the due date is still ahead. The one of the due date never goes
+/// late (docs/specs/circulation/due-notices.md, item 6a).
 /// Without digest each loan has its own notice from its branch; with digest a patron gets
 /// one notice of the kind from the home branch with every such loan.
 ///
@@ -272,8 +283,9 @@ fn wanted(notices: DueNotices, days: i32) -> Option<(DueNoticeKind, bool, Transp
 pub fn due_notices<S: BuildHasher>(
     loans: &[DueLoan],
     patrons: &HashMap<PatronId, DuePatron, S>,
-    today: Date,
+    (last_run, today): (Option<Date>, Date),
 ) -> Vec<DueNoticeOut> {
+    let days_since = last_run.map_or(1, |day| (today - day).get_days().max(1));
     let mut single = Vec::new();
     let mut digests: BTreeMap<(PatronId, DueNoticeKind), DueNoticeOut> = BTreeMap::new();
     for loan in loans {
@@ -284,7 +296,7 @@ pub fn due_notices<S: BuildHasher>(
         let Some(patron) = patrons.get(&loan.patron) else {
             continue;
         };
-        let Some((kind, digest, by)) = wanted(patron.notices, days) else {
+        let Some((kind, digest, by)) = wanted(patron.notices, days, days_since) else {
             continue;
         };
         if digest {
@@ -358,7 +370,7 @@ mod tests {
     #[test]
     fn only_the_exact_days_before_give_a_notice() {
         let loans = [loan(1, EAST, 2), loan(2, EAST, 3), loan(3, EAST, 4)];
-        let out = due_notices(&loans, &ana(before(3, false)), TODAY);
+        let out = due_notices(&loans, &ana(before(3, false)), (None, TODAY));
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].kind, DueNoticeKind::Advance);
         assert_eq!(out[0].branch, EAST);
@@ -369,7 +381,7 @@ mod tests {
     fn the_due_day_needs_its_own_preference() {
         let loans = [loan(1, HOME, 0), loan(2, HOME, 1)];
         // "Before" at 1 day says nothing of the loan due today.
-        let out = due_notices(&loans, &ana(before(1, false)), TODAY);
+        let out = due_notices(&loans, &ana(before(1, false)), (None, TODAY));
         assert_eq!(out.len(), 1);
         assert_eq!(
             (out[0].kind, items(&out[0])),
@@ -379,7 +391,7 @@ mod tests {
             due: Some(DueNotice::email(false)),
             ..DueNotices::default()
         };
-        let out = due_notices(&loans, &ana(on_the_day), TODAY);
+        let out = due_notices(&loans, &ana(on_the_day), (None, TODAY));
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].kind, DueNoticeKind::Due);
         assert_eq!(items(&out[0]), [1]);
@@ -388,7 +400,7 @@ mod tests {
     #[test]
     fn without_digest_each_loan_comes_from_its_branch() {
         let loans = [loan(1, HOME, 3), loan(2, EAST, 3)];
-        let out = due_notices(&loans, &ana(before(3, false)), TODAY);
+        let out = due_notices(&loans, &ana(before(3, false)), (None, TODAY));
         assert_eq!(out.len(), 2);
         assert_eq!((out[0].branch, items(&out[0])), (HOME, vec![1]));
         assert_eq!((out[1].branch, items(&out[1])), (EAST, vec![2]));
@@ -397,7 +409,7 @@ mod tests {
     #[test]
     fn a_digest_comes_from_home_with_the_loans_of_that_day_only() {
         let loans = [loan(1, EAST, 3), loan(2, EAST, 5), loan(3, BranchId(30), 3)];
-        let out = due_notices(&loans, &ana(before(3, true)), TODAY);
+        let out = due_notices(&loans, &ana(before(3, true)), (None, TODAY));
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].branch, HOME);
         assert_eq!(items(&out[0]), [1, 3]);
@@ -410,8 +422,8 @@ mod tests {
             due: Some(DueNotice::email(true)),
             ..DueNotices::default()
         };
-        assert!(due_notices(&[loan(1, HOME, -1)], &ana(both), TODAY).is_empty());
-        assert!(due_notices(&[loan(1, HOME, 1)], &HashMap::new(), TODAY).is_empty());
+        assert!(due_notices(&[loan(1, HOME, -1)], &ana(both), (None, TODAY)).is_empty());
+        assert!(due_notices(&[loan(1, HOME, 1)], &HashMap::new(), (None, TODAY)).is_empty());
     }
 
     #[test]
@@ -454,7 +466,7 @@ mod tests {
             }),
             ..DueNotices::default()
         };
-        let notices = due_notices(&[loan(1, HOME, 0)], &ana(sms), TODAY);
+        let notices = due_notices(&[loan(1, HOME, 0)], &ana(sms), (None, TODAY));
         assert_eq!(notices.len(), 1);
         assert_eq!(
             notices.first().map(|notice| notice.by),

@@ -41,7 +41,7 @@ pub(crate) struct Lending {
 /// What happened to one code.
 enum Read {
     /// Lent at the given instant.
-    Lent(CheckedOut, Zoned),
+    Lent(Box<CheckedOut>, Zoned),
     Refused(CirculationRefusal),
     /// The database had stopped answering, so the code was not read.
     Unread,
@@ -81,7 +81,7 @@ fn lend_each(
             let read = match loans.circulate(actor, command) {
                 Ok(CirculationOutput::CheckedOut(lent)) => {
                     later = true;
-                    Read::Lent(lent, at)
+                    Read::Lent(Box::new(lent), at)
                 }
                 Err(CirculationDeskError::Refused(refusal)) => Read::Refused(refusal),
                 Ok(_) | Err(CirculationDeskError::Busy | CirculationDeskError::Unavailable(_)) => {

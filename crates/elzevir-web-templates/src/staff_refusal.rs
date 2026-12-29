@@ -47,6 +47,15 @@ pub struct OpacBusy<'a> {
     pub t: &'a I18n,
 }
 
+/// Nothing answers a visitor of the OPAC at the address asked
+/// (docs/specs/opac/search-and-record.md, item 8).
+#[derive(Template)]
+#[template(path = "opac_no_address.html")]
+pub struct OpacNoAddress<'a> {
+    /// Interface texts, in the visitor's language.
+    pub t: &'a I18n,
+}
+
 /// The OPAC while the library keeps it closed (docs/specs/opac/maintenance.md).
 #[derive(Template)]
 #[template(path = "opac_maintenance.html")]

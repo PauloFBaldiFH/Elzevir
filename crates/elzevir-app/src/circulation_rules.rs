@@ -127,6 +127,9 @@ pub enum CirculationCommand {
     ChangeNoRenewal(crate::no_renewal::NoRenewalChange),
     /// Places a hold (docs/specs/circulation/holds.md).
     PlaceHold(HoldRequest),
+    /// The same hold asked by the patron at a self-service terminal, which follows what the
+    /// library decided for the patron's own holds (docs/specs/circulation/sip2.md, item 33b).
+    PlaceHoldAtTerminal(HoldRequest),
     /// Holds any edition of a Work (docs/specs/circulation/any-edition.md).
     HoldAnyEdition(crate::hold_requests::AnyEditionHold),
     /// Takes one edition out of such a request (any-edition.md, item 14).
@@ -439,7 +442,7 @@ impl CirculationCommand {
             Self::ChangeShelfRule(_) => "circ.change_shelf_rule",
             Self::ChangeNoRenewal(_) => "circ.change_no_renewal",
             Self::ChangeStatusName(_) => "circ.change_status_name",
-            Self::PlaceHold(_) => "circ.place_hold",
+            Self::PlaceHold(_) | Self::PlaceHoldAtTerminal(_) => "circ.place_hold",
             Self::HoldAnyEdition(_) => "circ.hold_any_edition",
             Self::TakeEditionOut(_) => "circ.take_edition_out",
             Self::CancelHold(_) => "circ.cancel_hold",
@@ -671,7 +674,11 @@ pub enum CirculationOutput {
     /// An Item was sent to another branch, or held back by a hold.
     Transferred(crate::transfers::Transferred),
     /// An open transfer was cancelled.
-    TransferCancelled,
+    TransferCancelled {
+        /// Whether the hold the Item travelled for went back to the head of the queue
+        /// (docs/specs/circulation/holds.md, item 16b).
+        hold_back: bool,
+    },
     /// A policy's branch transfer limits were replaced.
     TransferLimitsSet,
     /// What a policy says of its lost Items was replaced.
@@ -710,6 +717,9 @@ pub enum CirculationOutput {
         cancelled: usize,
         /// The holds that took the Item of a waiting one at once (holds.md, item 18b).
         passed_on: Vec<crate::holds::PassedOn>,
+        /// The Items of the waiting ones that no hold took: they are still on the hold shelf,
+        /// to collect (holds.md, item 26a).
+        left: Vec<elzevir_domain::catalog::ItemId>,
     },
     /// An Item's status changed.
     ItemStatusChanged(crate::item_status::ItemStatusChanged),

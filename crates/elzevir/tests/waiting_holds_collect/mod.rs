@@ -47,6 +47,10 @@ fn shelf(data: &Path) {
         [today().to_string()],
     )
     .unwrap();
+    // The daily run, which starts with the server, takes who keeps no reading history off the
+    // log of an ended hold: this test reads that log.
+    db.execute("UPDATE patrons SET reading_history = 1", [])
+        .unwrap();
     let past = (today() - 2.days()).to_string();
     for barcode in ["0002", "0003", "0004", "0005", "0006"] {
         let changed = db

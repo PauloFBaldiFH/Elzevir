@@ -19,6 +19,8 @@ pub struct StaffKohaSwitch<'a> {
     pub before: Option<String>,
     /// Why an acceptance was not recorded.
     pub refused: Option<String>,
+    /// What changed for patrons and Items, a sentence each.
+    pub notices: Vec<String>,
     /// The three lists, as links with their counts.
     pub lists: Vec<SwitchListLink>,
     /// The lines of the chosen list on this page.

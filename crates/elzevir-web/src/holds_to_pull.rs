@@ -10,9 +10,10 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
 use elzevir_app::holds_to_pull::{
-    NotOnShelf, NotOnShelfDone, PullBy, PullFilter, PullListItem, PullListRow, PullLoss, PullOrder,
-    PullPage, PullPart, ROWS_PER_PAGE, Reason,
+    NotOnShelf, NotOnShelfDone, OlderHolds, PullBy, PullFilter, PullListItem, PullListRow,
+    PullLoss, PullOrder, PullPage, PullPart, ROWS_PER_PAGE, Reason,
 };
+use elzevir_app::loans::LoanDesk;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{BranchId, ItemId};
 use elzevir_domain::hold::HoldId;
@@ -285,6 +286,41 @@ fn order_asked(params: &PullParams) -> PullOrder {
     }
 }
 
+/// How many titles wait since before the first day of the list, and the list with them.
+fn older_link(
+    t: &I18n,
+    filter: PullFilter,
+    order: PullOrder,
+    waiting: &OlderHolds,
+) -> (String, String) {
+    let since = PullFilter {
+        first: waiting.since,
+        ..filter
+    };
+    let titles = u64::try_from(waiting.titles).unwrap_or(u64::MAX);
+    (
+        t.get_numbers("pull-older", &[("titles", titles)]),
+        address(since, order, PullPart::Page(1)),
+    )
+}
+
+/// The days the list opens with, and whether each hold is pulled by one branch.
+async fn opening(
+    state: &AppState,
+    loans: &Arc<dyn LoanDesk>,
+) -> Result<(PullFilter, bool), StatusCode> {
+    let now = today(state);
+    let desk = Arc::clone(loans);
+    let Ok(Ok(oldest)) = tokio::task::spawn_blocking(move || desk.pull_opens_since()).await else {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    };
+    let policy = crate::policy_in_force::read(state).await?;
+    Ok((
+        PullFilter::opening(now, policy.holds_counted_until(now), oldest),
+        policy.pull_by().value == PullBy::OneBranch,
+    ))
+}
+
 /// The list `params` ask for, with what was just done or refused.
 async fn page(
     state: &AppState,
@@ -293,11 +329,8 @@ async fn page(
     notices: Vec<Notice>,
 ) -> Response {
     let now = today(state);
-    let (counted, one_pulls) = match crate::policy_in_force::read(state).await {
-        Ok(policy) => (
-            PullFilter::opening(now, policy.holds_counted_until(now)),
-            policy.pull_by().value == PullBy::OneBranch,
-        ),
+    let (counted, one_pulls) = match opening(state, &loans).await {
+        Ok(opening) => opening,
         Err(status) => return status.into_response(),
     };
     let (Some(first), Some(last), Some(chosen)) = (
@@ -376,6 +409,9 @@ async fn page(
         every: at.every(),
         branches: at.options(codes.branches),
         swapped: first > last,
+        older: (found.older)
+            .filter(|_| first <= last)
+            .map(|older| older_link(t, filter, order, &older)),
         totals: t.get_numbers(
             "pull-totals",
             &[("titles", titles), ("items", found.to_pull)],

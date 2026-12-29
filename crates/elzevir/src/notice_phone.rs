@@ -31,6 +31,36 @@ const BATCH: usize = 100;
 /// How long one channel may take to answer (Koha Nexus: 15 seconds).
 const TIMEOUT: Duration = Duration::from_secs(15);
 
+/// The hours of the day, in the library's time zone, in which notices go to the phone: a
+/// message in the small hours wakes people up (message-preferences.md, item 20a).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PhoneHours {
+    /// From this hour on.
+    pub(crate) from: i8,
+    /// Until this hour, not included; 24 is the end of the day.
+    pub(crate) until: i8,
+}
+
+impl PhoneHours {
+    /// `phone_from_hour` and `phone_until_hour` of `[notices]`, 8 and 20 when absent, or what
+    /// is wrong with them.
+    pub(crate) fn new(from: Option<i8>, until: Option<i8>) -> Result<Self, String> {
+        let (from, until) = (from.unwrap_or(8), until.unwrap_or(20));
+        if (0..until).contains(&from) && until <= 24 {
+            Ok(Self { from, until })
+        } else {
+            Err(format!(
+                "phone_from_hour ({from}) comes before phone_until_hour ({until}), from 0 to 24"
+            ))
+        }
+    }
+
+    /// Whether a notice may go out at `now`.
+    fn has(self, now: &jiff::Zoned) -> bool {
+        (self.from..self.until).contains(&now.hour())
+    }
+}
+
 /// The kind of `WhatsApp` gateway, from `gateway` in `[notices.whatsapp]`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Gateway {
@@ -308,11 +338,11 @@ fn send_pending(
     Some((sent, failed))
 }
 
-/// Sends the pending notices to the phone now and then every 15 minutes, until `shutdown`
-/// turns true.
+/// Sends the pending notices to the phone now and then every 15 minutes, in the `hours` of the
+/// day it may, until `shutdown` turns true. Outside them the notices wait.
 pub(crate) async fn run(
     store: Arc<ElzevirStore>,
-    (channels, t, time_zone): (Vec<Channel>, Arc<NoticeLanguages>, TimeZone),
+    (channels, hours, t, time_zone): (Vec<Channel>, PhoneHours, Arc<NoticeLanguages>, TimeZone),
     instance: String,
     mut shutdown: tokio::sync::watch::Receiver<bool>,
 ) {
@@ -325,6 +355,11 @@ pub(crate) async fn run(
             time_zone.clone(),
         );
         let done = tokio::task::spawn_blocking(move || {
+            // Without a channel every notice fails, which wakes nobody up.
+            let now = jiff::Timestamp::now().to_zoned(zone_now.clone());
+            if !channels_now.is_empty() && !hours.has(&now) {
+                return Some((0, 0));
+            }
             send_pending(&store_now, &channels_now, &t_now, &zone_now)
         })
         .await;
@@ -376,6 +411,25 @@ mod tests {
             token: "secret".to_owned(),
             max_chars: 160,
         }
+    }
+
+    /// message-preferences.md, item 20a: from 8:00 to 19:59 by the library's clock.
+    #[test]
+    fn no_notice_goes_out_at_night() {
+        let hours = PhoneHours::new(None, None).unwrap();
+        let at = |time: &str| -> jiff::Zoned {
+            format!("2026-11-20T{time}[America/Sao_Paulo]")
+                .parse()
+                .unwrap()
+        };
+        assert!(!hours.has(&at("00:40-03:00")));
+        assert!(!hours.has(&at("07:59-03:00")));
+        assert!(hours.has(&at("08:00-03:00")));
+        assert!(hours.has(&at("19:59-03:00")));
+        assert!(!hours.has(&at("20:00-03:00")));
+        let always = PhoneHours::new(Some(0), Some(24)).unwrap();
+        assert!(always.has(&at("00:00-03:00")) && always.has(&at("23:59-03:00")));
+        assert!(PhoneHours::new(Some(20), Some(8)).is_err());
     }
 
     #[test]

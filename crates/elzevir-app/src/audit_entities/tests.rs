@@ -133,6 +133,8 @@ fn before(hold: Option<i64>) -> BeforeCheckout {
         holding_branch: BranchId(1),
         lost: 0,
         lost_on: None,
+        put_back: None,
+        transfer: None,
         settled: false,
         last_issued_on: None,
         hold: hold.map(|id| {
@@ -181,6 +183,7 @@ fn undoing_a_checkout_is_in_the_patron_the_item_and_the_hold_history() {
         })));
     let output = WriteOutput::Circulation(CirculationOutput::CheckoutUndone(CheckoutUndone {
         hold: Some(HoldId(8)),
+        aside_again: None,
     }));
     assert_eq!(
         touched(&command, &output),
@@ -246,6 +249,7 @@ fn a_periodic_run_and_a_patron_list_declare_why_they_touch_nothing() {
     let output = WriteOutput::Circulation(CirculationOutput::HoldsExpired {
         cancelled: 3,
         passed_on: Vec::new(),
+        left: Vec::new(),
     });
     assert_eq!(touched(&run, &output), Touched::Nothing(Untouched::Run));
     assert!(touched(&run, &output).entities().is_empty());
@@ -257,6 +261,7 @@ fn a_periodic_run_and_a_patron_list_declare_why_they_touch_nothing() {
             patron: PatronId(5),
             item: ItemId(6),
         }],
+        left: vec![ItemId(7)],
     });
     let mut entities = touched(&run, &output).entities().to_vec();
     entities.sort_unstable();
@@ -264,6 +269,7 @@ fn a_periodic_run_and_a_patron_list_declare_why_they_touch_nothing() {
         id(AuditEntity::Hold, 4),
         id(AuditEntity::Patron, 5),
         id(AuditEntity::Item, 6),
+        id(AuditEntity::Item, 7),
     ];
     wanted.sort_unstable();
     assert_eq!(entities, wanted);

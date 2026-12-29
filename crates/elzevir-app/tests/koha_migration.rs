@@ -8,7 +8,8 @@ use elzevir_app::accounts::LineKind;
 use elzevir_app::import::koha_sql::DumpProblem;
 use elzevir_app::koha_migration::{
     CirculationLeftover, KohaHoldEnd, KohaHoldState, KohaItem, KohaPlan, KohaRestrictionKind,
-    Leftover, MobileNumbersRead, PatronFieldName, RETURNED_PER_COMMAND, plan, plan_with,
+    Leftover, MobileNumbersRead, PatronFieldName, PatronMark, RETURNED_PER_COMMAND, plan,
+    plan_with,
 };
 use elzevir_app::patrons::ReadingHistory;
 use elzevir_domain::account::{CreditType, DebitType};
@@ -105,6 +106,9 @@ fn patrons_follow_the_table() {
     );
     assert_eq!(school.reading_history, ReadingHistory::NotKept);
 
+    // `gonenoaddress` comes as a restriction (koha-patrons.md, item 15b).
+    assert_eq!(plan.marked, [(PatronMark::AddressWrong, 1)].into());
+
     // Born after enrolling and expiring before it: both emptied.
     let elisa = &plan.patrons[2];
     assert_eq!((elisa.date_of_birth, elisa.expires), (None, None));
@@ -148,13 +152,7 @@ fn patrons_follow_the_table() {
     assert_eq!(plan.old_passwords, 1);
     assert_eq!(
         plan.left_out,
-        [
-            ("title", 1),
-            ("b_city", 1),
-            ("sex", 1),
-            ("userid", 2),
-            ("gonenoaddress", 1)
-        ]
+        [("title", 1), ("b_city", 1), ("sex", 1), ("userid", 2),]
     );
 }
 

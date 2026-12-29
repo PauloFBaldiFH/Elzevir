@@ -13,6 +13,7 @@ use elzevir_domain::catalog::{
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::accounts::SendId;
 use crate::catalog::NewRecord;
 use crate::donors::{DonorId, DonorName};
 use crate::order_line_items::{ItemsRefusal, LineCopies};
@@ -106,6 +107,10 @@ pub enum GiftCommand {
         entry: GiftEntryId,
         /// The title.
         title: GiftTitle,
+        /// The sending of the form, so that the same one sent twice is done once
+        /// (docs/specs/acquisitions/orders.md, item 29).
+        #[serde(default)]
+        send: Option<SendId>,
     },
     /// Corrects a title that waits for a decision or was refused.
     EditTitle {
@@ -235,6 +240,9 @@ pub enum GiftChangeRefusal {
     /// A rule of the entry or of the title.
     #[error(transparent)]
     Invalid(#[from] GiftRefusal),
+    /// The form was already sent, and the title is in the entry (orders.md, item 29).
+    #[error("the form was already sent")]
+    AlreadySent,
     /// There is no such entry.
     #[error("there is no entry {}", .0.0)]
     UnknownEntry(GiftEntryId),
@@ -299,6 +307,7 @@ impl GiftChangeRefusal {
             Self::Invalid(GiftRefusal::ExchangeWithoutDonor) => "gift-error-exchange",
             Self::Invalid(GiftRefusal::TitleMissing) => "gift-error-title",
             Self::Invalid(GiftRefusal::Copies) => "gift-error-copies",
+            Self::AlreadySent => "form-already-sent",
             Self::UnknownEntry(_) => "gift-error-entry-gone",
             Self::UnknownTitle => "gift-error-title-gone",
             Self::Stale => "gift-error-stale",

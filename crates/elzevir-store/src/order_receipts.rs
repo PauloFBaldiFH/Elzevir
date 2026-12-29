@@ -31,13 +31,14 @@ use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::acquisitions::order_price::Taxed;
 use elzevir_domain::acquisitions::rate::TaxRate;
-use elzevir_domain::acquisitions::receipt::{ReceiptShape, Receivable};
+use elzevir_domain::acquisitions::receipt::{ReceiptShape, Receivable, check_day};
 use elzevir_domain::acquisitions::receiving_price::{
     Receiving, ReceivingPrices, invoice_price, ordering_tax_value, receiving_prices,
     receiving_tax_value,
 };
 use elzevir_domain::catalog::{IdentifierKind, InstanceId, ItemId, isbn13};
 use elzevir_domain::suggestion::SuggestionStatus;
+use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::record_changed;
@@ -67,6 +68,8 @@ struct Line {
     items_made: Option<ItemsMade>,
     /// Whether the line pays for a subscription, whose issues make its Items (item 17).
     subscription: bool,
+    /// The day the line was entered in its basket.
+    entered: Date,
 }
 
 /// The price kept and the invoice price with its currency, empty for the active one.
@@ -111,6 +114,9 @@ pub(crate) fn receive(tx: &WriteTx<'_>, receipt: &LineReceipt) -> Checked<Invoic
     }
     if line.vendor != invoice.vendor {
         return Err(refused(InvoiceChangeRefusal::OtherVendor));
+    }
+    if let Some(today) = receipt.today {
+        check_day(receipt.received_on, today, line.entered, receipt.early).map_err(refused)?;
     }
     let shape = line.receivable.receive(receipt.copies).map_err(refused)?;
     if receipt.fund != line.fund {
@@ -219,7 +225,8 @@ fn read_line(connection: &Connection, id: LineId) -> Checked<Line> {
                  b.standing, l.estimated_tax_included, l.estimated_tax_excluded,
                  l.unit_tax_excluded, l.tax_rate, r.tax_rate,
                  coalesce(p.invoice_includes_tax, 1), b.items_made,
-                 EXISTS (SELECT 1 FROM order_line_subscriptions s WHERE s.line_id = l.id)
+                 EXISTS (SELECT 1 FROM order_line_subscriptions s WHERE s.line_id = l.id),
+                 l.created_on
              FROM order_lines l
              JOIN baskets b ON b.id = l.basket_id
              LEFT JOIN vendor_purchasing p ON p.vendor_id = b.vendor_id
@@ -267,6 +274,7 @@ fn read_line(connection: &Connection, id: LineId) -> Checked<Line> {
                         .as_deref()
                         .and_then(ItemsMade::from_name),
                     subscription: row.get(15)?,
+                    entered: crate::baskets::day(row, 16)?,
                 })
             },
         )

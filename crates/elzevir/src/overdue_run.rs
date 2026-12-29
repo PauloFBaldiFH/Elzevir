@@ -393,6 +393,7 @@ pub(crate) async fn expire_holds(
         Some(CirculationOutput::HoldsExpired {
             cancelled,
             passed_on,
+            ..
         }) => (
             Event::HoldsExpired {
                 cancelled: count(cancelled),

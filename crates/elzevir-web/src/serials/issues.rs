@@ -11,7 +11,7 @@ use elzevir_app::serial_issues::{Issue, IssueId, SerialIssues};
 use elzevir_app::serials::Pattern;
 use elzevir_app::staff::Permission;
 use elzevir_app::subscriptions::{SubscriptionDraft, SubscriptionId};
-use elzevir_domain::serial::receiving::{HistoryLists, IssueState};
+use elzevir_domain::serial::receiving::{HistoryLists, IssueState, still_held};
 use elzevir_web_templates::{
     DeleteConfirm, GenerateFields, I18n, IssueRow, StaffSubscriptionIssues,
 };
@@ -290,6 +290,16 @@ pub(super) fn list_page(
     let t = &state.inner.i18n;
     let count = u64::try_from(issues.len()).unwrap_or(u64::MAX);
     let actions_url = receive_link(session, found, id).map(|_| issues_url(id));
+    // What the page says the library has follows the issues' states, unless staff keep the
+    // list by hand (receiving.md, item 9.6).
+    let received = if found.line.subscription.draft.history.manual {
+        lists.received.clone()
+    } else {
+        let states = issues
+            .iter()
+            .filter_map(|issue| Some((issue.number.as_deref()?, issue.state)));
+        still_held(&lists.received, states)
+    };
     let mut rows = rows(t, found, issues);
     if actions_url.is_some() {
         for (row, issue) in rows.iter_mut().zip(issues) {
@@ -321,7 +331,7 @@ pub(super) fn list_page(
             found.frequency.as_ref().map(|frequency| frequency.rule),
             issues,
         ),
-        received: list_text(t, &lists.received),
+        received: list_text(t, &received),
         missing: list_text(t, &lists.missing),
         rows,
         receive_url: receive_link(session, found, id),

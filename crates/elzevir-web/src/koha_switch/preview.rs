@@ -11,8 +11,8 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::koha_left_behind::Group;
 use elzevir_app::koha_switch_report::LINES_PER_PAGE;
 use elzevir_app::koha_switch_report::preview::{
-    AcceptError, AcceptRefusal, AcceptSwitch, Acceptance, DumpId, EXAMPLES, PreviewGroup,
-    RecordedPreview, SwitchPreviews,
+    AcceptError, AcceptRefusal, AcceptSwitch, Acceptance, DumpId, PreviewGroup, RecordedPreview,
+    SwitchPreviews,
 };
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{
@@ -35,6 +35,7 @@ pub(crate) type Previews = Arc<dyn SwitchPreviews>;
 /// The value of `grupo` for each group.
 const fn group_param(group: PreviewGroup) -> &'static str {
     match group {
+        PreviewGroup::Notices => "o-que-muda",
         PreviewGroup::Left(Group::FinishFirst) => "terminar-no-koha",
         PreviewGroup::Left(Group::SetUpAgain) => "configurar-de-novo",
         PreviewGroup::Left(Group::NotInVersion) => "fora-da-versao",
@@ -46,6 +47,7 @@ const fn group_param(group: PreviewGroup) -> &'static str {
         PreviewGroup::Left(Group::Cataloguing) => "catalogacao",
         PreviewGroup::Left(Group::Plugins) => "plugins",
         PreviewGroup::Left(Group::OtherTables) => "outras-tabelas",
+        PreviewGroup::Left(Group::Columns) => "colunas",
         PreviewGroup::Left(Group::History) => "historico",
         PreviewGroup::RulesNotBrought => "regras-nao-trazidas",
         PreviewGroup::RulesWithoutEffect => "regras-sem-efeito",
@@ -123,14 +125,14 @@ fn report_page(
             .map(|group| SwitchGroup {
                 heading: report::heading(t, group.group, group.total),
                 advice: report::group_advice(t, group.group),
-                examples: group.examples,
-                all: (group.total > EXAMPLES).then(|| {
+                all: (group.total > group.examples.len()).then(|| {
                     let count = report::number(group.total);
                     (
                         group_url(group.group, 1),
                         t.get_numbers("koha-before-see-all", &[("count", count)]),
                     )
                 }),
+                examples: group.examples,
             })
             .collect(),
         empty: empty.join("; "),

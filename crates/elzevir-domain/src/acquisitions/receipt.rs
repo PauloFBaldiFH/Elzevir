@@ -3,6 +3,7 @@
 //! or split it), and what undoing it does (docs/specs/acquisitions/receiving.md, items
 //! 11, 12, 15 and 20). The prices of the receipt are in [`super::receiving_price`].
 
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use super::order_line::{LineStatus, MAX_QUANTITY};
@@ -53,6 +54,36 @@ pub enum ReceiptRefusal {
         /// The most copies the receipt may take.
         most: u16,
     },
+    /// The day typed has not come yet.
+    #[error("the day received has not come yet")]
+    NotYet,
+    /// The day typed is before the line was entered in its basket, and nobody said it is right.
+    #[error("the day received is before the line was entered, on {entered}")]
+    BeforeOrder {
+        /// The day the line was entered.
+        entered: Date,
+    },
+}
+
+/// Checks the day staff typed for a receipt (receiving.md, item 12): `today` or earlier, and
+/// not before the line was `entered` in its basket unless staff said it is right (`early`), as
+/// when a book that is here is ordered afterwards.
+///
+/// # Errors
+/// [`ReceiptRefusal::NotYet`] and [`ReceiptRefusal::BeforeOrder`].
+pub fn check_day(
+    received: Date,
+    today: Date,
+    entered: Date,
+    early: bool,
+) -> Result<(), ReceiptRefusal> {
+    if received > today {
+        return Err(ReceiptRefusal::NotYet);
+    }
+    if received < entered && !early {
+        return Err(ReceiptRefusal::BeforeOrder { entered });
+    }
+    Ok(())
 }
 
 impl ReceiptRefusal {
@@ -63,6 +94,8 @@ impl ReceiptRefusal {
             Self::NotAwaited => "receipt-error-not-awaited",
             Self::NoCopies => "receipt-error-no-copies",
             Self::TooMany { .. } => "receipt-error-too-many",
+            Self::NotYet => "receipt-error-not-yet",
+            Self::BeforeOrder { .. } => "receipt-error-before-order",
         }
     }
 }
@@ -149,6 +182,8 @@ pub enum Parent {
     Awaiting,
     /// It was received in full since: its receipt is undone first.
     Received,
+    /// What was left of it was cancelled, and stays so.
+    Cancelled,
     /// It no longer exists.
     Gone,
 }
@@ -156,7 +191,8 @@ pub enum Parent {
 /// What undoing a receipt does to the line (item 20).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UndoShape {
-    /// The line was received in full: it is ordered again, with nothing received.
+    /// The line was received in full, or what was left of the one it was split from was
+    /// cancelled: it is ordered again, with nothing received.
     Itself,
     /// The line was split from another: its copies go back to that line, which is
     /// ordered again, unless `grows` is false (a standing line keeps quantity 1 and its
@@ -186,7 +222,9 @@ impl Undoable {
     ///
     /// Koha: `C4::Acquisition::CancelReceipt`, which looks at the parent only outside a
     /// standing basket; Elzevir refuses a missing parent in a standing basket too, since
-    /// the line's Items go back to it.
+    /// the line's Items go back to it. Koha orders a cancelled parent again and keeps the day
+    /// it was cancelled, by which its funds leave it out; Elzevir leaves it cancelled, and the
+    /// copies of the undone receipt wait on their own line.
     ///
     /// # Errors
     /// [`UndoRefusal::NotReceived`] for a line without a day received,
@@ -198,9 +236,9 @@ impl Undoable {
             return Err(UndoRefusal::NotReceived);
         }
         match self.parent {
-            None => Ok(UndoShape::Itself),
             Some(Parent::Gone) => Err(UndoRefusal::ParentGone),
             Some(_) if self.standing => Ok(UndoShape::IntoParent { grows: false }),
+            None | Some(Parent::Cancelled) => Ok(UndoShape::Itself),
             Some(Parent::Received) => Err(UndoRefusal::ParentReceived),
             Some(Parent::Awaiting) => Ok(UndoShape::IntoParent { grows: true }),
         }
@@ -399,6 +437,14 @@ mod tests {
         assert_eq!(
             undo(true, false, Some(Parent::Received)),
             Err(UndoRefusal::ParentReceived)
+        );
+        assert_eq!(
+            undo(true, false, Some(Parent::Cancelled)),
+            Ok(UndoShape::Itself)
+        );
+        assert_eq!(
+            undo(true, true, Some(Parent::Cancelled)),
+            Ok(UndoShape::IntoParent { grows: false })
         );
         assert_eq!(
             undo(true, true, Some(Parent::Received)),

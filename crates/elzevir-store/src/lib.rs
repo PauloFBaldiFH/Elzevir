@@ -300,6 +300,7 @@ mod quality_rules;
 mod registration_mails;
 mod self_registration;
 mod self_renewal;
+mod sent_once;
 mod serial_issues;
 mod serial_item_making;
 mod serial_settings;

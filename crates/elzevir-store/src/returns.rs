@@ -30,7 +30,7 @@ use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::accounts::close_overdue;
+use crate::accounts::{FineNow, close_overdue};
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
 use crate::course_rules::current_policy;
@@ -224,7 +224,7 @@ pub(crate) fn open_transfer(
 ) -> rusqlite::Result<Option<(i64, OpenTransfer)>> {
     connection
         .query_row(
-            "SELECT id, from_branch, to_branch FROM transfers
+            "SELECT id, from_branch, to_branch, reason = 'Reserve' FROM transfers
              WHERE item_id = ?1 AND arrived_at IS NULL",
             [item],
             |row| {
@@ -233,6 +233,7 @@ pub(crate) fn open_transfer(
                     OpenTransfer {
                         from: BranchId(row.get(1)?),
                         to: BranchId(row.get(2)?),
+                        for_hold: row.get(3)?,
                     },
                 ))
             },
@@ -368,8 +369,9 @@ fn suspend_late(
 }
 
 /// Charges the fine of a late return and stops it growing, and returns the fine. A lost
-/// Item is not fined. A return date the desk gave brings a fine the daily run had grown to
-/// the fine on that date, down to nothing when the date is not late.
+/// Item is not fined. A fine the daily run had grown is brought to the fine on the return
+/// date, down to nothing when it is worth nothing, and what was paid over it goes back to
+/// the patron.
 ///
 /// Koha: `C4::Circulation::_CalculateAndUpdateFine`, `C4::Circulation::_FixOverduesOnReturn`.
 fn fine_late(
@@ -378,13 +380,8 @@ fn fine_late(
     item: &Item,
     loan: &Loan,
     (returned, request, policy): Late<'_>,
-) -> rusqlite::Result<Option<Money>> {
+) -> rusqlite::Result<Option<FineNow>> {
     let mut fine = None;
-    let moment = if returned == request.at {
-        FineMoment::Return
-    } else {
-        FineMoment::BackdatedReturn
-    };
     if policy.fine().on_return && item.lost == 0 {
         let late = LateLoan {
             loan: loan.id,
@@ -395,8 +392,8 @@ fn fine_late(
             replacement_price: item.replacement_price,
             due: loan.due.clone(),
         };
-        fine = update_overdue_fine(connection, rules, &late, returned, (moment, policy))?
-            .filter(|fine| fine.0 > 0);
+        let of = (FineMoment::Return, policy);
+        fine = update_overdue_fine(connection, rules, &late, returned, of)?;
     }
     close_overdue(
         connection,
@@ -461,11 +458,11 @@ pub(crate) fn close_loan(
     loan: i64,
     end: &LoanEnd<'_>,
 ) -> rusqlite::Result<()> {
-    let (ended, item): ((i64, i64, i64), i64) = connection.query_row(
-        "SELECT l.patron_id, p.category_id, l.branch_id, l.item_id
+    let (ended, item): ((i64, i64), i64) = connection.query_row(
+        "SELECT l.patron_id, p.category_id, l.item_id
          FROM loans l JOIN patrons p ON p.id = l.patron_id WHERE l.id = ?1",
         [loan],
-        |row| Ok(((row.get(0)?, row.get(1)?, row.get(2)?), row.get(3)?)),
+        |row| Ok(((row.get(0)?, row.get(1)?), row.get(2)?)),
     )?;
     connection.execute(
         "INSERT INTO returned_loans (item_id, patron_id, branch_id, issued_at, due, on_site,
@@ -585,10 +582,8 @@ pub(crate) fn checkin_with(
         at: returned.clone(),
     };
     let done = decide(&facts, &settings).map_err(domain_refused)?;
-    let mut patron = None;
-    let mut suspended_until = None;
-    let mut fine = None;
-    let mut note = None;
+    let (mut patron, mut suspended_until) = (None, None);
+    let (mut fine, mut note) = (None, None);
     let late = (returned, request, circulation);
     if let (LoanOutcome::Ended { overdue }, Some(loan)) = (done.loan, &loan) {
         note = crate::loan_notes::of_loan(connection, loan.id).map_err(storage)?;
@@ -629,11 +624,13 @@ pub(crate) fn checkin_with(
             found: lost_found,
             destination: done.destination,
             suspended_until,
-            fine,
+            fine: fine.map(|fine| fine.amount).filter(|fine| fine.0 > 0),
+            fine_owed: fine.map_or(Money(0), |fine| fine.owed),
+            overpaid: fine.and_then(|fine| fine.overpaid),
             hold,
             set_aside,
             withdrawn: item.withdrawn != 0,
-            cancelled_on_request,
+            cancelled_on_request: cancelled_on_request.map(Box::new),
             local_use,
             note: note.map(Box::new),
             repeats: repeats.map(|done| done.datetime()),
@@ -786,7 +783,7 @@ fn note_local_use(
     Ok(())
 }
 
-/// Ends the transfer the Item arrives by, or starts the one it is sent on.
+/// Ends the transfer the Item arrives by, and starts the one it is sent on.
 fn record_transfer(
     connection: &Connection,
     destination: Destination,
@@ -794,27 +791,24 @@ fn record_transfer(
     item: i64,
     request: &CheckinRequest,
 ) -> rusqlite::Result<()> {
-    match (destination, transfer) {
-        (Destination::Arrived { .. }, Some((id, _))) => {
-            connection.execute(
-                "UPDATE transfers SET arrived_at = ?2 WHERE id = ?1",
-                params![id, request.at.to_string()],
-            )?;
-        }
-        (Destination::Sent { to, reason }, _) => {
-            connection.execute(
-                "INSERT INTO transfers (item_id, from_branch, to_branch, reason, sent_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![
-                    item,
-                    request.desk.0,
-                    to.0,
-                    reason_name(reason),
-                    request.at.to_string()
-                ],
-            )?;
-        }
-        _ => {}
+    if let Some((id, _)) = transfer.filter(|(_, transfer)| transfer.to == request.desk) {
+        connection.execute(
+            "UPDATE transfers SET arrived_at = ?2 WHERE id = ?1",
+            params![id, request.at.to_string()],
+        )?;
+    }
+    if let Destination::Sent { to, reason } = destination {
+        connection.execute(
+            "INSERT INTO transfers (item_id, from_branch, to_branch, reason, sent_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                item,
+                request.desk.0,
+                to.0,
+                reason_name(reason),
+                request.at.to_string()
+            ],
+        )?;
     }
     Ok(())
 }

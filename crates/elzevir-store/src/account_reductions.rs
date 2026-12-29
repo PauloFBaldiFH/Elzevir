@@ -21,7 +21,7 @@ use crate::{CommandFailed, StoreError};
 
 /// The charge `line` of `patron`, with what was given, refunded and discounted of it; `None`
 /// when it is not a charge that takes a reduction (item 48).
-fn reducible(
+pub(crate) fn reducible(
     connection: &Connection,
     patron: PatronId,
     line: AccountLineId,
@@ -51,12 +51,18 @@ fn reducible(
         amount,
         outstanding,
         given: Money(0),
-        refunded: found_again(connection, patron, kind, loan)?,
+        refunded: found_again(connection, (patron, line), kind, loan)?,
+        reapplied: Money(0),
+        in_kind: Money(0),
         discounted: Money(0),
     };
-    // Each credit once, with what it paid of the charge; a void one paid nothing.
+    // Each credit once, with what it paid of the charge and whether its first movement was
+    // on it; a void one paid nothing.
     let mut statement = connection.prepare_cached(
-        "SELECT c.credit_type, -c.amount, -sum(o.amount) FROM account_offsets o
+        "SELECT c.credit_type, -c.amount, -sum(o.amount),
+                min(o.id) = (SELECT min(f.id) FROM account_offsets f
+                             WHERE f.credit_id = c.id AND f.kind = 'APPLY')
+         FROM account_offsets o
          JOIN account_lines c ON c.id = o.credit_id
          WHERE o.debit_id = ?1 AND o.kind = 'APPLY' AND coalesce(c.status, '') <> 'VOID'
          GROUP BY c.id",
@@ -64,9 +70,32 @@ fn reducible(
     let mut rows = statement.query([line.0])?;
     while let Some(row) = rows.next()? {
         let (whole, applied): (i64, i64) = (row.get(1)?, row.get(2)?);
-        match CreditType::from_code(&row.get::<_, String>(0)?) {
-            Some(CreditType::Refund) => charge.refunded.0 += whole,
+        let credit = CreditType::from_code(&row.get::<_, String>(0)?);
+        // What came back of one charge and then paid another is the patron's money there.
+        let about = row.get(3)?
+            && match credit {
+                Some(CreditType::LostFound) => kind == DebitType::Lost,
+                Some(CreditType::ProcessingFound) => kind == DebitType::Processing,
+                _ => true,
+            };
+        match credit {
+            Some(
+                CreditType::Refund
+                | CreditType::Overpayment
+                | CreditType::LostFound
+                | CreditType::ProcessingFound,
+            ) if !about => charge.given.0 += applied,
+            Some(CreditType::Refund) => {
+                charge.refunded.0 += whole;
+                charge.reapplied.0 += applied;
+            }
+            // What came back when the fine went down (item 5a), and paid it when it grew again.
+            Some(CreditType::Overpayment) => charge.given.0 += applied - whole,
             Some(CreditType::Discount) => charge.discounted.0 += whole,
+            Some(CreditType::Replacement | CreditType::Compensation) => {
+                charge.given.0 += applied;
+                charge.in_kind.0 += applied;
+            }
             Some(kind) if kind.lets_go() => {}
             _ => charge.given.0 += applied,
         }
@@ -74,12 +103,13 @@ fn reducible(
     Ok(Some(charge))
 }
 
-/// What finding the lost Item again gave back of a charge for losing it. That credit names
-/// the loan, and is tied to the charge only when the charge still owed
-/// (docs/specs/circulation/lost-items.md, item 15).
+/// What finding the lost Item again gave back of the charge `line` for losing it. That credit
+/// names the loan and is tied first to its charge; one that came from Koha is tied only when
+/// the charge still owed, so any credit of the loan counts that is not of another charge for
+/// losing it (docs/specs/circulation/lost-items.md, item 15).
 fn found_again(
     connection: &Connection,
-    patron: PatronId,
+    (patron, line): (PatronId, AccountLineId),
     kind: DebitType,
     loan: Option<i64>,
 ) -> rusqlite::Result<Money> {
@@ -90,13 +120,19 @@ fn found_again(
     };
     connection
         .prepare_cached(
-            "SELECT coalesce(-sum(amount), 0) FROM account_lines
-             WHERE patron_id = ?1 AND credit_type = ?2 AND loan_id = ?3
-               AND coalesce(status, '') <> 'VOID'",
+            "SELECT coalesce(-sum(c.amount), 0) FROM account_lines c
+             WHERE c.patron_id = ?1 AND c.credit_type = ?2 AND c.loan_id = ?3
+               AND coalesce(c.status, '') <> 'VOID'
+               AND ?4 = coalesce((SELECT d.id FROM account_offsets o
+                                  JOIN account_lines d ON d.id = o.debit_id
+                                  WHERE o.credit_id = c.id AND o.kind = 'APPLY'
+                                    AND d.debit_type = ?5 AND d.loan_id = c.loan_id
+                                  ORDER BY o.id LIMIT 1), ?4)",
         )?
-        .query_row(params![patron.0, refund.code(), loan], |row| {
-            row.get(0).map(Money)
-        })
+        .query_row(
+            params![patron.0, refund.code(), loan, line.0, kind.code()],
+            |row| row.get(0).map(Money),
+        )
 }
 
 /// Writes in each charge of the account how much of it may be given back (item 47).

@@ -100,7 +100,7 @@ Task 8.1 is delivered in four parts:
 
     Koha permissions with no Elzevir work (the other acquisitions, suggestion and tool permissions, and the rest) give nothing.
 18. **Profiles.** Accounts with the same permissions follow one profile. An existing profile with exactly those permissions is used; otherwise the switch creates `Koha 1`, `Koha 2` and so on, the most followed first, skipping names in use. The library renames them on the profiles page. Past 100 profiles (item 2), an account keeps its own permissions.
-19. **Login and password.** The login is Koha's `userid`, and the password is Koha's bcrypt hash, which the staff login checks as the OPAC does ([koha-patrons.md](../migration/koha-patrons.md), item 12) until someone sets a new one (item 15). An account whose Koha password is missing or older than bcrypt comes without one, and logs in once a password is set for it.
+19. **Login and password.** The login is Koha's `userid`, and the password is Koha's bcrypt hash, which the staff login checks as the OPAC does ([koha-patrons.md](../migration/koha-patrons.md), item 12) until someone sets a new one (item 15). An account whose Koha password is missing or older than bcrypt comes without one, and logs in once a password is set for it. An account Koha had locked (`login_attempts`) comes disabled, and the staff enable it when they give it a password (item 14; [patrons](../migration/koha-patrons.md), item 12c).
 20. **Left out and report.** An account does not come when its Koha patron cannot log in to the staff interface, has no `userid`, has a `userid` the Elzevir does not accept (item 13), or has a login already in use in the Elzevir, as `elzevir init`'s administrator may have. The report counts the accounts that came, the profiles created and reused, the accounts without a password, and each kind of account left out. It names no one. The `staff.migrate_koha` command goes to `audit_log` with the number of accounts only, never a login or hash.
 
 Proof on the oracle on 2026-12-04: `tools/koha-parity/staff-permissions-setup.sql` added seven fictional staff members at `MAIN` with different module flags and sub-permissions. The switch brought the seven who can log in to Koha's staff interface (one was left out without `catalogue`), in six profiles. A desk day of 88 `may` steps (eight logins, one of them unknown, by the eleven permissions) gave the same answer on Koha (`C4::Auth::haspermission`) and on the Elzevir: 88 of 88 the same. The copy was restored after.
@@ -324,5 +324,5 @@ The Elzevir keeps per-account permissions for the accounts with no profile (item
 - Purging the bin and merging records: their permissions come with their roadmap items (`W3-02`, slice 3, and `W3-04`; ADR 0026, decision 12).
 - The isolation of branches as a choice of the whole institution (Koha's `IndependentBranches`), until the third part of roadmap item `R-02` (item 42b).
 - Renaming a staff account.
-- Koha's per-library staff restrictions and its locked accounts (`login_attempts`): an account comes enabled.
+- Koha's per-library staff restrictions.
 - Two-factor authentication for staff (out of Phase 8).

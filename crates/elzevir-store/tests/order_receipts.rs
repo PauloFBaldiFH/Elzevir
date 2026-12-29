@@ -52,6 +52,8 @@ use rusqlite::Connection;
 mod among_branches;
 #[path = "order_receipts/on_the_way.rs"]
 mod on_the_way;
+#[path = "order_receipts/received_stay.rs"]
+mod received_stay;
 
 fn amount(text: &str) -> Amount {
     Amount::parse(text, DecimalMark::Point).unwrap()
@@ -270,6 +272,8 @@ fn receipt(line: i64, line_version: i64, copies: u16, price: &str) -> LineReceip
         invoice_version: 1,
         copies,
         received_on: date(2027, 1, 5),
+        today: None,
+        early: false,
         fund: FundId(1),
         price: ReceiptPrice::Local(amount(price)),
         tax_rate: rate(1_200),
@@ -1487,6 +1491,8 @@ fn the_first_copy_received_puts_the_title_before_who_catalogs_it() {
     // Another line of the title, received later, neither adds it again nor holds its day.
     library.received(LineReceipt {
         received_on: date(2027, 1, 9),
+        today: None,
+        early: false,
         ..receipt(2, 1, 1, "29.99")
     });
     assert_eq!(library.to_catalog(), waiting);
@@ -1672,6 +1678,8 @@ fn whoever_created_the_line_is_told_what_arrived_until_they_say_they_saw_it() {
     assert_eq!(first.on, date(2027, 1, 5));
     library.received(LineReceipt {
         received_on: date(2027, 1, 6),
+        today: None,
+        early: false,
         ..receipt(1, 2, 3, "29.99")
     });
     assert_eq!(told(&library, clerk, 5), (vec![(1, 3), (split.0, 2)], 2));

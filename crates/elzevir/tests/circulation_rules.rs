@@ -281,9 +281,29 @@ fn rules_are_changed_by_scope_and_say_where_their_value_comes_from() {
     let page = request(address, "GET", &by_policy, &adm, "");
     assert!(page.contains("Not set per circulation policy."));
     assert!(!page.contains("name=\"v.max_holds\""));
+
+    // A policy that lends by the hour says beside the suspension that it never suspends.
+    let never = "a loan by the hour never suspends the patron";
+    assert!(!page.contains(never), "{page}");
+    let by_the_hour = format!(
+        "csrf={}&branch=0&category=0&policy={policy}&v.lengthunit=hours&v.finedays=2",
+        csrf(&page)
+    );
+    let saved = request(
+        address,
+        "POST",
+        "/equipe/admin/regras",
+        &headers,
+        &by_the_hour,
+    );
+    assert_status(&saved, 303);
+    let page = request(address, "GET", &by_policy, &adm, "");
+    assert_eq!(page.matches(never).count(), 1, "{page}");
+    let page = request(address, "GET", &scope, &adm, "");
+    assert!(!page.contains(never), "{page}");
     drop(server);
 
-    // Only what changed went to the writer, as one command.
+    // Only what changed went to the writer, one command each time.
     let store = open(data.path());
     let changes: i64 = store
         .readers()
@@ -295,8 +315,8 @@ fn rules_are_changed_by_scope_and_say_where_their_value_comes_from() {
             )
         })
         .unwrap();
-    // One from the setup, one from the screen.
-    assert_eq!(changes, 2);
+    // One from the setup, two from the screen.
+    assert_eq!(changes, 3);
 }
 
 /// Each part of the administration permission changes its own rules: a period needs the

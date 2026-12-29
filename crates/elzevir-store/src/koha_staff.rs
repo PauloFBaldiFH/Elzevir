@@ -77,6 +77,16 @@ pub(crate) fn apply(
             insert_permissions(connection, ACCOUNT_PERMISSION, staff, &account.permissions)?;
             done.own_permissions += 1;
         }
+        if account.locked {
+            // The staff manager turns it on again, knowing whom Koha kept out (item 19a).
+            connection
+                .execute(
+                    "INSERT INTO disabled_staff (staff_id) VALUES (?1)",
+                    params![staff],
+                )
+                .map_err(StoreError::from)?;
+            done.locked += 1;
+        }
         done.accounts += 1;
         done.without_password += usize::from(account.password_hash.is_none());
     }

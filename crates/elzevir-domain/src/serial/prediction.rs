@@ -56,13 +56,45 @@ pub struct Schedule {
     pub skip_numbers: bool,
 }
 
+/// The most steps counted from the first issue, a hundred years of a daily: a date further on
+/// takes the position counted from the dates.
+const MAX_STEPS: i64 = 36_525;
+
 impl Schedule {
     /// The position of the issue dated `published` (items 5 to 7), or `None` for an
-    /// irregular frequency or a date out of range.
-    ///
-    /// Koha: `C4::Serials::GetFictiveIssueNumber`
+    /// irregular frequency or a date out of range: the one the preview gives that date, or, for
+    /// a date the library changed, the one Koha counts from it.
     #[must_use]
     pub fn position(&self, published: Date, in_unit: Count) -> Option<i64> {
+        self.stepped_position(IssueDate { published, in_unit })
+            .or_else(|| self.counted_position(published, in_unit))
+    }
+
+    /// The position of `issue` counted step by step from the first issue (item 7.1), or `None`
+    /// when no step lands on it. Counting from the dates instead loses an issue after a month
+    /// step fell on a shorter month: from January 31 the issues come out on the 28th, and May 28
+    /// is not yet four months after January 31.
+    fn stepped_position(&self, issue: IssueDate) -> Option<i64> {
+        let mut at = IssueDate {
+            published: self.first_issue,
+            in_unit: Count::ONE,
+        };
+        for position in 1..=MAX_STEPS {
+            if at == issue {
+                return Some(position);
+            }
+            if at.published > issue.published {
+                return None;
+            }
+            at = step(self.rule, at)?;
+        }
+        None
+    }
+
+    /// The position counted from the dates (items 6 and 7).
+    ///
+    /// Koha: `C4::Serials::GetFictiveIssueNumber`
+    fn counted_position(&self, published: Date, in_unit: Count) -> Option<i64> {
         let (unit, issues, units) = match self.rule {
             FrequencyRule::Irregular => return None,
             FrequencyRule::IssuesPerUnit { unit, issues } => (unit, issues.get(), 1),
@@ -82,14 +114,23 @@ impl Schedule {
     /// Koha: `C4::Serials::GetNextDate`
     #[must_use]
     pub fn next_date(&self, issue: IssueDate) -> Option<IssueDate> {
-        let mut position = self.position(issue.published, issue.in_unit)? + 1;
+        if self.irregular.is_empty() {
+            return step(self.rule, issue);
+        }
+        let position = self.position(issue.published, issue.in_unit)?;
+        self.next_from(issue, position).map(|(next, _)| next)
+    }
+
+    /// The date of the issue after `issue`, which is at `position`, and its position.
+    fn next_from(&self, issue: IssueDate, position: i64) -> Option<(IssueDate, i64)> {
+        let mut position = position + 1;
         let mut next = issue;
         // Bounded: each pass consumes one irregular position.
         while self.irregular.contains(&position) {
             next = step(self.rule, next)?;
             position += 1;
         }
-        step(self.rule, next)
+        Some((step(self.rule, next)?, position))
     }
 
     /// How many steps the counters move for the issue after one dated `published`, which
@@ -152,8 +193,9 @@ impl Schedule {
         match length {
             Length::Issues(issues) => {
                 let mut issue = start;
+                let mut position = self.position(start.published, start.in_unit)?;
                 for _ in 0..issues.get() {
-                    issue = self.next_date(issue)?;
+                    (issue, position) = self.next_from(issue, position)?;
                 }
                 Some(issue.published)
             }

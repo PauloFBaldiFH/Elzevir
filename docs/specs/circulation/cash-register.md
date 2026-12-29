@@ -72,6 +72,11 @@ it, from the money put in at the start to the count at the end.
 18. **A void** goes to the session of the payment while that one still takes money. After
     that, it goes to the session open now at the register where it is made, since a closed
     session does not change. It is in the drawer when the payment was.
+18a. **A payout for which no money left** ([account](account.md), item 48a) leaves its
+    session while that one still takes money: it moved none (item 15), so it is not in what
+    is expected nor in what was given back. A session already counted keeps it. The count
+    found the money there, and its difference and reason say so; no session of today takes
+    anything, since no money moves today, and none needs to be open.
 19. The link is kept beside the line, in `cash_session_lines`, and nothing in the line, in
     its movements, or in what the patron owes changes because of it.
 20. A payment sent twice from the same form ([account](account.md), item 37) is one line,
@@ -267,6 +272,9 @@ it, from the money put in at the start to the count at the end.
 4. The payment voided after its session was closed, with no session open: refused when it
    was in the drawer.
 5. A refund of a payment made in a closed session: its payout belongs to today's session.
+5a. A refund typed by mistake, voided before the count: the count agrees with the money that
+   never left. Voided after it: the difference of that day stays, with its reason, and the
+   patron owes nothing.
 6. Two people opening the same register at once: one opens, and the other reads who did.
 7. Two people counting at once: the second is refused and reads the first count.
 8. Two cash-ups of Koha in the same second close the same lines: they come as one, with

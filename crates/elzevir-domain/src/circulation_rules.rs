@@ -53,6 +53,17 @@ impl RuleScopeKey {
             && fits(self.policy, at.policy)
     }
 
+    /// The widest scope both `self` and `other` cover; `None` when no loan is of both.
+    #[must_use]
+    pub fn meet(&self, other: &Self) -> Option<Self> {
+        let both = Self {
+            branch: self.branch.or(other.branch),
+            category: self.category.or(other.category),
+            policy: self.policy.or(other.policy),
+        };
+        (self.covers(&both) && other.covers(&both)).then_some(both)
+    }
+
     /// How specific the scope is, branch first, then category, then policy: the order in
     /// which a more specific rule wins.
     const fn specificity(&self) -> (bool, bool, bool) {

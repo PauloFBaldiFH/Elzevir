@@ -20,6 +20,7 @@ use elzevir_app::vendors::{VendorId, Vendors};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::invoice::{InvoiceDraft, InvoiceRefusal, number_key};
+use elzevir_domain::acquisitions::receipt::ReceiptRefusal;
 use elzevir_web_templates::{
     AdjustmentsView, BasketChoice, BasketFact, I18n, InvoiceButton, InvoiceDuplicate,
     InvoiceFilterView, InvoiceForm, InvoiceLinesView, InvoiceRow, Notice, PurchaseFilesLink,
@@ -577,7 +578,10 @@ pub(crate) const fn refused_field(refusal: InvoiceChangeRefusal) -> &'static str
         | InvoiceChangeRefusal::ParentReceived(_)
         | InvoiceChangeRefusal::ParentGone
         | InvoiceChangeRefusal::UndoOnClosedInvoice
+        | InvoiceChangeRefusal::AlreadySent(_)
         | InvoiceChangeRefusal::ItemKept { .. } => "",
+        InvoiceChangeRefusal::Receipt(ReceiptRefusal::NotYet) => "day",
+        InvoiceChangeRefusal::Receipt(ReceiptRefusal::BeforeOrder { .. }) => "early",
         InvoiceChangeRefusal::Receipt(_) => "copies",
         InvoiceChangeRefusal::NoteTooLong => "note",
         InvoiceChangeRefusal::NotForeign => "currency",

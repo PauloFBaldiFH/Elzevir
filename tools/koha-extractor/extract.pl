@@ -37,6 +37,7 @@ my %outputs = (
     'iso5426.json'                => iso5426($koha_dir),
     'search_fields.json'          => search_fields($koha_dir),
     'tables.json'                 => tables($koha_dir),
+    'columns.json'                => columns($koha_dir),
 );
 
 my $stale = 0;
@@ -314,6 +315,25 @@ sub tables {
     return {
         source => { file => $file, sha256 => sha256_hex($source) },
         tables => \@names,
+    };
+}
+
+# Koha: every column of those tables, by name only, so that the switch can say where each
+# one goes, and not only each table.
+sub columns {
+    my ($dir) = @_;
+    my $file = 'installer/data/mysql/kohastructure.sql';
+    my $source = slurp("$dir/$file");
+    my %out;
+    while ( $source =~ /^CREATE TABLE `(\w+)` \((.*?)^\) ENGINE/msg ) {
+        my ( $table, $body ) = ( $1, $2 );
+        $out{$table} = [ $body =~ /^\s+`(\w+)` /mg ];
+        die "no columns for $table in $file\n" unless @{ $out{$table} };
+    }
+    die "no tables in $file\n" unless %out;
+    return {
+        source => { file => $file, sha256 => sha256_hex($source) },
+        tables => \%out,
     };
 }
 

@@ -28,6 +28,8 @@ pub struct MovedFundRow {
     pub lines: String,
     /// What was added to the match's amount, as shown.
     pub added: String,
+    /// Why nothing was added: an earlier close had carried it, with its day.
+    pub carried: Option<String>,
 }
 
 /// The move page.

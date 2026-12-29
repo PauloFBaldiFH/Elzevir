@@ -303,7 +303,7 @@ fn a_koha_dump_brings_its_patrons_once() {
          the profile limit), 0 left out for a login in use, 0 without Koha's staff interface, \
          0 without a login, 0 with a login the Elzevir does not accept",
         "staff profiles: 1 created, 0 existing used",
-        "restrictions: 6 migrated, 1 already ended",
+        "restrictions: 7 migrated, 1 already ended",
         "restriction types: 1 added to the register; 0 comments cut to 500 characters",
         "payment methods: 0 added to the register",
         "OPAC passwords: 1 migrated, 1 in a format older than bcrypt left out",
@@ -482,8 +482,8 @@ fn koha_preferences_become_an_elzevir_toml() {
     for line in [
         "[search]",
         "complete_words = false",
-        "[privacy]",
-        "anonymize_expired_days = 1095",
+        "# [privacy]",
+        "# anonymize_expired_days = 1095",
         "[oai]",
         "enabled = false",
         "repository_identifier = \"biblioteca\"",
@@ -505,13 +505,15 @@ fn koha_preferences_become_an_elzevir_toml() {
     assert!(!toml.contains("fictícia"));
     let report = text(&output.stderr);
     for line in [
-        "system preferences: 14 read, 3 at Koha's default left out, 6 in fields, 2 in [koha_legacy] (1 not from Koha 26.05), 1 passwords or keys not copied",
+        "system preferences: 14 read, 3 at Koha's default left out, 5 in fields, 2 in [koha_legacy] (1 not from Koha 26.05), 1 passwords or keys not copied",
         "  OpacAllowSharingPrivateLists: policy choice opac.account.list_sharing, saved by switch-from-koha",
         "OpacAllowPublicListCreation was on: patron lists are private in Elzevir; patrons' public lists come as library lists",
         "  QueryAutoTruncate -> [search] complete_words",
         // The three lists (koha-preferences.md, items 10 to 12).
-        "applied (8):",
-        "stored without effect, in [koha_legacy] (1):",
+        "applied (7):",
+        "stored without effect, in [koha_legacy] (2):",
+        "  PatronAnonymizeDelay: written to [privacy] anonymize_expired_days, turned off: the library decides",
+        "expired patrons are not anonymized until the library takes the comment marks off [privacy] anonymize_expired_days",
         "not brought (2):",
         "  LocalPreference: not a Koha 26.05 preference",
         "  OPACUserCSS: Elzevir does not have the setting for it yet",
@@ -986,7 +988,11 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
         assert!(!report.contains(private), "{private} in the report");
     }
     let toml = std::fs::read_to_string(dir.path().join("data/elzevir.toml")).unwrap();
-    assert!(toml.contains("anonymize_expired_days = 1095"), "{toml}");
+    // Turned off, for the library to decide (koha-preferences.md, item 4a).
+    assert!(
+        toml.contains("\n# anonymize_expired_days = 1095\n"),
+        "{toml}"
+    );
     self_registration_after_the_switch(dir.path(), &toml);
     saved_search_after_the_switch(dir.path());
 
@@ -1022,7 +1028,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
     assert!(
         std::fs::read_to_string(configured.join("elzevir.koha.toml"))
             .unwrap()
-            .contains("anonymize_expired_days = 1095")
+            .contains("\n# anonymize_expired_days = 1095\n")
     );
 
     // A dump without the catalog is refused before anything is written.
@@ -1185,14 +1191,16 @@ fn parity_after_the_switch(dir: &Path, data: &str) {
 
 /// Koha's day on the switched dump, worked out by hand (docs/specs/migration/desk-day.md):
 /// the renewal and the hold of Item 100 are the answers of `parity_after_the_switch`, and
-/// patron 1 owes the two overdue fines of 2.00 still outstanding. Writes to the folder,
-/// so it runs last.
+/// patron 1 owes the two overdue fines of 2.00 still outstanding. One of them still grew with
+/// the loan of Item 100, whose rule has no fine, so the return brings it to nothing
+/// (`_CalculateAndUpdateFine` with a `return_date`; docs/specs/circulation/account.md,
+/// item 5b). Writes to the folder, so it runs last.
 fn desk_day_after_the_switch(dir: &Path, data: &str) {
     let day = |checkin: &str, owed_after_paying: i64| {
         format!(
             r#"{{"koha_version":"26.05.05.000","steps":[
                 {{"op":"renew","itemnumber":100,"at":"2026-12-15 10:00","answer":"too_many","balance_cents":400}},
-                {{"op":"checkin","itemnumber":100,"at":"2026-12-15 10:01","answer":"{checkin}","balance_cents":400}},
+                {{"op":"checkin","itemnumber":100,"at":"2026-12-15 10:01","answer":"{checkin}","balance_cents":200}},
                 {{"op":"pay","borrowernumber":1,"amount_cents":150,"at":"2026-12-15 10:02","answer":"ok","balance_cents":{owed_after_paying}}},
                 {{"op":"checkin","itemnumber":4242,"at":"2026-12-15 10:03","answer":"unknown","balance_cents":null}}
             ]}}"#
@@ -1207,7 +1215,7 @@ fn desk_day_after_the_switch(dir: &Path, data: &str) {
     );
 
     let different = path(dir, "day.json");
-    std::fs::write(&different, day("ok; Waiting borrowernumber 1", 300)).unwrap();
+    std::fs::write(&different, day("ok; Waiting borrowernumber 1", 100)).unwrap();
     let copy = path(dir, "copy");
     copy_dir(Path::new(data), Path::new(&copy));
     let run = elzevir(&["desk-day", "--data-dir", &copy, "--on-a-copy", &different]);
@@ -1215,9 +1223,9 @@ fn desk_day_after_the_switch(dir: &Path, data: &str) {
     let report = text(&run.stdout);
     for line in [
         "Koha 26.05.05.000: 4 steps, 1 the same, 3 different",
-        "  DIFFERENT step 2 (checkin): Koha ok; Waiting borrowernumber 1 (owes 400), \
-         Elzevir ok; Reserved borrowernumber 2 (owes 400)",
-        "  DIFFERENT step 3 (pay): Koha ok (owes 300), Elzevir ok (owes 250)",
+        "  DIFFERENT step 2 (checkin): Koha ok; Waiting borrowernumber 1 (owes 200), \
+         Elzevir ok; Reserved borrowernumber 2 (owes 200)",
+        "  DIFFERENT step 3 (pay): Koha ok (owes 100), Elzevir ok (owes 50)",
         "  DIFFERENT step 4 (checkin): Koha unknown, Elzevir the Item 4242 did not come",
     ] {
         assert!(
@@ -1229,7 +1237,7 @@ fn desk_day_after_the_switch(dir: &Path, data: &str) {
     let same = path(dir, "same.json");
     std::fs::write(
         &same,
-        day("ok; Reserved borrowernumber 2", 250).replace(
+        day("ok; Reserved borrowernumber 2", 50).replace(
             r#",
                 {"op":"checkin","itemnumber":4242,"at":"2026-12-15 10:03","answer":"unknown","balance_cents":null}"#,
             "",

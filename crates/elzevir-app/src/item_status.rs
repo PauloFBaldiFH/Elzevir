@@ -109,6 +109,10 @@ pub struct LostFound {
     /// Why nothing was given back, when a term of the library kept a charge (item 16).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub no_refund: Option<NoRefund>,
+    /// How much of the charge the patron had settled without money, with another copy or a
+    /// compensation. It is not given back by itself: the staff decide (item 11).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub in_kind: Option<Money>,
     /// How much of what the patron owes the refunds paid, when the library uses credits by
     /// itself (account.md, item 40).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -161,6 +165,10 @@ pub struct ItemStatusChanged {
     pub loan_ended: bool,
     /// Whether an open transfer was cancelled (item 4).
     pub transfer_cancelled: bool,
+    /// Whether the hold that had the Item went back to the head of the queue, for the Item is
+    /// lost (docs/specs/circulation/holds.md, item 16b).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hold_back: bool,
     /// What finding the Item did, when it was lost and is not any more (item 9).
     pub found: LostFound,
 }

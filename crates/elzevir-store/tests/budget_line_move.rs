@@ -180,6 +180,7 @@ fn awaited_lines_move_to_the_funds_with_the_same_code_and_take_what_was_left() {
         to: to.map(FundId),
         lines,
         unspent_moved: units(unspent),
+        carried_on: None,
     };
     // LIV spent 10 itself, 4 adjusted, 10 under INF and 5 of shipping: 100 - 29 is left;
     // INF spent 15, its open invoice's adjustment not counted.
@@ -207,6 +208,71 @@ fn awaited_lines_move_to_the_funds_with_the_same_code_and_take_what_was_left() {
         )
         .unwrap();
     assert_eq!(version, 2);
+}
+
+/// Koha adds the same money again at every run (docs/specs/acquisitions/budgets.md, item 25;
+/// audit of rules, ACQ-3).
+#[test]
+fn what_a_fund_left_is_carried_once() {
+    let library = library();
+    let close = |unspent: bool| {
+        let moved = library
+            .store
+            .change_budgets(library.admin, moving(1, 2, unspent))
+            .unwrap();
+        let BudgetOutput::LinesMoved(funds) = moved else {
+            panic!("expected a move, got {moved:?}")
+        };
+        funds
+            .into_iter()
+            .map(|fund| {
+                (
+                    fund.code.as_str().to_owned(),
+                    fund.unspent_moved,
+                    fund.carried_on.is_some(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let row = |code: &str, unspent: i64, carried: bool| (code.to_owned(), units(unspent), carried);
+    // Moving the lines alone carries nothing, so the money still goes with the next one.
+    close(false);
+    assert_eq!(
+        close(true),
+        [
+            row("INF", 25, false),
+            row("LIV", 71, false),
+            row("RAR", 0, false)
+        ]
+    );
+    // The page sent again, or the close done again another day.
+    assert_eq!(
+        close(true),
+        [
+            row("INF", 0, true),
+            row("LIV", 0, true),
+            row("RAR", 0, false)
+        ]
+    );
+    assert_eq!(library.allocated(20), 76 * AMOUNT_SCALE);
+    assert_eq!(library.allocated(21), 25 * AMOUNT_SCALE);
+    // A fund whose match was made since takes what it was still owed.
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO funds (id, budget_id, code, code_key, name, allocated, access)
+                 VALUES (22, 2, 'RAR', 'rar', 'Raros', 0, 'anyone');",
+        )
+        .unwrap();
+    assert_eq!(
+        close(true),
+        [
+            row("INF", 0, true),
+            row("LIV", 0, true),
+            row("RAR", 50, false)
+        ]
+    );
+    assert_eq!(library.allocated(22), 50 * AMOUNT_SCALE);
 }
 
 #[test]

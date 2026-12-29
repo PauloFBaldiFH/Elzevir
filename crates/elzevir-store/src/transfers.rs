@@ -138,9 +138,12 @@ pub(crate) fn transfer(
     };
     let hold = hold_at_checkin(connection, &rules, &at_desk, (request.at.date(), policy))
         .map_err(storage)?;
+    let mut hold_back = false;
     let outcome = match hold {
         Some(found) if !request.ignore_hold => TransferOutcome::HoldFound(found),
         ignored => {
+            hold_back = put_back_unless_for(connection, item.id, Some(request.to), policy)
+                .map_err(storage)?;
             send(connection, item.id, request).map_err(storage)?;
             TransferOutcome::Sent { ignored }
         }
@@ -150,8 +153,28 @@ pub(crate) fn transfer(
             item: ItemId(item.id),
             returned_from,
             outcome,
+            hold_back,
         },
     )))
+}
+
+/// The hold set aside with the Item goes back to the head of the queue, for the Item goes
+/// somewhere else or nowhere, unless it was on its way to `to` for it (holds.md, item 16b).
+fn put_back_unless_for(
+    connection: &Connection,
+    item: i64,
+    to: Option<BranchId>,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<bool> {
+    let still_for_it = connection
+        .prepare_cached(
+            "SELECT 1 FROM holds WHERE item_id = ?1 AND found = 'T' AND pickup_id = ?2",
+        )?
+        .exists(params![item, to.map(|to| to.0)])?;
+    if still_for_it {
+        return Ok(false);
+    }
+    Ok(crate::holds::put_back(connection, item, None, policy)?.is_some())
 }
 
 /// The Item is at the desk's branch and in transit; a manual transfer replaces any open
@@ -174,20 +197,47 @@ fn send(connection: &Connection, item: i64, request: &TransferRequest) -> rusqli
 }
 
 /// Applies `circ.cancel_transfer`: the open transfer ends and the Item stays at the
-/// branch it left (Koha: `Koha::Item::Transfer::cancel`).
-pub(crate) fn cancel(connection: &Connection, transfer: TransferId) -> Applied {
-    let removed = connection
-        .execute(
-            "DELETE FROM transfers WHERE id = ?1 AND arrived_at IS NULL",
+/// branch it left (Koha: `Koha::Item::Transfer::cancel`). A hold it travelled for goes back
+/// to the head of the queue, where the next check-in finds it (holds.md, item 16b).
+pub(crate) fn cancel(
+    connection: &Connection,
+    transfer: TransferId,
+    policy: &CirculationPolicy,
+) -> Applied {
+    let item: Option<i64> = connection
+        .query_row(
+            "DELETE FROM transfers WHERE id = ?1 AND arrived_at IS NULL RETURNING item_id",
             [transfer.0],
+            |row| row.get(0),
         )
+        .optional()
         .map_err(storage)?;
-    if removed == 0 {
+    let Some(item) = item else {
         return Err(refused(TransferRefusal::NoTransfer));
-    }
+    };
+    let hold_back = put_back_unless_for(connection, item, None, policy).map_err(storage)?;
     Ok(WriteOutput::Circulation(
-        CirculationOutput::TransferCancelled,
+        CirculationOutput::TransferCancelled { hold_back },
     ))
+}
+
+/// Ends the open transfer of an Item that leaves on loan, and says which it was, for the
+/// checkout to be undone.
+///
+/// Koha: `C4::Circulation::AddIssue` ("Forced branchtransfer").
+pub(crate) fn end_at_checkout(
+    connection: &Connection,
+    item: i64,
+    at: &str,
+) -> rusqlite::Result<Option<i64>> {
+    connection
+        .query_row(
+            "UPDATE transfers SET arrived_at = ?2 WHERE item_id = ?1 AND arrived_at IS NULL
+             RETURNING id",
+            params![item, at],
+            |row| row.get(0),
+        )
+        .optional()
 }
 
 /// A stored moment; `column` is the one it was read from.

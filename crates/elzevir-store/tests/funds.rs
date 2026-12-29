@@ -13,6 +13,7 @@ use elzevir_app::budgets::{
     BudgetChangeRefusal, BudgetCommand, BudgetOutput, Budgets, BudgetsError, FundDraft,
 };
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::budget::{Budget, BudgetId};
@@ -144,7 +145,15 @@ impl Library {
         draft: FundDraft,
         desk: Option<BranchId>,
     ) -> Result<(), BudgetChangeRefusal> {
-        match self.send(actor, BudgetCommand::EditFund { id, draft, desk }) {
+        match self.send(
+            actor,
+            BudgetCommand::EditFund {
+                id,
+                draft,
+                desk,
+                read: None,
+            },
+        ) {
             Ok(BudgetOutput::FundSaved(saved)) if saved == id => Ok(()),
             Err(BudgetsError::Refused(refusal)) => Err(refusal),
             other => panic!("unexpected {other:?}"),
@@ -252,6 +261,7 @@ fn a_locked_budget_keeps_its_funds_and_a_parent_keeps_its_children() {
             BudgetCommand::EditBudget {
                 id: library.budget,
                 budget: locked,
+                read: None,
             },
         )
         .unwrap();
@@ -270,6 +280,7 @@ fn a_locked_budget_keeps_its_funds_and_a_parent_keeps_its_children() {
             BudgetCommand::EditBudget {
                 id: library.budget,
                 budget: budget("2027", Some(1_000)),
+                read: None,
             },
         )
         .unwrap();
@@ -385,4 +396,57 @@ fn the_audit_log_names_fund_changes() {
         .collect::<Result<_, _>>()
         .unwrap();
     assert_eq!(kinds, ["acquisitions.add_fund", "acquisitions.delete_fund"]);
+}
+
+/// Two people open the same fund, and the second to save does not undo the first (budgets.md,
+/// item 28; audit of rules, ACQ-5).
+#[test]
+fn a_fund_or_a_budget_changed_since_it_was_read_is_not_written_over() {
+    let library = library();
+    let books = library.add(fund("LIV", None, 300)).unwrap();
+    let read = |id: FundId| {
+        let funds = library.store.funds(library.budget).unwrap();
+        let line = funds.into_iter().find(|line| line.id == id).unwrap();
+        ReadMark::of(&line.draft)
+    };
+    let save = |draft: FundDraft, read: &ReadMark| {
+        library.send(
+            library.admin,
+            BudgetCommand::EditFund {
+                id: books,
+                draft,
+                desk: None,
+                read: Some(read.clone()),
+            },
+        )
+    };
+    let opened = read(books);
+    save(fund("LIV", None, 500), &opened).unwrap();
+    // The name alone, on the form opened before the amount changed.
+    let mut renamed = fund("LIV", None, 300);
+    renamed.fund.name = "Livros e DVDs".to_owned();
+    assert_eq!(
+        save(renamed.clone(), &opened),
+        Err(BudgetsError::Refused(BudgetChangeRefusal::Stale))
+    );
+    renamed.fund.allocated = money(500);
+    save(renamed, &read(books)).unwrap();
+
+    let budgets = library.store.budgets().unwrap();
+    let before = ReadMark::of(&budgets[0].budget);
+    let edit = |total: i64| {
+        library.send(
+            library.admin,
+            BudgetCommand::EditBudget {
+                id: library.budget,
+                budget: budget("2027", Some(total)),
+                read: Some(before.clone()),
+            },
+        )
+    };
+    edit(2_000).unwrap();
+    assert_eq!(
+        edit(1_500),
+        Err(BudgetsError::Refused(BudgetChangeRefusal::Stale))
+    );
 }

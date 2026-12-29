@@ -43,7 +43,8 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaStaffMigrated) -> String {
          interface, {} without a login, {} with a login the Elzevir does not accept\n\
          staff profiles: {} created, {} existing used\n\
          report branches: {} granted from Koha's home library\n\
-         accounts that work only at Koha's home library: {}\n{to_confirm}",
+         accounts that work only at Koha's home library: {}\n\
+         accounts Koha had locked, which come disabled: {}\n{to_confirm}",
         done.accounts,
         done.without_password,
         done.own_permissions,
@@ -55,5 +56,6 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaStaffMigrated) -> String {
         done.profiles_reused,
         done.report_branches,
         done.limited,
+        done.locked,
     )
 }

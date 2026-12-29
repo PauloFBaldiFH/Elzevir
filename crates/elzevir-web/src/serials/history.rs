@@ -69,10 +69,7 @@ pub(super) fn facts(t: &I18n, history: &History, manual: bool) -> Vec<Subscripti
     };
     let mut facts = vec![
         fact("subscription-history-period", period(t, history)),
-        fact(
-            "subscription-issues-received",
-            list_text(t, &history.lists.received),
-        ),
+        fact("subscription-issues-received", list_text(t, &history.held)),
         fact(
             "subscription-issues-missing",
             list_text(t, &history.lists.missing),

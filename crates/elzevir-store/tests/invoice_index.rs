@@ -200,6 +200,8 @@ fn received(store: &ElzevirStore, clerk: StaffId, invoice: InvoiceId) {
                 invoice_version: 1,
                 copies: 1,
                 received_on: date(2027, 1, 5),
+                today: None,
+                early: false,
                 fund: FundId(1),
                 price: ReceiptPrice::Local(ten()),
                 tax_rate: TaxRate::from_ten_thousandths(0).unwrap(),

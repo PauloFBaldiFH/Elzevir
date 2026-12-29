@@ -369,6 +369,15 @@ impl Library {
     }
 
     fn void(&self, line: AccountLineId) -> Result<AccountLineId, VoidRefusal> {
+        self.void_saying(line, false)
+    }
+
+    /// Voids `line`, saying whether no money had left for it.
+    fn void_saying(
+        &self,
+        line: AccountLineId,
+        no_money_left: bool,
+    ) -> Result<AccountLineId, VoidRefusal> {
         let request = VoidRequest {
             patron: self.patron,
             line,
@@ -376,6 +385,7 @@ impl Library {
             desk: self.central,
             at: now(),
             register: Some(self.register),
+            no_money_left,
         };
         match submit(
             &self.store,
@@ -625,6 +635,83 @@ fn a_void_is_in_the_session_of_its_payment_while_it_takes_money_and_then_in_toda
         by,
         [(Some("Dinheiro"), 1_000, 400), (Some("Cartão"), 500, 0)]
     );
+}
+
+/// Account.md, item 48a, and cash-register.md, item 18a (finding DIN-15 of the audit of rules):
+/// a refund voided because no money left takes its payout with it, and one whose money left
+/// makes the patron owe it, as before. With the session open and after its count.
+#[test]
+fn a_refund_handed_to_the_patron_is_voided_with_or_without_its_money() {
+    let library = library();
+    let owes = || library.read::<i64>("SELECT sum(outstanding) FROM account_lines");
+    // The refund is written just before its payout.
+    let refund = |cents, form| {
+        let payout = library.refund(cents, RefundTo::Patron, form).unwrap();
+        (AccountLineId(payout.0 - 1), payout)
+    };
+    let first = library.open(5_000).unwrap();
+    let payment = library
+        .pay(library.asked(4_000, Some(library.cash)))
+        .unwrap();
+    assert_eq!(owes(), 6_000);
+
+    // Open, and nothing left: neither line counts any more, on the account or in the drawer.
+    let (wrong, payout) = refund(2_000, 1);
+    assert_eq!(library.place(payout), Some((first.0, true)));
+    assert_eq!(library.void_saying(wrong, true), Ok(payout));
+    assert_eq!((owes(), library.place(payout)), (6_000, None));
+    let void = "SELECT count(*) FROM account_lines WHERE status = 'VOID' AND outstanding = 0";
+    assert_eq!(library.read::<i64>(void), 2);
+    for says in [true, false] {
+        assert_eq!(
+            library.void_saying(wrong, says),
+            Err(VoidRefusal::AlreadyVoid)
+        );
+    }
+    // Open, and the money left: the patron owes it, and the drawer stays short of it. The
+    // charge takes the refund again, since the one before is void.
+    let (real, payout) = refund(2_000, 2);
+    library.void(real).unwrap();
+    assert_eq!(
+        (owes(), library.place(payout)),
+        (8_000, Some((first.0, true)))
+    );
+    // What was not handed to anybody cannot be said to have stayed.
+    assert_eq!(library.refund(100, RefundTo::Credit, 3), None);
+    let kept = AccountLineId(library.read("SELECT max(id) FROM account_lines"));
+    for other in [payment, kept] {
+        assert_eq!(
+            library.void_saying(other, true),
+            Err(VoidRefusal::NotHanded)
+        );
+    }
+    // 50.00 + 40.00 - 20.00.
+    assert_eq!(library.count(first, 7_000, 0), Ok(Money(0)));
+
+    // The second session has two refunds of 10.00 and 5.00, and only the 5.00 left.
+    let second = library.open(5_000).unwrap();
+    let before = owes();
+    let (wrong, unpaid) = refund(1_000, 4);
+    let (real, paid) = refund(500, 5);
+    assert_eq!(library.count(second, 4_500, 0), Ok(Money(1_000)));
+    library
+        .explain(second, "Reembolso digitado por engano", 1)
+        .unwrap();
+    // It moves no money today, so it needs no open session; the closed one does not change.
+    assert_eq!(library.void_saying(wrong, true), Ok(unpaid));
+    assert_eq!(owes(), before);
+    library.void(real).unwrap();
+    assert_eq!(owes(), before + 500);
+    for line in [unpaid, paid] {
+        assert_eq!(library.place(line), Some((second.0, true)));
+    }
+    let closed = library.session(second);
+    assert_eq!(
+        (closed.expected, closed.difference()),
+        (Some(Money(3_500)), Some(Money(1_000)))
+    );
+    let third = library.open(5_000).unwrap();
+    assert_eq!(library.count(third, 5_000, 0), Ok(Money(0)));
 }
 
 /// What the money of a session was for: each charge, what came in, and what went back.

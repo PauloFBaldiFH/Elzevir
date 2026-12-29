@@ -136,7 +136,8 @@ pub(crate) async fn renewed(
                 "renewal-desk-done",
                 &[("barcode", &barcode), ("date", &due_text(t, &renewed.due))],
             )));
-            answer.notices.extend(fined(t, renewed.fine));
+            let fine = fined(t, (renewed.fine, renewed.fine_owed, renewed.overpaid));
+            answer.notices.extend(fine);
             let fee = crate::rental_fee_texts::renewed(t, renewed.rental.total());
             answer.notices.extend(fee);
             answer

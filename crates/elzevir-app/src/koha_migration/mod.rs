@@ -42,9 +42,10 @@ mod courses;
 mod covers;
 mod currencies;
 mod desk_statuses;
+mod differences;
 mod discharges;
 mod due_notices;
-mod dump;
+pub(crate) mod dump;
 mod ended_holds;
 mod guarantors;
 mod history;
@@ -59,6 +60,7 @@ mod lists;
 mod local_uses;
 mod long_overdue;
 mod loss_charges;
+mod marks;
 mod messages;
 mod no_renewal;
 mod notice_languages;
@@ -85,6 +87,7 @@ mod shelf_pickup;
 mod shelf_rules;
 mod sort_rules;
 mod source_servers;
+mod spelling;
 mod staff;
 mod suggesting;
 mod suggestions;
@@ -155,6 +158,7 @@ pub use currencies::{
     KohaCurrencyRow,
 };
 pub use desk_statuses::KohaDeskStatus;
+pub use differences::{Differences, SummedType};
 pub use discharges::KohaDischarge;
 pub use due_notices::DueNoticesRead;
 use dump::{KohaTables, Row, Table};
@@ -192,6 +196,7 @@ pub use lists::{
 };
 pub use local_uses::KohaLocalUse;
 pub use loss_charges::KohaLossCharge;
+pub use marks::PatronMark;
 pub use messages::KohaMessage;
 pub use no_renewal::{KohaNoRenewal, KohaNoRenewalField};
 pub use oai_sets::{KohaOaiSet, KohaSetRule, OaiSetLeftover, OaiSetsPlan};
@@ -349,6 +354,8 @@ pub enum KohaRestrictionKind {
         /// Koha's comment, which the staff and the patron read.
         comment: Option<String>,
     },
+    /// A mark of the patron's record that stopped every loan ([`KohaPlan::word_marks`]).
+    Marked(PatronMark),
 }
 
 /// A restriction of a migrated patron: one of each rule, and every one the staff placed
@@ -670,6 +677,11 @@ pub struct KohaPlan {
     pub cut_comments: usize,
     /// Passwords in a format older than bcrypt, not brought.
     pub old_passwords: usize,
+    /// Patrons whose account Koha had locked: they come without the password (koha-patrons.md,
+    /// item 12c).
+    pub locked_patrons: usize,
+    /// How many of them come with each mark that stopped their loans.
+    pub marked: BTreeMap<PatronMark, usize>,
     /// The patrons' `smsalertnumber`, by how they came (message-preferences.md, item 14).
     pub mobile_numbers: MobileNumbersRead,
     /// For each column of `borrowers` not kept, how many patrons had it filled.
@@ -735,6 +747,11 @@ pub struct KohaPlan {
     pub overdue_rules: Vec<KohaOverdueRule>,
     /// What reading the overdue notice rules left out or changed.
     pub overdue_read: OverdueRulesRead,
+    /// The codes written in another way than their table writes them, but for those of the
+    /// Items, which the catalog counts (koha-cutover.md, item 4a).
+    pub respelled: crate::koha_spelling::Respelled,
+    /// What the Elzevir does not do as Koha did, with how many (koha-cutover.md, item 11c).
+    pub differences: Differences,
     /// The library's day the dump was read on, whose overdue notices are Koha's.
     pub read_on: Option<Date>,
     /// Calendar entries that come, weekly and annual first (troca-do-koha.md, item 7b).
@@ -983,10 +1000,12 @@ pub fn plan_with(
     zone: &TimeZone,
     numbers: &NumberDefaults,
 ) -> Result<KohaPlan, DumpError> {
-    let tables = koha_sql::read(input, KohaTables::default())?;
+    let mut tables = koha_sql::read(input, KohaTables::default())?;
+    let respelled = spelling::correct(&mut tables.rows);
     let rows = |table| tables.rows.get(&table).map_or(&[][..], Vec::as_slice);
     let mut plan = KohaPlan {
         read_on: Some(today),
+        respelled,
         branches: rows(Table::Branches).iter().filter_map(branch).collect(),
         left_out: LEFT_OUT_COLUMNS
             .iter()
@@ -1010,13 +1029,10 @@ pub fn plan_with(
     let (mut discharges, unreadable) = discharges::read(rows(Table::Discharges), zone);
     plan.discharges_left = unreadable;
     let mut policy_answers = policy_answers::read(rows(Table::PolicyAnswers), zone);
+    let marks = marks::Marks::read(&tables.rows, today, zone);
     for row in rows(Table::Borrowers) {
         plan.staff += usize::from(number(text(row, "flags").as_deref()).is_some());
-        let password = text(row, "password").filter(|hash| hash != "!");
-        let (bcrypt, old): (Option<String>, Option<String>) = match password {
-            Some(hash) if is_koha_hash(&hash) => (Some(hash), None),
-            other => (None, other),
-        };
+        let (bcrypt, old) = password_hash(row);
         match patron(row, today, &plan).and_then(|mut patron| {
             let cleared = clean(&mut patron).map_err(|why| (patron.borrowernumber, why))?;
             Ok((patron, cleared))
@@ -1028,12 +1044,15 @@ pub fn plan_with(
                 patron.restrictions = restrictions
                     .remove(&patron.borrowernumber)
                     .unwrap_or_default();
+                patron.restrictions.extend(marks.restrictions(row));
                 patron.messages = messages.remove(&patron.borrowernumber).unwrap_or_default();
                 if let Some(rows) = discharges.remove(&patron.borrowernumber) {
                     plan.discharges_left += discharges::give(&mut patron, rows, today, zone);
                 }
                 patron.policy_answer = policy_answers.remove(&patron.borrowernumber);
-                patron.password_hash = bcrypt;
+                let locked = marks.locked(row);
+                plan.locked_patrons += usize::from(locked);
+                patron.password_hash = bcrypt.filter(|_| !locked);
                 patron.password_set_by_staff =
                     !expiring.contains(&patron.category) && password_ended(row, today);
                 patron.mobile_number = text(row, "smsalertnumber")
@@ -1052,7 +1071,8 @@ pub fn plan_with(
     ended_holds::read(&tables.rows, zone, &mut plan);
     local_uses::read(&tables.rows, zone, &mut plan);
     circulation_rules(&tables.rows, &mut plan);
-    staff::read(&tables.rows, &mut plan);
+    differences::read(&tables.rows, today, &mut plan);
+    staff::read(&tables.rows, &marks, &mut plan);
     // After the accounts and the staff, which it names.
     cash::read(&tables.rows, zone, &mut plan);
     modules(&tables.rows, today, &mut plan);
@@ -1070,10 +1090,7 @@ pub fn plan_with(
     source_servers::read(&tables.rows, &mut plan);
     letters::read(&tables.rows, &mut plan);
     notice_languages::read(&tables.rows, &mut plan);
-    transfers::read(&tables.rows, zone, &mut plan);
-    return_claims::read(&tables.rows, zone, &mut plan);
-    calendar::read(&tables.rows, &mut plan);
-    opening_hours::read(&tables.rows, &mut plan);
+    desk(&tables.rows, zone, &mut plan);
     attributes::read(&tables.rows, &mut plan);
     due_notices::read(&tables.rows, &mut plan);
     plan.sip2_currency = attributes::active_currency(&tables.rows);
@@ -1084,6 +1101,22 @@ pub fn plan_with(
     shelf_pickup::read(&tables.rows, &mut plan);
     opac_categories(&tables.rows, &mut plan);
     Ok(plan)
+}
+
+/// The patron's password hash that still works, or the old one Koha would renew.
+fn password_hash(row: &Row) -> (Option<String>, Option<String>) {
+    match text(row, "password").filter(|hash| hash != "!") {
+        Some(hash) if is_koha_hash(&hash) => (Some(hash), None),
+        other => (None, other),
+    }
+}
+
+/// What the desk follows besides the loans, and the days and hours it opens.
+fn desk(rows: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &mut KohaPlan) {
+    transfers::read(rows, zone, plan);
+    return_claims::read(rows, zone, plan);
+    calendar::read(rows, plan);
+    opening_hours::read(rows, plan);
 }
 
 /// The tables of the serials module. The issues name the subscriptions.

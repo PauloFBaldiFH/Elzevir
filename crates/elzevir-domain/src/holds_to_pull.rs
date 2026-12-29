@@ -160,10 +160,17 @@ impl PullFilter {
     /// days before through `last`, today or the last first day of a hold that counts already
     /// (`CirculationPolicy::holds_counted_until`). The count of the hub page reads the same
     /// rows (interface §22 item 19).
+    ///
+    /// Where one branch pulls for each hold, `oldest` is the day of the oldest hold in the
+    /// queue and the list opens with it: the hold is on the list of one branch alone, so
+    /// nobody else would see it (docs/specs/circulation/holds-to-pull.md, item 19a).
     #[must_use]
-    pub fn opening(today: Date, last: Date) -> Self {
+    pub fn opening(today: Date, last: Date, oldest: Option<Date>) -> Self {
         Self {
-            first: today.saturating_sub(jiff::Span::new().days(Self::DAYS_BACK)),
+            first: oldest.map_or_else(
+                || today.saturating_sub(jiff::Span::new().days(Self::DAYS_BACK)),
+                |oldest| oldest.min(today),
+            ),
             last,
             branch: None,
         }

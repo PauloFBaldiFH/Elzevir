@@ -2,6 +2,8 @@
 //! The notice center: the patrons' notices by state and channel, why one failed, sending
 //! one again, and the daily runs (docs/specs/circulation/notices.md, items 41 to 50).
 
+use std::sync::LazyLock;
+
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
@@ -64,15 +66,16 @@ fn counts(
     connection: &Connection,
     from: &'static str,
     (patron, channel, sight): (Option<i64>, Option<&str>, Option<&str>),
-) -> rusqlite::Result<[usize; 4]> {
-    let mut counts = [0; 4];
+) -> rusqlite::Result<[usize; NoticeState::ALL.len()]> {
+    let mut counts = [0; NoticeState::ALL.len()];
+    let state = &*STATE;
     // Only the constants above go into the text; every value is bound.
     let mut statement = connection.prepare_cached(&format!(
-        "SELECT n.status, n.transport, count(*) {from}
+        "SELECT {state} AS state, n.transport, count(*) {from}
            AND (?2 IS NULL OR n.transport = ?2)
            AND (?3 IS NULL OR n.patron_id IN (SELECT id FROM patrons WHERE branch_id IN
                     (SELECT value FROM json_each(?3))))
-         GROUP BY n.status, n.transport"
+         GROUP BY state, n.transport"
     ))?;
     let mut rows = statement.query(params![patron, channel, sight])?;
     while let Some(row) = rows.next()? {
@@ -89,13 +92,22 @@ fn counts(
     Ok(counts)
 }
 
-/// The stored status of a state, and whether it is of paper; `None` for either.
+/// The status of the notice `n`, or `settled` for one that waits when what it tells is over.
+static STATE: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "(CASE WHEN n.status = 'pending' AND NOT {} THEN 'settled' ELSE n.status END)",
+        *crate::notices::STILL_TRUE
+    )
+});
+
+/// The status of a state, and whether it is of paper; `None` for either.
 const fn stored(state: NoticeState) -> (&'static str, Option<bool>) {
     match state {
         NoticeState::ToSend => ("pending", Some(false)),
         NoticeState::ToPrint => ("pending", Some(true)),
         NoticeState::Sent => ("sent", None),
         NoticeState::Failed => ("failed", None),
+        NoticeState::Settled => ("settled", None),
     }
 }
 
@@ -110,12 +122,13 @@ fn lines(
     let offset = i64::try_from(ask.page.saturating_sub(1))
         .unwrap_or(i64::MAX)
         .saturating_mul(limit);
+    let state = &*STATE;
     let mut statement = connection.prepare_cached(&format!(
         "SELECT x.id, x.patron_id, p.surname, coalesce(p.preferred_name, p.first_name), x.kind, x.level, b.name,
-                x.transport, x.day, x.status, x.sent_at, x.to_address, x.guarantors
-         FROM (SELECT n.* {from}
+                x.transport, x.day, x.state, x.sent_at, x.to_address, x.guarantors
+         FROM (SELECT n.*, {state} AS state {from}
                  AND (?2 IS NULL OR n.transport = ?2)
-                 AND (?3 IS NULL OR n.status = ?3)
+                 AND (?3 IS NULL OR {state} = ?3)
                  AND (?4 IS NULL OR (n.transport = 'print') = ?4)
                  AND (?7 IS NULL OR n.patron_id IN (SELECT id FROM patrons WHERE branch_id IN
                           (SELECT value FROM json_each(?7))))
@@ -261,9 +274,7 @@ pub(crate) fn resend(
         return refused(ResendRefusal::Forgotten);
     }
     let kind = NoticeTextKind::from_name(&kind);
-    if kind == Some(NoticeTextKind::HoldReminder)
-        && !crate::hold_reminders::still_true(connection, notice.0).map_err(storage)?
-    {
+    if !crate::notices::still_true(connection, notice).map_err(storage)? {
         return refused(ResendRefusal::NoLongerWaiting);
     }
     let by = Transports {

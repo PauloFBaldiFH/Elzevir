@@ -7,11 +7,13 @@ use elzevir_domain::account::PaymentKind;
 use elzevir_domain::policy::CirculationPolicy;
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap};
+use std::sync::LazyLock;
 
 use elzevir_app::account_messages::PaymentAbout;
 use elzevir_app::circulation_rules::{CirculationOutput, NoticeRules, OverdueNoticeRule};
 use elzevir_app::circulation_settings::Impact;
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::holds::PatronTold;
 use elzevir_app::notice_center::{DailyRun, NoticeAsk, NoticesPage};
 use elzevir_app::notices::{
     CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem, NoticeOutcome,
@@ -28,9 +30,9 @@ use elzevir_domain::due_notice::Transports as MessageBy;
 use elzevir_domain::interlibrary_notices::RequestNotice;
 use elzevir_domain::language::Language;
 use elzevir_domain::notice::{
-    NoticeLevel, NoticeSettings, OverdueLevel, OverdueNoticeOf, OverdueRestrictionEnd,
-    RestrictionEndFacts, Transport, Transports, checked_levels, days_overdue,
-    ends_overdue_restriction, sends_on, transports, triggered,
+    NoticeLevel, NoticeSettings, OtherLoan, OverdueLevel, OverdueNoticeOf, OverdueRestrictionEnd,
+    RestrictionEndFacts, Transport, Transports, checked_levels, ends_overdue_restriction,
+    first_day_to_look_at, reached, transports,
 };
 use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, checked_short_text, checked_text};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
@@ -356,17 +358,28 @@ type Due = BTreeMap<(i64, i64, NoticeLevel), Vec<(i64, String)>>;
 /// What one patron owes notices for: the category and the e-mail address.
 type Patrons = HashMap<i64, (i64, Option<String>)>;
 
-/// The loans of each patron, by the branch of the notice, whose days overdue are exactly a level's.
+/// The highest level that restricts, by patron and branch of the notice.
+type Restricting = BTreeMap<(i64, i64), NoticeLevel>;
+
+/// What the run found to send.
+#[derive(Default)]
+struct Found {
+    due: Due,
+    patrons: Patrons,
+    restricting: Restricting,
+}
+
+/// The loans of each patron, by the branch of the notice, that reached a level today or on a
+/// day since `since` that no run looked at.
 fn due_today(
     connection: &Connection,
     rules: &Rules,
-    today: Date,
+    (since, today): (Date, Date),
     policy: &CirculationPolicy,
-) -> rusqlite::Result<(Due, Patrons)> {
+) -> rusqlite::Result<Found> {
     let settings: NoticeSettings = policy.notice();
     let mut calendars: HashMap<i64, Calendar> = HashMap::new();
-    let mut due = Due::new();
-    let mut patrons = Patrons::new();
+    let mut found = Found::default();
     for loan in loans_out(connection, policy.overdue_notice_of().value)? {
         let Some(levels) = levels_for(rules, loan.branch, loan.category) else {
             continue;
@@ -375,20 +388,38 @@ fn due_today(
             Entry::Occupied(found) => found.into_mut(),
             Entry::Vacant(empty) => empty.insert(read_calendar(connection, loan.branch)?),
         };
-        if !sends_on(today, calendar, settings) {
-            continue;
-        }
-        let Some(level) = days_overdue(loan.due.date(), today, calendar, settings)
-            .and_then(|days| triggered(levels, days))
-        else {
+        let days = (loan.due.date(), since, today);
+        let Some(reached) = reached(levels, days, calendar, settings) else {
             continue;
         };
-        patrons.insert(loan.patron, (loan.category, loan.email));
-        due.entry((loan.patron, loan.branch, level.level))
+        let whose = (loan.patron, loan.branch);
+        if let Some(level) = reached.restricts {
+            let kept = found.restricting.entry(whose).or_insert(level);
+            *kept = level.max(*kept);
+        }
+        found
+            .patrons
+            .insert(loan.patron, (loan.category, loan.email));
+        found
+            .due
+            .entry((whose.0, whose.1, reached.level))
             .or_default()
             .push((loan.item, loan.due.to_string()));
     }
-    Ok((due, patrons))
+    Ok(found)
+}
+
+/// The day of the latest run of `name`, before today's is recorded. A day the store wrote is
+/// always readable; anything else counts as no run.
+pub(crate) fn last_run(connection: &Connection, name: &str) -> rusqlite::Result<Option<Date>> {
+    let day: Option<String> = connection
+        .query_row(
+            "SELECT day FROM daily_runs WHERE name = ?1",
+            [name],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(day.and_then(|day| day.parse().ok()))
 }
 
 /// Records that the daily run of `name` went through `today`; `false` when it already had.
@@ -411,7 +442,9 @@ pub(crate) fn first_run_today(
 /// Applies `circ.queue_overdue_notices`, once a day: every patron with a loan exactly as
 /// many days overdue as a level of the rule for the patron's category at the notice's branch
 /// gets that level's notices, listing the loans of that branch as late, and is restricted
-/// when the level says so. The library chooses which branch a notice is of.
+/// when the level says so. The days since the last run count too, one notice for each loan
+/// (docs/specs/circulation/notices.md, item 10a). The library chooses which branch a notice is
+/// of.
 ///
 /// Koha: `misc/cronjobs/overdue_notices.pl -t`, with `OverdueNoticeFrom`.
 pub(crate) fn queue_overdue_notices(
@@ -422,15 +455,31 @@ pub(crate) fn queue_overdue_notices(
     let today = at.date();
     let created_at = at.to_string();
     let mut queued = 0;
+    let since = last_run(connection, DAILY_RUN).map_err(storage)?;
     if !first_run_today(connection, DAILY_RUN, today).map_err(storage)? {
         return Ok(WriteOutput::Circulation(
             CirculationOutput::OverdueNoticesQueued { queued },
         ));
     }
     let rules = read_rules(connection).map_err(storage)?;
-    let (due, patrons) = due_today(connection, &rules, today, policy).map_err(storage)?;
-    for ((patron, branch, level), items) in &due {
-        let Some((category, email)) = patrons.get(patron) else {
+    let days = (first_day_to_look_at(today, since), today);
+    let found = due_today(connection, &rules, days, policy).map_err(storage)?;
+    for ((patron, branch), level) in &found.restricting {
+        let Some((category, _)) = found.patrons.get(patron) else {
+            continue;
+        };
+        let by = RestrictingNotice {
+            level: *level,
+            rule: RuleScopeKey {
+                branch: deciding_branch(&rules, *branch).map(BranchId),
+                category: Some(PatronCategoryId(*category)),
+                policy: None,
+            },
+        };
+        restrict_for_overdues(connection, PatronId(*patron), by, &created_at).map_err(storage)?;
+    }
+    for ((patron, branch, level), items) in &found.due {
+        let Some((category, email)) = found.patrons.get(patron) else {
             continue;
         };
         let email = email.as_deref();
@@ -439,18 +488,6 @@ pub(crate) fn queue_overdue_notices(
         else {
             continue;
         };
-        if wanted.restrict {
-            let by = RestrictingNotice {
-                level: *level,
-                rule: RuleScopeKey {
-                    branch: deciding_branch(&rules, *branch).map(BranchId),
-                    category: Some(PatronCategoryId(*category)),
-                    policy: None,
-                },
-            };
-            restrict_for_overdues(connection, PatronId(*patron), by, &created_at)
-                .map_err(storage)?;
-        }
         for transport in transports(wanted.transports, email.is_some()) {
             let notice = Notice {
                 patron: *patron,
@@ -470,13 +507,14 @@ pub(crate) fn queue_overdue_notices(
 }
 
 /// Ends the restriction an overdue notice made when the library's choice says that the end
-/// of this loan, of `(patron, category, branch)`, ends it (docs/specs/circulation/notices.md,
-/// item 17a). The rule is the one of the loan's branch, or the general one.
+/// of a loan of `patron`, of `category`, ends it (docs/specs/circulation/notices.md, item 17a).
+/// Each loan left counts by the rule of its own branch, or the general one, and by that
+/// branch's calendar.
 ///
 /// Koha: `C4::Circulation::MarkIssueReturned` with `AutoRemoveOverduesRestrictions`.
 pub(crate) fn end_overdue_restriction(
     connection: &Connection,
-    (patron, category, branch): (i64, i64, i64),
+    (patron, category): (i64, i64),
     now: &Zoned,
     policy: &CirculationPolicy,
 ) -> rusqlite::Result<()> {
@@ -491,18 +529,31 @@ pub(crate) fn end_overdue_restriction(
         return Ok(());
     }
     let others = connection
-        .prepare_cached("SELECT due FROM loans WHERE patron_id = ?1")?
-        .query_map([patron], |row| moment(row, 0))?
+        .prepare_cached("SELECT due, branch_id FROM loans WHERE patron_id = ?1")?
+        .query_map([patron], |row| Ok((moment(row, 0)?, row.get::<_, i64>(1)?)))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let rules = read_rules(connection)?;
-    let calendar = read_calendar(connection, branch)?;
+    let mut calendars: HashMap<i64, Calendar> = HashMap::new();
+    for (_, branch) in &others {
+        if let Entry::Vacant(empty) = calendars.entry(*branch) {
+            empty.insert(read_calendar(connection, *branch)?);
+        }
+    }
+    let others: Vec<OtherLoan<'_>> = others
+        .iter()
+        .filter_map(|(due, branch)| {
+            let levels = rules
+                .get(&(Some(*branch), category))
+                .or_else(|| rules.get(&(None, category)));
+            Some(OtherLoan {
+                due,
+                levels: levels.map(Vec::as_slice),
+                calendar: calendars.get(branch)?,
+            })
+        })
+        .collect();
     let facts = RestrictionEndFacts {
         others: &others,
-        levels: rules
-            .get(&(Some(branch), category))
-            .or_else(|| rules.get(&(None, category)))
-            .map(Vec::as_slice),
-        calendar: &calendar,
         now,
     };
     if ends_overdue_restriction(choice, &facts, policy.notice()) {
@@ -610,8 +661,54 @@ fn goes_to_guarantors(kind: &str) -> bool {
     !NoticeTextKind::from_name(kind).is_some_and(NoticeTextKind::to_library)
 }
 
+/// SQL that says whether the notice `n` is still worth sending: a loan it lists is open with
+/// the same due date, the hold still waits, and its day has not passed. Every other notice
+/// tells what already happened, which stays so (docs/specs/circulation/notices.md, item 21a).
+///
+/// The day is the one of the latest run of the notices of the due date, which goes first
+/// thing every day, so that no query reads the clock.
+pub(crate) static STILL_TRUE: LazyLock<String> = LazyLock::new(|| {
+    let today = format!(
+        "coalesce((SELECT day FROM daily_runs WHERE name = '{}'), '')",
+        Task::DueNotices.as_str()
+    );
+    format!(
+        "(CASE
+            WHEN n.kind = 'DUE' AND n.day < {today} THEN 0
+            WHEN n.kind IN ('OVERDUE', 'ADVANCE', 'DUE') THEN EXISTS (
+                SELECT 1 FROM notice_items x WHERE x.notice_id = n.id AND {LOAN_STILL_OUT}
+                   AND (n.kind <> 'ADVANCE' OR substr(x.due, 1, 10) > {today}))
+            WHEN n.kind = 'HOLD' THEN coalesce(n.hold_until, '9999') >= {today} AND EXISTS (
+                SELECT 1 FROM notice_items x JOIN holds h ON h.item_id = x.item_id
+                 WHERE x.notice_id = n.id AND h.found = 'W' AND h.patron_id = n.patron_id
+                   AND h.pickup_id = n.branch_id)
+            WHEN n.kind = 'HOLD_REMINDER' THEN EXISTS (
+                SELECT 1 FROM notice_items x JOIN holds h ON {STILL_WAITS}
+                 WHERE x.notice_id = n.id)
+            ELSE 1
+         END)"
+    )
+});
+
+/// SQL that says whether the patron of the notice `n` still has the Item `x`, with the due
+/// date the notice tells.
+const LOAN_STILL_OUT: &str = "EXISTS (SELECT 1 FROM loans l
+     WHERE l.item_id = x.item_id AND l.patron_id = n.patron_id AND l.due = x.due)";
+
+/// Whether `notice` still tells something true, for the staff who send it again.
+pub(crate) fn still_true(connection: &Connection, notice: NoticeId) -> rusqlite::Result<bool> {
+    // Only the constant goes into the text; every value is bound.
+    connection
+        .prepare_cached(&format!(
+            "SELECT {} FROM notices n WHERE n.id = ?1",
+            *STILL_TRUE
+        ))?
+        .query_row([notice.0], |row| row.get(0))
+}
+
 /// The query of [`pending`].
 fn pending_sql() -> String {
+    let still_true = &*STILL_TRUE;
     // Only the constant goes into the text; every value is bound.
     format!(
         "SELECT n.id, n.to_address, coalesce(p.preferred_name, p.first_name), p.surname, b.name, b.email, n.level,
@@ -663,17 +760,15 @@ fn pending_sql() -> String {
             AND bw.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
          WHERE n.status = 'pending' AND n.transport = ?2
            AND (n.transport = 'print' OR n.to_address IS NOT NULL)
-           AND (n.kind <> 'HOLD_REMINDER' OR EXISTS (
-                SELECT 1 FROM notice_items x JOIN holds h ON {STILL_WAITS}
-                 WHERE x.notice_id = n.id))
+           AND {still_true}
            AND (?3 IS NULL OR p.branch_id IN (SELECT value FROM json_each(?3)))
          ORDER BY n.id LIMIT ?1"
     )
 }
 
 /// The oldest notices still pending by `transport`, at most `limit`, with their Items; an
-/// e-mail notice only with its address, and a hold reminder only while a hold of it still
-/// waits as it tells (docs/specs/circulation/hold-reminder.md, item 8).
+/// e-mail notice only with its address, and each one only while what it tells is true
+/// ([`STILL_TRUE`]).
 fn pending(
     connection: &Connection,
     transport: Transport,
@@ -961,7 +1056,8 @@ pub(crate) fn prints_shortened(connection: &Connection, most: u32) -> rusqlite::
     )
 }
 
-/// The Items of a notice; of a hold reminder, those whose hold still waits as it tells.
+/// The Items of a notice; of a hold reminder, those whose hold still waits as it tells, and of
+/// a notice of the due date, those the patron still has.
 fn notice_items(connection: &Connection, notice: NoticeId) -> rusqlite::Result<Vec<NoticeItem>> {
     let mut statement = connection.prepare_cached(&format!(
         "SELECT coalesce(i.barcode, ''), t.title, x.due, x.renewal
@@ -971,6 +1067,7 @@ fn notice_items(connection: &Connection, notice: NoticeId) -> rusqlite::Result<V
          JOIN instances t ON t.id = i.instance_id
          WHERE x.notice_id = ?1
            AND (n.kind <> 'HOLD_REMINDER' OR EXISTS (SELECT 1 FROM holds h WHERE {STILL_WAITS}))
+           AND (n.kind NOT IN ('OVERDUE', 'ADVANCE', 'DUE') OR {LOAN_STILL_OUT})
          ORDER BY x.due, i.barcode"
     ))?;
     statement
@@ -1093,12 +1190,12 @@ pub(crate) struct WaitingHold {
 /// Koha: `C4::Reserves::_koha_notify_reserve`, called by `ModReserveAffect` unless the hold
 /// was already waiting.
 ///
-/// Whether a notice was queued: none is when the patron takes no "hold waiting" notice.
+/// How the patron is told: not at all when the patron takes no "hold waiting" notice.
 pub(crate) fn queue_hold_notice(
     connection: &Connection,
     hold: &WaitingHold,
     at: &Zoned,
-) -> rusqlite::Result<bool> {
+) -> rusqlite::Result<PatronTold> {
     let wanted: Option<(bool, bool)> = connection
         .query_row(
             "SELECT email, sms FROM due_notice_preferences
@@ -1108,10 +1205,10 @@ pub(crate) fn queue_hold_notice(
         )
         .optional()?;
     let Some((email, sms)) = wanted else {
-        return Ok(false);
+        return Ok(PatronTold::Nothing);
     };
     let mut printed = false;
-    let mut queued = false;
+    let mut told = PatronTold::Nothing;
     for (transport, to) in destinations(connection, hold.patron, MessageBy { email, sms })? {
         let transport = match to {
             Some(_) => transport,
@@ -1139,7 +1236,11 @@ pub(crate) fn queue_hold_notice(
             "INSERT INTO notice_items (notice_id, item_id, due) VALUES (?1, ?2, NULL)",
             params![connection.last_insert_rowid(), hold.item],
         )?;
-        queued = true;
+        told = match (transport, told) {
+            (Transport::Print, PatronTold::Nothing) => PatronTold::Paper,
+            (Transport::Print, before) => before,
+            _ => PatronTold::Message,
+        };
     }
-    Ok(queued)
+    Ok(told)
 }

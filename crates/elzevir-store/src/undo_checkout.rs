@@ -48,6 +48,8 @@ pub(crate) fn before(
                 settled: false,
                 last_issued_on: row.get(3)?,
                 hold: None,
+                put_back: None,
+                transfer: None,
             })
         },
     )
@@ -213,19 +215,19 @@ pub(crate) fn undo(
         .reason
         .check(&offered)
         .map_err(|refusal| refused(UndoRefusal::Reason(refusal)))?;
-    let hold = take_back(connection, request, &loan).map_err(storage)?;
+    let undone = take_back(connection, request, &loan).map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::CheckoutUndone(
-        CheckoutUndone { hold },
+        undone,
     )))
 }
 
-/// Puts the loan with its exception, the Item, the patron's last day, the notice and the hold
-/// back.
+/// Puts the loan with its exception, the Item with its transfer, the patron's last day, the
+/// notice and the holds back.
 fn take_back(
     connection: &Connection,
     request: &UndoCheckout,
     loan: &OpenLoan,
-) -> rusqlite::Result<Option<HoldId>> {
+) -> rusqlite::Result<CheckoutUndone> {
     let before = &request.before;
     crate::desk_exceptions::take_back(connection, request.loan.0)?;
     connection.execute("DELETE FROM loans WHERE id = ?1", [request.loan.0])?;
@@ -252,11 +254,45 @@ fn take_back(
         params![request.patron.0, before.last_issued_on],
     )?;
     withdraw_notice(connection, request.patron, loan)?;
-    before
+    if let Some(transfer) = before.transfer {
+        connection.execute(
+            "UPDATE transfers SET arrived_at = NULL
+             WHERE id = ?1 AND item_id = ?2 AND NOT EXISTS (
+                 SELECT 1 FROM transfers WHERE item_id = ?2 AND arrived_at IS NULL)",
+            params![transfer, loan.item],
+        )?;
+    }
+    let aside_again = match &before.put_back {
+        Some(hold) => aside_again(connection, hold)?.then_some(hold.id),
+        None => None,
+    };
+    let hold = before
         .hold
         .as_ref()
         .map(|hold| give_back(connection, request.patron, hold))
-        .transpose()
+        .transpose()?;
+    Ok(CheckoutUndone { hold, aside_again })
+}
+
+/// The hold the Item was set aside for has it again, as before the checkout. One that ended
+/// since then, or that another Item answered, stays as it is.
+fn aside_again(connection: &Connection, hold: &FilledHold) -> rusqlite::Result<bool> {
+    let back = connection.execute(
+        "UPDATE holds SET priority = ?2, item_id = ?3, found = ?4, waiting_since = ?5,
+                          expires_on = ?6
+         WHERE id = ?1 AND instance_id = ?7 AND found IS NULL",
+        params![
+            hold.id.0,
+            hold.priority,
+            hold.item,
+            hold.found,
+            hold.waiting_since,
+            hold.expires_on,
+            hold.instance
+        ],
+    )?;
+    fix_priority(connection, hold.instance)?;
+    Ok(back > 0)
 }
 
 /// Takes the Item out of the patron's checkout notice that has not gone out, and the notice

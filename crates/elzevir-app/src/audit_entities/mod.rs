@@ -875,8 +875,14 @@ fn collected(
 ) -> Touched {
     let done = as_variant!(output, CirculationOutput::WaitingHoldCollected);
     Touches::default()
-        .ids(AuditEntity::Hold, done.map(|done| done.hold.0))
-        .ids(AuditEntity::Patron, done.map(|done| done.patron.0))
+        .ids(
+            AuditEntity::Hold,
+            done.and_then(|done| done.hold.map(|(hold, _)| hold.0)),
+        )
+        .ids(
+            AuditEntity::Patron,
+            done.and_then(|done| done.hold.map(|(_, patron)| patron.0)),
+        )
         .barcode(&collect.barcode)
         .or(Untouched::Run)
 }
@@ -885,7 +891,7 @@ fn collected(
 /// (holds.md, item 44).
 fn checked_in(request: &crate::loans::CheckinRequest, output: &CirculationOutput) -> Touched {
     let done = as_variant!(output, CirculationOutput::CheckedIn);
-    let cancelled = done.and_then(|done| done.cancelled_on_request);
+    let cancelled = done.and_then(|done| done.cancelled_on_request.as_deref());
     let patrons = [
         done.and_then(|done| done.patron),
         cancelled.map(|cancelled| cancelled.patron),
@@ -936,7 +942,10 @@ fn shipped(output: &CirculationOutput) -> Touched {
 }
 
 fn passed_on(output: &CirculationOutput) -> Touched {
-    let CirculationOutput::HoldsExpired { passed_on, .. } = output else {
+    let CirculationOutput::HoldsExpired {
+        passed_on, left, ..
+    } = output
+    else {
         return Touched::Nothing(Untouched::Run);
     };
     Touches::default()
@@ -946,6 +955,8 @@ fn passed_on(output: &CirculationOutput) -> Touched {
             passed_on.iter().map(|done| done.patron.0),
         )
         .ids(AuditEntity::Item, passed_on.iter().map(|done| done.item.0))
+        // The list of what is to collect reads these (holds.md, item 26a).
+        .ids(AuditEntity::Item, left.iter().map(|item| item.0))
         .or(Untouched::Run)
 }
 
@@ -963,9 +974,9 @@ fn waiting_holds(
         .or(Untouched::Run)
 }
 
-/// A checkout or its undo: who borrowed, the Item, and the borrower's hold it filled or
-/// gave back (checkout.md, item 42); and who had the Item when the checkout returned it
-/// first.
+/// A checkout or its undo: who borrowed, the Item, the borrower's hold it filled or gave
+/// back (checkout.md, item 42), and the hold of someone else that lost the Item or has it
+/// again (holds.md, item 16a); and who had the Item when the checkout returned it first.
 fn lent(patron: PatronId, barcode: &str, output: &CirculationOutput) -> Touched {
     let filled = as_variant!(output, CirculationOutput::CheckedOut)
         .and_then(|lent| lent.before.hold.as_ref().map(|hold| hold.id.0));
@@ -973,11 +984,16 @@ fn lent(patron: PatronId, barcode: &str, output: &CirculationOutput) -> Touched 
         .and_then(|lent| lent.returned_from.map(|patron| patron.0));
     let back = as_variant!(output, CirculationOutput::CheckoutUndone)
         .and_then(|undone| undone.hold.map(|hold| hold.0));
+    let put_back = as_variant!(output, CirculationOutput::CheckedOut)
+        .and_then(|lent| lent.before.put_back.as_ref().map(|hold| hold.id.0));
+    let aside_again = as_variant!(output, CirculationOutput::CheckoutUndone)
+        .and_then(|undone| undone.aside_again.map(|hold| hold.0));
     Touches::default()
         .id(AuditEntity::Patron, patron.0)
         .ids(AuditEntity::Patron, returned_from)
         .barcode(barcode)
         .maybe(AuditEntity::Hold, filled.or(back))
+        .ids(AuditEntity::Hold, put_back.or(aside_again))
         .or(Untouched::Run)
 }
 
@@ -1251,7 +1267,8 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .id(E::CirculationRules, RULES)
             .id(E::Branch, change.branch().0)
             .or(Untouched::Run),
-        CirculationCommand::PlaceHold(request) => {
+        CirculationCommand::PlaceHold(request)
+        | CirculationCommand::PlaceHoldAtTerminal(request) => {
             let hold =
                 as_variant!(output, CirculationOutput::HoldPlaced).map(|placed| placed.hold.0);
             Touches::default()

@@ -263,6 +263,13 @@ pub(crate) fn found_notices(t: &I18n, found: &LostFound) -> Vec<Notice> {
             &money(t, amount),
         )));
     }
+    if let Some(amount) = found.in_kind {
+        notices.push(refused(t.get_with(
+            "found-item-settled-in-kind",
+            "amount",
+            &money(t, amount),
+        )));
+    }
     if found.restored {
         notices.push(ok(t.get("checkin-lost-fine-restored")));
     }
@@ -300,9 +307,27 @@ pub(crate) fn found_notices(t: &I18n, found: &LostFound) -> Vec<Notice> {
     notices
 }
 
-/// The line about the overdue fine a late return, or the renewal of a late loan, charged.
-pub(crate) fn fined(t: &I18n, fine: Option<Money>) -> Option<Notice> {
-    fine.map(|fine| refused(t.get_with("checkin-fined", "amount", &money(t, fine))))
+/// The lines about the overdue fine a late return, or the renewal of a late loan, charged, how
+/// much of it is left to pay, and what had been paid over it (docs/specs/circulation/account.md,
+/// items 5a and 9). A fine with nothing left to pay asks nothing of the desk.
+pub(crate) fn fined(
+    t: &I18n,
+    (fine, owed, overpaid): (Option<Money>, Money, Option<Money>),
+) -> impl Iterator<Item = Notice> {
+    let fine = fine.map(|fine| {
+        let amount = money(t, fine);
+        if owed.0 <= 0 {
+            ok(t.get_with("checkin-fined-settled", "amount", &amount))
+        } else if owed < fine {
+            let texts = [("amount", &*amount), ("owed", &money(t, owed))];
+            refused(t.get_texts("checkin-fined-in-part", &texts))
+        } else {
+            refused(t.get_with("checkin-fined", "amount", &amount))
+        }
+    });
+    let overpaid =
+        overpaid.map(|over| ok(t.get_with("checkin-overpaid", "amount", &money(t, over))));
+    fine.into_iter().chain(overpaid)
 }
 
 /// The branches with their names, and the one the desk is at.
@@ -1443,7 +1468,23 @@ pub(crate) fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Ve
         .chain(alerts)
         .chain(fee)
         .chain(rental_fee_texts::lent(t, lent.rental))
+        .chain(taken_from_others(t, &lent.before))
         .collect()
+}
+
+/// What the checkout undid for others: the hold that had the Item is in the queue again, or
+/// the transfer of the Item ended (docs/specs/circulation/holds.md, item 16a). It names
+/// nobody.
+fn taken_from_others(
+    t: &I18n,
+    before: &elzevir_app::undo_checkout::BeforeCheckout,
+) -> Option<Notice> {
+    let key = match (&before.put_back, before.transfer) {
+        (Some(_), _) => "checkout-hold-put-back",
+        (None, Some(_)) => "checkout-transfer-ended",
+        (None, None) => return None,
+    };
+    Some(ok(t.get(key)))
 }
 
 /// What the desk is told of an Item that went out.
@@ -1476,7 +1517,10 @@ const fn is_unknown_code(refusal: &CirculationRefusal) -> bool {
 fn renewed_notices(t: &I18n, renewed: &Renewed) -> Vec<Notice> {
     let until = due_text(t, &renewed.due);
     let mut notices = vec![ok(t.get_with("renew-done", "date", &until))];
-    notices.extend(fined(t, renewed.fine));
+    notices.extend(fined(
+        t,
+        (renewed.fine, renewed.fine_owed, renewed.overpaid),
+    ));
     notices
 }
 
@@ -2316,6 +2360,34 @@ mod tests {
     }
 
     #[test]
+    fn a_fine_says_what_is_left_to_pay_and_what_had_been_paid_over_it() {
+        let english = I18n::english().unwrap();
+        let told = |fine: Option<i64>, owed: i64, overpaid: Option<i64>| -> Vec<(bool, String)> {
+            fined(
+                &english,
+                (fine.map(Money), Money(owed), overpaid.map(Money)),
+            )
+            .map(|notice| (notice.refused, notice.text))
+            .collect()
+        };
+        let over = (
+            false,
+            "Overpaid: 5.00. It stays as the patron's credit.".to_owned(),
+        );
+        let owes_whole = (true, "Overdue fine: 3.00.".to_owned());
+        assert_eq!(told(Some(300), 300, None), [owes_whole]);
+        let owes_part = "Overdue fine: 3.00. Left to pay: 1.00.".to_owned();
+        assert_eq!(told(Some(300), 100, None), [(true, owes_part)]);
+        // Nothing to ask of whoever returned it, so the line asks for no attention.
+        let settled = (false, "Overdue fine: 3.00, already settled.".to_owned());
+        assert_eq!(told(Some(300), 0, None), std::slice::from_ref(&settled));
+        assert_eq!(told(Some(300), 0, Some(500)), [settled, over.clone()]);
+        // The return was not late after all: nothing is charged, and what was paid goes back.
+        assert_eq!(told(None, 0, Some(500)), [over]);
+        assert!(told(None, 0, None).is_empty());
+    }
+
+    #[test]
     fn finding_a_lost_item_says_what_was_given_back_and_charged() {
         let english = I18n::english().unwrap();
         assert!(found_notices(&english, &LostFound::default()).is_empty());
@@ -2327,6 +2399,7 @@ mod tests {
                 restored: true,
                 charged: Some(Money(500)),
                 no_refund: None,
+                in_kind: None,
                 credits_used: None,
                 renewed: 0,
             },

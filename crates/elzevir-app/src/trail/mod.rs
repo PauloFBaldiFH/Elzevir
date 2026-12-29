@@ -1051,7 +1051,8 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             exception: request.exception.clone(),
             chosen_due: None,
         },
-        CirculationCommand::PlaceHold(request) => What::Done {
+        CirculationCommand::PlaceHold(request)
+        | CirculationCommand::PlaceHoldAtTerminal(request) => What::Done {
             kind: entry.kind.clone(),
             barcode: Some(request.barcode.clone()),
             patron: Some(request.patron.0),
@@ -1062,6 +1063,11 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
         CirculationCommand::Pay(payment) => What::Paid {
             kind: payment.kind,
             amount: payment.amount,
+        },
+        // Whether a refund handed to the patron was voided with its payout.
+        CirculationCommand::VoidCredit(void) => What::Turned {
+            kind: entry.kind.clone(),
+            on: void.no_money_left,
         },
         CirculationCommand::MoveHold(change) => What::MovedInQueue {
             hold: change.hold.0,

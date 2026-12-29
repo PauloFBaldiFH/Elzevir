@@ -24,7 +24,7 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 11. **Lost.** The staff give the book up, on the claim, where they choose the lost status the Item gets, or at the Item's page or in a batch, by giving it another one. The claim becomes lost, the loan ends, and the patron is charged as in lost-items.md, item 4, unless the claim had already charged them, or the library chose not to charge for a claimed book. A fine posted before becomes `LOST`.
 12. **The term.** The library may choose a number of days after which an open claim becomes lost by itself, in the hourly run, as in item 11. With none, a claim stays open until somebody settles it. Koha has no such term. The Item gets the lost status 1, and each claim is given up by its own command, so the History of the patron and of the Item tell it. A claim settled between the run's reading and the command is left as it is, and one about an Item deleted since waits for the staff.
 13. A book found after its claim became lost is found as any lost Item, and the charges are given back. The claim keeps its outcome, and gets the day the Item was found.
-14. **Withdrawn.** A claim recorded by mistake is withdrawn: the lost status the claim gave goes back to 0, a charge it made is given back whole, whatever the rules of a finding say, a fine it forgave is owed again, and the loan goes on, with its fine counted from the due date as if there had been no claim (Koha: deleting the claim, which leaves the status and the charge behind).
+14. **Withdrawn.** A claim recorded by mistake is withdrawn: the lost status the claim gave goes back to 0, a charge it made is given back whole, whatever the rules of a finding say, and only its own: an earlier loan's charge for the same Item stays as it is. A fine it forgave is owed again, and the loan goes on, with its fine counted from the due date as if there had been no claim (Koha: deleting the claim, which leaves the status and the charge behind).
 
 ### Counting (parts 3 and 4)
 
@@ -69,7 +69,7 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 3. A claim that charges a loan already charged for the loss: nothing is charged again.
 4. An Item claimed on two loans, one after the other: two claims, each settled by its own finding.
 5. A charge paid, and the book found: the patron is in credit for what was paid, or not, as the rule `lostreturn` says. A charge written off gives nothing back.
-6. The rule `lostreturn` as `charge`: the fine is calculated up to the day the book was found, in a new line beside the one stopped by the claim, as Koha does.
+6. The rule `lostreturn` as `charge`: the fine stopped by the claim goes on up to the day the book was found, in the same line (Koha opens a new one beside it: DEV-0062).
 7. An Item deleted while its claim is open, after the charge was paid: the claim is still given up, and touches nothing else.
 8. Two desks settle the same claim: the second is refused, saying it was settled meanwhile.
 
@@ -81,13 +81,13 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 
 ## 4. Parity
 
-`required` for the account and the suspension (items 4 to 8, 11, 13 and 18). Evidence so far, in the domain: `crates/elzevir-domain/src/return_claim_oracle.rs` reads the recording and compares what a claim does to the Item and what it charges, what never changes while a claim is open, and what a finding gives back. `crates/elzevir-store/tests/return_claims.rs` replays the recording through the store's commands, twice, giving the book up on the claim and at the Item's page: after each of 89 steps of 27 cases, the lost status, the loan, the suspension, what is owed, the credit waiting and every line of the account are the ones Koha left. The 9 cases left out end the loan at the claim (5, item 2), give a new lost status once paid (2), or settle the claim without the Item (2), which has no counterpart here.
+`required` for the account and the suspension (items 4 to 8, 11, 13 and 18). Evidence so far, in the domain: `crates/elzevir-domain/src/return_claim_oracle.rs` reads the recording and compares what a claim does to the Item and what it charges, what never changes while a claim is open, and what a finding gives back. `crates/elzevir-store/tests/return_claims.rs` replays the recording through the store's commands, twice, giving the book up on the claim and at the Item's page: after each of 89 steps of 27 cases, the lost status, the loan, the suspension, what is owed, the credit waiting and every line of the account are the ones Koha left, but for the check-in of two cases, DEV-0062 and DEV-0063. The 9 cases left out end the loan at the claim (5, item 2), give a new lost status once paid (2), or settle the claim without the Item (2), which has no counterpart here.
 
 `free` for the outcomes, the term, the counting and the screens.
 
 ## 5. Deviations
 
-None in the account. The suspension stops at the claim (item 18): [DEV-0025](../../known-deviations.md).
+In the account, the ones of a lost Item: the processing fee is charged once ([DEV-0061](../../known-deviations.md)) and the rule `charge` keeps one fine (DEV-0062), and what a finding gives back is in [lost items](lost-items.md), items 11 to 16. The suspension stops at the claim (item 18): [DEV-0025](../../known-deviations.md).
 
 ## 6. Out of this version
 

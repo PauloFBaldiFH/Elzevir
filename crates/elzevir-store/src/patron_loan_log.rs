@@ -127,6 +127,7 @@ fn take_off(
                      '$.Circulation.Renew.by_patron', NULL,
                      '$.Circulation.UndoCheckout.patron', NULL,
                      '$.Circulation.PlaceHold.patron', NULL, '$.Circulation.CancelHold.patron', NULL,
+                     '$.Circulation.PlaceHoldAtTerminal.patron', NULL,
                      '$.Circulation.HoldAnyEdition.patron', NULL,
                      '$.Circulation.TakeEditionOut.patron', NULL,
                      '$.Circulation.SuspendHold.patron', NULL,

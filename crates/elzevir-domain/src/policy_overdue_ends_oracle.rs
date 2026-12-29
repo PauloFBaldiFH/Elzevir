@@ -14,7 +14,7 @@ use crate::calendar::Calendar;
 use crate::catalog::{BranchId, PolicyId};
 use crate::circulation_rules::{CirculationRule, RuleScopeKey};
 use crate::notice::{
-    NoticeLevel, OverdueLevel, RestrictionEndFacts, Transports, ends_overdue_restriction,
+    NoticeLevel, OtherLoan, OverdueLevel, RestrictionEndFacts, Transports, ends_overdue_restriction,
 };
 use crate::patron::PatronCategoryId;
 use crate::renewal::RenewalFacts;
@@ -78,11 +78,16 @@ fn a_return_ends_the_restriction_where_koha_ends_it() {
             ..CirculationRow::EMPTY
         });
         let levels = (rule != "none").then(|| levels(rule == "second"));
-        let others: Vec<Zoned> = (due != "-").then(|| moment(due)).into_iter().collect();
+        let due = (due != "-").then(|| moment(due));
+        let others: Vec<OtherLoan<'_>> = (due.iter())
+            .map(|due| OtherLoan {
+                due,
+                levels: levels.as_deref(),
+                calendar: &calendar,
+            })
+            .collect();
         let facts = RestrictionEndFacts {
             others: &others,
-            levels: levels.as_deref(),
-            calendar: &calendar,
             now: &now,
         };
         assert_eq!(

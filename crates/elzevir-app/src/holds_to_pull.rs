@@ -243,6 +243,18 @@ pub struct PullPage {
     pub page: usize,
     /// The rows of [`PullPart`], in [`PullOrder`].
     pub rows: Vec<PullListRow>,
+    /// The titles this list leaves out because their holds are older than its first day.
+    pub older: Option<OlderHolds>,
+}
+
+/// Holds with an Item on the shelf that the first day of the list leaves out
+/// (docs/specs/circulation/holds-to-pull.md, item 8c).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OlderHolds {
+    /// The day of the oldest hold in the queue, from which the list has them all.
+    pub since: Date,
+    /// How many titles more the list would have.
+    pub titles: usize,
 }
 
 /// One row of Koha's list of holds to pull, as `tools/holds-recorder/pull.py` records it

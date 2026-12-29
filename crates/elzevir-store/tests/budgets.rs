@@ -116,6 +116,7 @@ fn a_budget_is_checked_and_its_total_covers_its_top_funds() {
     let edit = |total| BudgetCommand::EditBudget {
         id,
         budget: budget("2027", 2027, total),
+        read: None,
     };
     assert_eq!(
         refusal(store.change_budgets(staff, edit(Some(599)))),
@@ -133,7 +134,14 @@ fn a_budget_is_checked_and_its_total_covers_its_top_funds() {
     locked.locked = true;
     locked.active = false;
     store
-        .change_budgets(staff, BudgetCommand::EditBudget { id, budget: locked })
+        .change_budgets(
+            staff,
+            BudgetCommand::EditBudget {
+                id,
+                budget: locked,
+                read: None,
+            },
+        )
         .unwrap();
     let line = &store.budgets().unwrap()[0];
     assert_eq!(
@@ -147,6 +155,7 @@ fn a_budget_is_checked_and_its_total_covers_its_top_funds() {
     let unknown = BudgetCommand::EditBudget {
         id: BudgetId(99),
         budget: budget("2027", 2027, None),
+        read: None,
     };
     assert_eq!(
         refusal(store.change_budgets(staff, unknown)),
@@ -197,4 +206,17 @@ fn the_audit_log_names_the_change() {
         kinds,
         ["acquisitions.add_budget", "acquisitions.delete_budget"]
     );
+}
+
+/// A double click on "Save" of a new budget (budgets.md, item 29; audit of rules, ACQ-6).
+#[test]
+fn a_new_budget_sent_twice_is_one_budget() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, staff) = open(&dir);
+    let first = add(&store, staff, budget("Livros 2027", 2027, Some(500)));
+    let again = add(&store, staff, budget(" Livros 2027 ", 2027, Some(500)));
+    assert_eq!(again, first);
+    let other = add(&store, staff, budget("Livros 2027", 2027, Some(600)));
+    assert_ne!(other, first);
+    assert_eq!(store.budgets().unwrap().len(), 2);
 }

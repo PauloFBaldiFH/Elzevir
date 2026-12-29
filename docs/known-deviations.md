@@ -280,7 +280,7 @@ decided_by: Paulo
 date: 2026-12-22
 ```
 
-With `RestrictPatronsWithFailedNotices` on, Koha restricts the patron of every e-mail or SMS that failed, whatever the reason but a repeated message, and its daily job reads the failures of the last seven days again, so a patron freed by the staff is restricted again for the same notice. Elzevir restricts when the notice fails, once, and only when the record has no address, the address cannot be read, or the mail server says that nobody receives there. A wrong server password, a missing phone channel, or a refusal by a phone channel restricts nobody, because the fault may be the library's ([notices](specs/circulation/notices.md), items 17b and 17c).
+With `RestrictPatronsWithFailedNotices` on, Koha restricts the patron of every e-mail or SMS that failed, whatever the reason but a repeated message, and its daily job reads the failures of the last seven days again, so a patron freed by the staff is restricted again for the same notice. Elzevir restricts when the notice fails, once, and only when the record has no address, the address cannot be read, or the mail server says that nobody receives there. A wrong server password, a daily limit reached, a sender the server does not take, a missing phone channel, or a refusal by a phone channel restricts nobody, because the fault may be the library's; the first three do not even fail the notice, which waits, while Koha marks it as failed and does not send it again ([notices](specs/circulation/notices.md), items 17b and 17c).
 
 ## DEV-0020: A checkout made by mistake can be undone
 
@@ -540,7 +540,7 @@ decided_by: Paulo
 date: 2026-12-25
 ```
 
-A terminal always places a hold on the title, but Koha looks for the one to cancel only among those tied to the Item, so the patron gets an error until the Item arrives. Changing the pickup branch never finds the hold, and the last day the patron wants the title is dropped. Elzevir cancels the hold on the title, changes its pickup branch where the library lets patrons do it, and keeps the last day. Koha's terminal also places the hold of a restricted patron, and one on a title whose Items are all lost, withdrawn or not for loan, which its own forms refuse; Elzevir refuses them everywhere. A pickup branch that does not exist, an unknown card in `01` and an unknown barcode in `19` make Koha end the connection; Elzevir answers them. Where the staff confirm a cancellation, as Koha's preference asks, only a hold already set aside waits for them; one still in the queue is cancelled at once, since there is no Item on the shelf to put away, unless the library chooses that the staff confirm these too (Paulo, 2026-12-26). These are 13 of the 48 recorded messages compared; the others are the same as Koha's ([SIP2](specs/circulation/sip2.md), items 33a, 34 and 46).
+A terminal always places a hold on the title, but Koha looks for the one to cancel only among those tied to the Item, so the patron gets an error until the Item arrives. Changing the pickup branch never finds the hold, and the last day the patron wants the title is dropped. Elzevir cancels the hold on the title, changes its pickup branch where the library lets patrons do it, and keeps the last day. Koha also places the hold as the staff would, whatever the library decided for the patrons' own holds; in Elzevir a card out of date, a pickup branch the library chooses and a branch that has the title on the shelf count at the terminal as on the OPAC (Paulo, 2026-12-28; item 33b). Koha's terminal also places the hold of a restricted patron, and one on a title whose Items are all lost, withdrawn or not for loan, which its own forms refuse; Elzevir refuses them everywhere. A pickup branch that does not exist, an unknown card in `01` and an unknown barcode in `19` make Koha end the connection; Elzevir answers them. Where the staff confirm a cancellation, as Koha's preference asks, only a hold already set aside waits for them; one still in the queue is cancelled at once, since there is no Item on the shelf to put away, unless the library chooses that the staff confirm these too (Paulo, 2026-12-26). These are 13 of the 48 recorded messages compared; the others are the same as Koha's ([SIP2](specs/circulation/sip2.md), items 33a, 34 and 46).
 
 ## DEV-0040: A payment at the second of the closing always belongs to one session
 
@@ -749,3 +749,289 @@ date: 2026-12-28
 ```
 
 Koha's rule writer checks the scope, blank handling and decimal syntax of marked amounts. Elzevir also checks the format of each new staff entry and accepts a comma for money, storing a dot. This keeps a typo from changing a loan or charge silently. The switch preserves legacy text and reports amounts that cannot fit in cents. In the pinned Koha source the rental calculation returns zero without a unit rule and selects the daily rate only for an explicit `days`. Elzevir uses days for a missing or deliberately blank effective unit, including on imported rules, so the fee follows the loan period. Only future checkouts and renewals use this default. See [circulation rules](specs/circulation/rules.md) and [fees of loans](specs/circulation/rental-fees.md).
+
+## DEV-0056: A fine that goes down twice gives back all that was paid over it
+
+```deviation
+id: DEV-0056
+area: multas
+koha: Koha::Account::Line::adjust
+scenarios: crates/elzevir-store/tests/data/koha-overpaid-fines-oracle.tsv, crates/elzevir-store/tests/checkout_reductions/overpaid.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+When a fine that was paid goes down below what was paid of it, Koha gives the difference back as an `OVERPAYMENT` credit, less what was written off, and Elzevir does the same. Koha works the difference out from what the fine owed just before and takes the write-offs off it each time, so a fine that goes down twice gives back too little: 8.00 with 2.00 written off and 6.00 paid that becomes 5.00 and then 3.00 gives back 1.00 and then nothing, and the library keeps 5.00 for a fine of 3.00; the oracle did the same with 6.00, 3.00 and 2.00 (`tools/koha-parity/overpaid_fines.pl`). Elzevir counts what was given for the fine, less what came back already, so it gives back 1.00 and then 2.00, and it does not give back again what the desk had refunded ([account](specs/circulation/account.md), item 5a, edge cases 21 and 22). Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.
+
+## DEV-0057: A late loan's fine worth nothing goes to zero at the renewal too
+
+```deviation
+id: DEV-0057
+area: multas
+koha: C4::Circulation::_CalculateAndUpdateFine
+scenarios: crates/elzevir-store/tests/data/koha-fines-worth-nothing-oracle.tsv, crates/elzevir-store/tests/checkout_reductions/worth_nothing.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+A fine that had grown may be worth less later on: closed days recorded after the fact, a longer grace period, or a rule with no fine. Koha lowers it at the return and at the renewal, but when nothing is left of it only the return does so. The renewal leaves the old fine and closes it as `RENEWED`, so nothing lowers it afterwards: with four days late, one day of grace and a fine of 4.00, two days recorded as closed leave 2.00, and three days leave the 4.00. Elzevir brings the fine of a late loan to zero at the renewal as at the return, and what had been paid of it becomes a credit ([account](specs/circulation/account.md), items 5a and 5b). A loan renewed before it is late keeps its fine, as in Koha. Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.
+
+## DEV-0058: A loan by the hour never suspends
+
+```deviation
+id: DEV-0058
+area: circulacao
+koha: C4::Circulation::_debar_user_on_return, C4::Circulation::_calculate_new_debar_dt
+scenarios: crates/elzevir-domain/src/suspension.rs, crates/elzevir-app/src/koha_switch_report/tests.rs, crates/elzevir/tests/circulation_rules.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+In Koha the suspension in days also holds for a loan by the hour, and there each hour late counts as a day late and the days of the rule are multiplied by 24: with one day of suspension, an Item lent by the hour and returned two hours late suspends the patron for 48 days. The comment beside the calculation expects one day for each hour. This was read in Koha's source and not recorded on the oracle. In Elzevir a loan by the hour never suspends; its late return is fined as usual ([suspension](specs/circulation/suspension.md), item 2a). So that no library counts on a rule that does nothing, the rules screen and the loan simulator say it beside the suspension, and the report of the switch from Koha says it of each suspension rule it brings that covers loans by the hour. Paulo decided on 2026-12-28 to keep this and to say it.
+
+## DEV-0059: A lost Item found gives back only money that was given and did not come back
+
+```deviation
+id: DEV-0059
+area: circulacao
+koha: Koha::Item::_set_found_trigger
+scenarios: crates/elzevir-store/tests/data/koha-loss-money-oracle.tsv, crates/elzevir-store/tests/checkout_reductions/loss_money.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+When a lost Item is found, Koha gives back what is owed of its charge plus every credit applied to it but write-offs. A discount counts as money given, and a refund the desk had made is not taken off: 45.00 discounted whole gives the patron a credit of 45.00 they never paid, and 45.00 paid and refunded gives it a second time (`tools/koha-parity/money_of_a_loss.pl`). Elzevir gives back what is owed and the money that was given and did not come back ([lost items](specs/circulation/lost-items.md), item 11). A charge settled without money, by a copy the patron brought or by work done, gives back no money by itself: the desk is told how much was settled that way, and decides whether to refund it. Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.
+
+## DEV-0060: The cap on fines never holds a fine that goes down
+
+```deviation
+id: DEV-0060
+area: multas
+koha: C4::Overdues::UpdateFine
+scenarios: crates/elzevir-store/tests/data/koha-loss-money-oracle.tsv, crates/elzevir-store/tests/checkout_reductions/loss_money.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+`MaxFine` limits what a patron may owe in fines. Once they owe the cap, Koha leaves every fine as it is, so a return dated earlier, which makes the fine smaller or none, changes nothing: with a cap of 5.00 and a fine of 5.00, an Item returned in time through the book drop keeps the 5.00. In Elzevir the cap stops a fine from growing and never from going down ([account](specs/circulation/account.md), item 6). Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.
+
+## DEV-0061: The processing fee of a lost Item is charged once for each loan
+
+```deviation
+id: DEV-0061
+area: circulacao
+koha: C4::Accounts::chargelostitem
+scenarios: crates/elzevir-store/tests/data/koha-loss-money-oracle.tsv, crates/elzevir-store/tests/checkout_reductions/loss_money.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+Before it charges a loss, Koha looks for the price it may have charged already, and not for the processing fee. An Item with no price that is claimed as returned and then given up as lost pays the fee twice: 3.00 and 3.00. In Elzevir each of the two is charged once for the loan ([lost items](specs/circulation/lost-items.md), item 4). Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.
+
+## DEV-0062: A lost Item found under the rule that charges the fine keeps one fine
+
+```deviation
+id: DEV-0062
+area: multas
+koha: C4::Circulation::AddReturn, C4::Circulation::_FixOverduesOnReturn
+scenarios: crates/elzevir-store/tests/data/koha-loss-money-oracle.tsv, crates/elzevir-store/tests/checkout_reductions/loss_money.rs, crates/elzevir-store/tests/return_claims.rs, crates/elzevir-store/tests/checkout.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+With the rule that charges the fine of a lost Item when it is found, Koha opens a new fine for the whole delay and leaves the one that the loss had stopped: ten days late at 1.00, with 8.00 when the Item was lost, leave 18.00 in fines. In Elzevir the fine that the loss stopped goes on to 10.00, with what was paid of it, and one that the loss forgave is owed again, as that rule means ([lost items](specs/circulation/lost-items.md), item 13). Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.
+
+## DEV-0063: A finding settles the charge of the loss also when nothing is given back
+
+```deviation
+id: DEV-0063
+area: circulacao
+koha: Koha::Item::_set_found_trigger
+scenarios: crates/elzevir-store/tests/data/koha-loss-money-oracle.tsv, crates/elzevir-store/tests/checkout_reductions/loss_money.rs, crates/elzevir-store/tests/checkout_policy_choices/lost_items.rs, crates/elzevir-store/tests/return_claims.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+An Item found after the term for a refund, or under a rule of no refund, gives nothing back in Koha and in Elzevir. Koha leaves its charge open to a refund, so when the same Item is lost on the shelf months later and found within the term, the patron of the old loss gets the money back. In Elzevir the charge becomes `FOUND` at the first finding: what is owed stays owed, and a later finding does not touch it ([lost items](specs/circulation/lost-items.md), item 16). The staff can still refund it on the account. Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.
+
+## DEV-0064: Voiding a refund asks whether the money left
+
+```deviation
+id: DEV-0064
+area: circulacao
+koha: Koha::Account::Line::void
+scenarios: crates/elzevir-store/tests/cash_register.rs, crates/elzevir-store/tests/checkout_payments_report/mod.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+Koha voids a refund handed in cash by making its payout owe again, which is right when the patron took the money. When the refund was only typed by mistake, the patron is left owing money they never got. Elzevir asks the desk whether the patron got the money: "Yes" does what Koha does, and "No" voids the refund and its payout together, so the patron owes what they owed before ([account](specs/circulation/account.md), item 48a). Paulo decided on 2026-12-28 that a mistake of Koha against the patron or the till is corrected here and recorded.
+
+## DEV-0065: An Item type is never "not for loan": each Item is
+
+```deviation
+id: DEV-0065
+area: circulacao
+koha: C4::Circulation::CanBookBeIssued
+scenarios: crates/elzevir/tests/koha_switch_notices.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+Koha can mark a whole item type as not for loan, and then no Item of it leaves, whatever its own status. In Elzevir only the status of the Item says so. The switch gives the status to each Item of such a type that had none, and whoever catalogs a new Item of the type is told to do the same ([cutover](specs/migration/koha-cutover.md), item 8c; [Item grid](specs/catalog/items.md), item 48). The library sees it when a new reference book, for instance, could leave until its status is chosen. Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.
+
+## DEV-0066: A limit counts the Items of its own type, never those of a parent type
+
+```deviation
+id: DEV-0066
+area: circulacao
+koha: C4::Circulation::TooMany
+scenarios: crates/elzevir/tests/koha_switch_notices.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+In Koha a limit on an item type that has children counts the loans of all of them together, such as one medium at a time, DVD or CD. Elzevir has no parent types, so each type has its own limit. The report before the switch and the one after it name each parent type with a limit and the types it counted ([cutover](specs/migration/koha-cutover.md), item 7g), and the library writes a limit for each of them. Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.
+
+## DEV-0067: Every debt counts against a new loan
+
+```deviation
+id: DEV-0067
+area: circulacao
+koha: Koha::Account::non_issues_charges
+scenarios: crates/elzevir/tests/koha_switch_notices.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+Koha lets the library say, for each type of charge, whether it counts against new loans (`restricts_checkouts`), and has settings that leave fees out. In Elzevir everything a patron owes counts to the limit. The report of the switch says how many patrons owe such a charge and how much ([cutover](specs/migration/koha-cutover.md), item 11c). Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.
+
+## DEV-0068: Every branch of the library is offered for pickup
+
+```deviation
+id: DEV-0068
+area: reservas
+koha: Koha::Item::pickup_locations
+scenarios: crates/elzevir/tests/koha_switch_notices.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+Koha can leave a branch out of the pickup branches of a hold (`pickup_location`). In Elzevir a patron can choose any branch the public sees and that the rules of the hold allow. The report of the switch names the branches Koha did not offer ([cutover](specs/migration/koha-cutover.md), item 11c). Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.
+
+## DEV-0069: A lost card, a wrong address or a card that only counts use is a restriction
+
+```deviation
+id: DEV-0069
+area: circulacao
+koha: C4::Circulation::CanBookBeIssued
+scenarios: crates/elzevir/tests/koha_switch_notices.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+Koha refuses loans by two marks of the patron's record and by a type of category, each with its own message. Elzevir has one way to keep a patron from borrowing, the restriction, which says why, since when and who placed it. The switch places one for each mark, with the reason in words ([patrons](specs/migration/koha-patrons.md), item 15b). The patron is still refused; the message is that of a restriction, and the staff lift it when the card or the address is right again. Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.
+
+## DEV-0070: A hold asks for a title or for one Item, not for a type of Item
+
+```deviation
+id: DEV-0070
+area: reservas
+koha: C4::Reserves::CheckReserves
+scenarios: crates/elzevir/tests/koha_switch_notices.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+In Koha a hold can ask for any Item of one type, such as the DVD and not the book of a record that has both. In Elzevir a hold asks for the title or for one Item. When the record has one Item of the type, the hold that comes from Koha asks for that Item; otherwise any Item of the title fills it, and the report counts them ([circulation](specs/migration/koha-circulation.md), item 4a). Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.
+
+## DEV-0071: No hold stays always last
+
+```deviation
+id: DEV-0071
+area: reservas
+koha: C4::Reserves::ToggleLowestPriority
+scenarios: crates/elzevir/tests/koha_switch_notices.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+Koha can keep a hold at the end of the queue, behind those placed later (`lowestPriority`). In Elzevir a hold keeps its place in the queue, and the staff move it when they want. Such a hold comes from Koha in the last place it had, and the report counts them ([circulation](specs/migration/koha-circulation.md), item 4b). Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.
+
+## DEV-0072: A payment never lifts a restriction by itself
+
+```deviation
+id: DEV-0072
+area: circulacao
+koha: Koha::Patron::Debarments::del_restrictions_after_payment
+scenarios: crates/elzevir/tests/koha_switch_notices.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+A type of restriction in Koha may end by itself when the patron pays (`lift_after_payment`). In Elzevir a restriction the staff placed ends on its day or when the staff lift it. The report of the switch counts the patrons with a restriction of such a type ([patrons](specs/migration/koha-patrons.md), item 15a). Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.
+
+## DEV-0073: A hold whose Item is lost or sent elsewhere goes back to the queue
+
+```deviation
+id: DEV-0073
+area: reservas
+koha: C4::Circulation::LostItem, circ/branchtransfers.pl, circ/returns.pl
+scenarios: crates/elzevir-store/tests/data/koha-hold-item-gone-oracle.tsv, crates/elzevir-store/tests/hold_rules/item_gone.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+An Item waits on the hold shelf for a patron, or travels to them. When the staff say it is lost, send it by hand to another branch, or cancel its trip, Koha leaves the hold as it was: the patron is told to pick up a lost book, or waits for one that nobody sends. Elzevir puts the hold back at the head of the queue in the three cases, as both do when the desk lends the Item to someone else, and says so to the desk. A loan written down while the server was off does the same, where Koha's leaves the hold with the Item ([holds](specs/circulation/holds.md), item 16b).
+
+## DEV-0074: The notices of the days the server was off go out when it is on again
+
+```deviation
+id: DEV-0074
+area: circulacao
+koha: misc/cronjobs/overdue_notices.pl, misc/cronjobs/advance_notices.pl
+scenarios: crates/elzevir-store/tests/notices_missed_days/mod.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+Koha's daily jobs look only at the loans that reach a notice on that very day, and its own manual warns that a day without the job loses its notices. A library that turns the computer off at the weekend never sends the first notice of a loan that reached its day on Sunday, and never restricts the patron. Elzevir remembers the day of the last run and sends, on the first day it is on again, one notice for each loan, of the highest level reached meanwhile, and restricts as that level says; the notice before the due date goes out late only while the due date is ahead, and the one of the due date itself never does. A run missed for more than 31 days, or a library with no run yet, starts from today ([notices](specs/circulation/notices.md), item 10a; [due notices](specs/circulation/due-notices.md), item 6a).
+
+## DEV-0075: A notice about something already settled does not go out
+
+```deviation
+id: DEV-0075
+area: circulacao
+koha: misc/cronjobs/process_message_queue.pl, misc/cronjobs/gather_print_notices.pl
+scenarios: crates/elzevir-store/tests/notices_settled/mod.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+Koha sends and prints every pending message, whatever happened since it was written. Elzevir checks an overdue, a due or a hold notice again right before: a loan returned or renewed, or a hold picked up, cancelled or with another last day, makes it "not sent: already settled", which the notice center shows. A notice of three loans with one still out goes out with that one ([notices](specs/circulation/notices.md), item 21a).
+
+## DEV-0076: Each loan left decides by the rules of its own branch whether an overdue restriction ends
+
+```deviation
+id: DEV-0076
+area: circulacao
+koha: Koha::Patron::has_restricting_overdues
+scenarios: crates/elzevir-store/tests/notices_missed_days/mod.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+When a library lets a return end the restriction of an overdue notice, Koha compares the patron's other loans with the notice rules of the branch of the loan that just ended. In a network whose branches have rules of their own, a book returned where the restriction comes at 30 days frees a patron who still has, from another branch, one that restricts at 10. Elzevir looks at each loan with the rules and the calendar of the branch it was made at, which are those that put the restriction ([notices](specs/circulation/notices.md), item 17a). A library of one branch sees no difference.
+
+## DEV-0077: Messages to the phone go out only from 8:00 to 20:00
+
+```deviation
+id: DEV-0077
+area: circulacao
+koha: misc/cronjobs/process_message_queue.pl
+scenarios: crates/elzevir/src/notice_phone.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+Koha sends its queue every few minutes at any hour. Elzevir's daily runs start right after midnight, so on a server left on the messages would reach the patrons' phones in the small hours. They wait for 8:00 and stop at 20:00, in the library time zone, and the library changes the hours in `elzevir.toml` ([message preferences](specs/circulation/message-preferences.md), item 20a). E-mail goes at any hour, as in Koha.

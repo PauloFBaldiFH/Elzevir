@@ -32,6 +32,7 @@
 ### Screen (`/equipe/admin/calendario`)
 
 9. Requires the circulation policy permission, as does the command. Without it, return 403.
+9a. The page says what the closed days do **now** (audit of rules, ACQ-12): that each loan rule says whether a due date skips them (`daysmode`), and whether an overdue fine counts them, by the library's choice `circulation.closed_days.fines_calendar`, with a link to it. It promised before that fines skip closed days, whatever the choice.
 10. Select the branch and month (the current month in the library time zone by default), with arrows for the previous and next months.
 11. The monthly grid starts on the day the account chose, or else the library ([account preferences](../interface/account-preferences.md), item 31), Sunday at first. Each day shows whether it is closed or open by exception, with the title of the determining entry: one-off, otherwise weekly, otherwise annual. Status comes from `Calendar::is_closed`, the same function used for due dates.
 12. Three forms add dates (from, to, open by exception), weekday, and day of the year, each with title and description. A blank "To" means the same date as "From."

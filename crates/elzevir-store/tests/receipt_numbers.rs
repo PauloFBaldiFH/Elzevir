@@ -226,6 +226,7 @@ fn each_credit_takes_the_number_koha_gives_and_none_is_given_twice() {
                     desk,
                     at: at(moment),
                     register: None,
+                    no_money_left: false,
                 };
                 match library.circulate(CirculationCommand::VoidCredit(request)) {
                     CirculationOutput::Voided(voided) => voided.void,

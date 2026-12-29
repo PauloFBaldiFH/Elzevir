@@ -83,6 +83,9 @@ pub struct BasketForm {
     pub action: String,
     /// The version read, for a basket that exists.
     pub row_version: Option<i64>,
+    /// The name of this sending of a new one's form, so that a form sent twice writes once;
+    /// empty for none.
+    pub send: String,
     /// The name as typed.
     pub name: String,
     /// The note for staff as typed.
@@ -147,6 +150,8 @@ pub struct BasketDeleting {
     pub action: String,
     /// The version read.
     pub row_version: i64,
+    /// Why it is not deleted now: some of its lines were received.
+    pub kept: Option<String>,
 }
 
 /// One fact of a basket shown to staff who may not change it.
