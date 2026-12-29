@@ -397,6 +397,13 @@ fn notice_words(t: &I18n, notice: &SwitchNotice) -> String {
         SwitchNotice::HoldsLeft(left) => {
             t.get_numbers("koha-notice-holds-left", &circulation_left(left))
         }
+        SwitchNotice::HoldGroups { partial, unformed } => t.get_numbers(
+            "koha-notice-hold-groups",
+            &[("partial", *partial), ("unformed", *unformed)],
+        ),
+        SwitchNotice::CategoriesSeparated { names } => {
+            t.get_with("koha-notice-categories-separated", "names", &listed(names))
+        }
         SwitchNotice::CategoriesJoined { names } => {
             t.get_with("koha-notice-categories-joined", "names", &listed(names))
         }

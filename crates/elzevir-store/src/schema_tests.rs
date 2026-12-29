@@ -2325,3 +2325,25 @@ fn the_migrations_stand_in_the_order_of_their_numbers() {
         "a migration is out of its place in MIGRATIONS, or has no `// N:` comment"
     );
 }
+
+#[test]
+fn active_koha_hold_numbers_do_not_replace_earlier_keys() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 485, true).unwrap();
+    connection
+        .execute_batch("INSERT INTO koha_keys VALUES (1, 'ADU', 9), (6, '23', 4), (30, '10', 7);")
+        .unwrap();
+    migrate_range(&mut connection, 485, 486, false).unwrap();
+    connection
+        .execute("INSERT INTO koha_keys VALUES (31, '23', 8)", [])
+        .unwrap();
+    let mut statement = connection
+        .prepare("SELECT kind, local_id FROM koha_keys ORDER BY kind")
+        .unwrap();
+    let keys = statement
+        .query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)))
+        .unwrap()
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .unwrap();
+    assert_eq!(keys, [(1, 9), (6, 4), (30, 7), (31, 8)]);
+}

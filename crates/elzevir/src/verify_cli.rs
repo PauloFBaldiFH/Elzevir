@@ -136,7 +136,7 @@ fn cause(cause: &Cause) -> String {
         Cause::PatronLeftOut => "its patron did not come".to_owned(),
         Cause::ItemLeftOut => "its Item did not come".to_owned(),
         Cause::ItemOnLoan => "its Item came lent by another loan of the dump".to_owned(),
-        Cause::AlreadyHeld => "the patron already holds the record in the dump".to_owned(),
+        Cause::AlreadyHeld => "the dump repeats this reserve_id".to_owned(),
         Cause::Rule(why) => crate::switch_cli::rule_leftover(*why).to_owned(),
         Cause::OverdueRule(why) => crate::koha_overdue_rules_cli::leftover(*why).to_owned(),
         Cause::UnknownCode(column) => format!("{column} not in the Elzevir"),

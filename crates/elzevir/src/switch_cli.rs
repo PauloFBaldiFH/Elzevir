@@ -303,6 +303,8 @@ fn outcome(
         cards_taken: patrons.cardnumber_taken.len(),
         loans: whys(&plan.loans_left, &circulation.loans_left),
         holds: whys(&plan.holds_left, &circulation.holds_left),
+        partial_groups: circulation.partial_groups.len(),
+        unformed_groups: circulation.unformed_groups.len(),
         records: imported.failures.len(),
         items: imported.item_failures.len(),
         profiles_to_confirm: (staff.to_confirm.iter())

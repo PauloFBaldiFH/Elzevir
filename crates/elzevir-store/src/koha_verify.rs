@@ -264,11 +264,11 @@ fn holds(connection: &Connection) -> Result<BTreeMap<String, Vec<FoundHold>>, St
                  WHERE instance_id = h.instance_id AND entity = 'instance'
                    AND system = 'koha.biblionumber' ORDER BY external_id LIMIT 1) AS record,
                 (SELECT koha_key FROM koha_keys WHERE kind = ?1 AND local_id = h.patron_id),
-                h.found, h.priority, h.suspended, h.suspended_until
-         FROM holds h ORDER BY record, h.priority, h.id",
+                h.found, h.priority, h.suspended, h.suspended_until, k.koha_key
+         FROM holds h LEFT JOIN koha_keys k ON k.kind = ?2 AND k.local_id = h.id ORDER BY record, h.priority, h.id",
     )?;
     let mut found: BTreeMap<String, Vec<FoundHold>> = BTreeMap::new();
-    let mut rows = statement.query(params![Keyed::Patron as i64])?;
+    let mut rows = statement.query(params![Keyed::Patron as i64, Keyed::ActiveHold as i64])?;
     while let Some(row) = rows.next()? {
         // A hold of a record that did not come from Koha has nothing to compare with.
         let Some(record) = row.get::<_, Option<String>>(0)? else {
@@ -280,6 +280,9 @@ fn holds(connection: &Connection) -> Result<BTreeMap<String, Vec<FoundHold>>, St
             None => HoldState::Queued,
         };
         found.entry(record).or_default().push(FoundHold {
+            reserve_id: row
+                .get::<_, Option<String>>(6)?
+                .and_then(|key| key.parse().ok()),
             borrowernumber: row.get(1)?,
             state,
             priority: row.get(3)?,

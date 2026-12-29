@@ -120,8 +120,12 @@ pub struct KohaHold {
 pub struct KohaHoldGroup {
     /// `borrowernumber`.
     pub borrowernumber: u64,
-    /// The `biblionumber` of each hold, two or more.
-    pub records: Vec<u64>,
+    /// The source group, for the report.
+    #[serde(default)]
+    pub hold_group_id: u64,
+    /// The source hold numbers, including members that could not be imported.
+    #[serde(default)]
+    pub reserve_ids: Vec<u64>,
 }
 
 /// One write of loans and holds.
@@ -159,6 +163,8 @@ pub enum CirculationLeftover {
     ItemOnLoan,
     /// The loan a return claim is about ended, or did not come.
     LoanEnded,
+    /// A hold imported before active numbers were saved cannot be identified safely.
+    UnnumberedHold,
 }
 
 /// What a write of loans and holds did.
@@ -188,6 +194,10 @@ pub struct KohaCirculationMigrated {
     pub claims_left: Vec<(u64, CirculationLeftover)>,
     /// Groups of holds that came as requests.
     pub groups: usize,
+    /// Requests missing some members, by `hold_group_id`.
+    pub partial_groups: Vec<u64>,
+    /// Groups with fewer than two members here, by `hold_group_id`.
+    pub unformed_groups: Vec<u64>,
 }
 
 impl KohaCirculationMigrated {
@@ -196,6 +206,8 @@ impl KohaCirculationMigrated {
         self.loans += other.loans;
         self.holds += other.holds;
         self.groups += other.groups;
+        self.partial_groups.extend(other.partial_groups);
+        self.unformed_groups.extend(other.unformed_groups);
         self.already_migrated += other.already_migrated;
         self.loans_left.extend(other.loans_left);
         self.holds_left.extend(other.holds_left);
@@ -296,15 +308,18 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
     let mut groups: BTreeMap<(u64, u64), Vec<u64>> = BTreeMap::new();
     for row in rows(Table::Reserves) {
         let reserve_id = number(text(row, "reserve_id").as_deref()).unwrap_or(0);
+        if let Some(group) = number(text(row, "hold_group_id").as_deref()) {
+            let borrower = number(text(row, "borrowernumber").as_deref()).unwrap_or(0);
+            groups
+                .entry((group, borrower))
+                .or_default()
+                .push(reserve_id);
+        }
         match hold(row, reserve_id, item(row), zone, plan) {
             Some(mut hold) => {
                 if let Some(kind) = text(row, "itemtype") {
                     let one = only.of(hold.biblionumber, &kind);
                     of_one_type(&mut hold, one, &barcodes, plan);
-                }
-                if let Some(group) = number(text(row, "hold_group_id").as_deref()) {
-                    let members = groups.entry((group, hold.borrowernumber)).or_default();
-                    members.push(hold.biblionumber);
                 }
                 let asked = requests.get(&reserve_id);
                 if let Some((_, times)) = asked {
@@ -321,13 +336,17 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
                 .push((reserve_id, CirculationLeftover::Incomplete)),
         }
     }
-    // A group of which one hold is left says nothing more than that hold.
+    // Keep even a singleton for the report. A repeated row is still only one member.
     plan.hold_groups = groups
         .into_iter()
-        .filter(|(_, records)| records.len() > 1)
-        .map(|((_, borrowernumber), records)| KohaHoldGroup {
-            borrowernumber,
-            records,
+        .map(|((hold_group_id, borrowernumber), mut reserve_ids)| {
+            reserve_ids.sort_unstable();
+            reserve_ids.dedup();
+            KohaHoldGroup {
+                borrowernumber,
+                hold_group_id,
+                reserve_ids,
+            }
         })
         .collect();
     // The queue in Koha's order: set aside first, then by place, then by age.
@@ -393,6 +412,9 @@ fn hold(
     zone: &TimeZone,
     plan: &mut KohaPlan,
 ) -> Option<KohaHold> {
+    if reserve_id == 0 {
+        return None;
+    }
     let first_day = date(text(row, "reservedate").as_deref())?;
     // Koha keeps only the first day. A hold last changed before it was asked for that later
     // day, and the change is the nearest there is to the day it was placed.

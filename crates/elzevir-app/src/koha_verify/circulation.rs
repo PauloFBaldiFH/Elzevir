@@ -37,6 +37,8 @@ pub enum HoldState {
 /// A current hold as the Elzevir holds it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FoundHold {
+    /// The hold's own number, absent for a local or older unnumbered hold.
+    pub reserve_id: Option<u64>,
     /// The patron's `borrowernumber`.
     pub borrowernumber: Option<String>,
     /// Queue or set aside.
@@ -171,21 +173,21 @@ pub(super) fn holds(plan: &KohaPlan, found: &Footprint) -> TableCheck {
         check.explain(Cause::Circulation(*why), &number.to_string());
     }
     let mut held = BTreeSet::new();
-    // The queued holds that came, by record: (Koha priority, reserve_id, borrowernumber).
-    let mut queues: BTreeMap<String, Vec<(u32, u64, String)>> = BTreeMap::new();
+    // Compare the queue positions of the same holds, including two of the same patron.
+    let mut queues: BTreeMap<String, Vec<(u32, u64, i64)>> = BTreeMap::new();
     for hold in &plan.holds {
         check.in_dump += 1;
         let number = hold.reserve_id.to_string();
         let record = hold.biblionumber.to_string();
         let borrower = hold.borrowernumber.to_string();
-        if !held.insert((record.clone(), borrower.clone())) {
+        if !held.insert((record.clone(), hold.reserve_id)) {
             check.explain(Cause::AlreadyHeld, &number);
             continue;
         }
         let stored = found.holds.get(&record).and_then(|holds| {
             holds
                 .iter()
-                .find(|stored| stored.borrowernumber.as_deref() == Some(borrower.as_str()))
+                .find(|stored| stored.reserve_id == Some(hold.reserve_id))
         });
         let Some(stored) = stored else {
             match hold_cause(hold, found) {
@@ -195,7 +197,9 @@ pub(super) fn holds(plan: &KohaPlan, found: &Footprint) -> TableCheck {
             continue;
         };
         check.arrived += 1;
-        if stored.state != HoldState::from(hold.state) {
+        if stored.borrowernumber.as_deref() != Some(borrower.as_str()) {
+            check.differ(&number, Unexplained::Field("borrowernumber"));
+        } else if stored.state != HoldState::from(hold.state) {
             check.differ(&number, Unexplained::Field("found"));
         } else if stored.suspended != hold.suspended {
             check.differ(&number, Unexplained::Field("suspend"));
@@ -203,39 +207,25 @@ pub(super) fn holds(plan: &KohaPlan, found: &Footprint) -> TableCheck {
             queues
                 .entry(record)
                 .or_default()
-                .push((priority, hold.reserve_id, borrower));
+                .push((priority, hold.reserve_id, stored.priority));
         }
     }
-    for (record, mut expected) in queues {
-        expected.sort();
-        let borrowers: BTreeSet<&str> = expected.iter().map(|(_, _, b)| b.as_str()).collect();
-        let mut stored: Vec<&FoundHold> = found
-            .holds
-            .get(&record)
-            .map_or(&[][..], Vec::as_slice)
-            .iter()
-            .filter(|hold| {
-                hold.state == HoldState::Queued
-                    && hold
-                        .borrowernumber
-                        .as_deref()
-                        .is_some_and(|b| borrowers.contains(b))
-            })
-            .collect();
-        stored.sort_by_key(|hold| hold.priority);
-        for ((_, reserve, borrower), stored) in expected.iter().zip(&stored) {
-            if stored.borrowernumber.as_deref() != Some(borrower.as_str()) {
+    for mut expected in queues.into_values() {
+        expected.sort_unstable();
+        let mut stored = expected.clone();
+        stored.sort_by_key(|(_, _, priority)| *priority);
+        for ((_, reserve, _), (_, actual, _)) in expected.iter().zip(stored) {
+            if *reserve != actual {
                 check.differ(&reserve.to_string(), Unexplained::Field("priority"));
             }
         }
     }
     for (record, holds) in &found.holds {
         for hold in holds {
-            let key = (
-                record.clone(),
-                hold.borrowernumber.clone().unwrap_or_default(),
-            );
-            if !held.contains(&key) {
+            if !hold
+                .reserve_id
+                .is_some_and(|id| held.contains(&(record.clone(), id)))
+            {
                 check.differ(record, Unexplained::ExtraBy("biblionumber"));
             }
         }

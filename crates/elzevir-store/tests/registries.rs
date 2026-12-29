@@ -414,7 +414,10 @@ fn migration_181_gives_koha_branches_their_code_as_prefix() {
     drop(store);
     let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
     connection
-        .execute_batch("DROP TABLE branch_barcode_prefixes; PRAGMA user_version = 180;")
+        .execute_batch(
+            "DROP TRIGGER koha_active_hold_ended;
+             DROP TABLE branch_barcode_prefixes; PRAGMA user_version = 180;",
+        )
         .unwrap();
     drop(connection);
     let store = self::store(&dir);

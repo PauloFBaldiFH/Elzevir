@@ -141,7 +141,19 @@ pub enum SwitchNotice {
     LoansLeft(CirculationLeft),
     /// Holds that stay in Koha.
     HoldsLeft(CirculationLeft),
-    /// Patron categories of one name, which become one.
+    /// Groups for which only some of the holds came.
+    HoldGroups {
+        /// At least two members came.
+        partial: u64,
+        /// Fewer than two members came.
+        unformed: u64,
+    },
+    /// Categories kept apart by code.
+    CategoriesSeparated {
+        /// The shared names.
+        names: Vec<String>,
+    },
+    /// Older reports where patron categories of one name became one.
     CategoriesJoined {
         /// The names.
         names: Vec<String>,
