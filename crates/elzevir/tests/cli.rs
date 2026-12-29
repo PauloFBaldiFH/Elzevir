@@ -482,8 +482,8 @@ fn koha_preferences_become_an_elzevir_toml() {
     for line in [
         "[search]",
         "complete_words = false",
-        "[privacy]",
-        "anonymize_expired_days = 1095",
+        "# [privacy]",
+        "# anonymize_expired_days = 1095",
         "[oai]",
         "enabled = false",
         "repository_identifier = \"biblioteca\"",
@@ -505,13 +505,15 @@ fn koha_preferences_become_an_elzevir_toml() {
     assert!(!toml.contains("fictícia"));
     let report = text(&output.stderr);
     for line in [
-        "system preferences: 14 read, 3 at Koha's default left out, 6 in fields, 2 in [koha_legacy] (1 not from Koha 26.05), 1 passwords or keys not copied",
+        "system preferences: 14 read, 3 at Koha's default left out, 5 in fields, 2 in [koha_legacy] (1 not from Koha 26.05), 1 passwords or keys not copied",
         "  OpacAllowSharingPrivateLists: policy choice opac.account.list_sharing, saved by switch-from-koha",
         "OpacAllowPublicListCreation was on: patron lists are private in Elzevir; patrons' public lists come as library lists",
         "  QueryAutoTruncate -> [search] complete_words",
         // The three lists (koha-preferences.md, items 10 to 12).
-        "applied (8):",
-        "stored without effect, in [koha_legacy] (1):",
+        "applied (7):",
+        "stored without effect, in [koha_legacy] (2):",
+        "  PatronAnonymizeDelay: written to [privacy] anonymize_expired_days, turned off: the library decides",
+        "expired patrons are not anonymized until the library takes the comment marks off [privacy] anonymize_expired_days",
         "not brought (2):",
         "  LocalPreference: not a Koha 26.05 preference",
         "  OPACUserCSS: Elzevir does not have the setting for it yet",
@@ -986,7 +988,11 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
         assert!(!report.contains(private), "{private} in the report");
     }
     let toml = std::fs::read_to_string(dir.path().join("data/elzevir.toml")).unwrap();
-    assert!(toml.contains("anonymize_expired_days = 1095"), "{toml}");
+    // Turned off, for the library to decide (koha-preferences.md, item 4a).
+    assert!(
+        toml.contains("\n# anonymize_expired_days = 1095\n"),
+        "{toml}"
+    );
     self_registration_after_the_switch(dir.path(), &toml);
     saved_search_after_the_switch(dir.path());
 
@@ -1022,7 +1028,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
     assert!(
         std::fs::read_to_string(configured.join("elzevir.koha.toml"))
             .unwrap()
-            .contains("anonymize_expired_days = 1095")
+            .contains("\n# anonymize_expired_days = 1095\n")
     );
 
     // A dump without the catalog is refused before anything is written.

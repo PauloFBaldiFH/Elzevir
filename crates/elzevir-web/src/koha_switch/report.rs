@@ -9,6 +9,7 @@ use elzevir_app::koha_left_behind::{
     Destination, Group, LeftLine, NoSource, NoticeCounterpart, SavedReport,
 };
 use elzevir_app::koha_migration::OverdueLeftover;
+use elzevir_app::koha_spelling::CodeKind;
 use elzevir_app::koha_switch_report::notices::SwitchNotice;
 use elzevir_app::koha_switch_report::preview::{
     EXAMPLES, GAPS, GapState, PreviewGroup, PreviewLine, SwitchPreview,
@@ -275,6 +276,41 @@ pub fn notice_line(t: &I18n, notice: &SwitchNotice) -> String {
             "koha-notice-long-overdue-off",
             &[("days", u64::from(*days)), ("count", *loans)],
         ),
+        SwitchNotice::NotForLoanType {
+            code: _,
+            name,
+            marked,
+            own_status,
+        } => t.get_numbers_and_texts(
+            "koha-notice-not-for-loan-type",
+            &[("count", *marked), ("own", *own_status)],
+            &[("name", name)],
+        ),
+        SwitchNotice::ItemsWithoutPlace {
+            without_branch,
+            without_type,
+        } => t.get_numbers(
+            "koha-notice-items-without-place",
+            &[
+                ("count", without_branch.saturating_add(*without_type)),
+                ("branch", *without_branch),
+                ("type", *without_type),
+            ],
+        ),
+        SwitchNotice::CodesRespelled { kind, values } => {
+            let kind = match kind {
+                CodeKind::Branch => "branch",
+                CodeKind::Category => "category",
+                CodeKind::ItemType => "item_type",
+                CodeKind::Location => "location",
+                CodeKind::Collection => "collection",
+            };
+            t.get_numbers_and_texts(
+                "koha-notice-codes-respelled",
+                &[("count", *values)],
+                &[("kind", kind)],
+            )
+        }
     }
 }
 

@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use clap::Args;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::import::koha_sql::read_database_catalog;
 use elzevir_app::koha_left_behind::{
     LeftBehind, SavedReport, read_left_behind, read_saved_reports,
 };
@@ -54,7 +55,11 @@ pub(crate) fn run(args: &ReportKohaSwitchArgs) -> Result<(), String> {
     lists.read_by_the_switch(&settings.config.report.hiding, &plan);
     // What the writer would leave out is only known at the switch (item 9).
     lists.add_rules(&plan, &[]);
-    lists.notices = notices::of_the_dump(&plan, settings.config.report.turned_off);
+    // The records themselves are not kept: only what their Items got or lacked.
+    let items = read_database_catalog(open(&args.dump)?)
+        .map_err(|e| format!("{}: {e}", args.dump.display()))?
+        .completed;
+    lists.notices = notices::of_the_dump(&plan, settings.config.report.turned_off, &items);
     let preview = SwitchPreview {
         dump,
         lists,

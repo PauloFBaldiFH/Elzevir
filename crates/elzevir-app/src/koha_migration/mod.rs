@@ -85,6 +85,7 @@ mod shelf_pickup;
 mod shelf_rules;
 mod sort_rules;
 mod source_servers;
+mod spelling;
 mod staff;
 mod suggesting;
 mod suggestions;
@@ -735,6 +736,9 @@ pub struct KohaPlan {
     pub overdue_rules: Vec<KohaOverdueRule>,
     /// What reading the overdue notice rules left out or changed.
     pub overdue_read: OverdueRulesRead,
+    /// The codes written in another way than their table writes them, but for those of the
+    /// Items, which the catalog counts (koha-cutover.md, item 4a).
+    pub respelled: crate::koha_spelling::Respelled,
     /// The library's day the dump was read on, whose overdue notices are Koha's.
     pub read_on: Option<Date>,
     /// Calendar entries that come, weekly and annual first (troca-do-koha.md, item 7b).
@@ -983,10 +987,12 @@ pub fn plan_with(
     zone: &TimeZone,
     numbers: &NumberDefaults,
 ) -> Result<KohaPlan, DumpError> {
-    let tables = koha_sql::read(input, KohaTables::default())?;
+    let mut tables = koha_sql::read(input, KohaTables::default())?;
+    let respelled = spelling::correct(&mut tables.rows);
     let rows = |table| tables.rows.get(&table).map_or(&[][..], Vec::as_slice);
     let mut plan = KohaPlan {
         read_on: Some(today),
+        respelled,
         branches: rows(Table::Branches).iter().filter_map(branch).collect(),
         left_out: LEFT_OUT_COLUMNS
             .iter()

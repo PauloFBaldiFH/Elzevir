@@ -3308,6 +3308,29 @@ koha-notice-long-overdue-off = Declaring an item lost by itself after { $days } 
     [one] Turned on, it would declare 1 loaned item lost on the first day.
    *[other] Turned on, it would declare { $count } loaned items lost on the first day.
  } To turn it on: [circulation.long_overdue] in elzevir.toml.
+koha-notice-items-without-place = { $count ->
+    [one] 1 item stays in Koha, with its loan and holds, for having no branch ({ $branch }) or no type ({ $type }). Its record and the other items come.
+   *[other] { $count } items stay in Koha, with their loans and holds, for having no branch ({ $branch }) or no type ({ $type }). Their records and the other items come.
+ } Fill in the branch and the type in Koha, make another copy and nothing of them is lost.
+koha-notice-not-for-loan-type = Koha lent no item of the type { $name }. Elzevir has no such mark on the type, so each item got it: { $count ->
+    [0] none needed it now.
+    [one] 1 item has the status "Not for loan".
+   *[other] { $count } items have the status "Not for loan".
+ } { $own ->
+    [0] {""}
+    [one] 1 item had another status and kept it.
+   *[other] { $own } items had another status and kept it.
+ } A new item of this type needs the mark too: whoever catalogs one is told.
+koha-notice-codes-respelled = { $kind ->
+    [branch] Branch codes
+    [category] Patron category codes
+    [item_type] Item type codes
+    [location] Location codes
+   *[collection] Collection codes
+ } written in more than one way in Koha, such as in small letters, come as Koha's own table writes them: { $count ->
+    [one] 1 was corrected.
+   *[other] { $count } were corrected.
+ }
 koha-before-more = and { $count } more
 koha-before-see-all = See all { $count }
 koha-before-empty = Nothing in: { $groups }.

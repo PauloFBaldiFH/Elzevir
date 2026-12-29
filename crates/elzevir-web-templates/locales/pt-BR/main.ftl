@@ -1434,6 +1434,29 @@ koha-notice-long-overdue-off = Dar por perdido, sozinho, o exemplar com mais de 
     [one] Ligado, ele daria por perdido 1 exemplar emprestado já no primeiro dia.
    *[other] Ligado, ele daria por perdidos { $count } exemplares emprestados já no primeiro dia.
  } Para ligar: [circulation.long_overdue] no elzevir.toml.
+koha-notice-items-without-place = { $count ->
+    [one] 1 exemplar fica no Koha, com o empréstimo e as reservas dele, por estar sem unidade ({ $branch }) ou sem tipo ({ $type }). O registro e os outros exemplares vêm.
+   *[other] { $count } exemplares ficam no Koha, com os empréstimos e as reservas deles, por estarem sem unidade ({ $branch }) ou sem tipo ({ $type }). Os registros e os outros exemplares vêm.
+ } Preencha a unidade e o tipo no Koha e faça outra cópia, e nada deles se perde.
+koha-notice-not-for-loan-type = O Koha não emprestava nenhum exemplar do tipo { $name }. O Elzevir não tem essa marca no tipo, então cada exemplar recebeu a sua: { $count ->
+    [0] nenhum precisou agora.
+    [one] 1 exemplar ficou com a situação "Não circula".
+   *[other] { $count } exemplares ficaram com a situação "Não circula".
+ } { $own ->
+    [0] {""}
+    [one] 1 exemplar já tinha outra situação e ficou com ela.
+   *[other] { $own } exemplares já tinham outra situação e ficaram com ela.
+ } Um exemplar novo desse tipo também precisa da marca: quem o catalogar recebe um aviso.
+koha-notice-codes-respelled = { $kind ->
+    [branch] Códigos de unidade
+    [category] Códigos de categoria de leitor
+    [item_type] Códigos de tipo de exemplar
+    [location] Códigos de localização
+   *[collection] Códigos de coleção
+ } escritos de mais de um jeito no Koha, como em letras minúsculas, vêm do jeito que a tabela do próprio Koha escreve: { $count ->
+    [one] 1 foi corrigido.
+   *[other] { $count } foram corrigidos.
+ }
 koha-before-more = e mais { $count }
 koha-before-see-all = Ver os { $count }
 koha-before-empty = Nada em: { $groups }.

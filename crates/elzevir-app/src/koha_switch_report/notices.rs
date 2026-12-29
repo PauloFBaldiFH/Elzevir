@@ -7,8 +7,10 @@ use jiff::civil::{Date, DateTime};
 use jiff::{ToSpan, Zoned};
 use serde::{Deserialize, Serialize};
 
+use crate::import::koha_sql::{Completed, ItemLeftover};
 use crate::koha_migration::KohaPlan;
 use crate::koha_prefs::{ExpiredPatrons, TurnedOff};
+use crate::koha_spelling::CodeKind;
 use elzevir_domain::long_overdue::DEFAULT_MAX_DAYS;
 
 /// One of those changes. It has counts, the names of settings and Koha's codes, and never
@@ -31,11 +33,40 @@ pub enum SwitchNotice {
         /// The loans it would reach on the first day.
         loans: u64,
     },
+    /// An item type Koha never lent: here each of its Items says so (koha-cutover.md, item
+    /// 8c).
+    NotForLoanType {
+        /// `itemtype`, by which a new Item of the type is known.
+        code: String,
+        /// `description`.
+        name: String,
+        /// The Items that got the status.
+        marked: u64,
+        /// The Items that already had another status, and keep it.
+        own_status: u64,
+    },
+    /// Items that stay in Koha for having no branch or no type, with their loans and holds
+    /// (koha-cutover.md, item 8b).
+    ItemsWithoutPlace {
+        /// Without a branch.
+        without_branch: u64,
+        /// Without a type.
+        without_type: u64,
+    },
+    /// Codes of one kind written in more than one way, brought as their table writes them
+    /// (koha-cutover.md, item 4a).
+    CodesRespelled {
+        /// What the codes name.
+        kind: CodeKind,
+        /// How many values.
+        values: u64,
+    },
 }
 
-/// The changes the dump alone tells, in the order they are read.
+/// The changes the dump tells before anything is written, in the order they are read.
+/// `items` is what reading the catalog did to them.
 #[must_use]
-pub fn of_the_dump(plan: &KohaPlan, off: TurnedOff) -> Vec<SwitchNotice> {
+pub fn of_the_dump(plan: &KohaPlan, off: TurnedOff, items: &Completed) -> Vec<SwitchNotice> {
     let mut notices = Vec::new();
     if let Some(expired) = off.anonymization {
         notices.push(anonymization(plan, expired));
@@ -43,7 +74,48 @@ pub fn of_the_dump(plan: &KohaPlan, off: TurnedOff) -> Vec<SwitchNotice> {
     if let Some(days) = off.long_overdue {
         notices.push(long_overdue(plan, days));
     }
+    notices.extend(items_without_place(items));
+    notices.extend(not_for_loan_types(items));
+    notices.extend(codes_respelled(plan, items));
     notices
+}
+
+fn items_without_place(items: &Completed) -> Option<SwitchNotice> {
+    let left = |why| {
+        count(
+            items
+                .left
+                .iter()
+                .filter(|(_, item)| item.left == Some(why))
+                .count(),
+        )
+    };
+    (!items.left.is_empty()).then(|| SwitchNotice::ItemsWithoutPlace {
+        without_branch: left(ItemLeftover::NoBranch),
+        without_type: left(ItemLeftover::NoType),
+    })
+}
+
+/// Also the types without Items: a new one of them needs the status too.
+fn not_for_loan_types(items: &Completed) -> impl Iterator<Item = SwitchNotice> {
+    items
+        .not_for_loan
+        .iter()
+        .map(|found| SwitchNotice::NotForLoanType {
+            code: found.code.clone(),
+            name: found.name.clone(),
+            marked: found.marked,
+            own_status: found.own_status,
+        })
+}
+
+fn codes_respelled(plan: &KohaPlan, items: &Completed) -> impl Iterator<Item = SwitchNotice> {
+    let mut all = plan.respelled.clone();
+    for (kind, values) in &items.respelled {
+        *all.entry(*kind).or_default() += values;
+    }
+    all.into_iter()
+        .map(|(kind, values)| SwitchNotice::CodesRespelled { kind, values })
 }
 
 fn count(items: usize) -> u64 {

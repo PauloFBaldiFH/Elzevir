@@ -5,12 +5,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::BufRead;
 
-use elzevir_marc::{Field, Tag};
+use elzevir_marc::{Field, Subfield, Tag};
 
 use crate::import::authority::koha::{self, KohaAuthorityRow};
 use crate::import::authority::koha_headings::{Followed, KohaHeadings};
 use crate::import::independent::source_digest;
+use crate::koha_spelling::{CodeKind, Spellings};
 
+use super::completed::{self, Completed, ItemLeftover, Types, record_type, value};
 use super::{
     CatalogRows, Cells, Column, DumpError, DumpProblem, MAX_DATABASE_DUMP_BYTES, MetadataRecord,
     Table, Target, UnreadableRecord,
@@ -32,6 +34,9 @@ pub struct DatabaseCatalog {
     pub authorities: Vec<KohaAuthorityRow>,
     /// `itemtypes`: each code and its description.
     pub item_types: BTreeMap<String, String>,
+    /// What the Items got from other tables, and those left behind (koha-cutover.md, items
+    /// 4a, 8b and 8c).
+    pub completed: Completed,
 }
 
 impl std::fmt::Debug for DatabaseCatalog {
@@ -41,6 +46,7 @@ impl std::fmt::Debug for DatabaseCatalog {
             .field("authorities", &self.authorities.len())
             .field("unreadable", &self.unreadable)
             .field("item_types", &self.item_types)
+            .field("completed", &self.completed)
             .finish()
     }
 }
@@ -58,24 +64,19 @@ impl DatabaseCatalog {
         self.records.is_empty()
     }
 
-    /// The item type codes the records' Items use (`952$y`), each once.
+    /// The item type codes the Items have, each once: their own (`952$y`), or that of their
+    /// record (`942$c`) when they have none.
     #[must_use]
     pub fn item_type_codes(&self) -> BTreeSet<String> {
         let mut codes = BTreeSet::new();
         for record in &self.records {
+            let by_default = record_type(&record.record.fields);
             for field in &record.record.fields {
                 if let Field::Data { tag, subfields, .. } = field
                     && *tag == ITEM_TAG
                 {
-                    codes.extend(
-                        subfields
-                            .iter()
-                            .filter(|subfield| subfield.code == b'y')
-                            .filter_map(|subfield| std::str::from_utf8(&subfield.value).ok())
-                            .map(str::trim)
-                            .filter(|code| !code.is_empty())
-                            .map(str::to_owned),
-                    );
+                    let code = value(subfields, b'y').or(by_default);
+                    codes.extend(code.map(str::to_owned));
                 }
             }
         }
@@ -108,6 +109,10 @@ impl DatabaseCatalog {
     /// (verificacao-do-koha.md, items 7, 8 and 10).
     #[must_use]
     pub fn koha_records(&self) -> Vec<KohaCatalogRecord> {
+        let mut left: BTreeMap<u64, Vec<&KohaCatalogItem>> = BTreeMap::new();
+        for (biblionumber, item) in &self.completed.left {
+            left.entry(*biblionumber).or_default().push(item);
+        }
         self.records
             .iter()
             .map(|record| {
@@ -119,27 +124,14 @@ impl DatabaseCatalog {
                     let Field::Data { tag, subfields, .. } = field else {
                         continue;
                     };
-                    let value = |code: u8| {
-                        subfields
-                            .iter()
-                            .find(|subfield| subfield.code == code)
-                            .and_then(|subfield| std::str::from_utf8(&subfield.value).ok())
-                            .map(str::trim)
-                            .filter(|value| !value.is_empty())
-                            .map(str::to_owned)
-                    };
                     if *tag == BIBLIO_TAG && entry.biblionumber.is_none() {
-                        entry.biblionumber = value(b'c');
+                        entry.biblionumber = value(subfields, b'c').map(str::to_owned);
                     } else if *tag == ITEM_TAG {
-                        entry.items.push(KohaCatalogItem {
-                            itemnumber: value(b'9'),
-                            barcode: value(b'p'),
-                            home: value(b'a'),
-                            holding: value(b'b'),
-                            item_type: value(b'y'),
-                        });
+                        entry.items.push(KohaCatalogItem::of(subfields));
                     }
                 }
+                let left = left.get(&record.biblionumber).into_iter().flatten();
+                entry.items.extend(left.map(|item| (*item).clone()));
                 entry
             })
             .chain(self.unreadable.iter().map(|record| {
@@ -184,6 +176,23 @@ pub struct KohaCatalogItem {
     pub holding: Option<String>,
     /// `itype` (`$y`).
     pub item_type: Option<String>,
+    /// Why it stays behind while its record comes.
+    pub left: Option<ItemLeftover>,
+}
+
+impl KohaCatalogItem {
+    /// The Item of a `952`.
+    pub(super) fn of(subfields: &[Subfield]) -> Self {
+        let value = |code| value(subfields, code).map(str::to_owned);
+        Self {
+            itemnumber: value(b'9'),
+            barcode: value(b'p'),
+            home: value(b'a'),
+            holding: value(b'b'),
+            item_type: value(b'y'),
+            left: None,
+        }
+    }
 }
 
 /// Reads `biblio_metadata`, `items` and `itemtypes` from a whole Koha database dump,
@@ -198,8 +207,14 @@ pub struct KohaCatalogItem {
 pub fn read_database_catalog(input: impl BufRead) -> Result<DatabaseCatalog, DumpError> {
     let target = super::read(input, DatabaseTarget::default())?;
     let mut unreadable = Vec::new();
-    let records = super::assemble::records(target.rows, Some(&mut unreadable))?;
+    let mut records = super::assemble::records(target.rows, Some(&mut unreadable))?;
+    let types = Types {
+        names: &target.item_types,
+        not_for_loan: &target.not_for_loan,
+    };
+    let completed = completed::complete(&mut records, &target.spellings, &types);
     Ok(DatabaseCatalog {
+        completed,
         records,
         unreadable,
         item_types: target.item_types,
@@ -233,6 +248,10 @@ impl DatabaseTarget {
 struct DatabaseTarget {
     rows: CatalogRows,
     item_types: BTreeMap<String, String>,
+    /// The types of `itemtypes.notforloan`.
+    not_for_loan: BTreeSet<String>,
+    /// How the tables of branches, types and authorised values write each code.
+    spellings: Spellings,
     declares_metadata: bool,
     authorities: Vec<KohaAuthorityRow>,
 }
@@ -268,20 +287,61 @@ impl Target for DatabaseTarget {
         if table == Table::CourseItems {
             return self.rows.push_course(offset, &cells);
         }
+        if matches!(table, Table::Branches | Table::AuthorisedValues) {
+            self.declare(table, &cells);
+            return Ok(());
+        }
         if table != Table::ItemTypes {
             return self.rows.push(table, offset, cells);
         }
+        self.push_item_type(offset, cells)
+    }
+
+    fn finish(&self, _any: bool) -> Result<(), DumpProblem> {
+        if self.declares_metadata {
+            Ok(())
+        } else {
+            Err(DumpProblem::MissingCatalog)
+        }
+    }
+}
+
+impl DatabaseTarget {
+    /// Notes how a branch, a location or a collection is written in its own table.
+    fn declare(&mut self, table: Table, cells: &Cells) {
+        let cell = |wanted| {
+            cells
+                .iter()
+                .find(|(column, _)| *column == wanted)
+                .and_then(|(_, value)| std::str::from_utf8(value.as_deref()?).ok())
+        };
+        let Some(code) = cell(Column::Code) else {
+            return;
+        };
+        if table == Table::Branches {
+            self.spellings.declare(CodeKind::Branch, code);
+        } else if let Some(category) = cell(Column::Category) {
+            self.spellings.declare_value(category, code);
+        }
+    }
+
+    /// Keeps one row of `itemtypes`.
+    fn push_item_type(&mut self, offset: u64, cells: Cells) -> Result<(), DumpError> {
         let error = |problem| DumpError { offset, problem };
         if self.item_types.len() == MAX_ITEM_TYPES {
             return Err(error(DumpProblem::Limit("item types")));
         }
         let mut code = None;
         let mut description = None;
+        let mut not_for_loan = false;
         for (column, value) in cells {
             let text = value.and_then(|value| String::from_utf8(value).ok());
             match column {
                 Column::ItemType => code = text,
                 Column::Description => description = text,
+                Column::NotForLoan => {
+                    not_for_loan = text.is_some_and(|text| !matches!(text.trim(), "" | "0"));
+                }
                 _ => {}
             }
         }
@@ -296,18 +356,14 @@ impl Target for DatabaseTarget {
             .chars()
             .take(MAX_ITEM_TYPE_CHARS)
             .collect();
+        self.spellings.declare(CodeKind::ItemType, &code);
+        if not_for_loan {
+            self.not_for_loan.insert(code.clone());
+        }
         if self.item_types.insert(code, description).is_some() {
             return Err(error(DumpProblem::Duplicate("itemtype")));
         }
         Ok(())
-    }
-
-    fn finish(&self, _any: bool) -> Result<(), DumpProblem> {
-        if self.declares_metadata {
-            Ok(())
-        } else {
-            Err(DumpProblem::MissingCatalog)
-        }
     }
 }
 

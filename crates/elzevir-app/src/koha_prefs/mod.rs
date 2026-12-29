@@ -1928,7 +1928,7 @@ mod tests {
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
         assert!(!toml.contains_key("opac"), "{toml:?}");
         assert!(!toml.contains_key("serials"), "{toml:?}");
-        assert_eq!(config.report.placed.len(), 12);
+        assert_eq!(config.report.placed.len(), 7);
         assert!(!toml.contains_key("koha_legacy"));
     }
 

@@ -10,6 +10,7 @@ use super::preview::MAX_IMPORT_RECORDS;
 
 mod assemble;
 mod catalog_tables;
+mod completed;
 mod database;
 mod parser;
 
@@ -96,6 +97,7 @@ pub fn prepare(input: impl BufRead) -> Result<Vec<(Record, u64)>, DumpError> {
 }
 
 pub use catalog_tables::declares_only_catalog_tables;
+pub use completed::{Completed, ItemLeftover, NotForLoanType};
 pub use database::{DatabaseCatalog, KohaCatalogItem, KohaCatalogRecord, read_database_catalog};
 
 pub(super) struct MetadataRecord {
@@ -244,6 +246,12 @@ enum Table {
     /// `course_items`, read only from a whole database: what each Item has when no course
     /// changes it (course-reserves.md, item 29).
     CourseItems,
+    /// `branches`, read only from a whole database: how each code is written there
+    /// (koha-cutover.md, item 4a).
+    Branches,
+    /// `authorised_values`, read only from a whole database, for the codes of the shelving
+    /// locations and collections.
+    AuthorisedValues,
     Ignored,
 }
 
@@ -255,6 +263,8 @@ impl Table {
             "itemtypes" => Self::ItemTypes,
             "auth_header" => Self::Authorities,
             "course_items" => Self::CourseItems,
+            "branches" => Self::Branches,
+            "authorised_values" => Self::AuthorisedValues,
             _ => Self::Ignored,
         }
     }
@@ -273,13 +283,19 @@ impl Table {
         if self == Self::CourseItems {
             return layout.contains(&Column::Item(b'9')) && layout.contains(&Column::InForce);
         }
+        if matches!(self, Self::Branches | Self::AuthorisedValues) {
+            return layout.contains(&Column::Code);
+        }
         layout.contains(&Column::Biblio)
             && layout.contains(&match self {
                 Self::Metadata => Column::Metadata,
                 Self::Items => Column::Item(b'9'),
-                Self::ItemTypes | Self::Authorities | Self::CourseItems | Self::Ignored => {
-                    return false;
-                }
+                Self::ItemTypes
+                | Self::Authorities
+                | Self::CourseItems
+                | Self::Branches
+                | Self::AuthorisedValues
+                | Self::Ignored => return false,
             })
     }
 
@@ -293,6 +309,11 @@ impl Table {
             (Self::Items, name) => item_column(name),
             (Self::ItemTypes, "itemtype") => Column::ItemType,
             (Self::ItemTypes, "description") => Column::Description,
+            (Self::ItemTypes, "notforloan") => Column::NotForLoan,
+            (Self::Branches, "branchcode") | (Self::AuthorisedValues, "authorised_value") => {
+                Column::Code
+            }
+            (Self::AuthorisedValues, "category") => Column::Category,
             (Self::Authorities, "authid") => Column::AuthId,
             (Self::Authorities, "marcxml") => Column::AuthXml,
             (Self::CourseItems, "itemnumber") => Column::Item(b'9'),
@@ -366,6 +387,12 @@ enum Column {
     Item(u8),
     ItemType,
     Description,
+    /// `itemtypes.notforloan`: no Item of the type is lent.
+    NotForLoan,
+    /// `branches.branchcode` or `authorised_values.authorised_value`.
+    Code,
+    /// `authorised_values.category`.
+    Category,
     AuthId,
     AuthXml,
     /// `course_items.enabled`: a course that is on has the Item.
