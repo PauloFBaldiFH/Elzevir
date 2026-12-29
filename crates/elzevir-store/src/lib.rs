@@ -357,6 +357,7 @@ mod record_merge;
 mod record_reports;
 mod record_use;
 mod registries;
+mod rejected_names;
 mod renewal_rehearsal;
 mod renewals;
 mod rental_fees;

@@ -1134,3 +1134,16 @@ date: 2026-12-29
 ```
 
 Koha merges several records from the patron search and frees the card numbers of the ones that go. Elzevir merges one at a time, from the record that stays, and keeps the numbers: none is given to another person, and at the desk a found card still says whose it was ([patrons](specs/circulation/patrons.md), items 30 to 34).
+
+## DEV-0084: A record without a control number leaves with the library's own
+
+```deviation
+id: DEV-0084
+area: marc
+koha: C4::Biblio::_koha_marc_update_bib_ids
+scenarios: crates/elzevir-store/tests/own_number.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+MARC21 asks every record for a control number (`001`) and for who gave it (`003`). Koha writes one only when `autoControlNumber` is on, which it is not at first, and otherwise relies on its private `999 $c`. In Elzevir a record that has none leaves with its number here and the code of the library, once the library has a code; nothing is stored. The import can look for a record by that pair, so one that was corrected elsewhere comes back to its place even without an ISBN ([authority export](specs/catalog/authority-export.md), item 4b; [record matching](specs/catalog/record-matching.md), item 5a). A library without a code sees no difference.

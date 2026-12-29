@@ -11,9 +11,12 @@
 //! (`005`), and the cataloguing source (`040`).
 
 use elzevir_data::vocabulary;
+use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::statement::{Description, Resource, Statement, Value};
 
 use super::{Marc, text};
+use crate::host_editing::numbered;
+use crate::hosts::{ControlNumber, own_control_number};
 
 /// The statements of the Instance: one `bf:adminMetadata`, or none when the record has
 /// nothing of it but the status.
@@ -106,6 +109,22 @@ pub fn sign(description: &mut Description, code: &str) {
     if !signed(&admin.statements) {
         admin.statements.push(maker());
     }
+}
+
+/// Gives the description of a record with no control number the library's own: `record`, its
+/// number here, under `code` (`001` and `003`). What a record already says stays
+/// (docs/specs/catalog/authority-export.md, item 4b).
+///
+/// Koha: `autoControlNumber`, which writes the `biblionumber` in `001` as it saves.
+pub fn number(description: &mut Description, record: InstanceId, code: &str) {
+    if own_control_number(&description.statements).is_some() {
+        return;
+    }
+    let own = ControlNumber {
+        number: record.0.to_string(),
+        agency: Some(code.to_owned()),
+    };
+    description.statements = numbered(std::mem::take(&mut description.statements), &own);
 }
 
 /// The conventions Leader/18 names, as `ConvSpec-LDR.xsl` reads them: `a` AACR 2, `c` and

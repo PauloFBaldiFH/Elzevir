@@ -588,14 +588,14 @@ pub fn year_of(date: &str) -> Option<String> {
     None
 }
 
-/// ISBN and ISSN lose hyphens and spaces and get an upper-case `X`, so `85-7232-040-x` and
-/// `857232040X` meet; other identifiers are kept as they are.
+/// ISBN and ISSN lose hyphens, spaces and any other sign and get an upper-case `X`, so
+/// `85-7232-040-x`, `857232040X :` and `857232040X` meet; other identifiers are kept as they are.
 #[must_use]
 pub fn normalized_identifier(kind: IdentifierKind, value: &str) -> String {
     match kind {
         IdentifierKind::Isbn | IdentifierKind::Issn => value
             .chars()
-            .filter(|c| !matches!(c, '-' | ' '))
+            .filter(char::is_ascii_alphanumeric)
             .map(|c| c.to_ascii_uppercase())
             .collect(),
         _ => value.to_owned(),
@@ -606,8 +606,9 @@ pub fn normalized_identifier(kind: IdentifierKind, value: &str) -> String {
 /// `None` when it is no valid ISBN or has no other form.
 #[must_use]
 pub fn other_isbn(typed: &str) -> Option<String> {
-    let full = crate::listing::scanned_isbn(&typed.replace(' ', ""))?;
-    if normalized_identifier(IdentifierKind::Isbn, typed) == full {
+    let bare = normalized_identifier(IdentifierKind::Isbn, typed);
+    let full = crate::listing::scanned_isbn(&bare)?;
+    if bare == full {
         elzevir_domain::catalog::isbn10(&full)
     } else {
         Some(full)
@@ -2120,6 +2121,11 @@ mod tests {
         assert_eq!(
             normalized_identifier(IdentifierKind::Issn, "0378-5955"),
             "03785955"
+        );
+        // As it stands before the price in an AACR2 record.
+        assert_eq!(
+            normalized_identifier(IdentifierKind::Isbn, "8571642842 :"),
+            "8571642842"
         );
         assert_eq!(
             normalized_identifier(IdentifierKind::Lccn, "2001-123"),

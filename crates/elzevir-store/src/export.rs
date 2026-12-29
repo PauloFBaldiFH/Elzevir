@@ -37,7 +37,7 @@ impl RecordSource for ElzevirStore {
         limit: NonZeroUsize,
     ) -> Result<Vec<StoredRecord>, CatalogReadError> {
         self.readers()
-            .read(|c| records_after(c, after, limit))
+            .read(|c| leaving_after(c, after, limit))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
@@ -126,7 +126,7 @@ impl RecordSource for Within<'_> {
         after: Option<InstanceId>,
         limit: NonZeroUsize,
     ) -> Result<Vec<StoredRecord>, CatalogReadError> {
-        records_after(self.0, after, limit).map_err(read_error)
+        leaving_after(self.0, after, limit).map_err(read_error)
     }
 
     fn held_items(&self, instance: InstanceId) -> Result<Vec<HeldItem>, CatalogReadError> {
@@ -439,6 +439,24 @@ pub(crate) fn record_of(
         subject.authority = Some(SubjectId(id));
     }
     Ok(Some(record))
+}
+
+/// [`records_after`] as they leave: one that has no control number goes with the library's
+/// own, its number here under the library's code, so that it is the same record when it comes
+/// back or is copied again (docs/specs/catalog/authority-export.md, item 4b).
+fn leaving_after(
+    c: &Connection,
+    after: Option<InstanceId>,
+    limit: NonZeroUsize,
+) -> Result<Vec<StoredRecord>, ReadFailure> {
+    let mut records = records_after(c, after, limit)?;
+    if let Some(code) = crate::policy::organization_code(c)?.known() {
+        for read in &mut records {
+            let description = &mut read.record.instance.description;
+            elzevir_app::marc_mapping::number(description, read.instance, code);
+        }
+    }
+    Ok(records)
 }
 
 pub(crate) fn records_after(

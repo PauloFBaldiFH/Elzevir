@@ -577,6 +577,7 @@ pub(crate) fn duplicate_input(connection: &Connection) -> Result<DuplicateInput,
     Ok(DuplicateInput {
         rows,
         identifiers: identifiers(connection)?,
+        variants: variants(connection)?,
         distinct: marked_distinct(connection)?,
     })
 }
@@ -640,8 +641,35 @@ pub(crate) fn shared_identifiers(
     Ok(DuplicateInput {
         rows,
         identifiers: kept,
+        variants: Vec::new(),
         distinct: marked_distinct(connection)?,
     })
+}
+
+/// Every variant form and the authority that has it, of its own or of its record.
+fn variants(connection: &Connection) -> Result<Vec<(String, LinkedAuthority)>, rusqlite::Error> {
+    let mut variants = Vec::new();
+    for (sql, agent) in [
+        (
+            "SELECT heading, agent_id FROM agent_variants
+             UNION SELECT v.heading, n.agent_id FROM authority_variants v
+             JOIN authority_nodes n ON n.id = v.node_id WHERE n.agent_id IS NOT NULL",
+            true,
+        ),
+        (
+            "SELECT heading, subject_id FROM subject_variants
+             UNION SELECT v.heading, n.subject_id FROM authority_variants v
+             JOIN authority_nodes n ON n.id = v.node_id WHERE n.subject_id IS NOT NULL",
+            false,
+        ),
+    ] {
+        let mut statement = connection.prepare(sql)?;
+        let found = statement.query_map([], |row| Ok((row.get(0)?, linked(agent, row.get(1)?))))?;
+        for variant in found {
+            variants.push(variant?);
+        }
+    }
+    Ok(variants)
 }
 
 /// Every external identifier and the authority that carries it: those of its links, those

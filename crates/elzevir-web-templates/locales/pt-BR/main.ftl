@@ -758,6 +758,8 @@ import-matching = Casamento com o acervo
 import-matching-rule = Procurar registros existentes por
 import-matching-none = Não procurar
 import-matching-koha = Biblionumber do Koha
+import-matching-control = Número de controle (001 e 003)
+import-matching-control-hint = O número de controle encontra os registros que saíram daqui e estão voltando. Para isso, a biblioteca precisa ter a sua sigla, em Administração, Política, antes de exportar.
 import-matching-found = Quando encontrar
 import-matching-keep = Manter o registro do acervo
 import-matching-replace = Substituir o registro do acervo
@@ -2982,7 +2984,7 @@ choice-update-messaging-prefs-on-category-change-softyes = Perguntar, com sim j�
 choice-update-messaging-prefs-on-category-change-softno = Perguntar, com não já marcado
 choice-update-messaging-prefs-on-category-change-no = Não: ficam os avisos do leitor
 choice-group-catalog = Catálogo e busca
-choice-organization-code = Com que código de organização MARC a biblioteca assina os registros? Ele acompanha os registros e as autoridades feitos aqui quando saem do sistema. Vazio: os registros saem sem assinatura.
+choice-organization-code = Com que código de organização MARC a biblioteca assina os registros? Ele acompanha os registros e as autoridades feitos aqui quando saem do sistema, e com ele o registro que não tem número de controle leva o número que tem aqui, o que faz a cópia corrigida fora voltar para o lugar. Vazio: os registros saem sem assinatura e sem número.
 choice-organization-code-search = organização, código, MARC, agência, código da biblioteca, autoridades, exportar, registros, MARCOrgCode
 choice-part-order = Em que ordem aparecem as partes de uma obra que contém outras? O lugar segue o volume, o número e a página que cada parte informa; a parte sem lugar vem no fim. A lista do OPAC segue a mesma ordem.
 choice-part-order-search = partes, componentes, analíticas, ordem, ordenar, título, lugar, página, volume, fascículo, ComponentSortField, ComponentSortOrder
@@ -15006,6 +15008,7 @@ authority-duplicates-total = { $count ->
    *[other] { $count } grupos
 }
 authority-duplicates-same-heading = Mesmo nome
+authority-duplicates-variant-form = “{ $value }” é forma variante de outra
 authority-duplicates-same-identifier = Mesmo identificador { $value }
 authority-duplicates-merge = Fundir na mais usada
 authority-duplicates-most-used = Mais usada

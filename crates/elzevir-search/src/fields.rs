@@ -8,7 +8,9 @@ use elzevir_app::field_search::{
     FieldQuery, FieldSearch, FieldTerm, SearchField, Truncation, WordMatch,
 };
 use elzevir_app::search::SearchDocument;
-use elzevir_app::search::{SearchError, SearchResults, SearchScope, Sort, normalized_identifier};
+use elzevir_app::search::{
+    SearchError, SearchResults, SearchScope, Sort, normalized_identifier, other_isbn,
+};
 use elzevir_domain::catalog::IdentifierKind;
 use tantivy::Term;
 use tantivy::query::{
@@ -153,11 +155,17 @@ impl TantivyIndex {
             }
             SearchField::Identifier => {
                 let typed = term.text.trim();
+                // The other form of the same ISBN: the record may have either (search.md,
+                // item 5). The start of a number has no other form.
+                let other = (truncation == Truncation::None)
+                    .then(|| other_isbn(typed))
+                    .flatten();
                 any_of(
                     [
                         normalized_identifier(IdentifierKind::Isbn, typed),
                         normalized_identifier(IdentifierKind::Issn, typed),
                         typed.to_owned(),
+                        other.unwrap_or_default(),
                     ]
                     .into_iter()
                     .filter(|value| !value.is_empty())

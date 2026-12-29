@@ -2741,6 +2741,8 @@ import-matching = Matching with the catalog
 import-matching-rule = Find existing records by
 import-matching-none = Do not look for matches
 import-matching-koha = Koha biblionumber
+import-matching-control = Control number (001 and 003)
+import-matching-control-hint = The control number finds the records that were exported from here and are coming back. For that, the library needs its code, under Administration, Policy, before it exports.
 import-matching-found = When a match is found
 import-matching-keep = Keep the catalog record
 import-matching-replace = Replace the catalog record
@@ -4857,7 +4859,7 @@ choice-update-messaging-prefs-on-category-change-softyes = Ask, with yes propose
 choice-update-messaging-prefs-on-category-change-softno = Ask, with no proposed
 choice-update-messaging-prefs-on-category-change-no = No: the patron's notices stay
 choice-group-catalog = Catalog and search
-choice-organization-code = Which MARC organization code does the library sign its records with? It goes with the records and authorities made here when they leave the system. Empty: records go out unsigned.
+choice-organization-code = Which MARC organization code does the library sign its records with? It goes with the records and authorities made here when they leave the system, and with it a record that has no control number takes the number it has here, so that a copy corrected elsewhere comes back to its place. Empty: records go out unsigned and with no number.
 choice-organization-code-search = organization, code, MARC, agency, library code, authorities, export, records, MARCOrgCode
 choice-part-order = In what order are the parts of a host listed? The place follows the volume, issue and page each part gives; a part without it comes last. The list on the OPAC follows the same order.
 choice-part-order-search = parts, components, order, sort, title, place, page, volume, issue, host, ComponentSortField, ComponentSortOrder
@@ -15012,6 +15014,7 @@ authority-duplicates-total = { $count ->
    *[other] { $count } groups
 }
 authority-duplicates-same-heading = Same heading
+authority-duplicates-variant-form = “{ $value }” is a variant form of another
 authority-duplicates-same-identifier = Same identifier { $value }
 authority-duplicates-merge = Merge into the most used
 authority-duplicates-most-used = Most used

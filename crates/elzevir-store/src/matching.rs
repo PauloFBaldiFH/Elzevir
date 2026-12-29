@@ -10,6 +10,7 @@ use elzevir_app::catalog::{
     RefusedItem, TitleCounts,
 };
 use elzevir_app::commands::WriteRefusal;
+use elzevir_app::hosts::{ControlNumber, TitleFit, own_control_number, title_fit};
 use elzevir_app::matching::{ItemsDecision, MatchResult, RecordAction, decide, match_keys};
 use elzevir_app::overlay::{keeps_title, overlaid};
 use elzevir_domain::catalog::{InstanceId, ItemId, Vocabulary};
@@ -20,6 +21,7 @@ use crate::catalog::{
     Places, add_work_and_instance, insert_identifiers, insert_notes, item_codes, link_languages,
     optional_term, record_changed, reindex, store_source_and_keys,
 };
+use crate::host_links;
 use crate::native_items;
 use crate::statements::store_record_descriptions;
 use crate::{CommandFailed, StoreError, WriteTx};
@@ -85,7 +87,7 @@ pub(crate) fn import_record(
         (RecordAction::Replace, Some(instance)) => {
             replace_imported_description(tx, instance, record)?;
             // The new description may retitle a host (parts-and-host.md, item 25).
-            crate::host_links::reindex_parts(tx, instance)?;
+            host_links::reindex_parts(tx, instance)?;
             let items = import_items(tx, instance, record, decision.items, Some(instance))?;
             reject_partial(&items)?;
             Ok(ImportOutcome::Replaced { instance, items })
@@ -192,6 +194,62 @@ fn candidate_ids(
     Ok(ids)
 }
 
+/// The records that `record` is by its control number (docs/specs/catalog/
+/// record-matching.md, item 5a): the one stored with the same number of the same agency,
+/// and, under the library's own code, the one whose number here it is. The latter has no
+/// other control number and a title with some word in common, since a deleted record's number
+/// may have gone to another. The title also settles which, when each names one. A number
+/// that says no agency is nobody's.
+fn by_control_number(
+    c: &Connection,
+    record: &NewRecord,
+) -> Result<BTreeSet<InstanceId>, StoreError> {
+    let Some(ControlNumber {
+        number,
+        agency: Some(agency),
+    }) = own_control_number(&record.instance.description.statements)
+    else {
+        return Ok(BTreeSet::new());
+    };
+    let mut ids: BTreeSet<i64> = host_links::find(c, &number, Some(&agency))?
+        .into_iter()
+        .collect();
+    let fit = |id: i64| -> Result<TitleFit, StoreError> {
+        let stored: Option<String> = c
+            .query_row_cached("SELECT title FROM instances WHERE id = ?1", [id], |row| {
+                row.get(0)
+            })
+            .optional()?;
+        let said = Some(record.instance.title.as_str());
+        Ok(stored.map_or(TitleFit::Other, |stored| title_fit(said, &stored)))
+    };
+    if agency == host_links::own_code(c)?
+        && let Ok(id) = number.parse::<i64>()
+    {
+        let another: bool = c.query_row_cached(
+            "SELECT EXISTS (SELECT 1 FROM control_numbers
+                            WHERE instance_id = ?1 AND NOT (number = ?2 AND agency = ''))",
+            params![id, number],
+            |row| row.get(0),
+        )?;
+        if !another && fit(id)? != TitleFit::Other {
+            ids.insert(id);
+        }
+    }
+    if ids.len() > 1 {
+        let mut same = BTreeSet::new();
+        for id in &ids {
+            if fit(*id)? == TitleFit::Same {
+                same.insert(*id);
+            }
+        }
+        if same.len() == 1 {
+            ids = same;
+        }
+    }
+    Ok(ids.into_iter().map(InstanceId).collect())
+}
+
 fn known_provenance(
     c: &Connection,
     id: InstanceId,
@@ -199,6 +257,10 @@ fn known_provenance(
     rule: elzevir_domain::catalog::MatchRule,
     origin: Option<&str>,
 ) -> Result<bool, StoreError> {
+    if rule == elzevir_domain::catalog::MatchRule::ControlNumber {
+        // The number itself says where the record is from.
+        return Ok(true);
+    }
     let Some(origin) = origin else {
         return Ok(false);
     };
@@ -271,6 +333,9 @@ pub(crate) fn match_scope(
         .filter(|key| key.rule == rules.rule)
     {
         ids.extend(candidate_ids(c, &key, origin)?);
+    }
+    if rules.rule == elzevir_domain::catalog::MatchRule::ControlNumber {
+        ids = by_control_number(c, record)?;
     }
     let mut scope = MatchScope {
         candidates: ids.into_iter().collect(),

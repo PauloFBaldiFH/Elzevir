@@ -13,7 +13,7 @@ use elzevir_domain::statement::{Description, Value};
 use elzevir_marc::{Field, Record, Subfield, Tag};
 use std::borrow::Cow;
 
-use super::instance::{IDENTIFIER_TAGS, NOTE_TAGS, OCLC_PREFIX, identifier_of, note_of};
+use super::instance::{IDENTIFIER_TAGS, NOTE_TAGS, OCLC_PREFIX, identifier_of, note_of, tidy};
 use super::items::{defaults, item_of};
 use super::work::{
     ALL_SUBJECT_TAGS, CONTRIBUTION_TAGS, LOCAL_SOURCE, contribution_of, name_part_code,
@@ -622,17 +622,13 @@ fn write_lists(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>) 
             renamed::subject,
         );
     }
-    if before.is_none_or(|b| b.instance.identifiers != model.instance.identifiers) {
+    // A record stored with the punctuation before the price is the same number.
+    let identifiers: Vec<NewIdentifier> = model.instance.identifiers.iter().map(tidy).collect();
+    if before.is_none_or(|b| b.instance.identifiers != identifiers) {
         let current = mapped(out, &IDENTIFIER_TAGS, |tag, field| {
             identifier_of(tag, field)
         });
-        rebuild(
-            out,
-            &current,
-            &model.instance.identifiers,
-            identifier_field,
-            |_, _| None,
-        );
+        rebuild(out, &current, &identifiers, identifier_field, |_, _| None);
     }
     if before.is_none_or(|b| b.instance.notes != model.instance.notes) {
         let current = mapped(out, &NOTE_TAGS, note_of);
