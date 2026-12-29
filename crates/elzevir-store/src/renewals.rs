@@ -58,7 +58,7 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
 }
 
 pub(crate) fn zoned(text: &str, column: usize) -> rusqlite::Result<Zoned> {
-    text.parse().map_err(|error: jiff::Error| {
+    elzevir_domain::moment::stored(text).map_err(|error| {
         rusqlite::Error::FromSqlConversionFailure(column, rusqlite::types::Type::Text, error.into())
     })
 }

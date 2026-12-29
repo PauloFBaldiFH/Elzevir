@@ -62,7 +62,7 @@ fn loans_out(
     statement
         .query_map(params![settings.lost_status, skipped], |row| {
             let due: String = row.get(6)?;
-            let due = due.parse().map_err(|error: jiff::Error| {
+            let due = elzevir_domain::moment::stored(&due).map_err(|error: jiff::Error| {
                 rusqlite::Error::FromSqlConversionFailure(6, Type::Text, error.into())
             })?;
             let holding = BranchId(row.get(3)?);

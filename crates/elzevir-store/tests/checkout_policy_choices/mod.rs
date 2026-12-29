@@ -20,6 +20,7 @@ mod authorized_exceptions;
 mod auto_return;
 mod automatic_by_hand;
 mod barcode_filter;
+mod changed_zone;
 mod checkin_blocks;
 mod checkin_told;
 mod chosen_due;

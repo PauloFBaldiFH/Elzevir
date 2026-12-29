@@ -126,7 +126,7 @@ impl LoanDesk for ElzevirStore {
                 )?;
                 let rows = statement.query_map([patron.0], |row| {
                     let moment = |index: usize, text: String| {
-                        text.parse::<Zoned>().map_err(|error| {
+                        elzevir_domain::moment::stored(&text).map_err(|error| {
                             rusqlite::Error::FromSqlConversionFailure(
                                 index,
                                 rusqlite::types::Type::Text,

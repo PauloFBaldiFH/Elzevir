@@ -406,7 +406,7 @@ pub(crate) fn recorded(
                 Ok(AlreadyRecorded {
                     line: AccountLineId(row.get(0)?),
                     amount: kept,
-                    at: at.parse().map_err(|error| {
+                    at: elzevir_domain::moment::stored(&at).map_err(|error| {
                         rusqlite::Error::FromSqlConversionFailure(4, Type::Text, Box::new(error))
                     })?,
                     same: whose == patron.0 && what == kind && kept == amount,
@@ -1161,8 +1161,7 @@ pub(crate) fn lines(
         };
         // A line of a type this version does not know is left out rather than misnamed.
         let Some(kind) = kind else { continue };
-        let day = created
-            .parse::<Zoned>()
+        let day = elzevir_domain::moment::stored(&created)
             .map_err(|error| {
                 rusqlite::Error::FromSqlConversionFailure(3, Type::Text, error.into())
             })?

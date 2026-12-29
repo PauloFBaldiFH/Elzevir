@@ -127,7 +127,7 @@ fn add_line(
     )?;
     let id = connection.last_insert_rowid();
     if let Some(number) = &line.receipt_number
-        && let Ok(at) = line.created_at.parse::<jiff::Zoned>()
+        && let Ok(at) = elzevir_domain::moment::stored(&line.created_at)
     {
         crate::receipt_numbers::from_koha(connection, id, number, at.date())?;
     }
