@@ -717,6 +717,15 @@ items 5 to 12, on the command line, and delivery 4, the same in Staff.
    names the row and offers the review of what is left. At the end it shows
    the report of point 6 with a link to the import, the changed rows 100 at
    a time.
+   **8a. The way back to it** (audit of rules, BIB-14). While a confirmed
+   import has more to write, the list of the batches, the page of the set and
+   the [page of the import](undoing-an-import.md), item 30, say how many
+   titles were written of how many there are and lead to this page. On the
+   page of the import only who confirmed it has the link; anyone else reads
+   that it is theirs to go on with, and once the server deleted the file,
+   that the rest comes only by sending it again. When it ends, or is undone,
+   all three are as before. Without them, who closed the browser when the
+   server stopped read "Awaiting review" and was offered only the undoing.
 9. **Undoing** takes the number of the import, as with pages
    ([undoing an import](undoing-an-import.md)), also when it stopped midway.
 10. **Migration.** It adds `recipe_confirmations` and

@@ -930,7 +930,7 @@ mod tests {
     fn a_fine_without_an_interval_is_told() {
         let any = RuleScopeKey::default();
         let branch = RuleScopeKey {
-            branch: Some(BranchId(1)),
+            branch: Some(crate::circulation::BranchId(1)),
             ..any
         };
         let rule = |kind, scope, value: &str| CirculationRule {

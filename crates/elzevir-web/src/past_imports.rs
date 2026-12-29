@@ -22,8 +22,8 @@ use elzevir_app::staff::Permission;
 use elzevir_domain::bin_period::BinPeriod;
 use elzevir_domain::catalog::BatchId;
 use elzevir_web_templates::{
-    I18n, PastImport, PastImportLeft, PastImportListed, PastImportProgress, PastImportUndo,
-    PastImports, RecordBatchLeft,
+    I18n, PastImport, PastImportGoOn, PastImportLeft, PastImportListed, PastImportProgress,
+    PastImportUndo, PastImports, RecordBatchLeft,
 };
 use jiff::Timestamp;
 use serde::Deserialize;
@@ -343,6 +343,7 @@ async fn show(
         .flatten()
         .collect(),
         stopped: stopped(t, &view, going_on),
+        go_on: go_on(&state, &session, &view).await,
         progress: going_on.then_some(PastImportProgress {
             done: looked_at,
             of: looked_at + view.waiting,
@@ -361,6 +362,36 @@ async fn show(
         previous_url,
         next_url,
         url,
+    })
+}
+
+/// How far an import of everything that did not end went, and who goes on with it and where
+/// (item 30a). One whose undoing began has nothing to go on with.
+async fn go_on(
+    state: &AppState,
+    session: &ActiveSession,
+    view: &ImportView,
+) -> Option<PastImportGoOn> {
+    if !view.undoable() || view.midway() {
+        return None;
+    }
+    let unfinished = view.line.unfinished.as_ref()?;
+    let t = &state.inner.i18n;
+    let own = session.identity.id.0 == unfinished.actor;
+    let url = if own {
+        crate::importing::go_on_url(state, session, &unfinished.staged).await
+    } else {
+        None
+    };
+    let why_not = match (own, &url) {
+        (_, Some(_)) => None,
+        (true, None) => Some(t.get("past-import-go-on-gone")),
+        (false, None) => Some(t.get("past-import-go-on-other")),
+    };
+    Some(PastImportGoOn {
+        written: crate::importing::written_of(t, unfinished.done, unfinished.of),
+        url,
+        why_not,
     })
 }
 

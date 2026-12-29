@@ -2522,6 +2522,10 @@ past-import-read = { $count ->
    *[other] { $count } records in the file
 }
 past-import-open = This import did not end: it stopped midway, or is still going on. Undoing it ends it.
+past-import-written-of = { $done } of { $of } titles written so far. What was written stays.
+past-import-go-on = Go on with the import
+past-import-go-on-other = Only who began it goes on with it.
+past-import-go-on-gone = The server no longer keeps the file, so the rest comes only by sending the file again.
 past-import-midway = { $count ->
     [one] The undoing stopped midway: { $count } record is still to be looked at. Undo again to go on from there.
    *[other] The undoing stopped midway: { $count } records are still to be looked at. Undo again to go on from there.

@@ -225,36 +225,107 @@ fn one_press_writes_every_title_reviewed() {
     assert_eq!(recipe_imports(dir.path()), (vec![Some(2)], 2));
 }
 
-#[test]
-fn staff_stop_the_writing_and_go_on() {
-    const TITLES: i64 = 3_000;
-    let dir = tempfile::tempdir().unwrap();
-    account(dir.path());
+const TITLES: i64 = 3_000;
+
+/// A set of [`TITLES`] titles.
+fn many_titles(data: &Path) -> (String, String) {
     let mut rows = "id,titulo,isbn\n".to_owned();
     for id in 1..=TITLES {
         writeln!(rows, "{id},Obra {id},").unwrap();
     }
-    let source = writable_rows(dir.path(), &rows).unwrap();
+    writable_rows(data, &rows).unwrap()
+}
+
+impl Desk {
+    /// Confirms with `approval` and stops from another tab as soon as there is something to
+    /// stop; the page that says so, and how many titles were written.
+    fn stop_midway(&self, data: &Path, approval: &str) -> (String, i64) {
+        let stopped = std::thread::scope(|scope| {
+            let writing = scope.spawn(|| self.post("confirmar", approval));
+            while records_in(data) == 0 {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            let route = format!("{}/receita/parar", self.url);
+            let fields = format!("csrf={}", self.token);
+            assert_status(&form(self.address, &route, &self.cookie, &fields), 303);
+            assert_status(&writing.join().unwrap(), 303);
+            self.read("")
+        });
+        let written = records_in(data);
+        assert!(written < TITLES && written % 64 == 0, "{written}");
+        (stopped, written)
+    }
+}
+
+/// An import that the end of the server left midway says how far it went and leads to its
+/// going on, from the list of the batches, from the set and from its own page (item 8a).
+#[test]
+fn an_import_the_server_left_midway_shows_where_it_goes_on() {
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let source = many_titles(dir.path());
+    let t = elzevir_web_templates::I18n::english().unwrap();
+    let (server, address) = start(dir.path());
+    let desk = Desk::new(address, &sign_in(address, "bia"), source.clone());
+    let review = desk.review("");
+    let approval = format!("&approval={}", approval(&review).unwrap());
+    let (_, written) = desk.stop_midway(dir.path(), &approval);
+    drop(server);
+    // The process that ends by itself leaves the confirmation as it was after a part.
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute("UPDATE recipe_confirmations SET state = 'writing'", [])
+        .unwrap();
+
+    let (_server, address) = start(dir.path());
+    let desk = Desk::new(address, &sign_in(address, "bia"), source);
+    let far = t.get_numbers(
+        "past-import-written-of",
+        &[
+            ("done", written.unsigned_abs()),
+            ("of", TITLES.unsigned_abs()),
+        ],
+    );
+    let link = format!("href=\"{}\"", desk.page());
+    let get = |path: &str, cookie: &str| {
+        let page = request(address, "GET", path, &format!("Cookie: {cookie}\r\n"), "");
+        assert_status(&page, 200);
+        page
+    };
+    let import = "/equipe/acervo/importacoes/1";
+    for path in [IMPORT, &desk.url, import] {
+        let page = get(path, &desk.cookie);
+        assert!(
+            page.contains(&far) && page.contains(&link),
+            "{path}: {page}"
+        );
+    }
+    assert!(!get(IMPORT, &desk.cookie).contains(&t.get("import-review")));
+    // Another person sees how far it went, and that it is not theirs to go on with.
+    let other = get(import, &sign_in(address, "ana"));
+    assert!(other.contains(&far) && !other.contains(&link), "{other}");
+    assert!(other.contains(&t.get("past-import-go-on-other")));
+
+    assert!(desk.read("").contains(&t.get("import-recipe-whole-go-on")));
+    assert_status(&desk.post("confirmar", &approval), 303);
+    assert!(desk.read("").contains(&t.get("import-recipe-whole-done")));
+    assert_eq!(records_in(dir.path()), TITLES);
+    for path in [IMPORT, &desk.url, import] {
+        assert!(!get(path, &desk.cookie).contains(&link), "{path}");
+    }
+}
+
+#[test]
+fn staff_stop_the_writing_and_go_on() {
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let source = many_titles(dir.path());
     let (_server, address) = start(dir.path());
     let desk = Desk::new(address, &sign_in(address, "bia"), source);
     let t = elzevir_web_templates::I18n::english().unwrap();
     let review = desk.review("");
     let approval = format!("&approval={}", approval(&review).unwrap());
-
-    let stopped = std::thread::scope(|scope| {
-        let writing = scope.spawn(|| desk.post("confirmar", &approval));
-        // Another tab stops it as soon as there is something to stop.
-        while records_in(dir.path()) == 0 {
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        let route = format!("{}/receita/parar", desk.url);
-        let fields = format!("csrf={}", desk.token);
-        assert_status(&form(address, &route, &desk.cookie, &fields), 303);
-        assert_status(&writing.join().unwrap(), 303);
-        desk.read("")
-    });
-    let written = records_in(dir.path());
-    assert!(written < TITLES && written % 64 == 0, "{written}");
+    let (stopped, written) = desk.stop_midway(dir.path(), &approval);
     let asked = t.get_numbers(
         "import-recipe-whole-asked",
         &[

@@ -137,8 +137,8 @@ pub enum ImportView {
     /// Every operator's staged batches, for staff with the source inventory permission.
     Library(Vec<LibraryBatchRow>),
     /// Scoped member identities in a private batch.
-    /// Then the localized removal notice, when the daily removal runs, and what
-    /// the set has to do with a dump.
+    /// Then the localized removal notice, when the daily removal runs, what the
+    /// set has to do with a dump, and how far an import that did not end went.
     Sources(
         String,
         u64,
@@ -147,6 +147,7 @@ pub enum ImportView {
         Vec<SourceMemberRow>,
         Option<String>,
         DumpSources,
+        Option<UnfinishedImport>,
     ),
     /// Structural counts for a preserved source with its complete evidence.
     Inspection {
@@ -896,6 +897,16 @@ pub struct ImportBatchLink {
     pub label: String,
     /// Localized day the daily removal deletes the batch, when one runs.
     pub removal: Option<String>,
+    /// How far an import of everything that did not end went, and where it goes on.
+    pub unfinished: Option<UnfinishedImport>,
+}
+
+/// An import of everything that has more to write.
+pub struct UnfinishedImport {
+    /// Localized count of what was written and of what there is.
+    pub text: String,
+    /// The page that says how it stands and goes on with it.
+    pub url: String,
 }
 
 /// One operator's staged batch in the library-wide list.

@@ -539,6 +539,10 @@ past-import-read = { $count ->
    *[other] { $count } registros no arquivo
 }
 past-import-open = Esta importação não terminou: parou no meio, ou ainda está acontecendo. Desfazer encerra a importação.
+past-import-written-of = Até agora foram gravados { $done } de { $of } títulos. O que já foi gravado fica.
+past-import-go-on = Continuar a importação
+past-import-go-on-other = Só quem começou a importação pode continuá-la.
+past-import-go-on-gone = O servidor não guarda mais o arquivo, então o restante só vem enviando o arquivo de novo.
 past-import-midway = { $count ->
     [one] O desfazer parou no meio: falta olhar { $count } registro. Desfaça de novo para seguir dali.
    *[other] O desfazer parou no meio: falta olhar { $count } registros. Desfaça de novo para seguir dali.
