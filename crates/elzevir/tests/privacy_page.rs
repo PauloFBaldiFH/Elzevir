@@ -324,7 +324,7 @@ fn the_periods_change_when_the_policy_changes() {
         part(&page, "<ul class=\"privacy-periods\">", "</ul>").to_owned()
     };
     let unset = sentences("");
-    assert!(unset.contains("until you stop keeping it"), "{unset}");
+    assert!(unset.contains("until you ask to forget them"), "{unset}");
     assert!(unset.contains("until the library anonymizes it"), "{unset}");
     let set = sentences(
         "[privacy]\nreading_history_days = 730\nanonymize_expired_days = 1095\n\

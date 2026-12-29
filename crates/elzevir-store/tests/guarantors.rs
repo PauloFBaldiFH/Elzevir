@@ -421,14 +421,16 @@ fn the_retention_spares_guarantors_and_open_money() {
     };
     rusqlite::Connection::open(dir.path().join("elzevir.db"))
         .unwrap()
-        .execute_batch(&[
-            line(money[0], "OVERDUE", 500),
-            line(money[1], "CREDIT", -1000),
-            line(money[2], "OVERDUE", 500),
-            line(money[2], "CREDIT", -500),
-            line(money[3], "OVERDUE", 500).replace("500, 500", "500, 0"),
-        ]
-        .concat())
+        .execute_batch(
+            &[
+                line(money[0], "OVERDUE", 500),
+                line(money[1], "CREDIT", -1000),
+                line(money[2], "OVERDUE", 500),
+                line(money[2], "CREDIT", -500),
+                line(money[3], "OVERDUE", 500).replace("500, 500", "500, 0"),
+            ]
+            .concat(),
+        )
         .unwrap();
     let retention = |day| {
         run(

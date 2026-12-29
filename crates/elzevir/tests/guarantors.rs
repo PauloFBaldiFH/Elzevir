@@ -583,6 +583,7 @@ fn anonymizing_a_guarantor_says_who_is_left_without_one() {
             permissions: [
                 Permission::StaffInterface,
                 Permission::EditPatrons,
+                Permission::OperateDesk,
                 Permission::AnonymizePatrons,
             ]
             .into(),
@@ -612,7 +613,7 @@ fn anonymizing_a_guarantor_says_who_is_left_without_one() {
     let of_mother = format!("/equipe/leitores/{}/editar", mother.0);
     for path in [of_mother.as_str(), "/equipe/leitores/alteracoes"] {
         let page = request(address, path, &lei, None);
-        assert_status(&page, 200);
+        assert_eq!(page.status().as_u16(), 200, "{path}: {}", page.body());
         assert!(page.body().contains(warning), "{path}: {}", page.body());
     }
     let of_minor = format!("/equipe/leitores/{minor}/editar");

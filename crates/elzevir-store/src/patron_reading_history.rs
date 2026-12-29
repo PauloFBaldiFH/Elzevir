@@ -146,7 +146,9 @@ pub(crate) fn forget(
         }
     };
     // The staff's log says the same loans and holds (lgpd.md, items 35 to 37).
-    crate::patron_loan_log::forget(c, patron, part)?;
+    crate::patron_loan_log::forget(c, patron, (part, crate::patron_loan_log::Reach::Asked))?;
+    // And so do the notices that went out about them (lgpd.md, item 39a).
+    crate::notice_retention::forget(c, patron, part).map_err(StoreError::from)?;
     Ok(PatronOutput::HistoryForgotten {
         loans: unlink(
             "UPDATE returned_loans SET patron_id = NULL WHERE patron_id = ?1",

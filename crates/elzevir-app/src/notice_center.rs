@@ -237,7 +237,8 @@ pub enum ResendRefusal {
     #[error("the notice already waits to go out")]
     StillPending,
     /// The message about a hold cancelled or placed went out, and what it said is not kept
-    /// (holds.md, item 24; renewal-and-hold-placed-notices.md, item 6).
+    /// (holds.md, item 24; renewal-and-hold-placed-notices.md, item 6), or the patron
+    /// asked to forget the loan or the hold it was about (lgpd.md, item 39a).
     #[error("what the notice said is no longer kept")]
     Forgotten,
     /// The patron has no address or number for its channel.

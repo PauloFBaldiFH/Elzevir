@@ -266,6 +266,7 @@ mod next_shelf;
 mod notice_center;
 mod notice_destinations;
 mod notice_languages;
+mod notice_retention;
 mod notices;
 mod oai;
 mod oai_sets;

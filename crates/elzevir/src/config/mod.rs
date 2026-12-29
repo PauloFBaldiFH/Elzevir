@@ -1724,7 +1724,11 @@ mod tests {
         assert_eq!(retention.anonymize_expired_days, Some(1095));
         assert_eq!(retention.donor_days, Some(1825));
         // Item 12a: zero is refused with the way out, and one day still counts.
-        for key in ["reading_history_days", "anonymize_expired_days", "donor_days"] {
+        for key in [
+            "reading_history_days",
+            "anonymize_expired_days",
+            "donor_days",
+        ] {
             std::fs::write(&config, format!("[privacy]\n{key} = 0\n")).unwrap();
             let refused = load(dir.path()).unwrap_err();
             assert!(
@@ -2289,7 +2293,12 @@ mod tests {
             std::fs::write(&config, format!("[circulation.long_overdue]\n{text}")).unwrap();
             load(dir.path()).map(|loaded| loaded.long_overdue.unwrap().days)
         };
-        for refused in ["days = 0\n", "days = 366\n", "days = 400\n", "days = 60\nmax_days = 60\n"] {
+        for refused in [
+            "days = 0\n",
+            "days = 366\n",
+            "days = 400\n",
+            "days = 60\nmax_days = 60\n",
+        ] {
             let why = range(refused).unwrap_err();
             assert!(why.contains("remove the section"), "{refused}: {why}");
         }

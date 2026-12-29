@@ -85,6 +85,8 @@ pub(crate) fn forgotten(connection: &Connection, notice: NoticeId) -> rusqlite::
                     SELECT 1 FROM notice_placed_holds c WHERE c.notice_id = n.id))
                 OR (n.kind = ?5 AND NOT EXISTS (
                     SELECT 1 FROM notice_loan_notes c WHERE c.notice_id = n.id))
+                OR (n.kind IN (?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 'OVERDUE') AND NOT EXISTS (
+                    SELECT 1 FROM notice_items c WHERE c.notice_id = n.id))
                 OR (n.kind LIKE 'ILL\\_%' ESCAPE '\\' AND NOT EXISTS (
                     SELECT 1 FROM notice_requests c WHERE c.notice_id = n.id))))",
         params![
@@ -92,7 +94,17 @@ pub(crate) fn forgotten(connection: &Connection, notice: NoticeId) -> rusqlite::
             NoticeTextKind::HoldCancelled.as_str(),
             NoticeTextKind::HoldPlaced.as_str(),
             NoticeTextKind::HoldPlacedToLibrary.as_str(),
-            NoticeTextKind::LoanNote.as_str()
+            NoticeTextKind::LoanNote.as_str(),
+            // These say it by their Items, which leave them when the patron asks to
+            // forget the loan or the hold (lgpd.md, item 39a).
+            NoticeTextKind::Advance.as_str(),
+            NoticeTextKind::Due.as_str(),
+            NoticeTextKind::AutoRenewal.as_str(),
+            NoticeTextKind::Checkout.as_str(),
+            NoticeTextKind::Checkin.as_str(),
+            NoticeTextKind::Renewed.as_str(),
+            NoticeTextKind::Hold.as_str(),
+            NoticeTextKind::HoldReminder.as_str()
         ],
         |row| row.get(0),
     )

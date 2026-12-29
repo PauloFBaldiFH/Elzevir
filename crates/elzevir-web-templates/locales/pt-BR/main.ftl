@@ -8156,8 +8156,25 @@ opac-privacy-history-kept-days = Você mantém um histórico de leitura: os exem
     [one] 1 dia
    *[other] { $days } dias
 }; depois a biblioteca os guarda sem o seu nome.
-opac-privacy-history-kept = Você mantém um histórico de leitura: os exemplares que você devolve e as suas reservas encerradas ficam ligados a você até você deixar de mantê-lo.
+opac-privacy-history-kept = Você mantém um histórico de leitura: os exemplares que você devolve e as suas reservas encerradas ficam ligados a você até você pedir para esquecê-los.
 opac-privacy-history-not-kept = Você não mantém histórico de leitura: quando você devolve um exemplar ou uma reserva sua se encerra, a biblioteca guarda o registro sem o seu nome.
+opac-privacy-history-left = Você não mantém mais um histórico de leitura, mas o que foi guardado antes continua: { $loans ->
+    [one] 1 empréstimo devolvido
+   *[other] { $loans } empréstimos devolvidos
+} e { $holds ->
+    [one] 1 reserva encerrada
+   *[other] { $holds } reservas encerradas
+} ainda têm o seu nome, até você pedir para esquecê-los, mais abaixo nesta página.
+opac-privacy-history-left-days = Você não mantém mais um histórico de leitura, mas o que foi guardado antes continua: { $loans ->
+    [one] 1 empréstimo devolvido
+   *[other] { $loans } empréstimos devolvidos
+} e { $holds ->
+    [one] 1 reserva encerrada
+   *[other] { $holds } reservas encerradas
+} ainda têm o seu nome. A biblioteca o tira depois de { $days ->
+    [one] 1 dia
+   *[other] { $days } dias
+}, ou antes, se você pedir para esquecê-los, mais abaixo nesta página.
 opac-privacy-history-choose = Escolher se mantém um histórico de leitura
 opac-privacy-searches-choose = Escolher se as suas buscas são guardadas, ou vê-las
 opac-privacy-expired-days = Se a sua inscrição vencer, o seu cadastro é anonimizado { $days ->
@@ -8705,8 +8722,10 @@ opac-history-kept = A biblioteca guarda o registro dos exemplares que você devo
 opac-history-not-kept = A biblioteca não guarda o registro dos exemplares que você devolve.
 opac-history-start = Guardar meu histórico de leitura
 opac-history-stop = Parar de guardar meu histórico
+opac-history-stop-forget = Tirar também o meu nome dos empréstimos devolvidos e das reservas encerradas que já estão guardados. Não dá para desfazer.
 opac-history-started = A partir de agora, os exemplares que você devolver ficam no seu histórico de leitura.
-opac-history-stopped = A partir de agora, os exemplares que você devolver não são guardados.
+opac-history-stopped = A partir de agora, os exemplares que você devolver não são guardados. O que já estava guardado continua ligado a você até você pedir para esquecer, na página Privacidade.
+opac-history-stopped-forgotten = A partir de agora, os exemplares que você devolver não são guardados, e o que já estava guardado não tem mais o seu nome.
 opac-history-open = Ver meu histórico de leitura
 opac-history-none = Nenhum empréstimo devolvido está guardado no seu histórico de leitura.
 opac-history-count = { $count ->

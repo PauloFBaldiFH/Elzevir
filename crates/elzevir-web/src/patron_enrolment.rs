@@ -229,16 +229,8 @@ fn merge_changes(t: &I18n, changed: &MergeChanges) -> impl Iterator<Item = Strin
             &changed.ended_holds.join("; "),
         )
     });
-    let guarantees = names_in(
-        t,
-        "patron-merged-guarantees-left",
-        &changed.guarantees_left,
-    );
-    let guarantors = names_in(
-        t,
-        "patron-merged-guarantors-left",
-        &changed.guarantors_left,
-    );
+    let guarantees = names_in(t, "patron-merged-guarantees-left", &changed.guarantees_left);
+    let guarantors = names_in(t, "patron-merged-guarantors-left", &changed.guarantors_left);
     [unnamed, holds, guarantees, guarantors]
         .into_iter()
         .flatten()

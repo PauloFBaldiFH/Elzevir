@@ -10036,8 +10036,25 @@ opac-privacy-history-kept-days = You keep a reading history: the items you retur
     [one] 1 day
    *[other] { $days } days
 }, then the library keeps them without your name.
-opac-privacy-history-kept = You keep a reading history: the items you return and your ended holds stay linked to you until you stop keeping it.
+opac-privacy-history-kept = You keep a reading history: the items you return and your ended holds stay linked to you until you ask to forget them.
 opac-privacy-history-not-kept = You do not keep a reading history: when you return an item or a hold of yours ends, the library keeps it without your name.
+opac-privacy-history-left = You no longer keep a reading history, but what was kept before stays: { $loans ->
+    [one] 1 returned loan
+   *[other] { $loans } returned loans
+} and { $holds ->
+    [one] 1 ended hold
+   *[other] { $holds } ended holds
+} still carry your name, until you ask to forget them, further down this page.
+opac-privacy-history-left-days = You no longer keep a reading history, but what was kept before stays: { $loans ->
+    [one] 1 returned loan
+   *[other] { $loans } returned loans
+} and { $holds ->
+    [one] 1 ended hold
+   *[other] { $holds } ended holds
+} still carry your name for { $days ->
+    [one] 1 day
+   *[other] { $days } days
+} after they ended, or less if you ask to forget them, further down this page.
 opac-privacy-history-choose = Choose whether to keep a reading history
 opac-privacy-searches-choose = Choose whether your searches are kept, or see them
 opac-privacy-expired-days = If your enrolment expires, your record is anonymized { $days ->
@@ -10585,8 +10602,10 @@ opac-history-kept = The library keeps a record of the items you return, as you a
 opac-history-not-kept = The library does not keep a record of the items you return.
 opac-history-start = Keep my reading history
 opac-history-stop = Stop keeping my reading history
+opac-history-stop-forget = Also take my name off the returned loans and ended holds already kept. This cannot be undone.
 opac-history-started = From now on, the items you return are kept in your reading history.
-opac-history-stopped = From now on, the items you return are not kept.
+opac-history-stopped = From now on, the items you return are not kept. What was already kept stays linked to you until you ask to forget it, on the Privacy page.
+opac-history-stopped-forgotten = From now on, the items you return are not kept, and what was already kept no longer has your name.
 opac-history-open = See my reading history
 opac-history-none = No returned loan is kept in your reading history yet.
 opac-history-count = { $count ->
