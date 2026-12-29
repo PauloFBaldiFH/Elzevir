@@ -9,13 +9,13 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::patron_enrolment::{
-    EnrolmentCommand, EnrolmentOutput, merged_cardnumber, typed_cardnumber,
+    EnrolmentCommand, EnrolmentOutput, LinksLeft, MergeChanges, merged_cardnumber, typed_cardnumber,
 };
 use elzevir_app::patrons::{PatronCommand, PatronDeskError, PatronOutput, PatronRefusal};
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
-use elzevir_web_templates::Notice;
+use elzevir_web_templates::{I18n, Notice};
 
 use crate::AppState;
 use crate::circulation::{Outcome, answer, money, ok, open, refused};
@@ -166,8 +166,8 @@ async fn run(
     }
     let patron = PatronId(id);
     let t = &state.inner.i18n;
-    let notice = match command(patron, &form) {
-        Err(key) => refused(t.get(key)),
+    let notices = match command(patron, &form) {
+        Err(key) => vec![refused(t.get(key))],
         Ok(command) => {
             let actor = session.identity.id;
             let writer = Arc::clone(&patrons);
@@ -176,15 +176,17 @@ async fn run(
             })
             .await;
             match done {
-                Ok(Ok(PatronOutput::Enrolment(output))) => done_notice(&state, &output),
+                Ok(Ok(PatronOutput::Enrolment(output))) => done_notices(&state, &output),
                 Ok(Ok(_)) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-                Ok(Err(PatronDeskError::Refused(refusal))) => refused(t.get(refusal.message_key())),
+                Ok(Err(PatronDeskError::Refused(refusal))) => {
+                    vec![refused(t.get(refusal.message_key()))]
+                }
                 Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
             }
         }
     };
     let outcome = Outcome {
-        notices: vec![notice],
+        notices,
         desk: form.desk.map(BranchId),
         ..Outcome::default()
     };
@@ -199,7 +201,52 @@ async fn run(
     .await
 }
 
-/// What the record says after the write.
+/// What the record says after the write: what was done and, for a merge, what of the other
+/// record did not come as it was (item 34).
+fn done_notices(state: &AppState, output: &EnrolmentOutput) -> Vec<Notice> {
+    let mut notices = vec![done_notice(state, output)];
+    if let EnrolmentOutput::Merged(merged) = output {
+        notices.extend(merge_changes(&state.inner.i18n, &merged.changed).map(ok));
+    }
+    notices
+}
+
+/// One sentence for each thing a merge changed on the way (items 33a to 33c).
+fn merge_changes(t: &I18n, changed: &MergeChanges) -> impl Iterator<Item = String> {
+    let unnamed = (changed.unnamed_loans > 0 || changed.unnamed_holds > 0).then(|| {
+        t.get_numbers(
+            "patron-merged-unnamed",
+            &[
+                ("loans", u64::from(changed.unnamed_loans)),
+                ("holds", u64::from(changed.unnamed_holds)),
+            ],
+        )
+    });
+    let holds = (!changed.ended_holds.is_empty()).then(|| {
+        t.get_with(
+            "patron-merged-holds",
+            "titles",
+            &changed.ended_holds.join("; "),
+        )
+    });
+    let left = |key: &str, links: &LinksLeft| {
+        let elsewhere = (links.elsewhere > 0).then(|| {
+            t.get_numbers(
+                "patron-merged-elsewhere",
+                &[("count", u64::from(links.elsewhere))],
+            )
+        });
+        let people: Vec<String> = links.names.iter().cloned().chain(elsewhere).collect();
+        (!links.is_empty()).then(|| t.get_with(key, "names", &people.join("; ")))
+    };
+    let guarantees = left("patron-merged-guarantees-left", &changed.guarantees_left);
+    let guarantors = left("patron-merged-guarantors-left", &changed.guarantors_left);
+    [unnamed, holds, guarantees, guarantors]
+        .into_iter()
+        .flatten()
+}
+
+/// What the record says was done.
 fn done_notice(state: &AppState, output: &EnrolmentOutput) -> Notice {
     let t = &state.inner.i18n;
     match output {

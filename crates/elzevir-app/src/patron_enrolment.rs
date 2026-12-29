@@ -128,6 +128,42 @@ pub struct Merged {
     pub holds: u32,
     /// The account lines moved (debts, payments and the rest).
     pub account_lines: u32,
+    /// What did not come as it was.
+    pub changed: MergeChanges,
+}
+
+/// What of the other record did not come as it was, for the screen to say (items 33a to
+/// 33c).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MergeChanges {
+    /// The returned loans that came in without a name: the record kept keeps no reading
+    /// history.
+    pub unnamed_loans: u32,
+    /// The ended holds that came in without a name, for the same reason.
+    pub unnamed_holds: u32,
+    /// The titles both records had the same hold on, of which one hold ended.
+    pub ended_holds: Vec<String>,
+    /// Who had the other record as guarantor and cannot have this one.
+    pub guarantees_left: LinksLeft,
+    /// The guarantors of the other record that this one cannot have.
+    pub guarantors_left: LinksLeft,
+}
+
+/// Guarantor links that did not move.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LinksLeft {
+    /// The people the account that merged may see, by name.
+    pub names: Vec<String>,
+    /// How many are patrons of branches it does not see.
+    pub elsewhere: u32,
+}
+
+impl LinksLeft {
+    /// Whether every link moved.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.names.is_empty() && self.elsewhere == 0
+    }
 }
 
 /// The card number typed to merge, trimmed (item 32).

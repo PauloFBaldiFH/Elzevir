@@ -1147,3 +1147,16 @@ date: 2026-12-29
 ```
 
 MARC21 asks every record for a control number (`001`) and for who gave it (`003`). Koha writes one only when `autoControlNumber` is on, which it is not at first, and otherwise relies on its private `999 $c`. In Elzevir a record that has none leaves with its number here and the code of the library, once the library has a code; nothing is stored. The import can look for a record by that pair, so one that was corrected elsewhere comes back to its place even without an ISBN ([authority export](specs/catalog/authority-export.md), item 4b; [record matching](specs/catalog/record-matching.md), item 5a). A library without a code sees no difference.
+
+## DEV-0085: A merge follows the patron's choice of history, keeps the guarantor and does not repeat a hold
+
+```deviation
+id: DEV-0085
+area: circulacao
+koha: Koha::Patron::merge_with
+scenarios: crates/elzevir-store/tests/patron_merge.rs, crates/elzevir-store/tests/patron_merge_changes/mod.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+Koha gives the record kept everything the other one had in the tables it lists, and deletes the rest with it. So a patron who asked for no reading history receives the one of the duplicate; a child whose guarantor was the duplicate is left with none, without a word, because `borrower_relationships` goes with the record; and a person with a hold on the same title in both records stands twice in the queue, whatever `holds_per_record` says. In Elzevir the returned loans and ended holds come without a name when the patron kept keeps no history; the guarantor links come too, while the rules allow them, and the screen names who was left without; and of two holds for the same thing the better one stays and the other is cancelled, unless the rule allows both or both are already set aside ([patrons](specs/circulation/patrons.md), items 33a to 33c). Paulo decided on 2026-12-28.

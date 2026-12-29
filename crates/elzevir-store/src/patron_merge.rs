@@ -3,14 +3,14 @@
 //! (docs/specs/circulation/patrons.md, items 32 to 36).
 
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::patron_enrolment::Merged;
+use elzevir_app::patron_enrolment::{MergeChanges, Merged};
 use elzevir_app::patrons::PatronRefusal;
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::patrons::refused;
-use crate::{CommandFailed, StoreError};
+use crate::{CommandFailed, StoreError, WriteTx};
 
 type Failed = CommandFailed<WriteRefusal>;
 
@@ -53,9 +53,8 @@ const MOVED: [&str; 25] = [
     "UPDATE koha_keys SET local_id = ?1 WHERE kind = 2 AND local_id = ?2",
 ];
 
-/// What goes with the record (item 34): links to guarantors on both sides, as Koha's
-/// `borrower_relationships` cascade; its own preferences, password link, chats and request
-/// to change its details.
+/// What goes with the record (item 34): the links to guarantors that did not move; its own
+/// preferences, password link, chats and request to change its details.
 const DROPPED: [&str; 10] = [
     // Undoing a batch never writes on another person (patron-batches.md, item 2).
     "DELETE FROM patron_batch_rows WHERE patron_id = ?1",
@@ -75,11 +74,12 @@ const DROPPED: [&str; 10] = [
 ///
 /// Koha: `Koha::Patron::merge_with`.
 pub(crate) fn merge(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     keeper: PatronId,
     cardnumber: &str,
     today: Date,
 ) -> Result<Merged, Failed> {
+    let connection = tx.connection();
     let kept: Option<i64> = connection
         .query_row(
             "SELECT id FROM patrons WHERE id = ?1 AND anonymized_at IS NULL",
@@ -100,20 +100,28 @@ pub(crate) fn merge(
     let count = |sql: &str| -> Result<u32, StoreError> {
         Ok(connection.query_row(sql, [merged.0], |row| row.get(0))?)
     };
-    let done = Merged {
+    let mut done = Merged {
         patron: keeper,
         merged,
         cardnumber: current.clone(),
         loans: count("SELECT count(*) FROM loans WHERE patron_id = ?1")?,
         holds: count("SELECT count(*) FROM holds WHERE patron_id = ?1")?,
         account_lines: count("SELECT count(*) FROM account_lines WHERE patron_id = ?1")?,
+        changed: MergeChanges::default(),
     };
     let run = |sql: &str, values: &[&dyn rusqlite::ToSql]| -> Result<usize, StoreError> {
         Ok(connection.execute(sql, values)?)
     };
+    // Before the history moves: what the record kept agreed to decides (item 33a).
+    (done.changed.unnamed_loans, done.changed.unnamed_holds) =
+        unname_history(connection, keeper, merged)?;
+    let moving = crate::merged_holds::of(connection, merged).map_err(StoreError::from)?;
     for sql in MOVED {
         run(sql, params![keeper.0, merged.0])?;
     }
+    done.changed.ended_holds = crate::merged_holds::end_repeated(tx, keeper, &moving)?;
+    (done.changed.guarantees_left, done.changed.guarantors_left) =
+        crate::merged_guarantors::carry(tx, keeper, merged)?;
     // A kept result still has the card and the name of the record that goes.
     crate::reports::library::kept::forget_patron(connection, merged).map_err(StoreError::from)?;
     move_notices(connection, keeper, merged)?;
@@ -152,6 +160,26 @@ pub(crate) fn merge(
         run(sql, params![merged.0])?;
     }
     Ok(done)
+}
+
+/// Takes the name off the returned loans and the ended holds of the record that goes when the
+/// one kept keeps no reading history; how many of each (item 33a).
+fn unname_history(
+    connection: &Connection,
+    keeper: PatronId,
+    merged: PatronId,
+) -> Result<(u32, u32), StoreError> {
+    if crate::patron_reading_history::consents(connection, keeper)? {
+        return Ok((0, 0));
+    }
+    let unname = |sql: &str| -> Result<u32, StoreError> {
+        let rows = connection.execute(sql, [merged.0])?;
+        Ok(u32::try_from(rows).unwrap_or(u32::MAX))
+    };
+    Ok((
+        unname("UPDATE returned_loans SET patron_id = NULL WHERE patron_id = ?1")?,
+        unname("UPDATE ended_holds SET patron_id = NULL WHERE patron_id = ?1")?,
+    ))
 }
 
 /// The patron on file who has or had `cardnumber`, with their current number and last

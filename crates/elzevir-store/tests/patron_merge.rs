@@ -7,6 +7,8 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+mod patron_merge_changes;
+
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemNotes, ItemStatus, NewInstance,
     NewItem, NewRecord, RecordItems,
@@ -15,7 +17,7 @@ use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, Rule
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::loans::CheckoutRequest;
-use elzevir_app::patron_enrolment::{EnrolmentCommand, EnrolmentOutput, Merged};
+use elzevir_app::patron_enrolment::{EnrolmentCommand, EnrolmentOutput, MergeChanges, Merged};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronFields, PatronOutput, PatronQuery,
     PatronRefusal, ReadingHistory,
@@ -328,6 +330,7 @@ fn a_merge_moves_what_the_duplicate_holds_and_deletes_it() {
             loans: 1,
             holds: 1,
             account_lines: 1,
+            changed: MergeChanges::default(),
         }
     );
     assert_eq!(library.store.patron(merged).unwrap(), None);
@@ -365,7 +368,12 @@ fn a_merge_moves_what_the_duplicate_holds_and_deletes_it() {
         ),
         2
     );
-    assert_eq!(of("SELECT count(*) FROM patron_guarantors WHERE ?1 > 0"), 0);
+    // The child has the record kept as guarantor; the link between the two records went.
+    assert_eq!(
+        of("SELECT count(*) FROM patron_guarantors WHERE guarantor_id = ?1"),
+        1
+    );
+    assert_eq!(of("SELECT count(*) FROM patron_guarantors WHERE ?1 > 0"), 1);
     assert_eq!(of("SELECT count(*) FROM telegram_links WHERE ?1 > 0"), 0);
     assert_eq!(
         of("SELECT count(*) FROM koha_keys WHERE kind = 2 AND local_id = ?1"),

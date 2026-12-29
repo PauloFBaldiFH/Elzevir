@@ -58,6 +58,8 @@ pub use joint_catalog::{
     catalog_cursor, review_catalog_page, review_joint_catalog, review_joint_catalog_member,
     review_joint_catalog_selection,
 };
+mod merged_guarantors;
+mod merged_holds;
 mod purchase_overview;
 #[cfg(any(test, feature = "ready-database"))]
 mod ready_database;

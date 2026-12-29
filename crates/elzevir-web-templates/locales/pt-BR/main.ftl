@@ -939,6 +939,20 @@ patron-merge-cardnumber = Carteirinha do cadastro duplicado
 patron-merge-confirm = Os dois cadastros são da mesma pessoa; o outro é apagado de vez
 patron-merge = Mesclar neste cadastro
 patron-merged = O cadastro da carteirinha { $cardnumber } foi mesclado neste e apagado. Movidos: { $loans } empréstimos, { $holds } reservas, { $lines } lançamentos na conta.
+patron-merged-unnamed = Este leitor não mantém histórico de leitura, então o que o outro cadastro tinha entrou sem nome: { $loans ->
+    [one] 1 empréstimo devolvido
+   *[other] { $loans } empréstimos devolvidos
+} e { $holds ->
+    [one] 1 reserva encerrada
+   *[other] { $holds } reservas encerradas
+}.
+patron-merged-holds = Os dois cadastros tinham a mesma reserva de: { $titles }. Ficou a que já estava separada ou em melhor lugar, e a outra foi cancelada.
+patron-merged-guarantees-left = Estes leitores tinham o outro cadastro como responsável, e as regras da biblioteca não deixam este leitor ser um: { $names }. Eles precisam de outro responsável.
+patron-merged-guarantors-left = As regras da biblioteca não deixam este leitor ter estes responsáveis do outro cadastro: { $names }.
+patron-merged-elsewhere = { $count ->
+    [one] 1 leitor de outra unidade
+   *[other] { $count } leitores de outras unidades
+}
 patron-merge-unconfirmed = Marque a caixa que diz que os dois cadastros são da mesma pessoa para mesclá-los.
 opac-details-title = Seus dados
 opac-details-hint = Altere o que estiver desatualizado e envie à biblioteca. Carteirinha, CPF e unidade se alteram na biblioteca.

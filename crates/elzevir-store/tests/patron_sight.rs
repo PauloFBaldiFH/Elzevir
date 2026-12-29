@@ -19,7 +19,7 @@ use elzevir_app::patron_batches::{
     BatchId, Choice, PatronBatchCommand, PatronBatches, PatronChange, PatronFilter,
 };
 use elzevir_app::patron_details::{DetailRequests, DetailsCommand};
-use elzevir_app::patron_enrolment::EnrolmentCommand;
+use elzevir_app::patron_enrolment::{EnrolmentCommand, EnrolmentOutput, LinksLeft};
 use elzevir_app::patron_erasure::ErasureRequests;
 use elzevir_app::patron_sheet::{
     ExpiryUpdate, LineOutcome, LineRefusal, Matchpoint, SheetImport, SheetOptions, SheetReport,
@@ -329,6 +329,51 @@ fn merging_by_the_card_of_another_branch_answers_as_a_number_nobody_has() {
         merge("C2"),
         PatronDeskError::Refused(PatronRefusal::NoCardholder)
     );
+}
+
+/// Who loses a guarantor in a merge and belongs to a branch the account does not see is
+/// counted, never named (patrons.md, item 34).
+#[test]
+fn a_merge_counts_the_guarantees_of_another_branch_without_their_names() {
+    let network = network();
+    let [ours, theirs, others] = network.patrons;
+    let added = sent(
+        &network.store,
+        WriteCommand::Patrons(PatronCommand::Add(Box::new(fields(
+            "C1B",
+            network.branches[0],
+            network.category,
+        )))),
+    );
+    let WriteOutput::Patrons(PatronOutput::Added(duplicate)) = added else {
+        panic!("expected a patron, got {added:?}")
+    };
+    // `ours` has a guarantor, so it cannot be one of `theirs`.
+    for (guarantee, guarantor) in [(ours, others), (theirs, duplicate)] {
+        let guarantors = vec![Guarantor::Patron {
+            patron: guarantor,
+            relationship: String::new(),
+        }];
+        let links = PatronCommand::SetGuarantors {
+            patron: guarantee,
+            guarantors,
+        };
+        sent(&network.store, WriteCommand::Patrons(links));
+    }
+    let merge = PatronCommand::Enrolment(EnrolmentCommand::Merge {
+        keeper: ours,
+        cardnumber: "C1B".to_owned(),
+        today: date(2026, 12, 28),
+    });
+    let done = network.store.apply(network.desk, merge).unwrap();
+    let PatronOutput::Enrolment(EnrolmentOutput::Merged(merged)) = done else {
+        panic!("expected a merge, got {done:?}")
+    };
+    let left = LinksLeft {
+        names: Vec::new(),
+        elsewhere: 1,
+    };
+    assert_eq!(merged.changed.guarantees_left, left);
 }
 
 #[test]

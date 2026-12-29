@@ -2834,6 +2834,20 @@ patron-merge-cardnumber = Card number of the duplicate
 patron-merge-confirm = Both records are the same person; the other one is deleted for good
 patron-merge = Merge into this record
 patron-merged = The record with card { $cardnumber } was merged into this one and deleted. Moved: { $loans } loans, { $holds } holds, { $lines } account entries.
+patron-merged-unnamed = This patron keeps no reading history, so what the other record had of it came in without a name: { $loans ->
+    [one] 1 returned loan
+   *[other] { $loans } returned loans
+} and { $holds ->
+    [one] 1 hold that had ended
+   *[other] { $holds } holds that had ended
+}.
+patron-merged-holds = The two records had the same hold on: { $titles }. The one set aside or with the better place stayed, and the other was cancelled.
+patron-merged-guarantees-left = These patrons had the other record as guarantor, and the library's rules do not let this patron be one: { $names }. They need another guarantor.
+patron-merged-guarantors-left = The library's rules do not let this patron have these guarantors of the other record: { $names }.
+patron-merged-elsewhere = { $count ->
+    [one] 1 patron of another branch
+   *[other] { $count } patrons of other branches
+}
 patron-merge-unconfirmed = Tick the box that says both records are the same person to merge them.
 opac-details-title = Your details
 opac-details-hint = Change what is out of date and send it to the library. The card number, ID number and branch change at the library.
