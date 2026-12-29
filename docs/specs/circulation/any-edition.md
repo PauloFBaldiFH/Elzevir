@@ -37,7 +37,7 @@ Someone wants to read a novel, and any edition will do. The library has the 2005
 
 ## 4. Koha's hold groups
 
-16. Koha has no Work, and has a neighbor of this: with `DisplayAddHoldGroups`, off by default, the staff join a patron's holds in a group by hand. The switch brings each group as a request without a Work, whatever its titles, and it behaves by items 6 to 9 and 11 to 15. It does not follow any Work (item 10).
+16. Koha has no Work, and has a neighbor of this: with `DisplayAddHoldGroups`, off by default, the staff join a patron's holds in a group by hand. The switch brings each group as a request without a Work, whatever its titles, and it behaves by items 6 to 9 and 11 to 15. It does not follow any Work (item 10). Only the active `reserve_id` numbers belonging to that group and patron may join, after all holds have been written. With at least two but fewer than all members, report a partial group. With fewer than two, report an unformed group and leave any surviving hold independent. A second run recognizes an existing request and can add missing members.
 17. Making a group of any titles by hand stays postponed, as in the triage of preferences.
 
 ## 5. On the OPAC and in the API

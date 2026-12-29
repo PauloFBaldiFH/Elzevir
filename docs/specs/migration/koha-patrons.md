@@ -20,7 +20,7 @@ A library switching from Koha to Elzevir first imports its collection (MARC or S
 ### Categories
 
 6. Each `categories` row becomes a patron category named after `description` (or the code when empty), with a period based on `enrolmentperiod` (months) or `enrolmentperioddate` (date). If both are absent or the number of months is outside 1 to 999, use 12 months and count it in the report. A `noissuescharge` above zero becomes the debt limit of that category at the checkout ([policy choices](../operations/policy-choices.md), item 113).
-7. A previously migrated category (its code is in the boundary table) stays as it is. Otherwise reuse an Elzevir category with the same name if present, or create one. Store the code in the `koha_keys` boundary table.
+7. A previously migrated category (its code is in the boundary table) stays as it is. Reuse an Elzevir category of the same name only if no other Koha code has claimed it. Otherwise create a separate category, adding the code in parentheses when the name is taken, then a number if needed. Shorten the description to fit. Store the code in the `koha_keys` boundary table.
 
 ### Patrons
 

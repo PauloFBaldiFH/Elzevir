@@ -280,6 +280,29 @@ fn restrictions_come_with_their_types(store: &ElzevirStore) {
     );
 }
 
+/// koha-patrons.md, item 7. The code determines the category and its expiry.
+#[test]
+fn same_name_categories_keep_their_patrons_and_enrolment() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let dump = std::str::from_utf8(DUMP)
+        .unwrap()
+        .replace("'EST','Estudante'", "'EST','Adulto'");
+    let plan = plan(dump.as_bytes(), date(2026, 11, 26), &TimeZone::UTC).unwrap();
+    let first = migrate(&store, &plan);
+    assert_eq!(first.categories_created, 3);
+    assert_eq!(migrate(&store, &plan).categories_created, 0);
+    assert_eq!(
+        rows(
+            &store,
+            "SELECT p.cardnumber || '|' || c.name || '|' || p.expires FROM patrons p
+         JOIN patron_categories c ON c.id = p.category_id
+         WHERE p.cardnumber IN ('A0001','A0006') ORDER BY p.cardnumber"
+        ),
+        ["A0001|Adulto|2030-01-15", "A0006|Adulto (EST)|2027-12-31"]
+    );
+}
+
 #[test]
 fn migrates_and_runs_again_without_doubling() {
     let dir = tempfile::tempdir().unwrap();
@@ -1120,7 +1143,17 @@ fn a_group_of_holds_comes_as_one_request_and_once() {
     let dir = tempfile::tempdir().unwrap();
     let store = open(&dir);
     let zone = TimeZone::get("America/Sao_Paulo").unwrap();
-    let plan = plan(&with_hold_groups()[..], date(2026, 11, 26), &zone).unwrap();
+    let mut plan = plan(&with_hold_groups()[..], date(2026, 11, 26), &zone).unwrap();
+    // An independent hold of the same patron on record 10, before the grouped one.
+    let mut separate = plan
+        .holds
+        .iter()
+        .find(|h| h.reserve_id == 1)
+        .unwrap()
+        .clone();
+    separate.reserve_id = 7;
+    separate.placed_on = date(2026, 11, 1);
+    plan.holds.insert(0, separate);
     migrate(&store, &plan);
     // The Items come only when their type is known.
     store
@@ -1141,7 +1174,7 @@ fn a_group_of_holds_comes_as_one_request_and_once() {
     };
     import_marc_text(CATALOG.as_bytes(), &store, &options).unwrap();
     let done = circulate(&store, &plan);
-    assert_eq!((done.holds, done.groups), (5, 1), "{done:?}");
+    assert_eq!((done.holds, done.groups), (6, 1), "{done:?}");
     let requests = "SELECT p.cardnumber || '|' || r.placed_on || '|' || count(*) || '|'
              || coalesce(r.work_id, 'no work')
          FROM hold_requests r JOIN holds h ON h.request_id = r.id

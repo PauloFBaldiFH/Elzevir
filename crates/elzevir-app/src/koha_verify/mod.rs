@@ -1304,6 +1304,26 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_second_hold_of_one_patron_is_a_difference() {
+        let mut plan = plan();
+        let catalog = catalog();
+        let found = faithful(&plan, &catalog);
+        let mut second = plan
+            .holds
+            .iter()
+            .find(|h| h.reserve_id == 1)
+            .unwrap()
+            .clone();
+        second.reserve_id = 7;
+        plan.holds.push(second);
+        let checks = verify(&plan, &catalog, &found);
+        assert_eq!(
+            check(&checks, Table::Holds).unexplained,
+            [("7".to_owned(), Unexplained::Missing)]
+        );
+    }
+
+    #[test]
     fn a_hold_that_lost_its_suspension_is_a_difference() {
         let plan = plan();
         assert_eq!(
