@@ -1051,7 +1051,8 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             exception: request.exception.clone(),
             chosen_due: None,
         },
-        CirculationCommand::PlaceHold(request) => What::Done {
+        CirculationCommand::PlaceHold(request)
+        | CirculationCommand::PlaceHoldAtTerminal(request) => What::Done {
             kind: entry.kind.clone(),
             barcode: Some(request.barcode.clone()),
             patron: Some(request.patron.0),

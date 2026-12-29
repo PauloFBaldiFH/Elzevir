@@ -113,7 +113,7 @@ fn a_failed_notice_says_why_and_goes_out_again_to_the_corrected_address() {
         state: Some(NoticeState::Failed),
         ..ASK
     });
-    assert_eq!(failed.counts, [0, 1, 0, 1]);
+    assert_eq!(failed.counts, [0, 1, 0, 1, 0]);
     let [line] = failed.lines.as_slice() else {
         panic!("{failed:?}");
     };
@@ -200,7 +200,7 @@ fn a_notice_is_not_sent_again_without_an_address_or_a_patron() {
             channel: Transport::Email,
         })
     );
-    assert_eq!(library.center(ASK).counts, [0, 1, 0, 1], "still failed");
+    assert_eq!(library.center(ASK).counts, [0, 1, 0, 1, 0], "still failed");
     assert_eq!(library.resend(NoticeId(99)), Err(ResendRefusal::Gone));
 
     // A printed one needs no address.
@@ -220,7 +220,7 @@ fn a_notice_is_not_sent_again_without_an_address_or_a_patron() {
             [bia.0],
         )
         .unwrap();
-    assert_eq!(library.center(ASK).counts, [0, 0, 0, 1]);
+    assert_eq!(library.center(ASK).counts, [0, 0, 0, 1, 0]);
     let of_bia = library.center(NoticeAsk {
         patron: Some(bia),
         ..ASK
@@ -234,7 +234,7 @@ fn the_list_filters_counts_and_pages() {
     let dir = tempfile::tempdir().unwrap();
     let (library, ana, bia) = queued(&dir);
     let all = library.center(ASK);
-    assert_eq!(all.counts, [1, 1, 0, 0]);
+    assert_eq!(all.counts, [1, 1, 0, 0, 0]);
     assert_eq!(all.total(None), 2);
     assert_eq!(all.patrons(), [ana, bia]);
     // The newest first, one a page.
@@ -277,7 +277,7 @@ fn the_list_filters_counts_and_pages() {
         channel: Some(Transport::Print),
         ..ASK
     });
-    assert_eq!((printed.counts, printed.lines.len()), ([0, 1, 0, 0], 0));
+    assert_eq!((printed.counts, printed.lines.len()), ([0, 1, 0, 0, 0], 0));
 }
 
 #[test]

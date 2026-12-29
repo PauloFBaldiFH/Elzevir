@@ -4791,6 +4791,13 @@ pub(crate) const PENDING: &[PendingEntry] = &[
         allowed: crate::staff_bar::waits_holds,
     },
     PendingEntry {
+        route: "/equipe/circulacao/aguardando",
+        text_key: "hub-pending-left-on-hold-shelf",
+        hub: "circulation",
+        count: Count::LeftOnHoldShelf,
+        allowed: crate::staff_bar::waits_holds,
+    },
+    PendingEntry {
         route: "/equipe/circulacao/notas",
         text_key: "hub-pending-loan-notes",
         hub: "circulation",

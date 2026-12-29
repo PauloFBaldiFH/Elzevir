@@ -19,7 +19,8 @@
   <button type="submit">{{ t.get("pull-show") }}</button>
 </form>
 <p class="form-hint print-hide">{{ t.get("pull-hint") }}{% if let Some(url) = not_found_url %} <a href="{{ url }}{% if let Some(branch) = branch %}?biblioteca={{ branch }}{% endif %}">{{ t.get("not-found-title") }}</a>{% endif %}</p>
-{% if swapped %}<p class="codes-alert codes-refused" role="alert">{{ t.get("pull-swapped") }}</p>
+{% if let Some((text, url)) = older %}<p class="codes-alert pull-older" role="status">{{ text }} <a href="{{ url }}">{{ t.get("pull-older-show") }}</a></p>
+{% endif %}{% if swapped %}<p class="codes-alert codes-refused" role="alert">{{ t.get("pull-swapped") }}</p>
 {% else if rows.is_empty() %}<p class="pull-empty" role="status">{{ t.get("pull-empty") }}</p>
 {% else %}{% if let Some(range) = range %}<p class="muted" role="status">{{ range }}</p>{% endif %}
 <div data-list-choices="ordem"></div>

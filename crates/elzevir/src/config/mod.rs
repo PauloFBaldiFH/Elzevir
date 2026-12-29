@@ -26,7 +26,7 @@ use lettre::message::Mailbox;
 use serde::Deserialize;
 
 use crate::notice_mail::{MailSettings, Security};
-use crate::notice_phone::{Channel, Gateway};
+use crate::notice_phone::{Channel, Gateway, PhoneHours};
 
 pub(crate) mod ai;
 mod keys;
@@ -407,6 +407,11 @@ struct Notices {
     /// Who is told of the problems reported in the pages of the OPAC; nobody when absent
     /// (docs/specs/opac/page-problems.md, item 14).
     problems_to: Option<String>,
+    /// The hour of the day, in the library's time zone, from which notices go to the phone;
+    /// 8 when absent (docs/specs/circulation/message-preferences.md, item 20a).
+    phone_from_hour: Option<i8>,
+    /// The hour of the day until which they go; 20 when absent.
+    phone_until_hour: Option<i8>,
     /// The library's Telegram bot; off when absent (message-preferences.md, item 25).
     telegram: Option<Telegram>,
     /// The `WhatsApp` gateway; off when absent (message-preferences.md, item 20).
@@ -541,6 +546,12 @@ impl Notices {
             read("notice_copy_to", self.notice_copy_to.as_deref())?,
             read("passed_on_report_to", self.passed_on_report_to.as_deref())?,
         ))
+    }
+
+    /// The hours of the day in which notices go to the phone, or why `path` does not give them.
+    fn phone_hours(&self, path: &Path) -> Result<PhoneHours, String> {
+        PhoneHours::new(self.phone_from_hour, self.phone_until_hour)
+            .map_err(|e| format!("{}: notices: {e}", path.display()))
     }
 
     /// The mail server, the defaults of mobile numbers and the channels to the phone, or
@@ -1086,6 +1097,8 @@ pub(crate) struct Loaded {
     pub(crate) numbers: NumberDefaults,
     /// The channels to the phone, in the order a notice tries them.
     pub(crate) phone: Vec<Channel>,
+    /// The hours of the day in which they send.
+    pub(crate) phone_hours: PhoneHours,
     /// The library's own print templates.
     pub(crate) templates: elzevir_print::Templates,
     /// The librarian named under the catalog card, if any.
@@ -1214,6 +1227,7 @@ pub(crate) fn from_text(
     let policy_url = policy_url(&config.privacy)
         .map_err(|e| format!("{}: [privacy] policy_url: {e}", path.display()))?;
     let (mail, numbers, phone) = config.notices.settings(path)?;
+    let phone_hours = config.notices.phone_hours(path)?;
     let (password_reset, self_registration, list_sharing) = config
         .opac
         .settings(mail.is_some())
@@ -1279,6 +1293,7 @@ pub(crate) fn from_text(
         self_registration,
         numbers,
         phone,
+        phone_hours,
         templates,
         cataloguer,
         draft_sources,
@@ -1534,6 +1549,31 @@ mod tests {
         ] {
             let refused = read(&format!("[notices]\n{name} = \"nobody\"\n")).unwrap_err();
             assert!(refused.contains(&format!("notices: {name}")), "{refused}");
+        }
+    }
+
+    #[test]
+    fn notices_go_to_the_phone_from_8_to_20_unless_the_file_says() {
+        let hours = |text: &str| {
+            from_text(Path::new("."), Path::new("elzevir.toml"), Some(text)).map(|l| l.phone_hours)
+        };
+        assert_eq!(hours("").unwrap(), PhoneHours { from: 8, until: 20 });
+        assert_eq!(
+            hours("[notices]\nphone_from_hour = 9\n").unwrap(),
+            PhoneHours { from: 9, until: 20 }
+        );
+        assert_eq!(
+            hours("[notices]\nphone_from_hour = 0\nphone_until_hour = 24\n").unwrap(),
+            PhoneHours { from: 0, until: 24 }
+        );
+        for wrong in [
+            "phone_from_hour = -1",
+            "phone_until_hour = 25",
+            "phone_from_hour = 20",
+            "phone_from_hour = 21\nphone_until_hour = 6",
+        ] {
+            let refused = hours(&format!("[notices]\n{wrong}\n"));
+            assert!(refused.is_err(), "{wrong}");
         }
     }
 

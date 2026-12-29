@@ -144,6 +144,8 @@ fn undo(desk: BranchId) -> WriteCommand {
             holding_branch: desk,
             lost: 0,
             lost_on: None,
+            put_back: None,
+            transfer: None,
             settled: false,
             last_issued_on: None,
             hold: None,

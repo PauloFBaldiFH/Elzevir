@@ -30,6 +30,14 @@ pub struct BeforeCheckout {
     pub last_issued_on: Option<String>,
     /// The borrower's hold the checkout filled.
     pub hold: Option<Box<FilledHold>>,
+    /// The hold of someone else the Item was set aside for, as it was: the checkout put it
+    /// back at the head of the queue (docs/specs/circulation/holds.md, item 16a).
+    #[serde(default)]
+    pub put_back: Option<Box<FilledHold>>,
+    /// The transfer of the Item that the checkout ended
+    /// (docs/specs/circulation/transfers.md, item 8a).
+    #[serde(default)]
+    pub transfer: Option<i64>,
 }
 
 /// A hold a checkout filled, whole, with the row of the ended holds it became.
@@ -37,7 +45,7 @@ pub struct BeforeCheckout {
 pub struct FilledHold {
     /// Which hold.
     pub id: HoldId,
-    /// Its row among the ended holds.
+    /// Its row among the ended holds; 0 for one that did not end.
     pub ended: i64,
     /// The Instance it is for.
     pub instance: i64,
@@ -122,6 +130,8 @@ pub struct UndoCheckout {
 pub struct CheckoutUndone {
     /// The borrower's hold that is back in the queue or waiting for pickup.
     pub hold: Option<HoldId>,
+    /// The hold of someone else that has the Item set aside again.
+    pub aside_again: Option<HoldId>,
 }
 
 /// What happened to a loan or its Item after the checkout, which leaves the check-in as the

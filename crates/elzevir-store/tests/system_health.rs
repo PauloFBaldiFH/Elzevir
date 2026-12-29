@@ -53,13 +53,14 @@ impl Library {
             .unwrap();
     }
 
+    /// A receipt of a return: it tells what happened, so it waits until it goes out.
     fn notice(&self, id: i64, transport: &str, address: Option<&str>, created: &str) {
         Connection::open(self.dir.path().join("library.db"))
             .unwrap()
             .execute(
                 "INSERT INTO notices (id, patron_id, kind, branch_id, transport, to_address, day,
                                       created_at)
-                 VALUES (?1, 1, 'HOLD', 1, ?2, ?3, substr(?4, 1, 10), ?4)",
+                 VALUES (?1, 1, 'CHECKIN', 1, ?2, ?3, substr(?4, 1, 10), ?4)",
                 rusqlite::params![id, transport, address, created],
             )
             .unwrap();

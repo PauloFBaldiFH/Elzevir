@@ -760,3 +760,23 @@ fn migration_176_gives_everyone_the_serial_message() {
     let bia = library.patron("2", None);
     assert_eq!(read(DueNoticeOwner::Patron(bia)).serial, serial);
 }
+
+/// due-notices.md, item 6a: the audit's probe of finding RES-3 with its assertions inverted.
+#[test]
+fn a_notice_missed_with_the_server_off_goes_out_while_the_due_date_is_ahead() {
+    let library = library();
+    let ana = library.patron("1", Some("ana@example.org"));
+    library
+        .set(DueNoticeOwner::Patron(ana), before(3, false))
+        .unwrap();
+    // Due on 2026-12-05: the notice is for the 2nd, a day the server is off.
+    library.lend("0001", ana, library.central, "2026-11-21");
+    assert_eq!(library.run("2026-12-01"), 0);
+    assert_eq!(library.run("2026-12-04"), 1);
+    assert_eq!(library.run("2026-12-05"), 0, "once for each loan");
+
+    // Due on 2026-12-12, and the server is off from the 6th to the 12th: too late for a
+    // notice before the due date.
+    library.lend("0002", ana, library.central, "2026-11-28");
+    assert_eq!(library.run("2026-12-13"), 0);
+}

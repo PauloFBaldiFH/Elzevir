@@ -339,3 +339,86 @@ fn a_terminals_holds_and_blocks_are_answered_as_koha_answers_them() {
     }
     assert!(differences.is_empty(), "{}", differences.join("\n"));
 }
+
+/// sip2.md, item 33b (Paulo, 2026-12-28): what the library decided for the patron's own holds
+/// holds at the terminal too. The audit's probe of finding RES-13 with its assertions inverted.
+#[test]
+fn a_hold_at_the_terminal_follows_what_the_library_decided_for_the_patrons_own() {
+    let dir = tempfile::tempdir().unwrap();
+    let recorded = cases();
+    let setup = setup(&dir, &recorded);
+    let ask = |patron: PatronId, card: &str, case: &str, pickup: &str| -> (String, String) {
+        let message = format!("15+20261126    143005AO{pickup}|AA{card}|AB{case}-1|BS{pickup}|");
+        let (answers, _) = converse_at(&setup, ASKED, &[LOGIN, "9900302.00", &message]);
+        (
+            answers[2].replacen(NOW, "NOW", 1),
+            left(&setup, patron, case),
+        )
+    };
+    let refused = |card: &str, words: &str| format!("160NNOWAA{card}|AOCentral|AF{words}|");
+
+    // The library chooses where patrons pick up: the hold goes to the patron's own branch.
+    choose(
+        &setup,
+        ChoiceKey::PatronsChoosePickup,
+        ChoiceValue::Boolean(false),
+    );
+    let patron = add_patron((&setup.store, setup.patron), "T1");
+    let (answer, holds) = ask(patron, "T1", "hold_shelf", "Anexo");
+    assert_eq!(
+        answer,
+        "161NNOWAAT1|BR0|ABhold_shelf-1|AJObra|AOCentral|\
+         AFThe library chooses where this hold is picked up.|"
+    );
+    assert_eq!(holds, "hold 1 here title - -");
+    choose(
+        &setup,
+        ChoiceKey::PatronsChoosePickup,
+        ChoiceValue::Boolean(true),
+    );
+
+    // A branch with the title on the shelf is not offered to the patron.
+    choose(
+        &setup,
+        ChoiceKey::PickupWhereOnShelf,
+        ChoiceValue::Boolean(false),
+    );
+    let patron = add_patron((&setup.store, setup.patron), "T2");
+    let words = "This title is on the shelf at that pickup location.";
+    assert_eq!(
+        ask(patron, "T2", "hold_shelf", "Central"),
+        (refused("T2", words), String::new())
+    );
+    let (answer, holds) = ask(patron, "T2", "hold_shelf", "Anexo");
+    assert!(answer.starts_with("161N"), "{answer}");
+    assert_eq!(holds, "hold 2 there title - -");
+
+    // A card out of date places no hold of its own.
+    choose(
+        &setup,
+        ChoiceKey::ExpiredPatronMayNot,
+        ChoiceValue::OptionSet(OptionSet::of(["hold"]).unwrap()),
+    );
+    let patron = add_patron((&setup.store, setup.patron), "T3");
+    let database = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    database
+        .execute(
+            "UPDATE patrons SET expires = '2026-01-31' WHERE id = ?1",
+            [patron.0],
+        )
+        .unwrap();
+    assert_eq!(
+        ask(patron, "T3", "hold_shelf", "Anexo"),
+        (
+            refused("T3", "Card out of date. Please see library staff."),
+            String::new()
+        )
+    );
+    // Its channel is the patron, not the desk.
+    let channels: i64 = database
+        .query_row("SELECT count(*) FROM holds WHERE channel = 2", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(channels, 2);
+}

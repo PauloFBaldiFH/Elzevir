@@ -38,6 +38,10 @@ pub struct StaffWaitingHolds<'a> {
     pub passed_on_heading: String,
     /// The holds that took the Item of an expired one by themselves, on every page.
     pub passed_on: Vec<PassedOnView>,
+    /// The heading of the Items below, with how many they are.
+    pub left_heading: String,
+    /// The Items whose hold ended by itself and that no other hold took, on every page.
+    pub left: Vec<LeftOnShelfView>,
     /// The heading of the requests below, with how many they are.
     pub queued_heading: String,
     /// The holds still in the queue whose patrons asked to cancel, on every page.
@@ -69,6 +73,19 @@ pub struct PassedOnView {
     pub since: String,
     /// The slip to print, when the Item waits here.
     pub slip_url: Option<String>,
+}
+
+/// An Item to take off the hold shelf, whose hold ended by itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeftOnShelfView {
+    /// The barcode of the Item, or a dash.
+    pub barcode: String,
+    /// The title.
+    pub title: String,
+    /// The branch whose hold shelf has the Item.
+    pub at: String,
+    /// The day the hold ended, as shown.
+    pub since: String,
 }
 
 /// A hold still in the queue whose patron asked the staff to cancel it.

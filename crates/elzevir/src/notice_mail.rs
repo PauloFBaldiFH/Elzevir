@@ -475,11 +475,44 @@ fn deliver_copied(
     };
     match settings.send(transport, &message) {
         Ok(()) => Delivery::Done(NoticeOutcome::Sent),
-        Err(error) if error.is_permanent() => failed(NoticeFailure::Refused {
-            code: error.status().map(u16::from),
-        }),
+        Err(error) if error.is_permanent() => {
+            let said = std::error::Error::source(&error).map(ToString::to_string);
+            refused(error.status().map(u16::from), said.as_deref())
+        }
         Err(_) => Delivery::Later,
     }
+}
+
+/// What a refusal for good means. A server also refuses for good what is the library's own: a
+/// password that changed, or the messages a day may have. Then no notice goes out, and none
+/// fails: they wait for the next run (docs/specs/circulation/notices.md, item 17b.1).
+fn refused(code: Option<u16>, said: Option<&str>) -> Delivery {
+    let Some(code) = code else {
+        return failed(NoticeFailure::Refused { code });
+    };
+    match (code, said.and_then(enhanced)) {
+        // The account or its password (RFC 4954, sections 4 and 6), and the day's limit.
+        // `x.1.7` and `x.1.8` are the sender's own address.
+        (530 | 534 | 535 | 538, _) | (_, Some((1, 7 | 8) | (4, 5) | (7, 0 | 8 | 9 | 11))) => {
+            Delivery::Later
+        }
+        // Nobody receives at the address: `5.1.x` and `5.2.1`, and `5.4.1` from the servers
+        // that hide it so. Without the longer code, the short one says it.
+        (_, Some((1, _) | (2 | 4, 1)) | None) => {
+            failed(NoticeFailure::Refused { code: Some(code) })
+        }
+        (code, Some(_)) => failed(NoticeFailure::NotAccepted { code }),
+    }
+}
+
+/// The subject and the detail of the enhanced status code a refusal starts with, such as
+/// `5.4.5` (RFC 3463, section 2).
+fn enhanced(said: &str) -> Option<(u16, u16)> {
+    let mut parts = said.split_whitespace().next()?.split('.');
+    let class = parts.next()?;
+    let subject = parts.next()?.parse().ok()?;
+    let detail = parts.next()?.parse().ok()?;
+    (class == "5" && parts.next().is_none()).then_some((subject, detail))
 }
 
 /// The message of one text; `None` when it cannot be written.
@@ -1843,6 +1876,41 @@ pub(crate) mod tests {
         assert!(seen.contains("RCPT TO:<ana@example.org>"), "{seen}");
         assert!(!seen.contains("copias@example.org"), "{seen}");
         assert!(store.pending_emails(BATCH).unwrap().is_empty());
+    }
+
+    /// notices.md, item 17b.1: what the library's own account did wrong leaves the notices
+    /// waiting, and only an address nobody has counts as the patron's.
+    #[test]
+    fn a_refusal_tells_the_account_from_the_address() {
+        let address = |code| failed(NoticeFailure::Refused { code: Some(code) });
+        let other = |code| failed(NoticeFailure::NotAccepted { code });
+        for (code, said, means) in [
+            (
+                535,
+                "5.7.8 Username and Password not accepted",
+                Delivery::Later,
+            ),
+            (530, "Authentication required", Delivery::Later),
+            (
+                550,
+                "5.4.5 Daily user sending limit exceeded",
+                Delivery::Later,
+            ),
+            (550, "5.1.8 Sender address rejected", Delivery::Later),
+            (550, "5.7.1 Message rejected as spam", other(550)),
+            (552, "5.2.2 Mailbox full", other(552)),
+            (550, "5.1.1 No such user here", address(550)),
+            (
+                550,
+                "5.4.1 Recipient address rejected: Access denied",
+                address(550),
+            ),
+            (553, "Nobody by that name", address(553)),
+        ] {
+            assert_eq!(refused(Some(code), Some(said)), means, "{code} {said}");
+        }
+        assert_eq!(refused(Some(550), None), address(550));
+        assert!(!NoticeFailure::NotAccepted { code: 550 }.is_about_the_address());
     }
 
     /// docs/specs/circulation/patrons.md, item 76: `both` is one message to the two.

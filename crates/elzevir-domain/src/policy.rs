@@ -90,6 +90,10 @@ pub enum HoldPlacer {
     Staff,
     /// The patron, in the OPAC or through the API.
     Patron,
+    /// The patron, at a self-service terminal: what the library decided for the patron's own
+    /// holds holds there too, but a debt over the limit only warns, as in Koha
+    /// (docs/specs/circulation/sip2.md, item 33b).
+    Terminal,
 }
 
 /// Where a value in force comes from (ADR 0021, item 2).
@@ -2546,7 +2550,8 @@ impl CirculationPolicy {
     pub const fn hold_days(&self, placer: HoldPlacer) -> HoldDaysRules {
         let staff = self.holds_for_later_day.value;
         match placer {
-            HoldPlacer::Staff => HoldDaysRules {
+            // A terminal has no field for a later first day, and nowhere to ask for one.
+            HoldPlacer::Staff | HoldPlacer::Terminal => HoldDaysRules {
                 may_start_later: staff,
                 start_required: false,
                 end_required: false,
@@ -2762,10 +2767,10 @@ impl CirculationPolicy {
     pub const fn hold(&self, placer: HoldPlacer) -> HoldSettings {
         HoldSettings {
             max_outstanding: match placer {
-                HoldPlacer::Staff => None,
+                HoldPlacer::Staff | HoldPlacer::Terminal => None,
                 HoldPlacer::Patron => self.hold_debt_limit.value.amount(),
             },
-            refuse_expired: matches!(placer, HoldPlacer::Patron)
+            refuse_expired: matches!(placer, HoldPlacer::Patron | HoldPlacer::Terminal)
                 && self.expired_patron_may_not.value.contains(OwnAction::Hold),
             max_reserves: match self.total_holds_limit.value {
                 0 => None,

@@ -1002,6 +1002,15 @@ pub trait LoanDesk: Send + Sync {
         today: Date,
     ) -> Result<elzevir_domain::loan_counts::LoanCounts, CirculationDeskError>;
 
+    /// The day the list of holds to pull opens with where one branch pulls for each hold:
+    /// that of the oldest hold in the queue (docs/specs/circulation/holds-to-pull.md,
+    /// item 19a). `None` where every branch pulls.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn pull_opens_since(&self) -> Result<Option<Date>, CirculationDeskError>;
+
     /// The Items on the shelves that fill holds in the queue
     /// (docs/specs/circulation/holds-to-pull.md): `part` of the list in `order`, with the
     /// size of the whole list.
@@ -1093,6 +1102,18 @@ pub trait LoanDesk: Send + Sync {
         &self,
         branch: Option<BranchId>,
     ) -> Result<Vec<crate::waiting_holds::PassedOnHold>, CirculationDeskError>;
+
+    /// The Items the hourly run left without a hold on the hold shelf of `branch`, or of every
+    /// branch, that nobody read since, the oldest first (docs/specs/circulation/holds.md,
+    /// item 26a).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn left_on_hold_shelf(
+        &self,
+        branch: Option<BranchId>,
+    ) -> Result<Vec<crate::waiting_holds::LeftOnShelf>, CirculationDeskError>;
 
     /// The holds still in the queue whose patrons asked the staff to cancel them, for
     /// pickup at `branch` or at every branch, the first asked first

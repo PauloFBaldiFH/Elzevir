@@ -24,11 +24,23 @@ pub enum NoticeState {
     Sent,
     /// Did not go out.
     Failed,
+    /// Waits, and what it says is over: the loan was returned or renewed, the hold no longer
+    /// waits, the day passed. It never goes out (docs/specs/circulation/notices.md, item 21a).
+    Settled,
 }
 
 impl NoticeState {
     /// Every state, in the order the page shows them.
-    pub const ALL: [Self; 4] = [Self::ToSend, Self::ToPrint, Self::Sent, Self::Failed];
+    pub const ALL: [Self; 5] = [
+        Self::ToSend,
+        Self::ToPrint,
+        Self::Sent,
+        Self::Failed,
+        Self::Settled,
+    ];
+
+    /// The states a stored notice has whatever happened since, which reports go by.
+    pub const STORED: [Self; 4] = [Self::ToSend, Self::ToPrint, Self::Sent, Self::Failed];
 
     /// What a report in SQL has for it, whatever the language.
     #[must_use]
@@ -38,6 +50,7 @@ impl NoticeState {
             Self::ToPrint => "to-print",
             Self::Sent => "sent",
             Self::Failed => "failed",
+            Self::Settled => "settled",
         }
     }
 
@@ -49,6 +62,7 @@ impl NoticeState {
             Self::ToPrint => 2,
             Self::Sent => 3,
             Self::Failed => 4,
+            Self::Settled => 5,
         }
     }
 
@@ -61,6 +75,7 @@ impl NoticeState {
             ("pending", _) => Some(Self::ToSend),
             ("sent", _) => Some(Self::Sent),
             ("failed", _) => Some(Self::Failed),
+            ("settled", _) => Some(Self::Settled),
             _ => None,
         }
     }
@@ -128,7 +143,7 @@ pub struct NoticeLine {
 pub struct NoticesPage {
     /// The notices in each state, in the order of [`NoticeState::ALL`], by the channel and
     /// patron asked, whatever the state asked.
-    pub counts: [usize; 4],
+    pub counts: [usize; NoticeState::ALL.len()],
     /// The lines, the newest first.
     pub lines: Vec<NoticeLine>,
 }
@@ -286,10 +301,10 @@ mod tests {
     #[test]
     fn the_total_follows_the_state_asked() {
         let page = NoticesPage {
-            counts: [1, 2, 4, 8],
+            counts: [1, 2, 4, 8, 16],
             lines: Vec::new(),
         };
-        assert_eq!(page.total(None), 15);
+        assert_eq!(page.total(None), 31);
         assert_eq!(page.total(Some(NoticeState::Sent)), 4);
     }
 }

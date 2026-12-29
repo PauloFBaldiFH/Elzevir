@@ -527,6 +527,7 @@
     { "screen": "/equipe/circulacao/atrasados", "text": "home-pending-overdue", "count": "OverdueLoans" },
     { "screen": "/equipe/circulacao/alegacoes", "text": "hub-pending-claimed-items", "count": "ClaimedItems" },
     { "screen": "/equipe/circulacao/aguardando", "text": "hub-pending-waiting-holds", "count": "WaitingHolds" },
+    { "screen": "/equipe/circulacao/aguardando", "text": "hub-pending-left-on-hold-shelf", "count": "LeftOnHoldShelf" },
     { "screen": "/equipe/circulacao/notas", "text": "hub-pending-loan-notes", "count": "LoanNotes" },
     { "screen": "/equipe/circulacao/caixa", "text": "hub-pending-cash-counts", "count": "CashCounts" },
     { "screen": "/equipe/circulacao/cursos", "text": "hub-pending-periods-ending", "count": "PeriodsEnding" },

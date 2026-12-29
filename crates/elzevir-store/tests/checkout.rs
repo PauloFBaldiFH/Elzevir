@@ -25,7 +25,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::hold_reasons::{CancellationReasonId, ReasonChange, ReasonRefusal};
 use elzevir_app::holds::{
     CheckinHold, HoldAside, HoldCancellation, HoldId, HoldLevel, HoldPlaced, HoldRefused,
-    HoldRequest, HoldSuspensionRequest, SetAside, Suspension, SuspensionChange,
+    HoldRequest, HoldSuspensionRequest, PatronTold, SetAside, Suspension, SuspensionChange,
 };
 use elzevir_app::item_status::{
     ItemStatusChange, ItemStatusChanged, ItemStatusDesk, ItemStatusRefusal, LostFound, StatusKind,
@@ -1561,6 +1561,7 @@ fn a_returned_item_is_set_aside_for_the_first_hold_it_can_fill() {
             found: Found::Waiting,
             pickup: library.central,
             expires_on: Some(date(2026, 11, 23)),
+            told: Some(PatronTold::Nothing),
         }),
         "a record hold takes any Item of its record"
     );
@@ -2041,7 +2042,8 @@ fn the_public_catalog_sees_loans_transfers_and_the_hold_shelf() {
     library
         .lend("0001", "2026-11-20T12:00:00-03:00", true)
         .unwrap();
-    assert_eq!(states()[0], (true, Movement::OnHoldShelf, false));
+    // Lent to someone else at the desk, it left the hold shelf (holds.md, item 16a).
+    assert_eq!(states()[0], (true, Movement::Shelved, false));
 }
 
 #[test]

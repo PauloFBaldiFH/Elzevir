@@ -218,11 +218,15 @@ pub(crate) async fn undo(
     .await
 }
 
-/// What an undo says: the checkout is undone, and the patron's hold is back.
+/// What an undo says: the checkout is undone, the patron's hold is back, and the Item is
+/// again aside for whoever had it before.
 fn undone_notices(t: &I18n, barcode: &str, undone: CheckoutUndone) -> Vec<Notice> {
     let mut notices = vec![ok(t.get_with("undo-checkout-done", "barcode", barcode))];
     if undone.hold.is_some() {
         notices.push(ok(t.get("undo-checkout-hold-back")));
+    }
+    if undone.aside_again.is_some() {
+        notices.push(ok(t.get("undo-checkout-aside-again")));
     }
     notices
 }

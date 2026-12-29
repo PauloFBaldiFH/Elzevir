@@ -23,14 +23,16 @@ use crate::{ElzevirStore, StoreError};
 /// joins.
 fn to_print(connection: &Connection, actor: StaffId) -> Result<u64, StoreError> {
     let sight = crate::patron_sight::seen_by(connection, actor)?;
+    // Only the constant goes into the text; every value is bound.
     let counted: i64 = connection
-        .prepare_cached(
+        .prepare_cached(&format!(
             "SELECT count(*) FROM notices n
              JOIN patrons p ON p.id = n.patron_id
              JOIN branches b ON b.id = n.branch_id
-             WHERE n.status = 'pending' AND n.transport = 'print'
+             WHERE n.status = 'pending' AND n.transport = 'print' AND {}
                AND (?1 IS NULL OR p.branch_id IN (SELECT value FROM json_each(?1)))",
-        )?
+            *crate::notices::STILL_TRUE
+        ))?
         .query_row([sight], |row| row.get(0))?;
     Ok(u64::try_from(counted).unwrap_or(0))
 }
@@ -273,6 +275,7 @@ impl CirculationPending for ElzevirStore {
                             ..PullFilter::opening(
                                 now.date(),
                                 policy.holds_counted_until(now.date()),
+                                crate::holds_to_pull::opens_since(c, &policy)?,
                             )
                         },
                         (now.date(), &policy),
@@ -280,6 +283,7 @@ impl CirculationPending for ElzevirStore {
                     .unwrap_or(u64::MAX),
                     overdue: overdue(c, now.timestamp(), branch)?,
                     waiting_holds: waiting(c, branch)?,
+                    left_on_hold_shelf: length(&crate::waiting_holds::left_on_shelf(c, branch)?),
                     notices_to_print: to_print(c, actor)?,
                     loan_notes: crate::loan_notes::unseen(c, branch)?,
                     claimed_items: crate::return_claims::looked_for_count(c, branch)?,

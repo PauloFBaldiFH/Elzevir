@@ -37,6 +37,7 @@ mod any_edition;
 mod cancellation_notice;
 mod cancellation_requests;
 mod high_holds;
+mod item_gone;
 mod move_hold;
 mod on_shelf;
 mod opac_item;

@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::holds_to_pull::{
-    NotOnShelf, NotOnShelfDone, NotOnShelfRefusal, PullFilter, PullListHold, PullListItem,
-    PullListRow, PullLoss, PullOrder, PullPage, PullPart, ROWS_PER_PAGE,
+    NotOnShelf, NotOnShelfDone, NotOnShelfRefusal, OlderHolds, PullFilter, PullListHold,
+    PullListItem, PullListRow, PullLoss, PullOrder, PullPage, PullPart, ROWS_PER_PAGE,
 };
 use elzevir_app::search::year_of;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, PolicyId};
@@ -286,6 +286,29 @@ fn entries(
     })
 }
 
+/// The day of the oldest hold still in the queue: the first one it counts, for a hold for a
+/// later day.
+pub(crate) fn oldest_queued(connection: &Connection) -> rusqlite::Result<Option<Date>> {
+    let day: Option<String> = connection.query_row(
+        "SELECT min(coalesce(starts_on, placed_on)) FROM holds WHERE found IS NULL",
+        [],
+        |row| row.get(0),
+    )?;
+    Ok(day.and_then(|day| day.parse().ok()))
+}
+
+/// Since when the list of holds to pull opens: with the whole queue where one branch pulls for
+/// each hold.
+pub(crate) fn opens_since(
+    connection: &Connection,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<Option<Date>> {
+    match policy.pull_by().value {
+        PullBy::OneBranch => oldest_queued(connection),
+        PullBy::EveryBranch => Ok(None),
+    }
+}
+
 /// How many rows [`pull_list`] has for `filter`: the same entries, without reading what
 /// each row shows.
 pub(crate) fn pull_count(
@@ -294,6 +317,26 @@ pub(crate) fn pull_count(
     (today, policy): (Date, &CirculationPolicy),
 ) -> rusqlite::Result<usize> {
     Ok(entries(connection, filter, (today, policy))?.len())
+}
+
+/// The titles that `listed`, the list of `filter`, leaves out for its first day alone.
+fn older(
+    connection: &Connection,
+    (filter, listed): (PullFilter, &[PullEntry]),
+    today: (Date, &CirculationPolicy),
+) -> rusqlite::Result<Option<OlderHolds>> {
+    let Some(since) = oldest_queued(connection)?.filter(|since| *since < filter.first) else {
+        return Ok(None);
+    };
+    let whole = PullFilter {
+        first: since,
+        ..filter
+    };
+    let titles = entries(connection, whole, today)?
+        .iter()
+        .filter(|entry| listed.iter().all(|one| one.instance != entry.instance))
+        .count();
+    Ok((titles > 0).then_some(OlderHolds { since, titles }))
 }
 
 /// `part` of the list of holds to pull, in `order`. Every row is ordered, and only those of
@@ -306,6 +349,7 @@ pub(crate) fn pull_list(
     part: PullPart,
 ) -> rusqlite::Result<PullPage> {
     let entries = entries(connection, filter, (today, policy))?;
+    let not_listed = older(connection, (filter, &entries), (today, policy))?;
     let mut on_shelf = shelf_items(connection, today)?;
     let titles = sorting_titles(connection)?;
     let mut rows: Vec<(PullEntry, Vec<PullListItem>)> = entries
@@ -348,6 +392,7 @@ pub(crate) fn pull_list(
         to_pull,
         page,
         rows,
+        older: not_listed,
     })
 }
 

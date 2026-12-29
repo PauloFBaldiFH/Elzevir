@@ -280,7 +280,7 @@ decided_by: Paulo
 date: 2026-12-22
 ```
 
-With `RestrictPatronsWithFailedNotices` on, Koha restricts the patron of every e-mail or SMS that failed, whatever the reason but a repeated message, and its daily job reads the failures of the last seven days again, so a patron freed by the staff is restricted again for the same notice. Elzevir restricts when the notice fails, once, and only when the record has no address, the address cannot be read, or the mail server says that nobody receives there. A wrong server password, a missing phone channel, or a refusal by a phone channel restricts nobody, because the fault may be the library's ([notices](specs/circulation/notices.md), items 17b and 17c).
+With `RestrictPatronsWithFailedNotices` on, Koha restricts the patron of every e-mail or SMS that failed, whatever the reason but a repeated message, and its daily job reads the failures of the last seven days again, so a patron freed by the staff is restricted again for the same notice. Elzevir restricts when the notice fails, once, and only when the record has no address, the address cannot be read, or the mail server says that nobody receives there. A wrong server password, a daily limit reached, a sender the server does not take, a missing phone channel, or a refusal by a phone channel restricts nobody, because the fault may be the library's; the first three do not even fail the notice, which waits, while Koha marks it as failed and does not send it again ([notices](specs/circulation/notices.md), items 17b and 17c).
 
 ## DEV-0020: A checkout made by mistake can be undone
 
@@ -540,7 +540,7 @@ decided_by: Paulo
 date: 2026-12-25
 ```
 
-A terminal always places a hold on the title, but Koha looks for the one to cancel only among those tied to the Item, so the patron gets an error until the Item arrives. Changing the pickup branch never finds the hold, and the last day the patron wants the title is dropped. Elzevir cancels the hold on the title, changes its pickup branch where the library lets patrons do it, and keeps the last day. Koha's terminal also places the hold of a restricted patron, and one on a title whose Items are all lost, withdrawn or not for loan, which its own forms refuse; Elzevir refuses them everywhere. A pickup branch that does not exist, an unknown card in `01` and an unknown barcode in `19` make Koha end the connection; Elzevir answers them. Where the staff confirm a cancellation, as Koha's preference asks, only a hold already set aside waits for them; one still in the queue is cancelled at once, since there is no Item on the shelf to put away, unless the library chooses that the staff confirm these too (Paulo, 2026-12-26). These are 13 of the 48 recorded messages compared; the others are the same as Koha's ([SIP2](specs/circulation/sip2.md), items 33a, 34 and 46).
+A terminal always places a hold on the title, but Koha looks for the one to cancel only among those tied to the Item, so the patron gets an error until the Item arrives. Changing the pickup branch never finds the hold, and the last day the patron wants the title is dropped. Elzevir cancels the hold on the title, changes its pickup branch where the library lets patrons do it, and keeps the last day. Koha also places the hold as the staff would, whatever the library decided for the patrons' own holds; in Elzevir a card out of date, a pickup branch the library chooses and a branch that has the title on the shelf count at the terminal as on the OPAC (Paulo, 2026-12-28; item 33b). Koha's terminal also places the hold of a restricted patron, and one on a title whose Items are all lost, withdrawn or not for loan, which its own forms refuse; Elzevir refuses them everywhere. A pickup branch that does not exist, an unknown card in `01` and an unknown barcode in `19` make Koha end the connection; Elzevir answers them. Where the staff confirm a cancellation, as Koha's preference asks, only a hold already set aside waits for them; one still in the queue is cancelled at once, since there is no Item on the shelf to put away, unless the library chooses that the staff confirm these too (Paulo, 2026-12-26). These are 13 of the 48 recorded messages compared; the others are the same as Koha's ([SIP2](specs/circulation/sip2.md), items 33a, 34 and 46).
 
 ## DEV-0040: A payment at the second of the closing always belongs to one session
 
@@ -970,3 +970,68 @@ date: 2026-12-28
 ```
 
 A type of restriction in Koha may end by itself when the patron pays (`lift_after_payment`). In Elzevir a restriction the staff placed ends on its day or when the staff lift it. The report of the switch counts the patrons with a restriction of such a type ([patrons](specs/migration/koha-patrons.md), item 15a). Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.
+
+## DEV-0073: A hold whose Item is lost or sent elsewhere goes back to the queue
+
+```deviation
+id: DEV-0073
+area: reservas
+koha: C4::Circulation::LostItem, circ/branchtransfers.pl, circ/returns.pl
+scenarios: crates/elzevir-store/tests/data/koha-hold-item-gone-oracle.tsv, crates/elzevir-store/tests/hold_rules/item_gone.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+An Item waits on the hold shelf for a patron, or travels to them. When the staff say it is lost, send it by hand to another branch, or cancel its trip, Koha leaves the hold as it was: the patron is told to pick up a lost book, or waits for one that nobody sends. Elzevir puts the hold back at the head of the queue in the three cases, as both do when the desk lends the Item to someone else, and says so to the desk. A loan written down while the server was off does the same, where Koha's leaves the hold with the Item ([holds](specs/circulation/holds.md), item 16b).
+
+## DEV-0074: The notices of the days the server was off go out when it is on again
+
+```deviation
+id: DEV-0074
+area: circulacao
+koha: misc/cronjobs/overdue_notices.pl, misc/cronjobs/advance_notices.pl
+scenarios: crates/elzevir-store/tests/notices_missed_days/mod.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+Koha's daily jobs look only at the loans that reach a notice on that very day, and its own manual warns that a day without the job loses its notices. A library that turns the computer off at the weekend never sends the first notice of a loan that reached its day on Sunday, and never restricts the patron. Elzevir remembers the day of the last run and sends, on the first day it is on again, one notice for each loan, of the highest level reached meanwhile, and restricts as that level says; the notice before the due date goes out late only while the due date is ahead, and the one of the due date itself never does. A run missed for more than 31 days, or a library with no run yet, starts from today ([notices](specs/circulation/notices.md), item 10a; [due notices](specs/circulation/due-notices.md), item 6a).
+
+## DEV-0075: A notice about something already settled does not go out
+
+```deviation
+id: DEV-0075
+area: circulacao
+koha: misc/cronjobs/process_message_queue.pl, misc/cronjobs/gather_print_notices.pl
+scenarios: crates/elzevir-store/tests/notices_settled/mod.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+Koha sends and prints every pending message, whatever happened since it was written. Elzevir checks an overdue, a due or a hold notice again right before: a loan returned or renewed, or a hold picked up, cancelled or with another last day, makes it "not sent: already settled", which the notice center shows. A notice of three loans with one still out goes out with that one ([notices](specs/circulation/notices.md), item 21a).
+
+## DEV-0076: Each loan left decides by the rules of its own branch whether an overdue restriction ends
+
+```deviation
+id: DEV-0076
+area: circulacao
+koha: Koha::Patron::has_restricting_overdues
+scenarios: crates/elzevir-store/tests/notices_missed_days/mod.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+When a library lets a return end the restriction of an overdue notice, Koha compares the patron's other loans with the notice rules of the branch of the loan that just ended. In a network whose branches have rules of their own, a book returned where the restriction comes at 30 days frees a patron who still has, from another branch, one that restricts at 10. Elzevir looks at each loan with the rules and the calendar of the branch it was made at, which are those that put the restriction ([notices](specs/circulation/notices.md), item 17a). A library of one branch sees no difference.
+
+## DEV-0077: Messages to the phone go out only from 8:00 to 20:00
+
+```deviation
+id: DEV-0077
+area: circulacao
+koha: misc/cronjobs/process_message_queue.pl
+scenarios: crates/elzevir/src/notice_phone.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+Koha sends its queue every few minutes at any hour. Elzevir's daily runs start right after midnight, so on a server left on the messages would reach the patrons' phones in the small hours. They wait for 8:00 and stop at 20:00, in the library time zone, and the library changes the hours in `elzevir.toml` ([message preferences](specs/circulation/message-preferences.md), item 20a). E-mail goes at any hour, as in Koha.

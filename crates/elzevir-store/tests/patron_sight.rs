@@ -585,8 +585,8 @@ fn a_notice_to_a_patron_of_another_branch_is_neither_listed_nor_marked() {
         database
             .execute(
                 "INSERT INTO notices
-                     (patron_id, kind, level, branch_id, transport, day, created_at)
-                 VALUES (?1, 'OVERDUE', 1, ?2, 'print', '2026-06-15', '2026-06-15T09:00:00')",
+                     (patron_id, kind, branch_id, transport, day, created_at)
+                 VALUES (?1, 'CHECKIN', ?2, 'print', '2026-06-15', '2026-06-15T09:00:00')",
                 [patron.0, branch.0],
             )
             .unwrap();

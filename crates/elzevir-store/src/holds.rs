@@ -412,7 +412,7 @@ fn check_rules(
 /// Koha: `Koha::REST::V1::Holds::add`, `C4::Reserves::CalculatePriority`, `AddReserve`.
 pub(crate) fn place_hold(
     connection: &Connection,
-    (request, actor): (&HoldRequest, Option<i64>),
+    (request, actor, placer): (&HoldRequest, Option<i64>, HoldPlacer),
     policy: &CirculationPolicy,
 ) -> Applied {
     let barcode =
@@ -427,10 +427,9 @@ pub(crate) fn place_hold(
         .optional()
         .map_err(storage)?
         .ok_or_else(|| refused(HoldRefused::UnknownBarcode))?;
-    let (placer, channel) = if request.by_patron {
-        (HoldPlacer::Patron, HoldChannel::Patron)
-    } else {
-        (HoldPlacer::Staff, HoldChannel::Staff)
+    let channel = match placer {
+        HoldPlacer::Staff => HoldChannel::Staff,
+        HoldPlacer::Patron | HoldPlacer::Terminal => HoldChannel::Patron,
     };
     let mut hold = NewHold {
         patron: request.patron,
@@ -446,7 +445,7 @@ pub(crate) fn place_hold(
         exception: Some((actor, request.exception.as_ref())),
         at: &request.at,
     };
-    if request.by_patron && !policy.patrons_choose_pickup().value {
+    if placer != HoldPlacer::Staff && !policy.patrons_choose_pickup().value {
         hold.pickup = library_pickup(connection, &hold, policy)?;
     }
     place(connection, &hold, channel, policy)
@@ -530,10 +529,10 @@ fn with_hold_facts<T>(
         .ok_or_else(|| refused(HoldRefused::UnknownPatron))?;
     patron.apart = match (hold.placer, hold.exception) {
         (HoldPlacer::Patron, _) => patron.apart.for_the_patron(),
-        (HoldPlacer::Staff, Some((Some(actor), _))) => {
+        (HoldPlacer::Staff | HoldPlacer::Terminal, Some((Some(actor), _))) => {
             crate::items_apart::holds_by(connection, patron.apart, (actor, patron.branch))?
         }
-        (HoldPlacer::Staff, _) => patron.apart,
+        (HoldPlacer::Staff | HoldPlacer::Terminal, _) => patron.apart,
     };
     let branches = branches(connection).map_err(storage)?;
     if !branches.contains(&hold.pickup) {
@@ -962,6 +961,34 @@ pub(crate) fn back_to_queue(
     Ok(())
 }
 
+/// The Item leaves with whoever the desk lent it to: the hold of someone else that had it
+/// goes back to the head of the queue, and is returned as it was, for the checkout to be
+/// undone (docs/specs/circulation/holds.md, item 16a). No borrower is a partner library.
+///
+/// Koha: `C4::Reserves::MoveReserve` with `cancelreserve` `revert`, as the form of
+/// `circ/circulation.pl` sends it.
+pub(crate) fn put_back(
+    connection: &Connection,
+    item: i64,
+    borrower: Option<PatronId>,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<Option<Box<FilledHold>>> {
+    let hold = connection
+        .query_row(
+            "SELECT id FROM holds
+             WHERE item_id = ?1 AND found IS NOT NULL AND (?2 IS NULL OR patron_id <> ?2)",
+            params![item, borrower.map(|patron| patron.0)],
+            |row| row.get(0).map(HoldId),
+        )
+        .optional()?;
+    let Some(hold) = hold else {
+        return Ok(None);
+    };
+    let was = crate::undo_checkout::whole_hold(connection, hold)?;
+    back_to_queue(connection, (hold, was.instance), policy)?;
+    Ok(Some(Box::new(was)))
+}
+
 /// The hold to set aside, with what deciding needs.
 struct Aside {
     instance: i64,
@@ -1105,6 +1132,7 @@ pub(crate) fn set_item_aside(
                 )
                 .map_err(storage)?;
         }
+        let mut told = None;
         if !hold.waiting {
             let waiting = WaitingHold {
                 patron: hold.patron,
@@ -1113,12 +1141,13 @@ pub(crate) fn set_item_aside(
                 until: expires,
             };
             // The patron may take no notice; setting aside goes on either way.
-            queue_hold_notice(connection, &waiting, now).map_err(storage)?;
+            told = Some(queue_hold_notice(connection, &waiting, now).map_err(storage)?);
         }
         SetAside {
             found: Found::Waiting,
             pickup: hold.pickup,
             expires_on: Some(expires),
+            told,
         }
     } else {
         send_in_transit(connection, (id, &hold), item, (desk, now)).map_err(storage)?
@@ -1188,6 +1217,7 @@ fn send_in_transit(
         found: Found::InTransit,
         pickup: hold.pickup,
         expires_on: None,
+        told: None,
     })
 }
 
@@ -1477,13 +1507,11 @@ pub(crate) fn expire_holds(
     }
     let ended_at = at.to_string();
     let rules = read_rules(connection).map_err(storage)?;
-    let mut freed = Vec::new();
+    let (mut freed, mut left) = (Vec::new(), Vec::new());
     for (hold, instance, pickup, _) in &expired {
         crate::hold_fees::of_expired(connection, (&rules, policy), *hold, (at.date(), &ended_at))
             .map_err(storage)?;
-        if policy.pass_expired_hold_on().value
-            && let Some(item) = waiting_item(connection, *hold).map_err(storage)?
-        {
+        if let Some(item) = waiting_item(connection, *hold).map_err(storage)? {
             freed.push((item, BranchId(*pickup)));
         }
         end_hold(connection, *hold, &ended_at, ("CANCELLED", None)).map_err(storage)?;
@@ -1492,11 +1520,20 @@ pub(crate) fn expire_holds(
     // Every hold past its day ended first, so none of them takes an Item (DEV-0035).
     let mut passed_on = Vec::new();
     for (item, at_branch) in freed {
-        passed_on.extend(pass_on(connection, item, (at_branch, at), policy)?);
+        let next = if policy.pass_expired_hold_on().value {
+            pass_on(connection, item, (at_branch, at), policy)?
+        } else {
+            None
+        };
+        match next {
+            Some(next) => passed_on.push(next),
+            None => left.push(item),
+        }
     }
     Ok(WriteOutput::Circulation(CirculationOutput::HoldsExpired {
         cancelled: expired.len(),
         passed_on,
+        left,
     }))
 }
 

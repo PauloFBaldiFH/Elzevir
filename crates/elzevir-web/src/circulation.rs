@@ -1468,7 +1468,23 @@ pub(crate) fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Ve
         .chain(alerts)
         .chain(fee)
         .chain(rental_fee_texts::lent(t, lent.rental))
+        .chain(taken_from_others(t, &lent.before))
         .collect()
+}
+
+/// What the checkout undid for others: the hold that had the Item is in the queue again, or
+/// the transfer of the Item ended (docs/specs/circulation/holds.md, item 16a). It names
+/// nobody.
+fn taken_from_others(
+    t: &I18n,
+    before: &elzevir_app::undo_checkout::BeforeCheckout,
+) -> Option<Notice> {
+    let key = match (&before.put_back, before.transfer) {
+        (Some(_), _) => "checkout-hold-put-back",
+        (None, Some(_)) => "checkout-transfer-ended",
+        (None, None) => return None,
+    };
+    Some(ok(t.get(key)))
 }
 
 /// What the desk is told of an Item that went out.

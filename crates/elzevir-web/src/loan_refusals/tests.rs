@@ -484,8 +484,9 @@ fn another_patrons_data_is_not_named() {
     assert_eq!(
         lines.get(2).map(String::as_str),
         Some(
-            "The item is waiting for another patron's hold. Source: the hold queue. Next: \
-             confirm to lend it anyway, or leave it for the hold."
+            "The item is waiting for another patron's hold. If you check it out, that hold goes \
+             back to the head of the queue. Source: the hold queue. Next: confirm to lend it \
+             anyway, or leave it for the hold."
         )
     );
 }

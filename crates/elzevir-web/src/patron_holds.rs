@@ -19,8 +19,8 @@ use elzevir_app::hold_reasons::CancellationReasonId;
 use elzevir_app::hold_requests::{AnyEditionHold, EditionRemoval};
 use elzevir_app::holds::{
     ComesFrom, GivingUp, HoldAside, HoldCancellation, HoldExceptionRefusal, HoldId, HoldLevel,
-    HoldPlaced, HoldRefused, HoldRequest, HoldSuspensionRequest, PatronHold, Suspension,
-    SuspensionChange,
+    HoldPlaced, HoldRefused, HoldRequest, HoldSuspensionRequest, PatronHold, PatronTold,
+    Suspension, SuspensionChange,
 };
 use elzevir_app::loans::LoanDesk;
 use elzevir_app::staff::Permission;
@@ -241,6 +241,7 @@ pub(crate) async fn set_aside(
     match done {
         Ok(Ok(CirculationOutput::HoldSetAside(aside))) => {
             line.notices = vec![ok(t.get("hold-set-aside-done"))];
+            line.notices.extend(told_otherwise(t, aside.told));
             // Whoever sets an Item aside may print its slip (holds.md, items 50 and 51).
             line.slip = Some(crate::hold_slip::url(form.hold));
             line.next = Some(match aside.expires_on {
@@ -739,6 +740,16 @@ pub(crate) async fn lift_restriction(
         outcome,
     )
     .await
+}
+
+/// What the staff do when no message tells the patron that the hold waits
+/// (docs/specs/circulation/holds.md, item 15a).
+pub(crate) fn told_otherwise(t: &I18n, told: Option<PatronTold>) -> Option<Notice> {
+    match told? {
+        PatronTold::Message => None,
+        PatronTold::Paper => Some(refused(t.get("hold-set-aside-on-paper"))),
+        PatronTold::Nothing => Some(refused(t.get("hold-set-aside-not-told"))),
+    }
 }
 
 #[cfg(test)]

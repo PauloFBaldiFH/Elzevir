@@ -466,6 +466,7 @@ fn record_loan(
     if let Some(found) = leaves(connection, (item, before.lost), from, policy)? {
         before.settled = crate::undo_checkout::settled(&found);
     }
+    before.transfer = crate::transfers::end_at_checkout(connection, item, &at)?;
     Ok((loan, before))
 }
 
@@ -870,10 +871,13 @@ struct Agreed<'a> {
     /// What the loan costs.
     rental: RentalFees,
     auto_renew: bool,
+    /// Whether the hold of someone else that has the Item keeps it, as at a terminal.
+    keeps_hold: bool,
 }
 
 /// Writes the loan and charges its fees, fills the hold it answers and charges that hold's
-/// fee.
+/// fee; the hold of someone else that had the Item goes back to the queue, unless a terminal
+/// lent it.
 fn write_loan(
     connection: &Connection,
     (request, actor): (&CheckoutRequest, Option<i64>),
@@ -901,6 +905,10 @@ fn write_loan(
         answered,
         (&at, until),
     )?;
+    if !agreed.keeps_hold {
+        before.put_back =
+            crate::holds::put_back(connection, item.id, Some(request.patron), policy)?;
+    }
     if before.hold.is_none() {
         return Ok((loan, before, None));
     }
@@ -1197,16 +1205,43 @@ pub(crate) fn checkout(
     (request, actor): (&CheckoutRequest, Option<i64>),
     policy: &CirculationPolicy,
 ) -> Applied {
-    lend(connection, (request, actor), policy, None)
+    lend(connection, (request, actor), policy, Asked::AtDesk)
 }
 
-/// [`checkout`], or, with `past`, the record of one that already happened.
+/// Applies the checkout a self-service terminal asked for: its own choices say what happens
+/// with an Item held for or lent to someone else, and a hold that has the Item keeps it
+/// (docs/specs/circulation/sip2.md, items 44 and 45).
+///
+/// Koha: `C4::SIP::ILS::Transaction::Checkout`, which calls `AddIssue` with `cancelreserve` 0.
+pub(crate) fn checkout_at_terminal(
+    connection: &Connection,
+    (request, actor): (&CheckoutRequest, Option<i64>),
+    policy: &CirculationPolicy,
+) -> Applied {
+    let policy = policy.at_terminal();
+    lend(connection, (request, actor), &policy, Asked::AtTerminal)
+}
+
+/// Where a checkout was asked for.
+pub(crate) enum Asked<'a> {
+    AtDesk,
+    AtTerminal,
+    /// It already happened, and is only written down, with the rules it passed over.
+    Past(&'a mut Vec<PassedRule>),
+}
+
+/// [`checkout`], or the record of one that already happened.
 pub(crate) fn lend(
     connection: &Connection,
     (request, actor): (&CheckoutRequest, Option<i64>),
     policy: &CirculationPolicy,
-    past: Option<&mut Vec<PassedRule>>,
+    asked: Asked<'_>,
 ) -> Applied {
+    let keeps_hold = matches!(asked, Asked::AtTerminal);
+    let past = match asked {
+        Asked::Past(passed) => Some(passed),
+        Asked::AtDesk | Asked::AtTerminal => None,
+    };
     let Checked {
         rules,
         item,
@@ -1232,6 +1267,7 @@ pub(crate) fn lend(
         due: &due,
         rental,
         auto_renew: renews_itself(request, policy, &rules, &scope),
+        keeps_hold,
     };
     let (loan, before, hold_fee) =
         write_loan(connection, (request, actor), &agreed, policy).map_err(storage)?;
