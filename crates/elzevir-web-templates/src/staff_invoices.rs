@@ -209,6 +209,8 @@ pub struct AdjustmentsView {
     pub new: Option<AdjustmentView>,
     /// Their sum, as the language writes it.
     pub total: String,
+    /// What of the shipping cost and the adjustments no fund counts, in words.
+    pub outside: Option<String>,
 }
 
 /// "Receive a shipment": a vendor's invoices and a new one's form (receiving item 19;

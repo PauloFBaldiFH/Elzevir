@@ -242,8 +242,19 @@ pub(crate) async fn view(
     let changes = opened.session.identity.can(Permission::Invoices);
     let mut rows = Vec::with_capacity(adjustments.len());
     let mut total: i128 = 0;
+    // What no fund counts: the shipping cost and the adjustments that name none (receiving.md,
+    // item 8).
+    let shipping = stored.invoice.shipping.map_or(0, Amount::millionths);
+    let mut outside = match stored.shipping_fund {
+        Some(_) => 0,
+        None => i128::from(shipping),
+    };
     for adjustment in &adjustments {
-        total += i128::from(adjustment.adjustment.adjustment.amount);
+        let amount = i128::from(adjustment.adjustment.adjustment.amount);
+        total += amount;
+        if adjustment.adjustment.fund.is_none() {
+            outside += amount;
+        }
         rows.push(stored_row(state, opened, adjustment, &offered, typed, changes).await?);
     }
     let new = changes.then(|| {
@@ -265,6 +276,10 @@ pub(crate) async fn view(
         rows,
         new,
         total: balance_text(t, Balance::from_millionths(total)),
+        outside: (outside != 0).then(|| {
+            let amount = balance_text(t, Balance::from_millionths(outside));
+            t.get_with("invoice-outside-funds", "amount", &amount)
+        }),
     })
 }
 

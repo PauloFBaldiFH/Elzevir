@@ -92,6 +92,7 @@
   {% endfor %}
   <p class="invoice-adjustments-total">{{ t.get_with("adjustments-total", "amount", adjustments.total) }}</p>
   {% endif %}
+  {% if let Some(outside) = adjustments.outside %}<p class="codes-alert invoice-outside-funds">{{ outside }}</p>{% endif %}
   {% if let Some(row) = adjustments.new %}<h3>{{ t.get("adjustment-new") }}</h3>{% include "staff_invoice_adjustment.html" %}{% endif %}
 </section>
 {% endif %}

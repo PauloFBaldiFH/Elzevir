@@ -639,7 +639,7 @@ pub(crate) async fn receive(
             let key = refusal.message_key();
             let text = match refusal {
                 InvoiceChangeRefusal::Receipt(ReceiptRefusal::BeforeOrder { entered }) => {
-                    t.get_with(key, "day", shown(t, entered))
+                    t.get_with(key, "day", &shown(t, entered))
                 }
                 _ => t.get(key),
             };

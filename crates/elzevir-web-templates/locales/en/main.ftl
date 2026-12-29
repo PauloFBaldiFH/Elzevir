@@ -19152,6 +19152,7 @@ adjustments-title = Adjustments
 adjustments-hint = Charges and credits beside the lines, such as a discount or a handling fee. An adjustment that encumbers counts as ordered on its fund while the invoice is open; every adjustment counts as spent once it closes.
 adjustments-none = No adjustments.
 adjustments-total = Adjustments in all: { $amount }
+invoice-outside-funds = { $amount } of the shipping cost and the adjustments is in no fund, so no budget shows it as spent. Choose a fund for it.
 adjustment-new = New adjustment
 adjustment-amount = Amount
 adjustment-reason = Reason
