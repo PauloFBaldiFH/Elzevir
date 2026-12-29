@@ -28,6 +28,8 @@ mod recipe_whole;
 mod registration;
 #[path = "staff_import/selection.rs"]
 mod selection;
+#[path = "staff_import/set_volumes.rs"]
+mod set_volumes;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;

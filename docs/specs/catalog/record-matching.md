@@ -16,6 +16,7 @@
 | `KohaBiblionumber` | `999 $c` from the source record (the `biblionumber` from a Koha export) | `999 $c` from the stored source record |
 
 3. **ISBN normalization** (Koha: `Koha::Util::Normalize::ISBN`, which calls `C4::Koha::NormalizeISBN` with `ISBN-13` and without hyphens). Digits and `X` are retained. An ISBN-10 with a valid check digit becomes ISBN-13 (`978` + 9 digits + new digit). A valid ISBN-13 (`978` or `979`) stays as it is. An invalid ISBN becomes the uppercase key with no hyphens or spaces.
+   - **3a. The ISBN of a set** (audit of rules, BIB-4). Every volume of a set carries the ISBN of the whole besides its own, so that number says two volumes are one record. An ISBN whose qualifier says it is of the whole ("obra completa", "o.c.", "coleção", "conjunto", "set" and the like, before or after the binding) is no key while the record has another ISBN; alone, it is. Koha takes every ISBN as a key, so the second volume joins the first: a difference on purpose.
 4. **ISSN**: uppercase without hyphens or spaces.
 5. The first numeric `999$c` provides the `biblionumber`. Supply the same stable `origin` in each batch from the installation. Migration 61 stores identifiers by installation, entity, system, and value. Legacy records of unknown provenance require review.
 6. Keys for every saved record (whether imported or cataloged) are stored in `match_keys (instance_id, rule, key)`, indexed by `(rule, key)`, and written in the same transaction as the record. Migration 5 creates the table and computes keys for existing records.
@@ -24,6 +25,7 @@
 
 7. The match is performed **by the writer at write time**, in the same transaction. This lets a record also match an earlier record in the **same file**. In Koha, staging compares only against the catalog, and two copies in the same file become two records. Here they become one (area with discretion; improves the task criterion).
 8. Preview distinguishes absence, unique candidate, ambiguity, and conflict. Replacement requires known provenance and one candidate. Preview includes the Work, related Instances, items, holding library, and open loans. The writer rechecks candidates, versions, and ownership when confirming each record.
+   - **8a. Which record it is.** The review names the stored record by its title with the number and the name of the part, and its date, with a link to it, as Koha's staging page does. When that title is not the one that arrives, it says so and asks to look at both. The technical account of the decision stays behind "Details".
 9. Action **on match** (`on_match`): `Ignore` (keeps the stored record as it is), `CreateNew` (writes a new record anyway), or `Replace` (imported description replaces the stored one, item 16).
 10. Action **on no match** (`on_no_match`): `CreateNew` (default) or `Ignore` (does not write).
 11. **Items** (`items`), as in `C4::ImportBatch::_get_commit_action`:

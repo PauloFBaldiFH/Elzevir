@@ -1063,13 +1063,23 @@ pub struct ImportSample {
     /// The prepared Work, Instance and Items.
     pub blocks: Option<RecordBlocks>,
     /// Possible stored match.
-    pub candidate: Option<i64>,
+    pub candidate: Option<ImportMatch>,
     /// Catalog rows affected by this decision.
     pub scope: Option<String>,
     /// Original MARC.
     pub before: String,
     /// MARC after an edit.
     pub after: Option<String>,
+}
+
+/// The stored record that one of the file matches.
+pub struct ImportMatch {
+    /// Its title with the volume, and its date; its number when it could not be read.
+    pub title: String,
+    /// Its page in the catalog.
+    pub url: Option<String>,
+    /// That the title or the volume is another, localized.
+    pub differs: Option<String>,
 }
 
 /// A prepared record in the blocks of the catalog (UI spec §21.1, step 4).

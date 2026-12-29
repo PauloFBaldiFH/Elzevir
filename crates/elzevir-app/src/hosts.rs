@@ -261,8 +261,11 @@ pub fn title_fit(said: Option<&str>, stored: &str) -> TitleFit {
 /// an agency names the record with that number and that agency, or the one with that number
 /// and no agency when the agency is `own`, the library's. A key without one names a record
 /// that has none or has `own`, unless `fit` says that the titles differ; any other record of
-/// that number only when the titles are the same. `find` gives at most two records for a
-/// number and, when given, an agency, empty for a record that has none.
+/// that number only when the titles are the same. While the library has no code (`own` is
+/// empty), any agency may be its own: a key without one names the record of any agency
+/// unless the titles differ, and a key with one a record that has none when the titles are
+/// the same. `find` gives at most two records for a number and, when given, an agency,
+/// empty for a record that has none.
 ///
 /// Koha: `Koha::Biblio::get_marc_host`, which takes a `$w` with the library's own code or
 /// with none, and drops only its own code to search again.
@@ -278,11 +281,14 @@ pub fn resolve<E>(
     let own_code = Some(own).filter(|own| !own.is_empty());
     for key in keys {
         if let Some(agency) = key.agency.as_deref() {
-            let without = (Some(agency) == own_code).then_some("");
-            for agency in [Some(agency), without].into_iter().flatten() {
-                if let [only] = find(&key.number, Some(agency))?.as_slice() {
-                    return Ok(Some(*only));
-                }
+            if let [only] = find(&key.number, Some(agency))?.as_slice() {
+                return Ok(Some(*only));
+            }
+            if (own_code.is_none() || own_code == Some(agency))
+                && let [only] = find(&key.number, Some(""))?.as_slice()
+                && (own_code.is_some() || fit(*only)? == TitleFit::Same)
+            {
+                return Ok(Some(*only));
             }
             continue;
         }
@@ -293,10 +299,11 @@ pub fn resolve<E>(
                 return Ok(Some(*only));
             }
         }
-        if let [only] = find(&key.number, None)?.as_slice()
-            && fit(*only)? == TitleFit::Same
-        {
-            return Ok(Some(*only));
+        if let [only] = find(&key.number, None)?.as_slice() {
+            let fit = fit(*only)?;
+            if fit == TitleFit::Same || (own_code.is_none() && fit != TitleFit::Other) {
+                return Ok(Some(*only));
+            }
         }
     }
     Ok(None)
@@ -362,6 +369,9 @@ mod tests {
         let resolved = |keys: &[ControlNumber], titles: TitleFit| {
             resolve(keys, "OWN", find, |_| Ok(titles)).unwrap()
         };
+        let without_code = |keys: &[ControlNumber], titles: TitleFit| {
+            resolve(keys, "", find, |_| Ok(titles)).unwrap()
+        };
         let any = TitleFit::Unsaid;
         assert_eq!(resolved(&[number("1", Some("B"))], any), Some(11));
         // Another catalog's number is not the number here, whatever the titles.
@@ -377,6 +387,19 @@ mod tests {
         assert_eq!(resolved(&[number("2", None)], TitleFit::Same), Some(12));
         assert_eq!(resolved(&[number("3", None)], TitleFit::Near), Some(13));
         assert_eq!(resolved(&[number("3", None)], TitleFit::Other), None);
+        // While the library has no code, any agency may be its own, but not by the number alone
+        // when the titles say otherwise.
+        assert_eq!(without_code(&[number("2", None)], any), Some(12));
+        assert_eq!(without_code(&[number("2", None)], TitleFit::Other), None);
+        assert_eq!(
+            without_code(&[number("2", Some("Z"))], TitleFit::Same),
+            None
+        );
+        assert_eq!(without_code(&[number("3", Some("Z"))], any), None);
+        assert_eq!(
+            without_code(&[number("3", Some("Z"))], TitleFit::Same),
+            Some(13)
+        );
         // "1" alone names two records: no host, as Koha's search with two hits.
         assert_eq!(resolved(&[number("1", None)], TitleFit::Same), None);
         // The first key that finds nothing gives way to the next.

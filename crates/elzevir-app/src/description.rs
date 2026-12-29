@@ -94,7 +94,14 @@ fn is_series_relation(relation: &elzevir_domain::statement::Resource) -> bool {
 
 /// A resource's first `bf:title`: its main title, then its part numbers and part names.
 fn resource_title(resource: &elzevir_domain::statement::Resource) -> Option<String> {
-    let title = resource.statements.iter().find_map(|s| match &s.value {
+    whole_title(&resource.statements)
+}
+
+/// The first `bf:title` among `statements`, as [`resource_title`] writes it: volumes of a
+/// set have one main title, and only this tells them apart.
+#[must_use]
+pub fn whole_title(statements: &[Statement]) -> Option<String> {
+    let title = statements.iter().find_map(|s| match &s.value {
         Value::Resource(title) if s.property == "title" => Some(title),
         _ => None,
     })?;

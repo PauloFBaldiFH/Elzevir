@@ -15,6 +15,7 @@ mod registration;
 
 pub(crate) use expiry::remove_expired;
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Cursor, Seek};
 use std::path::{Path, PathBuf};
@@ -23,13 +24,13 @@ use std::sync::Arc;
 use elzevir_app::catalog::{CatalogReader, CatalogRefusal, CodeLists};
 use elzevir_app::import::batches::{
     BatchCommand, BatchError, BatchPort, BatchPreview, BatchRefusal, BatchReply,
-    BatchState as State, BatchSummary, BatchView, Completion, FormatChoice, OperatorCause, Receipt,
-    Refusal, TableSource,
+    BatchState as State, BatchSummary, BatchView, Completion, FormatChoice, MatchedRecord,
+    OperatorCause, Receipt, Refusal, TableSource,
 };
 use elzevir_app::import::containers::{self, Selected};
 use elzevir_app::import::edits::{Recipe, RenderReport};
 use elzevir_app::import::independent::Class;
-use elzevir_app::import::preview::PreviewError;
+use elzevir_app::import::preview::{PreviewError, PreviewReport};
 use elzevir_app::import::recipe::Document;
 use elzevir_app::import::register::{ImportSource, ImportWay};
 use elzevir_app::import::sheet::{self, PreparedTable, SheetError, TableSettings};
@@ -994,15 +995,34 @@ fn prepare_table(
     let mut rendered = RenderReport::for_table(&table, from);
     rendered.detection.evidence = evidence;
     rendered.review(&mut report, &batch.recipe);
+    let found = found(live, &rendered, &report)?;
     Ok(Prepared {
         input: PreparedInput::Table(table),
         preview: BatchPreview {
             rendered,
             report,
             codes: registry_names(live),
+            found,
         },
         stamp,
     })
+}
+
+/// The stored records that the shown ones match, for the pages of the staff.
+fn found(
+    live: LiveStore<'_>,
+    rendered: &RenderReport,
+    report: &PreviewReport,
+) -> Result<BTreeMap<i64, MatchedRecord>, BatchError> {
+    let Some((imports, _)) = live else {
+        return Ok(BTreeMap::new());
+    };
+    let shown: BTreeSet<u64> = rendered.source.iter().map(|one| one.record - 1).collect();
+    let matched = report.matches.iter().filter(|(at, _)| shown.contains(at));
+    imports
+        .store
+        .matched_records(matched.map(|(_, instance)| *instance))
+        .map_err(|error| BatchError::Unavailable(error.to_string()))
 }
 
 /// The registries the review screen shows by name. A failed read only costs the
@@ -1033,21 +1053,20 @@ fn prepare_marc(
     file.rewind()
         .map_err(|error| BatchError::Unavailable(error.to_string()))?;
     rendered.review(&mut report, &batch.recipe);
+    let found = found(live, &rendered, &report)?;
     Ok(Prepared {
         input: PreparedInput::Marc(file),
         preview: BatchPreview {
             rendered,
             report,
             codes: registry_names(live),
+            found,
         },
         stamp,
     })
 }
 
-fn catalog_stamp(
-    source: &str,
-    report: &elzevir_app::import::preview::PreviewReport,
-) -> Result<String, BatchError> {
+fn catalog_stamp(source: &str, report: &PreviewReport) -> Result<String, BatchError> {
     elzevir_app::import::independent::stamp(source.as_bytes(), &report.scopes)
         .map_err(|error| BatchError::Invalid(error.to_string()))
 }

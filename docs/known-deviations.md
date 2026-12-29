@@ -50,6 +50,7 @@ Acquisitions, serials, imports, and the screens of settings are not parity areas
 | The purge of suggestions takes the ones that became an order | Keeps them | [suggestions](specs/acquisitions/suggestions.md), item 28 |
 | The position of an issue is counted from the dates, so a skipped issue can be the one after the one marked | Skips the issue the preview marks | [prediction](specs/serials/prediction.md), item 7.1 |
 | An issue lost after it arrived is still in what the library has, and a corrected number is added beside the old one | Leaves the list, and the new number takes the place of the old | [receiving of serials](specs/serials/receiving.md), items 9.6 and 9.7 |
+| The ISBN of a whole set joins the second volume to the record of the first | An ISBN said to be of the set is no key while the volume has its own | [record matching](specs/catalog/record-matching.md), item 3a |
 | Rules saved from an older page are written over | Only what the person changed is saved, and two changes to one rule are told | [rules](specs/circulation/rules.md), item 12a |
 | A choice left as it was installed has no "undo" of the change before it | Undo goes back to what was installed | [policy choices](specs/operations/policy-choices.md), item 20a |
 
