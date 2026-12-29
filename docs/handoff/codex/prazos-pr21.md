@@ -1,9 +1,0 @@
-# Keep circulation and the writer available (audit plan, step 21)
-
-- Goal: handle stored periods safely, reject excessive new periods and keep writing after a command fails.
-- Done: a14dba1937 reproduced four date failures and two writer failures. 9ba09d62e6 added checked arithmetic, rollback and a checkout with fictional imported rules. 41dfa3a4c8 reproduced acceptance of an excessive staff entry. 826f583e2e added the limit and messages. 585b5a90c0 integrated the concurrent form changes from #2204.
-- Next: wait for Paulo's separate approval of the PR. Remove this handoff in the last commit, open a ready PR with the DEV-0055 note and wait for the merge before starting step 16. No draft.
-- Decisions: use the proposed 0 to 3,650 in the unit of the rule for seven period fields. Preserve stored text. When the date cannot fit, loans and renewals return a range error and pickup keeps its existing fallback. Rollback covers the audit and effects. No schema change.
-- Checks on 585b5a90c0: all 967 selected tests passed. Another 19 passed in the checkout binary, one in both runs. Workspace Clippy with warnings denied, formatting, xtask ci and offline dependency checks passed. The disconnected writer test now drops the receiver explicitly.
-- Limits: no live Koha available. Used recorded scenarios and synthetic data. The full unfiltered test suite exceeds local disk capacity.
-- How to check: `cargo nextest run --workspace --locked --no-fail-fast --lib --test checkout --test circulation_rules --test writer --test koha_switch_page --test recorded -E 'binary(=elzevir_domain) | binary(=circulation_rules) | binary(=writer) | binary(=recorded) | test(writer::tests) | test(circulation_rules) | test(koha_migration::rules) | test(rental_fee) | test(starting_rules) | test(loan_simulator) | test(due_date) | test(due_preview) | test(last_pickup_day) | test(hold_closed_days) | test(high_holds)'`.
