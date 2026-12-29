@@ -11905,6 +11905,10 @@ patron-batch-outside-ages = { $count ->
     [one] 1 of them would be outside the ages of { $category }
    *[other] { $count } of them would be outside the ages of { $category }
 }
+patron-batch-anonymized-next = { $count ->
+    [one] 1 of them would be anonymized at the next daily run, because the library erases who they are this long after the enrolment ends. Undoing the batch would not bring the data back
+   *[other] { $count } of them would be anonymized at the next daily run, because the library erases who they are this long after the enrolment ends. Undoing the batch would not bring the data back
+}
 patron-batch-unknown = { $count } card numbers were not found; the first ones are below
 patron-batch-not-found = Card numbers not found:
 patron-batch-shown = The first { $shown } of { $total }:

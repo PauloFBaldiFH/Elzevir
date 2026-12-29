@@ -12,6 +12,7 @@ use jiff::Zoned;
 use jiff::civil::Date;
 
 use crate::circulation_rules::CirculationDeskError;
+use crate::staff::StaffId;
 
 /// An Item as a terminal sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -99,6 +100,20 @@ pub trait SelfCheck: Send + Sync {
         barcode: &str,
         today: Date,
     ) -> Result<Option<SelfCheckItem>, CirculationDeskError>;
+
+    /// When the Item is due, when the account of a terminal lent it to the patron at the branch,
+    /// between the two moments, and nothing renewed the loan since
+    /// (docs/specs/circulation/sip2.md, item 26b).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn just_lent(
+        &self,
+        loan: (ItemId, PatronId),
+        by: (StaffId, BranchId),
+        between: (&Zoned, &Zoned),
+    ) -> Result<Option<Zoned>, CirculationDeskError>;
 
     /// The patron of `hold`.
     ///

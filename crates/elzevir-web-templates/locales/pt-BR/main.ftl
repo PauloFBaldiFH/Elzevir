@@ -10175,6 +10175,10 @@ patron-batch-outside-ages = { $count ->
     [one] 1 deles ficaria fora das idades de { $category }
    *[other] { $count } deles ficariam fora das idades de { $category }
 }
+patron-batch-anonymized-next = { $count ->
+    [one] 1 deles seria anonimizado na próxima execução diária, porque a biblioteca apaga quem a pessoa é depois desse tempo do fim da inscrição. Desfazer o lote não traria os dados de volta
+   *[other] { $count } deles seriam anonimizados na próxima execução diária, porque a biblioteca apaga quem a pessoa é depois desse tempo do fim da inscrição. Desfazer o lote não traria os dados de volta
+}
 patron-batch-unknown = { $count } números de carteirinha não foram encontrados; os primeiros estão abaixo
 patron-batch-not-found = Números de carteirinha não encontrados:
 patron-batch-shown = Os primeiros { $shown } de { $total }:

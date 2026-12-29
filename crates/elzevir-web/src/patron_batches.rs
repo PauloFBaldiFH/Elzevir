@@ -410,7 +410,17 @@ async fn change(
         } else {
             StatusCode::OK
         };
-        let preview = preview_of(&state, &opened.session, &names, &change, preview);
+        let gone_next = match anonymized_next(&state, &opened, &change, &preview, day).await {
+            Ok(count) => count,
+            Err(response) => return response,
+        };
+        let mut preview = preview_of(&state, &opened.session, &names, &change, preview);
+        if gone_next > 0 {
+            let key = "patron-batch-anonymized-next";
+            preview
+                .counts
+                .push(t.get_numbers(key, &[("count", count(gone_next))]));
+        }
         let outcome = Outcome {
             refused: moved.into_iter().collect(),
             preview: Some(preview),
@@ -432,6 +442,35 @@ async fn change(
             page(questions, Outcome::refused(status, lines))
         }
     }
+}
+
+/// How many of the patrons the preview changes the next daily run would anonymize, because the
+/// new end of their enrolment is older than the library keeps it (item 8a). Undoing the batch
+/// does not bring their data back.
+async fn anonymized_next(
+    state: &AppState,
+    opened: &Opened,
+    change: &PatronChange,
+    preview: &Preview,
+    today: Date,
+) -> Result<usize, Response> {
+    let ends = match change {
+        PatronChange::Expires(day) => Some(*day),
+        PatronChange::Category(new) => new.expires,
+        PatronChange::Branch(_) | PatronChange::Field(_) => None,
+    };
+    let days = state.inner.config.anonymize_expired_days;
+    // Today's run has passed, so the next one looks tomorrow.
+    let cutoff = today
+        .tomorrow()
+        .ok()
+        .and_then(|day| crate::opac_reading_history::kept_from(day, days));
+    let Some(cutoff) = cutoff.filter(|cutoff| ends.is_some_and(|ends| ends <= *cutoff)) else {
+        return Ok(0);
+    };
+    let batches = Arc::clone(&opened.batches);
+    let changing = preview.changing.clone();
+    blocking(move || batches.would_be_anonymized(&changing, cutoff)).await
 }
 
 /// Changes the patrons of the preview; the refusal, if it was one, that stopped it.

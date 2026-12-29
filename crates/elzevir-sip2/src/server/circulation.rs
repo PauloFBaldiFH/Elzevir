@@ -23,8 +23,8 @@ use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::previous_loan::PreviousLoan;
 use elzevir_domain::renewal::RenewalRefusal;
-use jiff::Zoned;
 use jiff::civil::DateTime;
+use jiff::{Span, Zoned};
 
 use super::patron::{FoundPatron, find, hidden, shown};
 use super::{Session, Unavailable};
@@ -266,6 +266,55 @@ fn not_accepted(
     }
 }
 
+/// For how many seconds a checkout sent again is the same checkout: a terminal waits 10 seconds for an
+/// answer and sends the message up to 5 more times, as the `98` tells it (sip2.md, item 19).
+const SAME_CHECKOUT: i64 = 60;
+
+/// The answer to a checkout this terminal's account made less than a minute ago, sent again
+/// because the first answer got lost: the loan stands as it was made, with no renewal spent
+/// (sip2.md, item 26b).
+///
+/// Koha renews the loan at each repetition (`C4::SIP::ILS::Transaction::Checkout`).
+fn sent_again(
+    session: &Session<'_>,
+    found: &FoundPatron,
+    (item, answer): (&SelfCheckItem, FeeAnswer),
+    now: &Zoned,
+) -> Result<Option<Lent>, Unavailable> {
+    let Ok(since) = now.checked_sub(Span::new().seconds(SAME_CHECKOUT)) else {
+        return Ok(None);
+    };
+    let due = session
+        .desk
+        .self_check
+        .just_lent(
+            (item.id, found.patron.id),
+            (session.staff.id, session.terminal.unit),
+            (&since, now),
+        )
+        .map_err(|_| Unavailable)?;
+    let Some(due) = due else {
+        return Ok(None);
+    };
+    let fee = fixed_fee(session, found.patron.id, &item.barcode, now)?;
+    // The first one was accepted, so a message that refuses the fee is another one.
+    if fee.is_some() && answer == FeeAnswer::Refused {
+        return Ok(None);
+    }
+    let again = CheckedOut {
+        renewal: false,
+        magnetic_media: false,
+        desensitize: true,
+        title: item.title.clone(),
+        due: Some(minute(&due)),
+        screen_message: None,
+        print_line: None,
+        media_type: None,
+        properties: None,
+    };
+    Ok(Some((Ok(again), fee)))
+}
+
 /// What a checkout answers, with its fee when Koha would say it.
 type Lent = (Result<CheckedOut, CheckoutRefused>, Option<Money>);
 
@@ -276,6 +325,12 @@ fn lend(
     now: &Zoned,
 ) -> Result<Lent, Unavailable> {
     let title = item.title.as_str();
+    // Before what blocks the patron: the fee of this very loan may.
+    if item.due.is_some()
+        && let Some(again) = sent_again(session, found, (item, answer), now)?
+    {
+        return Ok(again);
+    }
     if let Some(message) = patron_refusal(found) {
         return Ok((Err(refused(true, title, &message)), None));
     }

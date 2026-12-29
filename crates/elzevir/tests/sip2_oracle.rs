@@ -263,7 +263,14 @@ fn as_recorded(ours: &str) -> String {
 
 fn with_deviations(koha: &str) -> String {
     // DEV-0004: the greeting.
-    koha.replace("Greetings from Koha.", "Greetings from Elzevir.")
+    let koha = koha.replace("Greetings from Koha.", "Greetings from Elzevir.");
+    // DEV-0086: the checkout recorded twice in one second is one checkout.
+    if koha.starts_with("121YNY") {
+        koha.replacen("121YNY", "121NNY", 1)
+            .replace("|AFItem already checked out to you: renewing item.|", "|")
+    } else {
+        koha
+    }
 }
 
 #[test]

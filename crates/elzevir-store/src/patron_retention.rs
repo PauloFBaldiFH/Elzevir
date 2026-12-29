@@ -4,6 +4,8 @@
 //! anonymized, and old purchase suggestions go (docs/specs/acquisitions/suggestions.md,
 //! item 28).
 
+use std::collections::BTreeSet;
+
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::patrons::{PatronOutput, Retention, RetentionApplied};
 use elzevir_app::tasks::Task;
@@ -19,13 +21,15 @@ use crate::{CommandFailed, StoreError};
 const RUN: &str = Task::Retention.as_str();
 
 /// Expired patrons, the day given or before, not yet anonymized; whether each can be (no
-/// loan, no hold and no debt).
+/// loan, no hold and no debt). `?2` is a list of others to read as expired, whatever their
+/// day, or nothing.
 const EXPIRED: &str = "SELECT p.id,
             NOT EXISTS (SELECT 1 FROM loans WHERE patron_id = p.id)
         AND NOT EXISTS (SELECT 1 FROM holds WHERE patron_id = p.id)
         AND coalesce((SELECT sum(outstanding) FROM account_lines WHERE patron_id = p.id), 0) <= 0
      FROM patrons p
-     WHERE p.anonymized_at IS NULL AND p.expires <= ?1
+     WHERE p.anonymized_at IS NULL
+       AND (p.expires <= ?1 OR p.id IN (SELECT value FROM json_each(?2)))
        AND (p.last_active_on IS NULL OR p.last_active_on <= ?1)
      ORDER BY p.id";
 
@@ -97,7 +101,7 @@ pub(crate) fn apply(
         .anonymize_expired_days
         .and_then(|days| before(today, days))
     {
-        let expired = candidates(connection, EXPIRED, rusqlite::params![cutoff])?;
+        let expired = candidates(connection, EXPIRED, rusqlite::params![cutoff, None::<&str>])?;
         let (anonymized, kept) = anonymize_free(connection, expired)?;
         applied.anonymized += anonymized;
         applied.kept += kept;
@@ -141,6 +145,29 @@ pub(crate) fn apply(
         crate::self_registration::delete_ended(connection, start.timestamp())?;
     }
     Ok(PatronOutput::RetentionApplied(applied))
+}
+
+/// How many of `patrons` the daily run would anonymize if their enrolment ended on `cutoff`
+/// or before, by the same query (docs/specs/circulation/patron-batches.md, item 8a).
+pub(crate) fn would_anonymize(
+    connection: &Connection,
+    patrons: &[PatronId],
+    cutoff: Date,
+) -> rusqlite::Result<usize> {
+    let asked: BTreeSet<i64> = patrons.iter().map(|patron| patron.0).collect();
+    let ids: Vec<String> = asked.iter().map(i64::to_string).collect();
+    let mut statement = connection.prepare_cached(EXPIRED)?;
+    let mut rows = statement.query(rusqlite::params![
+        cutoff.to_string(),
+        format!("[{}]", ids.join(","))
+    ])?;
+    let mut count = 0;
+    while let Some(row) = rows.next()? {
+        if row.get(1)? && asked.contains(&row.get(0)?) {
+            count += 1;
+        }
+    }
+    Ok(count)
 }
 
 /// The patrons a query lists, with whether each can be anonymized.

@@ -1160,3 +1160,16 @@ date: 2026-12-28
 ```
 
 Koha gives the record kept everything the other one had in the tables it lists, and deletes the rest with it. So a patron who asked for no reading history receives the one of the duplicate; a child whose guarantor was the duplicate is left with none, without a word, because `borrower_relationships` goes with the record; and a person with a hold on the same title in both records stands twice in the queue, whatever `holds_per_record` says. In Elzevir the returned loans and ended holds come without a name when the patron kept keeps no history; the guarantor links come too, while the rules allow them, and the screen names who was left without; and of two holds for the same thing the better one stays and the other is cancelled, unless the rule allows both or both are already set aside ([patrons](specs/circulation/patrons.md), items 33a to 33c). Paulo decided on 2026-12-28.
+
+## DEV-0086: A checkout a terminal sends again at once spends no renewal
+
+```deviation
+id: DEV-0086
+area: sip2
+koha: C4::SIP::ILS::Transaction::Checkout::do_checkout
+scenarios: scenarios/circulacao/sip2.koha.json, crates/elzevir/tests/sip2_oracle.rs, crates/elzevir/tests/sip2_server.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+A terminal whose answer got lost sends the checkout again. Koha takes each repetition as a renewal, and the recording has it: the same message twice in one second answers `121NNY` and then `121YNY` with "Item already checked out to you: renewing item.", until no renewal is left. Elzevir answers the repetition as it answered the checkout, for 60 seconds after the loan, when the same account made it at the same branch and nothing renewed it since. After that, or for a loan made elsewhere, the checkout renews as Koha's does ([SIP2](specs/circulation/sip2.md), item 26b). Paulo decided on 2026-12-28.
