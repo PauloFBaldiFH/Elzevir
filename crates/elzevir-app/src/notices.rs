@@ -49,6 +49,11 @@ pub enum NoticeFailure {
         /// The server's reply code, when it gave one.
         code: Option<u16>,
     },
+    /// The mail server refused the message for good, for a reason that is not the address.
+    NotAccepted {
+        /// The server's reply code.
+        code: u16,
+    },
     /// The library has no channel to the phone.
     NoChannel,
     /// Every channel to the phone refused it.

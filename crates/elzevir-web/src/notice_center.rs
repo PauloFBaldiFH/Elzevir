@@ -49,6 +49,7 @@ const fn state_value(state: Option<NoticeState>) -> &'static str {
         Some(NoticeState::ToPrint) => "a-imprimir",
         Some(NoticeState::Sent) => "enviados",
         Some(NoticeState::Failed) => "falharam",
+        Some(NoticeState::Settled) => "resolvidos",
     }
 }
 
@@ -434,6 +435,7 @@ fn tabs(t: &I18n, ask: &NoticeAsk, page: &NoticesPage) -> Vec<NoticeTab> {
                 Some(NoticeState::ToPrint) => "notice-center-to-print",
                 Some(NoticeState::Sent) => "notice-center-sent",
                 Some(NoticeState::Failed) => "notice-center-failed",
+                Some(NoticeState::Settled) => "notice-center-settled",
             }),
             count: page.total(state),
             current: ask.state == state,
@@ -461,6 +463,7 @@ fn state_text(t: &I18n, line: &NoticeLine) -> String {
     let (dated, plain) = match line.state {
         NoticeState::ToSend => return t.get("notice-center-is-to-send"),
         NoticeState::ToPrint => return t.get("notice-center-is-to-print"),
+        NoticeState::Settled => return t.get("notice-center-is-settled"),
         NoticeState::Sent => ("notice-center-is-sent-on", "notice-center-is-sent"),
         NoticeState::Failed => ("notice-center-is-failed-on", "notice-center-is-failed"),
     };
@@ -487,6 +490,10 @@ fn because_text(t: &I18n, line: &NoticeLine, because: FailedBecause) -> String {
         }
         FailedBecause::Said(NoticeFailure::Refused { code: Some(code) }) => t.get_texts(
             "notice-center-because-refused-code",
+            &[("to", to), ("code", &code.to_string())],
+        ),
+        FailedBecause::Said(NoticeFailure::NotAccepted { code }) => t.get_texts(
+            "notice-center-because-not-accepted",
             &[("to", to), ("code", &code.to_string())],
         ),
         FailedBecause::Said(NoticeFailure::Refused { code: None }) => {
@@ -521,7 +528,7 @@ fn row(t: &I18n, line: &NoticeLine) -> NoticeRow {
                 })
             }),
         again: match line.state {
-            NoticeState::ToSend | NoticeState::ToPrint => None,
+            NoticeState::ToSend | NoticeState::ToPrint | NoticeState::Settled => None,
             NoticeState::Sent | NoticeState::Failed => {
                 Some(t.get(if line.channel == Transport::Print {
                     "notice-center-print-again"

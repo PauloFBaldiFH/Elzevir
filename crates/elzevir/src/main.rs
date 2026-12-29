@@ -1427,6 +1427,8 @@ struct Background {
     mail: Option<notice_mail::MailSettings>,
     /// The channels to the phone; with none, the pending notices to the phone fail.
     phone: Vec<notice_phone::Channel>,
+    /// The hours of the day in which they send.
+    phone_hours: notice_phone::PhoneHours,
     /// The country and area code the numbers patrons share with the bot are read with.
     numbers: elzevir_domain::mobile_number::NumberDefaults,
     /// Where self-registration puts new patrons, by name
@@ -1451,6 +1453,7 @@ impl From<&config::Loaded> for Background {
             },
             mail: loaded.mail.clone(),
             phone: loaded.phone.clone(),
+            phone_hours: loaded.phone_hours,
             numbers: loaded.numbers.clone(),
             registration: loaded.self_registration.clone(),
             covers: loaded.covers.clone(),
@@ -1543,7 +1546,7 @@ impl Background {
         }
         runs.push(runtime.spawn(notice_phone::run(
             Arc::clone(store),
-            (self.phone, spoken, self.time_zone),
+            (self.phone, self.phone_hours, spoken, self.time_zone),
             instance.to_owned(),
             control.receiver(),
         )));

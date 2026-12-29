@@ -439,6 +439,16 @@ pub const FILE_KEYS: &[FileKey] = &[
         unset: Unset::Nothing,
     },
     FileKey {
+        path: "notices.phone_from_hour",
+        kept: Kept::Server(Why::Task),
+        unset: Unset::Said("8"),
+    },
+    FileKey {
+        path: "notices.phone_until_hour",
+        kept: Kept::Server(Why::Task),
+        unset: Unset::Said("20"),
+    },
+    FileKey {
         path: "notices.telegram.token_env",
         kept: Kept::Server(Why::Secret),
         unset: Unset::Nothing,

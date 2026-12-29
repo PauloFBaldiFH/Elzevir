@@ -231,17 +231,24 @@ impl OverdueRestrictionEnd {
     }
 }
 
+/// A loan the patron still has, with what its own branch says of its delay.
+#[derive(Debug, Clone, Copy)]
+pub struct OtherLoan<'a> {
+    /// When it is due.
+    pub due: &'a Zoned,
+    /// The overdue notice rule of the patron's category at the loan's branch, or the general
+    /// one of the category; `None` without either.
+    pub levels: Option<&'a [OverdueLevel]>,
+    /// The calendar of the loan's branch.
+    pub calendar: &'a Calendar,
+}
+
 /// What the end of a loan at `now` reads to decide whether the restriction an overdue
 /// notice made ends with it.
 #[derive(Debug, Clone, Copy)]
 pub struct RestrictionEndFacts<'a> {
-    /// When the patron's other loans are due.
-    pub others: &'a [Zoned],
-    /// The overdue notice rule of the patron's category at the ended loan's branch, or the
-    /// general one of the category; `None` without either.
-    pub levels: Option<&'a [OverdueLevel]>,
-    /// The calendar of the ended loan's branch.
-    pub calendar: &'a Calendar,
+    /// The patron's other loans.
+    pub others: &'a [OtherLoan<'a>],
     /// The moment the loan ends.
     pub now: &'a Zoned,
 }
@@ -251,6 +258,9 @@ pub struct RestrictionEndFacts<'a> {
 /// With [`OverdueRestrictionEnd::NothingRestricting`], a rule whose levels never restrict
 /// keeps the restriction while any loan is due today or before, as in Koha, whose
 /// `_get_overdue_debarred_delay` then answers zero days.
+///
+/// Each loan counts by the rule and the calendar of its own branch. Koha reads those of the
+/// branch of the loan that ended for all of them (docs/known-deviations.md).
 ///
 /// Koha: `C4::Circulation::MarkIssueReturned`, `Koha::Patron::has_overdues` and
 /// `has_restricting_overdues`.
@@ -262,18 +272,20 @@ pub fn ends_overdue_restriction(
 ) -> bool {
     match end {
         OverdueRestrictionEnd::Staff => false,
-        OverdueRestrictionEnd::NothingOverdue => facts.others.iter().all(|due| due >= facts.now),
+        OverdueRestrictionEnd::NothingOverdue => {
+            facts.others.iter().all(|loan| loan.due >= facts.now)
+        }
         OverdueRestrictionEnd::NothingRestricting => {
-            let Some(levels) = facts.levels else {
-                return true;
-            };
-            let delay = levels
-                .iter()
-                .find(|level| level.restrict)
-                .map_or(0, |level| i64::from(level.delay));
             let today = facts.now.date();
-            facts.others.iter().all(|due| {
-                days_overdue(due.date(), today, facts.calendar, settings)
+            facts.others.iter().all(|loan| {
+                let Some(levels) = loan.levels else {
+                    return true;
+                };
+                let delay = levels
+                    .iter()
+                    .find(|level| level.restrict)
+                    .map_or(0, |level| i64::from(level.delay));
+                days_overdue(loan.due.date(), today, loan.calendar, settings)
                     .is_none_or(|days| days < delay)
             })
         }
@@ -286,6 +298,65 @@ pub fn ends_overdue_restriction(
 #[must_use]
 pub fn triggered(levels: &[OverdueLevel], days: i64) -> Option<&OverdueLevel> {
     levels.iter().find(|level| i64::from(level.delay) == days)
+}
+
+/// Most days back that the overdue run looks for what it missed: a library closed for a month
+/// still tells its patrons, and one that comes back after longer starts again from today.
+pub const MAX_DAYS_MISSED: i32 = 31;
+
+/// The first day a run of `today` looks at: the one after its `last_run`, so that a day the
+/// server was off is not lost, and at most [`MAX_DAYS_MISSED`] back. The first run looks at
+/// today only (docs/specs/circulation/notices.md, item 10a).
+#[must_use]
+pub fn first_day_to_look_at(today: Date, last_run: Option<Date>) -> Date {
+    let Some(next) = last_run.and_then(|day| day.tomorrow().ok()) else {
+        return today;
+    };
+    let furthest = today
+        .checked_sub(jiff::Span::new().days(MAX_DAYS_MISSED))
+        .unwrap_or(today);
+    next.clamp(furthest, today)
+}
+
+/// What goes out today for a loan late since some days.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Reached {
+    /// The highest level it reached: only that one goes out.
+    pub level: NoticeLevel,
+    /// The highest level it reached that restricts the patron, if any.
+    pub restricts: Option<NoticeLevel>,
+}
+
+/// The levels a loan due on `due` reached from `since` to `today`, each on the day its delay
+/// was exactly the level's.
+///
+/// Koha: `overdue_notices.pl -t`, which looks at one day, so that a level whose day no run saw
+/// never goes out (docs/known-deviations.md).
+#[must_use]
+pub fn reached(
+    levels: &[OverdueLevel],
+    (due, since, today): (Date, Date, Date),
+    calendar: &Calendar,
+    settings: NoticeSettings,
+) -> Option<Reached> {
+    let mut found: Option<Reached> = None;
+    let mut day = since;
+    while day <= today {
+        let level = sends_on(day, calendar, settings)
+            .then(|| days_overdue(due, day, calendar, settings))
+            .flatten()
+            .and_then(|days| triggered(levels, days));
+        if let Some(level) = level {
+            let before = found.and_then(|found| found.restricts);
+            found = Some(Reached {
+                level: level.level,
+                restricts: level.restrict.then_some(level.level).or(before),
+            });
+        }
+        let Ok(next) = day.tomorrow() else { break };
+        day = next;
+    }
+    found
 }
 
 /// A way a notice goes out.

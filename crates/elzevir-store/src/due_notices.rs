@@ -285,6 +285,8 @@ fn loans_and_patrons(
 pub(crate) fn queue(connection: &Connection, at: &Zoned) -> Applied {
     let today = at.date();
     let mut queued = 0;
+    let last_run =
+        crate::notices::last_run(connection, Task::DueNotices.as_str()).map_err(storage)?;
     if !first_run_today(connection, Task::DueNotices.as_str(), today).map_err(storage)? {
         return Ok(WriteOutput::Circulation(
             CirculationOutput::DueNoticesQueued { queued },
@@ -295,7 +297,7 @@ pub(crate) fn queue(connection: &Connection, at: &Zoned) -> Applied {
         .iter()
         .map(|(patron, (wanted, _))| (*patron, *wanted))
         .collect();
-    for notice in due_notices(&loans, &wanted, today) {
+    for notice in due_notices(&loans, &wanted, (last_run, today)) {
         for (transport, to) in
             destinations(connection, notice.patron, notice.by).map_err(storage)?
         {
@@ -416,7 +418,7 @@ fn in_koha_keys(connection: &Connection, at: &Zoned) -> rusqlite::Result<Vec<Koh
         .map(|(patron, (wanted, _))| (*patron, *wanted))
         .collect();
     let mut notices = Vec::new();
-    for notice in due_notices(&loans, &wanted, at.date()) {
+    for notice in due_notices(&loans, &wanted, (None, at.date())) {
         let patron = koha_key(
             connection,
             "SELECT koha_key FROM koha_keys WHERE kind = ?1 AND local_id = ?2",

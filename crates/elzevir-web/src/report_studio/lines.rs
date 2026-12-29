@@ -99,12 +99,13 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
         FixedList::NoticeChannel => all(Transport::ALL, Transport::code, |channel| {
             crate::notice_center::channel_name(t, channel)
         }),
-        FixedList::NoticeState => all(&NoticeState::ALL, NoticeState::code, |state| {
+        FixedList::NoticeState => all(&NoticeState::STORED, NoticeState::code, |state| {
             t.get(match state {
                 NoticeState::ToSend => "notice-center-is-to-send",
                 NoticeState::ToPrint => "notice-center-is-to-print",
                 NoticeState::Sent => "notice-center-is-sent",
                 NoticeState::Failed => "notice-center-is-failed",
+                NoticeState::Settled => "notice-center-is-settled",
             })
         }),
         FixedList::IssueState => all(&IssueState::ALL, IssueState::code, |state| {
