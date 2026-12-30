@@ -16,8 +16,10 @@ Formatting, workspace Clippy across all targets, xtask ci and five Chromium runs
 
 5d953924bb recorded those results. PR #2209 updated the two Linux lockfiles on main at 92f67230cc. Merged that change without conflicts in 5c85920180. The dependency check now passes with the original policy. Rechecked the shared files in PR #2206. Its changes address different messages and sections.
 
+On eb8a12658d, all 1,042 selected tests passed in one run. They include the recorded Koha scenarios for debt, suspension, returns and overdue notices. The return box history test also passed three more times in a row. All five Chromium cases on fictional data passed, including focus after a return. Formatting, Clippy across all workspace targets, xtask ci and cargo-deny passed. No live Koha or full workspace test run on this branch. The local disk cannot hold all integration executables at once.
+
 ## Next
-Complete the checks on the merged branch, including the return box regression and the five browser cases. Wait for Paulo to approve the item 4 PR before removing this handoff and opening a ready PR.
+Wait for Paulo to approve the item 4 PR before removing this handoff and opening a ready PR. Report the earlier intermittent history assertion and the successful reruns.
 
 ## Decisions and dead ends
 An overdue item alone does not prove a suspension is owed. Keep an eligible overdue day and compare a calendar with and without a future opening. No database or parity rule changes.
