@@ -482,6 +482,7 @@ async fn page(
     let mut response = render(&StaffNoticeRules {
         t,
         csrf: &session.csrf,
+        gaps: stored.overdue_gaps(&names.branches, &names.categories),
         rules: stored
             .overdue
             .iter()

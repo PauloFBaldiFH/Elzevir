@@ -272,6 +272,9 @@
       `too_much_owing` at the desk, in the OPAC, through the API, over SIP2
       and in the automatic renewals ([renewal](../circulation/renewal.md),
       item 3). The staff may still renew with the limit override.
+    - The checkout, renewal and hold questions in both languages say that
+      the debt or balance must be **above** the limit. Equality alone
+      triggers none of these three blocks.
     - Both refusals carry the limit and its source (`W1-14`), so the desk
       line says "the library's saved choice" with the version of the
       choices once one is saved, and Koha's default before. The preview of

@@ -15,6 +15,8 @@ pub struct StaffNoticeRules<'a> {
     pub csrf: &'a str,
     /// Every overdue notice rule, "any branch" first.
     pub rules: Vec<NoticeRuleLine>,
+    /// Branches with categories that receive no overdue notice, with those categories.
+    pub gaps: Vec<(&'a str, Vec<&'a str>)>,
     /// Branches to choose from, `0` for "any" first.
     pub branches: Vec<Choice>,
     /// Patron categories to choose from.

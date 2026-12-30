@@ -132,12 +132,20 @@ pub(crate) fn facts(
     }
     notices.extend(patron_note(t, done, zone));
     notices.extend(fined(t, (done.fine, done.fine_owed, done.overpaid)));
-    if let Some(until) = done.suspended_until {
-        notices.push(refused(t.get_with(
+    match done.suspended_until() {
+        Ok(Some(until)) => notices.push(refused(t.get_with(
             "checkin-suspended",
             "date",
             &shown(t, until),
-        )));
+        ))),
+        Err(gap) => notices.push(refused(t.get_texts(
+            "checkin-suspension-no-open-day",
+            &[
+                ("branch", &branch_name(branches, gap.branch)),
+                ("date", &shown(t, gap.from)),
+            ],
+        ))),
+        Ok(None) => {}
     }
     notices.extend(patron_has(t, done.patron_has));
     match done.lost {

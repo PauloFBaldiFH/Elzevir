@@ -5,10 +5,10 @@ use elzevir_data::RuleKind;
 use jiff::Zoned;
 use jiff::civil::Date;
 
-use crate::calendar::Calendar;
+use crate::calendar::{Calendar, NoOpenDay};
 use crate::checkout::perl_whole;
 use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule, everywhere};
-use crate::due_date::{DaysMode, LengthUnit, due_day};
+use crate::due_date::{DaysMode, DueDateError, LengthUnit, due_day};
 use crate::fine::{FinesCalendar, overdue_units};
 use crate::notice::NoticeLevel;
 
@@ -278,19 +278,24 @@ pub fn suspension_reach(rules: &[CirculationRule], days: &CirculationRule) -> Su
 /// A loan by the hour never suspends ([`lends_by_the_hour`]).
 ///
 /// Koha: `C4::Circulation::_calculate_new_debar_dt`.
-#[must_use]
+///
+/// # Errors
+///
+/// [`NoOpenDay`] when a suspension is due but the calendar runs out of open days.
 pub fn late_suspension(
     late: &LateReturn<'_>,
     settings: &SuspensionSettings,
-) -> Option<LateSuspension> {
+) -> Result<Option<LateSuspension>, NoOpenDay> {
     let value = |kind| effective_rule(late.rules, kind, &late.at).map(|rule| rule.value.as_str());
     if lends_by_the_hour(late.rules, &late.at) {
-        return None;
+        return Ok(None);
     }
-    let rule = effective_rule(late.rules, RuleKind::Finedays, &late.at)?;
+    let Some(rule) = effective_rule(late.rules, RuleKind::Finedays, &late.at) else {
+        return Ok(None);
+    };
     let fine_days = i64::from(perl_whole(&rule.value));
     if fine_days == 0 {
-        return None;
+        return Ok(None);
     }
     let units = overdue_units(
         LengthUnit::Days,
@@ -301,7 +306,7 @@ pub fn late_suspension(
     );
     let grace = value(RuleKind::Firstremind).map_or(0, |grace| i64::from(perl_whole(grace)));
     if units - grace <= 0 {
-        return None;
+        return Ok(None);
     }
     // Koha subtracts the grace from its `DateTime::Duration` of days late in place while
     // testing it, so the days past the grace are what it multiplies; its own test expects
@@ -318,16 +323,20 @@ pub fn late_suspension(
     days = limited_to.unwrap_or(days);
     let added_to = late.suspended_until.filter(|_| settings.cumulative);
     let start = added_to.unwrap_or_else(|| late.returned.date());
-    let days = u32::try_from(days).ok()?;
-    let until = match settings.calendar {
-        SuspensionsCalendar::NoSuspensionsWhenClosed => {
-            due_day(start, days, DaysMode::Calendar, late.calendar).ok()
-        }
-        SuspensionsCalendar::Ignore => start
-            .checked_add(jiff::Span::new().try_days(i64::from(days)).ok()?)
-            .ok(),
-    }?;
-    Some(LateSuspension {
+    let Ok(days) = u32::try_from(days) else {
+        return Ok(None);
+    };
+    let mode = match settings.calendar {
+        SuspensionsCalendar::NoSuspensionsWhenClosed => DaysMode::Calendar,
+        SuspensionsCalendar::Ignore => DaysMode::Days,
+    };
+    let until = match due_day(start, days, mode, late.calendar) {
+        Ok(until) => until,
+        Err(DueDateError::NoOpenDay(why)) => return Err(why),
+        // Preserve the treatment of dates outside the supported range.
+        Err(DueDateError::OutOfRange) => return Ok(None),
+    };
+    Ok(Some(LateSuspension {
         until,
         due: late.due.date(),
         returned: late.returned.date(),
@@ -340,7 +349,7 @@ pub fn late_suspension(
         added_to,
         open_days_only: settings.calendar == SuspensionsCalendar::NoSuspensionsWhenClosed,
         rule: rule.scope,
-    })
+    }))
 }
 
 #[cfg(test)]
@@ -457,6 +466,7 @@ mod tests {
             },
             &settings,
         )
+        .unwrap()
         .map(|made| made.until)
     }
 
@@ -480,6 +490,7 @@ mod tests {
                     ..SuspensionSettings::default()
                 },
             )
+            .unwrap()
             .unwrap()
         };
         let mut rules = vec![
@@ -545,6 +556,47 @@ mod tests {
             rule(RuleKind::Lengthunit, "hours"),
         ];
         assert_eq!(until(&hourly, &open, defaults), None);
+    }
+
+    #[test]
+    fn a_missing_open_day_matters_only_when_suspension_days_are_due() {
+        use crate::calendar::DatedEntry;
+
+        let closed = (1..=7)
+            .map(|day| date(2026, 11, day).weekday())
+            .fold(Calendar::always_open(), Calendar::closed_every);
+        let rules = [rule(RuleKind::Finedays, "1")];
+        let settings = SuspensionSettings::default();
+        // No chargeable days even though the loan is overdue.
+        assert_eq!(until(&rules, &closed, settings), None);
+        let due = on(11, 2);
+        let returned = on(11, 6);
+        let calendar = closed
+            .on(due.date(), DatedEntry::Open)
+            .on(returned.date(), DatedEntry::Open);
+        let late = LateReturn {
+            rules: &rules,
+            at: RuleScopeKey::default(),
+            due: &due,
+            returned: &returned,
+            late_until: &returned,
+            calendar: &calendar,
+            suspended_until: None,
+        };
+        assert_eq!(
+            late_suspension(&late, &settings),
+            Err(NoOpenDay {
+                from: returned.date()
+            })
+        );
+        let tomorrow = date(2026, 11, 7);
+        let ignore = SuspensionSettings {
+            calendar: SuspensionsCalendar::Ignore,
+            ..settings
+        };
+        assert_eq!(until(&rules, &calendar, ignore), Some(tomorrow));
+        let reopened = calendar.on(tomorrow, DatedEntry::Open);
+        assert_eq!(until(&rules, &reopened, settings), Some(tomorrow));
     }
 
     #[test]

@@ -531,6 +531,50 @@ pub struct NoticeRules {
     pub due: Vec<(PatronCategoryId, DueNotices)>,
 }
 
+impl NoticeRules {
+    /// For each branch with a gap, the categories with no delivery method at any level
+    /// of the saved rules (notices.md, items 7, 12 and 28a).
+    #[must_use]
+    pub fn overdue_gaps<'a>(
+        &self,
+        branches: &'a [crate::catalog::Named<BranchId>],
+        categories: &'a [(PatronCategoryId, String)],
+    ) -> Vec<(&'a str, Vec<&'a str>)> {
+        use std::collections::{BTreeMap, BTreeSet};
+
+        // The screen already explains the case where nobody receives a notice.
+        if self.overdue.is_empty() {
+            return Vec::new();
+        }
+        // Even a restriction alone gives the branch its own set of rules.
+        let mut coverage = BTreeMap::new();
+        for rule in &self.overdue {
+            let covered = coverage.entry(rule.branch).or_insert_with(BTreeSet::new);
+            if rule
+                .levels
+                .iter()
+                .any(|level| level.transports.email || level.transports.print)
+            {
+                covered.insert(rule.category);
+            }
+        }
+        branches
+            .iter()
+            .filter_map(|branch| {
+                let covered = coverage
+                    .get(&Some(branch.id))
+                    .or_else(|| coverage.get(&None));
+                let missing: Vec<_> = categories
+                    .iter()
+                    .filter(|(id, _)| covered.is_none_or(|set| !set.contains(id)))
+                    .map(|(_, name)| name.as_str())
+                    .collect();
+                (!missing.is_empty()).then_some((branch.name.as_str(), missing))
+            })
+            .collect()
+    }
+}
+
 /// A change the notices screen makes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NoticeChange {

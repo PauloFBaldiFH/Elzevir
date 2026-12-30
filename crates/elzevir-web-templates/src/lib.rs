@@ -2554,6 +2554,22 @@ mod tests {
     }
 
     #[test]
+    fn portuguese_debt_questions_say_above_the_limit() {
+        let t = I18n::portuguese().unwrap();
+        for key in [
+            "choice-checkout-debt-limit",
+            "choice-renewal-debt-limit",
+            "choice-hold-debt-limit",
+        ] {
+            let question = t.get(key);
+            assert!(
+                question.starts_with("Acima de qual valor"),
+                "{key}: {question}"
+            );
+        }
+    }
+
+    #[test]
     fn portuguese_counts_say_zero_in_the_plural() {
         // CLDR puts 0 in Portuguese's `one` category, so counts read as "0" need a `[0]`.
         let t = I18n::portuguese().unwrap();

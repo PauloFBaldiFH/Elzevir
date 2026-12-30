@@ -102,7 +102,9 @@ fn the_closed_days_choices_end_suspensions_as_koha_ends_them() {
             },
             &settings,
         );
-        let ends = made.map_or_else(|| "-".to_owned(), |made| made.until.to_string());
+        let ends = made
+            .unwrap()
+            .map_or_else(|| "-".to_owned(), |made| made.until.to_string());
         assert_eq!(ends, until, "{fields:?}");
     }
 }
