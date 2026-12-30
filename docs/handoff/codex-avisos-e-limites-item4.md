@@ -14,8 +14,10 @@ Show gaps in overdue rules by branch, warn at the desk when an owed suspension h
 
 Formatting, workspace Clippy across all targets, xtask ci and five Chromium runs on fictional data passed again. Of 1,042 selected tests, 1,041 passed on the final run. The return box history assertion in `the_return_box_dates_every_reading_until_the_mode_is_left` failed once and passed unchanged both alone and with all seven desk tests. Cause unconfirmed. No live Koha or full unfiltered workspace run. The filtered run included the recorded check-in, suspension and overdue rule scenarios.
 
+5d953924bb recorded those results. PR #2209 updated the two Linux lockfiles on main at 92f67230cc. Merged that change without conflicts in 5c85920180. The dependency check now passes with the original policy. Rechecked the shared files in PR #2206. Its changes address different messages and sections.
+
 ## Next
-The only outstanding mandatory check failure outside the test rerun is `cargo deny check` on a dependency already on main. Keep dependency work separate and wait for instructions on it. Wait for approval before opening a ready PR.
+Complete the checks on the merged branch, including the return box regression and the five browser cases. Wait for Paulo to approve the item 4 PR before removing this handoff and opening a ready PR.
 
 ## Decisions and dead ends
 An overdue item alone does not prove a suspension is owed. Keep an eligible overdue day and compare a calendar with and without a future opening. No database or parity rule changes.
