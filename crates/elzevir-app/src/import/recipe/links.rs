@@ -20,6 +20,8 @@ pub const MAX_KIND_VALUES: usize = 64;
 pub const MAX_KIND_VALUE_BYTES: usize = 64;
 /// Longest thesaurus code.
 pub const MAX_THESAURUS_CHARS: usize = 32;
+/// Longest `label`, in characters.
+pub const MAX_LABEL_CHARS: usize = 64;
 /// The decision of a subject column that only a link mapping reads.
 pub const LINK: &str = "link";
 
@@ -33,6 +35,10 @@ pub enum LinkRole {
     Subject,
     /// The place of publication of the Instance.
     Place,
+    /// The publisher of the Instance.
+    Publisher,
+    /// A note of the Instance.
+    Note,
 }
 
 /// One link mapping.
@@ -48,7 +54,7 @@ pub struct LinkMapping {
     pub via: Option<usize>,
     /// 1-based column of `member` with the headings.
     pub heading: usize,
-    /// The agent or subject kind; `place` has none.
+    /// The agent or subject kind; the roles of the Instance have none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<LinkKind>,
     /// Subject thesaurus code, such as `lcsh` or `local`.
@@ -66,6 +72,9 @@ pub struct LinkMapping {
     /// The first link this mapping gives a title is its main entry.
     #[serde(default, skip_serializing_if = "is_false")]
     pub primary: bool,
+    /// Words written before each note, followed by `: `.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
 }
 
 /// A column of the heading member or of the junction.
@@ -377,7 +386,7 @@ impl Recipe {
             == 1
     }
 
-    fn shape_fits(&self, link: &LinkMapping) -> bool {
+    pub(super) fn shape_fits(&self, link: &LinkMapping) -> bool {
         let subject = self.mapping.subject;
         let items = self.mapping.items.as_ref().map(|items| items.member);
         let usable = |number: usize| self.member(number).is_some() && Some(number) != items;
@@ -413,10 +422,19 @@ impl Recipe {
 fn role_fits(link: &LinkMapping) -> bool {
     let subject_only = link.thesaurus.is_some() || link.uncontrolled;
     let contribution_only = link.relator.is_some() || link.primary;
+    let labelled = link.label.as_deref().is_some_and(|label| {
+        link.role != LinkRole::Note
+            || label.trim().is_empty()
+            || label.chars().count() > MAX_LABEL_CHARS
+            || label.chars().any(char::is_control)
+    });
+    if labelled {
+        return false;
+    }
     match link.role {
         LinkRole::Contribution => link.kind.is_some() && !subject_only,
         LinkRole::Subject => link.kind.is_some() && !contribution_only,
-        LinkRole::Place => {
+        LinkRole::Place | LinkRole::Publisher | LinkRole::Note => {
             link.kind.is_none() && !subject_only && !contribution_only && link.identifier.is_none()
         }
     }
@@ -429,6 +447,6 @@ fn kind_fits(link: &LinkMapping) -> bool {
         (LinkRole::Contribution, Some(LinkKind::Fixed(name))) => agent_kind(name).is_some(),
         (LinkRole::Contribution, Some(LinkKind::Column(column))) => valid_kind_map(&column.values),
         (LinkRole::Subject, Some(LinkKind::Fixed(name))) => subject_kind(name).is_some(),
-        (LinkRole::Subject | LinkRole::Place, Some(_)) => false,
+        (_, Some(_)) => false,
     }
 }
