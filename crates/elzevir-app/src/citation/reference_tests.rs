@@ -127,6 +127,41 @@ fn an_academic_work_as_in_7_1_2() {
 }
 
 #[test]
+fn an_academic_work_in_parts_reads_as_one_in_words() {
+    let thesis = |parts: &[(u8, &str)]| {
+        let work = of(
+            *b"am",
+            vec![
+                author("Exemplo, Ana."),
+                title(&[(b'a', "Um estudo inventado /")]),
+                published("São Paulo :", "[s.n.],", "2009."),
+                data(*b"502", *b"  ", parts),
+            ],
+        );
+        read(&work, NO_DAY)
+    };
+    let institution = (b'c', "Universidade Fictícia");
+    assert_eq!(
+        thesis(&[
+            (b'b', "Doutorado em Cardiologia"),
+            institution,
+            (b'd', "2009")
+        ]),
+        "EXEMPLO, Ana. Um estudo inventado. 2009. Tese (Doutorado em Cardiologia) – Universidade Fictícia, São Paulo, 2009."
+    );
+    // The degree may already say the kind, and the year may be the record's.
+    assert_eq!(
+        thesis(&[(b'b', "Dissertação (Mestrado em História)"), institution]),
+        "EXEMPLO, Ana. Um estudo inventado. 2009. Dissertação (Mestrado em História) – Universidade Fictícia, São Paulo, 2009."
+    );
+    // A degree that says neither is not guessed: the reference is the one of a book.
+    assert_eq!(
+        thesis(&[(b'b', "Ph. D."), institution, (b'd', "2009")]),
+        "EXEMPLO, Ana. Um estudo inventado. São Paulo: [s. n.], 2009."
+    );
+}
+
+#[test]
 fn an_academic_work_gives_its_leaves_as_in_7_1_2() {
     let work = of(
         *b"am",

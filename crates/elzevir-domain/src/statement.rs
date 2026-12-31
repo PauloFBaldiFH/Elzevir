@@ -219,6 +219,7 @@ pub fn check(subject: EntityKind, statements: &[Statement]) -> Result<(), Statem
         if is_typed(subject.bibframe(), &statement.property)
             && !is_other_title(statement)
             && !is_typed_note(statement)
+            && !is_other_summary(statement)
             && !is_other_provision(statement)
             && !is_language_part(statement)
             && !is_coded_publication(statement)
@@ -260,6 +261,15 @@ pub fn is_typed_note(statement: &Statement) -> bool {
     statement.property == "note"
         && matches!(&statement.value, Value::Resource(note)
             if note.class == "Note" && note.statements.iter().any(|s| s.property == "noteType"))
+}
+
+/// Whether `statement` is a summary beyond the first, which has a field of its own
+/// (docs/specs/catalog/marc21-mapping.md, section 1.3): a `bf:Summary` with a text.
+#[must_use]
+pub fn is_other_summary(statement: &Statement) -> bool {
+    statement.property == "summary"
+        && matches!(&statement.value, Value::Resource(summary)
+            if summary.class == "Summary" && summary.label.is_some())
 }
 
 /// The `bf:noteType` of a content warning, which readers see before the rest of the record.

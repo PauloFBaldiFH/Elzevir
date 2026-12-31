@@ -78,6 +78,9 @@ fn view(id: i64, title: &str) -> InstanceView {
         place: None,
         typed_notes: Vec::new(),
         content_warnings: Vec::new(),
+        other_summaries: Vec::new(),
+        physical: None,
+        details: Vec::new(),
         publisher: Some("Editora".to_owned()),
         date: Some("1995".to_owned()),
         classification: Some("310.62".to_owned()),
@@ -998,4 +1001,119 @@ async fn a_related_resource_alone_is_not_online_access() {
     let (_, results) = get(&app, "/search?q=printed", false).await;
     assert!(results.contains("No copies"));
     assert!(!results.contains("opac-hit-online"));
+}
+
+/// A record that says more than the fields of the page (docs/specs/opac/
+/// search-and-record.md, item 7b).
+fn detailed() -> InstanceView {
+    use elzevir_app::description::{TypedNote, public_details};
+    use elzevir_domain::statement::{Description, Resource, Statement, Value};
+    let literal = |property: &str, text: &str| Statement {
+        property: property.to_owned(),
+        value: Value::Literal {
+            text: text.to_owned(),
+            language: None,
+        },
+    };
+    let thesis = Statement {
+        property: "dissertation".to_owned(),
+        value: Value::Resource(Resource {
+            class: "Dissertation".to_owned(),
+            label: None,
+            statements: vec![literal("degree", "Doutorado"), literal("date", "2009")],
+        }),
+    };
+    let work = Description {
+        classes: Vec::new(),
+        statements: vec![literal("duration", "80 min <b>"), thesis],
+    };
+    let instance = Description {
+        classes: Vec::new(),
+        statements: vec![
+            literal("duration", "80 min <b>"),
+            literal("custodialHistory", "Doação de Bruno."),
+            literal("acquisitionTerms", "R$ 90"),
+        ],
+    };
+    let note = |kind, text: &str| TypedNote {
+        kind: Some(kind),
+        text: text.to_owned(),
+    };
+    InstanceView {
+        edition: Some("2. ed.".to_owned()),
+        physical: Some("1 disco".to_owned()),
+        summary: Some("O primeiro.".to_owned()),
+        other_summaries: vec!["O segundo.".to_owned()],
+        typed_notes: vec![
+            note("participants", "Ana Exemplo, piano."),
+            note("biblio", "Inclui bibliografia."),
+            note("award", "Prêmio Fictício."),
+        ],
+        details: public_details(&[&work, &instance]),
+        ..view(5, "Um disco")
+    }
+}
+
+#[tokio::test]
+async fn more_details_name_what_the_record_says_and_leave_out_what_is_the_staffs() {
+    let catalog = Catalog::default();
+    catalog
+        .records
+        .lock()
+        .unwrap()
+        .insert(5, (1, detailed(), Vec::new()));
+    let app = app(Arc::new(catalog), Vec::new());
+    let (_, page) = get(&app, "/record/5", false).await;
+    let details = page
+        .split_once(r#"<details class="more-details">"#)
+        .expect(&page)
+        .1
+        .split_once("</details>")
+        .unwrap()
+        .0;
+    let line = |label: &str, value: &str| {
+        format!(
+            "<span class=\"field-label\">{label}</span>\n    <span class=\"field-value\">{value}</span>"
+        )
+    };
+    let mut rest = details;
+    for said in [
+        line("Edition", "2. ed."),
+        line("Physical description", "1 disco"),
+        line("Dissertation Information", "Doutorado, 2009"),
+        line("Duration", "80 min &#60;b&#62;"),
+        line("Cast or performers", "Ana Exemplo, piano."),
+        line("Awards", "Prêmio Fictício."),
+    ] {
+        let after = rest.split_once(&said);
+        assert!(after.is_some(), "{said}: {details}");
+        rest = after.unwrap().1;
+    }
+    // Said by the Work and by the Instance, once on the page.
+    assert_eq!(details.matches("80 min").count(), 1);
+    for staff in ["Doação de Bruno", "R$ 90"] {
+        assert!(!page.contains(staff), "{staff}");
+    }
+    // The other notes stay among the notes, and both summaries are in theirs.
+    assert!(!details.contains("Inclui bibliografia."));
+    assert_eq!(page.matches("Inclui bibliografia.").count(), 1);
+    assert!(
+        page.contains(
+            r#"<span class="field-value">O primeiro.</span><span class="field-value">O segundo.</span>"#
+        ),
+        "{page}"
+    );
+}
+
+#[tokio::test]
+async fn a_record_that_says_nothing_more_has_no_more_details() {
+    let catalog = Catalog::default();
+    catalog
+        .records
+        .lock()
+        .unwrap()
+        .insert(6, (1, view(6, "Um livro"), Vec::new()));
+    let app = app(Arc::new(catalog), Vec::new());
+    let (_, page) = get(&app, "/record/6", false).await;
+    assert!(!page.contains("more-details"), "{page}");
 }

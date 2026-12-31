@@ -3,7 +3,7 @@
 //! after the Library of Congress conversion (`marc2bibframe2`: `ConvSpec-Process6-Series.xsl`,
 //! `ConvSpec-720+740to755.xsl` and `ConvSpec-760-788-Links.xsl`).
 //!
-//! `440` and `830` (a series), `740` (a related or contained work) and `775` (another
+//! `510` (an index that covers the resource), `440` and `830` (a series), `740` (a related or contained work) and `775` (another
 //! edition) become `bf:relation` statements of the Work: a `bf:Relation` with its
 //! `bf:relationship` from the `relationship` list and the `bf:associatedResource` described
 //! in place. The series statement as transcribed (`490`) keeps its own field. The other
@@ -12,13 +12,16 @@
 use elzevir_domain::statement::{Resource, Statement, Value};
 
 use super::titles::Owner;
-use super::{DataField, Marc, links, text};
+use super::{DataField, Marc, links, notes, text};
 
 /// The fields of relations, in tag order.
-pub(super) const TAGS: [&[u8; 3]; 16] = [
-    b"440", b"740", b"760", b"762", b"765", b"767", b"770", b"772", b"775", b"776", b"777", b"780",
-    b"785", b"786", b"787", b"830",
+pub(super) const TAGS: [&[u8; 3]; 17] = [
+    b"440", b"510", b"740", b"760", b"762", b"765", b"767", b"770", b"772", b"775", b"776", b"777",
+    b"780", b"785", b"786", b"787", b"830",
 ];
+
+/// The notes on the index of a `510`: what it covers and where the resource is in it.
+pub(super) const INDEX_NOTES: [(u8, &str); 2] = [(b'b', "coverage"), (b'c', "loc")];
 
 /// The relations of one entity, in record order.
 pub(super) fn of_owner(marc: &Marc<'_>, owner: Owner) -> Vec<Statement> {
@@ -47,6 +50,8 @@ pub(super) fn of_field(tag: [u8; 3], field: DataField<'_>) -> Option<(Owner, Sta
             };
             (relationship, work, None)
         }
+        b"510" if notes::indexed(field.indicators[0]) => ("indexedin", index(field)?, None),
+        b"510" => return None,
         b"775" => ("otheredition", other_edition(field)?, None),
         _ => return links::of_field(tag, field),
     };
@@ -77,6 +82,21 @@ fn series(class: &str, field: DataField<'_>) -> Option<Resource> {
     }
     Some(Resource {
         class: class.to_owned(),
+        label: None,
+        statements,
+    })
+}
+
+/// `510`: the index or the abstracting journal, with what it covers of the resource, where
+/// in it the resource is, and its ISSN.
+fn index(field: DataField<'_>) -> Option<Resource> {
+    let mut statements = vec![title(field, b'a')?];
+    for (code, kind) in INDEX_NOTES {
+        statements.extend(field.raw(code).map(|text| notes::note(kind, text)));
+    }
+    statements.extend(field.text(b'x').map(|issn| identifier("Issn", issn)));
+    Some(Resource {
+        class: "Work".to_owned(),
         label: None,
         statements,
     })

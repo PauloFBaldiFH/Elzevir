@@ -48,7 +48,7 @@ pub(super) fn map(marc: &Marc<'_>) -> Result<Work, MappingError> {
         // Content advice (first indicator 4) is a note of its own.
         summary: marc
             .data(b"520")
-            .find(|field| field.indicators[0] != b'4')
+            .find(|field| super::summaries::is_summary(field.indicators))
             .and_then(|field| field.text(b'a')),
         audience: marc.first_text(b"521", b'a'),
         languages: languages(marc),
