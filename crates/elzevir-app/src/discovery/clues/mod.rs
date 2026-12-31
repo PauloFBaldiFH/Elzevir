@@ -210,7 +210,7 @@ pub fn candidates(
             contributor: view
                 .contributors
                 .first()
-                .map(|(_, name)| name.chars().take(CREDIT_LIMIT).collect()),
+                .map(|main| main.name.chars().take(CREDIT_LIMIT).collect()),
             evidence,
         });
         if found.len() == MAX_CHOICES {
@@ -297,7 +297,7 @@ fn evidence(view: &InstanceView, words: &[String]) -> Option<Vec<(Field, String)
             view.contributors
                 .iter()
                 .take(16)
-                .map(|(_, s)| (Field::Contributor, s)),
+                .map(|contributor| (Field::Contributor, &contributor.name)),
         )
         .chain(
             view.subjects

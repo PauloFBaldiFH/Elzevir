@@ -2510,7 +2510,9 @@
         "type": "object",
         "required": [
           "kind",
-          "name"
+          "name",
+          "role",
+          "role_term"
         ],
         "properties": {
           "kind": {
@@ -2524,6 +2526,16 @@
           },
           "name": {
             "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "nullable": true,
+            "description": "The code of the role, such as trl; null when the record gives none."
+          },
+          "role_term": {
+            "type": "string",
+            "nullable": true,
+            "description": "The role as the record writes it, such as tradutor."
           }
         },
         "additionalProperties": false

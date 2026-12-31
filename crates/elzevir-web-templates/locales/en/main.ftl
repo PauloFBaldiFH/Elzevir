@@ -586,7 +586,7 @@ opac-availability-online = Available online
 opac-online-open = Open online
 
 ## OPAC record
-opac-record-contributors = Authors
+opac-record-contributors = Authors and contributors
 opac-record-material = Type
 opac-record-publication = Publication
 opac-record-classification = Classification

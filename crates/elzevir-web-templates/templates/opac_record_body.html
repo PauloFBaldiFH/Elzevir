@@ -2,7 +2,7 @@
 {% if !contributors.is_empty() %}
 <div class="field-row">
   <span class="field-label">{{ t.get("opac-record-contributors") }}</span>
-  <span class="field-value chips">{% for contributor in contributors %}<span class="chip authority-chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ contributor.icon }}"></use></svg>{{ contributor.text }}</span>{% endfor %}</span>
+  <span class="field-value chips">{% for contributor in contributors %}<span class="chip authority-chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ contributor.icon }}"></use></svg>{{ contributor.name }}{% if let Some(role) = contributor.role %} <small class="muted">({{ role }})</small>{% endif %}</span>{% endfor %}</span>
 </div>
 {% endif %}
 {% if let Some(classification) = classification %}

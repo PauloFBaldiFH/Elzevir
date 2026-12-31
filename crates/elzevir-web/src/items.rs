@@ -257,7 +257,7 @@ pub(crate) async fn item_grid(
         headings: view
             .contributors
             .into_iter()
-            .map(|(_, heading)| heading)
+            .map(|contributor| contributor.name)
             .collect(),
         people,
         can_delete: session.identity.can(Permission::DeleteItems),

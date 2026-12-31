@@ -8,9 +8,9 @@
 )]
 
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal, ItemData, ItemNotes, ItemState,
-    ItemStatus, ItemView, NewContribution, NewIdentifier, NewInstance, NewItem, NewRecord,
-    NewSubject, NewWorkRelation,
+    CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal, Contributor, ItemData, ItemNotes,
+    ItemState, ItemStatus, ItemView, NewContribution, NewIdentifier, NewInstance, NewItem,
+    NewRecord, NewSubject, NewWorkRelation,
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
@@ -192,11 +192,15 @@ fn record_reads_back_in_order() {
     assert_eq!(view.publisher.as_deref(), Some("Garnier"));
     assert_eq!(view.date.as_deref(), Some("1899"));
     assert_eq!(view.languages, ["por", "eng"]);
+    let author = |name: &str| Contributor {
+        role: Some("aut".to_owned()),
+        ..Contributor::new(AgentKind::Person, name.to_owned())
+    };
     assert_eq!(
         view.contributors,
         [
-            (AgentKind::Person, "Assis, Machado de, 1839-1908".to_owned()),
-            (AgentKind::Person, "Bosi, Alfredo".to_owned()),
+            author("Assis, Machado de, 1839-1908"),
+            author("Bosi, Alfredo"),
         ]
     );
     assert_eq!(
