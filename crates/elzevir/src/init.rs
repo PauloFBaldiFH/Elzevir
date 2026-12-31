@@ -575,9 +575,10 @@ fn populate(
             }
         }
     }
-    drop(crate::open_index(data_dir)?);
-    drop(crate::open_subscription_index(data_dir)?);
-    drop(crate::open_lone_works(data_dir)?);
+    let opener = crate::indexes::Opener::of(data_dir, &data.store)?;
+    drop(opener.catalog()?);
+    drop(opener.subscriptions()?);
+    drop(opener.lone_works()?);
     // Finish the writer and checkpoint the database before publishing its config.
     data.store.shutdown().map_err(|error| error.to_string())?;
     let mut file =

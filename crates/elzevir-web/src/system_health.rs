@@ -10,8 +10,9 @@ use axum::routing::get;
 use elzevir_app::staff::Permission;
 use elzevir_app::system_health::{
     ChannelNotices, ChannelSetUp, ChannelTrouble, DiskSpace, FiledNameOf, IndexCount, IndexMatch,
-    IndexName, NOTICE_DAYS, REFUSAL_DAYS, SearchTrouble, ServerHealth, WriteQueue,
+    IndexName, NOTICE_DAYS, REFUSAL_DAYS, Remade, SearchTrouble, ServerHealth, WriteQueue,
 };
+use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::notice::Transport;
 use elzevir_web_templates::{HealthPart, I18n, StaffHealth};
 use jiff::Zoned;
@@ -242,6 +243,10 @@ fn search(t: &I18n, server: &ServerHealth, now: &Zoned) -> HealthPart {
     if let Some(oldest) = search.changes.oldest {
         lines.push(t.get_with("health-search-oldest", "since", &moment(t, oldest, now)));
     }
+    let mut troubles = Vec::new();
+    if !server.unread.is_empty() {
+        troubles.push(unread_records(t, &server.unread));
+    }
     let trouble = search
         .trouble(server.up_since, now.timestamp())
         .map(|trouble| {
@@ -250,7 +255,25 @@ fn search(t: &I18n, server: &ServerHealth, now: &Zoned) -> HealthPart {
                 SearchTrouble::Late => "health-search-late",
             })
         });
-    part(t, "search", lines, trouble.into_iter().collect())
+    troubles.extend(trouble);
+    part(t, "search", lines, troubles)
+}
+
+/// How many numbers the page writes; the log has them all.
+const NUMBERS_SHOWN: usize = 10;
+
+/// The records the search could not read, by number (item 8a).
+fn unread_records(t: &I18n, unread: &[InstanceId]) -> String {
+    let numbers: Vec<String> = unread
+        .iter()
+        .take(NUMBERS_SHOWN)
+        .map(|instance| instance.0.to_string())
+        .collect();
+    let count = unread.len().to_string();
+    t.get_texts(
+        "health-search-unread",
+        &[("count", &count), ("numbers", &numbers.join(", "))],
+    )
 }
 
 /// What the index `name` holds, in words.
@@ -276,7 +299,9 @@ fn indexes(t: &I18n, server: &ServerHealth) -> HealthPart {
         let said = match count.matches(waiting) {
             IndexMatch::Complete => t.get_numbers("health-index-complete", &held),
             IndexMatch::Updating => t.get_numbers("health-index-updating", &held),
-            IndexMatch::Differs => t.get_numbers("health-index-differs", &held),
+            IndexMatch::Differs | IndexMatch::LeftBehind => {
+                t.get_numbers("health-index-differs", &held)
+            }
             IndexMatch::Unread => t.get("health-index-unread"),
         };
         format!("{}: {said}", t.get(holds(count.index)))
@@ -292,7 +317,14 @@ fn indexes(t: &I18n, server: &ServerHealth) -> HealthPart {
     if any(IndexMatch::Unread) {
         troubles.push(t.get("health-unread"));
     }
-    let lines = server.indexes.iter().map(line).collect();
+    let mut lines: Vec<String> = server.indexes.iter().map(line).collect();
+    lines.extend(server.remade.iter().map(|(index, why)| {
+        let said = match why {
+            Remade::Damaged => "health-index-remade-damaged",
+            Remade::Ahead => "health-index-remade-ahead",
+        };
+        format!("{}: {}", t.get(holds(*index)), t.get(said))
+    }));
     part(t, "index", lines, troubles)
 }
 

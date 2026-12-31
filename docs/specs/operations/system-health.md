@@ -10,7 +10,7 @@ The server's panel tells whoever looks after the computer how it is. The person 
 
 1. **System health** (`/equipe/admin/saude`, in Administration, Operation). One row per part of the system: what it is for, how it is now, and, only when something is wrong, what is wrong and what to do. At the top, how many parts need attention, or that none does.
 2. **It only reads.** The page measures nothing twice: each row reads what the system already records, at the moment the page opens. It has no button and keeps nothing.
-3. **What it never shows:** a folder, an address, an account, a patron, a record, or the text of an error. The details are in the server's log and panel.
+3. **What it never shows:** a folder, an address, an account, a patron, a record (only the number of one that cannot be read, item 8a), or the text of an error. The details are in the server's log and panel.
 4. **A part that cannot be read** says so and needs attention. The other rows still show.
 5. **Who may.** The permission **automatic tasks** ([staff profiles](staff-profiles.md), item 43k), because it is the same subject: what the server does by itself. No new permission.
 
@@ -19,7 +19,9 @@ The server's panel tells whoever looks after the computer how it is. The person 
 6. **Automatic tasks:** how many there are, and how many need attention by the rule of the tasks (tasks, items 19 and 21, without the two copies). It links to their page.
 7. **Backup:** when the last backup with all the data was made, and when the last copy left the computer. It needs attention when the tasks say so for either (tasks, item 21), when no backup was ever made, and when no copy leaves the computer, because a computer that breaks takes the backup with it. It also shows the last restore rehearsal (tasks, item 24), and needs attention when that failed, is late, or was never made though there is a backup. Once there is a backup, it says that the files are not encrypted and hold the name, the ID number and the debts of every patron (audit of rules, question 18): the archive is plain Zstandard ([backup](backup.md)), and no screen of the staff said so.
 8. **Changes on their way to the search:** how many changes the search does not have yet, and since when the oldest waits. It needs attention when the last try failed, or when the oldest waits for more than ten minutes.
-9. **What the search holds:** for each index (records, Works with no Instance, authorities, subscriptions, acquisitions, and pages of the portal), how many documents it holds against how many the database has. They are counted, not read. While changes are on their way the two may differ, and the row says that it is being brought up to date. With nothing on its way, a difference needs attention: the index has to be made again, by whoever looks after the server.
+8a. **Records that cannot be read** ([search](../catalog/search.md), item 11c): how many, and the numbers of the first ten. It needs attention while there is any, and says that the others are not affected.
+9. **What the search holds:** for each index (records, Works with no Instance, authorities, subscriptions, acquisitions, and pages of the portal), how many documents it holds against how many the database has. They are counted, not read. While changes are on their way the two may differ, and the row says that it is being brought up to date. With nothing on its way, a difference needs attention: the index has to be made again, by whoever looks after the server. A difference that is only the records of item 8a is told there.
+9a. **An index made again** when this server started ([search](../catalog/search.md), items 11a and 11b): which one and why. It needs no attention, because it is done; after a power cut it asks to see whether what was recorded in the last seconds is there. The line is gone at the next start.
 10. **Notices**, one row per channel: e-mail, phone, and paper. How many went out, failed, and wait, over the last seven days.
     - A channel the library did not set up says so, and is no failure.
     - E-mail and phone need attention when a notice has waited for more than two hours, which leaves room for several tries, or when the last three they tried all failed for a reason that is not the patron's own address. One wrong number is not a broken channel. A notice its mailbox refuses for now ([notices](../circulation/notices.md), item 21b) is not counted as late once another went out after that refusal.
@@ -57,7 +59,7 @@ Not a parity area. Evidence: `crates/elzevir-app/src/system_health.rs` (the rule
 ## 4. Edge cases
 
 1. A new installation: no backup yet, and no copy leaves the computer. Both need attention, and each says where to turn it on.
-2. The index was deleted, or is of an older version: it is filled again from the changes recorded, and the page shows it going down. The desk goes on working by barcode.
+2. The index was deleted, is damaged, or is of an older version: it is filled again from the changes recorded, and the page shows it going down. The desk goes on working by barcode.
 3. The disk is full in the middle of the day: the free space is zero, and the row says so.
 4. The server was off yesterday: the tasks have an hour to catch up (tasks, item 19).
 5. A record in the bin is in no index and in no count.

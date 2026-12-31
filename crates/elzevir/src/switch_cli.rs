@@ -1123,7 +1123,8 @@ fn catalog_report(
 /// Indexes the whole catalog, so that the first `serve` does not start by reindexing
 /// (item 10).
 fn build_index(store: &ElzevirStore, data_dir: &Path) -> Result<u64, String> {
-    let (index, parallelism) = crate::open_index(data_dir)?;
+    let opener = crate::indexes::Opener::of(data_dir, store)?;
+    let (index, parallelism) = opener.catalog()?;
     let options = elzevir_app::search::IndexOptions {
         parallelism,
         batch: crate::INDEX_BATCH,
@@ -1131,7 +1132,7 @@ fn build_index(store: &ElzevirStore, data_dir: &Path) -> Result<u64, String> {
     let indexed = elzevir_app::search::index_pending(store, store, &index, &options)
         .map(|report| report.indexed)
         .map_err(|e| e.to_string())?;
-    let subscriptions = crate::open_subscription_index(data_dir)?;
+    let subscriptions = opener.subscriptions()?;
     elzevir_app::subscription_search::index_subscriptions_until(
         store,
         store,
@@ -1140,7 +1141,7 @@ fn build_index(store: &ElzevirStore, data_dir: &Path) -> Result<u64, String> {
         || false,
     )
     .map_err(|e| e.to_string())?;
-    let lone = crate::open_lone_works(data_dir)?;
+    let lone = opener.lone_works()?;
     let batch = crate::INDEX_BATCH;
     elzevir_app::lone_works::index_lone_works_until(store, store, &lone, batch, || false)
         .map_err(|e| e.to_string())?;

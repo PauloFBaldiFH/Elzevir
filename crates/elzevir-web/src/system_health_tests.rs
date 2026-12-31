@@ -60,8 +60,11 @@ fn well() -> ServerHealth {
                 index: *index,
                 documents: Some(3),
                 rows: Some(3),
+                unread: 0,
             })
             .collect(),
+        remade: Vec::new(),
+        unread: Vec::new(),
         notices: Some(vec![
             channel(Transport::Email, ChannelSetUp::On),
             channel(Transport::Mobile, ChannelSetUp::Off),
@@ -107,6 +110,7 @@ fn a_part_that_could_not_be_read_says_so_and_the_others_still_show() {
             index: IndexName::Records,
             documents: None,
             rows: Some(1),
+            unread: 0,
         }],
         notices: None,
         queue: None,
@@ -176,4 +180,44 @@ fn what_the_full_queue_refused_is_told_with_its_number() {
     // Days later the number stays and nothing asks for attention.
     let row = writes(&t, queue(3, Some("2026-12-20T11:00:00Z")), &now());
     assert!(row.troubles.is_empty(), "{row:?}");
+}
+
+#[test]
+fn a_search_made_again_is_told_and_asks_for_nothing() {
+    let t = I18n::english().unwrap();
+    let mut server = well();
+    server.remade = vec![
+        (IndexName::Records, Remade::Damaged),
+        (IndexName::Pages, Remade::Ahead),
+    ];
+    assert_eq!(troubled(Some(&tasks()), &server), (8, Vec::new()));
+    let said = indexes(&t, &server).now.join("\n");
+    assert!(
+        said.contains("Records: the files of this search were damaged"),
+        "{said}"
+    );
+    assert!(
+        said.contains("Pages of the portal: when the server started"),
+        "{said}"
+    );
+}
+
+#[test]
+fn records_that_cannot_be_read_are_named_once() {
+    let t = I18n::english().unwrap();
+    let mut server = well();
+    server.unread = (1..=12).map(InstanceId).collect();
+    let records = server.indexes.first_mut().unwrap();
+    (records.rows, records.unread) = (Some(15), 12);
+    let needs = troubled(Some(&tasks()), &server).1;
+    assert_eq!(needs, vec!["Changes on their way to the search".to_owned()]);
+    let said = search(&t, &server, &now()).troubles.join("\n");
+    assert!(said.contains("last change: 12."), "{said}");
+    assert!(
+        said.contains("Numbers: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10."),
+        "{said}"
+    );
+    // One more is missing than those: the index has to be made again.
+    server.indexes.first_mut().unwrap().rows = Some(16);
+    assert_eq!(troubled(Some(&tasks()), &server).1.len(), 2);
 }

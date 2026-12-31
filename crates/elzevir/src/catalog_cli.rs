@@ -184,7 +184,8 @@ pub(crate) fn import(args: &ImportArgs) -> Result<(), String> {
     // The index is built while the records go in, as the server's indexer would do, so the
     // catalog is searchable when the import ends (task 9.9). One thread keeps up with the
     // import and leaves it the other cores: with them all, both went slower.
-    let index = crate::open_index_with(&args.data_dir, Parallelism::Serial)?;
+    let index = crate::indexes::Opener::of(&args.data_dir, &data.store)?
+        .catalog_with(Parallelism::Serial)?;
     let index_options = IndexOptions {
         parallelism: Parallelism::Serial,
         batch: crate::INDEX_BATCH,

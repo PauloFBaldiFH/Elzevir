@@ -20,8 +20,10 @@ mod held;
 mod lone_works;
 mod merge;
 mod pages;
+mod reached;
 mod schema;
 mod spelling;
+mod storage;
 mod subscriptions;
 mod visibility;
 mod words;
@@ -30,6 +32,7 @@ pub use acquisitions::AcquisitionsIndex;
 pub use authorities::TantivyAuthorities;
 pub use lone_works::TantivyLoneWorks;
 pub use pages::PagesIndex;
+pub use storage::{OpenError, emptied, set_aside};
 
 use std::collections::HashSet;
 use std::ops::Bound;
@@ -51,24 +54,24 @@ use elzevir_domain::catalog::{HubId, IdentifierKind, InstanceId, WorkId};
 use elzevir_domain::opac_policy::ItemPlace;
 use tantivy::collector::sort_key::{SortByStaticFastValue, SortByString};
 use tantivy::collector::{Count, TopDocs};
-use tantivy::directory::MmapDirectory;
 use tantivy::query::{
     AllQuery, BooleanQuery, BoostQuery, Occur, Query, QueryParser, RangeQuery, RegexQuery,
     TermQuery,
 };
 use tantivy::schema::{IndexRecordOption, Schema, Value};
 use tantivy::{
-    DocAddress, Document, Index, IndexReader, IndexSettings, IndexWriter, Order, ReloadPolicy,
-    Score, Searcher, TantivyDocument, Term,
+    DocAddress, Document, Index, IndexReader, Order, Score, Searcher, TantivyDocument, Term,
 };
 
 pub use crate::subscriptions::TantivySubscriptions;
 
 use crate::facets::FacetCollector;
+use crate::reached::Reached;
 use crate::schema::{
     ACQUIRED_FIRST, ACQUIRED_LAST, AUTHOR_SORT, Fields, HUB_FAMILY, SHELF_SORT, TITLE_SORT,
     YEAR_SORT,
 };
+use crate::storage::Writer;
 use crate::visibility::audience;
 
 /// Index writer memory per indexing thread. Tantivy needs at least 15 MB per thread.
@@ -87,7 +90,7 @@ pub struct TantivyIndex {
     catalog_query_schema: Schema,
     /// The catalog's fields and the digital collection names, for a repository search.
     repository_query_schema: Schema,
-    writer: Mutex<IndexWriter>,
+    writer: Writer,
     reader: IndexReader,
     /// The facets of the whole catalog, every value of each, by searcher generation, for
     /// each scope: every browsing page shows them, a page with filters
@@ -112,6 +115,8 @@ pub struct TantivyIndex {
     /// The outbox cursor of the newest searcher: stored after each reload, so a searcher
     /// taken after reading it holds at least the changes up to it.
     searchable: AtomicI64,
+    /// The Instances whose last change could not be read (item 11c).
+    unread: Mutex<Vec<InstanceId>>,
 }
 
 impl TantivyIndex {
@@ -120,28 +125,11 @@ impl TantivyIndex {
     ///
     /// # Errors
     ///
-    /// When the directory cannot be opened or emptied, or is already locked by another
-    /// writer.
-    pub fn open(directory: &Path, parallelism: Parallelism) -> Result<Self, SearchError> {
+    /// When the index is damaged, or the directory cannot be used or is already locked by
+    /// another writer.
+    pub fn open(directory: &Path, parallelism: Parallelism) -> Result<Self, OpenError> {
         let (schema, fields) = schema::build();
-        let opened = MmapDirectory::open(directory).map_err(error)?;
-        if Index::exists(&opened).map_err(error)?
-            && Index::open(opened.clone()).map_err(error)?.schema() != schema
-        {
-            // The index is derived data: an index built with another schema is dropped,
-            // and with no cursor the indexer replays the whole outbox into the new one.
-            drop(opened);
-            std::fs::remove_dir_all(directory).map_err(error)?;
-            std::fs::create_dir_all(directory).map_err(error)?;
-            let fresh = MmapDirectory::open(directory).map_err(error)?;
-            return Self::start(
-                Index::create(fresh, schema, IndexSettings::default()).map_err(error)?,
-                fields,
-                parallelism,
-            );
-        }
-        let index = Index::open_or_create(opened, schema).map_err(error)?;
-        Self::start(index, fields, parallelism)
+        Self::start(storage::opened(directory, schema)?, fields, parallelism)
     }
 
     /// A new index in memory, for tests and tools.
@@ -151,14 +139,14 @@ impl TantivyIndex {
     /// When the writer or the reader cannot start.
     pub fn in_memory(parallelism: Parallelism) -> Result<Self, SearchError> {
         let (schema, fields) = schema::build();
-        Self::start(Index::create_in_ram(schema), fields, parallelism)
+        Self::start(Index::create_in_ram(schema), fields, parallelism).map_err(error)
     }
 
-    fn start(
+    pub(crate) fn start(
         mut index: Index,
         fields: Fields,
         parallelism: Parallelism,
-    ) -> Result<Self, SearchError> {
+    ) -> Result<Self, OpenError> {
         schema::register_tokenizers(&index);
         let threads = match parallelism {
             Parallelism::Serial => 1,
@@ -167,17 +155,16 @@ impl TantivyIndex {
         if threads > 1 {
             // Segments are searched in parallel: a filter that matches most of a large
             // catalog counts its facets on every core (facetas.md, item 12).
-            index.set_multithread_executor(threads).map_err(error)?;
+            index.set_multithread_executor(threads)?;
         }
-        let writer = index
-            .writer_with_num_threads(threads, threads.saturating_mul(MEMORY_PER_THREAD))
-            .map_err(error)?;
-        writer.set_merge_policy(Box::new(merge::CappedMergePolicy::default()));
-        let reader = index
-            .reader_builder()
-            .reload_policy(ReloadPolicy::Manual)
-            .try_into()
-            .map_err(error)?;
+        let reader = storage::reader(&index)?;
+        let written = index.clone();
+        let writer = Writer::new(reader.clone(), move || {
+            let memory = threads.saturating_mul(MEMORY_PER_THREAD);
+            let writer = written.writer_with_num_threads(threads, memory)?;
+            writer.set_merge_policy(Box::new(merge::CappedMergePolicy::default()));
+            Ok(writer)
+        })?;
         // Field-qualified queries must not reach the deposit fields (a visitor could ask for
         // drafts). Both schemas are prefixes, so the parser uses the same Tantivy field IDs.
         let prefix = |last| {
@@ -192,7 +179,7 @@ impl TantivyIndex {
             repository_query_schema: prefix(fields.deposit),
             index,
             fields,
-            writer: Mutex::new(writer),
+            writer,
             reader,
             whole: Mutex::new([None, None, None, None, None]),
             counted: facet_cache::FacetCache::new(facet_cache::LIMIT),
@@ -202,21 +189,28 @@ impl TantivyIndex {
             cancelled_numbers: false,
             visibility: None,
             searchable: AtomicI64::new(0),
+            unread: Mutex::default(),
         };
+        // A position that cannot be read is damage: the documents may be of any moment.
+        let reached = started
+            .committed()
+            .map_err(|cause| OpenError::Damaged(cause.0))?;
         started
             .searchable
-            .store(started.committed()?, AtomicOrdering::Release);
+            .store(reached.cursor, AtomicOrdering::Release);
+        *started
+            .unread
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = reached.unread;
         Ok(started)
     }
 
-    /// The cursor of the last commit (0 for a new index).
-    fn committed(&self) -> Result<i64, SearchError> {
+    /// What the last commit reached (nothing for a new index).
+    fn committed(&self) -> Result<Reached, SearchError> {
         let metas = self.index.load_metas().map_err(error)?;
-        metas.payload.map_or(Ok(0), |payload| {
-            payload
-                .parse()
-                .map_err(|_| SearchError(format!("index cursor `{payload}` is not a number")))
-        })
+        metas
+            .payload
+            .map_or_else(|| Ok(Reached::default()), |payload| Reached::read(&payload))
     }
 
     /// Makes the search box complete each word it is given, or not: `histor` then finds
@@ -802,31 +796,34 @@ impl SearchIndex for TantivyIndex {
         Ok(self.searchable.load(AtomicOrdering::Acquire))
     }
 
+    fn unread(&self) -> Vec<InstanceId> {
+        let unread = self.unread.lock().unwrap_or_else(PoisonError::into_inner);
+        unread.clone()
+    }
+
     fn apply(&self, batch: IndexBatch) -> Result<(), SearchError> {
-        // A poisoned lock means an earlier apply panicked; Tantivy discards uncommitted
-        // work on the next commit or rollback, so the writer is still usable.
-        let mut writer = self.writer.lock().unwrap_or_else(PoisonError::into_inner);
-        let replaced = batch
-            .upserts
-            .iter()
-            .map(|document| document.instance)
-            .chain(batch.removals.iter().copied());
-        for instance in replaced {
-            writer.delete_term(Term::from_field_u64(self.fields.instance, id(instance.0)));
-        }
-        for document in &batch.upserts {
-            writer
-                .add_document(self.document(document))
-                .map_err(error)?;
-        }
-        let mut commit = writer.prepare_commit().map_err(error)?;
-        commit.set_payload(&batch.cursor.to_string());
-        commit.commit().map_err(error)?;
-        // Reloaded while the writer is held, so the cursors stored below only grow.
-        self.reader.reload().map_err(error)?;
+        let reached = Reached {
+            cursor: batch.cursor,
+            unread: batch.unread,
+        };
+        self.writer.write(&reached.payload(), |writer| {
+            let replaced = batch
+                .upserts
+                .iter()
+                .map(|document| document.instance)
+                .chain(batch.removals.iter().copied());
+            for instance in replaced {
+                writer.delete_term(Term::from_field_u64(self.fields.instance, id(instance.0)));
+            }
+            for document in &batch.upserts {
+                writer.add_document(self.document(document))?;
+            }
+            Ok(())
+        })?;
+        // After the reload `write` ends with, so that a search answers from the cursor told.
         self.searchable
-            .fetch_max(batch.cursor, AtomicOrdering::Release);
-        drop(writer);
+            .fetch_max(reached.cursor, AtomicOrdering::Release);
+        *self.unread.lock().unwrap_or_else(PoisonError::into_inner) = reached.unread;
         Ok(())
     }
 
@@ -1148,6 +1145,7 @@ mod tests {
                 upserts: documents,
                 removals: Vec::new(),
                 cursor: 1,
+                unread: Vec::new(),
             })
             .unwrap();
         index
@@ -2792,6 +2790,7 @@ mod tests {
                 ],
                 removals: Vec::new(),
                 cursor: 2,
+                unread: Vec::new(),
             })
             .unwrap();
         assert!(index.reader.searcher().segment_readers().len() >= 2);
@@ -2821,6 +2820,7 @@ mod tests {
                 upserts: vec![document(2, 11, None, &["eng"], &[])],
                 removals: Vec::new(),
                 cursor: 2,
+                unread: Vec::new(),
             })
             .unwrap();
         let counts = index.facets(&all, SearchScope::Staff).unwrap();
@@ -2854,6 +2854,7 @@ mod tests {
                 upserts: vec![document(3, 12, None, &["por"], &[])],
                 removals: Vec::new(),
                 cursor: 3,
+                unread: Vec::new(),
             })
             .unwrap();
         let after = index.facets(&filtered, SearchScope::Public).unwrap();
@@ -2985,8 +2986,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut old = Schema::builder();
         old.add_text_field("title", tantivy::schema::STORED);
-        let directory = MmapDirectory::open(dir.path()).unwrap();
-        drop(Index::create(directory, old.build(), IndexSettings::default()).unwrap());
+        let directory = tantivy::directory::MmapDirectory::open(dir.path()).unwrap();
+        let settings = tantivy::IndexSettings::default();
+        drop(Index::create(directory, old.build(), settings).unwrap());
         let index = TantivyIndex::open(dir.path(), Parallelism::Serial).unwrap();
         assert_eq!(index.cursor().unwrap(), 0);
         assert_eq!(index.index.schema(), schema::build().0);
