@@ -224,6 +224,7 @@ impl Sample<'_> {
             barcode: format!("90000{number}"),
             due: days.map(|days| self.now.saturating_add(days.days())),
             renewal,
+            desk: None,
         };
         let two = |days| vec![item(1, days, None), item(2, days, None)];
         match about {

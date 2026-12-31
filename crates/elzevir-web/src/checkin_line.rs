@@ -197,6 +197,19 @@ pub(crate) fn facts(
     notices
 }
 
+/// Whether the Item goes to the hold shelf of this branch, or was on it already.
+pub(crate) fn waits_here(done: &CheckedIn) -> bool {
+    done.set_aside.map_or_else(
+        || {
+            matches!(
+                done.hold.as_ref().map(|hold| hold.found),
+                Some(HoldMatch::Waiting(_))
+            )
+        },
+        |aside| aside.found == Found::Waiting,
+    )
+}
+
 /// What to do with the Item at `desk`: one step, the one that comes first. An Item that
 /// stays lost goes nowhere, one that answers a hold is kept for it, unless it is on its way
 /// to where that hold is picked up, one on its way to another branch goes on, and only then

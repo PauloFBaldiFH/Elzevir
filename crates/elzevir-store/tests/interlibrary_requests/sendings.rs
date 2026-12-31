@@ -143,6 +143,7 @@ impl Library {
             hold: hold.found.hold(),
             barcode: barcode.to_owned(),
             desk: self.central,
+            branch_desk: None,
             at: at(0),
         });
         submit(&self.store, WriteCommand::Circulation(command));

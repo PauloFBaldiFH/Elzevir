@@ -2352,6 +2352,18 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::transfer_limits::sets_limits,
     },
     Screen {
+        route: "/equipe/admin/balcoes",
+        name_key: "branch-desks-title",
+        hub: "administration",
+        kind: "register",
+        from: None,
+        words: &[
+            "desk", "counter", "floor", "hold", "pickup", "balcão", "andar", "reserva", "retirada",
+            "unidade",
+        ],
+        allowed: crate::transfer_limits::sets_limits,
+    },
+    Screen {
         route: "/equipe/circulacao/ordem-de-separacao",
         name_key: "pull-order-title",
         hub: "administration",

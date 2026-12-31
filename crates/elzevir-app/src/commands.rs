@@ -2092,6 +2092,13 @@ const fn staff_permission(command: &StaffCommand) -> Permission {
     }
 }
 
+fn reduction_permission(reduction: Reduction) -> Permission {
+    match reduction {
+        Reduction::Discount => Permission::Discount,
+        Reduction::Refund(_) => Permission::Refund,
+    }
+}
+
 /// The permission a circulation command needs (docs/specs/operations/staff-profiles.md,
 /// items 41, 43a and 43d). The nightly runs come with no staff member.
 fn circulation_permission(command: &CirculationCommand) -> Permission {
@@ -2163,10 +2170,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
             Permission::ManualCharges
         }
         // Koha: `updatecharges.discount`, and `refund` with its payout.
-        CirculationCommand::ReduceCharge(request) => match request.reduction {
-            Reduction::Discount => Permission::Discount,
-            Reduction::Refund(_) => Permission::Refund,
-        },
+        CirculationCommand::ReduceCharge(request) => reduction_permission(request.reduction),
         // Koha: `updatecharges.remaining_permissions`.
         CirculationCommand::Pay(_) | CirculationCommand::UseCredits(_) => {
             Permission::ReceivePayments
@@ -2184,6 +2188,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::SetTransferLimits(_)
         | CirculationCommand::SetPullOrder(_)
         | CirculationCommand::ChangeBranchGroup(_)
+        | CirculationCommand::ChangeBranchDesk(_)
         | CirculationCommand::ChangeDeskStatus(_)
         | CirculationCommand::ChangeShelfRule(_)
         | CirculationCommand::ChangeNoRenewal(_)

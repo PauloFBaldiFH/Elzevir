@@ -192,6 +192,13 @@ active-branch-other-network = { $branch } só pode ser usada pelos computadores 
 active-branch-stays = Esta sessão continua em { $branch }.
 active-branch-choose-again = Escolha outra unidade no cabeçalho, ou volte à tela em que estava.
 active-branch-back = Voltar à tela em que estava
+branch-desk-choose = Este computador está no balcão:
+branch-desk-none = sem balcão escolhido
+branch-desk-refused-title = O balcão não foi escolhido
+branch-desk-refused = Este balcão não é da unidade em que a sessão está, ou foi apagado nesse meio-tempo. O computador continua no balcão em que estava.
+branch-desk-choose-again = Escolha outro balcão no cabeçalho, ou volte à tela em que estava.
+branch-desk-put = Aguarda no balcão { $desk }.
+branch-desk-put-nowhere = Esta unidade tem vários balcões e este computador não está em nenhum, então a reserva não diz em qual deles o exemplar está. Próximo passo: escolha o balcão no cabeçalho, ao lado da unidade, e leia o exemplar de novo.
 service-back = Voltar ao atendimento
 service-lend = Emprestar ao leitor em atendimento
 service-lend-ask = Emprestar a { $name }, carteirinha { $card }?
@@ -5809,6 +5816,30 @@ pull-order-unused = Hoje toda unidade que tem exemplar separa, e esta ordem não
 pull-order-shuffled = Hoje a ordem é sorteada para cada título, e esta não decide nada.
 pull-order-choices = Escolhas de política
 pull-order-error-branch = Nada mudou: a lista tem uma unidade repetida ou que não está cadastrada. Origem: o cadastro de unidades. Próximo passo: abra esta página de novo e defina a ordem.
+branch-desks-title = Balcões das unidades
+branch-desks-hint = A unidade que tem mais de um balcão diz em qual deles cada reserva espera. Cadastre pelo menos dois balcões da mesma unidade e depois escolha, no cabeçalho de cada computador, em qual deles ele está.
+branch-desks-none = Ainda não há balcão. A unidade que tem um balcão só não precisa de nenhum aqui.
+branch-desks-new = Novo balcão
+branch-desks-branch = Unidade
+branch-desks-name = Nome do balcão
+branch-desks-create = Criar balcão
+branch-desks-save = Salvar nome
+branch-desks-waiting = { $count ->
+    [one] 1 reserva espera aqui
+   *[other] { $count } reservas esperam aqui
+}
+branch-desks-delete = Apagar o balcão { $desk }
+branch-desks-delete-hint = As reservas que esperam aqui continuam esperando na unidade, sem balcão.
+branch-desks-saved = Balcão salvo.
+branch-desks-deleted = Balcão apagado.
+branch-desks-deleted-holds = { $count ->
+    [one] Balcão apagado. 1 reserva que esperava nele continua esperando na unidade, sem balcão.
+   *[other] Balcão apagado. { $count } reservas que esperavam nele continuam esperando na unidade, sem balcão.
+}
+branch-desks-error-name = Nada mudou: o nome está vazio ou tem mais de 100 caracteres. Origem: o cadastro de balcões. Próximo passo: escreva um nome mais curto e salve de novo.
+branch-desks-error-taken = Nada mudou: esta unidade já tem um balcão chamado “{ $name }”. Origem: o cadastro de balcões. Próximo passo: escolha outro nome.
+branch-desks-error-branch = Nada mudou: a unidade não está mais cadastrada. Origem: o cadastro de unidades. Próximo passo: abra esta página de novo e escolha a unidade.
+branch-desks-error-gone = Nada mudou: este balcão não está mais cadastrado. Origem: o cadastro de balcões. Próximo passo: abra esta página de novo para ver os balcões que existem.
 branch-groups-title = Grupos de unidades
 branch-groups-hint = Um grupo diz quais unidades agem como uma só. As regras de circulação leem os grupos: a reserva pode ficar só dentro do grupo (valores “from_local_hold_group”, “holdgroup” e “patrongroup”), e o exemplar devolvido em outra unidade do grupo pode ficar nela (valor “returnbylibrarygroup”). Uma unidade pode estar em vários grupos, e só dividem as unidades que estão juntas em um mesmo grupo.
 branch-groups-rules = Regras de circulação
@@ -7419,6 +7450,7 @@ trail-circ-change-calendar = Calendário alterado
 trail-circ-postpone-dues = Vencimentos em dias fechados adiados
 trail-circ-shipment = Uma remessa entre unidades foi formada, desfeita ou recebida
 trail-circ-change-branch-group = Mudou um grupo de unidades
+trail-circ-change-branch-desk = Mudou um balcão da unidade
 trail-circ-set-pull-order = Mudou a ordem das unidades que separam
 trail-circ-set-transfer-limits = Limites de transferência alterados
 trail-circ-set-loss-charge = Cobrança por exemplares perdidos alterada
@@ -7710,6 +7742,7 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-hold-item-desk = - { $title } ({ $barcode }), no balcão { $desk }
 notice-overdue-report-subject = Avisos de atraso para imprimir, { $library }: { $count }
 notice-overdue-report-body =
     { $count ->
@@ -7914,6 +7947,7 @@ notice-renewal-overdue = você tem empréstimos em atraso.
 notice-renewal-owing = você deve mais do que a biblioteca permite.
 notice-renewal-on-hold = outro leitor tem uma reserva para ele.
 notice-mobile-overdue = { $library }: exemplares em atraso: { $items }.
+notice-mobile-item-desk = { $title } (balcão { $desk })
 notice-mobile-hold = { $library }: sua reserva { $items } aguarda retirada até { $date }.
 notice-mobile-hold-reminder = { $library }: sua reserva { $items } ainda espera por você, até { $date }.
 notice-mobile-expiry = { $library }: sua inscrição termina em { $date }. Renove para continuar pegando emprestado.

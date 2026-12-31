@@ -461,7 +461,11 @@ fn login_page(
 
 pub(crate) fn current_session(state: &AppState, headers: &HeaderMap) -> Option<ActiveSession> {
     let id = cookie(headers, SESSION_COOKIE)?;
-    state.inner.sessions.touch(&id)
+    let session = state.inner.sessions.touch(&id)?;
+    Some(ActiveSession {
+        desk: crate::branch_desks::of_browser(headers),
+        ..session
+    })
 }
 
 /// The value of cookie `name` in the request, if present.

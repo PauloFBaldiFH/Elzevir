@@ -15,7 +15,7 @@ const HOLDS: &str = "/api/v1/patron/holds";
 
 /// The Item "0001" waiting at Central for Ana, where `waiting_hold_cancellation` is
 /// `value`, and the running server.
-fn waiting(data: &Path, value: Option<&str>) -> (Server, SocketAddr, i64) {
+pub(super) fn waiting(data: &Path, value: Option<&str>) -> (Server, SocketAddr, i64) {
     let ana = library(data);
     stock(data);
     let store = open(data);
@@ -57,6 +57,7 @@ fn waiting(data: &Path, value: Option<&str>) -> (Server, SocketAddr, i64) {
             hold: placed.hold,
             barcode: "0001".to_owned(),
             desk: central,
+            branch_desk: None,
             at: jiff::Zoned::now(),
         })),
     );

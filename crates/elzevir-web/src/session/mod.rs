@@ -120,6 +120,9 @@ pub(crate) struct Live<T> {
     /// staff-profiles.md, items 50 to 55); `None` until it has one, when the first branch
     /// stands in.
     pub(crate) branch: Option<i64>,
+    /// The desk its browser says it is at (docs/specs/circulation/branch-desks.md, item 5);
+    /// it may be of another branch, or no longer exist.
+    pub(crate) desk: Option<elzevir_app::branch_desks::BranchDeskId>,
     /// How the account likes its interface
     /// (docs/specs/interface/account-preferences.md, item 4).
     pub(crate) preferences: Preferences,
@@ -237,6 +240,7 @@ impl<T: Clone> SessionStore<T> {
             identity: session.identity.clone(),
             csrf: session.csrf.clone(),
             branch: session.branch,
+            desk: None,
             preferences: session.preferences.clone(),
             lists: session.lists.clone(),
             serving: session.serving.map(|service| service.patron),

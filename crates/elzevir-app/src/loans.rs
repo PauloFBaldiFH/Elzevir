@@ -193,6 +193,10 @@ pub struct CheckinRequest {
     /// `HoldsAutoFill`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub fill_hold: bool,
+    /// The desk of the branch the computer is at, where a hold that waits is found
+    /// (docs/specs/circulation/branch-desks.md, item 9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch_desk: Option<crate::branch_desks::BranchDeskId>,
 }
 
 /// A return date given with a check-in, and who gives it
@@ -1107,6 +1111,14 @@ pub trait LoanDesk: Send + Sync {
     /// When storage fails.
     fn branch_groups(&self)
     -> Result<Vec<crate::branch_groups::StoredGroup>, CirculationDeskError>;
+
+    /// The desks of every branch, by branch and name
+    /// (docs/specs/circulation/branch-desks.md).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn branch_desks(&self) -> Result<Vec<crate::branch_desks::BranchDesk>, CirculationDeskError>;
 
     /// Whether that list marks an Item as lost, by the library's choice (item 10).
     ///

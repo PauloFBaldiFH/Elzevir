@@ -114,6 +114,7 @@ pub(crate) fn transfer(
             at_desk: false,
             parts_checked: true,
             fill_hold: false,
+            branch_desk: None,
         };
         match crate::returns::checkin(connection, &checkin, policy) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(back))) => back.patron,

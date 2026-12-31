@@ -240,6 +240,7 @@ fn no_command_of_a_loan_or_hold_keeps_a_patron_who_asked() {
         hold: first,
         barcode: "0001".to_owned(),
         desk: DESK,
+        branch_desk: None,
         at: day(2),
     }));
     library.circulate(CirculationCommand::ExpireHolds { at: day(20) });

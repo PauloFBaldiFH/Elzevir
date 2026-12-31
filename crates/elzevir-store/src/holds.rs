@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use elzevir_app::branch_desks::BranchDeskId;
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::desk_exceptions::DeskException;
@@ -37,6 +38,7 @@ use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::branch_desks::PICKUP;
 use crate::branch_groups::{Joined, groups};
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
@@ -790,8 +792,8 @@ pub(crate) fn patron_holds(
     let one_pulls = policy.pull_by().value == PullBy::OneBranch;
     let rules = read_rules(connection)?;
     let rules = (&rules[..], policy.hold_rules_of().value);
-    let mut statement = connection.prepare_cached(
-        "SELECT h.id, n.title, i.barcode, b.name, h.placed_on, h.priority,
+    let mut statement = connection.prepare_cached(&format!(
+        "SELECT h.id, n.title, i.barcode, {PICKUP}, h.placed_on, h.priority,
                 h.expires_on, h.suspended, h.suspended_until,
                 h.found, r.hold_id IS NOT NULL, p.branch_id, p.category_id, i.policy_id,
                 i.home_branch, h.item_id, h.instance_id, h.starts_on, h.note, n.date,
@@ -809,7 +811,7 @@ pub(crate) fn patron_holds(
          LEFT JOIN hold_cancellation_requests r ON r.hold_id = h.id
          WHERE h.patron_id = ?1
          ORDER BY h.created_at, h.id",
-    )?;
+    ))?;
     statement
         .query_map([patron.0], |row| {
             let placed_on: String = row.get(4)?;
@@ -979,6 +981,7 @@ pub(crate) fn back_to_queue(
     let end = end_in_queue(connection, hold, policy)?;
     connection.execute(
         "UPDATE holds SET priority = 1, found = NULL, waiting_since = NULL, expires_on = ?2,
+                          branch_desk_id = NULL,
                           item_id = CASE WHEN item_level = 1 THEN item_id END
          WHERE id = ?1",
         params![hold.0, end.map(|day| day.to_string())],
@@ -1083,7 +1086,12 @@ pub(crate) fn set_aside(
         .map_err(storage)?
         .ok_or_else(|| refused(HoldRefused::UnknownBarcode))?;
     let place = (request.desk, &request.at);
-    set_item_aside(connection, (request.hold, item), place, circulation)
+    let done = set_item_aside(connection, (request.hold, item), place, circulation)?;
+    if done.found == Found::Waiting {
+        let (hold, desk) = (request.hold, request.branch_desk);
+        crate::branch_desks::wait_at(connection, hold, desk, request.desk).map_err(storage)?;
+    }
+    Ok(done)
 }
 
 /// Sets the Item aside for the hold, from the branch where the Item is.
@@ -1224,6 +1232,7 @@ fn send_in_transit(
     let at = now.to_string();
     connection.execute(
         "UPDATE holds SET found = 'T', priority = 0, item_id = ?2, suspended = 0,
+                          branch_desk_id = NULL,
                           suspended_until = NULL
          WHERE id = ?1",
         params![id.0, item],
@@ -1538,16 +1547,17 @@ pub(crate) fn expire_holds(
         crate::hold_fees::of_expired(connection, (&rules, policy), *hold, (at.date(), &ended_at))
             .map_err(storage)?;
         if let Some(item) = waiting_item(connection, *hold).map_err(storage)? {
-            freed.push((item, BranchId(*pickup)));
+            let desk = crate::branch_desks::of_hold(connection, HoldId(*hold)).map_err(storage)?;
+            freed.push((item, BranchId(*pickup), desk));
         }
         end_hold(connection, *hold, &ended_at, ("CANCELLED", None)).map_err(storage)?;
         fix_priority(connection, *instance).map_err(storage)?;
     }
     // Every hold past its day ended first, so none of them takes an Item (DEV-0035).
     let mut passed_on = Vec::new();
-    for (item, at_branch) in freed {
+    for (item, at_branch, desk) in freed {
         let next = if policy.pass_expired_hold_on().value {
-            pass_on(connection, item, (at_branch, at), policy)?
+            pass_on(connection, (item, desk), (at_branch, at), policy)?
         } else {
             None
         };
@@ -1583,7 +1593,7 @@ fn waiting_item(connection: &Connection, hold: i64) -> rusqlite::Result<Option<I
 /// Koha: `Koha::Hold::cancel` with `autofill` (`ExpireReservesAutoFill`).
 fn pass_on(
     connection: &Connection,
-    item: ItemId,
+    (item, desk): (ItemId, Option<BranchDeskId>),
     (branch, at): (BranchId, &jiff::Zoned),
     policy: &CirculationPolicy,
 ) -> Result<Option<PassedOn>, CommandFailed<WriteRefusal>> {
@@ -1594,7 +1604,11 @@ fn pass_on(
     let Some(HoldMatch::Reserved(hold)) = next.map_err(storage)?.map(|next| next.found) else {
         return Ok(None);
     };
-    set_item_aside(connection, (hold, item), (branch, at), policy)?;
+    let done = set_item_aside(connection, (hold, item), (branch, at), policy)?;
+    if done.found == Found::Waiting {
+        // The Item stays on the shelf where it was (branch-desks.md, item 12).
+        crate::branch_desks::wait_at(connection, hold, desk, branch).map_err(storage)?;
+    }
     let patron = connection
         .query_row(
             "UPDATE holds SET passed_on = ?2 WHERE id = ?1 RETURNING patron_id",

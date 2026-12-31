@@ -22,20 +22,20 @@ use super::*;
 
 /// The library of [`library`] with a second branch, where `Bia` picks up, and an Item of the
 /// Central branch.
-struct Network {
-    library: Library,
-    annex: BranchId,
-    ana: PatronId,
-    bia: PatronId,
+pub(super) struct Network {
+    pub(super) library: Library,
+    pub(super) annex: BranchId,
+    pub(super) ana: PatronId,
+    pub(super) bia: PatronId,
 }
 
-fn day(day: u8) -> jiff::Zoned {
+pub(super) fn day(day: u8) -> jiff::Zoned {
     format!("2026-11-{day:02}T10:00:00-03:00[America/Sao_Paulo]")
         .parse()
         .unwrap()
 }
 
-fn network() -> Network {
+pub(super) fn network() -> Network {
     let library = library(Some("1"));
     submit(
         &library.store,
@@ -64,7 +64,7 @@ fn network() -> Network {
 }
 
 impl Network {
-    fn send(&self, command: CirculationCommand) -> CirculationOutput {
+    pub(super) fn send(&self, command: CirculationCommand) -> CirculationOutput {
         match submit(&self.library.store, WriteCommand::Circulation(command)) {
             Ok(WriteOutput::Circulation(output)) => output,
             other => panic!("{other:?}"),
@@ -72,7 +72,7 @@ impl Network {
     }
 
     /// Bia's hold on the title, to pick up at `pickup`.
-    fn hold(&self, pickup: BranchId) -> HoldId {
+    pub(super) fn hold(&self, pickup: BranchId) -> HoldId {
         let output = self.send(CirculationCommand::PlaceHold(HoldRequest {
             exception: None,
             patron: self.bia,
@@ -100,6 +100,7 @@ impl Network {
             at_desk: false,
             parts_checked: false,
             fill_hold: false,
+            branch_desk: None,
         }));
         let CirculationOutput::CheckedIn(done) = output else {
             panic!("{output:?}");
@@ -113,13 +114,18 @@ impl Network {
             hold,
             barcode: "000A".to_owned(),
             desk: self.library.central,
+            branch_desk: None,
             at: day(3),
         }));
     }
 
-    fn lend_to_ana(&self) -> CheckedOut {
+    pub(super) fn lend_to_ana(&self) -> CheckedOut {
+        self.lend_to(self.ana)
+    }
+
+    pub(super) fn lend_to(&self, patron: PatronId) -> CheckedOut {
         let output = self.send(CirculationCommand::Checkout(CheckoutRequest {
-            patron: self.ana,
+            patron,
             barcode: "000A".to_owned(),
             desk: self.library.central,
             on_site: false,
@@ -138,8 +144,12 @@ impl Network {
     }
 
     fn undo(&self, lent: &CheckedOut) {
+        self.undo_of(self.ana, lent);
+    }
+
+    pub(super) fn undo_of(&self, patron: PatronId, lent: &CheckedOut) {
         self.send(CirculationCommand::UndoCheckout(Box::new(UndoCheckout {
-            patron: self.ana,
+            patron,
             desk: self.library.central,
             barcode: "000A".to_owned(),
             loan: lent.loan,
@@ -333,6 +343,7 @@ fn an_item_lost_sent_away_or_stopped_gives_its_hold_back_and_says_so() {
         hold,
         barcode: "000A".to_owned(),
         desk: there,
+        branch_desk: None,
         at: day(5),
     }));
     assert!(!network.send_by_hand(there, here));
@@ -359,6 +370,7 @@ fn expired_at_the_annex() -> Network {
         hold,
         barcode: "000A".to_owned(),
         desk: network.annex,
+        branch_desk: None,
         at: day(4),
     }));
     assert_eq!(network.left(), NONE);

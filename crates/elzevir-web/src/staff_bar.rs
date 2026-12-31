@@ -448,6 +448,7 @@ fn header_of<'a>(
 ) -> StaffBar<'a> {
     let Around {
         branches,
+        desks,
         returns,
         personal,
     } = around;
@@ -537,6 +538,7 @@ fn header_of<'a>(
             .path
             .map_or_else(Vec::new, |page| screen_help(page, state, session)),
         branches,
+        desks,
         branch_changes: state.active_branches.is_some(),
         back: page.back.to_owned(),
         returns: returns
@@ -549,6 +551,8 @@ fn header_of<'a>(
 struct Around {
     /// The branches, the active one marked.
     branches: Vec<elzevir_web_templates::BarBranch>,
+    /// The desks to choose from at the active branch, this browser's marked.
+    desks: Vec<elzevir_web_templates::BarBranch>,
     /// For who checks in, the time and the return box's day at the active branch.
     returns: Option<(Zoned, Option<Zoned>)>,
     /// What the account puts first in its navigation.
@@ -559,8 +563,13 @@ impl Around {
     async fn read(state: &AppState, session: &ActiveSession) -> Self {
         let branches = crate::active_branch::branches(state, session).await;
         let returns = returns_at(state, session, &branches).await;
+        let desks = match branches.iter().find(|branch| branch.selected) {
+            Some(at) => crate::branch_desks::offered(state, session, BranchId(at.id)).await,
+            None => Vec::new(),
+        };
         Self {
             branches,
+            desks,
             returns,
             personal: crate::personal_nav::of(state, session).await,
         }

@@ -52,6 +52,7 @@ impl Library {
             at_desk,
             parts_checked: false,
             fill_hold: false,
+            branch_desk: None,
         };
         let command = WriteCommand::Circulation(CirculationCommand::Checkin(request));
         match self.store.submit(command).unwrap().wait().unwrap() {
