@@ -174,6 +174,7 @@ pub mod notices;
 pub mod oai;
 pub mod offline;
 pub mod offline_file;
+pub mod online_collection;
 pub mod opac;
 pub mod opac_lists;
 pub mod opac_rules;

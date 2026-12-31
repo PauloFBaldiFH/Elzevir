@@ -91,6 +91,8 @@ pub(super) fn recipe(members: Vec<Member>, subject: usize, decisions: Vec<Decisi
         engine: Engine::current(),
         source: Source { members },
         mapping: Mapping {
+            fixed: std::collections::BTreeMap::default(),
+            leave_out: Vec::new(),
             subject,
             columns: decisions,
             items: None,

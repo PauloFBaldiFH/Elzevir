@@ -4510,6 +4510,22 @@
       "consumers": ["catalog"]
     },
     {
+      "key": "technical.online.online_notice_days",
+      "type": "whole_number",
+      "koha_default": "60",
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-online-notice-days-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-online",
+      "question": "choice-online-notice-days",
+      "search_words": "choice-online-notice-days-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["catalog"]
+    },
+    {
       "key": "technical.acquisitions.orders_reply_to",
       "type": "text",
       "format": "email",

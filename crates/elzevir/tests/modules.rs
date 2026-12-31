@@ -216,6 +216,7 @@ fn built() -> Site {
     .with_offline_desk(Arc::clone(&store) as _)
     .with_cash_desk(Arc::clone(&store) as _)
     .with_course_desk(Arc::clone(&store) as _)
+    .with_online_collection(Arc::clone(&store) as _)
     .with_partners(Arc::clone(&partners) as _)
     .with_partner_systems(Arc::clone(&partners) as _)
     .with_partner_answers(Arc::new(PartnerDoor(Arc::clone(&store) as _)))
@@ -413,6 +414,11 @@ impl Site {
         }
         if route.starts_with("/equipe/circulacao/parceiras") {
             return route.replace("{partner}", "1");
+        }
+        if route.starts_with("/equipe/acervo-online") {
+            return ["{agreement}", "{platform}", "{package}"]
+                .iter()
+                .fold(route.to_owned(), |route, name| route.replace(name, "1"));
         }
         if route.starts_with("/equipe/circulacao/emprestimo-entre-bibliotecas")
             || route.starts_with("/conta/pedidos-a-outras-bibliotecas")

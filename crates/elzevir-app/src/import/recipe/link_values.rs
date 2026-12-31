@@ -6,7 +6,7 @@
 //! what the rehearsal can tell without the catalog, and [`link`] turns one
 //! link into a contribution, a subject or a place as MARC import reads a
 //! heading. Nothing here reads the catalog.
-use elzevir_domain::catalog::{AgentKind, AuthorityLinkKind};
+use elzevir_domain::catalog::{AgentKind, AuthorityLinkKind, NoteKind};
 use serde::{Deserialize, Serialize};
 
 use super::links::{
@@ -14,7 +14,7 @@ use super::links::{
 };
 use super::rehearse::{RefusedLink, values};
 use super::{Column, Member};
-use crate::catalog::{AuthorityLink, NewContribution, NewRecord, NewSubject};
+use crate::catalog::{AuthorityLink, NewContribution, NewNote, NewRecord, NewSubject};
 use crate::marc_mapping::clean_heading;
 
 /// Longest control number an identifier cell may hold, in characters.
@@ -153,6 +153,10 @@ pub fn parts(
         .filter_map(|place| {
             let heading = match &headings {
                 // A heading the clean-up leaves empty gives no link.
+                Some(headings) if link.role == LinkRole::Note => {
+                    // A note keeps the punctuation it ends with.
+                    Some(headings.get(place)?.trim().to_owned())
+                }
                 Some(headings) => Some(clean_heading(headings.get(place)?)?),
                 None => None,
             };
@@ -290,6 +294,10 @@ pub enum Link {
     Subject(NewSubject),
     /// A place of publication of the Instance.
     Place(String),
+    /// A publisher of the Instance.
+    Publisher(String),
+    /// A note of the Instance.
+    Note(String),
 }
 
 /// The link one whole part gives `link`; `None` when it has no heading.
@@ -341,6 +349,11 @@ pub fn link(
             authority: None,
         }),
         LinkRole::Place => Link::Place(heading),
+        LinkRole::Publisher => Link::Publisher(heading),
+        LinkRole::Note => Link::Note(match &link.label {
+            Some(label) => format!("{label}: {heading}"),
+            None => heading,
+        }),
     }))
 }
 
@@ -371,12 +384,14 @@ fn relator(mapping: Option<&LinkRelator>, value: Option<&str>) -> (Option<String
 }
 
 /// Adds `links` to `record` in order: contributions and subjects after the
-/// ones it has, places joined with ` ; ` after its own, as MARC
-/// `260`/`264` `$a` are.
+/// ones it has, places joined with ` ; ` and publishers with ` : ` after its
+/// own, as MARC `260`/`264` `$a` and `$b` are, and notes each on its own,
+/// with no word on who may read them, so only staff do.
 /// Each link comes with the row that holds its heading; returns where the
 /// headings of the contributions and subjects were read.
 pub fn apply(record: &mut NewRecord, links: Vec<(Link, HeadingRow)>) -> HeadingRows {
     let mut places: Vec<String> = record.instance.place.take().into_iter().collect();
+    let mut publishers: Vec<String> = record.instance.publisher.take().into_iter().collect();
     let mut headings = HeadingRows::default();
     for (link, at) in links {
         match link {
@@ -389,9 +404,16 @@ pub fn apply(record: &mut NewRecord, links: Vec<(Link, HeadingRow)>) -> HeadingR
                 headings.subjects.push(at);
             }
             Link::Place(place) => places.push(place),
+            Link::Publisher(publisher) => publishers.push(publisher),
+            Link::Note(text) => record.instance.notes.push(NewNote {
+                visibility: None,
+                kind: NoteKind::General,
+                text,
+            }),
         }
     }
     record.instance.place = (!places.is_empty()).then(|| places.join(" ; "));
+    record.instance.publisher = (!publishers.is_empty()).then(|| publishers.join(" : "));
     headings
 }
 

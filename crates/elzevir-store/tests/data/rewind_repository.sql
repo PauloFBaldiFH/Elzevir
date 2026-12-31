@@ -1,5 +1,15 @@
--- Undo migration 491 (what is missing of the kits).
+-- Undo migration 492 (what is missing of the kits).
 DROP TABLE missing_pieces;
+-- Undo migration 491 (the online collection).
+ALTER TABLE technical_settings DROP COLUMN online_notice_days;
+DROP TABLE online_package_agreements;
+DROP TABLE online_packages;
+DROP TABLE online_platforms;
+DROP TABLE online_agreement_relations;
+DROP TABLE online_agreement_people;
+DROP TABLE online_agreement_terms;
+DROP TABLE online_agreement_periods;
+DROP TABLE online_agreements;
 -- Undo migration 490 (the emergency access).
 DROP TABLE emergency_staff;
 -- Undo migration 489 (the hosts linked again): nothing to undo.

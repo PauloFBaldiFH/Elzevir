@@ -62,6 +62,8 @@ fn sample() -> Recipe {
             ],
         },
         mapping: Mapping {
+            fixed: std::collections::BTreeMap::default(),
+            leave_out: Vec::new(),
             subject: 1,
             columns: vec![
                 decision(1, "Work.title"),

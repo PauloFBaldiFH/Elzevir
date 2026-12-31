@@ -63,6 +63,7 @@ mod limited_items;
 mod loan_simulator;
 mod manual_entry_page;
 mod on_site_choices;
+mod online_pages;
 mod opac_item_holds;
 mod operate_by_code;
 mod overdue_list;

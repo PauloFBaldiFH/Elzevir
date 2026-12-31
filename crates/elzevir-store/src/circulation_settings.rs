@@ -210,6 +210,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ImportJoins => "import_joins",
         ChoiceKey::ImportKeepsMissing => "import_keeps_missing",
         ChoiceKey::CopyLeavesEmpty => "copy_leaves_empty",
+        ChoiceKey::OnlineNoticeDays => "online_notice_days",
         ChoiceKey::PreviousIssueLoanable => "previous_issue_loanable",
         ChoiceKey::RenewalAddsSuggestion => "renewal_adds_suggestion",
         ChoiceKey::RoutingLists => "routing_lists",

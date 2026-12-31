@@ -1849,7 +1849,9 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 490: the staff accounts marked as emergency access (staff-profiles.md, items 62 to 67).
     include_str!("emergency_staff.sql"),
-    // 491: what the last count of a kit missed of its pieces (kits.md, item 6).
+    // 491: the electronic resources, and the column of their choice, `online_collection`.
+    include_str!("online_collection.sql"),
+    // 492: what the last count of a kit missed of its pieces (kits.md, item 6).
     include_str!("missing_pieces.sql"),
 ];
 
@@ -2733,70 +2735,9 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
         OWN_BRANCH_ITEMS_VERSION => {
             crate::circulation_columns::add_own_branch_items_columns(connection)?;
         }
-        _ => add_network_choice_columns(connection, version)?,
+        _ => network::add_choice_columns(connection, version)?,
     }
     Ok(())
-}
-
-/// The columns of what a library of several branches chooses for its staff (staff-profiles.md,
-/// items 57 to 61), and of the suggestions of patrons (bar-suggestions.md, item 16)
-/// and of when a hold queue is long (policy-choices.md, item 74), and of the desks without the
-/// server (items 75 and 76 there), one arm for each migration, in order.
-fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
-    match version {
-        SESSION_BRANCH_VERSION => {
-            crate::circulation_columns::add_session_branch_columns(connection)?;
-        }
-        OPENING_BRANCH_VERSION => {
-            crate::circulation_columns::add_opening_branch_columns(connection)?;
-        }
-        PATRON_SUGGESTIONS_VERSION => {
-            crate::circulation_columns::add_patron_suggestions_column(connection)?;
-        }
-        HOLDS_PER_ITEM_VERSION => {
-            crate::circulation_columns::add_holds_per_item_column(connection)?;
-        }
-        OFFLINE_CHOICES_VERSION => crate::circulation_columns::add_offline_columns(connection)?,
-        OWN_BRANCH_VERSION => crate::circulation_columns::add_own_branch_columns(connection)?,
-        KEPT_ITEMS_VERSION => crate::circulation_columns::add_kept_items_column(connection)?,
-        LOAN_BRANCH_VERSION => {
-            crate::circulation_columns::add_loan_branch_columns(connection)?;
-        }
-        HOLD_BRANCH_VERSION => crate::circulation_columns::add_hold_branch_column(connection)?,
-        RETURN_BRANCH_VERSION => {
-            crate::circulation_columns::add_return_branch_columns(connection)?;
-        }
-        LOSS_BRANCH_VERSION => crate::circulation_columns::add_loss_branch_columns(connection)?,
-        RENEWAL_BRANCH_VERSION => crate::loan_renewals::add_counted_branch(connection)?,
-        DESIGNATIONS_VERSION => crate::circulation_columns::add_pull_by_column(connection)?,
-        PULL_ORDER_VERSION => crate::circulation_columns::add_pull_order_columns(connection)?,
-        GROUP_STAFF_VERSION => {
-            crate::circulation_columns::add_group_staff_columns(connection)?;
-        }
-        BRANCH_PAGE_VERSION => {
-            crate::circulation_columns::add_branch_page_columns(connection)?;
-        }
-        SEARCH_PLACE_VERSION => {
-            crate::circulation_columns::add_search_place_columns(connection)?;
-        }
-        RESULTS_AND_SENDING_VERSION => {
-            crate::circulation_columns::add_results_and_sending_columns(connection)?;
-        }
-        ITEM_PLACE_VERSION => {
-            crate::circulation_columns::add_item_place_columns(connection)?;
-        }
-        NOTICE_BRANCH_VERSION => {
-            crate::circulation_columns::add_notice_branch_columns(connection)?;
-        }
-        LATE_TRANSFER_VERSION => {
-            crate::circulation_columns::add_late_transfer_column(connection)?;
-        }
-        OTHER_BRANCH_HOLDS_VERSION => {
-            crate::circulation_columns::add_other_branch_holds_column(connection)?;
-        }
-        _ => {}
-    }
-    add_portal_columns(connection, version)
 }
 
 /// The columns of what the public sees and does (docs/specs/opac/), one arm for each
@@ -2889,6 +2830,7 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
         crate::circulation_columns::add_printing_choice_columns(connection)?;
     }
     crate::interlibrary::columns::add(connection, version)?;
+    crate::online_collection::add_columns(connection, version)?;
     add_fee_choice_columns(connection, version)
 }
 
@@ -2984,6 +2926,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
 
 #[path = "schema_backfills.rs"]
 mod backfills;
+
+#[path = "schema_network.rs"]
+mod network;
 
 #[cfg(test)]
 #[path = "schema_import_tests.rs"]
