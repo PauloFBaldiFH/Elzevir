@@ -39,14 +39,22 @@ The required check starts when its parts end and passes only when all of them pa
 then GitHub does not list it, so the status comment counts it as running while a part
 still runs.
 
+A fifth check, `desktop window` ([`desktop.yml`](../../.github/workflows/desktop.yml)), is
+made to be required too (Paulo, 2026-12-31), and is once the ruleset lists it. A pull
+request that touches the desktop window passes it only when Clippy and the tests of the
+window passed on Linux and Windows. On any other pull request it passes at once, without
+a Windows machine. The workflow therefore starts on every pull request: with a `paths`
+filter it would not start, and GitHub would wait forever for the check.
+
 The tests on Linux ARM64, Windows x86_64 and Windows ARM64, the desktop window on
-Windows and macOS, release builds and packages run after the merge
+macOS, release builds and packages run after the merge
 ([`main.yml`](../../.github/workflows/main.yml), `desktop.yml`, `desktop-bundle.yml`,
 `release.yml`) and do not block merges. A failure there shows on the commit in `main`
 and is fixed with a new pull request.
 
-Windows stays out of the required checks (Paulo, 2026-12-21): its tests take about 40
-minutes against 29 on Linux, and its runners add to the queue of every pull request.
+The tests of the server on Windows stay out of the required checks (Paulo, 2026-12-21):
+they take about 40 minutes against 29 on Linux, and their runners add to the queue of
+every pull request.
 What let failures last was that nobody saw them. So the last job of `main.yml`
 ([`tools/main-failure-issue.py`](../../tools/main-failure-issue.py)) keeps one issue
 open while the full run fails. The issue names the failed jobs and tests and links the

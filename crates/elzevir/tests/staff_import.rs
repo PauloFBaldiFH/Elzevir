@@ -8,6 +8,8 @@
 mod after_post;
 #[path = "staff_import/dump_tables.rs"]
 mod dump_tables;
+#[path = "staff_import/left_in_source.rs"]
+mod left_in_source;
 #[path = "staff_import/movements.rs"]
 mod movements;
 #[path = "staff_import/postgres_archive.rs"]

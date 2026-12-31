@@ -597,6 +597,7 @@ impl RenderReport {
         for (index, _) in &mut report.matches {
             *index = original(*index);
         }
+        report.left.relocate(original);
         report.issues.retain_mut(|issue| {
             (issue.index, issue.offset) = self.source_position(issue.index, issue.offset);
             match issue.kind {

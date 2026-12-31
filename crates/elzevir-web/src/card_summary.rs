@@ -15,6 +15,7 @@ use elzevir_domain::statement::{
 use elzevir_web_templates::{CardSummary, FieldValue, I18n, SummaryRow, SummaryShape};
 
 use crate::concepts;
+use crate::form_sections::class_label;
 use crate::link_lines::{Reader, block_links};
 use crate::record_fields::{
     FieldsParams, Level, agent_key, identifier_key, joined, note_key, plain, read_record,
@@ -404,12 +405,17 @@ fn statement_rows(t: &I18n, description: &Description, placed: &[Placed]) -> Vec
         let Some(text) = value_text(t, &statement.value) else {
             continue;
         };
+        // A number and an activity say little without their kind (editing.md, item 59a).
+        let value = FieldValue {
+            text,
+            qualifier: kind_name(t, statement),
+        };
         match properties
             .iter_mut()
             .find(|(property, _)| *property == statement.property)
         {
-            Some((_, values)) => values.push(plain(&text)),
-            None => properties.push((&statement.property, vec![plain(&text)])),
+            Some((_, values)) => values.push(value),
+            None => properties.push((&statement.property, vec![value])),
         }
     }
     let mut others = OTHERS;
@@ -431,6 +437,16 @@ fn statement_rows(t: &I18n, description: &Description, placed: &[Placed]) -> Vec
             row(rank, label, values, shape)
         })
         .collect()
+}
+
+/// The kind of an identifier or of a provision activity.
+fn kind_name(t: &I18n, statement: &Statement) -> Option<String> {
+    match (statement.property.as_str(), &statement.value) {
+        ("identifiedBy" | "provisionActivity", Value::Resource(resource)) => {
+            elzevir_data::bibframe::class(&resource.class).map(|class| class_label(t, class))
+        }
+        _ => None,
+    }
 }
 
 /// The text a value shows (item 45c); `None` for a link to another catalog entity, which
@@ -526,6 +542,40 @@ mod tests {
         assert_eq!(
             value_text(&I18n::english().unwrap(), &value).as_deref(),
             Some("Lisboa, 1901")
+        );
+    }
+
+    #[test]
+    fn a_number_and_an_activity_say_their_kind() {
+        use elzevir_domain::statement::Resource;
+
+        let of = |property: &str, class: &str, label: &str| Statement {
+            property: property.to_owned(),
+            value: Value::Resource(Resource {
+                class: class.to_owned(),
+                label: Some(label.to_owned()),
+                statements: Vec::new(),
+            }),
+        };
+        let description = Description {
+            classes: Vec::new(),
+            statements: vec![
+                of("identifiedBy", "Isrc", "BR-ABC-12-00001"),
+                of("provisionActivity", "Manufacture", "Gráfica Fictícia"),
+                of("genreForm", "GenreForm", "Contos"),
+            ],
+        };
+        let kinds: Vec<_> = statement_rows(&I18n::portuguese().unwrap(), &description, &[])
+            .into_iter()
+            .map(|Ranked(_, row)| row.values[0].qualifier.clone())
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                Some("ISRC".to_owned()),
+                Some("Fabricação (a gráfica, por exemplo)".to_owned()),
+                None
+            ]
         );
     }
 

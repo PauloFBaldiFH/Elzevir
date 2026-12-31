@@ -30,6 +30,7 @@ use elzevir_app::import::batches::{
 use elzevir_app::import::containers::{self, Selected};
 use elzevir_app::import::edits::{Recipe, RenderReport};
 use elzevir_app::import::independent::Class;
+use elzevir_app::import::left::LeftInSource;
 use elzevir_app::import::preview::{PreviewError, PreviewReport};
 use elzevir_app::import::recipe::Document;
 use elzevir_app::import::register::{ImportSource, ImportWay};
@@ -1215,6 +1216,7 @@ fn confirm(
                     "confirmation interrupted: {error}. Check the catalog before cancelling the batch"
                 )),
                 import,
+                left: LeftInSource::default(),
             });
         }
     };
@@ -1315,11 +1317,14 @@ fn outcome(preview: &BatchPreview, report: &ImportReport) -> Completion {
             }
         })
         .collect();
+    let mut left = report.left.clone();
+    left.relocate(|index| preview.rendered.source_position(index, 0).0);
     Completion {
         receipt: Some(receipt),
         refusals,
         error: None,
         import: None,
+        left,
     }
 }
 
