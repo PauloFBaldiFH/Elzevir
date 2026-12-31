@@ -5244,6 +5244,7 @@ circulation-desk = Balcão em
 checkout-done = Emprestado até { $date }: { $barcode }.
 checkout-alert-lost = O exemplar estava perdido; agora foi encontrado.
 checkout-alert-parts = Ele vem com: { $parts }. Confira se todas as peças vão junto.
+checkout-alert-missing = Já faltava antes deste empréstimo: { $pieces }. Avise o leitor.
 checkout-alert-debt = O leitor deve { $amount }. A biblioteca escolheu só avisar abaixo do teto de dívida para empréstimo (Administração > Escolhas de política).
 checkout-hold-fee = Tarifa de reserva de { $amount } lançada na conta do leitor. O valor vem da regra “Tarifa de reserva” (Administração > Regras de circulação).
 checkout-rental-fee = Tarifa de empréstimo de { $amount } lançada na conta do leitor. O valor vem das regras do grupo “Tarifas” (Administração > Regras de circulação).
@@ -5586,6 +5587,48 @@ checkin-patron-holds-waiting = { $holds ->
 }
 checkin-patron-owes = O leitor que devolveu deve { $amount } ao todo.
 checkin-parts = Ele vem com: { $parts }.
+checkin-missing = Já faltava antes desta devolução: { $pieces }.
+pieces-title = Peças de um kit
+pieces-count-link = Contar as peças
+pieces-none = Este exemplar não tem lista de peças para contar.
+pieces-column-piece = Peça
+pieces-column-count = No kit
+pieces-column-here = Estão aqui
+pieces-column-missing = Faltam
+pieces-here-label = Quantas estão aqui: { $piece }
+pieces-missing-since = { $count } desde { $date }
+pieces-row-missing = { $piece }, desde { $date }
+pieces-count-hint = Salvar só registra o que falta. A devolução não muda e ninguém é cobrado: para cobrar, abra a conta do leitor.
+pieces-save-count = Salvar a contagem
+pieces-all-here = Está tudo aqui
+pieces-counted = { $count ->
+    [0] Contagem salva. Todas as peças estão aqui.
+    [one] Contagem salva. Falta 1 peça.
+   *[other] Contagem salva. Faltam { $count } peças.
+}
+pieces-list = Lista de peças
+pieces-list-label = Peças, uma por linha, com o número na frente
+pieces-list-hint = Por exemplo: 24 cartas. Uma linha sem número é uma peça só. Com a lista vazia, o exemplar deixa de ser contado.
+pieces-list-save = Salvar a lista
+pieces-list-saved = Lista de peças salva.
+pieces-incomplete = Kits com peça faltando
+pieces-incomplete-total = { $count ->
+    [0] Nenhum kit tem peça faltando.
+    [one] 1 kit
+   *[other] { $count } kits
+}
+pieces-error-none = Nada foi salvo: este exemplar não tem lista de peças. Origem: o registro do exemplar agora. Próximo passo: escrever a lista, abaixo, ou pedir a quem cataloga.
+pieces-error-stale = Nada foi salvo: a lista de peças mudou depois que você a abriu. Origem: o registro do exemplar agora. Próximo passo: contar de novo com a lista nova, abaixo.
+pieces-error-more = Nada foi salvo: você contou { $here } de “{ $piece }”, e o kit tem { $count }. Origem: a lista de peças do exemplar. Próximo passo: corrigir o número, ou a lista, se o kit tiver mais.
+pieces-error-number = Nada foi salvo: o número de “{ $piece }” não é um número inteiro. Próximo passo: digitar quantas estão aqui, ou 0 se não houver nenhuma.
+pieces-error-too-many = Nada foi salvo: um exemplar tem no máximo 100 peças. Próximo passo: juntar as pequenas, como “30 peças pequenas”.
+pieces-error-long-name = Nada foi salvo: o nome na linha { $line } tem mais de 200 caracteres. Próximo passo: encurtar.
+pieces-error-count = Nada foi salvo: o número na linha { $line } deve ser de 1 a 9999. Próximo passo: corrigir.
+pieces-error-no-name = Nada foi salvo: a linha { $line } tem número e não tem nome. Próximo passo: escrever o que é a peça depois do número.
+pieces-error-repeated = Nada foi salvo: “{ $piece }” está duas vezes na lista. Próximo passo: deixar uma linha só, com todas.
+pieces-error-list-stale = Nada foi salvo: alguém mudou este exemplar enquanto você escrevia. Origem: o registro do exemplar agora. Próximo passo: comparar o que você digitou com as peças acima e salvar de novo.
+trail-circ-count-pieces = Peças contadas: estavam todas
+trail-circ-count-pieces-missing = Peças contadas, quantas faltavam: { $name }
 checkin-suspended = O leitor está suspenso até { $date }.
 checkin-suspension-no-open-day = Não foi possível calcular o fim da suspensão porque não foi encontrado um dia aberto após { $date }. Confira o calendário de { $branch } e revise a suspensão.
 checkin-fined = Multa por atraso: { $amount }.

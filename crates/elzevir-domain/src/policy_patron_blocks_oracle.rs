@@ -64,6 +64,7 @@ fn an_overdue_loan_stops_a_checkout_as_in_koha() {
             younger_than: None,
             previous_loan: None,
             parts: None,
+            pieces_missing: None,
             apart: None,
         };
         let check = check_checkout(&facts, &policy(&row).checkout());

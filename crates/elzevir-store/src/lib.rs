@@ -200,6 +200,7 @@ mod items;
 mod items_apart;
 mod items_found;
 mod items_not_found;
+mod kit_pieces;
 mod koha_accounts;
 mod koha_addresses;
 mod koha_attributes;

@@ -23,6 +23,8 @@ use crate::patrons::{clock, shown};
 pub(crate) struct ItemRead {
     /// The Instance's title.
     pub(crate) title: Option<String>,
+    /// The page that counts its pieces, when it is a kit.
+    pub(crate) count: Option<String>,
     /// The status that asks for a look before the Item goes back on the shelf.
     pub(crate) marked: Option<StatusKind>,
 }
@@ -35,8 +37,13 @@ impl ItemRead {
             return Self::default();
         };
         let (statuses, barcode) = (Arc::clone(&statuses), barcode.to_owned());
-        let read = tokio::task::spawn_blocking(move || statuses.item_at_the_desk(&barcode)).await;
-        let Ok(Ok(Some(item))) = read else {
+        let read = tokio::task::spawn_blocking(move || {
+            let item = statuses.item_at_the_desk(&barcode).ok().flatten()?;
+            let kit = statuses.item_pieces(item.item).ok().flatten();
+            Some((item, kit.is_some_and(|kit| !kit.pieces().is_empty())))
+        })
+        .await;
+        let Ok(Some((item, is_kit))) = read else {
             return Self::default();
         };
         let marked = |kind: StatusKind| {
@@ -48,6 +55,7 @@ impl ItemRead {
             marked: [StatusKind::Withdrawn, StatusKind::Damaged]
                 .into_iter()
                 .find(|kind| marked(*kind)),
+            count: is_kit.then(|| crate::kit_pieces::address(&item.barcode)),
             title: Some(item.title),
         }
     }
@@ -129,6 +137,9 @@ pub(crate) fn facts(
     }
     if let Some(parts) = &done.parts {
         notices.push(ok(t.get_with("checkin-parts", "parts", parts)));
+    }
+    if let Some(pieces) = &done.pieces_missing {
+        notices.push(refused(t.get_with("checkin-missing", "pieces", pieces)));
     }
     notices.extend(patron_note(t, done, zone));
     notices.extend(fined(t, (done.fine, done.fine_owed, done.overpaid)));

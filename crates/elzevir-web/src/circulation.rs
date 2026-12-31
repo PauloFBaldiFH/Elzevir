@@ -578,6 +578,14 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::branch_shipments::show_one),
         )
         .route(
+            crate::kit_pieces::PATH,
+            get(crate::kit_pieces::show).post(crate::kit_pieces::count),
+        )
+        .route(
+            "/equipe/circulacao/pecas/lista",
+            post(crate::kit_pieces::write_list),
+        )
+        .route(
             crate::items_not_found::PATH,
             get(crate::items_not_found::show).post(crate::items_not_found::found),
         )
@@ -1492,6 +1500,7 @@ pub(crate) fn alert_notice(t: &I18n, alert: &Alert) -> Notice {
     ok(match alert {
         Alert::Lost(_) => t.get("checkout-alert-lost"),
         Alert::Parts(parts) => t.get_with("checkout-alert-parts", "parts", parts),
+        Alert::PiecesMissing(pieces) => t.get_with("checkout-alert-missing", "pieces", pieces),
         Alert::LoanShortened(shortened) => shortened_text(t, "checkout-alert-shortened", shortened),
         Alert::LoanNotShortened(shortened) => {
             shortened_text(t, "checkout-alert-not-shortened", shortened)
@@ -2281,6 +2290,7 @@ pub(crate) async fn checked_in(
             let moved = crate::desk_statuses::moved_notice(state, &back).await;
             line.notices.extend(moved);
             line.next = Some(next_step(t, &back, &names, (desk, sets_aside, item.marked)).text);
+            line.count = item.count;
             line.title = item.title;
         }
         Ok(Ok(_)) => {}
@@ -2298,7 +2308,9 @@ pub(crate) async fn checked_in(
                         desk: desk.0,
                         carried: returns.carried(),
                     });
-                line.title = ItemRead::of(state, code).await.title;
+                let item = ItemRead::of(state, code).await;
+                line.count = item.count.filter(|_| line.parts.is_some());
+                line.title = item.title;
             }
         }
         Ok(Err(CirculationDeskError::Busy)) => {

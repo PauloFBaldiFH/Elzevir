@@ -1233,6 +1233,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::ReduceCharge(request) => accounts::reduced(request, output),
         CirculationCommand::UseCredits(request) => accounts::credits_used(request, output),
         CirculationCommand::SetItemStatus(change) => one(E::Item, change.item.0),
+        CirculationCommand::CountPieces(asked) => one(E::Item, asked.item.0),
         CirculationCommand::NotOnShelf(asked) => {
             let ended =
                 as_variant!(output, CirculationOutput::NotOnShelf).and_then(|done| done.ended);

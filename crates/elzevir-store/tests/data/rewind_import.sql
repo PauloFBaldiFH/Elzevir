@@ -1,3 +1,5 @@
+-- Undo migration 487 (what is missing of the kits).
+DROP TABLE missing_pieces;
 -- Undo migration 486 (active hold numbers). The keys and index go with koha_keys below.
 DROP TRIGGER koha_active_hold_ended;
 -- Undo migration 485 (what the partners say by their systems).

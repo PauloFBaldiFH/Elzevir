@@ -1,0 +1,62 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("pieces-title") }}{% endblock %}
+{% block content %}
+<div class="patrons kit-pieces">
+<h1>{{ t.get("pieces-title") }}</h1>
+<form method="get" action="/equipe/circulacao/pecas" class="checkout-box">
+  <label for="pieces-barcode">{{ t.get("checkout-barcode") }}</label>
+  <input type="text" id="pieces-barcode" name="codigo" maxlength="64" autocomplete="off" autofocus data-scan-look>
+  <button type="submit">{{ t.get("item-status-find") }}</button>
+</form>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if let Some(kit) = kit %}
+<section aria-labelledby="pieces-kit">
+  <h2 id="pieces-kit">{{ kit.title }}</h2>
+  <p>{{ kit.barcode }} · {{ kit.holding }}{% if let Some(url) = kit.status_url %} · <a href="{{ url }}">{{ t.get("item-status-title") }}</a>{% endif %}</p>
+  {% if kit.pieces.is_empty() %}<p>{{ t.get("pieces-none") }}</p>{% else %}
+  <form method="post" action="/equipe/circulacao/pecas" class="registry-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="codigo" value="{{ kit.barcode }}">
+    <table class="codes-table">
+      <thead><tr><th scope="col">{{ t.get("pieces-column-piece") }}</th><th scope="col">{{ t.get("pieces-column-count") }}</th><th scope="col">{{ t.get("pieces-column-here") }}</th><th scope="col">{{ t.get("pieces-column-missing") }}</th></tr></thead>
+      <tbody>
+      {% for piece in kit.pieces %}<tr><th scope="row">{{ piece.name }}</th><td>{{ piece.count }}</td><td>{% if kit.counts %}<input type="hidden" name="nome" value="{{ piece.name }}"><input type="hidden" name="tem" value="{{ piece.count }}"><input type="number" name="aqui" min="0" max="{{ piece.count }}" step="1" required value="{{ piece.here }}" aria-label="{{ piece.label }}">{% else %}{{ piece.here }}{% endif %}</td><td>{{ piece.missing }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+    {% if kit.counts %}<p class="form-hint">{{ t.get("pieces-count-hint") }}</p>
+    <button type="submit">{{ t.get("pieces-save-count") }}</button>
+    <button type="submit" name="tudo" value="sim" formnovalidate>{{ t.get("pieces-all-here") }}</button>{% endif %}
+  </form>{% endif %}
+  {% if let Some(list) = kit.list %}<details{% if kit.list_open %} open{% endif %}>
+    <summary>{{ t.get("pieces-list") }}</summary>
+    <form method="post" action="/equipe/circulacao/pecas/lista" class="registry-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="codigo" value="{{ kit.barcode }}">
+      <input type="hidden" name="versao" value="{{ kit.version }}">
+      <label for="pieces-list-text">{{ t.get("pieces-list-label") }}</label>
+      <textarea id="pieces-list-text" name="lista" rows="8" maxlength="24000" aria-describedby="pieces-list-hint">{{ list }}</textarea>
+      <p class="form-hint" id="pieces-list-hint">{{ t.get("pieces-list-hint") }}</p>
+      <button type="submit">{{ t.get("pieces-list-save") }}</button>
+    </form>
+  </details>{% endif %}
+</section>
+{% else %}
+<h2>{{ t.get("pieces-incomplete") }}</h2>
+<form method="get" action="/equipe/circulacao/pecas" class="pull-filter">
+  <label>{{ t.get("pull-branch") }} <select name="biblioteca"><option value="">{{ t.get("pull-every-branch") }}</option>{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
+  <button type="submit">{{ t.get("pull-show") }}</button>
+</form>
+<p role="status">{{ total }}</p>
+{% if !rows.is_empty() %}<table class="codes-table">
+<thead><tr><th scope="col">{{ t.get("not-found-column-title") }}</th><th scope="col">{{ t.get("pull-barcode") }}</th><th scope="col">{{ t.get("item-status-where") }}</th><th scope="col">{{ t.get("pieces-column-missing") }}</th></tr></thead>
+<tbody>
+{% for row in rows %}<tr><th scope="row">{{ row.title }}</th><td>{% if let Some(url) = row.url %}<a href="{{ url }}">{{ row.barcode }}</a>{% else %}{{ row.barcode }}{% endif %}</td><td>{{ row.branch }}</td><td>{% for line in row.missing %}{{ line }}{% if !loop.last %}<br>{% endif %}{% endfor %}</td></tr>
+{% endfor %}</tbody>
+</table>{% endif %}
+{% if previous_url.is_some() || next_url.is_some() %}<nav class="patron-pages" aria-label="{{ t.get("waiting-pages") }}">
+  {% if let Some(url) = previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("waiting-previous") }}</a>{% endif %}
+  {% if let Some(url) = next_url %}<a href="{{ url }}" rel="next">{{ t.get("waiting-next") }}</a>{% endif %}
+</nav>{% endif %}
+{% endif %}
+</div>
+{% endblock %}

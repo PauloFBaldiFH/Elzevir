@@ -293,6 +293,9 @@ pub struct CheckedIn {
     pub patron_has: PatronHas,
     /// The parts the Item comes with, for the desk to look at (item 34).
     pub parts: Option<Box<str>>,
+    /// What the last count of its pieces already missed (docs/specs/circulation/kits.md,
+    /// item 8).
+    pub pieces_missing: Option<Box<str>>,
 }
 
 impl CheckedIn {

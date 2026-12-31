@@ -1411,22 +1411,19 @@ pub(crate) fn store_notes(
         id: id.0,
     };
     let current = crate::statements::read_statements(connection, subject)?;
+    // The list of pieces that an export told as a note is not a note when it comes back
+    // (docs/specs/circulation/kits.md, item 4).
+    let mut notes = notes.clone();
+    let pieces = elzevir_domain::pieces::told(&elzevir_domain::pieces::pieces_of(&current));
+    if notes.parts == pieces {
+        notes.parts = None;
+    }
     let notes: Vec<Statement> = notes
         .set_on(&current)
         .into_iter()
         .filter(|statement| statement.property == "note")
         .collect();
     crate::statements::replace_property(connection, subject, "note", &notes)
-}
-
-/// The parts the Item `id` comes with, if its record names them
-/// (docs/specs/circulation/check-in.md, item 34).
-pub(crate) fn item_parts(c: &Connection, id: ItemId) -> Result<Option<String>, StoreError> {
-    let subject = EntityRef {
-        entity: EntityKind::Item,
-        id: id.0,
-    };
-    Ok(ItemNotes::of(&crate::statements::read_statements(c, subject)?).parts)
 }
 
 /// The notes of the Items of `instance` that have a note statement (item-batches.md,

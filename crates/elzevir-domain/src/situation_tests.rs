@@ -306,6 +306,7 @@ proptest! {
                 younger_than: None,
                 previous_loan: None,
                 parts: None,
+                pieces_missing: None,
                 apart: None,
             },
             &settings,

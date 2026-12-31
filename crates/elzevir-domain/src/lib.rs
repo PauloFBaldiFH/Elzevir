@@ -83,6 +83,7 @@ pub mod part_order;
 pub mod patron;
 pub mod patron_activity;
 pub mod patron_form;
+pub mod pieces;
 pub mod policy;
 pub mod policy_consent;
 pub mod previous_loan;

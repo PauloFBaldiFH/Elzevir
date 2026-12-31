@@ -132,6 +132,7 @@ pub mod items;
 pub mod items_found;
 pub mod kept_numbers;
 pub mod kept_searches;
+pub mod kit_pieces;
 pub mod koha_addresses;
 pub mod koha_auto_renewals;
 pub mod koha_due_notices;

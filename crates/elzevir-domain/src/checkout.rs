@@ -931,6 +931,8 @@ pub enum Alert {
     Lost(i64),
     /// The Item comes with these parts (Koha shows them at each checkout).
     Parts(String),
+    /// These pieces were already missing (docs/specs/circulation/kits.md, item 9).
+    PiecesMissing(String),
     /// The patron owes this, below the limit, and the library chose to warn only
     /// (`AllFinesNeedOverride` off, where Koha says nothing).
     Debt(Owed),
@@ -1062,6 +1064,8 @@ pub struct CheckoutFacts {
     pub previous_loan: Option<PreviousLoan>,
     /// The parts the Item comes with.
     pub parts: Option<String>,
+    /// What the last count of its pieces already missed.
+    pub pieces_missing: Option<String>,
     /// The three branches, when they are kept apart.
     pub apart: Option<BranchesApart>,
 }
@@ -1138,6 +1142,7 @@ fn parts_line(facts: &CheckoutFacts, settings: &CheckoutSettings, check: &mut Ch
     } else {
         check.alerts.push(Alert::Parts(parts));
     }
+    (check.alerts).extend(facts.pieces_missing.clone().map(Alert::PiecesMissing));
 }
 
 /// A Work whose audience starts at an age the patron does not have yet.
@@ -1623,6 +1628,7 @@ mod tests {
             younger_than: None,
             previous_loan: None,
             parts: None,
+            pieces_missing: None,
             apart: None,
         };
         let check = check_checkout(&facts, &CheckoutSettings::default());
@@ -1700,10 +1706,18 @@ mod tests {
             younger_than: None,
             previous_loan: None,
             parts: Some("2 discs".to_owned()),
+            pieces_missing: None,
             apart: None,
         };
         let told = check_checkout(&facts, &CheckoutSettings::default());
         assert_eq!(told.alerts, [Alert::Parts("2 discs".to_owned())]);
+        // What was already missing is told too (kits.md, item 9).
+        let short = CheckoutFacts {
+            pieces_missing: Some("1 disc".to_owned()),
+            ..facts.clone()
+        };
+        let missing = Alert::PiecesMissing("1 disc".to_owned());
+        assert!(check_checkout(&short, &CheckoutSettings::default()).alerts.contains(&missing));
         assert!(told.is_possible() && told.confirm.is_empty());
         let asking = CheckoutSettings {
             confirm_parts: Resolved::koha_default(true),
@@ -1748,6 +1762,7 @@ mod tests {
             younger_than: None,
             previous_loan: None,
             parts: None,
+            pieces_missing: None,
             apart: None,
         };
         assert_eq!(
@@ -1804,6 +1819,7 @@ mod tests {
             younger_than: None,
             previous_loan: None,
             parts: None,
+            pieces_missing: None,
             apart: None,
         };
         let over = Owed {
@@ -1851,6 +1867,7 @@ mod tests {
             younger_than: None,
             previous_loan: None,
             parts: None,
+            pieces_missing: None,
             apart: None,
         };
         let quiet = CheckoutSettings {

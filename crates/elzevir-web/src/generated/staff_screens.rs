@@ -2112,6 +2112,18 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::manages_patrons,
     },
     Screen {
+        route: "/equipe/circulacao/pecas",
+        name_key: "pieces-title",
+        hub: "circulation",
+        kind: "worklist",
+        from: None,
+        words: &[
+            "kit", "game", "parts", "count", "missing", "jogo", "peça", "contar", "contagem",
+            "faltando",
+        ],
+        allowed: crate::kit_pieces::sees_pieces,
+    },
+    Screen {
         route: "/equipe/circulacao/exemplar",
         name_key: "item-status-title",
         hub: "circulation",

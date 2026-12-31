@@ -2092,6 +2092,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::CheckoutAtTerminal(_)
         | CirculationCommand::UndoCheckout(_)
         | CirculationCommand::Checkin(_)
+        // Whoever takes the kit back counts it (docs/specs/circulation/kits.md, item 5).
+        | CirculationCommand::CountPieces(_)
         | CirculationCommand::Renew(_)
         | CirculationCommand::ReturnClaim(_)
         | CirculationCommand::RehearseRenewals(_)

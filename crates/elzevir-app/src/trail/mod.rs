@@ -1104,6 +1104,13 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             },
             name: String::new(),
         },
+        CirculationCommand::CountPieces(asked) => match asked.missing() {
+            0 => done(None),
+            missing => What::Named {
+                kind: format!("{}.missing", entry.kind),
+                name: missing.to_string(),
+            },
+        },
         CirculationCommand::SetItemStatus(change) => What::Status {
             status: change.kind,
             from: change.from,

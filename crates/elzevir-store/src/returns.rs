@@ -646,7 +646,8 @@ pub(crate) fn checkin_with(
             partner_book: partner_book.map_err(storage)?.map(Box::new),
             from_partner: from_partner.map(Box::new),
             patron_has,
-            parts: parts.map(String::into_boxed_str),
+            parts: parts.parts.map(String::into_boxed_str),
+            pieces_missing: parts.missing.map(String::into_boxed_str),
         },
     )))
 }
@@ -659,9 +660,9 @@ fn parts_seen(
     item: ItemId,
     request: &CheckinRequest,
     circulation: &CirculationPolicy,
-) -> Result<Option<String>, CommandFailed<WriteRefusal>> {
-    let parts = crate::catalog::item_parts(connection, item)?;
-    match &parts {
+) -> Result<crate::kit_pieces::DeskParts, CommandFailed<WriteRefusal>> {
+    let parts = crate::kit_pieces::desk_parts(connection, item)?;
+    match &parts.parts {
         Some(told) if circulation.confirm_parts().value && !request.parts_checked => {
             Err(refused(CheckinRefusal::PartsToCheck(told.clone())))
         }
