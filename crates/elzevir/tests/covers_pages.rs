@@ -545,3 +545,59 @@ fn an_outside_address_loads_from_its_source_until_the_library_removes_it() {
         404,
     );
 }
+
+fn gray_jpeg(width: u32, height: u32) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new(&mut bytes)
+        .encode_image(&image::GrayImage::from_pixel(
+            width,
+            height,
+            image::Luma([128]),
+        ))
+        .unwrap();
+    bytes
+}
+
+/// docs/specs/interface/camera.md, items 1, 2, 9 and 10: the buttons on the pages, and the
+/// route that searches a picture only for the staff, and only a picture of the camera.
+#[test]
+fn the_camera_of_the_phone_reads_for_the_staff_alone() {
+    let running = running();
+    let send = |session: &str, kind: &str, picture: &[u8]| {
+        let head = format!(
+            "POST /equipe/camera/codigo HTTP/1.0\r\nHost: localhost\r\n{session}Content-Type: \
+             {kind}\r\n"
+        );
+        String::from_utf8_lossy(&raw(running.address, &head, picture)).into_owned()
+    };
+    let table = gray_jpeg(640, 480);
+    let seen = send(&running.cat, "image/jpeg", &table);
+    assert_status(&seen, 200);
+    assert!(seen.ends_with("{\"code\":null}"), "{seen}");
+    assert!(seen.contains("cache-control: no-store"), "{seen}");
+    assert_status(&send("", "image/jpeg", &table), 401);
+    // What a form of another site can send.
+    assert_status(&send(&running.cat, "text/plain", &table), 415);
+    assert_status(&send(&running.cat, "image/jpeg", b"not a picture"), 422);
+    assert_status(&send(&running.cat, "image/jpeg", &gray_jpeg(1921, 4)), 413);
+    assert_status(
+        &send(&running.cat, "image/jpeg", &vec![0; 1024 * 1024 + 1]),
+        413,
+    );
+
+    let covers = get(
+        running.address,
+        "/equipe/acervo/instancia/1/capas",
+        &running.cat,
+    );
+    assert!(
+        covers.contains("data-camera-photo=\"#cover-image\""),
+        "{covers}"
+    );
+    assert!(covers.contains("data-camera=\"#bar-query\""), "{covers}");
+    let inventory = get(running.address, "/equipe/acervo/inventario", &running.cat);
+    assert!(
+        inventory.contains("data-camera=\"#inventory-barcodes\""),
+        "{inventory}"
+    );
+}

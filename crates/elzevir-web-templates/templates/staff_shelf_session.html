@@ -12,6 +12,7 @@
   <label for="shelf-barcode">{{ t.get("checkout-barcode") }}</label>
   <input type="text" id="shelf-barcode" name="barcode" maxlength="64" autocomplete="off" spellcheck="false" autofocus data-scan-own>
   <button type="submit">{{ t.get("shelf-read") }}</button>
+  <button type="button" class="tool-btn camera-btn" data-camera="#shelf-barcode" aria-expanded="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-camera"></use></svg> {{ t.get("camera-open") }}</button>
 </form>{% endif %}
 <p class="shelf-counts">{{ session.counts }}</p>
 <p class="shelf-links"><a href="{{ session.url }}/faltantes">{{ t.get("shelf-missing") }}</a> <a href="{{ session.url }}/atencao">{{ t.get("shelf-attention") }}</a>{% if key.is_some() %} <label class="shelf-sound" hidden><input type="checkbox"> {{ t.get("shelf-sound") }}</label>{% endif %}</p>

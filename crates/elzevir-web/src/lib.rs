@@ -56,6 +56,7 @@ mod budget_copy;
 mod budget_line_move;
 mod budgets;
 mod calendar;
+mod camera;
 mod capture_station;
 pub use assistant::AssistantStation;
 pub use capture_station::PhotoStation;
@@ -2023,6 +2024,7 @@ fn routes(state: AppState) -> Router {
         .route("/sru", get(sru::get).post(sru::post))
         .route("/equipe/barra", get(staff_bar::bar))
         .route(bar_suggestions::PATH, get(bar_suggestions::suggest))
+        .merge(camera::routes())
         .route(
             "/equipe/busca",
             get(staff_bar::search).post(staff_bar::submit),
