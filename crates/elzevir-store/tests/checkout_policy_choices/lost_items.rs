@@ -3,7 +3,7 @@
 //! and 16): whether the loss is charged and the fine forgiven, and until when a charge is
 //! given back.
 
-use elzevir_app::item_status::NoRefund;
+use elzevir_app::item_status::{NoRefund, NotCharged};
 use elzevir_app::loss_charges::{LossCharge, LossChargeChange, LossChargeRefusal};
 use elzevir_domain::catalog::PolicyId;
 use elzevir_domain::patron::PatronCategoryId;
@@ -68,6 +68,7 @@ fn a_library_that_does_not_charge_the_loss_only_ends_the_loan() {
     assert_eq!(
         lose(&library),
         ItemStatusChanged {
+            not_charged: Some(NotCharged::ByChoice),
             loan_ended: true,
             ..ItemStatusChanged::default()
         }

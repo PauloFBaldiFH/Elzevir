@@ -14,7 +14,7 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::items::{
     AutomaticBarcodes, GridItem, ItemColumn, ItemFields, ItemGridSource, ItemRow, ItemsUpdate,
-    RowProblem, RowRefusal, repeated_barcodes,
+    ReplacementPrice, RowProblem, RowRefusal, repeated_barcodes,
 };
 use elzevir_app::staff_profiles::Reach;
 use elzevir_domain::barcode::AutoBarcode;
@@ -72,7 +72,7 @@ pub(crate) fn save_items(tx: &WriteTx<'_>, update: &ItemsUpdate) -> Saved {
     }
     let mut items = Vec::with_capacity(update.rows.len());
     for (row, given) in update.rows.iter().zip(&automatic) {
-        items.push(match (row.id, given) {
+        let item = match (row.id, given) {
             (Some(id), _) => {
                 update_item(connection, id, &row.fields)?;
                 id
@@ -85,7 +85,16 @@ pub(crate) fn save_items(tx: &WriteTx<'_>, update: &ItemsUpdate) -> Saved {
                 add_grid_item(connection, instance, &fields)?
             }
             (None, None) => add_grid_item(connection, instance, &row.fields)?,
-        });
+        };
+        if let ReplacementPrice::Is(price) = row.replacement_price {
+            connection
+                .execute(
+                    "UPDATE items SET replacement_price_cents = ?2 WHERE id = ?1",
+                    params![item.0, price.map(|price| price.0)],
+                )
+                .map_err(StoreError::from)?;
+        }
+        items.push(item);
     }
     record_changed(tx, instance)?;
     let row_version = version(
@@ -545,7 +554,8 @@ impl ItemGridSource for ElzevirStore {
                     "SELECT items.id, barcode, inventory_number, home_branch, holding_branch,
                             policy_id, call_number, sublocation_id, collection_id,
                             copy_number, price_cents,
-                            not_for_loan, damaged, lost, withdrawn, restricted
+                            not_for_loan, damaged, lost, withdrawn, restricted,
+                            replacement_price_cents
                      FROM items
                      WHERE instance_id = ?1 ORDER BY items.id",
                 )?;
@@ -565,6 +575,7 @@ impl ItemGridSource for ElzevirStore {
                                 copy_number: row.get(9)?,
                                 price: row.get::<_, Option<i64>>(10)?.map(Money),
                             },
+                            replacement_price: row.get::<_, Option<i64>>(16)?.map(Money),
                             status: status_at(row, 11)?,
                             courses: crate::course_rules::named_of(c, ItemId(row.get(0)?))?,
                         })

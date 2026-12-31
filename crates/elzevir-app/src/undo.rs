@@ -353,6 +353,8 @@ pub enum ItemPart {
     CopyNumber,
     /// What it cost.
     Price,
+    /// What a loss charges for it.
+    ReplacementPrice,
     /// The classes and statements.
     Description,
 }
@@ -506,6 +508,10 @@ pub fn item_parts(one: &ItemImage, other: &ItemImage) -> Vec<ItemPart> {
         (ItemPart::CallNumber, one.call_number != other.call_number),
         (ItemPart::CopyNumber, one.copy_number != other.copy_number),
         (ItemPart::Price, one.price != other.price),
+        (
+            ItemPart::ReplacementPrice,
+            one.replacement_price != other.replacement_price,
+        ),
         (ItemPart::Description, one.description != other.description),
     ])
 }
@@ -654,6 +660,7 @@ mod tests {
         let row = |id: Option<i64>| ItemRow {
             id: id.map(ItemId),
             fields: fields.clone(),
+            replacement_price: crate::items::ReplacementPrice::Kept,
         };
         let grid = CatalogCommand::SaveItems(Box::new(ItemsUpdate {
             instance: InstanceId(3),

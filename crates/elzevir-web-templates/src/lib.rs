@@ -530,8 +530,8 @@ pub use staff_item_grid::{
 };
 pub use staff_item_move::{ItemMoveDialog, MoveChoice, MoveRecord};
 pub use staff_item_status::{
-    DeskStatusLine, DeskStatusPart, ItemStatusView, LastBorrowerLine, NoRenewalPart, ShelfRuleLine,
-    ShelfRulePart, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
+    DeskStatusLine, DeskStatusPart, ItemStatusView, LastBorrowerLine, LossWorth, NoRenewalPart,
+    ShelfRuleLine, ShelfRulePart, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
     StatusKindNames,
 };
 pub use staff_items_found::{FoundItemLine, ItemColumn, StaffItemsFound};

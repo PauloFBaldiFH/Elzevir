@@ -250,6 +250,7 @@ impl Library {
                 from,
                 to,
                 at: at("2026-11-21T10:00:00-03:00"),
+                price: None,
             })),
         )
         .unwrap();

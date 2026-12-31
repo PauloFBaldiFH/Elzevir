@@ -62,6 +62,7 @@ mod item_history;
 mod kit_pieces_page;
 mod limited_items;
 mod loan_simulator;
+mod loss_worth;
 mod manual_entry_page;
 mod on_site_choices;
 mod online_pages;

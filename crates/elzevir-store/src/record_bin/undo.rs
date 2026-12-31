@@ -544,6 +544,7 @@ fn target(mut now: ItemImage, before: &ItemImage, parts: &[ItemPart]) -> ItemIma
             ItemPart::CallNumber => now.call_number.clone_from(&before.call_number),
             ItemPart::CopyNumber => now.copy_number.clone_from(&before.copy_number),
             ItemPart::Price => now.price = before.price,
+            ItemPart::ReplacementPrice => now.replacement_price = before.replacement_price,
             ItemPart::Description => now.description.clone_from(&before.description),
         }
     }
@@ -722,7 +723,8 @@ fn write_item(
         "UPDATE items SET barcode = ?2, inventory_number = ?3, home_branch = ?4,
                           holding_branch = ?5, policy_id = ?6, call_number = ?7,
                           sublocation_id = ?8, collection_id = ?9, copy_number = ?10,
-                          price_cents = ?11, row_version = row_version + 1
+                          price_cents = ?11, replacement_price_cents = ?12,
+                          row_version = row_version + 1
          WHERE id = ?1",
         params![
             item.id.0,
@@ -735,7 +737,8 @@ fn write_item(
             places.sublocation,
             places.collection,
             item.copy_number,
-            item.price.map(|price| price.0)
+            item.price.map(|price| price.0),
+            item.replacement_price.map(|price| price.0)
         ],
     )?;
     Ok(())

@@ -301,8 +301,8 @@ async function pasting(name, browser, base, dir) {
   // More than fits is refused whole, with both numbers.
   const before = await shown(page);
   await cell(page, 0, "copy_number");
-  await paste(page, line("1", "2,00", "extra"));
-  assert.match(await alert.textContent(), /^Nothing was pasted: the block has 3 columns, and the grid has 2 from this cell on/, name);
+  await paste(page, line("1", "2,00", "3,00", "extra"));
+  assert.match(await alert.textContent(), /^Nothing was pasted: the block has 4 columns, and the grid has 3 from this cell on/, name);
   await cell(page, 0, "barcode");
   await paste(page, Array.from({ length: 501 }, (_, n) => `many${n}`).join("\n"));
   assert.match(await alert.textContent(), /^Nothing was pasted: 501 rows would wait to be saved, and one save takes at most 500/, name);

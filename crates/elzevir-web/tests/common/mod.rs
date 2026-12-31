@@ -1563,6 +1563,7 @@ impl elzevir_app::items::ItemGridSource for ItemGrid {
             },
             status: ItemStatus::default(),
             courses: Vec::new(),
+            replacement_price: None,
         };
         Ok(vec![item(3, "000123"), item(4, "000124")])
     }

@@ -37,6 +37,7 @@ impl Network {
             to,
             desk: Some(self.at("desk")),
             at: moment(DAY),
+            price: None,
         };
         match submit(
             &self.library.store,
