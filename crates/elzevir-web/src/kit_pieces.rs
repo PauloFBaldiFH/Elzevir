@@ -10,7 +10,9 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::catalog::{CatalogRefusal, PropertyEdit, PropertyStatements};
-use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationRefusal};
+use elzevir_app::circulation_rules::{
+    CirculationCommand, CirculationDeskError, CirculationRefusal,
+};
 use elzevir_app::editing::{Edit, EditFailed};
 use elzevir_app::item_status::ItemAtTheDesk;
 use elzevir_app::kit_pieces::{
@@ -125,7 +127,9 @@ fn kit_view(
     let writes = session.identity.can(Permission::Cataloguing);
     let list_open = pieces.is_empty() || listed.is_some();
     let as_text = || {
-        let lines = pieces.iter().map(|one| format!("{} {}", one.count, one.name));
+        let lines = pieces
+            .iter()
+            .map(|one| format!("{} {}", one.count, one.name));
         lines.collect::<Vec<_>>().join("\n")
     };
     KitView {
@@ -187,7 +191,11 @@ async fn kit_page(
     let t = &state.inner.i18n;
     let unknown = found.is_none();
     if unknown {
-        notices = vec![refused(t.get_with("item-status-not-found", "barcode", barcode))];
+        notices = vec![refused(t.get_with(
+            "item-status-not-found",
+            "barcode",
+            barcode,
+        ))];
     }
     let refusal = notices.iter().any(|notice| notice.refused);
     let kit = found.map(|(item, kit)| kit_view((state, session), (item, &kit), typed));

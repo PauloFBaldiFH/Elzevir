@@ -295,7 +295,11 @@ mod tests {
     fn a_line_is_a_number_and_a_name_or_one_of_what_it_names() {
         assert_eq!(
             read_pieces("24 cards\r\n\n  1   board \n2nd manual\n"),
-            Ok(vec![some(24, "cards"), some(1, "board"), some(1, "2nd manual")])
+            Ok(vec![
+                some(24, "cards"),
+                some(1, "board"),
+                some(1, "2nd manual")
+            ])
         );
         assert_eq!(read_pieces(" \n"), Ok(Vec::new()));
     }
@@ -306,7 +310,10 @@ mod tests {
         assert_eq!(read_pieces("0 dice"), Err(PiecesRefusal::BadCount(1)));
         assert_eq!(read_pieces("10000 dice"), Err(PiecesRefusal::BadCount(1)));
         let past_any_number = format!("{} dice", "9".repeat(40));
-        assert_eq!(read_pieces(&past_any_number), Err(PiecesRefusal::BadCount(1)));
+        assert_eq!(
+            read_pieces(&past_any_number),
+            Err(PiecesRefusal::BadCount(1))
+        );
         let long = "a".repeat(MAX_PIECE_NAME + 1);
         assert_eq!(read_pieces(&long), Err(PiecesRefusal::LongName(1)));
         assert_eq!(

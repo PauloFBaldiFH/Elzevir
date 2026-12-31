@@ -57,6 +57,7 @@ mod hold_pickup_change;
 mod holds_filled_at_checkin;
 mod index_ready;
 mod item_history;
+mod kit_pieces_page;
 mod limited_items;
 mod loan_simulator;
 mod manual_entry_page;

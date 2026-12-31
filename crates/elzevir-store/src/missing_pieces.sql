@@ -2,7 +2,7 @@
 -- What the last count of a kit missed of its pieces (docs/specs/circulation/kits.md, items 6
 -- and 13). The pieces themselves are statements of the Item. The number of an Item is never
 -- given again, so a kit deleted keeps its lines, and has them when it comes back.
-CREATE TABLE missing_pieces (
+CREATE TABLE IF NOT EXISTS missing_pieces (
     item_id INTEGER NOT NULL,
     -- The name of the piece, as the list has it.
     piece   TEXT NOT NULL,

@@ -1717,7 +1717,11 @@ mod tests {
             ..facts.clone()
         };
         let missing = Alert::PiecesMissing("1 disc".to_owned());
-        assert!(check_checkout(&short, &CheckoutSettings::default()).alerts.contains(&missing));
+        assert!(
+            check_checkout(&short, &CheckoutSettings::default())
+                .alerts
+                .contains(&missing)
+        );
         assert!(told.is_possible() && told.confirm.is_empty());
         let asking = CheckoutSettings {
             confirm_parts: Resolved::koha_default(true),

@@ -390,10 +390,7 @@ pub trait ItemStatusDesk: Send + Sync {
     fn item_pieces(
         &self,
         item: ItemId,
-    ) -> Result<
-        Option<crate::kit_pieces::ItemPieces>,
-        crate::circulation_rules::CirculationDeskError,
-    >;
+    ) -> Result<Option<crate::kit_pieces::ItemPieces>, crate::circulation_rules::CirculationDeskError>;
 
     /// A page of the kits with a piece missing (docs/specs/circulation/kits.md, item 11).
     ///
