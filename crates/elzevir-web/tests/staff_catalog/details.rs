@@ -169,7 +169,7 @@ async fn the_printer_and_the_number_of_a_disc_are_saved_and_a_refusal_names_its_
         answer["errors"][0],
         serde_json::json!({
             "field": "identifiedBy", "key": "edit-error-row-class",
-            "message": "Row 2: Choose the type.", "row": 1,
+            "message": "Row 2: Choose the type.", "row": 1, "part": "Instance",
         })
     );
 }

@@ -172,6 +172,9 @@ struct FieldMessage {
     /// The refused row of a field of rows, from 0, when the refusal names one.
     #[serde(skip_serializing_if = "Option::is_none")]
     row: Option<usize>,
+    /// The entity whose field it is, when a form has two blocks with fields of one name.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    part: Option<EntityKind>,
 }
 
 /// The answer to an accepted edit: the new version of what was edited.
@@ -507,7 +510,7 @@ pub(crate) fn invalid<E: Copy + Into<RowRefused>>(state: &AppState, errors: &[E]
     let errors: Vec<FieldMessage> = errors
         .iter()
         .map(|error| {
-            let RowRefused { error, row } = (*error).into();
+            let RowRefused { error, row, entity } = (*error).into();
             let message = t.get(error.message_key);
             FieldMessage {
                 field: error.field,
@@ -517,6 +520,7 @@ pub(crate) fn invalid<E: Copy + Into<RowRefused>>(state: &AppState, errors: &[E]
                     None => message,
                 },
                 row,
+                part: entity,
             }
         })
         .collect();
@@ -546,6 +550,7 @@ fn invalid_hosts(state: &AppState, refusals: &[HostRefusal]) -> Response {
                 key,
                 message: format!("{} {}", row_name(t, refusal.row), t.get(key)),
                 row: Some(refusal.row),
+                part: None,
             }
         })
         .collect();
@@ -571,6 +576,7 @@ fn invalid_headings(state: &AppState, headings: &[NewHeading]) -> Response {
             key,
             message: (state.inner.i18n).get_texts(key, &[("heading", &new.heading)]),
             row: Some(new.row),
+            part: None,
         })
         .collect();
     let invalid = Invalid {
@@ -783,6 +789,7 @@ fn heading_taken(
             key,
             message: t.get(key),
             row: None,
+            part: None,
         }],
         merge: renamed.map(|renamed| MergeLink {
             endpoint: crate::authority_merge::endpoint(renamed),
@@ -807,6 +814,7 @@ fn reach_changed(state: &AppState, read: usize, current: usize) -> Response {
                 .i18n
                 .get_numbers(key, &[("read", count(read)), ("current", count(current))]),
             row: None,
+            part: None,
         }],
         merge: None,
     };
@@ -827,6 +835,7 @@ fn field_message(
             key,
             message: state.inner.i18n.get_texts(key, texts),
             row: None,
+            part: None,
         }],
         merge: None,
     };

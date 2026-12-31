@@ -78,11 +78,18 @@ pub struct RowRefused {
     pub error: FieldError,
     /// The row, from 0; none when the refusal is of the whole field.
     pub row: Option<usize>,
+    /// The entity the rows are of: a new family sends a Work and an Instance, which both
+    /// have fields such as `identifiedBy`.
+    pub entity: Option<EntityKind>,
 }
 
 impl From<FieldError> for RowRefused {
     fn from(error: FieldError) -> Self {
-        Self { error, row: None }
+        Self {
+            error,
+            row: None,
+            entity: None,
+        }
     }
 }
 
@@ -195,6 +202,7 @@ pub fn statements_of(
             message_key,
         },
         row,
+        entity: Some(kind),
     };
     let mut statements = Vec::new();
     for (at, row) in rows.rows.iter().enumerate() {
@@ -520,6 +528,7 @@ mod tests {
                     message_key: REFUSED
                 },
                 row: Some(0),
+                entity: Some(EntityKind::Work),
             }
         );
         // The preferred title has its own field; a title here is a variant one.
