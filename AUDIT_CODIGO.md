@@ -1,9 +1,9 @@
 # Auditoria de qualidade do código do Elzevir
 
-> **Situação:** Fase 1 terminada, só leitura. Nenhum código, configuração ou dado do repositório foi mudado. Este arquivo é a única novidade do ramo, e não há PR aberto. A Fase 2 só começa com a sua aprovação.
+> **Situação:** Fase 1 terminada, só leitura. **Em 31/12/2026 você aprovou o plano inteiro, com as recomendações da seção 8, e pediu mais 17 pontos do Codex e do Gemini** (resultado na seção 3.7). As correções vão em lotes (seção 7), e cada lote espera o seu "aprovo" antes de o PR abrir.
 >
 > **Commit auditado:** `d98f709522d93d74c17bbe87164c261f0585501d` da `main` (31/12/2026, 07h36, PR #2212).
-> **Conferência na `main` atual:** commit `600a50f1f5` (31/12/2026, 11h19). O que entrou depois, até as 12h23, não mexe nos pontos dos achados.
+> **Conferência na `main` atual:** commit `600a50f1f5` (31/12/2026, 11h19). O que entrou depois, até as 12h23 (`196c8bcdf5`), não mexe nos pontos dos achados. Os 17 pontos novos foram testados nesse último commit.
 >
 > **Onde está cada coisa:** 1 resumo · 2 bugs · 3 confiança, coerência, excesso, código morto e outras auditorias · 4 o que serve de modelo · 5 o que ficou de fora · 6 lista para as outras auditorias · 7 plano · 8 perguntas · anexo com os textos dos testes.
 >
@@ -15,9 +15,9 @@
 
 **Os defeitos estão fora do caminho comum.** Com um segundo clique, duas pessoas no mesmo cadastro, uma planilha do Excel ou um e-mail recusado, o sistema às vezes grava em dobro, grava errado ou para. E quase nunca avisa. Nenhum defeito que encontrei apaga livros, leitores, empréstimos ou pagamentos já gravados.
 
-**Dá para usar?** Em ensaio acompanhado, sim. Antes de depender dele todo dia, recomendo os PRs 1 a 9 deste plano e os obrigatórios das auditorias de operação e de segurança.
+**Dá para usar?** Em ensaio acompanhado, sim. Antes de depender dele todo dia, recomendo os PRs 3 a 9 deste plano (lotes 1 a 3) e os obrigatórios das auditorias de operação e de segurança.
 
-**Em números:** 22 bugs confirmados, um deles já corrigido hoje por outro chat. Dos 21 abertos, um é grave, um é importante, dez são médios ou quase, e nove são baixos. Há ainda melhorias de confiança, coerência e limpeza.
+**Em números:** 27 bugs confirmados, um deles já corrigido hoje por outro chat. Dos 26 abertos, um é grave, um é importante, doze são médios ou quase, e doze são baixos. Cinco vieram da conferência dos 17 pontos do Codex e do Gemini, e nenhum deles entra na lista dos dez mais graves. Há ainda melhorias de confiança, coerência e limpeza.
 
 ### Os 10 achados mais graves
 
@@ -38,16 +38,18 @@ Repeti os dez na `main` de hoje (11h19), e **todos continuam**. As saídas provi
 
 ### Não é defeito, mas atrapalha os outros chats
 
-Quatro arquivos centrais chegaram ao tamanho máximo que o projeto permite, 3.000 linhas (E1). Hoje mesmo, o chat dos kits teve de dividir o arquivo do banco no meio do trabalho dele (PR #2223, ainda aberto). Quando esse PR entrar, o do banco ganha folga; os outros três continuam cheios. O PR 1 resolve os quatro de uma vez, sem mudar nada no programa.
+Quatro arquivos centrais chegaram ao tamanho máximo que o projeto permite, 3.000 linhas (E1). Hoje mesmo, o chat dos kits teve de dividir o arquivo do banco no meio do trabalho dele (PR #2223). Esse PR já entrou, e o do banco ganhou folga; os outros três continuam cheios. O PR 1 resolve, sem mudar nada no programa.
 
 ### O que mudou desde a manhã
 
 - De manhã avisei a renovação repetida como erro grave. Estava errado: a especificação prevê isso. Virou pergunta (P1).
 - O defeito mais grave no commit auditado, o do horário de verão (B18), foi corrigido por outro chat enquanto eu trabalhava.
 
+- À tarde, os 17 pontos do Codex e do Gemini: oito se confirmaram, no todo ou em parte, e viraram cinco bugs; cinco são risco, melhoria ou limpeza; um espera o Koha; um já era da auditoria de operação; e dois caíram. Um deles corrige este relatório: eu tinha descartado metade do BUG-08, e ele está certo por inteiro (B27).
+
 ### O que peço agora
 
-Responder às perguntas da seção 8, ou só "sigo suas recomendações". Nada começa antes disso.
+Nada além do "aprovo" de cada lote, quando eu mostrar o que ele muda.
 
 ## 2. Bugs, por gravidade
 
@@ -300,7 +302,63 @@ Como ler: **defeito confirmado** é o que eu vi acontecer no sistema ou num test
 - **Correção proposta:** contar a partir do último pagamento de verdade. Antes, comparar com o Koha de teste, porque o comentário do código diz que ele conta do último movimento.
 - **Testes necessários:** T20 ao contrário; pagamento em duas partes conta da segunda.
 
+#### B26. Dívida que não vem do Koha: a conferência diz que está tudo certo
+
+- **Classificação:** defeito confirmado, médio. Veio do Codex (pontos 1, 2 e 3).
+- **O que acontece:** uma linha da conta do leitor sem tipo, sem valor ou sem data não vem do Koha. Isso está na especificação. O problema é o silêncio: só o comando `migrate-koha` e o relatório da troca dizem quantas ficaram. O `verify-koha`, que existe para conferir, responde "3 contas, 3 chegaram, nenhuma diferença". Para empréstimos e reservas, ele lista o que ficou de fora.
+- **Como reproduzir:** T24. No banco fictício do projeto, a linha 6 é uma dívida de R$ 5,00 sem tipo. Ela não vem, e a conferência não diz nada.
+- **Duas fraquezas na mesma conferência:**
+  - Se o valor em aberto estiver ilegível, a dívida chega como **quitada**, e a conferência aprova, porque compara com o valor já convertido. Só acontece com cópia do banco estragada ou editada à mão: o Koha não consegue gravar um número assim. Por isso é **risco possível**, não defeito.
+  - Ela compara só a soma e a quantidade de linhas de cada leitor. Dois erros de R$ 10,00, um para cima e outro para baixo, se anulam e passam. É o que a especificação pede (`koha-verification.md`, item 15); recomendo pedir mais.
+- **No dia a dia:** a biblioteca troca de sistema, confere, recebe "tudo certo" e perde a cobrança.
+- **Onde fica:** `koha_migration/accounts.rs` (`line`) e `koha_verify/circulation.rs` (`accounts`), de `crates/elzevir-app/src`.
+- **Correção proposta:** valor em aberto ilegível deixa a linha de fora e diz o número dela. A conferência lista as linhas que ficaram e compara também valor por valor. A página de antes da troca passa a dizer.
+- **Testes necessários:** T24 ao contrário; valor vazio continua valendo zero, como no Koha.
+
+#### B27. Livro perdido, ou que o leitor diz que devolveu, segura o bloqueio por atraso
+
+- **Classificação:** defeito confirmado, médio. Só para a biblioteca que escolheu que a devolução tira o bloqueio (de fábrica, só a equipe tira). Veio do Gemini (BUG-08). **Eu tinha descartado metade dele, e estava errado.**
+- **O que acontece:** o leitor tem dois livros atrasados. De um ele diz "já devolvi", e a equipe registra. Esse livro sai dos avisos e das multas. Quando ele devolve o outro, o bloqueio deveria sair, e não sai: a conta ainda olha o primeiro.
+- **O segundo caso:** a unidade tem regra de aviso só para outra categoria de leitor. Quem põe o bloqueio entende que ali não há regra para este leitor; quem tira usa a regra geral e mantém o bloqueio.
+- **Como reproduzir:** T25. Nos dois casos o bloqueio fica, e a rodada de avisos do mesmo dia não o poria. A especificação manda julgar "como o bloqueio foi posto" (`notices.md`, item 17a).
+- **No dia a dia:** leitor em dia é recusado no balcão até alguém tirar o bloqueio à mão.
+- **Onde fica:** `crates/elzevir-store/src/notices.rs`, função `end_overdue_restriction`.
+- **Correção proposta:** quem tira usa a mesma lista de empréstimos e a mesma busca de regra de quem põe. Na opção "sem nenhum atraso", o livro perdido continua contando, até o Koha dizer o contrário.
+- **Testes necessários:** T25 ao contrário; os casos gravados do Koha continuam iguais.
+
+#### B28. Reserva pedida à noite para um dia futuro chega do Koha com o dia errado
+
+- **Classificação:** defeito confirmado, baixo. Veio do Codex (pontos 4 e 5).
+- **O que acontece:** o Koha guarda a hora da última mudança no fuso de Londres. O leitor de reservas usa o dia dessa hora sem converter; o resto da vinda converte. Reserva feita às 21h30 para o dia seguinte chega sem o dia de início. Feita às 21h30 para dali a dois dias, chega como pedida um dia depois.
+- **Junto:** uma reserva já separada, sem o dia em que ficou pronta, usa esse mesmo dia em vez do dia da reserva, que é o que a especificação manda.
+- **No dia a dia:** quase nada. Só vale para reserva com data futura, feita depois das 21h, e ainda aberta no dia da troca.
+- **Onde fica:** `crates/elzevir-app/src/koha_migration/circulation.rs`, função `hold`. Teste T26.
+- **Correção proposta:** converter para o fuso da biblioteca, como no resto, e usar `reservedate`.
+- **Testes necessários:** T26 ao contrário, também com biblioteca a leste de Londres.
+
+#### B29. O resumo da vinda do Koha conta o que ficou de fora
+
+- **Classificação:** defeito confirmado, baixo. Veio do Codex (ponto 9).
+- **O que acontece:** "reservas suspensas", "reservas com fim" e "tipos de cobrança desta biblioteca" são contados antes de a linha ser aceita. Se ela é recusada depois, o número fica maior do que o que veio. Teste T27.
+- **Onde fica:** `koha_migration/circulation.rs` (`hold`) e `accounts.rs` (`kind`).
+- **Correção proposta:** contar depois de aceitar.
+- **Testes necessários:** T27 ao contrário.
+
+#### B30. Tarefa que nunca terminou não aparece como atrasada
+
+- **Classificação:** defeito confirmado, baixo. Veio do Codex (ponto 11).
+- **O que acontece:** a primeira rodada de uma tarefa é interrompida, porque o computador foi desligado. Enquanto ela não terminar uma vez, a tela não a mostra como atrasada, nem depois de dias. Se a rodada **falha**, a tela mostra.
+- **No dia a dia:** raro, porque o servidor tenta de novo de hora em hora. Para a cópia de segurança há outro aviso, "nunca foi feita".
+- **Onde fica:** `crates/elzevir-app/src/tasks.rs`, função `behind`. Teste T28.
+- **Correção proposta:** sem nenhum término, contar a partir do dia da primeira tentativa.
+- **Testes necessários:** T28 ao contrário; tarefa que o histórico não conhece continua sem alerta.
+
 ### Risco possível
+
+#### B31. Reserva do Koha com situação desconhecida vira "esperando retirada"
+
+- **O que o código permite:** qualquer letra que não seja `T` é tratada como livro separado no balcão (ponto 6 do Codex, teste T26). O Koha 26.05 só usa `W`, `P`, `T` e vazio, então hoje não acontece.
+- **Proposta:** letra desconhecida deixa a reserva de fora e aparece no relatório.
 
 #### B16. Juntar dois registros pode mudar o local de retirada de uma reserva já separada
 
@@ -315,6 +373,15 @@ Como ler: **defeito confirmado** é o que eu vi acontecer no sistema ou num test
 - **O que acontece:** o mesmo arquivo MARC importado duas vezes com as opções de fábrica passou o catálogo de 160 para 320 registros. A prévia não diz nada. O Koha faz igual, e existe "desfazer importação", então não é defeito.
 - **Proposta:** guardar a impressão digital do arquivo e avisar na prévia: "este arquivo já entrou em 12/12, na importação 7". Quem quiser importar de novo continua podendo.
 - **Testes necessários:** o mesmo arquivo, o mesmo com outro nome e um parecido.
+
+### Espera o Koha
+
+#### B32. Empréstimo por hora na noite em que o relógio muda
+
+- **O que acontece:** quando a biblioteca escolhe "vence na próxima abertura" e o prazo segue o calendário, o sistema soma 24 horas em vez de ir para o dia seguinte. Na noite em que o relógio atrasa, vence às 8h e a biblioteca abre às 9h. Na que adianta, vence às 10h. Testei (T29): é assim. Veio do Gemini (BUG-07).
+- **Por que ainda não é defeito:** a especificação diz "some 24 horas" (`due-date.md`, item 6), copiada do Koha. Prazo é área em que o Koha manda. Pedi a gravação ao chat da circulação.
+- **No dia a dia:** nada no Brasil, que não tem horário de verão desde 2019.
+- **Proposta:** se o Koha vencer às 9h, corrijo. Se vencer às 8h, também recomendo corrigir, como desvio registrado com o seu sim.
 
 ## 3. Confiança, coerência, excesso e código morto
 
@@ -379,6 +446,7 @@ Como ler: **defeito confirmado** é o que eu vi acontecer no sistema ou num test
 | C6 | As tarefas automáticas ficam em laços que ninguém vigia. Se um laço morrer, a tela de tarefas mostra o atraso só depois de um dia. Não vi acontecer, e o trabalho em si roda protegido | Risco possível, baixo |
 | C7 | A limpeza de arquivos soltos do repositório digital só roda pela linha de comando (`repository_cli.rs`). Quem usa só as telas nunca a roda, e o disco cresce devagar | Melhoria, baixa |
 | C8 | Os avisos de vencimento de cadastro e os lembretes de reserva têm um segundo passo depois da rodada do dia. Se esse passo falhar, a falha só aparece no registro do servidor, não na tela | Risco possível, baixo |
+| C10 | O aluguel por hora conta em minutos inteiros. É preciso: um empréstimo de 1 hora feito às 10:00:59 vence às 11:00:00 e deve custar 1 hora. O caso gravado do Koha dá o mesmo. Falta um teste desse limite e uma frase na especificação (ponto 13 do Codex) | Melhoria, baixa |
 | C9 | 42 arquivos de teste usam o relógio de verdade e há 170 esperas fixas. É a causa mais comum de teste que falha às vezes. Hoje está controlado | Melhoria, baixa |
 
 ### 3.2 Coerência
@@ -465,6 +533,7 @@ Como ler: **defeito confirmado** é o que eu vi acontecer no sistema ou num test
 | Código | O que é | Classificação |
 |---|---|---|
 | K9 | De 422 formulários da equipe, 261 conferem a permissão antes de ler o que foi digitado, e cerca de 141 depois. A recusa funciona nos dois casos. O padrão deveria ser "antes", porque a pessoa sem permissão recebe a resposta certa em vez de "campo inválido" | Melhoria, baixa |
+| K11 | O ajuste da multa soma antes de subtrair (`account.rs`, `adjust_fine`). O resultado cabe, mas a soma do meio estoura com valores perto de 92 quatrilhões de reais (ponto 12 do Codex). Ninguém chega lá; é uma linha | Melhoria, baixa |
 | K10 | Etiquetas e carteirinhas são módulos gêmeos (cerca de 460 linhas quase iguais só na gravação dos lotes, com 61 linhas de diferença). **Não recomendo juntar agora:** funcionam, têm testes e as permissões são diferentes. Só vale se surgir um terceiro tipo de lote | Melhoria opcional |
 
 ### 3.3 Excesso de engenharia
@@ -530,6 +599,8 @@ Registro para que outro chat não "limpe" sem necessidade:
 | M4 | A tabela `hold_notice_preferences`, vazia e sem uso | Trocada por outra; a migração já moveu os dados | **Deixar.** Tirar exige uma migração nova e não traz ganho |
 | M5 | `tools/review-v73` e `tools/review-v74` (roteiros antigos de revisão, com um ZIP) e `docs/handoff/codex/elzevir-v73-download.md` | Feitos em 18 e 19/12 para você baixar. O v7.5, que vale, é citado pelas decisões e fica | Apagar, se você já não precisa deles (pergunta P6) |
 | M6 | `term_passed`, a cópia da regra que ninguém usa | Veja K4 | Apagar junto com o K4 |
+| M7 | Uma segunda conferência do número da reserva, em `koha_migration/circulation.rs` | O começo da mesma função já recusa o número zero (ponto 10 do Codex) | Apagar |
+| M8 | Dois comentários errados: o do limite de dívida diz que zero nunca bloqueia, e zero bloqueia qualquer dívida, como no Koha; o de `numbered_credits` diz que os créditos criados pela biblioteca não vêm, e eles vêm como crédito manual | A regra mudou e o texto ficou (ponto 14 do Codex) | Corrigir o texto |
 
 **Parece morto, mas fica:**
 
@@ -582,8 +653,8 @@ Hoje cedo, outra ferramenta recebeu o mesmo pedido e escreveu o próprio relató
 | BUG-04, estorno parcial recomeça o prazo | **Sim**, só para quem definiu esse prazo | B24 |
 | BUG-05, reserva do terminal fura a separação entre unidades | **Não.** A especificação diz que o terminal segue a conta com que entra (`branch-rules.md`, item 11), e o desvio citado (DEV-0039) trata de outros três pontos | descartado |
 | BUG-06, renovação ao pagar sem registro | **Sim**, já corrigido na `main` (PR #2213) | nada a fazer |
-| BUG-07, empréstimo por hora na noite em que o relógio muda | **Não testei.** O Brasil não terá essa noite em 2026/2027, e a resposta certa depende do Koha | seção 5 |
-| BUG-08, bloqueio por atraso que não sai | **Metade não:** a regra usada é a que a especificação manda (`notices.md`, item 17a, DEV-0076), com casos gravados do Koha. A outra metade, contar o livro perdido, depende do Koha | seção 5 |
+| BUG-07, empréstimo por hora na noite em que o relógio muda | **Sim**, testado à tarde. A especificação manda assim; falta saber o que o Koha faz | B32 |
+| BUG-08, bloqueio por atraso que não sai | **Sim, por inteiro.** De manhã eu tinha descartado metade. O teste mostrou que as duas partes estão certas | B27 |
 | BUG-09, nomes iguais com acento | **Sim** | K3 e B20 |
 | BUG-10, valor com 20 algarismos vira R$ 0,50 | **Sim**, pela leitura. Ninguém digita isso, e não vale um PR | nada a fazer |
 | Tarefas que falham caladas | **Sim** | B3 e C2 |
@@ -592,6 +663,30 @@ Hoje cedo, outra ferramenta recebeu o mesmo pedido e escreveu o próprio relató
 | Dois comandos leem o relógio dentro do gravador (`movement_import.rs` e `sent_once.rs`) | **Sim**, pela leitura. O projeto pede que a hora venha de fora. Sem efeito visível hoje | junto do PR 21 |
 
 **O que recomendo:** seguir só o plano deste documento e considerar o de lá encerrado (pergunta P9). Quando a auditoria de operação cita "código, PR-09", é a numeração de lá; aqui é o PR 3.
+
+### 3.7 Os 17 pontos do Codex e do Gemini
+
+Você pediu que cada um fosse comprovado com teste na `main` atual (`196c8bcdf5`).
+
+| Ponto | Resultado | Onde está |
+|---|---|---|
+| 1. Valor em aberto ilegível vira zero | **Sim**, mas só com cópia estragada ou editada | B26 |
+| 2. `verify-koha` aprova esse erro | **Sim**, e há um caso pior: não diz quais linhas ficaram de fora | B26 |
+| 3. Diferenças que se anulam | **Sim.** É o que a especificação pede; recomendo pedir mais | B26 |
+| 4. Hora de Londres sem converter | **Sim** | B28 |
+| 5. Separada sem data usa a última mudança | **Sim** | B28 |
+| 6. Situação desconhecida vira "aguardando" | **Sim**, mas o Koha não grava outra letra | B31 |
+| 7. Data inválida conta como vazia | **Caiu.** A especificação manda (`koha-patrons.md`, item 9), e o banco do Koha não guarda data inválida, só `0000-00-00`, que quer dizer "sem data" | nada a fazer |
+| 8. Número de renovações inválido vira zero | **Caiu.** No Koha a coluna é numérica e obrigatória. Vi um caso vizinho: cópia de um Koha antigo, que chama a coluna de `renewals`, chega com zero renovações. O programa promete só o Koha 26.05, que é o seu | nada a fazer |
+| 9. Resumo conta linhas recusadas | **Sim** | B29 |
+| 10. Segunda conferência que sobra | **Sim** | M7 |
+| 11. Primeira rodada interrompida não alerta | **Sim** | B30 |
+| 12. Soma que pode estourar | **Só com valor impossível** | K11 |
+| 13. 59min01s cobra 1 hora | **Não é defeito:** a conta em minutos é necessária. Falta o teste | C10 |
+| 14. Dois comentários errados | **Sim**, os dois | M8 |
+| 15. Horário de verão no empréstimo por hora | **Sim**, espera o Koha | B32 |
+| 16. Livro perdido segura o bloqueio | **Sim** | B27 |
+| 17. Aviso que pode sair duas vezes | Já é o **E-11** da auditoria de operação | lá |
 
 ## 4. O que está bem feito e deve servir de modelo
 
@@ -616,7 +711,7 @@ Outros sinais de cuidado que vi nos testes: a mesma conta com uma só permissão
 
 ## 5. O que não foi verificado, e por quê
 
-- **Comparação com o Koha.** Não acessei nenhum Koha, como você pediu. Ficam para comparar: a multa antiga sem empréstimo (B12), a baixa de exemplar separado (B7), o segundo bipe na renovação (B1), o prazo de reembolso depois de um estorno parcial (B24), o preço que o Koha aceita no 952 (B19), o empréstimo por hora na noite em que o horário de verão muda, e se um livro perdido segura o bloqueio por atraso (os dois últimos vieram do outro relatório, 3.6).
+- **Comparação com o Koha.** Não acessei nenhum Koha, como você pediu. Ficam para comparar: a multa antiga sem empréstimo (B12), a baixa de exemplar separado (B7), o segundo bipe na renovação (B1), o prazo de reembolso depois de um estorno parcial (B24), o preço que o Koha aceita no 952 (B19), o empréstimo por hora na noite em que o horário de verão muda (B32) e o bloqueio por atraso com livro perdido (B27). Pedi as gravações de B7, B12, B24, B27 e B32 ao chat da circulação, em 31/12.
 - **Empréstimo entre bibliotecas.** As 16 partes previstas estão na `main` desde 28/12, mas a cópia de artigos (`W7-11`), que depende dele, ainda vem, e um desvio espera a sua confirmação (DEV-0052). Entrou só nos testes que percorrem todas as telas; não li as regras dele a fundo.
 - **O que outros chats estão construindo agora:** entrada pelo sistema da instituição, segundo fator, API da equipe, repositório acadêmico e os itens 2, 4 e 7 a 14 do roteiro. Não estavam no commit auditado. O que já entrou na `main` depois dele (receita do Biblioteca Fácil, primeira parte dos recursos eletrônicos, câmera) também ficou de fora.
 - **O aplicativo de celular** (`elzevir-mobile`) e **o programa de janela** (`desktop`): são projetos à parte. Não rodei nem li.
@@ -653,20 +748,35 @@ Anotei o que encontrei no caminho, sem investigar a fundo.
 
 ## 7. Plano de PRs
 
-**Como funciona.** Um PR por vez, nesta ordem. Antes de cada um, atualizo com a `main`, confiro se o problema ainda existe e se outro chat está mexendo no mesmo lugar. Escrevo o teste que mostra o erro, corrijo e mostro a você o que muda. Só abro o PR depois do seu "aprovo". Bug e limpeza nunca vão juntos.
+**Como funciona.** Em 31/12 você aprovou o plano inteiro e pediu para juntar correções próximas. Então são **lotes**: um lote é um PR, com um commit por correção e um "aprovo" seu. Um lote por vez. Antes de cada um, atualizo com a `main`, confiro se o problema ainda existe e se outro chat está mexendo no mesmo lugar. Escrevo o teste que mostra o erro, corrijo e mostro a você o que muda. Só abro o PR depois do seu "aprovo". Bug e limpeza nunca vão juntos.
+
+| Lote | O que leva | Partes do plano | Espera |
+|---|---|---|---|
+| **1. Obrigatório** | Falha que diz "ocupado" sem deixar rastro, apagar o que está em uso, planilhas | 3, 9 e 4 | nada |
+| **2. Obrigatório** | Segundo clique e duas pessoas no mesmo cadastro | 7 e 8 | lote 1 |
+| **3. Obrigatório** | Balcão: baixa de exemplar separado, segunda leitura na renovação, segunda reserva | 5 e 6 | gravação do Koha e um desvio com o seu sim |
+| **4** | Conta do leitor, casos raros do balcão e bloqueio por atraso | 11, 14 e 23 | gravação do Koha |
+| **5** | Vinda do Koha, nomes com acento e aviso de arquivo repetido | 22, 12 e 15 | nada |
+| **6** | Rodadas automáticas | 10 e 24 | lote 1 |
+| **7** | O gravador, com disco cheio | 13 | vai sozinho, porque tudo passa por ali |
+| **8** | Testes que percorrem todas as telas | 16 e C10 | lotes 2 e 5 |
+| **9. Limpeza** | Espaço nos arquivos cheios, testes mais rápidos e o que sobra | 1, 2, 17 e 18, com M7 e M8 | poucos PRs abertos |
+| **10. Melhorias** | Estado do exemplar, leitor de preço e pequenos | 19, 20 e 21, com K11 | catalogação, no preço |
+
+**Mudei de ideia sobre os PRs 1 e 2.** Eu queria fazê-los primeiro. Os obrigatórios não precisam deles: cabem no espaço que ainda há. Foram para a limpeza.
 
 **Banco de dados.** Nenhum PR deste plano muda o banco. Por isso, todos se desfazem revertendo o PR. Se no caminho algum precisar, paro e pergunto.
 
-**Tamanho.** Juntei no mesmo PR o que mexe no mesmo lugar, porque a compilação demora. Ficou sozinho o que mexe no gravador. **Custo** é a minha estimativa com os testes: pequeno (até umas 150 linhas), médio (até 500) ou grande.
+**Tamanho.** Abaixo, cada parte com o que muda, os testes e o risco. Se um lote ficar grande demais para conferir, eu divido e aviso. **Custo** é a minha estimativa com os testes: pequeno (até umas 150 linhas), médio (até 500) ou grande.
 
-### Primeiro: abrir caminho
+### Abrir espaço (lote 9)
 
-São a única exceção à ordem "bugs antes", e só com o seu sim (pergunta P8). Não mudam nada no programa.
+Não mudam nada no programa.
 
 **PR 1. Espaço nos quatro arquivos cheios** (E1)
 - **Muda:** só o lugar do código. Nenhuma regra, tela, texto ou dado.
 - **Por que agora:** três dos quatro só aguentam mais uma ou duas mudanças. Quem chegar depois terá de dividir o arquivo no meio de outro trabalho, como aconteceu hoje com o do banco (PR #2223).
-- **Depende de:** o PR #2223 entrar, e um momento com poucos PRs abertos.
+- **Depende de:** um momento com poucos PRs abertos. O PR #2223, dos kits, já entrou.
 - **Testes:** os que já existem. Além deles, a estrutura do banco, os endereços das telas, as opções e os campos da busca precisam sair iguais antes e depois.
 - **Risco:** conflito com quem estiver nos mesmos arquivos. **Custo:** médio, quase tudo movido. **Desfazer:** reverter o PR.
 
@@ -764,6 +874,24 @@ São a única exceção à ordem "bugs antes", e só com o seu sim (pergunta P8)
 - **Testes:** cada um precisa falhar numa cópia estragada de propósito.
 - **Risco:** a rodada ficar mais lenta. Meço e mostro. **Custo:** médio. **Desfazer:** reverter o PR.
 
+**PR 22. Vinda do Koha** (B26, B28, B29, B31)
+- **Muda:** a conferência diz quais linhas de conta ficaram de fora e compara valor por valor. Valor ilegível não vira zero. Reserva feita à noite chega com o dia certo. O resumo conta só o que veio.
+- **Depende de:** nada.
+- **Testes:** T24, T26 e T27 ao contrário; o banco fictício do projeto continua chegando igual no resto.
+- **Risco:** baixo. A conferência pode passar a mostrar o que antes escondia, e é essa a ideia. **Custo:** médio. **Desfazer:** reverter o PR.
+
+**PR 23. Bloqueio por atraso que não sai** (B27)
+- **Muda:** quem tira o bloqueio usa a mesma conta de quem põe.
+- **Depende de:** a gravação do Koha com livro "alegado devolvido".
+- **Testes:** T25 ao contrário; os casos gravados continuam iguais.
+- **Risco:** baixo. **Custo:** pequeno. **Desfazer:** reverter o PR.
+
+**PR 24. Tarefa que nunca terminou** (B30)
+- **Muda:** a tela de tarefas mostra o atraso também quando nenhuma rodada terminou.
+- **Depende de:** nada.
+- **Testes:** T28 ao contrário.
+- **Risco:** muito baixo. **Custo:** pequeno. **Desfazer:** reverter o PR.
+
 ### Opcionais
 
 **PR 17. Apagar o que sobra** (limpeza: K4, K8, M1, M3, M5, M6)
@@ -803,6 +931,7 @@ São a única exceção à ordem "bugs antes", e só com o seu sim (pergunta P8)
 | B2 | Fica no PR 6 da auditoria de operação (pergunta P2) |
 | B19 | Fica nos PRs 3 e 37 da auditoria da catalogação |
 | B18 | Já corrigido |
+| B32 | Espera a gravação do Koha. Se for corrigido, vai no lote 4 |
 | E3 | Esperar a importação de ISIS e PHL (pergunta P5) |
 | E2, K10 | Funcionam e são seguros. Não recomendo mexer agora |
 | K1, K6 e as cópias do K5 | Adotar a peça comum quando cada arquivo for mexido por outro motivo |
@@ -811,7 +940,7 @@ São a única exceção à ordem "bugs antes", e só com o seu sim (pergunta P8)
 
 ## 8. Perguntas para você
 
-Se responder só "sigo suas recomendações", eu entendo todas. Mesmo assim, mostro cada PR antes de abrir.
+**Respondidas em 31/12/2026: você aprovou os 21 PRs com as recomendações abaixo.** A P8 perdeu o sentido, porque os obrigatórios vêm primeiro. Mesmo assim, mostro cada lote antes de abrir, e digo quando ele segue uma destas respostas.
 
 **P1. No balcão, ler o mesmo livro de novo em Renovação, em até 5 minutos, deve ser ignorado?** Hoje renova outra vez e cobra outra taxa, como o Koha (B1). A especificação foi escrita assim de propósito.
 
@@ -1102,6 +1231,21 @@ Testei as que dependem do programa, porque uma delas (salvar como `.ods`, para o
 | B25: LibreOffice, salvar como `.xlsx` | aceita. A data ainda precisa ir como texto na importação; no balcão sem internet, não |
 | B7: marcar como perdido e só depois dar a baixa | a reserva volta à fila e é oferecida ao outro exemplar |
 | B1: regra "Sem renovação antes de" com 3 dias | a segunda leitura é recusada, com a data a partir da qual pode |
+
+### T24 a T29. Os pontos do Codex e do Gemini (`196c8bcdf5`)
+
+Cada teste diz o que deveria acontecer. Os que falham mostram o defeito.
+
+| Teste | O que fiz | O que saiu |
+|---|---|---|
+| T24 (B26) | Linha de conta sem tipo; valor em aberto `abc`; dois erros que se anulam | nas três, a conferência diz "3 na cópia, 3 chegaram", sem diferença |
+| T25 (B27) | Dois atrasos, um alegado devolvido, devolver o outro; unidade com regra só para outra categoria | o bloqueio fica nos dois; a rodada do mesmo dia não o poria |
+| T26 (B28, B31) | Reserva mudada às 00:30 de Londres; separada sem data; situação `X` | perde o dia de início; usa o dia da mudança; vira "esperando retirada" |
+| T27 (B29) | Reserva suspensa e com fim, sem local de retirada | recusada, e mesmo assim contada nas duas somas |
+| T28 (B30) | Primeira rodada interrompida três dias antes | sem alerta; quando falha, alerta |
+| T29 (B32) | 2 horas às 16h, na véspera da troca do relógio | 8h ou 10h no modo calendário; 9h no modo dias |
+
+Os testes estão em `testes/`, com nome `zz_pontos_*`.
 
 ### T16. As 81 regras estragadas de propósito (3.1)
 
