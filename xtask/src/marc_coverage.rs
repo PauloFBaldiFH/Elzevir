@@ -147,7 +147,10 @@ mod tests {
     #[test]
     fn a_wrong_line_is_refused() {
         let read = |line: Value| read(&json!({ "fields": [line] })).map(|lines| lines.len());
-        assert_eq!(read(json!({"tag": "245", "status": "read", "left": "h"})), Ok(1));
+        assert_eq!(
+            read(json!({"tag": "245", "status": "read", "left": "h"})),
+            Ok(1)
+        );
         assert_eq!(
             read(json!({"tag": "502", "status": "source_only", "place": "Work/dissertation"})),
             Ok(1)

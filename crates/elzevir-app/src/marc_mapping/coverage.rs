@@ -166,10 +166,10 @@ fn data_left(
         firsts.push(tag);
     }
     // The code in `$b` says what the term in `$a` does, and is the one that is read.
-    let coded = matches!(&tag, b"337" | b"338") && field.raw(b'b').is_some();
+    let says_term = matches!(&tag, b"337" | b"338") && field.raw(b'b').is_some();
     let mut codes = Codes::default();
     for subfield in field.subfields {
-        if coded && subfield.code == b'a' {
+        if says_term && subfield.code == b'a' {
             continue;
         }
         if line.left.as_bytes().contains(&subfield.code) && !subfield.value.trim_ascii().is_empty()
@@ -195,7 +195,7 @@ fn coded_left(tag: [u8; 3], value: &[u8], record: &Record) -> bool {
 
 /// Whether an Item has a price written in a way that is not read.
 fn price_unread(field: DataField<'_>) -> bool {
-    [b'g', b'v'].into_iter().any(|code| {
+    b"gv".iter().copied().any(|code| {
         field
             .raw(code)
             .is_some_and(|price| items::cents(&price).is_none())
