@@ -24,6 +24,7 @@ use crate::rdf::HeldItem;
 mod deposit;
 mod holdings;
 mod holdings_import;
+mod left_out;
 mod preserved;
 mod public_fields;
 mod public_items;
@@ -33,6 +34,7 @@ use deposit::{DepositLocator, locator, place};
 pub use holdings::HoldingsSummary;
 use holdings::place_holdings;
 pub use holdings_import::{RecordedSummary, recorded_summaries, remove_summaries};
+pub use left_out::{LeftOut, left_out, left_out_of, left_out_of_each};
 use preserved::place_preserved;
 pub use preserved::{PRESERVED_SOURCE, preserved_cells};
 use public_fields::keep_public;
@@ -255,6 +257,9 @@ pub struct FailedExport {
 pub struct ExportReport {
     /// Records written.
     pub written: u64,
+    /// Records written that have something with no place in the file
+    /// (docs/specs/catalog/marc-left-out.md, item 13).
+    pub poorer: u64,
     /// Records left out, in Instance order.
     pub failures: Vec<FailedExport>,
 }
@@ -301,6 +306,11 @@ pub fn export_marc21<W: Write, S: RecordSource>(
                 Ok(()) => {
                     out.write_all(&bytes)?;
                     report.written = report.written.saturating_add(1);
+                    if left_out(&stored.record, RecordFormat::Marc21, &options.limits)
+                        .is_ok_and(|left| !left.is_empty())
+                    {
+                        report.poorer = report.poorer.saturating_add(1);
+                    }
                 }
                 Err(failure) => report.failures.push(FailedExport {
                     instance: stored.instance,

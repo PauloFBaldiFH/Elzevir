@@ -18,7 +18,7 @@ Work classes come from leader positions 06 and 07, as in LC conversion ([complet
 
 The **Instance** receives class `bf:Electronic` when leader 06 is not `m` and the record describes an electronic resource: `007/00` = `c`, or `008/23` (form of item, applicable for leader 06 `a`, `t`, `c`, `d`, `o`, and `p`) is `o`, `q`, or `s`.
 
-On export, when classes have changed, leader 06 and 07 come from the reverse table (`Text` `a`, or `t` with `Manuscript`; `NotatedMusic` `c`/`d`; `Cartography` `e`/`f`; `MovingImage` `g`; `NonMusicAudio` `i`; `MusicAudio` and `Audio` `j`; `StillImage` `k`; `Multimedia` and `Kit` `m`; `MixedMaterial` `p`; `Object` `r`; `Monograph` `m`, `Serial` `s`, `Collection` `c`, `Integrating` `i`). A position without a corresponding class remains as it was. An Instance that became `bf:Electronic` and has no `007` gains `007` `cr`.
+On export, when classes have changed, leader 06 and 07 come from the reverse table (`Text` `a`, or `t` with `Manuscript`; `NotatedMusic` `c`/`d`; `Cartography` `e`/`f`; `MovingImage` `g`; `NonMusicAudio` `i`; `MusicAudio` and `Audio` `j`; `StillImage` `k`; `Multimedia` and `Kit` `m`; `MixedMaterial` `p`; `Object` `r`; `Monograph` `m`, `Serial` `s`, `Collection` `c`, `Integrating` `i`). An article or a chapter, which names its host and has neither Items nor an ISBN, has 07 `a`, or `b` when it is a serial ([what a MARC export leaves out](marc-left-out.md), item 14). A position without a corresponding class remains as it was. An Instance that became `bf:Electronic` and has no `007` gains `007` `cr`.
 
 ### 1.2 Work
 

@@ -219,6 +219,7 @@ mod loan_refusals;
 mod loan_simulator;
 mod lone_works;
 mod manual_entry;
+mod marc_left_out;
 mod missed_days;
 mod missed_searches;
 mod module_pages;
@@ -2447,7 +2448,7 @@ fn appearance_routes() -> Router<AppState> {
         .merge(form_settings::routes())
         .merge(discovery::routes())
         .merge(record_reports::routes())
-        .merge(staff_report::routes())
+        .merge(staff_report::routes().merge(marc_left_out::routes()))
         .merge(carousel_settings::routes())
 }
 

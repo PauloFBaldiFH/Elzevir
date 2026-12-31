@@ -80,6 +80,7 @@ mod full_text;
 mod harvest_sets;
 mod home_carousel;
 mod loan_notes;
+mod marc_left_out;
 mod markdown;
 mod next_shelf;
 mod opac_account;
@@ -337,6 +338,7 @@ pub use purchase_suggestions::{
     SuggestionHoldRow, SuggestionHolder, SuggestionInput, SuggestionInputKind, TitleAsked,
     WorklistLine, WorklistReader, WorklistTab,
 };
+pub use marc_left_out::{MarcLeftOutNote, MarcLeftOutPage, MarcLeftOutRecord, MarcLeftOutRow};
 pub use record_reports::{
     OpacReport, OpacReportStep, RecordReportRow, StaffRecordReports, StaffReportPage,
     WhoReportsView,

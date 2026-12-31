@@ -12541,7 +12541,36 @@ selection-full = O limite é de 500 famílias.
 selection-export-marc21 = Exportar MARC21
 selection-export-marcxml = Exportar MARCXML
 selection-export-unimarc = Exportar UNIMARC
-export-unimarc-leaves-out = No UNIMARC não cabem o papel de uma pessoa só por extenso, a forma da obra, o modo de publicação e os títulos distintivo e parcial. Para guardar tudo, use MARC21.
+marc-left-out-title = O que não vai no MARC
+marc-left-out-intro = Estes dados estão no Elzevir e ainda não têm lugar no { $format }. Eles continuam na ficha e vão na exportação BIBFRAME (Turtle ou RDF/XML), que leva tudo.
+marc-left-out-format = Formato
+marc-left-out-all-goes = { $format }: vai tudo o que há nesta ficha.
+marc-left-out-some = { $format }: não leva { $fields }.
+marc-left-out-some-more = { $format }: não leva { $fields } e outros campos.
+marc-left-out-see = Ver o que fica de fora
+marc-left-out-total = { $records ->
+    [0] { $checked ->
+        [one] Vai tudo o que há nesta ficha.
+       *[other] Vai tudo, em cada uma das { $checked } fichas.
+    }
+    [one] { $checked ->
+        [one] Esta ficha tem dados que não vão.
+       *[other] 1 de { $checked } fichas tem dados que não vão.
+    }
+   *[other] { $records } de { $checked } fichas têm dados que não vão.
+}
+marc-left-out-failed = Estas fichas não podem ser gravadas neste formato e ficam fora do arquivo: { $records }.
+marc-left-out-entity = Parte da ficha
+marc-left-out-field = Campo
+marc-left-out-value = O que não vai
+marc-left-out-role = Papel na obra
+marc-left-out-class = Tipo
+marc-left-out-relations = { $works ->
+    [one] Ligação com 1 Obra deste acervo
+   *[other] Ligações com { $works } Obras deste acervo
+}
+marc-left-out-in-catalog = Ligação com um registro deste acervo
+marc-left-out-back = Voltar ao acervo
 selection-clear = Limpar seleção
 identifier-correct = Conferir na publicação
 identifier-transcribe = Digite o número completo que consta na publicação

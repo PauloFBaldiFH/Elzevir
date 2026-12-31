@@ -980,7 +980,36 @@ selection-full = The limit is 500 families.
 selection-export-marc21 = Export MARC21
 selection-export-marcxml = Export MARCXML
 selection-export-unimarc = Export UNIMARC
-export-unimarc-leaves-out = UNIMARC has no place for a person's role given only in words, the form of the work, the mode of issuance, and distinctive and portion titles. To keep everything, use MARC21.
+marc-left-out-title = What does not go in MARC
+marc-left-out-intro = This is in Elzevir and has no place in { $format } yet. It stays in the record here, and goes in the BIBFRAME export (Turtle or RDF/XML), which has everything.
+marc-left-out-format = Format
+marc-left-out-all-goes = { $format }: everything in this record goes.
+marc-left-out-some = { $format }: does not take { $fields }.
+marc-left-out-some-more = { $format }: does not take { $fields } and other fields.
+marc-left-out-see = See what stays out
+marc-left-out-total = { $records ->
+    [0] { $checked ->
+        [one] Everything in this record goes.
+       *[other] Everything goes, in each of the { $checked } records.
+    }
+    [one] { $checked ->
+        [one] This record has something that does not go.
+       *[other] 1 of { $checked } records has something that does not go.
+    }
+   *[other] { $records } of { $checked } records have something that does not go.
+}
+marc-left-out-failed = These records cannot be written in this format, and stay out of the file: { $records }.
+marc-left-out-entity = Part of the record
+marc-left-out-field = Field
+marc-left-out-value = What does not go
+marc-left-out-role = Role in the work
+marc-left-out-class = Kind
+marc-left-out-relations = { $works ->
+    [one] Link to 1 work of this catalog
+   *[other] Links to { $works } works of this catalog
+}
+marc-left-out-in-catalog = Link to a record of this catalog
+marc-left-out-back = Back to the catalog
 selection-spine-labels = Spine labels (PDF)
 selection-clear = Clear selection
 identifier-correct = Verify on publication
