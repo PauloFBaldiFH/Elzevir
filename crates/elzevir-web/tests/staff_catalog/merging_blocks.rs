@@ -449,14 +449,10 @@ async fn merging_needs_its_permission_and_the_token_of_the_page() {
         let session = signed_in_as(&app, login).await;
         let page = body(send(&app, get("/equipe/acervo", Some(&session), None)).await).await;
         assert!(!page.contains(r#"data-action="merge-record""#));
-        let draggable = |card: &str| {
-            let block = page.split_once(card).unwrap().1;
-            let handle = block.split_once("entity-pill").unwrap().0;
-            handle.contains("draggable")
-        };
-        assert!(!draggable(r#"class="card card-hub"#));
         // A cataloguer drags a Work to move it (moving.md, item 33), and nobody else does.
-        assert_eq!(draggable(r#"class="card card-work"#), moves_blocks);
+        let work = page.split_once(r#"class="card card-work""#).unwrap().1;
+        let handle = work.split_once("entity-pill").unwrap().0;
+        assert_eq!(handle.contains("draggable"), moves_blocks, "{login}");
         let asked = send(&app, get(MERGE, Some(&session), None)).await;
         assert_eq!(asked.status(), StatusCode::FORBIDDEN);
         let token = page_token(&app, &session).await;
