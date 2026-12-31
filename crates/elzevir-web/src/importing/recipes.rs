@@ -284,6 +284,7 @@ pub(super) fn present_page(
             ("import-recipe-matched", counts.matched),
             ("import-recipe-refused", counts.refused),
             ("import-recipe-blank", counts.blank),
+            ("import-recipe-left-out", counts.left_out),
             (
                 "import-recipe-preserved",
                 u64::try_from(counts.preserved_columns).unwrap_or(u64::MAX),
@@ -462,6 +463,7 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
             ("import-recipe-valid", rehearsal.valid),
             ("import-recipe-invalid", rehearsal.invalid),
             ("import-recipe-blank", rehearsal.blank),
+            ("import-recipe-left-out", rehearsal.left_out),
         ],
         first_invalid: rehearsal.first_invalid,
         keys: rehearsal

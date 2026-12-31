@@ -44,6 +44,8 @@ fn recipe(members: Vec<Member>, targets: &[&str]) -> Recipe {
         engine: Engine::current(),
         source: Source { members },
         mapping: Mapping {
+            fixed: std::collections::BTreeMap::default(),
+            leave_out: Vec::new(),
             subject: 1,
             columns: targets
                 .iter()

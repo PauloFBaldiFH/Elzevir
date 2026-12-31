@@ -12,6 +12,7 @@ use elzevir_app::import::dump_tables::TableChoice;
 use elzevir_app::import::independent::Class;
 use elzevir_app::import::recipe::confirm::{ConfirmedReport, Standing};
 use elzevir_app::import::recipe::propose::Choice;
+use elzevir_app::import::recipe::ready::CopiesAt;
 use elzevir_app::import_detection::ImportFormat;
 
 use crate::import_batches::{open_path, read_recipe};
@@ -627,9 +628,16 @@ struct ProposeArgs {
     owner: Owner,
     id: String,
     revision: u64,
-    /// One-based proposal member whose rows describe the catalog.
+    /// One-based proposal member whose rows describe the catalog. Left out,
+    /// it is the table of titles of a system Elzevir knows, or the first.
     #[arg(long)]
-    subject: usize,
+    subject: Option<usize>,
+    /// Branch of the copies of a system Elzevir knows, by name.
+    #[arg(long, requires = "policy")]
+    branch: Option<String>,
+    /// Circulation policy of those copies, by name.
+    #[arg(long, requires = "branch")]
+    policy: Option<String>,
     /// Choose an offered alternative, as `CHILD=PARENT` where each side is
     /// `member:column[+column...]`, for example `3:2=1:1`.
     #[arg(long = "choose")]
@@ -649,6 +657,10 @@ impl ProposeArgs {
         let request = ProposeRequest {
             subject: self.subject,
             choices,
+            copies: self
+                .branch
+                .zip(self.policy)
+                .map(|(branch, policy)| CopiesAt { branch, policy }),
         };
         Ok((
             self.owner,

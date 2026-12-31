@@ -24,6 +24,7 @@ use elzevir_app::import::recipe::project::{
 };
 use elzevir_app::import::recipe::propose::{Declared, propose_declared};
 use elzevir_app::import::recipe::propose_patrons::propose_patrons;
+use elzevir_app::import::recipe::ready::{self, Known};
 use elzevir_app::import::recipe::whole::{Decided, Gather, Whole};
 use elzevir_app::import::recipe::write::WriteRequest;
 use elzevir_app::import::recipe::{
@@ -354,14 +355,32 @@ impl Batches {
                 })
                 .collect();
             let declared = declared_keys(sources, &tables);
-            let mut proposal = propose_declared(&staged, &inventories, &declared, request.subject)
+            let headers: Vec<&[String]> = tables.iter().map(|t| t.header.as_slice()).collect();
+            let found = ready::known(&headers);
+            let subject = request
+                .subject
+                .or(found.map(|(_, titles)| titles))
+                .unwrap_or(1);
+            // Another table was asked for: its columns are not the known ones.
+            let known = found
+                .filter(|&(_, titles)| titles == subject)
+                .map(|(system, _)| system);
+            let mut proposal = propose_declared(&staged, &inventories, &declared, subject)
                 .map_err(|error| error.to_string())?;
             for choice in &request.choices {
                 proposal.choose(choice).map_err(|error| error.to_string())?;
             }
+            if known == Some(Known::BibliotecaFacil) {
+                ready::biblioteca_facil(&mut proposal.recipe, request.copies.as_ref());
+                proposal
+                    .recipe
+                    .validate()
+                    .map_err(|error| error.to_string())?;
+            }
             Ok(CatalogProposal {
                 positions: tables.iter().map(|table| table.position).collect(),
                 proposal,
+                known,
             })
         })
     }
@@ -1349,7 +1368,11 @@ mod tests {
         subject: usize,
         choices: Vec<elzevir_app::import::recipe::propose::Choice>,
     ) -> Result<CatalogProposal, String> {
-        let request = ProposeRequest { subject, choices };
+        let request = ProposeRequest {
+            subject: Some(subject),
+            choices,
+            copies: None,
+        };
         let reply = crate::import_service::execute(
             data,
             1,
