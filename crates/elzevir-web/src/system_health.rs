@@ -22,7 +22,7 @@ use crate::tasks::{self, TasksHealth, moment, now};
 use crate::{AppState, render};
 
 /// The page's address.
-const PATH: &str = "/equipe/admin/saude";
+pub(crate) const PATH: &str = "/equipe/admin/saude";
 
 /// The page.
 pub(crate) fn routes() -> Router<AppState> {

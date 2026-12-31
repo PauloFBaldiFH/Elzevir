@@ -75,7 +75,7 @@ Limits to accept explicitly:
 
 - **One writer at a time.** Address this in the architecture with a *read pool* (N connections) and **a single write connection** behind a queue (actor). Keep write transactions short and always use `BEGIN IMMEDIATE`.
 - **One process, one machine.** SQLite offers no native replication or horizontal scaling. Use **Litestream** for continuous backup and recovery (WAL replication to S3/disk). SQLite may be insufficient for large consortia (dozens of libraries, millions of items, high availability).
-- Required PRAGMAs: `journal_mode=WAL`, `synchronous=NORMAL`, `foreign_keys=ON`, with tuned `busy_timeout`, `cache_size`, and `mmap_size`. Run `PRAGMA optimize` periodically.
+- Required PRAGMAs: `journal_mode=WAL`, `synchronous=FULL` (Paulo, 2026-12-31, in place of `NORMAL`; [doc 05](05-implementation-decisions.md), §1), `foreign_keys=ON`, with tuned `busy_timeout`, `cache_size`, and `mmap_size`. Run `PRAGMA optimize` periodically.
 
 **Driver decision.** I recommend **`rusqlite`** with our own thin layer in place of `sqlx`:
 

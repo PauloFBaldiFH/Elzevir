@@ -150,10 +150,13 @@ fn administration_lists_the_screens_the_operator_may_use() {
     let (server, address) = start(data.path());
     let adm = sign_in(address, "adm");
     let home = request(address, "GET", "/equipe", &adm, "");
-    assert!(
-        home.contains(r#"<a class="module-card tone-admin" href="/equipe/admin">"#),
-        "{home}"
-    );
+    // Nobody made a backup of this library, so its card has the reminder besides the link.
+    for link in [
+        r#"class="module-link" href="/equipe/admin""#,
+        r#"href="/equipe/admin/saude""#,
+    ] {
+        assert!(home.contains(link), "{link}: {home}");
+    }
     let page = request(address, "GET", "/equipe/admin", &adm, "");
     assert_eq!(status(&page), "200", "{page}");
     let main = page.split_once("<main").unwrap().1;

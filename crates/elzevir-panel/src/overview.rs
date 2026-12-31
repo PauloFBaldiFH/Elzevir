@@ -683,7 +683,8 @@ pub(crate) fn address_rows(
 
 fn welcome(page: &mut Page<'_, '_>, r: Rect, issue: &Inspection) {
     use crate::InstallationIssue::{
-        InvalidConfig, Legacy, MissingAdministrator, MissingDatabase, New, Unavailable,
+        DamagedDatabase, InvalidConfig, Legacy, MissingAdministrator, MissingDatabase, New,
+        Unavailable,
     };
     let r = Rect { height: 12, ..r };
     let inner = inset(r, 2);
@@ -703,6 +704,7 @@ fn welcome(page: &mut Page<'_, '_>, r: Rect, issue: &Inspection) {
         Legacy => "inspect-legacy",
         InvalidConfig => "inspect-config",
         MissingDatabase => "inspect-no-db",
+        DamagedDatabase => "inspect-bad-db",
         Unavailable => "inspect-unknown",
     };
     let message = slice(inner, 3, 2);
@@ -719,9 +721,9 @@ fn welcome(page: &mut Page<'_, '_>, r: Rect, issue: &Inspection) {
     let location = text(&issue.location);
     if !location.is_empty() {
         let label = match issue.issue {
-            New | Legacy => "desk-data",
+            New | Legacy | MissingDatabase | DamagedDatabase => "desk-data",
             InvalidConfig => "inspect-config-path",
-            MissingDatabase | MissingAdministrator => "inspect-db-path",
+            MissingAdministrator => "inspect-db-path",
             Unavailable => "inspect-path",
         };
         page.label(slice(inner, 5, 1), label, strong(theme::MUTED));
@@ -731,6 +733,9 @@ fn welcome(page: &mut Page<'_, '_>, r: Rect, issue: &Inspection) {
         ("inspect-create", Action::Launch(Intent::Setup))
     } else if issue.running {
         ("inspect-connect", Action::Launch(Intent::Setup))
+    } else if issue.can_restore() {
+        // The library exists and has no database to open: a backup is the way back.
+        ("inspect-restore-link", Action::Section(Section::Backup))
     } else {
         ("tab-settings", Action::Section(Section::Settings))
     };

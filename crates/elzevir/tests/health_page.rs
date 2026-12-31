@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
-use running_server::{request, sign_in, start};
+use running_server::{first_round, request, sign_in, start};
 
 const PASSWORD: &str = "synthetic-password";
 const PAGE: &str = "/equipe/admin/saude";
@@ -80,6 +80,7 @@ fn a_new_library_reads_its_health_and_an_index_that_lost_a_record_is_told() {
     let data = dir.path();
     library(data);
     let (_server, address) = start(data);
+    first_round(data);
     let page_now = until(address, HOLDS, "Records: 0, all of them.");
     let backup = row(&page_now, "Backup");
     for said in ["No backup was ever made", "No copy leaves this computer"] {

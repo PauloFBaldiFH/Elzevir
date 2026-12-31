@@ -8,6 +8,7 @@ use std::net::SocketAddr;
 use jiff::ToSpan;
 use jiff::civil::Date;
 
+use super::super::index_ready::first_round;
 use super::super::store_access::{lend_first_item, open};
 use super::super::{assert_status, csrf, library, request, selected_desk, sign_in, start, stock};
 
@@ -109,6 +110,8 @@ fn the_return_box_dates_every_reading_until_the_mode_is_left() {
     lend_first_item(&store, ana, "2026-03-02T10:00:00-03:00");
     store.shutdown().unwrap();
     let (server, address) = start(data.path());
+    // It takes ended loans off the history read below.
+    first_round(data.path());
     let desk = Desk::open(address);
     let (today, yesterday) = (desk.today, desk.today - 1.day());
     let on = format!("devolvido=caixa&devolvido_dia={today}");
