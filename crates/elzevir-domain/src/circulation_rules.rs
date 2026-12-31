@@ -192,6 +192,9 @@ pub enum RuleValueError {
     /// A count or duration needs a nonnegative integer.
     #[error("expected a whole number from zero")]
     WholeNumber,
+    /// A new loan, renewal or pickup period must fit the staff entry range.
+    #[error("expected a whole number from 0 to 3650")]
+    PeriodOutOfRange,
     /// A rental discount needs a nonnegative percentage.
     #[error("expected a nonnegative percentage")]
     Discount,
@@ -327,6 +330,10 @@ fn check_date(value: &str) -> Result<(), RuleValueError> {
     .ok_or(RuleValueError::Date)
 }
 
+fn whole_number(value: &str, max: u32) -> bool {
+    value.bytes().all(|b| b.is_ascii_digit()) && value.parse::<u32>().is_ok_and(|n| n <= max)
+}
+
 fn check_format(kind: RuleKind, value: &str) -> Result<(), RuleValueError> {
     use RuleKind as K;
     let choices = |options: &'static [&'static str]| {
@@ -376,34 +383,35 @@ fn check_format(kind: RuleKind, value: &str) -> Result<(), RuleValueError> {
         K::ExpireReservesCharge | K::LostItemProcessingFee => is_plain_decimal(value)
             .then_some(())
             .ok_or(RuleValueError::NotDecimal),
+        K::Decreaseloanholds
+        | K::HoldsPickupPeriod
+        | K::Issuelength
+        | K::NoAutoRenewalAfter
+        | K::Noautorenewalbefore
+        | K::Norenewalbefore
+        | K::Renewalperiod => whole_number(value, 3_650)
+            .then_some(())
+            .ok_or(RuleValueError::PeriodOutOfRange),
         K::Chargeperiod
-        | K::Decreaseloanholds
         | K::Finedays
         | K::Firstremind
         | K::HoldsPerDay
         | K::HoldsPerRecord
-        | K::HoldsPickupPeriod
         | K::InterlibraryBranchOpen
         | K::InterlibraryBranchYear
         | K::InterlibraryPatronOpen
         | K::InterlibraryPatronYear
-        | K::Issuelength
         | K::MaxHolds
         | K::Maxissueqty
         | K::Maxonsiteissueqty
         | K::Maxsuspensiondays
-        | K::NoAutoRenewalAfter
-        | K::Noautorenewalbefore
-        | K::Norenewalbefore
         | K::PatronMaxissueqty
         | K::PatronMaxonsiteissueqty
-        | K::Renewalperiod
         | K::Renewalsallowed
         | K::Reservesallowed
-        | K::SuspensionChargeperiod => (value.bytes().all(|b| b.is_ascii_digit())
-            && value.parse::<u32>().is_ok())
-        .then_some(())
-        .ok_or(RuleValueError::WholeNumber),
+        | K::SuspensionChargeperiod => whole_number(value, u32::MAX)
+            .then_some(())
+            .ok_or(RuleValueError::WholeNumber),
         // The shared check covers marked amounts. The staff command rejects hidden kinds.
         K::EnrolmentFee
         | K::Fine
@@ -597,6 +605,38 @@ mod tests {
                 _ => {}
             }
         }
+    }
+
+    #[test]
+    fn staff_period_limits_leave_imports_and_counts_unchanged() {
+        use RuleKind as K;
+        let scope = RuleScopeKey::default();
+        for kind in [
+            K::Issuelength,
+            K::Renewalperiod,
+            K::Decreaseloanholds,
+            K::Norenewalbefore,
+            K::Noautorenewalbefore,
+            K::NoAutoRenewalAfter,
+            K::HoldsPickupPeriod,
+        ] {
+            let staff = |value| checked_staff_value(kind, &scope, Some(value));
+            for value in ["0", "3650", "003650"] {
+                assert_eq!(staff(value), Ok(Some(value.to_owned())), "{kind:?}");
+            }
+            for value in ["3651", "4294967295", "4294967296", "-1", "3.5"] {
+                assert_eq!(
+                    staff(value),
+                    Err(RuleValueError::PeriodOutOfRange),
+                    "{kind:?} {value}"
+                );
+                assert_eq!(
+                    checked_value(kind, &scope, Some(value)),
+                    Ok(Some(value.to_owned()))
+                );
+            }
+        }
+        assert!(checked_staff_value(K::Renewalsallowed, &scope, Some("3651")).is_ok());
     }
 
     #[test]

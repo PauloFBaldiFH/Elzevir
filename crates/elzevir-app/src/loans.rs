@@ -221,6 +221,16 @@ impl ReturnDate {
     }
 }
 
+/// Where the calendar ran out of open days for a suspension at check-in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("no open day for a suspension at {branch:?} after {from}")]
+pub struct NoSuspensionDay {
+    /// The branch supplying the calendar, which can differ from the desk.
+    pub branch: BranchId,
+    /// The day after which the next open day could not be found.
+    pub from: Date,
+}
+
 /// A checkin that happened.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CheckedIn {
@@ -237,8 +247,9 @@ pub struct CheckedIn {
     pub found: crate::item_status::LostFound,
     /// Where the Item goes next.
     pub destination: Destination,
-    /// When the patron's suspension ends, when a late return suspended them.
-    pub suspended_until: Option<Date>,
+    /// Only a return that calls for a suspension carries its date or warning. Keep
+    /// these details off the common path of every writer response.
+    pub suspension: Option<Box<Result<Date, NoSuspensionDay>>>,
     /// The overdue fine the late return charged, as it stands now.
     pub fine: Option<Money>,
     /// What is left to pay of that fine; zero when it was settled before the return
@@ -282,6 +293,17 @@ pub struct CheckedIn {
     pub patron_has: PatronHas,
     /// The parts the Item comes with, for the desk to look at (item 34).
     pub parts: Option<Box<str>>,
+}
+
+impl CheckedIn {
+    /// When this return suspended the patron until, if a suspension was due.
+    ///
+    /// # Errors
+    ///
+    /// A missing open day warns staff without refusing the return (suspension.md, item 9a).
+    pub fn suspended_until(&self) -> Result<Option<Date>, NoSuspensionDay> {
+        self.suspension.as_deref().copied().transpose()
+    }
 }
 
 /// What a return tells the desk of the patron who had the Item, each only when the library

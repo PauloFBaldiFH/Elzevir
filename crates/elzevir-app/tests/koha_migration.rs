@@ -794,9 +794,16 @@ fn the_groups_of_holds_are_read_with_their_members() {
     let groups: Vec<_> = plan
         .hold_groups
         .iter()
-        .map(|group| (group.borrowernumber, group.records.clone()))
+        .map(|group| {
+            (
+                group.hold_group_id,
+                group.borrowernumber,
+                group.reserve_ids.clone(),
+            )
+        })
         .collect();
-    assert_eq!(groups, [(2, vec![10, 11])]);
+    // Include a group of one in the report, even though it cannot form a request.
+    assert_eq!(groups, [(7, 2, vec![1, 5]), (8, 6, vec![2])]);
     assert_eq!(plan.holds.len(), 6);
     assert!(read(DUMP).hold_groups.is_empty());
 }

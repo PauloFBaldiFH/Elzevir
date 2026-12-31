@@ -61,7 +61,7 @@ fn dump() -> String {
         table(
             "categories",
             &["categorycode", "description", "enrolmentperiod", "category_type"],
-            &["'ADU','Adulto',12,'A'", "'EST','Uso interno',12,'X'"],
+            &["'ADU','Adulto',12,'A'", "'EST','Adulto',12,'X'"],
         ),
         table(
             "itemtypes",
@@ -152,11 +152,17 @@ fn dump() -> String {
                 "timestamp",
                 "itemtype",
                 "lowestPriority",
+                "hold_group_id",
             ],
             &[
                 // One Item alone of the type.
-                "1,3,11,'2026-12-20','CTR',1,'2026-12-20 15:00:00','DVD',0",
-                "2,1,12,'2026-12-20','CTR',1,'2026-12-20 15:00:00',NULL,1",
+                "1,3,11,'2026-12-20','CTR',1,'2026-12-20 15:00:00','DVD',0,7",
+                "2,1,12,'2026-12-20','CTR',1,'2026-12-20 15:00:00',NULL,1,8",
+                // Group 7 lacks record 99. Group 8 has only one survivor. Hold 6 stays independent.
+                "3,3,12,'2026-12-20','CTR',2,'2026-12-20 15:00:00',NULL,0,7",
+                "4,3,99,'2026-12-20','CTR',1,'2026-12-20 15:00:00',NULL,0,7",
+                "5,1,99,'2026-12-20','CTR',2,'2026-12-20 15:00:00',NULL,0,8",
+                "6,3,11,'2026-12-20','CTR',2,'2026-12-20 15:00:00',NULL,0,NULL",
             ],
         ),
         table(
@@ -188,6 +194,8 @@ fn dump() -> String {
             &[
                 "1,NULL,NULL,NULL,'issuelength','14'",
                 "2,NULL,NULL,'MID','maxissueqty','1'",
+                "3,NULL,'ADU',NULL,'issuelength','7'",
+                "4,NULL,'EST',NULL,'issuelength','30'",
             ],
         ),
         table(
@@ -218,7 +226,9 @@ fn read(bytes: &[u8]) -> String {
 }
 
 /// What the library reads of each finding, before and after the switch.
-const SAID: [&str; 15] = [
+const SAID: [&str; 17] = [
+    "Categorias de leitor mantidas separadas apesar do nome em comum: Adulto.",
+    "Grupos de reservas incompletos: 1. Grupos que ficaram com menos de duas reservas e não formaram um pedido: 1.",
     "Os dias e as horas do Koha são lidos no fuso America/Sao_Paulo, que a biblioteca escolheu.",
     "A anonimização de leitores com a inscrição vencida vem desligada.",
     "1 exemplar fica no Koha, com o empréstimo e as reservas dele, por estar sem unidade (1) ou sem tipo (0).",
@@ -316,6 +326,21 @@ fn check_what_came(data: &Path) {
             "C3: O endereço estava marcado como errado no Koha.",
             "C4: No Koha, esta carteirinha só contava uso dentro da biblioteca."
         ]
+    );
+    assert_eq!(
+        rows(
+            "SELECT p.cardnumber || ' ' || r.value FROM patrons p
+              JOIN circulation_rules r ON r.category_id = p.category_id
+              WHERE p.cardnumber IN ('C1', 'C4') AND r.kind = 'issuelength' ORDER BY p.cardnumber"
+        ),
+        ["C1 7", "C4 30"]
+    );
+    assert_eq!(
+        rows(
+            "SELECT k.koha_key || ' ' || (h.request_id IS NOT NULL) FROM holds h
+              JOIN koha_keys k ON k.kind = 31 AND k.local_id = h.id ORDER BY k.koha_key"
+        ),
+        ["1 1", "2 0", "3 1", "6 0"]
     );
     drop(database);
 

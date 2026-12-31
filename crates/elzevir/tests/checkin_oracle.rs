@@ -357,7 +357,7 @@ fn a_renewed_late_loan_is_answered_as_the_oracle_answered() {
         .unwrap()
         .parse()
         .unwrap();
-    assert_eq!(back.suspended_until, Some(koha_until));
+    assert_eq!(back.suspended_until(), Ok(Some(koha_until)));
 
     let refused = checkout(
         &library,

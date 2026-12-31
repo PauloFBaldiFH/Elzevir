@@ -36,8 +36,9 @@ enum Command {
     },
     /// Holds the writer until this one of [`GATES`] opens.
     WaitForGate(usize),
-    /// Ends the writer thread.
     Panic,
+    PanicInAudit,
+    PanicInBatchChoice,
 }
 
 /// One for each test that fills the queue, which opens it: until then, `WaitForGate` holds
@@ -60,16 +61,18 @@ impl CommandHandler for Counters {
             Command::WriteThenRefuse { .. } => "write_then_refuse",
             Command::Page { .. } => "page",
             Command::WaitForGate(_) => "wait_for_gate",
-            Command::Panic => "panic",
+            Command::Panic | Command::PanicInAudit | Command::PanicInBatchChoice => "panic",
         }
     }
 
     fn audit_payload(command: &Command) -> impl Serialize {
+        assert_ne!(command, &Command::PanicInAudit);
         command
     }
 
     fn alone(command: &Command) -> bool {
-        matches!(command, Command::Page { .. })
+        assert_ne!(command, &Command::PanicInBatchChoice);
+        matches!(command, Command::Page { .. } | Command::WaitForGate(_))
     }
 
     fn apply(
@@ -116,7 +119,17 @@ impl CommandHandler for Counters {
                 }
                 Ok(i64::from(shared.is_err()))
             }
-            Command::Panic => panic!("a test ends the writer thread"),
+            Command::Panic => {
+                self.apply(
+                    tx,
+                    &Command::Add {
+                        key: "ghost".into(),
+                        by: 1,
+                    },
+                )?;
+                panic!("failure after a write");
+            }
+            Command::PanicInAudit | Command::PanicInBatchChoice => Ok(0),
             Command::WaitForGate(gate) => {
                 while !GATES.get(*gate).unwrap().load(Ordering::SeqCst) {
                     std::thread::sleep(Duration::from_millis(1));
@@ -301,11 +314,14 @@ fn a_refused_command_leaves_no_trace_and_does_not_affect_its_batch() {
         BTreeMap::from([("a".to_owned(), 1), ("b".to_owned(), 2)])
     );
     assert_eq!(audit(&store).len(), 2);
-    let effects: i64 = store
+    assert_eq!(effect_count(&store), 2);
+}
+
+fn effect_count(store: &Store<Counters>) -> i64 {
+    store
         .readers()
         .read(|c| c.query_row("SELECT count(*) FROM effect_outbox", [], |r| r.get(0)))
-        .unwrap();
-    assert_eq!(effects, 2);
+        .unwrap()
 }
 
 #[test]
@@ -426,20 +442,53 @@ fn a_desk_waits_behind_no_more_bulk_work_than_the_window() {
 }
 
 #[test]
-fn bulk_work_does_not_wait_for_a_writer_that_is_gone() {
+fn a_panicking_command_rolls_back_and_the_writer_takes_more_work() {
     let dir = tempfile::tempdir().unwrap();
-    let store = held(&dir.path().join("elzevir.db"), 2, 2);
-    std::thread::scope(|scope| {
-        let import = scope.spawn(|| {
-            drop(store.submit_waiting(Command::Panic).unwrap());
-            (0..100).find_map(|_| {
-                let key = "import".to_owned();
-                store.submit_waiting(Command::Add { key, by: 1 }).err()
-            })
-        });
-        GATES[2].store(true, Ordering::SeqCst);
-        assert_eq!(import.join().unwrap(), Some(SubmitError::Closed));
-    });
+    let store = open(&dir.path().join("elzevir.db"), &StoreConfig::default());
+    for command in [
+        Command::Panic,
+        Command::PanicInAudit,
+        Command::PanicInBatchChoice,
+    ] {
+        let failed = store.submit_waiting(command).unwrap().wait();
+        assert!(
+            matches!(failed, Err(CommandFailed::Storage(_))),
+            "{failed:?}"
+        );
+    }
+    let next = Command::Add {
+        key: "next".into(),
+        by: 3,
+    };
+    assert_eq!(store.submit(next.clone()).unwrap().wait(), Ok(3));
+    assert_eq!(audit(&store), vec![next]);
+    assert_eq!(counters(&store), BTreeMap::from([("next".into(), 3)]));
+    assert_eq!(effect_count(&store), 1);
+    store.shutdown().unwrap();
+}
+
+#[test]
+fn a_panicking_command_does_not_undo_its_neighbors() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir.path().join("elzevir.db"), &StoreConfig::default());
+    let gate = Command::WaitForGate(2);
+    drop(store.submit(gate.clone()).unwrap());
+    let add = Command::Add {
+        key: "batch".into(),
+        by: 1,
+    };
+    let before = store.submit(add.clone()).unwrap();
+    let failed = store.submit(Command::Panic).unwrap();
+    let after = store.submit(add.clone()).unwrap();
+    let choice = store.submit(Command::PanicInBatchChoice).unwrap();
+    GATES[2].store(true, Ordering::SeqCst);
+    assert_eq!(before.wait(), Ok(1));
+    assert!(matches!(failed.wait(), Err(CommandFailed::Storage(_))));
+    assert!(matches!(choice.wait(), Err(CommandFailed::Storage(_))));
+    assert_eq!(after.wait(), Ok(2));
+    assert_eq!(audit(&store), vec![gate, add.clone(), add]);
+    assert_eq!(counters(&store), BTreeMap::from([("batch".into(), 2)]));
+    assert_eq!(effect_count(&store), 2);
 }
 
 #[test]

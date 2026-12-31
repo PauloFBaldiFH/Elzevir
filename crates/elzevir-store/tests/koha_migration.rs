@@ -280,6 +280,29 @@ fn restrictions_come_with_their_types(store: &ElzevirStore) {
     );
 }
 
+/// koha-patrons.md, item 7. The code determines the category and its expiry.
+#[test]
+fn same_name_categories_keep_their_patrons_and_enrolment() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let dump = std::str::from_utf8(DUMP)
+        .unwrap()
+        .replace("'EST','Estudante'", "'EST','Adulto'");
+    let plan = plan(dump.as_bytes(), date(2026, 11, 26), &TimeZone::UTC).unwrap();
+    let first = migrate(&store, &plan);
+    assert_eq!(first.categories_created, 3);
+    assert_eq!(migrate(&store, &plan).categories_created, 0);
+    assert_eq!(
+        rows(
+            &store,
+            "SELECT p.cardnumber || '|' || c.name || '|' || p.expires FROM patrons p
+         JOIN patron_categories c ON c.id = p.category_id
+         WHERE p.cardnumber IN ('A0001','A0006') ORDER BY p.cardnumber"
+        ),
+        ["A0001|Adulto|2030-01-15", "A0006|Adulto (EST)|2027-12-31"]
+    );
+}
+
 #[test]
 fn migrates_and_runs_again_without_doubling() {
     let dir = tempfile::tempdir().unwrap();
@@ -631,6 +654,8 @@ fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
             holds: 4,
             already_migrated: 0,
             groups: 0,
+            partial_groups: Vec::new(),
+            unformed_groups: Vec::new(),
             loans_left: vec![
                 (3, CirculationLeftover::Patron),
                 (4, CirculationLeftover::Item),
@@ -1120,7 +1145,36 @@ fn a_group_of_holds_comes_as_one_request_and_once() {
     let dir = tempfile::tempdir().unwrap();
     let store = open(&dir);
     let zone = TimeZone::get("America/Sao_Paulo").unwrap();
-    let plan = plan(&with_hold_groups()[..], date(2026, 11, 26), &zone).unwrap();
+    let mut plan = plan(&with_hold_groups()[..], date(2026, 11, 26), &zone).unwrap();
+    // An independent hold of the same patron on record 10, before the grouped one.
+    let mut separate = plan
+        .holds
+        .iter()
+        .find(|h| h.reserve_id == 1)
+        .unwrap()
+        .clone();
+    separate.reserve_id = 7;
+    separate.placed_on = date(2026, 11, 1);
+    separate.item_level = true;
+    separate.item = Some(elzevir_app::koha_migration::KohaItem {
+        itemnumber: 100,
+        barcode: None,
+    });
+    let grouped = plan.holds.iter_mut().find(|h| h.reserve_id == 1).unwrap();
+    grouped.item_level = true;
+    grouped.item = Some(elzevir_app::koha_migration::KohaItem {
+        itemnumber: 101,
+        barcode: None,
+    });
+    // Patron 1 also has hold 3 waiting on record 11.
+    let mut queued = separate.clone();
+    queued.reserve_id = 8;
+    queued.borrowernumber = 1;
+    queued.biblionumber = 11;
+    queued.item_level = false;
+    queued.item = None;
+    plan.holds.insert(0, separate);
+    plan.holds.push(queued);
     migrate(&store, &plan);
     // The Items come only when their type is known.
     store
@@ -1141,7 +1195,9 @@ fn a_group_of_holds_comes_as_one_request_and_once() {
     };
     import_marc_text(CATALOG.as_bytes(), &store, &options).unwrap();
     let done = circulate(&store, &plan);
-    assert_eq!((done.holds, done.groups), (5, 1), "{done:?}");
+    assert_eq!((done.holds, done.groups), (7, 1), "{done:?}");
+    assert_eq!(done.unformed_groups, [8]);
+    assert!(done.partial_groups.is_empty());
     let requests = "SELECT p.cardnumber || '|' || r.placed_on || '|' || count(*) || '|'
              || coalesce(r.work_id, 'no work')
          FROM hold_requests r JOIN holds h ON h.request_id = r.id
@@ -1152,5 +1208,34 @@ fn a_group_of_holds_comes_as_one_request_and_once() {
 
     let again = circulate(&store, &plan);
     assert_eq!((again.holds, again.groups), (0, 0), "{again:?}");
+    assert_eq!(again.unformed_groups, [8]);
+    assert!(again.partial_groups.is_empty());
     assert_eq!(rows(&store, requests), joined);
+    assert_eq!(rows(&store,
+        "SELECT k.koha_key || '|' || coalesce(i.barcode, '-') || '|' || coalesce(h.found, 'queued')
+         FROM holds h JOIN koha_keys k ON k.local_id = h.id AND k.kind = 31
+         LEFT JOIN items i ON i.id = h.item_id WHERE k.koha_key IN ('1','3','7','8') ORDER BY k.koha_key"),
+        ["1|B101|queued", "3|B110|W", "7|B100|queued", "8|-|queued"]);
+
+    // A later run can finish a partial request without making a second request.
+    plan.hold_groups[0].reserve_ids.push(9);
+    assert_eq!(circulate(&store, &plan).partial_groups, [7]);
+    let mut late = plan
+        .holds
+        .iter()
+        .find(|h| h.reserve_id == 5)
+        .unwrap()
+        .clone();
+    late.reserve_id = 9;
+    plan.holds.push(late);
+    let completed = circulate(&store, &plan);
+    assert_eq!((completed.holds, completed.groups), (1, 0));
+    assert!(completed.partial_groups.is_empty());
+    assert_eq!(
+        rows(
+            &store,
+            "SELECT CAST(count(*) AS TEXT) FROM holds WHERE request_id IS NOT NULL GROUP BY request_id"
+        ),
+        ["3"]
+    );
 }

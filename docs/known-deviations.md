@@ -771,6 +771,8 @@ date: 2026-12-28
 
 Koha's rule writer checks the scope, blank handling and decimal syntax of marked amounts. Elzevir also checks the format of each new staff entry and accepts a comma for money, storing a dot. This keeps a typo from changing a loan or charge silently. The switch preserves legacy text and reports amounts that cannot fit in cents. In the pinned Koha source the rental calculation returns zero without a unit rule and selects the daily rate only for an explicit `days`. Elzevir uses days for a missing or deliberately blank effective unit, including on imported rules, so the fee follows the loan period. Only future checkouts and renewals use this default. See [circulation rules](specs/circulation/rules.md) and [fees of loans](specs/circulation/rental-fees.md).
 
+Elzevir limits new loan, renewal and pickup periods entered by staff to 0 through 3,650 in the rule's own unit ([circulation rules](specs/circulation/rules.md), item 5). The pinned Koha rule writer has no such limit. Existing and imported periods keep their values. When a period cannot fit the calendar, the checkout or renewal cannot calculate a due date. Pickup keeps its existing fallback to the last supported date. No live comparison of these extreme dates was available.
+
 ## DEV-0056: A fine that goes down twice gives back all that was paid over it
 
 ```deviation

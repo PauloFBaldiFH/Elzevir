@@ -1837,6 +1837,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("partner_systems.sql"),
     // 485: what the partner libraries say by their systems (section 16).
     include_str!("interlibrary_messages.sql"),
+    // 486: the number of each active hold from Koha (koha-circulation.md, item 5).
+    include_str!("koha_active_hold_keys.sql"),
 ];
 
 /// The migration that creates `match_keys`.

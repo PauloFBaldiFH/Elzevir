@@ -386,6 +386,9 @@ pub(crate) const fn circulation_leftover(why: CirculationLeftover) -> &'static s
         CirculationLeftover::Record => "no record, or two, with its biblionumber",
         CirculationLeftover::Branch => "branchcode not in branches",
         CirculationLeftover::ItemOnLoan => "Item already lent to another patron",
+        CirculationLeftover::UnnumberedHold => {
+            "a previous import has a hold without a reserve_id for this patron and record; review the original dump"
+        }
         CirculationLeftover::LoanEnded => "its loan ended, or did not come",
     }
 }
@@ -418,10 +421,20 @@ pub(crate) fn circulation_report(plan: &KohaPlan, done: &KohaCirculationMigrated
     ));
     if !plan.hold_groups.is_empty() {
         lines.push(format!(
-            "hold groups: {} of {} came as requests that any of their titles meets",
-            done.groups,
-            plan.hold_groups.len()
+            "hold groups: {} complete, {} partial, {} unformed, {} new requests",
+            plan.hold_groups
+                .len()
+                .saturating_sub(done.partial_groups.len() + done.unformed_groups.len()),
+            done.partial_groups.len(),
+            done.unformed_groups.len(),
+            done.groups
         ));
+        for id in &done.partial_groups {
+            lines.push(format!("  hold_group_id {id}: partial request"));
+        }
+        for id in &done.unformed_groups {
+            lines.push(format!("  hold_group_id {id}: no request"));
+        }
     }
     for (number, why) in &holds_left {
         lines.push(format!(

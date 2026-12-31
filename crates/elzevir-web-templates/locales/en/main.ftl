@@ -3246,6 +3246,7 @@ rules-error-out-of-scope = { $rule }: this rule is not set for this scope.
 rules-error-not-decimal = { $rule }: enter an amount such as 1.50 or 1,50.
 rules-error-amount-too-large = { $rule }: enter at most 92233720368547758.07 after rounding to cents.
 rules-error-whole-number = { $rule }: enter a whole number from 0 to 4294967295 using digits only.
+rules-error-period = { $rule }: enter a whole number from 0 to 3650.
 rules-error-discount = { $rule }: enter a percentage of zero or more, such as 10 or 12.5.
 rules-error-date = { $rule }: enter a valid date in YYYY-MM-DD format, such as 2026-12-31.
 rules-error-choice = { $rule }: use one of these values — { $choices }.
@@ -3451,6 +3452,8 @@ koha-notice-holds-left = { $count ->
     [one] 1 hold stays in Koha.
    *[other] { $count } holds stay in Koha.
  } The patron does not come: { $patron }. The title or the item does not come: { $item }. The branch is not there: { $branch }. Incomplete or repeated: { $other }.
+koha-notice-categories-separated = Patron categories kept separate despite sharing a name: { $names }.
+koha-notice-hold-groups = Incomplete hold groups: { $partial }. Groups with fewer than two holds that could not form a request: { $unformed }.
 koha-notice-categories-joined = Koha had more than one patron category with the same name, and here each name is one category: { $names }. Rename them in Koha before the switch to keep them apart.
 koha-notice-charges-as-manual = The library's own kinds of charge and credit do not come: { $kinds }. { $count ->
     [one] 1 line of the patrons' accounts comes as a manual charge or credit, with Koha's description.
@@ -5220,6 +5223,8 @@ notices-title = Notices
 notices-intro = Overdue notices go out once a day, on the day a loan is exactly as many days late as a level says. A branch with no rule of its own uses the rules of any branch.
 notices-overdue = Overdue notices
 notices-overdue-empty = No overdue notice rule yet: no patron gets overdue notices.
+notices-overdue-gaps = Categories without overdue notices
+notices-overdue-gaps-hint = A branch with its own rules uses only those rules. To send notices, choose e-mail or print for at least one level of the applicable rule for each category.
 notices-levels = Levels
 notices-level = Level
 notices-level-days = Level { $level }: { $days ->
@@ -7464,6 +7469,7 @@ checkin-patron-holds-waiting = { $holds ->
 checkin-patron-owes = The patron who returned it owes { $amount } in all.
 checkin-parts = It comes with: { $parts }.
 checkin-suspended = The patron is suspended until { $date }.
+checkin-suspension-no-open-day = No open day was found after { $date } to calculate the end of the suspension. Check the calendar for { $branch } and review the suspension.
 checkin-fined = Overdue fine: { $amount }.
 checkin-fined-settled = Overdue fine: { $amount }, already settled.
 checkin-fined-in-part = Overdue fine: { $amount }. Left to pay: { $owed }.
