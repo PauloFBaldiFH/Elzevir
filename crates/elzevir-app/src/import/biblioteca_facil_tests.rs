@@ -26,26 +26,42 @@ fn table(columns: &[Column<'_>], rows: &[Row<'_>]) -> Vec<u8> {
     let mut offsets = Vec::new();
     for (place, (name, kind, second, size)) in columns.iter().enumerate() {
         let mut field = vec![0; FIELD];
-        put(&mut field, 0, &(place as u16 + 1).to_le_bytes());
-        field[2] = name.len() as u8;
+        put(
+            &mut field,
+            0,
+            &(u16::try_from(place).unwrap() + 1).to_le_bytes(),
+        );
+        field[2] = u8::try_from(name.len()).unwrap();
         put(&mut field, 3, name.as_bytes());
         field[164] = *kind;
         field[165] = *second;
         let length = if *kind == 1 { size - 1 } else { 0 };
         put(&mut field, 166, &length.to_le_bytes());
         put(&mut field, 169, &size.to_le_bytes());
-        put(&mut field, 172, &(width as u16).to_le_bytes());
+        put(
+            &mut field,
+            172,
+            &u16::try_from(width).unwrap().to_le_bytes(),
+        );
         offsets.push(width);
         width += 1 + usize::from(*size);
         fields.extend(field);
     }
     let mut data = vec![0; HEADER];
     put(&mut data, 9, &MAGIC);
-    put(&mut data, 29, &(rows.len() as u32 + 1).to_le_bytes());
-    let active = rows.iter().filter(|(deleted, _)| !deleted).count() as u32;
+    put(
+        &mut data,
+        29,
+        &(u32::try_from(rows.len()).unwrap() + 1).to_le_bytes(),
+    );
+    let active = u32::try_from(rows.iter().filter(|(deleted, _)| !deleted).count()).unwrap();
     put(&mut data, 41, &active.to_le_bytes());
-    put(&mut data, 45, &(width as u16).to_le_bytes());
-    put(&mut data, 47, &(columns.len() as u16).to_le_bytes());
+    put(&mut data, 45, &u16::try_from(width).unwrap().to_le_bytes());
+    put(
+        &mut data,
+        47,
+        &u16::try_from(columns.len()).unwrap().to_le_bytes(),
+    );
     put(&mut data, 189, &BRAZIL.to_le_bytes());
     data.extend(fields);
     for (deleted, cells) in rows {
@@ -65,19 +81,19 @@ fn table(columns: &[Column<'_>], rows: &[Row<'_>]) -> Vec<u8> {
 }
 
 fn member(backup: &mut Vec<u8>, name: &str, data: &[u8]) {
-    backup.push(name.len() as u8);
+    backup.push(u8::try_from(name.len()).unwrap());
     backup.extend(name.as_bytes());
-    if name.ends_with(".dat") {
+    if name.strip_suffix(".dat").is_some() {
         backup.extend([0; 4]);
     }
     backup.extend((data.len() as u64).to_le_bytes());
     backup.extend([7; 16]);
     backup.push(6);
-    for chunk in data.chunks(CHUNK as usize) {
+    for chunk in data.chunks(usize::try_from(CHUNK).unwrap()) {
         let mut packed = ZlibEncoder::new(Vec::new(), Compression::default());
         packed.write_all(chunk).unwrap();
         let packed = packed.finish().unwrap();
-        backup.extend((packed.len() as u32).to_le_bytes());
+        backup.extend(u32::try_from(packed.len()).unwrap().to_le_bytes());
         backup.extend(packed);
     }
 }
@@ -87,9 +103,9 @@ fn backup(listed: &[&str], files: &[(&str, &[u8])]) -> Vec<u8> {
     bytes.extend([9; 16]);
     bytes.push(6);
     bytes.extend(b"Backup");
-    bytes.extend((listed.len() as u32).to_le_bytes());
+    bytes.extend(u32::try_from(listed.len()).unwrap().to_le_bytes());
     for name in listed {
-        bytes.push(name.len() as u8);
+        bytes.push(u8::try_from(name.len()).unwrap());
         bytes.extend(name.as_bytes());
     }
     for (name, data) in files {
@@ -161,7 +177,7 @@ fn whole() -> Vec<u8> {
         &["T06_EDIT", "T09_ACER"],
         &[
             ("T06_EDIT.dat", &publishers()),
-            ("T06_EDIT.idx", &[5; 70_000]),
+            ("T06_EDIT.idx", &vec![5; 70_000]),
             ("T09_ACER.dat", &works()),
         ],
     )
