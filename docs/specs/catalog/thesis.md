@@ -22,11 +22,15 @@ A thesis, a dissertation or an undergraduate paper says which degree it was pres
 4. The ABNT reference is that of an academic work for a note in words and for one in parts ([catalog card](catalog-card.md), item 14a).
 5. The OPAC shows it under "More details" ([search and record](../opac/search-and-record.md), item 7b).
 
-## 2. Out of scope
+## 2. Recorded on Koha
+
+Recorded on 2026-12-31 on Koha 26.05.06 with `tools/marc-notes-recorder/record.pl` and one fictional record that Elzevir writes (`crates/elzevir-app/tests/data/koha-marc-notes.mrc`): Koha keeps the `502` in parts and the notes and summaries of [MARC21 mapping](marc21-mapping.md), section 1.3, as the file brings them, and `Koha::Biblio::get_marc_notes` shows each one as a note, a thesis as its parts joined by spaces. The answer is in `koha-marc-notes.tsv`, beside the file, and `koha_received_the_notes_as_they_are_written` reads it.
+
+## 3. Out of scope
 
 - Records imported before this version keep the note in the source record, from where the reference and the export read it, until they are read again (pull request 10 of the plan).
 - Finding a thesis by its institution or degree (pull request 11).
 
-## 3. Tests
+## 4. Tests
 
 - `elzevir-app`: `marc_mapping/export/dissertation.rs` (in words and in parts, both ways), `tests/marc_notes.rs` (an imported record comes in whole and leaves as it came; UNIMARC), `citation/reference_tests.rs` (the reference in parts).

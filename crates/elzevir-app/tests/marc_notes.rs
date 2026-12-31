@@ -203,3 +203,45 @@ fn the_record_that_koha_received_is_the_one_written_today() {
     }
     assert!(std::fs::read(&path).unwrap() == bytes, "{}", path.display());
 }
+
+/// Koha 26.05.06 keeps every one of these fields as the file brings it, and shows each as a
+/// note, in the order of the record (`koha-marc-notes.tsv`).
+#[test]
+fn koha_received_the_notes_as_they_are_written() {
+    const RECORDING: &str = include_str!("data/koha-marc-notes.tsv");
+    let recorded = |kind: &str| -> Vec<String> {
+        (RECORDING.lines())
+            .filter_map(|line| line.strip_prefix(kind)?.strip_prefix('\t'))
+            .map(str::to_owned)
+            .collect()
+    };
+    let written = bibframe_to_marc(&model(), None);
+    let mut fields = Vec::new();
+    let mut notes = Vec::new();
+    for field in &written.fields {
+        let Field::Data {
+            tag,
+            indicators,
+            subfields,
+        } = field
+        else {
+            continue;
+        };
+        let tag = std::str::from_utf8(tag.as_bytes()).unwrap();
+        let indicators = std::str::from_utf8(indicators).unwrap().replace(' ', "#");
+        let texts: Vec<&str> = (subfields.iter())
+            .map(|subfield| std::str::from_utf8(&subfield.value).unwrap())
+            .collect();
+        let parts: Vec<String> = (subfields.iter().zip(&texts))
+            .map(|(subfield, text)| format!("${} {text}", char::from(subfield.code)))
+            .collect();
+        if tag.starts_with('5') {
+            notes.push(texts.join(" "));
+        }
+        if tag.starts_with('5') || tag == "245" {
+            fields.push(format!("{tag}\t{indicators}\t{}", parts.join(" ")));
+        }
+    }
+    assert_eq!(recorded("field"), fields);
+    assert_eq!(recorded("note"), notes);
+}

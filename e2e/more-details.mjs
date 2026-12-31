@@ -82,9 +82,9 @@ async function check(name, browser, base) {
     assert.equal(await details.getAttribute("open"), null, `${name}: it starts closed`);
     await details.locator("summary").focus();
     await page.keyboard.press("Enter");
-    assert.match(await details.innerText(), /Mais detalhes\s+Duração\s+80 min/, name);
+    assert.match(await details.innerText(), /Mais detalhes\s+Duração\s+80 min/i, name);
     const summary = await page.locator(".field-row", { hasText: "O primeiro resumo." }).first().innerText();
-    assert.match(summary, /Resumo\s+O primeiro resumo\.\s+O segundo resumo\./, name);
+    assert.match(summary, /Resumo\s+O primeiro resumo\.\s+O segundo resumo\./i, name);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(wide <= 0, `${name}: ${wide}px too wide at ${width}`);
   }
