@@ -1,0 +1,60 @@
+# Subscribed electronic resources
+
+> Status: v0, cards `W7-04`, `W7-05`, and `W7-06` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit) (Wave 7). Decision: [ADR 0044](../../adr/0044-subscribed-electronic-resources.md). Study: [section 9](../../architecture/koha-modules-study.md). Base: [vendors](vendors.md), [purchase documents](purchase-documents.md), [modules](../operations/modules.md), [search and record](../opac/search-and-record.md).
+
+What the library subscribes to and does not keep: databases, packages of journals and of e-books. The staff keep the agreements, the platforms, and the packages with their lists of titles. Patrons see one "Online access" on the page of the record.
+
+## 1. Parts
+
+- **Part 1** (`W7-04`): the module, the agreements with what warns of them, the platforms, and the packages (sections 2 to 5).
+- **Part 2** (`W7-04`): the list of titles of a package, the KBART file, next month's file, the ties to the catalog, and the switch from Koha.
+- **Part 3** (`W7-05`): the online access of the OPAC: sources, windows, audiences, proxy, embargo, and light results.
+- **Part 4** (`W7-06`): usage and cost per use (COUNTER).
+
+Each part writes its own sections here before its code.
+
+## 2. The module
+
+1. **A module that starts off.** `electronic_resources`, in the [registry of modules](../operations/modules.md). While it is off its addresses answer 404, and it shows in no menu, permission, choice, or answer of the API. What was written stays. The switch from Koha turns it on when it brings an agreement or a package.
+2. **The home.** `/equipe/acervo-online`, in the hub of the acquisitions: what warns today (item 13), and the ways to the agreements, the platforms, and the packages, each with how many there are.
+3. **Permissions.** Three, given apart, because the terms of a contract may be confidential:
+   - `online_collection_view`: sees the platforms and the packages.
+   - `online_agreements`: sees and changes the agreements, their terms, and their documents.
+   - `online_packages`: changes the platforms and the packages; includes seeing them.
+
+   Koha has one, `erm`, which gives the three with the switch. The migration gives them to who has `vendors` and to who has the administration of the system, so that a library that turns the module on finds who may use it.
+
+## 3. Agreements
+
+4. **What it is.** What the library agreed with a vendor about access (Koha: `erm_agreements`): a name (1 to 255 characters), a vendor or none, a description (up to 4,000), a state, whether the access is perpetual, how much the library wants to renew it, and a note (up to 4,000).
+5. **State.** In negotiation, active, or closed. A closed one says why: expired, cancelled, or another reason in the library's words (up to 200). The reason is refused in any other state. (Koha: `ERM_AGREEMENT_STATUS` and `ERM_AGREEMENT_CLOSURE_REASON`, whose lists each library may lengthen: the switch keeps an added word in the note and counts it.)
+6. **Will to renew.** For review, renew, cancel, or not said (Koha: `ERM_AGREEMENT_RENEWAL_PRIORITY`).
+7. **Periods** (Koha: `erm_agreement_periods`). Up to 50, each with a first day, a last day or none, the **last day to give notice** or none, and a note (up to 1,000). The last day is not before the first, and the day of notice is not after the last. Two periods do not share a day: with one that never ends, no other starts after it. Koha takes periods over each other; the switch brings them so, and the page asks for the correction at the next change.
+8. **The contract of the vendor.** A period may name a [contract](vendors.md) of the same vendor, which is what a basket names (ADR 0044, decision 8). The money of the agreement is that of those baskets. A contract named by a period is not deleted. An agreement whose vendor changes loses no contract silently: the change is refused while a period names a contract of another vendor.
+9. **Terms** (Koha: `erm_licenses` and `erm_agreement_licenses`). Up to 20 texts of conditions, each with a name (1 to 255), a kind (local, consortium, national, alliance), a role (controlling, future, past), first and last day or none, the address of the text, where the paper is, and a note. In plain terms, each "yes", "no", or "not said": interlibrary loan, access from outside the library, printing and saving, and use by visitors; and how many people at once. No two are controlling at the same time. In Koha a license is a record of its own that several agreements may share: here it is written in each.
+10. **People** (Koha: `erm_user_roles`). Staff accounts with a role: responsible, or somebody who takes part; up to 20, each once.
+11. **Related agreements** (Koha: `erm_agreement_relationships`). Up to 20: this one replaces, gives access after the cancellation of, follows the purchases on demand of, has the backfiles of, or is related to another. It is said once and shows on both pages, with the opposite words on the other. An agreement is not related to itself.
+12. **Documents** (part 2). As those of a [purchase](purchase-documents.md), with the same types, limits, and storage, under `online_agreements`. An agreement with documents is not deleted.
+13. **What warns.** While an agreement is active, and its will to renew is not "cancel":
+    - **notice**: from the days before the last day to give notice that the library chose (`technical.online.online_notice_days`, 60 from the factory, 0 to 365) until that day;
+    - **ending**: from the same number of days before the last day of its last period until that day, when no period follows;
+    - **ended**: the last period is over and the agreement is still active.
+
+    The warnings show at the home and on the agreement, soonest first, with the day and how many days are left. A day of notice that passed says so until the period ends. Koha keeps the date and reads it nowhere. An agreement to be cancelled warns of the notice too, since that is when it has to be sent, and not of the end.
+14. **Changing.** The agreement is saved whole, with its periods, terms, people, and relations, in one command and against the version that was read. Deleting asks behind a second button, and is refused while a package or a document is of it. `online.add_agreement`, `online.change_agreement`, `online.delete_agreement`; the history of the agreement shows them, and that of the vendor shows those that name it. A vendor that an agreement, a platform, or a package names is not deleted, as one with baskets is not.
+15. **The list.** Search by name, vendor, and description, whatever the case and the accents; filter by state; 50 on a page, with the total; by the name.
+
+## 4. Platforms
+
+16. **What it is.** Where the titles are read: a name (1 to 200, unique whatever the case and the accents), the name for the patrons (up to 200; empty means the name), the address (`http` or `https`), the vendor or none, whether the links go through the proxy of the institution (part 3 builds them), a note, and whether it is in use. One out of use is not offered for a new package.
+17. **Changing.** `online.add_platform`, `online.change_platform`, `online.delete_platform`; one with packages is not deleted. History as the others.
+
+## 5. Packages
+
+18. **What it is** (Koha: `erm_eholdings_packages`). A name (1 to 255), a platform or none, a vendor or none, the agreements it is under (up to 20; Koha: `erm_eholdings_packages_agreements`), what is in it (journals, books, both, a database, or another), whether it is chosen title by title or whole, a note, and a state: in use or not. The name is unique on the platform.
+19. **Changing.** `online.add_package`, `online.change_package`, `online.delete_package`. The page of an agreement names its packages. Who may not see the agreements reads only that there are some, without their names.
+20. **The list.** As that of item 15, with a filter by platform and by what is in it.
+
+## 6. Personal data
+
+21. Only the staff appear, as people of an agreement. A staff account that is deleted leaves the agreement. No use by a patron is ever recorded (ADR 0044, decision 9).

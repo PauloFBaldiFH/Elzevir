@@ -1,5 +1,6 @@
 /equipe: everyone
 /equipe/acervo: everyone
+/equipe/acervo-online: online_collection_view online_agreements online_packages
 /equipe/acervo/a-catalogar: cataloguing
 /equipe/acervo/autoridades: everyone
 /equipe/acervo/autoridades/duplicadas: cataloguing
@@ -167,7 +168,7 @@
 /equipe/leitores/vencimentos: edit_patrons
 /equipe/listas: public_lists
 /equipe/mapa: everyone
-/equipe/modulo/aquisicoes: purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive basket_groups gifts
+/equipe/modulo/aquisicoes: purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive basket_groups gifts online_collection_view online_agreements online_packages
 /equipe/modulo/autoridades: everyone
 /equipe/modulo/catalogo: everyone
 /equipe/modulo/circulacao: cataloguing fast_cataloging operate_desk offline_operations circulation_back_office holds cash_sessions course_reserves course_items_add course_items_remove interlibrary_partners interlibrary_view interlibrary_requests

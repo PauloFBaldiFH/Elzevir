@@ -106,6 +106,7 @@ const SERIALS: u32 = 15;
 const STAFF_ACCESS: u32 = 17;
 const LISTS: u32 = 20;
 const INTERLIBRARY: u32 = 22;
+const ELECTRONIC_RESOURCES: u32 = 28;
 const CASH_MANAGEMENT: u32 = 25;
 const SIP2: u32 = 31;
 
@@ -232,6 +233,10 @@ pub fn koha_permissions(
             Permission::InterlibraryPartners
             | Permission::InterlibraryView
             | Permission::InterlibraryRequests => module(INTERLIBRARY),
+            // Koha: `erm/erm.pl` and `Koha/REST/V1/ERM/**`.
+            Permission::OnlineCollectionView
+            | Permission::OnlineAgreements
+            | Permission::OnlinePackages => module(ELECTRONIC_RESOURCES),
             Permission::Refund => account("refund") && account("remaining_permissions"),
             Permission::SeePatrons => patrons("list_borrowers") || patrons("edit_borrowers"),
             Permission::SeeOtherBranchPatrons => sub(BORROWERS, ANY_LIBRARY),

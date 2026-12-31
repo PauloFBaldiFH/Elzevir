@@ -1849,6 +1849,8 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 490: the staff accounts marked as emergency access (staff-profiles.md, items 62 to 67).
     include_str!("emergency_staff.sql"),
+    // 491: the electronic resources, and the column of their choice, `online_collection`.
+    include_str!("online_collection.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2887,6 +2889,7 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
         crate::circulation_columns::add_printing_choice_columns(connection)?;
     }
     crate::interlibrary::columns::add(connection, version)?;
+    crate::online_collection::add_columns(connection, version)?;
     add_fee_choice_columns(connection, version)
 }
 

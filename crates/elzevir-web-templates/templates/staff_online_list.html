@@ -1,0 +1,25 @@
+{# The agreements, the platforms, or the packages (docs/specs/acquisitions/electronic-resources.md, items 15 and 20). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="registries online-collection">
+<p class="back-link"><a href="/equipe/acervo-online">{{ t.get("online-title") }}</a></p>
+<h1>{{ title }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<p class="form-hint">{{ hint }}</p>
+<form method="get" action="{{ url }}" class="checkout-box" role="search">
+  <label for="online-query">{{ t.get("online-search") }}</label>
+  <input type="search" id="online-query" name="q" value="{{ asked }}" maxlength="200" autocomplete="off" autofocus>
+  {% for field in filters %}{% include "staff_online_field.html" %}{% endfor %}
+  <button type="submit">{{ t.get("online-search-button") }}</button>
+</form>
+{% if let Some(new) = new %}{% if let Some(href) = new.href %}<p><a href="{{ href }}">{{ new.text }}</a></p>{% endif %}{% endif %}
+<p class="muted" role="status"><span>{{ total }}</span> · <span data-order>{{ order }}</span></p>
+{% if rows.is_empty() %}<p>{{ none }}</p>{% else %}
+<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("online-name") }}</th>{% for column in columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for row in rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a></th>{% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table></div>{% endif %}
+{% if previous.is_some() || next.is_some() %}<nav class="duplicate-pages" aria-label="{{ t.get("online-pages") }}">{% if let Some(href) = previous %}<a href="{{ href }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %} {% if let Some(href) = next %}<a href="{{ href }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
+</div>
+{% endblock %}
