@@ -454,12 +454,16 @@ struct Sms {
     max_chars: Option<usize>,
 }
 
-/// The value of the variable `name` names, or why there is none.
-fn token(name: &str) -> Result<String, String> {
-    std::env::var(name)
-        .ok()
-        .filter(|token| !token.is_empty())
-        .ok_or_else(|| format!("the variable {name} of token_env is not set"))
+/// The key of a channel that is configured and whose secret is not on this computer, such as
+/// `notices.email.password_env`. The secret stays out of the data and of the backups, so a
+/// restored library starts without it: only that channel stops
+/// (docs/specs/circulation/notices.md, item 18f). It is told by the key and never by what is
+/// written there, which by mistake may be the secret itself.
+pub(crate) type MissingSecret = &'static str;
+
+/// The secret in the variable `name`; `None` when it is not set, or is empty.
+fn secret(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|secret| !secret.is_empty())
 }
 
 /// `url` when it is an HTTP or HTTPS address.
@@ -474,7 +478,7 @@ fn web_address(url: &str) -> Result<String, String> {
 }
 
 impl WhatsApp {
-    fn channel(&self) -> Result<Channel, String> {
+    fn channel(&self, token: String) -> Result<Channel, String> {
         let gateway = match (
             self.gateway.as_deref().unwrap_or("evolution"),
             &self.instance,
@@ -490,28 +494,37 @@ impl WhatsApp {
         Ok(Channel::WhatsApp {
             url: web_address(&self.url)?,
             gateway,
-            token: token(&self.token_env)?,
+            token,
         })
     }
 }
 
 impl Telegram {
-    fn channel(&self) -> Result<Channel, String> {
+    fn channel(&self, token: String) -> Result<Channel, String> {
         Ok(Channel::Telegram {
             api: web_address(self.api.as_deref().unwrap_or("https://api.telegram.org"))?,
-            token: token(&self.token_env)?,
+            token,
         })
     }
 }
 
 impl Sms {
-    fn channel(&self) -> Result<Channel, String> {
+    fn channel(&self, token: String) -> Result<Channel, String> {
         Ok(Channel::Sms {
             url: web_address(&self.url)?,
-            token: token(&self.token_env)?,
+            token,
             max_chars: self.max_chars.unwrap_or(160),
         })
     }
+}
+
+/// What `[notices]` gives the server to send with.
+struct Channels {
+    mail: Option<MailSettings>,
+    numbers: NumberDefaults,
+    phone: Vec<Channel>,
+    /// The channels that wait for their secret.
+    missing: Vec<MissingSecret>,
 }
 
 /// The library's addresses in `[notices]`: for answers, for returned mail, for the report of
@@ -556,11 +569,9 @@ impl Notices {
     }
 
     /// The mail server, the defaults of mobile numbers and the channels to the phone, or
-    /// why `path` does not give them.
-    fn settings(
-        &self,
-        path: &Path,
-    ) -> Result<(Option<MailSettings>, NumberDefaults, Vec<Channel>), String> {
+    /// why `path` does not give them. A channel without its secret is checked as the others,
+    /// and stops alone.
+    fn settings(&self, path: &Path) -> Result<Channels, String> {
         let (reply_to, return_path, overdue_report_to, notice_copy_to, passed_on_report_to) = self
             .addresses()
             .map_err(|e| format!("{}: notices: {e}", path.display()))?;
@@ -577,48 +588,70 @@ impl Notices {
         };
         let mistakes_to = list("mistakes_to", self.mistakes_to.as_deref())?;
         let problems_to = list("problems_to", self.problems_to.as_deref())?;
+        let mut missing = Vec::new();
         let mail = match &self.email {
-            Some(section) => Some(MailSettings {
-                reply_to,
-                return_path,
-                overdue_report_to,
-                notice_copy_to,
-                passed_on_report_to,
-                mistakes_to,
-                problems_to,
-                ..section
-                    .settings()
-                    .map_err(|e| format!("{}: notices.email: {e}", path.display()))?
-            }),
+            Some(section) => section
+                .settings()
+                .map_err(|e| format!("{}: notices.email: {e}", path.display()))?
+                .map_err(|secret| missing.push(secret))
+                .ok()
+                .map(|settings| MailSettings {
+                    reply_to,
+                    return_path,
+                    overdue_report_to,
+                    notice_copy_to,
+                    passed_on_report_to,
+                    mistakes_to,
+                    problems_to,
+                    ..settings
+                }),
             None => None,
         };
         let numbers = self
             .numbers()
             .map_err(|e| format!("{}: notices: {e}", path.display()))?;
         let mut phone = Vec::new();
+        let mut add = |key: &'static str,
+                       variable: &str,
+                       channel: &dyn Fn(String) -> Result<Channel, String>|
+         -> Result<(), String> {
+            let secret = secret(variable);
+            let waits = secret.is_none();
+            // Without the secret the rest of the section is still checked.
+            let made = channel(secret.unwrap_or_default()).map_err(|e| {
+                let section = key.strip_suffix(".token_env").unwrap_or(key);
+                format!("{}: {section}: {e}", path.display())
+            })?;
+            if waits {
+                missing.push(key);
+                phone.push(Channel::Stopped(made.reach()));
+            } else {
+                phone.push(made);
+            }
+            Ok(())
+        };
         // Telegram first: it takes only the numbers whose chat is linked (item 25).
         if let Some(section) = &self.telegram {
-            phone.push(
-                section
-                    .channel()
-                    .map_err(|e| format!("{}: notices.telegram: {e}", path.display()))?,
-            );
+            add("notices.telegram.token_env", &section.token_env, &|token| {
+                section.channel(token)
+            })?;
         }
         if let Some(section) = &self.whatsapp {
-            phone.push(
-                section
-                    .channel()
-                    .map_err(|e| format!("{}: notices.whatsapp: {e}", path.display()))?,
-            );
+            add("notices.whatsapp.token_env", &section.token_env, &|token| {
+                section.channel(token)
+            })?;
         }
         if let Some(section) = &self.sms {
-            phone.push(
-                section
-                    .channel()
-                    .map_err(|e| format!("{}: notices.sms: {e}", path.display()))?,
-            );
+            add("notices.sms.token_env", &section.token_env, &|token| {
+                section.channel(token)
+            })?;
         }
-        Ok((mail, numbers, phone))
+        Ok(Channels {
+            mail,
+            numbers,
+            phone,
+            missing,
+        })
     }
 
     /// The country and area code mobile numbers are completed with, or why they are
@@ -668,8 +701,9 @@ struct Email {
 }
 
 impl Email {
-    /// The settings, or why they cannot be; reads the password from its variable.
-    fn settings(&self) -> Result<MailSettings, String> {
+    /// The settings, or why they cannot be; reads the password from its variable. Inside, the
+    /// secret the channel waits for, when only that is missing.
+    fn settings(&self) -> Result<Result<MailSettings, MissingSecret>, String> {
         let security = match self.security.as_deref().unwrap_or("starttls") {
             "tls" => Security::Tls,
             "starttls" => Security::StartTls,
@@ -687,13 +721,14 @@ impl Email {
         let credentials = match (&self.user, &self.password_env) {
             (None, None) => None,
             (Some(user), Some(variable)) => {
-                let password = std::env::var(variable)
-                    .map_err(|_| format!("the variable {variable} of password_env is not set"))?;
+                let Some(password) = secret(variable) else {
+                    return Ok(Err("notices.email.password_env"));
+                };
                 Some((user.clone(), password))
             }
             _ => return Err("user and password_env go together".to_owned()),
         };
-        Ok(MailSettings {
+        Ok(Ok(MailSettings {
             from,
             host: self.host.clone(),
             port: self.port.unwrap_or(match security {
@@ -710,7 +745,7 @@ impl Email {
             passed_on_report_to: None,
             mistakes_to: None,
             problems_to: None,
-        })
+        }))
     }
 }
 
@@ -1099,8 +1134,11 @@ pub(crate) struct Loaded {
     pub(crate) retention: elzevir_app::patrons::Retention,
     /// The address of the library's privacy policy.
     pub(crate) policy_url: Option<String>,
-    /// The mail server, when notices go out by e-mail.
+    /// The mail server, when notices go out by e-mail; `None` too while its password is
+    /// missing.
     pub(crate) mail: Option<MailSettings>,
+    /// The channels that are configured and wait for their secret.
+    pub(crate) missing_secrets: Vec<MissingSecret>,
     /// The OPAC's public address, when patrons recover their password from it.
     pub(crate) password_reset: Option<String>,
     /// The OPAC's public address, when patrons share their lists by link
@@ -1199,6 +1237,11 @@ impl Loaded {
         }
     }
 
+    /// Whether the mail server is configured and its password is not on this computer.
+    pub(crate) fn mail_lacks_password(&self) -> bool {
+        self.missing_secrets.contains(&"notices.email.password_env")
+    }
+
     /// The circulation policy the file gives, each value with its source, before anything
     /// the library saved; the server asks the store, which reads both.
     #[cfg(test)]
@@ -1242,11 +1285,16 @@ pub(crate) fn from_text(
     let retention = retention(&config, path)?;
     let policy_url = policy_url(&config.privacy)
         .map_err(|e| format!("{}: [privacy] policy_url: {e}", path.display()))?;
-    let (mail, numbers, phone) = config.notices.settings(path)?;
+    let Channels {
+        mail,
+        numbers,
+        phone,
+        missing: missing_secrets,
+    } = config.notices.settings(path)?;
     let phone_hours = config.notices.phone_hours(path)?;
     let (password_reset, self_registration, list_sharing) = config
         .opac
-        .settings(mail.is_some())
+        .settings(config.notices.email.is_some())
         .map_err(|e| format!("{}: opac: {e}", path.display()))?;
     let (templates, cataloguer) = printing(data_dir, path, &config.printing)?;
     let draft_sources =
@@ -1307,6 +1355,7 @@ pub(crate) fn from_text(
         retention,
         policy_url,
         mail,
+        missing_secrets,
         password_reset,
         list_sharing,
         opac,
@@ -1475,6 +1524,7 @@ pub(crate) fn summary(path: &Path, report: &TableReport) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use elzevir_app::notices::PhoneChannel;
 
     #[test]
     fn mobile_numbers_are_completed_with_the_librarys_codes() {
@@ -1519,7 +1569,7 @@ mod tests {
             "from = \"b@example.org\"\nhost = \"h\"\nsecurity = \"ssl\"\n",
             "from = \"nobody\"\nhost = \"h\"\n",
             "from = \"b@example.org\"\nhost = \"h\"\nuser = \"u\"\n",
-            "from = \"b@example.org\"\nhost = \"h\"\nuser = \"u\"\npassword_env = \"ELZEVIR_NO_SUCH_VARIABLE_FOR_TESTS\"\n",
+            "from = \"nobody\"\nhost = \"h\"\nuser = \"u\"\npassword_env = \"ELZEVIR_NO_SUCH_VARIABLE_FOR_TESTS\"\n",
             "from = \"b@example.org\"\nhost = \"h\"\npassword = \"x\"\n",
         ] {
             write(&format!("[notices.email]\n{wrong}"));
@@ -1608,6 +1658,48 @@ mod tests {
         }
     }
 
+    /// notices.md, item 18f: a library restored on another computer has the file and not the
+    /// secrets, and starts.
+    #[test]
+    fn a_channel_without_its_secret_stops_alone() {
+        const NONE: &str = "\"ELZEVIR_NO_SUCH_VARIABLE_FOR_TESTS\"";
+        let load =
+            |text: &str| from_text(Path::new("."), Path::new("elzevir.toml"), Some(text)).unwrap();
+        let email = "[notices.email]\nfrom = \"b@example.org\"\nhost = \"h\"\nuser = \"u\"\npassword_env = ";
+        let loaded = load(&format!(
+            "[opac]\npassword_reset = true\naddress = \"https://b.example.org\"\n{email}{NONE}\n"
+        ));
+        assert_eq!(loaded.missing_secrets, ["notices.email.password_env"]);
+        assert!(loaded.mail.is_none() && loaded.phone.is_empty());
+        let phones = [
+            ("telegram", String::new(), PhoneChannel::Telegram),
+            (
+                "whatsapp",
+                "url = \"https://g\"\ninstance = \"b\"\n".to_owned(),
+                PhoneChannel::WhatsApp,
+            ),
+            ("sms", "url = \"https://s\"\n".to_owned(), PhoneChannel::Sms),
+        ];
+        for (name, rest, channel) in phones {
+            let loaded = load(&format!(
+                "[notices.{name}]\n{rest}token_env = {NONE}\n{email}\"PATH\"\n"
+            ));
+            assert_eq!(
+                loaded.missing_secrets,
+                [format!("notices.{name}.token_env").as_str()]
+            );
+            // It stays in its place, so that what waits for it is not taken for lost, and the
+            // e-mail goes on.
+            assert!(
+                matches!(loaded.phone.as_slice(), [Channel::Stopped(reach)] if reach.channel == channel)
+            );
+            assert!(loaded.mail.is_some(), "{name}");
+            let whole = load(&format!("[notices.{name}]\n{rest}token_env = \"PATH\"\n"));
+            assert!(whole.missing_secrets.is_empty());
+            assert!(!matches!(whole.phone.as_slice(), [Channel::Stopped(_)]));
+        }
+    }
+
     #[test]
     fn the_channels_to_the_phone_are_read_in_order_with_their_tokens_from_variables() {
         let phone = |text: &str| {
@@ -1655,12 +1747,11 @@ mod tests {
         ));
         for wrong in [
             "[notices.telegram]\napi = \"t\"\ntoken_env = \"PATH\"\n",
-            "[notices.telegram]\ntoken_env = \"ELZEVIR_NO_SUCH_VARIABLE_FOR_TESTS\"\n",
+            "[notices.telegram]\napi = \"t\"\ntoken_env = \"ELZEVIR_NO_SUCH_VARIABLE_FOR_TESTS\"\n",
             "[notices.whatsapp]\nurl = \"https://g\"\ntoken_env = \"PATH\"\n",
             "[notices.whatsapp]\nurl = \"https://g\"\ngateway = \"json\"\ninstance = \"b\"\ntoken_env = \"PATH\"\n",
             "[notices.whatsapp]\nurl = \"https://g\"\ngateway = \"baileys\"\ntoken_env = \"PATH\"\n",
             "[notices.sms]\nurl = \"ftp://s\"\ntoken_env = \"PATH\"\n",
-            "[notices.sms]\nurl = \"https://s\"\ntoken_env = \"ELZEVIR_NO_SUCH_VARIABLE_FOR_TESTS\"\n",
             "[notices.sms]\nurl = \"https://s\"\ntoken = \"x\"\n",
         ] {
             assert!(phone(wrong).is_err(), "{wrong}");

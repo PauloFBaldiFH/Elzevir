@@ -25,6 +25,7 @@ The server's panel tells whoever looks after the computer how it is. The person 
     - E-mail and phone need attention when a notice has waited for more than two hours, which leaves room for several tries, or when the last three they tried all failed for a reason that is not the patron's own address. One wrong number is not a broken channel.
     - Paper never needs attention: it waits for a person to print it.
     - It links to the notice center for whoever may open it.
+10a. **A channel without its secret** ([notices](../circulation/notices.md), item 18f) needs attention at once, before any notice waits. The row says that the channel is stopped, that no notice is lost, and which key of `elzevir.toml` names the variable to set. It never shows what is written in that key.
 11. **Disk:** the free space where the data is, and the size of the database. It needs attention with less than 1 GB free, or less than twice the size of the database, which is what a backup may need while it is made.
 12. **The computer's clock:** it needs attention when the last change recorded is more than five minutes ahead of now. Due dates, fines and notices follow this clock. The row shows only then.
 12a. **Names in the server's file.** Three keys of `elzevir.toml` write a name that the library changes on a screen: `self_registration_category` and `self_registration_branches` of `[opac]`, and `excluded_categories` of `[suggestions]`. When no category or branch has the name, only what that key does stops, never the server, and this row says which name, what stopped, and where to choose it instead. The row shows only then, and only while the library uses what the key is for; the names of self-registration do not count while a category is marked for it, because the mark stands over the file. It is read each time the page opens, so a change of name shows before the next start. The screens of patron categories and of branches say, beside the row, that the file has its name. Koha keeps codes in these preferences, which a change of name does not touch. An `[opac] address` that no link can use shows in the same row (CFG-9): the server goes on, and what needs the address is not offered.
@@ -61,6 +62,7 @@ Not a parity area. Evidence: `crates/elzevir-app/src/system_health.rs` (the rule
 5. A record in the bin is in no index and in no count.
 6. A channel was turned off with notices waiting: it is not set up, and says how many wait.
 7. The size of the disk cannot be read: that row says so.
+7a. A backup restored on another computer, without the password of the mail server: the server starts, the row of the notices says that e-mail is stopped, and with the variable set the next start sends what waited.
 
 8. The server stops with refusals not yet written down: a full queue still has changes to record, and the count goes with them.
 

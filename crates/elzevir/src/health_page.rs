@@ -7,8 +7,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use elzevir_app::system_health::{
-    DiskSpace, FiledName, HealthReader, IndexCount, IndexName, IndexedDocuments, NOTICE_DAYS,
-    REFUSAL_DAYS, SearchHealth, ServerHealth, StoredHealth,
+    ChannelSetUp, DiskSpace, FiledName, HealthReader, IndexCount, IndexName, IndexedDocuments,
+    NOTICE_DAYS, REFUSAL_DAYS, SearchHealth, ServerHealth, StoredHealth,
 };
 use elzevir_domain::notice::Transport;
 use elzevir_store::ElzevirStore;
@@ -18,12 +18,31 @@ use jiff::{Timestamp, ToSpan as _};
 use crate::health::Probe;
 
 /// The channels the library set up.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(crate) struct SetUp {
     /// The mail server.
-    pub email: bool,
-    /// A channel to the phone.
-    pub mobile: bool,
+    pub email: ChannelSetUp,
+    /// The channels to the phone.
+    pub mobile: ChannelSetUp,
+}
+
+impl SetUp {
+    /// What `loaded` configures, and what of it waits for its secret.
+    pub(crate) fn of(loaded: &crate::config::Loaded) -> Self {
+        const EMAIL: &str = "notices.email.";
+        let (email, mobile): (Vec<_>, Vec<_>) = (loaded.missing_secrets.iter())
+            .copied()
+            .partition(|key| key.starts_with(EMAIL));
+        let state = |missing: Vec<&'static str>, on: bool| match (missing.is_empty(), on) {
+            (false, _) => ChannelSetUp::NoSecret(missing),
+            (true, true) => ChannelSetUp::On,
+            (true, false) => ChannelSetUp::Off,
+        };
+        Self {
+            email: state(email, loaded.mail.is_some()),
+            mobile: state(mobile, !loaded.phone.is_empty()),
+        }
+    }
 }
 
 /// The server, as it reads itself.
@@ -93,9 +112,9 @@ impl HealthReader for Reader {
                 .into_iter()
                 .map(|notices| {
                     let set_up = match notices.channel {
-                        Transport::Email => self.set_up.email,
-                        Transport::Mobile => self.set_up.mobile,
-                        Transport::Print => true,
+                        Transport::Email => self.set_up.email.clone(),
+                        Transport::Mobile => self.set_up.mobile.clone(),
+                        Transport::Print => ChannelSetUp::On,
                     };
                     (notices, set_up)
                 })

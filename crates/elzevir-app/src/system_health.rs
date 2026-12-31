@@ -254,8 +254,8 @@ pub struct ServerHealth {
     pub search: Option<SearchHealth>,
     /// Each index against the database.
     pub indexes: Vec<IndexCount>,
-    /// The notices by channel, and whether the library set the channel up.
-    pub notices: Option<Vec<(ChannelNotices, bool)>>,
+    /// The notices by channel, and whether the channel can send.
+    pub notices: Option<Vec<(ChannelNotices, ChannelSetUp)>>,
     /// The write queue.
     pub queue: Option<WriteQueue>,
     /// The disk.
@@ -332,9 +332,24 @@ impl IndexCount {
     }
 }
 
+/// Whether a channel of the notices can send (item 10).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ChannelSetUp {
+    /// The library did not set it up, which is no failure.
+    Off,
+    /// It is set up.
+    On,
+    /// It is set up and stopped: the secret is not on this computer (item 10a). Each is the
+    /// key of `elzevir.toml` that names the variable, since what is written there may be the
+    /// secret itself, by mistake.
+    NoSecret(Vec<&'static str>),
+}
+
 /// Why a channel needs attention.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChannelTrouble {
+    /// Its password or token is not on this computer.
+    NoSecret,
     /// A notice has been waiting for too long.
     Stuck,
     /// The last ones tried failed, and not for the patrons' addresses.
@@ -345,9 +360,13 @@ impl ChannelNotices {
     /// Whether a channel that is `set_up` needs attention at `now`. Paper waits for a
     /// person, and a channel nobody set up is not a failure.
     #[must_use]
-    pub fn trouble(&self, set_up: bool, now: Timestamp) -> Option<ChannelTrouble> {
-        if !set_up || self.channel == Transport::Print {
-            return None;
+    pub fn trouble(&self, set_up: &ChannelSetUp, now: Timestamp) -> Option<ChannelTrouble> {
+        match set_up {
+            _ if self.channel == Transport::Print => return None,
+            ChannelSetUp::Off => return None,
+            // At once, before any notice waits: nobody else will say it.
+            ChannelSetUp::NoSecret(_) => return Some(ChannelTrouble::NoSecret),
+            ChannelSetUp::On => {}
         }
         if self.keeps_failing {
             return Some(ChannelTrouble::Failing);
@@ -452,14 +471,27 @@ mod tests {
             keeps_failing,
         };
         let stuck = notices(Transport::Email, Some("2026-12-24T09:59:59Z"), false);
-        assert_eq!(stuck.trouble(true, now), Some(ChannelTrouble::Stuck));
-        assert_eq!(stuck.trouble(false, now), None, "nobody set it up");
+        assert_eq!(
+            stuck.trouble(&ChannelSetUp::On, now),
+            Some(ChannelTrouble::Stuck)
+        );
+        assert_eq!(
+            stuck.trouble(&ChannelSetUp::Off, now),
+            None,
+            "nobody set it up"
+        );
         let fresh = notices(Transport::Mobile, Some("2026-12-24T10:00:00Z"), false);
-        assert_eq!(fresh.trouble(true, now), None);
+        assert_eq!(fresh.trouble(&ChannelSetUp::On, now), None);
         let failing = notices(Transport::Mobile, None, true);
-        assert_eq!(failing.trouble(true, now), Some(ChannelTrouble::Failing));
+        assert_eq!(
+            failing.trouble(&ChannelSetUp::On, now),
+            Some(ChannelTrouble::Failing)
+        );
+        let lacks = ChannelSetUp::NoSecret(vec!["notices.email.password_env"]);
+        let idle = notices(Transport::Email, None, false);
+        assert_eq!(idle.trouble(&lacks, now), Some(ChannelTrouble::NoSecret));
         let paper = notices(Transport::Print, Some("2026-01-01T00:00:00Z"), true);
-        assert_eq!(paper.trouble(true, now), None);
+        assert_eq!(paper.trouble(&ChannelSetUp::On, now), None);
     }
 
     #[test]

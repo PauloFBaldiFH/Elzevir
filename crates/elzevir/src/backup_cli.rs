@@ -1038,7 +1038,9 @@ fn validate_auxiliary(directory: &Path, reset_cloud_schedules: bool) -> Result<(
             .map_err(|_| "cannot prepare library configuration")?;
         std::fs::rename(&library, directory.join("elzevir.toml"))
             .map_err(|_| "cannot prepare library configuration")?;
-        crate::config::load(directory)?;
+        // The secrets of the notices are not in a backup: a computer without them gets the
+        // library all the same, and is told which channels stop (backup.md).
+        crate::say_missing_secrets(&crate::config::load(directory)?);
     }
     if directory.join("cloud-plans.json").exists() {
         if reset_cloud_schedules {

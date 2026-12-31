@@ -487,9 +487,11 @@ pub struct WebConfig {
     /// The library gets a hidden copy of the notices sent by e-mail; the Privacy page says so
     /// (docs/specs/circulation/notices.md, item 18e).
     pub notices_copied: bool,
-    /// The server sends the e-mail notices: `[notices.email]` is set
+    /// The server sends the e-mail notices: `[notices.email]` is set, with its password
     /// (docs/specs/circulation/notices.md, item 47).
     pub notices_by_email: bool,
+    /// `[notices.email]` is set and its password is not on this computer.
+    pub mail_lacks_password: bool,
     /// Whether an Item made without a barcode is numbered automatically
     /// (docs/specs/serials/receiving.md, item 22.5; Koha: `autoBarcode`).
     pub auto_barcode: elzevir_domain::barcode::AutoBarcode,
@@ -538,6 +540,7 @@ impl Default for WebConfig {
             policy_url: None,
             notices_copied: false,
             notices_by_email: false,
+            mail_lacks_password: false,
             auto_barcode: elzevir_domain::barcode::AutoBarcode::Off,
             file_says: elzevir_app::file_keys::FileSays::default(),
             receipt_item_statuses:

@@ -303,6 +303,7 @@ async fn show(
     let (tells_expiry, reminds_of_holds, _) = crate::due_notices::messages_chosen(state).await;
     let on = Running {
         mails: state.inner.config.notices_by_email,
+        lacks_password: state.inner.config.mail_lacks_password,
         expires_holds,
         tells_expiry,
         reminds_of_holds,
@@ -320,6 +321,8 @@ async fn show(
 struct Running {
     /// The server sends e-mail.
     mails: bool,
+    /// It would, and its password is not on this computer.
+    lacks_password: bool,
     /// Holds past their last day end by themselves.
     expires_holds: bool,
     /// Patrons are told that their enrolment is about to end.
@@ -371,10 +374,12 @@ fn page_of<'a>(
         late_runs: number(runs.iter().filter(|run| run.late.is_some()).count()),
         runs,
         no_mail: (!on.mails && waiting_for_mail > 0).then(|| {
-            t.get_numbers(
-                "notice-center-no-mail",
-                &[("count", number(waiting_for_mail))],
-            )
+            let why = if on.lacks_password {
+                "notice-center-no-password"
+            } else {
+                "notice-center-no-mail"
+            };
+            t.get_numbers(why, &[("count", number(waiting_for_mail))])
         }),
         tabs: tabs(t, &ask, &page),
         state: state_value(ask.state),

@@ -5723,6 +5723,10 @@ notice-center-no-mail = { $count ->
     [one] 1 e-mail notice waits
    *[other] { $count } e-mail notices wait
 } because this server has no mail server configured. None is lost. Next: whoever looks after the server fills in the [notices.email] section of elzevir.toml.
+notice-center-no-password = { $count ->
+    [one] 1 e-mail notice waits
+   *[other] { $count } e-mail notices wait
+} because the password of the mail server is not on this computer. None is lost. Next: whoever looks after the server sets the variable named in password_env of elzevir.toml and starts the server again.
 notice-center-states = States
 notice-center-every-state = All
 notice-center-to-send = To send
@@ -6116,6 +6120,7 @@ health-notices-now = in the last { $days } days, { $sent } sent and { $failed } 
 health-notices-off = this library did not set it up. Waiting now: { $waiting }.
 health-notices-stuck = { $channel }: a notice has been waiting for more than two hours. Ask whoever looks after the server to check this channel.
 health-notices-failing = { $channel }: the last notices failed, and not because of the patrons' addresses. Ask whoever looks after the server to check this channel.
+health-notices-no-secret = { $channel }: stopped, because its password or key is not on this computer. The notices wait and none is lost. Ask whoever looks after the server to set the variable named in { $keys } of elzevir.toml and start the server again.
 health-notices-see = See the notices
 health-writes = Recording what is done
 health-writes-about = Every loan, return and edit waits its turn to be recorded. With too many at once, the system refuses the next ones instead of losing them in silence.

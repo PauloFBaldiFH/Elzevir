@@ -87,6 +87,9 @@ pub(crate) enum Channel {
     },
     /// Telegram, through the library's bot, to the chats the patrons linked.
     Telegram { api: String, token: String },
+    /// A channel that is configured and whose token is not on this computer: what it would
+    /// take waits for it (docs/specs/circulation/message-preferences.md, item 20b).
+    Stopped(PhoneReach),
 }
 
 impl std::fmt::Debug for Channel {
@@ -107,6 +110,7 @@ impl std::fmt::Debug for Channel {
                 .debug_struct("Telegram")
                 .field("api", api)
                 .finish_non_exhaustive(),
+            Self::Stopped(reach) => f.debug_tuple("Stopped").field(&reach.channel).finish(),
         }
     }
 }
@@ -126,22 +130,26 @@ impl Channel {
             Self::WhatsApp { .. } => PhoneChannel::WhatsApp,
             Self::Sms { .. } => PhoneChannel::Sms,
             Self::Telegram { .. } => PhoneChannel::Telegram,
+            Self::Stopped(reach) => reach.channel,
         }
     }
 
     /// Which channel this is and how much of a text it takes: only SMS cuts one.
-    const fn reach(&self) -> PhoneReach {
+    pub(crate) const fn reach(&self) -> PhoneReach {
+        if let Self::Stopped(reach) = self {
+            return *reach;
+        }
         PhoneReach {
             channel: self.name(),
             max_chars: match self {
                 Self::Sms { max_chars, .. } => *max_chars,
-                Self::WhatsApp { .. } | Self::Telegram { .. } => 0,
+                Self::WhatsApp { .. } | Self::Telegram { .. } | Self::Stopped(_) => 0,
             },
         }
     }
 
     /// The request that sends `text` to `number`, stored with `+`, or to its linked
-    /// Telegram `chat`; `None` for Telegram without a chat.
+    /// Telegram `chat`; `None` for Telegram without a chat, and for a channel that is stopped.
     ///
     /// Koha Nexus: `KohaEasy::Messaging::send_whatsapp` and `send_telegram`.
     fn request(&self, (number, chat): (&str, Option<i64>), text: &str) -> Option<Request> {
@@ -176,6 +184,7 @@ impl Channel {
                 token,
                 max_chars,
             } => json(url, token, cut_to(text, *max_chars)),
+            Self::Stopped(_) => return None,
         })
     }
 }
@@ -229,6 +238,13 @@ fn first_taker(
     text: &str,
 ) -> Result<PhoneChannel, PhoneTestError> {
     for channel in channels {
+        // One without its token takes nothing yet, and what is its own waits for it: passed
+        // on, every message could go by the next channel, which may be a paid one.
+        if let Channel::Stopped(reach) = channel
+            && (reach.channel != PhoneChannel::Telegram || to.1.is_some())
+        {
+            return Err(PhoneTestError::Unreachable);
+        }
         // Telegram without a linked chat passes the message on.
         let Some(request) = channel.request(to, text) else {
             continue;
@@ -560,6 +576,41 @@ mod tests {
         assert_eq!(
             deliver(Some(&agent), &[sms(&url)], (Some(NUMBER), None), "Oi"),
             failed(NoticeFailure::NotTaken)
+        );
+        served.join().unwrap();
+    }
+
+    /// message-preferences.md, item 20b.
+    #[test]
+    fn a_notice_waits_for_the_channel_without_its_token_and_is_not_lost() {
+        let agent = crate::http_client::agent(0, TIMEOUT, false).unwrap();
+        let stopped = |channel| {
+            Channel::Stopped(PhoneReach {
+                channel,
+                max_chars: 0,
+            })
+        };
+        // The SMS behind it is not used in its place.
+        let nowhere = sms("http://127.0.0.1:9");
+        assert_eq!(
+            deliver(
+                Some(&agent),
+                &[stopped(PhoneChannel::WhatsApp), nowhere],
+                (Some(NUMBER), None),
+                "Oi"
+            ),
+            Delivery::Later
+        );
+        // Telegram never takes a number without a linked chat, so it holds only those with one.
+        let (url, served) = gateway(vec![200]);
+        let channels = [stopped(PhoneChannel::Telegram), sms(&url)];
+        assert_eq!(
+            deliver(Some(&agent), &channels, (Some(NUMBER), Some(77)), "Oi"),
+            Delivery::Later
+        );
+        assert_eq!(
+            deliver(Some(&agent), &channels, (Some(NUMBER), None), "Oi"),
+            Delivery::Done(NoticeOutcome::Sent)
         );
         served.join().unwrap();
     }

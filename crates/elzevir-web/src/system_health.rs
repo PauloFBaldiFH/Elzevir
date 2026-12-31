@@ -9,8 +9,8 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use elzevir_app::staff::Permission;
 use elzevir_app::system_health::{
-    ChannelNotices, ChannelTrouble, DiskSpace, FiledNameOf, IndexCount, IndexMatch, IndexName,
-    NOTICE_DAYS, REFUSAL_DAYS, SearchTrouble, ServerHealth, WriteQueue,
+    ChannelNotices, ChannelSetUp, ChannelTrouble, DiskSpace, FiledNameOf, IndexCount, IndexMatch,
+    IndexName, NOTICE_DAYS, REFUSAL_DAYS, SearchTrouble, ServerHealth, WriteQueue,
 };
 use elzevir_domain::notice::Transport;
 use elzevir_web_templates::{HealthPart, I18n, StaffHealth};
@@ -310,7 +310,7 @@ fn notices(t: &I18n, server: &ServerHealth, center: bool, now: &Zoned) -> Health
     };
     let days = u64::try_from(NOTICE_DAYS).unwrap_or(0);
     let lines = channels.iter().map(|(notices, set_up)| {
-        let said = if *set_up {
+        let said = if *set_up != ChannelSetUp::Off {
             let counts = [
                 ("sent", notices.sent),
                 ("failed", notices.failed),
@@ -324,8 +324,17 @@ fn notices(t: &I18n, server: &ServerHealth, center: bool, now: &Zoned) -> Health
         format!("{}: {said}", name(notices))
     });
     let troubles = channels.iter().filter_map(|(notices, set_up)| {
-        let trouble = notices.trouble(*set_up, now.timestamp())?;
+        let trouble = notices.trouble(set_up, now.timestamp())?;
         let why = match trouble {
+            ChannelTrouble::NoSecret => {
+                let keys = match set_up {
+                    ChannelSetUp::NoSecret(keys) => keys.join(", "),
+                    ChannelSetUp::Off | ChannelSetUp::On => String::new(),
+                };
+                let texts = [("channel", name(notices)), ("keys", keys)];
+                let texts = texts.each_ref().map(|(key, text)| (*key, text.as_str()));
+                return Some(t.get_texts("health-notices-no-secret", &texts));
+            }
             ChannelTrouble::Stuck => "health-notices-stuck",
             ChannelTrouble::Failing => "health-notices-failing",
         };

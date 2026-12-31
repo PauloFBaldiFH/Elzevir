@@ -3833,6 +3833,10 @@ notice-center-no-mail = { $count ->
     [one] 1 aviso por e-mail espera
    *[other] { $count } avisos por e-mail esperam
 } porque este servidor não tem servidor de e-mail configurado. Nenhum se perde. Próximo passo: quem cuida do servidor preenche a seção [notices.email] do elzevir.toml.
+notice-center-no-password = { $count ->
+    [one] 1 aviso por e-mail espera
+   *[other] { $count } avisos por e-mail esperam
+} porque a senha do servidor de e-mail não está neste computador. Nenhum se perde. Próximo passo: quem cuida do servidor cria a variável indicada em password_env, no elzevir.toml, e liga o servidor de novo.
 notice-center-states = Situações
 notice-center-every-state = Todos
 notice-center-to-send = A enviar
@@ -4226,6 +4230,7 @@ health-notices-now = nos últimos { $days } dias, { $sent } enviados e { $failed
 health-notices-off = esta biblioteca não configurou. Esperando agora: { $waiting }.
 health-notices-stuck = { $channel }: há aviso esperando há mais de duas horas. Peça a quem cuida do servidor para conferir este canal.
 health-notices-failing = { $channel }: os últimos avisos falharam, e não por causa do endereço dos leitores. Peça a quem cuida do servidor para conferir este canal.
+health-notices-no-secret = { $channel }: parado, porque a senha ou a chave dele não está neste computador. Os avisos esperam e nenhum se perde. Peça a quem cuida do servidor para criar a variável indicada em { $keys }, no elzevir.toml, e ligar o servidor de novo.
 health-notices-see = Ver os avisos
 health-writes = Gravação do que é feito
 health-writes-about = Cada empréstimo, devolução e edição espera a sua vez de ser gravado. Com coisas demais ao mesmo tempo, o sistema recusa as próximas em vez de perdê-las em silêncio.

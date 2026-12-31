@@ -1060,6 +1060,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
             .as_ref()
             .is_some_and(|mail| mail.notice_copy_to.is_some()),
         notices_by_email: loaded.mail.is_some(),
+        mail_lacks_password: loaded.mail_lacks_password(),
         auto_barcode: loaded.auto_barcode,
         file_says: loaded.file_says.clone(),
         receipt_item_statuses: loaded.receipt_item_statuses,
@@ -1247,7 +1248,7 @@ fn health_reader(
     indexes: &SharedIndexes<TantivyIndex>,
     server: (jiff::Timestamp, Arc<health::Probe>),
     config: &WebConfig,
-    phone: &[notice_phone::Channel],
+    set_up: health_page::SetUp,
 ) -> health_page::Reader {
     let (records, acquisitions, subscriptions, authorities, pages, lone) = shared(indexes);
     health_page::Reader {
@@ -1262,10 +1263,7 @@ fn health_reader(
         ],
         server,
         directory: data_dir.to_owned(),
-        set_up: health_page::SetUp {
-            email: config.notices_by_email,
-            mobile: !phone.is_empty(),
-        },
+        set_up,
         time_zone: config.time_zone.clone(),
         filed: Vec::new(),
         has_file: true,
@@ -1283,16 +1281,16 @@ fn web_app(
         OpacExtras,
         (task_copies::History, task_works::Runner),
     ),
-    (sources, oai, sru, printer, phone): (
+    (sources, oai, sru, printer, (phone, set_up)): (
         &Arc<source_directory::Directory>,
         Option<elzevir_web::OaiRepository>,
         Option<elzevir_web::SruServer>,
         elzevir_print::TypstPrinter,
-        Vec<notice_phone::Channel>,
+        (Vec<notice_phone::Channel>, health_page::SetUp),
     ),
 ) -> Result<WebRuntime, String> {
     let i18n = language_bundle(language)?;
-    let health = health_reader((store, data_dir), &indexes, tasks.server(), &config, &phone);
+    let health = health_reader((store, data_dir), &indexes, tasks.server(), &config, set_up);
     let health = extras.told_to(health, store)?;
     let (index, acquisitions, subscriptions, authorities, pages, lone) = indexes;
     let opac = OpacPorts {
@@ -1645,16 +1643,29 @@ fn source_servers(
     source_directory::Directory::open(Arc::clone(store) as _, data_dir, zone, file).map(Arc::new)
 }
 
-/// Says on the console what was read of the file: the author table, or that there is no file.
+/// Says on the console what was read of the file: the author table, the channels that wait for
+/// their secret, or that there is no file.
 fn say_loaded(data_dir: &Path, loaded: &config::Loaded) {
     if let Some((path, report)) = &loaded.table_report {
         println!("{}", config::summary(path, report));
     }
+    say_missing_secrets(loaded);
     if !loaded.file.present {
         let file = data_dir.join("elzevir.toml");
         println!(
             "elzevir: there is no {}: what it may set has its default",
             file.display()
+        );
+    }
+}
+
+/// Says which channels of the notices are stopped for want of their secret. The page of the
+/// system's health says it too (docs/specs/operations/system-health.md, item 10a).
+pub(crate) fn say_missing_secrets(loaded: &config::Loaded) {
+    for key in &loaded.missing_secrets {
+        eprintln!(
+            "elzevir: {key}: the variable it names is not set on this computer, so this channel \
+             is stopped and its notices wait; set it for the server and start it again"
         );
     }
 }
@@ -1730,7 +1741,7 @@ fn serve_controlled(
                 oai,
                 sru,
                 elzevir_print::TypstPrinter::new(loaded.templates.clone()),
-                loaded.phone.clone(),
+                (loaded.phone.clone(), health_page::SetUp::of(&loaded)),
             ),
         )?;
         works.reports_by(Some(app.state.clone()));
