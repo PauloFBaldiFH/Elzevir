@@ -530,10 +530,17 @@ fn the_backup_is_rehearsed_and_a_damaged_one_is_pending() {
     says(row(&page, RESTORE_REHEARSAL), &[waits]);
     says(&ana.run(RESTORE_REHEARSAL), &["422", "nothing ran."]);
     says(&ana.get(HEALTH), &["No backup was ever made"]);
+    let home = "/equipe";
+    says(
+        &ana.get(home),
+        &[&format!(r#"href="{HEALTH}">No backup was ever made</a>"#)],
+    );
     says(&ana.get("/equipe/admin"), &["of the system need", HEALTH]);
 
     ana.run(BACKUP);
     until_done(&ana, BACKUP);
+    let after = ana.get(home);
+    assert!(!after.contains("No backup was ever made"), "{after}");
     says(&ana.get(HEALTH), &["it was never rehearsed"]);
     let loans = number(data, "SELECT count(*) FROM loans");
     says(

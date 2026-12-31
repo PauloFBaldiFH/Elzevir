@@ -191,8 +191,14 @@ fn live_navigation_preserves_compact_installation_guidance() {
             (
                 InstallationIssue::MissingDatabase,
                 "inspect-no-db",
-                "inspect-db-path",
-                "/library/elzevir.db",
+                "desk-data",
+                "/library",
+            ),
+            (
+                InstallationIssue::DamagedDatabase,
+                "inspect-bad-db",
+                "desk-data",
+                "/library",
             ),
         ] {
             let mut panel = connected();
@@ -2351,7 +2357,8 @@ fn first_use_restore_is_unavailable_for_managed_running_or_incomplete_installati
         (InstallationIssue::New, false, true),
         (InstallationIssue::Legacy, false, false),
         (InstallationIssue::MissingAdministrator, false, false),
-        (InstallationIssue::MissingDatabase, false, false),
+        (InstallationIssue::MissingDatabase, true, false),
+        (InstallationIssue::DamagedDatabase, false, true),
         (InstallationIssue::InvalidConfig, false, false),
         (InstallationIssue::Unavailable, false, false),
     ] {
@@ -2374,6 +2381,54 @@ fn first_use_restore_is_unavailable_for_managed_running_or_incomplete_installati
         assert!(!sized_screen(&panel, "en", 80, 24).contains("1. Choose"));
         assert!(!panel.quit && panel.inspection_action.is_none());
         assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
+    }
+}
+
+#[test]
+fn a_library_that_lost_its_database_is_told_so_and_offered_a_backup() {
+    use elzevir_panel::{Inspection, InstallationIssue, Section};
+    for (issue, lang, what, next, kept) in [
+        (
+            InstallationIssue::MissingDatabase,
+            "en",
+            "is missing or empty",
+            "restore a backup in Backup",
+            "stay kept beside the folder",
+        ),
+        (
+            InstallationIssue::DamagedDatabase,
+            "pt-BR",
+            "não pôde ser lido",
+            "Restaure uma cópia em Backup",
+            "ficam guardados ao lado da pasta",
+        ),
+    ] {
+        let mut panel = Panel::live(Institution::default());
+        panel.inspection = Some(Inspection {
+            issue,
+            managed: false,
+            running: false,
+            location: "/library".into(),
+            administrator: None,
+        });
+        // The words may be broken by the width of a card.
+        let shown = |panel: &Panel| {
+            sized_screen(panel, lang, 160, 40)
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let home = shown(&panel);
+        assert!(home.contains(what), "{home}");
+        panel.section = Section::Diagnostics;
+        let health = shown(&panel);
+        assert!(health.contains(next), "{health}");
+        panel.section = Section::Backup;
+        let backup = shown(&panel);
+        assert!(
+            backup.contains("/library") && backup.contains(kept),
+            "{backup}"
+        );
     }
 }
 

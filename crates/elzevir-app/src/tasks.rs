@@ -610,6 +610,40 @@ pub fn behind(
         .map(Behind::Since)
 }
 
+/// What the staff home says of the backup, for whoever answers for the library.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BackupReminder {
+    /// None was ever made.
+    Never,
+    /// The last one is this many days old.
+    Days(i32),
+}
+
+/// Most days a backup may be old before the staff home says so.
+const BACKUP_DAYS: i32 = 2;
+
+/// Whether the staff home reminds of the backup (docs/specs/operations/system-health.md,
+/// item 7a): the last one is more than two days old, or none was ever made.
+///
+/// A library that chose the days of its backup is reminded only once one of them failed or
+/// was missed, so a weekly backup is not a daily reminder.
+#[must_use]
+pub fn backup_reminder(
+    switch: TaskSwitch,
+    schedule: TaskSchedule,
+    past: &TaskPast,
+    now: &Zoned,
+) -> Option<BackupReminder> {
+    if switch == TaskSwitch::On && behind(Task::Backup, switch, schedule, past, now).is_none() {
+        return None;
+    }
+    let Some(day) = past.last_done else {
+        return Some(BackupReminder::Never);
+    };
+    let days = now.date().since(day).ok()?.get_days();
+    (days > BACKUP_DAYS).then_some(BackupReminder::Days(days))
+}
+
 /// When a task runs next: the next try of the server, or the first one of tomorrow for a
 /// daily task already done today. `None` while the server has not said it.
 #[must_use]
@@ -773,6 +807,39 @@ mod tests {
             ..done("2026-12-14")
         };
         assert_eq!(late(monday, &running), None);
+    }
+
+    /// System health, item 7a.
+    #[test]
+    fn the_home_reminds_of_a_backup_older_than_two_days_or_never_made() {
+        let now = at("2026-12-23T08:10:00[America/Sao_Paulo]");
+        let expected = |day: &str| TaskSchedule {
+            expected: Some(day.parse().unwrap()),
+            ..up_since("2026-12-01T08:00:00[America/Sao_Paulo]")
+        };
+        let night = expected("2026-12-22");
+        let off = |past: &TaskPast| backup_reminder(TaskSwitch::Off, night, past, &now);
+        assert_eq!(off(&TaskPast::default()), Some(BackupReminder::Never));
+        assert_eq!(off(&done("2026-12-21")), None);
+        assert_eq!(off(&done("2026-12-20")), Some(BackupReminder::Days(3)));
+        let on = |schedule, past: &TaskPast| backup_reminder(TaskSwitch::On, schedule, past, &now);
+        assert_eq!(
+            on(night, &TaskPast::default()),
+            None,
+            "it comes at its hour"
+        );
+        assert_eq!(on(night, &done("2026-12-22")), None);
+        assert_eq!(
+            on(night, &done("2026-12-19")),
+            Some(BackupReminder::Days(4))
+        );
+        // Once a week, by the library's own choice.
+        let weekly = expected("2026-12-18");
+        assert_eq!(on(weekly, &done("2026-12-18")), None);
+        assert_eq!(
+            on(weekly, &done("2026-12-11")),
+            Some(BackupReminder::Days(12))
+        );
     }
 
     /// Item 24: once in thirty days, tried once a day while it fails.

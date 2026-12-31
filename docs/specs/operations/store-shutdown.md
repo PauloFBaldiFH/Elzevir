@@ -20,6 +20,20 @@ that command. It rolls back the command, its audit entry and its pending effects
 Other commands in the batch and later requests still run. The writer never retries
 the failed command.
 
+## Durability of a commit
+
+A command is answered only after its transaction is on the disk. `Store::open` sets
+`synchronous = FULL` on the writer's connection, so SQLite asks the disk to store the
+write-ahead log at every commit, before the reply. A power cut or a crash of the operating
+system then loses nothing that a screen, a terminal or the API had confirmed. It may only
+lose a command that was still waiting for its answer.
+
+`fullfsync = ON` asks the same of macOS, where the common request may leave the changes in
+the memory of the disk itself. The other systems ignore it.
+
+The writer groups the commands that arrive together into one transaction, so a busy desk
+or an import pays for one wait of the disk per group, not per command.
+
 ## Statistics on opening
 
 `Store::open` runs `PRAGMA optimize = 0x10012` on the writer's connection before the
@@ -49,6 +63,8 @@ and process signals outside its scope.
 - A queued command is acknowledged before return and the WAL is absent or empty.
 - The database can be reopened with the committed data.
 - An external reader with an active snapshot causes an explicit checkpoint error.
+- The writer's connection asks for a full synchronization, in a new database and in one
+  that already existed (`a_commit_reaches_the_disk_before_the_screen_says_it_is_done`).
 - Statistics gathered with one patron, then 2,000 patrons loaded while the store was
   closed: after opening, the record's reads look the patron up by id
   (`opening_the_store_refreshes_statistics_left_by_a_tiny_library`).

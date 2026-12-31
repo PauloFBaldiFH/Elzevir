@@ -14,6 +14,9 @@ use std::path::{Path, PathBuf};
 /// Most folder levels walked to add up a copy's size; a search index is shallower.
 const MAX_DEPTH: usize = 8;
 
+/// The independent image of the replaced database, absent when it could not be read.
+pub(crate) const IMAGE: &str = "database.sqlite";
+
 /// The note a copy keeps once it has been put back, so a repeated request changes nothing.
 const PUT_BACK: &str = "put-back.json";
 
@@ -262,8 +265,16 @@ pub(crate) fn put_back(
             "this previous copy no longer holds a database; nothing was changed".to_owned(),
         );
     }
+    if !copy.path.join(IMAGE).is_file() {
+        return Err(format!(
+            "this Elzevir could not read the database that this copy keeps when the restore \
+             replaced it: it was damaged or of a newer version. Its files are in {}; \
+             nothing was changed",
+            copy.path.display()
+        ));
+    }
     elzevir_store::inspect_snapshot_controlled(
-        &copy.path.join("database.sqlite"),
+        &copy.path.join(IMAGE),
         std::sync::Arc::new(|| false),
     )
     .map_err(|error| {

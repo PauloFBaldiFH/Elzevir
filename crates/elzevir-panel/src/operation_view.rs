@@ -623,7 +623,11 @@ fn institution_header(
     {
         header.push(row(
             messages,
-            "inspect-restore-into",
+            if inspection.lost_database() {
+                "inspect-restore-back"
+            } else {
+                "inspect-restore-into"
+            },
             Some(text(&inspection.location)),
         ));
     } else if matches!(
@@ -812,6 +816,10 @@ fn review_lines(
         Style::new().fg(theme::MUTED),
     ));
     let new_library = panel.inspection.is_some();
+    let lost = panel
+        .inspection
+        .as_ref()
+        .is_some_and(crate::Inspection::lost_database);
     if !new_library {
         lines.push(Line::from(messages.get(if review.managed {
             "restore-managed"
@@ -820,6 +828,8 @@ fn review_lines(
         })));
     }
     lines.push(Line::from(messages.get(match review.scope {
+        crate::BackupScope::Database if lost => "inspect-restore-data-back",
+        crate::BackupScope::Full if lost => "inspect-restore-full-back",
         crate::BackupScope::Database if new_library => "inspect-restore-data",
         crate::BackupScope::Full if new_library => "inspect-restore-full",
         crate::BackupScope::Database => "restore-db-impact",
