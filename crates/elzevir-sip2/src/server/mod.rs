@@ -352,6 +352,8 @@ fn check_login<'desk>(login: &Login, desk: &'desk Desk, address: Origin) -> Sign
         return SignIn::Refused;
     }
     let guard = &desk.sign_ins;
+    // Every machine of the library comes back at once when the server or the network does.
+    let _turn = guard.turn();
     if guard.attempt(user, address, Instant::now()).is_err() {
         return SignIn::Waiting;
     }

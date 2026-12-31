@@ -272,7 +272,8 @@ fn account_dialog(
     ascii: bool,
 ) -> io::Result<()> {
     if std::mem::take(&mut panel.diagnostics.account_requested)
-        && let Some(account) = crate::setup::administrator(terminal, messages, ascii)?
+        && let Some(account) =
+            crate::setup::administrator(terminal, messages, ascii, panel.password_rule())?
     {
         panel.diagnostics.requested = Some(ObservationRequest::Administrator(
             account.login,
