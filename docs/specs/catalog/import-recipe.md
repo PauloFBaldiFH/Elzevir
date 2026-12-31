@@ -863,7 +863,9 @@ targets take plain text, each at most once:
 | `Work.catalog.ddc` | the classification of the Work, with the scheme `ddc` |
 | `Work.catalog.udc` | the same with the scheme `udc`; beside a Dewey number, a `bf:ClassificationUdc` of the Work |
 
-A value that starts with `[`, such as `[1998?]`, is text here. The Dewey
+A value that starts with `[`, such as `[1998?]`, is text here, and in any
+other target that takes text (`universal-import.md`); a JSON list of objects
+still needs its own mapping there. The Dewey
 number is the main one when a row has both, as in a MARC record. The write
 review compares each target with the stored record like any other. Generic
 column names (`Editora`, `Year`) get no suggestion yet: that needs a new

@@ -218,8 +218,12 @@ The template uses qualified headers such as `Work.title` and
 `Instance.identifiedBy`. The template's two identity columns remain blank
 in data rows. Use `Work.@type`, `Instance.@type`, and `Item.@type` for
 classes. Cells for repeated and structured properties use JSON lists of
-existing `Value` values. Title, summary, target audience, edition, and
-series accept plain text. A profile's `Instance.catalog.isbn` target
+existing `Value` values. Title, summary, target audience, edition,
+series, and every property whose value is text accept plain text. Only a
+cell that opens a JSON list of objects (`[{`) is read as structure. What a
+cataloger supplies in brackets, such as `[2. ed.]`, `[S.l.]`, or `[1998?]`,
+is text, and so is `[1998]`, although it is a JSON list too. A structure
+with a mistake is refused, never taken for text. A profile's `Instance.catalog.isbn` target
 accepts the ISBN as text. Some normalized properties require a specific
 form or an existing identity. Staging rejects values with no compatible
 representation, and Hub association uses an existing identifier. Creation
