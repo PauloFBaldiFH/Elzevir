@@ -567,7 +567,7 @@ mod tests {
         };
         let kinds: Vec<_> = statement_rows(&I18n::portuguese().unwrap(), &description, &[])
             .into_iter()
-            .map(|(_, row)| row.values[0].qualifier.clone())
+            .map(|Ranked(_, row)| row.values[0].qualifier.clone())
             .collect();
         assert_eq!(
             kinds,

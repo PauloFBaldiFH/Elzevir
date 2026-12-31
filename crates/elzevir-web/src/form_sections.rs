@@ -8,11 +8,9 @@
 //! has a field of rows that edits its statements.
 
 use elzevir_app::catalog::NewRecord;
-use elzevir_app::profiles::{InstanceField, WorkField};
 use elzevir_app::listing::sort_key;
-use elzevir_app::statement_rows::{
-    StatementRow, class_choices, is_literal, is_relation, row_of,
-};
+use elzevir_app::profiles::{InstanceField, WorkField};
+use elzevir_app::statement_rows::{StatementRow, class_choices, is_literal, is_relation, row_of};
 use elzevir_data::bibframe::{self, Class, Entity, Property, properties_of};
 use elzevir_domain::catalog::IdentifierKind;
 use elzevir_domain::initial_articles::starts;
@@ -316,7 +314,7 @@ pub(crate) fn expected_sections(entity: EntityKind) -> Vec<(&'static str, Vec<Qu
             rules
                 .iter()
                 .filter(|rule| {
-                    elzevir_data::bibframe::property(rule.ontology_property())
+                    bibframe::property(rule.ontology_property())
                         .is_some_and(|property| (layout.section_of)(property) == section)
                 })
                 .cloned()
@@ -511,12 +509,7 @@ const fn column(name: &'static str, label_key: &'static str, kind: ColumnKind) -
 
 /// A literal is a text and its language; any other value a concept of the property's
 /// vocabularies (when it has one), a label or an IRI.
-fn columns_of(
-    t: &I18n,
-    entity: Entity,
-    property: &Property,
-    stored: &[&Value],
-) -> Vec<FormColumn> {
+fn columns_of(t: &I18n, entity: Entity, property: &Property, stored: &[&Value]) -> Vec<FormColumn> {
     let kept = column("kept", "edit-column-kept", ColumnKind::Hidden);
     if is_literal(property) {
         return vec![
@@ -725,7 +718,7 @@ mod tests {
 
     #[test]
     fn stored_statements_are_rows_that_keep_their_value() {
-        let property = elzevir_data::bibframe::property("content").unwrap();
+        let property = bibframe::property("content").unwrap();
         let statements = [Statement {
             property: "content".to_owned(),
             value: Value::Concept {
@@ -808,7 +801,10 @@ mod tests {
             std::slice::from_ref(&cancelled),
         ));
         assert!(kinds.iter().any(|(class, _)| class == "Isbn"));
-        assert_eq!(options(&blank_of(Entity::Item, "identifiedBy", &[])).len(), 48);
+        assert_eq!(
+            options(&blank_of(Entity::Item, "identifiedBy", &[])).len(),
+            48
+        );
     }
 
     /// The probe of the audit (P3-CAT-01, `labels.js`) with its assertion inverted: 19 of
@@ -838,7 +834,7 @@ mod tests {
         }
         // What is no property of the ontology, or five of them, has no term.
         assert!(terms.contains("") && terms.contains("aspectRatio") && terms.contains("title"));
-        let ratio = elzevir_data::bibframe::property("aspectRatio").unwrap();
+        let ratio = bibframe::property("aspectRatio").unwrap();
         let field = statement_field(&t, Entity::Work, ratio, &[]);
         assert_eq!(field.label(&t), "Proporção da imagem");
         assert_eq!(field.label(&I18n::english().unwrap()), "Aspect ratio");

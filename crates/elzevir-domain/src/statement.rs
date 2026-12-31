@@ -281,7 +281,8 @@ pub fn is_content_warning(statement: &Statement) -> bool {
 
 /// The provision activities that are statements: every one but the publication, which has
 /// its own fields.
-pub const OTHER_PROVISIONS: &[&str] = &["Production", "Distribution", "Manufacture", "Modification"];
+pub const OTHER_PROVISIONS: &[&str] =
+    &["Production", "Distribution", "Manufacture", "Modification"];
 
 /// Whether `statement` is a provision activity other than the publication: production,
 /// distribution, manufacture or modification (bibframe-completo.md, item 29, part 5c). The
@@ -698,10 +699,17 @@ mod tests {
         for kind in EntityKind::ALL {
             for class in bibframe::subclasses("Identifier") {
                 let own = match kind {
-                    EntityKind::Instance => {
-                        ["Isbn", "Issn", "Lccn", "Ean", "Local", "Doi", "Ismn", "OclcNumber"]
-                            .contains(&class.name)
-                    }
+                    EntityKind::Instance => [
+                        "Isbn",
+                        "Issn",
+                        "Lccn",
+                        "Ean",
+                        "Local",
+                        "Doi",
+                        "Ismn",
+                        "OclcNumber",
+                    ]
+                    .contains(&class.name),
                     EntityKind::Item => {
                         class.name == "Barcode" || class.name.starts_with("ShelfMark")
                     }

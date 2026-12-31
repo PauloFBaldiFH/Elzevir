@@ -528,7 +528,7 @@ pub(crate) fn invalid<E: Copy + Into<RowRefused>>(state: &AppState, errors: &[E]
 }
 
 /// "Row 2:", before what is wrong in the row at `row`, from 0.
-fn row_name(t: &I18n, row: usize) -> String {
+fn row_name(t: &elzevir_web_templates::I18n, row: usize) -> String {
     let row = u64::try_from(row).unwrap_or(u64::MAX).saturating_add(1);
     t.get_numbers("edit-error-host-row", &[("row", row)])
 }

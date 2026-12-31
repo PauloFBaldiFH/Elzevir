@@ -11,9 +11,7 @@
 
 use elzevir_data::bibframe::{self, Class, Property, PropertyKind};
 use elzevir_data::vocabulary;
-use elzevir_domain::statement::{
-    self, EntityKind, Resource, Statement, StatementRefusal, Value,
-};
+use elzevir_domain::statement::{self, EntityKind, Resource, Statement, StatementRefusal, Value};
 use serde::{Deserialize, Serialize};
 
 use crate::editing::FieldError;

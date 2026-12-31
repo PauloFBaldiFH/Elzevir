@@ -1231,7 +1231,9 @@ function showFieldErrors(form, answer) {
     } else line.textContent = error.message;
     line.hidden = false;
   }
-  form.querySelector(".form-field.invalid input, .form-field.invalid textarea, .form-field.invalid select")?.focus();
+  // The refused row, when the field names one, is where the correction goes.
+  const refused = form.querySelector(".invalid-row :is(input:not([type=hidden]), select, textarea)");
+  (refused ?? form.querySelector(".form-field.invalid input, .form-field.invalid textarea, .form-field.invalid select"))?.focus();
 }
 
 async function submitForm(form) {
