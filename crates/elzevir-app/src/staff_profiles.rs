@@ -306,6 +306,14 @@ pub enum ProfileRefusal {
     /// profiles that have it, or gives it (item 48a).
     #[error("only an account with the system permission changes one that has it")]
     SystemProtected,
+    /// The account that asks works at some branches only, and the account or the profile
+    /// reaches others (item 48b).
+    #[error("the account or the profile reaches branches where the one that asks does not work")]
+    BeyondReach,
+    /// The account that asks works at some branches only, and does not have this permission of
+    /// the account or the profile (item 48b).
+    #[error("an account limited to branches gives and changes only the permissions it has")]
+    BeyondOwn(Permission),
 }
 
 impl ProfileRefusal {
@@ -326,6 +334,8 @@ impl ProfileRefusal {
             Self::EmptyReach => "staff-reach-empty",
             Self::UnknownBranch => "staff-report-branch-gone",
             Self::SystemProtected => "staff-system-protected",
+            Self::BeyondReach => "staff-beyond-reach",
+            Self::BeyondOwn(_) => "staff-beyond-own",
         }
     }
 }

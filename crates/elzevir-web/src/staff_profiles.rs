@@ -361,6 +361,10 @@ pub(crate) fn refusal_text(t: &I18n, refusal: &ProfileRefusal) -> String {
             t.get_with(key, "name", name)
         }
         ProfileRefusal::InUse(count) => t.get_with(key, "count", &count.to_string()),
+        ProfileRefusal::BeyondOwn(missing) => {
+            let name = t.get(&format!("staff-permission-{}", missing.as_str()));
+            t.get_with(key, "permission", &name)
+        }
         _ => t.get(key),
     }
 }

@@ -26,7 +26,7 @@ pub(crate) fn open(
     login: &str,
     password_hash: &str,
     profile: ProfileId,
-) -> Result<(), Failed> {
+) -> Result<StaffId, Failed> {
     if !profile_exists(connection, profile)? {
         return Err(refused(ProfileRefusal::UnknownProfile));
     }
@@ -49,7 +49,8 @@ pub(crate) fn open(
             params![staff, profile.0],
         )
         .map_err(StoreError::from)?;
-    follow(connection, staff, profile.0)
+    follow(connection, staff, profile.0)?;
+    Ok(StaffId(staff))
 }
 
 /// Replaces the password of `staff` (item 15).
