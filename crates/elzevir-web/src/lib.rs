@@ -2959,18 +2959,7 @@ fn admin_routes() -> Router<AppState> {
             "/equipe/admin/cadastros",
             get(registries::registries).post(registries::change_registry),
         )
-        .route(
-            "/equipe/admin/perfis",
-            get(staff_profiles::profiles).post(staff_profiles::change),
-        )
-        .route(
-            "/equipe/admin/perfis/contas/{id}",
-            get(staff_account::page).post(staff_account::change),
-        )
-        .route(
-            "/equipe/admin/perfis/contas/{id}/alcance",
-            post(staff_account::change_reach),
-        )
+        .merge(staff_profiles::routes())
 }
 
 /// Renders a template, or answers 500 without leaking the error to the visitor.

@@ -270,6 +270,19 @@ Interface §22 item 2 gives every staff session one active branch, where the des
 60. **The switch.** The three preferences are saved as the library had them, and `branchip` becomes the network of the branch. A value Koha would compare as text and that is not an address is left out. Koha compares the start of the text, so its `10.0.0.1` also takes `10.0.0.17`; Elzevir compares whole numbers.
 61. **The branch the screens of rules open at.** The loan rules and the overdue notices open with what holds at every branch. With `staff.accounts.loan_rules_at_session_branch` (Koha: `DefaultToLoggedInLibraryCircRules`, off) and `staff.accounts.overdue_notices_at_session_branch` (Koha: `DefaultToLoggedInLibraryOverdueTriggers`, off), each opens at the branch the session is at, when the library has more than one. An address that names a branch, or every branch, is followed as it is, so links, the lists of the page and the way back after saving do not change. The texts of the notices, which each branch may have ([notices](../circulation/notices.md), item 57), open with the library's, and with `staff.accounts.notice_texts_at_session_branch` (Koha: `DefaultToLoggedInLibraryNoticesSlips`, off) at the branch of the session in the same way.
 
+### Emergency access (`U-01`, first part)
+
+The institution's sign-in is coming ([ADR 0049](../../adr/0049-institutional-identity.md)), and with it the choice of accepting nothing else. Before that choice can exist, the library has an account that always enters with the password kept here.
+
+62. **The mark.** An account may be marked as **emergency access**, on its own page (item 32), by whoever manages staff accounts, their own account included. Several may have it. It gives no permission. An installation starts with none, because until the institution's sign-in is in use every account enters with its password.
+63. **What it takes.** The account is enabled, has a password, and holds staff interface and staff accounts, so that whoever enters by it can let the others back in. Another one is refused (`NotAWayIn`), with what is missing. An account that loses one of these later keeps the mark, does not count, and its page says so.
+64. **The last one stays.** Once an account counts, no change leaves the library without one: taking the mark away, disabling the account, giving it another profile, or changing the permissions of its profile is refused (`LastEmergency`), and the refusal says to mark another one first. As with the last administrator (item 6), the whole change is refused.
+65. **What it will do.** With "only the institution's sign-in" chosen, these accounts go on entering by password, and the choice cannot be turned on while none counts. Both come with the choice.
+66. **Always recorded.** Each sign-in of a marked account that works is recorded as in item 25a, whatever the library chose there. The page says so before the mark is given. A sign-in by an account meant for emergencies is something the library wants to see.
+67. **History and protection.** Marking and unmarking are `staff.set_emergency` in the History of the account. The guard of who administers the system (item 48a) holds for it.
+
+    Koha has no such account. With `staffShibOnly` on, it ignores every sign-in that is not of Shibboleth (`C4::Auth::checkauth`), so the way back is on the server.
+
 ## 2. Edge cases
 
 1. Two profiles whose names differ only in case: the second is refused as a name in use.
@@ -297,6 +310,10 @@ Interface §22 item 2 gives every staff session one active branch, where the des
 23. The same account unticks its own report branch: accepted after the confirmation (item 34).
 24. Two people save the same account's report branches at once: each command adds or removes one row, so the result is the union of the grants and revocations, and both are in the History.
 25. A Koha account with `execute_reports` and `circulate` whose home library is not in the Elzevir: no grant, and the switch report does not count it (item 39).
+26. Two accounts have the mark and one is disabled: accepted, and the other is now the last (item 64).
+27. The only emergency account is also the only administrator, and somebody disables it: the refusal is the one of item 6, which says more.
+28. The mark is given twice, or taken from an account without it: accepted, and nothing changes.
+29. An emergency account at a branch with a network of its own: the restriction of item 58 holds for it, and the computer where the server runs is always accepted.
 
 ## 3. Origin in Koha
 

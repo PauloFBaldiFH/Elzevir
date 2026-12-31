@@ -810,6 +810,13 @@ fn staff_line(kind: &str, staff: &crate::commands::StaffCommand) -> Option<What>
             kind: kind.to_owned(),
             on: *active,
         },
+        StaffCommand::Profile(crate::staff_profiles::ProfileCommand::SetEmergency {
+            emergency,
+            ..
+        }) => What::Turned {
+            kind: kind.to_owned(),
+            on: *emergency,
+        },
         StaffCommand::Profile(crate::staff_profiles::ProfileCommand::SetReach {
             reach, ..
         }) => What::Reach {

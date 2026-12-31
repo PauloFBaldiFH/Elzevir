@@ -202,6 +202,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteO
     guard_system(tx, command)?;
     let before = account_permissions(connection, false)?;
     let had_administrator = keeps_an_administrator(account_permissions(connection, true)?.values());
+    let had_way_in = crate::staff_accounts::is_way_in(connection, None)?;
     let mut signed_out = Vec::new();
     let mut created = None;
     match command {
@@ -242,12 +243,19 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteO
             }
             set_reach(connection, *staff, reach)?;
         }
+        ProfileCommand::SetEmergency { staff, emergency } => {
+            crate::staff_accounts::set_emergency(connection, *staff, *emergency)?;
+        }
     }
     // Item 6: a change may not take away the last administrator, but an institution that
     // has none yet (made by hand, or in tests) may still change its profiles.
     if had_administrator && !keeps_an_administrator(account_permissions(connection, true)?.values())
     {
         return Err(refused(ProfileRefusal::LastAdministrator));
+    }
+    // Item 64: nor the last way in for when the institution's sign-in fails.
+    if had_way_in && !crate::staff_accounts::is_way_in(connection, None)? {
+        return Err(refused(ProfileRefusal::LastEmergency));
     }
     let changed = account_permissions(connection, false)?
         .into_iter()
@@ -306,7 +314,8 @@ fn guard_system(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<(), Failed
         ProfileCommand::Give { staff, profile } => by_account(*staff)? || by_profile(*profile)?,
         ProfileCommand::SetPassword { staff, .. }
         | ProfileCommand::SetActive { staff, .. }
-        | ProfileCommand::SetReach { staff, .. } => by_account(*staff)?,
+        | ProfileCommand::SetReach { staff, .. }
+        | ProfileCommand::SetEmergency { staff, .. } => by_account(*staff)?,
     };
     let row = crate::policy::staff_row(connection).map_err(StoreError::from)?;
     if reached && StaffPolicy::resolve(&row).protect_system_accounts().value {
@@ -573,7 +582,8 @@ fn read_members(connection: &Connection) -> Result<Vec<StaffMember>, StoreError>
     let mut permissions = account_permissions(connection, false)?;
     let mut statement = connection.prepare_cached(
         "SELECT a.id, a.login, m.profile_id,
-                NOT EXISTS(SELECT 1 FROM disabled_staff d WHERE d.staff_id = a.id)
+                NOT EXISTS(SELECT 1 FROM disabled_staff d WHERE d.staff_id = a.id),
+                EXISTS(SELECT 1 FROM emergency_staff e WHERE e.staff_id = a.id)
          FROM staff_accounts a
          LEFT JOIN staff_profile_members m ON m.staff_id = a.id ORDER BY a.login",
     )?;
@@ -584,17 +594,19 @@ fn read_members(connection: &Connection) -> Result<Vec<StaffMember>, StoreError>
                 row.get::<_, String>(1)?,
                 row.get::<_, Option<i64>>(2)?,
                 row.get::<_, bool>(3)?,
+                row.get::<_, bool>(4)?,
             ))
         })?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(members
         .into_iter()
-        .map(|(id, login, profile, active)| StaffMember {
+        .map(|(id, login, profile, active, emergency)| StaffMember {
             id,
             login,
             profile: profile.map(ProfileId),
             permissions: permissions.remove(&id).unwrap_or_default(),
             active,
+            emergency,
         })
         .collect())
 }

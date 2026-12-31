@@ -2,7 +2,7 @@
 //! Staff accounts made, disabled and given passwords on the profiles page
 //! (docs/specs/operations/staff-profiles.md, items 13 to 15).
 
-use elzevir_app::staff::StaffId;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileId, ProfileRefusal};
 use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
 
@@ -69,6 +69,59 @@ pub(crate) fn set_password(
         return Err(refused(ProfileRefusal::UnknownAccount));
     }
     Ok(())
+}
+
+/// Marks `staff` as emergency access, or takes the mark away (items 62 and 63).
+pub(crate) fn set_emergency(
+    connection: &Connection,
+    staff: StaffId,
+    emergency: bool,
+) -> Result<(), Failed> {
+    let changed = connection
+        .execute(
+            "UPDATE staff_accounts SET row_version = row_version + 1 WHERE id = ?1",
+            params![staff.0],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        return Err(refused(ProfileRefusal::UnknownAccount));
+    }
+    let sql = if emergency {
+        "INSERT OR IGNORE INTO emergency_staff (staff_id) VALUES (?1)"
+    } else {
+        "DELETE FROM emergency_staff WHERE staff_id = ?1"
+    };
+    connection
+        .execute(sql, params![staff.0])
+        .map_err(StoreError::from)?;
+    if emergency && !is_way_in(connection, Some(staff))? {
+        return Err(refused(ProfileRefusal::NotAWayIn));
+    }
+    Ok(())
+}
+
+/// Whether `staff`, or any account when `None`, is a way in when the institution's sign-in
+/// fails: marked, enabled, and managing the staff accounts (item 63). An account that came
+/// from Koha without a password has none to enter with, and no command takes one away.
+pub(crate) fn is_way_in(
+    connection: &Connection,
+    staff: Option<StaffId>,
+) -> Result<bool, StoreError> {
+    Ok(connection.query_row(
+        "SELECT EXISTS(
+             SELECT 1 FROM emergency_staff e
+             JOIN staff_accounts a ON a.id = e.staff_id AND a.password_hash <> ''
+             WHERE (?1 IS NULL OR e.staff_id = ?1)
+               AND e.staff_id NOT IN (SELECT staff_id FROM disabled_staff)
+               AND (SELECT count(*) FROM staff_permissions p
+                    WHERE p.staff_id = e.staff_id AND p.permission IN (?2, ?3)) = 2)",
+        params![
+            staff.map(|staff| staff.0),
+            Permission::StaffInterface.as_str(),
+            Permission::StaffAccounts.as_str(),
+        ],
+        |row| row.get(0),
+    )?)
 }
 
 /// Disables or enables `staff` (item 14).

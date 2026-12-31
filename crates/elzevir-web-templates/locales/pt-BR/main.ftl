@@ -7295,6 +7295,10 @@ trail-staff-navigation = Navegação própria alterada
 trail-staff-preferences = Preferências próprias alteradas
 trail-staff-list-view = Colunas e ordem próprias de uma lista alteradas
 trail-staff-active-branch = Unidade ativa trocada para { $branch }
+trail-staff-set-emergency = { $state ->
+    [on] Marcada como acesso de emergência
+   *[off] Deixou de ser acesso de emergência
+}
 trail-staff-set-reach = Permissões limitadas a estas unidades: { $branches }
 trail-staff-set-reach-everywhere = Permissões valem em todas as unidades
 trail-reports-category = Categoria de relatório atualizada
@@ -14226,6 +14230,16 @@ staff-account-login-taken = Outra conta já usa o login “{ $name }”.
 staff-account-title = Conta da equipe
 staff-account-open = Abrir a conta { $login }
 staff-account-page-history = Histórico desta conta
+staff-emergency = Acesso de emergência
+staff-emergency-hint = A conta que sempre entra com a senha guardada aqui. Se um dia o login da instituição falhar, é por ela que a biblioteca volta a entrar. As entradas dela ficam sempre registradas no histórico.
+staff-emergency-marked = Esta conta é um acesso de emergência.
+staff-emergency-idle = Esta conta tem a marca, mas agora não serve como acesso de emergência: está desativada ou não gerencia mais as contas da equipe.
+staff-emergency-unmarked = Esta conta não é um acesso de emergência.
+staff-emergency-mark = Marcar como acesso de emergência
+staff-emergency-unmark = Tirar a marca
+staff-emergency-saved = Acesso de emergência salvo.
+staff-emergency-last = Nada foi mudado: esta é a última conta com acesso de emergência. Marque antes outra conta que gerencie as contas da equipe.
+staff-emergency-not-a-way-in = Nada foi mudado: uma conta de emergência precisa estar ativa, ter senha e ter a permissão de perfis e contas da equipe, com acesso à interface da equipe. Ative a conta ou dê a ela um perfil com as duas antes.
 staff-reach = Unidades onde esta conta trabalha
 staff-reach-hint = As permissões do perfil valem só nestas unidades: a conta escolhe entre elas no cabeçalho, e emprestar, receber de volta, receber pagamentos e enviar transferências são recusados em qualquer outra. O que não é de nenhuma unidade, como o catálogo, não muda.
 staff-reach-everywhere = Todas as unidades, também as criadas depois

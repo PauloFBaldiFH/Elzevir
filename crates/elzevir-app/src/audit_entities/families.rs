@@ -494,7 +494,8 @@ pub(super) fn profile(command: &ProfileCommand, output: &WriteOutput) -> Touched
         }
         ProfileCommand::SetPassword { staff, .. }
         | ProfileCommand::SetActive { staff, .. }
-        | ProfileCommand::SetReach { staff, .. } => touches.id(E::StaffAccount, staff.0),
+        | ProfileCommand::SetReach { staff, .. }
+        | ProfileCommand::SetEmergency { staff, .. } => touches.id(E::StaffAccount, staff.0),
     }
     // Only an output from another family (a store bug) leaves a save with no profile.
     .or(Untouched::NoHistory)

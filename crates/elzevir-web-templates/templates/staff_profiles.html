@@ -53,7 +53,7 @@
 </form></td><td><form method="post" action="/equipe/admin/perfis">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="staff" value="{{ member.id }}">
-{% if member.active %}{{ t.get("staff-account-active") }} <button type="submit" name="action" value="disable">{{ t.get("staff-account-disable") }}</button>{% else %}{{ t.get("staff-account-inactive") }} <button type="submit" name="action" value="enable">{{ t.get("staff-account-enable") }}</button>{% endif %}
+{% if member.emergency %}{{ t.get("staff-emergency") }} · {% endif %}{% if member.active %}{{ t.get("staff-account-active") }} <button type="submit" name="action" value="disable">{{ t.get("staff-account-disable") }}</button>{% else %}{{ t.get("staff-account-inactive") }} <button type="submit" name="action" value="enable">{{ t.get("staff-account-enable") }}</button>{% endif %}
 </form></td></tr>
 {% endfor %}</tbody>
 </table>
