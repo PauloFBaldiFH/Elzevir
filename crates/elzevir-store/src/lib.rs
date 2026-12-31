@@ -160,6 +160,7 @@ pub use staff_profiles::Standing;
 mod error;
 mod export;
 mod expression;
+mod form_templates;
 mod harvest_authorities;
 mod harvest_items;
 mod harvest_sources;

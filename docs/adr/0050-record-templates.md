@@ -34,5 +34,5 @@ Koha answers with MARC frameworks. There the framework **is** the record: on sav
 - The coverage test of the form goes on measuring the template "Complete".
 - The rules of what the library expects and the default values gain "of which template". Those of today hold for every record.
 - A test watches the boundary: the modules that write MARC and BIBFRAME cannot depend on templates.
-- Three migrations, each in its own pull request: the templates, what is required, and the source of the values.
+- Small migrations, each in the pull request that uses it: the templates first, then what the form remembers and starts with, what is required, and the source of the values.
 - The same mechanism serves the form of patrons later, with its own rules for sensitive data.
