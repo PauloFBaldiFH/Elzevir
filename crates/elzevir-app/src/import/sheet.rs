@@ -9,6 +9,7 @@ use elzevir_domain::catalog::{BranchId, HubId, IdentifierKind};
 use elzevir_domain::statement::{Description, EntityKind, Statement, Value, check_description};
 use serde::{Deserialize, Serialize};
 
+use super::catalog_field::{CatalogField, CatalogValues};
 use super::identifiers::Scheme;
 use super::preview::MAX_IMPORT_RECORDS;
 use super::table::{
@@ -438,6 +439,8 @@ enum Target {
     Classes(EntityKind),
     Property(EntityKind, &'static Property),
     Identifier(Scheme),
+    /// Only a description plan names one; a sheet profile cannot.
+    Catalog(CatalogField),
     Item(&'static str),
 }
 
@@ -534,6 +537,7 @@ pub fn description_targets() -> Vec<String> {
             ]
             .map(|s| s.target().to_owned()),
         )
+        .chain(CatalogField::ALL.map(|field| field.target().to_owned()))
         .collect()
 }
 
@@ -550,9 +554,10 @@ impl DescriptionMapping {
                 bindings.push(Target::Ignore);
             } else if allowed.contains(name) && used.insert(name) {
                 // A refusal cannot echo an untrusted target into a private report.
-                let field = match Scheme::named(name) {
-                    Some(scheme) => Target::Identifier(scheme),
-                    None => target(name).ok()?,
+                let field = match (Scheme::named(name), CatalogField::named(name)) {
+                    (Some(scheme), _) => Target::Identifier(scheme),
+                    (None, Some(field)) => Target::Catalog(field),
+                    (None, None) => target(name).ok()?,
                 };
                 bindings.push(field);
             } else {
@@ -591,9 +596,10 @@ impl DescriptionMapping {
                 {
                     return None;
                 }
-                // Structured statements and records need their own mapping.
+                // Structured statements and records need their own mapping. The
+                // catalog fields take text alone, where `[1998?]` is a date.
                 if super::evidence::Embedded::transport(raw).is_some()
-                    || raw.trim_start().starts_with('[')
+                    || (!matches!(field, Target::Catalog(_)) && raw.trim_start().starts_with('['))
                     || draft.apply(field, raw).is_err()
                 {
                     return None;
@@ -681,6 +687,7 @@ struct Draft {
     item: BTreeMap<&'static str, String>,
     identifiers: Vec<NewIdentifier>,
     hub: Option<HubId>,
+    catalog: CatalogValues,
     single: BTreeSet<(EntityKind, &'static str)>,
 }
 
@@ -701,6 +708,11 @@ impl Draft {
             Target::Identifier(scheme) => self
                 .identifiers
                 .push(identifier(scheme.kind(), value.to_owned())),
+            Target::Catalog(field) => {
+                self.once(EntityKind::Instance, field.target())?;
+                self.catalog
+                    .take(field, value.to_owned(), &mut self.instance);
+            }
             Target::Classes(entity) => {
                 let classes: Vec<String> = if value.trim_start().starts_with('[') {
                     serde_json::from_str(value).map_err(json_error)?
@@ -809,10 +821,12 @@ impl Draft {
         if self.descriptions.contains_key(&EntityKind::Hub) {
             return Err(CellReason::HubNeedsIdentity);
         }
-        let work = self
+        let mut work = self
             .descriptions
             .remove(&EntityKind::Work)
             .unwrap_or_default();
+        work.statements
+            .extend(self.catalog.finish(&mut self.work, &mut self.instance));
         let instance = self
             .descriptions
             .remove(&EntityKind::Instance)

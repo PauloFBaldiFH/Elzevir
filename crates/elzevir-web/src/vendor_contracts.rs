@@ -343,6 +343,9 @@ pub(crate) async fn change(
                     refusal.message_key(),
                     &[("count", u64::try_from(baskets).unwrap_or(u64::MAX))],
                 ),
+                VendorChangeRefusal::ContractOfAgreement { periods } => {
+                    t.get_numbers(refusal.message_key(), &[("count", periods)])
+                }
                 _ => t.get(refusal.message_key()),
             };
             let notices = vec![refused(reason)];

@@ -6878,6 +6878,26 @@ const UNIQUE_INVENTORY_NUMBER: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `technical.online.online_notice_days`.
+const ONLINE_NOTICE_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "technical.online.online_notice_days",
+    domain: ChoiceDomain::Technical,
+    column: "online_notice_days",
+    value: ChoiceType::WholeNumber { koha_default: 60 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-online-notice-days-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-online",
+    question: "choice-online-notice-days",
+    search_words: "choice-online-notice-days-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
 /// `technical.printing.order_columns`.
 const ORDER_COLUMNS: ChoiceInfo = ChoiceInfo {
     key: "technical.printing.order_columns",
@@ -7737,6 +7757,8 @@ pub enum ChoiceKey {
     ShowHeadingUse,
     /// `technical.cataloging.unique_inventory_number`.
     UniqueInventoryNumber,
+    /// `technical.online.online_notice_days`.
+    OnlineNoticeDays,
     /// `technical.printing.order_columns`.
     OrderColumns,
     /// `technical.printing.order_text`.
@@ -7765,7 +7787,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 298] = [
+    pub const ALL: [Self; 299] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -8052,6 +8074,7 @@ impl ChoiceKey {
         Self::RelatedTermsInSearch,
         Self::ShowHeadingUse,
         Self::UniqueInventoryNumber,
+        Self::OnlineNoticeDays,
         Self::OrderColumns,
         Self::OrderText,
         Self::CarryNotes,
@@ -8359,6 +8382,7 @@ impl ChoiceKey {
             Self::RelatedTermsInSearch => &RELATED_TERMS_IN_SEARCH,
             Self::ShowHeadingUse => &SHOW_HEADING_USE,
             Self::UniqueInventoryNumber => &UNIQUE_INVENTORY_NUMBER,
+            Self::OnlineNoticeDays => &ONLINE_NOTICE_DAYS,
             Self::OrderColumns => &ORDER_COLUMNS,
             Self::OrderText => &ORDER_TEXT,
             Self::CarryNotes => &CARRY_NOTES,

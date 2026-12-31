@@ -133,6 +133,7 @@ impl<'a> Asked<'a> {
     /// columns that write nothing.
     fn complete(&self, review: &mut Review, window: &Window) {
         review.counts.blank = u64::try_from(window.blank).unwrap_or(u64::MAX);
+        review.counts.left_out = u64::try_from(window.left_out).unwrap_or(u64::MAX);
         if let Some(items) = review.items.as_mut() {
             items.left_out.clone_from(&window.left_out_items);
         }

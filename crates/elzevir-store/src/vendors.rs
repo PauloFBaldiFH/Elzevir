@@ -155,6 +155,10 @@ fn delete(
     if invoices > 0 {
         return Err(refused(VendorChangeRefusal::HasInvoices { invoices }));
     }
+    let count = crate::online_collection::of_vendor(connection, id.0).map_err(storage)?;
+    if count > 0 {
+        return Err(refused(VendorChangeRefusal::HasOnline { count }));
+    }
     // The contacts and contracts go with it, by the foreign key (item 7). Its Koha number
     // and its contracts' go too, so a vendor or contract that later takes the same row
     // number is not taken for it (items 13 and 25.6).

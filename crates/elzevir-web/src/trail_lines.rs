@@ -325,6 +325,7 @@ impl<'a> Words<'a> {
                 let said = crate::interlibrary::logged(t, &command, asked.map(String::as_str));
                 (said, Vec::new())
             }
+            What::Online(command) => (crate::online_collection::logged(t, &command), Vec::new()),
             What::Courses(command) => {
                 let of = command.offering().and_then(|id| self.courses.get(&id.0));
                 let said = crate::courses::logged(t, &command, of.map(String::as_str));

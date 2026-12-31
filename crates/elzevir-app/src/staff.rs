@@ -249,6 +249,15 @@ pub enum Permission {
     InterlibraryView,
     /// Handles those requests.
     InterlibraryRequests,
+    /// Sees the platforms and the packages the library subscribes to
+    /// (docs/specs/acquisitions/electronic-resources.md, item 3).
+    ///
+    /// Koha: the `erm` permission, which covers the whole module.
+    OnlineCollectionView,
+    /// Sees and changes the agreements about them, whose terms may be confidential.
+    OnlineAgreements,
+    /// Changes the platforms and the packages.
+    OnlinePackages,
     /// May edit staff profiles and give them to staff accounts.
     ///
     /// Koha: the `permissions` and `staffaccess` permissions.
@@ -420,7 +429,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 83] = [
+    pub const ALL: [Self; 86] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -485,6 +494,9 @@ impl Permission {
         Self::InterlibraryPartners,
         Self::InterlibraryView,
         Self::InterlibraryRequests,
+        Self::OnlineCollectionView,
+        Self::OnlineAgreements,
+        Self::OnlinePackages,
         Self::SeePatrons,
         Self::SeeOtherBranchPatrons,
         Self::EditPatrons,
@@ -568,6 +580,9 @@ impl Permission {
             Self::InterlibraryPartners => "interlibrary_partners",
             Self::InterlibraryView => "interlibrary_view",
             Self::InterlibraryRequests => "interlibrary_requests",
+            Self::OnlineCollectionView => "online_collection_view",
+            Self::OnlineAgreements => "online_agreements",
+            Self::OnlinePackages => "online_packages",
             Self::StaffAccounts => "staff_accounts",
             Self::NewsAndPages => "news_and_pages",
             Self::SerialSettings => "serial_settings",
@@ -658,6 +673,9 @@ impl Permission {
             "interlibrary_partners" => Some(Self::InterlibraryPartners),
             "interlibrary_view" => Some(Self::InterlibraryView),
             "interlibrary_requests" => Some(Self::InterlibraryRequests),
+            "online_collection_view" => Some(Self::OnlineCollectionView),
+            "online_agreements" => Some(Self::OnlineAgreements),
+            "online_packages" => Some(Self::OnlinePackages),
             "staff_accounts" => Some(Self::StaffAccounts),
             "news_and_pages" => Some(Self::NewsAndPages),
             "serial_settings" => Some(Self::SerialSettings),
@@ -789,6 +807,9 @@ impl Permission {
                 Self::DeleteBaskets,
                 Self::BasketGroups,
                 Self::Gifts,
+                Self::OnlineCollectionView,
+                Self::OnlineAgreements,
+                Self::OnlinePackages,
             ],
             _ => &[],
         }

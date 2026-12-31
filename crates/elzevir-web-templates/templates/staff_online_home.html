@@ -1,0 +1,18 @@
+{# The home of the online collection (docs/specs/acquisitions/electronic-resources.md, items 2 and 13). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("online-title") }}{% endblock %}
+{% block content %}
+<div class="registries online-collection">
+<h1 tabindex="-1" autofocus>{{ t.get("online-title") }}</h1>
+<p class="form-hint">{{ t.get("online-hint") }}</p>
+{% if let Some(warned) = warned %}
+<h2 id="online-warned">{{ t.get("online-warned") }}</h2>
+{% if warned.is_empty() %}<p>{{ t.get("online-warned-none") }}</p>{% else %}
+<div class="table-scroll"><table class="waiting-table" aria-labelledby="online-warned">
+  <thead><tr><th scope="col">{{ t.get("online-agreement") }}</th><th scope="col">{{ t.get("online-vendor") }}</th><th scope="col">{{ t.get("online-warning") }}</th></tr></thead>
+  <tbody>{% for row in warned %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a></th>{% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table></div>{% endif %}
+{% endif %}
+<ul>{% for way in ways %}<li>{% if let Some(href) = way.href %}<a href="{{ href }}">{{ way.text }}</a>{% endif %}</li>{% endfor %}</ul>
+</div>
+{% endblock %}
