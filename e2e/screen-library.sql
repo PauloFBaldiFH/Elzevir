@@ -184,6 +184,9 @@ INSERT INTO sip_sort_rules (id, position, branch_id, bin) VALUES (1, 1, 1, 'A');
 INSERT INTO source_servers (id, position, name, records, state, timeout_seconds, kind, url, version, record_schema)
   VALUES (1, 1, 'Fictional server', 'bibliographic', 'in_use', 10, 'sru', 'https://example.org/sru', '1.2', 'marcxml');
 INSERT INTO oai_sets (id, spec, name, search) VALUES (1, 'fictional', 'Fictional set', 'fictional');
+INSERT INTO harvest_sources (id, name, address, format, own_network, paused) VALUES (1, 'Fictional repository', 'https://repository.invalid/oai', 'marcxml', 0, 0);
+INSERT INTO harvest_runs (source_id, operator, asked_at, again, state, ended_at, counts, refused)
+  VALUES (1, 1, '2030-01-02T10:00:00Z', 0, 'done', '2030-01-02T10:01:00Z', '{"pages":1,"brought":2,"unchanged":0,"deleted":0,"refused":1,"repeated":0}', '[["oai:fictional:3","no_title"]]');
 DROP TABLE n;
 
 -- The first patron keeps the list of what was read.

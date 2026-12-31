@@ -53,6 +53,7 @@ mod recipe_whole;
 mod recipes;
 mod registration;
 mod relations;
+pub(crate) mod repositories;
 mod scoped;
 mod source_sets;
 
@@ -443,6 +444,7 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .merge(recipe_routes())
         .merge(dump_routes())
+        .merge(repositories::routes())
         .route(
             "/equipe/acervo/importar/{id}/inspecionar",
             post(inspection::preview).layer(DefaultBodyLimit::max(256 * 1024)),

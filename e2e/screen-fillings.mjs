@@ -73,6 +73,7 @@ export const FILLINGS = {
   "/equipe/relatorios/estudio/{id}/historico": { login: "writer-1" },
   "/equipe/etiquetas/desenhos/{id}": { description: "Fictional" },
   "/equipe/acervo/importar": { format: "auto", file: file("records.xml", '<collection xmlns="http://www.loc.gov/MARC21/slim"><record><leader>00000nam a2200000 a 4500</leader><controlfield tag="001">f1</controlfield><datafield tag="245" ind1="0" ind2="0"><subfield code="a">Fictional import</subfield></datafield></record></collection>', "application/xml") },
+  "/equipe/acervo/importar/repositorios/novo": { nome: "Fictional journals", endereco: "https://journals.invalid/oai", formato: "oai_dc" },
   "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/pedir-por-email": { "parceira=1": true },
   "/equipe/aquisicao/modelos-de-planilha/{id}": { "position-line": "1" },
   "/equipe/admin/autoatendimento/separacao/{id}": { caixa: "8", politica: "1" },

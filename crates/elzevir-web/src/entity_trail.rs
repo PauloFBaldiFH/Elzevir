@@ -28,6 +28,7 @@ use elzevir_domain::catalog::{AgentId, SubjectId};
 use elzevir_domain::policy::PolicyLevel;
 use elzevir_web_templates::{I18n, StaffEntityTrail, TrailLine};
 
+use crate::importing::repositories as repositories_page;
 use crate::patron_trail::TrailQuery;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -304,6 +305,20 @@ const HARVEST_SETS: Kept = Kept {
     gone: "trail-harvest-sets-about",
     list: crate::harvest_sets::LIST,
     back: "harvest-sets-back",
+};
+
+/// The repositories the library harvests (docs/specs/catalog/oai-harvesting.md, section 3),
+/// one entity.
+const REPOSITORIES: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: repositories_page::offered,
+    scope: "",
+    page: |_| repositories_page::LIST.to_owned(),
+    address: |_| format!("{}/historico", repositories_page::LIST),
+    about: "repositories-title",
+    gone: "repositories-title",
+    list: repositories_page::LIST,
+    back: "repositories-back",
 };
 
 /// The self-check terminals (docs/specs/circulation/sip2.md, item 40), one entity.
@@ -660,6 +675,11 @@ const RECENT: &[(&str, &Kept, Option<i64>)] = &[
         Some(elzevir_app::audit_entities::OAI_SETS),
     ),
     (
+        "catalog",
+        &REPOSITORIES,
+        Some(elzevir_app::audit_entities::HARVEST_SOURCES),
+    ),
+    (
         "administration",
         &SELF_CHECK,
         Some(elzevir_app::audit_entities::SIP_TERMINALS),
@@ -765,6 +785,10 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route("/equipe/admin/modulos/historico", get(modules))
         .route("/equipe/admin/coleta/historico", get(harvest_sets))
+        .route(
+            "/equipe/acervo/importar/repositorios/historico",
+            get(repositories),
+        )
         .route("/equipe/admin/autoatendimento/historico", get(self_check))
         .route("/equipe/admin/aparencia/historico", get(appearance))
         .route("/equipe/admin/escolhas/historico", get(circulation_choices))
@@ -946,6 +970,12 @@ one!(
     harvest_sets,
     HARVEST_SETS,
     elzevir_app::audit_entities::OAI_SETS
+);
+one!(
+    /// `GET /equipe/acervo/importar/repositorios/historico`: the repositories' History.
+    repositories,
+    REPOSITORIES,
+    elzevir_app::audit_entities::HARVEST_SOURCES
 );
 one!(
     /// `GET /equipe/admin/autoatendimento/historico`: the self-check terminals' History.
