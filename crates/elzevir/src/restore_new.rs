@@ -205,6 +205,14 @@ fn create(extracted: archive::Extracted, to: &Destination) -> Result<String, Str
         std::fs::remove_file(&config).map_err(|error| error.to_string())?;
     }
     archive::write_new(&config, source.as_bytes())?;
+    if !full {
+        // A full backup brings its own schedule, or its own choice of none.
+        crate::operations::start_daily(
+            &library,
+            &jiff::tz::TimeZone::system(),
+            jiff::Timestamp::now(),
+        )?;
+    }
     publish(&library, &to.directory)?;
     Ok(name.unwrap_or_else(|| to.name.clone()))
 }

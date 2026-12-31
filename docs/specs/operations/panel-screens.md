@@ -85,7 +85,7 @@ section to Home. It never sends, confirms or stops anything. `Q` leaves the pane
 | Settings | What is this library's name, address, language and time? | Edit, choose the time zone, create another administrator; after something is saved, Restart now |
 
 Home also names the next step while the library is not protected: first the [time zone](#3-time), when the computer has
-none, then turn on the automatic backup, then keep a copy outside this computer ([cloud.md](cloud.md#the-cloud-page)). It is one button beside the title, it needs the server
+none, then turn on the automatic backup (a library made since 2026-12-31 starts [with it on](scheduler.md)), then keep a copy outside this computer ([cloud.md](cloud.md#the-cloud-page)). It is one button beside the title, it needs the server
 running to appear, and it disappears when all are done. The schedule opened from it already suggests every day at 18:00;
 nothing is saved before the person confirms.
 

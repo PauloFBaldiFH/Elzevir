@@ -71,7 +71,7 @@ async function check(name, browser, base) {
   await signIn(page, base, "/equipe");
 
   // The Administration module, reached and opened by keyboard.
-  const module = page.locator('a.module-card[href="/equipe/admin"]');
+  const module = page.locator('.module-link[href="/equipe/admin"], a.module-card[href="/equipe/admin"]');
   await module.focus();
   await page.keyboard.press("Enter");
   await page.waitForURL(`${base}/equipe/admin`);
