@@ -239,7 +239,8 @@ fn a_hub_that_another_block_links_to_can_only_stay() {
     );
     assert_eq!(library.hub_of(full.work), full.hub);
 
+    let version = library.version("hubs", full.hub);
     assert!(!library.move_work(full.work, None, EmptiedHub::Keep));
-    assert_eq!(library.version("hubs", full.hub), 2);
+    assert_eq!(library.version("hubs", full.hub), version + 1);
     assert_eq!(library.store.moving_work(WorkId(9999)).unwrap(), None);
 }

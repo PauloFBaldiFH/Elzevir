@@ -659,6 +659,13 @@ fn renamed_back(records: Touches, output: &CatalogOutput) -> Touches {
     }
 }
 
+/// Both sides of each link to the record of an authority.
+fn linked(records: Touches, linking: &crate::authority_linking::RecordLinking) -> Touches {
+    linking.links.iter().fold(records, |touches, link| {
+        touches.authority(&link.from).authority(&link.into)
+    })
+}
+
 fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
     use AuditEntity as E;
     let records = Touches::default().catalog(crate::history::touched(command, output));
@@ -748,11 +755,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
             .fold(records, |touches, deleted| {
                 touches.authority(&deleted.authority)
             }),
-        CatalogCommand::LinkToRecords(linking) => {
-            linking.links.iter().fold(records, |touches, link| {
-                touches.authority(&link.from).authority(&link.into)
-            })
-        }
+        CatalogCommand::LinkToRecords(linking) => linked(records, linking),
         CatalogCommand::ChangeSavedList(_)
         | CatalogCommand::ChangeSavedSearch(_)
         | CatalogCommand::ChangeTemplate(_)
