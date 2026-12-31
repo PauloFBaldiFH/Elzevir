@@ -511,7 +511,7 @@ pub(crate) fn open_store_with(data_dir: &Path, choices: FileChoices) -> Result<D
         },
         ElzevirHandler,
     )
-    .map_err(|e| e.to_string())?;
+    .map_err(|e| lost_database::explain(data_dir, &e))?;
     Ok(DataDir { store, _lock: lock })
 }
 

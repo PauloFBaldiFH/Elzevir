@@ -43,6 +43,29 @@ pub(crate) fn refuse(directory: &Path) -> Result<(), String> {
     ))
 }
 
+/// Whether the database in `directory` cannot be read: damaged, missing, or of a newer
+/// version. It reads the whole file, so it is only for a start that already failed.
+pub(crate) fn unreadable(directory: &Path) -> bool {
+    elzevir_store::inspect_snapshot(&directory.join("elzevir.db")).is_err()
+}
+
+/// Why the database in `directory` did not open, with what to do about it.
+pub(crate) fn explain(directory: &Path, error: &elzevir_store::StoreError) -> String {
+    use elzevir_store::StoreError;
+    match error {
+        StoreError::SchemaTooNew { .. } => {
+            format!("{error}. Update Elzevir, or restore a backup made by this version")
+        }
+        StoreError::Sqlite(_) if unreadable(directory) => format!(
+            "the library's database could not be read ({error}): {}. Restore a backup: open \
+             `elzevir panel`, section Backup, or run `elzevir backup restore`. The damaged \
+             files stay kept beside the data folder",
+            directory.join("elzevir.db").display()
+        ),
+        _ => error.to_string(),
+    }
+}
+
 fn held_a_library(directory: &Path) -> bool {
     let is = |name: &str, folder: bool| {
         std::fs::symlink_metadata(directory.join(name)).is_ok_and(|found| found.is_dir() == folder)
@@ -90,6 +113,28 @@ mod tests {
                 assert_eq!(std::fs::read(&sign).unwrap(), b"kept");
             }
         }
+    }
+
+    #[test]
+    fn a_database_that_cannot_be_read_says_what_to_do() {
+        let root = tempfile::tempdir().unwrap();
+        close(crate::open_store(root.path()).unwrap());
+        let database = root.path().join("elzevir.db");
+        let connection = rusqlite::Connection::open(&database).unwrap();
+        connection
+            .pragma_update(None, "user_version", 1_000_000)
+            .unwrap();
+        drop(connection);
+        let refused = crate::open_store(root.path()).err().unwrap();
+        assert!(refused.contains("Update Elzevir"), "{refused}");
+        std::fs::write(&database, b"damaged by the disk, and longer than a header").unwrap();
+        let refused = crate::open_store(root.path()).err().unwrap();
+        assert!(refused.contains("Restore a backup"), "{refused}");
+        assert!(
+            std::fs::read(&database)
+                .unwrap()
+                .starts_with(b"damaged by the disk")
+        );
     }
 
     #[test]
