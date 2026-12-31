@@ -106,6 +106,7 @@ pub mod found_by;
 pub mod full_text;
 pub mod gifts;
 pub mod guarantors;
+pub mod harvest_sources;
 pub mod history;
 pub mod hold_queue;
 pub mod hold_reasons;

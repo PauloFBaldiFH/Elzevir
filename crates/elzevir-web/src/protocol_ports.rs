@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use elzevir_app::harvest_sources::HarvestSources;
 use elzevir_app::oai::{OaiCatalog, OaiSetEditor};
 
 use crate::{AppState, OaiRepository, SelfCheckTerminals, SruServer};
@@ -16,6 +17,8 @@ pub(crate) struct ProtocolPorts {
     pub oai: Option<OaiRepository>,
     /// The sets, which the staff keeps with OAI-PMH on or off.
     pub sets: Option<Arc<dyn OaiSetEditor>>,
+    /// The repositories the library harvests.
+    pub sources: Option<Arc<dyn HarvestSources>>,
     /// SRU, at `/sru`.
     pub sru: Option<SruServer>,
     /// The self-check terminals, which the staff keeps with SIP2 on or off.
@@ -36,6 +39,13 @@ impl AppState {
     #[must_use]
     pub fn with_oai_sets(mut self, sets: Arc<dyn OaiSetEditor>) -> Self {
         self.protocols.sets = Some(sets);
+        self
+    }
+
+    /// Lets the staff harvest other repositories.
+    #[must_use]
+    pub fn with_harvest_sources(mut self, sources: Arc<dyn HarvestSources>) -> Self {
+        self.protocols.sources = Some(sources);
         self
     }
 

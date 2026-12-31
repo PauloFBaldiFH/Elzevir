@@ -3078,6 +3078,140 @@ import-biblivre-required = Select the installation, date interpretation, both li
 import-matching-save = Save matching
 import-advanced = Advanced: edit the recipe as JSON
 
+# The repositories the library harvests (docs/specs/catalog/oai-harvesting.md, section 3).
+repositories-title = Repositories to harvest
+repositories-link = Harvest records from another repository (OAI protocol)
+repositories-hint = Other libraries, portals and digital repositories that offer their records by the OAI protocol. What a harvest brings waits in an import batch, and nothing enters the catalog before you review and confirm it.
+repositories-back-import = Back to the import
+repositories-back = Back to the repositories
+repositories-new = New repository
+repositories-one = Repository { $name }
+repositories-none-keeper = Whoever keeps the servers of the catalog adds the repositories.
+repositories-name = Name
+repositories-address = Address
+repositories-address-hint = The address the repository gives for the OAI protocol, without the question mark and what comes after it, such as https://repository.example/oai.
+repositories-format = Format
+repositories-format-hint = marcxml, marc21 or marc-xml for a library catalog, and oai_dc for a digital repository. The repository says which ones it offers. Without a set, everything it has is asked for.
+repositories-set = Set
+repositories-set-optional = Set (optional)
+repositories-whole = Everything it has
+repositories-state = State
+repositories-state-used = In use
+repositories-state-paused = Paused
+repositories-last = Last harvest
+repositories-never = No harvest yet
+repositories-own-network = It is inside the library's own network
+repositories-pause = Paused: do not harvest for now
+repositories-data = Data of the repository
+repositories-edit = Change this repository
+repositories-harvest = Harvest
+repositories-paused-now = This repository is paused. To harvest it, clear “Paused” in its data.
+repositories-from = Records changed since
+repositories-from-hint = It starts at the day before the last harvest. Leave it empty to ask for everything, as the first harvest does.
+repositories-again = Bring also the records that are the same as when they came
+repositories-start = Harvest now
+repositories-stop = Stop the harvest
+repositories-runs = Last harvests (up to 20)
+repositories-run-when = When
+repositories-run-who = Who asked
+repositories-run-from = From
+repositories-run-result = Result
+repositories-run-batch = Batch
+repositories-review = Review the batch
+repositories-batch-another = With whoever asked
+repositories-from-start = The beginning
+repositories-from-day = { $day }
+repositories-run-waiting = Waiting to start
+repositories-run-running = Harvesting
+repositories-run-done = Finished
+repositories-run-stopped = Stopped by a person; nothing was kept
+repositories-run-failed = It did not finish; nothing was kept
+repositories-going-on = Harvesting: { $pages } pages and { $records } records so far. You may leave this page; the harvest goes on.
+repositories-problem-request = The repository cannot be asked with these data. Correct them and harvest again.
+repositories-problem-batch = The records came, but the import batch could not be made. Nothing was kept; harvest again.
+repositories-problem-refused = The repository refused: { $message } ({ $code }). Check the format and the set.
+repositories-problem-status = The repository answered with error { $status } on page { $page }. Nothing was kept; try again later.
+repositories-problem-not-oai = What answers at this address is not the OAI protocol. Check the address with the repository.
+repositories-problem-silent = The repository did not answer on page { $page }. Nothing was kept; try again later. If it is inside the library's network, say so in its data.
+repositories-problem-loop = The repository kept sending the same page, so the harvest stopped. Nothing was kept; tell whoever looks after it.
+repositories-problem-large = There are more records than one harvest takes. Nothing was kept; ask for one set, or for a later day.
+repositories-refused = Records that could not enter
+repositories-refused-more = The first { $shown } of { $total } are listed.
+repositories-reason-deleted = deleted in the repository
+repositories-reason-unknown = neither MARC nor Dublin Core, or larger than a record can be
+repositories-reason-title = has no title
+repositories-reason-text = has characters that cannot be read
+repositories-deleted = Deleted at the repository
+repositories-deleted-hint = The repository deleted these records, which came from it and are still in the catalog. Nothing is deleted here by itself: open the record to delete it, or keep it, and it leaves this list.
+repositories-deleted-title = Title
+repositories-deleted-copies = Copies here
+repositories-deleted-since = We know since
+repositories-deleted-choice = Decision
+repositories-deleted-first = The first { $shown } of { $total } records are listed.
+repositories-keep = Keep
+repositories-keep-one = Keep { $title }
+repositories-delete = Delete this repository
+repositories-delete-warning = The repository leaves the list with its harvests. The records that came from it stay in the catalog, and the batches stay in the import.
+repositories-delete-confirm = Delete the repository
+repositories-saved = Repository saved.
+repositories-deleted-done = Repository deleted. Its records stay in the catalog.
+repositories-started = The harvest starts in a few seconds.
+repositories-stopped = The harvest was stopped. Nothing was kept.
+repositories-kept = The record stays in the catalog and left the list.
+repositories-error-day = The harvest did not start: the day does not exist. Write another, or leave it empty.
+repositories-error-name = Nothing was saved: the name has 1 to { $limit } characters.
+repositories-error-taken = Nothing was saved: another repository already has this name.
+repositories-error-address = Nothing was saved: the address starts with http:// or https:// and carries no name or password.
+repositories-error-query = Nothing was saved: write the address only up to the question mark. The harvest adds the rest.
+repositories-error-format = Nothing was saved: the format is a name without spaces, such as marcxml or oai_dc.
+repositories-error-set = Nothing was saved: the set is a name without spaces, as the repository writes it.
+repositories-error-many = Nothing was saved: the library already has { $limit } repositories, the most it keeps. Delete one first.
+repositories-error-gone = Nothing was done: someone deleted this repository meanwhile.
+repositories-error-stale = Nothing was saved: someone changed this repository meanwhile. What you typed is still here; save again to keep yours.
+repositories-error-paused = The harvest did not start: the repository is paused. Clear “Paused” in its data first.
+repositories-error-going = A harvest of this repository is going on. Wait for it to finish, or stop it.
+repositories-total = { $count ->
+    [0] No repository
+    [one] { $count } repository
+   *[other] { $count } repositories
+}
+repositories-deleted-total = { $count ->
+    [one] { $count } record
+   *[other] { $count } records
+}
+repositories-copies = { $count ->
+    [0] None
+    [one] { $count } copy
+   *[other] { $count } copies
+}
+repositories-count-brought = { $count ->
+    [0] Nothing new
+    [one] { $count } record for the batch
+   *[other] { $count } records for the batch
+}
+repositories-count-unchanged = { $count ->
+    [one] { $count } is the same as here
+   *[other] { $count } are the same as here
+}
+repositories-count-deleted = { $count ->
+    [one] { $count } was deleted there
+   *[other] { $count } were deleted there
+}
+repositories-count-refused = { $count ->
+    [one] { $count } could not enter
+   *[other] { $count } could not enter
+}
+repositories-count-repeated = { $count ->
+    [one] { $count } earlier copy of a record that came again
+   *[other] { $count } earlier copies of records that came again
+}
+trail-harvest-add-source = Repository “{ $name }” added
+trail-harvest-change-source = Repository “{ $name }” changed
+trail-harvest-delete-source = Repository “{ $name }” deleted
+trail-harvest-start = Harvest of “{ $name }” asked for
+trail-harvest-stop = Harvest of “{ $name }” stopped
+trail-harvest-keep-record = A record that “{ $name }” deleted was kept here
+
 ## Patrons (docs/specs/circulation/patrons.md)
 patrons-title = Patrons
 patrons-search-label = Card number, ID number or name

@@ -398,6 +398,10 @@
 /equipe/admin/perfis/contas/{id}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe	yes	yes	yes	n/a	n/a	n/a	n/a	n/a	n/a	yes
 /equipe/acervo/importar/todos	yes	yes	yes	n/a	yes:e2e/prefetch.mjs	yes	yes	yes	yes	yes
+/equipe/acervo/importar/repositorios	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/acervo/importar/repositorios/novo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/acervo/importar/repositorios/{id}	yes	yes	yes	n/a	yes:crates/elzevir/tests/harvest_sources_page.rs	yes	yes	yes	yes	yes
+/equipe/acervo/importar/repositorios/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/acervo/importar/{id}	yes	yes	yes	n/a	n/a	yes	yes	yes:crates/elzevir/tests/staff_import.rs	n/a:works on a batch kept apart, which changes nothing in the library until it is recorded	yes
 /equipe/acervo/importar/{id}/resultado	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/acervo/importar/{id}/receita/conferencia	yes	yes	yes	n/a	yes:crates/elzevir/tests/staff_import/recipe_whole.rs	yes:crates/elzevir/tests/staff_import/recipe_whole.rs	yes	yes:crates/elzevir/tests/staff_import/recipe_whole.rs	yes	yes
