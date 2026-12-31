@@ -130,6 +130,7 @@ impl Program {
         Ok(Task::RecoverUpdate {
             executable: journal.executable,
             config: journal.config,
+            set_later_work_aside: false,
         })
     }
 }

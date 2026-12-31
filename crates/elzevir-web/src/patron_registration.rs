@@ -337,19 +337,25 @@ pub(crate) async fn register(
     };
     let work = Arc::clone(&registration);
     let password = fields.senha.clone();
-    // Argon2, the write and the mail are blocking work.
-    let done = tokio::task::spawn_blocking(move || {
+    let key_hash = mail.as_ref().map(|mail| mail.key_hash.clone());
+    let to = person.email.clone();
+    // Argon2 and the write are blocking work.
+    let kept = tokio::task::spawn_blocking(move || {
         let Ok(hash) = hash_password(&password) else {
             return Outcome::Failed;
         };
         person.password_hash = hash;
-        match mail {
-            Some(mail) => send_link(&work, person, mail),
+        match key_hash {
+            Some(key_hash) => keep_request(&work, person, key_hash),
             None => outcome(work.patrons.register(person)),
         }
     })
     .await
     .unwrap_or(Outcome::Failed);
+    let done = match (kept, mail, to) {
+        (Outcome::Sent, Some(mail), Some(to)) => send_link(&state, &registration, to, mail).await,
+        (kept, ..) => kept,
+    };
     let email = fields.email.trim().to_owned();
     match done {
         Outcome::Registered(registered) => done_page(&state, registered).await,
@@ -418,27 +424,41 @@ fn link_mail(state: &AppState, verify: &Verify) -> Option<Mail> {
     })
 }
 
-/// Keeps the request and sends its link; a mail that does not go takes it back (item 42).
-fn send_link(registration: &Registration, person: SelfRegistration, mail: Mail) -> Outcome {
-    let (Some(verify), Some(to)) = (&registration.verify, person.email.clone()) else {
+/// Keeps the request, whose link is then sent (item 42).
+fn keep_request(
+    registration: &Registration,
+    person: SelfRegistration,
+    key_hash: String,
+) -> Outcome {
+    match registration
+        .patrons
+        .request(key_hash, person, Timestamp::now())
+    {
+        Ok(Ok(())) => Outcome::Sent,
+        Ok(Err(refusal)) => Outcome::Refused(refusal),
+        Err(_) => Outcome::Failed,
+    }
+}
+
+/// Sends the link of a kept request; a mail that does not go takes it back (item 42).
+async fn send_link(
+    state: &AppState,
+    registration: &Arc<Registration>,
+    to: String,
+    mail: Mail,
+) -> Outcome {
+    let Some(verify) = &registration.verify else {
         return Outcome::Failed;
     };
-    let patrons = &registration.patrons;
-    match patrons.request(mail.key_hash.clone(), person, Timestamp::now()) {
-        Ok(Ok(())) => {}
-        Ok(Err(refusal)) => return Outcome::Refused(refusal),
-        Err(_) => return Outcome::Failed,
+    let text = (mail.subject, mail.body);
+    if state.inner.mail_lane.send(&verify.mail, to, text).await {
+        return Outcome::Sent;
     }
-    if verify
-        .mail
-        .send_now(&to, &mail.subject, &mail.body)
-        .is_err()
-    {
-        // Withdrawing can fail as well; the request then ends with its time.
-        let _withdrawn = patrons.withdraw(mail.key_hash);
-        return Outcome::MailFailed;
-    }
-    Outcome::Sent
+    let work = Arc::clone(registration);
+    // Withdrawing can fail as well; the request then ends with its time.
+    let _withdrawn =
+        tokio::task::spawn_blocking(move || work.patrons.withdraw(mail.key_hash)).await;
+    Outcome::MailFailed
 }
 
 /// The key of a link: `None` for one that cannot be real.

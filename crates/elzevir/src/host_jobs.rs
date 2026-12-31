@@ -37,6 +37,8 @@ pub(crate) enum Task {
     RecoverUpdate {
         executable: PathBuf,
         config: PathBuf,
+        #[serde(default)]
+        set_later_work_aside: bool,
     },
     PersonalUpdate {
         config: PathBuf,
@@ -480,9 +482,11 @@ fn execute(directory: &Path, task: Task) -> Result<(), String> {
             crate::service::require_operator()?;
             crate::managed_tools::install(tool).map(drop)
         }
-        Task::RecoverUpdate { executable, config } => {
-            crate::update_recovery::execute(directory, &executable, &config)
-        }
+        Task::RecoverUpdate {
+            executable,
+            config,
+            set_later_work_aside,
+        } => crate::update_recovery::execute(directory, &executable, &config, set_later_work_aside),
         Task::PersonalUpdate {
             config,
             version,
@@ -624,6 +628,8 @@ fn receipts_all(directory: &Path) -> Result<Vec<Receipt>, String> {
                     | "unsupported"
                     | "interrupted"
                     | "undone"
+                    | "uncopied"
+                    | "later_work"
                     | "unfinished"
                     | "unreachable"
                     | "denied"
@@ -686,6 +692,8 @@ pub(crate) fn wait(directory: &Path, id: &str) -> Result<(), String> {
         }
         match receipt.state.as_str() {
             "completed" => return Ok(()),
+            "uncopied" => return Err(crate::update::UNCOPIED.to_owned()),
+            "later_work" => return Err(crate::update_recovery::LATER_WORK.to_owned()),
             "failed"
             | "unsupported"
             | "interrupted"
