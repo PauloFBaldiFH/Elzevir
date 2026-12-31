@@ -499,6 +499,8 @@ pub(super) enum Table {
     OaiSetDescriptions,
     /// `oai_sets_mappings`, the rules of each set.
     OaiSetMappings,
+    /// `oai_servers`, the repositories to harvest (oai-harvesting.md, item 21).
+    HarvestServers,
     /// `z3950servers` (copy-cataloging.md, item 9).
     RecordServers,
     /// `z3950servers_branches`, only for whether a server has rows there.
@@ -917,6 +919,7 @@ const TRANSFERS: &[&str] = &[
 /// `import-koha-prefs`' (transfers.md, item 14; guarantors.md, item 15;
 /// staff-profiles.md, item 41).
 pub(super) const READ_PREFERENCES: &[&str] = &[
+    "OAI-PMH:HarvestEmailReport",
     "UseBranchTransferLimits",
     "BranchTransferLimitsType",
     "StaticHoldsQueueWeight",
@@ -1190,6 +1193,15 @@ impl Table {
                 "operator",
                 "marcvalue",
             ],
+            Self::HarvestServers => &[
+                "oai_server_id",
+                "endpoint",
+                "oai_set",
+                "servername",
+                "dataformat",
+                "recordtype",
+                "add_xslt",
+            ],
             Self::RecordServers => RECORD_SERVERS,
             Self::RecordServerBranches => &["server_id"],
             Self::Budgets => BUDGETS,
@@ -1322,6 +1334,7 @@ impl Table {
                 | Self::OaiSets
                 | Self::OaiSetDescriptions
                 | Self::OaiSetMappings
+                | Self::HarvestServers
                 | Self::RecordServers
                 | Self::RecordServerBranches
                 | Self::Budgets
@@ -1380,6 +1393,7 @@ impl Table {
             Self::RoutingLists => "routingid",
             Self::SearchFilters => "search_filter_id",
             Self::OaiSetDescriptions | Self::OaiSetMappings => "set_id",
+            Self::HarvestServers => "endpoint",
             Self::RecordServers => "servername",
             Self::RecordServerBranches => "server_id",
             Self::Budgets => "budget_period_id",
@@ -1693,6 +1707,7 @@ impl Target for KohaTables {
             "oai_sets" => Some(Table::OaiSets),
             "oai_sets_descriptions" => Some(Table::OaiSetDescriptions),
             "oai_sets_mappings" => Some(Table::OaiSetMappings),
+            "oai_servers" => Some(Table::HarvestServers),
             "z3950servers" => Some(Table::RecordServers),
             "z3950servers_branches" => Some(Table::RecordServerBranches),
             "misc_files" => Some(Table::InvoiceFiles),

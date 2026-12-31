@@ -42,6 +42,13 @@ pub(crate) struct Owner {
     operator: u64,
 }
 
+impl Owner {
+    /// The database of the institution.
+    pub(crate) fn database(&self) -> PathBuf {
+        self.data_dir.join("elzevir.db")
+    }
+}
+
 #[derive(Subcommand)]
 enum Step {
     /// Stage selected original files from the same installation as one private set.

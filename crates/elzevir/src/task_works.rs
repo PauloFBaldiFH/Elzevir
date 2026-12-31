@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use elzevir_app::circulation_settings::CirculationSettingsStore as _;
 use elzevir_app::clock_hold;
+use elzevir_app::harvest_sources::{HarvestSource, HarvestSources as _};
 use elzevir_app::patrons::Retention;
 use elzevir_app::search::SearchIndex;
 use elzevir_app::serial_issues::LateNumbering;
@@ -32,8 +33,8 @@ use crate::import_config::ImportRetention;
 use crate::task_copies::Copies;
 use crate::task_runs::{Tasks, Tried};
 use crate::{
-    age_run, cover_run, import_expiry_run, late_issues_run, overdue_run, report_schedule_run,
-    restore_rehearsal, subscription_batch_run,
+    age_run, cover_run, harvest_run, import_expiry_run, late_issues_run, overdue_run,
+    report_schedule_run, restore_rehearsal, subscription_batch_run,
 };
 
 /// How long between the tries of a task.
@@ -75,11 +76,12 @@ const ROUND: [Task; 15] = [
 
 /// The tasks that wait [`FIRST`] after the start, each in a loop of its own: a slow outside
 /// source of covers holds no other task.
-const LATER: [Task; 6] = [
+const LATER: [Task; 7] = [
     Task::LateIssues,
     Task::SubscriptionBatches,
     Task::BinPurge,
     Task::ImportBatches,
+    Task::Harvests,
     Task::Covers,
     Task::RestoreRehearsal,
 ];
@@ -314,6 +316,7 @@ impl Works {
                 import_expiry_run::remove(&settings.data_dir, settings.import_retention, instance)
                     .await
             }
+            Task::Harvests => harvest_run::ask_daily(store, at.timestamp()).await,
             Task::Covers => cover_run::look(store, &settings.covers, instance).await,
             Task::RestoreRehearsal => {
                 let directory = settings.data_dir.clone();
@@ -371,6 +374,11 @@ fn switch(store: &ElzevirStore, set: Set, task: Task, now: Timestamp) -> TaskSwi
             })
         }
         Task::LongOverdue => on(set.long_overdue),
+        Task::Harvests => store
+            .harvest_sources()
+            .map_or(TaskSwitch::Unread, |sources| {
+                on(sources.iter().any(HarvestSource::is_daily))
+            }),
         Task::Covers => on(set.covers),
         Task::RestoreRehearsal => on(set.backup),
         Task::BinPurge => match bin_purge_run::asked(store, now) {

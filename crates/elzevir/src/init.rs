@@ -232,8 +232,16 @@ pub(crate) fn initialize(
         .tempdir_in(parent)
         .map_err(|error| format!("cannot create new data directory: {error}"))
         .and_then(|directory| {
+            let administrator = (login.as_str(), hash);
+            let backups = zone_of(zone.as_deref());
             finish(
-                directory, &config, &source, &login, hash, profile, &messages,
+                directory,
+                &config,
+                &source,
+                administrator,
+                profile,
+                &backups,
+                &messages,
             )
         });
     if restore_empty && result.is_err() {
@@ -245,12 +253,7 @@ pub(crate) fn initialize(
     }
     result?;
     println!("elzevir: initialized {}", config.display());
-    if let Some(zone) = zone {
-        crate::library_zone::save(&data_dir, &zone)?;
-    } else if !reviewed && elzevir_domain::clock::follows_no_place(&TimeZone::system()) {
-        // The setup screens open the panel, whose next step is this one.
-        eprintln!("elzevir: {}", messages.get("setup-zone-missing"));
-    }
+    keep_zone(&data_dir, zone.as_deref(), reviewed, &messages)?;
     // The setup screens showed the rule before creating the library.
     if !reviewed {
         println!("{}", setup_rule(profile).line(&messages));
@@ -359,22 +362,45 @@ fn initial_choices(
     ))
 }
 
+/// Writes the time zone chosen for the library, or says that the computer has none.
+fn keep_zone(
+    data_dir: &Path,
+    zone: Option<&str>,
+    reviewed: bool,
+    messages: &Messages,
+) -> Result<(), String> {
+    if let Some(zone) = zone {
+        crate::library_zone::save(data_dir, zone)?;
+    } else if !reviewed && elzevir_domain::clock::follows_no_place(&TimeZone::system()) {
+        // The setup screens open the panel, whose next step is this one.
+        eprintln!("elzevir: {}", messages.get("setup-zone-missing"));
+    }
+    Ok(())
+}
+
+/// The time zone of the library just created: the one chosen for it, or the computer's.
+fn zone_of(chosen: Option<&str>) -> TimeZone {
+    chosen
+        .and_then(|name| TimeZone::get(name).ok())
+        .unwrap_or_else(TimeZone::system)
+}
+
 fn finish(
     directory: tempfile::TempDir,
     config: &Path,
     source: &str,
-    login: &str,
-    hash: String,
+    administrator: (&str, String),
     profile: Option<LibraryProfile>,
+    zone: &TimeZone,
     messages: &Messages,
 ) -> Result<(), String> {
     match populate(
         directory.path(),
         config,
         source,
-        login,
-        hash,
+        administrator,
         profile,
+        zone,
         messages,
     ) {
         Ok(()) => {
@@ -579,9 +605,9 @@ fn populate(
     data_dir: &Path,
     config: &Path,
     source: &str,
-    login: &str,
-    hash: String,
+    (login, hash): (&str, String),
     profile: Option<LibraryProfile>,
+    zone: &TimeZone,
     messages: &Messages,
 ) -> Result<(), String> {
     // On errors, DataDir drops the store before releasing the single-writer lock.
@@ -637,6 +663,7 @@ fn populate(
     drop(opener.catalog()?);
     drop(opener.subscriptions()?);
     drop(opener.lone_works()?);
+    crate::operations::start_daily(data_dir, zone, jiff::Timestamp::now())?;
     // Finish the writer and checkpoint the database before publishing its config.
     data.store.shutdown().map_err(|error| error.to_string())?;
     let mut file =
@@ -703,9 +730,9 @@ mod tests {
                 data,
                 &config,
                 "replacement",
-                "admin",
-                hash,
+                ("admin", hash),
                 None,
+                &TimeZone::UTC,
                 &Messages::new("en").unwrap()
             )
             .is_err()

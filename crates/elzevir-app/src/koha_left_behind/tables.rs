@@ -198,8 +198,6 @@ topics! {
         TableSettings,
         /// Fields added to the item search.
         ItemSearchFields,
-        /// Repositories records are harvested from.
-        OaiHarvest,
         /// Keys and accounts of other services: API, sign-in, SMS and e-books.
         ServiceAccounts,
     }
@@ -383,6 +381,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "library_hours"
         | "message_attributes"
         | "misc_files"
+        | "oai_servers"
         | "oai_sets"
         | "oai_sets_descriptions"
         | "oai_sets_mappings"
@@ -598,7 +597,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "localization" => counted(Topic::Translations),
         "columns_settings" | "tables_settings" => counted(Topic::TableSettings),
         "items_search_fields" => counted(Topic::ItemSearchFields),
-        "oai_servers" => counted(Topic::OaiHarvest),
         "api_keys" | "branches_overdrive" | "identity_providers" | "sms_providers" => {
             counted(Topic::ServiceAccounts)
         }

@@ -68,6 +68,9 @@
     <p><a href="{{ root }}">{{ t.get("import-source-set") }}</a></p>
     <ul>{% for (name, digest) in members %}<li>{{ name }} · <code>{{ digest }}</code></li>{% endfor %}</ul>
     {% call dump_sources(id, dumps) %}{% endcall %}
+    {% if root.ends_with("autoridades") %}{% for (name, digest) in members %}{% if name.ends_with(".xml") %}<form method="post" action="{{ root }}/{{ id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
+    <input type="hidden" name="plan" value="{&quot;version&quot;:1,&quot;source_sha256&quot;:&quot;{{ digest }}&quot;,&quot;reader&quot;:&quot;marcxml&quot;}">
+    <button>{{ t.get_with("import-authority-marcxml", "name", name) }}</button></form>{% endif %}{% endfor %}{% endif %}
     <form method="post" action="{{ root }}/{{ id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
     <label>{% if root.ends_with("leitores") %}{{ t.get("import-patron-plan") }}{% else %}{{ t.get("import-authority-plan") }}{% endif %}<textarea name="plan" required></textarea></label>
     <button>{{ t.get("import-preview") }}</button></form>

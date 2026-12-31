@@ -9,7 +9,7 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::import::harvest::{
-    HarvestError, HarvestRequest, Harvested, LeftOut, Numbered, RequestProblem,
+    ChangedThere, HarvestError, HarvestRequest, Harvested, LeftOut, Numbered, RequestProblem,
 };
 use crate::staff::StaffId;
 
@@ -22,8 +22,13 @@ pub const MAX_SOURCE_NAME: usize = 200;
 pub const RUNS_SHOWN: usize = 20;
 /// How many deleted records the page of a repository shows at once.
 pub const DELETED_SHOWN: usize = 100;
+/// How many batches of the daily harvests are looked at for the ones that still wait.
+pub const BATCHES_ASKED: usize = 100;
 /// How many of the records that did not enter a harvest names; all are counted.
 pub const LEFT_NAMED: usize = 500;
+/// The format of simple Dublin Core, which every repository has and which says nothing of
+/// authorities.
+const DUBLIN_CORE: &str = "oai_dc";
 /// How many records one command keeps, so that no desk waits for a large harvest.
 pub const RECORDS_PER_COMMAND: usize = 2_000;
 
@@ -35,6 +40,38 @@ pub struct HarvestSourceId(pub i64);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct HarvestRunId(pub i64);
 
+/// What a repository holds (Koha: `oai_servers.recordtype`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Holds {
+    /// Records of documents.
+    #[default]
+    Records,
+    /// Authorities.
+    Authorities,
+}
+
+impl Holds {
+    /// Its stable name.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Records => "records",
+            Self::Authorities => "authorities",
+        }
+    }
+
+    /// The one with this name; records for any other.
+    #[must_use]
+    pub fn from_name(name: &str) -> Self {
+        if name == Self::Authorities.as_str() {
+            Self::Authorities
+        } else {
+            Self::Records
+        }
+    }
+}
+
 /// What the library says of a repository (Koha: `oai_servers`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HarvestSourceFields {
@@ -42,6 +79,9 @@ pub struct HarvestSourceFields {
     pub name: String,
     /// Its address, without arguments.
     pub address: String,
+    /// What it holds.
+    #[serde(default)]
+    pub holds: Holds,
     /// The format to ask for.
     pub format: String,
     /// The set to ask for; none for the whole repository.
@@ -53,6 +93,12 @@ pub struct HarvestSourceFields {
     /// Whether it is out of use for now.
     #[serde(default)]
     pub paused: bool,
+    /// Whether the server harvests it every day (item 19).
+    #[serde(default)]
+    pub daily: bool,
+    /// Who hears by e-mail how each daily harvest went (item 20).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub report_to: Option<String>,
 }
 
 impl HarvestSourceFields {
@@ -79,9 +125,13 @@ impl HarvestSourceFields {
             address: self.address.trim().to_owned(),
             format: self.format.trim().to_owned(),
             set: set.map(str::to_owned),
+            report_to: address_of(self.report_to.as_deref())?,
             ..self.clone()
         };
         fields.request(None)?;
+        if fields.holds == Holds::Authorities && fields.format.eq_ignore_ascii_case(DUBLIN_CORE) {
+            return Err(HarvestSourceRefusal::NoAuthorities);
+        }
         Ok(fields)
     }
 
@@ -93,6 +143,19 @@ impl HarvestSourceFields {
     pub fn request(&self, from: Option<Date>) -> Result<HarvestRequest, RequestProblem> {
         HarvestRequest::new(&self.address, &self.format, self.set.as_deref(), from)
     }
+}
+
+/// The e-mail address typed, when one was.
+fn address_of(typed: Option<&str>) -> Result<Option<String>, HarvestSourceRefusal> {
+    let Some(typed) = typed.map(str::trim).filter(|typed| !typed.is_empty()) else {
+        return Ok(None);
+    };
+    if typed.chars().count() > crate::patrons::MAX_EMAIL
+        || !elzevir_domain::acquisitions::vendor::is_email(typed)
+    {
+        return Err(HarvestSourceRefusal::BadMail);
+    }
+    Ok(Some(typed.to_owned()))
 }
 
 /// A repository as the database holds it.
@@ -107,9 +170,26 @@ pub struct HarvestSource {
     /// When the last harvest that ended well was asked for, since what is asked last
     /// changed.
     pub last_done: Option<Timestamp>,
+    /// The account whose batches the daily harvests make: whoever turned them on.
+    pub daily_by: Option<DailyOperator>,
+}
+
+/// Whose the batches of the daily harvests of a repository are.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DailyOperator {
+    /// The account.
+    pub id: StaffId,
+    /// Its login, while it exists.
+    pub login: Option<String>,
 }
 
 impl HarvestSource {
+    /// Whether the server harvests it every day now.
+    #[must_use]
+    pub const fn is_daily(&self) -> bool {
+        self.fields.daily && !self.fields.paused
+    }
+
     /// The first day the next harvest proposes (item 15): the day before the last one that
     /// ended well was asked for, because the clocks of the two sides differ. None when
     /// everything is still to come.
@@ -182,6 +262,9 @@ pub struct HarvestCounts {
     pub unchanged: usize,
     /// Records the repository deleted.
     pub deleted: usize,
+    /// Authorities that changed there and stayed here as they are (item 18e).
+    #[serde(default)]
+    pub changed: usize,
     /// Records that could not enter, the ones without an identifier among them.
     pub refused: usize,
     /// Earlier copies of records that came again.
@@ -202,6 +285,7 @@ impl HarvestCounts {
             brought: harvested.brought,
             unchanged: harvested.unchanged,
             deleted,
+            changed: harvested.changed.len(),
             refused: harvested.left_out.len() - deleted + harvested.unidentified,
             repeated: harvested.repeated,
         }
@@ -218,6 +302,40 @@ pub enum HarvestProblem {
     Request,
     /// Everything came, and the batch could not be made.
     Batch,
+    /// The account the daily harvests are of is gone, or may no longer import (item 19).
+    Operator,
+}
+
+/// What became of the message that says how a daily harvest went (item 20).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HarvestMail {
+    /// It goes when the harvest ends.
+    Waiting,
+    /// It went.
+    Sent,
+    /// The mail server refused it, or there is none.
+    NotSent,
+}
+
+impl HarvestMail {
+    /// Its stable name.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Waiting => "waiting",
+            Self::Sent => "sent",
+            Self::NotSent => "not_sent",
+        }
+    }
+
+    /// The one with this name.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        [Self::Waiting, Self::Sent, Self::NotSent]
+            .into_iter()
+            .find(|mail| mail.as_str() == name)
+    }
 }
 
 /// A harvest as the database holds it.
@@ -237,6 +355,8 @@ pub struct HarvestRun {
     pub from: Option<Date>,
     /// Whether records equal to the ones of the catalog come too.
     pub again: bool,
+    /// What it asks for.
+    pub holds: Holds,
     /// How far it went.
     pub state: HarvestState,
     /// When it ended.
@@ -249,6 +369,10 @@ pub struct HarvestRun {
     pub problem: Option<HarvestProblem>,
     /// The first of the records that could not enter, by identifier, with the reason.
     pub refused: Vec<(String, LeftOut)>,
+    /// Whether the server asked for it by itself, as it does every day.
+    pub automatic: bool,
+    /// What became of the message about it, when one was to go.
+    pub mail: Option<HarvestMail>,
 }
 
 /// A record of a harvest that a later one, or the list of deleted records, asks about.
@@ -259,6 +383,8 @@ pub enum SeenRecord {
     Numbered(Numbered),
     /// The repository deleted the one with this identifier.
     Deleted(String),
+    /// It is an authority that is here saying another thing.
+    Changed(ChangedThere),
 }
 
 /// What of `harvested` is kept for the next harvests, in parts of [`RECORDS_PER_COMMAND`].
@@ -269,9 +395,11 @@ pub fn seen(harvested: &mut Harvested) -> Vec<Vec<SeenRecord>> {
         .iter()
         .filter(|(_, reason)| *reason == LeftOut::Deleted)
         .map(|(identifier, _)| SeenRecord::Deleted(identifier.clone()));
+    let changed = harvested.changed.iter().cloned().map(SeenRecord::Changed);
     let all: Vec<SeenRecord> = std::mem::take(&mut harvested.numbers)
         .into_iter()
         .map(SeenRecord::Numbered)
+        .chain(changed)
         .chain(deleted)
         .collect();
     all.chunks(RECORDS_PER_COMMAND).map(<[_]>::to_vec).collect()
@@ -286,6 +414,10 @@ pub struct HarvestEnd {
     pub counts: HarvestCounts,
     /// The batch it made, when it brought something.
     pub batch: Option<String>,
+    /// The digests of the files of authorities in the batch, which the import keeps once each
+    /// is confirmed.
+    #[serde(default)]
+    pub files: Vec<String>,
     /// Why it stopped; none when everything came.
     pub problem: Option<HarvestProblem>,
     /// The first of the records that could not enter.
@@ -301,6 +433,7 @@ impl HarvestEnd {
             run,
             counts,
             batch,
+            files: Vec::new(),
             problem: None,
             refused: harvested
                 .left_out
@@ -318,6 +451,7 @@ impl HarvestEnd {
             run,
             counts: HarvestCounts::default(),
             batch: None,
+            files: Vec::new(),
             problem: Some(problem),
             refused: Vec::new(),
         }
@@ -370,7 +504,7 @@ pub enum HarvestSourceCommand {
         /// When.
         at: Timestamp,
     },
-    /// Keeps here a record the repository deleted (item 17).
+    /// Keeps here, as it is, a record the repository deleted or changed (items 17 and 18e).
     Keep {
         /// Of which repository.
         source: HarvestSourceId,
@@ -379,7 +513,17 @@ pub enum HarvestSourceCommand {
         /// The record's identifier there.
         identifier: String,
     },
-    /// How far a harvest is. Only the server sends it, as the ones below.
+    /// Asks for the daily harvest of a repository, for whoever turned it on (item 19). Only
+    /// the server sends it, as the ones below.
+    Daily {
+        /// Of which repository.
+        source: HarvestSourceId,
+        /// The first day; none for everything.
+        from: Option<Date>,
+        /// When.
+        at: Timestamp,
+    },
+    /// How far a harvest is.
     Progress {
         /// Which one.
         run: HarvestRunId,
@@ -404,6 +548,13 @@ pub enum HarvestSourceCommand {
         /// When.
         at: Timestamp,
     },
+    /// What became of the message about it.
+    Told {
+        /// Which one.
+        run: HarvestRunId,
+        /// Whether it went.
+        mail: HarvestMail,
+    },
 }
 
 impl HarvestSourceCommand {
@@ -420,6 +571,8 @@ impl HarvestSourceCommand {
             Self::Progress { .. } => "harvest.progress",
             Self::Seen { .. } => "harvest.seen",
             Self::End { .. } => "harvest.end",
+            Self::Daily { .. } => "harvest.daily",
+            Self::Told { .. } => "harvest.told",
         }
     }
 
@@ -431,6 +584,8 @@ impl HarvestSourceCommand {
             Self::Progress { run, records, .. } => Some((run.0, *records)),
             Self::Seen { run, records, .. } => Some((run.0, records.len())),
             Self::End { end, .. } => Some((end.run.0, end.counts.brought)),
+            Self::Told { run, .. } => Some((run.0, 0)),
+            Self::Daily { .. } => Some((0, 0)),
             Self::Add(_)
             | Self::Change { .. }
             | Self::Delete { .. }
@@ -458,7 +613,11 @@ impl HarvestSourceCommand {
             | Self::Start { name, .. }
             | Self::Stop { name, .. }
             | Self::Keep { name, .. } => Some(name),
-            Self::Progress { .. } | Self::Seen { .. } | Self::End { .. } => None,
+            Self::Daily { .. }
+            | Self::Progress { .. }
+            | Self::Seen { .. }
+            | Self::End { .. }
+            | Self::Told { .. } => None,
         }
     }
 }
@@ -469,6 +628,12 @@ pub enum HarvestSourceRefusal {
     /// The name is empty or too long.
     #[error("a repository has a name of 1 to {MAX_SOURCE_NAME} characters")]
     BadName,
+    /// What was typed for the report is not an e-mail address.
+    #[error("the address of the report is not an e-mail address")]
+    BadMail,
+    /// The format says nothing of authorities.
+    #[error("simple Dublin Core has no authorities")]
+    NoAuthorities,
     /// Another repository has this name.
     #[error("another repository has this name")]
     NameTaken,
@@ -527,6 +692,34 @@ pub struct DeletedThere {
     pub since: Timestamp,
 }
 
+/// An authority of this library that its repository changed or deleted (item 18e).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuthorityThere {
+    /// Its identifier in the repository.
+    pub identifier: String,
+    /// Its heading here.
+    pub heading: String,
+    /// Whether it is the name of somebody or of a body, and not a subject only.
+    pub agent: bool,
+    /// Its heading there now; none when the repository deleted it.
+    pub there: Option<String>,
+    /// How many Works here have it.
+    pub works: usize,
+    /// When a harvest brought the word.
+    pub since: Timestamp,
+}
+
+/// What the daily harvests of an operator left for them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DailyResults {
+    /// The batches of records, by identifier.
+    pub batches: Vec<String>,
+    /// The batches of authorities with a file that was not confirmed, by identifier.
+    pub authorities: Vec<String>,
+    /// How many repositories have a last daily harvest that failed.
+    pub failed: usize,
+}
+
 /// Port: the repositories and their harvests. The store implements it.
 pub trait HarvestSources: Send + Sync {
     /// Every repository, by name.
@@ -550,6 +743,22 @@ pub trait HarvestSources: Send + Sync {
     /// When storage fails.
     fn open_harvest(&self) -> Result<Option<HarvestRun>, HarvestSourceError>;
 
+    /// The oldest harvest that ended and whose message still waits (item 20).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn harvest_to_tell(&self) -> Result<Option<HarvestRun>, HarvestSourceError>;
+
+    /// What the daily harvests left for `operator` (item 19): the last [`BATCHES_ASKED`]
+    /// batches, whether or not they were confirmed since, and how many repositories failed at
+    /// the last one.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn daily_results(&self, operator: StaffId) -> Result<DailyResults, HarvestSourceError>;
+
     /// The records of the catalog that `source` deleted and nobody chose to keep: the first
     /// [`DELETED_SHOWN`], by title, and how many there are.
     ///
@@ -560,6 +769,18 @@ pub trait HarvestSources: Send + Sync {
         &self,
         source: HarvestSourceId,
     ) -> Result<(Vec<DeletedThere>, usize), HarvestSourceError>;
+
+    /// The authorities that came from `origin` and that `source` changed or deleted, and
+    /// nobody looked at: the first [`DELETED_SHOWN`], by heading, and how many there are.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn authorities_there(
+        &self,
+        source: HarvestSourceId,
+        origin: &str,
+    ) -> Result<(Vec<AuthorityThere>, usize), HarvestSourceError>;
 
     /// The record, in ISO 2709, that the Instance with this control number came from.
     ///
@@ -592,10 +813,13 @@ mod tests {
         HarvestSourceFields {
             name: " Repositório da rede ".to_owned(),
             address: " https://repositorio.example/oai ".to_owned(),
+            holds: Holds::Records,
             format: " oai_dc".to_owned(),
             set: Some("  ".to_owned()),
             own_network: false,
             paused: false,
+            daily: false,
+            report_to: Some(" ".to_owned()),
         }
     }
 
@@ -605,6 +829,7 @@ mod tests {
         assert_eq!(kept.name, "Repositório da rede");
         assert_eq!(kept.address, "https://repositorio.example/oai");
         assert_eq!((kept.format.as_str(), kept.set), ("oai_dc", None));
+        assert_eq!(kept.report_to, None);
         let refused = |change: fn(&mut HarvestSourceFields)| {
             let mut fields = fields();
             change(&mut fields);
@@ -613,6 +838,14 @@ mod tests {
         assert_eq!(
             refused(|f| f.name = " ".to_owned()),
             HarvestSourceRefusal::BadName
+        );
+        assert_eq!(
+            refused(|f| f.report_to = Some("catalogação".to_owned())),
+            HarvestSourceRefusal::BadMail
+        );
+        assert_eq!(
+            refused(|f| f.holds = Holds::Authorities),
+            HarvestSourceRefusal::NoAuthorities
         );
         assert_eq!(
             refused(|f| f.format.clear()),
@@ -632,6 +865,7 @@ mod tests {
                 fields: fields(),
                 row_version: 1,
                 last_done: last_done.map(|at| at.parse().unwrap()),
+                daily_by: None,
             }
             .proposed_day()
         };

@@ -8,13 +8,22 @@ shutdown, the worker finishes the current safe point before releasing the
 lock and the database. Closing the UI leaves the work running.
 
 `operations.toml` is a typed file limited to 64 KiB and written atomically.
-By default it schedules nothing. Local policy sets retention from 1 to 365
+Without the file nothing is scheduled. Local policy sets retention from 1 to 365
 copies and a daily time in an explicit IANA time zone (UTC when the file
 names none; the panel's form starts with the library's zone).
 Due-time calculation takes the clock and time zone as inputs. There is one
 run per calendar date, including after a restart. Daylight saving changes
 do not duplicate a run. The UI lists the policy, jobs, artifacts, and
 results of the same server.
+
+**A new library.** A library made by `elzevir init`, by the setup screens or
+from a backup of the database alone starts with a daily backup at 20:00, in the
+time zone chosen when it was created or else the computer's, and seven copies.
+It asks nothing: a small library without a technician is the one that most needs
+it and the one that would not look for it (Paulo, 2026-12-31). One made after 20:00 starts on the next day. A
+library that already exists is never changed by an update, and a full backup
+brings its own schedule. `elzevir operations policy --disable-daily` and the panel
+turn it off or change it, as any other schedule.
 
 **Days of the week.** `days` in `[daily]` names the days of the run, from
 `monday` to `sunday`, in any order. Without it the schedule runs every day,
@@ -60,7 +69,10 @@ present comes from a wrong clock. The schedule then starts again on the current
 day instead of waiting for that date.
 
 There is no hourly schedule. The retention limit counts copies, so a schedule
-with fewer days keeps a longer period with the same number.
+with fewer days keeps a longer period with the same number. While the library
+has no record and no patron, the local retention removes nothing: an empty
+library next to older backups is a sign that its database was lost
+([startup](startup.md), "A folder that lost its database").
 
 Schedules shows the chosen days and the next eligible local time in the
 configured zone, and Home shows that next time. If a run is due but unclaimed,

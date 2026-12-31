@@ -54,6 +54,7 @@ Acquisitions, serials, imports, and the screens of settings are not parity areas
 | Rules saved from an older page are written over | Only what the person changed is saved, and two changes to one rule are told | [rules](specs/circulation/rules.md), item 12a |
 | A choice left as it was installed has no "undo" of the change before it | Undo goes back to what was installed | [policy choices](specs/operations/policy-choices.md), item 20a |
 | The OAI-PMH harvest writes to the catalog by itself, over what was edited there, and deletes a record at the word of the other repository | What a harvest brings waits in an import batch, and a deletion at the other side is a line for a person to decide | [oai-harvesting](specs/catalog/oai-harvesting.md), items 5 and 17 |
+| The OAI-PMH harvest writes over an authority that changed in the other repository, also when it was edited here, and deletes one at its word | New authorities wait in an import batch; one that changed or was deleted there is a line for a person to decide | [oai-harvesting](specs/catalog/oai-harvesting.md), item 18e |
 | The harvest skips a record by its `datestamp` | It leaves out the records whose content is the same as here | [oai-harvesting](specs/catalog/oai-harvesting.md), item 16 |
 
 ## Deviations

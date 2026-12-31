@@ -36,7 +36,11 @@ fn library(data: &Path) {
     let accounts: [(&str, &[Permission]); 3] = [
         (
             "chefe",
-            &[Permission::Cataloguing, Permission::CatalogServers],
+            &[
+                Permission::Cataloguing,
+                Permission::CatalogServers,
+                Permission::Tasks,
+            ],
         ),
         ("acervo", &[Permission::Cataloguing]),
         ("balcao", &[Permission::OperateDesk]),
@@ -125,6 +129,17 @@ fn marc(number: u8, title: &str) -> String {
     )
 }
 
+fn person(number: u8, name: &str) -> String {
+    format!(
+        "<record><header><identifier>oai:rede:{number}</identifier></header><metadata>\
+         <record xmlns=\"http://www.loc.gov/MARC21/slim\">\
+         <leader>00000nz  a2200000n  4500</leader>\
+         <controlfield tag=\"001\">{number}</controlfield>\
+         <datafield tag=\"100\" ind1=\"1\" ind2=\" \"><subfield code=\"a\">{name}</subfield>\
+         </datafield></record></metadata></record>"
+    )
+}
+
 fn deleted(number: u8) -> String {
     format!(
         "<record><header status=\"deleted\"><identifier>oai:rede:{number}</identifier></header>\
@@ -165,10 +180,15 @@ impl Desk {
     fn harvest(&self, page: &str, more: &str) -> String {
         let asked = self.post(page, &format!("acao=coletar{more}"));
         assert!(has_status(&asked, 303), "{asked}");
+        self.wait(page, "hx-trigger=\"every 3s\"", false)
+    }
+
+    /// The page once it has `part`, or once it no longer has it.
+    fn wait(&self, page: &str, part: &str, has: bool) -> String {
         let deadline = Instant::now() + Duration::from_secs(40);
         loop {
             let shown = self.get(page);
-            if !shown.contains("hx-trigger=\"every 3s\"") {
+            if shown.contains(part) == has {
                 return shown;
             }
             assert!(Instant::now() < deadline, "{shown}");
@@ -298,6 +318,132 @@ fn a_repository_is_harvested_reviewed_and_told_apart_from_what_is_here() {
             "A record that “Rede” deleted was kept here",
         ],
     );
+}
+
+/// Items 19 and 20: the day's harvest waits for whoever turned it on, who sees it on arrival.
+#[test]
+fn a_daily_harvest_waits_for_whoever_turned_it_on() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let other = Other::start();
+    let (_server, address) = start(data.path());
+    let chief = Desk::sign_in(address, "chefe");
+    // 25 is the number of the task.
+    let run = || chief.post("/equipe/admin/tarefas", "tarefa=25");
+    all(
+        &run(),
+        &["No repository is marked to be harvested every day"],
+    );
+
+    let refused = chief.post(
+        NEW,
+        &typed("Rede", &other.address, "&diaria=sim&aviso=acervo"),
+    );
+    assert!(has_status(&refused, 422), "{refused}");
+    all(&refused, &["write an e-mail address", "value=\"acervo\""]);
+    let daily = "&rede=sim&diaria=sim&aviso=acervo%40rede.example";
+    let saved = chief.post(NEW, &typed("Rede", &other.address, daily));
+    assert!(has_status(&saved, 303), "{saved}");
+    let page = header(&saved, "location")
+        .unwrap()
+        .split('?')
+        .next()
+        .unwrap();
+    all(
+        &chief.get(page),
+        &["The batches wait for chefe", "acervo@rede.example"],
+    );
+    all(&chief.get(LIST), &["Harvested every day"]);
+    assert!(!chief.get("/equipe").contains("harvested batch"));
+
+    other.says(&marc(1, "O farol"));
+    let asked = run();
+    assert!(has_status(&asked, 200), "{asked}");
+    // The library has no mail server here, and the page says that the message did not go.
+    let shown = chief.wait(page, "could not be sent", true);
+    all(&shown, &["The server, every day", "1 record for the batch"]);
+    let home = chief.get("/equipe");
+    all(&home, &["1 harvested batch to check", LIST]);
+    let cataloguer = Desk::sign_in(address, "acervo");
+    assert!(!cataloguer.get("/equipe").contains("harvested batch"));
+}
+
+/// Section 5: authorities wait in a batch of their own, and what changed there is shown.
+#[test]
+fn a_repository_of_authorities_is_harvested_reviewed_and_followed() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let other = Other::start();
+    let (_server, address) = start(data.path());
+    let chief = Desk::sign_in(address, "chefe");
+
+    let of_authorities = "&rede=sim&guarda=authorities&diaria=sim";
+    let refused = chief.post(
+        NEW,
+        &typed("Nomes", &other.address, of_authorities).replace("marcxml", "oai_dc"),
+    );
+    assert!(has_status(&refused, 422), "{refused}");
+    all(
+        &refused,
+        &[
+            "does not describe authorities",
+            "value=\"authorities\" checked",
+        ],
+    );
+    let saved = chief.post(NEW, &typed("Nomes", &other.address, of_authorities));
+    assert!(has_status(&saved, 303), "{saved}");
+    let page = header(&saved, "location").unwrap();
+    let page = page.split('?').next().unwrap();
+    let shown = chief.get(page);
+    all(&shown, &["Authorities (names and subjects)"]);
+    assert!(!shown.contains("name=\"tudo\""), "{shown}");
+
+    other.says(&[person(1, "Lima, Ana"), marc(2, "O farol")].concat());
+    chief.post("/equipe/admin/tarefas", "tarefa=25");
+    let done = chief.wait(page, "1 authority for the batch", true);
+    all(&done, &["not a MARC21 authority that can enter"]);
+    all(&chief.get("/equipe"), &["1 harvested batch to check"]);
+
+    let batch = done
+        .split("href=\"")
+        .filter_map(|rest| rest.split('"').next())
+        .find(|url| url.starts_with("/equipe/importar/autoridades/"))
+        .unwrap();
+    let opened = chief.get(batch);
+    all(&opened, &["See what will enter from autoridades-1.xml"]);
+    let hidden = |page: &str, name: &str| {
+        let value = between(page, &format!("name=\"{name}\" value=\""), '"');
+        let value = value.replace("&quot;", "\"").replace("&#34;", "\"");
+        elzevir_web_templates::url_encode(&value)
+    };
+    let plan = format!(
+        "revision={}&plan={}",
+        hidden(&opened, "revision"),
+        hidden(&opened, "plan")
+    );
+    let reviewed = chief.post(batch, &plan);
+    assert!(has_status(&reviewed, 200), "{reviewed}");
+    let confirm = format!("{plan}&confirm={}", hidden(&reviewed, "confirm"));
+    let confirmed = chief.post(batch, &confirm);
+    all(&confirmed, &["Authorities confirmed"]);
+    // The list is read from the index, which the server fills after the import.
+    chief.wait("/equipe/acervo/autoridades?q=Lima", "Lima, Ana", true);
+    assert!(!chief.get("/equipe").contains("harvested batch"));
+
+    other.says(&person(1, "Lima, Ana Maria"));
+    let done = chief.harvest(page, "&desde=");
+    all(
+        &done,
+        &[
+            "Authorities that changed in the repository",
+            "1 changed there and stayed here as it was",
+            "Lima, Ana Maria",
+            "aria-label=\"Mark Lima, Ana as seen\"",
+        ],
+    );
+    let seen = chief.post(page, "acao=manter&registro=oai%3Arede%3A1");
+    assert!(has_status(&seen, 303), "{seen}");
+    assert!(!chief.get(page).contains("Mark Lima, Ana as seen"));
 }
 
 #[test]

@@ -131,6 +131,37 @@ If a file exchange is interrupted, the server refuses to open a pending journal.
 elzevir backup recover-restore --data-dir CAMINHO/data --config CAMINHO/server.toml --confirm-restore
 ```
 
+### When the database is damaged or missing
+
+The library's data is in one file, `elzevir.db`, in the data folder. If it
+disappears, is emptied or is damaged, Elzevir does not start and does not open
+a new library in its place. The backups stay as they are.
+
+1. If the data folder is on an external or network disk, connect it and start
+   again.
+2. Look in the antivirus quarantine. If `elzevir.db` is there, bring it back to
+   the data folder before anything else: it is newer than any backup.
+3. Open the panel (`elzevir panel`). It says what it found. Choose **I have a
+   backup**, choose the newest file in `backups` and confirm.
+4. On a server or without the panel, with the service stopped:
+
+```sh
+elzevir backup restore --input CAMINHO/backups/elzevir-<id>.elzevir.zst --data-dir CAMINHO/data --config CAMINHO/server.toml --confirm-restore
+```
+
+5. Start the server and look up a known title. What was done after that backup
+   has to be done again.
+
+The replaced files stay in a folder beside the data folder, for a person who
+repairs databases ([the previous copy](specs/operations/backup.md#the-previous-copy)).
+
+A power cut does not need any of this. The next start applies what was already
+confirmed.
+
+To go back to an earlier version of Elzevir after an update, install that
+version and restore a backup made with it, in the same way. The database of
+the newer version is kept beside the data folder.
+
 ## The search index
 
 The folder `index`, inside the data folder, holds what the search needs to be fast. All of it comes from the database, so it can be made again at any time and nothing is lost.

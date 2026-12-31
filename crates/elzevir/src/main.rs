@@ -67,6 +67,7 @@ mod koha_covers_cli;
 mod koha_currencies_cli;
 mod koha_dump_id;
 mod koha_guarantors_cli;
+mod koha_harvest_servers_cli;
 mod koha_interlibrary_cli;
 mod koha_invoice_files_cli;
 mod koha_invoices_cli;
@@ -104,6 +105,7 @@ mod listen_port;
 mod local_artifacts;
 mod local_disk;
 mod logging;
+mod lost_database;
 mod managed_restore;
 mod managed_tools;
 mod memory;
@@ -498,6 +500,7 @@ pub(crate) fn open_store_with(data_dir: &Path, choices: FileChoices) -> Result<D
             "interrupted restore requires backup recover-restore before startup".to_owned(),
         );
     }
+    lost_database::refuse(data_dir)?;
     std::fs::create_dir_all(data_dir)
         .map_err(|e| format!("cannot create {}: {e}", data_dir.display()))?;
     let lock = lock_data(data_dir)?;
@@ -512,7 +515,7 @@ pub(crate) fn open_store_with(data_dir: &Path, choices: FileChoices) -> Result<D
         },
         ElzevirHandler,
     )
-    .map_err(|e| e.to_string())?;
+    .map_err(|e| lost_database::explain(data_dir, &e))?;
     Ok(DataDir { store, _lock: lock })
 }
 
@@ -1586,6 +1589,12 @@ impl Background {
         runs.push(runtime.spawn(harvest_run::run(
             Arc::clone(store),
             data_dir.to_owned(),
+            harvest_run::Telling {
+                mail:
+                    (self.mail.clone()).map(|mail| report_mail::ReportMailer::new(mail, instance)),
+                texts: Arc::clone(&t),
+                time_zone: self.time_zone.clone(),
+            },
             control.receiver(),
         )));
         runs.push(runtime.spawn(designation_run::run(

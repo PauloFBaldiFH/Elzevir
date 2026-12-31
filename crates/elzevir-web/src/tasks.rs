@@ -12,12 +12,12 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use elzevir_app::staff::Permission;
 use elzevir_app::tasks::{
-    AskedRun, Behind, Cadence, IndexState, RUNS_PER_PAGE, RunsAsk, RunsPage, Task, TaskHistory,
-    TaskOutcome, TaskPast, TaskReadError, TaskRun, TaskRunner, TaskSchedule, TaskSwitch, behind,
-    next_run,
+    AskedRun, BackupReminder, Behind, Cadence, IndexState, RUNS_PER_PAGE, RunsAsk, RunsPage, Task,
+    TaskHistory, TaskOutcome, TaskPast, TaskReadError, TaskRun, TaskRunner, TaskSchedule,
+    TaskSwitch, backup_reminder, behind, next_run,
 };
 use elzevir_web_templates::{
-    I18n, Notice, NoticeTab, RunLine, StaffTaskRuns, StaffTasks, TaskIndex, TaskRow,
+    I18n, Notice, NoticeTab, PendingChip, RunLine, StaffTaskRuns, StaffTasks, TaskIndex, TaskRow,
 };
 use jiff::civil::Date;
 use jiff::{Timestamp, Zoned};
@@ -310,6 +310,31 @@ pub(crate) async fn last_backup(state: &AppState) -> Option<Option<Date>> {
     Some(backup.past.last_done)
 }
 
+/// The reminder of the backup on the staff home, for who opens the health of the system
+/// (docs/specs/operations/system-health.md, item 7a).
+pub(crate) async fn home_chip(state: &AppState, session: &ActiveSession) -> Option<PendingChip> {
+    if !crate::system_health::offered(state, session) {
+        return None;
+    }
+    let ports = state.server.tasks.clone()?;
+    let known = tokio::task::spawn_blocking(move || Known::read(&ports, Task::Backup))
+        .await
+        .ok()?
+        .ok()?;
+    let reminder = backup_reminder(known.switch, known.schedule, &known.past, &now(state))?;
+    let t = &state.inner.i18n;
+    Some(PendingChip {
+        module: "hub-administration",
+        text: match reminder {
+            BackupReminder::Never => t.get("home-backup-never"),
+            BackupReminder::Days(days) => {
+                t.get_numbers("home-backup-old", &[("count", days.unsigned_abs().into())])
+            }
+        },
+        href: Some(crate::system_health::PATH.to_owned()),
+    })
+}
+
 /// The filter and the page of a task's runs.
 #[derive(Default, Deserialize)]
 pub(crate) struct Filters {
@@ -521,6 +546,7 @@ fn off_text(t: &I18n, task: Task) -> String {
         Task::ReturnClaims => "task-off-return-claims",
         Task::BinPurge => "task-off-bin-purge",
         Task::Covers => "task-off-covers",
+        Task::Harvests => "task-off-harvests",
         Task::Backup => "task-off-backup",
         Task::RemoteCopy => "task-off-remote-copy",
         Task::RestoreRehearsal => "task-off-restore-rehearsal",
