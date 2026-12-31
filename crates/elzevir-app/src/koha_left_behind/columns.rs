@@ -214,6 +214,8 @@ pub(super) const COLUMNS: &[(&str, Fate, &[&str])] = &[
     ),
     ("course_reserves", OfKoha, &["cr_id", "timestamp"]),
     ("courses", OfKoha, &["timestamp"]),
+    // The status says the first; the second is written and read nowhere.
+    ("recalls", OfKoha, &["completed", "priority"]),
     (
         "cover_images",
         OfKoha,

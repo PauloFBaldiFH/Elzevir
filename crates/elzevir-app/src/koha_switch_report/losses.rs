@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use super::notices::{SwitchNotice, count};
 use crate::import::koha_sql::Completed;
-use crate::koha_migration::{CirculationLeftover, KohaPlan, Leftover, StaffLeftover};
+use crate::koha_migration::{CirculationLeftover, KohaHold, KohaPlan, Leftover, StaffLeftover};
 
 /// Why a patron stays in Koha, in the words of the report.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -110,22 +110,35 @@ fn foreseen(plan: &KohaPlan, items: &Completed) -> Outcome {
             (!branches.contains(loan.branch.as_str())).then_some(CirculationLeftover::Branch)
         }
     }));
-    let mut holds: Vec<_> = plan.holds_left.iter().map(|(_, why)| *why).collect();
+    // A recall comes as a hold (koha-circulation.md, item 25).
+    let mut holds: Vec<_> = (plan.holds_left.iter())
+        .chain(&plan.recalls.left)
+        .map(|(_, why)| *why)
+        .collect();
     let mut present = BTreeSet::new();
-    holds.extend(plan.holds.iter().filter_map(|hold| {
+    let left = |hold: &KohaHold| {
         let item_left =
             (hold.item.as_ref()).is_some_and(|item| !items.items.contains(&item.itemnumber));
         if !patrons.contains(&hold.borrowernumber) {
             Some(CirculationLeftover::Patron)
         } else if !items.records.contains(&hold.biblionumber) || item_left {
             Some(CirculationLeftover::Record)
-        } else if !branches.contains(hold.pickup.as_str()) {
-            Some(CirculationLeftover::Branch)
         } else {
-            present.insert(hold.reserve_id);
-            None
+            (!branches.contains(hold.pickup.as_str())).then_some(CirculationLeftover::Branch)
         }
-    }));
+    };
+    for hold in &plan.holds {
+        match left(hold) {
+            Some(why) => holds.push(why),
+            None => _ = present.insert(hold.reserve_id),
+        }
+    }
+    holds.extend(
+        plan.recalls
+            .open
+            .iter()
+            .filter_map(|recall| left(&recall.hold)),
+    );
     let mut partial_groups = 0;
     let mut unformed_groups = 0;
     for group in &plan.hold_groups {

@@ -11,7 +11,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::{Form, Router};
-use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError};
+use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
 use elzevir_app::loans::LoanDesk;
 use elzevir_app::recalls::{AskRecall, LoanId, OpenRecall, RecallCommand, RecallOfHold};
 use elzevir_app::staff::Permission;
@@ -287,6 +287,7 @@ pub(crate) async fn change(
                 loan: LoanId(loan),
                 due,
                 at: now(&state),
+                patron: None,
             };
             (RecallCommand::Ask(asked), "recall-asked")
         }
@@ -298,7 +299,11 @@ pub(crate) async fn change(
     let done = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;
     let t = &state.inner.i18n;
     let answer = match done {
-        Ok(Ok(_)) => {
+        Ok(Ok(output)) => {
+            let said = match output {
+                CirculationOutput::Recalled(done) if done.told => "recall-asked-told",
+                _ => said,
+            };
             let address = address(hold);
             let notices = Kept::Notices(vec![ok(t.get(said))]);
             let to = (address.as_str(), address.as_str());

@@ -62,6 +62,11 @@ fn read_plan(
     Ok((plan, choices))
 }
 
+/// What came of the loans and the holds, and of the recalls, which are holds too.
+fn holds_and_loans_report(plan: &KohaPlan, done: &KohaCirculationMigrated) -> String {
+    circulation_report(plan, done) + &crate::koha_recalls_cli::report(plan, done)
+}
+
 /// Reads the dump, writes in batches and prints the report (items 1 to 18).
 pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
     let language = crate::koha_contents_cli::language(args.lang.as_deref())?;
@@ -114,7 +119,7 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
         "{}",
         crate::koha_contents_cli::report(&contents, &contents_read)
     );
-    print!("{}", circulation_report(&plan, &circulation));
+    print!("{}", holds_and_loans_report(&plan, &circulation));
     print!("{}", accounts_report(&plan, &accounts));
     print!("{}", history_report(&plan, &history));
     print!("{}", crate::koha_statuses_cli::report(&plan, &statuses));

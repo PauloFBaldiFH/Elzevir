@@ -57,6 +57,8 @@ pub(crate) struct Boxes {
     pub(crate) renewal: bool,
     /// What becomes of a request to another library.
     pub(crate) request: bool,
+    /// A loan asked back, due sooner.
+    pub(crate) recall: bool,
 }
 
 impl Boxes {
@@ -71,6 +73,7 @@ impl Boxes {
             hold_reminder,
             renewal,
             request: state.modules.requests().is_some(),
+            recall: state.modules.has_recalls(),
         }
     }
 }
@@ -111,6 +114,7 @@ pub(crate) fn form_of(notices: DueNotices, suffix: String, boxes: Boxes) -> DueN
         hold_reminders: boxes.hold_reminder,
         renewals: boxes.renewal,
         requests: boxes.request,
+        recalls: boxes.recall,
         advance: DueNoticeChoice {
             chosen: notices.advance.is_some_and(|advance| advance.by.email),
             digest: notices.advance.is_some_and(|advance| advance.digest),
@@ -127,6 +131,7 @@ pub(crate) fn form_of(notices: DueNotices, suffix: String, boxes: Boxes) -> DueN
         expiry: choice(notices.expiry),
         hold_reminder: choice(notices.hold_reminder),
         request: choice(notices.request),
+        recall: choice(notices.recall),
         languages: Vec::new(),
     }
 }
@@ -216,6 +221,11 @@ pub(crate) fn read_fields(
             message("pedido", None, stored.request)
         } else {
             stored.request
+        },
+        recall: if boxes.recall {
+            message("pedido_de_volta", None, stored.recall)
+        } else {
+            stored.recall
         },
     })
 }
@@ -497,6 +507,7 @@ mod tests {
         expiry: false,
         hold_reminder: false,
         request: false,
+        recall: false,
         renewal: false,
     };
 

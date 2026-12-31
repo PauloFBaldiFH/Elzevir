@@ -86,6 +86,7 @@ mod koha_places_cli;
 mod koha_prefs_cli;
 mod koha_print_settings_cli;
 mod koha_purchase_fields_cli;
+mod koha_recalls_cli;
 mod koha_report_groups_cli;
 mod koha_search_filters_cli;
 mod koha_serials_cli;

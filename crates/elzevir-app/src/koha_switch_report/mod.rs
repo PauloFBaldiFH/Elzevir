@@ -65,6 +65,8 @@ pub enum SwitchStep {
     CashRegisters,
     /// The interlibrary loans and their module (interlibrary-loan.md, item 92).
     InterlibraryLoan,
+    /// The recalls and the days a recalled book waits (koha-circulation.md, items 24 to 29).
+    Recalls,
     /// The module of the course reserves (course-reserves.md, item 30a).
     CourseReserves,
     /// Where the new Items of each branch start (items.md, item 47).
@@ -122,6 +124,8 @@ const READ_BY_THE_SWITCH: &[(&str, SwitchStep)] = &[
     ("TranslateNotices", SwitchStep::NoticeLanguages),
     ("UseCashRegisters", SwitchStep::CashRegisters),
     ("UseCourseReserves", SwitchStep::CourseReserves),
+    ("UseRecalls", SwitchStep::Recalls),
+    ("RecallsMaxPickUpDelay", SwitchStep::Recalls),
     ("ILLModule", SwitchStep::InterlibraryLoan),
     ("ILLPartnerCode", SwitchStep::InterlibraryLoan),
     ("ILLHiddenRequestStatuses", SwitchStep::InterlibraryLoan),
