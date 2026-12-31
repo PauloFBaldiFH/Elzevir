@@ -113,7 +113,6 @@ fn contrasted(gray: &[u8], width: u32) -> Option<Vec<u8>> {
 }
 
 #[cfg(test)]
-#[expect(clippy::unwrap_used, reason = "tests may unwrap")]
 mod tests {
     use super::*;
     use image::codecs::jpeg::JpegEncoder;

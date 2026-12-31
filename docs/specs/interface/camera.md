@@ -37,6 +37,6 @@ Koha has no such button. Its inventory takes a file of barcodes or a barcode rea
 ## 5. Proof
 
 - `elzevir-app`, `barcode_picture`: each kind of label straight, turned, and out of focus; a picture with none; and what is refused.
-- `elzevir`, `camera_page.rs`: the route with and without a session, with another type, and with a picture too large; and the buttons on the three pages.
+- `elzevir`, `covers_pages.rs`: the route with and without a session, with another type, and with a picture too large; and the buttons on the three pages.
 - `e2e/camera.mjs`, with a film of barcodes in the place of the camera: a live inventory, the inventory by list, a search, a check-in with two books, the refusal by the browser, an `http` address, and the photograph of a cover.
 - **Not proven:** real phones, with their light and focus.
