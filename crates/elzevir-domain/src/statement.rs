@@ -687,7 +687,54 @@ mod tests {
             ),
             Err(StatementRefusal::Typed("provisionActivity".to_owned()))
         );
-        // Every kind of number is a statement but those with a field of their own.
+        // A note with a type is a statement; a plain one has its own field.
+        let typed = resource("Note", vec![statement("noteType", literal("bibliography"))]);
+        assert_eq!(
+            check(EntityKind::Instance, &[statement("note", typed)]),
+            Ok(())
+        );
+        assert_eq!(
+            check(
+                EntityKind::Instance,
+                &[statement("note", resource("Note", vec![]))]
+            ),
+            Err(StatementRefusal::Typed("note".to_owned()))
+        );
+        // The language of a part is a statement; the language of the content is not.
+        let part = resource(
+            "Language",
+            vec![
+                statement("code", literal("fre")),
+                statement("part", literal("original")),
+            ],
+        );
+        assert_eq!(
+            check(EntityKind::Work, &[statement("language", part)]),
+            Ok(())
+        );
+        assert_eq!(
+            check(
+                EntityKind::Work,
+                &[statement("language", resource("Language", vec![]))]
+            ),
+            Err(StatementRefusal::Typed("language".to_owned()))
+        );
+        assert_eq!(
+            check(EntityKind::Item, &[statement("colour", literal("x"))]),
+            Err(StatementRefusal::UnknownProperty("colour".to_owned()))
+        );
+        assert_eq!(
+            check(
+                EntityKind::Work,
+                &[statement("hasPart", resource("Book", vec![]))]
+            ),
+            Err(StatementRefusal::UnknownClass("Book".to_owned()))
+        );
+    }
+
+    /// Every kind of number is a statement but those with a field of their own.
+    #[test]
+    fn every_kind_of_number_is_a_statement_but_the_typed_ones() {
         let number = |class: &str| {
             let mut number = resource(class, vec![]);
             if let Value::Resource(number) = &mut number {
@@ -732,49 +779,6 @@ mod tests {
             typed()
         );
         assert_eq!(check(EntityKind::Instance, &number("Place")), typed());
-        // A note with a type is a statement; a plain one has its own field.
-        let typed = resource("Note", vec![statement("noteType", literal("bibliography"))]);
-        assert_eq!(
-            check(EntityKind::Instance, &[statement("note", typed)]),
-            Ok(())
-        );
-        assert_eq!(
-            check(
-                EntityKind::Instance,
-                &[statement("note", resource("Note", vec![]))]
-            ),
-            Err(StatementRefusal::Typed("note".to_owned()))
-        );
-        // The language of a part is a statement; the language of the content is not.
-        let part = resource(
-            "Language",
-            vec![
-                statement("code", literal("fre")),
-                statement("part", literal("original")),
-            ],
-        );
-        assert_eq!(
-            check(EntityKind::Work, &[statement("language", part)]),
-            Ok(())
-        );
-        assert_eq!(
-            check(
-                EntityKind::Work,
-                &[statement("language", resource("Language", vec![]))]
-            ),
-            Err(StatementRefusal::Typed("language".to_owned()))
-        );
-        assert_eq!(
-            check(EntityKind::Item, &[statement("colour", literal("x"))]),
-            Err(StatementRefusal::UnknownProperty("colour".to_owned()))
-        );
-        assert_eq!(
-            check(
-                EntityKind::Work,
-                &[statement("hasPart", resource("Book", vec![]))]
-            ),
-            Err(StatementRefusal::UnknownClass("Book".to_owned()))
-        );
     }
 
     #[test]
