@@ -558,7 +558,7 @@ Os PRs 2, 3, 4, 8 e 10 corrigem erros que a auditoria de busca, integrações e 
 
 **PR 17. Recuperação de senha do leitor e Bloqueio de entrada do leitor** (S8, S9). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
 
-**PR 18. Pequenas correções de segurança** (S13, S14, S15, S16, S17, S18). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
+**PR 18. Pequenas correções de segurança** (S13, S14, S15, S16, S18). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
 
 **PR 19. Permissão de contas da equipe em redes** (S5). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
 
