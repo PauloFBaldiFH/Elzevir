@@ -2035,9 +2035,8 @@
       "nota": "Deleted records are announced for good, `persistent`, Koha's default (oai-pmh.md, item 8). A harvester that is not told would keep showing what left the collection."
     },
     "OAI-PMH:HarvestEmailReport": {
-      "destino": "planejada",
-      "item": "W7-15",
-      "nota": "Harvesting enters by the import, with matching, review and undoing, and tells who follows it."
+      "destino": "interface",
+      "nota": "Each repository has the address that hears about its daily harvests, on its page. The switch puts Koha's address on each repository it brings (oai-harvesting.md, items 20 and 21)."
     },
     "OAI-PMH:MaxCount": {
       "destino": "config",

@@ -160,6 +160,7 @@ pub use staff_profiles::Standing;
 mod error;
 mod export;
 mod expression;
+mod harvest_authorities;
 mod harvest_items;
 mod harvest_sources;
 mod history;
@@ -432,6 +433,7 @@ pub use backup::{
 pub use config::StoreConfig;
 pub use elzevir::{ElzevirHandler, ElzevirStore, inspect_offline_administrator};
 pub use error::{CommandFailed, StoreError, SubmitError};
+pub use harvest_authorities::AuthoritiesKept;
 pub use import::{NumberedImport, PendingAdd};
 pub use preview::{preview_import, preview_sheet, preview_table_source};
 pub use readers::ReadPool;

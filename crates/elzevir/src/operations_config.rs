@@ -26,6 +26,25 @@ impl Default for Policy {
     }
 }
 
+/// The hour of the backup that a new library starts with: after closing, for most.
+const STARTING_HOUR: u8 = 20;
+
+impl Policy {
+    /// What a new library starts with: a backup every day, in the time zone of the computer.
+    /// A library that already exists keeps what its file says, or says nothing.
+    pub(crate) fn starting(zone: &jiff::tz::TimeZone) -> Self {
+        Self {
+            daily: Some(Daily {
+                hour: STARTING_HOUR,
+                minute: 0,
+                time_zone: zone.iana_name().unwrap_or("UTC").to_owned(),
+                days: elzevir_panel::Weekdays::default(),
+            }),
+            ..Self::default()
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Daily {

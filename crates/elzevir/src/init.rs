@@ -578,6 +578,11 @@ fn populate(
     drop(crate::open_index(data_dir)?);
     drop(crate::open_subscription_index(data_dir)?);
     drop(crate::open_lone_works(data_dir)?);
+    crate::operations::start_daily(
+        data_dir,
+        &jiff::tz::TimeZone::system(),
+        jiff::Timestamp::now(),
+    )?;
     // Finish the writer and checkpoint the database before publishing its config.
     data.store.shutdown().map_err(|error| error.to_string())?;
     let mut file =

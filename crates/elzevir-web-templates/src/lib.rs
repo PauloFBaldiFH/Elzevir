@@ -92,8 +92,8 @@ pub use harvest_sets::{
     HarvestSource, HarvestSources,
 };
 pub use harvest_sources::{
-    DeletedThereRow, HarvestLine, RepositoriesPage, RepositoryField, RepositoryForm,
-    RepositoryPage, RepositoryRow, RepositoryView,
+    AuthorityThereRow, DeletedThereRow, HarvestLine, RepositoriesPage, RepositoryField,
+    RepositoryForm, RepositoryPage, RepositoryRow, RepositoryView,
 };
 pub use home_carousel::{CarouselCover, HomeCarouselView};
 pub use self_check_bins::{

@@ -72,6 +72,15 @@ INSERT INTO `oai_sets_mappings` VALUES (1,0,NULL,'952','a','equal','CTR'),(2,1,'
 CREATE TABLE `oai_sets_biblios` (`biblionumber` int(11) NOT NULL, `set_id` int(11) NOT NULL);
 INSERT INTO `oai_sets_biblios` VALUES (1,1);";
 
+/// The repositories to harvest (docs/specs/catalog/oai-harvesting.md, item 21).
+const HARVEST_TABLES: &str = "\
+CREATE TABLE `oai_servers` (`oai_server_id` int(11) NOT NULL, `endpoint` varchar(255) NOT NULL, `oai_set` varchar(255), \
+`servername` longtext NOT NULL, `dataformat` enum('oai_dc','marc-xml','marcxml') NOT NULL, \
+`recordtype` enum('authority','biblio') NOT NULL, `add_xslt` longtext);
+INSERT INTO `oai_servers` VALUES (1,'https://network.example/oai','books','The network','marcxml','biblio',NULL),\
+(2,'journals.example/oai',NULL,'The network','oai_dc','biblio','Example.xsl'),\
+(3,'https://names.example/oai',NULL,'Names','marcxml','authority',NULL);";
+
 /// When the overdue notices go out (docs/specs/migration/koha-cutover.md, item 7d).
 const OVERDUE_TABLES: &str = "\
 CREATE TABLE `overduerules` (`overduerules_id` int(11) NOT NULL, `branchcode` varchar(10), \
@@ -137,7 +146,7 @@ fn dump() -> String {
              `rentalcharge` decimal(28,6), `rentalcharge_daily` decimal(28,6), \
              `rentalcharge_daily_calendar` tinyint(1) NOT NULL DEFAULT 1);\n\
              INSERT INTO `itemtypes` VALUES ('FLM','Filmes',2.500000,0.750000,0);\n\
-             {left}\n{OVERDUE_TABLES}\n{SERVER_TABLES}\n{SET_TABLES}\n-- Dump completed",
+             {left}\n{OVERDUE_TABLES}\n{SERVER_TABLES}\n{SET_TABLES}\n{HARVEST_TABLES}\n-- Dump completed",
             left = LEFT_TABLES,
             locals = locals.join(","),
             first = record(10, "O cortiço"),
@@ -439,6 +448,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     the_report_ends_with_what_stays_in_koha(&report);
     the_servers_come_and_the_report_names_what_needs_attention(&data, &report);
     the_sets_a_search_says_come_and_the_others_are_named(&data, &report);
+    the_repositories_come_paused(&data, &report);
 
     // The audit log keeps the same lists, rule values included.
     let store = open_store(&data);
@@ -756,6 +766,45 @@ fn the_sets_a_search_says_come_and_the_others_are_named(data: &Path, report: &st
         .and_then(|ids| ids.first())
         .unwrap();
     assert_eq!(set.search, format!("f=branch%3A{central}"));
+    store.shutdown().unwrap();
+}
+
+/// docs/specs/catalog/oai-harvesting.md, items 21 to 21b.
+fn the_repositories_come_paused(data: &Path, report: &str) {
+    use elzevir_app::harvest_sources::HarvestSources as _;
+
+    for line in [
+        "repositories to harvest (OAI-PMH): 3 brought, all of them paused",
+        "repository with the name of another, now \"The network (2)\": The network",
+        "repositories of authorities: Koha does not say which of its authorities came from them, so what the first harvest brings enters beside the ones already here; look at the likely duplicate authorities afterwards: Names",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
+    let store = open_store(data);
+    let kept: Vec<_> = store
+        .harvest_sources()
+        .unwrap()
+        .into_iter()
+        .map(|source| {
+            (
+                source.fields.name,
+                source.fields.address,
+                source.fields.paused,
+            )
+        })
+        .collect();
+    let paused = |name: &str, address: &str| (name.to_owned(), address.to_owned(), true);
+    assert_eq!(
+        kept,
+        [
+            paused("Names", "https://names.example/oai"),
+            paused("The network", "https://network.example/oai"),
+            paused("The network (2)", "http://journals.example/oai"),
+        ]
+    );
     store.shutdown().unwrap();
 }
 

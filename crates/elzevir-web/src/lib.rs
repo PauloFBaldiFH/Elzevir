@@ -443,6 +443,7 @@ pub use access::{
     AccessError, AccessPolicy, encrypted_access, normalize_hostname, restrict_access,
 };
 pub use catalog::StaffPorts;
+pub use importing::harvest_message;
 pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
 pub use page_problems::problems_text;
