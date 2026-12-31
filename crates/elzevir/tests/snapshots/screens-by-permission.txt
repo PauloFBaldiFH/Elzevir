@@ -59,7 +59,6 @@
 /equipe/admin/lixeira: catalog_policy
 /equipe/admin/modelos-de-cadastro: catalog_policy
 /equipe/admin/modelos-de-cadastro/historico: catalog_policy
-/equipe/admin/modelos-de-cadastro/{id}: catalog_policy
 /equipe/admin/modulos: system
 /equipe/admin/modulos/historico: system
 /equipe/admin/o-que-mudou: system tasks circulation_policy money_policy privacy_policy catalog_policy
