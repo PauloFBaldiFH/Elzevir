@@ -724,6 +724,10 @@ fn catalog_choice(command: &WriteCommand) -> Option<What> {
             })
         }
         WriteCommand::OaiSets(command) => harvest_set(command),
+        WriteCommand::HarvestSources(command) => command.name().map(|name| What::Named {
+            kind: command.kind().to_owned(),
+            name: name.to_owned(),
+        }),
         WriteCommand::Modules(crate::modules::ModuleCommand::Switch { module, on, .. }) => {
             Some(What::SwitchedModule {
                 module: *module,

@@ -53,6 +53,8 @@ Acquisitions, serials, imports, and the screens of settings are not parity areas
 | The ISBN of a whole set joins the second volume to the record of the first | An ISBN said to be of the set is no key while the volume has its own | [record matching](specs/catalog/record-matching.md), item 3a |
 | Rules saved from an older page are written over | Only what the person changed is saved, and two changes to one rule are told | [rules](specs/circulation/rules.md), item 12a |
 | A choice left as it was installed has no "undo" of the change before it | Undo goes back to what was installed | [policy choices](specs/operations/policy-choices.md), item 20a |
+| The OAI-PMH harvest writes to the catalog by itself, over what was edited there, and deletes a record at the word of the other repository | What a harvest brings waits in an import batch, and a deletion at the other side is a line for a person to decide | [oai-harvesting](specs/catalog/oai-harvesting.md), items 5 and 17 |
+| The harvest skips a record by its `datestamp` | It leaves out the records whose content is the same as here | [oai-harvesting](specs/catalog/oai-harvesting.md), item 16 |
 
 ## Deviations
 

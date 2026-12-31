@@ -16,6 +16,9 @@
 /equipe/acervo/fora-do-marc: everyone
 /equipe/acervo/importacoes: cataloguing
 /equipe/acervo/importar: cataloguing
+/equipe/acervo/importar/repositorios: cataloguing
+/equipe/acervo/importar/repositorios/historico: cataloguing
+/equipe/acervo/importar/repositorios/novo: none
 /equipe/acervo/importar/todos: cataloguing
 /equipe/acervo/inventario: cataloguing
 /equipe/acervo/lixeira: delete_items delete_records purge_bin
