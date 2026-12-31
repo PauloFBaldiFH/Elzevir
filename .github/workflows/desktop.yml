@@ -6,8 +6,9 @@ on:
   push:
     branches: [main]
     paths: ["desktop/**", ".github/workflows/desktop.yml", "rust-toolchain.toml"]
+  # Every pull request, without `paths`: the check `desktop window` below can be required,
+  # and GitHub waits forever for a required check of a workflow that never started.
   pull_request:
-    paths: ["desktop/**", ".github/workflows/desktop.yml", "rust-toolchain.toml"]
   workflow_dispatch:
 
 permissions:
@@ -22,8 +23,34 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
+  changes:
+    name: desktop window changed
+    runs-on: ubuntu-24.04
+    outputs:
+      desktop: ${{ steps.paths.outputs.desktop }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          # The merge of the pull request and its first parent, the tip of main.
+          fetch-depth: 2
+      - name: Look for the paths of the push event above
+        id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          changed=true
+          if [ "$EVENT" = pull_request ]; then
+            files=$(git diff --name-only HEAD^1 HEAD -- desktop .github/workflows/desktop.yml rust-toolchain.toml)
+            printf '%s\n' "$files"
+            if [ -z "$files" ]; then changed=false; fi
+          fi
+          echo "desktop=$changed" >> "$GITHUB_OUTPUT"
+
   desktop:
     name: desktop (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -66,3 +93,23 @@ jobs:
           name: elzevir-desktop-windows-x86_64
           path: desktop/target/release/elzevir-desktop.exe
           if-no-files-found: error
+
+  window:
+    # The name for the ruleset. It passes when every system passed, or when the pull request
+    # does not touch the window. A skipped job counts as passed, so it runs after a failure.
+    name: desktop window
+    needs: [changes, desktop]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Every system passed, or the window did not change
+        env:
+          CHANGED: ${{ needs.changes.outputs.desktop }}
+          RESULT: ${{ needs.desktop.result }}
+        run: |
+          echo "changed: $CHANGED, systems: $RESULT"
+          case "$CHANGED" in
+            true) test "$RESULT" = success ;;
+            false) test "$RESULT" = skipped ;;
+            *) exit 1 ;;
+          esac
