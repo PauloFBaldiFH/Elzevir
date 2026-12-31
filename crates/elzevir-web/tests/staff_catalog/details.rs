@@ -141,3 +141,35 @@ async fn the_lines_are_saved_as_the_resource_s_statements_and_unknown_ones_refus
             .contains(r#""field":"note","key":"edit-error-statement""#)
     );
 }
+
+/// The study's probe (BF-3) with its assertion inverted: the printer and the number of a
+/// disc were always refused, with a message that said neither the row nor what was missing.
+#[tokio::test]
+async fn the_printer_and_the_number_of_a_disc_are_saved_and_a_refusal_names_its_row() {
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(Arc::clone(&editor)));
+    let ana = signed_in(&app).await;
+    let token = page_token(&app, &ana).await;
+    let rows = r#"{"version": 1, "changes": [
+        {"Statements": {"property": "provisionActivity", "rows": [
+            {"class": "Manufacture", "details": [
+                {"property": "agent", "value": {"Resource": {"class": "Agent", "label": "Gráfica Fictícia", "statements": []}}}]}]}},
+        {"Statements": {"property": "identifiedBy", "rows": [
+            {"class": "Isrc", "text": "BR-ABC-12-00001"}]}}]}"#;
+    let uri = "/equipe/acervo/instancia/10";
+    let saved = send(&app, post_json(uri, Some(&ana), Some(&token), rows)).await;
+    assert_eq!(saved.status(), StatusCode::OK);
+    let refused = r#"{"version": 2, "changes": [
+        {"Statements": {"property": "identifiedBy", "rows": [
+            {"class": "Isrc", "text": "BR-ABC-12-00001"}, {"class": "", "text": "123"}]}}]}"#;
+    let refused = send(&app, post_json(uri, Some(&ana), Some(&token), refused)).await;
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let answer: serde_json::Value = serde_json::from_str(&body(refused).await).unwrap();
+    assert_eq!(
+        answer["errors"][0],
+        serde_json::json!({
+            "field": "identifiedBy", "key": "edit-error-row-class",
+            "message": "Row 2: Choose the type.", "row": 1, "part": "Instance",
+        })
+    );
+}

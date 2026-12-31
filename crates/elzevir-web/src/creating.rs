@@ -12,6 +12,7 @@ use elzevir_app::creating::{new_instance, new_part, new_record};
 use elzevir_app::drafts::approved;
 use elzevir_app::editing::{Edit, FieldError};
 use elzevir_app::host_editing::NewPart;
+use elzevir_app::statement_rows::RowRefused;
 use elzevir_domain::catalog::WorkId;
 use serde::Deserialize;
 
@@ -124,7 +125,10 @@ pub(crate) async fn create_work(
         Ok(session) => session,
         Err(status) => return status.into_response(),
     };
-    let made = work_changes(body.changes).and_then(|work| new_record(work, Vec::new()));
+    let made = work_changes(body.changes).and_then(|work| {
+        new_record(work, Vec::new())
+            .map_err(|errors| errors.into_iter().map(RowRefused::from).collect())
+    });
     let mut record = match made {
         Ok(record) => record,
         Err(errors) => return invalid(&state, &errors),

@@ -21,6 +21,7 @@ use elzevir_app::record_batches::{
 };
 use elzevir_app::search::SearchScope;
 use elzevir_app::staff::Permission;
+use elzevir_app::statement_rows::RowRefused;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::quality::PUBLICATION_PARTS;
 use elzevir_domain::statement::EntityKind;
@@ -553,17 +554,20 @@ pub(crate) type Refused = &'static str;
 /// The values typed in the fields of `property`.
 fn typed(property: BatchProperty, side: &Side) -> Result<Vec<PropertyValue>, Refused> {
     const UNREADABLE: Refused = "record-batch-error-value";
+    let first = |errors: Vec<RowRefused>| {
+        (errors.first()).map_or(UNREADABLE, |refused| refused.error.message_key)
+    };
     let changes = serde_json::Value::Array(side.clone());
     if property.entity() == EntityKind::Work {
         let changes = serde_json::from_value(changes).map_err(|_| UNREADABLE)?;
         work_changes(changes)
             .map(|changes| of_work(property, changes))
-            .map_err(|errors| errors.first().map_or(UNREADABLE, |error| error.message_key))
+            .map_err(first)
     } else {
         let changes = serde_json::from_value(changes).map_err(|_| UNREADABLE)?;
         instance_changes(changes)
             .map(|changes| of_instance(property, changes))
-            .map_err(|errors| errors.first().map_or(UNREADABLE, |error| error.message_key))
+            .map_err(first)
     }
 }
 
