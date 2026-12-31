@@ -310,7 +310,9 @@ fn notices(t: &I18n, server: &ServerHealth, center: bool, now: &Zoned) -> Health
     };
     let days = u64::try_from(NOTICE_DAYS).unwrap_or(0);
     let lines = channels.iter().map(|(notices, set_up)| {
-        let said = if *set_up != ChannelSetUp::Off {
+        let said = if *set_up == ChannelSetUp::Off {
+            t.get_numbers("health-notices-off", &[("waiting", notices.waiting)])
+        } else {
             let counts = [
                 ("sent", notices.sent),
                 ("failed", notices.failed),
@@ -318,8 +320,6 @@ fn notices(t: &I18n, server: &ServerHealth, center: bool, now: &Zoned) -> Health
                 ("days", days),
             ];
             t.get_numbers("health-notices-now", &counts)
-        } else {
-            t.get_numbers("health-notices-off", &[("waiting", notices.waiting)])
         };
         format!("{}: {said}", name(notices))
     });

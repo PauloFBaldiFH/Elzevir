@@ -35,6 +35,26 @@ use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
 
+/// Whether the server sends the notices by e-mail.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum NoticeMail {
+    /// The library set up no mail server.
+    #[default]
+    Off,
+    /// It did, and the password is not on this computer.
+    NoPassword,
+    /// It sends.
+    On,
+}
+
+impl NoticeMail {
+    /// Whether an e-mail goes out.
+    #[must_use]
+    pub const fn sends(self) -> bool {
+        matches!(self, Self::On)
+    }
+}
+
 /// The page's address.
 pub(crate) const PATH: &str = "/equipe/circulacao/central-de-avisos";
 
@@ -349,7 +369,7 @@ async fn show(
             (&*queue, &*patrons),
             actor,
             ask,
-            (config.config.notices_by_email, day),
+            (config.config.notice_mail.sends(), day),
         )
     })
     .await;
@@ -368,8 +388,7 @@ async fn show(
     };
     let (tells_expiry, reminds_of_holds, _) = crate::due_notices::messages_chosen(state).await;
     let on = Running {
-        mails: state.inner.config.notices_by_email,
-        lacks_password: state.inner.config.mail_lacks_password,
+        mail: state.inner.config.notice_mail,
         expires_holds,
         tells_expiry,
         reminds_of_holds,
@@ -379,16 +398,10 @@ async fn show(
 }
 
 /// What this library keeps on: a run that is off is never late (item 48).
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each flag is one switch of the library, on its own"
-)]
 #[derive(Debug, Clone, Copy)]
 struct Running {
-    /// The server sends e-mail.
-    mails: bool,
-    /// It would, and its password is not on this computer.
-    lacks_password: bool,
+    /// Whether the server sends e-mail.
+    mail: NoticeMail,
     /// Holds past their last day end by themselves.
     expires_holds: bool,
     /// Patrons are told that their enrolment is about to end.
@@ -440,8 +453,8 @@ fn page_of<'a>(
             .map(|patron| (patron.0, named.unwrap_or_default())),
         late_runs: number(runs.iter().filter(|run| run.late.is_some()).count()),
         runs,
-        no_mail: (!on.mails && waiting_for_mail > 0).then(|| {
-            let why = if on.lacks_password {
+        no_mail: (!on.mail.sends() && waiting_for_mail > 0).then(|| {
+            let why = if on.mail == NoticeMail::NoPassword {
                 "notice-center-no-password"
             } else {
                 "notice-center-no-mail"

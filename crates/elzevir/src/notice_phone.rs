@@ -243,7 +243,7 @@ enum NoTaker {
 
 /// The channels of one run, with those found down in it.
 struct Channels<'a> {
-    channels: &'a [Channel],
+    each: &'a [Channel],
     down: Vec<bool>,
     key_refused: bool,
 }
@@ -251,7 +251,7 @@ struct Channels<'a> {
 impl<'a> Channels<'a> {
     fn new(channels: &'a [Channel]) -> Self {
         Self {
-            channels,
+            each: channels,
             // One without its token takes nothing.
             down: (channels.iter())
                 .map(|channel| matches!(channel, Channel::Stopped(_)))
@@ -264,7 +264,7 @@ impl<'a> Channels<'a> {
     /// that is not Telegram while it is down.
     fn all_down(&self) -> bool {
         let telegram = |channel: &&Channel| channel.name() == PhoneChannel::Telegram;
-        let before = self.channels.iter().take_while(telegram).count();
+        let before = self.each.iter().take_while(telegram).count();
         self.down.iter().take(before + 1).all(|down| *down)
     }
 
@@ -279,7 +279,7 @@ impl<'a> Channels<'a> {
         to: (&str, Option<i64>),
         text: &str,
     ) -> Result<PhoneChannel, NoTaker> {
-        for (channel, down) in self.channels.iter().zip(&mut self.down) {
+        for (channel, down) in self.each.iter().zip(&mut self.down) {
             // Telegram without a linked chat passes the message on.
             if channel.name() == PhoneChannel::Telegram && to.1.is_none() {
                 continue;

@@ -126,19 +126,6 @@ impl MailSettings {
         .build())
     }
 
-    /// A message from `from` with its `Message-ID`: `id`, or one of its own. The receiving
-    /// servers may refuse a message without it, and not every mail server adds one (RFC 5322,
-    /// section 3.6.4). Every message of Elzevir starts here.
-    pub(crate) fn message(&self, from: &Mailbox, id: Option<String>) -> MessageBuilder {
-        let id = id.or_else(|| {
-            let mut bytes = [0; 16];
-            getrandom::fill(&mut bytes).ok()?;
-            Some(message_id(&bytes, from))
-        });
-        // Without a source of random numbers, the library that writes the message makes one.
-        Message::builder().from(from.clone()).message_id(id)
-    }
-
     /// Sends `message`; the address it is returned to, when set, goes to the server only,
     /// not into the message.
     ///
@@ -160,10 +147,22 @@ impl MailSettings {
     }
 }
 
-/// `bytes` as a `Message-ID` of the domain of `from`, which says nothing of the computer.
-fn message_id(bytes: &[u8], from: &Mailbox) -> String {
-    let left: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
-    format!("<{left}@{}>", from.email.domain())
+/// A message from `from` with its `Message-ID`: `id`, or one of its own. The receiving
+/// servers may refuse a message without it, and not every mail server adds one (RFC 5322,
+/// section 3.6.4). Every message of Elzevir starts here.
+pub(crate) fn new_message(from: &Mailbox, id: Option<String>) -> MessageBuilder {
+    let id = id.or_else(|| {
+        let mut bytes = [0; 16];
+        getrandom::fill(&mut bytes).ok()?;
+        Some(message_id(u128::from_be_bytes(bytes), from))
+    });
+    // Without a source of random numbers, the library that writes the message makes one.
+    Message::builder().from(from.clone()).message_id(id)
+}
+
+/// `number` as a `Message-ID` of the domain of `from`, which says nothing of the computer.
+fn message_id(number: u128, from: &Mailbox) -> String {
+    format!("<{number:032x}@{}>", from.email.domain())
 }
 
 /// The `Message-ID` of `notice`, which the staff sent again `times`. A notice that goes twice
@@ -177,8 +176,9 @@ fn notice_message_id(settings: &MailSettings, notice: &PendingNotice, times: u64
         seen.update(text.as_bytes());
         seen.update([0]);
     }
-    let whole = seen.finalize();
-    message_id(whole.get(..16).unwrap_or(&whole), &settings.from)
+    let first =
+        (seen.finalize().iter().take(16)).fold(0, |number, byte| (number << 8) | u128::from(*byte));
+    message_id(first, &settings.from)
 }
 
 /// The mail server for a message that cannot wait for the queue: the link of a password
@@ -196,8 +196,7 @@ impl MailNow for MailAtOnce {
     fn send_now(&self, to: &str, subject: &str, body: &str) -> Result<(), MailNowError> {
         let sent = (|| {
             let to = to.parse::<Mailbox>().map_err(|e| e.to_string())?;
-            let mut builder = (self.settings)
-                .message(&self.settings.from, None)
+            let mut builder = new_message(&self.settings.from, None)
                 .to(to)
                 .subject(subject)
                 .header(ContentType::TEXT_PLAIN);
@@ -343,7 +342,7 @@ impl VendorMailer {
             let (from, reply_to) = self.chosen()?;
             let from = from.as_ref().unwrap_or(&self.settings.from);
             let message = vendor_message(
-                self.settings.message(from, None),
+                new_message(from, None),
                 answers_to
                     .or(reply_to.as_ref())
                     .or(self.settings.reply_to.as_ref()),
@@ -568,8 +567,7 @@ fn compose(
     (to, reply_to): (Mailboxes, Option<Mailbox>),
     copies: &[Mailbox],
 ) -> Option<Message> {
-    let mut builder = settings
-        .message(&settings.from, id)
+    let mut builder = new_message(&settings.from, id)
         .subject(subject)
         .header(ContentType::TEXT_PLAIN);
     for to in to {
@@ -2056,7 +2054,7 @@ pub(crate) mod tests {
         assert_ne!(id(&other, 0), first);
         // What goes at once, a claim, an order or a report has one of its own each time.
         let of = || {
-            let message = settings.message(&settings.from, None);
+            let message = new_message(&settings.from, None);
             let message = message
                 .to(settings.from.clone())
                 .body(String::new())

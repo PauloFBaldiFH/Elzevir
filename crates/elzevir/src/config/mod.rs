@@ -1318,7 +1318,6 @@ pub(crate) fn from_text(
         .map(|table| author_table(&data_dir.join(table)))
         .transpose()?
         .unzip();
-    let circulation = &config.circulation;
     Ok(Loaded {
         file_says: text.map(keys::said).unwrap_or_default(),
         file: FileState {
@@ -1331,17 +1330,7 @@ pub(crate) fn from_text(
         time_zone,
         zone_chosen: config.library.time_zone.is_some(),
         long_overdue,
-        circulation: CirculationFile {
-            renewal_base: circulation.renewal_base,
-            automatic_renewal_base: circulation.automatic_renewal_base,
-            automatic_renewal_notices: circulation.automatic_renewal_notices,
-            patrons_control_automatic_renewal: circulation.patrons_control_automatic_renewal,
-            on_site_checkouts: circulation.on_site_checkouts,
-            record_local_use: circulation.record_local_use,
-            enrolment_renewal_base: circulation.enrolment_renewal_base,
-            expire_waiting_holds: circulation.holds.expire_waiting,
-            patrons_suspend_holds: circulation.holds.patrons_suspend,
-        },
+        circulation: circulation_file(&config.circulation),
         complete_words: config.search.complete_words.unwrap_or(true),
         cancelled_numbers: config.search.cancelled_numbers.unwrap_or(false),
         technical: config.serials.choices(
@@ -1374,6 +1363,21 @@ pub(crate) fn from_text(
         sru,
         z3950,
     })
+}
+
+/// The choices of `[circulation]` that a screen may change.
+fn circulation_file(circulation: &Circulation) -> CirculationFile {
+    CirculationFile {
+        renewal_base: circulation.renewal_base,
+        automatic_renewal_base: circulation.automatic_renewal_base,
+        automatic_renewal_notices: circulation.automatic_renewal_notices,
+        patrons_control_automatic_renewal: circulation.patrons_control_automatic_renewal,
+        on_site_checkouts: circulation.on_site_checkouts,
+        record_local_use: circulation.record_local_use,
+        enrolment_renewal_base: circulation.enrolment_renewal_base,
+        expire_waiting_holds: circulation.holds.expire_waiting,
+        patrons_suspend_holds: circulation.holds.patrons_suspend,
+    }
 }
 
 /// The address of the privacy policy, from `[privacy]`; an empty one is none.

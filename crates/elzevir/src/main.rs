@@ -1060,8 +1060,11 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
             .mail
             .as_ref()
             .is_some_and(|mail| mail.notice_copy_to.is_some()),
-        notices_by_email: loaded.mail.is_some(),
-        mail_lacks_password: loaded.mail_lacks_password(),
+        notice_mail: match &loaded.mail {
+            Some(_) => elzevir_web::NoticeMail::On,
+            None if loaded.mail_lacks_password() => elzevir_web::NoticeMail::NoPassword,
+            None => elzevir_web::NoticeMail::Off,
+        },
         auto_barcode: loaded.auto_barcode,
         file_says: loaded.file_says.clone(),
         receipt_item_statuses: loaded.receipt_item_statuses,
@@ -1242,6 +1245,9 @@ fn with_acquisitions(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_purchase_overview(Arc::clone(store) as _)
 }
 
+/// The channels to the phone, and what the page of the system's health says of every channel.
+type PhoneSetUp = (Vec<notice_phone::Channel>, health_page::SetUp);
+
 /// What the page of the system's health reads: the database and the indexes, the probe of a
 /// server that started at that moment, and the channels the library set up.
 fn health_reader(
@@ -1287,7 +1293,7 @@ fn web_app(
         Option<elzevir_web::OaiRepository>,
         Option<elzevir_web::SruServer>,
         elzevir_print::TypstPrinter,
-        (Vec<notice_phone::Channel>, health_page::SetUp),
+        PhoneSetUp,
     ),
 ) -> Result<WebRuntime, String> {
     let i18n = language_bundle(language)?;
