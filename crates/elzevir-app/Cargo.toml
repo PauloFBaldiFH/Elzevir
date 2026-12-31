@@ -34,9 +34,14 @@ sha2 = "0.10"
 html5ever = { version = "0.40", default-features = false }
 base64 = "0.23"
 zeroize = "1"
+# Reads the barcode in a picture of the phone's camera (docs/specs/interface/camera.md), a port of
+# ZXing in Rust, only its readers of bars; Apache-2.0. The phone app uses the same.
+rxing = { version = "0.9", default-features = false, features = ["decoders", "encoding_rs", "oned"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 
 [dev-dependencies]
+# The tests draw the barcodes they read.
+rxing = { version = "0.9", default-features = false, features = ["encoders"] }
 insta.workspace = true
 proptest.workspace = true
 pulldown-cmark.workspace = true

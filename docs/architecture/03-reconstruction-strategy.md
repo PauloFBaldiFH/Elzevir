@@ -1292,6 +1292,7 @@ Conditional items have a place and start only when an outside condition holds: t
 | `W7-16` | Audio and video of the library on the record | — | — | N2 |
 | `W7-17` | Outgoing events, the controlled extension point | `U-04` | [ADR 0046](../adr/0046-controlled-extension-points.md) (`T-ADR-18`) | N2 |
 | `W7-18` | The library's own style and HTML on the public pages, checked by the server | `W4-11` | ADR 0046, items 7 to 9 | N2, awaiting N4 |
+| `W7-19` | The camera of the phone on the staff pages: inventory, search, and covers ([camera.md](../specs/interface/camera.md)), asked for by Paulo on 2026-12-31 | `W3-17`, on `main` | — | N2, awaiting N4 |
 
 Waiting for a stated condition: transport cost, pickup at the door, reading clubs, the preservation queue, comments and ratings, musical notation, and borrowing from e-book platforms. Not entering: readers' tags, plugins, and the library's own JavaScript. The reasons are in the study, section 10.
 
