@@ -235,6 +235,8 @@ pub enum Table {
     Loans,
     /// `reserves`, by `reserve_id`.
     Holds,
+    /// The open `recalls`, by `recall_id`.
+    Recalls,
     /// The accounts of `accountlines`, by `borrowernumber`.
     Accounts,
     /// `old_issues`, by `issue_id`.
@@ -469,6 +471,7 @@ pub fn verify(
         items(catalog, found),
         circulation::loans(plan, found),
         circulation::holds(plan, found),
+        circulation::recalls(plan, found),
         circulation::accounts(plan, found),
         circulation::returned(plan, found),
         rules::rules(plan, found),
@@ -1155,6 +1158,8 @@ mod tests {
             };
             found.holds.entry(record).or_default().push(FoundHold {
                 reserve_id: Some(hold.reserve_id),
+                recall_id: None,
+                asks_back: false,
                 borrowernumber: borrower,
                 state,
                 priority,

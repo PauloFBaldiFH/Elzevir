@@ -505,7 +505,7 @@ fn the_migration_keeps_the_notices_the_texts_and_the_preferences() {
                         '2026-12-01T10:00:00Z', '2026-12-01T11:00:00Z' FROM patrons;
              INSERT INTO notice_texts VALUES ('HOLD', 'Reserva', 'Venha buscar');
              INSERT INTO notice_short_texts VALUES ('HOLD', 'Venha buscar');
-             DELETE FROM due_notice_preferences WHERE kind = 'REQUEST';
+             DELETE FROM due_notice_preferences WHERE kind IN ('REQUEST', 'RECALL');
              ALTER TABLE notices DROP COLUMN expires; ALTER TABLE notices DROP COLUMN guarantors;
              PRAGMA user_version = 235;",
         )
@@ -514,9 +514,11 @@ fn the_migration_keeps_the_notices_the_texts_and_the_preferences() {
     let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
     assert_eq!(
         store.due_notices(DueNoticeOwner::Patron(patron)).unwrap(),
-        // The message about requests to other libraries starts on (migration 459).
+        // The messages about requests to other libraries and about a loan asked back start on
+        // (migrations 459 and 495).
         DueNotices {
             request: Some(DueNotice::email(false)),
+            recall: Some(DueNotice::email(false)),
             ..had
         }
     );

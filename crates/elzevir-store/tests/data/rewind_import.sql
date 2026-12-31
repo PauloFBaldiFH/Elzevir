@@ -1,3 +1,5 @@
+-- Undo migration 499 (the message of a loan asked back).
+DELETE FROM due_notice_preferences WHERE kind = 'RECALL';
 -- Undo migration 498 (who reads the online collection).
 DROP TABLE online_open_instances;
 DROP TABLE online_package_branches;

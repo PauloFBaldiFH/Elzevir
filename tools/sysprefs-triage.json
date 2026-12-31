@@ -2887,12 +2887,11 @@
     },
     "RecallsLog": {
       "destino": "fixo",
-      "nota": "Recalls come with `H-01`. They will change through commands, and every command goes to the audit log, with no way to turn it off."
+      "nota": "A recall changes through commands, and every command goes to the audit log, with no way to turn it off (recall.md, item 25)."
     },
     "RecallsMaxPickUpDelay": {
-      "destino": "planejada",
-      "item": "H-01",
-      "nota": "The days a recalled book waits come with recalls (ADR 0042)."
+      "destino": "regra",
+      "nota": "It is the circulation rule `recall_shelf_time`, and without one a recalled book waits the days of any hold (docs/specs/circulation/recall.md, item 18b). With `UseRecalls` on, the value becomes the general rule at the switch, where Koha has none, and fills each blank rule (koha-circulation.md, item 29)."
     },
     "RecordLocalUseOnReturn": {
       "destino": "escolha",
@@ -3767,9 +3766,8 @@
       "nota": "They belong to editors of raw MARC, and Elzevir has none: a record is described in BIBFRAME and MARC exists at the boundary (ADR 0003)."
     },
     "UseRecalls": {
-      "destino": "planejada",
-      "item": "H-01",
-      "nota": "Recall is a module of its own, off by default: an act on a hold that shortens the loan, with the hold queue unchanged (ADR 0042)."
+      "destino": "interface",
+      "nota": "The module of the books asked back is turned on under Administration > Modules (docs/specs/circulation/recall.md, items 1 to 3). The switch reads the preference, brings the open recalls as holds that ask for the loan to be returned sooner, and turns the module on when Koha had it on (koha-circulation.md, items 24 to 29)."
     },
     "UseTransportCostMatrix": {
       "destino": "fora-v1",

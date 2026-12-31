@@ -1867,6 +1867,8 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 498: whom a package is for, and what the search was told can be read.
     include_str!("online_access.sql"),
+    // 499: everyone starts with the message of a loan asked back (recall.md, item 29).
+    include_str!("recall_notices.sql"),
 ];
 
 /// The migration that creates `match_keys`.

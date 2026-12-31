@@ -1004,7 +1004,7 @@ fn the_screen_shows_the_rules_that_decide_and_hides_those_of_absent_modules() {
     rusqlite::Connection::open(data.path().join("elzevir.db"))
         .unwrap()
         .execute_batch(
-            "INSERT INTO circulation_rules (kind, value) VALUES ('recall_overdue_fine', '3');
+            "INSERT INTO circulation_rules (kind, value) VALUES ('unseen_renewals_allowed', '3');
              INSERT INTO circulation_rules (kind, value) VALUES ('rentaldiscount', '10');",
         )
         .unwrap();
@@ -1079,12 +1079,12 @@ fn the_screen_shows_the_rules_that_decide_and_hides_those_of_absent_modules() {
         "POST",
         "/equipe/admin/regras",
         &headers,
-        &form("v.recall_overdue_fine=9"),
+        &form("v.unseen_renewals_allowed=9"),
     );
     assert_status(&refused, 422);
     assert!(
         refused.contains(
-            "Recall overdue fine amount belongs to a module this version of Elzevir does not have."
+            "Unseen renewals allowed belongs to a module this version of Elzevir does not have."
         ),
         "{refused}"
     );
@@ -1102,7 +1102,7 @@ fn the_screen_shows_the_rules_that_decide_and_hides_those_of_absent_modules() {
         count(
             data.path(),
             "SELECT count(*) FROM circulation_rules
-             WHERE (kind, value) IN (VALUES ('recall_overdue_fine', '3'), ('rentaldiscount', '15'))"
+             WHERE (kind, value) IN (VALUES ('unseen_renewals_allowed', '3'), ('rentaldiscount', '15'))"
         ),
         2
     );

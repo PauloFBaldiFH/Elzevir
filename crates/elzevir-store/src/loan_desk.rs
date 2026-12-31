@@ -549,6 +549,39 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn patron_recalls(
+        &self,
+        patron: PatronId,
+        now: &Zoned,
+    ) -> Result<
+        BTreeMap<elzevir_domain::hold::HoldId, elzevir_app::recalls::RowRecall>,
+        CirculationDeskError,
+    > {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::recalls::of_patron(c, patron, (now, &policy))
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn patron_recall(
+        &self,
+        patron: PatronId,
+        hold: elzevir_domain::hold::HoldId,
+        now: &Zoned,
+    ) -> Result<Option<elzevir_app::recalls::RecallOfHold>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                if !crate::recalls::is_of(c, hold, patron)? {
+                    return Ok(None);
+                }
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::recalls::of_hold(c, hold, (now, &policy))
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
     fn open_recalls(&self) -> Result<Vec<elzevir_app::recalls::OpenRecall>, CirculationDeskError> {
         self.readers()
             .read(crate::recalls::open)
@@ -749,6 +782,9 @@ impl LoanDesk for ElzevirStore {
             | CirculationCommand::RequestHoldCancellation(_)
             | CirculationCommand::SuspendHold(_)
             | CirculationCommand::ChangeHoldPickup(_) => self.patron_command(command),
+            CirculationCommand::Recall(ref recall) if recall.by_patron().is_some() => {
+                self.patron_command(command)
+            }
             _ => Err(unavailable(&"not a hold command")),
         }
     }

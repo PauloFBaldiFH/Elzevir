@@ -289,6 +289,10 @@ fn partners(
     .filter_map(|table| tables.get(table))
     .flatten()
     .filter_map(|row| number(text(row, "borrowernumber").as_deref()))
+    .chain(
+        (tables.get(&Table::Recalls).into_iter().flatten())
+            .filter_map(|row| number(text(row, "patron_id").as_deref())),
+    )
     .collect();
     let staff: BTreeSet<u64> = (plan.staff_accounts.accounts.iter())
         .map(|staff| staff.borrowernumber)

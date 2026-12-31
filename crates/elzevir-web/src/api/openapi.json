@@ -2203,6 +2203,164 @@
           }
         ]
       }
+    },
+    "/api/v1/patron/holds/{id}/recall": {
+      "put": {
+        "operationId": "askForReturn",
+        "summary": "Ask for the book of a hold to be returned sooner.",
+        "tags": [
+          "patron"
+        ],
+        "security": [
+          {
+            "patronToken": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The book was asked back."
+          },
+          "404": {
+            "description": "The library does not ask for books back, the server has no patron accounts or circulation, or the hold is not the patron's.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not asked: the hold is not in the queue (`set_aside`), is suspended or for a later day (`not_now`), or is not the first (`not_first`); the rules allow none (`not_allowed`) or no more (`too_many`); a copy is on the shelf (`on_shelf`), none is on loan (`no_loan`), it was already asked back (`already_asked`), or the loan changed meanwhile (`loan_changed`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`. Or the staff set the password and the patron has to choose another one first: `password_change_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or an unknown or expired one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The patron accounts or circulation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The hold.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "withdrawReturnRequest",
+        "summary": "Withdraw the request that the book of a hold is returned sooner.",
+        "tags": [
+          "patron"
+        ],
+        "security": [
+          {
+            "patronToken": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The request was withdrawn. The hold stays in the queue."
+          },
+          "404": {
+            "description": "The library does not ask for books back, the server has no patron accounts or circulation, or the hold is not the patron's.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "There is no request to withdraw (`not_asked`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`. Or the staff set the password and the patron has to choose another one first: `password_change_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or an unknown or expired one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The patron accounts or circulation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The hold.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -2788,7 +2946,12 @@
               "not_allowed",
               "not_offered",
               "in_parts",
-              "too_few_editions"
+              "too_few_editions",
+              "not_now",
+              "already_asked",
+              "not_first",
+              "not_asked",
+              "loan_changed"
             ]
           }
         },
@@ -2918,6 +3081,7 @@
           "renewals",
           "renewals_left",
           "on_site",
+          "asked_back",
           "note"
         ],
         "properties": {
@@ -2957,6 +3121,10 @@
           },
           "on_site": {
             "type": "boolean"
+          },
+          "asked_back": {
+            "type": "boolean",
+            "description": "Whether somebody waits for the book and it was asked back: it cannot be renewed."
           },
           "note": {
             "type": "object",
@@ -3104,7 +3272,8 @@
           "cancellation",
           "pickup_may_change",
           "note",
-          "request"
+          "request",
+          "recall"
         ],
         "properties": {
           "hold": {
@@ -3177,6 +3346,32 @@
             "type": "integer",
             "nullable": true,
             "description": "The request for any edition of a Work that the hold is part of: holds with the same number are met by one Item, and count as one hold. Null for an ordinary hold."
+          },
+          "recall": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "state",
+              "due"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "possible",
+                  "asked"
+                ],
+                "description": "Whether the patron may ask for the book to be returned sooner, or it was asked."
+              },
+              "due": {
+                "type": "string",
+                "format": "date",
+                "nullable": true,
+                "description": "When the loan asked back is due."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The request that the book is returned sooner; null when none can be made."
           }
         },
         "additionalProperties": false

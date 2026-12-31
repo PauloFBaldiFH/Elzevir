@@ -437,6 +437,7 @@ fn end_loan(
         &returned,
         &request.at,
     )
+    .map(drop)
 }
 
 /// How a loan ends.

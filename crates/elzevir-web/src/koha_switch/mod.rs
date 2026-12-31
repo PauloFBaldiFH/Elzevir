@@ -302,6 +302,7 @@ const fn step_key(step: SwitchStep) -> &'static str {
         SwitchStep::CashRegisters => "koha-switch-step-cash-registers",
         SwitchStep::InterlibraryLoan => "koha-switch-step-interlibrary",
         SwitchStep::CourseReserves => "koha-switch-step-course-reserves",
+        SwitchStep::Recalls => "koha-switch-step-recalls",
         SwitchStep::NewItems => "koha-switch-step-new-items",
         SwitchStep::FineValues => "koha-switch-step-fine-values",
         SwitchStep::PatronCategories => "koha-switch-step-patron-categories",

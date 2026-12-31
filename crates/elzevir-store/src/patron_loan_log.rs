@@ -277,6 +277,11 @@ fn take_off(
                 "UPDATE audit_log SET command = json_replace(command,
                      '$.Circulation.Checkout.patron',
                          nullif(json_extract(command, '$.Circulation.Checkout.patron'), ?2),
+                     '$.Circulation.Recall.Ask.patron',
+                         nullif(json_extract(command, '$.Circulation.Recall.Ask.patron'), ?2),
+                     '$.Circulation.Recall.OwnWithdraw.patron',
+                         nullif(json_extract(command,
+                             '$.Circulation.Recall.OwnWithdraw.patron'), ?2),
                      {more}
                      '$.Circulation.Renew.by_patron', NULL,
                      '$.Circulation.UndoCheckout.patron', NULL,

@@ -671,6 +671,11 @@ fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
             claims: 2,
             claims_existing: 0,
             claims_left: vec![(3, CirculationLeftover::Patron)],
+            recalls_queued: Vec::new(),
+            recalls_without_loan: Vec::new(),
+            recalls_set_aside: 0,
+            recalls_existing: 0,
+            recalls_left: Vec::new(),
         }
     );
     assert_eq!(

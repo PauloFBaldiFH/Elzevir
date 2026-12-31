@@ -378,7 +378,7 @@ A **planned choice** names the card of the [roadmap](../../architecture/03-recon
 | `ProcessingFeeNote` | (empty) | Library data: The note of the processing fee is set for each circulation policy, with its other rules (docs/specs/circulation/lost-items.md, item 4a); the switch gives Koha's one text to every policy. |
 | `RandomizeHoldsQueueWeight` | `0` | Policy choice: `circulation.holds.pull_shuffled` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/holds-to-pull.md, item 22), set under Administration. |
 | `RealTimeHoldsQueue` | `0` | Interface: The list of holds to pull is read at the moment it opens, so it is always up to date and there is nothing to rebuild (holds-to-pull.md). |
-| `RecallsMaxPickUpDelay` | `7` | Planned choice (`H-01`): The days a recalled book waits come with recalls (ADR 0042). |
+| `RecallsMaxPickUpDelay` | `7` | Library data: It is the circulation rule `recall_shelf_time`, and without one a recalled book waits the days of any hold (docs/specs/circulation/recall.md, item 18b). With `UseRecalls` on, the value becomes the general rule at the switch, where Koha has none, and fills each blank rule (koha-circulation.md, item 29). |
 | `RecordLocalUseOnReturn` | `0` | Policy choice: `circulation.loans.record_local_use` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/check-in.md, item 10), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `RecordStaffUserOnCheckout` | `0` | Fixed behavior: Always recorded: every checkout goes to the audit log with the staff account that made it. A desk operation with no author could not be checked later. |
 | `RefundLostOnReturnControl` | `CheckinLibrary` | Policy choice: `circulation.branches.refund_rules_of` of data/elzevir/policy-choices.json, in the group "Rules between branches" (docs/specs/circulation/branch-rules.md, item 9), set under Administration. |
@@ -440,7 +440,7 @@ A **planned choice** names the card of the [roadmap](../../architecture/03-recon
 | `UseHoldsQueueFilterOptions` | `1` | Interface: The list opens complete, and staff keep one branch or other days with the filter on the same page (holds-to-pull.md, items 1 and 6). |
 | `UseLibraryFloatLimits` | `0` | Planned choice (`W7-09`): Rotation among branches and the limit of a floating collection answer the same question, where a book should stand, and come in one card, over the transfers of `R-04`. |
 | `UseLocationAsAQInSIP` | `0` | Policy choice: `circulation.terminals.terminal_tells_location` of data/elzevir/policy-choices.json, in the group "Self-service terminals" (docs/specs/circulation/sip2.md, item 48), set under Administration. |
-| `UseRecalls` | `0` | Planned choice (`H-01`): Recall is a module of its own, off by default: an act on a hold that shortens the loan, with the hold queue unchanged (ADR 0042). |
+| `UseRecalls` | `0` | Interface: The module of the books asked back is turned on under Administration > Modules (docs/specs/circulation/recall.md, items 1 to 3). The switch reads the preference, brings the open recalls as holds that ask for the loan to be returned sooner, and turns the module on when Koha had it on (koha-circulation.md, items 24 to 29). |
 | `UseTransportCostMatrix` | `0` | Deferred: `R-04` chooses the branch that sends the item by an order the network registers, which covers what the cost matrix is for. Resumes when a network in use shows that the fixed order of branches is not enough. |
 | `WaitingNotifyAtCheckin` | `0` | Policy choice: `circulation.holds.tell_waiting_holds_at_checkin` of data/elzevir/policy-choices.json (docs/specs/circulation/check-in.md, item 33), off as in Koha. |
 | `WaitingNotifyAtCheckout` | `0` | Interface: The record always opens with how many holds wait on the shelf, at which branch and until which day, one line for each branch, before anything is lent (docs/specs/circulation/patrons.md, item 47, "A hold ready for pickup"). Koha names only those of the desk's own branch. |
@@ -604,7 +604,7 @@ A **planned choice** names the card of the [roadmap](../../architecture/03-recon
 | `IllLog` | `0` | Fixed behavior: A request changes only through commands, and every command goes to the audit log, with no way to turn it off (docs/specs/circulation/interlibrary-loan.md). |
 | `IssueLog` | `1` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `NoticesLog` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
-| `RecallsLog` | `1` | Fixed behavior: Recalls come with `H-01`. They will change through commands, and every command goes to the audit log, with no way to turn it off. |
+| `RecallsLog` | `1` | Fixed behavior: A recall changes through commands, and every command goes to the audit log, with no way to turn it off (recall.md, item 25). |
 | `RenewalLog` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `ReportsLog` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `ReturnLog` | `1` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |

@@ -12,7 +12,7 @@ use elzevir_app::recalls::{
     AskRecall, LoanId, OpenRecall, RecallCommand, RecallDone, RecallOfHold, RecallPreview,
     RecallRefused, RowRecall,
 };
-use elzevir_domain::catalog::{InstanceId, ItemId};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::hold::{HoldId, HoldShelf, QueueState, QueuedHold, ShelvedItem, serves};
 use elzevir_domain::patron::PatronId;
@@ -26,12 +26,17 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 
 use crate::branch_groups::Joined;
 use crate::circulation_rules::read_rules;
+use crate::desk_notices::{DeskItem, DeskNotice, queue_desk_notice};
 use crate::holds::{hold_patron, instance_items, instance_queue};
 use crate::renewals::{Loan, loan_of_item, zoned};
 use crate::{CommandFailed, StoreError};
 
 /// Whether the hold `h` has an open recall of the loan `l` (recall.md, item 6).
 const OPEN: &str = "h.recall_loan_id = l.id AND h.found IS NULL";
+
+/// SQL that says whether an open recall names the loan `l`.
+pub(crate) const ASKED_BACK: &str =
+    "EXISTS (SELECT 1 FROM holds h WHERE h.recall_loan_id = l.id AND h.found IS NULL)";
 
 /// Adds the request of a hold (migration 495), when it is not there yet.
 pub(crate) fn add_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -68,11 +73,24 @@ pub(crate) fn recalled(connection: &Connection, loan: i64) -> rusqlite::Result<b
         .exists([loan])
 }
 
+/// Whether a hold in the queue asked for the loan to be returned sooner, so that a late day is
+/// charged by the fine of the recalls (item 17a). It holds for the return itself, which ends the
+/// loan before the queue answers, and for a loan the loss of its Item ended.
+///
+/// Koha: `C4::Overdues::CalcFine`, by the recall its nightly run marked `overdue`.
+pub(crate) fn asked_back(connection: &Connection, loan: i64) -> rusqlite::Result<bool> {
+    connection
+        .prepare_cached("SELECT 1 FROM holds WHERE recall_loan_id = ?1 AND found IS NULL")?
+        .exists([loan])
+}
+
 /// What the rules decide, with the loan they decide about.
 struct Asked {
     /// Whose hold it is.
     patron: PatronId,
     instance: InstanceId,
+    /// Where the hold is picked up.
+    pickup: BranchId,
     /// The loan to ask for.
     loan: Loan,
     /// Its sooner due date, when it is sooner.
@@ -130,7 +148,10 @@ fn takes(
 /// them when every one was (item 5).
 ///
 /// Koha: `Koha::Recall::checkout`, which takes the one due first each time.
-fn first_due(connection: &Connection, loans: Vec<Loan>) -> rusqlite::Result<Option<Loan>> {
+pub(crate) fn first_due(
+    connection: &Connection,
+    loans: Vec<Loan>,
+) -> rusqlite::Result<Option<Loan>> {
     let mut best: Option<((bool, Zoned, i64), Loan)> = None;
     for loan in loans {
         let key = (recalled(connection, loan.id)?, loan.due.clone(), loan.id);
@@ -247,6 +268,7 @@ fn decide(
     Ok(Ok(Asked {
         patron,
         instance,
+        pickup: waiting.pickup,
         sooner: sooner_due(now, &loan.due, days),
         loan,
         passes: match order(policy) {
@@ -393,6 +415,38 @@ pub(crate) fn of_queue(
     Ok(found)
 }
 
+/// Whether `hold` is of `patron`.
+pub(crate) fn is_of(
+    connection: &Connection,
+    hold: HoldId,
+    patron: PatronId,
+) -> rusqlite::Result<bool> {
+    connection
+        .prepare_cached("SELECT 1 FROM holds WHERE id = ?1 AND patron_id = ?2")?
+        .exists([hold.0, patron.0])
+}
+
+/// The holds of `patron` that asked for a loan back, or that the rules let ask (item 32).
+pub(crate) fn of_patron(
+    connection: &Connection,
+    patron: PatronId,
+    at: (&Zoned, &CirculationPolicy),
+) -> rusqlite::Result<BTreeMap<HoldId, RowRecall>> {
+    let holds = connection
+        .prepare_cached("SELECT id FROM holds WHERE patron_id = ?1 AND found IS NULL")?
+        .query_map([patron.0], |row| Ok(HoldId(row.get(0)?)))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut found = BTreeMap::new();
+    for hold in holds {
+        if let Some(open) = read_open(connection, Some(hold))?.pop() {
+            found.insert(hold, RowRecall::Asked(open.due));
+        } else if decide(connection, hold, at)?.is_ok() {
+            found.insert(hold, RowRecall::Offered);
+        }
+    }
+    Ok(found)
+}
+
 /// The due date the loan had before the first open recall that names it.
 pub(crate) fn due_before(connection: &Connection, loan: i64) -> rusqlite::Result<Option<Zoned>> {
     connection
@@ -420,11 +474,19 @@ pub(crate) fn apply(
     command: &RecallCommand,
     policy: &CirculationPolicy,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    // A patron asks only for their own hold.
+    if let Some(patron) = command.by_patron()
+        && !is_of(connection, command.hold(), patron).map_err(storage)?
+    {
+        return Err(refused(RecallRefusal::NotInQueue));
+    }
     let done = match command {
         RecallCommand::Ask(asked) => ask(connection, asked, policy)?,
-        RecallCommand::Withdraw(hold) => withdraw(connection, *hold)
-            .map_err(storage)?
-            .ok_or_else(|| refused(RecallRefused::NoRecall))?,
+        RecallCommand::Withdraw(hold) | RecallCommand::OwnWithdraw { hold, .. } => {
+            withdraw(connection, *hold)
+                .map_err(storage)?
+                .ok_or_else(|| refused(RecallRefused::NoRecall))?
+        }
     };
     Ok(WriteOutput::Circulation(CirculationOutput::Recalled(
         Box::new(done),
@@ -466,14 +528,45 @@ fn ask(
     if !asked.passes.is_empty() {
         to_front(connection, asked.instance, request.hold).map_err(storage)?;
     }
+    let due = asked
+        .sooner
+        .clone()
+        .unwrap_or_else(|| asked.loan.due.clone());
+    let told = tell_borrower(connection, &asked, &due, &request.at).map_err(storage)?;
     Ok(RecallDone {
         patron: asked.patron,
         borrower: asked.loan.patron,
         item: asked.loan.item,
-        before: asked.loan.due.clone(),
-        due: asked.sooner.unwrap_or(asked.loan.due),
+        before: asked.loan.due,
+        due,
         passed: asked.passes,
+        told,
     })
+}
+
+/// Queues the message to whoever has the Item, from the pickup branch of the hold, with the
+/// date the loan has now, also when it did not change (item 28). Says whether one will go.
+///
+/// Koha: `Koha::Recalls::add_recall`, letter `RETURN_RECALLED_ITEM`.
+fn tell_borrower(
+    connection: &Connection,
+    asked: &Asked,
+    due: &Zoned,
+    at: &Zoned,
+) -> rusqlite::Result<bool> {
+    let due = due.to_string();
+    let item = DeskItem {
+        item: asked.loan.item.0,
+        due: Some(&due),
+    };
+    queue_desk_notice(
+        connection,
+        DeskNotice::AskedBack,
+        asked.loan.patron,
+        asked.pickup,
+        &item,
+        at,
+    )
 }
 
 /// Puts the hold before every other of its queue, which keep their order (item 9).
@@ -504,6 +597,7 @@ fn withdraw(connection: &Connection, hold: HoldId) -> rusqlite::Result<Option<Re
                     before: zoned(&row.get::<_, String>(3)?, 3)?,
                     due: zoned(&row.get::<_, String>(4)?, 4)?,
                     passed: Vec::new(),
+                    told: false,
                 })
             },
         )

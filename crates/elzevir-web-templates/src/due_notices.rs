@@ -58,6 +58,8 @@ pub struct DueNoticesForm {
     /// Whether the message of a request to another library is shown: only while the library
     /// has them (docs/specs/circulation/interlibrary-loan.md, item 60).
     pub requests: bool,
+    /// Whether the box of the loans asked back shows.
+    pub recalls: bool,
     /// The notice before the due date.
     pub advance: DueNoticeChoice,
     /// Its days before the due date.
@@ -82,6 +84,8 @@ pub struct DueNoticesForm {
     pub hold_reminder: DueNoticeChoice,
     /// What becomes of a request to another library; no digest.
     pub request: DueNoticeChoice,
+    /// The message that a loan was asked back.
+    pub recall: DueNoticeChoice,
     /// The languages the messages may come in, the library's first; none while the library
     /// offers one language, and in the fields of a category.
     pub languages: Vec<NoticeLanguageChoice>,

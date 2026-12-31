@@ -322,9 +322,22 @@ pub fn expires_despite_closed_days(last: Date, today: Date, calendar: &Calendar)
 /// Koha: `Koha::Hold::set_waiting`.
 #[must_use]
 pub fn pickup_days(rules: &[CirculationRule], at: &RuleScopeKey) -> u32 {
-    rule_value(rules, RuleKind::HoldsPickupPeriod, at)
+    days_of(rules, RuleKind::HoldsPickupPeriod, at).unwrap_or(7)
+}
+
+/// How many days a waiting hold that asked for a loan back waits: the rule
+/// `recall_shelf_time`, or those of any hold (docs/specs/circulation/recall.md, item 18b).
+///
+/// Koha: `Koha::Recall::calc_expirationdate`.
+#[must_use]
+pub fn recalled_pickup_days(rules: &[CirculationRule], at: &RuleScopeKey) -> u32 {
+    days_of(rules, RuleKind::RecallShelfTime, at).unwrap_or_else(|| pickup_days(rules, at))
+}
+
+fn days_of(rules: &[CirculationRule], kind: RuleKind, at: &RuleScopeKey) -> Option<u32> {
+    rule_value(rules, kind, at)
         .filter(|value| !value.is_empty())
-        .map_or(7, perl_whole)
+        .map(perl_whole)
 }
 
 /// Why a hold cannot be placed.

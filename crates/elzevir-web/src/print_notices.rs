@@ -52,6 +52,7 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         | NoticeAbout::Due
         | NoticeAbout::AutoRenewal
         | NoticeAbout::Renewed
+        | NoticeAbout::AskedBack
         | NoticeAbout::Checkout => "notice-due-item",
         NoticeAbout::Overdue(_)
         | NoticeAbout::HoldWaiting(_)
@@ -155,6 +156,7 @@ pub(crate) const fn notice_kind(about: &NoticeAbout) -> NoticeTextKind {
         NoticeAbout::HoldCancelled(_) => NoticeTextKind::HoldCancelled,
         NoticeAbout::HoldReminder(_) => NoticeTextKind::HoldReminder,
         NoticeAbout::Renewed => NoticeTextKind::Renewed,
+        NoticeAbout::AskedBack => NoticeTextKind::AskedBack,
         NoticeAbout::LoanNote(_) => NoticeTextKind::LoanNote,
         NoticeAbout::Request(about) => NoticeTextKind::Request(about.notice),
         NoticeAbout::HoldPlaced(about) => {
@@ -358,6 +360,7 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
             ("notice-hold-reminder-subject", "notice-hold-reminder-body")
         }
         NoticeTextKind::Renewed => ("notice-renewed-subject", "notice-renewed-body"),
+        NoticeTextKind::AskedBack => ("notice-asked-back-subject", "notice-asked-back-body"),
         NoticeTextKind::HoldPlaced => ("notice-hold-placed-subject", "notice-hold-placed-body"),
         NoticeTextKind::HoldPlacedToLibrary => (
             "notice-hold-to-library-subject",

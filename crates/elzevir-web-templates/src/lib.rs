@@ -304,9 +304,10 @@ pub use opac_account::{
     CardImage, HoldDayField, HoldGivingUp, HoldItemChoice, HoldTitle, NewPasswordStep, OpacAccount,
     OpacAnyEditionForm, OpacAnyEditionLink, OpacEditionChoice, OpacGuarantorView, OpacHoldForm,
     OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice, OpacPasswordAsk,
-    OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy, OpacRegistration, OpacRelative,
-    OpacRequestEdition, OpacSeveralHolds, OpacVirtualCard, OwnPasswordStep, PatronPanel,
-    PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep, RegistrationValues,
+    OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy, OpacRecall, OpacRecallLink,
+    OpacRecallView, OpacRegistration, OpacRelative, OpacRequestEdition, OpacSeveralHolds,
+    OpacVirtualCard, OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth,
+    RegistrationStep, RegistrationValues,
 };
 pub use opac_authors::{AuthorBlock, AuthorFactLine};
 pub use opac_cite::{AddressCode, CitedReference, OpacCite};
