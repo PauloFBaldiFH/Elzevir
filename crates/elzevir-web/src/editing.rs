@@ -738,30 +738,7 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
         Ok(Err(EditFailed::Refused(CatalogRefusal::ReachChanged { read, current }))) => {
             reach_changed(state, read, current)
         }
-        Ok(Err(EditFailed::Refused(CatalogRefusal::SearchTermIsAName { term, name }))) => {
-            field_message(
-                state,
-                "search-terms",
-                "edit-error-search-term-name",
-                &[("term", &term), ("name", &name)],
-            )
-        }
-        Ok(Err(EditFailed::Refused(CatalogRefusal::NotAnIdentifier(value)))) => field_message(
-            state,
-            "identifiers",
-            "edit-error-identifier",
-            &[("value", &value)],
-        ),
-        Ok(Err(EditFailed::Refused(CatalogRefusal::PlaceAlreadyStated(place)))) => field_message(
-            state,
-            "link",
-            "link-error-place-stated",
-            &[("place", &place)],
-        ),
-        Ok(Err(EditFailed::Refused(refusal))) => match field_refusal(&refusal) {
-            Some((field, message_key)) => invalid(state, &[FieldError { field, message_key }]),
-            None => (StatusCode::UNPROCESSABLE_ENTITY, refusal.to_string()).into_response(),
-        },
+        Ok(Err(EditFailed::Refused(refusal))) => refused_beside_field(state, &refusal),
         Ok(Err(EditFailed::Busy)) => (
             StatusCode::SERVICE_UNAVAILABLE,
             [(axum::http::header::RETRY_AFTER, "1")],
@@ -845,6 +822,35 @@ fn field_message(
         merge: None,
     };
     (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
+}
+
+/// The answer to a refusal shown beside a field, some with a message that quotes what was
+/// typed or stored; the others say it in the log's words.
+fn refused_beside_field(state: &AppState, refusal: &CatalogRefusal) -> Response {
+    match refusal {
+        CatalogRefusal::SearchTermIsAName { term, name } => field_message(
+            state,
+            "search-terms",
+            "edit-error-search-term-name",
+            &[("term", term), ("name", name)],
+        ),
+        CatalogRefusal::NotAnIdentifier(value) => field_message(
+            state,
+            "identifiers",
+            "edit-error-identifier",
+            &[("value", value)],
+        ),
+        CatalogRefusal::PlaceAlreadyStated(place) => field_message(
+            state,
+            "link",
+            "link-error-place-stated",
+            &[("place", place)],
+        ),
+        _ => match field_refusal(refusal) {
+            Some((field, message_key)) => invalid(state, &[FieldError { field, message_key }]),
+            None => (StatusCode::UNPROCESSABLE_ENTITY, refusal.to_string()).into_response(),
+        },
+    }
 }
 
 /// The field a refusal belongs to and its message, for the refusals shown beside a field
