@@ -2,7 +2,9 @@
 // The values a new record starts with (docs/specs/catalog/record-creation.md, items 37 to
 // 46; evolution roadmap item W3-15), by keyboard: kept from the form of a new family,
 // marked in the next one until the cataloger passes by them, and replaced at the second
-// press of the button.
+// press of the button. Then the record templates (docs/specs/catalog/record-templates.md,
+// items 13 to 15), by keyboard too: made from the Administration page, its fields moved with
+// the focus staying on the button, counted, saved and turned on.
 //
 // Usage: node record-defaults.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -89,7 +91,78 @@ async function check(name, browser, base) {
   await page.getByRole("link", { name: "Valores padrão do registro novo" }).first().press("Enter");
   await page.waitForURL(/valores-padrao/);
   await page.locator(".record-defaults-values", { hasText: `Olinda ${name}` }).waitFor();
+  await templates(page, name, base);
   await context.close();
+}
+
+async function templates(page, name, base) {
+  const asked = [];
+  page.on("dialog", async (dialog) => {
+    asked.push(dialog.type());
+    await dialog.accept();
+  });
+  // The value of the focused button, once the page answered.
+  const focused = async (value) => {
+    await page.waitForFunction((wanted) => document.activeElement?.value === wanted, value);
+  };
+  const said = (text) => page.waitForFunction((wanted) => document.activeElement?.textContent.includes(wanted), text);
+  const press = (value) => page.locator(`button[value="${value}"]:not([aria-hidden])`).first().press("Enter");
+  const order = () => page.locator('input[name="campo"]').evaluateAll((fields) => fields.map((field) => field.value));
+
+  await page.goto(`${base}/equipe/admin`);
+  await page.getByRole("link", { name: "Modelos de cadastro" }).first().press("Enter");
+  await page.waitForURL(/modelos-de-cadastro$/);
+  await page.fill('input[name="nome"]', `Tese ${name}`);
+  await page.locator('input[name="base"][value="titulos"]').focus();
+  await page.keyboard.press("Space");
+  await press("novo");
+  await page.waitForURL(/modelos-de-cadastro\/\d+/);
+  await said("Modelo criado, desligado.");
+  assert.deepEqual(await order(), ["obra:title", "instancia:title"]);
+
+  // Two fields from the list of what is not shown, and one of them up.
+  for (const field of ["obra:contribution", "obra:subject"]) {
+    const mark = page.locator(`input[name="inclui"][value="${field}"]`);
+    await page.locator("details.rule-group", { has: mark }).locator("summary").press("Enter");
+    await mark.press("Space");
+  }
+  await press("incluir");
+  await said("Campos postos no fim da seção escolhida.");
+  assert.deepEqual(await order(), ["obra:title", "obra:contribution", "obra:subject", "instancia:title"]);
+  await press("campo-sobe/obra:subject");
+  await focused("campo-sobe/obra:subject");
+  assert.deepEqual(await order(), ["obra:title", "obra:subject", "obra:contribution", "instancia:title"]);
+  await press("campo-desce/obra:contribution");
+  await focused("campo-desce/obra:contribution");
+  // The last of its section goes to the start of the next one, before the title there.
+  assert.deepEqual(await order(), ["obra:title", "obra:subject", "obra:contribution", "instancia:title"]);
+  const sections = await page.locator(".form-template-section").evaluateAll((all) => all.map((one) => one.querySelectorAll('input[name="campo"]').length));
+  assert.deepEqual(sections, [2, 2]);
+  assert.deepEqual(asked, [], `${name}: the buttons of the form ask nothing`);
+
+  // For the texts: the preview counts, and Enter in a field counts too and saves nothing.
+  const text = page.locator('input[name="uso"][value="conteudo:txt"]');
+  await page.locator("details.rule-group", { has: text }).locator("summary").press("Enter");
+  await text.press("Space");
+  await page.locator('input[name="nome"]').press("Enter");
+  await said("Prévia, ainda sem salvar: hoje nenhum registro é dos tipos marcados.");
+  assert.ok(await page.locator("#form-template-unsaved").isVisible());
+  await press("salvar");
+  await said("Modelo salvo.");
+  assert.equal(await page.locator("#form-template-unsaved").count(), 0);
+
+  // On, from the list.
+  await page.locator('main a[href="/equipe/admin/modelos-de-cadastro"], #content a[href="/equipe/admin/modelos-de-cadastro"]').first().press("Enter");
+  const row = page.locator(".form-template-list > li", { hasText: `Tese ${name}` });
+  await row.locator('button[value="liga"]').press("Enter");
+  await said("O modelo está ligado.");
+  assert.match(await row.textContent(), /Ligado/);
+  // The page is as wide as a phone when the window is.
+  await page.setViewportSize({ width: 360, height: 740 });
+  await row.locator("a").first().press("Enter");
+  await page.locator('input[name="campo"]').first().waitFor({ state: "attached" });
+  const wider = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert.ok(wider <= 0, `${name}: the page is ${wider}px wider than a phone`);
 }
 
 const dir = mkdtempSync(join(tmpdir(), "elzevir-record-defaults-"));

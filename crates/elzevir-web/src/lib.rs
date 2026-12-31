@@ -140,6 +140,7 @@ mod family_deletion;
 mod filed_names;
 mod form_sections;
 mod form_settings;
+mod form_templates;
 mod found_by;
 mod full_text;
 mod fund_form;
@@ -686,6 +687,7 @@ pub struct AppState {
     copying: copy_ports::CopyPorts,
     quality_rules: Option<Arc<dyn elzevir_app::quality_rules::QualityRulesStore>>,
     record_defaults: Option<Arc<dyn elzevir_app::record_defaults::RecordDefaultsStore>>,
+    form_templates: Option<Arc<dyn elzevir_app::form_templates::FormTemplates>>,
     /// The records that are possibly one (docs/specs/catalog/record-merge.md, section 11);
     /// `None` when not connected.
     record_duplicates: Option<Arc<dyn elzevir_app::record_duplicates::DuplicateRecordReader>>,
@@ -1012,6 +1014,7 @@ impl AppState {
             copying: copy_ports::CopyPorts::default(),
             quality_rules: None,
             record_defaults: None,
+            form_templates: None,
             record_duplicates: None,
             technical: Arc::new(std::sync::RwLock::new(
                 elzevir_domain::technical_policy::TechnicalPolicy::koha_defaults(),
@@ -2829,6 +2832,7 @@ fn block_routes() -> Router<AppState> {
         .merge(interlibrary::routes().merge(online_collection::routes()))
         .merge(offline::routes())
         .merge(record_defaults::routes())
+        .merge(form_templates::routes())
         .merge(harvest_sets::routes())
         .merge(self_check_terminals::routes())
         .merge(module_pages::routes())

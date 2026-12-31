@@ -1,6 +1,6 @@
 # Record templates
 
-> Status: v0, plan. No code reads it yet. Basis: [ADR 0050](../../adr/0050-record-templates.md), findings FRAME-1 to FRAME-5 of the cataloging study (Paulo, 2026-12-31). It changes [complete BIBFRAME](complete-bibframe.md), items 24 and 25, and [what the library expects](quality-rules.md), item 2, from the pull request that turns each part on.
+> Status: v1. The tables and the page of the templates exist (items 1 to 3 as data, 13 to 15); the cataloging form does not read them yet, and the page says so. Basis: [ADR 0050](../../adr/0050-record-templates.md), findings FRAME-1 to FRAME-5 of the cataloging study (Paulo, 2026-12-31). It changes [complete BIBFRAME](complete-bibframe.md), items 24 and 25, and [what the library expects](quality-rules.md), item 2, from the pull request that turns each part on.
 
 A record template ("modelo de cadastro") lets the library choose what the cataloging form shows for a thesis, a book or a record, without changing what the record can keep.
 
@@ -23,6 +23,12 @@ A record template ("modelo de cadastro") lets the library choose what the catalo
 
 A field that is not in the template is hidden.
 
+3a. **The fields a template may have** are the properties of the ontology for each entity, without the ones that are the structure of the catalog (`expressionOf`, `hasExpression`, `hasInstance`, `instanceOf`, `hasItem`, `itemOf`), and the place, the agent and the date of the publication, which the form shows apart from the other provision activities. The other parts of item 3, such as one kind of note or of identifier, join the list when the form draws by the template (pull request 16); they need no migration.
+
+3b. **The titles** of the Work and of the Instance are in every template, required: no record is created without them.
+
+3c. **What is not a property** is always on the form and in no template: the classes of the Work and of the Instance, and hiding the record from the OPAC.
+
 ### What protects the record
 
 4. **"Show all fields"** is on the form for whoever may catalog, in every template, with the number of fields.
@@ -37,9 +43,20 @@ A field that is not in the template is hidden.
 
 ### Who manages them
 
-13. The page "Record templates" is under Administration, in the screen registry, with the permission to manage the catalog's settings. It creates, copies, orders, turns on and off, and deletes. Moving a section or a field has "up" and "down" buttons that work by keyboard.
-14. Before saving, a preview says how many records use the template, how many have values it does not show, and how many miss a required field.
-15. Two people editing the same template: the second is told, and nothing is overwritten. Every change is in the History.
+13. The page "Record templates" is under Administration, in the screen registry, with the permission to manage the catalog's settings. It creates, copies, orders, turns on and off, and deletes. A template starts off. A new one starts with every field of the form or with the titles only, and a copy has all of its source but the name.
+
+13a. **A template's page** has its name, its description, the records it is for, its sections and fields, and the fields it does not show, by the sections of the form of today.
+
+13b. **Every button works without a script and by keyboard.** "Up" and "down" move a section or a field; a field at the edge of a section goes to the next one. Marked fields go to another section, or out of the template, together. These buttons change the form only and keep the focus where it was. Nothing is written before "Save", and leaving with changes asks first.
+
+13c. **Two templates on for the same kind of record** are allowed and told on the list, because there the form opens as "Complete" (item 1).
+
+13d. **Limits:** 100 templates; 40 sections and 40 kinds of record in each; names of 80 characters; descriptions and helps of 500. Two templates, or two sections of one, never share a name, whatever the capitals.
+
+14. **The preview**, before saving, says how many records of today are of the kinds the template is for, how many of them have a value it does not show, and how many miss a field it requires. An Item's field counts for the record when any of its copies has it hidden or misses it. The books of interlibrary loan are not counted. A template for no kind of record has nothing to count, and the preview says it.
+
+15. Two people editing the same template: the second is told, what they typed stays on the page, and nothing is overwritten. Every change is in the History of the page, with the name of the template. Deleting one cannot be undone; turning it off can.
+
 16. **Suggestions**, all off: book, thesis, serial, audiovisual, article or chapter, and quick cataloging. The library copies one, changes it and turns it on. Their fields wait for a librarian's review.
 17. **Turning templates off** returns every form to "Complete" and changes no record.
 
@@ -51,7 +68,9 @@ A field that is not in the template is hidden.
 
 ## 2. Storage
 
-Tables for the templates, when each is used, their sections and their fields, and an optional template on each Instance that only remembers which form to open and is in no export. The migration defines them, with the numbers free at the time. Everything is written by the writer thread.
+Migration 500 adds four empty tables: `form_templates`, `form_template_uses`, `form_template_sections` and `form_template_fields`. It changes no table that exists. A field is kept by its entity and the name of its property, never by a MARC tag. Everything is written by the writer thread (`form_template.add`, `.save`, `.move_up`, `.move_down`, `.turn_on`, `.turn_off`, `.delete`).
+
+What comes later has a migration of its own, with the pull request that uses it: the starting value (18), the source of the value (19), and the template each Instance remembers, which is in no export (16).
 
 ## 3. Out of scope
 
@@ -63,10 +82,10 @@ Tables for the templates, when each is used, their sections and their fields, an
 
 | # | What | Waits for |
 |---|---|---|
-| 15 | The tables and the page, that nothing reads yet (migration) | this document |
-| 16 | The form drawn by the template, "Show all fields" and the notice of item 6 | 15 |
+| 15 | The tables and the page, that the form does not read yet (migration 500): done | this document |
+| 16 | The form drawn by the template, "Show all fields", the notice of item 6 and the template each Instance remembers (migration) | 15 |
 | 17 | Required and recommended, checked on the server (migration) | 16 |
-| 18 | Name, help and starting value | 16 |
+| 18 | Name and help on the form, and the starting value (migration) | 16 |
 | 19 | Source of the value, and one only (migration) | 16 |
 | 20 | The suggestions, and the desk | 17, 18 and a librarian |
 | 21 | The form and the grid of Items | 16 |
@@ -78,6 +97,10 @@ The numbers are those of the plan of the study.
 
 `koha-tmpl/.../cataloguing/addbiblio.tt`, `C4::Biblio::TransformHtmlToMarc` and `Koha::UI::Form::Builder::Biblio`. We keep one good habit of Koha: a hidden subfield that has a value shows anyway. We do not keep the other: a subfield the framework does not describe leaves the record on saving. This is what its source says; the scenarios of pull requests 16 to 18 record it on the oracle before the deviation is registered.
 
-## 6. Tests to come
+## 6. Tests
+
+Of the page: the pure rules (`crates/elzevir-domain/src/form_template_tests.rs`), the buttons of the form (`crates/elzevir-web/src/form_templates/draft.rs`), the tables, the order, the concurrent edit and the counts of the preview (`crates/elzevir-store/tests/form_templates.rs`), and the page through the running server (`crates/elzevir/tests/form_templates_page.rs`).
+
+### To come
 
 The main one is of pull request 16: with three fields hidden and filled, saving another changes none of them. Then: changing the template does not change an export; without templates the form is the one of today; creating without a required field, emptying one, and saving an old record without it; an import and a batch pass; everything by keyboard.

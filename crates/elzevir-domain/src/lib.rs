@@ -38,6 +38,7 @@ pub mod enrolment_fee;
 pub mod expired_patron;
 pub mod expiry_notice;
 pub mod fine;
+pub mod form_template;
 pub mod guarantor;
 pub mod heading_use;
 pub mod hidden_notes;

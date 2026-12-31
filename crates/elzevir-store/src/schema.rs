@@ -1869,7 +1869,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("online_access.sql"),
     // 499: everyone starts with the message of a loan asked back (recall.md, item 29).
     include_str!("recall_notices.sql"),
-    // 500: how a loan by the hour meets the closing time (due-date.md, items 5 to 7a), added by
+    // 500: the record templates (record-templates.md, section 2), none at first.
+    include_str!("form_templates.sql"),
+    // 501: how a loan by the hour meets the closing time (due-date.md, items 5 to 7a), added by
     // `circulation_columns::add_opening_hours_column`.
     "",
 ];
@@ -2223,7 +2225,7 @@ const RECALLS_VERSION: i64 = 495;
 /// The migration of the daily harvest and of the repositories of authorities.
 const HARVEST_COLUMNS_VERSION: i64 = 497;
 /// Migration that adds the choice of how a loan by the hour meets the closing time.
-const OPENING_HOURS_VERSION: i64 = 500;
+const OPENING_HOURS_VERSION: i64 = 501;
 /// The migration that links the hosts and parts again by the rules of today.
 const HOSTS_AGAIN_VERSION: i64 = 489;
 /// The migration of the notes and the records the public does not see.

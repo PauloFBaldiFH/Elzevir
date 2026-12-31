@@ -1,5 +1,10 @@
--- Undo migration 500 (loans by the hour and the closing time).
+-- Undo migration 501 (loans by the hour and the closing time).
 ALTER TABLE circulation_settings DROP COLUMN opening_hours;
+-- Undo migration 500 (the record templates).
+DROP TABLE form_template_fields;
+DROP TABLE form_template_sections;
+DROP TABLE form_template_uses;
+DROP TABLE form_templates;
 -- Undo migration 499 (the message of a loan asked back).
 DELETE FROM due_notice_preferences WHERE kind = 'RECALL';
 -- Undo migration 498 (who reads the online collection).

@@ -152,6 +152,8 @@ pub const OAI_SETS: i64 = 8;
 pub const SIP_TERMINALS: i64 = 10;
 /// The id of the repositories to harvest as an [`AuditEntity::Settings`] entity.
 pub const HARVEST_SOURCES: i64 = 11;
+/// The id of the record templates as an [`AuditEntity::Settings`] entity.
+pub const FORM_TEMPLATES: i64 = 12;
 
 impl AuditEntity {
     /// Every kind, in number order.
@@ -556,6 +558,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::Online(command) => families::online(command, output),
         WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
         WriteCommand::RecordDefaults(_) => one(E::Settings, RECORD_DEFAULTS),
+        WriteCommand::FormTemplates(_) => one(E::Settings, FORM_TEMPLATES),
         WriteCommand::CirculationSettings(command) => choices(command),
         WriteCommand::Cover(command) => families::cover(command),
         WriteCommand::Subscriptions(command) => families::subscription(command, output),
