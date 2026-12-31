@@ -4,6 +4,7 @@
 
 use elzevir_app::search::{SearchError, SearchIndex, SearchQuery, SearchScope};
 use elzevir_app::system_health::IndexedDocuments;
+use elzevir_domain::catalog::InstanceId;
 
 use crate::TantivyIndex;
 
@@ -17,5 +18,9 @@ impl IndexedDocuments for TantivyIndex {
         let every = SearchQuery::words("");
         let found = self.search(&every, SearchScope::Staff, 0, 0)?;
         u64::try_from(found.total).map_err(|error| SearchError(error.to_string()))
+    }
+
+    fn unread(&self) -> Vec<InstanceId> {
+        SearchIndex::unread(self)
     }
 }

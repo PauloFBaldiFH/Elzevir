@@ -42,6 +42,7 @@ pub struct AuthorityHeading {
 /// (leader 06 other than `z`) or has no heading field (item 9).
 #[must_use]
 pub fn authority_heading(record: &Record) -> Option<AuthorityHeading> {
+    let record = &*record.composed();
     let marc = Marc(record);
     if marc.leader_byte(6) != b'z' {
         return None;
