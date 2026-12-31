@@ -59,7 +59,7 @@ Do mais grave para o menos grave:
 
 ### 1.5. O que eu recomendo
 
-- **Antes da Beta, cinco PRs pequenos**, sem migração: parar de apagar (itens 1 e 2), avisar na importação (3), consertar as linhas que não salvam (5) e mostrar o papel das pessoas no portal (7).
+- **Antes da Beta, seis PRs pequenos**, sem migração: parar de apagar (itens 1 e 2), avisar ao importar e ao exportar (3 e 4), consertar as linhas que não salvam (5) e mostrar o papel das pessoas no portal (7).
 - **Depois da Beta, nesta ordem:** mostrar, buscar e exportar o que já existe; frameworks do catálogo; perfis de leitores; autoridades na edição; exemplares; materiais especiais.
 - **Frameworks fora da Beta.** Eles escondem campos. Esconder antes de o sistema avisar aumentaria as perdas silenciosas em vez de diminuir.
 - **Um bibliotecário para uma lista curta de dúvidas**, reunida na [parte 5.2](#52-lista-para-um-bibliotecário).
@@ -104,7 +104,7 @@ Nenhum achado foi provado no Koha: isso é do oráculo, na Fase 2.
 |---|---|---|---|---|---|
 | LEIT-1 | alta | defeito | Editar um leitor apaga, sem avisar, o campo extra que é de outra categoria | rodando | 2 |
 | AUTOR-2 | alta | defeito | Ligar um local de publicação troca o texto digitado e não cria ligação | rodando | 1, 30 |
-| BF-1 | alta | lacuna confirmada | 78 campos MARC com destino oficial ficam só no original, e a importação não avisa | rodando | 3, 7, 8, 41 a 45 |
+| BF-1 | alta | lacuna confirmada | 78 campos MARC com destino oficial ficam só no original, e a importação não avisa | rodando | 3, 7, 8, 10, 41 a 46 |
 | BF-2 | alta | defeito | O que se digita em mais de 200 campos não sai no MARC21, não aparece no portal e não é achado | rodando | 6, 9, 11 |
 | BF-3 | alta | defeito | Duas linhas do formulário da Instância nunca salvam | rodando | 4 |
 | AUTOR-1 | alta | lacuna confirmada | Autoridade só se liga à Obra | rodando | 28, 29, 31 |
@@ -113,6 +113,7 @@ Nenhum achado foi provado no Koha: isso é do oráculo, na Fase 2.
 | BF-5 | média | lacuna confirmada | A nota de tese não entra no modelo nem volta para o MARC | rodando | 8 |
 | BF-6 | média | lacuna confirmada | Mapas, partituras, filmes, discos, periódicos, eletrônicos e raros perdem na tela o que os define | rodando | 41 a 45 |
 | BF-7 | média | defeito | Obras diferentes com o mesmo começo de título uniforme caem no mesmo Hub | rodando | 12 |
+| BF-17 | média | lacuna confirmada | Uma Obra não sai de um Hub, nem entra em outro que já existe | leitura | 12 |
 | BF-8 | média | precisa de avaliação de um bibliotecário | Quatro diferenças entre o mapa do Elzevir e o mapa oficial de 2026 | leitura | 12, 13 |
 | BF-9 | média | precisa de avaliação de um bibliotecário | Cada registro importado vira uma Obra nova; edições do mesmo livro só se juntam à mão | rodando | sem PR |
 | AUTOR-3 | média | lacuna confirmada | Editora, gráfica e distribuidora não têm autoridade | rodando | 30 |
@@ -129,13 +130,13 @@ Nenhum achado foi provado no Koha: isso é do oráculo, na Fase 2.
 | LEIT-3 | média | lacuna confirmada | Os campos extras saem em ordem alfabética, sem grupo, dica nem valor padrão | leitura | 23 |
 | LEIT-4 | média | lacuna confirmada | Não há regra de formato para um campo extra | leitura | 25 |
 | LEIT-5 | média | lacuna confirmada | Não há como marcar um campo como dado sensível | leitura | 26 |
-| BF-10 | baixa | defeito | Um artigo criado aqui sai no MARC marcado como livro inteiro | rodando | 13 |
-| BF-11 | baixa | defeito | Uma série criada aqui sai no campo `440`, desativado em 2008 | rodando | 13 |
-| BF-12 | baixa | defeito | A nota `581` volta como `544` | rodando | 7 |
-| BF-13 | baixa | melhoria | Quatro termos de música em desuso aparecem ao lado dos novos, sem marca | leitura | 46 |
-| BF-14 | baixa | precisa de avaliação de um bibliotecário | O registro criado aqui sai com a pontuação ISBD pela metade | rodando | 13 |
-| BF-15 | baixa | precisa de avaliação de um bibliotecário | Os 455 nomes em português do BIBFRAME esperam revisão; gênero e forma aparecem em inglês | leitura | 46 |
-| BF-16 | baixa | melhoria | Documentos ainda dizem "2.0", e nada avisa quando a LC publica versão nova | leitura | 46 |
+| BF-10 | baixa | defeito | Um artigo criado aqui sai no MARC marcado como livro inteiro | rodando | 6 |
+| BF-11 | baixa | defeito | Uma série ligada aqui sai no campo `440`, desativado em 2008 | rodando | 6, 13 |
+| BF-12 | baixa | defeito | A nota `581` volta como `544` | rodando | 6 |
+| BF-13 | baixa | melhoria | Quatro termos de música em desuso aparecem ao lado dos novos, sem marca | leitura | 47 |
+| BF-14 | baixa | precisa de avaliação de um bibliotecário | O registro criado aqui sai com a pontuação ISBD pela metade | rodando | 6, 13 |
+| BF-15 | baixa | precisa de avaliação de um bibliotecário | Os 455 nomes em português do BIBFRAME esperam revisão; gênero e forma aparecem em inglês | leitura | 47 |
+| BF-16 | baixa | melhoria | Documentos ainda dizem "2.0", e nada avisa quando a LC publica versão nova | leitura | 47 |
 | AUTOR-7 | baixa | precisa de avaliação de um bibliotecário | Falta o tipo "jurisdição", para governos como autores | leitura | 35 |
 | AUTOR-8 | baixa | melhoria | O portal não tem uma página da autoridade; o "veja também" existe, só na busca e desligado | leitura | 36 |
 | AUTOR-9 | baixa | melhoria | Não há exportação de autoridades em UNIMARC | leitura | sem PR |
@@ -147,7 +148,7 @@ Nenhum achado foi provado no Koha: isso é do oráculo, na Fase 2.
 | LEIT-6 | baixa | lacuna confirmada | Um campo extra vale para uma categoria ou para todas, nunca para duas | leitura | 23 |
 | LEIT-7 | baixa | lacuna confirmada | Colunas e opções do cadastro do Koha que não vêm | leitura | 27 |
 
-São 44 achados: 11 defeitos, 21 lacunas confirmadas, 7 melhorias e 5 pontos para um bibliotecário. Sete são de gravidade alta, 20 média e 17 baixa.
+São 45 achados: 11 defeitos, 22 lacunas confirmadas, 7 melhorias e 5 pontos para um bibliotecário. Sete são de gravidade alta, 21 média e 17 baixa. A [parte 4.2](#42-etapa-1-obrigatória-para-a-beta) diz quais deles prendem a Beta, pela escala P0 a P3 do projeto.
 
 **O que já estava na auditoria de regras** (`AUDIT_REGRAS.md`, de outra conversa do projeto): o BF-7 é o BIB-7 de lá, e o BF-1, o BF-5 e parte do BF-6 são o BIB-2. As correções dos dois (33 e 36 daquele plano) estão paradas, à espera de um bibliotecário. Aqui eles foram medidos por material e comparados com a tabela oficial da LC, que responde boa parte da dúvida. A [pergunta 7](#5-perguntas-de-decisão) propõe que passem para este plano, para ninguém fazer duas vezes.
 
@@ -199,7 +200,7 @@ Importei um registro bem preenchido de cada material e olhei o que o modelo apro
 | **Mapa** | escala, projeção e coordenadas (`255`, `034`), área geográfica (`052`), `007` | `scale`; `cartographicAttributes`; `geographicCoverage` |
 | **Partitura** | número de chapa e de editora (`028`), instrumentos (`048`, `382`), opus e número (`383`), tom (`384`), formato (`348`), apresentação (`254`), duração, partes do título uniforme (`240 $m $n $r`) | `MusicPlate`, `MusicPublisherNumber`; `ensemble` com `mediumComponent`; `OpusNumber`, `SerialNumber`; `keyMode`; `musicFormat`; `editionStatement`; `duration` |
 | **Recurso eletrônico** | `006` inteira, detalhes da `007`, forma do item na `008`, características do arquivo (`256`, `347`), acesso (`506`), sistema (`538`), licença (`540`), preservação (`583`), texto e tipo do link (`856 $3 $y $z $q $7`) | nota do tipo computador; `digitalCharacteristic`; `AccessPolicy`; `systemRequirement`; `UsePolicy`; nota de ação; `electronicLocator` |
-| **Obra rara** | impressão digital tipográfica (`026`), bibliografias que a citam (`510`), procedência (`541`), encadernação (`563`), lugar controlado (`751`, `752`) | `Fingerprint`; nota de referência; `immediateAcquisition` do Exemplar; nota de encadernação; `place` |
+| **Obra rara** | impressão digital tipográfica (`026`), bibliografias que a citam (`510`), procedência (`541`), encadernação (`563`), lugar controlado (`752`; o `751` nem a LC converte) | `Fingerprint`; nota de referência; `immediateAcquisition` do Exemplar; nota de encadernação; `place` |
 
 Um livro comum e bem preenchido vai e volta quase inteiro. Quem perde são os outros materiais.
 
@@ -211,13 +212,14 @@ Um livro comum e bem preenchido vai e volta quase inteiro. Quem perde são os ou
 - *Onde:* `crates/elzevir-app/src/marc_mapping/` (o mapa); `crates/elzevir-app/src/import/mod.rs:195` (`ImportReport`, que não tem lugar para "campos não usados").
 - *O que acontece:* o Elzevir lê 105 campos MARC. Cruzei os outros com a tabela oficial de conversão da LC: 78 têm destino no BIBFRAME 3.0 (o [apêndice A](#apêndice-a-campos-marc-que-o-elzevir-não-lê-e-o-destino-oficial-de-cada-um) lista um por um) e 66 nem a LC converte. A importação responde só "9 registros lidos, 9 guardados". A importação de autoridades já avisa "campos com informação sem projeção"; a de registros não. O relatório da troca do Koha também não diz.
 - *Efeito:* quem troca o Koha pelo Elzevir descobre depois, quando alguém procura um ator ou uma tese e não acha.
-- *Proposta:* PR 3 (avisar), depois PRs 7, 8 e 41 a 45 (trazer os campos).
+- *Proposta:* PR 3 (avisar); depois PRs 7, 8 e 41 a 46 (trazer os campos) e PR 10 (preencher o que já foi importado).
 
 **BF-2. O que se digita em mais de 200 campos não chega a lugar nenhum fora da ficha**
 
 - *Classe:* defeito. *Gravidade:* alta.
 - *Onde:* exportação em `crates/elzevir-app/src/marc_mapping/export/`; portal em `crates/elzevir-web/src/opac.rs:1365` (`record_body`), que monta uma lista curta e fixa; busca em `crates/elzevir-search/`.
 - *O que acontece:* é o inventário acima. Das 172 relações entre obras, 30 saem no MARC; dos 43 tipos de nota, 22. O resto fica no banco e na exportação BIBFRAME.
+- *O único aviso que existe* é uma dica fixa no botão do UNIMARC, com quatro coisas que não cabem nele. Ela termina com "Para guardar tudo, use MARC21", e o teste acima mostra que não é assim.
 - *Efeito:* a pessoa preenche "Dados da tese ou dissertação", vê "Salvo." e acredita que o leitor vai achar. Quem recebe o arquivo MARC recebe um registro mais pobre.
 - *Proposta:* PR 6 (avisar o que não vai no MARC), PR 9 (mostrar no portal), PR 11 (buscar). Os PRs de cada material completam a exportação.
 
@@ -261,6 +263,14 @@ Um livro comum e bem preenchido vai e volta quase inteiro. Quem perde são os ou
 - *O cuidado:* a LC inclui também o idioma (`$l`), a versão (`$s`) e a data (`$f`), o que separaria a tradução do original. No Elzevir, o Hub existe justamente para juntar os dois ([ADR 0002](docs/adr/0002-hub-relationships-and-category.md)). Recomendo a regra da LC **sem** esses três. Isso é o que o bibliotecário precisa confirmar.
 - *Proposta:* PR 12.
 
+**BF-17. Uma Obra não sai de um Hub, nem entra em outro que já existe**
+
+- *Classe:* lacuna confirmada. *Gravidade:* média.
+- *Onde:* nenhum comando faz isso. A Obra só ganha Hub ao nascer (`crates/elzevir-store/src/catalog.rs:398`, `titled_hub`) ou quando alguém cria outra versão dela (`crates/elzevir-store/src/expression.rs:90`, `join_new_hub`). Duas especificações deixam isso fora do escopo: [moving.md](docs/specs/catalog/moving.md), §6, e [record-creation.md](docs/specs/catalog/record-creation.md), item 28.
+- *O que acontece:* dá para juntar dois Hubs, mas não para separar. As duas sonatas do BF-7 continuam juntas mesmo depois que alguém percebe. Importar o registro de novo também não resolve, porque o Hub fica como estava (`replace_description`, em `crates/elzevir-store/src/matching.rs:614`).
+- *Como contornar hoje:* criar outra Obra, fora do Hub, e levar a edição para ela com "Mover para…", digitando de novo os autores e os assuntos.
+- *Proposta:* PR 12. Esta parte não depende do bibliotecário e pode vir antes, sozinha.
+
 **BF-8. Quatro diferenças entre o mapa do Elzevir e o mapa oficial de 2026**
 
 - *Classe:* precisa de avaliação de um bibliotecário. *Gravidade:* média.
@@ -272,9 +282,12 @@ Um livro comum e bem preenchido vai e volta quase inteiro. Quem perde são os ou
 | `022`, ISSN | identificador da Instância | identificador da Obra | Manter; o módulo de periódicos usa o ISSN da Instância |
 | `700` com `$t`, obra dentro da coletânea | a pessoa entra como mais um autor, e o título some da tela | Hub relacionado, sem virar autor | Seguir a LC: é o que faz "Quincas Borba" ser achado dentro de uma coletânea |
 
+- *Proposta:* PR 12 (a obra dentro da coletânea) e PR 13 (o gênero no BIBFRAME). O sumário e o ISSN ficam como estão.
+
 **BF-9. Cada registro vira uma Obra nova**
 
 - *Classe:* precisa de avaliação de um bibliotecário. *Gravidade:* média.
+- *Onde:* `crates/elzevir-store/src/catalog.rs:557` (`add_work`), chamada para cada registro que entra.
 - *O que acontece:* importei a 2ª e a 3ª edição do mesmo livro, com a mesma tradução. Viraram duas Obras, juntas só pelo Hub. Sem título uniforme, nem isso. O modelo permite uma Obra com várias edições, e existem as ferramentas para juntar ([record-merge.md](docs/specs/catalog/record-merge.md) e [moving.md](docs/specs/catalog/moving.md)), mas é trabalho à mão.
 - *Por que não proponho PR:* é também o que a conversão da LC faz, um registro para uma Obra, e juntar sozinho erra. O caminho seguro é **sugerir** ("esta edição parece ser da mesma Obra") e a pessoa confirmar. Fica como ideia para depois da resposta do bibliotecário.
 
@@ -282,21 +295,23 @@ Um livro comum e bem preenchido vai e volta quase inteiro. Quem perde são os ou
 
 - *Classe:* defeito. *Gravidade:* baixa. Só atingem registros criados aqui ou alterados nesse ponto; o importado e não mexido sai como entrou.
 - **BF-10:** um artigo sai com o código de livro inteiro (`m`) no líder, mesmo com o `773` que diz de qual revista ele é. O certo é `a`, parte de livro ou de revista. Onde: `crates/elzevir-app/src/marc_mapping/export/mod.rs:170` (`set_leader_type`).
-- **BF-11:** a série sai no `440`, que a LC desativou em 2008; o certo é `490` com `830`. Onde: `crates/elzevir-app/src/marc_mapping/export/relations.rs:57`. A especificação [series.md](docs/specs/catalog/series.md) registra a escolha, por isso o bibliotecário confirma antes.
+- **BF-11:** a série **ligada**, a que o sistema controla, sai no `440`, que a LC desativou em 2008; o certo é `490` com `830`. O texto da série digitado na edição já sai no `490`. Onde: `crates/elzevir-app/src/marc_mapping/export/relations.rs:57`. A especificação [series.md](docs/specs/catalog/series.md) registra a escolha, por isso o bibliotecário confirma antes.
 - **BF-12:** a nota `581` (publicações sobre o material) volta como `544` (outros arquivos). A LC também dá aos dois o mesmo tipo de nota, então falta guardar de qual ela veio. Onde: `crates/elzevir-app/src/marc_mapping/notes.rs:85` e `export/notes.rs:76`.
+- *Proposta:* PR 6 conserta o BF-10 e o BF-12, que não têm dúvida. O BF-11 fica registrado como desvio no PR 6 e muda no PR 13.
 
 **BF-13 a BF-16. Acertos menores**
 
-- **BF-13 (melhoria):** a versão 3.0 pôs em desuso `musicKey`, `musicOpusNumber`, `musicSerialNumber` e `musicThematicNumber`. O formulário mostra "Tonalidade" (a velha) e "Tonalidade e modo" (a nova) lado a lado, sem dizer qual usar. A própria tabela da LC ainda usa a velha no título uniforme, então o certo é marcar "em desuso", e não esconder.
-- **BF-14 (bibliotecário):** no registro criado aqui, o título e a publicação saem com a pontuação ISBD (`:`, `/`, `;`), e a descrição física, a série e a publicação da gráfica saem sem, enquanto o líder diz que tem.
+- **BF-13 (melhoria):** a versão 3.0 pôs em desuso `musicKey`, `musicOpusNumber`, `musicSerialNumber` e `musicThematicNumber`. O formulário mostra "Tonalidade" (a velha) e "Tonalidade e modo" (a nova) lado a lado, sem dizer qual usar. A própria tabela da LC ainda usa a velha no título uniforme, então o certo é marcar "em desuso", e não esconder. Onde: `crates/elzevir-data/src/bibframe.rs:54` (`Property`), que não tem lugar para essa marca.
+- **BF-14 (bibliotecário):** no registro criado aqui, o título e a publicação saem com a pontuação ISBD (`:`, `/`, `;`), e a descrição física, a série e a publicação da gráfica saem sem, enquanto o líder diz que tem. Onde: `crates/elzevir-app/src/marc_mapping/export/mod.rs:498` (`with_publication_punctuation`) pontua a publicação, e `:217` (`write_titles`) grava a `300` e a `490` como foram digitadas.
 - **BF-15 (bibliotecário):** os 455 nomes em português das classes e propriedades e cerca de 1.900 nomes das listas estão em `tools/i18n/*-pending.txt`, à espera de revisão. E os termos de gênero e forma aparecem em inglês no portal ("Academic theses"); isso é [decisão registrada](docs/specs/catalog/complete-bibframe.md) (item 27d), que eu não reabro, só aponto o efeito para o leitor.
 - **BF-16 (melhoria):** `CLAUDE.md`, a decisão 4 do doc 04 e a visão de arquitetura ainda dizem "BIBFRAME 2.0", enquanto a ADR 0003 fixa a 3.0.1. O `reference/bibframe/README.md` é citado e não existe. E nenhum teste avisa quando a LC publica versão nova.
+- *Proposta:* PR 47. A pontuação (BF-14) fica registrada como desvio no PR 6 e muda no PR 13.
 
 #### Onde o modelo confunde Hub, Obra, Instância e Exemplar
 
 | Ponto | O que acontece | Achado |
 |---|---|---|
-| Hub | Junta obras diferentes, porque lê só o começo do título | BF-7 |
+| Hub | Junta obras diferentes, porque lê só o começo do título, e depois não deixa separar | BF-7, BF-17 |
 | Obra e Instância | Quem trabalhou só numa edição (ilustrador, prefaciador) fica na Obra, e aparece em todas as edições dela | AUTOR-1 |
 | Obra e Instância | O número do disco e o da editora só entram na Obra ou no Hub, e são da edição | BF-3 |
 | Instância | Um só texto para edição, local, editora, série e resumo: o segundo valor não tem onde ficar | BF-1 |
@@ -389,25 +404,30 @@ Hoje a autoridade só se liga à Obra. O código tem três papéis e só dois cr
 **AUTOR-6. A autoridade de título uniforme não conversa com o Hub**
 
 - *Classe:* lacuna confirmada. *Gravidade:* média.
+- *Onde:* `crates/elzevir-app/src/marc_mapping/authority.rs:13` (`HEADING_TAGS`, que lê a autoridade `130`) e `crates/elzevir-store/src/catalog.rs:398` (`titled_hub`, que cria o Hub). Um não conhece o outro.
 - *O que acontece:* uma autoridade `130` ("Bíblia") entra como assunto do tipo título. O Hub "Bíblia" é outra coisa, sem ligação. Renomear uma não muda o outro, e a mesma obra tem dois nomes controlados.
 - *Proposta:* PR 31, depois do PR 12, que decide o que é o nome de um Hub.
 
 **AUTOR-7. Falta o tipo "jurisdição"**
 
 - *Classe:* precisa de avaliação de um bibliotecário. *Gravidade:* baixa.
+- *Onde:* `crates/elzevir-domain/src/catalog.rs:91` (`AgentKind`: pessoa, entidade, evento e família).
 - *O que acontece:* "Brasil. Ministério da Educação" entra como entidade comum. O BIBFRAME tem a classe `Jurisdiction`, e a LC a usa quando o primeiro indicador do `110` é `1`. O MARC que sai está certo; perde-se a diferença no modelo.
 - *Proposta:* PR 35, se o bibliotecário disser que a biblioteca usa essa diferença.
 
 **AUTOR-8. O portal não tem uma página da autoridade**
 
 - *Classe:* melhoria. *Gravidade:* baixa.
+- *Onde:* `crates/elzevir-web/src/see_references.rs:74` (`above`), que põe as sugestões acima do resultado da busca.
 - *O que já existe:* o portal sugere "Você procurou X; veja Y" e, com a escolha `technical.cataloging.authority_hierarchy` ligada, mostra os termos mais amplos, mais específicos e relacionados acima do resultado. Os dados do autor aparecem no registro, com `opac.portal.author_information`. As duas começam desligadas, como no Koha.
 - *O que falta:* uma página da autoridade, com as notas, as relações e os títulos dela, que o portal do Koha tem.
 - *Proposta:* PR 36, depois das notas (PR 32).
 
 **AUTOR-9. Não há exportação de autoridades em UNIMARC**
 
-- *Classe:* melhoria. *Gravidade:* baixa. A importação lê UNIMARC. Exportar só interessa a quem manda autoridades para Portugal ou França. Não proponho PR; fica registrado.
+- *Classe:* melhoria. *Gravidade:* baixa.
+- *Onde:* `crates/elzevir-app/src/authority_export.rs:234` (`export_authorities`).
+- A importação lê UNIMARC. Exportar só interessa a quem manda autoridades para Portugal ou França. Não proponho PR; fica registrado.
 
 ---
 
@@ -444,6 +464,7 @@ Esta é a frente mais madura. Comparei campo a campo com o `952` do Koha e com o
 **EXEM-2. Não há localização temporária posta à mão**
 
 - *Classe:* lacuna confirmada. *Gravidade:* média.
+- *Onde:* `crates/elzevir-domain/src/course_rule.rs:184` (`in_force`): o único lugar temporário com datas, e só para disciplinas.
 - *O que acontece:* para levar 30 livros à "Exposição de outubro" ou ao "Conserto", a equipe troca a localização de cada um e precisa lembrar qual era a antiga para voltar.
 - *No Koha:* há `permanent_location` e `location`, e a volta é manual ou pelo carrinho. Reservas de disciplina têm período.
 - *O caminho já existe:* a ADR 0039 fez isso para disciplinas: o valor próprio fica guardado e o temporário vale só entre duas datas, sem tarefa que "desfaça" nada. Basta a mesma ideia para uso geral.
@@ -451,7 +472,9 @@ Esta é a frente mais madura. Comparei campo a campo com o `952` do Koha e com o
 
 **EXEM-3. A linha "Identificador" do exemplar nunca salva**
 
-- *Classe:* defeito. *Gravidade:* média. É o mesmo problema do BF-3, na tela do exemplar: não deixa escolher o tipo e recusa sem explicar. Serve a um número de patrimônio dado por outro órgão, por exemplo.
+- *Classe:* defeito. *Gravidade:* média.
+- *Onde:* `crates/elzevir-app/src/statement_rows.rs:244` (`new_class`).
+- *O que acontece:* é o mesmo problema do BF-3, na tela do exemplar: não deixa escolher o tipo e recusa sem explicar. Serve a um número de patrimônio dado por outro órgão, por exemplo.
 - *Proposta:* PR 4, junto.
 
 **EXEM-4. Um preço escrito com "R$" ou com ponto de milhar some**
@@ -464,7 +487,7 @@ Esta é a frente mais madura. Comparei campo a campo com o `952` do Koha e com o
 **EXEM-5. "Restrito" é só sim ou não**
 
 - *Classe:* lacuna confirmada. *Gravidade:* baixa.
-- *Onde:* [item-batches.md](docs/specs/catalog/item-batches.md), item 15, diz: "ainda não tem nomes no Elzevir". As outras quatro situações têm.
+- *Onde:* `crates/elzevir-app/src/item_status.rs:18` (`StatusKind`: perdido, danificado, baixado e não emprestável). A especificação [item-batches.md](docs/specs/catalog/item-batches.md), item 15, diz: "ainda não tem nomes no Elzevir". As outras quatro situações têm.
 - *Efeito:* não dá para distinguir "consulta com autorização" de "obra rara, só com luvas". Os números vindos do Koha entram, mas sem o nome.
 - *Proposta:* PR 39.
 
@@ -545,18 +568,21 @@ O Elzevir já nasce protegido, porque só envia o que a pessoa mudou. O que falt
 **FRAME-3. Livro e tese dividem os mesmos valores padrão**
 
 - *Classe:* lacuna confirmada. *Gravidade:* média.
-- *Onde:* `crates/elzevir-app/src/record_defaults.rs`: a chave é o tipo de conteúdo oficial.
+- *Onde:* `crates/elzevir-app/src/record_defaults.rs:31` (`RecordDefaults`): a chave é o tipo de conteúdo oficial.
 - *Proposta:* PR 18: o valor padrão passa a ser do modelo. Os conjuntos atuais viram a base dele, sem ninguém redigitar.
 
 **FRAME-4. A biblioteca não muda a ordem, o nome nem a ajuda de um campo**
 
 - *Classe:* lacuna confirmada. *Gravidade:* média.
+- *Onde:* `crates/elzevir-web/src/form_sections.rs:66` (`WORK`) e `:101` (`INSTANCE`), com as seções, a ordem e os nomes fixos.
 - *O que acontece:* o nome vem do arquivo de idioma. "Dados da tese ou dissertação" não pode virar "Programa e orientador", nem ganhar a dica "copie da folha de rosto".
 - *Proposta:* PRs 16 e 18.
 
 **FRAME-5. O registro mínimo do balcão tem campos fixos**
 
-- *Classe:* melhoria. *Gravidade:* baixa. Pede título, código de barras, autor, ISBN e política. Uma escola pode querer "série escolar"; outra, tirar o ISBN.
+- *Classe:* melhoria. *Gravidade:* baixa.
+- *Onde:* `crates/elzevir-app/src/desk_record.rs:27` (`DeskRecord`).
+- *O que acontece:* pede título, código de barras, autor, ISBN e política. Uma escola pode querer "série escolar"; outra, tirar o ISBN.
 - *Proposta:* PR 20: ele passa a usar o modelo marcado como "rápido". Sem modelo, fica como está.
 
 ---
@@ -604,17 +630,22 @@ O que está bom: a mesma definição vale no balcão, no portal e na planilha, e
 
 **LEIT-3. Campos extras sem ordem, grupo, dica nem valor padrão**
 
-- *Classe:* lacuna confirmada. *Gravidade:* média. "Responsável" sempre vem antes de "Turma", mesmo que a ficha de papel da escola siga outra ordem. No Koha há `class`, que agrupa. A especificação declara a ordem fora do escopo ([patron-form.md](docs/specs/circulation/patron-form.md), §5).
+- *Classe:* lacuna confirmada. *Gravidade:* média.
+- *Onde:* `crates/elzevir-store/src/patron_fields.rs:311` (`fields`), que devolve os campos em ordem de nome.
+- *O que acontece:* "Responsável" sempre vem antes de "Turma", mesmo que a ficha de papel da escola siga outra ordem. No Koha há `class`, que agrupa. A especificação declara a ordem fora do escopo ([patron-form.md](docs/specs/circulation/patron-form.md), §5).
 - *Proposta:* PR 23.
 
 **LEIT-4. Não há regra de formato**
 
-- *Classe:* lacuna confirmada. *Gravidade:* média. Um campo "Registro do aluno" aceita qualquer coisa: letras, espaços, um número a menos. O Koha também não tem, então aqui seria um ganho.
+- *Classe:* lacuna confirmada. *Gravidade:* média.
+- *Onde:* `crates/elzevir-app/src/patron_fields.rs:20` (`FieldKind`: texto, data ou lista).
+- *O que acontece:* um campo "Telefone do responsável" aceita qualquer coisa: letras, ou um número a menos. O Koha também não tem, então aqui seria um ganho.
 - *Proposta:* PR 25, com uma lista fechada de regras simples, sem código nem fórmula.
 
 **LEIT-5. Não há como marcar um dado sensível**
 
 - *Classe:* lacuna confirmada. *Gravidade:* média.
+- *Onde:* `crates/elzevir-app/src/patron_fields.rs:55` (`PatronFieldSpec`), que não tem essa marca.
 - *O que diz a lei:* a LGPD (Lei 13.709/2018, art. 5º, II) chama de sensível o dado sobre origem racial ou étnica, religião, opinião política, saúde, vida sexual, genética e biometria, e o art. 14 dá cuidado especial a crianças e adolescentes. Uma biblioteca pode querer registrar deficiência, para atender bem, ou raça e cor, para um relatório.
 - *O que acontece hoje:* um campo extra "Deficiência" é um campo como outro: aparece inteiro para qualquer atendente que abra a ficha e pode ser marcado como pesquisável e impresso na carteirinha.
 - *O que já está certo:* a anonimização apaga os campos extras e a exportação do leitor os inclui ([lgpd.md](docs/specs/circulation/lgpd.md)).
@@ -622,12 +653,15 @@ O que está bom: a mesma definição vale no balcão, no portal e na planilha, e
 
 **LEIT-6. Um campo extra vale para uma categoria ou para todas**
 
-- *Classe:* lacuna confirmada. *Gravidade:* baixa. "Setor" para professor e funcionário precisa de dois campos iguais.
+- *Classe:* lacuna confirmada. *Gravidade:* baixa.
+- *Onde:* `crates/elzevir-app/src/patron_fields.rs:55` (`PatronFieldSpec`, no `category`: uma ou nenhuma).
+- *O que acontece:* "Setor" para professor e funcionário precisa de dois campos iguais.
 - *Proposta:* PR 23.
 
 **LEIT-7. O que o cadastro do Koha tem e não vem**
 
 - *Classe:* lacuna confirmada. *Gravidade:* baixa.
+- *Onde:* `crates/elzevir-app/src/koha_left_behind/columns.rs:22` (`COLUMNS`), a lista do que fica para trás.
 - *Colunas:* sexo, pronomes, título, iniciais, outros nomes, fax, endereço e contato alternativos, os dois campos estatísticos (`sort1`, `sort2`), nota para o leitor (`opacnote`) e forma de contato preferida.
 - *Opções dos campos extras:* editável e obrigatório no portal, mostrar no empréstimo, pesquisado por padrão, grupo e limite por unidade. O relatório da troca já conta quantos campos usavam cada uma ([patron-attributes.md](docs/specs/circulation/patron-attributes.md), item 18).
 - *O que recomendo:* não criar colunas novas. Na troca, oferecer cada coluna **que tenha dado** como campo extra, e a biblioteca escolhe. `sort1` e `sort2` costumam guardar o que alimenta as estatísticas, então são os que mais podem fazer falta.
@@ -665,8 +699,8 @@ Em três pontos o plano fica **igual** ao Koha (valor de outra categoria, editor
 | O2 | Exemplar com `$e`, `$u` e `$w`: importar, editar a chamada e exportar | Os três voltam iguais | 3, 37 |
 | O3 | Preços "45,90", "R$ 45,90" e "1.234,56" no `952 $g` | Que número cada um guarda | 3, 37 |
 | O4 | Registro com `502`, `508` e `511` criado aqui, importado no Koha | Os campos chegam inteiros e aparecem na ficha dele | 7, 8 |
-| O5 | Artigo criado aqui, com `773` | O Koha o reconhece como parte de outro título | 13 |
-| O6 | Série em `490` com `830` | A busca por série do Koha acha o registro | 13 |
+| O5 | Artigo criado aqui, com `773` | O Koha o reconhece como parte de outro título | 6 |
+| O6 | Série criada aqui, no `440` (hoje) e no `490` com `830` (depois) | Com qual dos dois a busca por série do Koha acha o registro | 6, 13 |
 | O7 | Framework sem um subcampo que o registro tem: abrir e salvar | O Koha perde; aqui fica. **Desvio de propósito** | 16 |
 | O8 | Subcampo oculto com dado | O Koha mostra mesmo assim; aqui há o aviso | 16 |
 | O9 | Obrigatório vazio, enviado sem passar pela tela | Se o servidor do Koha recusa | 17 |
@@ -674,6 +708,7 @@ Em três pontos o plano fica **igual** ao Koha (valor de outra categoria, editor
 | O11 | `710 $4 pbl` e `751 $4 pup` saídos daqui | O Koha importa e liga à autoridade | 30 |
 | O12 | Juntar duas autoridades que têm registro, com `4XX` nas duas | O que sobra de cada uma e o que a busca acha | 34 |
 | O13 | Localização trocada à mão e a permanente | Qual das duas cada tela mostra | 38 |
+| O14 | Registro criado aqui com campos que ainda não voltam ao MARC, importado no Koha | O que chega e o que falta, para o desvio dizer a verdade | 6 |
 
 **Três cuidados.** O oráculo precisa estar ligado na hora de cada um; se não estiver, o PR para e eu aviso, como manda o `CLAUDE.md`. Os cenários usam só registros e leitores inventados, desfeitos no fim. E tudo acontece no Koha de teste, nunca no de produção.
 
@@ -690,7 +725,9 @@ O arquivo [known-deviations.md](docs/known-deviations.md) tem duas listas: a das
 | O obrigatório vale no servidor e não prende um registro antigo que já estava sem o campo | Tabela "fora das áreas" | 17 |
 | A editora, a gráfica e o lugar ligados à autoridade saem em `710` e `751` | `DEV` da área `marc` | 30 |
 | Quem contribuiu só com a edição sai no `700` do registro dela e de nenhum outro | `DEV` da área `marc`, se a saída mudar | 29 |
-| Uma série criada aqui sai em `490` com `830` | `DEV` da área `marc`, se o bibliotecário aprovar | 13 |
+| O que o BIBFRAME guarda e ainda não tem volta no MARC fica de fora do arquivo, com aviso | `DEV` da área `marc`, com o seu sim. A lista diminui a cada PR | 6 |
+| Uma série criada aqui sai no `440` | `DEV` da área `marc`, com o seu sim. Acaba no PR 13, se o bibliotecário aprovar o `490` com `830` | 6 |
+| A descrição física e a série criadas aqui saem sem a pontuação ISBD | `DEV` da área `marc`, com o seu sim. Acaba no PR 13 | 6 |
 | O preço com "R$" ou ponto de milhar é entendido | `DEV` da área `marc`, como o DEV-0089, se o Koha ler outro número | 37 |
 
 O achado LEIT-1 é o contrário: hoje existe uma diferença **não registrada** entre o Elzevir e o Koha, e o PR 2 a desfaz.
@@ -753,7 +790,7 @@ Quem já importou tem os dados no original (`source_records`). O PR 10 relê cad
 
 #### O nome do Hub
 
-A chave do Hub (`hubs.title_key`, que já existe) passa a juntar todas as partes do título que dizem **qual obra é** (número, parte, tom, instrumentos), e deixa de fora as que dizem **qual versão é** (idioma, versão, data, meio). Os Hubs que hoje juntam obras diferentes aparecem numa lista de conferência, e a pessoa separa. Nada é separado sozinho.
+A chave do Hub (`hubs.title_key`, que já existe) passa a juntar todas as partes do título que dizem **qual obra é** (número, parte, tom, instrumentos), e deixa de fora as que dizem **qual versão é** (idioma, versão, data, meio). Os Hubs que hoje juntam obras diferentes aparecem numa lista de conferência, e a pessoa separa, com um comando que hoje não existe: tirar a Obra do Hub ou levá-la para outro (BF-17). Nada é separado sozinho.
 
 ### 3.3. Autoridades na edição, no Hub e na publicação
 
@@ -1034,7 +1071,7 @@ As três escolhas de hoje moram na política de circulação, um objeto pequeno 
 
 ### 3.7. Impacto no banco SQLite
 
-São 15 PRs com migração, de 46. Todas só acrescentam; a do PR 12 também recalcula uma chave de busca.
+São 15 PRs com migração, de 47. Todas só acrescentam; a do PR 12 também recalcula uma chave de busca.
 
 | PR | O que muda no banco |
 |---|---|
@@ -1086,7 +1123,7 @@ Toda tela nova segue o que o projeto já exige: entra no registro de telas, tem 
 
 ### 4.1. Como o plano foi montado
 
-- **46 PRs pequenos, em 7 etapas**, um por vez, como você pediu. Nada começa sem o seu sim, e você pode aprovar só uma etapa, ou só um PR.
+- **47 PRs pequenos, em 7 etapas**, um por vez, como você pediu. Nada começa sem o seu sim, e você pode aprovar só uma etapa, ou só um PR.
 - **A ordem tem um motivo:** primeiro parar de perder e começar a avisar; depois mostrar e exportar; só então esconder campos com os modelos. Ao contrário, os modelos aumentariam as perdas silenciosas.
 - **As etapas 3 a 6 não dependem umas das outras** (só a etapa 4 usa as tabelas do PR 15). Dá para trocar a ordem delas.
 - **"Migração"** marca os PRs que mudam a estrutura do banco. Só um deles pode estar em andamento por vez no projeto inteiro.
@@ -1096,7 +1133,18 @@ Toda tela nova segue o que o projeto já exige: entra no registro de telas, tem 
 
 ### 4.2. Etapa 1: obrigatória para a Beta
 
-Entram aqui os achados que perdem dado, enganam quem usa ou travam uma tela. Pelos critérios da Beta (doc 03), nenhum erro grave pode ficar aberto (B2) e a biblioteca precisa ler e aceitar tudo o que não vem na troca (C3). **Nenhum tem migração.**
+O projeto tem uma escala de gravidade, de P0 a P3 (doc 03, "Severity"). Quem acha o erro classifica, e só você pode rebaixar. A Beta exige **zero P0 e zero P1**, e um jeito de contornar escrito para cada P2 (critério B2). A minha classificação:
+
+| Escala do projeto | Achados | O que fecha para a Beta |
+|---|---|---|
+| **P0**, perde dado | LEIT-1, AUTOR-2 | PRs 1 e 2 |
+| **P1**, a tela recusa e não há saída | BF-3, EXEM-3 | PR 4 |
+| **P1**, erro na exportação MARC. Ali o projeto exige ser igual ao Koha, então todo erro é P1 até ser consertado ou virar desvio aprovado por você | BF-10, BF-12 | PR 6 conserta |
+| | BF-2 (a parte do MARC), BF-11, BF-14 | PR 6 avisa e registra os três como desvio, com o seu sim |
+| **P2**, falta ou engana, mas há como contornar | BF-1, BF-4, BF-7, EXEM-4, as outras lacunas e os outros pontos para o bibliotecário | PRs 3 e 5. Para o que ficar aberto, o PR 3 leva a lista de contornos |
+| **P3**, acabamento | As melhorias | Não prende a Beta |
+
+**Nenhum destes seis PRs tem migração.**
 
 | PR | O que muda | Depende de | Testes | Risco | Como desfazer |
 |---|---|---|---|---|---|
@@ -1105,21 +1153,26 @@ Entram aqui os achados que perdem dado, enganam quem usa ou travam uma tela. Pel
 | **3** | O registro de cobertura (`marc-coverage.json`) e o quadro "o que ficou só no original" no resultado da importação, na revisão, na linha de comando e no relatório da troca; e o aviso de preço não entendido (BF-1, EXEM-4) | nada | Um registro de cada material dá a lista exata; um livro comum dá lista vazia; o arquivo bate com o que o leitor de MARC lê; nenhum título ou nome no relatório; tempo de importar 100 mil registros | médio: passa por toda importação | Reverter |
 | **4** | As linhas de publicação e de identificador ganham a escolha do tipo, com os 53 identificadores; a recusa diz qual linha e o que falta (BF-3, EXEM-3) | nada | Gravar e reabrir cada tipo; a gráfica sai no `264` certo; recusa aponta a linha; teclado e leitor de tela | baixo | Reverter. O que foi gravado continua válido |
 | **5** | O portal mostra o papel de cada pessoa: "Orientador", "Tradutora", "Editora" (BF-4) | nada | Tese, livro e disco; quem não tem papel; português e inglês; API e filtros | baixo | Reverter |
+| **6** | A exportação em MARC21 e UNIMARC diz o que daquele registro não vai, e em que formato iria (BF-2). O artigo criado aqui sai como parte (BF-10) e a nota `581` volta como `581` (BF-12). Registra os três desvios que ficam: o que não vai, a série no `440` (BF-11) e a pontuação (BF-14) | 3 | Registro cheio lista tudo, livro comum não lista nada; exportação em lote; importado e não mexido sai igual; cenários O5, O6 e O14 no Koha | médio: muda a saída | Reverter |
 
-**O que mais a Beta pede daqui:** os outros achados ficam abertos com um jeito escrito de contornar, como o critério B2 permite. Os três que precisam desse texto são BF-2 (o que não sai no MARC), BF-7 (Hubs juntados) e AUTOR-5 (duplicadas vindas do Koha). Eu escreveria os três no PR 3, junto com os avisos.
+**A lista de contornos.** Cada achado P2 que fica aberto ganha uma linha dizendo o que fazer enquanto isso. Quatro exemplos:
+
+- **BF-5 e BF-6:** os campos que a tela não mostra estão no arquivo MARC do registro, que a ficha da edição deixa baixar.
+- **BF-7 e BF-17:** criar outra Obra, fora do Hub, e levar a edição para ela com "Mover para…".
+- **AUTOR-5:** ligar cada Obra à autoridade certa e desligar da repetida, que fica sem uso.
+- **LEIT-5:** não criar campo extra para saúde, religião, raça ou outro dado sensível até o PR 26.
 
 ### 4.3. Etapa 2: mostrar, achar e exportar (pós-Beta)
 
 | PR | O que muda | Depende de | Testes | Risco | Como desfazer |
 |---|---|---|---|---|---|
-| **6** | Ao exportar em MARC21 ou UNIMARC, diz o que daquele registro não vai, e em que formato iria (BF-2) | 3 | Registro cheio lista tudo; livro comum não lista nada; exportação em lote | baixo | Reverter |
-| **7** | As notas que faltam, ida e volta: elenco, créditos, prêmio, encadernação, "indexado em" e outras; a `581` volta como `581` (BF-1, BF-12) | 3 | Ida e volta de cada uma; importado e não mexido sai igual; par em UNIMARC; cenário O4 | médio | Reverter; as notas ficam como texto |
+| **7** | As notas que faltam, ida e volta: elenco, créditos, prêmio, encadernação, "indexado em" e outras (BF-1) | 3 | Ida e volta de cada uma; importado e não mexido sai igual; par em UNIMARC; cenário O4 | médio | Reverter; as notas ficam como texto |
 | **8** | A tese: `502` vira grau, instituição e ano, e volta; a referência ABNT e a ficha leem do modelo (BF-5) | 3 | `502` inteira num texto só, `502` em partes e tese criada aqui; referência ABNT igual à de hoje | médio | Reverter |
 | **9** | O portal ganha "Mais detalhes", com o que o registro tem: extensão, duração, escala, elenco, tese (BF-2) | 5, 7, 8 | Nada fora da lista pública; registro simples não muda; leitor de tela | baixo | Reverter |
-| **10** | Reler os registros já importados para preencher os campos novos, com relatório antes. **Migração** (BF-1) | 7, 8; melhor ainda depois dos 41 a 45 | Exportar antes e depois dá o mesmo arquivo; não mexe no que foi editado; interromper e continuar; desfazer; 100 mil registros | **alto**: escreve em muitos registros | O botão de desfazer daquela releitura, e a cópia automática |
+| **10** | Reler os registros já importados para preencher os campos novos, com relatório antes. **Migração** (BF-1) | 7, 8; melhor ainda depois dos 41 a 46 | Exportar antes e depois dá o mesmo arquivo; não mexe no que foi editado; interromper e continuar; desfazer; 100 mil registros | **alto**: escreve em muitos registros | O botão de desfazer daquela releitura, e a cópia automática |
 | **11** | A busca acha o que está nesses campos (BF-2) | 7, 8 | Achar por elenco e por instituição da tese; a ordem dos resultados não piora; tamanho do índice | médio | Reverter e refazer o índice |
-| **12** | O nome do Hub usa o título completo; lista de Hubs a conferir (BF-7). **Migração.** *Espera o bibliotecário* | 3 | As duas sonatas separam; original e tradução continuam juntos; nada se separa sozinho | médio | Reverter; recalcular a chave |
-| **13** | Artigo sai como parte, série em `490` com `830`, pontuação completa, gênero no lugar certo do BIBFRAME (BF-8, BF-10, BF-11, BF-14). *Espera o bibliotecário* | nada | Importado e não mexido sai igual; cenários O5 e O6 | médio: muda a saída | Reverter |
+| **12** | O nome do Hub usa o título completo; lista de Hubs a conferir; uma Obra pode sair de um Hub ou ir para outro; a obra dentro da coletânea (`700 $t`, `730`) vira um Hub relacionado (BF-7, BF-8, BF-17). **Migração.** *Espera o bibliotecário*, menos a parte de tirar e mover | 3 | As duas sonatas separam; original e tradução continuam juntos; nada se separa sozinho; desfazer a mudança de Hub | médio | Reverter; recalcular a chave |
+| **13** | Série em `490` com `830`, pontuação completa, gênero no lugar certo do BIBFRAME (BF-8, BF-11, BF-14). Fecha dois dos três desvios do PR 6. *Espera o bibliotecário* | 6 | Importado e não mexido sai igual; cenário O6 | médio: muda a saída | Reverter |
 
 ### 4.4. Etapa 3: modelos de cadastro do acervo (pós-Beta)
 
@@ -1163,14 +1216,14 @@ Entram aqui os achados que perdem dado, enganam quem usa ou travam uma tela. Pel
 
 | PR | O que muda | Depende de | Testes | Risco | Como desfazer |
 |---|---|---|---|---|---|
-| **37** | Fonte da aquisição (só a equipe vê), endereço e data do preço; preço com "R$" e com milhar; os dois trechos de documentação. **Migração** (EXEM-1, EXEM-4, EXEM-7) | 3 | A fonte não aparece no portal, na API nem nos protocolos; cenários O2 e O3 | baixo | Reverter |
+| **37** | Fonte da aquisição (só a equipe vê), endereço e data do preço; preço com "R$" e com milhar; de onde tirar o número de chamada que faltar (BIB-13 da outra auditoria); os dois trechos de documentação. **Migração** (EXEM-1, EXEM-4, EXEM-7) | 3 | A fonte não aparece no portal, na API nem nos protocolos; cenários O2 e O3 | baixo | Reverter |
 | **38** | "Levar para…", com motivo e data para voltar. **Migração** (EXEM-2) | nada | Volta sozinho no dia; junto com disciplina e carrinho; busca e inventário mostram o lugar certo; cenário O13 | médio | Encerrar os lugares temporários |
 | **39** | Nomes para "restrito". **Migração** (EXEM-5) | nada | Números vindos do Koha ganham nome | baixo | Reverter |
 | **40** | Procedência, encadernação e conservação do exemplar no MARC, com `$5` (EXEM-6) | 7 | Ida e volta; nota interna não sai na cópia pública | médio | Reverter |
 
 ### 4.8. Etapa 7: materiais especiais e manutenção (pós-Beta)
 
-Um PR por material. Cada um lê, mostra, exporta e busca os campos daquele material. Sugiro começar pelo que a sua biblioteca tem.
+Um PR por material, e dois no fim. Cada um lê, mostra, exporta e busca os campos daquele material. Sugiro começar pelo que a sua biblioteca tem.
 
 | PR | O que muda | Depende de | Testes | Risco | Como desfazer |
 |---|---|---|---|---|---|
@@ -1179,19 +1232,19 @@ Um PR por material. Cada um lê, mostra, exporta e busca os campos daquele mater
 | **43** | Filmes e discos: duração, gravação, som, vídeo e códigos `007` (BF-6) | 3, 4, 7 | O mesmo | médio | Reverter |
 | **44** | Periódicos: ISSN de ligação, CODEN, indexadores e códigos da `008` (BF-6) | 3, 7 | O mesmo; o módulo de assinaturas não muda | médio | Reverter |
 | **45** | Eletrônicos e raros: acesso, licença, sistema, texto do link, impressão tipográfica e citações (BF-6) | 3, 7 | O mesmo; o link do portal com o texto certo | médio | Reverter |
-| **46** | Marcar os quatro termos em desuso; avisar quando a LC publicar versão nova; trocar "2.0" por "3.0.1" nos documentos; o `README.md` que falta; os nomes em português que o bibliotecário revisar (BF-13, BF-15, BF-16) | nada | Conferência dos nomes | baixo | Reverter |
+| **46** | Os campos simples que sobram: bibliografia nacional, depósito legal, número de relatório, classificação médica e de documento oficial, evento e ocupação como assunto, nome sem controle e datas (BF-1) | 3, 4 | Ida e volta de cada um; importado e não mexido sai igual | baixo | Reverter |
+| **47** | Marcar os quatro termos em desuso; avisar quando a LC publicar versão nova; trocar "2.0" por "3.0.1" nos documentos; o `README.md` que falta; os nomes em português que o bibliotecário revisar (BF-13, BF-15, BF-16) | nada | Conferência dos nomes | baixo | Reverter |
 
 ### 4.9. O caminho das dependências
 
 ```text
-Beta:      1   2   3   4   5
-                   |
-Etapa 2:   3 -> 6      3 -> 7, 8 -> 9, 10, 11      12      13
+Beta:      1      2      3 -> 6      4      5
+Etapa 2:   3 -> 7, 8 -> 9, 10, 11      3 -> 12      6 -> 13
 Etapa 3:   14 -> 15 -> 16 -> 17, 18 -> 20      16 -> 19 -> 22      16 -> 21
 Etapa 4:   2 e 15 -> 23 -> 24, 25, 26, 27
 Etapa 5:   1 -> 28 -> 29, 30      12 e 28 -> 31      32 -> 33, 34, 36      35
 Etapa 6:   3 -> 37      38      39      7 -> 40
-Etapa 7:   3 e 7 -> 41 a 45      46
+Etapa 7:   3 e 7 -> 41 a 45      3 e 4 -> 46      47
 ```
 
 ### 4.10. Riscos do plano inteiro
@@ -1204,7 +1257,7 @@ Etapa 7:   3 e 7 -> 41 a 45      46
 | Migrações em fila atrasarem | Agrupar por etapa e combinar a vez com as outras conversas |
 | Duas conversas mexerem na mesma tela | Tabela abaixo |
 | Dado sensível aparecer onde não devia | A lista de saídas do PR 26 é um teste, e não uma promessa |
-| Decidir catalogação sem quem entende | Os PRs 12, 13, 20, 29 e 35 esperam o bibliotecário |
+| Decidir catalogação sem quem entende | Os PRs 12, 13, 20, 29 e 35, e uma parte do 37, esperam o bibliotecário |
 
 **Para desfazer, em geral:** reverter o PR devolve o comportamento antigo. As tabelas novas ficam no banco, vazias ou paradas, porque o projeto nunca apaga uma migração que já entrou. Antes de cada atualização o sistema faz uma cópia automática.
 
@@ -1237,7 +1290,8 @@ Isso muda uma decisão sua de 14/11/2026 (mostrar sempre todos os campos).
 - No cadastro de leitores fica como hoje: o balcão pede na próxima edição.
 
 **3. O que entra na Beta?**
-- **Recomendo: só a etapa 1**, os PRs 1 a 5, sem migração. Os modelos ficam para depois.
+- **Recomendo: só a etapa 1**, os PRs 1 a 6, sem migração. Os modelos ficam para depois.
+- Junto vai o seu sim para três desvios registrados, que o PR 6 escreve: o que ainda não vai no MARC, a série no `440` e a pontuação. Sem ele, a regra do projeto os trata como erro P1, e a Beta espera os PRs 7 a 13 e 41 a 46.
 - Se você quiser os modelos já na Beta, eles exigem os PRs 14 a 18 e 20, com duas migrações, e adiam a Beta.
 
 **4. O sistema deve vir com modelos prontos?**
@@ -1252,7 +1306,9 @@ Isso muda uma decisão sua de 14/11/2026 (mostrar sempre todos os campos).
 
 **7. As correções 33 e 36 da auditoria de regras passam para este plano?**
 Elas estão paradas à espera de um bibliotecário e tratam da mesma coisa que o BF-1 e o BF-7.
-- **Recomendo: sim.** A tabela oficial da LC responde boa parte da dúvida, e evita fazer duas vezes. A 33 vira os PRs 3, 7 e 8, e a 36 vira o PR 12.
+- **Recomendo: sim.** A tabela oficial da LC responde boa parte da dúvida, e evita fazer duas vezes.
+- A 33 vira os PRs 3, 7, 8, 11, 12 e 13.
+- Da 36, o título uniforme vira o PR 12. A outra metade, tirar o número de chamada da CDU (o BIB-13 de lá), entra no PR 37, e a dúvida dela está na lista do bibliotecário (B14).
 
 **8. Posso reler os registros já importados para preencher os campos novos?**
 - **Recomendo: sim, só acrescentando**, com um relatório antes e um botão para desfazer. Sem isso, os campos novos só valem para o que for importado depois.
@@ -1288,14 +1344,225 @@ Tudo aqui **precisa de avaliação de um bibliotecário**. Para cada ponto, digo
 | B8 | Uma edição nova deve entrar na mesma Obra da anterior? | O sistema sugere e a pessoa confirma | ideia, sem PR |
 | B9 | Manter "[gravação de som]" no título (`245 $h`), para quem ainda usa o AACR2? | Guardar e mostrar só com o AACR2 ligado | PR 43 |
 | B10 | A biblioteca usa a diferença entre entidade e jurisdição? | Só fazer se usar | PR 35 |
-| B11 | Os 455 nomes em português do BIBFRAME e os 1.900 das listas estão certos? | Conferir primeiro os que aparecem nos seis modelos | PR 46 |
+| B11 | Os 455 nomes em português do BIBFRAME e os 1.900 das listas estão certos? | Conferir primeiro os que aparecem nos seis modelos | PR 47 |
 | B12 | Quais campos o portal mostra, e em que ordem, para cada material? | A ordem da ficha da equipe | PR 9 |
 | B13 | Traduzir os termos de gênero e forma no portal? A decisão registrada é não | Manter o termo oficial e mostrar uma tradução ao lado | sem PR |
+| B14 | Um exemplar que chega sem número de chamada pode recebê-lo da CDU (`080`)? Hoje só vem da CDD | A biblioteca escolhe: da CDD, da CDU ou de nenhuma; e a importação conta quantos ficaram sem | PR 37 |
 
 A lista de dados sensíveis (PR 26) é assunto da lei, e não de catalogação: convém conferir com quem cuida da LGPD na instituição.
 
 ### 5.3. O que acontece agora
 
-Nada, até você responder. Este arquivo está num ramo próprio, sem PR. Quando você aprovar, começo pelo PR 1 e sigo um por vez, avisando a cada um.
+Nada, até você responder. Este arquivo está num ramo próprio, sem PR, e fica só lá: a `main` pede documentação em inglês, e cada PR leva para ela a sua parte da especificação. Quando você aprovar, começo pelo PR 1 e sigo um por vez, avisando a cada um.
 
 ---
+
+## Apêndice A: campos MARC que o Elzevir não lê e o destino oficial de cada um
+
+Nada desta lista se perde no arquivo original: estes campos ficam guardados e voltam na exportação de um registro importado. O que falta é a equipe, o portal e a busca enxergarem.
+
+### A.1. Os 78 que têm lugar oficial no BIBFRAME 3.0
+
+"Lugar" vem das tabelas de conversão da LC (série 3.x). "Sem PR" são os que servem a outros países ou à própria LC: ficam no original, com o aviso do PR 3.
+
+| Campo | Nome | Nível | Lugar no BIBFRAME 3.0 | PR |
+|---|---|---|---|---|
+| `006` | Características de material adicional | Obra e Instância | as mesmas propriedades da `008`, conforme o material | 41 a 45 |
+| `015` | Número na bibliografia nacional | Instância | `identifiedBy` / `Nbn` | 46 |
+| `017` | Depósito legal ou direito autoral | Instância | `identifiedBy` / `CopyrightNumber` | 46 |
+| `023` | ISSN de agrupamento | Obra | `identifiedBy` / `IssnL` | 44 |
+| `025` | Número de aquisição da LC no exterior | Instância | `identifiedBy` / `LcOverseasAcq` | sem PR |
+| `026` | Impressão digital tipográfica | Instância | `identifiedBy` / `Fingerprint` | 45 |
+| `027` | Número de relatório técnico | Instância | `identifiedBy` / `Strn` | 46 |
+| `028` | Número do disco, da matriz, da chapa ou da editora | Instância | `identifiedBy` / `AudioIssueNumber`, `MatrixNumber`, `MusicPlate`, `MusicPublisherNumber`, `VideoRecordingNumber`, `PublisherNumber`, `MusicDistributorNumber` | 42 e 43 |
+| `030` | CODEN | Instância | `identifiedBy` / `Coden` | 44 |
+| `032` | Registro postal | Instância | `identifiedBy` / `PostalRegistration` | 44 |
+| `033` | Data e lugar da gravação, em código | Obra | `capture` | 43 |
+| `034` | Escala e coordenadas, em código | Obra | `scale`, `cartographicAttributes` | 41 |
+| `036` | Número de estudo de arquivo de dados | Instância | `identifiedBy` / `StudyNumber` | sem PR |
+| `037` | Onde se obtém | Instância | `acquisitionSource` | 46 |
+| `038` | Quem licencia o registro | Obra | `adminMetadata` | sem PR |
+| `042` | Código de autenticação do registro | Obra | `adminMetadata` / `descriptionAuthentication` | sem PR |
+| `046` | Datas especiais, em código | Obra | `originDate`, `validDate` | 46 |
+| `047` | Forma da composição musical, em código | Obra | `genreForm` | 42 |
+| `048` | Instrumentos e vozes, em código | Obra | `ensemble` / `mediumComponent` | 42 |
+| `051` | Classificação da LC para o exemplar | Exemplar | `classification` / `ClassificationLcc` | sem PR |
+| `052` | Área geográfica, em código | Obra | `geographicCoverage` | 41 |
+| `055` | Classificação do Canadá | Obra | `classification` / `ClassificationLcc` | sem PR |
+| `060` | Classificação da biblioteca de medicina dos EUA (NLM) | Obra | `classification` / `ClassificationNlm` | 46 |
+| `070` | Classificação da biblioteca de agricultura dos EUA | Obra | `classification` / `ClassificationNal` | sem PR |
+| `072` | Categoria de assunto, em código | Obra | `subject` | 46 |
+| `074` | Número do governo dos EUA | Instância | `identifiedBy` | sem PR |
+| `086` | Classificação de documento oficial | Obra | `classification` | 46 |
+| `088` | Número de relatório | Instância | `identifiedBy` / `ReportNumber` | 46 |
+| `254` | Apresentação da partitura | Instância | `editionStatement` | 42 |
+| `255` | Escala, projeção e coordenadas | Obra | nota de escala, `cartographicAttributes` | 41 |
+| `256` | Características do arquivo | Instância | nota do tipo computador | 45 |
+| `257` | País produtor | Instância | `originPlace` | 43 |
+| `263` | Data prevista de publicação | Instância | `projectedProvisionDate` | 46 |
+| `306` | Duração | Instância | `duration` | 42 e 43 |
+| `340` | Material físico | Instância | `baseMaterial`, `appliedMaterial`, `productionMethod`, `layout`, `bookFormat` e outras | 45 |
+| `341` | Recursos de acessibilidade | Obra | `contentAccessibility` | 45 |
+| `344` | Características do som | Instância | `soundCharacteristic` | 43 |
+| `345` | Características da projeção | Instância | `projectionCharacteristic` | 43 |
+| `346` | Características do vídeo | Instância | `videoCharacteristic` | 43 |
+| `347` | Características do arquivo digital | Instância | `digitalCharacteristic` | 43 e 45 |
+| `348` | Formato da notação musical | Obra | `musicFormat` | 42 |
+| `351` | Organização e arranjo de um conjunto | Obra | `collectionArrangement` | 46 |
+| `352` | Representação gráfica digital | Instância | `digitalCharacteristic` | 41 |
+| `353` | Conteúdo complementar | Obra | `supplementaryContent` | 46 |
+| `370` | Lugar associado | Obra | `originPlace` | 46 |
+| `377` | Idioma associado | Obra | `language` | 46 |
+| `382` | Meio de execução | Obra | `ensemble` / `mediumComponent` | 42 |
+| `383` | Número de opus, de série ou de catálogo temático | Obra | `identifiedBy` / `OpusNumber`, `SerialNumber`, `ThematicCatalogNumber` | 42 |
+| `384` | Tonalidade | Obra | `keyMode` | 42 |
+| `385` | Público | Obra | `intendedAudience` | 46 |
+| `386` | Características de quem criou | Obra | `creatorCharacteristic` (extensão da LC) | sem PR |
+| `502` | Nota de tese | Obra | `dissertation` com `degree`, `grantingInstitution`, `date` | 8 |
+| `506` | Restrição de acesso | Instância | `usageAndAccessPolicy` / `AccessPolicy` | 45 |
+| `507` | Escala de material gráfico | Obra | `scale` | 41 |
+| `508` | Créditos de produção | Obra | nota do tipo créditos | 7 |
+| `510` | Indexado em; citado em | Obra ou Instância | relação "indexado em", ou nota de referência | 7 e 44 |
+| `511` | Elenco ou intérpretes | Obra | nota do tipo participantes | 7 |
+| `518` | Data e lugar da gravação | Obra | `capture` | 43 |
+| `522` | Cobertura geográfica | Obra | `geographicCoverage` | 41 |
+| `524` | Como citar | Instância | nota do tipo "como citar" | 7 |
+| `525` | Suplementos | Obra | nota do tipo suplemento | 7 |
+| `532` | Nota de acessibilidade | Instância | `contentAccessibility` | 45 |
+| `538` | Requisitos do sistema | Instância | `systemRequirement` | 43 e 45 |
+| `540` | Licença e condições de uso | Instância | `usageAndAccessPolicy` / `UsePolicy` | 45 |
+| `541` | Fonte imediata de aquisição | Exemplar | `immediateAcquisition` | 40 |
+| `547` | Nota sobre o título anterior | Obra | nota do título anterior | 44 |
+| `563` | Encadernação | Instância | nota do tipo encadernação | 7 e 40 |
+| `580` | Nota sobre a ligação com outro título | Obra | nota da relação | 44 |
+| `583` | Ação de conservação | Instância | nota do tipo ação | 7 e 40 |
+| `586` | Prêmio | Obra | nota do tipo prêmio | 7 |
+| `587` | Fonte dos dados | Obra | nota | 7 |
+| `647` | Evento com nome, como assunto | Obra | `subject` / `Event` | 46 |
+| `656` | Ocupação, como assunto | Obra | `subject` | 46 |
+| `662` | Lugar em hierarquia, como assunto | Obra | `subject` / `Place` | 41 |
+| `720` | Nome sem controle | Obra | `contribution` | 46 |
+| `752` | Lugar em hierarquia | Obra | `place` | 41 e 45 |
+| `753` | Acesso a arquivo de computador | Instância | `systemRequirement` | 45 |
+| `758` | Identificador do recurso | Obra ou Instância | liga ao próprio recurso | sem PR |
+
+O `880` (o mesmo campo em outra escrita, como o japonês) também não é lido, e isso já está declarado na especificação. Os campos `261`, `262` e `265` são locais ou extintos e ficaram fora da conta.
+
+### A.2. Pedaços que faltam em campos que o Elzevir lê
+
+| Campo | O que fica só no original | PR |
+|---|---|---|
+| `008` | Os códigos próprios de cada material que não é livro | 41 a 45 |
+| `007` | Os detalhes: cor, som, formato, redução | 43 e 45 |
+| `022 $l` | ISSN de ligação | 44 |
+| `024`, código de barras do produto | O código de barras de um CD ou DVD | 43 |
+| `240 $k $l $m $n $o $r` e outros | As partes do título uniforme | 12 e 42 |
+| `245 $h` | "[gravação de som]", "[recurso eletrônico]" | espera o bibliotecário |
+| `250 $b` | O responsável pela edição | 46 |
+| `490`, da segunda em diante | A segunda série | 13 |
+| `520`, do segundo em diante | O segundo resumo | 7 |
+| `700 $t`, `710 $t`, `730` | O título da obra que está dentro | 12 |
+| `773 $q` | Volume, número e página em código, quando há `$g` | 13 |
+| `800`, `810` | O autor da série | 13 |
+| `856 $3 $y $z $q $7` | O texto, a nota, o tipo de arquivo e o acesso do link | 45 |
+| `952 $e $u $w` | Fonte, endereço e data do preço do exemplar | 37 |
+| `952 $j $2 $f` | Controle de estante, tipo de classificação e outro código | sem PR |
+
+### A.3. Os 66 que nem a LC converte
+
+`013`, `018`, `031`, `044`, `061`, `066`, `071`, `085`, `251`, `258`, `270`, `307`, `342`, `343`, `350`, `355`, `357`, `361`, `363`, `365`, `366`, `381`, `387`, `388`, `514`, `526`, `535`, `542`, `552`, `562`, `565`, `567`, `584`, `654`, `657`, `658`, `688`, `751`, `754`, `788`, `841` a `845`, `850` a `855`, `857`, `864` a `868`, `877`, `878` e `881` a `887`.
+
+Para estes, o registro de cobertura diz "a LC não converte", e o aviso da importação os conta à parte. As `853` a `868` (numeração e coleção de periódicos) já têm casa no Elzevir: o módulo de periódicos.
+
+## Apêndice B: o que o BIBFRAME 3.0 trouxe e como está aqui
+
+A versão 3.0 saiu em 01/12/2025 e a 3.0.1 em 03/12/2025. As novidades são quase todas de música, mais uma de videogame.
+
+"Guarda", "formulário" e "sai em BIBFRAME" valem **sim** para todas as linhas: o Elzevir lê a lista oficial inteira. A última coluna é o que falta.
+
+### B.1. Propriedades novas
+
+| Propriedade | Nome aqui | O que é | No MARC |
+|---|---|---|---|
+| `mediumComponent` | Componente do meio de execução | "piano", "coro" | `382`, `048`: não lido (PR 42) |
+| `mediumOfPerformance` | Meio de execução | O instrumento ou voz | `382`: não lido (PR 42) |
+| `mediumComponentQualifier` | Qualificador do componente | "solo", "em si bemol" | `382`: não lido (PR 42) |
+| `numberOfHands` | Número de mãos | Piano a quatro mãos | `382`: não lido (PR 42) |
+| `ensembleSize` | Tamanho do conjunto musical | Quantos músicos | `382`: não lido (PR 42) |
+| `usesMediumOfPerformance` | Usa o meio de execução | O instrumento de um intérprete | só em BIBFRAME |
+| `keyMode` | Tonalidade e modo | "ré menor" | `384`: não lido (PR 42) |
+| `mode` | Modo musical | Modo sem tom | só em BIBFRAME |
+| `tempo` | Andamento | "allegro" | só em BIBFRAME |
+| `dramaticRole` | Papel dramático | O personagem de um ator ou cantor | só em BIBFRAME |
+| `phonogramDate` | Data de fonograma | O ano do ℗ num disco | `264` com indicador `4`: conferir no PR 43 |
+
+### B.2. Classes novas
+
+`MediumComponent`, `MediumOfPerformance`, `MediumComponentQualifier`, `EnsembleSize`, `KeyMode`, `Mode`, `Tempo` e `DramaticRole` acompanham as propriedades acima. `OpusNumber`, `SerialNumber` e `ThematicCatalogNumber` são tipos novos de identificador: o Elzevir os oferece na Obra e no Hub, que é o lugar certo deles, e não os lê do `383` (PR 42). `VideogamePlatformId` é a plataforma do videogame.
+
+### B.3. O que saiu de uso
+
+| Em desuso | Use | Aqui |
+|---|---|---|
+| `musicKey` (Tonalidade) | `keyMode` | As duas aparecem lado a lado, sem marca (BF-13, PR 47) |
+| `musicOpusNumber` | identificador do tipo `OpusNumber` | idem |
+| `musicSerialNumber` | identificador do tipo `SerialNumber` | idem |
+| `musicThematicNumber` | identificador do tipo `ThematicCatalogNumber` | idem |
+
+### B.4. O que mudou de definição
+
+`derivativeOf`, `derivedFrom` e `ensemble` tiveram o texto ou o uso revisto. A lista do Elzevir já está com a redação nova, porque sai do arquivo oficial.
+
+### B.5. A extensão da LC, que o Elzevir quase não usa
+
+A LC mantém à parte uma extensão própria, a **BFLC**, e as tabelas de conversão a usam em alguns pontos (o texto da publicação, quem licencia o registro, as características de quem criou). Ela não faz parte do BIBFRAME 3.0. O Elzevir usa um termo só dela, para o assunto sem controle. Recomendo **não** trazer o resto: a decisão do projeto é a ontologia oficial, e onde a tabela pede BFLC o Elzevir já tem o texto em coluna própria.
+
+## Apêndice C: como testei, o que não verifiquei e as fontes
+
+### C.1. Como testei
+
+Compilei a versão auditada e rodei uma biblioteca temporária fora do repositório, pela tela e pela linha de comando. Ela tinha 15 registros e um leitor, todos inventados: livro (duas edições), tese, periódico, artigo, filme, disco, mapa, partituras, recurso eletrônico, obra rara e um livro só para testar preços. Já está desligada.
+
+| Teste | Resultado |
+|---|---|
+| Comparar a ontologia do repositório com a que a LC publica hoje | Iguais: 228.032 bytes, mesma assinatura |
+| Importar e exportar os 15 sem editar | Iguais, byte por byte |
+| Preencher 224 campos pela tela e procurar cada um em cada saída | A tabela da [parte 2.3](#23-frente-1-bibframe-30) |
+| Cruzar os campos que o Elzevir lê com as 19 planilhas de conversão da LC | 105 lidos; 78 com destino não lidos; 66 que a LC não converte |
+| Gravar uma gráfica e um identificador na edição e no exemplar | Recusados sempre |
+| Ligar um lugar de publicação a uma edição que já tinha dois | O texto foi trocado |
+| Importar duas sonatas do mesmo compositor | Mesmo Hub |
+| Importar a 2ª e a 3ª edição do mesmo livro | Duas Obras, mesmo Hub |
+| Importar cinco jeitos de escrever um preço | Três entraram, dois ficaram vazios |
+| Mudar a categoria de um leitor, e mudar só o telefone de outro | O campo extra sumiu nos dois |
+
+Nada foi escrito no repositório além deste arquivo.
+
+### C.2. O que não verifiquei
+
+- **O oráculo.** O Koha de teste não foi ligado. Tudo o que digo dele foi lido no código.
+- **Dados reais.** Não vi nenhum. Quantos registros da sua biblioteca têm `502` ou `511`, só o relatório do PR 3 dirá.
+- **Bases grandes.** Não medi tempo nem tamanho com muitos registros.
+- **Leitor de tela e celular.**
+- **UNIMARC campo a campo.** Ele passa pelo MARC21, então perde pelo menos o que o MARC21 perde. Não testei cada material nele.
+- **Se o Koha confere campos obrigatórios no servidor.** É o cenário O9.
+- **Os contornos da parte 4.2.** Li na especificação e no código; não executei cada um.
+- **A opinião de quem usa.** Nenhuma tela proposta foi mostrada a uma pessoa que cataloga ou atende.
+
+### C.3. Fontes
+
+**Library of Congress**, consultadas em 31/12/2026:
+
+- Ontologia BIBFRAME 3.0.1: <https://id.loc.gov/ontologies/bibframe.rdf> e <https://id.loc.gov/ontologies/bibframe.html>
+- Mudanças da versão 3.0: <https://github.com/lcnetdev/bibframe-ontology>
+- Tabelas de conversão de MARC para BIBFRAME, série 3.x: <https://www.loc.gov/bibframe/mtbf/index.html>
+- Documentação do BIBFRAME: <https://www.loc.gov/bibframe/docs/>
+- Extensão BFLC: <https://id.loc.gov/ontologies/bflc.html>
+- Campo `440`, fora de uso: <https://www.loc.gov/marc/bibliographic/bd440.html>
+- Líder do MARC: <https://www.loc.gov/marc/bibliographic/bdleader.html>
+
+**Lei:** LGPD, Lei 13.709/2018, artigos 5º, 6º e 14: <https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm>
+
+**Koha 26.05.06**, no código que o projeto usa como referência: `C4/Biblio.pm`, `cataloguing/addbiblio.pl`, `Koha/UI/Form/Builder/Biblio.pm`, `Koha/UI/Form/Builder/Item.pm` e `koha-tmpl/intranet-tmpl/prog/js/members.js`.
+
+**No repositório:** `CLAUDE.md`; ADRs 0001, 0002, 0003, 0038, 0039 e 0046; `docs/specs/catalog/`; `docs/specs/marc/`; `docs/specs/circulation/patron-form.md` e `patron-attributes.md`; `docs/UI_BIBFRAME_INTERACTION_SPEC.md`; `docs/known-deviations.md`; doc 03; e `AUDIT_REGRAS.md`, do ramo `claude/audit-regras-ge31s1`, só para leitura.
