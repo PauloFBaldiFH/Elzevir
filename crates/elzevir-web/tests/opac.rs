@@ -1076,7 +1076,7 @@ async fn more_details_name_what_the_record_says_and_leave_out_what_is_the_staffs
             "<span class=\"field-label\">{label}</span>\n    <span class=\"field-value\">{value}</span>"
         )
     };
-    let mut from = 0;
+    let mut rest = details;
     for said in [
         line("Edition", "2. ed."),
         line("Physical description", "1 disco"),
@@ -1085,9 +1085,9 @@ async fn more_details_name_what_the_record_says_and_leave_out_what_is_the_staffs
         line("Cast or performers", "Ana Exemplo, piano."),
         line("Awards", "Prêmio Fictício."),
     ] {
-        let at = details[from..].find(&said);
-        assert!(at.is_some(), "{said}: {details}");
-        from += at.unwrap();
+        let after = rest.split_once(&said);
+        assert!(after.is_some(), "{said}: {details}");
+        rest = after.unwrap().1;
     }
     // Said by the Work and by the Instance, once on the page.
     assert_eq!(details.matches("80 min").count(), 1);
