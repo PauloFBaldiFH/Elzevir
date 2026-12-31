@@ -1285,7 +1285,7 @@ Conditional items have a place and start only when an outside condition holds: t
 | `W7-11` | Copies of articles, over the interlibrary request | `W6-03` | ADR 0040 | N3 for the limit and the fee; N2 for the rest |
 | `W7-12` | Home delivery | `W7-01` | Review of sensitive data with Paulo | N2, awaiting N4 |
 | `H-02` | Self-service in the browser | `W7-01`; `W2-01`, on `main` | — | N2, awaiting N4 |
-| `W7-13` | Kits with counted pieces | — | — | N3 for pieces with barcodes; N2 for the list |
+| `W7-13` | Kits with counted pieces. Part 1, the list: [kits](../specs/circulation/kits.md) | — | — | N3 for pieces with barcodes; N2 for the list |
 | `W7-14` | Holding a volume of a work in several volumes | `W4-13` | — | N3 |
 | `W7-15` | Harvesting records by OAI-PMH, with review | `W4-17`, `W3-06` | — | N2 |
 | `W7-16` | Audio and video of the library on the record | — | — | N2 |

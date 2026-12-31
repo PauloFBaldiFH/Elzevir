@@ -320,8 +320,8 @@ mod tests {
             read_pieces("2 Peões\n3 peões"),
             Err(PiecesRefusal::Repeated("peões".to_owned()))
         );
-        let many: String = (0..=MAX_PIECES).map(|n| format!("1 p{n}\n")).collect();
-        assert_eq!(read_pieces(&many), Err(PiecesRefusal::TooMany));
+        let many: Vec<_> = (0..=MAX_PIECES).map(|n| format!("1 p{n}")).collect();
+        assert_eq!(read_pieces(&many.join("\n")), Err(PiecesRefusal::TooMany));
     }
 
     #[test]

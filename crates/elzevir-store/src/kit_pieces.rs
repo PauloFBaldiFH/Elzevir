@@ -7,6 +7,7 @@ use elzevir_app::kit_pieces::{
     CountPieces, CountPiecesRefusal, IncompleteKit, IncompleteKits, ItemPieces, KITS_PER_PAGE,
     KitsAsked,
 };
+use elzevir_app::loans::PartsTold;
 use elzevir_domain::catalog::ItemId;
 use elzevir_domain::item_note::ItemNotes;
 use elzevir_domain::pieces::{
@@ -34,17 +35,8 @@ const fn subject(item: ItemId) -> EntityRef {
     }
 }
 
-/// What the desk looks at when an Item passes it.
-#[derive(Debug, Default)]
-pub(crate) struct DeskParts {
-    /// The pieces to count and then the note of the parts (item 4).
-    pub(crate) parts: Option<String>,
-    /// What was already missing (items 8 and 9).
-    pub(crate) missing: Option<String>,
-}
-
-/// What `item` comes with (docs/specs/circulation/check-in.md, item 34).
-pub(crate) fn desk_parts(c: &Connection, item: ItemId) -> Result<DeskParts, StoreError> {
+/// What `item` comes with: its pieces, then the note of its parts (item 4; docs/specs/circulation/check-in.md, item 34).
+pub(crate) fn desk_parts(c: &Connection, item: ItemId) -> Result<Option<PartsTold>, StoreError> {
     let statements = read_statements(c, subject(item))?;
     let pieces = pieces_of(&statements);
     let missing = if pieces.is_empty() {
@@ -54,10 +46,18 @@ pub(crate) fn desk_parts(c: &Connection, item: ItemId) -> Result<DeskParts, Stor
     };
     let both = [told(&pieces), ItemNotes::of(&statements).parts];
     let parts: Vec<String> = both.into_iter().flatten().collect();
-    Ok(DeskParts {
-        parts: (!parts.is_empty()).then(|| parts.join("; ")),
+    Ok((!parts.is_empty()).then(|| PartsTold {
+        parts: parts.join("; "),
         missing: missing_told(&missing),
-    })
+    }))
+}
+
+/// The same for a checkout, whose facts have the two apart (item 9).
+pub(crate) fn told_apart(
+    c: &Connection,
+    item: ItemId,
+) -> Result<(Option<String>, Option<String>), StoreError> {
+    Ok(desk_parts(c, item)?.map_or((None, None), |told| (Some(told.parts), told.missing)))
 }
 
 /// What the last count of `item` missed.

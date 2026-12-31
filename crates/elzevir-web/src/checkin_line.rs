@@ -136,10 +136,10 @@ pub(crate) fn facts(
         notices.push(refused(t.get("checkin-overdue")));
     }
     if let Some(parts) = &done.parts {
-        notices.push(ok(t.get_with("checkin-parts", "parts", parts)));
-    }
-    if let Some(pieces) = &done.pieces_missing {
-        notices.push(refused(t.get_with("checkin-missing", "pieces", pieces)));
+        notices.push(ok(t.get_with("checkin-parts", "parts", &parts.parts)));
+        let missing = parts.missing.as_deref();
+        notices
+            .extend(missing.map(|pieces| refused(t.get_with("checkin-missing", "pieces", pieces))));
     }
     notices.extend(patron_note(t, done, zone));
     notices.extend(fined(t, (done.fine, done.fine_owed, done.overpaid)));

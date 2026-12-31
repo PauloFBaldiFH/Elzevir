@@ -7,7 +7,7 @@ use elzevir_app::desk_statuses::{DeskMoment, StatusMove};
 use elzevir_app::holds::{CheckinHold, HoldAside, SetAside};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{
-    CheckedIn, CheckinRefusal, CheckinRequest, NoSuspensionDay, PatronHas, ReturnDate,
+    CheckedIn, CheckinRefusal, CheckinRequest, NoSuspensionDay, PartsTold, PatronHas, ReturnDate,
     checked_barcode,
 };
 use elzevir_app::shelf_rules::ShelfMove;
@@ -646,8 +646,7 @@ pub(crate) fn checkin_with(
             partner_book: partner_book.map_err(storage)?.map(Box::new),
             from_partner: from_partner.map(Box::new),
             patron_has,
-            parts: parts.parts.map(String::into_boxed_str),
-            pieces_missing: parts.missing.map(String::into_boxed_str),
+            parts: parts.map(Box::new),
         },
     )))
 }
@@ -660,11 +659,11 @@ fn parts_seen(
     item: ItemId,
     request: &CheckinRequest,
     circulation: &CirculationPolicy,
-) -> Result<crate::kit_pieces::DeskParts, CommandFailed<WriteRefusal>> {
+) -> Result<Option<PartsTold>, CommandFailed<WriteRefusal>> {
     let parts = crate::kit_pieces::desk_parts(connection, item)?;
-    match &parts.parts {
+    match &parts {
         Some(told) if circulation.confirm_parts().value && !request.parts_checked => {
-            Err(refused(CheckinRefusal::PartsToCheck(told.clone())))
+            Err(refused(CheckinRefusal::PartsToCheck(told.parts.clone())))
         }
         _ => Ok(parts),
     }

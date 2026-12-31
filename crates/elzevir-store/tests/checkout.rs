@@ -637,7 +637,6 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             from_partner: None,
             patron_has: PatronHas::default(),
             parts: None,
-            pieces_missing: None,
         }
     );
     assert_eq!(library.read::<i64>("SELECT count(*) FROM loans"), 0);

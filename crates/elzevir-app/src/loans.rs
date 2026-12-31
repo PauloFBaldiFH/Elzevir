@@ -292,10 +292,17 @@ pub struct CheckedIn {
     /// (docs/specs/circulation/check-in.md, item 33).
     pub patron_has: PatronHas,
     /// The parts the Item comes with, for the desk to look at (item 34).
-    pub parts: Option<Box<str>>,
+    pub parts: Option<Box<PartsTold>>,
+}
+
+/// The parts of an Item, as its return tells them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartsTold {
+    /// The pieces to count and the note of the parts.
+    pub parts: String,
     /// What the last count of its pieces already missed (docs/specs/circulation/kits.md,
     /// item 8).
-    pub pieces_missing: Option<Box<str>>,
+    pub missing: Option<String>,
 }
 
 impl CheckedIn {

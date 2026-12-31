@@ -55,7 +55,7 @@ pub(crate) fn send(
         Some(actor) => crate::items_apart::limits(connection, actor)?,
         None => None,
     };
-    let comes_with = crate::kit_pieces::desk_parts(connection, ItemId(item.id))?;
+    let (parts, pieces_missing) = crate::kit_pieces::told_apart(connection, ItemId(item.id))?;
     let facts = CheckoutFacts {
         suspended: None,
         overdue: 0,
@@ -68,8 +68,8 @@ pub(crate) fn send(
         title_on_loan: false,
         younger_than: None,
         previous_loan: None,
-        parts: comes_with.parts,
-        pieces_missing: comes_with.missing,
+        parts,
+        pieces_missing,
         apart: apart.map(|origin| BranchesApart {
             desk,
             item: item.places().branch(policy.item_branch().value),

@@ -502,10 +502,18 @@ fn hold_routes() -> axum::Router<AppState> {
         .merge(crate::title_holds::routes())
 }
 
-/// The statuses of an Item, their names and what the desk changes by itself.
+/// The statuses of an Item, their names and what the desk changes by itself, and its pieces.
 fn status_routes() -> axum::Router<AppState> {
     use axum::routing::{get, post};
     axum::Router::new()
+        .route(
+            crate::kit_pieces::PATH,
+            get(crate::kit_pieces::show).post(crate::kit_pieces::count),
+        )
+        .route(
+            "/equipe/circulacao/pecas/lista",
+            post(crate::kit_pieces::write_list),
+        )
         .route(
             "/equipe/circulacao/exemplar",
             get(crate::item_status::item_status).post(crate::item_status::change_status),
@@ -598,14 +606,6 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/circulacao/remessas/{id}",
             get(crate::branch_shipments::show_one),
-        )
-        .route(
-            crate::kit_pieces::PATH,
-            get(crate::kit_pieces::show).post(crate::kit_pieces::count),
-        )
-        .route(
-            "/equipe/circulacao/pecas/lista",
-            post(crate::kit_pieces::write_list),
         )
         .route(
             crate::items_not_found::PATH,

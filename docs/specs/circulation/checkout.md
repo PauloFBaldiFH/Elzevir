@@ -99,7 +99,7 @@
 
 ### The parts of an Item (item `W2-15`)
 
-23j. An Item that comes with parts ([Items](../catalog/item-batches.md), item 19) tells them in the answer of its checkout. While `circulation.loans.confirm_parts` is on (Koha: `CircConfirmItemParts`, off; [check-in](check-in.md), item 34), the desk is asked to confirm instead that every part goes with it (`ADDITIONAL_MATERIALS`), and any desk account confirms. A loan the desk extends asks as well, as in Koha. Self-checkout never confirms, so it sends the patron to the desk.
+23j. An Item that comes with parts ([Items](../catalog/item-batches.md), item 19) tells them in the answer of its checkout. While `circulation.loans.confirm_parts` is on (Koha: `CircConfirmItemParts`, off; [check-in](check-in.md), item 34), the desk is asked to confirm instead that every part goes with it (`ADDITIONAL_MATERIALS`), and any desk account confirms. A loan the desk extends asks as well, as in Koha. Self-checkout never confirms, so it sends the patron to the desk. The pieces of a kit are told the same way, with what is already missing of them ([kits](kits.md), item 9).
 
 ### Explained refusals (item `W1-14`)
 

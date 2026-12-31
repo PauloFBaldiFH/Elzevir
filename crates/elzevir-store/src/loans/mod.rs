@@ -1114,7 +1114,7 @@ fn checked(
     let (owed, family) = debts_asked(connection, request, owed, policy).map_err(storage)?;
     let (hold_item, answered) =
         item_hold(connection, (&rules, request.at.date(), policy), &item).map_err(storage)?;
-    let comes_with = crate::kit_pieces::desk_parts(connection, ItemId(item.id))?;
+    let (parts, pieces_missing) = crate::kit_pieces::told_apart(connection, ItemId(item.id))?;
     let today = (request.at.date(), policy);
     let mut check = check_checkout(
         &CheckoutFacts {
@@ -1134,8 +1134,8 @@ fn checked(
             younger_than: younger_than(connection, (request.patron, item.instance), today)
                 .map_err(storage)?,
             previous_loan: previous_loan(connection, &item, request, policy).map_err(storage)?,
-            parts: comes_with.parts,
-            pieces_missing: comes_with.missing,
+            parts,
+            pieces_missing,
             apart: kept_apart(connection, (request, actor), item.places(), policy)?,
         },
         &excepted.checkout(),

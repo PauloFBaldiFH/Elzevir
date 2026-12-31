@@ -276,15 +276,15 @@ async fn list_into(
         return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
     };
     let total = usize::try_from(list.total).unwrap_or(usize::MAX);
-    let last = total.div_ceil(KITS_PER_PAGE).max(1);
-    if number > last {
-        return Err(Redirect::to(&list_address(branch, last)).into_response());
+    let pages = total.div_ceil(KITS_PER_PAGE).max(1);
+    if number > pages {
+        return Err(Redirect::to(&list_address(branch, pages)).into_response());
     }
     let t = page.t;
     page.total = t.get_numbers("pieces-incomplete-total", &[("count", list.total)]);
     page.rows = list.kits.iter().map(|kit| kit_row(t, kit)).collect();
     page.previous_url = (number > 1).then(|| list_address(branch, number - 1));
-    page.next_url = (number < last).then(|| list_address(branch, number + 1));
+    page.next_url = (number < pages).then(|| list_address(branch, number + 1));
     page.branches = codes
         .branches
         .into_iter()
@@ -479,8 +479,8 @@ pub(crate) async fn count(
         }
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
             // The numbers typed are of the list that was read: a new one starts again.
-            let stale = CountPiecesRefusal::Count(CountRefusal::Stale);
-            let typed = if matches!(&refusal, CirculationRefusal::Pieces(why) if *why == stale) {
+            let changed = CountPiecesRefusal::Count(CountRefusal::Stale);
+            let typed = if matches!(&refusal, CirculationRefusal::Pieces(why) if *why == changed) {
                 Typed::Nothing
             } else {
                 Typed::Count(posted.here)

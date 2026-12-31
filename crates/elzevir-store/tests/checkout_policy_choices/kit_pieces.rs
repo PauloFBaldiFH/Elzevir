@@ -192,8 +192,9 @@ fn the_desk_is_told_the_pieces_and_what_was_already_missing() {
     let Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) = back(false) else {
         panic!("not returned");
     };
-    assert_eq!(done.parts.as_deref(), Some("24 cards, 1 board"));
-    assert_eq!(done.pieces_missing.as_deref(), Some("2 cards"));
+    let told = done.parts.unwrap();
+    assert_eq!(told.parts, "24 cards, 1 board");
+    assert_eq!(told.missing.as_deref(), Some("2 cards"));
 
     // Where the library has the parts confirmed, the pieces are parts (item 8).
     turn(&library, Choice(ChoiceKey::ConfirmParts), true);
