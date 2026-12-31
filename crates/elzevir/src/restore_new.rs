@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Restores a backup into a library that does not exist yet (backup.md, "Restore on a new
-//! installation").
+//! Restores a backup from the panel into a library that does not exist yet (backup.md,
+//! "Restore on a new installation"), or over one whose database is missing or damaged
+//! (backup.md, "When the library's database is damaged or missing").
 //!
-//! Everything is prepared in a private folder beside the destination, which receives its name
+//! A new library is prepared in a private folder beside the destination, which receives its name
 //! in one step at the end. A refusal, a full disk or a power cut leaves no half library.
 
 use crate::backup_archive as archive;
@@ -21,9 +22,43 @@ pub(crate) struct Destination {
     pub listen: SocketAddr,
 }
 
+/// The library that the backup brings back.
+pub(crate) enum Target {
+    /// None exists yet.
+    New(Destination),
+    /// It exists, stopped, and its database is missing or cannot be read.
+    Lost {
+        /// Its data folder.
+        directory: PathBuf,
+        /// Its server configuration.
+        config: PathBuf,
+        /// Its name, when the backup does not say.
+        name: String,
+    },
+}
+
+impl Target {
+    /// Restores the checked archive and returns the name of the library.
+    fn receive(&self, extracted: archive::Extracted) -> Result<String, String> {
+        match self {
+            Self::New(destination) => create(extracted, destination),
+            Self::Lost {
+                directory,
+                config,
+                name,
+            } => {
+                let restored = extracted.library().unwrap_or_else(|| name.clone());
+                let kept = crate::backup_cli::restore_lost(extracted, directory, config)?;
+                crate::previous_copies::after_restore(directory, &kept);
+                Ok(restored)
+            }
+        }
+    }
+}
+
 /// The panel's side of the restore: checks the chosen file, then applies the reviewed one.
 pub(crate) struct Restorer {
-    destination: Destination,
+    target: Target,
     reviewed: Option<(RestoreReview, PathBuf, PathBuf, String)>,
     result: Option<&'static str>,
     finished: Arc<Mutex<Option<String>>>,
@@ -31,9 +66,9 @@ pub(crate) struct Restorer {
 
 impl Restorer {
     /// `finished` receives the name of the library once it exists.
-    pub(crate) fn new(destination: Destination, finished: Arc<Mutex<Option<String>>>) -> Self {
+    pub(crate) fn new(target: Target, finished: Arc<Mutex<Option<String>>>) -> Self {
         Self {
-            destination,
+            target,
             reviewed: None,
             result: None,
             finished,
@@ -112,7 +147,7 @@ impl Restorer {
         if crate::managed_restore::signature(&extracted.manifest).as_ref() != Ok(&signature) {
             return Err("restore-stale");
         }
-        let name = create(extracted, &self.destination).map_err(|error| {
+        let name = self.target.receive(extracted).map_err(|error| {
             tracing::warn!(target: "elzevir::ops", event = "restore.new_failed", %error);
             "restore-new-failed"
         })?;
@@ -243,7 +278,7 @@ mod tests {
             language: "en".into(),
             listen: "127.0.0.1:7390".parse().unwrap(),
         };
-        let restorer = Restorer::new(destination, Arc::clone(&finished));
+        let restorer = Restorer::new(Target::New(destination), Arc::clone(&finished));
         (restorer, directory, finished)
     }
 
@@ -314,6 +349,42 @@ mod tests {
         );
         let text = std::fs::read_to_string(directory.join("server.toml")).unwrap();
         assert!(text.contains("Restored library") && text.contains("127.0.0.1:7390"));
+    }
+
+    #[test]
+    fn a_library_that_lost_its_database_gets_it_back_and_keeps_the_damaged_file() {
+        let fixture = fixture(BackupScope::Database);
+        let directory = fixture.root.path().join("source");
+        let config = directory.join("server.toml");
+        std::fs::write(&config, "[institution]\nname = 'Our Library'\n").unwrap();
+        std::fs::write(directory.join("elzevir.db"), b"damaged by the disk").unwrap();
+        let finished = Arc::new(Mutex::new(None));
+        let target = Target::Lost {
+            directory: directory.clone(),
+            config: config.clone(),
+            name: "Our Library".into(),
+        };
+        let mut restorer = Restorer::new(target, Arc::clone(&finished));
+        let review = check(&mut restorer, &fixture.archive).review.unwrap();
+        let done = restorer.collect(&ObservationRequest::Operate(Operation::ApplyRestore(
+            review,
+        )));
+        assert_eq!(done.operations.result, None);
+        assert_eq!(finished.lock().unwrap().as_deref(), Some("Our Library"));
+        assert!(
+            elzevir_store::inspect_offline_administrator(&directory.join("elzevir.db")).unwrap()
+        );
+        assert!(
+            std::fs::read_to_string(&config)
+                .unwrap()
+                .contains("Our Library"),
+            "a backup of the database alone leaves the settings"
+        );
+        let copies = crate::previous_copies::list(&directory, false).unwrap();
+        assert_eq!(
+            std::fs::read(copies[0].path.join("original-elzevir.db")).unwrap(),
+            b"damaged by the disk"
+        );
     }
 
     #[test]
