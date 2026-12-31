@@ -154,9 +154,8 @@ jobs:
           pattern: elzevir-*
           merge-multiple: true
           path: dist
-      - name: Verify and publish assets
+      - name: Verify and sum the assets
         env:
-          GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.source.outputs.tag }}
         run: |
           cp install.sh install.ps1 dist/
@@ -177,7 +176,26 @@ jobs:
           fi
           sha256sum "${assets[@]}" > SHA256SUMS
           sha256sum --check SHA256SUMS
-          cd ..
+      - name: Sign the checksums
+        # Installed programs refuse an update whose checksums the project did not sign, so a
+        # release without the key stops here (docs/specs/operations/distribution.md).
+        env:
+          TAURI_CLI: "@tauri-apps/cli@2.13.0"
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          RELEASE_TAG: ${{ needs.source.outputs.tag }}
+        run: |
+          if [[ -z $TAURI_SIGNING_PRIVATE_KEY ]]; then
+            echo '::error::TAURI_SIGNING_PRIVATE_KEY is not set: installed programs could not update to this release.'
+            exit 1
+          fi
+          npx --yes "$TAURI_CLI" signer sign --app-version "${RELEASE_TAG#v}" dist/SHA256SUMS > /dev/null
+          test -s dist/SHA256SUMS.sig
+      - name: Publish assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.source.outputs.tag }}
+        run: |
           git fetch --no-tags --depth=1 origin "refs/tags/$RELEASE_TAG"
           test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$(git rev-parse HEAD)"
           if draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft 2>/dev/null); then

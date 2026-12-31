@@ -144,6 +144,7 @@ mod publish_cli;
 mod publishing;
 mod pull_koha_cli;
 mod release;
+mod release_signature;
 mod report_mail;
 mod report_schedule_run;
 mod repository_cli;
