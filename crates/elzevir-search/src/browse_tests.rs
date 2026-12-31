@@ -117,6 +117,7 @@ fn hidden_and_removed_instances_leave_no_heading() {
             upserts: Vec::new(),
             removals: vec![InstanceId(3)],
             cursor: 2,
+            unread: Vec::new(),
         })
         .unwrap();
     let staff = page(&index, BrowseField::Subject, &BrowseFrom::At(String::new()));

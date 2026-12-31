@@ -104,6 +104,7 @@ impl Reader {
             index: name,
             documents: index.documents().ok(),
             rows: self.store.rows_of(name).ok(),
+            unread: u64::try_from(index.unread().len()).unwrap_or(u64::MAX),
         };
         let first = once();
         if first.documents == first.rows {
@@ -144,6 +145,12 @@ impl HealthReader for Reader {
             names_gone: self.store.names_gone(&self.filed).ok(),
             has_file: self.has_file,
             indexes,
+            remade: self.server.1.indexes_remade(),
+            unread: self
+                .indexes
+                .iter()
+                .flat_map(|(_, index)| index.unread())
+                .collect(),
             search: self.search(),
             notices,
             queue: self

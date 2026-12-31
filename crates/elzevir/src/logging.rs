@@ -25,8 +25,22 @@ pub(crate) enum Event {
     IndexerCommitted {
         effects: u64,
     },
-    IndexerFailed,
+    /// `index` is an index by its code, and `cause` one of `disk_full`, `database` and
+    /// `search`.
+    IndexerFailed {
+        index: &'static str,
+        cause: &'static str,
+    },
     IndexerPanicked,
+    /// An index was made again at the start: it was `damaged`, or `ahead` of the database.
+    IndexRemade {
+        index: &'static str,
+        cause: &'static str,
+    },
+    /// A record the search left behind, by its number: it cannot be read.
+    RecordUnread {
+        record: i64,
+    },
     RuntimeCleanupFailed,
     AdminHandlerFailed,
     OverdueFinesCharged {
@@ -354,6 +368,18 @@ fn reports_scheduled(instance: &str, counts: Option<[u64; 4]>) {
     }
 }
 
+/// The loans overdue and the fines brought up to date.
+fn overdue_fines(instance: &str, done: Option<(u64, u64)>) {
+    match done {
+        Some((overdue, charged)) => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "fines.charged", overdue, charged, "overdue fines brought up to date");
+        }
+        None => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "fines.failed", "overdue fines run failed; retried next hour");
+        }
+    }
+}
+
 /// The accounts closed once the days to change one's mind were over.
 fn accounts_closed(instance: &str, closed: Option<u64>) {
     match closed {
@@ -428,8 +454,14 @@ fn indexer(instance: &str, event: Event) {
         Event::IndexerCommitted { effects } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "indexer.committed", effects, "index batch committed");
         }
-        Event::IndexerFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "indexer.failed", "indexing failed; retry scheduled");
+        Event::IndexerFailed { index, cause } => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "indexer.failed", index, cause, "indexing failed; retry scheduled");
+        }
+        Event::IndexRemade { index, cause } => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "index.remade", index, cause, "a search index could not be trusted and is being made again from the database");
+        }
+        Event::RecordUnread { record } => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "indexer.record_unread", record, "a record cannot be read and the search does not have its last change");
         }
         _ => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "indexer.panicked", "indexer worker panicked");
@@ -471,6 +503,11 @@ fn overdue_notices(instance: &str, queued: Option<u64>) {
     } else {
         tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.overdue_failed", "overdue notices run failed; retried next hour");
     }
+}
+
+/// The notices one channel sent in a round, and those it could not send.
+fn notices_sent(instance: &str, by: &'static str, (sent, failed): (u64, u64)) {
+    tracing::info!(target: TARGET, institution = "local", instance, event = "notices.sent", by, sent, failed, "notices sent");
 }
 
 fn notices_send_failed(instance: &str, by: &'static str) {
@@ -585,18 +622,20 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::CaptureUnavailable => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "catalog.capture_unavailable", "staff photo capture unavailable at startup");
         }
-        Event::IndexerCommitted { .. } | Event::IndexerFailed | Event::IndexerPanicked => {
+        Event::IndexerCommitted { .. }
+        | Event::IndexerFailed { .. }
+        | Event::IndexRemade { .. }
+        | Event::RecordUnread { .. }
+        | Event::IndexerPanicked => {
             indexer(instance, event);
         }
         Event::AdminHandlerFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "admin.handler_failed", "administrative handler failed");
         }
         Event::OverdueFinesCharged { overdue, charged } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "fines.charged", overdue, charged, "overdue fines brought up to date");
+            overdue_fines(instance, Some((overdue, charged)));
         }
-        Event::OverdueFinesFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "fines.failed", "overdue fines run failed; retried next hour");
-        }
+        Event::OverdueFinesFailed => overdue_fines(instance, None),
         Event::LongOverdueMarked { lost, charged } => {
             long_overdue(instance, Some((lost, charged)));
         }
@@ -653,9 +692,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::TaskNotRecorded(task) => task_not_recorded(instance, task),
         Event::VersionNotRecorded => version_not_recorded(instance),
         Event::PatronsMovedByAge(done) => patrons_moved(instance, done),
-        Event::NoticesSent { by, sent, failed } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "notices.sent", by, sent, failed, "notices sent");
-        }
+        Event::NoticesSent { by, sent, failed } => notices_sent(instance, by, (sent, failed)),
         Event::DraftSourceAnswered { .. } | Event::AuthoritySourceAnswered { .. } => {
             source_answered(instance, event);
         }

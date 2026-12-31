@@ -212,9 +212,9 @@ fn a_search_brings_the_page_of_each_z3950_server() {
     let first = &drafts.first().unwrap().summary;
     assert_eq!(first.title, "O rio das águas claras : romance");
     assert_eq!(first.isbns, ["9780000000002"]);
-    // MARC-8 by its leader, brought to UTF-8.
+    // MARC-8 by its leader, brought to UTF-8, each accent joined with its letter.
     let second = drafts.get(1).unwrap();
-    assert_eq!(second.summary.title, "Contos do serta\u{303}o");
+    assert_eq!(second.summary.title, "Contos do sertão");
     assert_eq!(second.record.marc().unwrap().leader.get(9), Some(&b'a'));
     // Init, Search, the Present, one more for the rest of the page, and Close.
     assert_eq!(asked_tags(&asked, "z.example.org"), [20, 22, 24, 24, 48]);
@@ -506,13 +506,13 @@ fn an_authority_search_asks_by_the_class_and_reads_the_heading() {
     let draft = drafts.first().unwrap();
     assert_eq!(draft.origin, "z3950:Autoridades");
     assert_eq!(draft.heading.kind, SubjectKind::Place);
-    // MARC-8 by its leader, brought to UTF-8.
-    assert_eq!(draft.heading.heading, "Parana\u{301}, Rio");
+    // MARC-8 by its leader, brought to UTF-8, each accent joined with its letter.
+    assert_eq!(draft.heading.heading, "Paraná, Rio");
     assert_eq!(
         draft.heading.identifier.as_deref(),
         Some("(XX-Ex)sh00000003")
     );
-    assert_eq!(draft.heading.variants, ["Rio Parana\u{301}"]);
+    assert_eq!(draft.heading.variants, ["Rio Paraná"]);
     // A place is a subject heading: Bib-1 use attribute 21 (Koha `subject`).
     let received = asked.dialer().received.lock().unwrap();
     let sent = received.get("auth.example.org").unwrap();

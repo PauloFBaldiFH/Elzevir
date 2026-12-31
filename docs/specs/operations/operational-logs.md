@@ -10,12 +10,17 @@
    rotation.
 2. The event API accepts only known events: `server.started`,
    `server.stopped`, `server.failed`, `indexer.committed`,
-   `indexer.failed`, `indexer.panicked`, and `runtime.cleanup_failed`.
+   `indexer.failed`, `indexer.panicked`, `index.remade`,
+   `indexer.record_unread`, and `runtime.cleanup_failed`.
    The context is `institution = local` (one institution per process)
    and the random run identity. Startup includes the PID. Commits include
    only the numeric effect count.
 3. Empty cycles generate no events. Indexing failures record a static code and
    message and retry on the next cycle. They omit the raw dependency error.
+   `indexer.failed` says which index and one of three causes: `disk_full`,
+   `database`, or `search`. `index.remade` says which index and whether it was
+   `damaged` or `ahead` of the database. `indexer.record_unread` has the number
+   of the record.
    Failures after the run is configured produce `server.failed`. Errors
    before the context is created still go to the terminal.
 4. Only the exact `elzevir::ops` target and INFO/WARN/ERROR levels are
