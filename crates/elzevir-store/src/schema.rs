@@ -1855,6 +1855,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("missing_pieces.sql"),
     // 493: the desks inside each branch (branch-desks.md, items 1 and 9).
     include_str!("branch_desks.sql"),
+    // 494: the repositories harvested by OAI-PMH (oai-harvesting.md, section 3), none at first.
+    include_str!("harvest_sources.sql"),
 ];
 
 /// The migration that creates `match_keys`.

@@ -1,0 +1,41 @@
+{# The repositories the library harvests (docs/specs/catalog/oai-harvesting.md, section 3). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("repositories-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors servers">
+<p class="vendors-back"><a class="currency-link" href="/equipe/acervo/importar">{{ t.get("repositories-back-import") }}</a></p>
+<div class="vendors-head">
+  <h1>{{ t.get("repositories-title") }}</h1>
+  {% if keeps %}<a class="vendors-add" href="/equipe/acervo/importar/repositorios/novo">{{ t.get("repositories-new") }}</a>{% endif %}
+</div>
+<p class="form-hint">{{ t.get("repositories-hint") }}</p>
+<p class="vendor-history"><a href="/equipe/acervo/importar/repositorios/historico">{{ t.get("trail-item-link") }}</a></p>
+{% if let Some((text, refused)) = notice %}<p class="codes-alert{% if refused %} codes-refused{% endif %}" role="{% if refused %}alert{% else %}status{% endif %}" tabindex="-1" autofocus>{{ text }}</p>{% endif %}
+<p class="vendors-count">{{ total }}</p>
+{% if !rows.is_empty() %}
+<div class="servers-scroll">
+<table class="currency-table servers-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("repositories-name") }}</th>
+    <th scope="col">{{ t.get("repositories-address") }}</th>
+    <th scope="col">{{ t.get("repositories-set") }}</th>
+    <th scope="col">{{ t.get("repositories-state") }}</th>
+    <th scope="col">{{ t.get("repositories-last") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    <th scope="row"><a class="currency-link vendor-name" href="{{ row.url }}">{{ row.name }}</a></th>
+    <td><code>{{ row.address }}</code></td>
+    <td>{% if let Some(set) = row.set %}<code>{{ set }}</code>{% else %}{{ t.get("repositories-whole") }}{% endif %}</td>
+    <td>{{ row.state }}</td>
+    <td>{{ row.last }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else if !keeps %}<p>{{ t.get("repositories-none-keeper") }}</p>{% endif %}
+</div>
+{% endblock %}

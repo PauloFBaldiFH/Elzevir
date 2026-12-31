@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use std::sync::Mutex;
 
-use elzevir_app::import::harvest::{HarvestError, LeftOut, harvest};
+use elzevir_app::import::harvest::{Every, HarvestError, LeftOut, harvest};
 
 use super::*;
 use crate::TransportError;
@@ -98,9 +98,13 @@ fn a_harvest_follows_the_tokens_to_the_end() {
     );
     let transport = repository(&[(200, first), (200, second)]);
     let pauses = Mutex::new(0);
-    let brought = harvest(&OaiRepository::new(&transport, |_| ()), &request(), || {
-        *pauses.lock().unwrap() += 1;
-    })
+    let brought = harvest(
+        &OaiRepository::new(&transport, |_| ()),
+        &request(),
+        &mut Every(|| {
+            *pauses.lock().unwrap() += 1;
+        }),
+    )
     .unwrap();
     assert_eq!(
         *transport.asked.lock().unwrap(),
@@ -136,13 +140,22 @@ fn a_harvest_follows_the_tokens_to_the_end() {
 fn nothing_new_is_an_answer_and_a_refusal_is_not() {
     let nothing = answer("<error code=\"noRecordsMatch\">none</error>");
     let transport = repository(&[(200, nothing)]);
-    let brought = harvest(&OaiRepository::new(&transport, |_| ()), &request(), || ()).unwrap();
+    let brought = harvest(
+        &OaiRepository::new(&transport, |_| ()),
+        &request(),
+        &mut Every(|| ()),
+    )
+    .unwrap();
     assert_eq!((brought.brought, brought.marcxml.as_str()), (0, ""));
 
     let refused = answer("<error code=\"noSetHierarchy\">No sets here</error>");
     let transport = repository(&[(200, refused)]);
     assert_eq!(
-        harvest(&OaiRepository::new(&transport, |_| ()), &request(), || ()),
+        harvest(
+            &OaiRepository::new(&transport, |_| ()),
+            &request(),
+            &mut Every(|| ())
+        ),
         Err(HarvestError::Page {
             page: 1,
             source: PageError::Refused {

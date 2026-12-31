@@ -27,6 +27,7 @@ use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
 use crate::discharge_classes::DischargeClassCommand;
 use crate::discharges::DischargeCommand;
+use crate::harvest_sources::{HarvestSourceCommand, HarvestSourceId, HarvestSourceRefusal};
 use crate::invoices::InvoiceCommand;
 use crate::loan_notes::LoanNoteCommand;
 use crate::missed_searches::MissedSearchCommand;
@@ -226,6 +227,9 @@ pub enum WriteCommand {
     /// Changes the sets offered for harvest, or what is in one (docs/specs/opac/oai-pmh.md,
     /// items 11 to 11h).
     OaiSets(OaiSetCommand),
+    /// Changes the repositories the library harvests, or a harvest of one
+    /// (docs/specs/catalog/oai-harvesting.md, section 3).
+    HarvestSources(HarvestSourceCommand),
     /// Changes the self-check terminals (docs/specs/circulation/sip2.md, items 35 to 39).
     SipTerminals(TerminalCommand),
     /// Switches a module on or off (docs/specs/operations/modules.md, item 21).
@@ -384,6 +388,11 @@ enum AuditPayload<'a> {
     Donor(crate::donors::DonorAudit),
     CaptureUsage(&'a crate::capture_usage::Event),
     AssistantTurn(&'a crate::assistant::audit::TurnEvent),
+    /// A step of a harvest, with how many records and never which.
+    HarvestStep {
+        run: i64,
+        records: usize,
+    },
     OaiSetRead {
         set: OaiSetId,
         joined: usize,
@@ -714,6 +723,8 @@ pub enum WriteOutput {
     OpacRules,
     /// A set offered for harvest was kept, deleted or read again.
     OaiSets(OaiSetId),
+    /// A repository to harvest, or a harvest of it, changed.
+    HarvestSources(HarvestSourceId),
     /// The self-check terminals changed.
     SipTerminals(TerminalOutput),
     /// A module was switched on or off.
@@ -906,6 +917,9 @@ pub enum WriteRefusal {
     /// A change to the sets offered for harvest was refused.
     #[error(transparent)]
     OaiSets(#[from] OaiSetRefusal),
+    /// A change to the repositories the library harvests was refused.
+    #[error(transparent)]
+    HarvestSources(#[from] HarvestSourceRefusal),
     /// A change to the self-check terminals was refused.
     #[error(transparent)]
     SipTerminals(#[from] TerminalRefusal),
@@ -1365,6 +1379,7 @@ impl WriteCommand {
             },
             Self::CaptureUsage(_, event) => AuditPayload::CaptureUsage(event),
             Self::AssistantTurn(_, event) => AuditPayload::AssistantTurn(event),
+            Self::HarvestSources(command) if let Some(step) = command.step() => harvest_audit(step),
             // How many records, never the whole list of a large set.
             Self::OaiSets(OaiSetCommand::Refresh(refresh)) => AuditPayload::OaiSetRead {
                 set: refresh.set,
@@ -1501,6 +1516,7 @@ impl WriteCommand {
             Self::CatalogSettings(command) => command.kind(),
             Self::OpacRules(command) => command.kind(),
             Self::OaiSets(command) => command.kind(),
+            Self::HarvestSources(command) => command.kind(),
             Self::SipTerminals(command) => command.kind(),
             Self::Modules(command) => command.kind(),
             Self::Offline(command) => command.kind(),
@@ -1661,6 +1677,8 @@ impl WriteCommand {
             // Koha: `parameters.manage_search_targets`. Whoever catalogs marks the servers of
             // their own searches, below (copy-cataloging.md, item 4).
             Self::SourceServers(command) if !command.is_mark() => Permission::CatalogServers,
+            // Koha: `parameters.manage_oai_servers` for the list; a harvest is an import.
+            Self::HarvestSources(command) if command.changes_list() => Permission::CatalogServers,
             // Koha: the `sip2` module.
             Self::SipTerminals(_) => Permission::SelfCheckTerminals,
             Self::OwnAi(command) => command.change.permission(),
@@ -1702,6 +1720,7 @@ impl WriteCommand {
             | Self::ImportRegistrations(_)
             | Self::ImportRecipe(_)
             | Self::ConfirmRecipe(_)
+            | Self::HarvestSources(_)
             | Self::CancelImportBatch(_) => Permission::Cataloguing,
         }
     }
@@ -1793,6 +1812,8 @@ impl WriteCommand {
             // A batch of any operator may hold patrons and loans, so removing one needs
             // what reads such sources (import-recipe.md, step 4m, point 10).
             Self::CancelImportBatch(_) => crate::staff::can_inventory_sources(granted),
+            // Only the server says how a harvest goes (oai-harvesting.md, item 14).
+            Self::HarvestSources(command) if command.step().is_some() => false,
             // Only the patron asks for alerts (history-and-alerts.md, item 23).
             Self::SerialAlerts(command) if !command.staff_may_send() => false,
             // Koha: `budget_manage_all` passes where `budget_modify` is missing (budgets.md,
@@ -1882,6 +1903,11 @@ impl WriteCommand {
             _ => granted.contains(&self.permission()),
         }
     }
+}
+
+/// The audit payload of a step of a harvest: which one, and how many records.
+fn harvest_audit((run, records): (i64, usize)) -> AuditPayload<'static> {
+    AuditPayload::HarvestStep { run, records }
 }
 
 /// What `audit_log` keeps of the circulation commands that carry personal data: only how many
