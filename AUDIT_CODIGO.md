@@ -649,7 +649,7 @@ Anotei o que encontrei no caminho, sem investigar a fundo.
 - A grade de exemplares mostra o preço sempre com vírgula, também em inglês.
 - A escolha de código de barras automático volta ao valor do arquivo quando não pode ser lida, sem dizer.
 - As listas têm tamanhos de página diferentes (20, 25, 50, 60 e 100). Não achei lista cortada sem aviso.
-- A lista de trabalho ordena sem desempate (`worklist.rs`): títulos mudados pelo mesmo comando podem trocar de página ou aparecer duas vezes. O B-8 da auditoria de operação achou o mesmo na busca; convém corrigir as duas juntas.
+- A lista de trabalho ordena sem desempate (`worklist.rs`): títulos mudados pelo mesmo comando podem trocar de página ou aparecer duas vezes. O B-8 da auditoria de operação achou o mesmo na busca, e as duas correções ficam juntas no PR 11 de lá.
 
 ## 7. Plano de PRs
 
@@ -819,7 +819,7 @@ Se responder só "sigo suas recomendações", eu entendo todas. Mesmo assim, mos
 
 **P2. Quem corrige a fila de avisos travada, e com qual regra?** (B2)
 
-- **Recomendo** deixar com a auditoria de operação, no PR 6 de lá, com duas regras: pular só o endereço recusado e desistir dele depois de 5 dias, mostrando à equipe. Hoje a especificação manda parar a fila inteira. Aprovar aquele PR é aprovar essa mudança.
+- **Recomendo** deixar com a auditoria de operação, no PR 6 de lá, com duas regras: pular só o endereço recusado e desistir dele depois de 5 dias, mostrando à equipe. Hoje a especificação manda parar a fila inteira. Aprovar aquele PR é aprovar essa mudança. As duas auditorias já dizem o mesmo.
 
 **P3. Marcar "não emprestável" num exemplar separado também devolve a reserva à fila, como a baixa?** (B7)
 
