@@ -156,6 +156,9 @@ pub struct ExtraLine {
     pub name: String,
     /// The value, as shown.
     pub value: String,
+    /// The category the field is only for, when it is not the patron's: the value is kept
+    /// and does not count for them (docs/specs/circulation/patron-attributes.md, item 11).
+    pub other_category: Option<String>,
 }
 
 /// The value as stored: a text trimmed; `None` for an empty text.

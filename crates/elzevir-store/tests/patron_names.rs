@@ -203,6 +203,7 @@ fn the_index_follows_every_change_of_a_name() {
         PatronCommand::Update(Box::new(PatronUpdate {
             category_notices: false,
             checked_on: None,
+            erase: Vec::new(),
             patron: joao,
             row_version: stored.row_version,
             fields,

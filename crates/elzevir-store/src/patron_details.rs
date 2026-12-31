@@ -111,6 +111,7 @@ fn apply_changes(
         row_version,
         category_notices: false,
         checked_on: None,
+        erase: Vec::new(),
         fields: applied(fields, changes).map_err(refused)?,
     };
     crate::patrons::update_patron(tx, &update)?;

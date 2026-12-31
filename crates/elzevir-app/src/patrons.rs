@@ -450,8 +450,8 @@ pub struct PatronFields {
     pub staff_note: Option<String>,
     /// Whether the reading history is kept.
     pub reading_history: ReadingHistory,
-    /// The values of the additional fields; saving replaces them all
-    /// (docs/specs/circulation/patron-attributes.md, item 9).
+    /// The values of the additional fields; saving replaces those of the fields that apply
+    /// to the category (docs/specs/circulation/patron-attributes.md, items 9 and 11).
     #[serde(default)]
     pub extra: Vec<crate::patron_fields::PatronExtra>,
 }
@@ -495,6 +495,11 @@ pub struct PatronUpdate {
     /// nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub checked_on: Option<Date>,
+    /// The additional fields whose values are erased because someone asked. The values of a
+    /// field of another category stay unless it is named here
+    /// (docs/specs/circulation/patron-attributes.md, items 11 and 11a).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub erase: Vec<elzevir_domain::patron::PatronFieldId>,
     /// Every field, as it should be.
     pub fields: PatronFields,
 }

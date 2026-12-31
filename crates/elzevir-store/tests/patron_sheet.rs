@@ -321,6 +321,43 @@ fn an_overwrite_replaces_the_file_s_columns_and_keeps_the_preserved() {
     );
 }
 
+/// Item 7: the fields the file brings take the place of those of the patron's category; the
+/// value of a field of another category stays.
+#[test]
+fn overwriting_keeps_the_value_of_a_field_of_another_category() {
+    let (dir, store) = migrated();
+    let connection = Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let held = || -> String {
+        connection
+            .query_row(
+                "SELECT group_concat(name || '=' || value, ', ') FROM (
+                     SELECT f.name, coalesce(o.label, v.text) AS value FROM patron_field_values v
+                     JOIN patron_fields f ON f.id = v.field_id
+                     JOIN patrons p ON p.id = v.patron_id
+                     LEFT JOIN patron_field_options o ON o.id = v.option_id
+                     WHERE p.cardnumber = 'A0001' ORDER BY f.name)",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+    connection
+        .execute_batch(
+            "UPDATE patrons SET category_id = (SELECT id FROM patron_categories WHERE id <> (
+                 SELECT category_id FROM patron_fields WHERE name = 'Escola') LIMIT 1)
+             WHERE cardnumber = 'A0001'",
+        )
+        .unwrap();
+    assert_eq!(held(), "Escola=Escola A, Formatura=2019-12-01, Turno=Manhã");
+    let sheet = "cardnumber,surname,branchcode,categorycode,patron_attributes\n\
+                 A0001,Silva,CTR,ADU,TURNO:N\n";
+    let mut overwrite = options();
+    overwrite.overwrite = true;
+    let report = import(&store, sheet, overwrite, true);
+    assert_eq!(report.lines, [(2, LineOutcome::Overwritten)]);
+    assert_eq!(held(), "Escola=Escola A, Turno=Noite");
+}
+
 #[test]
 fn a_unique_field_matches_and_a_card_held_by_another_is_refused() {
     let (_dir, store) = migrated();

@@ -436,19 +436,97 @@ pub(crate) fn check_required(
     Ok(())
 }
 
-/// Replaces the values of `patron` with those of `fields` (spec, items 9 to 11): values of
-/// fields that do not apply to the category are dropped, the rest checked against their
-/// field and, for a unique field, against the other patrons.
+/// The fields `patron` holds a value for and that are for another category than `category`.
+fn of_other_category(
+    connection: &Connection,
+    patron: i64,
+    category: PatronCategoryId,
+) -> Result<Vec<Applying>, StoreError> {
+    let mut statement = connection.prepare_cached(
+        "SELECT id, kind, repeatable, is_unique, required FROM patron_fields
+         WHERE category_id <> ?1
+           AND id IN (SELECT field_id FROM patron_field_values WHERE patron_id = ?2)",
+    )?;
+    let rows = statement.query_map(params![category.0, patron], |row| {
+        Ok((
+            row.get(0)?,
+            row.get(1)?,
+            row.get(2)?,
+            row.get(3)?,
+            row.get(4)?,
+        ))
+    })?;
+    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+}
+
+/// A value as its table keeps it: field, option and text.
+type ValueRow = (i64, Option<i64>, Option<String>);
+
+/// The row of a value of a field of `kind`, or the refusal of one that does not fit it.
+fn value_row(
+    connection: &Connection,
+    (field, kind): (i64, i64),
+    value: ExtraValue,
+) -> Result<ValueRow, CommandFailed<WriteRefusal>> {
+    match (kind, value) {
+        (TEXT, ExtraValue::Text(text)) => Ok((field, None, Some(text))),
+        (DATE, ExtraValue::Date(day)) => Ok((field, None, Some(day.to_string()))),
+        (LIST, ExtraValue::Option(option)) => {
+            let owned: i64 = connection
+                .query_row(
+                    "SELECT count(*) FROM patron_field_options WHERE id = ?1 AND field_id = ?2",
+                    params![option.0, field],
+                    |row| row.get(0),
+                )
+                .map_err(StoreError::from)?;
+            if owned == 0 {
+                return Err(bad(field, ExtraProblem::Invalid));
+            }
+            Ok((field, Some(option.0), None))
+        }
+        _ => Err(bad(field, ExtraProblem::Invalid)),
+    }
+}
+
+/// Whether another patron than `patron` holds the value of `row`.
+///
+/// Koha: `Koha::Patron::Attribute::unique_ok`.
+fn taken(
+    connection: &Connection,
+    patron: i64,
+    (field, option, text): &ValueRow,
+) -> Result<bool, StoreError> {
+    Ok(connection
+        .query_row(
+            "SELECT 1 FROM patron_field_values
+             WHERE field_id = ?1 AND patron_id <> ?2 AND option_id IS ?3 AND text IS ?4",
+            params![field, patron, option, text],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
+}
+
+/// Replaces the values of `patron` with those of `fields` (spec, items 9 to 11a), each
+/// checked against its field and, for a unique field, against the other patrons. A field of
+/// another category than the patron's takes no new patron: who holds a value of it keeps it,
+/// or gets the one in `fields`, and only a field of `erase` loses it.
+///
+/// Koha: `members/memberentry.pl`, which posts the hidden fields of another category too.
 pub(crate) fn write_values(
     connection: &Connection,
     patron: i64,
     fields: &PatronFields,
+    erase: &[PatronFieldId],
 ) -> Result<(), CommandFailed<WriteRefusal>> {
-    let applying = applying(connection, fields.category)?;
-    let mut rows: Vec<(i64, Option<i64>, Option<String>)> = Vec::new();
+    let mut known = applying(connection, fields.category)?;
+    let mut kept = of_other_category(connection, patron, fields.category)?;
+    kept.retain(|(id, ..)| !erase.contains(&PatronFieldId(*id)));
+    known.extend(&kept);
+    let mut rows: Vec<ValueRow> = Vec::new();
     for extra in &fields.extra {
         let field = extra.field.0;
-        let Some(&(_, kind, repeatable, unique, _)) = applying.iter().find(|(id, ..)| *id == field)
+        let Some(&(_, kind, repeatable, unique, _)) = known.iter().find(|(id, ..)| *id == field)
         else {
             continue;
         };
@@ -457,24 +535,7 @@ pub(crate) fn write_values(
         else {
             continue;
         };
-        let row = match (kind, value) {
-            (TEXT, ExtraValue::Text(text)) => (field, None, Some(text)),
-            (DATE, ExtraValue::Date(day)) => (field, None, Some(day.to_string())),
-            (LIST, ExtraValue::Option(option)) => {
-                let owned: i64 = connection
-                    .query_row(
-                        "SELECT count(*) FROM patron_field_options WHERE id = ?1 AND field_id = ?2",
-                        params![option.0, field],
-                        |row| row.get(0),
-                    )
-                    .map_err(StoreError::from)?;
-                if owned == 0 {
-                    return Err(bad(field, ExtraProblem::Invalid));
-                }
-                (field, Some(option.0), None)
-            }
-            _ => return Err(bad(field, ExtraProblem::Invalid)),
-        };
+        let row = value_row(connection, (field, kind), value)?;
         if rows.contains(&row) {
             continue;
         }
@@ -482,29 +543,19 @@ pub(crate) fn write_values(
         if (!repeatable && held >= 1) || held >= MAX_VALUES_PER_FIELD {
             return Err(bad(field, ExtraProblem::Repeated));
         }
-        // Koha: Koha::Patron::Attribute::unique_ok.
-        if unique {
-            let taken = connection
-                .query_row(
-                    "SELECT 1 FROM patron_field_values
-                     WHERE field_id = ?1 AND patron_id <> ?2
-                       AND option_id IS ?3 AND text IS ?4",
-                    params![field, patron, row.1, row.2],
-                    |_| Ok(()),
-                )
-                .optional()
-                .map_err(StoreError::from)?
-                .is_some();
-            if taken {
-                return Err(bad(field, ExtraProblem::Taken));
-            }
+        if unique && taken(connection, patron, &row)? {
+            return Err(bad(field, ExtraProblem::Taken));
         }
         rows.push(row);
     }
+    kept.retain(|(id, ..)| rows.iter().all(|(field, ..)| field != id));
+    let untouched: Vec<i64> = kept.iter().map(|(id, ..)| *id).collect();
+    let untouched = serde_json::to_string(&untouched).map_err(StoreError::from)?;
     connection
         .execute(
-            "DELETE FROM patron_field_values WHERE patron_id = ?1",
-            [patron],
+            "DELETE FROM patron_field_values
+             WHERE patron_id = ?1 AND field_id NOT IN (SELECT value FROM json_each(?2))",
+            params![patron, untouched],
         )
         .map_err(StoreError::from)?;
     for (field, option, text) in rows {
@@ -562,8 +613,10 @@ pub(crate) fn lines_of(
     opac: bool,
 ) -> rusqlite::Result<Vec<ExtraLine>> {
     let mut statement = connection.prepare_cached(
-        "SELECT f.name, coalesce(o.label, v.text) FROM patron_field_values v
+        "SELECT f.name, coalesce(o.label, v.text), c.name FROM patron_field_values v
          JOIN patron_fields f ON f.id = v.field_id
+         JOIN patrons p ON p.id = v.patron_id
+         LEFT JOIN patron_categories c ON c.id = f.category_id AND c.id <> p.category_id
          LEFT JOIN patron_field_options o ON o.id = v.option_id
          WHERE v.patron_id = ?1 AND (?2 = 0 OR f.opac_shown = 1)
          ORDER BY f.name, v.id",
@@ -572,6 +625,7 @@ pub(crate) fn lines_of(
         Ok(ExtraLine {
             name: row.get(0)?,
             value: row.get(1)?,
+            other_category: row.get(2)?,
         })
     })?;
     rows.collect()
