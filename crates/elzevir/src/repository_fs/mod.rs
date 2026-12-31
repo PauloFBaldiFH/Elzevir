@@ -2,13 +2,15 @@
 //! Private content-addressed objects of a single, exclusively opened institution.
 mod backup;
 pub(super) use backup::restore_archive;
+mod checked;
+pub(super) use checked::Checked;
 mod maintenance;
 pub(super) use maintenance::pin_snapshot;
 #[cfg(test)]
 mod tests;
 use elzevir_app::repository::{
     InstalledObject, Integrity, ObjectHash, ObjectInfo, ObjectStore, RepositoryError as Error,
-    Result,
+    Result, Seekable,
 };
 use sha2::{Digest, Sha256};
 use std::{
@@ -48,6 +50,11 @@ struct Reader {
     file: io::BufReader<File>,
     _session: Arc<Session>,
 }
+impl Seek for Reader {
+    fn seek(&mut self, to: io::SeekFrom) -> io::Result<u64> {
+        self.file.seek(to)
+    }
+}
 impl Read for Reader {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         self.file.read(buf)
@@ -62,6 +69,7 @@ pub(super) struct FsObjectStore {
     inventory: PathBuf,
     max_bytes: u64,
     min_free: u64,
+    checked: Checked,
 }
 
 #[expect(
@@ -118,6 +126,7 @@ impl FsObjectStore {
             objects,
             max_bytes,
             min_free,
+            checked: Checked::default(),
         })
     }
     fn space(&self, next: u64) -> Result<()> {
@@ -131,6 +140,10 @@ impl FsObjectStore {
         Ok(())
     }
     fn verified(&self, info: ObjectInfo) -> std::result::Result<File, Integrity> {
+        verify_bytes(self.stored(info)?, info)
+    }
+    /// The stored file of an object, regular and of the recorded size, not yet read.
+    fn stored(&self, info: ObjectInfo) -> std::result::Result<File, Integrity> {
         let (a, b) = shards(info.hash);
         let not_found = |e: io::Error| {
             if e.kind() == io::ErrorKind::NotFound {
@@ -151,7 +164,7 @@ impl FsObjectStore {
         if !meta.is_file() || meta.len() != info.bytes {
             return Err(Integrity::Corrupt);
         }
-        verify_bytes(File::open(path).map_err(not_found)?, info)
+        File::open(path).map_err(not_found)
     }
     fn forget_observation(&self, hash: ObjectHash) -> Result<()> {
         match fs::remove_file(self.inventory.join(hash.to_string())) {
@@ -280,6 +293,16 @@ impl ObjectStore for FsObjectStore {
     }
     fn open(&self, info: ObjectInfo) -> Result<Box<dyn Read + Send>> {
         let file = self.verified(info).map_err(|_| Error::ObjectUnavailable)?;
+        Ok(Box::new(Reader {
+            file: io::BufReader::with_capacity(CHUNK, file),
+            _session: Arc::clone(&self.session),
+        }))
+    }
+    fn open_to_play(&self, info: ObjectInfo) -> Result<Box<dyn Seekable>> {
+        let file = self
+            .stored(info)
+            .and_then(|file| self.checked.open(file, info))
+            .map_err(|_| Error::ObjectUnavailable)?;
         Ok(Box::new(Reader {
             file: io::BufReader::with_capacity(CHUNK, file),
             _session: Arc::clone(&self.session),

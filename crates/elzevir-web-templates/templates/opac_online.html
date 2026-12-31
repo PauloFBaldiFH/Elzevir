@@ -21,7 +21,7 @@
           <td>{{ t.get(file.role_key) }}</td>
           <td><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ file.format.icon }}"></use></svg>{{ t.get(file.format.label_key) }}</td>
           <td>{{ file.size }}</td>
-          <td class="file-actions">{% if let Some(url) = file.view_url %}<a href="{{ url }}" target="_blank" rel="noopener" data-viewer="{{ file.viewer }}" data-label="{{ file.label }}" data-download="{{ file.download_url }}">{{ t.get("opac-record-file-view") }}</a>{% endif %}<a href="{{ file.download_url }}" download>{{ t.get("opac-record-file-download") }}</a></td>
+          <td class="file-actions">{% if let Some(view) = file.view %}<a href="{{ view.url }}" target="_blank" rel="noopener" data-viewer="{{ view.viewer }}" data-label="{{ file.label }}" data-download="{{ file.download_url }}">{{ t.get(view.key) }}</a>{% if let Some(player) = view.player %}{% include "player.html" %}{% endif %}{% endif %}<a href="{{ file.download_url }}" download>{{ t.get("opac-record-file-download") }}</a></td>
         </tr>
         {% endfor %}
       </tbody>
@@ -30,7 +30,7 @@
     <p><a href="{{ url }}">{{ t.get("opac-record-files-link") }}</a></p>
   </div>{% endif %}
   {% if !access.is_empty() %}<ul class="online-access">
-    {% for one in access.addresses %}<li>{% if one.link %}<a class="online-link" href="{% if let Some(through) = one.through %}{{ through }}{% else %}{{ one.address }}{% endif %}" rel="noopener noreferrer">{{ one.address }}</a>{% if one.through.is_some() %} <span class="muted">{{ t.get("opac-record-by-subscription") }}</span>{% endif %}{% else %}{{ one.address }}{% endif %}</li>
+    {% for one in access.addresses %}<li>{% if one.link %}<a class="online-link" href="{% if let Some(through) = one.through %}{{ through }}{% else %}{{ one.address }}{% endif %}" rel="noopener noreferrer">{{ one.address }}</a>{% if one.through.is_some() %} <span class="muted">{{ t.get("opac-record-by-subscription") }}</span>{% endif %}{% if let Some(view) = one.view %} <span class="online-play"><a href="{{ view.url }}" rel="noopener noreferrer" data-viewer="{{ view.viewer }}" data-label="{{ view.label() }}" data-download="{{ view.url }}">{{ t.get(view.key) }}</a>{% if let Some(player) = view.player %}{% include "player.html" %}{% endif %}</span>{% endif %}{% else %}{{ one.address }}{% endif %}</li>
     {% endfor %}{% for line in access.subscribed %}{% include "opac_online_line.html" %}
     {% endfor %}
   </ul>{% endif %}

@@ -51,6 +51,7 @@ impl r::RepositoryDesk for ServerDesk {
                 together,
             ),
             r::DeskEdit::Move(file, step) => self.0.move_file(actor, id, file, step),
+            r::DeskEdit::Text(file, text) => self.0.accompany(actor, id, file, text),
         }
     }
     fn upload(
@@ -68,5 +69,8 @@ impl r::RepositoryDesk for ServerDesk {
             Some(v.seq),
             r::ReadAudience::Staff(actor),
         )
+    }
+    fn play(&self, actor: r::Operator, v: r::VersionRef, starts: bool) -> r::Result<r::Playing> {
+        self.0.play(actor, v, starts)
     }
 }

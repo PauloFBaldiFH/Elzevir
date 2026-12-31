@@ -1443,14 +1443,12 @@
       "nota": "Home delivery comes with its own permission and with care for data that may reveal a health condition."
     },
     "HTML5MediaEnabled": {
-      "destino": "planejada",
-      "item": "W7-16",
-      "nota": "Audio and video of the library play on the record, in the browser's own player."
+      "destino": "fixo",
+      "nota": "A recording of the library plays on the record for anyone who sees it: a file of the repository, and an address of the sites named in `technical.cataloging.player_sites`, in the group \"Cataloging\" (docs/specs/repository/deposit.md, \"Audio and video on the record\"). Any other address stays a link."
     },
     "HTML5MediaExtensions": {
-      "destino": "planejada",
-      "item": "W7-16",
-      "nota": "Audio and video of the library play on the record, in the browser's own player."
+      "destino": "fixo",
+      "nota": "A closed list of the formats browsers play, wider than Koha's own (docs/specs/repository/deposit.md, \"Audio and video on the record\", item 2)."
     },
     "HTML5MediaYouTube": {
       "destino": "fixo",

@@ -4,6 +4,7 @@
 //! (docs/specs/repository/deposit.md, stage 5, item 16).
 use super::{Failure, authorized, csrf, fresh, redirect, work};
 use crate::catalog::DepositStates;
+use crate::player::{Shelved, views};
 use crate::{AppState, render};
 use axum::{
     Form,
@@ -13,9 +14,7 @@ use axum::{
 };
 use elzevir_app::repository as r;
 use elzevir_app::search::file_format;
-use elzevir_web_templates::{
-    DepositCardFile, DepositCardVersion, DepositCardView, StaffDeposit, StaffDepositCard,
-};
+use elzevir_web_templates::{DepositCardFile, DepositCardVersion, StaffDeposit, StaffDepositCard};
 use serde::Deserialize;
 
 /// The message key of a deposit's state.
@@ -128,28 +127,39 @@ pub(super) async fn card(
     let deposit = format!("{:032x}", view.deposit.id.0);
     let mut files: Vec<_> = view.deposit.files.into_values().collect();
     order(&mut files);
+    let address = |file: &r::FileHead, seq| {
+        format!(
+            "/equipe/repositorio/{deposit}/files/{:032x}/download?seq={seq}",
+            file.description.id.0
+        )
+    };
+    let shelved: Vec<_> = files
+        .iter()
+        .filter_map(|file| {
+            let current = file.current.as_ref()?;
+            let download = address(file, current.version.seq);
+            Some(Shelved {
+                id: file.description.id,
+                label: &file.description.label,
+                name: &current.upload.display_name,
+                media_type: &current.upload.media_type,
+                view: format!("{download}&view=1"),
+                download,
+            })
+        })
+        .collect();
+    let texts = (files.iter())
+        .filter_map(|file| Some((file.description.id, file.text_of?)))
+        .collect();
+    let mut shown = views(&shelved, &texts);
     let files = files
         .into_iter()
         .map(|file| DepositCardFile {
-            current: file.current.map(|current| {
-                let download_url = format!(
-                    "/equipe/repositorio/{deposit}/files/{:032x}/download?seq={}",
-                    file.description.id.0, current.version.seq
-                );
-                let media_type = &current.upload.media_type;
-                DepositCardVersion {
-                    format: crate::icons::file_format_badge(file_format(media_type)),
-                    size: crate::opac::size_text(t, current.object.bytes),
-                    view: r::viewable_inline(media_type).map(|shown| DepositCardView {
-                        url: format!("{download_url}&view=1"),
-                        viewer: if shown.starts_with("image/") {
-                            "image"
-                        } else {
-                            "document"
-                        },
-                    }),
-                    download_url,
-                }
+            current: file.current.as_ref().map(|current| DepositCardVersion {
+                format: crate::icons::file_format_badge(file_format(&current.upload.media_type)),
+                size: crate::opac::size_text(t, current.object.bytes),
+                view: shown.remove(&file.description.id),
+                download_url: address(&file, current.version.seq),
             }),
             label: file.description.label,
             role_key: super::role_key(file.description.role),

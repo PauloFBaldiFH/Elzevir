@@ -8,6 +8,7 @@ use elzevir_data::policy_choice::ChoiceKey;
 use crate::acquisitions::basket::ItemsMade;
 use crate::acquisitions::totals::{FundValues, PriceRounding};
 use crate::overlay::{FieldGroups, OverlayRules};
+use crate::player_sites::PlayerSites;
 use crate::policy::{Resolved, Source, koha_boolean, saved_or_file};
 use crate::serial::history::IssueCount;
 use crate::subscription_copy::LeftEmpty;
@@ -100,6 +101,8 @@ pub struct TechnicalRow {
     pub content_warning_field: Option<String>,
     /// `technical.cataloging.field_help_address` (Koha: `MarcFieldDocURL`).
     pub field_help_address: Option<String>,
+    /// `technical.cataloging.player_sites`: the library's own sites whose recordings play.
+    pub player_sites: Option<PlayerSites>,
     /// `technical.cataloging.consider_heading_use` (Koha: `ConsiderHeadingUse`).
     pub consider_heading_use: Option<bool>,
     /// `technical.cataloging.show_heading_use` (Koha: `ShowHeadingUse`).
@@ -142,6 +145,7 @@ impl TechnicalRow {
         import_keeps_missing: None,
         content_warning_field: None,
         field_help_address: None,
+        player_sites: None,
         consider_heading_use: None,
         show_heading_use: None,
         authority_hierarchy: None,
@@ -149,8 +153,22 @@ impl TechnicalRow {
         row_version: 0,
     };
 
+    /// The library's own sites whose recordings play; none when nothing is saved.
+    fn player_sites(&self) -> Resolved<PlayerSites> {
+        self.saved(self.player_sites.clone()).unwrap_or(Resolved {
+            value: PlayerSites::default(),
+            source: Source::KohaDefault,
+        })
+    }
+
+    /// What a copy of a subscription leaves empty, as Koha does when nothing is saved.
+    fn copy_leaves_empty(&self) -> Resolved<LeftEmpty> {
+        self.saved(self.copy_leaves_empty)
+            .unwrap_or(as_koha(LeftEmpty::default()))
+    }
+
     /// The value saved in `column`, with the row's version as its source.
-    fn saved<T: Copy>(&self, column: Option<T>) -> Option<Resolved<T>> {
+    fn saved<T>(&self, column: Option<T>) -> Option<Resolved<T>> {
         column.map(|value| Resolved {
             value,
             source: self.source(),
@@ -261,6 +279,7 @@ pub struct TechnicalPolicy {
     overlay: [Resolved<FieldGroups>; 4],
     content_warning_field: Resolved<String>,
     field_help_address: Resolved<String>,
+    player_sites: Resolved<PlayerSites>,
     consider_heading_use: Resolved<bool>,
     show_heading_use: Resolved<bool>,
     authority_hierarchy: Resolved<bool>,
@@ -370,6 +389,7 @@ impl TechnicalPolicy {
             // No key of the file holds these texts.
             content_warning_field: row.text(row.content_warning_field.as_ref(), None, ""),
             field_help_address: row.text(row.field_help_address.as_ref(), None, ""),
+            player_sites: row.player_sites(),
             order_text: row.text(row.order_text.as_ref(), None, ""),
             unique_inventory_number: row.saved(row.unique_inventory_number).unwrap_or(off),
             consider_heading_use: row.saved(row.consider_heading_use).unwrap_or(off),
@@ -378,9 +398,7 @@ impl TechnicalPolicy {
             related_terms_in_search: row.saved(row.related_terms_in_search).unwrap_or(off),
             existing_headings_only: row.saved(row.existing_headings_only).unwrap_or(off),
             online_notice_days: row.online_notice_days(),
-            copy_leaves_empty: row
-                .saved(row.copy_leaves_empty)
-                .unwrap_or(as_koha(LeftEmpty::default())),
+            copy_leaves_empty: row.copy_leaves_empty(),
             overlay: row.overlay(),
         }
     }
@@ -551,6 +569,13 @@ impl TechnicalPolicy {
     #[must_use]
     pub const fn field_help_address(&self) -> &Resolved<String> {
         &self.field_help_address
+    }
+
+    /// The library's own sites whose recordings play on the record, none at first
+    /// (docs/specs/repository/deposit.md, "Audio and video on the record", item 6).
+    #[must_use]
+    pub const fn player_sites(&self) -> &Resolved<PlayerSites> {
+        &self.player_sites
     }
 
     /// How many days before a date of an agreement about electronic resources the library is

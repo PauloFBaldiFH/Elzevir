@@ -44,6 +44,7 @@ use elzevir_domain::part_order::PartOrder;
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron_activity::Activity;
 use elzevir_domain::patron_form::{FormField, FormFields};
+use elzevir_domain::player_sites::PlayerSites;
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, CirculationRow, Resolved, Source};
 pub use elzevir_domain::policy::{LevelValue, PolicyLevel};
@@ -124,6 +125,7 @@ pub fn text_value(format: TextFormat, text: &str) -> Option<String> {
         TextFormat::Lines => answers(text),
         TextFormat::MarcField => marc_field(text),
         TextFormat::TermPage => term_page(text),
+        TextFormat::Sites => PlayerSites::parse(text).map(|sites| sites.to_string()),
     }
 }
 
@@ -1327,6 +1329,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::RelatedTermsInSearch => boolean(policies.technical.related_terms_in_search()),
         ChoiceKey::ContentWarningField => written(policies.technical.content_warning_field()),
         ChoiceKey::FieldHelpAddress => written(policies.technical.field_help_address()),
+        ChoiceKey::PlayerSites => sites(policies.technical.player_sites()),
         ChoiceKey::ImportProtected
         | ChoiceKey::ImportFills
         | ChoiceKey::ImportJoins
@@ -1794,6 +1797,14 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
     }
 }
 
+/// The value of a choice that names sites of the library.
+fn sites(resolved: &Resolved<PlayerSites>) -> Resolved<ChoiceValue> {
+    Resolved {
+        value: ChoiceValue::Text(resolved.value.to_string()),
+        source: resolved.source,
+    }
+}
+
 /// The value of a choice that names computers by their networks.
 fn networks(resolved: &Resolved<LibraryNetworks>) -> Resolved<ChoiceValue> {
     Resolved {
@@ -2203,6 +2214,7 @@ mod tests {
                         | TextFormat::Lines => "BR-FiC",
                         TextFormat::MarcField => "590",
                         TextFormat::TermPage => "https://help.example/{TERM}",
+                        TextFormat::Sites => "media.example",
                     }
                     .to_owned(),
                 ),

@@ -234,6 +234,7 @@ pub const REGISTERS: &[Register] = &[
             "repository.withdraw",
             "repository.retire",
             "repository.move",
+            "repository.text",
         ],
     ),
 ];

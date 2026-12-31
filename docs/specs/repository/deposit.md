@@ -247,7 +247,8 @@ versions, audit, backup and the publication rules do not change.
     `/repository/{deposit}/files/{file}/versions/{seq}?view=1`. Only the
     current version of a public file can be viewed, and only when its media
     type is `application/pdf`, `image/png`, `image/jpeg`, `image/gif` or
-    `image/webp`. On the record page "View" opens the file in a panel over the
+    `image/webp`, or a recording ([below](#audio-and-video-on-the-record-w7-16)).
+    On the record page "View" opens the file in a panel over the
     record (Paulo, 2026-12-06): a PDF in a frame, for the browser's own viewer,
     and an image as an image, with the file's label and "Download" above it.
     `Esc` or the close button closes the panel and lets go of the file. Without
@@ -528,3 +529,71 @@ versions, audit, backup and the publication rules do not change.
   browser's own.
 - Embargo dates, licenses per file and a self-deposit form for patrons.
 - Statistics of views and downloads.
+
+## Audio and video on the record (W7-16)
+
+A recording of the library, such as an interview of an oral history collection,
+plays on the page of its record, for anyone who can see the record.
+
+1. **The player.** A file that a browser plays has "Listen" or "Watch" in place
+   of "View". It opens the panel of stage 5, item 13, with the browser's own
+   player, and starts. Nothing of the recording is requested before the click:
+   its address waits in a `<template>`, which a browser does not load. Closing
+   the panel stops the recording and lets go of it. Without scripts the link
+   opens the recording in a new tab. The "Digital files" card of the cataloging
+   canvas (stage 5, item 16) plays it in the same way.
+2. **The formats** are a closed list, sent under one media type each:
+   `audio/mpeg`, `audio/mp4`, `audio/ogg`, `audio/webm`, `audio/wav`,
+   `audio/flac`, `audio/aac`, `video/mp4`, `video/webm`, and `video/ogg`, with
+   the other names in use for them (`audio/x-m4a`, `audio/x-wav`, and so on). A
+   version sent as `application/octet-stream`, as some systems do, is known by
+   the extension of its name. Any other format is downloaded, as before. Which
+   of the formats play depends on the browser, which says when it cannot.
+   Koha has the list as a preference (`HTML5MediaExtensions`, `webm`, `ogg`,
+   `ogv`, `oga`, and `vtt` at first).
+3. **Pieces.** A player asks for ranges. A range with an open end gets at most
+   1 MiB, and the answer says which bytes it carries (RFC 9110, 15.3.7), so the
+   player asks for the next piece and a paused player holds nothing. A range
+   with both ends gets all of it, with sixteen transfers of this kind at a time
+   per institution, apart from the two of the downloads; with none free it gets
+   a piece. A request without a range is a download (stage 5, items 12 and 14).
+4. **The check of the bytes.** Each request passes the authorization of the
+   record and the deposit. The SHA-256 of the whole object is checked on the
+   first request since the program started, and again when the stored file has
+   another size or was written again. Checking it on every piece would read a
+   recording of an hour some hundreds of times. A download is still checked
+   every time.
+5. **Captions and transcripts.** On the deposit screen, a supplement can be said
+   to be the captions or the transcript of a recording of the same deposit.
+   - Captions are a WebVTT file (`.vtt`), the one format every browser reads.
+     Another format is refused, both when it is said to be captions and when a
+     new version of the captions is sent, and the refusal says what to do.
+     Captions show over the recording, the first file of them on from the
+     start. A sound with captions plays in the video player, because browsers
+     draw captions there alone.
+   - A transcript is a link under the player. It opens in the browser when it is
+     a PDF and is downloaded otherwise.
+   - A text goes with one recording. A recording is not the text of another, and
+     only a supplement can be a text, so the primary file, labels, and
+     administrative files cannot.
+   - Both stay in the list of files. A text only staff may read is not offered to
+     the public, and one whose recording the public cannot read stays as a file
+     like any other.
+   - The change is audited as `repository.text` and shows in the history of the
+     deposits.
+6. **Recordings in a site of the library.** An address of the record
+   ([search and record](../opac/search-and-record.md), item 22) plays when it is
+   of one of the sites the library names in
+   `technical.cataloging.player_sites`, starts with `https://`, and ends in the
+   extension of a format of item 2. It keeps its link, with "Listen" or "Watch"
+   beside it. The library names up to five sites, by the name of the server, and
+   none at first. Only the page of such a record lets the browser load
+   recordings from outside, from those sites alone, by its
+   `Content-Security-Policy`. An address of any other site is a link, because a
+   player there would tell a third party who is reading what. Koha plays any
+   address with an extension of its list.
+7. **Not in it.** Frames of YouTube and the like (`HTML5MediaYouTube`), which
+   stay links. Koha also puts a user name and a password from the record into
+   the address of the recording (`C4::HTML5Media`, subfields `l`, `h`, and `k` of field 856), which
+   Elzevir does not. No format is converted, and no recording is cut or
+   compressed by the server.

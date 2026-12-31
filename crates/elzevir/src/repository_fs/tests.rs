@@ -409,3 +409,34 @@ fn backup_server_and_repository_contend_for_the_same_institution() {
     drop(repository);
     crate::open_store(dir.path()).unwrap();
 }
+
+#[test]
+fn a_recording_is_checked_once_and_again_when_its_file_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let objects = store(dir.path(), MAX_BYTES, 0);
+    let installed = objects.install(&mut &b"0123456789"[..], None, 0).unwrap();
+    let info = installed.info();
+    let path = path_of(&objects, info.hash);
+    let piece = |at| {
+        let mut reader = objects.open_to_play(info)?;
+        reader.seek(io::SeekFrom::Start(at)).map_err(failure)?;
+        let mut rest = String::new();
+        reader.read_to_string(&mut rest).map_err(failure)?;
+        Ok(rest)
+    };
+    assert_eq!(piece(0).as_deref(), Ok("0123456789"));
+    assert_eq!(piece(7).as_deref(), Ok("789"));
+    // Written again, the hash is computed again, and other bytes are refused.
+    let written = |at: u64| {
+        let file = File::options().write(true).open(&path).unwrap();
+        file.set_modified(UNIX_EPOCH + Duration::from_secs(at))
+            .unwrap();
+    };
+    written(1_000);
+    assert_eq!(piece(7).as_deref(), Ok("789"));
+    fs::write(&path, b"damaged!!!").unwrap();
+    written(2_000);
+    assert_eq!(piece(0), Err(Error::ObjectUnavailable));
+    fs::write(&path, b"short").unwrap();
+    assert_eq!(piece(0), Err(Error::ObjectUnavailable));
+}

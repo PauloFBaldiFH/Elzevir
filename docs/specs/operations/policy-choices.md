@@ -1867,6 +1867,15 @@
     value, `next_opening`, is of Elzevir. It has no key in the file, and the
     switch from Koha saves it. Its effect is in
     [due dates](../circulation/due-date.md), items 5 to 7a.
+156. **Which sites of the library have recordings that play, in the group
+    "Cataloging"** (evolution roadmap item `W7-16`), of the domain `technical`.
+    The choice `technical.cataloging.player_sites` is a column of
+    `technical_settings`, empty at first: up to five names of servers, a text of
+    the format `sites`. Koha plays any address that ends in an extension of
+    `HTML5MediaExtensions` where `HTML5MediaEnabled` says, so no preference
+    names the sites, and the switch leaves the choice to the library. It has no
+    key in the file. Its effect is in [deposits](../repository/deposit.md),
+    "Audio and video on the record", item 6.
 
 ## 2. Koha origins
 

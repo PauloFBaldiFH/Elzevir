@@ -6,6 +6,8 @@
 // PDF, and checks the headers, that the image is drawn and that the PDF is not refused.
 // Then a cataloguer opens the same files inside the record's "Digital files" card in the
 // cataloging canvas, where Esc closes the file before it leaves the focus (item 16).
+// A second record has a recording with captions, which plays only after the click and can be
+// moved through ("Audio and video on the record").
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
@@ -35,6 +37,26 @@ function marcRecord(title) {
   const total = base + Buffer.byteLength(body) + 1;
   const leader = String(total).padStart(5, "0") + "nam a22" + String(base).padStart(5, "0") + " a 4500";
   return Buffer.from(leader + directory + body + "\x1d");
+}
+
+/** Three minutes of a quiet tone: 8,000 samples a second, a byte each, in one channel. */
+function recording() {
+  const samples = 180 * 8000;
+  const wave = Buffer.alloc(44 + samples);
+  wave.write("RIFF", 0);
+  wave.writeUInt32LE(36 + samples, 4);
+  wave.write("WAVEfmt ", 8);
+  wave.writeUInt32LE(16, 16);
+  wave.writeUInt16LE(1, 20);
+  wave.writeUInt16LE(1, 22);
+  wave.writeUInt32LE(8000, 24);
+  wave.writeUInt32LE(8000, 28);
+  wave.writeUInt16LE(1, 32);
+  wave.writeUInt16LE(8, 34);
+  wave.write("data", 36);
+  wave.writeUInt32LE(samples, 40);
+  for (let i = 0; i < samples; i += 1) wave[44 + i] = 128 + Math.round(4 * Math.sin(i / 3));
+  return wave;
 }
 
 /** A one-page PDF with its cross-reference table, small enough to read by eye. */
@@ -75,7 +97,7 @@ const upload = (deposit, file, name, mediaType, bytes) => {
 };
 
 writeFileSync(join(dir, "elzevir.lock"), "");
-writeFileSync(join(dir, "record.mrc"), marcRecord("Synthetic field notes"));
+writeFileSync(join(dir, "record.mrc"), Buffer.concat([marcRecord("Synthetic field notes"), marcRecord("Spoken memories")]));
 execFileSync(binary, ["import", "--data-dir", dir, join(dir, "record.mrc")]);
 const deposit = repository("draft", "1");
 const text = repository("add-file", deposit, "Full text", "primary", "public");
@@ -85,6 +107,12 @@ upload(deposit, text, "notes.pdf", "application/pdf", pdf());
 upload(deposit, plate, "plate.png", "image/png", PNG);
 upload(deposit, table, "table.csv", "text/csv", "a,b\n1,2\n");
 repository("publish", deposit);
+const spoken = repository("draft", "2");
+const talk = repository("add-file", spoken, "Interview", "primary", "public");
+const captions = repository("add-file", spoken, "Captions in English", "supplement", "public");
+upload(spoken, talk, "interview.wav", "audio/wav", recording());
+upload(spoken, captions, "interview.vtt", "text/vtt", "WEBVTT\n\n00:00.000 --> 02:59.000\nGood morning.\n");
+repository("publish", spoken);
 const staffPassword = "synthetic-staff-password";
 execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "cataloguer", "--cataloguing"], {
   env: { ...process.env, ELZEVIR_STAFF_PASSWORD: staffPassword },
@@ -139,6 +167,40 @@ async function cardViewer(page, name) {
   await page.keyboard.press("Escape");
   assert.equal(await family.count(), 0, `${name}: the second Esc leaves the focus`);
   console.log(`${name}: image and PDF viewed inside the digital files card`);
+}
+
+/** A recording of a record: nothing of it before the click, then it plays and can be moved. */
+async function playing(page, name) {
+  await page.goto(`${base}/equipe/repositorio/${spoken}`);
+  const form = page.locator("form.desk-text").filter({ has: page.locator(`input[name=file][value="${captions}"]`) });
+  await form.locator("select[name=recording]").selectOption(talk);
+  await form.locator("select[name=kind]").selectOption("captions");
+  await form.locator("button").click();
+  await page.waitForLoadState();
+  assert.equal(await form.locator("select[name=recording]").inputValue(), talk);
+
+  const asked = [];
+  page.on("request", request => {
+    if (request.url().includes(`/repository/${spoken}/`)) asked.push(request.url());
+  });
+  await page.goto(`${base}/record/2`);
+  await page.waitForLoadState("networkidle");
+  assert.deepEqual(asked, [], `${name}: nothing of the recording before the click`);
+  const listen = page.locator(".record-files a[data-viewer=player]");
+  assert.equal(await listen.count(), 1);
+  await listen.click();
+  await page.waitForFunction(() => document.querySelector("#file-viewer video")?.currentTime > 0);
+  const reached = await page.evaluate(async () => {
+    const player = document.querySelector("#file-viewer video");
+    const moved = new Promise(done => player.addEventListener("seeked", done, { once: true }));
+    player.currentTime = 170;
+    await moved;
+    return [Math.round(player.duration), player.currentTime >= 170, player.textTracks[0].mode, player.textTracks[0].cues?.[0]?.text];
+  });
+  assert.deepEqual(reached, [180, true, "showing", "Good morning."]);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => document.querySelector("#file-viewer .file-viewer-body")?.childElementCount === 0);
+  console.log(`${name}: the recording plays after the click, with captions, and can be moved through`);
 }
 
 /** Local help must never submit a deposit form or send its contents. */
@@ -236,6 +298,8 @@ try {
       console.log(`${name}: image drawn in the panel, PDF framed inline`);
       await cardViewer(page, name);
       await depositHelp(page, name);
+      await playing(page, name);
+      assert.deepEqual(refused, [], `${name}: the browser refused nothing of the player`);
     } finally {
       await browser.close();
     }

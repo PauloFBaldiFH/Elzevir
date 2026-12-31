@@ -6872,6 +6872,29 @@ const IMPORT_PROTECTED: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `technical.cataloging.player_sites`.
+const PLAYER_SITES: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.player_sites",
+    domain: ChoiceDomain::Technical,
+    column: "player_sites",
+    value: ChoiceType::Text {
+        format: TextFormat::Sites,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-player-sites-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-player-sites",
+    search_words: "choice-player-sites-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `technical.cataloging.related_terms_in_search`.
 const RELATED_TERMS_IN_SEARCH: ChoiceInfo = ChoiceInfo {
     key: "technical.cataloging.related_terms_in_search",
@@ -7815,6 +7838,8 @@ pub enum ChoiceKey {
     ImportKeepsMissing,
     /// `technical.cataloging.import_protected`.
     ImportProtected,
+    /// `technical.cataloging.player_sites`.
+    PlayerSites,
     /// `technical.cataloging.related_terms_in_search`.
     RelatedTermsInSearch,
     /// `technical.cataloging.show_heading_use`.
@@ -7851,7 +7876,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 301] = [
+    pub const ALL: [Self; 302] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -8137,6 +8162,7 @@ impl ChoiceKey {
         Self::ImportJoins,
         Self::ImportKeepsMissing,
         Self::ImportProtected,
+        Self::PlayerSites,
         Self::RelatedTermsInSearch,
         Self::ShowHeadingUse,
         Self::UniqueInventoryNumber,
@@ -8447,6 +8473,7 @@ impl ChoiceKey {
             Self::ImportJoins => &IMPORT_JOINS,
             Self::ImportKeepsMissing => &IMPORT_KEEPS_MISSING,
             Self::ImportProtected => &IMPORT_PROTECTED,
+            Self::PlayerSites => &PLAYER_SITES,
             Self::RelatedTermsInSearch => &RELATED_TERMS_IN_SEARCH,
             Self::ShowHeadingUse => &SHOW_HEADING_USE,
             Self::UniqueInventoryNumber => &UNIQUE_INVENTORY_NUMBER,

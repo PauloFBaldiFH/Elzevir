@@ -9,16 +9,16 @@ use elzevir_app::{
 };
 use std::{fmt::Write as _, path::Path};
 
-type Response = ureq::http::Response<String>;
+pub(super) type Response = ureq::http::Response<String>;
 const ROOT: &str = "/equipe/repositorio";
 const URLENCODED: &str = "application/x-www-form-urlencoded";
-struct Browser {
+pub(super) struct Browser {
     host: String,
     agent: ureq::Agent,
-    session: String,
+    pub(super) session: String,
 }
 impl Browser {
-    fn new(host: String) -> Self {
+    pub(super) fn new(host: String) -> Self {
         Self {
             host,
             agent: ureq::Agent::new_with_config(
@@ -31,7 +31,7 @@ impl Browser {
             session: String::new(),
         }
     }
-    fn request(&self, path: &str, post: Option<(&str, &str)>) -> Response {
+    pub(super) fn request(&self, path: &str, post: Option<(&str, &str)>) -> Response {
         let url = format!("{}{path}", self.host);
         let response = if let Some((kind, body)) = post {
             self.agent
@@ -69,7 +69,7 @@ impl Browser {
             .read_to_string()
             .unwrap()
     }
-    fn sign_in(&mut self, login: &str) {
+    pub(super) fn sign_in(&mut self, login: &str) {
         self.session.clear();
         let page = self.request("/equipe/login", None);
         self.session = cookie(&page, "elzevir_login_csrf=");
@@ -81,11 +81,11 @@ impl Browser {
         status(&response, 303);
         self.session = cookie(&response, "elzevir_session=");
     }
-    fn change(&self, path: &str, csrf: &str, form: &str) -> Response {
+    pub(super) fn change(&self, path: &str, csrf: &str, form: &str) -> Response {
         self.request(path, Some((URLENCODED, &format!("csrf={csrf}&{form}"))))
     }
 }
-fn status(r: &Response, n: u16) {
+pub(super) fn status(r: &Response, n: u16) {
     assert_eq!(r.status().as_u16(), n, "{}", r.body());
 }
 fn cookie(response: &Response, prefix: &str) -> String {
@@ -98,7 +98,7 @@ fn cookie(response: &Response, prefix: &str) -> String {
         .unwrap()
         .into()
 }
-fn input<'a>(page: &'a str, key: &str) -> &'a str {
+pub(super) fn input<'a>(page: &'a str, key: &str) -> &'a str {
     page.split_once(&format!("name=\"{key}\" value=\""))
         .unwrap()
         .1
@@ -106,7 +106,7 @@ fn input<'a>(page: &'a str, key: &str) -> &'a str {
         .unwrap()
         .0
 }
-fn open(path: &Path) -> ElzevirStore {
+pub(super) fn open(path: &Path) -> ElzevirStore {
     ElzevirStore::open(
         &path.join("elzevir.db"),
         &StoreConfig::default(),
@@ -114,7 +114,7 @@ fn open(path: &Path) -> ElzevirStore {
     )
     .unwrap()
 }
-fn accounts(path: &Path) {
+pub(super) fn accounts(path: &Path) {
     let store = open(path);
     for (login, permission) in [
         ("cataloguer", Permission::Cataloguing),

@@ -1190,6 +1190,8 @@ fn staff_repository_requires_an_authenticated_cataloguer() {
     assert_eq!(response.status(), 401);
 }
 
+#[path = "repository_media/mod.rs"]
+mod media;
 #[path = "repository_staff/mod.rs"]
 mod staff;
 

@@ -112,6 +112,8 @@ pub enum TextFormat {
     Paragraph,
     /// What somebody chooses one of, one in each line.
     Lines,
+    /// Names of servers of the library, reached by `https`.
+    Sites,
     /// The tag of a MARC field with subfields.
     MarcField,
     /// The address of a page about a term, with `{TERM}` where its name goes.

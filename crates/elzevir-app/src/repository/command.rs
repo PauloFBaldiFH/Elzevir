@@ -47,6 +47,7 @@ impl RepositoryCommand {
                 Edit::Withdraw => "repository.withdraw",
                 Edit::Retire(..) => "repository.retire",
                 Edit::Move(..) => "repository.move",
+                Edit::Accompany(..) => "repository.text",
             },
         }
     }
@@ -72,6 +73,12 @@ impl RepositoryCommand {
                 "deposit":format!("{:032x}",id.0),
                 "file":format!("{:032x}",file.0),
                 "earlier":*step == super::Step::Earlier,
+            }),
+            RepositoryAction::Edit(id, Edit::Accompany(file, text)) => json!({
+                "deposit":format!("{:032x}",id.0),
+                "file":format!("{:032x}",file.0),
+                "recording":text.map(|text| format!("{:032x}",text.recording.0)),
+                "kind":text.map(|text| text.kind.code()),
             }),
             RepositoryAction::Edit(id, _) => json!({"deposit":format!("{:032x}",id.0)}),
             RepositoryAction::Verify(v, status) => {

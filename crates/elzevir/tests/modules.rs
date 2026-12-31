@@ -107,6 +107,13 @@ impl r::PublicRepository for Public {
             Ok(Box::new(BYTES))
         })
     }
+
+    fn play(&self, version: r::VersionRef) -> r::Result<r::Playing> {
+        let (deposit, visible) = self.0.readers().repository_snapshot(version.deposit)?;
+        deposit.public_playing(visible, version, |_| {
+            Ok(Box::new(std::io::Cursor::new(BYTES)))
+        })
+    }
 }
 
 struct Site {

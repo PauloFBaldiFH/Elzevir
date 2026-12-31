@@ -573,6 +573,7 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::RelatedTermsInSearch => rows.technical.related_terms_in_search.is_some(),
         ChoiceKey::ContentWarningField => rows.technical.content_warning_field.is_some(),
         ChoiceKey::FieldHelpAddress => rows.technical.field_help_address.is_some(),
+        ChoiceKey::PlayerSites => rows.technical.player_sites.is_some(),
         ChoiceKey::ImportProtected => rows.technical.import_protected.is_some(),
         ChoiceKey::ImportFills => rows.technical.import_fills.is_some(),
         ChoiceKey::ImportJoins => rows.technical.import_joins.is_some(),
@@ -899,6 +900,7 @@ const fn text_field(format: TextFormat) -> (&'static str, &'static str) {
         TextFormat::Lines => ("choice-lines", "choice-lines-hint"),
         TextFormat::MarcField => ("choice-marc-field", "choice-marc-field-hint"),
         TextFormat::TermPage => ("choice-term-page", "choice-term-page-hint"),
+        TextFormat::Sites => ("choice-sites", "choice-sites-hint"),
     }
 }
 
@@ -1483,6 +1485,10 @@ pub(crate) async fn save(
                         format: TextFormat::TermPage,
                         ..
                     } => "choices-error-term-page",
+                    ChoiceType::Text {
+                        format: TextFormat::Sites,
+                        ..
+                    } => "choices-error-sites",
                     _ => "choices-error-networks",
                 },
                 Unasked::Amount(_) | Unasked::Malformed => "choices-error-amount",

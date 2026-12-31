@@ -318,7 +318,8 @@ document.addEventListener("change", (event) => {
 
 // "View" in the record's files block (deposit.md, stage 5, item 13): the file opens in a
 // panel over the record, a PDF in a frame for the browser's own viewer and an image as an
-// image. Esc closes the panel, as every dialog does. Without this script the link opens the
+// image, and a recording in the browser's own player, from the parts the page keeps aside
+// ("Audio and video on the record", item 1). Esc closes the panel, as every dialog does. Without this script the link opens the
 // file in a new tab.
 document.addEventListener("click", (event) => {
   "use strict";
@@ -338,6 +339,12 @@ document.addEventListener("click", (event) => {
   if (!body || !title || !download) return;
   title.textContent = link.dataset.label ?? "";
   download.setAttribute("href", link.dataset.download ?? link.href);
+  const parts = link.parentElement?.querySelector("template.player-parts");
+  if (link.dataset.viewer === "player" && parts instanceof HTMLTemplateElement) {
+    body.replaceChildren(document.importNode(parts.content, true));
+    dialog.showModal();
+    return;
+  }
   const shown = document.createElement(link.dataset.viewer === "image" ? "img" : "iframe");
   shown.setAttribute("src", link.getAttribute("href") ?? link.href);
   if (shown instanceof HTMLImageElement) shown.alt = link.dataset.label ?? "";

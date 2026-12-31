@@ -329,6 +329,7 @@ mod patrons;
 mod payment_methods;
 mod personal_nav;
 mod pill_loans;
+mod player;
 mod policy_consent;
 mod policy_in_force;
 mod popular;

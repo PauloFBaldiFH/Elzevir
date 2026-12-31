@@ -25,7 +25,7 @@ pub struct VersionRef {
     pub seq: u64,
 }
 /// SHA-256 of a single immutable byte stream.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct ObjectHash(pub [u8; 32]);
 
 impl fmt::Display for ObjectHash {
@@ -196,6 +196,8 @@ pub enum RepositoryError {
     PermissionDenied,
     /// Invalid editorial transition or input.
     InvalidState,
+    /// Captions in a format no player reads.
+    NotCaptions,
     /// Stale current sequence.
     VersionConflict,
     /// Reused operation key.
@@ -227,6 +229,7 @@ impl RepositoryError {
             Self::Withdrawn => "withdrawn",
             Self::PermissionDenied => "permission_denied",
             Self::InvalidState => "invalid_state",
+            Self::NotCaptions => "not_captions",
             Self::VersionConflict => "version_conflict",
             Self::OperationConflict => "operation_conflict",
             Self::TooLarge => "too_large",
