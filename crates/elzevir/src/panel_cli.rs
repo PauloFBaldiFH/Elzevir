@@ -99,6 +99,7 @@ fn institution(settings: &crate::server_config::Settings, config: Option<&Path>)
         zone_chosen: library.as_ref().is_some_and(|loaded| loaded.zone_chosen),
         time_zone: Some(library.map_or_else(jiff::tz::TimeZone::system, |loaded| loaded.time_zone)),
         managed: managed(),
+        password_rule: Some(crate::init::password_message),
     }
 }
 
