@@ -12,6 +12,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
+use elzevir_app::loans::LoanDesk;
 use elzevir_app::notice_center::{
     DailyRun, FailedBecause, NOTICES_PER_PAGE, NoticeAsk, NoticeLine, NoticeState, NoticesPage,
     RunName,
@@ -19,10 +20,12 @@ use elzevir_app::notice_center::{
 use elzevir_app::notices::{NoticeFailure, NoticeId, NoticeQueue};
 use elzevir_app::patrons::{PatronCommand, PatronDesk, PatronDeskError};
 use elzevir_app::staff::StaffId;
+use elzevir_app::system_health::NOTICE_DAYS;
 use elzevir_domain::notice::Transport;
 use elzevir_domain::notice_text::NoticeTextKind;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{I18n, Notice, NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
+use jiff::ToSpan as _;
 use jiff::civil::Date;
 use serde::Deserialize;
 
@@ -31,6 +34,26 @@ use crate::patrons::{failed, full_name, shown, today};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
+
+/// Whether the server sends the notices by e-mail.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum NoticeMail {
+    /// The library set up no mail server.
+    #[default]
+    Off,
+    /// It did, and the password is not on this computer.
+    NoPassword,
+    /// It sends.
+    On,
+}
+
+impl NoticeMail {
+    /// Whether an e-mail goes out.
+    #[must_use]
+    pub const fn sends(self) -> bool {
+        matches!(self, Self::On)
+    }
+}
 
 /// The page's address.
 pub(crate) const PATH: &str = "/equipe/circulacao/central-de-avisos";
@@ -159,7 +182,10 @@ pub(crate) async fn center(
 #[derive(Deserialize)]
 pub(crate) struct Resend {
     csrf: String,
-    aviso: i64,
+    /// The notice, when it is one.
+    aviso: Option<i64>,
+    /// Every one that failed for what may be the library's own fault (item 45a).
+    todos: Option<String>,
     #[serde(flatten)]
     filters: Filters,
 }
@@ -182,10 +208,17 @@ pub(crate) async fn resend(
         return (StatusCode::BAD_REQUEST, "bad filter").into_response();
     };
     let actor = session.identity.id;
-    let command = CirculationCommand::ResendNotice {
-        notice: NoticeId(form.aviso),
-    };
     let t = &state.inner.i18n;
+    if form.todos.is_some() {
+        let Some(line) = resend_all(&state, actor, loans, ask).await else {
+            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        };
+        return show(&state, &session, patrons, ask, vec![line]).await;
+    }
+    let Some(notice) = form.aviso.map(NoticeId) else {
+        return (StatusCode::BAD_REQUEST, "no notice").into_response();
+    };
+    let command = CirculationCommand::ResendNotice { notice };
     let line = match tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await {
         Ok(Ok(CirculationOutput::NoticeResent { .. })) => ok(t.get("notice-center-resent")),
         Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Resend(refusal)))) => Notice {
@@ -202,6 +235,48 @@ pub(crate) async fn resend(
     response
 }
 
+/// The most notices one click sends again: a second click takes the next ones.
+const RESENT_AT_ONCE: usize = 500;
+
+/// What asks for the notices of `ask` that failed for what may be the library's own fault, in
+/// the days the page of the system's health counts too.
+fn by_the_library(ask: NoticeAsk, today: Date) -> (NoticeAsk, Date) {
+    let ask = NoticeAsk {
+        per_page: RESENT_AT_ONCE,
+        ..ask
+    };
+    (ask, today.saturating_sub((NOTICE_DAYS - 1).days()))
+}
+
+/// Sends again every notice of the list that failed for what may be the library's own fault,
+/// one command each, and what that did; `None` when the storage could not be reached.
+async fn resend_all(
+    state: &AppState,
+    actor: StaffId,
+    loans: Arc<dyn LoanDesk>,
+    ask: NoticeAsk,
+) -> Option<Notice> {
+    let queue = state.notices.clone()?;
+    let (ask, since) = by_the_library(ask, today(state));
+    let (resent, kept) = tokio::task::spawn_blocking(move || {
+        let (mut resent, mut kept) = (0_u64, 0_u64);
+        for notice in queue.failed_by_the_library(actor, &ask, since).ok()? {
+            match loans.circulate(actor, CirculationCommand::ResendNotice { notice }) {
+                Ok(_) => resent += 1,
+                Err(CirculationDeskError::Refused(_)) => kept += 1,
+                Err(_) => return None,
+            }
+        }
+        Some((resent, kept))
+    })
+    .await
+    .ok()??;
+    Some(ok(state.inner.i18n.get_numbers(
+        "notice-center-resent-all",
+        &[("count", resent), ("kept", kept)],
+    )))
+}
+
 /// What the page read: the notices, the runs when every patron is listed, and how many
 /// e-mail notices wait for a mail server the library does not have.
 struct Read {
@@ -209,6 +284,8 @@ struct Read {
     page: NoticesPage,
     runs: Vec<DailyRun>,
     waiting_for_mail: usize,
+    /// How many of the failed ones may go once the library puts its side right.
+    by_the_library: usize,
 }
 
 /// Reads the page asked for, or the last one when an action left the list shorter, and
@@ -217,7 +294,7 @@ fn read(
     (queue, patrons): (&dyn NoticeQueue, &dyn PatronDesk),
     actor: StaffId,
     mut ask: NoticeAsk,
-    mailed: bool,
+    (mailed, today): (bool, Date),
 ) -> Result<Read, PatronDeskError> {
     let unavailable = |error: elzevir_app::notices::NoticeQueueError| {
         PatronDeskError::Unavailable(error.to_string())
@@ -255,11 +332,19 @@ fn read(
             .map_err(unavailable)?
             .total(Some(NoticeState::ToSend))
     };
+    let by_the_library = if ask.state == Some(NoticeState::Failed) {
+        let (ask, since) = by_the_library(ask, today);
+        let failed = queue.failed_by_the_library(actor, &ask, since);
+        failed.map_err(unavailable)?.len()
+    } else {
+        0
+    };
     Ok(Read {
         ask,
         page,
         runs,
         waiting_for_mail,
+        by_the_library,
     })
 }
 
@@ -278,12 +363,13 @@ async fn show(
     let config = Arc::clone(&state.inner);
     let after_action = !notices.is_empty();
     let asked = ask.page;
+    let day = today(state);
     let read = tokio::task::spawn_blocking(move || {
         read(
             (&*queue, &*patrons),
             actor,
             ask,
-            config.config.notices_by_email,
+            (config.config.notice_mail.sends(), day),
         )
     })
     .await;
@@ -302,24 +388,20 @@ async fn show(
     };
     let (tells_expiry, reminds_of_holds, _) = crate::due_notices::messages_chosen(state).await;
     let on = Running {
-        mails: state.inner.config.notices_by_email,
+        mail: state.inner.config.notice_mail,
         expires_holds,
         tells_expiry,
         reminds_of_holds,
     };
     let t = &state.inner.i18n;
-    render(&page_of(t, &session.csrf, read, today(state), on, notices))
+    render(&page_of(t, &session.csrf, read, day, on, notices))
 }
 
 /// What this library keeps on: a run that is off is never late (item 48).
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each flag is one switch of the library, on its own"
-)]
 #[derive(Debug, Clone, Copy)]
 struct Running {
-    /// The server sends e-mail.
-    mails: bool,
+    /// Whether the server sends e-mail.
+    mail: NoticeMail,
     /// Holds past their last day end by themselves.
     expires_holds: bool,
     /// Patrons are told that their enrolment is about to end.
@@ -341,6 +423,7 @@ fn page_of<'a>(
         page,
         runs,
         waiting_for_mail,
+        by_the_library,
     } = read;
     let total = page.total(ask.state);
     let first = (ask.page - 1) * ask.per_page + 1;
@@ -370,10 +453,18 @@ fn page_of<'a>(
             .map(|patron| (patron.0, named.unwrap_or_default())),
         late_runs: number(runs.iter().filter(|run| run.late.is_some()).count()),
         runs,
-        no_mail: (!on.mails && waiting_for_mail > 0).then(|| {
+        no_mail: (!on.mail.sends() && waiting_for_mail > 0).then(|| {
+            let why = if on.mail == NoticeMail::NoPassword {
+                "notice-center-no-password"
+            } else {
+                "notice-center-no-mail"
+            };
+            t.get_numbers(why, &[("count", number(waiting_for_mail))])
+        }),
+        again_all: (by_the_library > 0).then(|| {
             t.get_numbers(
-                "notice-center-no-mail",
-                &[("count", number(waiting_for_mail))],
+                "notice-center-again-all",
+                &[("count", number(by_the_library))],
             )
         }),
         tabs: tabs(t, &ask, &page),
@@ -461,7 +552,8 @@ pub(crate) fn kind_name(t: &I18n, kind: NoticeTextKind) -> String {
 
 fn state_text(t: &I18n, line: &NoticeLine) -> String {
     let (dated, plain) = match line.state {
-        NoticeState::ToSend => return t.get("notice-center-is-to-send"),
+        // It has a day only when it was refused for now (item 21b).
+        NoticeState::ToSend => ("notice-center-is-postponed-on", "notice-center-is-to-send"),
         NoticeState::ToPrint => return t.get("notice-center-is-to-print"),
         NoticeState::Settled => return t.get("notice-center-is-settled"),
         NoticeState::Sent => ("notice-center-is-sent-on", "notice-center-is-sent"),
@@ -499,6 +591,13 @@ fn because_text(t: &I18n, line: &NoticeLine, because: FailedBecause) -> String {
         FailedBecause::Said(NoticeFailure::Refused { code: None }) => {
             t.get_with("notice-center-because-refused", "to", to)
         }
+        FailedBecause::Said(NoticeFailure::GaveUp { code }) => {
+            let code = code.map_or_else(|| "none".to_owned(), |code| code.to_string());
+            t.get_texts(
+                "notice-center-because-gave-up",
+                &[("to", to), ("code", &code)],
+            )
+        }
         FailedBecause::Said(NoticeFailure::NoChannel) => t.get("notice-center-because-no-channel"),
         FailedBecause::Said(NoticeFailure::NotTaken) => {
             t.get_with("notice-center-because-not-taken", "to", to)
@@ -519,6 +618,10 @@ fn row(t: &I18n, line: &NoticeLine) -> NoticeRow {
         because: line
             .because
             .map(|because| because_text(t, line, because))
+            .or_else(|| {
+                (line.state == NoticeState::ToSend && line.done.is_some())
+                    .then(|| t.get("notice-center-because-postponed"))
+            })
             .or_else(|| {
                 (line.guarantors > 0).then(|| {
                     t.get_numbers(

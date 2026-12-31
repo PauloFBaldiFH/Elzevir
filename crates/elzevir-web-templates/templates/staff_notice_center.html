@@ -29,6 +29,8 @@
 {% for (value, _, chosen) in channels %}{% if *chosen %}<input type="hidden" name="canal" value="{{ value }}">{% endif %}{% endfor %}
 {% if let Some((id, _)) = patron %}<input type="hidden" name="leitor" value="{{ id }}">{% endif %}
 <input type="hidden" name="pagina" value="{{ page }}">
+{% if let Some(label) = again_all %}<p class="form-hint">{{ t.get("notice-center-again-all-about") }}</p>
+<p><button type="submit" name="todos" value="1">{{ label }}</button></p>{% endif %}
 <table class="notice-table">
   <thead><tr>
     <th scope="col">{{ t.get("notice-center-day") }}</th>

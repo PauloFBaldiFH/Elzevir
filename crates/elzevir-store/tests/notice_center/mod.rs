@@ -125,7 +125,9 @@ fn a_failed_notice_says_why_and_goes_out_again_to_the_corrected_address() {
     assert_eq!(line.done, Some(date(2026, 11, 19)));
 
     library.set_email(ana, Some("ana@example.org"));
+    assert_eq!(library.store.times_sent_again(notice).unwrap(), 0);
     assert_eq!(library.resend(notice), Ok(ana));
+    assert_eq!(library.store.times_sent_again(notice).unwrap(), 1);
     let waiting = library.store.pending_emails(10).unwrap();
     assert_eq!(waiting.len(), 1);
     assert_eq!(waiting[0].id, notice);
@@ -184,6 +186,100 @@ fn the_last_failure_is_the_one_shown_and_an_old_one_has_no_reason() {
         serde_json::from_str::<NoticeOutcome>(r#""Failed""#).unwrap(),
         NoticeOutcome::Failed
     );
+}
+
+/// notices.md, items 21b and 21c.
+#[test]
+fn a_notice_refused_for_now_waits_apart_with_the_day_it_was_first_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let (library, ana, _) = queued(&dir);
+    let notice = library.store.pending_emails(10).unwrap()[0].id;
+    let waits = |postponed: bool| -> Vec<NoticeId> {
+        let (store, by) = (&library.store, Transport::Email);
+        if postponed {
+            let found = store.postponed(by, NoticeId(0), 10).unwrap();
+            found.into_iter().map(|one| one.notice.id).collect()
+        } else {
+            let found = store.fresh(by, NoticeId(0), 10).unwrap();
+            found.into_iter().map(|one| one.id).collect()
+        }
+    };
+    assert_eq!((waits(false), waits(true)), (vec![notice], vec![]));
+
+    let logged = library.history(ana);
+    library.mark(notice, NoticeOutcome::Postponed { code: Some(450) });
+    assert_eq!((waits(false), waits(true)), (vec![], vec![notice]));
+    let postponed = &library.store.postponed(Transport::Email, NoticeId(0), 10);
+    let postponed = &postponed.as_ref().unwrap()[0];
+    assert_eq!(postponed.since, at("2026-11-19"));
+    assert!(!postponed.others_went);
+    assert!(
+        library
+            .store
+            .postponed(Transport::Email, notice, 10)
+            .unwrap()
+            .is_empty(),
+        "none after it"
+    );
+    // It waits as the others do, with the day, and nothing of it is in the patron's History.
+    let page = library.center(ASK);
+    assert_eq!(page.counts, [1, 1, 0, 0, 0]);
+    let line = page.lines.iter().find(|line| line.id == notice).unwrap();
+    assert_eq!((line.state, line.because), (NoticeState::ToSend, None));
+    assert_eq!(line.done, Some(date(2026, 11, 19)));
+    assert_eq!(library.history(ana), logged);
+    assert_eq!(library.resend(notice), Err(ResendRefusal::StillPending));
+
+    // Given up, it says so, and sent again it is tried as a new one.
+    let gave_up = NoticeFailure::GaveUp { code: Some(450) };
+    library.mark(notice, NoticeOutcome::NotDelivered(gave_up));
+    let line = &library.center(NoticeAsk {
+        state: Some(NoticeState::Failed),
+        ..ASK
+    });
+    assert_eq!(line.lines[0].because, Some(FailedBecause::Said(gave_up)));
+    library.resend(notice).unwrap();
+    assert_eq!((waits(false), waits(true)), (vec![notice], vec![]));
+}
+
+/// notices.md, item 45a.
+#[test]
+fn only_what_may_be_the_librarys_own_fault_is_sent_again_at_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let (library, ana, _) = queued(&dir);
+    let notice = library.store.pending_emails(10).unwrap()[0].id;
+    let of = |ask: NoticeAsk, since| {
+        library
+            .store
+            .failed_by_the_library(StaffId(0), &ask, since)
+            .unwrap()
+    };
+    let day = date(2026, 11, 19);
+    for (why, wanted) in [
+        (NoticeFailure::NotAccepted { code: 554 }, true),
+        (NoticeFailure::NotTaken, true),
+        (NoticeFailure::NoChannel, true),
+        (NoticeFailure::BadAddress, false),
+        (NoticeFailure::Refused { code: Some(550) }, false),
+        (NoticeFailure::GaveUp { code: None }, false),
+    ] {
+        library.mark(notice, NoticeOutcome::NotDelivered(why));
+        let expected = if wanted { vec![notice] } else { vec![] };
+        assert_eq!(of(ASK, day), expected, "{why:?}");
+        assert_eq!(of(ASK, date(2026, 11, 20)), [], "of before the days asked");
+        library.resend(notice).unwrap();
+    }
+    library.mark(notice, NoticeOutcome::NotDelivered(NoticeFailure::NotTaken));
+    let of_ana = NoticeAsk {
+        patron: Some(ana),
+        ..ASK
+    };
+    assert_eq!(of(of_ana, day), [notice]);
+    let by_phone = NoticeAsk {
+        channel: Some(Transport::Mobile),
+        ..ASK
+    };
+    assert_eq!(of(by_phone, day), []);
 }
 
 #[test]

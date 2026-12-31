@@ -9,24 +9,21 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
-use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::notices::{
-    NoticeFailure, NoticeOutcome, NoticeQueue, PhoneChannel, PhoneReach, PhoneTest, PhoneTestError,
+    NoticeFailure, NoticeId, NoticeOutcome, PhoneChannel, PhoneReach, PhoneTest, PhoneTestError,
 };
 use elzevir_domain::mobile_number::MobileNumber;
+use elzevir_domain::notice::Transport;
 use elzevir_store::ElzevirStore;
 use elzevir_web::{cut_to, short_notice_text};
 use jiff::tz::TimeZone;
 
 use crate::logging::{self, Event};
 use crate::notice_languages::NoticeLanguages;
+use crate::notice_queue::{self, Delivery, Done, RefusedKeys, failed};
 
 /// How long between runs, as for e-mail.
 const EVERY: Duration = Duration::from_mins(15);
-
-/// Most notices one run sends.
-const BATCH: usize = 100;
 
 /// How long one channel may take to answer (Koha Nexus: 15 seconds).
 const TIMEOUT: Duration = Duration::from_secs(15);
@@ -87,6 +84,9 @@ pub(crate) enum Channel {
     },
     /// Telegram, through the library's bot, to the chats the patrons linked.
     Telegram { api: String, token: String },
+    /// A channel that is configured and whose token is not on this computer: what it would
+    /// take waits for it (docs/specs/circulation/message-preferences.md, item 20b).
+    Stopped(PhoneReach),
 }
 
 impl std::fmt::Debug for Channel {
@@ -107,6 +107,7 @@ impl std::fmt::Debug for Channel {
                 .debug_struct("Telegram")
                 .field("api", api)
                 .finish_non_exhaustive(),
+            Self::Stopped(reach) => f.debug_tuple("Stopped").field(&reach.channel).finish(),
         }
     }
 }
@@ -126,22 +127,26 @@ impl Channel {
             Self::WhatsApp { .. } => PhoneChannel::WhatsApp,
             Self::Sms { .. } => PhoneChannel::Sms,
             Self::Telegram { .. } => PhoneChannel::Telegram,
+            Self::Stopped(reach) => reach.channel,
         }
     }
 
     /// Which channel this is and how much of a text it takes: only SMS cuts one.
-    const fn reach(&self) -> PhoneReach {
+    pub(crate) const fn reach(&self) -> PhoneReach {
+        if let Self::Stopped(reach) = self {
+            return *reach;
+        }
         PhoneReach {
             channel: self.name(),
             max_chars: match self {
                 Self::Sms { max_chars, .. } => *max_chars,
-                Self::WhatsApp { .. } | Self::Telegram { .. } => 0,
+                Self::WhatsApp { .. } | Self::Telegram { .. } | Self::Stopped(_) => 0,
             },
         }
     }
 
     /// The request that sends `text` to `number`, stored with `+`, or to its linked
-    /// Telegram `chat`; `None` for Telegram without a chat.
+    /// Telegram `chat`; `None` for Telegram without a chat, and for a channel that is stopped.
     ///
     /// Koha Nexus: `KohaEasy::Messaging::send_whatsapp` and `send_telegram`.
     fn request(&self, (number, chat): (&str, Option<i64>), text: &str) -> Option<Request> {
@@ -176,6 +181,7 @@ impl Channel {
                 token,
                 max_chars,
             } => json(url, token, cut_to(text, *max_chars)),
+            Self::Stopped(_) => return None,
         })
     }
 }
@@ -187,64 +193,120 @@ enum Answer {
     Taken,
     /// Refused for good (another 4xx): the next channel may take it.
     Refused,
-    /// Not reached, or busy (408, 429, 5xx): the run stops until the next.
+    /// The library's key is not accepted: nothing goes by this channel until it is changed.
+    KeyRefused,
+    /// Not reached, or asked to send less (429): nothing goes by this channel in this run.
+    Down,
+    /// It could not take this message now (408, 5xx).
     Later,
 }
 
-/// The answer an HTTP status means; `None` is no answer.
-fn answer(status: Option<u16>) -> Answer {
-    match status {
-        Some(200..=299) => Answer::Taken,
-        Some(408 | 429) | None => Answer::Later,
-        Some(400..=499) => Answer::Refused,
-        Some(_) => Answer::Later,
-    }
-}
-
-fn post(agent: &ureq::Agent, request: &Request) -> Answer {
-    let sent = agent
-        .post(&request.url)
-        .header(request.header.0, &request.header.1)
-        .header("Content-Type", "application/json")
-        .send(request.body.to_string());
-    answer(sent.ok().map(|response| response.status().as_u16()))
-}
-
-/// What became of one notice.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Delivery {
-    /// Taken or failed for good: recorded on the notice.
-    Done(NoticeOutcome),
-    /// Tried again next run.
-    Later,
-}
-
-/// The first channel that takes `text` for `number`, trying them in order.
-///
-/// Koha Nexus: `KohaEasy::Messaging::send_message`.
-fn first_taker(
-    agent: &ureq::Agent,
-    channels: &[Channel],
-    to: (&str, Option<i64>),
-    text: &str,
-) -> Result<PhoneChannel, PhoneTestError> {
-    for channel in channels {
-        // Telegram without a linked chat passes the message on.
-        let Some(request) = channel.request(to, text) else {
-            continue;
-        };
-        match post(agent, &request) {
-            Answer::Taken => return Ok(channel.name()),
-            Answer::Refused => {}
-            Answer::Later => return Err(PhoneTestError::Unreachable),
+impl Channel {
+    /// The answer an HTTP status means; `None` is no answer.
+    ///
+    /// Telegram answers 403 for a patron who blocked the bot, and 401 or 404 for a token it
+    /// does not know. The others answer 401 or 403 for the key.
+    fn answer(&self, status: Option<u16>) -> Answer {
+        let telegram = matches!(self, Self::Telegram { .. });
+        match status {
+            Some(200..=299) => Answer::Taken,
+            Some(401) => Answer::KeyRefused,
+            Some(403) if !telegram => Answer::KeyRefused,
+            Some(404) if telegram => Answer::KeyRefused,
+            Some(429) | None => Answer::Down,
+            Some(408) => Answer::Later,
+            Some(400..=499) => Answer::Refused,
+            Some(_) => Answer::Later,
         }
     }
-    Err(PhoneTestError::NotTaken)
+
+    fn post(&self, agent: &ureq::Agent, request: &Request) -> Answer {
+        let sent = agent
+            .post(&request.url)
+            .header(request.header.0, &request.header.1)
+            .header("Content-Type", "application/json")
+            .send(request.body.to_string());
+        self.answer(sent.ok().map(|response| response.status().as_u16()))
+    }
 }
 
-/// The notice will not go out, and why (docs/specs/circulation/notices.md, item 44).
-const fn failed(why: NoticeFailure) -> Delivery {
-    Delivery::Done(NoticeOutcome::NotDelivered(why))
+/// Why no channel took a message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NoTaker {
+    /// Every channel refused it for good.
+    NotTaken,
+    /// The channel that should take it is down in this run.
+    Down,
+    /// That channel could not take this message now.
+    Later,
+}
+
+/// The channels of one run, with those found down in it.
+struct Channels<'a> {
+    each: &'a [Channel],
+    down: Vec<bool>,
+    key_refused: bool,
+}
+
+impl<'a> Channels<'a> {
+    fn new(channels: &'a [Channel]) -> Self {
+        Self {
+            each: channels,
+            // One without its token takes nothing.
+            down: (channels.iter())
+                .map(|channel| matches!(channel, Channel::Stopped(_)))
+                .collect(),
+            key_refused: false,
+        }
+    }
+
+    /// Whether nothing goes out any more in this run. No message gets past the first channel
+    /// that is not Telegram while it is down.
+    fn all_down(&self) -> bool {
+        let telegram = |channel: &&Channel| channel.name() == PhoneChannel::Telegram;
+        let before = self.each.iter().take_while(telegram).count();
+        self.down.iter().take(before + 1).all(|down| *down)
+    }
+
+    /// The first channel that takes `text` for `number`, trying them in order. One that is
+    /// down keeps what is its own: passed on, every message could go by the next channel,
+    /// which may be a paid one.
+    ///
+    /// Koha Nexus: `KohaEasy::Messaging::send_message`.
+    fn first_taker(
+        &mut self,
+        agent: &ureq::Agent,
+        to: (&str, Option<i64>),
+        text: &str,
+    ) -> Result<PhoneChannel, NoTaker> {
+        for (channel, down) in self.each.iter().zip(&mut self.down) {
+            // Telegram without a linked chat passes the message on.
+            if channel.name() == PhoneChannel::Telegram && to.1.is_none() {
+                continue;
+            }
+            if *down {
+                return Err(NoTaker::Down);
+            }
+            let Some(request) = channel.request(to, text) else {
+                continue;
+            };
+            match channel.post(agent, &request) {
+                Answer::Taken => return Ok(channel.name()),
+                Answer::Refused => {}
+                Answer::Later => return Err(NoTaker::Later),
+                Answer::Down => {
+                    *down = true;
+                    return Err(NoTaker::Down);
+                }
+                Answer::KeyRefused => {
+                    *down = true;
+                    self.key_refused = true;
+                    return Err(NoTaker::Down);
+                }
+            }
+        }
+        Err(NoTaker::NotTaken)
+    }
 }
 
 /// Sends `text` to `number` by the first channel that takes it; fails without a number or
@@ -253,7 +315,7 @@ const fn failed(why: NoticeFailure) -> Delivery {
 /// Koha: `C4::Letters::_send_message_by_sms`.
 fn deliver(
     agent: Option<&ureq::Agent>,
-    channels: &[Channel],
+    channels: &mut Channels<'_>,
     (number, chat): (Option<&str>, Option<i64>),
     text: &str,
 ) -> Delivery {
@@ -263,10 +325,12 @@ fn deliver(
     let Some(number) = number else {
         return failed(NoticeFailure::BadAddress);
     };
-    match first_taker(agent, channels, (number, chat), text) {
+    match channels.first_taker(agent, (number, chat), text) {
         Ok(_) => Delivery::Done(NoticeOutcome::Sent),
-        Err(PhoneTestError::NotTaken) => failed(NoticeFailure::NotTaken),
-        Err(PhoneTestError::Unreachable) => Delivery::Later,
+        Err(NoTaker::NotTaken) => failed(NoticeFailure::NotTaken),
+        Err(NoTaker::Later) => Delivery::Postponed(None),
+        Err(NoTaker::Down) if channels.all_down() => Delivery::Stop,
+        Err(NoTaker::Down) => Delivery::Waits,
     }
 }
 
@@ -279,7 +343,12 @@ impl PhoneTest for Phone {
         let agent = crate::http_client::agent(0, TIMEOUT, false)
             .map_err(|_| PhoneTestError::Unreachable)?;
         // A typed number has no chat, so Telegram passes it on (item 25).
-        first_taker(&agent, &self.0, (number.as_str(), None), text)
+        Channels::new(&self.0)
+            .first_taker(&agent, (number.as_str(), None), text)
+            .map_err(|refusal| match refusal {
+                NoTaker::NotTaken => PhoneTestError::NotTaken,
+                NoTaker::Down | NoTaker::Later => PhoneTestError::Unreachable,
+            })
     }
 
     fn channels(&self) -> Vec<PhoneReach> {
@@ -287,55 +356,34 @@ impl PhoneTest for Phone {
     }
 }
 
-/// Sends up to [`BATCH`] pending notices and records each outcome; how many were sent and
-/// how many failed, or `None` when the queue or a channel could not be reached.
+/// Sends the notices that wait, from `turn` on for those refused before, and records each
+/// outcome, or `None` when the queue could not be reached.
 fn send_pending(
     store: &ElzevirStore,
-    channels: &[Channel],
+    (channels, keys): (&[Channel], &RefusedKeys),
     languages: &NoticeLanguages,
     time_zone: &TimeZone,
-) -> Option<(u64, u64)> {
-    let mut pending = store.pending_mobiles(BATCH).ok()?;
-    if pending.is_empty() {
-        return Some((0, 0));
-    }
+    turn: &mut NoticeId,
+) -> Option<Done> {
     // Without a channel no agent is needed: every notice fails.
     let agent = if channels.is_empty() {
         None
     } else {
         Some(crate::http_client::agent(0, TIMEOUT, false).ok()?)
     };
-    let (mut sent, mut failed) = (0, 0);
-    for notice in &mut pending {
+    let mut channels = Channels::new(channels);
+    let mut tried = false;
+    let done = notice_queue::run((store, Transport::Mobile, time_zone), turn, |notice, _| {
+        tried = true;
         let texts = languages.choose(notice);
         let text = short_notice_text(texts, notice, time_zone);
         let to = (notice.to.as_deref(), notice.chat);
-        let outcome = match deliver(agent.as_ref(), channels, to, &text) {
-            Delivery::Done(outcome) => outcome,
-            Delivery::Later => return None,
-        };
-        let at = jiff::Timestamp::now().to_zoned(time_zone.clone());
-        let marked = store
-            .submit(WriteCommand::Circulation(CirculationCommand::MarkNotice {
-                notice: notice.id,
-                outcome,
-                at,
-            }))
-            .map(elzevir_store::Pending::wait);
-        if !matches!(
-            marked,
-            Ok(Ok(WriteOutput::Circulation(
-                CirculationOutput::NoticeMarked { .. }
-            )))
-        ) {
-            return None;
-        }
-        match outcome {
-            NoticeOutcome::Sent | NoticeOutcome::SentWithCopies(_) => sent += 1,
-            NoticeOutcome::Failed | NoticeOutcome::NotDelivered(_) => failed += 1,
-        }
+        deliver(agent.as_ref(), &mut channels, to, &text)
+    });
+    if tried {
+        keys.set(Transport::Mobile, channels.key_refused);
     }
-    Some((sent, failed))
+    done
 }
 
 /// Sends the pending notices to the phone now and then every 15 minutes, in the `hours` of the
@@ -343,40 +391,49 @@ fn send_pending(
 pub(crate) async fn run(
     store: Arc<ElzevirStore>,
     (channels, hours, t, time_zone): (Vec<Channel>, PhoneHours, Arc<NoticeLanguages>, TimeZone),
-    instance: String,
+    (instance, keys): (String, Arc<RefusedKeys>),
     mut shutdown: tokio::sync::watch::Receiver<bool>,
 ) {
     let channels = Arc::new(channels);
+    let mut turn = NoticeId(0);
     loop {
-        let (store_now, channels_now, t_now, zone_now) = (
+        let (store_now, channels_now, t_now, zone_now, keys_now) = (
             Arc::clone(&store),
             Arc::clone(&channels),
             Arc::clone(&t),
             time_zone.clone(),
+            Arc::clone(&keys),
         );
         let done = tokio::task::spawn_blocking(move || {
+            let mut turn = turn;
             // Without a channel every notice fails, which wakes nobody up.
             let now = jiff::Timestamp::now().to_zoned(zone_now.clone());
             if !channels_now.is_empty() && !hours.has(&now) {
-                return Some((0, 0));
+                return Some((Done::default(), turn));
             }
-            send_pending(&store_now, &channels_now, &t_now, &zone_now)
+            let how = (&channels_now[..], &*keys_now);
+            let done = send_pending(&store_now, how, &t_now, &zone_now, &mut turn)?;
+            Some((done, turn))
         })
         .await;
-        match done {
+        let mut reached = false;
+        if let Ok(Some((done, next))) = done {
+            turn = next;
+            reached = !done.stopped;
             // A quiet run leaves no line in the log.
-            Ok(Some((0, 0))) => {}
-            Ok(Some((sent, failed))) => {
+            if (done.sent, done.failed) != (0, 0) {
                 logging::emit(
                     &instance,
                     Event::NoticesSent {
                         by: "phone",
-                        sent,
-                        failed,
+                        sent: done.sent,
+                        failed: done.failed,
                     },
                 );
             }
-            _ => logging::emit(&instance, Event::NoticesSendFailed { by: "phone" }),
+        }
+        if !reached {
+            logging::emit(&instance, Event::NoticesSendFailed { by: "phone" });
         }
         tokio::select! {
             () = tokio::time::sleep(EVERY) => {}
@@ -490,12 +547,26 @@ mod tests {
 
     #[test]
     fn statuses_take_refuse_or_wait() {
-        assert_eq!(answer(Some(201)), Answer::Taken);
-        assert_eq!(answer(Some(400)), Answer::Refused);
-        assert_eq!(answer(Some(404)), Answer::Refused);
-        for busy in [Some(408), Some(429), Some(500), Some(503), None] {
-            assert_eq!(answer(busy), Answer::Later);
+        let sms = sms("https://sms.example.org");
+        assert_eq!(sms.answer(Some(201)), Answer::Taken);
+        assert_eq!(sms.answer(Some(400)), Answer::Refused);
+        assert_eq!(sms.answer(Some(404)), Answer::Refused);
+        for busy in [408, 500, 503] {
+            assert_eq!(sms.answer(Some(busy)), Answer::Later);
         }
+        assert_eq!(sms.answer(Some(429)), Answer::Down);
+        assert_eq!(sms.answer(None), Answer::Down);
+        for key in [401, 403] {
+            assert_eq!(sms.answer(Some(key)), Answer::KeyRefused);
+        }
+        // A patron who blocked the bot says nothing of the bot's token.
+        let bot = Channel::Telegram {
+            api: "https://api.telegram.org".to_owned(),
+            token: "123:abc".to_owned(),
+        };
+        assert_eq!(bot.answer(Some(403)), Answer::Refused);
+        assert_eq!(bot.answer(Some(401)), Answer::KeyRefused);
+        assert_eq!(bot.answer(Some(404)), Answer::KeyRefused);
     }
 
     /// A gateway on this machine that answers each request with the next status; the
@@ -542,7 +613,12 @@ mod tests {
         let (url, served) = gateway(vec![400, 200]);
         let channels = [whatsapp(&url, Gateway::Json), sms(&format!("{url}/sms"))];
         assert_eq!(
-            deliver(Some(&agent), &channels, (Some(NUMBER), None), "Oi"),
+            deliver(
+                Some(&agent),
+                &mut Channels::new(&channels),
+                (Some(NUMBER), None),
+                "Oi"
+            ),
             Delivery::Done(NoticeOutcome::Sent)
         );
         assert_eq!(
@@ -552,14 +628,104 @@ mod tests {
         let (url, served) = gateway(vec![503]);
         let channels = [whatsapp(&url, Gateway::Json), sms(&url)];
         assert_eq!(
-            deliver(Some(&agent), &channels, (Some(NUMBER), None), "Oi"),
-            Delivery::Later
+            deliver(
+                Some(&agent),
+                &mut Channels::new(&channels),
+                (Some(NUMBER), None),
+                "Oi"
+            ),
+            Delivery::Postponed(None)
         );
         assert_eq!(served.join().unwrap().len(), 1);
         let (url, served) = gateway(vec![404]);
         assert_eq!(
-            deliver(Some(&agent), &[sms(&url)], (Some(NUMBER), None), "Oi"),
+            deliver(
+                Some(&agent),
+                &mut Channels::new(&[sms(&url)]),
+                (Some(NUMBER), None),
+                "Oi"
+            ),
             failed(NoticeFailure::NotTaken)
+        );
+        served.join().unwrap();
+    }
+
+    /// message-preferences.md, item 20b.
+    #[test]
+    fn a_notice_waits_for_the_channel_without_its_token_and_is_not_lost() {
+        let agent = crate::http_client::agent(0, TIMEOUT, false).unwrap();
+        let stopped = |channel| {
+            Channel::Stopped(PhoneReach {
+                channel,
+                max_chars: 0,
+            })
+        };
+        // The SMS behind it is not used in its place.
+        let nowhere = sms("http://127.0.0.1:9");
+        assert_eq!(
+            deliver(
+                Some(&agent),
+                &mut Channels::new(&[stopped(PhoneChannel::WhatsApp), nowhere]),
+                (Some(NUMBER), None),
+                "Oi"
+            ),
+            Delivery::Stop
+        );
+        // Telegram never takes a number without a linked chat, so it holds only those with one.
+        let (url, served) = gateway(vec![200]);
+        let channels = [stopped(PhoneChannel::Telegram), sms(&url)];
+        assert_eq!(
+            deliver(
+                Some(&agent),
+                &mut Channels::new(&channels),
+                (Some(NUMBER), Some(77)),
+                "Oi"
+            ),
+            Delivery::Waits
+        );
+        assert_eq!(
+            deliver(
+                Some(&agent),
+                &mut Channels::new(&channels),
+                (Some(NUMBER), None),
+                "Oi"
+            ),
+            Delivery::Done(NoticeOutcome::Sent)
+        );
+        served.join().unwrap();
+    }
+
+    /// message-preferences.md, item 20: E-3 of the audit, a key that is not valid any more.
+    #[test]
+    fn a_refused_key_holds_the_notices_and_asks_only_once() {
+        let agent = crate::http_client::agent(0, TIMEOUT, false).unwrap();
+        // Only one request is answered: neither the second notice nor the SMS asks again.
+        let (url, served) = gateway(vec![401]);
+        let configured = [whatsapp(&url, Gateway::Json), sms(&format!("{url}/sms"))];
+        let mut channels = Channels::new(&configured);
+        for _ in 0..2 {
+            assert_eq!(
+                deliver(Some(&agent), &mut channels, (Some(NUMBER), None), "Oi"),
+                Delivery::Stop
+            );
+        }
+        assert!(channels.key_refused);
+        assert_eq!(served.join().unwrap(), ["POST / HTTP/1.1"]);
+        // The key of the bot holds only those who linked a chat.
+        let (url, served) = gateway(vec![401, 200]);
+        let bot = Channel::Telegram {
+            api: url.clone(),
+            token: "123:abc".to_owned(),
+        };
+        let configured = [bot, sms(&format!("{url}/sms"))];
+        let mut channels = Channels::new(&configured);
+        assert_eq!(
+            deliver(Some(&agent), &mut channels, (Some(NUMBER), Some(77)), "Oi"),
+            Delivery::Waits
+        );
+        assert_eq!(
+            deliver(Some(&agent), &mut channels, (Some(NUMBER), None), "Oi"),
+            Delivery::Done(NoticeOutcome::Sent)
         );
         served.join().unwrap();
     }
@@ -567,13 +733,18 @@ mod tests {
     #[test]
     fn without_a_channel_or_a_number_the_notice_fails() {
         assert_eq!(
-            deliver(None, &[], (Some(NUMBER), None), "Oi"),
+            deliver(None, &mut Channels::new(&[]), (Some(NUMBER), None), "Oi"),
             failed(NoticeFailure::NoChannel)
         );
         let agent = crate::http_client::agent(0, TIMEOUT, false).unwrap();
         let channels = [sms("http://127.0.0.1:9")];
         assert_eq!(
-            deliver(Some(&agent), &channels, (None, None), "Oi"),
+            deliver(
+                Some(&agent),
+                &mut Channels::new(&channels),
+                (None, None),
+                "Oi"
+            ),
             failed(NoticeFailure::BadAddress)
         );
     }

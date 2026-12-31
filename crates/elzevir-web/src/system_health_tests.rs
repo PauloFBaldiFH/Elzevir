@@ -31,7 +31,7 @@ fn tasks() -> TasksHealth {
     }
 }
 
-fn channel(channel: Transport, set_up: bool) -> (ChannelNotices, bool) {
+fn channel(channel: Transport, set_up: ChannelSetUp) -> (ChannelNotices, ChannelSetUp) {
     let notices = ChannelNotices {
         channel,
         sent: 4,
@@ -63,9 +63,9 @@ fn well() -> ServerHealth {
             })
             .collect(),
         notices: Some(vec![
-            channel(Transport::Email, true),
-            channel(Transport::Mobile, false),
-            channel(Transport::Print, true),
+            channel(Transport::Email, ChannelSetUp::On),
+            channel(Transport::Mobile, ChannelSetUp::Off),
+            channel(Transport::Print, ChannelSetUp::On),
         ]),
         queue: Some(WriteQueue {
             capacity: 1024,
