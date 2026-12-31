@@ -7,7 +7,8 @@ use std::fmt::Display;
 use std::io::Cursor;
 use std::path::Path;
 
-use calamine::{Data, DataRef, Ods, Reader, Xlsx};
+use calamine::{Data, DataRef, ExcelDateTime, Ods, Reader, Xlsx};
+use jiff::civil::Date;
 use quick_xml::events::{BytesStart, Event};
 
 use super::{
@@ -95,6 +96,10 @@ fn xlsx(
             DataRef::Error(_) => return Err(cell_error(at)),
             DataRef::SharedString(text) => rows.cell(at, text)?,
             DataRef::String(text) => rows.cell(at, text)?,
+            DataRef::DateTime(moment) => {
+                let number = || moment.as_f64().to_string();
+                rows.cell(at, &saved_moment(moment).unwrap_or_else(number))?;
+            }
             value => rows.cell(at, &Data::from(value.clone()))?,
         }
     }
@@ -118,6 +123,49 @@ fn ods(book: &mut Ods<Cursor<&[u8]>>, name: &str) -> Result<Vec<TableRow>, Error
         }
     }
     rows.finish()
+}
+
+/// A cell formatted as a date or a time, which Excel keeps as a number of days, as text: the
+/// day as an OpenDocument sheet already gives it, with the time of day when there is one, or the
+/// time alone. Rounded to the second, which the fraction of a day does not hold exactly.
+///
+/// `None` for a number no calendar has, which Excel shows as `#####`, and for the 29 February
+/// 1900 that only Excel has.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the range below bounds the days from zero to three million"
+)]
+fn saved_moment(saved: &ExcelDateTime) -> Option<String> {
+    const DAY: u64 = 86_400;
+    /// The day after 31 December 9999, where the calendar of Excel ends.
+    const END: f64 = 2_958_466.0;
+    let days = saved.as_f64();
+    if !(0.0..END).contains(&days) {
+        return None;
+    }
+    let seconds = (days * 86_400.0).round() as u64;
+    let clock = |seconds: u64| {
+        let (hours, minutes) = (seconds / 3_600, seconds / 60 % 60);
+        format!("{hours:02}:{minutes:02}:{:02}", seconds % 60)
+    };
+    if saved.is_duration() || days < 1.0 {
+        return Some(clock(seconds));
+    }
+    let (year, month, day, ..) = saved.to_ymd_hms_milli();
+    let mut day = Date::new(
+        year.try_into().ok()?,
+        month.try_into().ok()?,
+        day.try_into().ok()?,
+    )
+    .ok()?;
+    if seconds / DAY > days as u64 {
+        day = day.tomorrow().ok()?;
+    }
+    Some(match seconds % DAY {
+        0 => day.to_string(),
+        time => format!("{day}T{}", clock(time)),
+    })
 }
 
 fn cell_error((row, column): (u64, usize)) -> Error {

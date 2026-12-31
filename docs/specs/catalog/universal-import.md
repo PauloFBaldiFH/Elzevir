@@ -572,6 +572,12 @@ exclude columns. The first occupied row of the sheet is the header. Cells
 retain their positions and use values saved in the file. Store identifiers
 with leading zeros as text.
 
+A cell formatted as a date is read as the day it shows, `2027-12-31`, with
+the time when it has one, `2026-12-30T10:00:00`. A cell with only a time of
+day or a duration is read as `10:30:00`. Excel keeps all of them as a number
+of days; a number without a date format stays a number, and so does one that
+Excel itself cannot show as a date.
+
 ```json
 {"archive":{"member":["acervo.xlsx"],"sheet":"Livros"}}
 ```

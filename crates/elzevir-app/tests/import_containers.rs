@@ -133,6 +133,74 @@ fn xlsx_parts(sheet: &[u8], strings: &[u8]) -> Vec<u8> {
     )
 }
 
+/// The cells of the first row of a sheet whose styles 1 to 4 are a date, a date with the time,
+/// a time of day and a duration.
+fn formatted(cells: &str, workbook: &str) -> Vec<String> {
+    let types = br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>"#;
+    let book = format!(
+        r#"<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">{workbook}<sheets><sheet name="Livros" sheetId="1" r:id="rId1"/></sheets></workbook>"#
+    );
+    let relations = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>"#;
+    let root = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#;
+    let styles = br#"<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cellXfs count="5"><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="22"/><xf numFmtId="21"/><xf numFmtId="46"/></cellXfs></styleSheet>"#;
+    let sheet = format!(
+        r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1">{cells}</row></sheetData></worksheet>"#
+    );
+    let package = entries(
+        &[
+            ("[Content_Types].xml", types),
+            ("_rels/.rels", root),
+            ("xl/workbook.xml", book.as_bytes()),
+            ("xl/_rels/workbook.xml.rels", relations),
+            ("xl/styles.xml", styles),
+            ("xl/worksheets/sheet1.xml", sheet.as_bytes()),
+        ],
+        zip::CompressionMethod::Stored,
+    );
+    let mut rows = saved_rows(&package);
+    assert_eq!(rows.len(), 1);
+    rows.remove(0)
+}
+
+fn saved_rows(package: &[u8]) -> Vec<Vec<String>> {
+    inspect(package).unwrap();
+    let Selected::Workbook(rows) = select(package, &choice(&[], Some("Livros"))).unwrap() else {
+        panic!("workbook cells");
+    };
+    rows.into_iter().map(|row| row.cells).collect()
+}
+
+/// B5 of the code audit: 31 December 2027 went into the catalog as `46752`.
+#[test]
+fn a_date_cell_of_excel_is_read_as_the_day_it_shows() {
+    let read = formatted(
+        r#"<c r="A1" s="1"><v>46752</v></c><c r="B1" s="2"><v>46386.416666666664</v></c><c r="C1" s="2"><v>46386.999999</v></c><c r="D1" s="3"><v>0.4375</v></c><c r="E1" s="4"><v>1.2604166666666667</v></c><c r="F1"><v>46752</v></c><c r="G1" s="1"><v>7891234567012</v></c><c r="H1" s="1"><v>1</v></c><c r="I1" s="1"><v>60</v></c>"#,
+        "",
+    );
+    assert_eq!(
+        read,
+        [
+            "2027-12-31",
+            "2026-12-30T10:00:00",
+            // The last tenth of a second of a day is the next one.
+            "2026-12-31",
+            "10:30:00",
+            "30:15:00",
+            // A number that is no date stays one, and so does one no calendar has.
+            "46752",
+            "7891234567012",
+            "1900-01-01",
+            "60",
+        ]
+    );
+    // A workbook of an old Mac counts the days from 1904.
+    let read = formatted(
+        r#"<c r="A1" s="1"><v>45290</v></c>"#,
+        r#"<workbookPr date1904="1"/>"#,
+    );
+    assert_eq!(read, ["2027-12-31"]);
+}
+
 fn ods(table: &str) -> Vec<u8> {
     let document = format!(
         r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:body><office:spreadsheet><table:table table:name="Livros">{table}</table:table></office:spreadsheet></office:body></office:document-content>"#
