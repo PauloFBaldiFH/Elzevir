@@ -605,6 +605,7 @@ pub(crate) fn code_lists(c: &Connection) -> Result<CodeLists, rusqlite::Error> {
         new_item_places: crate::registries::new_item_places(c)?,
         read_here: crate::desk_statuses::read_here(c)?,
         not_public: crate::registries::not_public(c)?,
+        without_pickup: crate::registries::without_pickup(c)?,
         policies,
         // Read by the screens that make Items.
         not_lent_in_koha: std::collections::BTreeSet::new(),

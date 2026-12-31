@@ -1839,6 +1839,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("interlibrary_messages.sql"),
     // 486: the number of each active hold from Koha (koha-circulation.md, item 5).
     include_str!("koha_active_hold_keys.sql"),
+    // 487: the branches where no hold is picked up (docs/specs/circulation/holds.md, item 5b),
+    // none at first.
+    include_str!("hold_pickup_mark.sql"),
 ];
 
 /// The migration that creates `match_keys`.

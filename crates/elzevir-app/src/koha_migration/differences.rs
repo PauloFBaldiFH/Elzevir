@@ -42,8 +42,6 @@ pub struct Differences {
     pub debts_not_counted: Vec<String>,
     /// The patrons who owe something of those kinds.
     pub patrons_debts_not_counted: usize,
-    /// The names of the branches where no hold is picked up (`pickup_location`).
-    pub branches_without_pickup: Vec<String>,
 }
 
 /// The rules that count loans (`C4::Circulation::TooMany`).
@@ -80,11 +78,6 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, today: Date, plan: &mut K
         .iter()
         .filter(|row| is_on(row, "lowestpriority"))
         .count();
-    found.branches_without_pickup = rows(Table::Branches)
-        .iter()
-        .filter(|row| text(row, "pickup_location").as_deref() == Some("0"))
-        .filter_map(|row| named(row, "branchname", "branchcode"))
-        .collect();
     plan.differences = found;
 }
 
@@ -261,7 +254,10 @@ mod tests {
         ));
         assert_eq!(plan.differences.lifted_by_payment, ["Dívida"]);
         assert_eq!(plan.differences.patrons_lifted_by_payment, 1);
-        assert_eq!(plan.differences.branches_without_pickup, ["Depósito"]);
+        let pickup: Vec<_> = (plan.branches.iter())
+            .map(|branch| (branch.name.as_str(), branch.pickup))
+            .collect();
+        assert_eq!(pickup, [("Central", Some(true)), ("Depósito", Some(false))]);
     }
 
     #[test]

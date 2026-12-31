@@ -25,7 +25,7 @@ use elzevir_web_templates::{
 };
 use jiff::civil::Date;
 
-use crate::circulation::{desk_at, desks, now, ok, open, refusal_notices, refused};
+use crate::circulation::{desk_at, now, ok, open, pickups, refusal_notices, refused};
 use crate::hold_fee_texts::{self, Reader};
 use crate::opac_holds::item_label;
 use crate::own_list_adding::{Records, records};
@@ -334,8 +334,8 @@ async fn page(
     // A form that came back keeps the branch it named.
     let named = typed.pickup.parse().ok().map(BranchId);
     let at = desk_at(state, session, named).await;
-    let desks = match desks(state, at).await {
-        Ok(desks) => desks,
+    let pickups = match pickups(state, at).await {
+        Ok(pickups) => pickups,
         Err(response) => return response,
     };
     crate::patron_login::no_store(render(&StaffTitleHolds {
@@ -353,7 +353,7 @@ async fn page(
         several_items: policy.several_items().value,
         pickup_of_item: of_item.map(|(value, name)| (value, t.get(name))),
         from_item: named.is_none() && of_item.is_some(),
-        desks,
+        pickups,
         may_start_later: policy.holds_for_later_day().value,
         first_day: typed.first,
         last_day: typed.last,

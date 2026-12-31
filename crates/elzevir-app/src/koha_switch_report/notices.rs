@@ -120,7 +120,8 @@ pub enum SwitchNotice {
         /// The patrons who owe something of them.
         patrons: u64,
     },
-    /// Branches where no hold was picked up, which offer it here.
+    /// Branches where no hold was picked up, which offered it here. Only the reports kept
+    /// before migration 487 say it: the switch brings the mark of each branch since.
     BranchesWithoutPickup {
         /// The names of the branches.
         branches: Vec<String>,
@@ -297,11 +298,6 @@ fn differences(found: &Differences, notices: &mut Vec<SwitchNotice>) {
     if found.holds_always_last > 0 {
         notices.push(SwitchNotice::HoldsAlwaysLast {
             holds: count(found.holds_always_last),
-        });
-    }
-    if !found.branches_without_pickup.is_empty() {
-        notices.push(SwitchNotice::BranchesWithoutPickup {
-            branches: found.branches_without_pickup.clone(),
         });
     }
 }

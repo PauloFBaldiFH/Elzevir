@@ -23,7 +23,8 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 
 use crate::hold_fees::{charge, title_queue};
 use crate::holds::{
-    EditionFees, NewHold, branches, day_and_note, fix_priority, hold_patron, insert, rules_answer,
+    EditionFees, NewHold, day_and_note, fix_priority, hold_patron, insert, pickup_branches,
+    rules_answer,
 };
 use crate::{CommandFailed, StoreError};
 
@@ -135,7 +136,7 @@ pub(crate) fn offer(
     let mut best: Option<Editions> = None;
     let mut pickups = Vec::new();
     let mut refusal = AnyEditionRefusal::Off;
-    for pickup in branches(connection).map_err(storage)? {
+    for pickup in pickup_branches(connection).map_err(storage)? {
         for edition in looked.iter_mut().filter(|edition| edition.seen) {
             let hold = NewHold {
                 patron,

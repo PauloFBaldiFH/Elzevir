@@ -929,18 +929,18 @@ date: 2026-12-28
 
 Koha lets the library say, for each type of charge, whether it counts against new loans (`restricts_checkouts`), and has settings that leave fees out. In Elzevir everything a patron owes counts to the limit. The report of the switch says how many patrons owe such a charge and how much ([cutover](specs/migration/koha-cutover.md), item 11c). Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.
 
-## DEV-0068: Every branch of the library is offered for pickup
+## DEV-0068: Ended: every branch was offered for pickup
 
 ```deviation
 id: DEV-0068
 area: reservas
 koha: Koha::Item::pickup_locations
-scenarios: crates/elzevir/tests/koha_switch_notices.rs
+scenarios: crates/elzevir-store/tests/hold_rules/no_pickup.rs
 decided_by: Paulo
 date: 2026-12-28
 ```
 
-Koha can leave a branch out of the pickup branches of a hold (`pickup_location`). In Elzevir a patron can choose any branch the public sees and that the rules of the hold allow. The report of the switch names the branches Koha did not offer ([cutover](specs/migration/koha-cutover.md), item 11c). Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.
+There is no difference any more; the entry stays so that the others keep their numbers. Koha can leave a branch out of the pickup branches of a hold (`pickup_location`), and until 2026-12-31 Elzevir offered every branch. It now has the same mark, brought by the switch ([holds](specs/circulation/holds.md), item 5b).
 
 ## DEV-0069: A lost card, a wrong address or a card that only counts use is a restriction
 

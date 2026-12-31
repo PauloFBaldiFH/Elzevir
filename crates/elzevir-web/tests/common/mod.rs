@@ -279,6 +279,7 @@ impl CatalogReader for Catalog {
             contacts: Vec::new(),
             groups: Vec::new(),
             not_public: BTreeSet::new(),
+            without_pickup: BTreeSet::new(),
             barcode_prefixes: Vec::new(),
             work_networks: BTreeMap::new(),
             requests_mails: BTreeMap::new(),

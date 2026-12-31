@@ -90,6 +90,9 @@ pub(crate) struct RegistryForm {
     /// Whether the public sees the branch.
     #[serde(default)]
     in_the_opac: Option<String>,
+    /// Ticked when holds are picked up at the branch.
+    #[serde(default)]
+    hold_pickup: Option<String>,
 }
 
 /// The change a form asks for, or `None` when the form does not make sense.
@@ -149,6 +152,10 @@ fn change_of(form: RegistryForm) -> Option<RegistryChange> {
             branch: BranchId(form.id?),
             shown: form.in_the_opac.is_some(),
         }),
+        "hold-pickup" if form.list == "branches" => Some(RegistryChange::HoldPickup {
+            branch: BranchId(form.id?),
+            taken: form.hold_pickup.is_some(),
+        }),
         "new-item-place" if form.list == "branches" => Some(RegistryChange::NewItemPlace {
             branch: BranchId(form.id?),
             place: match form.new_item_place.as_str() {
@@ -172,7 +179,8 @@ fn anchor(change: &RegistryChange) -> String {
         | RegistryChange::WorkNetwork { branch, .. }
         | RegistryChange::RequestsMail { branch, .. }
         | RegistryChange::NewItemPlace { branch, .. }
-        | RegistryChange::InTheOpac { branch, .. } => format!("branch-{}", branch.0),
+        | RegistryChange::InTheOpac { branch, .. }
+        | RegistryChange::HoldPickup { branch, .. } => format!("branch-{}", branch.0),
         RegistryChange::Rename {
             entry: RegistryEntry::Policy(_),
             ..
@@ -337,6 +345,7 @@ fn branches(state: &AppState, codes: &CodeLists) -> Vec<BranchPart> {
                     .get(&branch.id)
                     .map_or(0, |place| place.0),
                 in_the_opac: !codes.not_public.contains(&branch.id),
+                hold_pickup: !codes.without_pickup.contains(&branch.id),
                 sublocations: of_branch(&codes.locations, branch.id, |id| id.0),
                 collections: of_branch(&codes.collections, branch.id, |id| id.0),
             }

@@ -226,7 +226,7 @@ fn read(bytes: &[u8]) -> String {
 }
 
 /// What the library reads of each finding, before and after the switch.
-const SAID: [&str; 17] = [
+const SAID: [&str; 16] = [
     "Categorias de leitor mantidas separadas apesar do nome em comum: Adulto.",
     "Grupos de reservas incompletos: 1. Grupos que ficaram com menos de duas reservas e não formaram um pedido: 1.",
     "Os dias e as horas do Koha são lidos no fuso America/Sao_Paulo, que a biblioteca escolheu.",
@@ -242,7 +242,6 @@ const SAID: [&str; 17] = [
     "No Koha o limite de empréstimos de Mídia somava estes tipos:",
     "1 agora pede o único exemplar desse tipo.",
     "1 reserva estava marcada no Koha para ficar sempre por último.",
-    "No Koha não se retirava reserva em Ramal Norte.",
     "1 leitor fica no Koha, com os empréstimos, as reservas e as dívidas dele. Sem número de carteirinha: 1.",
 ];
 
@@ -284,6 +283,8 @@ fn every_loss_is_said_in_portuguese_before_and_after_the_switch() {
         before.contains("accountlines, note: 1 linha preenchida"),
         "{before}"
     );
+    // The mark comes with the branch (KOH-17), so it is no loss.
+    assert!(!before.contains("retirava reserva") && !after.contains("retirava reserva"));
     // Nobody's name, card or debt is in either.
     for private in ["Leitor", "Capa rasgada", "só para a equipe", "24 cópias"] {
         assert!(!before.contains(private), "{private}");
@@ -341,6 +342,10 @@ fn check_what_came(data: &Path) {
               JOIN koha_keys k ON k.kind = 31 AND k.local_id = h.id ORDER BY k.koha_key"
         ),
         ["1 1", "2 0", "3 1", "6 0"]
+    );
+    assert_eq!(
+        rows("SELECT name FROM branches JOIN branches_without_pickup ON branch_id = branches.id"),
+        ["Ramal Norte"]
     );
     drop(database);
 

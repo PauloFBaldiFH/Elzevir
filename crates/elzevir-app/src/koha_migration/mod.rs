@@ -284,6 +284,9 @@ pub struct KohaBranch {
     pub registration_offered: bool,
     /// `public`: whether the OPAC shows it; none in a Koha that does not say.
     pub public: Option<bool>,
+    /// `pickup_location`: whether holds are picked up there; none in a Koha that does not say.
+    #[serde(default)]
+    pub pickup: Option<bool>,
 }
 
 /// A Koha patron category (`categories`), by its code.
@@ -1236,6 +1239,7 @@ fn branch(row: &Row) -> Option<KohaBranch> {
             .map(|network| network.to_string()),
         registration_offered: false,
         public: text(row, "public").map(|value| value != "0"),
+        pickup: text(row, "pickup_location").map(|value| value != "0"),
         code,
     })
 }

@@ -144,6 +144,7 @@ pub(crate) const fn refusal_key(refusal: &HoldRefused) -> &'static str {
         },
         HoldRefused::Note(HoldNoteRefusal::NotAllowed) => "opac-hold-note-not-allowed",
         HoldRefused::Note(HoldNoteRefusal::TooLong(_)) => "opac-hold-note-too-long",
+        HoldRefused::NoPickupThere => "opac-hold-no-pickup-there",
         // A transfer limit keeps the Item from that branch, so another may serve.
         HoldRefused::UnknownBranch
         | HoldRefused::Rules(HoldRefusal::PickupNotValid | HoldRefusal::CannotBeTransferred) => {
@@ -313,14 +314,13 @@ fn read_record(
             .map(|item| (item.id, item.barcode))
             .collect(),
         pickups: codes
-            .branches
-            .into_iter()
+            .pickup_branches()
             .map(|branch| PickupChoice {
                 selected: home.as_deref() == Some(branch.name.as_str())
                     && !closed.contains(&branch.id),
                 closed: closed.contains(&branch.id),
                 id: branch.id.0,
-                name: branch.name,
+                name: branch.name.clone(),
             })
             .collect(),
         days,
