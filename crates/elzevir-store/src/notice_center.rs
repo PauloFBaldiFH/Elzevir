@@ -281,6 +281,24 @@ pub(crate) fn said(
     })
 }
 
+/// How many times the staff sent `notice` again: as in [`said`], only the entries of its
+/// patron are read.
+pub(crate) fn times_sent_again(connection: &Connection, notice: NoticeId) -> rusqlite::Result<u64> {
+    let times: u32 = connection
+        .prepare_cached(
+            "SELECT count(*)
+             FROM notices n
+             JOIN audit_entities e ON e.entity_kind = ?1 AND e.entity_id = n.patron_id
+             JOIN audit_log l ON l.seq = e.audit_seq
+             WHERE n.id = ?2 AND l.kind = 'circ.resend_notice'
+               AND json_extract(l.command, '$.Circulation.ResendNotice.notice') = n.id",
+        )?
+        .query_row(params![AuditEntity::Patron.number(), notice.0], |row| {
+            row.get(0)
+        })?;
+    Ok(times.into())
+}
+
 /// Applies `circ.resend_notice`: a sent or failed notice waits again, to the patron's
 /// address or number of now.
 ///

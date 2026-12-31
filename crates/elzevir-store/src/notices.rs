@@ -1201,6 +1201,12 @@ impl NoticeQueue for ElzevirStore {
             .map_err(|error| NoticeQueueError(error.to_string()))
     }
 
+    fn times_sent_again(&self, notice: NoticeId) -> Result<u64, NoticeQueueError> {
+        self.readers()
+            .read(|c| crate::notice_center::times_sent_again(c, notice))
+            .map_err(|error: rusqlite::Error| NoticeQueueError(error.to_string()))
+    }
+
     fn failed_by_the_library(
         &self,
         actor: StaffId,

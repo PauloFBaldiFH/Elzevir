@@ -460,6 +460,14 @@ pub trait NoticeQueue: Send + Sync {
         limit: usize,
     ) -> Result<Vec<PostponedNotice>, NoticeQueueError>;
 
+    /// How many times the staff sent `notice` again (docs/specs/circulation/notices.md,
+    /// item 45).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn times_sent_again(&self, notice: NoticeId) -> Result<u64, NoticeQueueError>;
+
     /// The notices `ask` wants that failed since `since` for what may be the library's own fault
     /// ([`NoticeFailure::is_about_the_library`]) and still tell something true, the oldest first and at most `ask.per_page`, among the
     /// patrons `actor` sees (docs/specs/circulation/notices.md, item 45a).

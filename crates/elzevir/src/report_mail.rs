@@ -29,8 +29,8 @@ impl ReportMailer {
     fn message(&self, message: &ReportMessage) -> Result<Message, String> {
         let to = (message.to.parse())
             .map_err(|error: lettre::address::AddressError| error.to_string())?;
-        let mut builder = Message::builder()
-            .from(self.settings.from.clone())
+        let mut builder = (self.settings)
+            .message(&self.settings.from, None)
             .to(to)
             .subject(message.subject.as_str());
         if let Some(reply_to) = &self.settings.reply_to {

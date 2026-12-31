@@ -125,7 +125,9 @@ fn a_failed_notice_says_why_and_goes_out_again_to_the_corrected_address() {
     assert_eq!(line.done, Some(date(2026, 11, 19)));
 
     library.set_email(ana, Some("ana@example.org"));
+    assert_eq!(library.store.times_sent_again(notice).unwrap(), 0);
     assert_eq!(library.resend(notice), Ok(ana));
+    assert_eq!(library.store.times_sent_again(notice).unwrap(), 1);
     let waiting = library.store.pending_emails(10).unwrap();
     assert_eq!(waiting.len(), 1);
     assert_eq!(waiting[0].id, notice);
