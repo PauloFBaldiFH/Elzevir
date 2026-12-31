@@ -112,6 +112,8 @@ pub struct SignInGuard {
     counts: Mutex<Counts>,
     /// Refusals that cost a pair nothing.
     free: AtomicU32,
+    /// Held by a machine while its password is checked.
+    turn: Mutex<()>,
 }
 
 impl Default for SignInGuard {
@@ -119,6 +121,7 @@ impl Default for SignInGuard {
         Self {
             counts: Mutex::default(),
             free: AtomicU32::new(FREE_FOR_PAIR),
+            turn: Mutex::default(),
         }
     }
 }
@@ -192,6 +195,15 @@ impl SignInGuard {
     fn lock(&self) -> MutexGuard<'_, Counts> {
         // A poisoned lock only means a request panicked mid-update of one count.
         self.counts.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The turn of a machine, to be held from its attempt to its answer. An attempt counts
+    /// before its password is checked, so many machines of one login that come back at the
+    /// same moment would earn a wait with the right password; one after the other, each takes
+    /// its count back before the next one counts.
+    pub fn turn(&self) -> MutexGuard<'_, ()> {
+        // The lock protects no data, so a panic of the one before leaves nothing broken.
+        self.turn.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Counts an attempt for `login` from `origin` at `now`, before its password is checked,
