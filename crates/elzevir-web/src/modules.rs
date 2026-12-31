@@ -18,6 +18,7 @@ use elzevir_app::interlibrary::partners::Partners;
 use elzevir_app::interlibrary::requests::Requests;
 use elzevir_app::modules::{ModuleSettings, ModuleSwitches};
 use elzevir_app::offline::OfflineDesk;
+use elzevir_app::online_collection::OnlineCollection;
 use elzevir_app::reading_lists::ReadingLists;
 use elzevir_app::repository::{PublicRepository, RepositoryDesk};
 use elzevir_data::module::Module;
@@ -41,6 +42,7 @@ pub(crate) struct Modules {
     requests: Option<Arc<dyn Requests>>,
     request_batches: Option<Arc<dyn Batches>>,
     own_requests: Option<Arc<dyn OwnRequests>>,
+    online_collection: Option<Arc<dyn OnlineCollection>>,
     /// The day the bar of the OPAC was last told whether a reading list is open.
     bar_told: Arc<Mutex<Option<Date>>>,
     /// Where the library switches them.
@@ -116,6 +118,12 @@ impl Modules {
     pub(crate) fn own_requests(&self) -> Option<&Arc<dyn OwnRequests>> {
         let on = self.has_interlibrary_loan();
         self.own_requests.as_ref().filter(|_| on)
+    }
+
+    /// What the library subscribes to.
+    pub(crate) fn online_collection(&self) -> Option<&Arc<dyn OnlineCollection>> {
+        let on = self.switches.is_on(Module::ElectronicResources);
+        self.online_collection.as_ref().filter(|_| on)
     }
 
     /// Whether the library lends and borrows between libraries.
@@ -242,6 +250,14 @@ impl AppState {
     #[must_use]
     pub fn with_partner_answers(mut self, door: Arc<dyn AnswerDoor>) -> Self {
         self.modules.answer_door = Some(door);
+        self
+    }
+
+    /// Lets the staff keep what the library subscribes to
+    /// (docs/specs/acquisitions/electronic-resources.md).
+    #[must_use]
+    pub fn with_online_collection(mut self, port: Arc<dyn OnlineCollection>) -> Self {
+        self.modules.online_collection = Some(port);
         self
     }
 

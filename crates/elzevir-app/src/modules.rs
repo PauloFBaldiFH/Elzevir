@@ -174,6 +174,17 @@ pub enum ModuleUse {
     Courses(CourseUse),
     /// The interlibrary loans.
     Interlibrary(InterlibraryUse),
+    /// The electronic resources.
+    ElectronicResources(ElectronicResourcesUse),
+}
+
+/// What the library keeps of its electronic resources.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ElectronicResourcesUse {
+    /// Agreements.
+    pub agreements: u64,
+    /// Packages.
+    pub packages: u64,
 }
 
 /// What the library keeps of its interlibrary loans.

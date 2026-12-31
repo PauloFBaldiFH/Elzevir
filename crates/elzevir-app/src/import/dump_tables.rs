@@ -11,6 +11,7 @@ use std::io::{BufRead, Write};
 use serde::{Deserialize, Serialize};
 
 use super::batches::MAX_SOURCE_MEMBERS;
+use super::biblioteca_facil;
 use super::declared_keys::{DeclaredKeys, MemberReference};
 use super::inspection::{SelectedTable, mariadb_tables, write_mariadb_tables};
 use super::postgres;
@@ -30,12 +31,17 @@ pub enum DumpReader {
     PostgresCopy,
     /// SQL text with `INSERT ... VALUES`, as `mysqldump` writes.
     SqlValues,
+    /// The backup of Biblioteca Fácil, a `.bkp` file.
+    BibliotecaFacil,
 }
 
 impl DumpReader {
     /// The reader for a dump that starts with `prefix`.
     #[must_use]
     pub fn of(prefix: &[u8]) -> Self {
+        if biblioteca_facil::is_backup(prefix) {
+            return Self::BibliotecaFacil;
+        }
         let postgres = postgres::is_archive(prefix)
             || prefix.split(|byte| *byte == b'\n').any(|line| {
                 line.starts_with(b"COPY ") || line.starts_with(b"-- PostgreSQL database dump")
@@ -57,6 +63,10 @@ pub struct DumpTable {
     pub columns: Vec<String>,
     /// Rows of data.
     pub rows: u64,
+    /// Rows the source system had deleted and whose space it still keeps.
+    /// They are not data and are never written.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub deleted: u64,
     /// Columns some `INSERT` does not list, whose value there is a default
     /// of the source system.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
@@ -67,6 +77,14 @@ pub struct DumpTable {
     /// Primary and foreign keys the dump declares for it.
     #[serde(flatten)]
     pub keys: DeclaredKeys,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde gives the field by reference"
+)]
+const fn is_zero(count: &u64) -> bool {
+    *count == 0
 }
 
 /// What a dump holds, without any value.
@@ -129,6 +147,7 @@ pub fn list(input: impl BufRead, reader: DumpReader) -> Result<DumpTables, Strin
                     name,
                     columns: table.columns,
                     rows: table.rows,
+                    deleted: 0,
                     partial: BTreeSet::new(),
                     unnamed: false,
                     keys: table.keys,
@@ -137,6 +156,10 @@ pub fn list(input: impl BufRead, reader: DumpReader) -> Result<DumpTables, Strin
             (tables, inventory.large_objects)
         }
         DumpReader::SqlValues => (mariadb_tables(input)?, 0),
+        DumpReader::BibliotecaFacil => (
+            biblioteca_facil::scan(input, MAX_IMPORT_FILE_BYTES as u64, |_, _| Ok(()))?,
+            0,
+        ),
     };
     Ok(DumpTables {
         reader,
@@ -241,6 +264,7 @@ pub fn extract<W: Write>(
     match listed.reader {
         DumpReader::PostgresCopy => copy_rows(input, &mut writers, &mut left)?,
         DumpReader::SqlValues => value_rows(input, &mut writers, &mut left)?,
+        DumpReader::BibliotecaFacil => backup_rows(input, &mut writers, &mut left)?,
     }
     let mut written = writers
         .into_iter()
@@ -287,16 +311,43 @@ fn positions(listed: &DumpTables, choice: &TableChoice, columns: &[String]) -> O
         .collect()
 }
 
+/// The place of each writer, by the name of its table.
+fn places<W>(writers: &[TableWriter<'_, W>]) -> BTreeMap<String, usize> {
+    let names = writers.iter().map(|writer| writer.table.name.clone());
+    names.zip(0..).collect()
+}
+
+fn backup_rows<W: Write>(
+    input: impl BufRead,
+    writers: &mut [TableWriter<'_, W>],
+    left: &mut u64,
+) -> Result<(), String> {
+    let places = places(writers);
+    biblioteca_facil::scan(input, MAX_IMPORT_FILE_BYTES as u64, |name, cells| {
+        let Some(writer) = places.get(name).and_then(|place| writers.get_mut(*place)) else {
+            return Ok(());
+        };
+        if cells.len() != writer.kept.len() {
+            return Err("the dump changed since its tables were listed".into());
+        }
+        let cells = cells
+            .into_iter()
+            .zip(&writer.kept)
+            .filter(|(_, kept)| **kept)
+            .enumerate()
+            .map(|(place, (cell, _))| cell.map_err(|reason| writer.refusal(place, reason)))
+            .collect::<Result<Vec<_>, _>>()?;
+        writer.row(cells, left)
+    })?;
+    Ok(())
+}
+
 fn copy_rows<W: Write>(
     input: impl BufRead,
     writers: &mut [TableWriter<'_, W>],
     left: &mut u64,
 ) -> Result<(), String> {
-    let places: BTreeMap<String, usize> = writers
-        .iter()
-        .enumerate()
-        .map(|(place, writer)| (writer.table.name.clone(), place))
-        .collect();
+    let places = places(writers);
     let mut refusal = None;
     postgres::scan(input, MAX_IMPORT_FILE_BYTES, |name, columns, raw| {
         let Some(writer) = places.get(name).and_then(|place| writers.get_mut(*place)) else {

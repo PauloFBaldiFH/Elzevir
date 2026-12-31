@@ -362,12 +362,12 @@ fn a_loan_is_renewed_once_due_until_its_last_renewal() {
         result("2026-12-05", 0, Some("auto_too_soon"))
     );
     assert_eq!(library.run("2026-12-02"), (0, 0), "once a day");
-    // Without `noautorenewalbefore`, the soonest moment is the due date itself.
-    assert_eq!(library.run("2026-12-05"), (0, 1));
-    assert_eq!(library.run("2026-12-06"), (1, 0));
+    // Without `noautorenewalbefore`, the day it is due, before it is late (DEV-0092).
+    assert_eq!(library.run("2026-12-04"), (0, 1));
+    assert_eq!(library.run("2026-12-05"), (1, 0));
     assert_eq!(library.loan("0001"), result("2026-12-19", 1, None));
     // Two allowed, one made: the next is the last.
-    assert_eq!(library.run("2026-12-20"), (1, 0));
+    assert_eq!(library.run("2026-12-19"), (1, 0));
     assert_eq!(
         library.loan("0001"),
         result("2027-01-02", 2, Some("auto_renew_final"))

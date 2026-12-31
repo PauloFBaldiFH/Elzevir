@@ -114,3 +114,92 @@ fn staff_proposal_offers_references_in_doubt_and_writes_the_chosen_one() {
     );
     assert_status(&download, 404);
 }
+
+/// Tables with the columns of Biblioteca Fácil come with their recipe, and only the place
+/// of the copies is left to choose (spec `import-recipe.md`, "Tables Elzevir knows").
+#[test]
+fn staff_choose_the_place_of_the_copies_of_tables_elzevir_knows() {
+    use elzevir_app::catalog::CatalogCommand;
+    use elzevir_app::commands::WriteCommand;
+    use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    for command in [
+        CatalogCommand::CreateBranch {
+            name: "Central".to_owned(),
+        },
+        CatalogCommand::CreateBranch {
+            name: "Norte".to_owned(),
+        },
+        CatalogCommand::CreatePolicy {
+            name: "Normal".to_owned(),
+        },
+    ] {
+        let written = store.submit(WriteCommand::Catalog(command)).unwrap();
+        written.wait().unwrap();
+    }
+    store.shutdown().unwrap();
+    let mut args = vec!["import", "stage-set", "--data-dir"];
+    args.push(dir.path().to_str().unwrap());
+    args.extend(["--operator", "2", "--origin", "test-library"]);
+    let files = [
+        (
+            "T06_EDIT.csv",
+            "T06_NUMEDITORA,T06_EDITORA,T06_LOCALIZACAO\n1,Editora Exemplo,Vila\n",
+        ),
+        (
+            "T09_ACER.csv",
+            "T09_NUMACERVO,T09_TITULO,T09_NUMEDITORA,T09_TOMBO\n1,Livro inventado,1,T-1\n",
+        ),
+    ]
+    .map(|(name, rows)| {
+        let file = dir.path().join(name);
+        std::fs::write(&file, rows).unwrap();
+        file.to_str().unwrap().to_owned()
+    });
+    args.extend(files.iter().map(String::as_str));
+    let output = Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let staged = String::from_utf8(output.stdout).unwrap();
+    let route = format!(
+        "{IMPORT}/{}/receita/propor",
+        staged.split_whitespace().nth(1).unwrap()
+    );
+
+    let (_server, address) = start(dir.path());
+    let bia = sign_in(address, "bia");
+    let home = request(address, "GET", IMPORT, &format!("Cookie: {bia}\r\n"), "");
+    let token = csrf(&home);
+    let propose = |extra: &str| {
+        let body = format!("csrf={token}&revision=1{extra}");
+        let page = form(address, &route, &bia, &body);
+        assert_status(&page, 200);
+        assert!(!page.contains("Livro inventado"));
+        page
+    };
+    let t = elzevir_web_templates::I18n::english().unwrap();
+
+    let first = propose("");
+    assert!(first.contains("Biblioteca Fácil"));
+    assert!(first.contains("<option value=\"2\" selected>"));
+    assert!(first.contains(&t.get("import-propose-known-no-copies")));
+    assert!(first.contains("<option value=\"Norte\">Norte</option>"));
+    assert!(first.contains("Work.title"));
+    assert!(!first.contains("Item.catalog.home_branch"));
+
+    let placed = propose("&subject=2&branch=Norte&policy=Normal");
+    assert!(placed.contains("<option value=\"Norte\" selected>"));
+    assert!(placed.contains("Item.catalog.home_branch"));
+    assert!(placed.contains("Item.catalog.inventory_number"));
+    assert!(!placed.contains(&t.get("import-propose-known-no-copies")));
+}

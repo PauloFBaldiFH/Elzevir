@@ -258,6 +258,7 @@ fn an_edit_needs_the_version_it_read() {
                 row_version,
                 category_notices: false,
                 checked_on: None,
+                erase: Vec::new(),
                 fields,
             })),
         )
@@ -285,6 +286,7 @@ fn an_edit_needs_the_version_it_read() {
                 row_version: 1,
                 category_notices: false,
                 checked_on: None,
+                erase: Vec::new(),
                 fields: changed,
             })),
         )),
@@ -567,6 +569,7 @@ fn anonymizing_follows_a_changed_card_number_and_spares_a_namesake() {
             row_version: 1,
             category_notices: false,
             checked_on: None,
+            erase: Vec::new(),
             fields: changed,
         })),
     )

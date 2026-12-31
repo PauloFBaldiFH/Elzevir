@@ -244,6 +244,9 @@ pub struct StaffPatron<'a> {
     /// Whether that confirmation may keep the loan period although many patrons wait
     /// (docs/specs/circulation/high-holds.md, item 13).
     pub keep_offer: bool,
+    /// The marks of what the page asks to confirm, sent back with the answer (checkout.md,
+    /// item 24a).
+    pub asked: Option<String>,
     /// The fields of the desk exception form, when the last checkout or renewal needs an
     /// exception (docs/specs/circulation/desk-exceptions.md, items 10 and 39).
     pub exception: Option<ExceptionFields>,
@@ -455,9 +458,11 @@ pub struct PatronHeader {
     pub contacts_hidden: bool,
     /// The CPF is masked, so "Show CPF" is offered (interface §18.4).
     pub cpf_hidden: bool,
-    /// The additional fields: name and value, a list value by its label
+    /// The values of the additional fields, a list value by its label
     /// (docs/specs/circulation/patron-attributes.md, item 12).
-    pub extra: Vec<(String, String)>,
+    pub extra: Vec<ExtraValueLine>,
+    /// How many of the fields with a value are for another category.
+    pub extra_of_other_category: u64,
     /// Who answers for the patron (docs/specs/circulation/guarantors.md, item 6).
     pub guarantors: Vec<GuarantorRow>,
     /// Whom the patron answers for.
@@ -1383,8 +1388,24 @@ pub struct PatronFormValues {
     /// The additional values: field id and value, as typed or stored (an option id for a
     /// list).
     pub extra: Vec<(i64, String)>,
+    /// The fields of another category marked to lose their value, by id
+    /// (docs/specs/circulation/patron-attributes.md, item 11a).
+    pub erase: Vec<i64>,
     /// The additional field a refusal names, `0` for none.
     pub refused_field: i64,
+}
+
+/// Whether the form offers to erase the value of an additional field: only when the patron
+/// holds it though the field is for another category, since it is kept otherwise
+/// (docs/specs/circulation/patron-attributes.md, item 11a).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Erasing {
+    /// The field applies to the patron, or they hold no value.
+    NotOffered,
+    /// It is kept unless the box is ticked.
+    Offered,
+    /// The box came ticked.
+    Marked,
 }
 
 /// One additional field on the patron form (docs/specs/circulation/patron-attributes.md,
@@ -1408,8 +1429,31 @@ pub struct ExtraInput {
     /// Boxes of a text or date field, filled with the values; one more, empty, when it
     /// repeats or has none.
     pub boxes: Vec<String>,
+    /// Whether the form offers to erase it (item 11a).
+    pub erasing: Erasing,
     /// Whether the last refusal names it.
     pub invalid: bool,
+}
+
+impl StaffPatronForm<'_> {
+    /// How many of the fields hold a value though they are for another category.
+    fn kept(&self) -> u64 {
+        let fields = self.extra_fields.iter();
+        fields
+            .map(|field| u64::from(field.erasing != Erasing::NotOffered))
+            .sum()
+    }
+}
+
+/// One value of an additional field on the patron's record.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExtraValueLine {
+    /// The field's name.
+    pub name: String,
+    /// The value, as shown.
+    pub value: String,
+    /// The category the field is only for, when it is not the patron's.
+    pub other_category: Option<String>,
 }
 
 /// A patron's ended holds (docs/specs/circulation/holds.md, item 25).

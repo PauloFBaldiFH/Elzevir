@@ -119,6 +119,13 @@ pub enum AuditEntity {
     InterlibraryRequest,
     /// A batch of requests between libraries (item 108 of the same).
     InterlibraryBatch,
+    /// An agreement about electronic resources
+    /// (docs/specs/acquisitions/electronic-resources.md, item 14).
+    OnlineAgreement,
+    /// A platform of electronic resources (item 17 of the same).
+    OnlinePlatform,
+    /// A package of electronic resources (item 19 of the same).
+    OnlinePackage,
 }
 
 /// The id of the one [`AuditEntity::CirculationRules`] entity.
@@ -146,7 +153,7 @@ pub const SIP_TERMINALS: i64 = 10;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 36] = [
+    pub const ALL: [Self; 39] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -183,6 +190,9 @@ impl AuditEntity {
         Self::PartnerLibrary,
         Self::InterlibraryRequest,
         Self::InterlibraryBatch,
+        Self::OnlineAgreement,
+        Self::OnlinePlatform,
+        Self::OnlinePackage,
     ];
 
     /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
@@ -226,6 +236,9 @@ impl AuditEntity {
             Self::PartnerLibrary => 34,
             Self::InterlibraryRequest => 35,
             Self::InterlibraryBatch => 36,
+            Self::OnlineAgreement => 37,
+            Self::OnlinePlatform => 38,
+            Self::OnlinePackage => 39,
         }
     }
 
@@ -533,6 +546,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::Cash(command) => cash(command, output),
         WriteCommand::Courses(_) => course(output),
         WriteCommand::Interlibrary(_) => interlibrary(output),
+        WriteCommand::Online(command) => families::online(command, output),
         WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
         WriteCommand::RecordDefaults(_) => one(E::Settings, RECORD_DEFAULTS),
         WriteCommand::CirculationSettings(command) => choices(command),
@@ -1208,6 +1222,17 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::SetRules(change) => rules(change),
         CirculationCommand::SetStartingRules { .. } => one(E::CirculationRules, RULES),
         CirculationCommand::ChangeCalendar(change) => one(E::Branch, change.branch.0),
+        // Not the patrons: who had which Item is not kept here (calendar.md, item 24).
+        CirculationCommand::PostponeDues(asked) => Touches::default()
+            .id(E::Branch, asked.branch.0)
+            .ids(
+                E::Item,
+                as_variant!(output, CirculationOutput::DuesPostponed)
+                    .into_iter()
+                    .flatten()
+                    .map(|item| item.0),
+            )
+            .or(Untouched::Run),
         CirculationCommand::Checkout(request) | CirculationCommand::CheckoutAtTerminal(request) => {
             lent(request.patron, &request.barcode, output)
         }
@@ -1233,6 +1258,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::ReduceCharge(request) => accounts::reduced(request, output),
         CirculationCommand::UseCredits(request) => accounts::credits_used(request, output),
         CirculationCommand::SetItemStatus(change) => one(E::Item, change.item.0),
+        CirculationCommand::CountPieces(asked) => one(E::Item, asked.item.0),
         CirculationCommand::NotOnShelf(asked) => {
             let ended =
                 as_variant!(output, CirculationOutput::NotOnShelf).and_then(|done| done.ended);

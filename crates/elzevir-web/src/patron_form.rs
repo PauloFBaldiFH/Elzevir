@@ -19,10 +19,10 @@ use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::guarantor::GuaranteeRule;
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
-use elzevir_domain::patron::{Cpf, PatronCategoryId, PatronFieldOptionId, PatronId};
+use elzevir_domain::patron::{Cpf, PatronCategoryId, PatronFieldId, PatronFieldOptionId, PatronId};
 use elzevir_domain::patron_form::FormField;
 use elzevir_web_templates::{
-    AnonymizeSection, DueNoticesSection, ExtraInput, FirstCategoryView, PasswordSection,
+    AnonymizeSection, DueNoticesSection, Erasing, ExtraInput, FirstCategoryView, PasswordSection,
     PatronFormValues, StaffPatronForm,
 };
 use jiff::civil::Date;
@@ -67,6 +67,8 @@ pub(crate) struct PatronForm {
     /// The additional fields, as typed: field id and value (an option id for a list), from
     /// the inputs named `extra.FIELD.N` (docs/specs/circulation/patron-attributes.md, item 8).
     extra: Vec<(i64, String)>,
+    /// The fields of another category whose value was marked to be erased (item 11a).
+    erase: Vec<i64>,
     /// The button pressed (patrons.md, items 18b and 18c).
     op: String,
     /// The first category's name and months, typed on a new patron's form (item 18b).
@@ -120,6 +122,7 @@ impl PatronForm {
                 "moved_to" => form.moved.category = number(),
                 "take_expiry" => form.moved.taken.expiry = true,
                 "take_notices" => form.moved.taken.notices = true,
+                "erase_extra" => form.erase.push(number()),
                 other => {
                     if let Some(field) = other
                         .strip_prefix("extra.")
@@ -224,6 +227,37 @@ impl PatronForm {
         }
     }
 
+    /// Makes the additional fields of `fields` what the record will hold: a value of a field
+    /// of another category stays as `stored` when the form left it empty, nobody who did not
+    /// hold one gets it, and one marked to be erased goes
+    /// (docs/specs/circulation/patron-attributes.md, items 11 and 11a).
+    fn keep_of_other_category(
+        &self,
+        fields: &mut PatronFields,
+        stored: &PatronFields,
+        kinds: &[PatronFieldLine],
+    ) {
+        let applies = |field: PatronFieldId| {
+            let limit = kinds.iter().find(|line| line.id == field);
+            limit
+                .and_then(|line| line.spec.category)
+                .is_none_or(|category| category == fields.category)
+        };
+        let erased = |field: PatronFieldId| self.erase.contains(&field.0);
+        let held = |field: PatronFieldId| stored.extra.iter().any(|extra| extra.field == field);
+        let mut extra = std::mem::take(&mut fields.extra);
+        extra.retain(|value| !erased(value.field) && (applies(value.field) || held(value.field)));
+        let kept: Vec<PatronExtra> = stored
+            .extra
+            .iter()
+            .filter(|value| !applies(value.field) && !erased(value.field))
+            .filter(|value| extra.iter().all(|typed| typed.field != value.field))
+            .cloned()
+            .collect();
+        extra.extend(kept);
+        fields.extra = extra;
+    }
+
     /// The guarantor the form names, for a dependent.
     fn dependent(&self) -> Option<crate::dependents::Link> {
         (self.guarantor != 0).then(|| crate::dependents::Link {
@@ -265,6 +299,7 @@ impl PatronForm {
             staff_note: self.staff_note.clone(),
             history_kept: self.history_kept.is_some(),
             extra: self.extra.clone(),
+            erase: self.erase.clone(),
             refused_field: 0,
         }
     }
@@ -343,6 +378,7 @@ pub(crate) fn stored_values(patron: &Patron) -> PatronFormValues {
                 (extra.field.0, value)
             })
             .collect(),
+        erase: Vec::new(),
         refused_field: 0,
     }
 }
@@ -449,7 +485,8 @@ pub(crate) async fn form_page_with(
     // A new patron's form creates the first category in place (item 18b).
     let first_category =
         (categories.is_empty() && page.action == NEW).then_some(extras.first_category);
-    let extra_fields = extra_inputs(fields, &categories, &page.values);
+    let on_file = page.action.ends_with("/editar");
+    let extra_fields = extra_inputs(fields, &categories, &page.values, on_file);
     let dependent = match (extras.dependent, known) {
         (Some(link), Some(Some(known))) => Some(known.view(state, session, link)),
         (Some(_), _) => return StatusCode::NOT_FOUND.into_response(),
@@ -462,7 +499,6 @@ pub(crate) async fn form_page_with(
         first_only,
         ..section
     });
-    let on_file = page.action.ends_with("/editar");
     let mut response = render(&StaffPatronForm {
         extra_fields,
         card_length,
@@ -504,11 +540,13 @@ pub(crate) async fn form_page_with(
     response
 }
 
-/// The additional fields as the form shows them, filled with `values`.
+/// The additional fields as the form shows them, filled with `values`. A patron `on_file`
+/// may hold one of another category, which the form says is kept (spec, item 11a).
 fn extra_inputs(
     fields: Vec<PatronFieldLine>,
     categories: &[elzevir_app::patrons::PatronCategory],
     values: &PatronFormValues,
+    on_file: bool,
 ) -> Vec<ExtraInput> {
     fields
         .into_iter()
@@ -540,6 +578,17 @@ fn extra_inputs(
                 .filter(|value| !value.trim().is_empty())
                 .map(|value| (*value).to_owned())
                 .collect();
+            let other_category = line
+                .spec
+                .category
+                .is_some_and(|category| category.0 != values.category);
+            let erasing = if !on_file || !other_category || boxes.is_empty() {
+                Erasing::NotOffered
+            } else if values.erase.contains(&id) {
+                Erasing::Marked
+            } else {
+                Erasing::Offered
+            };
             if kind != "list" && (boxes.is_empty() || line.spec.repeatable) {
                 boxes.push(String::new());
             }
@@ -557,6 +606,7 @@ fn extra_inputs(
                 options,
                 several: line.spec.repeatable,
                 boxes,
+                erasing,
                 invalid: values.refused_field == id,
             }
         })
@@ -904,6 +954,7 @@ pub(crate) async fn update_patron(
             .clone_from(&stored.fields.mobile_number);
     }
     form.keep_unsent(&mut fields, &stored.fields);
+    form.keep_of_other_category(&mut fields, &stored.fields, &kinds);
     let category_notices =
         match crate::category_move::settle(&state, &desk, &stored, &mut fields, form.moved).await {
             Ok(Settled::Save { notices }) => notices,
@@ -922,6 +973,7 @@ pub(crate) async fn update_patron(
         row_version: form.row_version,
         category_notices,
         checked_on: Some(today(&state)),
+        erase: form.erase.iter().copied().map(PatronFieldId).collect(),
         fields,
     };
     let actor = session.identity.id;

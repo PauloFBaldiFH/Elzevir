@@ -18,6 +18,7 @@ fn renting(data: &Path, fee: &str, on: &[ChoiceKey]) -> i64 {
         ("maxissueqty", "5"),
         ("issuelength", "14"),
         ("renewalsallowed", "3"),
+        ("renewalperiod", "7"),
     ];
     submit(
         &store,

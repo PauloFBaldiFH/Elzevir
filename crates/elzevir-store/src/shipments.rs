@@ -231,7 +231,7 @@ fn summary(row: &Row<'_>) -> rusqlite::Result<ShipmentSummary> {
         from_name: row.get(2)?,
         to: BranchId(row.get(3)?),
         to_name: row.get(4)?,
-        sent_at: sent_at.parse().map_err(|error| {
+        sent_at: elzevir_domain::moment::stored(&sent_at).map_err(|error| {
             rusqlite::Error::FromSqlConversionFailure(
                 5,
                 rusqlite::types::Type::Text,

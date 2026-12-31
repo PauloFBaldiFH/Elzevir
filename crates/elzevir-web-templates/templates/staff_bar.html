@@ -58,6 +58,7 @@
       <input class="search-input" type="search" name="q" id="bar-query" value="{{ search.query }}"{% if focused %} autofocus{% endif %} maxlength="200" autocomplete="off" enterkeyhint="search" placeholder="{{ t.get(self.hint_key()) }}" aria-label="{{ t.get("bar-query") }}" aria-keyshortcuts="/" data-suggest="/equipe/barra/sugestoes" data-suggest-scopes="acervo autoridades">
       <a class="search-filter" href="/equipe/acervo?advanced=1" data-advanced aria-keyshortcuts="Alt+K" aria-label="{{ t.get("bar-advanced") }} (Alt+K)" title="{{ t.get("bar-advanced") }} · Alt+K"{% if !self.catalog_selected() %} hidden{% endif %}>{% call icon("bar-filter") %}{% endcall %}</a>
       {% for (name, value) in search.kept %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+      <button type="button" class="search-filter camera-btn" data-camera="#bar-query" aria-expanded="false" aria-label="{{ t.get("camera-open") }}" title="{{ t.get("camera-open") }}">{% call icon("bar-camera") %}{% endcall %}</button>
       <button type="submit" class="search-submit" aria-label="{{ t.get("bar-search") }}" title="{{ t.get("bar-search") }}">{% call icon("bar-search") %}{% endcall %}</button>
     </div>
     <fieldset class="scope-actions">
@@ -78,6 +79,7 @@
     <h3 class="keys-screen">{{ t.get("keys-screen") }}</h3>
     <dl class="keys-list keys-list-screen">{% for key in screen_keys %}<div><dt><kbd>{{ key.keys }}</kbd></dt><dd>{{ t.get(key.label_key) }}</dd></div>{% endfor %}</dl>{% endif %}
   </dialog>
+  <template id="camera-panel"><section class="camera-panel" aria-label="{{ t.get("camera-title") }}" data-opening="{{ t.get("camera-opening") }}" data-aim="{{ t.get("camera-aim") }}" data-read="{{ self.camera_read() }}" data-insecure="{{ t.get("camera-insecure") }}" data-denied="{{ t.get("camera-denied") }}" data-none="{{ t.get("camera-none") }}" data-failed="{{ t.get("camera-failed") }}" data-offline="{{ t.get("camera-offline") }}" data-sign-in="{{ t.get("camera-sign-in") }}"><video muted playsinline aria-hidden="true"></video><p role="status"></p><button type="button" class="tool-btn">{{ t.get("camera-close") }}</button></section></template>
   <template id="guided-search">
     <form class="guided-search" method="post" action="/equipe/ia/pesquisa" autocomplete="off" data-unsupported="{{ t.get("guided-unsupported") }}"
           data-invalid="{{ t.get("guided-invalid") }}" data-empty="{{ t.get("guided-empty") }}"

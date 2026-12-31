@@ -112,6 +112,7 @@
   <p class="form-hint" id="code-list-hint">{{ t.get_numbers("code-list-hint", [("limit", codes.limit())]) }}</p>
 </details>
 {# The refused code waits here, out of the field, with its action (barcode-scan.md, item 13). #}
+{% if let Some(asked) = asked %}<input type="hidden" name="asked" value="{{ asked }}">{% endif %}
 {% if confirm %}<p class="codes-alert codes-refused pending-code"><span class="pending-barcode">{{ barcode }}</span>{% if let Some(due) = due_awaiting %} <span class="due-awaiting">{{ due }}</span>{% endif %}{% if keep_offer %} <label><input type="checkbox" name="keep_loan_period" value="1"> {{ t.get("checkout-keep-loan-period") }}</label>{% endif %} <button type="submit" name="op" value="confirm:{{ barcode }}">{{ t.get("checkout-confirm") }}</button></p>{% endif %}
 {# What the block matrix sends to an exception passes only with its reason (desk-exceptions.md, items 10, 21 and 22). #}
 {% if let Some(fields) = exception %}<fieldset class="codes-alert codes-refused pending-code desk-exception">
@@ -392,7 +393,8 @@
   {% if !header.extra.is_empty() %}
   <section aria-labelledby="patron-group-extra">
     <h2 class="column-head" id="patron-group-extra">{{ t.get("patron-group-extra") }}</h2>
-    <dl class="patron-fields">{% for (name, value) in header.extra %}<dt>{{ name }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
+    {% if header.extra_of_other_category > 0 %}<p class="form-hint">{{ t.get_numbers("patron-extra-other-category", [("count", header.extra_of_other_category)]) }}</p>{% endif %}
+    <dl class="patron-fields">{% for line in header.extra %}<dt>{{ line.name }}{% if let Some(category) = line.other_category %} <span class="form-hint">({{ t.get("patron-extra-only-for") }} {{ category }})</span>{% endif %}</dt><dd>{{ line.value }}</dd>{% endfor %}</dl>
   </section>
   {% endif %}
 </div>

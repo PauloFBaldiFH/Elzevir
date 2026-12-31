@@ -10,8 +10,8 @@ use elzevir_app::system_health::{
 };
 use elzevir_domain::notice::Transport;
 use elzevir_domain::patron::PatronId;
+use jiff::Timestamp;
 use jiff::civil::Date;
-use jiff::{Timestamp, Zoned};
 use rusqlite::{Connection, OptionalExtension as _, params};
 
 use crate::ElzevirStore;
@@ -135,7 +135,7 @@ fn of_channel(
         waiting: waiting.0.into(),
         oldest: waiting
             .1
-            .and_then(|at| at.parse::<Zoned>().ok())
+            .and_then(|at| elzevir_domain::moment::stored(&at).ok())
             .map(|at| at.timestamp()),
         keeps_failing,
     })

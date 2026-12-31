@@ -262,6 +262,8 @@ fn renewal_error(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::ExceptionNotPermitted
         | RenewRefusal::ExceptionReason(_)
         | RenewRefusal::DueDateNotPermitted => "exception",
+        // Koha renews and gives no more time (DEV-0090).
+        RenewRefusal::Refused(RenewalRefusal::NoMoreTime { .. }) => "no_more_time",
         // Koha has no renewal bound to what was shown, and no recorded case sends one.
         RenewRefusal::Changed => "changed",
     }

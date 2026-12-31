@@ -56,6 +56,7 @@ mod budget_copy;
 mod budget_line_move;
 mod budgets;
 mod calendar;
+mod camera;
 mod capture_station;
 pub use assistant::AssistantStation;
 pub use capture_station::PhotoStation;
@@ -187,6 +188,7 @@ mod item_trail;
 mod items;
 mod items_found;
 mod items_not_found;
+mod kit_pieces;
 mod koha_addresses;
 pub mod koha_switch;
 mod label_batch_entries;
@@ -232,6 +234,7 @@ mod notice_rules;
 mod oai;
 mod offline;
 mod on_the_spot;
+mod online_collection;
 mod opac;
 mod opac_account;
 mod opac_any_edition;
@@ -2018,7 +2021,7 @@ fn routes(state: AppState) -> Router {
         .merge(repository_staff::routes(&state))
         .route("/record/{id}", get(opac::record))
         .merge(koha_addresses::routes())
-        .merge(record_data::routes())
+        .merge(record_data::routes().merge(camera::routes()))
         .route("/oai", get(oai::get).post(oai::post))
         .route("/sru", get(sru::get).post(sru::post))
         .route("/equipe/barra", get(staff_bar::bar))
@@ -2840,7 +2843,7 @@ fn block_routes() -> Router<AppState> {
         .merge(cash::routes())
         .merge(courses::routes())
         .merge(courses::portal::routes())
-        .merge(interlibrary::routes())
+        .merge(interlibrary::routes().merge(online_collection::routes()))
         .merge(offline::routes())
         .merge(record_defaults::routes())
         .merge(harvest_sets::routes())
@@ -2958,18 +2961,7 @@ fn admin_routes() -> Router<AppState> {
             "/equipe/admin/cadastros",
             get(registries::registries).post(registries::change_registry),
         )
-        .route(
-            "/equipe/admin/perfis",
-            get(staff_profiles::profiles).post(staff_profiles::change),
-        )
-        .route(
-            "/equipe/admin/perfis/contas/{id}",
-            get(staff_account::page).post(staff_account::change),
-        )
-        .route(
-            "/equipe/admin/perfis/contas/{id}/alcance",
-            post(staff_account::change_reach),
-        )
+        .merge(staff_profiles::routes())
 }
 
 /// Renders a template, or answers 500 without leaking the error to the visitor.

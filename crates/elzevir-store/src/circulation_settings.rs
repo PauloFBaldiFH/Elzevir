@@ -210,6 +210,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ImportJoins => "import_joins",
         ChoiceKey::ImportKeepsMissing => "import_keeps_missing",
         ChoiceKey::CopyLeavesEmpty => "copy_leaves_empty",
+        ChoiceKey::OnlineNoticeDays => "online_notice_days",
         ChoiceKey::PreviousIssueLoanable => "previous_issue_loanable",
         ChoiceKey::RenewalAddsSuggestion => "renewal_adds_suggestion",
         ChoiceKey::RoutingLists => "routing_lists",
@@ -555,9 +556,14 @@ fn open_loans(connection: &Connection, at: jiff::Timestamp) -> rusqlite::Result<
     })?;
     rows.map(|row| {
         let (patron, due) = row?;
-        let due: jiff::Zoned = due.parse().map_err(|error: jiff::Error| {
-            rusqlite::Error::FromSqlConversionFailure(1, rusqlite::types::Type::Text, error.into())
-        })?;
+        let due: jiff::Zoned =
+            elzevir_domain::moment::stored(&due).map_err(|error: jiff::Error| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    1,
+                    rusqlite::types::Type::Text,
+                    error.into(),
+                )
+            })?;
         Ok((patron, due.timestamp() < at))
     })
     .collect()

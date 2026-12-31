@@ -152,10 +152,7 @@ fn find_loan(connection: &Connection, item: i64) -> rusqlite::Result<Option<Loan
 }
 
 pub(crate) fn moment(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Zoned> {
-    let text: String = row.get(column)?;
-    text.parse().map_err(|error: jiff::Error| {
-        rusqlite::Error::FromSqlConversionFailure(column, rusqlite::types::Type::Text, error.into())
-    })
+    crate::renewals::zoned(&row.get::<_, String>(column)?, column)
 }
 
 /// When the Item had come back to `request`'s desk, when this reading of an Item not on
@@ -646,7 +643,7 @@ pub(crate) fn checkin_with(
             partner_book: partner_book.map_err(storage)?.map(Box::new),
             from_partner: from_partner.map(Box::new),
             patron_has,
-            parts: parts.map(String::into_boxed_str),
+            parts: parts.map(Box::new),
         },
     )))
 }
@@ -659,11 +656,11 @@ fn parts_seen(
     item: ItemId,
     request: &CheckinRequest,
     circulation: &CirculationPolicy,
-) -> Result<Option<String>, CommandFailed<WriteRefusal>> {
-    let parts = crate::catalog::item_parts(connection, item)?;
+) -> Result<Option<elzevir_domain::pieces::PartsTold>, CommandFailed<WriteRefusal>> {
+    let parts = crate::kit_pieces::desk_parts(connection, item)?;
     match &parts {
         Some(told) if circulation.confirm_parts().value && !request.parts_checked => {
-            Err(refused(CheckinRefusal::PartsToCheck(told.clone())))
+            Err(refused(CheckinRefusal::PartsToCheck(told.parts.clone())))
         }
         _ => Ok(parts),
     }

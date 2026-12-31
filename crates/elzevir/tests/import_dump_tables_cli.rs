@@ -11,6 +11,8 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
+use elzevir_app::catalog::CatalogCommand;
+use elzevir_app::commands::WriteCommand;
 use elzevir_app::import::recipe::Engine;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use serde_json::{Value, json};
@@ -269,4 +271,163 @@ INSERT INTO `copias` VALUES (7,1),(8,1);
         members[1]["foreign_keys"],
         json!([{"columns": [2], "member": 1, "key": [1]}])
     );
+}
+
+#[test]
+fn a_biblioteca_facil_backup_becomes_a_set_with_its_keys() {
+    let root = tempfile::tempdir().unwrap();
+    let data = root.path().join("data");
+    fs::create_dir_all(&data).unwrap();
+    accounts(&data);
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../samples-import-tool/biblioteca fácil backup.bkp");
+    let sample = sample.to_str().unwrap();
+    let origin = ["--origin", "library", sample];
+    let (backup, _) = staged(&run(&data, "7", "stage-set", &origin));
+    let listed = success(&run(&data, "7", "tables", &[&backup, "1"]));
+    let report = &listed["report"];
+    assert_eq!(report["reader"], "biblioteca-facil");
+    assert_eq!(report["tables"].as_array().unwrap().len(), 15);
+    assert_eq!(report["tables"][8]["name"], "T09_ACER");
+    assert_eq!(report["tables"][8]["rows"], 3);
+    assert_eq!(report["tables"][14]["rows"], 0);
+    assert_eq!(report["tables"][14]["deleted"], 6);
+    assert!(!listed.to_string().contains("MONTEIRO"));
+
+    let tables = [&backup, "1", "T09_ACER", "T10_AUAC", "T05_AUTO"];
+    let (batch, manifest) = staged(&run(&data, "7", "table-set", &tables));
+    let junction = &manifest["members"][1]["extraction"];
+    assert_eq!(junction["reader"], "biblioteca-facil");
+    assert_eq!(junction["primary_key"], json!([1]));
+    assert_eq!(
+        junction["foreign_keys"],
+        json!([
+            {"columns": [2], "member": 1, "key": [1]},
+            {"columns": [3], "member": 3, "key": [1]}
+        ])
+    );
+    let subject = ["--subject", "1", &batch, "1"];
+    let proposed = success(&run(&data, "7", "propose", &subject));
+    let members = &proposed["report"]["proposal"]["recipe"]["source"]["members"];
+    assert_eq!(members[0]["columns"][1]["header"], "T09_TITULO");
+    assert_eq!(members[1]["foreign_keys"], junction["foreign_keys"]);
+}
+
+/// Where the copies go: the branch Central, with the policy Normal.
+fn a_branch_and_a_policy(data: &Path) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    for command in [
+        CatalogCommand::CreateBranch {
+            name: "Central".to_owned(),
+        },
+        CatalogCommand::CreatePolicy {
+            name: "Normal".to_owned(),
+        },
+    ] {
+        let written = store.submit(WriteCommand::Catalog(command)).unwrap();
+        written.wait().unwrap();
+    }
+    store.shutdown().unwrap();
+}
+
+#[test]
+fn a_biblioteca_facil_backup_reaches_the_catalog_with_its_ready_recipe() {
+    let root = tempfile::tempdir().unwrap();
+    let data = root.path().join("data");
+    fs::create_dir_all(&data).unwrap();
+    accounts(&data);
+    a_branch_and_a_policy(&data);
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../samples-import-tool/biblioteca fácil backup.bkp");
+    let origin = ["--origin", "library", sample.to_str().unwrap()];
+    let (backup, _) = staged(&run(&data, "7", "stage-set", &origin));
+    // The titles come after the authors here: they are found by their columns.
+    let tables = [
+        &backup, "1", "T05_AUTO", "T06_EDIT", "T07_CLAS", "T08_TIPO", "T09_ACER", "T10_AUAC",
+        "T14_IDIO",
+    ];
+    let (batch, _) = staged(&run(&data, "7", "table-set", &tables));
+    let places = ["--branch", "Central", "--policy", "Normal", &batch, "1"];
+    let proposed = success(&run(&data, "7", "propose", &places));
+    assert_eq!(proposed["report"]["known"], "biblioteca-facil");
+    let mut recipe = proposed["report"]["proposal"]["recipe"].clone();
+    let subject = usize::try_from(recipe["mapping"]["subject"].as_u64().unwrap()).unwrap();
+    let titles = subject - 1;
+    let path = root.path().join("recipe.json");
+    let rehearse = |recipe: &Value| {
+        fs::write(&path, recipe.to_string()).unwrap();
+        let rest = [batch.as_str(), "1", path.to_str().unwrap()];
+        success(&run(&data, "7", "recipe", &rest))
+    };
+    // Two titles of the sample have the word ISBN where the number goes.
+    let refused = rehearse(&recipe);
+    assert_eq!(refused["report"]["rehearsal"]["valid"], 1, "{refused}");
+    assert_eq!(refused["report"]["rehearsal"]["invalid"], 2);
+    let columns = recipe["source"]["members"][titles]["columns"]
+        .as_array_mut()
+        .unwrap();
+    let isbn = columns
+        .iter_mut()
+        .find(|column| column["header"] == "T09_ISBN")
+        .unwrap();
+    isbn["null"] = json!(["ISBN"]);
+    let checked = rehearse(&recipe);
+    assert_eq!(checked["report"]["offerable"], true, "{checked}");
+
+    let write = |extra: &[&str]| {
+        let own = ["--write", "--without-barcode"];
+        let rest = [&own, extra, &[&batch, "1", path.to_str().unwrap()]].concat();
+        success(&run(&data, "7", "recipe", &rest))
+    };
+    let review = write(&[]);
+    write(&["--approve", review["stamp"].as_str().unwrap()]);
+
+    let of = |id: i64| {
+        db.query_row(
+            "SELECT i.title, i.place, i.publisher, i.date, i.extent, w.classification
+             FROM instances i JOIN works w ON w.id = i.work_id
+             ORDER BY i.id LIMIT 1 OFFSET ?1",
+            [id],
+            |row| {
+                (0..6)
+                    .map(|at| row.get(at))
+                    .collect::<Result<Vec<Option<String>>, _>>()
+            },
+        )
+        .unwrap()
+    };
+    let some = |texts: [&str; 6]| texts.map(|text| Some(text.to_owned())).to_vec();
+    assert_eq!(
+        of(0),
+        some([
+            "Oscar Schmidt : A Biografia do Maior Ídolo do Basquete Brasileiro",
+            "SÃO PAULO",
+            "BEST SELLER",
+            "1996",
+            "166",
+            "920.71",
+        ])
+    );
+    let second = [
+        "titulo da obra : sub-título",
+        "SÃO PAULO",
+        "GLOBAL",
+        "ano de edi",
+        "111",
+        "CDD",
+    ];
+    assert_eq!(of(1), some(second));
+    let count = |sql: &str| db.query_row(sql, [], |row| row.get::<_, i64>(0)).unwrap();
+    assert_eq!(count("SELECT count(*) FROM instances"), 3);
+    assert_eq!(count("SELECT count(*) FROM items"), 3);
+    assert_eq!(count("SELECT count(*) FROM contributions"), 1);
+    assert_eq!(count("SELECT count(*) FROM work_subjects"), 10);
+    // Three names of other tables for each title, and the remarks.
+    assert_eq!(count("SELECT count(*) FROM instance_notes"), 12);
 }

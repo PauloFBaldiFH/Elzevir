@@ -722,6 +722,10 @@ fn refusal_text(t: &I18n, refusal: VendorChangeRefusal) -> (String, Mark) {
             ),
             Mark::Nothing,
         ),
+        VendorChangeRefusal::HasOnline { count } => (
+            t.get_numbers("vendor-error-has-online", &[("count", count)]),
+            Mark::Nothing,
+        ),
         _ => (reason, Mark::Nothing),
     }
 }

@@ -19,6 +19,7 @@ use elzevir_domain::catalog::{
     AgentId, AgentKind, AuthorityLinkKind, BranchId, HubId, IdentifierKind, InstanceId, ItemId,
     Money, NoteKind, SubjectId, SubjectKind, WorkId,
 };
+use elzevir_domain::pieces::{pieces_of, told};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::ElzevirStore;
@@ -791,7 +792,13 @@ fn items(c: &Connection, instance: i64) -> Result<Vec<ItemData>, ReadFailure> {
     items
         .into_iter()
         .map(|(id, mut item)| {
-            item.notes = ItemNotes::of(&read_statements(c, subject(EntityKind::Item, id))?);
+            let statements = read_statements(c, subject(EntityKind::Item, id))?;
+            item.notes = ItemNotes::of(&statements);
+            // A kit without a note tells its pieces there (docs/specs/circulation/kits.md,
+            // item 4).
+            if item.notes.parts.is_none() {
+                item.notes.parts = told(&pieces_of(&statements));
+            }
             Ok(item)
         })
         .collect()

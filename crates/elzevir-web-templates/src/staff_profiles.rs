@@ -79,4 +79,6 @@ pub struct MemberView {
     pub permissions: String,
     /// Whether it may log in.
     pub active: bool,
+    /// Whether it is marked as emergency access.
+    pub emergency: bool,
 }

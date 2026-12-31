@@ -150,6 +150,7 @@ mod staff_gifts;
 mod staff_holds_to_pull;
 mod staff_host_parts;
 mod staff_items_not_found;
+mod staff_kit_pieces;
 mod staff_koha_switch;
 mod staff_network;
 mod staff_order_search;
@@ -213,6 +214,7 @@ mod staff_navigation;
 mod staff_notice_center;
 mod staff_notice_rules;
 mod staff_offline;
+mod staff_online;
 mod staff_opac_rules;
 mod staff_order_file;
 mod staff_order_lines;
@@ -489,12 +491,12 @@ pub use staff_import::{
     DumpTableRow, DumpTablesView, FieldMapping, ImportBatchLink, ImportChoice, ImportColumn,
     ImportColumns, ImportDetail, ImportDraft, ImportMatch, ImportMatching, ImportPage,
     ImportPreview, ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView,
-    JunctionMapping, LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView,
-    PatronRecipeView, PatronWriteView, PostgresTable, ProposalView, RecipeAgain, RecipeColumnView,
-    RecipeFinding, RecipeItemsView, RecipeLinkView, RecipeStepView, RecipeView, RecipeWholeEnded,
-    RecipeWholeState, RecipeWholeView, RecipeWriteItems, RecipeWriteView, RecordBlocks,
-    RefusedLinkRow, RefusedTitle, RelationView, RelationsView, ReviewExtent, SourceMemberRow,
-    UnfinishedImport, WholeConfirmed, WholeWriting,
+    JunctionMapping, KnownTablesView, LibraryBatchRow, PatronChoiceView, PatronPartView,
+    PatronProposalView, PatronRecipeView, PatronWriteView, PostgresTable, ProposalView,
+    RecipeAgain, RecipeColumnView, RecipeFinding, RecipeItemsView, RecipeLinkView, RecipeStepView,
+    RecipeView, RecipeWholeEnded, RecipeWholeState, RecipeWholeView, RecipeWriteItems,
+    RecipeWriteView, RecordBlocks, RefusedLinkRow, RefusedTitle, RelationView, RelationsView,
+    ReviewExtent, SourceMemberRow, UnfinishedImport, WholeConfirmed, WholeWriting,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
@@ -523,6 +525,7 @@ pub use staff_item_status::{
 };
 pub use staff_items_found::{FoundItemLine, ItemColumn, StaffItemsFound};
 pub use staff_items_not_found::{NotFoundRow, StaffItemsNotFound, StuckRow};
+pub use staff_kit_pieces::{IncompleteKitRow, KitView, PieceRow, StaffKitPieces};
 pub use staff_koha_switch::{
     StaffKohaPreview, StaffKohaPreviewGroup, StaffKohaSwitch, SwitchGap, SwitchGroup,
     SwitchListLink, SwitchRow,
@@ -564,6 +567,10 @@ pub use staff_offline::{
     OfflineAccept, OfflineDecision, OfflineDoneRow, OfflineFact, OfflineField, OfflineFilePage,
     OfflineFileRow, OfflineLinePage, OfflinePage, OfflinePreview, OfflineTurn, OfflineWaitingRow,
 };
+pub use staff_online::{
+    OnlineField, OnlineFormPage, OnlineHomePage, OnlineInput, OnlineListPage, OnlineMore,
+    OnlineOption, OnlineRow, OnlineSaid, OnlineSection,
+};
 pub use staff_opac_rules::{
     MissedDaysView, OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,
 };
@@ -593,18 +600,18 @@ pub use staff_past_imports::{
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, AutomaticRenewalBox, CategoryLine, CategoryMoveView,
     ChosenDueField, CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption,
-    DuplicateRow, DuplicatesView, EnrolmentEnding, EntryAbout, EntryTyped, ExceptionFields,
-    ExtraInput, FieldRule, FirstCategoryView, GuarantorRow, HoldExceptionForm, HoldHistoryRow,
-    HoldRow, HoldSuspensionAction, LentNowRow, ListedCode, LoanCountLine, LoanLine, Notice,
-    PartsForm, PasswordSection, PatronClaims, PatronFieldForm, PatronFormRules, PatronFormValues,
-    PatronHeader, PatronLine, PatronWarnings, PaymentMethodRow, ReductionTyped, RestrictionLift,
-    RestrictionRow, RestrictionTyped, SendForm, SheetChoices, SheetLineView, SheetResult,
-    SituationAction, SituationRow, SlipLine, SlipSection, StaffChargeReduction, StaffCheckin,
-    StaffCheckoutSlip, StaffHoldHistory, StaffLoanCounts, StaffManualEntry, StaffPatron,
-    StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
-    StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons,
-    StaffReadLoan, StaffReadingHistory, StaffReadings, StaffReadingsPage, StaffRenewal,
-    StaffRestrictionTypes, StatusChip,
+    DuplicateRow, DuplicatesView, EnrolmentEnding, EntryAbout, EntryTyped, Erasing,
+    ExceptionFields, ExtraInput, ExtraValueLine, FieldRule, FirstCategoryView, GuarantorRow,
+    HoldExceptionForm, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode,
+    LoanCountLine, LoanLine, Notice, PartsForm, PasswordSection, PatronClaims, PatronFieldForm,
+    PatronFormRules, PatronFormValues, PatronHeader, PatronLine, PatronWarnings, PaymentMethodRow,
+    ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped, SendForm, SheetChoices,
+    SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
+    StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffLoanCounts,
+    StaffManualEntry, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
+    StaffPatronGuarantors, StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet,
+    StaffPatrons, StaffReadLoan, StaffReadingHistory, StaffReadings, StaffReadingsPage,
+    StaffRenewal, StaffRestrictionTypes, StatusChip,
 };
 pub use staff_preferences::StaffPreferences;
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};

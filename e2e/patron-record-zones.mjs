@@ -33,8 +33,9 @@ const ITEMS = ["000301", "000302", "000303"];
 const SHELF = "000304";
 // Lent until a date chosen at the desk.
 const DATED = "000305";
-// A third one with many loans: one overdue, one due today and renewed automatically, one
-// held for another patron, one on site, and ten more on time.
+// A third one with many loans: one overdue, one due today and renewed automatically until
+// 15 days after the loan, which have gone by (the run of the due day would renew it before
+// the page is read), one held for another patron, one on site, and ten more on time.
 const READER = { card: "900303", surname: "Leitora" };
 const MANY = Array.from({ length: 14 }, (_, at) => String(311 + at).padStart(6, "0"));
 
@@ -72,7 +73,7 @@ function library() {
     INSERT INTO branches (id, name) VALUES (1, 'Central');
     INSERT INTO circulation_policies (id, name) VALUES (1, 'Livro');
     INSERT INTO circulation_rules (kind, value) VALUES ('issuelength', '14'), ('lengthunit', 'days'), ('maxissueqty', '5'),
-      ('renewalsallowed', '1'), ('renewalperiod', '7');
+      ('renewalsallowed', '1'), ('renewalperiod', '7'), ('no_auto_renewal_after', '15');
     INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitor', 12);
     INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id, enrolled, expires) VALUES
       (1, '${OWING.card}', '${OWING.surname}', 'Ana', 1, 1, '2020-01-31', '2099-12-31'),

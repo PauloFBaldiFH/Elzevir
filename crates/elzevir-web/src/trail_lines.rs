@@ -83,6 +83,8 @@ pub(crate) struct Words<'a> {
     courses: BTreeMap<i64, String>,
     /// The patron categories a line may name, by id.
     categories: BTreeMap<i64, String>,
+    /// The additional patron fields a line may name, by id.
+    patron_fields: BTreeMap<i64, String>,
     /// The hold whose History this is, if it is one's.
     hold: Option<i64>,
     /// What each batch changed in the patron of the page, by its number.
@@ -120,6 +122,7 @@ impl<'a> Words<'a> {
             branches: BTreeMap::new(),
             courses: BTreeMap::new(),
             categories: BTreeMap::new(),
+            patron_fields: BTreeMap::new(),
             hold: None,
             batches: BTreeMap::new(),
         }
@@ -150,6 +153,29 @@ impl<'a> Words<'a> {
         Self { categories, ..self }
     }
 
+    /// The same words, naming these additional patron fields.
+    pub(crate) fn naming_patron_fields(self, patron_fields: BTreeMap<i64, String>) -> Self {
+        Self {
+            patron_fields,
+            ..self
+        }
+    }
+
+    /// A part that changed; an additional field by its name while the library has it.
+    fn part(&self, part: &PartChange) -> TrailChange {
+        let said = change(self.t, part);
+        let Part::PatronField(field) = part.part else {
+            return said;
+        };
+        match self.patron_fields.get(&field.0) {
+            Some(name) => TrailChange {
+                part: self.t.get_with("trail-additional-field", "name", name),
+                ..said
+            },
+            None => said,
+        }
+    }
+
     /// An entity's own sentences first, the patrons a line may name and the status names.
     pub(crate) fn of(
         t: &'a I18n,
@@ -165,6 +191,7 @@ impl<'a> Words<'a> {
             branches: BTreeMap::new(),
             courses: BTreeMap::new(),
             categories: BTreeMap::new(),
+            patron_fields: BTreeMap::new(),
             hold: None,
             batches: BTreeMap::new(),
         }
@@ -275,7 +302,7 @@ impl<'a> Words<'a> {
             What::Status { status, from, to } => (self.of_status(status, from, to), Vec::new()),
             What::Changed(parts) => (
                 said(&[]),
-                parts.iter().map(|part| change(t, part)).collect(),
+                parts.iter().map(|part| self.part(part)).collect(),
             ),
             What::ChangedWhole => {
                 let whole = key.as_deref().map(|key| format!("{key}-whole"));
@@ -298,6 +325,7 @@ impl<'a> Words<'a> {
                 let said = crate::interlibrary::logged(t, &command, asked.map(String::as_str));
                 (said, Vec::new())
             }
+            What::Online(command) => (crate::online_collection::logged(t, &command), Vec::new()),
             What::Courses(command) => {
                 let of = command.offering().and_then(|id| self.courses.get(&id.0));
                 let said = crate::courses::logged(t, &command, of.map(String::as_str));
@@ -563,6 +591,7 @@ pub(crate) fn change(t: &I18n, change: &PartChange) -> TrailChange {
 fn part_label(part: Part) -> &'static str {
     match part {
         Part::Patron(part) => patron_part_label(part),
+        Part::PatronField(_) => "trail-additional-fields",
         Part::Vendor(part) => match part {
             VendorPart::Name => "trail-part-vendor-name",
             VendorPart::Active => "trail-part-vendor-active",

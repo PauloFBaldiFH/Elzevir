@@ -300,6 +300,7 @@ const fn reason_key(why: AutoRenewalRefusal) -> &'static str {
         Why::OnSite => "notice-renewal-on-site",
         Why::LeftOut => "notice-renewal-left-out",
         Why::WantedBack => "notice-renewal-wanted-back",
+        Why::NoMoreTime => "notice-renewal-no-more-time",
         Why::Expired => "notice-renewal-expired",
         Why::TooLate => "notice-renewal-too-late",
         Why::TooSoon => "notice-renewal-too-soon",

@@ -44,6 +44,7 @@ mod import_batch_cli;
 mod import_batches;
 mod import_config;
 mod import_expiry_run;
+mod import_harvest_cli;
 mod import_service;
 mod init;
 mod installation;
@@ -1170,6 +1171,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_module_settings(Arc::clone(store) as _)
         .with_cash_desk(Arc::clone(store) as _)
         .with_course_desk(Arc::clone(store) as _)
+        .with_online_collection(Arc::clone(store) as _)
         .with_interlibrary_requests(Arc::clone(store) as _)
         .with_request_batches(Arc::clone(store) as _)
         .with_own_interlibrary_requests(Arc::clone(store) as _)

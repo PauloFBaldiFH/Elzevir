@@ -312,11 +312,7 @@ struct LoanOut {
 
 /// The moment in column `index`.
 fn moment(row: &Row<'_>, index: usize) -> rusqlite::Result<Zoned> {
-    row.get::<_, String>(index)?
-        .parse()
-        .map_err(|error: jiff::Error| {
-            rusqlite::Error::FromSqlConversionFailure(index, Type::Text, error.into())
-        })
+    crate::renewals::zoned(&row.get::<_, String>(index)?, index)
 }
 
 /// Every loan out whose Item is not lost, with the branch its notice is of.
@@ -1074,7 +1070,7 @@ fn notice_items(connection: &Connection, notice: NoticeId) -> rusqlite::Result<V
         .query_map([notice.0], |row| {
             let due: Option<String> = row.get(2)?;
             let due = due
-                .map(|due| due.parse())
+                .map(|due| elzevir_domain::moment::stored(&due))
                 .transpose()
                 .map_err(|error: jiff::Error| {
                     rusqlite::Error::FromSqlConversionFailure(2, Type::Text, error.into())

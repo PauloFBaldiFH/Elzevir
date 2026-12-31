@@ -510,6 +510,45 @@ const PARTNER: Kept = Kept {
     back: "partners-go",
 };
 
+/// An agreement about electronic resources.
+const ONLINE_AGREEMENT: Kept = Kept {
+    entity: AuditEntity::OnlineAgreement,
+    access: crate::online_collection::sees_agreements,
+    scope: "",
+    page: |id| format!("{}/{id}", crate::online_collection::AGREEMENTS),
+    address: |id| format!("{}/{id}/historico", crate::online_collection::AGREEMENTS),
+    about: "trail-online-agreement-about",
+    gone: "trail-online-agreement-gone",
+    list: crate::online_collection::AGREEMENTS,
+    back: "online-agreements-go",
+};
+
+/// A platform of electronic resources.
+const ONLINE_PLATFORM: Kept = Kept {
+    entity: AuditEntity::OnlinePlatform,
+    access: crate::online_collection::sees_packages,
+    scope: "",
+    page: |id| format!("{}/{id}", crate::online_collection::PLATFORMS),
+    address: |id| format!("{}/{id}/historico", crate::online_collection::PLATFORMS),
+    about: "trail-online-platform-about",
+    gone: "trail-online-platform-gone",
+    list: crate::online_collection::PLATFORMS,
+    back: "online-platforms-go",
+};
+
+/// A package of electronic resources.
+const ONLINE_PACKAGE: Kept = Kept {
+    entity: AuditEntity::OnlinePackage,
+    access: crate::online_collection::sees_packages,
+    scope: "",
+    page: |id| format!("{}/{id}", crate::online_collection::PACKAGES),
+    address: |id| format!("{}/{id}/historico", crate::online_collection::PACKAGES),
+    about: "trail-online-package-about",
+    gone: "trail-online-package-gone",
+    list: crate::online_collection::PACKAGES,
+    back: "online-packages-go",
+};
+
 /// A request between libraries.
 const REQUEST: Kept = Kept {
     entity: AuditEntity::InterlibraryRequest,
@@ -1007,6 +1046,39 @@ pub(crate) async fn of_partner(
     query: &TrailQuery,
 ) -> Response {
     history(state, headers, partner, query.page(), &PARTNER).await
+}
+
+/// The History of an agreement about electronic resources
+/// (docs/specs/acquisitions/electronic-resources.md).
+pub(crate) async fn of_online_agreement(
+    state: &AppState,
+    headers: &HeaderMap,
+    id: i64,
+    query: &TrailQuery,
+) -> Response {
+    history(state, headers, id, query.page(), &ONLINE_AGREEMENT).await
+}
+
+/// The History of a platform of electronic resources
+/// (docs/specs/acquisitions/electronic-resources.md).
+pub(crate) async fn of_online_platform(
+    state: &AppState,
+    headers: &HeaderMap,
+    id: i64,
+    query: &TrailQuery,
+) -> Response {
+    history(state, headers, id, query.page(), &ONLINE_PLATFORM).await
+}
+
+/// The History of a package of electronic resources
+/// (docs/specs/acquisitions/electronic-resources.md).
+pub(crate) async fn of_online_package(
+    state: &AppState,
+    headers: &HeaderMap,
+    id: i64,
+    query: &TrailQuery,
+) -> Response {
+    history(state, headers, id, query.page(), &ONLINE_PACKAGE).await
 }
 
 /// What the page read.

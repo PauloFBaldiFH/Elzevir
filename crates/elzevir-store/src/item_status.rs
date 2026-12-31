@@ -344,7 +344,7 @@ fn unavailable(error: &dyn std::fmt::Display) -> CirculationDeskError {
 
 fn moment(index: usize, text: Option<String>) -> rusqlite::Result<Option<Zoned>> {
     text.map(|text| {
-        text.parse::<Zoned>().map_err(|error| {
+        elzevir_domain::moment::stored(&text).map_err(|error| {
             rusqlite::Error::FromSqlConversionFailure(index, Type::Text, error.into())
         })
     })
@@ -423,6 +423,24 @@ impl ItemStatusDesk for ElzevirStore {
     fn statuses_read_here(&self) -> Result<Vec<i64>, CirculationDeskError> {
         self.readers()
             .read(crate::desk_statuses::read_here)
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn item_pieces(
+        &self,
+        item: ItemId,
+    ) -> Result<Option<elzevir_app::kit_pieces::ItemPieces>, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::kit_pieces::pieces_of_item(c, item))
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn incomplete_kits(
+        &self,
+        asked: elzevir_app::kit_pieces::KitsAsked,
+    ) -> Result<elzevir_app::kit_pieces::IncompleteKits, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::kit_pieces::incomplete(c, asked))
             .map_err(|error| unavailable(&error))
     }
 

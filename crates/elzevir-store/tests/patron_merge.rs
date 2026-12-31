@@ -234,7 +234,10 @@ fn fixtures(library: &Library, keeper: PatronId, merged: PatronId, child: Patron
     db.execute_batch(
         "INSERT INTO patron_fields (id, name, kind, repeatable, is_unique, required, opac_shown,
              searchable)
-         VALUES (1, 'Escola', 1, 0, 0, 0, 0, 0), (2, 'Apelido', 1, 1, 0, 0, 0, 0);",
+         VALUES (1, 'Escola', 1, 0, 0, 0, 0, 0), (2, 'Apelido', 1, 1, 0, 0, 0, 0),
+                (3, 'Curso', 1, 0, 0, 0, 0, 0);
+         INSERT INTO patron_categories (id, name, enrolment_months) VALUES (99, 'Aluno', 12);
+         UPDATE patron_fields SET category_id = 99 WHERE id = 3;",
     )
     .unwrap();
     for (patron, field, text) in [
@@ -243,6 +246,7 @@ fn fixtures(library: &Library, keeper: PatronId, merged: PatronId, child: Patron
         (keeper, 2, "Aninha"),
         (merged, 2, "Aninha"),
         (merged, 2, "Nina"),
+        (merged, 3, "Letras"),
     ] {
         db.execute(
             "INSERT INTO patron_field_values (patron_id, field_id, text) VALUES (?1, ?2, ?3)",
@@ -349,10 +353,11 @@ fn a_merge_moves_what_the_duplicate_holds_and_deletes_it() {
         of("SELECT sum(outstanding) FROM account_lines WHERE patron_id = ?1"),
         250
     );
-    // The field that does not repeat keeps the kept value; the repeating one holds all three.
+    // The field that does not repeat keeps the kept value; the repeating one holds all three,
+    // and the value of a field of another category comes too.
     assert_eq!(
         of("SELECT count(*) FROM patron_field_values WHERE patron_id = ?1"),
-        4
+        5
     );
     assert_eq!(
         of("SELECT count(*) FROM patron_field_values WHERE text = 'Escola B' AND ?1 > 0"),

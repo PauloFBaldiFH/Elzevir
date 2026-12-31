@@ -341,6 +341,7 @@ fn categories_and_anonymizing_take_the_links_away() {
             row_version: stored.row_version,
             category_notices: false,
             checked_on: None,
+            erase: Vec::new(),
             fields: fields(&library, "C3", none),
         })),
     )

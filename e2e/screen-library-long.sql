@@ -98,3 +98,11 @@ INSERT INTO operation_batches (domain, change, author_id, started_at, finished_a
   SELECT domain, change, author_id, started_at + i, finished_at + i, asked, changed FROM operation_batches, n;
 INSERT OR IGNORE INTO record_batches (batch_id, entity_kind) SELECT id, 3 FROM operation_batches WHERE domain = 'records';
 INSERT OR IGNORE INTO call_batches (batch_id, rules) SELECT id, '{}' FROM operation_batches WHERE domain = 'items';
+-- Kits with a piece missing (docs/specs/circulation/kits.md, item 11).
+INSERT OR IGNORE INTO ontology_names (name) VALUES ('hasPart'), ('Item'), ('count');
+INSERT INTO statements (id, subject_kind, subject_id, position, property, class, label)
+  SELECT 800000 + i.id, 4, i.id, 90, p.id, c.id, 'cards' FROM items i, ontology_names p, ontology_names c
+  WHERE i.id <= 70 AND p.name = 'hasPart' AND c.name = 'Item';
+INSERT INTO statements (parent, position, property, literal)
+  SELECT 800000 + i.id, 0, p.id, '24' FROM items i, ontology_names p WHERE i.id <= 70 AND p.name = 'count';
+INSERT INTO missing_pieces (item_id, piece, missing, since) SELECT id, 'cards', 2, '2026-12-20' FROM items WHERE id <= 70;

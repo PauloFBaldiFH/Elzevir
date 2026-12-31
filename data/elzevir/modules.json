@@ -157,6 +157,40 @@
         "interlibrary_view",
         "interlibrary_requests"
       ]
+    },
+    {
+      "key": "electronic_resources",
+      "starts_on": false,
+      "hub": null,
+      "sources": [
+        "online_collection/"
+      ],
+      "routes": [
+        "/equipe/acervo-online",
+        "/equipe/acervo-online/acordos",
+        "/equipe/acervo-online/acordos/novo",
+        "/equipe/acervo-online/acordos/{agreement}",
+        "/equipe/acervo-online/acordos/{agreement}/historico",
+        "/equipe/acervo-online/plataformas",
+        "/equipe/acervo-online/plataformas/nova",
+        "/equipe/acervo-online/plataformas/{platform}",
+        "/equipe/acervo-online/plataformas/{platform}/historico",
+        "/equipe/acervo-online/pacotes",
+        "/equipe/acervo-online/pacotes/novo",
+        "/equipe/acervo-online/pacotes/{package}",
+        "/equipe/acervo-online/pacotes/{package}/historico"
+      ],
+      "commands": [
+        "online."
+      ],
+      "choices": [
+        "technical.online."
+      ],
+      "permissions": [
+        "online_collection_view",
+        "online_agreements",
+        "online_packages"
+      ]
     }
   ]
 }

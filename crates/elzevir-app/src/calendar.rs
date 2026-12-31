@@ -5,8 +5,8 @@
 use elzevir_domain::calendar::{AnnualHoliday, Calendar, DatedEntry};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::due_date::LibraryHours;
-use jiff::ToSpan;
 use jiff::civil::{Date, Time};
+use jiff::{ToSpan, Zoned};
 use serde::{Deserialize, Serialize};
 
 use crate::circulation_rules::{CirculationDeskError, CirculationOutput, CirculationRefusal};
@@ -102,6 +102,25 @@ pub enum CalendarAction {
         /// Dated entries on or before this date stay behind.
         after: Date,
     },
+}
+
+/// The loans due on a day the branch is closed, each to the next open day
+/// (docs/specs/circulation/calendar.md, items 21 to 24).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PostponeDues {
+    /// The branch whose calendar decides the loans.
+    pub branch: BranchId,
+    /// When, in the library's time zone: what was due before it stays.
+    pub at: Zoned,
+}
+
+/// Loans due on closed days.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DuesOnClosedDays {
+    /// How many.
+    pub loans: usize,
+    /// The first of those days.
+    pub first: Date,
 }
 
 /// When a closing applies, as listed.
@@ -216,6 +235,29 @@ pub fn checked_hours(
 
 /// Each branch's calendar, for the due date and the fines, and for the calendar screen.
 pub trait CalendarBook: Send + Sync {
+    /// How many loans are due from `at` on a day `branch` is closed; `None` for none
+    /// (docs/specs/circulation/calendar.md, item 21).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn dues_on_closed_days(
+        &self,
+        branch: BranchId,
+        at: &Zoned,
+    ) -> Result<Option<DuesOnClosedDays>, CirculationDeskError>;
+
+    /// Runs `circ.postpone_dues` as `actor`.
+    ///
+    /// # Errors
+    ///
+    /// Why storage failed.
+    fn postpone_dues(
+        &self,
+        actor: StaffId,
+        asked: PostponeDues,
+    ) -> Result<CirculationOutput, CirculationDeskError>;
+
     /// The calendar of `branch`; every day is open in a branch without entries.
     ///
     /// # Errors

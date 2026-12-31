@@ -18,6 +18,8 @@ pub enum Module {
     CourseReserves,
     /// `interlibrary_loan`.
     InterlibraryLoan,
+    /// `electronic_resources`.
+    ElectronicResources,
 }
 
 impl Module {
@@ -147,6 +149,34 @@ impl Module {
                     "interlibrary_requests",
                 ],
             },
+            Self::ElectronicResources => &ModuleInfo {
+                module: Self::ElectronicResources,
+                key: "electronic_resources",
+                starts_on: false,
+                hub: None,
+                routes: &[
+                    "/equipe/acervo-online",
+                    "/equipe/acervo-online/acordos",
+                    "/equipe/acervo-online/acordos/novo",
+                    "/equipe/acervo-online/acordos/{agreement}",
+                    "/equipe/acervo-online/acordos/{agreement}/historico",
+                    "/equipe/acervo-online/plataformas",
+                    "/equipe/acervo-online/plataformas/nova",
+                    "/equipe/acervo-online/plataformas/{platform}",
+                    "/equipe/acervo-online/plataformas/{platform}/historico",
+                    "/equipe/acervo-online/pacotes",
+                    "/equipe/acervo-online/pacotes/novo",
+                    "/equipe/acervo-online/pacotes/{package}",
+                    "/equipe/acervo-online/pacotes/{package}/historico",
+                ],
+                commands: &["online."],
+                choices: &["technical.online."],
+                permissions: &[
+                    "online_collection_view",
+                    "online_agreements",
+                    "online_packages",
+                ],
+            },
         }
     }
 }
@@ -158,4 +188,5 @@ pub static MODULES: &[ModuleInfo] = &[
     *Module::Cash.info(),
     *Module::CourseReserves.info(),
     *Module::InterlibraryLoan.info(),
+    *Module::ElectronicResources.info(),
 ];

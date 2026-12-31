@@ -3,8 +3,11 @@
 //! the logged commands that touched it, a page at a time, each described in the
 //! language of the screen, and for a changed record, what each part was and became.
 
+use std::collections::BTreeSet;
+
 use elzevir_data::module::Module;
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::patron::PatronFieldId;
 use serde_json::Value;
 
 use crate::audit_entities::AuditEntity;
@@ -259,6 +262,8 @@ pub enum PatronPart {
 pub enum Part {
     /// A part of a patron's record.
     Patron(PatronPart),
+    /// One additional field of a patron's record, whose name the library gives.
+    PatronField(PatronFieldId),
     /// A part of a vendor's record.
     Vendor(VendorPart),
     /// A part of what the library wrote about a server of other catalogs.
@@ -398,6 +403,9 @@ pub enum What {
     /// What was done to a partner library, or to a request
     /// (docs/specs/circulation/interlibrary-loan.md, items 13 and 29).
     Interlibrary(crate::interlibrary::InterlibraryCommand),
+    /// What was done to an agreement, a platform, or a package
+    /// (docs/specs/acquisitions/electronic-resources.md, items 14, 17 and 19).
+    Online(crate::online_collection::OnlineCommand),
     /// A row named `name` was added or renamed (a branch, a circulation policy): the
     /// sentence of `kind` with `$name`.
     Named {
@@ -670,6 +678,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::Cash(command) => What::Cash(command.clone()),
         WriteCommand::Courses(command) => What::Courses(command.clone()),
         WriteCommand::Interlibrary(command) => What::Interlibrary(command.clone()),
+        WriteCommand::Online(command) => What::Online(command.clone()),
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         command => catalog_choice(command).unwrap_or_else(|| done(None)),
     }
@@ -778,6 +787,13 @@ fn updated(update: &crate::patrons::PatronUpdate, earlier: Option<&TrailEntry>) 
         return What::ChangedWhole;
     };
     let mut parts = changes(&before, &update.fields);
+    // A value that did not come from an edit of the record is erased all the same.
+    for field in &update.erase {
+        let part = Part::PatronField(*field);
+        if parts.iter().all(|change| change.part != part) {
+            parts.push(PartChange { part, values: None });
+        }
+    }
     if update.category_notices {
         parts.push(PartChange {
             part: Part::Patron(PatronPart::CategoryNotices),
@@ -797,6 +813,13 @@ fn staff_line(kind: &str, staff: &crate::commands::StaffCommand) -> Option<What>
         }) => What::Turned {
             kind: kind.to_owned(),
             on: *active,
+        },
+        StaffCommand::Profile(crate::staff_profiles::ProfileCommand::SetEmergency {
+            emergency,
+            ..
+        }) => What::Turned {
+            kind: kind.to_owned(),
+            on: *emergency,
         },
         StaffCommand::Profile(crate::staff_profiles::ProfileCommand::SetReach {
             reach, ..
@@ -1008,6 +1031,15 @@ fn without_patron(entry: &TrailEntry) -> What {
     }
 }
 
+/// The line of a count of the pieces of a kit (docs/specs/circulation/kits.md, item 12).
+fn counted(kind: &str, missing: u64) -> What {
+    let after = if missing == 0 { "" } else { ".missing" };
+    What::Named {
+        kind: format!("{kind}{after}"),
+        name: missing.to_string(),
+    }
+}
+
 /// The line of a circulation command: who borrowed, renewed or held which Item, a payment, or
 /// a change of Item status. Kept apart from [`describe`] so each stays one screen long.
 fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> What {
@@ -1104,6 +1136,7 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             },
             name: String::new(),
         },
+        CirculationCommand::CountPieces(asked) => counted(&entry.kind, asked.missing()),
         CirculationCommand::SetItemStatus(change) => What::Status {
             status: change.kind,
             from: change.from,
@@ -1200,9 +1233,10 @@ fn record_of(command: &str) -> Option<PatronFields> {
 }
 
 /// The parts that differ between two records, in the order of the form. The ID number,
-/// the branch, the category, the reading history and the additional fields are named
+/// the branch, the category, the reading history and each additional field are named
 /// without their values: the record masks the first, the reading history is a choice the
-/// patron's consent governs, and the others hold ids the log does not resolve to names.
+/// patron's consent governs, the branch and the category are ids the log does not resolve to
+/// names, and what the library keeps in a field of its own may be sensitive.
 #[must_use]
 pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
     use PatronPart as P;
@@ -1271,10 +1305,6 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
             P::ReadingHistory,
             before.reading_history != after.reading_history,
         ),
-        (
-            P::AdditionalFields,
-            json(&before.extra) != json(&after.extra),
-        ),
     ];
     parts.extend(
         unshown
@@ -1285,12 +1315,36 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
                 values: None,
             }),
     );
+    parts.extend(
+        changed_fields(before, after)
+            .into_iter()
+            .map(|field| PartChange {
+                part: Part::PatronField(field),
+                values: None,
+            }),
+    );
     parts.sort_by_key(|change| match change.part {
         Part::Patron(part) => part as u8,
+        Part::PatronField(_) => P::AdditionalFields as u8,
         Part::Vendor(part) => part as u8,
         Part::Server(part) => part as u8,
     });
     parts
+}
+
+/// The additional fields whose values differ between two records.
+fn changed_fields(before: &PatronFields, after: &PatronFields) -> BTreeSet<PatronFieldId> {
+    let of = |record: &PatronFields, field: PatronFieldId| {
+        let values = record.extra.iter().filter(|extra| extra.field == field);
+        values.map(json).collect::<Vec<_>>()
+    };
+    before
+        .extra
+        .iter()
+        .chain(&after.extra)
+        .map(|extra| extra.field)
+        .filter(|field| of(before, *field) != of(after, *field))
+        .collect()
 }
 
 /// A value's JSON text without quotes, for a value whose JSON is its text.

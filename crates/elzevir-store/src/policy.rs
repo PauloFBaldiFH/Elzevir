@@ -277,7 +277,8 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     content_warning_field, field_help_address,
                     authority_hierarchy, related_terms_in_search,
                     consider_heading_use, show_heading_use,
-                    import_protected, import_fills, import_joins, import_keeps_missing
+                    import_protected, import_fills, import_joins, import_keeps_missing,
+                    online_notice_days
                FROM technical_settings WHERE id = 1",
             [],
             |row| {
@@ -312,6 +313,7 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     import_fills: text(row, 27)?.as_deref().map(FieldGroups::from_text),
                     import_joins: text(row, 28)?.as_deref().map(FieldGroups::from_text),
                     import_keeps_missing: text(row, 29)?.as_deref().map(FieldGroups::from_text),
+                    online_notice_days: row.get(30)?,
                 })
             },
         )

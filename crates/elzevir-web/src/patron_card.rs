@@ -2,6 +2,8 @@
 //! The patron's card and loan cards on the staff side of the wall, and the zoom the page
 //! opens in (interface §24).
 
+use std::collections::BTreeSet;
+
 use axum::http::HeaderMap;
 use axum::response::Response;
 use elzevir_app::loans::{LoanUrgency, PatronLoan};
@@ -9,7 +11,9 @@ use elzevir_app::patrons::{Patron, PatronRow, ReadingHistory};
 use elzevir_app::staff_preferences::OpeningView;
 use elzevir_domain::catalog::{ItemId, Money};
 use elzevir_domain::patron::is_expired;
-use elzevir_web_templates::{GuarantorRow, I18n, LoanLine, PatronHeader, PatronLine, StatusChip};
+use elzevir_web_templates::{
+    ExtraValueLine, GuarantorRow, I18n, LoanLine, PatronHeader, PatronLine, StatusChip,
+};
 use jiff::Zoned;
 use jiff::civil::Date;
 
@@ -222,8 +226,20 @@ pub(crate) fn header(
         extra: patron
             .extra_lines
             .iter()
-            .map(|line| (line.name.clone(), line.value.clone()))
+            .map(|line| ExtraValueLine {
+                name: line.name.clone(),
+                value: line.value.clone(),
+                other_category: line.other_category.clone(),
+            })
             .collect(),
+        extra_of_other_category: patron
+            .extra_lines
+            .iter()
+            .filter(|line| line.other_category.is_some())
+            .map(|line| &line.name)
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .fold(0, |fields, _| fields + 1),
         guarantors: family(&patron.guarantors.guarantors),
         guarantees: family(&patron.guarantors.guarantees),
         guarantor_missing: patron.guarantors.missing,

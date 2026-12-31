@@ -93,6 +93,7 @@ fn library() -> Library {
         ("maxissueqty", "5"),
         ("issuelength", "14"),
         ("renewalsallowed", "2"),
+        ("renewalperiod", "7"),
         ("reservesallowed", "5"),
         ("holds_per_record", "5"),
         ("onshelfholds", "1"),

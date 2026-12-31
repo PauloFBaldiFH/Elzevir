@@ -10,8 +10,8 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::{Form, Router};
 use elzevir_app::modules::{
-    CashUse, CourseUse, InterlibraryUse, ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings,
-    ModuleState, ModuleUse, OfflineUse, RepositoryUse,
+    CashUse, CourseUse, ElectronicResourcesUse, InterlibraryUse, ModuleCommand, ModuleError,
+    ModuleRefusal, ModuleSettings, ModuleState, ModuleUse, OfflineUse, RepositoryUse,
 };
 use elzevir_app::staff::Permission;
 use elzevir_data::module::Module;
@@ -68,6 +68,7 @@ const fn name_key(module: Module) -> &'static str {
         Module::Cash => "module-cash",
         Module::CourseReserves => "module-course-reserves",
         Module::InterlibraryLoan => "module-interlibrary-loan",
+        Module::ElectronicResources => "module-electronic-resources",
     }
 }
 
@@ -79,6 +80,7 @@ const fn about_key(module: Module) -> &'static str {
         Module::Cash => "module-cash-about",
         Module::CourseReserves => "module-course-reserves-about",
         Module::InterlibraryLoan => "module-interlibrary-loan-about",
+        Module::ElectronicResources => "module-electronic-resources-about",
     }
 }
 
@@ -95,6 +97,7 @@ fn changes(t: &I18n, kept: &ModuleUse, on: bool) -> Vec<String> {
         ModuleUse::Cash(kept) => return cash_changes(t, kept, on),
         ModuleUse::Courses(kept) => return course_changes(t, kept, on),
         ModuleUse::Interlibrary(kept) => return interlibrary_changes(t, kept, on),
+        ModuleUse::ElectronicResources(kept) => return online_changes(t, kept, on),
     };
     let either = |if_on, if_off| if on { if_on } else { if_off };
     let mut lines = vec![t.get_numbers(
@@ -181,6 +184,18 @@ fn interlibrary_changes(t: &I18n, kept: InterlibraryUse, on: bool) -> Vec<String
     lines
 }
 
+/// The same for the electronic resources
+/// (docs/specs/acquisitions/electronic-resources.md, item 1).
+fn online_changes(t: &I18n, kept: ElectronicResourcesUse, on: bool) -> Vec<String> {
+    if on {
+        return vec![t.get("module-electronic-resources-on")];
+    }
+    vec![t.get_numbers(
+        "module-electronic-resources-off",
+        &[("agreements", kept.agreements), ("packages", kept.packages)],
+    )]
+}
+
 /// The requests that keep the module from being switched off; `None` when there is none.
 fn open_requests(t: &I18n, open: u64) -> Option<String> {
     (open > 0).then(|| t.get_numbers("module-interlibrary-loan-open", &[("open", open)]))
@@ -206,7 +221,8 @@ fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
         | ModuleUse::Repository(_)
         | ModuleUse::Cash(_)
         | ModuleUse::Courses(_)
-        | ModuleUse::Interlibrary(_) => None,
+        | ModuleUse::Interlibrary(_)
+        | ModuleUse::ElectronicResources(_) => None,
     }
 }
 

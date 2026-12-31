@@ -46,6 +46,8 @@ struct Read {
     page: TrailPage,
     earlier: Vec<Option<TrailEntry>>,
     batches: PatronBatchHistory,
+    /// The names of the additional fields, by id.
+    fields: BTreeMap<i64, String>,
     /// The branches where the operations were made.
     desks: BTreeMap<i64, String>,
 }
@@ -81,8 +83,13 @@ pub(crate) async fn history(
             .trail(AuditEntity::Patron, id.0, offset, TRAIL_PAGE_SIZE)
             .map_err(unavailable)?;
         let earlier = earlier_records(trail.as_ref(), id, &read.entries)?;
+        let fields = patrons.fields()?;
         Ok::<_, PatronDeskError>(Some(Read {
             patron,
+            fields: fields
+                .into_iter()
+                .map(|line| (line.id.0, line.spec.name))
+                .collect(),
             desks: desks(trail.as_ref(), &read.entries).map_err(unavailable)?,
             page: read,
             earlier,
@@ -186,13 +193,15 @@ fn page_of(t: &I18n, id: PatronId, page: usize, read: Read) -> Response {
         page: trail,
         earlier,
         batches,
+        fields,
         desks,
     } = read;
     let pages = trail.total.div_ceil(TRAIL_PAGE_SIZE).max(1);
     // The patron's own History: lines need not name them.
     let words = Words::plain(t)
         .naming_branches(desks)
-        .with_batches(batches.lines(t));
+        .with_batches(batches.lines(t))
+        .naming_patron_fields(fields);
     let lines = trail
         .entries
         .iter()

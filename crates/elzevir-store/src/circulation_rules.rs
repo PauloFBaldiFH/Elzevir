@@ -78,6 +78,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::SetRules(change) => set_rules_by_staff(connection, change),
         CirculationCommand::SetStartingRules { values } => starting_rules::set(connection, values),
         CirculationCommand::ChangeCalendar(change) => crate::calendar::change(connection, change),
+        CirculationCommand::PostponeDues(asked) => {
+            crate::postponed_dues::apply(connection, asked, &policy)
+        }
         CirculationCommand::Checkout(request) => {
             loans::checkout(connection, (request, tx.actor()), &policy)
         }
@@ -108,6 +111,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::ChangePaymentMethod(change) => change_method(connection, change),
         CirculationCommand::SetItemStatus(change) => set_status(connection, change, &policy),
+        CirculationCommand::CountPieces(asked) => crate::kit_pieces::count(connection, asked),
         CirculationCommand::NotOnShelf(asked) => {
             crate::holds_to_pull::not_on_shelf(connection, (asked, tx.actor()), &policy)
         }

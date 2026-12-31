@@ -242,13 +242,7 @@ pub(crate) fn end_at_checkout(
 
 /// A stored moment; `column` is the one it was read from.
 fn moment(text: &str, column: usize) -> rusqlite::Result<Zoned> {
-    text.parse().map_err(|error| {
-        rusqlite::Error::FromSqlConversionFailure(
-            column,
-            rusqlite::types::Type::Text,
-            Box::new(error),
-        )
-    })
+    crate::renewals::zoned(text, column)
 }
 
 /// What waits at each branch, by name (item 25).

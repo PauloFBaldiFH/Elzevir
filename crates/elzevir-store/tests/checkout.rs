@@ -1916,6 +1916,7 @@ fn a_suspended_item_hold_does_not_block_a_renewal_but_is_filled_by_its_own_check
         ("maxissueqty", "5"),
         ("issuelength", "7"),
         ("renewalsallowed", "3"),
+        ("renewalperiod", "7"),
         ("reservesallowed", "5"),
     ]);
     library
@@ -2420,6 +2421,7 @@ fn circulation_keeps_the_category_at_return_after_patron_changes() {
         row_version: stored.row_version,
         category_notices: false,
         checked_on: None,
+        erase: Vec::new(),
         fields: PatronFields {
             category: new_category,
             reading_history: ReadingHistory::Kept,

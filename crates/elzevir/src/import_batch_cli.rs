@@ -12,9 +12,12 @@ use elzevir_app::import::dump_tables::TableChoice;
 use elzevir_app::import::independent::Class;
 use elzevir_app::import::recipe::confirm::{ConfirmedReport, Standing};
 use elzevir_app::import::recipe::propose::Choice;
+use elzevir_app::import::recipe::ready::CopiesAt;
 use elzevir_app::import_detection::ImportFormat;
 
 use crate::import_batches::{open_path, read_recipe};
+
+use crate::import_harvest_cli::HarvestArgs;
 
 /// `elzevir import`: either a direct ISO 2709 import of `FILE`, or one step of a
 /// private batch that is staged, edited, previewed and only then confirmed.
@@ -30,7 +33,7 @@ pub(crate) struct ImportCommand {
 
 /// The institution and operator that own a batch.
 #[derive(Args)]
-struct Owner {
+pub(crate) struct Owner {
     /// Existing institution data directory.
     #[arg(long)]
     data_dir: PathBuf,
@@ -117,6 +120,8 @@ enum Step {
     RegisterSelected(CombinedRegistration),
     /// Review or confirm loans and returns from one explicitly mapped private source.
     Movements(MappedMember),
+    /// Ask another repository for its records by OAI-PMH, into a new private batch.
+    Harvest(HarvestArgs),
     /// Capture the original file into a new private batch.
     Stage {
         #[command(flatten)]
@@ -271,6 +276,7 @@ fn run_step(step: Step) -> Result<(), String> {
         Step::RegisterSelected(args) => args.command(false)?,
         Step::MixedReview(args) => args.command()?,
         Step::Inventory { file } => return inventory(&file),
+        Step::Harvest(args) => return args.run()?.map_or(Ok(()), print_reply),
         Step::Stage {
             owner,
             file,
@@ -290,13 +296,10 @@ fn run_step(step: Step) -> Result<(), String> {
             id,
             revision,
             recipe,
-        } => {
-            let recipe = read_recipe(&recipe)?;
-            (
-                owner,
-                BatchCommand::Edit(id, revision, recipe, FormatChoice::Keep),
-            )
-        }
+        } => (
+            owner,
+            BatchCommand::Edit(id, revision, read_recipe(&recipe)?, FormatChoice::Keep),
+        ),
         Step::Preview { owner, id } => (owner, BatchCommand::Preview(id, None, None)),
         Step::Confirm {
             owner,
@@ -315,7 +318,7 @@ fn run_step(step: Step) -> Result<(), String> {
     print_reply(execute(&owner, command)?)
 }
 
-fn execute(owner: &Owner, command: BatchCommand) -> Result<BatchReply, String> {
+pub(crate) fn execute(owner: &Owner, command: BatchCommand) -> Result<BatchReply, String> {
     // Staff decides mixed-source access from the signed-in account; the CLI
     // applies the same rule to an existing account (B-03).
     let mixed_access =
@@ -627,9 +630,16 @@ struct ProposeArgs {
     owner: Owner,
     id: String,
     revision: u64,
-    /// One-based proposal member whose rows describe the catalog.
+    /// One-based proposal member whose rows describe the catalog. Left out,
+    /// it is the table of titles of a system Elzevir knows, or the first.
     #[arg(long)]
-    subject: usize,
+    subject: Option<usize>,
+    /// Branch of the copies of a system Elzevir knows, by name.
+    #[arg(long, requires = "policy")]
+    branch: Option<String>,
+    /// Circulation policy of those copies, by name.
+    #[arg(long, requires = "branch")]
+    policy: Option<String>,
     /// Choose an offered alternative, as `CHILD=PARENT` where each side is
     /// `member:column[+column...]`, for example `3:2=1:1`.
     #[arg(long = "choose")]
@@ -649,6 +659,10 @@ impl ProposeArgs {
         let request = ProposeRequest {
             subject: self.subject,
             choices,
+            copies: self
+                .branch
+                .zip(self.policy)
+                .map(|(branch, policy)| CopiesAt { branch, policy }),
         };
         Ok((
             self.owner,

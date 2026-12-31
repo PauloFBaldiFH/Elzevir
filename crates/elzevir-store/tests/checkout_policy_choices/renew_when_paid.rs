@@ -4,6 +4,7 @@
 //! item 6d).
 
 use elzevir_app::accounts::{ManualEntry, PaidRenewal, SendId, UseCredits};
+use elzevir_app::loans::RenewalChannel;
 use elzevir_domain::account::ManualKind;
 
 use super::debt::{limit, save_money};
@@ -244,4 +245,122 @@ fn a_payment_that_renews_is_in_the_history_of_the_item() {
         );
         assert_eq!(touched, i64::from(on));
     }
+}
+
+/// EMP-16 of the audit of 2026-12: the renewal that a payment makes left no line of its own and
+/// told nobody (items 6c and 6d).
+#[test]
+fn a_renewal_by_payment_is_kept_and_told_as_the_desks() {
+    let due: Zoned = DUE.parse().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let library = counting_from_now(&dir);
+    for choice in [ChoiceKey::RenewWhenFineIsPaid, ChoiceKey::RenewalNotice] {
+        choose(&library, choice, ChoiceValue::Boolean(true));
+    }
+    let database = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let renewals = || -> Vec<String> {
+        database
+            .prepare(
+                "SELECT barcode || ' ' || r.channel || ' ' || b.name
+                 FROM loan_renewals r JOIN items i ON i.id = r.item_id
+                                      JOIN branches b ON b.id = r.branch_id ORDER BY r.id",
+            )
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap()
+    };
+    database
+        .execute(
+            "UPDATE patrons SET email = 'reader@example.org' WHERE id = ?1",
+            [library.patron.0],
+        )
+        .unwrap();
+    submit(
+        &library.store,
+        WriteCommand::Patrons(PatronCommand::SetDueNotices {
+            patron: library.patron,
+            notices: elzevir_domain::due_notice::DueNotices {
+                checkout: Some(elzevir_domain::due_notice::DueNotice::email(false)),
+                ..elzevir_domain::due_notice::DueNotices::default()
+            },
+        }),
+    )
+    .unwrap();
+    for barcode in ["0001", "0002"] {
+        library.item(barcode, ItemStatus::default());
+        library.lend(barcode, LENT, true).unwrap();
+    }
+    let at = after(&due, 1);
+    library.daily_run(at.clone());
+    // One fine is paid whole at the desk, and only a part of the other.
+    let paid = library.settle_by((library.patron, "PAYMENT"), Money(150), Vec::new(), &at);
+    assert_eq!(paid.len(), 1);
+    assert_eq!(
+        renewals(),
+        [format!("0001 {} Central", RenewalChannel::Staff.code())]
+    );
+    assert_eq!(
+        library.read::<String>(
+            "SELECT i.barcode || ' ' || substr(x.due, 1, 10)
+             FROM notices n JOIN notice_items x ON x.notice_id = n.id
+                            JOIN items i ON i.id = x.item_id WHERE n.kind = 'RENEWED'"
+        ),
+        "0001 2026-11-17"
+    );
+    // The rest is paid at a terminal.
+    library.circulate(CirculationCommand::Pay(PaymentRequest {
+        patron: library.patron,
+        kind: PaymentKind::Payment,
+        amount: Money(50),
+        lines: Vec::new(),
+        desk: library.annex,
+        at,
+        send: None,
+        method: None,
+        register: None,
+        terminal: Some(elzevir_app::accounts::AtTerminal {
+            paid_by: "02".to_owned(),
+            keeps_excess: false,
+        }),
+    }));
+    assert_eq!(
+        renewals()[1..],
+        [format!("0002 {} Anexo", RenewalChannel::SelfCheck.code())]
+    );
+}
+
+/// EMP-9 of the audit of 2026-12: with the renewals before the fines, as the night runs them, a
+/// library that renews nothing for who owes still renews by itself.
+#[test]
+fn the_renewals_of_the_night_do_not_meet_the_fine_of_the_same_night() {
+    let due: Zoned = DUE.parse().unwrap();
+    let night = |renews_first: bool| {
+        let dir = tempfile::tempdir().unwrap();
+        let library = counting_from_now(&dir);
+        library.rules(&[("auto_renew", "1")]);
+        let low = limit(50);
+        save_money(
+            &library,
+            Choice(ChoiceKey::RenewalDebtLimit),
+            low,
+            Some("low"),
+        )
+        .unwrap();
+        library.item("0001", ItemStatus::default());
+        library.lend("0001", LENT, false).unwrap();
+        let at = after(&due, 1);
+        let renew = || library.circulate(CirculationCommand::AutoRenew { at: at.clone() });
+        if renews_first {
+            renew();
+        }
+        library.daily_run(at.clone());
+        if !renews_first {
+            renew();
+        }
+        library.read::<i64>("SELECT renewals FROM loans")
+    };
+    assert_eq!(night(true), 1);
+    assert_eq!(night(false), 0);
 }

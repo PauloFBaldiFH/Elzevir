@@ -705,7 +705,7 @@ pub(crate) fn add(
             rusqlite::params_from_iter(values.iter()),
         )
         .map_err(StoreError::from)?;
-    crate::patron_fields::write_values(connection, patron, &fields)?;
+    crate::patron_fields::write_values(connection, patron, &fields, &[])?;
     crate::due_notices::start_from_category(connection, PatronId(patron), fields.category)
         .map_err(StoreError::from)?;
     Ok(PatronOutput::Added(PatronId(patron)))
@@ -800,7 +800,7 @@ pub(crate) fn update_patron(
             rusqlite::params_from_iter(values.iter()),
         )
         .map_err(StoreError::from)?;
-    crate::patron_fields::write_values(connection, update.patron.0, &fields)?;
+    crate::patron_fields::write_values(connection, update.patron.0, &fields, &update.erase)?;
     // A move to a category that says never takes the guarantors (guarantors.md, item 5).
     crate::guarantors::drop_unallowed(connection).map_err(StoreError::from)?;
     if former != fields.category {

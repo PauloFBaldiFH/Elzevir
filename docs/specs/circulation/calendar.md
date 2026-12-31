@@ -29,6 +29,13 @@
 18. Copying the calendar to another branch also copies the hours of each weekday for which the other branch has none.
 19. **Nothing decides by the hours yet.** Due dates and fines are the same with or without them. The calculation of hourly loans already takes them ([due dates](due-date.md), items 5 to 7) and starts using them with `ConsiderLibraryHoursInCirculation` (roadmap item `U-03`).
 
+### Loans due on a day closed later
+
+21. Closing a day does not move the due dates already given, in Koha as here. When loans whose calendar is this branch's are due, from now on, on a day it is closed, the page says how many and the first of these days, right under its title, and offers to postpone them (EMP-15 of the audit of 2026-12). It says so whenever there are any, not only after a closing is saved.
+22. `circ.postpone_dues` gives each of them the same time of the next open day. It is no renewal: it spends none, charges nothing and changes nothing else of the loan. It needs the permission of the calendar. The reminders and the notices that have not gone out go by the new due date.
+23. Left out: a loan that was already late, a loan on-site, a loan whose rule counts every day (`daysmode` = `Days`), for which a closed day is a due date like any other, and a book that a partner library wants back before the next open day.
+24. The History of the branch and of each Item says that the due dates were postponed. The patrons are not named there.
+
 ### Screen (`/equipe/admin/calendario`)
 
 9. Requires the circulation policy permission, as does the command. Without it, return 403.
@@ -55,6 +62,7 @@
 - `crates/elzevir/tests/calendar.rs`: each case in `scenarios/circulacao/calcdatedue.t.yaml` and `calcfine.t.yaml` runs with a branch calendar written by the command and read back from the database. The reread calendar equals the original.
 - `crates/elzevir-store/tests/calendar.rs`: save, replace title, exception, remove range, reopen weekday, remove day of year, deleted branch, rejection without writes, and copying while preserving existing entries at the other branch.
 - `crates/elzevir/tests/calendar.rs`, with `crates/elzevir/tests/data/koha-library-hours-oracle.tsv` (264 cases recorded on Koha 26.05.06 by `tools/koha-parity/library_hours_due.pl`): with the hours and closed days written by the command and read back, the domain's due date of an hourly loan equals Koha's `CalcDateDue` for every value of `ConsiderLibraryHoursInCirculation` and every `daysmode`: loans that end before the closing, past it and after it, weekdays without hours or without a closing time, and closed days.
+- `crates/elzevir-store/tests/calendar.rs`, `closing_days_offers_to_postpone_what_is_due_on_them`: items 21 to 24.
 - `crates/elzevir/tests/calendar_screen.rs` against the actual server: permission, add and remove through the screen, month grid, and copy.
 
 ## 4. Edge cases
@@ -71,5 +79,7 @@ Editing deviations, with calculation unaffected, approved by Paulo on 2026-11-19
 
 1. Koha does not add an entry on a day already marked as a holiday (`isHoliday`). Elzevir replaces the title of the entry of that type. The effect on calculation is the same.
 2. On deleting a weekly entry, Koha turns branch exceptions into closed dates and selects dates using MySQL `WEEKDAY()`, which counts from Monday while the stored day counts from Sunday. On deleting an annual entry, it does the same with exceptions for that day and month. This closes dates the library had opened. Elzevir keeps the exceptions as they are.
+
+Postponing: Koha has a tool of its own (`tools/batch_extend_due_dates.pl`), where the staff choose the loans by category, item type, branch and due date, and a date or a number of days. Elzevir offers only what a closing asks for, where the closing is made.
 
 Opening hours: Koha shows them with the library's address; Elzevir keeps them with the days the branch closes, so both are seen together. More than one period a day (closing for lunch) and hours for one date are left for `U-03`.

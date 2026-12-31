@@ -211,6 +211,8 @@ pub struct ReadingLine {
     pub aside: Option<crate::AsideForm>,
     /// The button that says that every part of the Item is there.
     pub parts: Option<crate::PartsForm>,
+    /// The page where the pieces of a kit are counted (docs/specs/circulation/kits.md, item 8).
+    pub count: Option<String>,
     /// The button that sends a returned Item to its branch.
     pub send: Option<crate::SendForm>,
     /// The slip to print, once the Item is set aside (docs/specs/circulation/holds.md,
@@ -332,6 +334,13 @@ impl StaffBar<'_> {
             "bar-strip-count",
             &[("done", "{done}"), ("refused", "{refused}")],
         )
+    }
+
+    /// What the camera says of a reading, with `{code}` for the code
+    /// (docs/specs/interface/camera.md, item 6).
+    #[must_use]
+    pub fn camera_read(&self) -> String {
+        self.t.get_with("camera-read", "code", "{code}")
     }
 
     /// The line for a reading the server did not answer, with `{code}` for the code.

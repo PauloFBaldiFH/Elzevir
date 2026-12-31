@@ -255,6 +255,7 @@ fn dispatch(
         WriteCommand::Cash(command) => crate::cash::apply(tx, command),
         WriteCommand::Courses(command) => crate::courses::apply(tx, command),
         WriteCommand::Interlibrary(command) => crate::interlibrary::apply(tx, command),
+        WriteCommand::Online(command) => crate::online_collection::apply(tx, command),
         WriteCommand::OaiSets(command) => crate::oai_sets::apply(tx, command),
         WriteCommand::SipTerminals(command) => crate::sip_terminals::apply(tx, command),
         WriteCommand::QualityRules(command) => crate::quality_rules::apply(tx, command),
@@ -546,6 +547,18 @@ impl elzevir_app::staff::SignInJournal for ElzevirStore {
             .staff
             .record_sign_ins()
             .value;
+        // An emergency account is recorded always (item 66).
+        let recorded = recorded
+            || self
+                .readers()
+                .read(|connection| {
+                    connection.query_row(
+                        "SELECT EXISTS(SELECT 1 FROM emergency_staff WHERE staff_id = ?1)",
+                        params![signed_in.staff.0],
+                        |row| row.get::<_, bool>(0),
+                    )
+                })
+                .map_err(|error: rusqlite::Error| StaffDirectoryError(error.to_string()))?;
         if !recorded {
             return Ok(());
         }

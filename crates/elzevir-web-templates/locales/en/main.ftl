@@ -31,6 +31,20 @@ bar-hint-go-to = Type what you want to do, such as holiday or fine…
 bar-hint-subscriptions = Title, ISSN or call number…
 bar-hint-orders = Title of the ordered work…
 bar-hint-contents = Words of a news item or a page…
+camera-open = Read with the camera
+camera-title = Camera
+camera-opening = Opening the camera…
+camera-aim = Point the camera at the barcode.
+camera-read = Read: { $code }
+camera-insecure = The browser only lets a page use the camera at a secure address, which starts with https. This page is at an http address. Open Elzevir by its https address, or ask who looks after the server to turn https on. A barcode scanner and typing work here as always.
+camera-denied = The browser did not let this page use the camera. Allow the camera for this address in the settings of the browser and try again.
+camera-none = This device has no camera.
+camera-failed = The camera did not open, or some other program took it. Close the other program and try again.
+camera-offline = The server did not answer. Trying again…
+camera-sign-in = Your session ended. Sign in again to go on reading.
+camera-close = Close the camera
+camera-photograph = Take a photo of the cover
+camera-sight = The photo taken
 bar-advanced = Advanced search
 bar-suggestions = Suggestions
 bar-suggestions-count = { $count ->
@@ -1620,6 +1634,7 @@ authority-review-reused = Another heading or class has this control number on th
 authority-from = From
 link-error-no-instance = The Work has no Instance to give a place of publication.
 link-error-already-linked = The Work already names this authority in this role.
+link-error-place-stated = Nothing was changed: this Instance already says it was published in “{ $place }”, and linking does not replace what the publication says. To correct it, open the Instance and change “Place of publication”.
 staff-cord-written-by = written by
 staff-cord-contributor = contribution
 staff-cord-about = about
@@ -3052,6 +3067,12 @@ patron-field-error-printed-on-cards = Card designs print this field: { $designs 
 patron-field-error-unknown = That field or option no longer exists.
 patron-group-extra = Additional fields
 patron-extra-only-for = only for
+patron-extra-other-category = { $count ->
+    [one] This patron has 1 field of another category.
+   *[other] This patron has { $count } fields of another category.
+}
+patron-extra-kept = Saving keeps what is there, even if you empty the box. Only “Erase” takes it away.
+patron-extra-erase = Erase what is in “{ $field }”
 patron-extra-error-missing = A required field (marked below) has no value.
 patron-extra-error-invalid = A field (marked below) has a value that is not valid: a date that is not one, a text longer than 255 characters, or an option that no longer exists.
 patron-extra-error-repeated = A field (marked below) takes one value, or at most 20.
@@ -3209,6 +3230,7 @@ rules-origin-here = this scope
 rules-origin-none = no rule
 rules-origin-none-on-shelf = no rule: 0 applies, “If any unavailable”, so only items already out can be held
 rules-origin-none-opac-item = no rule: the patron may choose the item, as with “Y”
+rules-hard-due-date-past = This day has passed: every loan these rules shorten to it starts overdue, and the desk is asked before lending. Write the date of the new term, or leave it blank.
 rules-hourly-never-suspends = These loans are by the hour, and a loan by the hour never suspends the patron. This rule has no effect here.
 rules-longest-suspension-zero = The longest suspension is zero days here, so nobody is suspended. Leave “Longest suspension (days)” empty for no limit.
 rules-fine-without-interval = This fine charges nobody: the interval is missing. Fill in “Fine charging interval”: 1 charges for each day late, 7 for each week.
@@ -4019,6 +4041,10 @@ choice-preview-suggestion-branches = { $without ->
    *[other] { $without } of { $branches } branches have no e-mail address: the library's own address would receive theirs. The address is in the registry of branches.
 }
 choice-missing-mail-server = It is on, but the server has no mail server to send with: whoever looks after it sets [notices.email] in the server's file.
+choice-group-online = Online collection
+choice-online-notice-days = How many days before a date of an agreement about electronic resources does the library begin to be warned? At most 365, and 0 warns only on the day.
+choice-online-notice-days-search = agreement, license, subscription, renewal, notice, cancel, deadline, days, electronic, database, package, vendor, ERM, ERMModule
+choice-online-notice-days-no-origin = Koha has no preference for this: it keeps the last day to give notice and warns of nothing.
 choice-group-acquisitions = Acquisitions
 choice-create-items = When are the Items of an order created?
 choice-create-items-search = acquisition, purchase, order, basket, Item, create, receive, catalog, AcqCreateItem
@@ -4490,8 +4516,8 @@ choice-preview-patrons-without-address = { $patrons ->
 choice-overdue-restriction-end = When does the suspension an overdue notice made end by itself?
 choice-overdue-restriction-end-search = suspended, suspension, overdue, late, notice, restriction, return, lift, end, AutoRemoveOverduesRestrictions
 choice-overdue-restriction-end-no = It does not: the staff end it
-choice-overdue-restriction-end-when_no_overdue = When an item comes back and the patron has nothing else overdue
-choice-overdue-restriction-end-when_no_overdue_causing_debarment = When an item comes back and nothing left is late enough for a notice that suspends
+choice-overdue-restriction-end-when_no_overdue = When an item comes back or is renewed and the patron has nothing else overdue
+choice-overdue-restriction-end-when_no_overdue_causing_debarment = When an item comes back or is renewed and nothing left is late enough for a notice that suspends
 choice-group-closed-days = Closed days
 choice-fines-calendar = Do the days the library is closed count toward an overdue fine?
 choice-fines-calendar-search = closed, holiday, calendar, fine, overdue, days, finesCalendar
@@ -6308,6 +6334,8 @@ renew-error-not-on-loan = This item is not on loan.
 renew-error-on-site = A loan inside the library is not renewed.
 renew-error-left-out = The library does not renew Items like this one.
 renew-error-wanted-back = The partner library that lent this book wants it back by the day it is due.
+renew-error-no-more-time = Renewing gives no later due date than the one the loan has.
+renew-why-no-more-time = The rules give this loan no day after { $date }, so renewing it would change nothing and spend a renewal.
 renew-why-wanted-back = The partner library that lent this book wants it back by { $date }, so renewing it gives no more days.
 renew-error-too-many = This loan has no renewals left.
 renew-error-suspended = The patron is suspended, and the library doesn't renew for a suspended patron.
@@ -6346,6 +6374,18 @@ calendar-previous = Previous month
 calendar-next = Next month
 calendar-closed = closed
 calendar-exception = open by exception
+calendar-dues =
+    { $count ->
+        [one] One loan is due on a day this branch is closed, { $date }.
+       *[other] { $count } loans are due on days this branch is closed, the first on { $date }.
+    }
+calendar-dues-postpone = Postpone to the next open day
+calendar-dues-postponed =
+    { $count ->
+        [0] No due date had to be postponed.
+        [one] One due date postponed to the next open day.
+       *[other] { $count } due dates postponed to the next open day.
+    }
 calendar-add = Add a closing
 calendar-first = From
 calendar-last = to
@@ -7145,6 +7185,7 @@ circulation-desk = Desk at
 checkout-done = Lent until { $date }: { $barcode }.
 checkout-alert-lost = The item was lost; it is found now.
 checkout-alert-parts = It comes with: { $parts }. Check that every part goes with it.
+checkout-alert-missing = Already missing before this loan: { $pieces }. Tell the patron.
 checkout-alert-debt = The patron owes { $amount }. The library chose to only warn below the checkout debt limit (Administration > Policy choices).
 checkout-hold-fee = Hold fee of { $amount } added to the patron's account. The amount comes from the “Hold fee” rule (Administration > Circulation rules).
 checkout-rental-fee = Loan fee of { $amount } added to the patron's account. The amount comes from the “Fees” rules (Administration > Circulation rules).
@@ -7218,6 +7259,7 @@ checkout-confirm-high-holds = { $holds ->
    *[other] { $days } days
   }, until { $date }.
 checkout-confirm-due-past = The date chosen, { $chosen }, is before today, so the loan starts overdue.
+checkout-confirm-rules-due-past = The circulation rules make this loan due { $due }, before today, so it starts overdue.
 checkout-confirm-due-beyond = The date chosen, { $chosen }, is after the loan period, which ends { $period }.
 # Where the value of a refused checkout or renewal comes from, and what resolves it
 # (docs/specs/circulation/checkout.md, items 24 to 29).
@@ -7238,11 +7280,13 @@ loan-source-item = Source: the item's status in the catalog.
 loan-source-loan = Source: the item's current loan.
 loan-source-partner = Source: the request between libraries the item went for.
 loan-source-chosen-date = It comes from the date in “Return by another date”.
+loan-source-hard-due-date = Source: the hard due date of the circulation rules or, where the library asks for the return before the enrolment ends, the end of the enrolment.
 loan-source-loan-period = It comes from the loan period and the calendar of this policy.
 loan-source-hold = Source: the hold queue.
 loan-source-see-limit = Source: the loan limit on the next line.
 loan-source-on-site = Source: an on-site loan is due at the end of the day it was lent.
 loan-source-left-out = Source: the list of what is not renewed, on the Item status page, has: { $items }.
+loan-source-no-more-time = Source: the renewal period and the hard due date of the circulation rules or, where the library asks for the return before the enrolment ends, the end of the enrolment.
 loan-source-wanted-back = Source: the day written on the request between libraries.
 loan-next-lift-or-wait = Next: lift it on the patron's record, or wait until it ends on { $date }.
 loan-next-lift = Next: lift it on the patron's record.
@@ -7268,6 +7312,7 @@ loan-next-ask-exception-or-sooner = An account with the Desk exceptions permissi
 loan-next-confirm = Next: confirm to lend anyway.
 loan-next-open-exception-or-status = Next: open a desk exception with its reason to lend anyway, or change the item's status in the catalog.
 loan-next-ask-exception-or-status = Next: change the item's status in the catalog, or ask someone with the Desk exceptions permission to open an exception.
+loan-next-confirm-rules-due-past = Next: have the hard due date changed before lending, or confirm to lend it overdue.
 loan-next-confirm-past-date = Next: confirm to lend until that date, such as for a loan written on paper before, or choose another date.
 loan-next-confirm-found = Next: confirm to lend it; the loan marks it found.
 loan-next-confirm-shortened = Next: confirm to lend for the shorter period, or tick “Keep the loan period” before confirming.
@@ -7487,6 +7532,48 @@ checkin-patron-holds-waiting = { $holds ->
 }
 checkin-patron-owes = The patron who returned it owes { $amount } in all.
 checkin-parts = It comes with: { $parts }.
+checkin-missing = Already missing before this return: { $pieces }.
+pieces-title = Pieces of a kit
+pieces-count-link = Count the pieces
+pieces-none = This item has no list of pieces to count.
+pieces-column-piece = Piece
+pieces-column-count = In the kit
+pieces-column-here = Here now
+pieces-column-missing = Missing
+pieces-here-label = How many are here now: { $piece }
+pieces-missing-since = { $count } since { $date }
+pieces-row-missing = { $piece }, since { $date }
+pieces-count-hint = Saving only records what is missing. The return is not changed and nobody is charged: to charge, open the patron's account.
+pieces-save-count = Save the count
+pieces-all-here = Everything is here
+pieces-counted = { $count ->
+    [0] Count saved. Every piece is here.
+    [one] Count saved. 1 piece is missing.
+   *[other] Count saved. { $count } pieces are missing.
+}
+pieces-list = List of pieces
+pieces-list-label = Pieces, one to a line, with the number first
+pieces-list-hint = For example: 24 cards. A line without a number is one piece. An empty list means that the item is not counted any more.
+pieces-list-save = Save the list
+pieces-list-saved = List of pieces saved.
+pieces-incomplete = Kits with a piece missing
+pieces-incomplete-total = { $count ->
+    [0] No kit has a piece missing.
+    [one] 1 kit
+   *[other] { $count } kits
+}
+pieces-error-none = Nothing was saved: this item has no list of pieces. Source: the item's record now. Next: write the list, below, or ask who catalogs to write it.
+pieces-error-stale = Nothing was saved: the list of pieces changed since you opened it. Source: the item's record now. Next: count again with the new list, below.
+pieces-error-more = Nothing was saved: { $here } counted of “{ $piece }”, and the kit has { $count }. Source: the list of pieces of the item. Next: correct the number, or the list if the kit has more.
+pieces-error-number = Nothing was saved: the number of “{ $piece }” is not a whole number. Next: type how many are here, or 0 if none is.
+pieces-error-too-many = Nothing was saved: an item has at most 100 pieces. Next: group the small ones, such as “30 small parts”.
+pieces-error-long-name = Nothing was saved: the name on line { $line } has more than 200 characters. Next: shorten it.
+pieces-error-count = Nothing was saved: the number on line { $line } must be from 1 to 9999. Next: correct it.
+pieces-error-no-name = Nothing was saved: line { $line } has a number and no name. Next: write what the piece is after the number.
+pieces-error-repeated = Nothing was saved: “{ $piece }” is on the list twice. Next: leave one line, with all of them.
+pieces-error-list-stale = Nothing was saved: somebody changed this item while you wrote. Source: the item's record now. Next: compare what you typed with the pieces above and save again.
+trail-circ-count-pieces = Pieces counted: every one was there
+trail-circ-count-pieces-missing = Pieces counted, how many were missing: { $name }
 checkin-suspended = The patron is suspended until { $date }.
 checkin-suspension-no-open-day = No open day was found after { $date } to calculate the end of the suspension. Check the calendar for { $branch } and review the suspension.
 checkin-fined = Overdue fine: { $amount }.
@@ -8800,6 +8887,7 @@ trail-change = { $part }: { $was } → { $became }
 trail-change-unshown = { $part } changed
 trail-category-notices = Notices, taken from the new category
 trail-additional-fields = Additional fields
+trail-additional-field = Additional field “{ $name }”
 trail-patron-gone = This patron's History is not shown.
 trail-patron-gone-value = Patron number { $patron } was anonymized or does not exist.
 trail-patron-gone-source = An anonymized patron's History would be a reading history without consent, so no screen shows it (data protection).
@@ -9141,6 +9229,10 @@ trail-staff-navigation = Own navigation changed
 trail-staff-preferences = Own preferences changed
 trail-staff-list-view = Own columns and order of a list changed
 trail-staff-active-branch = Active branch changed to { $branch }
+trail-staff-set-emergency = { $state ->
+    [on] Marked as emergency access
+   *[off] No longer an emergency access
+}
 trail-staff-set-reach = Permissions limited to these branches: { $branches }
 trail-staff-set-reach-everywhere = Permissions hold at every branch
 trail-reports-category = Report category updated
@@ -9211,6 +9303,7 @@ trail-catalog-change-registry-no-hold-pickup = Branch no longer takes holds for 
 trail-circ-set-rules = Circulation rules changed
 trail-circ-set-starting-rules = Starting rule of the new library written by the installation
 trail-circ-change-calendar = Calendar changed
+trail-circ-postpone-dues = Due dates on closed days postponed
 trail-circ-shipment = A shipment between branches was formed, undone or received
 trail-circ-change-branch-group = Group of branches changed
 trail-circ-set-pull-order = Order of the branches that pull changed
@@ -9694,6 +9787,7 @@ notice-renewal-refused = - { $title } ({ $barcode }), due { $date }, not renewed
 notice-renewal-on-site = it is an on-site loan.
 notice-renewal-left-out = the library does not renew items like this one.
 notice-renewal-wanted-back = the library that lent us this book wants it back.
+notice-renewal-no-more-time = this is already the latest day the library allows for it.
 notice-renewal-too-late = it is past the time allowed for automatic renewal.
 notice-renewal-too-soon = it is too soon to renew it.
 notice-renewal-too-many = you have reached the maximum number of renewals.
@@ -10689,6 +10783,7 @@ opac-renew-at-desk = While a restriction holds, loans are renewed at the library
 opac-renew-no-loan = This loan was not found on your account.
 opac-renew-on-site = A loan inside the library is not renewed.
 opac-renew-left-out = The library does not renew items like this one.
+opac-renew-no-more-time = This loan already has the latest due date the library allows, so renewing would not change it.
 opac-renew-wanted-back = This book came from another library, which wants it back by the due date.
 opac-renew-too-many = This loan has no renewals left.
 opac-renew-overdue = Overdue loans block renewals; please return them.
@@ -11423,10 +11518,11 @@ import-pg-large-objects-help = They are files kept inside the database, such as 
 
 import-dump-file = Database dump
 import-dump-open = See the tables of the dump
-import-dump-help = A database dump has many tables in one file. Choose the tables that a recipe will read. Only names and row counts are shown, never what is in the rows.
+import-dump-help = A database dump, or a backup of Biblioteca Fácil (.bkp), has many tables in one file. Choose the tables that a recipe will read. Only names and row counts are shown, never what is in the rows.
 import-dump-title = Tables of the dump
 import-dump-choose-help = Mark the tables you want. Under each one, mark the columns that should stay out, such as passwords and images. The chosen tables become a new source set, and the dump stays as it is.
 import-dump-total = Tables in the dump: { $count }
+import-dump-deleted = and { $count } that the old system had already deleted, which stay out
 import-dump-leave-out = Columns to leave out
 import-dump-columns = Columns: { $count }
 import-dump-partial = missing in some rows, so it has to stay out
@@ -11436,7 +11532,7 @@ import-dump-stage = Make a source set with these tables
 import-dump-choose = No table was marked. Mark at least one.
 import-dump-too-many = A source set takes up to 64 tables. Mark fewer, and make another set with the rest.
 import-dump-refused = The set was not made, and what you marked is still here. The details say which table, column and row were refused. Next: mark that column to stay out, or take the table off.
-import-dump-unread = The tables of this file could not be read. The details say where the reading stopped. Next: check that the file is a PostgreSQL or MySQL dump, and bring it again if it is cut short.
+import-dump-unread = The tables of this file could not be read. The details say where the reading stopped. Next: check that the file is a PostgreSQL or MySQL dump or a Biblioteca Fácil backup, and bring it again if it is cut short.
 import-dump-kept = The dump is still stored
 import-dump-kept-help = Its chosen tables are in this set now. If you need no other table, you can delete the set that holds the dump, with these files:
 import-dump-remove = Delete the dump
@@ -11486,6 +11582,13 @@ import-propose = Propose recipe
 import-propose-help = Reads every table of the set, finds the columns that refer to other tables and proposes a draft recipe. Nothing is imported or saved, and every column waits for your decision.
 import-propose-title = Proposed recipe
 import-propose-nothing-stored = Nothing is saved yet. Choose what is in doubt, propose again if you like, then review the recipe.
+import-propose-known = Tables of { $system }
+import-propose-known-help = Elzevir knows these tables and filled in where each column goes. Check the recipe, change what you want, and see the totals before importing.
+import-propose-known-left = Titles the other system marked as deleted or withdrawn are left out and counted. The type of material, the language and the classification of the library go to notes that only staff see. The index of a title, loans, holds and patrons are not brought by this recipe.
+import-propose-known-no-copies = No copy will be created yet. Choose the branch and the circulation policy of the copies and propose again.
+import-propose-branch = Branch of the copies
+import-propose-policy = Circulation policy of the copies
+import-propose-no-copies = Choose
 import-propose-subject = Table that describes the titles
 import-propose-written = References in the draft
 import-propose-child = Column
@@ -11518,6 +11621,7 @@ import-recipe-digest = Recipe SHA-256
 import-recipe-valid = Valid rows
 import-recipe-invalid = Invalid rows
 import-recipe-blank = Blank rows
+import-recipe-left-out = Rows left out by the recipe
 import-recipe-first-invalid = First invalid row
 import-recipe-keys = Primary keys
 import-recipe-blank-keys = Blank keys
@@ -11733,7 +11837,7 @@ import-recipe-refused-ambiguous = Its identifier matches more than one stored re
 import-recipe-refused-too-many-copies = It has more copies than one page writes
 import-recipe-refused-link = One of its links is refused
 import-recipe-links = Links
-import-recipe-links-help = Authors, subjects and the place of publication read from the source. Each mapping is added and changed in the recipe text below; a main table column that a mapping reads takes the destination “link”.
+import-recipe-links-help = Authors, subjects, the place of publication, the publisher and notes read from the source. Each mapping is added and changed in the recipe text below; a main table column that a mapping reads takes the destination “link”.
 import-recipe-link-decision = Link: read by a link mapping
 import-recipe-link-role = What it links
 import-recipe-link-shape = Where the headings are
@@ -11742,6 +11846,8 @@ import-recipe-link-counts = Rehearsal
 import-recipe-link-contribution = Contributors
 import-recipe-link-subject = Subjects
 import-recipe-link-place = Place of publication
+import-recipe-link-publisher = Publisher
+import-recipe-link-note = Note for staff
 import-recipe-link-on-subject = In the main table
 import-recipe-link-to-one = In a table the main one points to
 import-recipe-link-junction = In a table reached through a junction table
@@ -14019,6 +14125,9 @@ staff-permission-course_items_remove = Course reserves: take Items out
 staff-permission-interlibrary_partners = Interlibrary loan: keep the partner libraries
 staff-permission-interlibrary_view = Interlibrary loan: see the requests
 staff-permission-interlibrary_requests = Interlibrary loan: handle the requests
+staff-permission-online_collection_view = Online collection: see the packages and platforms
+staff-permission-online_agreements = Online collection: keep the agreements
+staff-permission-online_packages = Online collection: keep the packages and platforms
 staff-permission-staff_accounts = Staff profiles and accounts
 staff-permission-news_and_pages = News and pages
 staff-permission-serial_settings = Serial frequencies and patterns
@@ -14102,6 +14211,9 @@ staff-permission-about-course_items_remove = Takes Items out of a course before 
 staff-permission-about-interlibrary_partners = Adds, changes and deletes the libraries outside this one that books are exchanged with.
 staff-permission-about-interlibrary_view = Shows the requests for books and copies between libraries, without changing any. The name of the patron who asked needs a permission of the desk.
 staff-permission-about-interlibrary_requests = Writes, approves, refuses and cancels requests between libraries, and writes down what the partners answer. It includes seeing them.
+staff-permission-about-online_collection_view = Shows what the library subscribes to, without changing any of it. The agreements, whose terms may be confidential, need their own permission.
+staff-permission-about-online_agreements = Shows and changes the agreements with the vendors of electronic resources: periods, terms of use, and the dates that warn.
+staff-permission-about-online_packages = Adds, changes and deletes the packages and the platforms where they are read. It includes seeing them.
 staff-permission-about-staff_accounts = Opens Staff profiles: accounts, passwords and what each person may do. Risk: whoever has it can give any other permission.
 staff-permission-about-news_and_pages = Opens News and pages: writes, publishes and deletes what the portal and the staff interface show.
 staff-permission-about-serial_settings = Opens Serial frequencies and Serial numbering patterns, which every subscription uses.
@@ -14187,6 +14299,16 @@ staff-account-login-taken = Another account already uses the login “{ $name }�
 staff-account-title = Staff account
 staff-account-open = Open the account { $login }
 staff-account-page-history = History of this account
+staff-emergency = Emergency access
+staff-emergency-hint = The account that always signs in with the password kept here. If the institution's sign-in fails one day, this is how the library gets back in. Its sign-ins are always recorded in the History.
+staff-emergency-marked = This account is an emergency access.
+staff-emergency-idle = This account has the mark, but does not serve as an emergency access now: it is disabled, or no longer manages staff accounts.
+staff-emergency-unmarked = This account is not an emergency access.
+staff-emergency-mark = Mark as emergency access
+staff-emergency-unmark = Take the mark away
+staff-emergency-saved = Emergency access saved.
+staff-emergency-last = Nothing was changed: this is the last account with emergency access. Mark another account that manages staff accounts first.
+staff-emergency-not-a-way-in = Nothing was changed: an emergency account must be active, have a password, and have the staff profiles and accounts permission, with access to the staff interface. Enable it or give it a profile with both first.
 staff-reach = Branches where this account works
 staff-reach-hint = The permissions of the profile hold only at these branches: the account chooses among them in the header, and lending, returning, receiving payments and sending transfers are refused at any other. What belongs to no branch, such as the catalog, does not change.
 staff-reach-everywhere = Every branch, the ones created later too
@@ -16435,6 +16557,10 @@ module-interlibrary-loan-open = { $open ->
    *[other] It cannot be switched off yet: { $open } requests between libraries are open, and nobody would see them. Finish or cancel them first.
 }
 module-interlibrary-loan-way = See the requests
+module-electronic-resources = Electronic resources
+module-electronic-resources-about = Keeps what the library subscribes to on the internet: the agreements with their dates, the platforms, and the packages of journals and books.
+module-electronic-resources-on = Acquisitions gains the page of the online collection, with three permissions. Nothing changes for patrons or in the catalog.
+module-electronic-resources-off = The pages of the online collection leave Acquisitions. Agreements kept there: { $agreements }. Packages kept there: { $packages }. Nothing is deleted, and all of it comes back with the module.
 module-course-reserves = Course reserves
 module-course-reserves-about = Sets books aside for a course: while the period lasts they follow another circulation policy or stand elsewhere, and afterwards they go back by themselves.
 module-course-reserves-on = Circulation gains the page of the courses, with three permissions. Nothing changes for any book until somebody sets it aside for a course.
@@ -18647,6 +18773,10 @@ vendor-error-has-baskets = { $count ->
     [one] One basket names this vendor, so it cannot be deleted. Make it inactive instead.
    *[other] { $count } baskets name this vendor, so it cannot be deleted. Make it inactive instead.
 }
+vendor-error-has-online = { $count ->
+    [one] One agreement, platform, or package of the online collection names this vendor, so it cannot be deleted. Take it from there first.
+   *[other] { $count } agreements, platforms, or packages of the online collection name this vendor, so it cannot be deleted. Take it from them first.
+}
 vendor-error-has-invoices = { $count ->
     [one] One invoice names this vendor, so it cannot be deleted. Make it inactive instead.
    *[other] { $count } invoices name this vendor, so it cannot be deleted. Make it inactive instead.
@@ -18987,6 +19117,235 @@ contract-error-in-use = { $count ->
     [one] One basket names this contract, so it cannot be deleted.
    *[other] { $count } baskets name this contract, so it cannot be deleted.
 }
+contract-error-of-agreement = { $count ->
+    [one] A period of an agreement in the online collection names this contract, so it cannot be deleted. Take it from the agreement first.
+   *[other] { $count } periods of agreements in the online collection name this contract, so it cannot be deleted. Take it from them first.
+}
+# The online collection (docs/specs/acquisitions/electronic-resources.md).
+online-title = Online collection
+online-hint = What the library subscribes to and does not keep: agreements, platforms, and packages of journals and books.
+online-warned = Dates to look after
+online-warned-none = No agreement has a date close by.
+online-warning = What is due
+online-ways-agreements = Agreements ({ $count })
+online-ways-packages = Packages ({ $count })
+online-ways-platforms = Platforms ({ $count })
+online-warns-notice = Tell the vendor by { $day } if it will not be renewed ({ $left }).
+online-warns-notice-passed = The last day to tell the vendor was { $day }.
+online-warns-ending = Ends on { $day }, and no period follows ({ $left }).
+online-warns-ended = Ended on { $day } and is still active.
+online-days-left = { $days ->
+    [0] today
+    [one] { $days } day left
+   *[other] { $days } days left
+}
+online-search = Search
+online-search-button = Search
+online-any = Any
+online-pages = Pages of the list
+online-order-name = by name
+online-order-in-use = those in use first, then by name
+online-save = Save
+online-saved = Saved.
+online-delete = Delete
+online-yes = Yes
+online-no = No
+online-about = About
+online-name = Name
+online-vendor = Vendor
+online-no-vendor = No vendor
+online-description = Description
+online-note = Note
+online-address = Address on the web
+online-in-use = In use
+online-agreement = Agreement
+online-agreements = Agreements
+online-agreements-hint = What was agreed with each vendor about access: for how long, on which terms, and who looks after it.
+online-agreements-none = There are no agreements here.
+online-agreements-total = { $count ->
+    [one] { $count } agreement
+   *[other] { $count } agreements
+}
+online-agreements-hidden = { $count ->
+    [one] It is under { $count } agreement, which your account may not see.
+   *[other] It is under { $count } agreements, which your account may not see.
+}
+online-agreement-new = New agreement
+online-agreement-added = The agreement was created.
+online-agreement-deleted = The agreement was deleted.
+online-agreement-delete-hint = Only an agreement made by mistake is deleted. One that ended is closed, and stays.
+online-state = State
+online-state-negotiating = Being negotiated
+online-state-active = Active
+online-state-closed = Closed
+online-closed-because = Why it was closed
+online-closed-because-hint = Only for a closed agreement: it ended, it was cancelled, or another reason.
+online-intent = When it ends
+online-intent-hint = One to be cancelled still warns of the day to tell the vendor.
+online-intent-unsaid = Not decided
+online-intent-review = To be reviewed
+online-intent-renew = To be renewed
+online-intent-cancel = To be cancelled
+online-perpetual = Access for ever
+online-perpetual-hint = What was paid for stays available after the end.
+online-ends-on = Ends on
+online-periods = Periods
+online-periods-hint = Leave the last day empty when it never ends. A period with no date and no note goes away when you save.
+online-period = Period { $number }
+online-period-more = Add a period
+online-first-day = First day
+online-last-day = Last day
+online-notice-day = Last day to give notice
+online-notice-day-hint = The day by which the vendor has to know that it will not be renewed.
+online-contract = Contract of the vendor
+online-no-contract = No contract
+online-terms = Terms of use
+online-terms-hint = What the license allows, in plain terms. Only one is in force on a given day.
+online-terms-one = Terms { $number }
+online-terms-more = Add terms
+online-terms-kind = Agreed by
+online-terms-kind-local = The library
+online-terms-kind-consortium = A consortium
+online-terms-kind-national = The whole country
+online-terms-kind-alliance = An alliance
+online-terms-role = Situation
+online-terms-role-controlling = In force
+online-terms-role-future = To come
+online-terms-role-past = Past
+online-terms-loan = Interlibrary loan
+online-terms-remote = Use from outside the library
+online-terms-printing = Printing and saving
+online-terms-visitors = Use by visitors
+online-terms-at-once = People at the same time
+online-terms-address = Address of the text
+online-terms-paper = Where the paper is
+online-allowed-unsaid = Not said
+online-allowed-yes = Allowed
+online-allowed-no = Not allowed
+online-people = Who looks after it
+online-person-one = Person { $number }
+online-person-more = Add a person
+online-person = Staff account
+online-nobody = Choose an account
+online-person-role = Role
+online-person-role-responsible = Responsible
+online-person-role-takes-part = Takes part
+online-related = Related agreements
+online-related-none = There is no other agreement to relate it to.
+online-related-by = Agreements that name this one
+online-no-agreement = Choose an agreement
+online-relation-one = Related agreement { $number }
+online-relation-more = Add a related agreement
+online-relation = This agreement
+online-relation-related = is related to
+online-relation-replaces = replaces
+online-relation-access-after = gives access after the end of
+online-relation-on-demand-of = follows the purchases on demand of
+online-relation-backfiles-of = has the older issues of
+online-relation-inverse-related = Related to { $name }
+online-relation-inverse-replaces = Replaced by { $name }
+online-relation-inverse-access-after = Access after its end is given by { $name }
+online-relation-inverse-on-demand-of = Its purchases on demand are followed by { $name }
+online-relation-inverse-backfiles-of = Its older issues are in { $name }
+online-platform = Platform
+online-platforms = Platforms
+online-platforms-hint = Where the titles are read, such as the site of a publisher.
+online-platforms-none = There are no platforms here.
+online-platforms-total = { $count ->
+    [one] { $count } platform
+   *[other] { $count } platforms
+}
+online-platform-new = New platform
+online-platform-added = The platform was created.
+online-platform-deleted = The platform was deleted.
+online-platform-delete-hint = A platform with packages is not deleted. Take it out of use instead.
+online-platform-in-use-hint = One out of use is not offered for a new package.
+online-public-name = Name patrons read
+online-public-name-hint = Leave it empty to show the same name.
+online-needs-proxy = Goes through the institution's proxy
+online-needs-proxy-hint = For a platform that only recognizes the network of the institution.
+online-packages = Packages
+online-package = Package
+online-packages-hint = The groups of titles the library subscribes to on each platform.
+online-packages-none = There are no packages here.
+online-packages-total = { $count ->
+    [one] { $count } package
+   *[other] { $count } packages
+}
+online-packages-on-it = { $count ->
+    [one] { $count } package on this platform
+   *[other] { $count } packages on this platform
+}
+online-package-new = New package
+online-package-added = The package was created.
+online-package-deleted = The package was deleted.
+online-package-delete-hint = Only a package made by mistake is deleted. One the library no longer has is taken out of use.
+online-package-in-use-hint = Whether the library has it now.
+online-no-platform = No platform
+online-content = What is in it
+online-content-journals = Journals
+online-content-books = Books
+online-content-both = Journals and books
+online-content-database = Database
+online-content-other = Something else
+online-choice = How it was taken
+online-choice-whole = Whole
+online-choice-title-by-title = Title by title
+online-refused-unread = The field "{ $field }" could not be understood. Nothing was saved. Fill it in again.
+online-refused-text = The field "{ $field }" takes at most { $most } characters, and no control characters.
+online-refused-stale = Somebody else changed this while the page was open, so nothing was saved. Look at what is typed here and save again to keep it.
+online-refused-name = The name is missing.
+online-refused-reason = Only a closed agreement says why it was closed. Close it, or empty the reason.
+online-refused-period-days = Period { $number } ends before it starts.
+online-refused-period-notice = In period { $number }, the last day to give notice comes after the last day.
+online-refused-period-overlap = Periods { $first } and { $second } share a day. End one before the other starts.
+online-refused-many = An agreement takes at most { $most } periods.
+online-refused-many-terms = An agreement takes at most { $most } sets of terms.
+online-refused-many-people = An agreement takes at most { $most } people.
+online-refused-many-related = An agreement takes at most { $most } related agreements.
+online-refused-many-agreements = A package is under at most { $most } agreements.
+online-refused-terms-name = Terms { $number } need a name.
+online-refused-terms-days = Terms { $number } end before they start.
+online-refused-terms-at-once = In terms { $number }, the people at the same time go from 1 to { $most }.
+online-refused-terms-address = In terms { $number }, the address must start with http:// or https://.
+online-refused-two-controlling = "{ $first }" and "{ $second }" are both in force on the same day. Give them days that do not meet, or change the situation of one.
+online-refused-person = One of the staff accounts no longer exists. Choose another.
+online-refused-person-twice = The same person is there twice.
+online-refused-vendor = The vendor no longer exists. Choose another.
+online-refused-contract = A period names a contract that is not of this vendor. Choose no contract, save, and then choose one of the new vendor.
+online-refused-agreement-twice = The same agreement is there twice.
+online-refused-itself = An agreement is not related to itself.
+online-refused-agreement-unknown = This agreement no longer exists.
+online-refused-related-unknown = One of the related agreements no longer exists. Choose another.
+online-refused-has-packages = { $count ->
+    [one] { $count } package is under this agreement. Take it from there first.
+   *[other] { $count } packages are under this agreement. Take them from there first.
+}
+online-refused-platform-unknown = This platform no longer exists.
+online-refused-address = The address must start with http:// or https://.
+online-refused-platform-repeated = There is already a platform called "{ $name }".
+online-refused-platform-packages = { $count ->
+    [one] { $count } package is on this platform. Move it first, or take the platform out of use.
+   *[other] { $count } packages are on this platform. Move them first, or take the platform out of use.
+}
+online-refused-platform-out-of-use = The platform "{ $name }" is out of use. Choose another, or put it in use again.
+online-refused-package-unknown = This package no longer exists.
+online-refused-package-repeated = This platform already has a package called "{ $name }".
+online-refused-agreements-denied = Your account may not say which agreements a package is under.
+trail-online-added = Created as "{ $name }".
+trail-online-changed = Changed. Name: "{ $name }".
+trail-online-agreement-changed = Changed. Name: "{ $name }"; state: { $state }.
+trail-online-out-of-use = Changed. Name: "{ $name }"; out of use.
+trail-online-deleted = Deleted.
+trail-online-agreement-about = What happened to this agreement, the newest first.
+trail-online-agreement-gone = This agreement was deleted.
+trail-online-platform-about = What happened to this platform, the newest first.
+trail-online-platform-gone = This platform was deleted.
+trail-online-package-about = What happened to this package, the newest first.
+trail-online-package-gone = This package was deleted.
+online-agreements-go = To the agreements
+online-platforms-go = To the platforms
+online-packages-go = To the packages
 baskets-title = Baskets
 baskets-hint = Orders start here: choose the vendor, then open one of its baskets or start a new one. A basket gathers the lines sent to the vendor together.
 baskets-no-vendors = No vendors yet. Add one on the vendors page first.

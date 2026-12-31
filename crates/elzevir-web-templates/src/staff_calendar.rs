@@ -48,6 +48,10 @@ pub struct StaffCalendar<'a> {
     pub saved: bool,
     /// Why the last change was refused, as shown.
     pub refused: Option<String>,
+    /// What is due on closed days, with what the button does (calendar.md, item 21).
+    pub dues: Option<String>,
+    /// How many due dates were just postponed.
+    pub postponed: Option<String>,
 }
 
 /// One day of the month grid.

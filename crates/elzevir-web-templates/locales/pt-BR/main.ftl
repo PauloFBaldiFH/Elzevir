@@ -24,6 +24,20 @@ bar-hint-go-to = Digite o que quer fazer, como feriado ou multa…
 bar-hint-subscriptions = Título, ISSN ou número de chamada…
 bar-hint-orders = Título da obra pedida…
 bar-hint-contents = Palavras de uma notícia ou página…
+camera-open = Ler com a câmera
+camera-title = Câmera
+camera-opening = Abrindo a câmera…
+camera-aim = Aponte a câmera para o código de barras.
+camera-read = Lido: { $code }
+camera-insecure = O navegador só deixa uma página usar a câmera em um endereço seguro, que começa com https. Esta página está em um endereço http. Abra o Elzevir pelo endereço https ou peça a quem cuida do servidor para ligar o https. O leitor de código de barras e a digitação funcionam aqui como sempre.
+camera-denied = O navegador não deixou esta página usar a câmera. Permita a câmera para este endereço nas configurações do navegador e tente de novo.
+camera-none = Este aparelho não tem câmera.
+camera-failed = A câmera não abriu, ou outro programa ficou com ela. Feche o outro programa e tente de novo.
+camera-offline = O servidor não respondeu. Tentando de novo…
+camera-sign-in = Sua sessão terminou. Entre de novo para continuar lendo.
+camera-close = Fechar a câmera
+camera-photograph = Tirar foto da capa
+camera-sight = A foto tirada
 bar-advanced = Pesquisa avançada
 bar-suggestions = Sugestões
 bar-suggestions-count = { $count ->
@@ -1155,6 +1169,12 @@ patron-field-error-printed-on-cards = Modelos de carteirinha imprimem este campo
 patron-field-error-unknown = Esse campo ou opção não existe mais.
 patron-group-extra = Campos adicionais
 patron-extra-only-for = só para
+patron-extra-other-category = { $count ->
+    [one] Este leitor tem 1 campo de outra categoria.
+   *[other] Este leitor tem { $count } campos de outra categoria.
+}
+patron-extra-kept = Salvar mantém o que está lá, mesmo com a caixa vazia. Só “Apagar” tira.
+patron-extra-erase = Apagar o que está em “{ $field }”
 patron-extra-error-missing = Um campo obrigatório (marcado abaixo) está sem valor.
 patron-extra-error-invalid = Um campo (marcado abaixo) tem um valor inválido: uma data que não é data, um texto com mais de 255 caracteres ou uma opção que não existe mais.
 patron-extra-error-repeated = Um campo (marcado abaixo) aceita um valor só, ou no máximo 20.
@@ -1318,6 +1338,7 @@ rules-origin-here = este escopo
 rules-origin-none = sem regra
 rules-origin-none-on-shelf = sem regra: vale 0, “Se algum indisponível”, e só se reserva exemplar que já saiu
 rules-origin-none-opac-item = sem regra: o leitor pode escolher o exemplar, como em “Y”
+rules-hard-due-date-past = Este dia já passou: todo empréstimo que estas regras encurtam até ele começa em atraso, e o balcão é perguntado antes de emprestar. Escreva a data do novo período, ou deixe em branco.
 rules-hourly-never-suspends = Estes empréstimos são por hora, e empréstimo por hora nunca suspende o leitor. Esta regra não tem efeito aqui.
 rules-longest-suspension-zero = A suspensão máxima aqui é de zero dias, então ninguém fica suspenso. Deixe “Suspensão máxima (dias)” em branco para não ter limite.
 rules-fine-without-interval = Esta multa não cobra de ninguém: falta o intervalo. Preencha “Intervalo de cobrança da multa”: 1 cobra por dia de atraso, 7 por semana.
@@ -2128,6 +2149,10 @@ choice-preview-suggestion-branches = { $without ->
    *[other] { $without } de { $branches } unidades não têm endereço de e-mail: o endereço da própria biblioteca receberia as delas. O endereço fica no cadastro de unidades.
 }
 choice-missing-mail-server = Está ligado, mas o servidor não tem por onde enviar e-mail: quem cuida dele define [notices.email] no arquivo do servidor.
+choice-group-online = Acervo online
+choice-online-notice-days = Quantos dias antes da data de um acordo de recurso eletrônico a biblioteca começa a ser avisada? No máximo 365, e 0 avisa só no dia.
+choice-online-notice-days-search = acordo, licença, assinatura, renovação, aviso, cancelar, prazo, dias, eletrônico, base de dados, pacote, fornecedor, ERM, ERMModule
+choice-online-notice-days-no-origin = O Koha não tem preferência para isto: ele guarda o último dia para avisar e não avisa nada.
 choice-group-acquisitions = Aquisição
 choice-create-items = Quando os exemplares de um pedido são criados?
 choice-create-items-search = aquisição, compra, pedido, cesta, exemplar, criar, receber, catalogar, AcqCreateItem
@@ -2599,8 +2624,8 @@ choice-preview-patrons-without-address = { $patrons ->
 choice-overdue-restriction-end = Quando a suspensão feita por um aviso de atraso termina sozinha?
 choice-overdue-restriction-end-search = suspenso, suspensão, atraso, atrasado, aviso, restrição, devolução, encerrar, terminar, AutoRemoveOverduesRestrictions
 choice-overdue-restriction-end-no = Não termina: a equipe encerra
-choice-overdue-restriction-end-when_no_overdue = Quando um exemplar volta e o leitor não tem mais nada em atraso
-choice-overdue-restriction-end-when_no_overdue_causing_debarment = Quando um exemplar volta e nada do que resta está atrasado o bastante para um aviso que suspende
+choice-overdue-restriction-end-when_no_overdue = Quando um exemplar volta ou é renovado e o leitor não tem mais nada em atraso
+choice-overdue-restriction-end-when_no_overdue_causing_debarment = Quando um exemplar volta ou é renovado e nada do que resta está atrasado o bastante para um aviso que suspende
 choice-group-closed-days = Dias fechados
 choice-fines-calendar = Os dias em que a biblioteca está fechada contam na multa por atraso?
 choice-fines-calendar-search = fechado, feriado, calendário, multa, atraso, dias, finesCalendar
@@ -4419,6 +4444,8 @@ renew-error-not-on-loan = Este exemplar não está emprestado.
 renew-error-on-site = Empréstimo para uso local não é renovado.
 renew-error-left-out = A biblioteca não renova exemplares como este.
 renew-error-wanted-back = A biblioteca parceira que emprestou este livro o quer de volta até o dia da devolução.
+renew-error-no-more-time = Renovar não dá uma data de devolução depois da que o empréstimo já tem.
+renew-why-no-more-time = As regras não dão a este empréstimo nenhum dia depois de { $date }, então renovar não mudaria nada e gastaria uma renovação.
 renew-why-wanted-back = A biblioteca parceira que emprestou este livro o quer de volta até { $date }, então renovar não dá mais dias.
 renew-error-too-many = Este empréstimo não tem mais renovações.
 renew-error-suspended = O leitor está suspenso, e a biblioteca não renova para leitor suspenso.
@@ -4457,6 +4484,18 @@ calendar-previous = Mês anterior
 calendar-next = Mês seguinte
 calendar-closed = fechado
 calendar-exception = aberto por exceção
+calendar-dues =
+    { $count ->
+        [one] Um empréstimo vence num dia em que esta unidade fecha, { $date }.
+       *[other] { $count } empréstimos vencem em dias em que esta unidade fecha, o primeiro em { $date }.
+    }
+calendar-dues-postpone = Adiar para o próximo dia aberto
+calendar-dues-postponed =
+    { $count ->
+        [0] Nenhum vencimento precisou ser adiado.
+        [one] Um vencimento adiado para o próximo dia aberto.
+       *[other] { $count } vencimentos adiados para o próximo dia aberto.
+    }
 calendar-add = Acrescentar fechamento
 calendar-first = De
 calendar-last = até
@@ -5261,6 +5300,7 @@ circulation-desk = Balcão em
 checkout-done = Emprestado até { $date }: { $barcode }.
 checkout-alert-lost = O exemplar estava perdido; agora foi encontrado.
 checkout-alert-parts = Ele vem com: { $parts }. Confira se todas as peças vão junto.
+checkout-alert-missing = Já faltava antes deste empréstimo: { $pieces }. Avise o leitor.
 checkout-alert-debt = O leitor deve { $amount }. A biblioteca escolheu só avisar abaixo do teto de dívida para empréstimo (Administração > Escolhas de política).
 checkout-hold-fee = Tarifa de reserva de { $amount } lançada na conta do leitor. O valor vem da regra “Tarifa de reserva” (Administração > Regras de circulação).
 checkout-rental-fee = Tarifa de empréstimo de { $amount } lançada na conta do leitor. O valor vem das regras do grupo “Tarifas” (Administração > Regras de circulação).
@@ -5334,6 +5374,7 @@ checkout-confirm-high-holds = { $holds ->
    *[other] { $days } dias
   }, até { $date }.
 checkout-confirm-due-past = A data escolhida, { $chosen }, é anterior a hoje, então o empréstimo já começa em atraso.
+checkout-confirm-rules-due-past = Pelas regras de circulação, este empréstimo venceria em { $due }, antes de hoje, então já começa em atraso.
 checkout-confirm-due-beyond = A data escolhida, { $chosen }, passa do prazo do empréstimo, que termina em { $period }.
 # De onde vem o valor de um empréstimo ou renovação recusados, e o que resolve
 # (docs/specs/circulation/checkout.md, itens 24 a 29).
@@ -5354,11 +5395,13 @@ loan-source-item = Origem: a situação do exemplar no catálogo.
 loan-source-loan = Origem: o empréstimo atual do exemplar.
 loan-source-partner = Origem: o pedido entre bibliotecas que levou o exemplar.
 loan-source-chosen-date = Vem da data em “Devolver em outra data”.
+loan-source-hard-due-date = Origem: a data-limite de devolução das regras de circulação ou, onde a biblioteca pede a devolução antes do fim da inscrição, a validade da inscrição.
 loan-source-loan-period = Vem do prazo e do calendário desta política.
 loan-source-hold = Origem: a fila de reservas.
 loan-source-see-limit = Origem: o limite de empréstimos da linha seguinte.
 loan-source-on-site = Origem: um empréstimo para uso local vence no fim do dia em que foi feito.
 loan-source-left-out = Origem: a lista do que não se renova, na página das situações dos exemplares, tem: { $items }.
+loan-source-no-more-time = Origem: o prazo de renovação e a data-limite de devolução das regras de circulação ou, onde a biblioteca pede a devolução antes do fim da inscrição, a validade da inscrição.
 loan-source-wanted-back = Origem: a data anotada no pedido entre bibliotecas.
 loan-next-lift-or-wait = Próximo passo: retirar a suspensão no cadastro do leitor, ou esperar que ela termine em { $date }.
 loan-next-lift = Próximo passo: retirar a suspensão no cadastro do leitor.
@@ -5384,6 +5427,7 @@ loan-next-ask-exception-or-sooner = Uma conta com a permissão Exceções no bal
 loan-next-confirm = Próximo passo: confirmar para emprestar mesmo assim.
 loan-next-open-exception-or-status = Próximo passo: abrir uma exceção no balcão, com o motivo, para emprestar mesmo assim, ou mudar a situação do exemplar no catálogo.
 loan-next-ask-exception-or-status = Próximo passo: mudar a situação do exemplar no catálogo, ou pedir a quem tem a permissão Exceções no balcão que abra uma exceção.
+loan-next-confirm-rules-due-past = Próximo passo: pedir que a data-limite seja trocada antes de emprestar, ou confirmar para emprestar já em atraso.
 loan-next-confirm-past-date = Próximo passo: confirmar para emprestar até essa data, como num empréstimo anotado antes no papel, ou escolher outra data.
 loan-next-confirm-found = Próximo passo: confirmar para emprestar; o empréstimo o marca como encontrado.
 loan-next-confirm-shortened = Próximo passo: confirmar para emprestar pelo prazo reduzido, ou marcar “Manter o prazo” antes de confirmar.
@@ -5603,6 +5647,48 @@ checkin-patron-holds-waiting = { $holds ->
 }
 checkin-patron-owes = O leitor que devolveu deve { $amount } ao todo.
 checkin-parts = Ele vem com: { $parts }.
+checkin-missing = Já faltava antes desta devolução: { $pieces }.
+pieces-title = Peças de um kit
+pieces-count-link = Contar as peças
+pieces-none = Este exemplar não tem lista de peças para contar.
+pieces-column-piece = Peça
+pieces-column-count = No kit
+pieces-column-here = Estão aqui
+pieces-column-missing = Faltam
+pieces-here-label = Quantas estão aqui: { $piece }
+pieces-missing-since = { $count } desde { $date }
+pieces-row-missing = { $piece }, desde { $date }
+pieces-count-hint = Salvar só registra o que falta. A devolução não muda e ninguém é cobrado: para cobrar, abra a conta do leitor.
+pieces-save-count = Salvar a contagem
+pieces-all-here = Está tudo aqui
+pieces-counted = { $count ->
+    [0] Contagem salva. Todas as peças estão aqui.
+    [one] Contagem salva. Falta 1 peça.
+   *[other] Contagem salva. Faltam { $count } peças.
+}
+pieces-list = Lista de peças
+pieces-list-label = Peças, uma por linha, com o número na frente
+pieces-list-hint = Por exemplo: 24 cartas. Uma linha sem número é uma peça só. Com a lista vazia, o exemplar deixa de ser contado.
+pieces-list-save = Salvar a lista
+pieces-list-saved = Lista de peças salva.
+pieces-incomplete = Kits com peça faltando
+pieces-incomplete-total = { $count ->
+    [0] Nenhum kit tem peça faltando.
+    [one] 1 kit
+   *[other] { $count } kits
+}
+pieces-error-none = Nada foi salvo: este exemplar não tem lista de peças. Origem: o registro do exemplar agora. Próximo passo: escrever a lista, abaixo, ou pedir a quem cataloga.
+pieces-error-stale = Nada foi salvo: a lista de peças mudou depois que você a abriu. Origem: o registro do exemplar agora. Próximo passo: contar de novo com a lista nova, abaixo.
+pieces-error-more = Nada foi salvo: você contou { $here } de “{ $piece }”, e o kit tem { $count }. Origem: a lista de peças do exemplar. Próximo passo: corrigir o número, ou a lista, se o kit tiver mais.
+pieces-error-number = Nada foi salvo: o número de “{ $piece }” não é um número inteiro. Próximo passo: digitar quantas estão aqui, ou 0 se não houver nenhuma.
+pieces-error-too-many = Nada foi salvo: um exemplar tem no máximo 100 peças. Próximo passo: juntar as pequenas, como “30 peças pequenas”.
+pieces-error-long-name = Nada foi salvo: o nome na linha { $line } tem mais de 200 caracteres. Próximo passo: encurtar.
+pieces-error-count = Nada foi salvo: o número na linha { $line } deve ser de 1 a 9999. Próximo passo: corrigir.
+pieces-error-no-name = Nada foi salvo: a linha { $line } tem número e não tem nome. Próximo passo: escrever o que é a peça depois do número.
+pieces-error-repeated = Nada foi salvo: “{ $piece }” está duas vezes na lista. Próximo passo: deixar uma linha só, com todas.
+pieces-error-list-stale = Nada foi salvo: alguém mudou este exemplar enquanto você escrevia. Origem: o registro do exemplar agora. Próximo passo: comparar o que você digitou com as peças acima e salvar de novo.
+trail-circ-count-pieces = Peças contadas: estavam todas
+trail-circ-count-pieces-missing = Peças contadas, quantas faltavam: { $name }
 checkin-suspended = O leitor está suspenso até { $date }.
 checkin-suspension-no-open-day = Não foi possível calcular o fim da suspensão porque não foi encontrado um dia aberto após { $date }. Confira o calendário de { $branch } e revise a suspensão.
 checkin-fined = Multa por atraso: { $amount }.
@@ -6914,6 +7000,7 @@ trail-change = { $part }: { $was } → { $became }
 trail-change-unshown = { $part } alterado
 trail-category-notices = Avisos, copiados da nova categoria
 trail-additional-fields = Campos adicionais
+trail-additional-field = Campo adicional “{ $name }”
 trail-patron-gone = O histórico deste leitor não é mostrado.
 trail-patron-gone-value = O leitor número { $patron } foi anonimizado ou não existe.
 trail-patron-gone-source = O histórico de um leitor anonimizado seria um histórico de leitura sem consentimento, por isso nenhuma tela o mostra (proteção de dados).
@@ -7255,6 +7342,10 @@ trail-staff-navigation = Navegação própria alterada
 trail-staff-preferences = Preferências próprias alteradas
 trail-staff-list-view = Colunas e ordem próprias de uma lista alteradas
 trail-staff-active-branch = Unidade ativa trocada para { $branch }
+trail-staff-set-emergency = { $state ->
+    [on] Marcada como acesso de emergência
+   *[off] Deixou de ser acesso de emergência
+}
 trail-staff-set-reach = Permissões limitadas a estas unidades: { $branches }
 trail-staff-set-reach-everywhere = Permissões valem em todas as unidades
 trail-reports-category = Categoria de relatório atualizada
@@ -7325,6 +7416,7 @@ trail-catalog-change-registry-no-hold-pickup = Unidade não recebe mais reservas
 trail-circ-set-rules = Regras de circulação alteradas
 trail-circ-set-starting-rules = Regra inicial da biblioteca nova gravada na instalação
 trail-circ-change-calendar = Calendário alterado
+trail-circ-postpone-dues = Vencimentos em dias fechados adiados
 trail-circ-shipment = Uma remessa entre unidades foi formada, desfeita ou recebida
 trail-circ-change-branch-group = Mudou um grupo de unidades
 trail-circ-set-pull-order = Mudou a ordem das unidades que separam
@@ -7812,6 +7904,7 @@ notice-renewal-refused = - { $title } ({ $barcode }), vence em { $date }, não r
 notice-renewal-on-site = é um empréstimo para uso local.
 notice-renewal-left-out = a biblioteca não renova exemplares como este.
 notice-renewal-wanted-back = a biblioteca que nos emprestou este livro o quer de volta.
+notice-renewal-no-more-time = este já é o último dia que a biblioteca permite para ele.
 notice-renewal-too-late = passou do prazo permitido para a renovação automática.
 notice-renewal-too-soon = ainda é cedo para renová-lo.
 notice-renewal-too-many = você atingiu o número máximo de renovações.
@@ -8807,6 +8900,7 @@ opac-renew-at-desk = Enquanto houver restrição, a renovação é feita no balc
 opac-renew-no-loan = Este empréstimo não está na sua conta.
 opac-renew-on-site = Empréstimo para uso local não é renovado.
 opac-renew-left-out = A biblioteca não renova exemplares como este.
+opac-renew-no-more-time = Este empréstimo já tem a última data de devolução que a biblioteca permite, então renovar não mudaria nada.
 opac-renew-wanted-back = Este livro veio de outra biblioteca, que o quer de volta até a data de devolução.
 opac-renew-too-many = Este empréstimo não tem mais renovações.
 opac-renew-overdue = Empréstimos em atraso bloqueiam a renovação; devolva-os.
@@ -9691,10 +9785,11 @@ import-pg-large-objects-help = São arquivos guardados dentro do banco, como cap
 
 import-dump-file = Dump de banco de dados
 import-dump-open = Ver as tabelas do dump
-import-dump-help = Um dump de banco de dados tem muitas tabelas em um só arquivo. Escolha as tabelas que a receita vai ler. Só aparecem nomes e contagens de linhas, nunca o que está nas linhas.
+import-dump-help = Um dump de banco de dados, ou uma cópia de segurança do Biblioteca Fácil (.bkp), tem muitas tabelas em um só arquivo. Escolha as tabelas que a receita vai ler. Só aparecem nomes e contagens de linhas, nunca o que está nas linhas.
 import-dump-title = Tabelas do dump
 import-dump-choose-help = Marque as tabelas que você quer. Em cada uma, marque as colunas que devem ficar de fora, como senhas e imagens. As tabelas escolhidas viram um novo conjunto de fontes, e o dump continua como está.
 import-dump-total = Tabelas no dump: { $count }
+import-dump-deleted = e { $count } que o sistema antigo já tinha apagado, que ficam de fora
 import-dump-leave-out = Colunas que ficam de fora
 import-dump-columns = Colunas: { $count }
 import-dump-partial = falta em algumas linhas, por isso precisa ficar de fora
@@ -9704,7 +9799,7 @@ import-dump-stage = Criar conjunto de fontes com estas tabelas
 import-dump-choose = Nenhuma tabela foi marcada. Marque pelo menos uma.
 import-dump-too-many = Um conjunto de fontes aceita até 64 tabelas. Marque menos e crie outro conjunto com as restantes.
 import-dump-refused = O conjunto não foi criado, e o que você marcou continua aqui. Os detalhes dizem que tabela, coluna e linha foram recusadas. A seguir: marque essa coluna para ficar de fora ou desmarque a tabela.
-import-dump-unread = Não foi possível ler as tabelas deste arquivo. Os detalhes dizem onde a leitura parou. A seguir: confira se o arquivo é um dump do PostgreSQL ou do MySQL e traga-o de novo se estiver cortado.
+import-dump-unread = Não foi possível ler as tabelas deste arquivo. Os detalhes dizem onde a leitura parou. A seguir: confira se o arquivo é um dump do PostgreSQL ou do MySQL ou uma cópia de segurança do Biblioteca Fácil e traga-o de novo se estiver cortado.
 import-dump-kept = O dump ainda está guardado
 import-dump-kept-help = As tabelas escolhidas já estão neste conjunto. Se você não precisa de outra tabela, pode apagar o conjunto que guarda o dump, com estes arquivos:
 import-dump-remove = Apagar o dump
@@ -9754,6 +9849,13 @@ import-propose = Propor receita
 import-propose-help = Lê todas as tabelas do conjunto, encontra as colunas que apontam para outras tabelas e propõe um rascunho de receita. Nada é importado nem guardado, e cada coluna espera a sua decisão.
 import-propose-title = Receita proposta
 import-propose-nothing-stored = Nada foi guardado ainda. Escolha o que está em dúvida, proponha de novo se quiser e depois revise a receita.
+import-propose-known = Tabelas do { $system }
+import-propose-known-help = O Elzevir conhece estas tabelas e já preencheu para onde vai cada coluna. Confira a receita, mude o que quiser e veja os totais antes de importar.
+import-propose-known-left = Títulos que o outro sistema marcou como apagados ou com baixa ficam de fora e são contados. O tipo de material, o idioma e a classificação da biblioteca vão para notas que só a equipe vê. O índice de cada título, os empréstimos, as reservas e os leitores não são trazidos por esta receita.
+import-propose-known-no-copies = Nenhum exemplar será criado por enquanto. Escolha a unidade e a política de circulação dos exemplares e proponha de novo.
+import-propose-branch = Unidade dos exemplares
+import-propose-policy = Política de circulação dos exemplares
+import-propose-no-copies = Escolha
 import-propose-subject = Tabela que descreve os títulos
 import-propose-written = Referências no rascunho
 import-propose-child = Coluna
@@ -9786,6 +9888,7 @@ import-recipe-digest = SHA-256 da receita
 import-recipe-valid = Linhas válidas
 import-recipe-invalid = Linhas inválidas
 import-recipe-blank = Linhas vazias
+import-recipe-left-out = Linhas deixadas de fora pela receita
 import-recipe-first-invalid = Primeira linha inválida
 import-recipe-keys = Chaves primárias
 import-recipe-blank-keys = Chaves vazias
@@ -10001,7 +10104,7 @@ import-recipe-refused-ambiguous = O identificador casa com mais de um registro g
 import-recipe-refused-too-many-copies = Tem mais exemplares do que uma página grava
 import-recipe-refused-link = Um dos vínculos foi recusado
 import-recipe-links = Vínculos
-import-recipe-links-help = Autores, assuntos e local de publicação lidos da origem. Cada mapeamento é incluído e alterado no texto da receita abaixo; uma coluna da tabela principal lida por um mapeamento recebe o destino “vínculo”.
+import-recipe-links-help = Autores, assuntos, local de publicação, editora e notas lidos da origem. Cada mapeamento é incluído e alterado no texto da receita abaixo; uma coluna da tabela principal lida por um mapeamento recebe o destino “vínculo”.
 import-recipe-link-decision = Vínculo: lido por um mapeamento de vínculos
 import-recipe-link-role = O que vincula
 import-recipe-link-shape = Onde estão os cabeçalhos
@@ -10010,6 +10113,8 @@ import-recipe-link-counts = Ensaio
 import-recipe-link-contribution = Autores e colaboradores
 import-recipe-link-subject = Assuntos
 import-recipe-link-place = Local de publicação
+import-recipe-link-publisher = Editora
+import-recipe-link-note = Nota para a equipe
 import-recipe-link-on-subject = Na tabela principal
 import-recipe-link-to-one = Numa tabela apontada pela principal
 import-recipe-link-junction = Numa tabela alcançada por uma tabela de ligação
@@ -12834,6 +12939,7 @@ link-error-not-an-agent = Apenas uma pessoa, família, organização ou evento p
 link-error-not-a-place = Apenas um lugar pode ser local de publicação.
 link-error-no-instance = A Obra não tem Instância à qual atribuir um local de publicação.
 link-error-already-linked = A Obra já tem esta autoridade vinculada neste papel.
+link-error-place-stated = Nada foi alterado: esta Instância já diz que foi publicada em “{ $place }”, e vincular não troca o que está na publicação. Para corrigir, abra a Instância e mude “Local de publicação”.
 staff-cord-written-by = escrito por
 staff-cord-contributor = contribuição
 staff-cord-about = sobre
@@ -14013,6 +14119,9 @@ staff-permission-course_items_remove = Reserva de curso: tirar exemplares
 staff-permission-interlibrary_partners = Empréstimo entre bibliotecas: cuidar das bibliotecas parceiras
 staff-permission-interlibrary_view = Empréstimo entre bibliotecas: ver os pedidos
 staff-permission-interlibrary_requests = Empréstimo entre bibliotecas: cuidar dos pedidos
+staff-permission-online_collection_view = Acervo online: ver os pacotes e as plataformas
+staff-permission-online_agreements = Acervo online: cuidar dos acordos
+staff-permission-online_packages = Acervo online: cuidar dos pacotes e das plataformas
 staff-permission-staff_accounts = Perfis e contas da equipe
 staff-permission-news_and_pages = Notícias e páginas
 staff-permission-serial_settings = Frequências e padrões de periódicos
@@ -14096,6 +14205,9 @@ staff-permission-about-course_items_remove = Tira exemplares de um curso antes d
 staff-permission-about-interlibrary_partners = Cadastra, muda e apaga as bibliotecas de fora com que se trocam livros.
 staff-permission-about-interlibrary_view = Mostra os pedidos de livros e cópias entre bibliotecas, sem mudar nenhum. O nome do leitor que pediu precisa de uma permissão do balcão.
 staff-permission-about-interlibrary_requests = Registra, aprova, recusa e cancela pedidos entre bibliotecas, e anota o que as parceiras respondem. Inclui ver os pedidos.
+staff-permission-about-online_collection_view = Mostra o que a biblioteca assina, sem mudar nada. Os acordos, cujas condições podem ser reservadas, precisam de permissão própria.
+staff-permission-about-online_agreements = Mostra e muda os acordos com os fornecedores de recursos eletrônicos: períodos, condições de uso e as datas que avisam.
+staff-permission-about-online_packages = Cadastra, muda e apaga os pacotes e as plataformas onde eles são lidos. Inclui ver os dois.
 staff-permission-about-staff_accounts = Abre Perfis da equipe: contas, senhas e o que cada pessoa pode fazer. Risco: quem a tem pode dar qualquer outra permissão.
 staff-permission-about-news_and_pages = Abre Notícias e páginas: escreve, publica e apaga o que o portal e a interface da equipe mostram.
 staff-permission-about-serial_settings = Abre Frequências de periódicos e Padrões de numeração de periódicos, que todas as assinaturas usam.
@@ -14181,6 +14293,16 @@ staff-account-login-taken = Outra conta já usa o login “{ $name }”.
 staff-account-title = Conta da equipe
 staff-account-open = Abrir a conta { $login }
 staff-account-page-history = Histórico desta conta
+staff-emergency = Acesso de emergência
+staff-emergency-hint = A conta que sempre entra com a senha guardada aqui. Se um dia o login da instituição falhar, é por ela que a biblioteca volta a entrar. As entradas dela ficam sempre registradas no histórico.
+staff-emergency-marked = Esta conta é um acesso de emergência.
+staff-emergency-idle = Esta conta tem a marca, mas agora não serve como acesso de emergência: está desativada ou não gerencia mais as contas da equipe.
+staff-emergency-unmarked = Esta conta não é um acesso de emergência.
+staff-emergency-mark = Marcar como acesso de emergência
+staff-emergency-unmark = Tirar a marca
+staff-emergency-saved = Acesso de emergência salvo.
+staff-emergency-last = Nada foi mudado: esta é a última conta com acesso de emergência. Marque antes outra conta que gerencie as contas da equipe.
+staff-emergency-not-a-way-in = Nada foi mudado: uma conta de emergência precisa estar ativa, ter senha e ter a permissão de perfis e contas da equipe, com acesso à interface da equipe. Ative a conta ou dê a ela um perfil com as duas antes.
 staff-reach = Unidades onde esta conta trabalha
 staff-reach-hint = As permissões do perfil valem só nestas unidades: a conta escolhe entre elas no cabeçalho, e emprestar, receber de volta, receber pagamentos e enviar transferências são recusados em qualquer outra. O que não é de nenhuma unidade, como o catálogo, não muda.
 staff-reach-everywhere = Todas as unidades, também as criadas depois
@@ -16436,6 +16558,10 @@ module-interlibrary-loan-open = { $open ->
    *[other] Ainda não dá para desligar: { $open } pedidos entre bibliotecas estão em aberto, e ninguém os veria. Encerre ou cancele cada um antes.
 }
 module-interlibrary-loan-way = Ver os pedidos
+module-electronic-resources = Recursos eletrônicos
+module-electronic-resources-about = Guarda o que a biblioteca assina na internet: os acordos com as suas datas, as plataformas e os pacotes de periódicos e de livros.
+module-electronic-resources-on = A Aquisição ganha a página do acervo online, com três permissões. Nada muda para os leitores nem no catálogo.
+module-electronic-resources-off = As páginas do acervo online saem da Aquisição. Acordos guardados: { $agreements }. Pacotes guardados: { $packages }. Nada é apagado, e tudo volta com o módulo.
 module-course-reserves = Reserva de curso
 module-course-reserves-about = Separa livros para um curso ou disciplina: enquanto o período durar, eles seguem outra política de circulação ou ficam em outro lugar, e depois voltam sozinhos.
 module-course-reserves-on = A Circulação ganha a página dos cursos, com três permissões. Nada muda em nenhum livro até alguém separá-lo para um curso.
@@ -18651,6 +18777,10 @@ vendor-error-has-baskets = { $count ->
     [one] { $count } cesta usa este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
    *[other] { $count } cestas usam este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
 }
+vendor-error-has-online = { $count ->
+    [one] { $count } acordo, plataforma ou pacote do acervo online usa este fornecedor, por isso ele não pode ser apagado. Tire-o de lá antes.
+   *[other] { $count } acordos, plataformas ou pacotes do acervo online usam este fornecedor, por isso ele não pode ser apagado. Tire-o de lá antes.
+}
 vendor-error-has-invoices = { $count ->
     [one] { $count } nota fiscal usa este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
    *[other] { $count } notas fiscais usam este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
@@ -18991,6 +19121,235 @@ contract-error-in-use = { $count ->
     [one] { $count } cesta usa este contrato, por isso ele não pode ser apagado.
    *[other] { $count } cestas usam este contrato, por isso ele não pode ser apagado.
 }
+contract-error-of-agreement = { $count ->
+    [one] { $count } período de acordo do acervo online usa este contrato, por isso ele não pode ser apagado. Tire-o do acordo antes.
+   *[other] { $count } períodos de acordos do acervo online usam este contrato, por isso ele não pode ser apagado. Tire-o deles antes.
+}
+# O acervo online (docs/specs/acquisitions/electronic-resources.md).
+online-title = Acervo online
+online-hint = O que a biblioteca assina e não guarda: acordos, plataformas e pacotes de periódicos e de livros.
+online-warned = Datas para acompanhar
+online-warned-none = Nenhum acordo tem data próxima.
+online-warning = O que vence
+online-ways-agreements = Acordos ({ $count })
+online-ways-packages = Pacotes ({ $count })
+online-ways-platforms = Plataformas ({ $count })
+online-warns-notice = Avise o fornecedor até { $day } se não for renovar ({ $left }).
+online-warns-notice-passed = O último dia para avisar o fornecedor foi { $day }.
+online-warns-ending = Termina em { $day }, sem período seguinte ({ $left }).
+online-warns-ended = Terminou em { $day } e continua como ativo.
+online-days-left = { $days ->
+    [0] hoje
+    [one] falta { $days } dia
+   *[other] faltam { $days } dias
+}
+online-search = Buscar
+online-search-button = Buscar
+online-any = Qualquer
+online-pages = Páginas da lista
+online-order-name = por nome
+online-order-in-use = os que estão em uso primeiro, depois por nome
+online-save = Salvar
+online-saved = Salvo.
+online-delete = Apagar
+online-yes = Sim
+online-no = Não
+online-about = Dados gerais
+online-name = Nome
+online-vendor = Fornecedor
+online-no-vendor = Sem fornecedor
+online-description = Descrição
+online-note = Observação
+online-address = Endereço na internet
+online-in-use = Em uso
+online-agreement = Acordo
+online-agreements = Acordos
+online-agreements-hint = O que foi combinado com cada fornecedor sobre o acesso: por quanto tempo, em que condições e quem cuida.
+online-agreements-none = Não há acordos aqui.
+online-agreements-total = { $count ->
+    [one] { $count } acordo
+   *[other] { $count } acordos
+}
+online-agreements-hidden = { $count ->
+    [one] Está em { $count } acordo, que a sua conta não pode ver.
+   *[other] Está em { $count } acordos, que a sua conta não pode ver.
+}
+online-agreement-new = Novo acordo
+online-agreement-added = O acordo foi criado.
+online-agreement-deleted = O acordo foi apagado.
+online-agreement-delete-hint = Apague só um acordo feito por engano. O que terminou é encerrado e continua aqui.
+online-state = Situação
+online-state-negotiating = Em negociação
+online-state-active = Ativo
+online-state-closed = Encerrado
+online-closed-because = Motivo do encerramento
+online-closed-because-hint = Só para acordo encerrado: venceu, foi cancelado ou outro motivo.
+online-intent = Quando terminar
+online-intent-hint = O que vai ser cancelado ainda avisa o dia de comunicar o fornecedor.
+online-intent-unsaid = Não decidido
+online-intent-review = A avaliar
+online-intent-renew = A renovar
+online-intent-cancel = A cancelar
+online-perpetual = Acesso para sempre
+online-perpetual-hint = O que já foi pago continua disponível depois do fim.
+online-ends-on = Termina em
+online-periods = Períodos
+online-periods-hint = Deixe o último dia vazio quando não tem fim. Um período sem data e sem observação some ao salvar.
+online-period = Período { $number }
+online-period-more = Acrescentar período
+online-first-day = Primeiro dia
+online-last-day = Último dia
+online-notice-day = Último dia para avisar
+online-notice-day-hint = Até quando o fornecedor precisa saber que não haverá renovação.
+online-contract = Contrato do fornecedor
+online-no-contract = Sem contrato
+online-terms = Condições de uso
+online-terms-hint = O que a licença permite, em palavras simples. Só uma vale em cada dia.
+online-terms-one = Condições { $number }
+online-terms-more = Acrescentar condições
+online-terms-kind = Quem combinou
+online-terms-kind-local = A biblioteca
+online-terms-kind-consortium = Um consórcio
+online-terms-kind-national = O país inteiro
+online-terms-kind-alliance = Uma aliança
+online-terms-role = Situação
+online-terms-role-controlling = Em vigor
+online-terms-role-future = Futura
+online-terms-role-past = Passada
+online-terms-loan = Empréstimo entre bibliotecas
+online-terms-remote = Uso de fora da biblioteca
+online-terms-printing = Imprimir e salvar
+online-terms-visitors = Uso por visitantes
+online-terms-at-once = Pessoas ao mesmo tempo
+online-terms-address = Endereço do texto
+online-terms-paper = Onde está o papel
+online-allowed-unsaid = Não informado
+online-allowed-yes = Permitido
+online-allowed-no = Não permitido
+online-people = Quem cuida
+online-person-one = Pessoa { $number }
+online-person-more = Acrescentar pessoa
+online-person = Conta da equipe
+online-nobody = Escolha uma conta
+online-person-role = Papel
+online-person-role-responsible = Responsável
+online-person-role-takes-part = Participa
+online-related = Acordos relacionados
+online-related-none = Não há outro acordo para relacionar.
+online-related-by = Acordos que citam este
+online-no-agreement = Escolha um acordo
+online-relation-one = Acordo relacionado { $number }
+online-relation-more = Acrescentar acordo relacionado
+online-relation = Este acordo
+online-relation-related = tem relação com
+online-relation-replaces = substitui
+online-relation-access-after = dá acesso depois do fim de
+online-relation-on-demand-of = acompanha as compras por demanda de
+online-relation-backfiles-of = tem os números antigos de
+online-relation-inverse-related = Tem relação com { $name }
+online-relation-inverse-replaces = Substituído por { $name }
+online-relation-inverse-access-after = O acesso depois do fim é dado por { $name }
+online-relation-inverse-on-demand-of = As compras por demanda são acompanhadas por { $name }
+online-relation-inverse-backfiles-of = Os números antigos estão em { $name }
+online-platform = Plataforma
+online-platforms = Plataformas
+online-platforms-hint = Onde os títulos são lidos, como o site de uma editora.
+online-platforms-none = Não há plataformas aqui.
+online-platforms-total = { $count ->
+    [one] { $count } plataforma
+   *[other] { $count } plataformas
+}
+online-platform-new = Nova plataforma
+online-platform-added = A plataforma foi criada.
+online-platform-deleted = A plataforma foi apagada.
+online-platform-delete-hint = Uma plataforma com pacotes não é apagada. Tire-a de uso.
+online-platform-in-use-hint = A que está fora de uso não é oferecida para um pacote novo.
+online-public-name = Nome que o leitor vê
+online-public-name-hint = Deixe vazio para mostrar o mesmo nome.
+online-needs-proxy = Passa pelo proxy da instituição
+online-needs-proxy-hint = Para a plataforma que só reconhece a rede da instituição.
+online-packages = Pacotes
+online-package = Pacote
+online-packages-hint = Os grupos de títulos que a biblioteca assina em cada plataforma.
+online-packages-none = Não há pacotes aqui.
+online-packages-total = { $count ->
+    [one] { $count } pacote
+   *[other] { $count } pacotes
+}
+online-packages-on-it = { $count ->
+    [one] { $count } pacote nesta plataforma
+   *[other] { $count } pacotes nesta plataforma
+}
+online-package-new = Novo pacote
+online-package-added = O pacote foi criado.
+online-package-deleted = O pacote foi apagado.
+online-package-delete-hint = Apague só um pacote feito por engano. O que a biblioteca não tem mais fica fora de uso.
+online-package-in-use-hint = Se a biblioteca tem o pacote agora.
+online-no-platform = Sem plataforma
+online-content = O que contém
+online-content-journals = Periódicos
+online-content-books = Livros
+online-content-both = Periódicos e livros
+online-content-database = Base de dados
+online-content-other = Outro
+online-choice = Como foi assinado
+online-choice-whole = Inteiro
+online-choice-title-by-title = Título por título
+online-refused-unread = Não foi possível entender o campo "{ $field }". Nada foi salvo. Preencha de novo.
+online-refused-text = O campo "{ $field }" aceita no máximo { $most } caracteres, sem caracteres de controle.
+online-refused-stale = Outra pessoa mudou isto enquanto a página estava aberta, e nada foi salvo. Confira o que está digitado aqui e salve de novo para manter.
+online-refused-name = Falta o nome.
+online-refused-reason = Só um acordo encerrado tem motivo de encerramento. Encerre o acordo ou apague o motivo.
+online-refused-period-days = O período { $number } termina antes de começar.
+online-refused-period-notice = No período { $number }, o último dia para avisar vem depois do último dia.
+online-refused-period-overlap = Os períodos { $first } e { $second } têm um dia em comum. Termine um antes de o outro começar.
+online-refused-many = Um acordo aceita no máximo { $most } períodos.
+online-refused-many-terms = Um acordo aceita no máximo { $most } conjuntos de condições.
+online-refused-many-people = Um acordo aceita no máximo { $most } pessoas.
+online-refused-many-related = Um acordo aceita no máximo { $most } acordos relacionados.
+online-refused-many-agreements = Um pacote fica em no máximo { $most } acordos.
+online-refused-terms-name = Falta o nome das condições { $number }.
+online-refused-terms-days = As condições { $number } terminam antes de começar.
+online-refused-terms-at-once = Nas condições { $number }, as pessoas ao mesmo tempo vão de 1 a { $most }.
+online-refused-terms-address = Nas condições { $number }, o endereço precisa começar com http:// ou https://.
+online-refused-two-controlling = "{ $first }" e "{ $second }" estão em vigor no mesmo dia. Dê a elas dias que não se encontrem ou mude a situação de uma.
+online-refused-person = Uma das contas da equipe não existe mais. Escolha outra.
+online-refused-person-twice = A mesma pessoa aparece duas vezes.
+online-refused-vendor = O fornecedor não existe mais. Escolha outro.
+online-refused-contract = Um período cita um contrato que não é deste fornecedor. Escolha "sem contrato", salve e depois escolha um do novo fornecedor.
+online-refused-agreement-twice = O mesmo acordo aparece duas vezes.
+online-refused-itself = Um acordo não se relaciona com ele mesmo.
+online-refused-agreement-unknown = Este acordo não existe mais.
+online-refused-related-unknown = Um dos acordos relacionados não existe mais. Escolha outro.
+online-refused-has-packages = { $count ->
+    [one] { $count } pacote está neste acordo. Tire-o de lá primeiro.
+   *[other] { $count } pacotes estão neste acordo. Tire-os de lá primeiro.
+}
+online-refused-platform-unknown = Esta plataforma não existe mais.
+online-refused-address = O endereço precisa começar com http:// ou https://.
+online-refused-platform-repeated = Já existe uma plataforma chamada "{ $name }".
+online-refused-platform-packages = { $count ->
+    [one] { $count } pacote está nesta plataforma. Mude-o primeiro ou tire a plataforma de uso.
+   *[other] { $count } pacotes estão nesta plataforma. Mude-os primeiro ou tire a plataforma de uso.
+}
+online-refused-platform-out-of-use = A plataforma "{ $name }" está fora de uso. Escolha outra ou ponha-a em uso de novo.
+online-refused-package-unknown = Este pacote não existe mais.
+online-refused-package-repeated = Esta plataforma já tem um pacote chamado "{ $name }".
+online-refused-agreements-denied = A sua conta não pode dizer em quais acordos um pacote está.
+trail-online-added = Criado como "{ $name }".
+trail-online-changed = Alterado. Nome: "{ $name }".
+trail-online-agreement-changed = Alterado. Nome: "{ $name }"; situação: { $state }.
+trail-online-out-of-use = Alterado. Nome: "{ $name }"; fora de uso.
+trail-online-deleted = Apagado.
+trail-online-agreement-about = O que aconteceu com este acordo, do mais novo ao mais antigo.
+trail-online-agreement-gone = Este acordo foi apagado.
+trail-online-platform-about = O que aconteceu com esta plataforma, do mais novo ao mais antigo.
+trail-online-platform-gone = Esta plataforma foi apagada.
+trail-online-package-about = O que aconteceu com este pacote, do mais novo ao mais antigo.
+trail-online-package-gone = Este pacote foi apagado.
+online-agreements-go = Ir para os acordos
+online-platforms-go = Ir para as plataformas
+online-packages-go = Ir para os pacotes
 baskets-title = Cestas
 baskets-hint = Os pedidos começam aqui: escolha o fornecedor e abra uma das cestas dele ou comece uma nova. A cesta reúne as linhas enviadas juntas ao fornecedor.
 baskets-no-vendors = Ainda não há fornecedores. Cadastre um na página de fornecedores primeiro.

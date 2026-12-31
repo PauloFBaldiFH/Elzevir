@@ -37,6 +37,7 @@ fn the_desk_marks_one_loan_and_the_portal_refuses_it_when_its_time_ended() {
             scope: RuleScopeKey::default(),
             values: vec![
                 ("renewalsallowed".to_owned(), Some("5".to_owned())),
+                ("renewalperiod".to_owned(), Some("7".to_owned())),
                 ("no_auto_renewal_after".to_owned(), Some("1".to_owned())),
             ],
         })),

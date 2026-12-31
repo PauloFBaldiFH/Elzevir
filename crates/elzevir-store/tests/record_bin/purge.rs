@@ -47,6 +47,11 @@ const LEFT: &str = "SELECT (SELECT count(*) FROM deleted_hubs WHERE image IS NOT
 fn what_goes_for_good_leaves_only_its_line() {
     let library = Library::new();
     let full = library.full;
+    library.write(&format!(
+        "INSERT INTO missing_pieces (item_id, piece, missing, since)
+         VALUES ({}, 'cards', 2, '2026-11-20');",
+        full.item
+    ));
     library.delete_full();
     let instance = at(EntityKind::Instance, full.instance);
     let deletion = library.deletion_of(instance);
@@ -68,6 +73,8 @@ fn what_goes_for_good_leaves_only_its_line() {
     assert!(gone.blocks.contains(&instance));
     assert!(gone.blocks.contains(&at(EntityKind::Item, full.item)));
     assert_eq!(library.number_of(LEFT), 0);
+    // What was missing of a kit goes with it (kits.md, item 13).
+    assert_eq!(library.number_of("SELECT count(*) FROM missing_pieces"), 0);
     // The histories and the reports still name it.
     assert_eq!((text(line), text(item)), was);
     assert_eq!(

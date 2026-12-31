@@ -109,7 +109,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
 
 /// Whether `read` comes before `kept` in Koha's order.
 fn first(read: &Read, kept: &Read) -> bool {
-    let sent = |read: &Read| read.transfer.sent_at.parse::<jiff::Zoned>().ok();
+    let sent = |read: &Read| elzevir_domain::moment::stored(&read.transfer.sent_at).ok();
     let key = |read: &Read| {
         (
             std::cmp::Reverse(sent(read)),

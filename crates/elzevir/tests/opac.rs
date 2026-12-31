@@ -684,6 +684,28 @@ fn a_linked_authority_joins_the_work_in_its_role() {
     assert!(field("650", "\u{1f}0(XX-Ex)sh00000009"));
 }
 
+/// Empties the place of publication in the Instance's form; the version after it.
+fn clear_place(
+    store: &ElzevirStore,
+    instance: elzevir_domain::catalog::InstanceId,
+    row_version: i64,
+) -> i64 {
+    use elzevir_app::catalog::{InstanceChange, InstanceUpdate};
+
+    store
+        .submit(WriteCommand::Catalog(CatalogCommand::UpdateInstance(
+            Box::new(InstanceUpdate {
+                instance,
+                row_version,
+                changes: vec![InstanceChange::Place(None)],
+            }),
+        )))
+        .unwrap()
+        .wait()
+        .unwrap();
+    store.instance(instance).unwrap().unwrap().version
+}
+
 #[test]
 fn a_place_of_publication_goes_to_one_instance_of_the_work() {
     use elzevir_app::catalog::{AuthorityRole, CatalogRefusal};
@@ -700,9 +722,22 @@ fn a_place_of_publication_goes_to_one_instance_of_the_work() {
         instance,
         heading: "Foz do Iguaçu, PR".to_owned(),
     };
-    let before = store.instance(instance).unwrap().unwrap().version;
+    // What the publication says is never replaced by a link: nothing is written.
+    let before = store.instance(instance).unwrap().unwrap();
+    let stated = before.place.clone().unwrap();
+    assert_ne!(stated, "Foz do Iguaçu, PR");
+    assert!(matches!(
+        link(work, place(instance)),
+        Err(CommandFailed::Rejected(WriteRefusal::Catalog(
+            CatalogRefusal::PlaceAlreadyStated(text)
+        ))) if text == stated
+    ));
+    let after = store.instance(instance).unwrap().unwrap();
+    assert_eq!((after.place, after.version), (before.place, before.version));
+    // Without a place, the link fills it.
+    let version = clear_place(&store, instance, before.version);
     link(work, place(instance)).unwrap();
-    assert!(store.instance(instance).unwrap().unwrap().version > before);
+    assert!(store.instance(instance).unwrap().unwrap().version > version);
     assert!(matches!(
         link(work, place(instance)),
         Err(CommandFailed::Rejected(WriteRefusal::Catalog(

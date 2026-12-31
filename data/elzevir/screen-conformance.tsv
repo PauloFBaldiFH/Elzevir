@@ -66,6 +66,19 @@
 /equipe/acervo/assunto/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/doacoes/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/doadores/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/acervo-online	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/acervo-online/acordos	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/acervo-online/acordos/novo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes:crates/elzevir/tests/online_pages/mod.rs	yes
+/equipe/acervo-online/acordos/{agreement}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/acervo-online/acordos/{agreement}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/acervo-online/pacotes	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/acervo-online/pacotes/novo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/acervo-online/pacotes/{package}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/acervo-online/pacotes/{package}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/acervo-online/plataformas	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/acervo-online/plataformas/nova	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/acervo-online/plataformas/{platform}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/acervo-online/plataformas/{platform}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/fornecedores/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/periodicos/assinaturas/{id}/alteracoes	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/cestas/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
@@ -214,6 +227,7 @@
 /equipe/leitores/categorias/{id}/idades	yes	yes	yes	n/a	n/a:the limits of one category	yes	yes	yes	yes	yes
 /equipe/leitores/categorias/{id}/renovacao	yes	yes	yes	n/a	n/a:the enrolment of one category	yes	yes	yes	yes	yes
 /equipe/leitores/categorias	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
+/equipe/circulacao/pecas	yes	yes	yes	yes	yes	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/exemplar	yes	yes	yes	yes	n/a	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/exemplar/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/remessas	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes

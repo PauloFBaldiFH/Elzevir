@@ -15,7 +15,6 @@ use elzevir_domain::patron::PatronId;
 use elzevir_domain::rule_branch::LoanBranches;
 use jiff::Zoned;
 use jiff::civil::Date;
-use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::StoreError;
@@ -198,9 +197,7 @@ fn stored_loan(
     (branches, today): (LoanBranches, Date),
 ) -> rusqlite::Result<Option<StoredLoan>> {
     let zoned = |text: String, column: usize| -> rusqlite::Result<Zoned> {
-        text.parse().map_err(|error: jiff::Error| {
-            rusqlite::Error::FromSqlConversionFailure(column, Type::Text, error.into())
-        })
+        crate::renewals::zoned(&text, column)
     };
     connection
         .query_row(

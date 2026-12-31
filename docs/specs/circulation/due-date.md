@@ -23,6 +23,7 @@
     2. weekday closed every week;
     3. day and month are a fixed annual holiday.
 12. Searching forward or backward for an open day stops after 5,000 steps and fails with "no open day."
+13. **The law of the time zone (EMP-1 of the audit of 2026-12).** A due date is kept with its local time, the offset the zone will have on that day by the law known at the checkout, and the zone. When the law changes in between, as when daylight saving time comes back, the local time is what holds: the loan is due at 23:59 of the day the patron was told, as in Koha, which keeps no offset. Every moment the store reads goes through one function (`elzevir_domain::moment::stored`). Before, one such loan made its patron's page, its return and its renewal fail, and stopped the fines and the notices of the whole library.
 
 ## 2. Origin in Koha
 

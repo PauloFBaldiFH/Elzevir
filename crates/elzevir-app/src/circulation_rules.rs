@@ -57,6 +57,9 @@ pub enum CirculationCommand {
     },
     /// Changes one branch's calendar (docs/specs/circulation/calendar.md).
     ChangeCalendar(CalendarChange),
+    /// Postpones the loans due on days the branch closed after lending
+    /// (docs/specs/circulation/calendar.md, items 21 to 24).
+    PostponeDues(crate::calendar::PostponeDues),
     /// Lends an Item to a patron (docs/specs/circulation/checkout.md).
     Checkout(CheckoutRequest),
     /// The same checkout asked by a self-service terminal, whose own choices say what happens
@@ -93,6 +96,8 @@ pub enum CirculationCommand {
     /// Changes the lost, damaged or withdrawn status of an Item
     /// (docs/specs/circulation/lost-items.md).
     SetItemStatus(crate::item_status::ItemStatusChange),
+    /// Counts the pieces of a kit (docs/specs/circulation/kits.md, item 6).
+    CountPieces(crate::kit_pieces::CountPieces),
     /// Names a status number, or removes its name (docs/specs/circulation/lost-items.md).
     ChangeStatusName(crate::item_status::StatusNameChange),
     /// Records what a patron says they already returned, or how that ended
@@ -409,6 +414,7 @@ impl CirculationCommand {
             Self::SetRules(_) => "circ.set_rules",
             Self::SetStartingRules { .. } => "circ.set_starting_rules",
             Self::ChangeCalendar(_) => "circ.change_calendar",
+            Self::PostponeDues(_) => "circ.postpone_dues",
             Self::Checkout(_) | Self::CheckoutAtTerminal(_) => "circ.checkout",
             Self::UndoCheckout(_) => "circ.undo_checkout",
             Self::Checkin(_) => "circ.checkin",
@@ -430,6 +436,7 @@ impl CirculationCommand {
             Self::UseCredits(_) => "circ.use_credits",
             Self::ChangePaymentMethod(_) => "circ.change_payment_method",
             Self::SetItemStatus(_) => "circ.set_item_status",
+            Self::CountPieces(_) => "circ.count_pieces",
             Self::ReturnClaim(command) => command.kind(),
             Self::Discharge(command) => command.kind(),
             Self::DischargeClass(command) => command.kind(),
@@ -691,6 +698,8 @@ pub enum CirculationOutput {
         /// Entries stored, replaced or removed.
         entries: usize,
     },
+    /// The Items whose loans were postponed.
+    DuesPostponed(Vec<elzevir_domain::catalog::ItemId>),
     /// An Item was lent.
     CheckedOut(CheckedOut),
     /// A checkout was undone.
@@ -767,6 +776,11 @@ pub enum CirculationOutput {
     },
     /// An Item's status changed.
     ItemStatusChanged(crate::item_status::ItemStatusChanged),
+    /// The pieces of a kit were counted.
+    PiecesCounted {
+        /// What is missing.
+        missing: Vec<elzevir_domain::pieces::MissingPiece>,
+    },
     /// A claim was made or settled.
     ReturnClaim(Box<crate::return_claims::ClaimDone>),
     /// The statement issued.
@@ -1027,6 +1041,9 @@ pub enum CirculationRefusal {
     /// An Item's status or a status name was refused.
     #[error(transparent)]
     ItemStatus(#[from] crate::item_status::ItemStatusRefusal),
+    /// A count of the pieces of a kit was refused.
+    #[error(transparent)]
+    Pieces(#[from] crate::kit_pieces::CountPiecesRefusal),
     /// A claim was not made or not settled.
     #[error(transparent)]
     ReturnClaim(#[from] crate::return_claims::ReturnClaimRefusal),
@@ -1118,6 +1135,7 @@ impl CirculationRefusal {
             Self::NoRestriction => "restriction-error-none",
             Self::Restriction(refusal) => refusal.message_key(),
             Self::ItemStatus(refusal) => refusal.message_key(),
+            Self::Pieces(refusal) => refusal.message_key(),
             Self::ReturnClaim(refusal) => refusal.message_key(),
             Self::Discharge(refusal) => refusal.message_key(),
             Self::NotOnShelf(refusal) => refusal.message_key(),

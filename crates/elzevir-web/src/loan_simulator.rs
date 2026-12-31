@@ -34,9 +34,10 @@ use crate::{AppState, render, staff_bar};
 const PATH: &str = "/equipe/admin/regras/simular";
 
 /// The rules told with the answer, in this order (item 7).
-const TOLD: [&str; 12] = [
+const TOLD: [&str; 13] = [
     "issuelength",
     "lengthunit",
+    "hardduedate",
     "maxissueqty",
     "patron_maxissueqty",
     "renewalsallowed",
@@ -210,7 +211,7 @@ async fn page(
         };
         match tokio::task::spawn_blocking(read).await {
             Ok(Ok((Ok(found), rules))) => {
-                answer = Some(told(state, session, &names, (&found, &rules)).await);
+                answer = Some(told(state, session, &names, (&found, &rules, at.date())).await);
             }
             Ok(Ok((Err(nothing), _))) => {
                 status = StatusCode::NOT_FOUND;
@@ -279,7 +280,7 @@ async fn told(
     state: &AppState,
     session: &ActiveSession,
     names: &Names,
-    (found, rules): (&Simulated, &[CirculationRule]),
+    (found, rules, on): (&Simulated, &[CirculationRule], jiff::civil::Date),
 ) -> SimulatorAnswer {
     let t = &state.inner.i18n;
     let [branch, category, policy] = names.scope(t, &found.scope);
@@ -323,7 +324,7 @@ async fn told(
         rules: TOLD
             .iter()
             .filter_map(|name| RuleKind::from_koha_name(name))
-            .map(|kind| row(t, names, rules, &found.scope, None, kind))
+            .map(|kind| row(t, names, rules, &found.scope, (None, on), kind))
             .collect(),
     }
 }
