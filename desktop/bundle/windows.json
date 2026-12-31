@@ -4,7 +4,7 @@
     "licenseFile": "binaries/LICENSE",
     "resources": {
       "bundle/no-self-update": ".elzevir-no-self-update",
-      "binaries/LICENSE": "LICENSE"
+      "binaries/LICENSE-AND-NOTICES": "LICENSE"
     }
   }
 }
