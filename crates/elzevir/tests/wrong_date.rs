@@ -21,7 +21,8 @@ use running_server::{request, sign_in, start};
 
 const PASSWORD: &str = "synthetic-password";
 const PAGE: &str = "/equipe/admin/saude";
-const WARNING: &str = "Fines, suspensions, notices, automatic renewals and deletions wait";
+const WARNING: &str =
+    "Fines, suspensions, notices, automatic renewals and the tasks that delete data wait";
 
 /// A library with one loan late, 1.00 a day, last seen working at `seen`.
 fn library(data: &Path, seen: &str) {

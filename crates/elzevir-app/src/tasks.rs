@@ -329,6 +329,20 @@ pub enum TaskCommand {
 }
 
 impl TaskCommand {
+    /// Whether no person may send it: only the server records its own runs (tasks.md,
+    /// items 7 and 17) and doubts the date (clock.md, item 3).
+    #[must_use]
+    pub const fn only_the_server_sends(&self) -> bool {
+        matches!(
+            self,
+            Self::Begin { .. }
+                | Self::Finish { .. }
+                | Self::Interrupted { .. }
+                | Self::HoldForClock(_)
+                | Self::ClockCameRight
+        )
+    }
+
     /// Short, stable name for the audit log.
     #[must_use]
     pub const fn kind(&self) -> &'static str {

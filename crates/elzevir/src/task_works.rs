@@ -243,10 +243,12 @@ impl Works {
         if clock_hold::waits(task) && self.date_in_doubt().await {
             return Tried::Held;
         }
-        match self.asked(task, at).await {
-            TaskSwitch::Off => Tried::Off,
-            _ => self.tasks.run(task, at, staff, self.work(task, at)).await,
+        if self.asked(task, at).await == TaskSwitch::Off {
+            return Tried::Off;
         }
+        // On the heap: what every task keeps while it runs is large to carry around.
+        let work = Box::pin(self.work(task, at));
+        self.tasks.run(task, at, staff, work).await
     }
 
     /// Whether the library wants `task` to run at `at`.
