@@ -5,8 +5,10 @@
 pub mod agreements;
 pub mod packages;
 pub mod platforms;
+pub mod titles;
 
 use elzevir_domain::acquisitions::agreement::AgreementWarning;
+use elzevir_domain::catalog::InstanceId;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +19,10 @@ use agreements::{
 };
 use packages::{Package, PackageCommand, PackageId, PackagePage, PackageQuery, PackageRefusal};
 use platforms::{Platform, PlatformCommand, PlatformId, PlatformPage, PlatformRefusal};
+use titles::{
+    ListSample, LoadedList, PackageTitle, TitleCommand, TitleCounts, TitleId, TitlePage,
+    TitleQuery, TitlesDone, TitlesRefusal,
+};
 
 /// Lines on one page of a list.
 pub const PAGE_SIZE: usize = 50;
@@ -39,6 +45,8 @@ pub enum OnlineCommand {
     Platform(PlatformCommand),
     /// Of a package (section 5).
     Package(PackageCommand),
+    /// Of the list of titles of a package (section 7).
+    Titles(TitleCommand),
 }
 
 impl OnlineCommand {
@@ -49,6 +57,7 @@ impl OnlineCommand {
             Self::Agreement(command) => command.kind(),
             Self::Platform(command) => command.kind(),
             Self::Package(command) => command.kind(),
+            Self::Titles(command) => command.kind(),
         }
     }
 
@@ -57,7 +66,7 @@ impl OnlineCommand {
     pub const fn permission(&self) -> Permission {
         match self {
             Self::Agreement(_) => Permission::OnlineAgreements,
-            Self::Platform(_) | Self::Package(_) => Permission::OnlinePackages,
+            Self::Platform(_) | Self::Package(_) | Self::Titles(_) => Permission::OnlinePackages,
         }
     }
 }
@@ -71,6 +80,8 @@ pub enum OnlineOutput {
     Platform(PlatformId),
     /// A package.
     Package(PackageId),
+    /// The list of titles of a package.
+    Titles(TitlesDone),
 }
 
 /// Why nothing was changed.
@@ -85,6 +96,9 @@ pub enum OnlineRefusal {
     /// Of a package.
     #[error(transparent)]
     Package(#[from] PackageRefusal),
+    /// Of a list of titles.
+    #[error(transparent)]
+    Titles(#[from] TitlesRefusal),
 }
 
 /// The online collection could not be read or changed.
@@ -240,6 +254,46 @@ pub trait OnlineCollection: Send + Sync {
     /// # Errors
     /// [`OnlineError::Unavailable`] when storage fails.
     fn package(&self, id: PackageId) -> Result<Option<Package>, OnlineError>;
+
+    /// The titles of the package that `query` asks for (item 32).
+    ///
+    /// # Errors
+    /// [`OnlineError::Unavailable`] when storage fails.
+    fn package_titles(
+        &self,
+        package: PackageId,
+        query: &TitleQuery,
+    ) -> Result<TitlePage, OnlineError>;
+
+    /// How many titles the package has.
+    ///
+    /// # Errors
+    /// [`OnlineError::Unavailable`] when storage fails.
+    fn title_counts(&self, package: PackageId) -> Result<TitleCounts, OnlineError>;
+
+    /// A title of a package; `None` when there is none.
+    ///
+    /// # Errors
+    /// [`OnlineError::Unavailable`] when storage fails.
+    fn package_title(&self, id: TitleId) -> Result<Option<PackageTitle>, OnlineError>;
+
+    /// The Instances with the number of the title, to choose from (item 30).
+    ///
+    /// # Errors
+    /// [`OnlineError::Unavailable`] when storage fails.
+    fn title_candidates(&self, id: TitleId) -> Result<Vec<(InstanceId, String)>, OnlineError>;
+
+    /// The last file sent for the package.
+    ///
+    /// # Errors
+    /// [`OnlineError::Unavailable`] when storage fails.
+    fn last_title_list(&self, package: PackageId) -> Result<Option<LoadedList>, OnlineError>;
+
+    /// The first titles of each kind of a file that waits (item 26).
+    ///
+    /// # Errors
+    /// [`OnlineError::Unavailable`] when storage fails.
+    fn title_list_sample(&self, list: &LoadedList) -> Result<ListSample, OnlineError>;
 
     /// Applies `command` for the staff account `actor`. Blocking.
     ///

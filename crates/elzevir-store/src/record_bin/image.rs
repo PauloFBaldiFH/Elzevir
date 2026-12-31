@@ -295,6 +295,7 @@ pub(super) fn described_instance(
                 lists: Vec::new(),
                 suggestions: Vec::new(),
                 reading_entries: Vec::new(),
+                online_titles: Vec::new(),
             })
         },
     )?;
@@ -336,6 +337,12 @@ pub(super) fn instance(
         },
     )?;
     image.reading_entries = pointing(connection, &Of::Instance(id.0))?;
+    image.online_titles = rows(
+        connection,
+        "SELECT id FROM online_titles WHERE instance_id = ?1 ORDER BY id",
+        id.0,
+        |row| row.get(0),
+    )?;
     Ok(image)
 }
 

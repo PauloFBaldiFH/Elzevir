@@ -187,6 +187,7 @@ fn renewal_reasons() -> Vec<RenewalRefusal> {
             limit: Money(10_000),
             origin: Source::KohaDefault,
         },
+        RenewalRefusal::Recalled,
         RenewalRefusal::OnHold,
         RenewalRefusal::TooSoon {
             soonest: soonest(),
@@ -314,7 +315,7 @@ fn each_refusal_carries_its_value_and_limit() {
         };
         assert!(limit_line.contains(count), "{limit_line}");
         assert!(limit_line.contains(&rule_label(&t, RuleKind::Maxissueqty)));
-        let too_soon = renewal_texts(&t, renewal_reasons().remove(7)).concat();
+        let too_soon = renewal_texts(&t, renewal_reasons().remove(8)).concat();
         assert!(too_soon.contains(&due_text(&t, &soonest())), "{too_soon}");
         assert!(too_soon.contains(&rule_label(&t, RuleKind::Norenewalbefore)));
         let owing = renewal_texts(&t, renewal_reasons().remove(5)).concat();

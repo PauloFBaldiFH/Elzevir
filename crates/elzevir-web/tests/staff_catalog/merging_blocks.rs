@@ -57,6 +57,7 @@ fn instance(id: i64, publisher: Option<&str>, notes: &[&str]) -> InstanceImage {
         lists: Vec::new(),
         suggestions: Vec::new(),
         reading_entries: Vec::new(),
+        online_titles: Vec::new(),
     }
 }
 

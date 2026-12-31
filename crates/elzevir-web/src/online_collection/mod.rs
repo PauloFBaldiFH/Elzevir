@@ -5,10 +5,10 @@
 use std::sync::Arc;
 
 use axum::Router;
-use axum::extract::State;
+use axum::extract::{DefaultBodyLimit, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use elzevir_app::online_collection::{OnlineCollection, OnlineCommand, OnlineError};
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{I18n, Notice, OnlineHomePage, OnlineRow, OnlineSaid};
@@ -24,6 +24,8 @@ mod agreements;
 mod forms;
 mod packages;
 mod platforms;
+mod title_words;
+mod titles;
 mod words;
 
 /// The agreements.
@@ -84,6 +86,24 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/equipe/acervo-online/pacotes/{package}/historico",
             get(packages::history),
+        )
+        .route(
+            "/equipe/acervo-online/pacotes/{package}/titulos",
+            get(titles::all).post(titles::look_again),
+        )
+        .route(
+            "/equipe/acervo-online/pacotes/{package}/titulos/arquivo",
+            get(titles::file)
+                .post(titles::upload)
+                .layer(DefaultBodyLimit::max(titles::MAX_FORM)),
+        )
+        .route(
+            "/equipe/acervo-online/pacotes/{package}/titulos/arquivo/{list}",
+            post(titles::use_file),
+        )
+        .route(
+            "/equipe/acervo-online/titulos/{title}",
+            get(titles::show).post(titles::tie),
         )
 }
 
@@ -243,6 +263,14 @@ impl Asked {
         let page = self.page();
         let more = page.saturating_mul(elzevir_app::online_collection::PAGE_SIZE) < total;
         ((page > 1).then(|| at(page - 1)), more.then(|| at(page + 1)))
+    }
+}
+
+/// The way back to the home.
+fn to_home(t: &I18n) -> OnlineSaid {
+    OnlineSaid {
+        href: Some("/equipe/acervo-online".to_owned()),
+        text: t.get("online-title"),
     }
 }
 

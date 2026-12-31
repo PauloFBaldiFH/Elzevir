@@ -72,6 +72,9 @@ pub(super) fn to_kept(
             "UPDATE gift_titles SET instance_id = ?2, row_version = row_version + 1
              WHERE instance_id = ?1 RETURNING id",
         )?,
+        online_titles: moved(
+            "UPDATE online_titles SET instance_id = ?2 WHERE instance_id = ?1 RETURNING id",
+        )?,
         list_entries: moved(
             "UPDATE record_list_entries SET instance_id = ?2
              WHERE instance_id = ?1
@@ -261,6 +264,10 @@ pub(super) fn to_absorbed(
             "UPDATE gift_titles SET instance_id = ?2, row_version = row_version + 1
              WHERE id = ?3 AND instance_id = ?1",
             &moved.gift_titles,
+        ),
+        (
+            "UPDATE online_titles SET instance_id = ?2 WHERE id = ?3 AND instance_id = ?1",
+            &moved.online_titles,
         ),
         (
             // One the absorbed record has again, from its image, is not repeated.

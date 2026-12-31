@@ -1,0 +1,31 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("recall-title") }}{% endblock %}
+{% block content %}
+<div class="registries">
+<p>{% if let Some(url) = queue_url %}<a href="{{ url }}">{{ t.get("recall-queue") }}</a> · {% endif %}<a href="{{ list_url }}">{{ t.get("recalls-title") }}</a></p>
+<h1>{{ t.get("recall-title") }}</h1>
+{% if queue_url.is_some() %}<p>{{ title }}</p>{% endif %}
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% match view %}
+{% when RecallView::Possible with { barcode, due, sooner, passes, loan, due_shown } %}
+<form method="post" action="{{ address }}" class="registry-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="emprestimo" value="{{ loan }}">
+  <input type="hidden" name="prazo" value="{{ due_shown }}">
+  <p>{{ t.get_texts("recall-item", [("barcode", barcode.as_str()), ("date", due.as_str())]) }}</p>
+  <p>{% if let Some(sooner) = sooner %}{{ t.get_with("recall-sooner", "date", sooner) }}{% else %}{{ t.get("recall-same-date") }}{% endif %}</p>
+  {% if let Some(passes) = passes %}<p>{{ passes }}</p>{% endif %}
+  <p class="form-hint">{{ t.get("recall-hint") }}</p>
+  <button type="submit" name="op" value="pedir" autofocus>{{ t.get("recall-ask") }}</button>
+</form>
+{% when RecallView::Open with { barcode, due, before, asked_on } %}
+<form method="post" action="{{ address }}" class="registry-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p>{{ t.get_texts("recall-open", [("day", asked_on.as_str()), ("barcode", barcode.as_str()), ("date", due.as_str())]) }}{% if let Some(before) = before %} {{ t.get_with("recall-was-due", "date", before) }}{% endif %}</p>
+  <p class="form-hint">{{ t.get("recall-withdraw-hint") }}</p>
+  <button type="submit" name="op" value="retirar">{{ t.get("recall-withdraw") }}</button>
+</form>
+{% when RecallView::Nothing %}
+{% endmatch %}
+</div>
+{% endblock %}

@@ -147,6 +147,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::CourseEndNoticeDays => "course_end_notice_days",
         ChoiceKey::OfflineOldestDays => "offline_oldest_days",
         ChoiceKey::OfflinePayments => "offline_payments",
+        ChoiceKey::RecallGoesFirst => "recall_goes_first",
         ChoiceKey::DifferenceClosedAlone => "difference_closed_alone",
         ChoiceKey::RequireCashSession => "require_cash_session",
         ChoiceKey::ReceiptNumbering => "receipt_numbering",

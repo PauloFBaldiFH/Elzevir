@@ -513,7 +513,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     allow_renewal_limit_override, allow_renewal_debt_override,
                     allow_renewal_on_hold_override, renewal_exception_passes_rest,
                     copy_to_guarantors, tell_waiting_holds_at_checkin, tell_debt_at_checkin, confirm_parts,
-                    debts_not_counted
+                    debts_not_counted, recall_goes_first
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -721,6 +721,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     tell_debt_at_checkin: flag(row, 180)?,
                     confirm_parts: flag(row, 181)?,
                     debts_not_counted: text(row, 182)?.as_deref().map(UncountedDebts::from_text),
+                    recall_goes_first: flag(row, 183)?,
                 })
             },
         )

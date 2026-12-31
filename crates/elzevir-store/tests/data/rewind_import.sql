@@ -1,3 +1,15 @@
+-- Undo migration 496 (the lists of titles of the online collection).
+DROP TABLE online_title_rows;
+DROP TABLE online_title_lists;
+DROP TABLE online_titles;
+-- Undo migration 495 (the recall of a hold).
+DROP INDEX holds_by_recall;
+ALTER TABLE holds DROP COLUMN recall_loan_id;
+ALTER TABLE holds DROP COLUMN recall_asked_at;
+ALTER TABLE holds DROP COLUMN recall_due_before;
+ALTER TABLE circulation_settings DROP COLUMN recall_goes_first;
+DELETE FROM staff_permissions WHERE permission = 'manage_recalls';
+DELETE FROM staff_profile_permissions WHERE permission = 'manage_recalls';
 -- Undo migration 494 (the repositories to harvest).
 DROP TABLE harvest_records;
 DROP TABLE harvest_runs;

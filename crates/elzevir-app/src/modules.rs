@@ -131,6 +131,10 @@ pub enum ModuleRefusal {
     /// (docs/specs/circulation/interlibrary-loan.md, item 30).
     #[error("{0} requests between libraries are open")]
     OpenRequests(u64),
+    /// Loans were asked to be returned sooner, and nobody would see the requests
+    /// (docs/specs/circulation/recall.md, item 1).
+    #[error("{0} loans were asked to be returned sooner")]
+    OpenRecalls(u64),
 }
 
 /// A module could not be read or switched.
@@ -174,6 +178,8 @@ pub enum ModuleUse {
     Courses(CourseUse),
     /// The interlibrary loans.
     Interlibrary(InterlibraryUse),
+    /// The recalls that are open.
+    Recalls(u64),
     /// The electronic resources.
     ElectronicResources(ElectronicResourcesUse),
 }

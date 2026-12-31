@@ -601,6 +601,7 @@ impl RenewRefusal {
             Self::Refused(RenewalRefusal::Overdue { .. }) => "renew-error-overdue",
             Self::Refused(RenewalRefusal::TooSoon { .. }) => "renew-error-too-soon",
             Self::Refused(RenewalRefusal::TooMuchOwing { .. }) => "renew-error-too-much-owing",
+            Self::Refused(RenewalRefusal::Recalled) => "renew-error-recalled",
             Self::Refused(RenewalRefusal::OnHold) => "renew-error-on-hold",
             Self::Refused(RenewalRefusal::AutomaticExpired { .. }) => {
                 "renew-error-automatic-expired"
@@ -652,6 +653,9 @@ pub struct PatronLoan {
     pub renewable_from: Option<Zoned>,
     /// A loan to be used inside the library.
     pub on_site: bool,
+    /// The due date it had before somebody asked for it to be returned sooner, while they wait
+    /// (docs/specs/circulation/recall.md, item 21).
+    pub recalled_from: Option<Zoned>,
     /// The automatic renewal, while the loan and its patron have it on
     /// (docs/specs/circulation/automatic-renewal.md, item 17).
     pub auto_renewal: Option<ScheduledRenewal>,
@@ -1193,6 +1197,41 @@ pub trait LoanDesk: Send + Sync {
         instance: InstanceId,
     ) -> Result<Option<crate::hold_queue::TitleQueue>, CirculationDeskError>;
 
+    /// The holds of the queue of `instance` that asked, or may ask on `today`, for a loan to be
+    /// returned sooner (docs/specs/circulation/recall.md, items 19 and 20).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn queue_recalls(
+        &self,
+        instance: InstanceId,
+        today: Date,
+    ) -> Result<
+        std::collections::BTreeMap<elzevir_domain::hold::HoldId, crate::recalls::RowRecall>,
+        CirculationDeskError,
+    >;
+
+    /// The recall of `hold`, open or that could be asked for at `now`; `None` when there is no
+    /// such hold (docs/specs/circulation/recall.md, items 19 and 20).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn recall_of(
+        &self,
+        hold: elzevir_domain::hold::HoldId,
+        now: &Zoned,
+    ) -> Result<Option<crate::recalls::RecallOfHold>, CirculationDeskError>;
+
+    /// The open recalls, by the due date of the loan
+    /// (docs/specs/circulation/recall.md, item 22).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn open_recalls(&self) -> Result<Vec<crate::recalls::OpenRecall>, CirculationDeskError>;
+
     /// What the slip of a hold set aside says; `None` when the hold is not set aside
     /// (docs/specs/circulation/holds.md, items 47 to 49).
     ///
@@ -1329,6 +1368,7 @@ mod tests {
             renewal_fee: None,
             renewable_from: None,
             on_site: false,
+            recalled_from: None,
             auto_renewal: None,
         }
     }

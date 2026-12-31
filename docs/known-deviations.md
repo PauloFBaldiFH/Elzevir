@@ -728,8 +728,8 @@ id: DEV-0052
 area: reservas
 koha: C4::Circulation::CanBookBeIssued, C4::Circulation::AddReturn, C4::Reserves::CanItemBeReserved
 scenarios: crates/elzevir-domain/tests/data/koha-interlibrary-item-oracle.tsv, crates/elzevir-store/tests/interlibrary_requests.rs
-decided_by: awaiting Paulo's confirmation (provisional choice of the coordination)
-date: 2026-12-27
+decided_by: Paulo
+date: 2026-12-28
 ```
 
 Koha lends the book of another library to any patron, takes holds on it, and keeps it for the next hold when it is returned, so it stays past what was agreed and the partner is not told. In Elzevir the desk lends it only to who asked and takes no hold on it, each time with the reason, and the return says to send it back. It is no choice of the library, for the book is not its own ([interlibrary loan](specs/circulation/interlibrary-loan.md), items 35, 38 and 113).
@@ -1333,3 +1333,29 @@ date: 2026-12-31
 ```
 
 Koha keeps the punctuation that the cataloger typed. Elzevir has the parts in separate fields and writes the punctuation of the title and of the publication (`São Paulo : Editora, 2020.`), but not that of the physical description (the ` ;` before the dimensions), of the series and of the printer's statement ([MARC21 mapping](specs/catalog/marc21-mapping.md)). The leader says that the record has ISBD punctuation. An imported record that nobody changed keeps its own. Completing it waits for a librarian to confirm it. Paulo decided on 2026-12-31.
+
+## DEV-0099: A recall stops the renewal of the loan it asks for, and of no other copy
+
+```deviation
+id: DEV-0099
+area: circulacao
+koha: C4::Circulation::CanBookBeRenewed, Koha::Item::can_be_recalled
+scenarios: crates/elzevir-domain/tests/data/koha-recalls-oracle.tsv, crates/elzevir-store/tests/hold_rules/recalls.rs
+decided_by: Paulo
+date: 2026-12-31
+```
+
+In Koha, a recall of any copy of a title stops the renewal of every copy that is out, though it shortens the loan of one alone: with five copies lent and one patron waiting, five borrowers may not renew. In Elzevir only the loan that was asked for stops. The others still renew by their rules, which already count who waits for the title ([recall](specs/circulation/recall.md), item 17).
+
+## DEV-0100: A recalled book goes to the first of the hold queue
+
+```deviation
+id: DEV-0100
+area: reservas
+koha: C4::Circulation::AddReturn, Koha::Item::check_recalls
+scenarios: crates/elzevir-domain/tests/data/koha-recalls-oracle.tsv, crates/elzevir-store/tests/hold_rules/recalls.rs
+decided_by: Paulo
+date: 2026-12-24
+```
+
+Koha looks at the recalls before the holds when a book is returned, so who recalls passes everyone who was already waiting. In Elzevir a recall is an act on a hold, and the book goes to the first of the queue. A library that wants Koha's order turns on the choice `circulation.recalls.recall_goes_first`, and the hold that recalls then goes to the front ([recall](specs/circulation/recall.md), items 8, 9 and 18; [ADR 0042](adr/0042-recall-and-booking-beside-the-hold-queue.md), item 3).

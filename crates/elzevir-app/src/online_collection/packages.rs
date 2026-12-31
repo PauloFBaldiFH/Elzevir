@@ -137,6 +137,9 @@ impl PackageCommand {
 /// Why a package was not changed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum PackageRefusal {
+    /// It has a list of titles, so it is not deleted (item 34).
+    #[error("it has {0} titles")]
+    HasTitles(u64),
     /// There is no such package.
     #[error("no such package")]
     Unknown,

@@ -2,6 +2,8 @@
 //! The titles with a hold queue, and moving a hold in the queue of one of them
 //! (docs/specs/circulation/holds.md, items 52 to 61; task W2-21).
 
+mod recalls;
+
 use std::net::SocketAddr;
 use std::path::Path;
 

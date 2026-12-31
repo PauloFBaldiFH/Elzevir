@@ -265,6 +265,7 @@ const UNIVERSITY: ProfileInfo = ProfileInfo {
                 "manage_restrictions",
                 "circulation_back_office",
                 "reorder_holds",
+                "manage_recalls",
                 "manual_charges",
             ]),
         },

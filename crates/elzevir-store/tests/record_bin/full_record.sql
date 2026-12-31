@@ -132,5 +132,10 @@ INSERT INTO gift_titles (id, entry_id, title, author, isbn, year, copies, decisi
                          instance_id)
     VALUES (13, 12, 'Registro doado', 'Autora Fictícia', '9788500000001', '2020', 1, 'accepted',
             '2026-02-04', {instance});
+INSERT INTO online_packages (id, name, content, choice, note, in_use)
+    VALUES (14, 'Pacote fictício', 'journals', 'whole', '', 1);
+INSERT INTO online_titles (id, package_id, key, place, folded, print_number, online_number,
+                           listed, tie, instance_id)
+    VALUES (15, 14, 't:registro', 0, 'registro', '', '', '{}', 'chosen', {instance});
 INSERT INTO item_sources (item_id, source, title_id)
     VALUES ({item}, 'gift', 13), ({plain}, 'purchase', NULL);

@@ -121,6 +121,8 @@ pub struct OnlineFormPage<'a> {
     pub row_version: i64,
     /// What it warns of.
     pub warnings: Vec<String>,
+    /// The ways to what hangs from it.
+    pub ways: Vec<OnlineSaid>,
     /// The parts of the form.
     pub sections: Vec<OnlineSection>,
     /// The title of what the page says after the form, and what it says.
@@ -148,8 +150,14 @@ pub struct OnlineRow {
 pub struct OnlineListPage<'a> {
     /// Interface texts.
     pub t: &'a I18n,
+    /// The way back.
+    pub back: OnlineSaid,
+    /// Something that waits, with the page to end it.
+    pub warning: Option<OnlineSaid>,
+    /// What the page does to the whole list.
+    pub act: Option<OnlineAct>,
     /// The address of the list.
-    pub url: &'static str,
+    pub url: String,
     /// What was just done.
     pub notice: Option<Notice>,
     /// The title.
@@ -188,4 +196,117 @@ pub struct OnlineHomePage<'a> {
     pub warned: Option<Vec<OnlineRow>>,
     /// The ways to the lists, with how many there are.
     pub ways: Vec<OnlineSaid>,
+}
+
+/// A button of a list that does something to all of it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OnlineAct {
+    /// Anti-forgery token of the session.
+    pub csrf: String,
+    /// Where it is sent.
+    pub url: String,
+    /// Its label.
+    pub label: String,
+    /// What it does.
+    pub hint: String,
+}
+
+/// The titles of one kind in a file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OnlineGroup {
+    /// Which, and how many.
+    pub title: String,
+    /// The first of them, with what is said of each.
+    pub rows: Vec<(String, String)>,
+    /// How many are not shown.
+    pub more: Option<String>,
+}
+
+/// The last file of a package.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OnlineFile {
+    /// Its number.
+    pub id: i64,
+    /// Its name, its day, and where it is.
+    pub text: String,
+    /// How many titles it has.
+    pub said: Vec<String>,
+    /// What it changes.
+    pub groups: Vec<OnlineGroup>,
+    /// What was not read: how much.
+    pub problems_said: Option<String>,
+    /// The first of what was not read.
+    pub problems: Vec<String>,
+    /// The button that uses it, or goes on; `None` when there is nothing to do with it.
+    pub use_label: Option<String>,
+    /// What has to be ticked before, when many titles leave.
+    pub confirm: Option<String>,
+    /// Whether it can be forgotten.
+    pub discards: bool,
+}
+
+/// The page of the file a list of titles comes from.
+#[derive(Template)]
+#[template(path = "staff_online_file.html")]
+pub struct OnlineFilePage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The address of the page.
+    pub url: String,
+    /// The way back.
+    pub back: OnlineSaid,
+    /// The title.
+    pub title: String,
+    /// What was just done, or why not.
+    pub notice: Option<Notice>,
+    /// Whether a new file can be sent now.
+    pub sends: bool,
+    /// The last file.
+    pub file: Option<OnlineFile>,
+}
+
+impl OnlineFilePage<'_> {
+    /// Whether the focus starts on the field of the file: unless the page says that
+    /// something was done.
+    fn has_focus(&self) -> bool {
+        self.notice.as_ref().is_none_or(|notice| notice.refused)
+    }
+}
+
+/// The page of a title of a package.
+#[derive(Template)]
+#[template(path = "staff_online_title.html")]
+pub struct OnlineTitlePage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The address of the page.
+    pub url: String,
+    /// The way back.
+    pub back: OnlineSaid,
+    /// The name of the title.
+    pub title: String,
+    /// What was just done, or why not.
+    pub notice: Option<Notice>,
+    /// That it left, and when.
+    pub left: Option<String>,
+    /// What the vendor says of it.
+    pub facts: Vec<(String, String)>,
+    /// Where it is read.
+    pub address: String,
+    /// How it is tied to the catalog.
+    pub tie: String,
+    /// The Instance it is tied to.
+    pub instance: Option<OnlineSaid>,
+    /// Those with the same number, to choose from, each with the words of its button.
+    pub candidates: Vec<(i64, String)>,
+    /// Whether somebody said that it has none.
+    pub has_no_record: bool,
+    /// Whether the account may change it.
+    pub changes: bool,
+    /// The number typed and refused.
+    pub typed: String,
 }

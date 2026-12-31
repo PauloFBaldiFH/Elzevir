@@ -251,6 +251,7 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
         | CirculationCommand::ActOnWaitingHolds(_)
         | CirculationCommand::CollectWaitingHold(_)
         | CirculationCommand::MoveHold(_)
+        | CirculationCommand::Recall(_)
         // Settings of the institution, and what the server or the Koha switch does.
         | CirculationCommand::SetRules(_)
         | CirculationCommand::SetStartingRules { .. }

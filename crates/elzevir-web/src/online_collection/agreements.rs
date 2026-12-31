@@ -92,7 +92,10 @@ pub(super) async fn all(
     let (previous, next) = asked.around(AGREEMENTS, read.total);
     render(&OnlineListPage {
         t,
-        url: AGREEMENTS,
+        url: AGREEMENTS.to_owned(),
+        back: super::to_home(t),
+        warning: None,
+        act: None,
         notice: notice(&state, &headers, &session, AGREEMENTS),
         title: t.get("online-agreements"),
         hint: t.get("online-agreements-hint"),
@@ -425,6 +428,7 @@ async fn page(
         ),
         is_kept: kept.is_some(),
         row_version: kept.as_ref().map_or(0, |kept| kept.row_version),
+        ways: Vec::new(),
         warnings,
         sections: sections(t, &mut form, kept.is_none(), &offered),
         said: vec![

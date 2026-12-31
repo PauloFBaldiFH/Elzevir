@@ -340,6 +340,7 @@ mod purchase_routes;
 mod purchase_suggestions;
 mod quality_rules;
 mod quick_labels;
+mod recalls;
 mod record_batch_words;
 mod record_batches;
 mod record_batches_done;
