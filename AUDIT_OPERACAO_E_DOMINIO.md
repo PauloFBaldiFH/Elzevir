@@ -93,6 +93,7 @@ O Elzevir guarda os dados no banco (SQLite) e mantém ao lado um **índice**, qu
 - **No dia a dia:** a biblioteca inteira para até alguém descobrir qual pasta apagar.
 - **O que a pessoa vê:** uma linha em inglês técnico, como `Data corrupted: Meta file cannot be deserialized`. O log diz só `server.failed`. Como serviço, ele tenta de novo a cada 5 segundos para sempre. A tela de saúde diz "Quem cuida do servidor refaz o índice da busca", mas não há comando nem passo a passo escrito.
 - **Correção:** ao abrir, se um índice estiver estragado, pôr a pasta de lado, refazer a partir do banco e registrar isso no log e na tela de saúde. Escrever os passos em `docs/operations.md`.
+- **Regra escrita que muda:** `search.md`, casos de borda, item 3, manda dar erro quando a marca do índice está ilegível, em vez de recomeçar calado. A correção recomeça, mas avisa no registro e na tela.
 - **Testes:** as 9 formas de estrago, com o servidor ligando em todas.
 
 ### B-4. Depois de uma queda de energia, a busca pode ficar atrasada em silêncio
@@ -147,6 +148,7 @@ O Elzevir guarda os dados no banco (SQLite) e mantém ao lado um **índice**, qu
 - **Como reproduzi:** 240 livros com a mesma relevância. Com um leitor sozinho, tudo certo. Com **um** empréstimo no balcão a cada virada de página, em 12 páginas 6 livros apareceram duas vezes e 6 nunca apareceram, em 4 de 4 tentativas. Com 3 empréstimos por virada, foram 26 e 26. Em leituras curtas, de 3 páginas, não aconteceu.
 - **No dia a dia:** quem lê uma lista longa pode concluir que a biblioteca não tem um livro que ela tem.
 - **Correção:** desempatar pelo número da edição, como já está escrito.
+- **Vizinho:** a lista de trabalho da equipe também ordena sem desempate (`crates/elzevir-store/src/worklist.rs:116`). A auditoria de código achou, e se corrige junto.
 - **Testes:** ler 12 páginas com empréstimos no meio, sem repetição e sem falta.
 
 ### B-9. Um registro ilegível para a busca de todos os outros
@@ -167,7 +169,7 @@ O Elzevir guarda os dados no banco (SQLite) e mantém ao lado um **índice**, qu
 - **Onde:** `crates/elzevir-search/src/lib.rs:439` (`query`), que exige todas as palavras.
 - **O que acontece:** "capitães **de** areia", "história **da** brasil", "memórias póstumas **do** brás cubas", "**o** iracema", "**livro** iracema" e "iracema **2001**" dão zero, sem sugestão. A sugestão de grafia só corrige palavras que não existem.
 - **No dia a dia:** o leitor lembra o título quase certo e sai achando que a biblioteca não tem o livro.
-- **Correção:** quando der zero, tentar de novo sem as palavras de ligação e sem o ano, avisando na tela: "Nada com todas as palavras. Mostrando resultados sem 'de'".
+- **Correção:** quando der zero, tentar de novo sem as palavras de ligação e sem o ano, avisando na tela: "Nada com todas as palavras. Mostrando resultados sem 'de'". A regra de exigir todas as palavras (`search.md`, item 5) continua valendo na primeira tentativa.
 - **Testes:** as seis buscas acima, com o livro certo no topo e o aviso na tela.
 - **O que já está bom:** erros comuns de digitação. 33 de 37 foram resolvidos ou sugeridos.
 
@@ -374,6 +376,7 @@ Os problemas são de aviso e de apresentação, com uma exceção séria, a N-1.
 - **No dia a dia:** quem presta contas arruma a planilha à mão, toda vez.
 - **O que já está bom:** aspas, vírgulas e quebras de linha nos títulos, proteção contra fórmulas e os mesmos números da tela.
 - **Correção:** usar nesses arquivos o mesmo gravador do estúdio de relatórios.
+- **Regra escrita que muda:** `inventory.md`, item 12, pede vírgula no arquivo do inventário.
 - **Testes:** abrir cada arquivo com as regras brasileiras e comparar as colunas.
 
 ### N-4. Proteção da trilha
@@ -442,11 +445,12 @@ Os problemas são de aviso e de apresentação, com uma exceção séria, a N-1.
 **Defeito confirmado · alta**
 
 - **Onde:** `crates/elzevir/src/notice_mail.rs`, `send_pending`.
-- **O que acontece:** os avisos saem do mais antigo para o mais novo. Se o servidor de e-mail responde "tente mais tarde" para um leitor (caixa cheia é o caso comum), o Elzevir para a fila inteira e recomeça pelo mesmo leitor 15 minutos depois.
+- **O que acontece:** os avisos saem do mais antigo para o mais novo. Se o servidor de e-mail responde "tente mais tarde" para um leitor, o Elzevir para a fila inteira e recomeça pelo mesmo leitor 15 minutos depois. Caixa cheia é o caso comum. Um endereço com o fim errado (`gmial.con`) também pode dar essa resposta, conforme o servidor ([450, no Postfix](https://go.mail-archive.com/postfix-users@postfix.org/msg61983.html)), e essa nunca se resolve sozinha.
 - **Como reproduzi:** 12 avisos, e só o primeiro com a caixa cheia. Em três rodadas, nenhum dos outros 11 saiu.
 - **No dia a dia:** os lembretes de devolução param, e a multa começa a correr sem aviso. A Saúde do sistema mostra "há aviso esperando há mais de duas horas", sem dizer o motivo. No registro também não há motivo.
-- **Correção:** pular aquele aviso e seguir com os outros. Parar a fila só quando o problema for da conexão ou da conta. Desistir do endereço depois de alguns dias, mostrando no centro de avisos.
-- **Testes:** caixa cheia no começo, no meio e no fim da fila.
+- **Regra escrita que muda:** `notices.md`, item 21, e `message-preferences.md`, item 20, mandam parar a fila. Isso faz sentido quando o problema é do servidor ou da conta da biblioteca. Discordo só do caso em que a recusa é de um endereço, e mudar depende da sua aprovação.
+- **Correção:** pular aquele aviso e seguir com os outros. Parar a fila só quando o problema for da conexão ou da conta. Desistir do endereço depois de 5 dias, mostrando no centro de avisos. A auditoria de código recomenda o mesmo (B2 de lá) e chama este achado de grave.
+- **Testes:** caixa cheia no começo, no meio e no fim da fila; servidor fora do ar, que continua parando tudo; endereço abandonado depois do prazo.
 
 ### E-3. Chave do WhatsApp vencida: os avisos são dados como perdidos, com o conselho errado
 
@@ -458,6 +462,7 @@ Os problemas são de aviso e de apresentação, com uma exceção séria, a N-1.
 - **No dia a dia:** 12 leitores sem aviso, e a equipe corrigindo telefones que estavam certos.
 - **O mesmo no e-mail:** quando o servidor recusa o remetente por suspeita de spam (554), os 12 avisos também falham de vez.
 - **O que já está bom:** com senha de e-mail errada, conexão fechada ou serviço fora do ar, os avisos esperam. E a Saúde do sistema acerta: "os últimos avisos falharam, e não por causa do endereço dos leitores".
+- **Regra escrita que muda:** os mesmos dois itens do E-2 mandam dar por perdido o aviso que o provedor recusa. Para número ou endereço errado, está certo. Um 401 diz outra coisa: a chave da biblioteca não vale.
 - **Correção:** tratar 401 e 403 como problema da biblioteca. Os avisos esperam e o texto diz para trocar a chave. Oferecer "enviar de novo todos os que falharam por esse motivo".
 - **Testes:** chave vencida, chave trocada em seguida, e número realmente inválido.
 
@@ -652,6 +657,7 @@ O que a pessoa digita na pergunta para a IA vai como foi escrito. A tela avisa p
 - **No dia a dia:** o estrago só aparece quando alguém abre justo aquela ficha.
 - **O que já protege:** a cópia de um banco estragado falha, então ela não substitui uma boa. Mas a tela diz só "a última cópia falhou", sem o motivo.
 - **Correção:** uma conferência por dia, de madrugada, com uma linha própria na Saúde do sistema.
+- **Regra escrita que muda:** `diagnostics.md`, item 4, manda conferir o banco só quando alguém pede, para a Saúde do sistema continuar leve. Por isso proponho uma vez por dia, de madrugada.
 - **Testes:** estragar uma página e ler o aviso depois da conferência.
 
 ### O-7. Um comando com `sudo` trava as cópias, ou o servidor
@@ -735,6 +741,8 @@ Passos que eu testei, com o que falta em cada um:
 
 Só li os outros relatórios depois de fechar a minha lista. São quatro: regras (`AUDIT_REGRAS.md`), código (`AUDIT_CODIGO.md`), catalogação (`AUDIT_BIBFRAME_FRAMEWORKS.md`) e segurança, dados e velocidade (`AUDIT_SEGURANCA_COMPLETO.md`). O de segurança ficou pronto hoje, junto com este. Os dois acharam alguns problemas iguais, cada um por conta própria.
 
+De código, há dois relatórios de hoje. A tabela abaixo usa a numeração do primeiro (ramo `audit/qualidade-codigo`). O segundo (ramo `claude/project-thread-j1v7t5`) terminou depois desta entrega, e já combinamos: a fila de avisos (E-2, B2 de lá) e a busca (B-9) se corrigem aqui; a lista de causas das falhas (O-10, B3 de lá) começa no PR 3 de lá.
+
 **Também na auditoria de segurança**
 
 | Achado meu | Lá | O que muda aqui |
@@ -743,8 +751,8 @@ Só li os outros relatórios depois de fechar a minha lista. São quatro: regras
 | E-10, biblioteca nova sem cópia | D3 | o mesmo. **Corrige-se lá** |
 | E-4, cópia que recomeça | D4 | o mesmo. **Corrige-se lá** |
 | E-8, recuperação de senha | S8 | o mesmo. **Corrige-se lá** |
-| O-1, cópia recusada por cima do banco | D6, e o meu O-1 citado lá | mesma linha do programa. Eles repetiram e confirmaram. **Corrige-se lá** |
-| O-3, recuperar uma atualização dias depois | o meu O-3 citado lá | eles repetiram e confirmaram, também com o servidor ligado. **Corrige-se lá** |
+| O-1, cópia recusada por cima do banco | D6 | mesma linha do programa. Eles repetiram e confirmaram. **Corrige-se lá** |
+| O-3, recuperar uma atualização dias depois | D10 | eles repetiram e confirmaram, também com o servidor ligado. **Corrige-se lá** |
 | B-4, busca atrasada depois de queda de energia | D1 | lá está a causa |
 | O-6 e O-12, banco estragado e textos em inglês | D7 | parecido. Os textos ficam lá |
 | E-11, "file unavailable" ao restaurar | D9 | o mesmo. **Corrige-se lá** |
@@ -762,7 +770,7 @@ Só li os outros relatórios depois de fechar a minha lista. São quatro: regras
 | E-3, aviso falho culpando o leitor | regras, RES-6 | lá era a senha do e-mail, já corrigida; aqui, WhatsApp e recusa por spam |
 | O-5, fuso do servidor | regras, KOH-9 | lá é a troca do Koha; aqui é a multa do dia a dia |
 | E-11, e-mail repetido depois de uma queda | código, 3.1-B | lá era risco por leitura; reproduzi |
-| B-9, um registro ruim trava a busca | código, 3.1-C e PR-09 | lá era risco por leitura; reproduzi. Os dois mexem no mesmo lugar |
+| B-9, um registro ruim trava a busca | código, 3.1-C e PR-09 | lá era risco por leitura; reproduzi |
 | O-10, falha sem motivo no registro | código, 3.1-C e PR-09 | mesma causa, em mais lugares |
 
 **Todos os outros são novos.** Dos dez mais graves, sete nasceram aqui: E-1, B-1, B-2, B-3, N-1, O-3 e O-4.
@@ -1123,6 +1131,8 @@ Enquanto eu escrevia, entraram os PRs 2218, 2220 e 2221. Conferi o que eles muda
 
 **Banco e índice.** Nenhum PR abaixo muda o banco, menos o 16. Se no meio do caminho eu descobrir que precisa, paro e pergunto. Os PRs 3 e 11 mudam o formato do índice da busca. Ele é refeito sozinho ao ligar, tanto na versão nova quanto ao voltar para a antiga. Testei isso.
 
+**Regras já escritas.** Cinco PRs mudam uma regra que está nas especificações do projeto: o 2 (`search.md`), o 6 (`notices.md` e `message-preferences.md`), o 8 (`diagnostics.md`), o 10 (`oai-pmh.md`) e o 13 (`inventory.md`). O achado de cada um explica qual e por quê. Aprovar o PR é aprovar a mudança, e a especificação muda junto. Os outros cumprem o que já está escrito ou acrescentam o que faltava.
+
 ## Obrigatórios: antes de uso real
 
 **PR 1. A cópia volta em qualquer computador** (E-1)
@@ -1133,7 +1143,7 @@ Enquanto eu escrevia, entraram os PRs 2218, 2220 e 2221. Conferi o que eles muda
 
 **PR 2. A busca não perde livros e se conserta sozinha** (B-1, B-3, B-4, B-9)
 - **Muda:** depois de um erro de gravação, o índice recomeça do ponto certo. Índice estragado ou adiantado é refeito ao ligar. Um registro ilegível é pulado, com o número dele na Saúde do sistema.
-- **Depende de:** combinar com o PR-09 da auditoria de código, que mexe no mesmo lugar.
+- **Depende de:** nada. A auditoria de código deixou esta parte inteira aqui.
 - **Testes:** disco cheio, nove estragos, corte das últimas gravações, registro ilegível.
 - **Risco:** médio: é o coração da busca. **Custo:** médio. **Desfazer:** reverter o PR.
 
@@ -1156,8 +1166,8 @@ Enquanto eu escrevia, entraram os PRs 2218, 2220 e 2221. Conferi o que eles muda
 - **Risco:** baixo. **Custo:** pequeno. **Desfazer:** reverter o PR.
 
 **PR 6. Fila de e-mail e telefone** (E-2, E-3, E-9)
-- **Muda:** uma caixa cheia não segura as outras. Chave vencida ou recusa geral deixa os avisos esperando, com botão para reenviar. Os e-mails levam número de identificação.
-- **Depende de:** nada.
+- **Muda:** uma caixa cheia não segura as outras, e o Elzevir desiste do endereço depois de 5 dias, avisando a equipe. Chave vencida ou recusa geral deixa os avisos esperando, com botão para reenviar. Os e-mails levam número de identificação.
+- **Depende de:** a sua aprovação, porque muda uma regra escrita. É a mesma pergunta P2 da auditoria de código.
 - **Testes:** as nove situações da tabela 4.7.
 - **Risco:** médio: errar aqui repete aviso para o leitor. **Custo:** médio. **Desfazer:** reverter o PR.
 
@@ -1171,7 +1181,7 @@ Enquanto eu escrevia, entraram os PRs 2218, 2220 e 2221. Conferi o que eles muda
 
 **PR 8. Saúde do sistema que diz a verdade** (O-6, O-8, O-9, O-10, O-11)
 - **Muda:** conferência diária do banco; fim do alarme falso das autoridades; motivo curto em cada falha; "serviço iniciado" só quando ligou; teto de tamanho do registro.
-- **Depende de:** PR 2. Os textos em inglês ficam no plano de segurança (D7).
+- **Depende de:** PR 2. Convém vir depois do PR 3 da auditoria de código, que cria a lista de causas. Os textos em inglês ficam no plano de segurança (D7).
 - **Testes:** banco estragado, palavras-chave livres, serviço que não liga, registro no teto.
 - **Risco:** baixo. **Custo:** médio. **Desfazer:** reverter o PR.
 
@@ -1188,7 +1198,7 @@ Enquanto eu escrevia, entraram os PRs 2218, 2220 e 2221. Conferi o que eles muda
 - **Risco:** baixo. **Custo:** médio. **Desfazer:** reverter o PR.
 
 **PR 11. Busca mais esperta** (B-5, B-6, B-7, B-8, B-10, B-11, B-12)
-- **Muda:** título original achado; livro acima dos guias sobre ele; plurais irregulares; páginas sem repetição; segunda tentativa quando dá zero; filtro que diz o que conta.
+- **Muda:** título original achado; livro acima dos guias sobre ele; plurais irregulares; páginas sem repetição, na busca e na lista de trabalho da equipe; segunda tentativa quando dá zero; filtro que diz o que conta.
 - **Depende de:** PR 2 e PR 3; **pergunta 2**.
 - **Testes:** os 382 registros fictícios viram um teste fixo, com a posição esperada de cada busca.
 - **Risco:** médio: melhorar uma busca pode piorar outra. **Custo:** grande. **Desfazer:** reverter o PR; o índice se refaz.
@@ -1267,7 +1277,10 @@ Se responder só "sigo suas recomendações", eu entendo todas.
 
 - **Recomendo** os obrigatórios, começando pelo PR 1, com a divisão combinada com a auditoria de segurança. Depois deles, conversamos sobre os outros.
 
-A cópia diária ligada de fábrica é a pergunta 2 da auditoria de segurança. Recomendo o mesmo que ela: sim.
+Duas perguntas já estão nas outras auditorias, e recomendo o mesmo que elas:
+
+- **Cópia diária ligada de fábrica** (pergunta 2 da de segurança): sim.
+- **Fila de avisos** (P2 da de código): pular só o endereço recusado e desistir dele depois de 5 dias, mostrando à equipe. É o PR 6 daqui.
 
 # Anexo: textos dos testes
 
