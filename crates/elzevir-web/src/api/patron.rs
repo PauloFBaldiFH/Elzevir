@@ -601,6 +601,7 @@ pub(super) const fn hold_reason(refusal: &HoldRefused) -> &'static str {
         ) => "first_day",
         HoldRefused::Note(_) => "note",
         HoldRefused::UnknownBranch
+        | HoldRefused::NoPickupThere
         | HoldRefused::Rules(HoldRefusal::PickupNotValid | HoldRefusal::CannotBeTransferred) => {
             "pickup"
         }

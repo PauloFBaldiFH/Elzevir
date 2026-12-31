@@ -27,6 +27,10 @@ pub struct StaffRegistries<'a> {
 }
 
 /// One branch with its contact data and its lists.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one independent mark of the branch, and any mix of them is valid"
+)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BranchPart {
     /// The branch.
@@ -54,6 +58,8 @@ pub struct BranchPart {
     pub new_item_place: i64,
     /// Whether the public sees it in the OPAC.
     pub in_the_opac: bool,
+    /// Whether holds are picked up there.
+    pub hold_pickup: bool,
     /// Its shelving places, in name order.
     pub sublocations: Vec<RegistryRow>,
     /// Its collections, in name order.

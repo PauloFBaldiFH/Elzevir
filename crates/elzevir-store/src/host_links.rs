@@ -109,6 +109,13 @@ impl Side {
         }
     }
 
+    fn delete_link(self) -> &'static str {
+        match self {
+            Side::Hosts => "DELETE FROM instance_hosts WHERE part_id = ?1 AND entry = ?2",
+            Side::Parts => "DELETE FROM instance_parts WHERE host_id = ?1 AND entry = ?2",
+        }
+    }
+
     fn insert_link(self) -> &'static str {
         match self {
             Side::Hosts => {
@@ -224,15 +231,48 @@ pub(crate) fn backfill(connection: &Connection) -> Result<(), StoreError> {
         }
     }
     for side in Side::BOTH {
-        let owners: Vec<i64> = connection
-            .prepare(side.owners())?
-            .query_map([], |row| row.get(0))?
-            .collect::<Result<_, _>>()?;
-        for owner in owners {
+        for owner in all_owners(connection, side)? {
             relink(connection, side, owner)?;
         }
     }
     Ok(())
+}
+
+/// Resolves every stored entry again by the rules of today (migration 489): until the title
+/// had a say (item 8), an entry with a number of another catalog could be linked to an unrelated
+/// record that has the same number here. Only an Instance whose links change gets a new version
+/// (item 11). No description, no Item and no record changes.
+///
+/// The links that the rules would not make go first, all of them, so that none of them keeps a
+/// right one out by closing a circle (item 4); a link that stands is never moved by the order.
+pub(crate) fn link_all_again(connection: &Connection) -> Result<(), StoreError> {
+    let mut stored = Vec::new();
+    for side in Side::BOTH {
+        for owner in all_owners(connection, side)? {
+            let before = links(connection, side, owner)?;
+            let targets = targets(connection, side, owner)?;
+            for link in &before {
+                if !targets.contains(link) {
+                    connection.execute_cached(side.delete_link(), params![owner, link.0])?;
+                }
+            }
+            stored.push((side, owner, before));
+        }
+    }
+    for (side, owner, before) in stored {
+        relink(connection, side, owner)?;
+        let after = links(connection, side, owner)?;
+        settle(connection, side, owner, &Relinked::between(&before, &after))?;
+    }
+    Ok(())
+}
+
+/// Every Instance with an entry on `side`.
+fn all_owners(connection: &Connection, side: Side) -> Result<Vec<i64>, StoreError> {
+    Ok(connection
+        .prepare(side.owners())?
+        .query_map([], |row| row.get(0))?
+        .collect::<Result<_, _>>()?)
 }
 
 /// Replaces the control number of `instance`.
@@ -289,13 +329,24 @@ struct Relinked {
     targets: BTreeSet<i64>,
 }
 
-/// Resolves every entry `owner` holds on `side` again (item 8). An entry stays unlinked
-/// when its keys name no single record, name the owner itself, name an Instance already
-/// linked by an earlier entry, or would make an Instance part of itself (item 4).
-fn relink(connection: &Connection, side: Side, owner: i64) -> Result<Relinked, StoreError> {
-    let before = links(connection, side, owner)?;
-    connection.execute_cached(side.delete_links(), params![owner])?;
-    let mut chosen = BTreeSet::new();
+impl Relinked {
+    /// What changed from the links `before` to those `after`.
+    fn between(before: &[(i64, i64)], after: &[(i64, i64)]) -> Self {
+        let targets = |links: &[(i64, i64)]| -> BTreeSet<i64> {
+            links.iter().map(|&(_, target)| target).collect()
+        };
+        Self {
+            changed: after != before,
+            targets: targets(before)
+                .symmetric_difference(&targets(after))
+                .copied()
+                .collect(),
+        }
+    }
+}
+
+/// The Instance each entry `owner` holds on `side` names, with the entry's number (item 8).
+fn targets(connection: &Connection, side: Side, owner: i64) -> Result<Vec<(i64, i64)>, StoreError> {
     let entries = entry_keys(connection, side, owner)?;
     // Only a number without an agency asks for the title.
     let titles = if entries.iter().any(|(_, keys)| without_agency(keys)) {
@@ -308,11 +359,25 @@ fn relink(connection: &Connection, side: Side, owner: i64) -> Result<Relinked, S
         Vec::new()
     };
     let own = own_code(connection)?;
+    let mut targets = Vec::with_capacity(entries.len());
     for (entry, keys) in entries {
         let title = usize::try_from(entry).ok().and_then(|at| titles.get(at));
         let title = title.and_then(Option::as_deref);
-        let target = named(connection, &own, &keys, title)?;
-        let Some(target) = target else { continue };
+        if let Some(target) = named(connection, &own, &keys, title)? {
+            targets.push((entry, target));
+        }
+    }
+    Ok(targets)
+}
+
+/// Resolves every entry `owner` holds on `side` again (item 8). An entry stays unlinked
+/// when its keys name no single record, name the owner itself, name an Instance already
+/// linked by an earlier entry, or would make an Instance part of itself (item 4).
+fn relink(connection: &Connection, side: Side, owner: i64) -> Result<Relinked, StoreError> {
+    let before = links(connection, side, owner)?;
+    connection.execute_cached(side.delete_links(), params![owner])?;
+    let mut chosen = BTreeSet::new();
+    for (entry, target) in targets(connection, side, owner)? {
         if target == owner
             || chosen.contains(&target)
             || side.closes_circle(connection, owner, target)?
@@ -322,17 +387,7 @@ fn relink(connection: &Connection, side: Side, owner: i64) -> Result<Relinked, S
         chosen.insert(target);
         connection.execute_cached(side.insert_link(), params![owner, entry, target])?;
     }
-    let after = links(connection, side, owner)?;
-    let targets = |links: &[(i64, i64)]| -> BTreeSet<i64> {
-        links.iter().map(|&(_, target)| target).collect()
-    };
-    Ok(Relinked {
-        changed: after != before,
-        targets: targets(&before)
-            .symmetric_difference(&targets(&after))
-            .copied()
-            .collect(),
-    })
+    Ok(Relinked::between(&before, &links(connection, side, owner)?))
 }
 
 /// Queues `parts` for the index once the command commits, under the command's audit row,
@@ -515,13 +570,24 @@ pub(crate) fn link_again(connection: &Connection, owners: &Owners) -> Result<(),
 
 fn relink_other(connection: &Connection, side: Side, owner: i64) -> Result<(), StoreError> {
     let moved = relink(connection, side, owner)?;
+    settle(connection, side, owner, &moved)
+}
+
+/// Gives `owner` a new version when its links changed, and queues for the index the parts whose
+/// hosts changed (items 11 and 25).
+fn settle(
+    connection: &Connection,
+    side: Side,
+    owner: i64,
+    moved: &Relinked,
+) -> Result<(), StoreError> {
     if moved.changed {
         connection.execute_cached(
             "UPDATE instances SET row_version = row_version + 1 WHERE id = ?1",
             params![owner],
         )?;
     }
-    queue_reindex(connection, &side.reindexed(owner, &moved))
+    queue_reindex(connection, &side.reindexed(owner, moved))
 }
 
 /// Whether one of the two is among the hosts of the other, at any distance.

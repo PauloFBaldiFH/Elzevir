@@ -25,8 +25,10 @@ use elzevir_domain::staff_policy::StaffPolicy;
 use elzevir_domain::suggestion::SuggestionMail;
 use elzevir_domain::symbology::CardCode;
 use elzevir_domain::technical_policy::TechnicalPolicy;
+use elzevir_domain::uncounted_debts::UncountedDebts;
 use rusqlite::{Connection, params};
 
+use crate::accounts::counts_to_loans;
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 /// The value `choice`'s column holds: `NULL` empties it.
@@ -149,6 +151,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RequireCashSession => "require_cash_session",
         ChoiceKey::ReceiptNumbering => "receipt_numbering",
         ChoiceKey::NumberedCredits => "numbered_credits",
+        ChoiceKey::DebtsNotCounted => "debts_not_counted",
         ChoiceKey::OpenReceiptAfterPayment => "open_receipt_after_payment",
         ChoiceKey::SeveralTitles => "several_titles",
         ChoiceKey::PrintSlipWhenSetAside => "print_slip_when_set_aside",
@@ -591,8 +594,9 @@ enum Owing {
     /// The balance: debits less unused credits (Koha: `Koha::Account::balance`, for
     /// `maxoutstanding`, and for `FineNoRenewals` with `FineNoRenewalsIncludeCredits` on).
     Balance,
-    /// The debits alone (Koha: `Koha::Account::non_issues_charges`, for `noissuescharge`).
-    Debits,
+    /// The debits alone, but those of the kinds that do not count (Koha:
+    /// `Koha::Account::non_issues_charges`, for `noissuescharge`).
+    Debits(UncountedDebts),
 }
 
 /// How many patrons owe, as `owing` measures it, more than `limit` (none when there is
@@ -601,26 +605,56 @@ fn patrons_over(connection: &Connection, owing: Owing, limit: MoneyLimit) -> rus
     let Some(Money(limit)) = limit.amount() else {
         return Ok(0);
     };
-    let sql = match owing {
-        Owing::Balance => {
+    let count = |row: &rusqlite::Row<'_>| row.get::<_, i64>(0);
+    let over = match owing {
+        Owing::Balance => connection.query_row(
             "SELECT count(*) FROM (SELECT patron_id FROM account_lines
-                                    GROUP BY patron_id HAVING sum(outstanding) > ?1)"
-        }
-        Owing::Debits => {
-            // A category with a limit of its own does not follow this one (item 112).
-            "SELECT count(*) FROM (
-                 SELECT l.patron_id FROM account_lines l JOIN patrons p ON p.id = l.patron_id
-                  WHERE l.debit_type IS NOT NULL
-                    AND p.category_id NOT IN (
-                        SELECT category_id FROM circulation_exceptions
-                         WHERE choice = 'circulation.debt.checkout_debt_limit'
-                           AND category_id IS NOT NULL)
-                  GROUP BY l.patron_id HAVING sum(l.outstanding) > ?1)"
-        }
+                                    GROUP BY patron_id HAVING sum(outstanding) > ?1)",
+            [limit],
+            count,
+        ),
+        // A category with a limit of its own does not follow this one (item 112).
+        Owing::Debits(spared) => connection.query_row(
+            concat!(
+                "SELECT count(*) FROM (
+                     SELECT patron_id FROM account_lines JOIN patrons ON patrons.id = patron_id
+                      WHERE category_id NOT IN (
+                            SELECT category_id FROM circulation_exceptions
+                             WHERE choice = 'circulation.debt.checkout_debt_limit'
+                               AND category_id IS NOT NULL)
+                        AND ",
+                counts_to_loans!(),
+                " GROUP BY patron_id HAVING sum(outstanding) > ?1)"
+            ),
+            params![limit, spared.between_commas()],
+            count,
+        ),
     };
-    connection
-        .query_row(sql, [limit], |row| row.get::<_, i64>(0))
-        .map(|n| u64::try_from(n).unwrap_or(0))
+    over.map(|n| u64::try_from(n).unwrap_or(0))
+}
+
+/// The patrons over the limit of loans now, and with `value` for `choice`: the limit itself, or
+/// the kinds of debt that do not count to it. `None` for a value of another type, which `check`
+/// refuses before any write.
+fn loan_debt_impact(
+    connection: &Connection,
+    policy: &CirculationPolicy,
+    choice: ChoiceKey,
+    value: &ChoiceValue,
+) -> rusqlite::Result<Option<Impact>> {
+    let limit = policy.checkout_debt_limit().value;
+    let spared = policy.debts_not_counted().value;
+    let (limit_after, spared_after) = match (choice, value) {
+        (ChoiceKey::CheckoutDebtLimit, ChoiceValue::MoneyLimit(after)) => (*after, spared),
+        (ChoiceKey::DebtsNotCounted, ChoiceValue::OptionSet(kinds)) => {
+            (limit, UncountedDebts::from_text(&kinds.names().join(",")))
+        }
+        _ => return Ok(None),
+    };
+    Ok(Some(Impact::PatronsOverLimit {
+        now: patrons_over(connection, Owing::Debits(spared), limit)?,
+        after: patrons_over(connection, Owing::Debits(spared_after), limit_after)?,
+    }))
 }
 
 /// How many patrons already owe `cap` or more in overdue fines, so that their fines no
@@ -954,18 +988,15 @@ impl CirculationSettingsStore for ElzevirStore {
                     })
                 })
                 .map_err(|e| unavailable(&e)),
-            (ChoiceKey::CheckoutDebtLimit, ChoiceValue::MoneyLimit(after)) => self
+            (
+                key @ (ChoiceKey::CheckoutDebtLimit | ChoiceKey::DebtsNotCounted),
+                value @ (ChoiceValue::MoneyLimit(_) | ChoiceValue::OptionSet(_)),
+            ) => self
                 .readers()
-                .read(|connection| -> rusqlite::Result<Impact> {
-                    let now = crate::policy::circulation_policy(connection, &self.circulation)?
-                        .checkout_debt_limit()
-                        .value;
-                    Ok(Impact::PatronsOverLimit {
-                        now: patrons_over(connection, Owing::Debits, now)?,
-                        after: patrons_over(connection, Owing::Debits, after)?,
-                    })
+                .read(|connection| {
+                    let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
+                    loan_debt_impact(connection, &policy, key, &value)
                 })
-                .map(Some)
                 .map_err(|e| unavailable(&e)),
             (ChoiceKey::RenewalDebtLimit, ChoiceValue::MoneyLimit(after)) => self
                 .readers()

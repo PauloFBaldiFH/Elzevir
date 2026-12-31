@@ -327,6 +327,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
     ),
     (
         "account_lines",
+        "counts_to_loans",
+        "what Koha said of a charge of a type the library made there, for the limit of loans",
+    ),
+    (
+        "account_lines",
         "send_id",
         "keeps one form from being recorded twice",
     ),

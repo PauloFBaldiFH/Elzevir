@@ -18,6 +18,7 @@ use elzevir_domain::account::{
 use elzevir_domain::catalog::{BranchId, ItemId, Money};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::{CirculationPolicy, Resolved};
+use elzevir_domain::uncounted_debts::UncountedDebts;
 use jiff::Zoned;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -34,8 +35,7 @@ type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 
 /// What the patron owes: the outstanding debits. Credits not yet applied do not count.
 ///
-/// Koha: `Koha::Account::non_issues_charges` (every debit type restricts checkouts by
-/// default).
+/// Koha: `Koha::Account::outstanding_debits`
 pub(crate) fn owed(connection: &Connection, patron: PatronId) -> rusqlite::Result<Money> {
     connection
         .query_row(
@@ -44,6 +44,35 @@ pub(crate) fn owed(connection: &Connection, patron: PatronId) -> rusqlite::Resul
             [patron.0],
             |row| row.get(0),
         )
+        .map(Money)
+}
+
+/// Whether a line of `account_lines` counts to the limit of loans, given the kinds that do
+/// not, [`UncountedDebts::between_commas`], as `?2`. A line that came from Koha with a type the
+/// library made there says it itself (docs/specs/circulation/account.md, item 8a).
+macro_rules! counts_to_loans {
+    () => {
+        "debit_type IS NOT NULL
+         AND coalesce(counts_to_loans, instr(?2, ',' || debit_type || ',') = 0)"
+    };
+}
+pub(crate) use counts_to_loans;
+
+/// What the patron owes that counts to the limit of loans and renewals: the outstanding debits
+/// but those of the kinds `spared`.
+///
+/// Koha: `Koha::Account::non_issues_charges`
+pub(crate) fn owed_for_loans(
+    connection: &Connection,
+    patron: PatronId,
+    spared: UncountedDebts,
+) -> rusqlite::Result<Money> {
+    connection
+        .prepare_cached(concat!(
+            "SELECT coalesce(sum(outstanding), 0) FROM account_lines WHERE patron_id = ?1 AND ",
+            counts_to_loans!()
+        ))?
+        .query_row(params![patron.0, spared.between_commas()], |row| row.get(0))
         .map(Money)
 }
 

@@ -28,6 +28,7 @@ mod closed_days;
 mod course_rules;
 mod debt;
 mod debt_limits;
+mod debts_not_counted;
 mod desk_blocks;
 mod desk_statuses;
 mod due_preview;

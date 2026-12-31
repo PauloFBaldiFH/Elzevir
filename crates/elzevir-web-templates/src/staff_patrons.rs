@@ -215,6 +215,8 @@ pub struct StaffPatron<'a> {
     pub claims: PatronClaims,
     /// The branches the desk may be at, and the one it is at.
     pub desks: Vec<DeskOption>,
+    /// The branches where a hold may be picked up.
+    pub pickups: Vec<DeskOption>,
     /// The due date of the policy lent most lately, before any reading (checkout.md,
     /// item 30).
     pub due_preview: Option<String>,

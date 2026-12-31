@@ -37,7 +37,7 @@ use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::accounts::owed;
+use crate::accounts::owed_for_loans;
 use crate::calendar::read_calendar;
 use crate::catalog::exists;
 use crate::circulation_rules::read_rules;
@@ -799,7 +799,8 @@ fn debts_asked(
     policy: &CirculationPolicy,
 ) -> rusqlite::Result<(Money, FamilyDebt)> {
     if !request.later_in_list {
-        return Ok((owed, family_debt(connection, request.patron)?));
+        let spared = policy.debts_not_counted().value;
+        return Ok((owed, family_debt(connection, request.patron, spared)?));
     }
     let owed = if policy.list_asks_debt_once().value {
         Money(0)
@@ -844,14 +845,15 @@ fn ask_rental_fee(
     fees
 }
 
-/// What the patron owes, the suspension that holds and how many loans are overdue, when the
-/// checkout is asked for.
+/// What the patron owes that counts to the limit, the suspension that holds and how many loans
+/// are overdue, when the checkout is asked for.
 fn standing(
     connection: &Connection,
     request: &CheckoutRequest,
+    policy: &CirculationPolicy,
 ) -> rusqlite::Result<(Money, Option<SuspensionEnd>, usize)> {
     Ok((
-        owed(connection, request.patron)?,
+        owed_for_loans(connection, request.patron, policy.debts_not_counted().value)?,
         restricted(connection, request.patron, request.at.date())?,
         crate::situation::overdue_loans(connection, request.patron, &request.at)?,
     ))
@@ -1121,7 +1123,7 @@ fn checked(
     let (rules_branch, excepted) = lent_by(connection, &item, (request, category), policy)?;
     let of = (policy.loan_branches(), request.at.date());
     let loans = current_loans(connection, request.patron, of).map_err(storage)?;
-    let (owed, suspended, overdue) = standing(connection, request).map_err(storage)?;
+    let (owed, suspended, overdue) = standing(connection, request, policy).map_err(storage)?;
     let (owed, family) = debts_asked(connection, request, owed, policy).map_err(storage)?;
     let (hold_item, answered) =
         item_hold(connection, (&rules, request.at.date(), policy), &item).map_err(storage)?;

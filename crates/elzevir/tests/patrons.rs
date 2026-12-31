@@ -54,6 +54,7 @@ mod hold_fees;
 mod hold_last_day;
 mod hold_notes;
 mod hold_pickup_change;
+mod hold_pickup_mark;
 mod holds_filled_at_checkin;
 mod index_ready;
 mod item_history;

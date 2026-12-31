@@ -1839,6 +1839,14 @@
     a preference of its own: the switch from Koha reads the table. The names of the
     set choices no longer fit 128 places, so a set keeps 256. The rules are in
     [record matching](../catalog/record-matching.md), items 18 to 25.
+152. **The debts that do not count to the limit, in the group "Debt and fines"**
+    (audit of rules, KOH-11). Migration 488 adds
+    `circulation.debt.debts_not_counted` to `circulation_settings`, a set of the
+    fourteen kinds of debt a patron can owe, empty at first: every debt counts.
+    Koha has no preference for it: the switch reads the mark of each type
+    (`restricts_checkouts`). The preview says how many patrons are over the limit
+    of loans now and how many would be. Its effect is in
+    [account](../circulation/account.md), item 8a.
 
 ## 2. Koha origins
 

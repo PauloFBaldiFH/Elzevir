@@ -244,12 +244,24 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn owed_for_loans(&self, patron: PatronId) -> Result<Money, CirculationDeskError> {
+        self.readers()
+            .read(|c| -> rusqlite::Result<Money> {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::accounts::owed_for_loans(c, patron, policy.debts_not_counted().value)
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
     fn family_debt(
         &self,
         patron: PatronId,
     ) -> Result<elzevir_domain::checkout::FamilyDebt, CirculationDeskError> {
         self.readers()
-            .read(|c| crate::guarantors::family_debt(c, patron))
+            .read(|c| -> rusqlite::Result<_> {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::guarantors::family_debt(c, patron, policy.debts_not_counted().value)
+            })
             .map_err(|error| unavailable(&error))
     }
 

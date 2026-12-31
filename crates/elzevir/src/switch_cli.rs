@@ -639,6 +639,7 @@ fn read_all(args: &SwitchFromKohaArgs, start: &SwitchStart) -> Result<Read, Stri
     config
         .report
         .number_credits(plan.numbered_credits.as_deref());
+    config.report.spare_debts(&plan.debts_not_counted);
     config.report.keep_fields(plan.overlay_rules);
     Ok(Read {
         today,
