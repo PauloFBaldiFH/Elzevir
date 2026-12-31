@@ -107,6 +107,8 @@ pub struct ErasureRequestView {
     pub holds: u64,
     /// The balance that stays on the account, when they owe.
     pub owed: Option<String>,
+    /// Whom the patron answers for, which anonymizing undoes.
+    pub guarantees: Option<String>,
 }
 
 /// `GET /equipe/leitores/alteracoes`: what patrons sent and that waits for the staff.

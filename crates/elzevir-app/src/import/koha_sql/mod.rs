@@ -252,6 +252,9 @@ enum Table {
     /// `authorised_values`, read only from a whole database, for the codes of the shelving
     /// locations and collections.
     AuthorisedValues,
+    /// `systempreferences`, read only from a whole database, for `item-level_itypes`
+    /// (koha-cutover.md, item 8d).
+    Preferences,
     Ignored,
 }
 
@@ -265,6 +268,7 @@ impl Table {
             "course_items" => Self::CourseItems,
             "branches" => Self::Branches,
             "authorised_values" => Self::AuthorisedValues,
+            "systempreferences" => Self::Preferences,
             _ => Self::Ignored,
         }
     }
@@ -286,6 +290,9 @@ impl Table {
         if matches!(self, Self::Branches | Self::AuthorisedValues) {
             return layout.contains(&Column::Code);
         }
+        if self == Self::Preferences {
+            return layout.contains(&Column::Variable) && layout.contains(&Column::Value);
+        }
         layout.contains(&Column::Biblio)
             && layout.contains(&match self {
                 Self::Metadata => Column::Metadata,
@@ -295,6 +302,7 @@ impl Table {
                 | Self::CourseItems
                 | Self::Branches
                 | Self::AuthorisedValues
+                | Self::Preferences
                 | Self::Ignored => return false,
             })
     }
@@ -319,6 +327,8 @@ impl Table {
             (Self::CourseItems, "itemnumber") => Column::Item(b'9'),
             (Self::CourseItems, "enabled") => Column::InForce,
             (Self::CourseItems, name) => course_column(name),
+            (Self::Preferences, "variable") => Column::Variable,
+            (Self::Preferences, "value") => Column::Value,
             _ => Column::Ignored,
         }
     }
@@ -403,6 +413,8 @@ enum Column {
     Stored(u8),
     /// Whether the course changes the field.
     Changed(u8),
+    Variable,
+    Value,
     Ignored,
 }
 

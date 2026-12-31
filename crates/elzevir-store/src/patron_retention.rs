@@ -4,6 +4,8 @@
 //! anonymized, and old purchase suggestions go (docs/specs/acquisitions/suggestions.md,
 //! item 28).
 
+use std::collections::BTreeSet;
+
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::patrons::{PatronOutput, Retention, RetentionApplied};
 use elzevir_app::tasks::Task;
@@ -18,28 +20,45 @@ use crate::{CommandFailed, StoreError};
 /// The name of the run in `daily_runs`.
 const RUN: &str = Task::Retention.as_str();
 
-/// Expired patrons, the day given or before, not yet anonymized; whether each can be (no
-/// loan, no hold and no debt).
-const EXPIRED: &str = "SELECT p.id,
-            NOT EXISTS (SELECT 1 FROM loans WHERE patron_id = p.id)
+/// Whether nothing stands in the way of anonymizing the patron `p`: no loan, no hold, no
+/// money left open on the account, owed by them or to them, and nobody on file they answer
+/// for (docs/specs/circulation/lgpd.md, item 14; Koha: `safe_to_delete`, which does not look
+/// at a credit). A macro, so that both queries say it in one text.
+macro_rules! free {
+    () => {
+        "NOT EXISTS (SELECT 1 FROM loans WHERE patron_id = p.id)
         AND NOT EXISTS (SELECT 1 FROM holds WHERE patron_id = p.id)
-        AND coalesce((SELECT sum(outstanding) FROM account_lines WHERE patron_id = p.id), 0) <= 0
+        AND NOT EXISTS (SELECT 1 FROM account_lines
+                        WHERE patron_id = p.id AND outstanding <> 0)
+        AND NOT EXISTS (SELECT 1 FROM patron_guarantors g JOIN patrons d ON d.id = g.guarantee_id
+                        WHERE g.guarantor_id = p.id AND d.anonymized_at IS NULL)"
+    };
+}
+
+/// Expired patrons, the day given or before, not yet anonymized; whether each can be. `?2`
+/// is a list of others to read as expired, whatever their day, or nothing.
+const EXPIRED: &str = concat!(
+    "SELECT p.id, ",
+    free!(),
+    "
      FROM patrons p
-     WHERE p.anonymized_at IS NULL AND p.expires <= ?1
+     WHERE p.anonymized_at IS NULL
+       AND (p.expires <= ?1 OR p.id IN (SELECT value FROM json_each(?2)))
        AND (p.last_active_on IS NULL OR p.last_active_on <= ?1)
-     ORDER BY p.id";
+     ORDER BY p.id"
+);
 
 /// Patrons still in the waiting category of self-registration, enrolled before the day
-/// given, not yet anonymized; whether each can be (no loan, hold or debt, and no guarantee
-/// of their own: Koha's `safe_to_delete`) (docs/specs/opac/patron-account.md, item 45).
-const WAITING: &str = "SELECT p.id,
-            NOT EXISTS (SELECT 1 FROM loans WHERE patron_id = p.id)
-        AND NOT EXISTS (SELECT 1 FROM holds WHERE patron_id = p.id)
-        AND NOT EXISTS (SELECT 1 FROM patron_guarantors WHERE guarantor_id = p.id)
-        AND coalesce((SELECT sum(outstanding) FROM account_lines WHERE patron_id = p.id), 0) <= 0
+/// given, not yet anonymized; whether each can be (docs/specs/opac/patron-account.md,
+/// item 45).
+const WAITING: &str = concat!(
+    "SELECT p.id, ",
+    free!(),
+    "
      FROM patrons p
      WHERE p.anonymized_at IS NULL AND p.category_id = ?2 AND p.enrolled < ?1
-     ORDER BY p.id";
+     ORDER BY p.id"
+);
 
 /// The day `days` before `today`; `None` when the period reaches before the calendar.
 pub(crate) fn before(today: Date, days: u32) -> Option<String> {
@@ -97,7 +116,7 @@ pub(crate) fn apply(
         .anonymize_expired_days
         .and_then(|days| before(today, days))
     {
-        let expired = candidates(connection, EXPIRED, rusqlite::params![cutoff])?;
+        let expired = candidates(connection, EXPIRED, rusqlite::params![cutoff, None::<&str>])?;
         let (anonymized, kept) = anonymize_free(connection, expired)?;
         applied.anonymized += anonymized;
         applied.kept += kept;
@@ -141,6 +160,29 @@ pub(crate) fn apply(
         crate::self_registration::delete_ended(connection, start.timestamp())?;
     }
     Ok(PatronOutput::RetentionApplied(applied))
+}
+
+/// How many of `patrons` the daily run would anonymize if their enrolment ended on `cutoff`
+/// or before, by the same query (docs/specs/circulation/patron-batches.md, item 8a).
+pub(crate) fn would_anonymize(
+    connection: &Connection,
+    patrons: &[PatronId],
+    cutoff: Date,
+) -> rusqlite::Result<usize> {
+    let asked: BTreeSet<i64> = patrons.iter().map(|patron| patron.0).collect();
+    let ids: Vec<String> = asked.iter().map(i64::to_string).collect();
+    let mut statement = connection.prepare_cached(EXPIRED)?;
+    let mut rows = statement.query(rusqlite::params![
+        cutoff.to_string(),
+        format!("[{}]", ids.join(","))
+    ])?;
+    let mut count = 0;
+    while let Some(row) = rows.next()? {
+        if row.get(1)? && asked.contains(&row.get(0)?) {
+            count += 1;
+        }
+    }
+    Ok(count)
 }
 
 /// The patrons a query lists, with whether each can be anonymized.

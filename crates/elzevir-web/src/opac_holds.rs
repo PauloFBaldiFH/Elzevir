@@ -17,8 +17,8 @@ use elzevir_app::holds::{
     SuspensionChange,
 };
 use elzevir_app::opac;
-use elzevir_app::patron_account::PatronIdentity;
-use elzevir_app::patrons::ReadingHistory;
+use elzevir_app::patron_account::{PatronAccountError, PatronIdentity};
+use elzevir_app::patrons::{HistoryPart, ReadingHistory};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::{Found, HoldRefusal};
 use elzevir_domain::hold_days::{HoldDaysRefusal, HoldDaysRules};
@@ -908,6 +908,8 @@ pub(crate) struct HistoryFields {
     csrf: String,
     /// Present when the patron agrees to keep the history.
     keep: Option<String>,
+    /// Present when whoever stops keeping it also forgets what was kept (item 27).
+    esquecer: Option<String>,
 }
 
 /// `POST /conta/historico`: the patron gives or takes back consent (spec, items 25 to 27).
@@ -931,12 +933,21 @@ pub(crate) async fn set_history(
         ReadingHistory::NotKept
     };
     let patron = session.identity.id;
-    match tokio::task::spawn_blocking(move || accounts.set_reading_history(patron, choice)).await {
+    let forgets = choice == ReadingHistory::NotKept && form.esquecer.is_some();
+    // The choice first: were the second write to fail, nothing more would be kept.
+    let write = move || {
+        accounts.set_reading_history(patron, choice)?;
+        if forgets {
+            accounts.forget_history(patron, HistoryPart::All)?;
+        }
+        Ok::<_, PatronAccountError>(())
+    };
+    match tokio::task::spawn_blocking(write).await {
         Ok(Ok(())) => {
-            let code = if choice == ReadingHistory::Kept {
-                "historico_sim"
-            } else {
-                "historico_nao"
+            let code = match (choice, forgets) {
+                (ReadingHistory::Kept, _) => "historico_sim",
+                (ReadingHistory::NotKept, true) => "historico_esquecido",
+                (ReadingHistory::NotKept, false) => "historico_nao",
             };
             Redirect::to(&format!("/conta?aviso={code}#history-title")).into_response()
         }

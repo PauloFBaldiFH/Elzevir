@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::BufRead;
 
-use elzevir_marc::{Field, Subfield, Tag};
+use elzevir_marc::{Field, Record, Subfield, Tag};
 
 use crate::import::authority::koha::{self, KohaAuthorityRow};
 use crate::import::authority::koha_headings::{Followed, KohaHeadings};
@@ -24,6 +24,9 @@ const MAX_ITEM_TYPES: usize = 10_000;
 const MAX_ITEM_TYPE_CHARS: usize = 256;
 const ITEM_TAG: Tag = Tag::new(*b"952");
 const BIBLIO_TAG: Tag = Tag::new(*b"999");
+const RECORD_TYPE_TAG: Tag = Tag::new(*b"942");
+/// The preference that says whose item type counts, the Item's or its record's.
+const ITEM_LEVEL_TYPES: &[u8] = b"item-level_itypes";
 
 /// The records and item types of a whole Koha database.
 pub struct DatabaseCatalog {
@@ -208,6 +211,11 @@ pub fn read_database_catalog(input: impl BufRead) -> Result<DatabaseCatalog, Dum
     let target = super::read(input, DatabaseTarget::default())?;
     let mut unreadable = Vec::new();
     let mut records = super::assemble::records(target.rows, Some(&mut unreadable))?;
+    if target.types_of_records {
+        for record in &mut records {
+            give_record_type(&mut record.record);
+        }
+    }
     let types = Types {
         names: &target.item_types,
         not_for_loan: &target.not_for_loan,
@@ -223,7 +231,52 @@ pub fn read_database_catalog(input: impl BufRead) -> Result<DatabaseCatalog, Dum
     })
 }
 
+/// Gives every Item the item type of its record (`942 $c`), the one Koha follows while
+/// `item-level_itypes` is off (koha-cutover.md, item 8d). A record without a type leaves its
+/// Items as they are.
+///
+/// Koha: `Koha::Schema::Result::Item::effective_itemtype`.
+fn give_record_type(record: &mut Record) {
+    let of_record = record.fields.iter().find_map(|field| match field {
+        Field::Data { tag, subfields, .. } if *tag == RECORD_TYPE_TAG => subfields
+            .iter()
+            .find(|subfield| subfield.code == b'c')
+            .map(|subfield| subfield.value.trim_ascii().to_vec())
+            .filter(|value| !value.is_empty()),
+        _ => None,
+    });
+    let Some(of_record) = of_record else {
+        return;
+    };
+    for field in &mut record.fields {
+        if let Field::Data { tag, subfields, .. } = field
+            && *tag == ITEM_TAG
+        {
+            subfields.retain(|subfield| subfield.code != b'y');
+            subfields.push(Subfield {
+                code: b'y',
+                value: of_record.clone(),
+            });
+        }
+    }
+}
+
 impl DatabaseTarget {
+    /// Reads whose item type counts; every other preference goes by.
+    fn push_preference(&mut self, cells: &Cells) {
+        let value_of = |column| {
+            cells
+                .iter()
+                .find(|(name, _)| *name == column)
+                .and_then(|(_, value)| value.as_deref())
+                .unwrap_or_default()
+        };
+        if value_of(Column::Variable).eq_ignore_ascii_case(ITEM_LEVEL_TYPES) {
+            // What Perl takes for no.
+            self.types_of_records = matches!(value_of(Column::Value), b"" | b"0");
+        }
+    }
+
     /// Keeps one `auth_header` row, up to [`koha::MAX_ROWS`] (authority-merge.md, item 43).
     fn push_authority(&mut self, offset: u64, cells: Cells) -> Result<(), DumpError> {
         let error = |problem| DumpError { offset, problem };
@@ -255,6 +308,8 @@ struct DatabaseTarget {
     spellings: Spellings,
     declares_metadata: bool,
     authorities: Vec<KohaAuthorityRow>,
+    /// `item-level_itypes` is off: the item type of the record counts for its Items.
+    types_of_records: bool,
 }
 
 impl Target for DatabaseTarget {
@@ -290,6 +345,10 @@ impl Target for DatabaseTarget {
         }
         if matches!(table, Table::Branches | Table::AuthorisedValues) {
             self.declare(table, &cells);
+            return Ok(());
+        }
+        if table == Table::Preferences {
+            self.push_preference(&cells);
             return Ok(());
         }
         if table != Table::ItemTypes {
@@ -487,6 +546,38 @@ mod tests {
              <datafield tag=\"999\"",
         );
         assert_eq!(first_item(&embedded), item("BR2", Some("DVD")));
+    }
+
+    /// docs/specs/migration/koha-cutover.md, item 8d.
+    #[test]
+    fn an_item_follows_the_type_of_its_record_only_when_koha_did() {
+        let typed = |preference: &str, record_type: &str| {
+            let sql = dump()
+                .replace(
+                    "<datafield tag=\"999\"",
+                    &format!("{record_type}<datafield tag=\"999\""),
+                )
+                .replace(
+                    "(`variable` text, `value` text);\n",
+                    &format!(
+                        "(`variable` text, `value` text);\n\
+                     INSERT INTO `systempreferences` VALUES ('LibraryName','x'){preference};\n"
+                    ),
+                );
+            let item = first_item(&sql);
+            item.into_iter()
+                .filter(|(code, _)| *code == 'y')
+                .map(|(_, value)| value)
+                .collect::<Vec<_>>()
+        };
+        let magazine = "<datafield tag=\"942\" ind1=\" \" ind2=\" \">\
+            <subfield code=\"c\">REV</subfield></datafield>";
+        assert_eq!(typed(",('item-level_itypes','0')", magazine), ["REV"]);
+        assert_eq!(typed(",('item-level_itypes','')", magazine), ["REV"]);
+        assert_eq!(typed(",('item-level_itypes','1')", magazine), ["LIV"]);
+        assert_eq!(typed("", magazine), ["LIV"]);
+        // A record without a type says nothing of its Items.
+        assert_eq!(typed(",('item-level_itypes','0')", ""), ["LIV"]);
     }
 
     #[test]

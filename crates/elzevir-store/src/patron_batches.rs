@@ -957,6 +957,16 @@ impl PatronBatches for ElzevirStore {
             .map_err(unavailable)
     }
 
+    fn would_be_anonymized(
+        &self,
+        patrons: &[PatronId],
+        cutoff: Date,
+    ) -> Result<usize, PatronDeskError> {
+        self.readers()
+            .read(|c| crate::patron_retention::would_anonymize(c, patrons, cutoff))
+            .map_err(unavailable)
+    }
+
     fn batches(&self, page: usize) -> Result<(Vec<BatchRow>, usize), PatronDeskError> {
         let (limit, offset) = page_limits(page);
         self.readers()

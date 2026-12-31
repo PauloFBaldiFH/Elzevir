@@ -384,6 +384,87 @@ fn a_renewal_at_the_terminal_is_made_at_its_branch() {
     assert_eq!(made, [here, here]);
 }
 
+/// A checkout sent again because its answer got lost is the same checkout: it answers as the
+/// first one and spends no renewal. Later it renews, as in Koha
+/// (docs/specs/circulation/sip2.md, item 26b).
+#[test]
+fn a_checkout_sent_again_at_once_spends_no_renewal() {
+    let dir = tempfile::tempdir().unwrap();
+    let setup = library(&dir);
+    let sign_in = "9300CNterm1|COterminal-secret|CPCentral|";
+    let lending = format!("11YN{NOW}                  AOCentral|AA000001|AB1001|ADleitura-segura|");
+    let at = |moment: &str| {
+        let (answers, _) = converse_at(&setup, moment, &[sign_in, &lending]);
+        answers.last().unwrap().clone()
+    };
+    let database = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let renewals = || -> i64 {
+        database
+            .query_row("SELECT renewals FROM loans", [], |row| row.get(0))
+            .unwrap()
+    };
+    // The time of the answer is its own; the rest is the loan.
+    let loan = |answer: &str| {
+        let (kind, rest) = answer.split_at(6);
+        (kind.to_owned(), rest.get(18..).unwrap().to_owned())
+    };
+    let first = at("2026-11-26T14:30:05");
+    // The terminal connects again and sends what had no answer.
+    for moment in ["2026-11-26T14:30:10", "2026-11-26T14:31:05"] {
+        assert_eq!(loan(&at(moment)), loan(&first), "{moment}");
+        assert_eq!(renewals(), 0, "{moment}");
+    }
+    assert!(first.starts_with("121NNY"), "{first}");
+    let later = at("2026-11-26T14:31:06");
+    assert!(later.starts_with("121YNY"), "{later}");
+    assert_eq!(renewals(), 1);
+    // A renewal made is not a checkout sent again.
+    assert!(at("2026-11-26T14:31:10").starts_with("121YNY"));
+}
+
+/// The fee of the loan is charged once, even when it blocks the patron from then on.
+#[test]
+fn a_checkout_sent_again_is_charged_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let setup = library(&dir);
+    submit(
+        &setup.store,
+        WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey::default(),
+            values: [("rental_fee".to_owned(), Some("6.00".to_owned()))].into(),
+        })),
+    )
+    .unwrap();
+    let sign_in = "9300CNterm1|COterminal-secret|CPCentral|";
+    let lending =
+        format!("11YN{NOW}                  AOCentral|AA000001|AB1001|BOY|ADleitura-segura|");
+    for moment in ["2026-11-26T14:30:05", "2026-11-26T14:30:15"] {
+        let (answers, _) = converse_at(&setup, moment, &[sign_in, &lending]);
+        assert!(answers[1].starts_with("121NNY"), "{answers:?}");
+        assert!(answers[1].contains("|BV6.00|"), "{answers:?}");
+        assert_eq!(debits(&dir, &setup, 0), "RENT:600:desk", "{moment}");
+    }
+}
+
+/// Only this terminal's own loan: what the desk lent a moment ago renews, as in Koha.
+#[test]
+fn a_loan_of_the_desk_a_moment_ago_is_renewed_at_the_terminal() {
+    let dir = tempfile::tempdir().unwrap();
+    let setup = library(&dir);
+    let sign_in = "9300CNterm1|COterminal-secret|CPCentral|";
+    let lending = format!("11YN{NOW}                  AOCentral|AA000001|AB1001|ADleitura-segura|");
+    converse_at(&setup, "2026-11-26T14:30:05", &[sign_in, &lending]);
+    let database = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    database
+        .execute(
+            "UPDATE audit_log SET actor = NULL WHERE kind = 'circ.checkout'",
+            [],
+        )
+        .unwrap();
+    let (answers, _) = converse_at(&setup, "2026-11-26T14:30:10", &[sign_in, &lending]);
+    assert!(answers[1].starts_with("121YNY"), "{answers:?}");
+}
+
 /// A return the network does not take at the terminal's branch is refused with the branch to
 /// take the Item to (docs/specs/circulation/branch-rules.md, item 7).
 #[test]

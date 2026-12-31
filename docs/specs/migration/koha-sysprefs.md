@@ -215,7 +215,7 @@ A **planned choice** names the card of the [roadmap](../../architecture/03-recon
 | `autoBarcode` | `OFF` | **`[catalog] auto_barcode`**. incremental, annual, hbyymmincr (branch_year_month) and EAN13 (ean13); an unknown format stays in [koha_legacy]. See docs/specs/catalog/automatic-barcodes.md, item 19. |
 | `autoControlNumber` | `OFF` | Interface: Every record has its own number, and it goes to `001` when a record is exported or chosen as a host (parts-and-host.md, item 22). |
 | `hide_marc` | `0` | Interface: The screens show the description by its names, never by MARC tags. The MARC record is one of the read-only views and exports of the record (citation-and-interchange.md). |
-| `item-level_itypes` | `1` | Fixed behavior: The circulation policy belongs to each item (items.md). One policy for the whole record cannot tell the reference copy from the one that is lent. |
+| `item-level_itypes` | `1` | Fixed behavior: The circulation policy belongs to each item (items.md). One policy for the whole record cannot tell the reference copy from the one that is lent. When it was off in Koha, the switch gives each item the item type of its record (koha-cutover.md, item 8d). |
 | `itemcallnumber` | (empty) | Interface: The call number is suggested from the classification and the author of the record (call-number.md), and the import reads it from the item itself. |
 | `z3950AuthorAuthFields` | `701,702,700` | Platform: They fix the author tags of UNIMARC records in the raw record. The boundary reads each author with its role, whichever tag it came in (unimarc.md). |
 | `z3950NormalizeAuthor` | `0` | Platform: They fix the author tags of UNIMARC records in the raw record. The boundary reads each author with its role, whichever tag it came in (unimarc.md). |

@@ -8,6 +8,10 @@
 )]
 
 use elzevir_app::catalog::{CatalogCommand, CatalogReader};
+use elzevir_app::circulation_settings::{
+    Choice as Setting, ChoiceKey, ChoiceValue, CirculationSettingsCommand,
+    CirculationSettingsStore, OptionSet,
+};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::patron_batches::{
@@ -18,6 +22,7 @@ use elzevir_app::patron_batches::{
 use elzevir_app::patron_fields::{ExtraProblem, ExtraValue};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronDeskError, PatronOutput, PatronRefusal,
+    Retention,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::BranchId;
@@ -754,4 +759,55 @@ fn a_change_that_cannot_be_is_refused() {
         }),
         PatronRefusal::UnknownCategory
     );
+}
+
+/// What the preview says is what the daily run does the next day (item 8a).
+#[test]
+fn the_run_anonymizes_as_many_as_the_preview_counted() {
+    let library = Library::with(5);
+    let day = date(2026, 12, 28);
+    let ends = date(2016, 12, 31);
+    let change = PatronChange::Expires(ends);
+    // One owes, and one was here after the day the run looks at, in a library that keeps it.
+    let row_version = library.store.circulation_row().unwrap().row_version;
+    let counts = CirculationSettingsCommand::Save {
+        choice: Setting(ChoiceKey::PatronActivity),
+        value: ChoiceValue::OptionSet(OptionSet::from_text("check_out").unwrap()),
+        row_version,
+        reason: None,
+    };
+    let saved = library
+        .store
+        .submit(WriteCommand::CirculationSettings(counts));
+    saved.unwrap().wait().unwrap();
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO account_lines (patron_id, debit_type, status, amount, outstanding,
+                 created_at, updated_at)
+             VALUES (1, 'MANUAL', 'RETURNED', 500, 500, '2026-12-01T10:00:00Z',
+                 '2026-12-01T10:00:00Z');
+             UPDATE patrons SET last_active_on = '2026-12-20' WHERE id = 2;",
+        )
+        .unwrap();
+    let preview = library.preview(&pupils(), &change);
+    assert_eq!(preview.changing.len(), 5);
+    let cutoff = date(2025, 12, 29);
+    let counted = library
+        .store
+        .would_be_anonymized(&preview.changing, cutoff)
+        .unwrap();
+    assert_eq!(counted, 3);
+    change_all(&library.store, CLERK, &preview.changing, change, at(0)).unwrap();
+    let run = PatronCommand::ApplyRetention {
+        today: day.tomorrow().unwrap(),
+        retention: Retention {
+            anonymize_expired_days: Some(365),
+            ..Retention::default()
+        },
+    };
+    let Ok(PatronOutput::RetentionApplied(applied)) = library.store.apply(CLERK, run) else {
+        panic!("not applied");
+    };
+    assert_eq!(applied.anonymized, counted);
 }

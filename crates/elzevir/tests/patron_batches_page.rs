@@ -209,6 +209,39 @@ fn a_class_is_extended_and_given_back() {
     assert!(again.contains("had already been undone"));
 }
 
+/// An end typed ten years too early says, before anything is written, how many people the
+/// library would erase the next day (item 8a).
+#[test]
+fn an_end_in_the_past_says_who_would_be_anonymized() {
+    let dir = tempfile::tempdir().unwrap();
+    library(dir.path());
+    std::fs::write(
+        dir.path().join("elzevir.toml"),
+        "[privacy]\nanonymize_expired_days = 365\n",
+    )
+    .unwrap();
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO account_lines (patron_id, debit_type, status, amount, outstanding,
+                 created_at, updated_at)
+             VALUES (1, 'MANUAL', 'RETURNED', 500, 500, '2026-12-01T10:00:00Z',
+                 '2026-12-01T10:00:00Z')",
+            [],
+        )
+        .unwrap();
+    let (_server, address) = start(dir.path());
+    let ana = Desk::new(address, "ana");
+    let said = "59 of them would be anonymized at the next daily run";
+    let preview =
+        |expires: &str| ana.post(NEW, &format!("way=filter&category=1&expires={expires}"));
+    let past = preview("2016-12-31");
+    assert!(past.contains("Change 60 patrons"), "{past}");
+    assert!(past.contains(said), "{past}");
+    let coming = preview("2099-12-31");
+    assert!(!coming.contains("would be anonymized"), "{coming}");
+}
+
 /// Adds a second category and branch, two additional fields and notices of the new category
 /// to the library; the classes are options 1 and 2 of field 1.
 fn grow(data: &Path) {

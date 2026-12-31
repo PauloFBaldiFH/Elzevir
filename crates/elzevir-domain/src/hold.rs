@@ -1156,6 +1156,26 @@ pub(crate) fn may_answer(facts: &HoldRequestFacts<'_>, shelved: &ShelvedItem) ->
     shelved.shelf != HoldShelf::OutOfCirculation && check_item(facts, shelved, None).is_ok()
 }
 
+/// How many holds on the title the library lets the patron have at once: the highest
+/// `holds_per_record` of its Items, at least one; `None` for any number.
+#[must_use]
+pub fn holds_on_one_title(facts: &HoldRequestFacts<'_>) -> Option<u32> {
+    let mut most = 1;
+    for shelved in facts.items {
+        let scope = RuleScopeKey {
+            branch: Some(facts.patron.rules_branch(&shelved.item)),
+            category: Some(facts.patron.category),
+            policy: Some(shelved.item.policy),
+        };
+        let limit = rule_value(facts.rules, RuleKind::HoldsPerRecord, &scope).unwrap_or("1");
+        if limit.is_empty() {
+            return None;
+        }
+        most = most.max(perl_whole(limit));
+    }
+    Some(most)
+}
+
 /// Whether the rules let the patron hold the Item; without a pickup branch, the transfer
 /// limits are not checked.
 ///

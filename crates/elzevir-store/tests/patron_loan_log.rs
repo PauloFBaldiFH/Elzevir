@@ -43,6 +43,8 @@ use jiff::civil::{Date, date};
 mod last_borrowers;
 /// The last day a patron was active (items 61 to 65).
 mod patron_activity;
+/// The notices that went out (items 35a, 39a and 39b).
+mod sent_notices;
 
 const DESK: BranchId = BranchId(1);
 

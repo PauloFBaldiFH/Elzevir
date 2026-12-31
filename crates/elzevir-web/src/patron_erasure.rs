@@ -7,6 +7,7 @@ use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::patron_enrolment::LinksLeft;
 use elzevir_app::patron_erasure::{ErasureCommand, ErasureObstacles, ErasureRequest};
 use elzevir_app::patrons::{PatronCommand, PatronDeskError};
 use elzevir_domain::catalog::Money;
@@ -32,16 +33,36 @@ pub(crate) fn answers(state: &AppState, session: &ActiveSession) -> bool {
     state.patrons.is_some() && state.erasures.is_some() && anonymizes(session)
 }
 
+/// A request that waits, with whom its patron answers for.
+pub(crate) type Waiting = (ErasureRequest, LinksLeft);
+
 /// The requests that wait, oldest first; `None` for who does not answer them.
 pub(crate) async fn waiting(
     state: &AppState,
     session: &ActiveSession,
-) -> Result<Option<Vec<ErasureRequest>>, StatusCode> {
-    let Some(erasures) = state.erasures.clone().filter(|_| answers(state, session)) else {
+) -> Result<Option<Vec<Waiting>>, StatusCode> {
+    let (true, Some(erasures), Some(desk)) = (
+        answers(state, session),
+        state.erasures.clone(),
+        state.patrons.clone(),
+    ) else {
         return Ok(None);
     };
     let actor = session.identity.id;
-    match tokio::task::spawn_blocking(move || erasures.waiting(actor)).await {
+    let read = move || {
+        let found = erasures
+            .waiting(actor)
+            .map_err(|error| PatronDeskError::Unavailable(error.to_string()))?;
+        found
+            .into_iter()
+            .map(|request| {
+                let links =
+                    crate::patron_privacy::guarantees(desk.as_ref(), actor, request.patron)?;
+                Ok((request, links))
+            })
+            .collect::<Result<Vec<Waiting>, PatronDeskError>>()
+    };
+    match tokio::task::spawn_blocking(read).await {
         Ok(Ok(found)) => Ok(Some(found)),
         Ok(Err(_)) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE),
     }
@@ -50,7 +71,7 @@ pub(crate) async fn waiting(
 /// One request of the staff list.
 pub(crate) fn view(
     t: &I18n,
-    request: &ErasureRequest,
+    (request, links): &Waiting,
     zone: &jiff::tz::TimeZone,
 ) -> ErasureRequestView {
     ErasureRequestView {
@@ -61,6 +82,7 @@ pub(crate) fn view(
         loans: request.obstacles.loans,
         holds: request.obstacles.holds,
         owed: owed(t, &request.obstacles),
+        guarantees: crate::patron_privacy::guarantees_text(t, links),
     }
 }
 

@@ -447,6 +447,17 @@ pub trait PatronBatches: Send + Sync {
         day: Date,
     ) -> Result<Result<Preview, ChoiceRefusal>, PatronDeskError>;
 
+    /// How many of `patrons` the daily run would anonymize if their enrolment ended before it
+    /// looks: they have nothing open, and were not active after `cutoff` (item 8a).
+    ///
+    /// # Errors
+    /// [`PatronDeskError`] when storage fails.
+    fn would_be_anonymized(
+        &self,
+        patrons: &[PatronId],
+        cutoff: Date,
+    ) -> Result<usize, PatronDeskError>;
+
     /// Page `page` (from 1) of the batches, the latest first, and how many there are.
     ///
     /// # Errors

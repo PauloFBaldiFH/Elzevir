@@ -19,6 +19,7 @@ use elzevir_app::koha_switch_report::{
 };
 use elzevir_app::staff::Permission;
 use elzevir_data::RuleKind;
+use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_domain::circulation_rules::{AbsentModule, PendingRule};
 use elzevir_web_templates::{I18n, StaffKohaSwitch, SwitchListLink, SwitchRow};
 use serde::Deserialize;
@@ -232,16 +233,35 @@ fn row(t: &I18n, line: ReportLine<'_>) -> SwitchRow {
     }
 }
 
+/// What the report says of a value that `field` did not take, and what holds in its place
+/// (koha-preferences.md, item 11a).
+fn refused_text(t: &I18n, field: &str) -> String {
+    // A policy choice is never written to the file, so only its page can put it right.
+    let refused = match ChoiceKey::from_key(field) {
+        Some(choice) => t.get_with(
+            "koha-switch-choice-refuses",
+            "choice",
+            &t.get(choice.info().question),
+        ),
+        None => t.get_with("koha-switch-field-refuses", "field", field),
+    };
+    match report::held_meanwhile(t, field) {
+        Some(value) => format!(
+            "{refused} {}",
+            t.get_with("koha-switch-meanwhile", "value", &value)
+        ),
+        None => refused,
+    }
+}
+
 fn preference_row(t: &I18n, line: &PreferenceLine) -> SwitchRow {
     let reason = match &line.fate {
         PreferenceFate::Field(field) => t.get_with("koha-switch-field", "field", field),
-        PreferenceFate::FieldRefuses(field) => {
-            t.get_with("koha-switch-field-refuses", "field", field)
-        }
+        PreferenceFate::FieldRefuses(field) => refused_text(t, field),
         PreferenceFate::TurnedOff(field) => t.get_with("koha-switch-turned-off", "field", field),
         PreferenceFate::Step(step) => t.get(step_key(*step)),
         PreferenceFate::Choice(key) => {
-            let question = elzevir_data::policy_choice::ChoiceKey::from_key(key)
+            let question = ChoiceKey::from_key(key)
                 .map_or_else(|| key.clone(), |choice| t.get(choice.info().question));
             t.get_with("koha-switch-choice", "choice", &question)
         }
@@ -269,6 +289,7 @@ fn preference_row(t: &I18n, line: &PreferenceLine) -> SwitchRow {
 
 const fn step_key(step: SwitchStep) -> &'static str {
     match step {
+        SwitchStep::RecordTypes => "koha-switch-step-record-types",
         SwitchStep::PullOrder => "koha-switch-step-pull-order",
         SwitchStep::TransferLimits => "koha-switch-step-transfer-limits",
         SwitchStep::Guarantors => "koha-switch-step-guarantors",

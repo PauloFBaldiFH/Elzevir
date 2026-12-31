@@ -271,7 +271,8 @@ fn cancellation_requests(
     let rows = tables.get(&Table::HoldCancellationRequests);
     for row in rows.into_iter().flatten() {
         let hold = number(text(row, "hold_id").as_deref());
-        let at = zoned(text(row, "creation_date").as_deref(), zone);
+        // A `TIMESTAMP`, in UTC in the dump.
+        let at = zoned_from_utc(text(row, "creation_date").as_deref(), zone);
         if let (Some(hold), Some(at)) = (hold, at) {
             let (first, times) = asked.entry(hold).or_insert_with(|| (at.clone(), 0));
             *times += 1;

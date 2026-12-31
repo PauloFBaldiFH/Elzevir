@@ -1149,3 +1149,68 @@ date: 2026-12-29
 ```
 
 MARC21 asks every record for a control number (`001`) and for who gave it (`003`). Koha writes one only when `autoControlNumber` is on, which it is not at first, and otherwise relies on its private `999 $c`. In Elzevir a record that has none leaves with its number here and the code of the library, once the library has a code; nothing is stored. The import can look for a record by that pair, so one that was corrected elsewhere comes back to its place even without an ISBN ([authority export](specs/catalog/authority-export.md), item 4b; [record matching](specs/catalog/record-matching.md), item 5a). A library without a code sees no difference.
+
+## DEV-0085: A merge follows the patron's choice of history, keeps the guarantor and does not repeat a hold
+
+```deviation
+id: DEV-0085
+area: circulacao
+koha: Koha::Patron::merge_with
+scenarios: crates/elzevir-store/tests/patron_merge.rs, crates/elzevir-store/tests/patron_merge_changes/mod.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+Koha gives the record kept everything the other one had in the tables it lists, and deletes the rest with it. So a patron who asked for no reading history receives the one of the duplicate; a child whose guarantor was the duplicate is left with none, without a word, because `borrower_relationships` goes with the record; and a person with a hold on the same title in both records stands twice in the queue, whatever `holds_per_record` says. In Elzevir the returned loans and ended holds come without a name when the patron kept keeps no history; the guarantor links come too, while the rules allow them, and the screen names who was left without; and of two holds for the same thing the better one stays and the other is cancelled, unless the rule allows both or both are already set aside ([patrons](specs/circulation/patrons.md), items 33a to 33c). Paulo decided on 2026-12-28.
+
+## DEV-0086: A checkout a terminal sends again at once spends no renewal
+
+```deviation
+id: DEV-0086
+area: sip2
+koha: C4::SIP::ILS::Transaction::Checkout::do_checkout
+scenarios: scenarios/circulacao/sip2.koha.json, crates/elzevir/tests/sip2_oracle.rs, crates/elzevir/tests/sip2_server.rs
+decided_by: Paulo
+date: 2026-12-28
+```
+
+A terminal whose answer got lost sends the checkout again. Koha takes each repetition as a renewal, and the recording has it: the same message twice in one second answers `121NNY` and then `121YNY` with "Item already checked out to you: renewing item.", until no renewal is left. Elzevir answers the repetition as it answered the checkout, for 60 seconds after the loan, when the same account made it at the same branch and nothing renewed it since. After that, or for a loan made elsewhere, the checkout renews as Koha's does ([SIP2](specs/circulation/sip2.md), item 26b). Paulo decided on 2026-12-28.
+
+## DEV-0087: Anonymizing by period spares a guarantor and an open credit, and takes no zero
+
+```deviation
+id: DEV-0087
+area: circulacao
+koha: Koha::Patrons::search_anonymize_candidates, Koha::Patrons::anonymize
+scenarios: crates/elzevir-store/tests/guarantors.rs, crates/elzevir-store/tests/patrons.rs, crates/elzevir-app/src/koha_prefs/mod.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+Koha's daily job anonymizes every patron whose enrolment ended `PatronAnonymizeDelay` days ago. It looks at neither whom they answer for nor what the library owes them, so a child who still borrows is left with a guarantor without a name, and a credit with nobody to give it back to; and it takes 0 as "at once". Elzevir leaves a patron who is the guarantor of someone on file, or who has any line of the account open, a credit included, and counts them for the staff. A period of 0 does not start the server, and the switch leaves it off and lists it for review ([LGPD](specs/circulation/lgpd.md), items 12a and 14). Paulo decided on 2026-12-29.
+
+## DEV-0088: The notices sent stay, and lose the titles when the patron asks
+
+```deviation
+id: DEV-0088
+area: circulacao
+koha: C4::Letters::EnqueueLetter, C4::Log::logaction
+scenarios: crates/elzevir-store/tests/sent_notices/mod.rs, crates/elzevir-store/tests/patron_loan_log.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+Koha keeps the whole text of each message, with the titles, for 30 days, and then deletes the message, as its Debian package runs the cleanup; `action_logs` keeps who borrowed what until the library cleans it. Neither changes when a patron asks to forget their reading history. Elzevir deletes no notice by its age, because a library that updates would lose what it already has. When the patron asks, the Items whose loan or hold ended leave the notices sent about them, except an overdue one still owed for, and the patron leaves the log's lines of those loans and holds ([LGPD](specs/circulation/lgpd.md), items 35a, 39a and 39b). Paulo decided on 2026-12-29.
+
+## DEV-0089: The switch reads a comma in an amount as the decimal point
+
+```deviation
+id: DEV-0089
+area: multas
+koha: C4::Context::preference
+scenarios: crates/elzevir-data/src/policy_choice.rs, crates/elzevir-app/src/koha_prefs/mod.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+A library whose language writes `20,50` may have typed a debt limit that way. Perl stops at the comma, so Koha's limit was 20, and nobody was told. The switch takes the 20.50 the library wrote, and brings no value with both a point and a comma or with a currency: the report names it with the value that holds in its place ([policy choices](specs/operations/policy-choices.md), item 23). Paulo decided on 2026-12-29.

@@ -29,6 +29,7 @@ A school extends the enrolment of 400 pupils for another year; a library that cl
 
 8. **Nothing is written before the preview.** It says how many patrons **change**, how many are **already right**, and which card numbers were **not found**, and shows the first 50 patrons that change, in the order of the patron search, with the value before and after.
 9. The preview and the change decide by the same function, patron by patron, so what one counts the other does.
+8a. **Who the change would erase.** Where the library anonymizes patrons some days after their enrolment ends (`anonymize_expired_days`, [LGPD](lgpd.md), item 14), a new end older than that says in the preview how many of these patrons the next daily run would anonymize, and that undoing the batch would not bring their data back. The count is of the query the run itself uses, so who has a loan, a hold or something open on the account, or was active since, does not count. It covers the change of the end and the change of category that brings an end. The change is not refused: the staff may be ending the enrolment of who left long ago.
 10. The button repeats the number: "Change 400 patrons". With none to change there is no button, and the page says why.
 11. **Between the preview and the button** patrons may change. The button carries the choice and the number seen. The choice is read again, and if another number of patrons would change, nothing is written: the page shows the new preview and says that it moved (409).
 

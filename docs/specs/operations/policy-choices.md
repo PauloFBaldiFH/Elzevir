@@ -244,6 +244,13 @@
       things: resetting a saved "No limit" gives Koha's 5.00 back, and a
       limit of zero refuses a patron who owes one cent. A negative amount is
       refused (`NegativeAmount`).
+    - The switch reads a comma in a Koha amount as the decimal point, because
+      a library whose language writes `20,00` types it so, and `20,00` is 20
+      in Koha too. In `20,50` Perl stops at the comma and Koha's limit was
+      20; Elzevir takes the 20.50 the library wrote. A text with both a point
+      and a comma, or with a currency, is not brought, and the report says
+      which value holds ([preferences](../migration/koha-preferences.md),
+      item 11a).
     - `circulation.debt.hold_debt_limit` (Koha: `maxoutstanding`, 5.00):
       above it, a patron who owes more, counting debits and credits
       (`Koha::Account::balance`), places no hold in the OPAC or the API

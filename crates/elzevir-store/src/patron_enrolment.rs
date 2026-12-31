@@ -48,9 +48,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &EnrolmentCommand) -> Result<Patr
             keeper,
             cardnumber,
             today,
-        } => EnrolmentOutput::Merged(crate::patron_merge::merge(
-            connection, *keeper, cardnumber, *today,
-        )?),
+        } => EnrolmentOutput::Merged(crate::patron_merge::merge(tx, *keeper, cardnumber, *today)?),
         EnrolmentCommand::AcceptRegistration {
             patron,
             waiting,

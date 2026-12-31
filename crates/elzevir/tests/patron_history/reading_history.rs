@@ -150,6 +150,55 @@ fn a_patron_who_consented_reads_their_history_until_they_withdraw_consent() {
     assert!(history(address, &patron, "").contains("25 returned loans"));
 }
 
+/// AUT-3 of the audit of 2026-12: whoever stopped read that nothing was kept with their
+/// name, while everything from before was.
+#[test]
+fn stopping_offers_to_forget_and_says_what_stays() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    stock(data.path());
+    consents(data.path(), ana);
+    late_return(data.path(), ana);
+    let (_server, address) = start_with_password(data.path(), ana);
+    let patron = patron_sign_in(address);
+    let headers = format!("{patron}Content-Type: application/x-www-form-urlencoded\r\n");
+    let open = |path: &str| request(address, "GET", path, &patron, "");
+    let choose = |rest: &str| {
+        let form = format!("csrf={}{rest}", csrf(&open("/conta")));
+        request(address, "POST", "/conta/historico", &headers, &form)
+    };
+    let box_ticked = r#"<input type="checkbox" name="esquecer" value="1" checked>"#;
+    assert!(open("/conta").contains(box_ticked));
+
+    let stopped = choose("");
+    assert!(stopped.contains("aviso=historico_nao"), "{stopped}");
+    let said = open("/conta?aviso=historico_nao");
+    assert!(
+        said.contains("What was already kept stays linked to you") && !said.contains(box_ticked),
+        "{said}"
+    );
+    let left = "1 returned loan and 0 ended holds still carry your name";
+    let privacy = open("/conta/privacidade");
+    assert!(privacy.contains(left), "{privacy}");
+
+    // Agreeing never erases, whatever the form carries.
+    let kept = choose("&keep=1&esquecer=1");
+    assert!(kept.contains("aviso=historico_sim"), "{kept}");
+    assert!(history(address, &patron, "").contains("Dom Casmurro"));
+
+    let forgotten = choose("&esquecer=1");
+    assert!(
+        forgotten.contains("aviso=historico_esquecido"),
+        "{forgotten}"
+    );
+    let said = open("/conta?aviso=historico_esquecido");
+    assert!(said.contains("no longer has your name"), "{said}");
+    let privacy = open("/conta/privacidade");
+    assert!(!privacy.contains("still carry your name"), "{privacy}");
+    assert_status(&choose("&keep=1"), 303);
+    assert!(!history(address, &patron, "").contains("Dom Casmurro"));
+}
+
 #[test]
 fn a_patron_searches_copies_and_forgets_their_history() {
     let data = tempfile::tempdir().unwrap();

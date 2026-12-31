@@ -13,14 +13,102 @@ use rusqlite::{Connection, params};
 
 use crate::StoreError;
 
+/// The kinds of the logged commands of a loan.
+const LOAN: &[&str] = &[
+    "circ.checkout",
+    "circ.undo_checkout",
+    "circ.renew",
+    "circ.checkin",
+];
+
+/// Those of a loan that lose the patron only when the patron asks. A note about a loan is
+/// written while it is open and says something of the book (loan-notes.md, item 12).
+const LOAN_ASKED: &[&str] = &["circ.write_loan_note", "circ.remove_loan_note"];
+
+/// The kinds of the logged commands of a hold.
+const HOLD: &[&str] = &[
+    "circ.place_hold",
+    "circ.hold_any_edition",
+    "circ.take_edition_out",
+    "circ.cancel_hold",
+    "circ.suspend_hold",
+    "circ.act_on_waiting_holds",
+    "circ.collect_waiting_hold",
+    "circ.request_hold_cancellation",
+    "circ.move_hold",
+    "circ.change_hold_pickup",
+];
+
+/// Those of a hold that lose the patron only when the patron asks.
+const HOLD_ASKED: &[&str] = &["circ.not_on_shelf", "circ.expire_holds"];
+
+/// How far the patron leaves the log.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Reach {
+    /// The daily run and an anonymization: the lines they have taken since item 35. The run
+    /// erases nothing more of what a library already has (Paulo, 2026-12-29).
+    Usual,
+    /// The patron asked to forget their history: every line that says it (item 35a).
+    Asked,
+}
+
+impl Reach {
+    /// The kinds of `usual`, with those of `asked` when the patron asked, as SQL text; they
+    /// are constants of this file.
+    fn kinds(self, usual: &[&str], asked: &[&str]) -> String {
+        let more = if self == Reach::Asked { asked } else { &[] };
+        format!("'{}'", [usual, more].concat().join("', '"))
+    }
+}
+
+/// The other kinds that put a patron and an Item or a hold in one line, and why the patron
+/// stays there.
+const KEPT: &[(&str, &str)] = &[
+    (
+        "offline.apply",
+        "read apart: its payments stay, the rest goes with the loan",
+    ),
+    ("circ.pay", MONEY),
+    ("circ.manual_charge", MONEY),
+    ("circ.manual_credit", MONEY),
+    ("circ.charge_request", MONEY),
+    ("circ.discount", MONEY),
+    ("circ.refund", MONEY),
+    ("circ.use_credits", MONEY),
+    ("circ.claim_returned", CLAIM),
+    ("circ.settle_return_claim", CLAIM),
+    (
+        "patrons.close_account",
+        "names holds by number, which leads to no title once they end",
+    ),
+];
+
+const MONEY: &str = "the library's financial record (item 36)";
+const CLAIM: &str = "a dispute about the Item, with a period of its own (return-claims.md)";
+
+/// Whether the lists above say what becomes of the patron in a line of `kind`, which names
+/// them beside an Item or a hold.
+pub(crate) fn is_declared(kind: &str) -> bool {
+    [LOAN, LOAN_ASKED, HOLD, HOLD_ASKED]
+        .iter()
+        .any(|kinds| kinds.contains(&kind))
+        || KEPT.iter().any(|(kept, _)| *kept == kind)
+}
+
 /// The logged commands of a loan that has ended (`a`, linked to the patron by `e`).
 ///
 /// A loan still open began at the checkout that carries its moment, and every later command
 /// of the Item is part of it; a loan without such a checkout (it came from Koha) keeps them
 /// all. A command that links no Item (its barcode changed before migration 216) counts as
 /// ended when the patron has no loan. `?1` is the patrons' kind, `?2` the Items'.
-const ENDED_LOAN: &str =
-    "(a.kind IN ('circ.checkout', 'circ.undo_checkout', 'circ.renew', 'circ.checkin')
+fn ended_loan(reach: Reach) -> String {
+    let at_terminal = if reach == Reach::Asked {
+        "json_extract(c.command, '$.Circulation.CheckoutAtTerminal.at'),"
+    } else {
+        ""
+    };
+    format!(
+        "(a.kind IN ({})
       OR (a.kind = 'offline.apply'
           AND json_extract(a.command, '$.Offline.Apply.act') <> 'Payment'))
     AND NOT EXISTS (
@@ -30,19 +118,21 @@ const ENDED_LOAN: &str =
               SELECT max(c.seq) FROM audit_entities t JOIN audit_log c ON c.seq = t.audit_seq
               WHERE t.entity_kind = ?2 AND t.entity_id = l.item_id AND c.kind IN ('circ.checkout', 'offline.apply')
                 AND coalesce(json_extract(c.command, '$.Circulation.Checkout.at'),
+                             {at_terminal}
                              json_extract(c.command, '$.Offline.Apply.moment')) = l.issued_at), 0))
     AND (EXISTS (SELECT 1 FROM audit_entities i WHERE i.audit_seq = a.seq AND i.entity_kind = ?2)
-         OR NOT EXISTS (SELECT 1 FROM loans l WHERE l.patron_id = e.entity_id))";
+         OR NOT EXISTS (SELECT 1 FROM loans l WHERE l.patron_id = e.entity_id))",
+        reach.kinds(LOAN, LOAN_ASKED)
+    )
+}
 
-/// The logged commands of a hold that has ended, as [`ENDED_LOAN`] reads loans. `?3` is the
+/// The logged commands of a hold that has ended, as [`ended_loan`] reads loans. `?3` is the
 /// holds' kind. An open hold may carry the number of one that ended, so its commands are
 /// those from the last one that placed that number on. A check-in names a hold only when it
 /// ended one whose patron had asked to cancel it.
-const ENDED_HOLD: &str = "(a.kind IN ('circ.place_hold', 'circ.hold_any_edition',
-                                      'circ.take_edition_out', 'circ.cancel_hold', 'circ.suspend_hold',
-                                      'circ.act_on_waiting_holds', 'circ.collect_waiting_hold',
-                                      'circ.request_hold_cancellation', 'circ.move_hold',
-                                      'circ.change_hold_pickup')
+fn ended_hold(reach: Reach) -> String {
+    format!(
+        "(a.kind IN ({})
      OR (a.kind = 'circ.checkin' AND EXISTS (
          SELECT 1 FROM audit_entities i WHERE i.audit_seq = a.seq AND i.entity_kind = ?3)))
     AND NOT EXISTS (
@@ -50,25 +140,34 @@ const ENDED_HOLD: &str = "(a.kind IN ('circ.place_hold', 'circ.hold_any_edition'
         WHERE i.audit_seq = a.seq AND i.entity_kind = ?3 AND h.patron_id = e.entity_id
           AND a.seq >= coalesce((
               SELECT max(c.seq) FROM audit_entities t JOIN audit_log c ON c.seq = t.audit_seq
-              WHERE t.entity_kind = ?3 AND t.entity_id = h.id 
+              WHERE t.entity_kind = ?3 AND t.entity_id = h.id
                 AND c.kind IN ('circ.place_hold', 'circ.hold_any_edition')), 0))
     AND (EXISTS (SELECT 1 FROM audit_entities i WHERE i.audit_seq = a.seq AND i.entity_kind = ?3)
-         OR NOT EXISTS (SELECT 1 FROM holds h WHERE h.patron_id = e.entity_id))";
+         OR NOT EXISTS (SELECT 1 FROM holds h WHERE h.patron_id = e.entity_id))",
+        reach.kinds(HOLD, HOLD_ASKED)
+    )
+}
 
 /// Takes `patron` off the lines of their ended loans, ended holds or both; how many lines.
 pub(crate) fn forget(
     connection: &Connection,
     patron: PatronId,
-    part: HistoryPart,
+    (part, reach): (HistoryPart, Reach),
 ) -> Result<usize, StoreError> {
     let mut lines = 0;
-    for (wanted, ended) in [(part.loans(), ENDED_LOAN), (part.holds(), ENDED_HOLD)] {
+    for (wanted, ended) in [
+        (part.loans(), ended_loan(reach)),
+        (part.holds(), ended_hold(reach)),
+    ] {
         if wanted {
-            lines += take_off(connection, ended, "e.entity_id = ?4", patron.0)?;
+            lines += take_off(connection, (&ended, reach), "e.entity_id = ?4", patron.0)?;
         }
     }
     if part.loans() {
         lines += crate::offline::forget(connection, Some(patron), None)?;
+    }
+    if part.loans() && reach == Reach::Asked {
+        lines += leave_terminals(connection, patron)?;
     }
     Ok(lines)
 }
@@ -77,10 +176,10 @@ pub(crate) fn forget(
 /// history now, and of any patron those written before `cutoff`; how many lines.
 pub(crate) fn apply(connection: &Connection, cutoff: Option<&str>) -> Result<usize, StoreError> {
     let mut lines = 0;
-    for ended in [ENDED_LOAN, ENDED_HOLD] {
+    for ended in [ended_loan(Reach::Usual), ended_hold(Reach::Usual)] {
         lines += take_off(
             connection,
-            ended,
+            (&ended, Reach::Usual),
             // A line from before the log kept times (migration 37) is older than any period.
             "(NOT EXISTS (SELECT 1 FROM patrons p WHERE p.id = e.entity_id
                             AND p.reading_history = 1 AND p.anonymized_at IS NULL)
@@ -92,11 +191,26 @@ pub(crate) fn apply(connection: &Connection, cutoff: Option<&str>) -> Result<usi
     Ok(lines)
 }
 
+/// Takes `patron` off the text of the terminal loans whose line the daily run already took
+/// off their History, which is how it says that the loan ended; how many.
+fn leave_terminals(connection: &Connection, patron: PatronId) -> Result<usize, StoreError> {
+    Ok(connection.execute(
+        "UPDATE audit_log
+         SET command = json_replace(command, '$.Circulation.CheckoutAtTerminal.patron', NULL)
+         WHERE kind = 'circ.checkout'
+           AND json_extract(command, '$.Circulation.CheckoutAtTerminal.patron') = ?1
+           AND NOT EXISTS (SELECT 1 FROM audit_entities e
+                           WHERE e.audit_seq = audit_log.seq AND e.entity_kind = ?2
+                             AND e.entity_id = ?1)",
+        params![patron.0, AuditEntity::Patron.number()],
+    )?)
+}
+
 /// Takes the patron off each line that `ended` and `whose` choose, both fixed texts; `value`
 /// is `?4` of `whose`.
 fn take_off(
     connection: &Connection,
-    ended: &str,
+    (ended, reach): (&str, Reach),
     whose: &str,
     value: impl rusqlite::ToSql,
 ) -> Result<usize, StoreError> {
@@ -116,14 +230,24 @@ fn take_off(
             |row| Ok((row.get(0)?, row.get(1)?)),
         )?
         .collect::<rusqlite::Result<Vec<(i64, i64)>>>()?;
+    // A checkout at a terminal is logged under a name of its own, and a note about a loan as
+    // its patron and Item alone.
+    let more = if reach == Reach::Asked {
+        "'$.Circulation.CheckoutAtTerminal.patron',
+             nullif(json_extract(command, '$.Circulation.CheckoutAtTerminal.patron'), ?2),
+         '$.patron', NULL,"
+    } else {
+        ""
+    };
     for (patron, seq) in &found {
         connection
-            .prepare_cached(
+            .prepare_cached(&format!(
                 // A checkout also ends the loan of whoever had the Item (desk-exceptions.md,
                 // item 31): forgetting that one leaves the borrower's name where it is.
                 "UPDATE audit_log SET command = json_replace(command,
                      '$.Circulation.Checkout.patron',
                          nullif(json_extract(command, '$.Circulation.Checkout.patron'), ?2),
+                     {more}
                      '$.Circulation.Renew.by_patron', NULL,
                      '$.Circulation.UndoCheckout.patron', NULL,
                      '$.Circulation.PlaceHold.patron', NULL, '$.Circulation.CancelHold.patron', NULL,
@@ -133,8 +257,8 @@ fn take_off(
                      '$.Circulation.SuspendHold.patron', NULL,
                      '$.Circulation.RequestHoldCancellation.patron', NULL,
                      '$.Circulation.ChangeHoldPickup.patron', NULL)
-                 WHERE seq = ?1",
-            )?
+                 WHERE seq = ?1"
+            ))?
             .execute([seq, patron])?;
         connection
             .prepare_cached(
@@ -170,4 +294,21 @@ pub(crate) fn count_switched(connection: &Connection) -> Result<usize, StoreErro
         )?;
     }
     Ok(changed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_kind_is_declared_once_and_with_its_reason() {
+        let kept: Vec<&str> = KEPT.iter().map(|(kind, _)| *kind).collect();
+        let mut all = [LOAN, LOAN_ASKED, HOLD, HOLD_ASKED, &kept].concat();
+        let count = all.len();
+        all.sort_unstable();
+        all.dedup();
+        assert_eq!(all.len(), count, "a kind is in two lists");
+        assert!(KEPT.iter().all(|(_, why)| !why.is_empty()));
+        assert!(!is_declared("circ.pull_out_of_a_hat"));
+    }
 }

@@ -32,7 +32,8 @@ Task 8.3 is delivered in four parts:
    - a relationship is not in the list, or there is more than one person outside the library.
 5. **Category changes.** A patron moved to a category that says never loses their guarantors, as Koha deletes them when the new category cannot be a guarantee. A patron saved in a category that says required with no guarantor is saved, and the patron's page says that a guarantor is missing: Koha refuses the form instead, but the Elzevir sets guarantors on their own form, after the patron exists.
 6. **The patron's page** lists the guarantors, each a link to their page with the relationship, and the guarantees, each with their relationship. The edit page has the form of guarantors, with a guarantor found by card number.
-7. **Anonymizing** a patron removes their links on both sides, and the name of the person outside the library ([LGPD](lgpd.md)). The export carries the patron's guarantors and guarantees, by card number and relationship.
+7. **Anonymizing** a patron removes their links on both sides, and the name of the person outside the library ([LGPD](lgpd.md)). Before the staff anonymize a guarantor, the form, and the list of requests to erase data, name whom they answer for; a patron of a branch the account does not see is only counted. The daily run never anonymizes a guarantor of someone on file. The export carries the patron's guarantors and guarantees, by card number and relationship.
+7a. **Merging** two records of the same person brings the links of the one that goes, on both sides, while the rules of item 4 let the record kept have them, and names on the screen who did not come ([patrons](patrons.md), item 33c).
 8. **Audit.** Each change records the patron and how many guarantors they have, without names.
 9. **Search.** The staff finds a guarantor by card number, as at checkout; patrons are not in the catalog's index.
 

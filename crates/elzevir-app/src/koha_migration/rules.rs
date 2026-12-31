@@ -90,7 +90,8 @@ pub struct KohaRulesBatch {
     /// The overdue notice rules (item 7d).
     #[serde(default)]
     pub overdue_rules: Vec<super::KohaOverdueRule>,
-    /// The day whose overdue notices are Koha's, when overdue notice rules come (item 7d).
+    /// The day whose daily runs are Koha's: its cron went through it before the switch
+    /// (item 7h).
     #[serde(default)]
     pub notified_by_koha: Option<Date>,
 }
@@ -337,7 +338,7 @@ impl KohaPlan {
             statuses_without_holds: self.statuses_without_holds.clone(),
             statuses_read_here: self.statuses_read_here.clone(),
             overdue_rules: self.overdue_rules.clone(),
-            notified_by_koha: self.read_on.filter(|_| !self.overdue_rules.is_empty()),
+            notified_by_koha: self.read_on,
         }
     }
 

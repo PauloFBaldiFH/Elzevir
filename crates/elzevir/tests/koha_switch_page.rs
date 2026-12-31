@@ -404,7 +404,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
         "  ArticleRequests: Elzevir does not have the setting for it yet",
         "not brought (58):",
         "  LocalPreference01: not a Koha 26.05 preference",
-        "  PatronAnonymizeDelay: [privacy] anonymize_expired_days does not take this value",
+        "  PatronAnonymizeDelay: [privacy] anonymize_expired_days does not take this value; until the library sets it: Blank: kept forever",
         "  SMSSendPassword: a password or a key, not copied",
         "  virtualshelves: Elzevir behaves one fixed way",
         "  useDaysMode: read by the switch: the circulation rule for any branch, category and item type",

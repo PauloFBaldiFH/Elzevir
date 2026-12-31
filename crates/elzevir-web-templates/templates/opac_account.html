@@ -189,7 +189,8 @@
   {% if keeps_history %}<p><a class="history-open" href="/conta/historico">{{ t.get("opac-history-open") }}</a></p>{% endif %}
   <form method="post" action="/conta/historico">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    {% if keeps_history %}<button type="submit" class="quiet">{{ t.get("opac-history-stop") }}</button>{% else %}<input type="hidden" name="keep" value="1"><button type="submit" class="quiet">{{ t.get("opac-history-start") }}</button>{% endif %}
+    {% if keeps_history %}<label><input type="checkbox" name="esquecer" value="1" checked> {{ t.get("opac-history-stop-forget") }}</label>
+    <button type="submit" class="quiet">{{ t.get("opac-history-stop") }}</button>{% else %}<input type="hidden" name="keep" value="1"><button type="submit" class="quiet">{{ t.get("opac-history-start") }}</button>{% endif %}
   </form>
 </section>
 </div>

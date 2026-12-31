@@ -614,8 +614,8 @@ fn requests_to_cancel_come(store: &ElzevirStore) {
              ORDER BY r.requested_at"
         ),
         [
-            "-|2026-11-20T08:30:00-03:00[America/Sao_Paulo]",
-            "W|2026-11-25T09:00:00-03:00[America/Sao_Paulo]",
+            "-|2026-11-20T05:30:00-03:00[America/Sao_Paulo]",
+            "W|2026-11-25T06:00:00-03:00[America/Sao_Paulo]",
         ]
     );
 }

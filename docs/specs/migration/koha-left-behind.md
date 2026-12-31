@@ -25,7 +25,7 @@ The switch brings a library's records, patrons, circulation, serials and acquisi
 ### Every column has a place
 
 5a. **A table that comes may still lose a column** (KOH-8). The columns of the tables a step reads are in one of four places: a step keeps it, another reading of the dump takes it (the catalog, the preferences), it is Koha's own workings, or it stays in Koha (`crates/elzevir-app/src/koha_left_behind/columns.rs`). The names come from `data/koha-26.05/columns.json`, made by the same extractor. A test fails when a column of such a table has no place, so that one added to Koha, or one a step stops reading, cannot be lost in silence.
-5b. **What is counted.** Of a column that stays, the list says how many rows say something in it: not `NULL`, empty or zero, and not the value Koha writes by itself (`inherit` in `checkprevcheckout`, for instance). No value is kept. A column no row fills is not listed.
+5b. **What is counted.** Of a column that stays, the list says how many rows say something in it: not `NULL`, empty or zero, and not the value Koha writes by itself (`inherit` in `checkprevcheckout`, for instance). No value is kept. A column no row fills is not listed, nor one that item 6a already tells of.
 
 ### The groups
 
@@ -33,8 +33,9 @@ The switch brings a library's records, patrons, circulation, serials and acquisi
 
    | Group | What is in it | What the library does |
    |---|---|---|
-   | To finish in Koha before the switch | offline operations not processed, patron changes waiting for approval, notices not sent | finish them in Koha |
+   | To finish in Koha before the switch | offline operations not processed, patron changes waiting for approval, notices not sent, notes patrons wrote about loans still open | finish them in Koha |
    | To set up again in Elzevir | mail servers, SIP2 accounts | make them again |
+   | What will work differently | item 6a | see who will notice, and tell the staff |
    | Not in this version of Elzevir | requests other systems sent by ISO 18626, recalls, bookings, clubs, tags, desks and the other subjects of modules and settings Elzevir does not have | consult them in the Koha copy kept |
    | Saved SQL reports | each report of `saved_sql` with where it goes, and how many definitions the guided reports have | go on with the ones in use in Elzevir, and keep the results it needs |
    | Notice texts | the `letter` rows of modules the switch does not read (item 11) | write again the ones it changed |
@@ -47,9 +48,18 @@ The switch brings a library's records, patrons, circulation, serials and acquisi
    | Columns that stay in Koha | items 5a and 5b: each table and column, with how many rows say something in it | export from Koha the ones that matter to it |
    | History that stays in Koha | deleted records, Items, authorities and patrons, the staff log, statistics other than local use, notices sent, each renewal, ended transfers, resolved return claims, import batches, searches made | consult it in the Koha copy kept |
 
+6a. **What will work differently.** Some options are columns of a table that a step does read, so neither that step nor the lists of preferences said that they do not come. The group counts, each with what holds in Elzevir:
+    - holds the staff pinned to the end of the queue (`reserves.lowestPriority`): in Elzevir a new hold goes after them;
+    - patron categories with their own answer about what a patron whose enrolment ended may do (`BlockExpiredPatronOpacActions`, other than the one that follows the preference), about a title borrowed before (`checkprevcheckout`), that start new patrons with their history kept (`default_privacy` as `forever`; the other two values start without one, as Elzevir does), and with their own password rules (`reset_password`, `change_password`, `min_password_length`, `require_strong_password`, `force_password_reset_when_set_by_staff`, when filled);
+    - item types with their own answer about a title borrowed before (`checkprevcheckout`), a message at check-in (`checkinmsg`), or returned by themselves at the end of the loan (`automatic_checkin`);
+    - branches with their own address for replies to e-mail (`branchreplyto`): in Elzevir they go to the branch's e-mail;
+    - that "claims returned" was off, when `ClaimReturnedLostValue` is empty or 0: in Elzevir the desk always offers it ([return claims](../circulation/return-claims.md), item 3).
+
+    `branches.issuing` is not there: Koha 26.05 does not use it.
+
 ### How the reader counts
 
-7. **Columns.** Only the columns the list needs are read. Of the texts a person wrote, only that of a saved report is among them, to say where it goes; it is not kept. The columns of each table are in one place (`columns` in `reader.rs`). The rows of every other table are counted without keeping a value.
+7. **Columns.** Only the columns the list needs are read. Of the texts a person wrote, that of a saved report is among them, to say where it goes, and those of a loan's note, a check-in message and a preference, to say whether there is one; none is kept. The columns of each table are in one place (`columns` in `reader.rs`). The rows of every other table are counted without keeping a value.
 8. **An older Koha.** A table or a column that the dump does not have counts as empty. The list never stops the switch because of it. Without `saved_sql.last_run`, for instance, a report shows as never run.
 9. **Rows told apart.** `message_queue` rows count as waiting only with status `pending`. `return_claims` rows without `resolution` come with the switch ([return claims](../circulation/return-claims.md), item 30), so only the resolved ones are counted. `statistics` rows of type `localuse` come with the switch ([circulation](koha-circulation.md), item 22), so they are not counted; nor are open transfers ([transfers](../circulation/transfers.md), item 17), nor the types of restriction ([patrons](koha-patrons.md), item 14a). Kinds of charge, credit and record source count only when the library made them (`is_system` off). `patron_consent` rows of the type `GDPR_PROCESSING` come with their patrons ([privacy policy](../opac/privacy-policy-consent.md), item 13), so only the kinds a plugin added count.
 10. **Reports.** The last to run come first, then those that never ran, each group by name, and by number when two have the same name. Koha writes `last_run` each time a saved report runs (`C4::Reports::Guided::execute_query`).

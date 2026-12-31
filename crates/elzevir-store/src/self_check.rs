@@ -2,8 +2,10 @@
 //! The self-check port: an Item by its barcode, the patron of a hold and branch names
 //! (docs/specs/circulation/sip2.md, items 25 and 27).
 
+use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::self_check::{HoldPatron, OpenCharge, SelfCheck, SelfCheckItem};
+use elzevir_app::staff::StaffId;
 use elzevir_domain::account::DebitType;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
 use elzevir_domain::hold::HoldId;
@@ -55,6 +57,23 @@ const OPEN_CHARGES: &str = "SELECT a.debit_type,
      LEFT JOIN instances n ON n.id = i.instance_id
      WHERE a.patron_id = ?1 AND a.debit_type IS NOT NULL AND a.outstanding > 0
      ORDER BY a.created_at, a.id";
+
+/// The loan of the Item to the patron, as a terminal made it: with no renewal since, and in
+/// the audit log with the account of the terminal.
+const JUST_LENT: &str = "SELECT l.issued_at, l.due FROM loans l
+     WHERE l.item_id = ?1 AND l.patron_id = ?2 AND l.branch_id = ?3 AND l.renewed_at IS NULL
+       AND EXISTS (SELECT 1 FROM audit_entities e JOIN audit_log a ON a.seq = e.audit_seq
+                   WHERE e.entity_kind = ?4 AND e.entity_id = l.item_id
+                     AND a.kind = 'circ.checkout' AND a.actor = ?5
+                     AND json_extract(a.command, '$.Circulation.CheckoutAtTerminal.at')
+                         = l.issued_at)";
+
+/// The moment a column keeps.
+fn moment(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<Zoned> {
+    let text: String = row.get(index)?;
+    text.parse()
+        .map_err(|error: jiff::Error| conversion(index, error))
+}
 
 fn item_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<SelfCheckItem> {
     let due = row
@@ -132,6 +151,32 @@ impl SelfCheck for ElzevirStore {
                         .optional()?;
                 }
                 Ok(Some(item))
+            })
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn just_lent(
+        &self,
+        (item, patron): (ItemId, PatronId),
+        (lender, desk): (StaffId, BranchId),
+        (since, now): (&Zoned, &Zoned),
+    ) -> Result<Option<Zoned>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let lent = c
+                    .prepare_cached(JUST_LENT)?
+                    .query_row(
+                        rusqlite::params![
+                            item.0,
+                            patron.0,
+                            desk.0,
+                            AuditEntity::Item.number(),
+                            lender.0
+                        ],
+                        |row| Ok((moment(row, 0)?, moment(row, 1)?)),
+                    )
+                    .optional()?;
+                Ok(lent.and_then(|(at, due)| (*since <= at && at <= *now).then_some(due)))
             })
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }

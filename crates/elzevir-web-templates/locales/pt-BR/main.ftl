@@ -939,6 +939,20 @@ patron-merge-cardnumber = Carteirinha do cadastro duplicado
 patron-merge-confirm = Os dois cadastros são da mesma pessoa; o outro é apagado de vez
 patron-merge = Mesclar neste cadastro
 patron-merged = O cadastro da carteirinha { $cardnumber } foi mesclado neste e apagado. Movidos: { $loans } empréstimos, { $holds } reservas, { $lines } lançamentos na conta.
+patron-merged-unnamed = Este leitor não mantém histórico de leitura, então o que o outro cadastro tinha entrou sem nome: { $loans ->
+    [one] 1 empréstimo devolvido
+   *[other] { $loans } empréstimos devolvidos
+} e { $holds ->
+    [one] 1 reserva encerrada
+   *[other] { $holds } reservas encerradas
+}.
+patron-merged-holds = Os dois cadastros tinham a mesma reserva de: { $titles }. Ficou a que já estava separada ou em melhor lugar, e a outra foi cancelada.
+patron-merged-guarantees-left = Estes leitores tinham o outro cadastro como responsável, e as regras da biblioteca não deixam este leitor ser um: { $names }. Eles precisam de outro responsável.
+patron-merged-guarantors-left = As regras da biblioteca não deixam este leitor ter estes responsáveis do outro cadastro: { $names }.
+patron-merged-elsewhere = { $count ->
+    [one] 1 leitor de outra unidade
+   *[other] { $count } leitores de outras unidades
+}
 patron-merge-unconfirmed = Marque a caixa que diz que os dois cadastros são da mesma pessoa para mesclá-los.
 opac-details-title = Seus dados
 opac-details-hint = Altere o que estiver desatualizado e envie à biblioteca. Carteirinha, CPF e unidade se alteram na biblioteca.
@@ -1218,6 +1232,7 @@ patron-export-hint = Baixa, num arquivo JSON, tudo o que se guarda deste leitor:
 patron-export = Baixar dados
 patron-anonymize-title = Anonimizar
 patron-anonymize-hint = Apaga de vez o nome, a carteirinha, o CPF, os contatos, a nota e o acesso ao OPAC, aqui e no registro de auditoria. Os empréstimos devolvidos, as reservas encerradas e a conta ficam, sem o leitor. Não dá para desfazer.
+patron-anonymize-guarantees = Este leitor é responsável por: { $names }. Anonimizar desfaz esses vínculos, e quem depende deles fica sem este responsável.
 patron-anonymize-confirm = Entendo que não dá para desfazer
 patron-anonymize = Anonimizar leitor
 patron-anonymize-unconfirmed = Marque a caixa para confirmar.
@@ -1377,6 +1392,8 @@ koha-switch-to-rules = Abrir as regras de circulação
 koha-switch-field = Gravada em { $field } no elzevir.toml.
 koha-switch-field-refuses = { $field } não aceita este valor; ele fica em [koha_legacy] para revisão.
 koha-switch-turned-off = Gravada em { $field } no elzevir.toml, desligada: a biblioteca decide se liga.
+koha-switch-choice-refuses = A escolha "{ $choice }" não aceita o valor que estava no Koha, e ele não veio. Veja em Administração > Escolhas de política.
+koha-switch-meanwhile = Enquanto a biblioteca não definir, vale: { $value }.
 koha-switch-choice = Salva como a escolha de política "{ $choice }"; veja Administração > Escolhas de política.
 koha-switch-step-pull-order = Lida pela troca para a ordem em que as unidades são chamadas a separar o exemplar de uma reserva.
 koha-switch-step-transfer-limits = Lida pela troca para os limites de transferência entre unidades.
@@ -1399,6 +1416,7 @@ koha-switch-step-item-statuses = Lida pela troca para as regras da página das s
 koha-switch-step-lost-item-charges = Lida pela troca para o que cada política de circulação cobra por um exemplar perdido.
 koha-switch-step-sort-bins = Lida pela troca para as caixas dos separadores.
 koha-switch-step-staff-accounts = Lida pela troca para a permissão de escolher a data de devolução de cada conta da equipe.
+koha-switch-step-record-types = Lida pela troca: no Koha valia a política de circulação do registro, e não a do exemplar, então cada exemplar veio com a do seu registro.
 koha-switch-columns-left = Não veio inteira: nenhuma regra do Elzevir oculta exemplares por { $columns }. O resto virou regra em Administração > O que o público não vê.
 koha-switch-unreadable = Não veio: o texto não está na forma que o Koha consegue usar. Se algo deve ficar oculto, marque em Administração > O que o público não vê.
 koha-switch-no-field = Guardada em [koha_legacy]: o Elzevir ainda não tem a configuração dela.
@@ -1629,6 +1647,8 @@ koha-left-group-finish-first = A terminar no Koha antes da troca
 koha-left-group-finish-first-do = O que ainda está à espera não vem: termine no Koha e faça este relatório de novo.
 koha-left-group-set-up-again = A configurar de novo no Elzevir
 koha-left-group-set-up-again-do = O Elzevir tem, mas a troca não traz: anote e configure de novo.
+koha-left-group-works-differently = O que vai funcionar de outro jeito
+koha-left-group-works-differently-do = O Koha tinha estas opções, e a troca não as traz: veja quem vai sentir a diferença e avise a equipe.
 koha-left-group-not-in-version = O que esta versão do Elzevir não tem
 koha-left-group-not-in-version-do = Consulte na cópia do Koha que a biblioteca guardar.
 koha-left-group-sql-reports = Relatórios SQL guardados
@@ -1722,11 +1742,22 @@ koha-left-framework-default = a planilha padrão
 koha-left-framework = { $framework }: exige { $fields }
 koha-left-framework-free = { $framework }: não exige campo nenhum
 koha-left-table = { $table }: { koha-left-count-rows }
+koha-left-return-claims-on = "O leitor diz que já devolveu": no Koha estava desligado, e no Elzevir o balcão sempre oferece
 koha-left-topic-offline-operations = operações feitas sem conexão e ainda não processadas
 koha-left-topic-patron-changes = alterações de cadastro e inscrições de leitores à espera de aprovação
 koha-left-topic-unsent-notices = avisos escritos e não enviados
+koha-left-topic-loan-notes = recados de leitores sobre empréstimos em aberto
 koha-left-topic-mail-servers = servidores de e-mail
 koha-left-topic-sip-accounts = contas de terminais SIP2
+koha-left-topic-holds-kept-last = reservas que a equipe prendeu no fim da fila; aqui uma reserva nova entra depois delas
+koha-left-topic-categories-expired = categorias de leitores com regra própria no portal para quem está com a inscrição vencida; aqui vale a regra da biblioteca
+koha-left-topic-categories-previous-loan = categorias de leitores com regra própria para avisar de título já emprestado; aqui vale a regra da biblioteca
+koha-left-topic-categories-history = categorias em que o leitor novo já começava guardando o histórico de leitura; aqui ele começa sem histórico, e escolhe se quer guardar
+koha-left-topic-categories-passwords = categorias de leitores com regras próprias de senha; aqui a regra é uma só
+koha-left-topic-item-types-previous-loan = políticas de circulação com regra própria para avisar de título já emprestado; aqui vale a regra da biblioteca
+koha-left-topic-item-types-checkin-message = políticas de circulação com um recado na devolução; aqui o recado não aparece
+koha-left-topic-item-types-returned-alone = políticas de circulação com exemplares que o Koha devolvia sozinho no fim do prazo; aqui a equipe devolve
+koha-left-topic-branches-reply-to = unidades com endereço próprio para as respostas dos e-mails; aqui as respostas vão para o e-mail da unidade
 koha-left-topic-interlibrary-loans = mensagens que outros sistemas mandaram sobre empréstimos entre bibliotecas
 koha-left-topic-recalls = solicitações de devolução antecipada
 koha-left-topic-bookings = agendamentos de exemplares
@@ -3979,6 +4010,7 @@ configuration-entries = { $count ->
 configuration-from-file = { $value }, do arquivo do servidor
 configuration-from-page = { $value }, gravado pela biblioteca na página
 configuration-unset-nothing = Não definido
+configuration-unset-forever = Em branco: guarda para sempre
 configuration-unset-said = { $value }, padrão do Elzevir
 configuration-unset-computer = O do computador do servidor
 configuration-unset-sender = O remetente dos e-mails da biblioteca
@@ -8130,8 +8162,25 @@ opac-privacy-history-kept-days = Você mantém um histórico de leitura: os exem
     [one] 1 dia
    *[other] { $days } dias
 }; depois a biblioteca os guarda sem o seu nome.
-opac-privacy-history-kept = Você mantém um histórico de leitura: os exemplares que você devolve e as suas reservas encerradas ficam ligados a você até você deixar de mantê-lo.
+opac-privacy-history-kept = Você mantém um histórico de leitura: os exemplares que você devolve e as suas reservas encerradas ficam ligados a você até você pedir para esquecê-los.
 opac-privacy-history-not-kept = Você não mantém histórico de leitura: quando você devolve um exemplar ou uma reserva sua se encerra, a biblioteca guarda o registro sem o seu nome.
+opac-privacy-history-left = Você não mantém mais um histórico de leitura, mas o que foi guardado antes continua: { $loans ->
+    [one] 1 empréstimo devolvido
+   *[other] { $loans } empréstimos devolvidos
+} e { $holds ->
+    [one] 1 reserva encerrada
+   *[other] { $holds } reservas encerradas
+} ainda têm o seu nome, até você pedir para esquecê-los, mais abaixo nesta página.
+opac-privacy-history-left-days = Você não mantém mais um histórico de leitura, mas o que foi guardado antes continua: { $loans ->
+    [one] 1 empréstimo devolvido
+   *[other] { $loans } empréstimos devolvidos
+} e { $holds ->
+    [one] 1 reserva encerrada
+   *[other] { $holds } reservas encerradas
+} ainda têm o seu nome. A biblioteca o tira depois de { $days ->
+    [one] 1 dia
+   *[other] { $days } dias
+}, ou antes, se você pedir para esquecê-los, mais abaixo nesta página.
 opac-privacy-history-choose = Escolher se mantém um histórico de leitura
 opac-privacy-searches-choose = Escolher se as suas buscas são guardadas, ou vê-las
 opac-privacy-expired-days = Se a sua inscrição vencer, o seu cadastro é anonimizado { $days ->
@@ -8679,8 +8728,10 @@ opac-history-kept = A biblioteca guarda o registro dos exemplares que você devo
 opac-history-not-kept = A biblioteca não guarda o registro dos exemplares que você devolve.
 opac-history-start = Guardar meu histórico de leitura
 opac-history-stop = Parar de guardar meu histórico
+opac-history-stop-forget = Tirar também o meu nome dos empréstimos devolvidos e das reservas encerradas que já estão guardados. Não dá para desfazer.
 opac-history-started = A partir de agora, os exemplares que você devolver ficam no seu histórico de leitura.
-opac-history-stopped = A partir de agora, os exemplares que você devolver não são guardados.
+opac-history-stopped = A partir de agora, os exemplares que você devolver não são guardados. O que já estava guardado continua ligado a você até você pedir para esquecer, na página Privacidade.
+opac-history-stopped-forgotten = A partir de agora, os exemplares que você devolver não são guardados, e o que já estava guardado não tem mais o seu nome.
 opac-history-open = Ver meu histórico de leitura
 opac-history-none = Nenhum empréstimo devolvido está guardado no seu histórico de leitura.
 opac-history-count = { $count ->
@@ -10166,6 +10217,10 @@ patron-batch-left-guarantor = { $count ->
 patron-batch-outside-ages = { $count ->
     [one] 1 deles ficaria fora das idades de { $category }
    *[other] { $count } deles ficariam fora das idades de { $category }
+}
+patron-batch-anonymized-next = { $count ->
+    [one] 1 deles seria anonimizado na próxima execução diária, porque a biblioteca apaga quem a pessoa é depois desse tempo do fim da inscrição. Desfazer o lote não traria os dados de volta
+   *[other] { $count } deles seriam anonimizados na próxima execução diária, porque a biblioteca apaga quem a pessoa é depois desse tempo do fim da inscrição. Desfazer o lote não traria os dados de volta
 }
 patron-batch-unknown = { $count } números de carteirinha não foram encontrados; os primeiros estão abaixo
 patron-batch-not-found = Números de carteirinha não encontrados:

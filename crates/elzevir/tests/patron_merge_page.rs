@@ -234,6 +234,15 @@ fn post(address: SocketAddr, cookie: &str, path: &str, body: &str) -> String {
 fn the_desk_merges_a_duplicate_into_the_record() {
     let dir = tempfile::tempdir().unwrap();
     let ana = library(dir.path());
+    // The category has no guarantors, so this one of the duplicate has nowhere to go.
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO patron_guarantors (guarantee_id, name, relationship)
+             VALUES (2, 'Bia Modelo', '')",
+            [],
+        )
+        .unwrap();
     let (server, address) = start(dir.path());
     let cookie = sign_in(address, "mesa");
     let record = request(
@@ -261,6 +270,10 @@ fn the_desk_merges_a_duplicate_into_the_record() {
     assert_status(&merged, 200);
     assert!(
         merged.contains("The record with card 000200 was merged into this one and deleted."),
+        "{merged}"
+    );
+    assert!(
+        merged.contains("these guarantors of the other record: Bia Modelo."),
         "{merged}"
     );
     // The number is now a former one of this record.

@@ -8,11 +8,12 @@ use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::patrons::{PatronCommand, PatronDeskError};
-use elzevir_app::staff::Permission;
+use elzevir_app::patron_enrolment::LinksLeft;
+use elzevir_app::patrons::{PatronCommand, PatronDesk, PatronDeskError};
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_data::personal_data::Movement;
 use elzevir_domain::patron::PatronId;
-use elzevir_web_templates::{AnonymizeSection, DeleteSection};
+use elzevir_web_templates::{AnonymizeSection, DeleteSection, I18n};
 use serde::Deserialize;
 
 use crate::AppState;
@@ -32,13 +33,41 @@ pub(crate) fn section(
         export: exports(session).then(|| format!("/equipe/leitores/{id}/exportar")),
         action: anonymizes(session).then(|| format!("/equipe/leitores/{id}/anonimizar")),
         refused,
-        // What stops the deletion is read with the page.
+        // Whom the patron answers for and what stops the deletion are read with the page.
+        guarantees: None,
         delete: anonymizes(session).then(|| DeleteSection {
             patron: id,
             movement: Vec::new(),
             refused: None,
         }),
     }
+}
+
+/// Whom `patron` answers for, which anonymizing them undoes (guarantors.md, item 7): by name
+/// those `actor` sees, and the others counted.
+pub(crate) fn guarantees(
+    desk: &dyn PatronDesk,
+    actor: StaffId,
+    patron: PatronId,
+) -> Result<LinksLeft, PatronDeskError> {
+    let mut links = LinksLeft::default();
+    for line in desk.guarantors(patron)?.guarantees {
+        let hidden = match line.patron {
+            Some(guarantee) => desk.out_of_sight(actor, guarantee)?.is_some(),
+            None => false,
+        };
+        if hidden {
+            links.elsewhere += 1;
+        } else {
+            links.names.push(line.name);
+        }
+    }
+    Ok(links)
+}
+
+/// The sentence on [`guarantees`].
+pub(crate) fn guarantees_text(t: &I18n, links: &LinksLeft) -> Option<String> {
+    crate::patron_enrolment::names_in(t, "patron-anonymize-guarantees", links)
 }
 
 /// The message that names a kind of movement on the page.

@@ -74,12 +74,34 @@ fn has_guarantor_patron(document: &Value) -> bool {
         })
 }
 
-/// The sentences of "For how long", from the retention in force (item 66).
-fn periods(t: &I18n, config: &WebConfig, keeps_history: bool) -> Vec<String> {
+/// How many returned loans and ended holds of `document` still carry the patron's name.
+fn kept_history(document: &Value) -> (u64, u64) {
+    let rows = |key: &str| {
+        (document.get(key).and_then(Value::as_array)).map_or(0, |rows| rows.len() as u64)
+    };
+    (rows("returned_loans"), rows("ended_holds"))
+}
+
+/// The sentences of "For how long", from the retention in force (item 66). `(loans, holds)`
+/// is what still carries the patron's name, which outlives a consent taken back.
+fn periods(
+    t: &I18n,
+    config: &WebConfig,
+    keeps_history: bool,
+    (loans, holds): (u64, u64),
+) -> Vec<String> {
     let days = |key: &str, days: u32| t.get_numbers(key, &[("days", u64::from(days))]);
     let history = match (keeps_history, config.reading_history_days) {
         (true, Some(period)) => days("opac-privacy-history-kept-days", period),
         (true, None) => t.get("opac-privacy-history-kept"),
+        (false, None) if loans + holds > 0 => t.get_numbers(
+            "opac-privacy-history-left",
+            &[("loans", loans), ("holds", holds)],
+        ),
+        (false, Some(period)) if loans + holds > 0 => t.get_numbers(
+            "opac-privacy-history-left-days",
+            &[("loans", loans), ("holds", holds), ("days", period.into())],
+        ),
         (false, _) => t.get("opac-privacy-history-not-kept"),
     };
     let expired = config.anonymize_expired_days.map_or_else(
@@ -212,15 +234,20 @@ fn view(state: &AppState, csrf: &str, own: &Own, said: Said, status: StatusCode)
             .iter()
             .map(|section| (section_name(t, section), section.rows))
             .collect(),
-        periods: periods(t, &state.inner.config, keeps_history(document))
-            .into_iter()
-            .chain(own.last_borrowers.map(|days| last_borrowers(t, days)))
-            .chain(own.last_active.then(|| t.get("opac-privacy-last-active")))
-            .chain(
-                (own.to_guarantors && has_guarantor_patron(document))
-                    .then(|| t.get("opac-privacy-notices-to-guarantors")),
-            )
-            .collect(),
+        periods: periods(
+            t,
+            &state.inner.config,
+            keeps_history(document),
+            kept_history(document),
+        )
+        .into_iter()
+        .chain(own.last_borrowers.map(|days| last_borrowers(t, days)))
+        .chain(own.last_active.then(|| t.get("opac-privacy-last-active")))
+        .chain(
+            (own.to_guarantors && has_guarantor_patron(document))
+                .then(|| t.get("opac-privacy-notices-to-guarantors")),
+        )
+        .collect(),
         policy: own.policy,
         openings: openings(document, &state.inner.config.time_zone)
             .iter()
@@ -620,17 +647,25 @@ mod tests {
     fn the_periods_follow_the_retention_in_force() {
         let t = I18n::english().unwrap();
         let mut config = WebConfig::default();
-        let open = periods(&t, &config, true);
-        assert!(open[0].contains("until you stop keeping it"), "{open:?}");
+        let open = periods(&t, &config, true, (2, 0));
+        assert!(open[0].contains("until you ask to forget"), "{open:?}");
+        // Taking the consent back erases nothing, and the page says so.
+        let left = periods(&t, &config, false, (2, 1));
+        assert!(
+            left[0].contains("2 returned loans") && left[0].contains("1 ended hold still carry"),
+            "{left:?}"
+        );
         assert!(open[1].contains("until the library anonymizes it"));
         config.reading_history_days = Some(730);
         config.anonymize_expired_days = Some(1);
         config.suggestions_days = Some(90);
-        let set = periods(&t, &config, true);
+        let set = periods(&t, &config, true, (0, 0));
         assert!(set[0].contains("for 730 days"), "{set:?}");
         assert!(set[1].contains("anonymized 1 day after"), "{set:?}");
         assert!(set[2].contains("deleted 90 days after"), "{set:?}");
-        let not_kept = periods(&t, &config, false);
+        let left = periods(&t, &config, false, (1, 0));
+        assert!(left[0].contains("for 730 days"), "{left:?}");
+        let not_kept = periods(&t, &config, false, (0, 0));
         assert!(not_kept[0].contains("without your name"), "{not_kept:?}");
     }
 }

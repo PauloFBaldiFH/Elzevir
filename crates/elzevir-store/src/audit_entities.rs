@@ -13,8 +13,15 @@ use crate::cached::CachedStatements;
 use crate::{StoreError, WriteTx};
 use Found::{Barcode, Each, Fixed, Id, Login};
 
-/// Links the command being written to every entity of `touched`.
-pub(crate) fn mark(tx: &WriteTx<'_>, touched: &Touched) -> Result<(), StoreError> {
+/// Links the command of `kind` being written to every entity of `touched`.
+pub(crate) fn mark(tx: &WriteTx<'_>, kind: &str, touched: &Touched) -> Result<(), StoreError> {
+    // Such a line would be a reading history nobody agreed to: whoever adds a command says
+    // what becomes of the patron in it (docs/specs/circulation/lgpd.md, item 35a). Checked in
+    // debug builds, so that any test that runs the command finds it.
+    debug_assert!(
+        !names_a_reader(touched) || crate::patron_loan_log::is_declared(kind),
+        "{kind} names a patron beside an Item or a hold and is not in patron_loan_log.rs"
+    );
     for touch in touched.entities() {
         // An Item or an account named by barcode or login that no longer resolves has
         // nothing to link to: the command's own entry keeps what it named.
@@ -27,6 +34,13 @@ pub(crate) fn mark(tx: &WriteTx<'_>, touched: &Touched) -> Result<(), StoreError
         }
     }
     Ok(())
+}
+
+/// Whether the line names a patron beside an Item or a hold.
+fn names_a_reader(touched: &Touched) -> bool {
+    let has =
+        |wanted: &[E]| (touched.entities().iter()).any(|touch| wanted.contains(&touch.entity));
+    has(&[E::Patron]) && has(&[E::Item, E::Hold])
 }
 
 /// The id of the touched entity.

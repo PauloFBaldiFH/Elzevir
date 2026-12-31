@@ -14,7 +14,7 @@ use elzevir_app::source_servers::{
     ServerState, SruAccess, SruVersion, Z3950Access,
 };
 use elzevir_domain::call_number::{AuthorTable, MAX_TABLE_LINES, TableReport};
-use elzevir_domain::long_overdue::{DEFAULT_MAX_DAYS, LongOverdueSettings};
+use elzevir_domain::long_overdue::{DEFAULT_MAX_DAYS, LongOverdueSettings, is_long_overdue_range};
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
 use elzevir_domain::policy::CirculationFile;
 #[cfg(test)]
@@ -779,15 +779,22 @@ struct LongOverdue {
 
 impl LongOverdue {
     /// The settings, or why they cannot be.
-    fn settings(&self) -> Result<LongOverdueSettings, &'static str> {
+    fn settings(&self) -> Result<LongOverdueSettings, String> {
         let lost_status = self.lost_status.unwrap_or(1);
         // Koha skips a range whose lost value is zero, since zero is "not lost".
         if lost_status <= 0 {
-            return Err("lost_status must be above zero");
+            return Err("lost_status must be above zero".to_owned());
+        }
+        let max_days = self.max_days.unwrap_or(DEFAULT_MAX_DAYS);
+        if !is_long_overdue_range(self.days, max_days) {
+            return Err(format!(
+                "days must be at least 1 and below max_days ({max_days}); to never declare an \
+                 overdue Item lost, remove the section"
+            ));
         }
         Ok(LongOverdueSettings {
             days: self.days,
-            max_days: self.max_days.unwrap_or(DEFAULT_MAX_DAYS),
+            max_days,
             lost_status,
             charge: self.charge.unwrap_or(false),
             mark_returned: self.mark_returned.unwrap_or(false),
@@ -1337,10 +1344,21 @@ fn policy_url(privacy: &Privacy) -> Result<Option<String>, String> {
 /// How long patrons' data is kept, from `[privacy]` and `[suggestions]`, or why a
 /// period in `path` does not read.
 fn retention(config: &Config, path: &Path) -> Result<elzevir_app::patrons::Retention, String> {
+    // Zero reads as "never" to most people and would erase at once, for good (lgpd.md,
+    // item 12a).
+    let days = |key: &str, days: Option<u32>| match days {
+        Some(0) => Err(format!(
+            "{}: [privacy] {key} is at least 1: 0 would erase at once; to never erase, remove \
+             the line",
+            path.display()
+        )),
+        days => Ok(days),
+    };
+    let privacy = &config.privacy;
     Ok(elzevir_app::patrons::Retention {
-        reading_history_days: config.privacy.reading_history_days,
-        anonymize_expired_days: config.privacy.anonymize_expired_days,
-        donor_days: config.privacy.donor_days,
+        reading_history_days: days("reading_history_days", privacy.reading_history_days)?,
+        anonymize_expired_days: days("anonymize_expired_days", privacy.anonymize_expired_days)?,
+        donor_days: days("donor_days", privacy.donor_days)?,
         suggestions_days: config
             .suggestions
             .keep_days()
@@ -1705,6 +1723,21 @@ mod tests {
         assert_eq!(retention.reading_history_days, Some(730));
         assert_eq!(retention.anonymize_expired_days, Some(1095));
         assert_eq!(retention.donor_days, Some(1825));
+        // Item 12a: zero is refused with the way out, and one day still counts.
+        for key in [
+            "reading_history_days",
+            "anonymize_expired_days",
+            "donor_days",
+        ] {
+            std::fs::write(&config, format!("[privacy]\n{key} = 0\n")).unwrap();
+            let refused = load(dir.path()).unwrap_err();
+            assert!(
+                refused.contains(key) && refused.contains("remove the line"),
+                "{refused}"
+            );
+            std::fs::write(&config, format!("[privacy]\n{key} = 1\n")).unwrap();
+            load(dir.path()).unwrap();
+        }
         std::fs::write(
             &config,
             "[privacy]\npolicy_url = \" https://biblioteca.example.org/privacidade \"\n",
@@ -2255,6 +2288,23 @@ mod tests {
         )
         .unwrap();
         assert!(load(dir.path()).unwrap_err().contains("lost_status"));
+        // Item 20a: a range nothing falls in, or that takes what fell due yesterday.
+        let range = |text: &str| {
+            std::fs::write(&config, format!("[circulation.long_overdue]\n{text}")).unwrap();
+            load(dir.path()).map(|loaded| loaded.long_overdue.unwrap().days)
+        };
+        for refused in [
+            "days = 0\n",
+            "days = 366\n",
+            "days = 400\n",
+            "days = 60\nmax_days = 60\n",
+        ] {
+            let why = range(refused).unwrap_err();
+            assert!(why.contains("remove the section"), "{refused}: {why}");
+        }
+        assert_eq!(range("days = 1\n"), Ok(1));
+        assert_eq!(range("days = 365\n"), Ok(365));
+        assert_eq!(range("days = 400\nmax_days = 730\n"), Ok(400));
         std::fs::write(&config, "[circulation.long_overdue]\nlost_status = 1\n").unwrap();
         assert!(load(dir.path()).unwrap_err().contains("days"));
     }

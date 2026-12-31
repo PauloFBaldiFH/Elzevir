@@ -5,6 +5,8 @@
 
 use std::fmt::Write as _;
 
+use elzevir_app::circulation_settings::{Policies, in_force};
+use elzevir_app::file_keys::FILE_KEYS;
 use elzevir_app::koha_left_behind::{
     Destination, Group, LeftLine, NoSource, NoticeCounterpart, SavedReport,
 };
@@ -17,15 +19,36 @@ use elzevir_app::koha_switch_report::preview::{
 };
 use elzevir_app::reports::model::EntityId;
 use elzevir_app::reports::ready::Ready;
+use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_web_templates::{I18n, SwitchRow};
 
 use super::{preference_row, rule_row};
+use crate::circulation_choices::value_text;
+use crate::library_configuration::unset_text;
+
+/// What holds in Elzevir while nobody answers for `field`, a policy choice by its key or
+/// `[section] name` of elzevir.toml: its default, never the value Koha had
+/// (docs/specs/migration/koha-preferences.md, item 11a).
+#[must_use]
+pub fn held_meanwhile(t: &I18n, field: &str) -> Option<String> {
+    if let Some(choice) = ChoiceKey::from_key(field) {
+        let value = in_force(&Policies::koha_defaults(), choice).value;
+        return Some(value_text(t, choice, Some(value)));
+    }
+    let (section, name) = field.strip_prefix('[')?.split_once("] ")?;
+    let path = format!("{section}.{name}");
+    FILE_KEYS
+        .iter()
+        .find(|key| key.path == path)
+        .map(|key| unset_text(t, key))
+}
 
 /// The key of a group of what stays in Koha, in the texts.
 const fn left_group_key(group: Group) -> &'static str {
     match group {
         Group::FinishFirst => "koha-left-group-finish-first",
         Group::SetUpAgain => "koha-left-group-set-up-again",
+        Group::WorksDifferently => "koha-left-group-works-differently",
         Group::NotInVersion => "koha-left-group-not-in-version",
         Group::SqlReports => "koha-left-group-sql-reports",
         Group::Notices => "koha-left-group-notices",
@@ -255,6 +278,7 @@ pub fn left_line(t: &I18n, line: &LeftLine) -> String {
             ("count", *rows),
             &[("table", table), ("column", column)],
         ),
+        LeftLine::ReturnClaimsOn => t.get("koha-left-return-claims-on"),
         LeftLine::OtherTable { table, rows } => {
             t.get_count_and_texts("koha-left-table", ("count", *rows), &[("table", table)])
         }
@@ -656,8 +680,40 @@ mod tests {
     use std::collections::BTreeSet;
 
     use elzevir_app::koha_left_behind::Topic;
+    use elzevir_app::koha_switch_report::{PreferenceFate, PreferenceLine};
 
     use super::*;
+
+    /// docs/specs/migration/koha-preferences.md, item 11a: what holds is said, and it is
+    /// Elzevir's own, for a policy choice and for a key of the file.
+    #[test]
+    fn a_value_refused_says_what_holds_in_its_place() {
+        let refused = |field: &str| {
+            line(
+                &I18n::english().unwrap(),
+                PreviewLine::Preference(&PreferenceLine {
+                    name: "Fictional".to_owned(),
+                    fate: PreferenceFate::FieldRefuses(field.to_owned()),
+                }),
+            )
+        };
+        let debt = refused("circulation.debt.hold_debt_limit");
+        assert!(
+            debt.ends_with("Until the library sets it, this holds: 5.00."),
+            "{debt}"
+        );
+        // A choice is never written to the file.
+        assert!(!debt.contains("koha_legacy"), "{debt}");
+        let days = refused("[privacy] anonymize_expired_days");
+        assert!(days.contains("[koha_legacy]"), "{days}");
+        assert!(
+            days.contains("Until the library sets it, this holds: "),
+            "{days}"
+        );
+        // A place that names no single setting says nothing it does not know.
+        let other = refused("[acquisitions.marc_order]");
+        assert!(!other.contains("this holds"), "{other}");
+    }
 
     #[test]
     fn every_subject_group_and_reason_has_its_own_text_in_both_languages() {

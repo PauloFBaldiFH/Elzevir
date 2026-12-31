@@ -2,6 +2,8 @@
 //! The two runs that erase patrons or charge for Items by themselves, which come from Koha
 //! turned off (docs/specs/migration/koha-preferences.md, item 4a).
 
+use elzevir_domain::long_overdue::{DEFAULT_MAX_DAYS, is_long_overdue_range};
+
 use super::{Off, Section, Setting, Values};
 
 /// The runs Koha had a period for that come turned off, because the first day of the server
@@ -58,7 +60,9 @@ const ANONYMIZATION_OFF: &str = "Koha anonymized expired patrons, but only the o
 pub(super) fn long_overdue(values: &mut Values) -> Option<(u32, Section)> {
     let days = values.get("DefaultLongOverdueDays").trim();
     let lost = values.get("DefaultLongOverdueLostValue");
-    let days: u32 = days.parse().ok()?;
+    // Zero days, or more than the run looks back, is not taken: it stays for review.
+    let days: u32 =
+        (days.parse().ok()).filter(|days| is_long_overdue_range(*days, DEFAULT_MAX_DAYS))?;
     let lost_status: i64 = lost.trim().parse().ok().filter(|status| *status > 0)?;
     let charge = values.get("DefaultLongOverdueChargeValue") == lost;
     values.turn_off("DefaultLongOverdueDays");
@@ -97,10 +101,13 @@ pub(super) fn long_overdue(values: &mut Values) -> Option<(u32, Section)> {
 pub(super) fn privacy(values: &mut Values) -> (Option<ExpiredPatrons>, Option<Section>) {
     let mut settings = Vec::new();
     let days = |values: &Values, name| values.get(name).trim().parse::<u32>().ok();
-    let expired = days(values, "PatronAnonymizeDelay").map(|after| ExpiredPatrons {
-        after,
-        locked_after: days(values, "LockExpiredDelay"),
-    });
+    // In Koha zero anonymizes at once, and Elzevir does not take it (lgpd.md, item 12a).
+    let expired = days(values, "PatronAnonymizeDelay")
+        .map(|after| ExpiredPatrons {
+            after,
+            locked_after: days(values, "LockExpiredDelay"),
+        })
+        .filter(|expired| expired.days() > 0);
     let off = expired.map(|expired| {
         values.turn_off("PatronAnonymizeDelay");
         let days = Setting::Integer(i64::from(expired.days()));
@@ -149,7 +156,7 @@ mod tests {
             // Koha waits for the lock, which comes later.
             ("0", "1095", Some(1095)),
             ("730", "365", Some(730)),
-            ("0", "", Some(0)),
+            ("0", "", None),
             ("", "365", None),
         ] {
             let config = prefs_config(&preferences(&[
@@ -192,6 +199,25 @@ mod tests {
             matches!(&line.fate, PreferenceFate::TurnedOff(field)
                      if field.starts_with("[circulation.long_overdue]"))
         }));
+    }
+
+    /// Zero, and a wait past the end of the range, are listed for review: the server would not
+    /// start with them (docs/specs/circulation/account.md, item 20a; lgpd.md, item 12a).
+    #[test]
+    fn a_period_of_zero_days_is_left_for_review() {
+        for days in ["0", "366", "400"] {
+            let config = prefs_config(&preferences(&[
+                ("DefaultLongOverdueDays", days),
+                ("DefaultLongOverdueLostValue", "1"),
+                ("PatronAnonymizeDelay", "0"),
+            ]));
+            let toml = turned_on(&config);
+            assert!(!toml.contains_key("circulation"), "{days}: {}", config.toml);
+            assert!(!toml.contains_key("privacy"), "{days}: {}", config.toml);
+            for name in ["DefaultLongOverdueDays", "PatronAnonymizeDelay"] {
+                assert!(config.report.legacy.iter().any(|n| n == name), "{name}");
+            }
+        }
     }
 
     #[test]

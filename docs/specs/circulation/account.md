@@ -32,6 +32,7 @@
 18. Each run's result goes to the server log (`fines.charged` with counts of overdue loans and fines posted or kept, or `fines.failed` on failure, with another attempt next hour).
 19. Accounts are excluded from the import summary.
 20. **Long overdue becomes lost.** With `[circulation.long_overdue]` in `elzevir.toml` (off by default, as in Koha where `DefaultLongOverdueDays` is blank), the same hourly run marks a checked-out item as lost if its due date is between `days` and `max_days` days before today (default 366): earlier than today's midnight minus `days` and no earlier than today's midnight minus `max_days`, counting calendar days without the branch calendar, like `longoverdue.pl`. The item receives `lost_status` (default 1, "lost"). Items already with that status are ignored, and so are those with a status listed in `skip_lost_statuses` (Koha: `DefaultLongOverdueSkipLostStatuses`), such as one the staff is still searching for.
+20a. **A range that makes sense.** `days` is at least 1 and below `max_days`; otherwise the server does not start and says to remove the section to turn the rule off. With 0, whatever fell due yesterday would be lost and charged in the first hour, when 0 was most likely meant as "off"; with `days` at or past `max_days`, no due date ever falls in the range and the rule would be off without a word. Koha takes both. The switch does not bring such a `DefaultLongOverdueDays`: it stays off and is listed for review.
 21. Without `charge`, the item only becomes lost. The loan continues and its fine stops growing because daily fines ignore lost items. With `mark_returned`, the loan also ends.
 22. With `charge` enabled, in addition to marking lost, the loan's open fine becomes `LOST` (a zero fine with no payment is deleted as in item 7; what is owed of any other is forgiven first when the library chose so, `circulation.debt.forgive_lost_item_fine`, off as in Koha). Unless the library chose not to charge a loss (`circulation.debt.charge_lost_items`, on as in Koha), the patron receives a `LOST` debit for the item's replacement price when positive, and a `PROCESSING` debit for the `lost_item_processing_fee` rule for the item's branch and policy when positive. The loan ends (Koha's `MarkLostItemsAsReturned` includes `cronjob` by default). A loan still open whose `LOST` debit is paid or written off to the last cent ends then, at the branch where the Item is ([return claims](return-claims.md), item 6).
 23. No lost-item debit is posted twice for the same loan. If a `LOST` debit already exists for it, nothing is charged again.
@@ -152,7 +153,7 @@ Long overdue:
 
 ```toml
 [circulation.long_overdue]
-days = 60          # obrigatório; liga a perda por atraso longo
+days = 60          # obrigatório, de 1 a max_days - 1; liga a perda por atraso longo
 lost_status = 1    # situação de perda gravada no exemplar
 charge = true      # cobra reposição e taxa e termina o empréstimo
 max_days = 366     # vencimentos mais antigos que isso são ignorados

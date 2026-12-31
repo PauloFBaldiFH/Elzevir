@@ -141,8 +141,10 @@ impl ChoiceType {
 /// Reads a Koha amount preference as Koha uses it: Perl reads the text in a boolean
 /// context first, where only empty and `0` are false, so those two mean no limit (`None`);
 /// any other number is a limit, read to the cent with a third decimal rounded half up, so
-/// `0.00` is a limit of zero (`Some(0)`). `Err` for a value a library would not mean as
-/// an amount, such as a negative one or text, which the switch reports as not brought.
+/// `0.00` is a limit of zero (`Some(0)`). A comma stands for the point, as a library whose
+/// language writes `20,00` typed it; Perl stops at the comma and reads 20. `Err` for a value a
+/// library would not mean as an amount, such as a negative one or text, which the switch
+/// reports as not brought.
 ///
 /// # Errors
 /// The text, when it is not an amount.
@@ -151,7 +153,7 @@ pub fn koha_amount(text: &str) -> Result<Option<i64>, &str> {
         return Ok(None);
     }
     let trimmed = text.trim();
-    let (whole, fraction) = trimmed.split_once('.').unwrap_or((trimmed, ""));
+    let (whole, fraction) = trimmed.split_once(['.', ',']).unwrap_or((trimmed, ""));
     let digits = |part: &str| part.chars().all(|c| c.is_ascii_digit());
     if whole.len() > 12
         || !digits(whole)
@@ -561,7 +563,12 @@ mod tests {
         assert_eq!(koha_amount(".75"), Ok(Some(75)));
         assert_eq!(koha_amount("0.005"), Ok(Some(1)));
         assert_eq!(koha_amount("-1"), Err("-1"));
-        assert_eq!(koha_amount("5,00"), Err("5,00"));
+        assert_eq!(koha_amount("5,00"), Ok(Some(500)));
+        assert_eq!(koha_amount("0,00"), Ok(Some(0)));
+        assert_eq!(koha_amount("20,5"), Ok(Some(2_050)));
+        assert_eq!(koha_amount("1.234,50"), Err("1.234,50"));
+        assert_eq!(koha_amount("R$ 20"), Err("R$ 20"));
+        assert_eq!(koha_amount(","), Err(","));
         assert_eq!(koha_amount("."), Err("."));
         assert_eq!(koha_amount(" "), Err(" "));
         assert_eq!(koha_amount("1234567890123"), Err("1234567890123"));

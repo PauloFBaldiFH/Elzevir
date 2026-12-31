@@ -1189,6 +1189,8 @@ fn the_configuration_page_shows_choices_and_file_and_never_a_secret() {
             "Not configured",
         ],
     );
+    // A period of erasure that nobody set is said as what it does (lgpd.md, item 12a).
+    assert_eq!(page.matches("Blank: kept forever").count(), 4, "{page}");
     assert!(!page.to_lowercase().contains("hush"), "{page}");
     // A key that is a choice shows once, in the choice.
     assert!(!page.contains("serials.staff_issue_count</code>"), "{page}");

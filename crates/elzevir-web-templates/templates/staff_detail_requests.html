@@ -32,6 +32,7 @@
 {% for request in erasures %}<section class="patron-request" aria-labelledby="erasure-{{ request.id }}">
   <h3 id="erasure-{{ request.id }}"><a href="/equipe/leitores/{{ request.id }}">{{ request.name }}</a> <span class="muted">{{ request.cardnumber }} · {{ request.asked }}</span></h3>
   {% if let Some(owed) = request.owed %}<p>{{ t.get_with("erasure-requests-owed", "amount", owed) }}</p>{% endif %}
+  {% if let Some(guarantees) = request.guarantees %}<p>{{ guarantees }}</p>{% endif %}
   {% if request.loans + request.holds == 0 %}<form method="post" action="/equipe/leitores/{{ request.id }}/apagamento">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label><input type="checkbox" name="confirm" value="1" required> {{ t.get("patron-anonymize-confirm") }}</label>

@@ -559,6 +559,7 @@ fn done_key(code: &str) -> Option<(bool, &'static str)> {
         "suspensao_separada" => (true, "opac-hold-suspend-set-aside"),
         "historico_sim" => (false, "opac-history-started"),
         "historico_nao" => (false, "opac-history-stopped"),
+        "historico_esquecido" => (false, "opac-history-stopped-forgotten"),
         "avisos" => (false, "due-notices-saved"),
         "avisos_dias" => (true, "due-notices-error-days"),
         "fiadores" => (false, "guarantor-view-saved"),

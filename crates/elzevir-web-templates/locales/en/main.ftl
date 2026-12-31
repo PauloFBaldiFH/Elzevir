@@ -2834,6 +2834,20 @@ patron-merge-cardnumber = Card number of the duplicate
 patron-merge-confirm = Both records are the same person; the other one is deleted for good
 patron-merge = Merge into this record
 patron-merged = The record with card { $cardnumber } was merged into this one and deleted. Moved: { $loans } loans, { $holds } holds, { $lines } account entries.
+patron-merged-unnamed = This patron keeps no reading history, so what the other record had of it came in without a name: { $loans ->
+    [one] 1 returned loan
+   *[other] { $loans } returned loans
+} and { $holds ->
+    [one] 1 hold that had ended
+   *[other] { $holds } holds that had ended
+}.
+patron-merged-holds = The two records had the same hold on: { $titles }. The one set aside or with the better place stayed, and the other was cancelled.
+patron-merged-guarantees-left = These patrons had the other record as guarantor, and the library's rules do not let this patron be one: { $names }. They need another guarantor.
+patron-merged-guarantors-left = The library's rules do not let this patron have these guarantors of the other record: { $names }.
+patron-merged-elsewhere = { $count ->
+    [one] 1 patron of another branch
+   *[other] { $count } patrons of other branches
+}
 patron-merge-unconfirmed = Tick the box that says both records are the same person to merge them.
 opac-details-title = Your details
 opac-details-hint = Change what is out of date and send it to the library. The card number, ID number and branch change at the library.
@@ -3113,6 +3127,7 @@ patron-export-hint = Downloads, as a JSON file, everything kept about this patro
 patron-export = Download data
 patron-anonymize-title = Anonymize
 patron-anonymize-hint = Removes the name, card number, ID number, contacts, note and OPAC access for good, here and in the audit log. Loans returned, holds ended and the account stay, without the patron. It cannot be undone.
+patron-anonymize-guarantees = This patron answers for: { $names }. Anonymizing removes those links, and whoever depends on them is left without this guarantor.
 patron-anonymize-confirm = I understand this cannot be undone
 patron-anonymize = Anonymize patron
 patron-anonymize-unconfirmed = Tick the box to confirm.
@@ -3266,6 +3281,8 @@ koha-switch-to-rules = Open the circulation rules
 koha-switch-field = Written to { $field } in elzevir.toml.
 koha-switch-field-refuses = { $field } does not take this value; it is kept in [koha_legacy] for review.
 koha-switch-turned-off = Written to { $field } in elzevir.toml, turned off: the library decides whether to turn it on.
+koha-switch-choice-refuses = The policy choice "{ $choice }" does not take the value Koha had, so it was not brought. See Administration > Policy choices.
+koha-switch-meanwhile = Until the library sets it, this holds: { $value }.
 koha-switch-choice = Saved as the policy choice "{ $choice }"; see Administration > Policy choices.
 koha-switch-step-pull-order = Read by the switch for the order in which the branches are asked for the copy of a hold.
 koha-switch-step-transfer-limits = Read by the switch for the branch transfer limits.
@@ -3288,6 +3305,7 @@ koha-switch-step-item-statuses = Read by the switch for the rules on the page of
 koha-switch-step-lost-item-charges = Read by the switch for what each circulation policy charges for a lost item.
 koha-switch-step-sort-bins = Read by the switch for the bins of the sorters.
 koha-switch-step-staff-accounts = Read by the switch for the permission to choose the due date of each staff account.
+koha-switch-step-record-types = Read by the switch: Koha followed the circulation policy of the record, not of the item, so each item came with that of its record.
 koha-switch-columns-left = Not brought whole: no rule in Elzevir hides items by { $columns }. The rest became rules in Administration > What the public does not see.
 koha-switch-unreadable = Not brought: the text is not in the form Koha can use. If something should be hidden, mark it in Administration > What the public does not see.
 koha-switch-no-field = Kept in [koha_legacy]: Elzevir does not have the setting for it yet.
@@ -3518,6 +3536,8 @@ koha-left-group-finish-first = To finish in Koha before the switch
 koha-left-group-finish-first-do = What is still waiting is not brought: finish it in Koha, then make this report again.
 koha-left-group-set-up-again = To set up again in Elzevir
 koha-left-group-set-up-again-do = Elzevir has them, but the switch does not bring them: write them down and make them again.
+koha-left-group-works-differently = What will work differently
+koha-left-group-works-differently-do = Koha had these options, and the switch does not bring them: see who will notice, and tell the staff.
 koha-left-group-not-in-version = Not in this version of Elzevir
 koha-left-group-not-in-version-do = Consult them in the Koha copy the library keeps.
 koha-left-group-sql-reports = Saved SQL reports
@@ -3611,11 +3631,22 @@ koha-left-framework-default = the default framework
 koha-left-framework = { $framework }: requires { $fields }
 koha-left-framework-free = { $framework }: requires no field
 koha-left-table = { $table }: { koha-left-count-rows }
+koha-left-return-claims-on = "The patron says it was returned": it was off in Koha, and in Elzevir the desk always offers it
 koha-left-topic-offline-operations = offline operations not processed
 koha-left-topic-patron-changes = patron changes and registrations waiting for approval
 koha-left-topic-unsent-notices = notices written and not sent
+koha-left-topic-loan-notes = notes of patrons about loans still open
 koha-left-topic-mail-servers = mail servers
 koha-left-topic-sip-accounts = SIP2 terminal accounts
+koha-left-topic-holds-kept-last = holds the staff pinned to the end of the queue; here a new hold goes after them
+koha-left-topic-categories-expired = patron categories with their own rule in the OPAC for an enrolment that ended; here the library's rule holds
+koha-left-topic-categories-previous-loan = patron categories with their own rule to warn of a title borrowed before; here the library's rule holds
+koha-left-topic-categories-history = patron categories whose new patrons started with a reading history kept; here they start without one, and choose whether to keep it
+koha-left-topic-categories-passwords = patron categories with their own password rules; here one rule serves everybody
+koha-left-topic-item-types-previous-loan = circulation policies with their own rule to warn of a title borrowed before; here the library's rule holds
+koha-left-topic-item-types-checkin-message = circulation policies with a message on return; here the message does not show
+koha-left-topic-item-types-returned-alone = circulation policies whose items Koha returned by itself at the end of the loan; here the staff return them
+koha-left-topic-branches-reply-to = branches with their own address for replies to e-mail; here replies go to the branch's e-mail
 koha-left-topic-interlibrary-loans = messages other library systems sent about interlibrary loans
 koha-left-topic-recalls = recalls
 koha-left-topic-bookings = item bookings
@@ -5866,6 +5897,7 @@ configuration-entries = { $count ->
 configuration-from-file = { $value }, from the server's file
 configuration-from-page = { $value }, saved by the library on its page
 configuration-unset-nothing = Not set
+configuration-unset-forever = Blank: kept forever
 configuration-unset-said = { $value }, Elzevir's default
 configuration-unset-computer = That of the server's computer
 configuration-unset-sender = The sender of the library's e-mail
@@ -10010,8 +10042,25 @@ opac-privacy-history-kept-days = You keep a reading history: the items you retur
     [one] 1 day
    *[other] { $days } days
 }, then the library keeps them without your name.
-opac-privacy-history-kept = You keep a reading history: the items you return and your ended holds stay linked to you until you stop keeping it.
+opac-privacy-history-kept = You keep a reading history: the items you return and your ended holds stay linked to you until you ask to forget them.
 opac-privacy-history-not-kept = You do not keep a reading history: when you return an item or a hold of yours ends, the library keeps it without your name.
+opac-privacy-history-left = You no longer keep a reading history, but what was kept before stays: { $loans ->
+    [one] 1 returned loan
+   *[other] { $loans } returned loans
+} and { $holds ->
+    [one] 1 ended hold
+   *[other] { $holds } ended holds
+} still carry your name, until you ask to forget them, further down this page.
+opac-privacy-history-left-days = You no longer keep a reading history, but what was kept before stays: { $loans ->
+    [one] 1 returned loan
+   *[other] { $loans } returned loans
+} and { $holds ->
+    [one] 1 ended hold
+   *[other] { $holds } ended holds
+} still carry your name for { $days ->
+    [one] 1 day
+   *[other] { $days } days
+} after they ended, or less if you ask to forget them, further down this page.
 opac-privacy-history-choose = Choose whether to keep a reading history
 opac-privacy-searches-choose = Choose whether your searches are kept, or see them
 opac-privacy-expired-days = If your enrolment expires, your record is anonymized { $days ->
@@ -10559,8 +10608,10 @@ opac-history-kept = The library keeps a record of the items you return, as you a
 opac-history-not-kept = The library does not keep a record of the items you return.
 opac-history-start = Keep my reading history
 opac-history-stop = Stop keeping my reading history
+opac-history-stop-forget = Also take my name off the returned loans and ended holds already kept. This cannot be undone.
 opac-history-started = From now on, the items you return are kept in your reading history.
-opac-history-stopped = From now on, the items you return are not kept.
+opac-history-stopped = From now on, the items you return are not kept. What was already kept stays linked to you until you ask to forget it, on the Privacy page.
+opac-history-stopped-forgotten = From now on, the items you return are not kept, and what was already kept no longer has your name.
 opac-history-open = See my reading history
 opac-history-none = No returned loan is kept in your reading history yet.
 opac-history-count = { $count ->
@@ -11896,6 +11947,10 @@ patron-batch-left-guarantor = { $count ->
 patron-batch-outside-ages = { $count ->
     [one] 1 of them would be outside the ages of { $category }
    *[other] { $count } of them would be outside the ages of { $category }
+}
+patron-batch-anonymized-next = { $count ->
+    [one] 1 of them would be anonymized at the next daily run, because the library erases who they are this long after the enrolment ends. Undoing the batch would not bring the data back
+   *[other] { $count } of them would be anonymized at the next daily run, because the library erases who they are this long after the enrolment ends. Undoing the batch would not bring the data back
 }
 patron-batch-unknown = { $count } card numbers were not found; the first ones are below
 patron-batch-not-found = Card numbers not found:
