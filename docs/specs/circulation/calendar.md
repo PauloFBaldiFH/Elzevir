@@ -27,7 +27,7 @@
 16. The whole week is saved at once, by the same `circ.change_calendar` command and permission. A weekday sent without times loses its hours, and one of the two may be left empty. A closing that is not after the opening is refused, naming the weekday, and nothing is written. The command reports how many weekdays changed.
 17. **Closed days win.** Hours never open a day: a weekday closed every week, a day of the year or a date closed stays closed whatever hours the weekday has. They tell when an open day opens, so a Saturday open as an exception opens at Saturday's hours.
 18. Copying the calendar to another branch also copies the hours of each weekday for which the other branch has none.
-19. **Nothing decides by the hours yet.** Due dates and fines are the same with or without them. The calculation of hourly loans already takes them ([due dates](due-date.md), items 5 to 7) and starts using them with `ConsiderLibraryHoursInCirculation` (roadmap item `U-03`).
+19. **Only a loan by the hour reads the hours** ([due dates](due-date.md), items 5 to 7a), as the choice `circulation.due_date.opening_hours` says (Koha: `ConsiderLibraryHoursInCirculation`). A loan by the day and the fines are the same with or without them.
 
 ### Loans due on a day closed later
 
@@ -82,4 +82,4 @@ Editing deviations, with calculation unaffected, approved by Paulo on 2026-11-19
 
 Postponing: Koha has a tool of its own (`tools/batch_extend_due_dates.pl`), where the staff choose the loans by category, item type, branch and due date, and a date or a number of days. Elzevir offers only what a closing asks for, where the closing is made.
 
-Opening hours: Koha shows them with the library's address; Elzevir keeps them with the days the branch closes, so both are seen together. More than one period a day (closing for lunch) and hours for one date are left for `U-03`.
+Opening hours: Koha shows them with the library's address; Elzevir keeps them with the days the branch closes, so both are seen together. More than one period a day (closing for lunch) and hours for one date are not in Koha and are not here: a loan by the hour may still be due during lunch.

@@ -58,6 +58,7 @@ mod no_renewal;
 mod on_site;
 mod on_site_use;
 mod opac_account;
+mod opening_hours;
 mod other_copies;
 mod overdue_ends;
 mod overdue_renewals;

@@ -12,9 +12,10 @@
    - `Calendar`: advance one open day at a time, skipping closed days.
    - `Datedue`: add calendar days. If the resulting day is closed, advance one day at a time to an open day.
    - `Dayweek`: add calendar days. If the resulting day is closed, the first step is 7 days when the period is a multiple of 7 and the day is not a weekly closure, and 1 day otherwise. Later steps are 7 days whenever the current day is not a weekly closure, regardless of period.
-5. Period in **hours**, `Days`: add hours. With `ConsiderLibraryHoursInCirculation` set to `close` or `open`, if the loan would go past today's closing time, it is due at today's closing time (`close`) or tomorrow's opening time (`open`).
+5. Period in **hours**, `Days`: add hours. The library says what its opening hours ([calendar](calendar.md), items 15 to 19) do to it, as the choice `circulation.due_date.opening_hours` (Koha: `ConsiderLibraryHoursInCirculation`), saved in `circulation_settings` and `close` while the row is empty, as Koha installs it. With `close` or `open`, if the loan would go past today's closing time, it is due at today's closing time (`close`) or tomorrow's opening time (`open`).
 6. Period in hours, other modes: same as item 5 for `close`. With `open`, start from today's opening time and add 24 hours. With no conflict, add the hours. If the result falls on a closed day, move to the next open day at **10:00** (retaining minutes).
 7. Library hours apply only when rows exist for today and tomorrow, with closing today and opening tomorrow. Otherwise use `ignore`.
+   **7a. The next opening.** A fourth value, `next_opening`, is of Elzevir. What would be due with the library open keeps its hour, the closing time included, however many days it takes. What would be due while it is closed, before it opens, after it closes or on a day the calendar closes, is due when it opens again, on whichever day that is. It is the same in every counting mode. A day whose hours are not written counts as open the whole day, since that does not mean closed, and opens at 10:00 for a loan that comes from a closed moment, the hour of item 6. Koha's `open` differs in two ways: it shortens a loan of 48 hours to the opening of the next day, and it looks at the next day alone, so a loan of a Friday evening is due on a closed Saturday or gets no limit.
 8. **Hard due date** (`hardduedate`, at 23:59 that day): `hardduedatecompare` of `-1` caps it (only when earlier), `0` fixes it, and `1` sets a floor (only when later).
 9. **`ReturnBeforeExpiry`**: if the due date exceeds 23:59 on the account expiry date (wall-clock comparison, without time zone), it is capped at that time. The library turns it on or off as the choice `circulation.due_date.return_before_expiry`, saved in `circulation_settings` (off, as Koha installs it, while the row is empty; [policy choices](../operations/policy-choices.md), items 12 to 16).
 10. After item 9, in a mode other than `Days`, if the due date falls on a closed day, move back to the previous open day.
@@ -39,6 +40,7 @@
 
 - `scenarios/circulacao/vencimento-emprestimo-padrao.yaml`: checkout with the library's actual rule and calendar (14 days, `Datedue`), recorded in the oracle.
 - `scenarios/circulacao/calcdatedue.t.yaml`: the 22 assertions from `CalcDateDue.t` (format in doc 05, §4).
+- `crates/elzevir-domain/tests/data/koha-hourly-loans-oracle.tsv`: 150 loans and renewals by the hour, recorded on Koha 26.05.06 by `tools/koha-parity/hourly_loans.pl` for the three values of `ConsiderLibraryHoursInCirculation` and four of `useDaysMode`. The 12 of half an hour are not compared: a rule of Elzevir takes whole hours. The calendar has 264 more ([calendar](calendar.md), section 3).
 
 ## 4. Edge cases
 
@@ -59,7 +61,7 @@
 
 ## 5. Deviations
 
-None. The 7-day step in item 4 for periods that are not multiples of 7 is Koha behavior (`get_push_amt` ignores the period) and is reproduced.
+The value `next_opening` of item 7a, which Koha does not have; no library starts with it. The 7-day step in item 4 for periods that are not multiples of 7 is Koha behavior (`get_push_amt` ignores the period) and is reproduced.
 
 ## 6. Out of scope
 

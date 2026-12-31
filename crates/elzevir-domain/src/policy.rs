@@ -22,7 +22,6 @@ use self::groups::{
 use crate::account::DebtSettings;
 use crate::audience::YoungerThanAudience;
 use crate::barcode_filter::BarcodeFilter;
-use crate::calendar::Calendar;
 use crate::catalog::Money;
 use crate::category_move::{CategoryMove, OnCategoryChange};
 use crate::checkin::CheckinSettings;
@@ -30,7 +29,7 @@ use crate::checkout::{
     CheckoutSettings, LostItemCheckout, OverduesBlockCheckout, TerminalHeldItems,
 };
 use crate::circulation::RenewalBase;
-use crate::due_date::{ConsiderLibraryHours, DueDateContext, LibraryHours, LoanRule};
+use crate::due_date::ConsiderLibraryHours;
 use crate::expired_patron::{ExpiredPatronBlocks, OwnAction};
 use crate::fine::{FineSettings, FinesCalendar};
 use crate::guarantor::SharedFields;
@@ -77,7 +76,7 @@ use koha_defaults::{
     default_kept, default_service_idle, koha_barcode_filter, koha_default_pickup,
     koha_expired_patron_blocks, koha_fines_calendar, koha_high_holds_control, koha_hold_end_unit,
     koha_hold_fee_mode, koha_ignored_statuses, koha_loan_count_fields, koha_lost_item, koha_money,
-    koha_movable_statuses, koha_numbered_credits, koha_on_category_change,
+    koha_movable_statuses, koha_numbered_credits, koha_on_category_change, koha_opening_hours,
     koha_overdue_restriction_end, koha_overdues, koha_overdues_at_checkout, koha_patron_activity,
     koha_receipt_numbering, koha_required_hold_days, koha_suspensions_calendar,
     koha_title_hold_fee, koha_withdrawal_blocks,
@@ -363,6 +362,8 @@ pub struct CirculationRow {
     pub course_end_notice_days: Option<u32>,
     /// `circulation.offline.offline_payments`, which Koha does not have.
     pub offline_payments: Option<bool>,
+    /// `circulation.due_date.opening_hours` (Koha: `ConsiderLibraryHoursInCirculation`).
+    pub opening_hours: Option<ConsiderLibraryHours>,
     /// `circulation.recalls.recall_goes_first`, which Koha does not have.
     pub recall_goes_first: Option<bool>,
     /// `circulation.cash.difference_closed_alone`, which Koha does not have.
@@ -708,6 +709,7 @@ impl CirculationRow {
         offline_oldest_days: None,
         course_end_notice_days: None,
         offline_payments: None,
+        opening_hours: None,
         recall_goes_first: None,
         difference_closed_alone: None,
         require_cash_session: None,
@@ -946,6 +948,7 @@ pub struct CirculationPolicy {
     offline_oldest_days: Resolved<u32>,
     course_end_notice_days: Resolved<u32>,
     offline_payments: Resolved<bool>,
+    opening_hours: Resolved<ConsiderLibraryHours>,
     recall_goes_first: Resolved<bool>,
     difference_closed_alone: Resolved<MoneyLimit>,
     require_cash_session: Resolved<bool>,
@@ -1392,6 +1395,7 @@ impl CirculationPolicy {
                 row.saved(row.offline_payments),
                 koha_boolean(ChoiceKey::OfflinePayments),
             ),
+            opening_hours: saved_or_koha(row.saved(row.opening_hours), koha_opening_hours()),
             recall_goes_first: saved_or_koha(
                 row.saved(row.recall_goes_first),
                 koha_boolean(ChoiceKey::RecallGoesFirst),
@@ -2860,32 +2864,7 @@ impl CirculationPolicy {
             ignored: self.high_holds.ignored.value,
         }
     }
-
-    /// What computing a due date reads besides the rule, the calendar and the patron.
-    ///
-    /// Koha: `ConsiderLibraryHoursInCirculation` is not applied yet (the calendar keeps the
-    /// opening hours, and roadmap item `U-03` brings the choice), `ReturnBeforeExpiry` as
-    /// resolved.
-    #[must_use]
-    pub const fn due_date<'a>(
-        &self,
-        rule: &'a LoanRule,
-        calendar: &'a Calendar,
-        patron_expiry: Option<Date>,
-    ) -> DueDateContext<'a> {
-        DueDateContext {
-            rule,
-            calendar,
-            hours: &NO_HOURS,
-            consider_hours: ConsiderLibraryHours::Ignore,
-            return_before_expiry: self.return_before_expiry.value,
-            patron_expiry,
-        }
-    }
 }
-
-/// No hours: loans by the hour, which read the calendar's, come with item `U-03`.
-static NO_HOURS: LibraryHours = LibraryHours([None; 7]);
 
 #[path = "policy_branches.rs"]
 mod branches;
@@ -2893,6 +2872,8 @@ mod branches;
 mod claims;
 #[path = "policy_desk_blocks.rs"]
 mod desk_blocks;
+#[path = "policy_due_dates.rs"]
+mod due_dates;
 #[path = "policy_groups.rs"]
 mod groups;
 #[path = "policy_notices.rs"]
