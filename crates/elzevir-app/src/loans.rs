@@ -6,6 +6,7 @@ use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
 use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::checkout::{Alert, Confirm, Impossible};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::pieces::PartsTold;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::rental_fee::RentalFees;
 use jiff::Zoned;
@@ -292,7 +293,7 @@ pub struct CheckedIn {
     /// (docs/specs/circulation/check-in.md, item 33).
     pub patron_has: PatronHas,
     /// The parts the Item comes with, for the desk to look at (item 34).
-    pub parts: Option<Box<str>>,
+    pub parts: Option<Box<PartsTold>>,
 }
 
 impl CheckedIn {

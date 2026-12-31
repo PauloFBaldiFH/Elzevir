@@ -111,6 +111,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::ChangePaymentMethod(change) => change_method(connection, change),
         CirculationCommand::SetItemStatus(change) => set_status(connection, change, &policy),
+        CirculationCommand::CountPieces(asked) => crate::kit_pieces::count(connection, asked),
         CirculationCommand::NotOnShelf(asked) => {
             crate::holds_to_pull::not_on_shelf(connection, (asked, tx.actor()), &policy)
         }

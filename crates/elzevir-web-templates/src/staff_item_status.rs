@@ -42,6 +42,8 @@ pub struct LastBorrowerLine {
 pub struct ItemStatusView {
     /// Its History (docs/specs/catalog/history.md, section 6).
     pub history: String,
+    /// The page of its pieces (docs/specs/circulation/kits.md).
+    pub pieces: String,
     /// Its barcode.
     pub barcode: String,
     /// The title.

@@ -25,7 +25,7 @@ fn give_back(library: &Library, checked: bool) -> Result<Option<String>, Checkin
     let command = CirculationCommand::Checkin(request);
     match submit(&library.store, WriteCommand::Circulation(command)) {
         Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => {
-            Ok(done.parts.map(String::from))
+            Ok(done.parts.map(|told| told.parts))
         }
         Err(CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Checkin(
             refusal,

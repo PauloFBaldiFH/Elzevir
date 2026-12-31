@@ -323,6 +323,10 @@ const FATES: &[(&str, Fate)] = &[
         Elsewhere("a note of the shelf the Item was not on, which ends with it"),
     ),
     (
+        "missing_pieces",
+        Elsewhere("what the last count of a kit missed, which keeps the number (kits.md, item 13)"),
+    ),
+    (
         "inventory_readings",
         Elsewhere("history, which keeps the number"),
     ),

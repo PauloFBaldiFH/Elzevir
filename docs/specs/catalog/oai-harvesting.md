@@ -1,0 +1,90 @@
+# Harvesting records from other repositories (`W7-15`)
+
+> Status: v0. Fronts and reasons in the [study of Koha's modules](../../architecture/koha-modules-study.md); the card is in [doc 03](../../architecture/03-reconstruction-strategy.md). The other direction, Elzevir answering harvesters, is [oai-pmh.md](../opac/oai-pmh.md).
+
+A library in a consortium fills its catalog from the repositories and catalogs of the other members, and an open journal portal gives good records for an online collection. Elzevir asks them by [OAI-PMH 2.0](https://www.openarchives.org/OAI/openarchivesprotocol.html), and what arrives goes through the [import](universal-import.md) that every file goes through: the batch, the preview, the [matching](record-matching.md), the confirmation by a person, and the [undoing](undoing-an-import.md).
+
+Delivered in four parts, each in its own pull request:
+
+| Part | What it brings |
+|---|---|
+| **a** | The client, the conversion of Dublin Core, and one harvest on the command line that ends in a batch |
+| **b** | The list of repositories, its screen, permission and History, the harvest from the screen, and what was deleted at the other side |
+| **c** | The daily harvest, the report by e-mail, and Koha's `oai_servers` at the switch |
+| **d** | Authorities |
+
+## 1. One harvest (part a)
+
+1. **What is asked.** An address, a set (optional), a format and a first day (optional). Elzevir sends `ListRecords` with them and follows each `resumptionToken` to the end. The address is `http` or `https` with no query and no fragment.
+2. **Formats.** `marc21`, `marcxml` and `marc-xml` carry MARCXML, read as MARC21 or UNIMARC as in a file. `oai_dc` is converted (section 2). The name goes to the repository as it was written, because repositories do not agree on it. Any other name is accepted when what arrives is MARCXML.
+3. **What becomes of a record:**
+
+   | Header and content | What happens |
+   |---|---|
+   | A record that can be read | Goes to the batch |
+   | `status="deleted"` | Counted and listed by its identifier. Never touches the catalog |
+   | Content that is not MARC or Dublin Core, or breaks the limits of a record | Counted and listed by its identifier, with the reason |
+   | No identifier | Counted as unreadable, as Koha skips it |
+   | The same identifier twice | The last one stays, and the first is counted as repeated. The protocol lets a record change during a harvest |
+
+4. **The number and where it is from.** A MARC record keeps its `001` and `003`, and a `001` without a `003` gets the host of the address as its `003`. The [rule of the control number](record-matching.md) then finds it again. A record without a `001`, and one converted from Dublin Core, takes the identifier of the repository as its `001`, and the host of the address as its `003`. The second harvest of the same repository therefore finds what the first brought, also without ISBN or ISSN. UNIMARC has no field for whose a number is, so a UNIMARC record is found again only by ISBN or ISSN, when the operator chooses that rule. Koha keeps the same tie in tables of its own (`import_oai_biblios`).
+5. **The batch.** The records go to one MARCXML batch of the operator, and the command prints its identifier. It starts with the rule of the control number: a record that came before is replaced, a new one enters, and the copies of the other library stay out, because they are not here. Koha does the same with each record (`ModBiblio` and `AddBiblio`), but without asking. The operator sees each replacement in the preview and may choose another rule. From there on it is a batch like any other. A harvest that brings no record makes no batch, and says so.
+6. **An empty answer is an answer.** `noRecordsMatch` means nothing is new since that day. Any other error of the protocol (`badArgument`, `cannotDisseminateFormat`, `noSetHierarchy`, `badResumptionToken`) stops the harvest with the words of the repository.
+7. **Courtesy and limits.** One request at a time, with a second between them. `Retry-After` is obeyed up to 120 seconds, three times for each page. A page has 8 MiB and 60 seconds at most, a harvest 100,000 records, 10,000 pages and 256 MiB of MARCXML. A token that was used before ends the harvest as an error, so that a repository in a loop is not asked for ever. Past a limit the harvest stops, keeps nothing, and says which limit and the remedy: a set or a later first day.
+8. **Interrupted.** When a page does not come, nothing enters: a batch cut in half would look like a whole one. The harvest starts again from the beginning.
+9. **Addresses.** The rules of every address Elzevir asks hold ([copy cataloging](copy-cataloging.md), section 4): the certificate must be valid, at most three redirects are followed, and an address inside a private network is refused, also when a name or a redirect leads to it. The command has `--own-network` for the repository of the library itself.
+10. **Who may.** Who may import records. The operator is the owner of the batch.
+
+## 2. Dublin Core
+
+11. `oai_dc` has fifteen elements of plain text. Koha needs an XSLT for it, written by the library or taken from the ones it installs. Here the conversion is built in, by the [crosswalk of the Library of Congress](https://www.loc.gov/marc/dccross.html) from unqualified Dublin Core to MARC21, so nobody has to write one:
+
+   | Element | MARC21 | Remark |
+   |---|---|---|
+   | `title` | `245 $a`; the others `246 $a` | Without a title the record is unreadable, because a Work needs one |
+   | `creator` | `100` or `110` for the first, `700` or `710` for the others, with `$e author` | Dublin Core does not say whether it is a person or an organization. The Library of Congress uses `720`, which the catalog has no place for. A name with a comma is taken as a person, as repositories write it, and any other as an organization; the preview shows it |
+   | `contributor` | `700` or `710` with `$e contributor` | By the same rule |
+   | `subject` | `653 $a` | No list is named |
+   | `description` | `520 $a` | |
+   | `publisher` | `264 _1 $b` | |
+   | `date` | `264 _1 $c` | The first, as written |
+   | `type` | `655 _7 $a` with `$2 local` | |
+   | `format` | `500 $a`, with the name before | |
+   | `identifier` | `856 40 $u` when it is an `http` address; `020 $a`, `022 $a` or `024 7_ $a` when it is an ISBN, an ISSN or a DOI; else `024 8_ $a` | |
+   | `source`, `relation`, `coverage`, `rights` | `500 $a`, with the name before | The fields of the crosswalk (`786`, `787`, `540`) would not show in the catalog |
+   | `language` | `041 $a` when it is a code of three letters or a known code of two; else `546 $a` | |
+
+12. Nothing is left out: an element of another name, and a second `publisher` or `date`, goes to a `500` with its name. Blank elements are ignored.
+
+## 3. The list of repositories (part b)
+
+13. A repository has a name, an address, a set, a format, what it holds (bibliographic records or authorities), and one state: in use or paused. Koha: `oai_servers`, all its columns but `add_xslt`.
+14. The page of a repository shows its last harvests: when, by whom, from which day, how many records came, how many were deleted or unreadable, and the batch.
+15. **From which day.** The first harvest asks for everything. The next ones propose the day of the last one that finished, minus one day, because the clocks of the two sides differ. The operator changes it, or asks for everything again (Koha: `--days` and `--force`).
+16. **Not newer.** A record whose `datestamp` is not later than the one that was brought does not go to the batch again, and is counted (Koha: `skipped`). Asking for everything again takes this away (Koha: `--force`).
+17. **Deleted at the other side.** Each record a repository says it deleted, and that came from it, is a line with the title here, its copies and a link. A person decides to delete it here, or to keep it, which takes it off the list. In Koha the harvest deletes the record at once; see `known-deviations.md`.
+18. Authorities go to the authority import, by the same rules (part d).
+
+## 4. By itself (part c)
+
+19. A repository may be harvested every day, by the [scheduler](../operations/scheduler.md). The harvest ends in a batch that waits for a person, and shows among what needs attention. It never confirms by itself.
+20. The report by e-mail (Koha: `OAI-PMH:HarvestEmailReport`) goes to an address of the library, with the numbers of items 3 and 16 and no title.
+21. The switch from Koha brings `oai_servers` paused, and says which ones used an XSLT.
+
+## 5. In Koha
+
+`Koha/OAI/Client/Harvester.pm` (`init`, `processRecord`), `misc/cronjobs/harvest_oai.pl`, `admin/oai_servers.pl`, and `t/db_dependent/Koha/OAIHarvester.t`. What each option became:
+
+| Koha | Here |
+|---|---|
+| Endpoint, set, format, record type | Kept |
+| `--days`, `--force` | Kept (items 15 and 16) |
+| Add, update, skip by `datestamp`, count of each | Kept, with the change made by the confirmation and not by the harvest |
+| Deletes the record at a remote word, even one edited here | A line for a person to decide (item 17) |
+| Overwrites a record edited here | The match is reviewed, and the operator chooses to keep or replace |
+| `add_xslt` | Left out. It exists because Koha reads nothing but MARC, and Dublin Core is converted here. A file of instructions run over records from outside is also something the library would have to keep safe. A repository with a format of its own can export a file for the import |
+| Report by e-mail | Kept (item 20) |
+
+## 6. Evidence
+
+Part a is proven against recorded answers written for the tests, with fictional records, and against Elzevir's own `/oai`. No public repository was asked: that needs the network and a repository that agrees. Exit class N2.
