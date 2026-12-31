@@ -44,6 +44,7 @@
     "circulation.debt.confirm_rental_fee": false,
     "circulation.debt.credits_lower_renewal_debt": true,
     "circulation.debt.debt_blocks_automatic_renewal": false,
+    "circulation.debt.debts_not_counted": "",
     "circulation.debt.forgive_lost_item_fine": false,
     "circulation.debt.hold_debt_limit": "5",
     "circulation.debt.list_asks_debt_once": false,

@@ -12,7 +12,7 @@ use elzevir_domain::situation::{SituationFacts, SituationLine, SituationSettings
 use jiff::Zoned;
 use rusqlite::Connection;
 
-use crate::accounts::owed;
+use crate::accounts::owed_for_loans;
 use crate::circulation_rules::read_rules;
 use crate::guarantors::family_debt;
 use crate::holds::{current_holds, hold_patron};
@@ -75,11 +75,12 @@ pub(crate) fn read(
         switching_on_site: false,
         on_site_counts_as_normal: policy.on_site_counts_in_limit().value,
     };
+    let spared = policy.debts_not_counted().value;
     let facts = SituationFacts {
         suspended: restricted(connection, patron, today)?,
         expired_on: (expires < today).then_some(expires),
-        owed: owed(connection, patron)?,
-        family: family_debt(connection, patron)?,
+        owed: owed_for_loans(connection, patron, spared)?,
+        family: family_debt(connection, patron, spared)?,
         limit: patron_limit(&rules, &query, &loans),
         overdue: overdue_loans(connection, patron, now)?,
         balance: balance(connection, patron)?,

@@ -667,6 +667,9 @@ pub struct KohaPlan {
     /// The types of credit Koha numbered (`account_credit_types.credit_number_enabled`);
     /// `None` when the dump does not say.
     pub numbered_credits: Option<Vec<elzevir_domain::account::CreditType>>,
+    /// The types of debt Koha lent in spite of (`account_debit_types.restricts_checkouts`
+    /// off), among those this version knows (account.md, item 8a).
+    pub debts_not_counted: Vec<elzevir_domain::account::DebitType>,
     /// What Koha's overlay rules say of an import (record-matching.md, item 25); `None` when
     /// the dump has no table of them.
     pub overlay_rules: Option<elzevir_domain::overlay::OverlayRules>,

@@ -168,7 +168,12 @@ fn dump() -> String {
         table(
             "account_debit_types",
             &["code", "description", "is_system", "restricts_checkouts"],
-            &["'XEROX','Fotocópias',0,0", "'MANUAL','Manual fee',1,1"],
+            &[
+                "'XEROX','Fotocópias',0,0",
+                "'MANUAL','Manual fee',1,1",
+                "'RENT','Rental fee',1,0",
+                "'PAYOUT','Payout',1,0",
+            ],
         ),
         table(
             "accountlines",
@@ -226,7 +231,7 @@ fn read(bytes: &[u8]) -> String {
 }
 
 /// What the library reads of each finding, before and after the switch.
-const SAID: [&str; 16] = [
+const SAID: [&str; 15] = [
     "Categorias de leitor mantidas separadas apesar do nome em comum: Adulto.",
     "Grupos de reservas incompletos: 1. Grupos que ficaram com menos de duas reservas e não formaram um pedido: 1.",
     "Os dias e as horas do Koha são lidos no fuso America/Sao_Paulo, que a biblioteca escolheu.",
@@ -238,7 +243,6 @@ const SAID: [&str; 16] = [
     "1 leitor estava com o endereço marcado como errado no Koha",
     "1 carteirinha só contava uso dentro da biblioteca no Koha",
     "1 leitor com a conta bloqueada vem sem a senha",
-    "No Koha estas dívidas não impediam o empréstimo: Fotocópias.",
     "No Koha o limite de empréstimos de Mídia somava estes tipos:",
     "1 agora pede o único exemplar desse tipo.",
     "1 reserva estava marcada no Koha para ficar sempre por último.",
@@ -283,8 +287,10 @@ fn every_loss_is_said_in_portuguese_before_and_after_the_switch() {
         before.contains("accountlines, note: 1 linha preenchida"),
         "{before}"
     );
-    // The mark comes with the branch (KOH-17), so it is no loss.
-    assert!(!before.contains("retirava reserva") && !after.contains("retirava reserva"));
+    // The marks of the branch (KOH-17) and of each kind of debt (KOH-11) come: no loss.
+    for kept in ["retirava reserva", "não impediam o empréstimo"] {
+        assert!(!before.contains(kept) && !after.contains(kept), "{kept}");
+    }
     // Nobody's name, card or debt is in either.
     for private in ["Leitor", "Capa rasgada", "só para a equipe", "24 cópias"] {
         assert!(!before.contains(private), "{private}");
@@ -346,6 +352,18 @@ fn check_what_came(data: &Path) {
     assert_eq!(
         rows("SELECT name FROM branches JOIN branches_without_pickup ON branch_id = branches.id"),
         ["Ramal Norte"]
+    );
+    // The kind the library made says it on its line; the one known here, in the choice.
+    assert_eq!(
+        rows(
+            "SELECT debit_type || ' ' || outstanding || ' ' || coalesce(counts_to_loans, '-')
+               FROM account_lines ORDER BY outstanding"
+        ),
+        ["MANUAL 1200 0", "MANUAL 3000 -"]
+    );
+    assert_eq!(
+        rows("SELECT debts_not_counted FROM circulation_settings"),
+        ["RENT"]
     );
     drop(database);
 

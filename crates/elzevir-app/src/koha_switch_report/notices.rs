@@ -113,7 +113,8 @@ pub enum SwitchNotice {
         /// The holds.
         holds: u64,
     },
-    /// Kinds of debt that did not count to the limit, and count here.
+    /// Kinds of debt that did not count to the limit, and counted here. Only the reports kept
+    /// before migration 488 say it: the switch brings the mark of each kind since.
     DebtsNotCounted {
         /// The names of the kinds.
         kinds: Vec<String>,
@@ -272,12 +273,6 @@ fn differences(found: &Differences, notices: &mut Vec<SwitchNotice>) {
         notices.push(SwitchNotice::LiftedByPayment {
             types: found.lifted_by_payment.clone(),
             patrons: count(found.patrons_lifted_by_payment),
-        });
-    }
-    if found.patrons_debts_not_counted > 0 {
-        notices.push(SwitchNotice::DebtsNotCounted {
-            kinds: found.debts_not_counted.clone(),
-            patrons: count(found.patrons_debts_not_counted),
         });
     }
     notices.extend(

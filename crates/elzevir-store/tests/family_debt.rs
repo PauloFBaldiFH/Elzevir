@@ -14,6 +14,9 @@ use elzevir_app::catalog::{
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationOutput, CirculationRefusal, RuleChange,
 };
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore, OptionSet,
+};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::loans::{CheckoutRefusal, CheckoutRequest};
@@ -357,4 +360,32 @@ fn the_family_debt_blocks_or_asks_at_checkout() {
         GuaranteeLimits::default()
     );
     library.lend(mother, "0002").unwrap();
+}
+
+/// The limits of the family count what the patron's own limit counts, as in Koha
+/// (docs/specs/circulation/account.md, item 8a); the discharge goes on asking for all of it.
+#[test]
+fn a_kind_of_debt_left_out_does_not_count_to_the_family_limits() {
+    let library = Library::open();
+    let adults = library.category("Adulto");
+    library
+        .rules(adults, GuaranteeRule::Allowed, (Some(500), Some(600)))
+        .unwrap();
+    let mother = library.patron("M1", adults);
+    let child = library.patron("C1", adults);
+    library.guarantors(child, &[mother]);
+    library.owes(child, 700);
+    library.item("0001");
+    library.lend(mother, "0001").unwrap_err();
+    submit(
+        &library.store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+            choice: Choice(ChoiceKey::DebtsNotCounted),
+            value: ChoiceValue::OptionSet(OptionSet::from_text("OVERDUE").unwrap()),
+            row_version: library.store.circulation_row().unwrap().row_version,
+            reason: Some("board decision".to_owned()),
+        }),
+    )
+    .unwrap();
+    library.lend(mother, "0001").unwrap();
 }

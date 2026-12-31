@@ -111,11 +111,10 @@ Through Phase 5, switching from Koha required four commands and two files. The c
     - the patrons with a lost card, a wrong address, or of a category Koha uses only to count use, who come with a restriction, and the patrons Koha had locked out of the OPAC and the staff ([patrons](koha-patrons.md), items 12c and 15b);
     - the restrictions that Koha lifts by itself when the debt is paid ([patrons](koha-patrons.md), item 15a);
     - the item types with a parent type, whose limits Koha counts together (item 7g), the holds for one item type and those always last in the queue ([circulation](koha-circulation.md), items 4a and 4b);
-    - the charges of the types that Koha does not count against new loans ([DEV-0067](../../known-deviations.md)): the library decides about it knowing it;
     - categories kept separate despite sharing a name, incomplete hold groups and groups that could not form a request,
     - what stayed behind, by reason: records, Items, patrons, loans, holds, types of charge the library made, a fine that no longer grows, overdue notices by phone;
     - what the library still has to do: staff accounts to give a password and profiles to confirm.
-    The branches Koha does not offer for pickup ([holds](../circulation/holds.md), item 5b) are no longer among them: the mark comes, and the line is only in the reports kept before migration 487.
+    The types of charge that Koha does not count against new loans ([account](../circulation/account.md), item 8a) and the branches it does not offer for pickup ([holds](../circulation/holds.md), item 5b) are no longer among them: both marks come, and the lines are only in the reports kept before migrations 487 and 488.
 11d. **The report is kept again after the last step.** The switch records the report before the first write, so that a stop leaves it, and again after the loans and holds came, when it knows what stayed behind. **Administration > Switch from Koha** shows the last one.
 12. **Write failure.** Each step writes in batches, as the underlying commands do. A writer failure (for instance, a full disk) stops the procedure and names the step. Completed writes remain. The directory is no longer clean, so restart the rehearsal in a fresh directory.
 

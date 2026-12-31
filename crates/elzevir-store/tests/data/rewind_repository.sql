@@ -1,3 +1,6 @@
+-- Undo migration 488 (the debts that do not count to the limit of loans).
+ALTER TABLE account_lines DROP COLUMN counts_to_loans;
+ALTER TABLE circulation_settings DROP COLUMN debts_not_counted;
 -- Undo migration 487 (the branches without pickup).
 DROP TABLE branches_without_pickup;
 -- Undo migration 486 (active hold numbers). The keys and index go with koha_keys below.

@@ -1842,6 +1842,9 @@ const MIGRATIONS: &[&str] = &[
     // 487: the branches where no hold is picked up (docs/specs/circulation/holds.md, item 5b),
     // none at first.
     include_str!("hold_pickup_mark.sql"),
+    // 488: the kinds of debt that do not count to the limit of loans (docs/specs/circulation/
+    // account.md, item 8a); columns added in code when missing.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2184,6 +2187,8 @@ const CHECKIN_TOLD_VERSION: i64 = 473;
 const REGISTRATION_MAILS_VERSION: i64 = 474;
 /// The migration of the parts of an Item.
 const ITEM_PARTS_VERSION: i64 = 475;
+/// The migration of the kinds of debt that do not count to the limit of loans.
+const DEBTS_NOT_COUNTED_VERSION: i64 = 488;
 /// The migration of the notes and the records the public does not see.
 const HIDDEN_FROM_PUBLIC_VERSION: i64 = 476;
 /// The migration of what the library asks of who catalogs.
@@ -2931,6 +2936,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         }
         CATALOG_FORM_VERSION => {
             crate::catalog_columns::add_catalog_form_columns(connection)?;
+        }
+        DEBTS_NOT_COUNTED_VERSION => {
+            crate::circulation_columns::add_debts_not_counted_columns(connection)?;
         }
         SUBSCRIPTION_COPY_VERSION => {
             crate::circulation_columns::add_subscription_copy_column(connection)?;
