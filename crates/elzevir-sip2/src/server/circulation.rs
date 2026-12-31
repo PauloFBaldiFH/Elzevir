@@ -682,6 +682,7 @@ pub(crate) fn checkin(
         at_desk: false,
         parts_checked: false,
         fill_hold: false,
+        branch_desk: None,
     });
     match circulate(session, command)? {
         Ok(CirculationOutput::CheckedIn(done)) => {
@@ -763,6 +764,7 @@ fn take_back(
                 hold: id,
                 barcode: item.barcode.clone(),
                 desk: unit,
+                branch_desk: None,
                 at: now.clone(),
             });
             // A hold that cannot be set aside leaves the Item returned all the same.

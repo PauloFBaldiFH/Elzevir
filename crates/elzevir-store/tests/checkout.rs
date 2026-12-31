@@ -291,6 +291,7 @@ impl Library {
                 at_desk: false,
                 parts_checked: false,
                 fill_hold: false,
+                branch_desk: None,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => Ok(done),
@@ -420,6 +421,7 @@ impl Library {
                 hold,
                 barcode: barcode.to_owned(),
                 desk,
+                branch_desk: None,
                 at: format!("{at}[America/Sao_Paulo]").parse().unwrap(),
             })),
         ) {

@@ -34,6 +34,7 @@ use jiff::civil::date;
 use store_access::{open, submit};
 
 mod automatic_renewal_box;
+mod branch_desks_page;
 mod cash_pages;
 mod charge_reduction_page;
 mod circulation_reports;
@@ -1034,6 +1035,7 @@ fn late_return(data: &Path, ana: i64) {
             at_desk: false,
             parts_checked: false,
             fill_hold: false,
+            branch_desk: None,
         })),
     );
     store.shutdown().unwrap();

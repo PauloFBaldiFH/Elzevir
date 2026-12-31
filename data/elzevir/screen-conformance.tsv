@@ -234,6 +234,7 @@
 /equipe/circulacao/remessas/{id}	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/circulacao/transferencias	yes	yes	yes	yes	yes	yes	yes	yes	yes	yes
 /equipe/admin/grupos-de-unidades	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
+/equipe/admin/balcoes	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/circulacao/ordem-de-separacao	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/circulacao/limites	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/circulacao/formas-de-pagamento	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes

@@ -74,6 +74,7 @@ fn held(data: &Path, statuses: &str, waits: bool) -> (Server, SocketAddr, i64) {
                 hold: placed.hold,
                 barcode: "0001".to_owned(),
                 desk: central,
+                branch_desk: None,
                 at: jiff::Zoned::now(),
             })),
         );

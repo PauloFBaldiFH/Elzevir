@@ -199,6 +199,13 @@ active-branch-other-network = { $branch } can be worked at only from its own com
 active-branch-stays = This session stays at { $branch }.
 active-branch-choose-again = Choose another branch in the header, or go back to the screen you were on.
 active-branch-back = Back to the screen you were on
+branch-desk-choose = This computer is at the desk:
+branch-desk-none = no desk chosen
+branch-desk-refused-title = The desk was not chosen
+branch-desk-refused = This desk is not of the branch the session is at, or was deleted meanwhile. The computer stays at the desk where it was.
+branch-desk-choose-again = Choose another desk in the header, or go back to the screen you were on.
+branch-desk-put = It waits at the desk { $desk }.
+branch-desk-put-nowhere = This branch has several desks and this computer is at none, so the hold does not say at which one the item is. Next step: choose the desk in the header, beside the branch, and read the item again.
 service-back = Back to the service
 service-lend = Lend to the patron being served
 service-lend-ask = Lend to { $name }, card { $card }?
@@ -7966,6 +7973,30 @@ pull-order-unused = Today every branch with a copy pulls, so this order decides 
 pull-order-shuffled = Today the order is shuffled for each title, so this one decides nothing.
 pull-order-choices = Policy choices
 pull-order-error-branch = Nothing changed: the list has a branch twice or one that is not registered. Source: the registry of branches. Next: open this page again and set the order.
+branch-desks-title = Desks of the branches
+branch-desks-hint = A branch with more than one desk says in which one each hold waits. Register at least two desks of the same branch, and then choose, in the header of each computer, at which one it is.
+branch-desks-none = There is no desk yet. A branch with a single desk needs none here.
+branch-desks-new = New desk
+branch-desks-branch = Branch
+branch-desks-name = Name of the desk
+branch-desks-create = Create desk
+branch-desks-save = Save name
+branch-desks-waiting = { $count ->
+    [one] 1 hold waits here
+   *[other] { $count } holds wait here
+}
+branch-desks-delete = Delete the desk { $desk }
+branch-desks-delete-hint = The holds that wait here go on waiting at the branch, without a desk.
+branch-desks-saved = Desk saved.
+branch-desks-deleted = Desk deleted.
+branch-desks-deleted-holds = { $count ->
+    [one] Desk deleted. 1 hold that waited there goes on waiting at the branch, without a desk.
+   *[other] Desk deleted. { $count } holds that waited there go on waiting at the branch, without a desk.
+}
+branch-desks-error-name = Nothing changed: the name is empty or longer than 100 characters. Source: the register of desks. Next step: write a shorter name and save again.
+branch-desks-error-taken = Nothing changed: this branch already has a desk called “{ $name }”. Source: the register of desks. Next step: choose another name.
+branch-desks-error-branch = Nothing changed: the branch is not registered any more. Source: the register of branches. Next step: open this page again and choose the branch.
+branch-desks-error-gone = Nothing changed: this desk is not on record any more. Source: the register of desks. Next step: open this page again to see the desks there are.
 branch-groups-title = Groups of branches
 branch-groups-hint = A group says which branches act as one. The circulation rules read the groups: a hold may be kept to the group (values “from_local_hold_group”, “holdgroup” and “patrongroup”), and an item returned in another branch of its group may stay there (value “returnbylibrarygroup”). A branch may be in several groups, and only branches together in one group share.
 branch-groups-rules = Circulation rules
@@ -9578,6 +9609,7 @@ trail-circ-change-calendar = Calendar changed
 trail-circ-postpone-dues = Due dates on closed days postponed
 trail-circ-shipment = A shipment between branches was formed, undone or received
 trail-circ-change-branch-group = Group of branches changed
+trail-circ-change-branch-desk = Desk of a branch changed
 trail-circ-set-pull-order = Order of the branches that pull changed
 trail-circ-set-transfer-limits = Transfer limits changed
 trail-circ-set-loss-charge = Charge for lost Items changed
@@ -9865,6 +9897,7 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-hold-item-desk = - { $title } ({ $barcode }), at the desk { $desk }
 notice-overdue-report-subject = Overdue notices to print at { $library }: { $count }
 notice-overdue-report-body =
     { $count ->
@@ -10069,6 +10102,7 @@ notice-renewal-overdue = you have overdue items.
 notice-renewal-owing = you owe more than the library allows.
 notice-renewal-on-hold = another patron has a hold on it.
 notice-mobile-overdue = { $library }: overdue items: { $items }.
+notice-mobile-item-desk = { $title } (desk { $desk })
 notice-mobile-hold = { $library }: your hold { $items } is waiting for you until { $date }.
 notice-mobile-hold-reminder = { $library }: your hold { $items } still waits for you, until { $date }.
 notice-mobile-expiry = { $library }: your enrolment ends on { $date }. Renew it to keep borrowing.
@@ -12770,6 +12804,7 @@ studio-field-hold-position = Place in the queue
 studio-field-item-level = For one item
 studio-field-suspended-until = Suspended until
 studio-field-waiting-since = Waiting since
+studio-field-waits-at-desk = Desk where it waits
 studio-field-pickup-by = Pickup by
 studio-field-hold-starts-on = First day it is wanted
 studio-field-hold-wanted-until = Last day it is still wanted

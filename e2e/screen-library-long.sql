@@ -21,6 +21,7 @@ INSERT INTO payment_methods (id, name) VALUES (1, 'Fictional method');
 INSERT INTO restriction_types (id, name) VALUES (1, 'Fictional restriction');
 INSERT INTO desk_exception_reasons (id, name) VALUES (1, 'Fictional reason');
 INSERT INTO branch_groups (id, name) VALUES (1, 'Fictional group');
+INSERT INTO branch_desks (id, branch_id, name) VALUES (1, 1, 'Fictional desk');
 WITH RECURSIVE count (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM count WHERE i < 60)
   INSERT INTO item_status_names (kind, number, label) SELECT 'lost', i, 'Fictional state ' || i FROM count;
 

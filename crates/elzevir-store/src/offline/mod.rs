@@ -455,6 +455,7 @@ fn take_back(
         at_desk: false,
         parts_checked: true,
         fill_hold: true,
+        branch_desk: None,
     };
     let elsewhere = policy.return_at().value.refused(item.places(), asked.desk);
     // The Item is back whatever the library blocks at the desk.

@@ -204,6 +204,7 @@ impl Branches {
                 at_desk: false,
                 parts_checked: false,
                 fill_hold: false,
+                branch_desk: None,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => {
@@ -368,6 +369,7 @@ fn sent_on(branches: &Branches, hold: HoldId) {
             hold,
             barcode: ITEM_A.to_owned(),
             desk: BranchId(2),
+            branch_desk: None,
             at: AT.parse().unwrap(),
         })),
     );

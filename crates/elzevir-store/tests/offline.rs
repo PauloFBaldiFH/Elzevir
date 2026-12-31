@@ -327,6 +327,7 @@ impl Library {
             at_desk: false,
             parts_checked: false,
             fill_hold: false,
+            branch_desk: None,
         }));
     }
 
@@ -356,6 +357,7 @@ impl Library {
             hold,
             barcode: barcode.to_owned(),
             desk: self.branch,
+            branch_desk: None,
             at: zoned("2026-12-01 09:30:00"),
         }));
     }

@@ -190,6 +190,9 @@ pub enum CirculationCommand {
     /// Creates, changes or deletes a group of branches
     /// (docs/specs/operations/branch-groups.md, item 2).
     ChangeBranchGroup(crate::branch_groups::BranchGroupChange),
+    /// Creates, renames or deletes a desk of a branch
+    /// (docs/specs/circulation/branch-desks.md, items 1 to 3).
+    ChangeBranchDesk(crate::branch_desks::BranchDeskChange),
     /// Chooses again the branch that pulls for each hold of some titles
     /// (docs/specs/circulation/holds-to-pull.md, item 18).
     DesignateHolds {
@@ -471,6 +474,7 @@ impl CirculationCommand {
             Self::ItemFoundAgain(_) => "circ.item_found_again",
             Self::SetPullOrder(_) => "circ.set_pull_order",
             Self::ChangeBranchGroup(_) => "circ.change_branch_group",
+            Self::ChangeBranchDesk(_) => "circ.change_branch_desk",
             Self::DesignateHolds { .. } => "circ.designate_holds",
             Self::ResumeSuspendedHolds { .. } => "circ.resume_suspended_holds",
             Self::SetOverdueNoticeRule(_) => "circ.set_overdue_notice_rules",
@@ -834,6 +838,8 @@ pub enum CirculationOutput {
     PullOrderSet,
     /// A group of branches was created, changed or deleted.
     BranchGroupChanged(crate::branch_groups::BranchGroupId),
+    /// A desk of a branch was created, renamed or deleted.
+    BranchDeskChanged(crate::branch_desks::BranchDeskChanged),
     /// The branches that pull were chosen again.
     HoldsDesignated {
         /// The holds whose branch, or the reason of having none, is another now.
@@ -1062,6 +1068,9 @@ pub enum CirculationRefusal {
     /// A change to a group of branches was refused.
     #[error(transparent)]
     BranchGroup(#[from] crate::branch_groups::BranchGroupRefusal),
+    /// A change to a desk of a branch was refused.
+    #[error(transparent)]
+    BranchDesk(#[from] crate::branch_desks::BranchDeskRefusal),
     /// The levels of an overdue notice rule do not fit together.
     #[error(transparent)]
     NoticeLevels(#[from] LevelsError),
@@ -1141,6 +1150,7 @@ impl CirculationRefusal {
             Self::NotOnShelf(refusal) => refusal.message_key(),
             Self::PullOrder(refusal) => refusal.message_key(),
             Self::BranchGroup(refusal) => refusal.message_key(),
+            Self::BranchDesk(refusal) => refusal.message_key(),
             Self::Shipment(refusal) => refusal.message_key(),
             Self::Resend(refusal) => refusal.message_key(),
             Self::LoanNote(refusal) => refusal.message_key(),

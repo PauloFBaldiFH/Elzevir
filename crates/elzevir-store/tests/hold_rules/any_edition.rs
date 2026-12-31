@@ -102,6 +102,7 @@ impl Library {
                 at_desk: false,
                 parts_checked: false,
                 fill_hold: false,
+                branch_desk: None,
             }))
         else {
             panic!("not checked in");
@@ -114,6 +115,7 @@ impl Library {
             hold,
             barcode: barcode.to_owned(),
             desk: self.central,
+            branch_desk: None,
             at: AT.parse().unwrap(),
         }))
     }

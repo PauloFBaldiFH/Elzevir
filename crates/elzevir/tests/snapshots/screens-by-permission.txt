@@ -34,6 +34,7 @@
 /equipe/admin/autoatendimento/separacao: self_check_terminals
 /equipe/admin/autoatendimento/separacao/nova: self_check_terminals
 /equipe/admin/avisos: notices_policy
+/equipe/admin/balcoes: circulation_policy
 /equipe/admin/cadastros: cataloguing
 /equipe/admin/caixas: cash_registers
 /equipe/admin/calendario: circulation_policy

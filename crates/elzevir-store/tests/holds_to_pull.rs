@@ -344,6 +344,7 @@ fn the_list_counts_shelf_items_patrons_and_the_first_hold() {
             hold: first,
             barcode: "0001".to_owned(),
             desk: library.central,
+            branch_desk: None,
             at: AT.parse().unwrap(),
         })),
     ) {
@@ -388,6 +389,7 @@ fn a_record_counts_its_loans_and_holds_and_an_idle_one_is_left_out() {
             hold: first,
             barcode: "0001".to_owned(),
             desk: library.central,
+            branch_desk: None,
             at: AT.parse().unwrap(),
         })),
     )
@@ -578,6 +580,7 @@ impl Network {
             hold,
             barcode: barcode.to_owned(),
             desk,
+            branch_desk: None,
             at: AT.parse().unwrap(),
         };
         let command = WriteCommand::Circulation(CirculationCommand::SetHoldAside(aside));
@@ -914,6 +917,7 @@ fn an_item_not_found_passes_the_hold_on() {
         at_desk: true,
         parts_checked: false,
         fill_hold: false,
+        branch_desk: None,
     });
     submit(&library.store, WriteCommand::Circulation(read)).unwrap();
     assert_eq!(listed(None).items.len(), 1);
@@ -1072,6 +1076,7 @@ impl Bag<'_> {
             at_desk: true,
             parts_checked: false,
             fill_hold: true,
+            branch_desk: None,
         });
         submit(&self.library.store, WriteCommand::Circulation(read)).unwrap();
     }

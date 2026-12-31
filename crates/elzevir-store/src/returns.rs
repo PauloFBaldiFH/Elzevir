@@ -760,12 +760,21 @@ fn fill_hold(
     circulation: &CirculationPolicy,
 ) -> Result<Option<SetAside>, CommandFailed<WriteRefusal>> {
     let asked = request.fill_hold && circulation.fill_holds_at_checkin().value;
+    // A hold that waited here is now at the desk that read its Item (branch-desks.md, item 9).
+    if let Some(HoldMatch::Waiting(waits)) = hold.map(|hold| hold.found)
+        && request.fill_hold
+        && request.branch_desk.is_some()
+    {
+        crate::branch_desks::wait_at(connection, waits, request.branch_desk, request.desk)
+            .map_err(StoreError::from)?;
+    }
     hold.filter(|hold| asked && !matches!(hold.found, HoldMatch::Waiting(_)))
         .map(|hold| {
             let aside = HoldAside {
                 hold: hold.found.hold(),
                 barcode: request.barcode.clone(),
                 desk: request.desk,
+                branch_desk: request.branch_desk,
                 at: request.at.clone(),
             };
             crate::holds::set_aside(connection, &aside, circulation)

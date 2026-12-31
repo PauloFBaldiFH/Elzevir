@@ -22,6 +22,7 @@ use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::branch_desks::PICKUP;
 use crate::circulation_rules::read_rules;
 use crate::holds::{date, end_hold, fix_priority};
 use crate::notices::first_run_today;
@@ -45,9 +46,9 @@ pub(crate) fn waiting_holds(
 ) -> rusqlite::Result<Vec<WaitingHold>> {
     // `found = 'W'` is the predicate of the home count (pending.rs), so with no branch
     // the list and the count agree.
-    let mut statement = connection.prepare_cached(
+    let mut statement = connection.prepare_cached(&format!(
         "SELECT h.id, h.patron_id, p.surname, coalesce(p.preferred_name, p.first_name), n.title, i.barcode,
-                h.pickup_id, b.name, h.waiting_since, h.expires_on, r.hold_id IS NOT NULL
+                h.pickup_id, {PICKUP}, h.waiting_since, h.expires_on, r.hold_id IS NOT NULL
          FROM holds h
          JOIN patrons p ON p.id = h.patron_id
          JOIN instances n ON n.id = h.instance_id
@@ -55,7 +56,7 @@ pub(crate) fn waiting_holds(
          LEFT JOIN items i ON i.id = h.item_id
          LEFT JOIN hold_cancellation_requests r ON r.hold_id = h.id
          WHERE h.found = 'W' AND (?1 IS NULL OR h.pickup_id = ?1)",
-    )?;
+    ))?;
     statement
         .query_map([branch.map(|branch| branch.0)], |row| {
             let since: Option<String> = row.get(8)?;
