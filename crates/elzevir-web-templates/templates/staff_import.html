@@ -231,6 +231,15 @@
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ proposal.revision }}">
       <label for="proposal-subject">{{ t.get("import-propose-subject") }}</label>
       <select id="proposal-subject" name="subject">{% for (number, position, file) in proposal.members %}<option value="{{ number }}"{% if *number == proposal.subject %} selected{% endif %}>{{ number }} · {{ file }} ({{ t.get("import-source-position") }} {{ position }})</option>{% endfor %}</select>
+      {% if let Some(known) = proposal.known %}<fieldset><legend>{{ t.get_with("import-propose-known", "system", known.name) }}</legend>
+        <p>{{ t.get("import-propose-known-help") }}</p>
+        <p>{{ t.get("import-propose-known-left") }}</p>
+        {% if known.branch.is_empty() %}<p>{{ t.get("import-propose-known-no-copies") }}</p>{% endif %}
+        <label for="proposal-branch">{{ t.get("import-propose-branch") }}</label>
+        <select id="proposal-branch" name="branch"><option value="">{{ t.get("import-propose-no-copies") }}</option>{% for name in known.branches %}<option value="{{ name }}"{% if *name == known.branch %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+        <label for="proposal-policy">{{ t.get("import-propose-policy") }}</label>
+        <select id="proposal-policy" name="policy"><option value="">{{ t.get("import-propose-no-copies") }}</option>{% for name in known.policies %}<option value="{{ name }}"{% if *name == known.policy %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+      </fieldset>{% endif %}
       {% if !proposal.primary.is_empty() %}<h3>{{ t.get("import-propose-primary") }}</h3><ul>{% for key in proposal.primary %}<li>{{ key }}</li>{% endfor %}</ul>{% endif %}
       {% if !proposal.written.is_empty() %}<table><caption>{{ t.get("import-propose-written") }}</caption>
       <thead><tr><th scope="col">{{ t.get("import-propose-child") }}</th><th scope="col">{{ t.get("import-propose-parent") }}</th><th scope="col">{{ t.get("import-propose-by") }}</th></tr></thead>

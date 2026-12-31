@@ -122,8 +122,12 @@ pub struct PatronRecipeReview {
 /// What the operator asks of a catalog proposal: the subject member and
 /// the alternatives chosen (ADR 0036, spec "Choosing among alternatives").
 pub struct ProposeRequest {
-    /// One-based member, in the proposal's order, whose rows describe the catalog.
-    pub subject: usize,
+    /// One-based member, in the proposal's order, whose rows describe the
+    /// catalog; `None` for the table of titles of a system Elzevir knows, or
+    /// else the first member.
+    pub subject: Option<usize>,
+    /// Where the copies of a system Elzevir knows are, when they are wanted.
+    pub copies: Option<super::recipe::ready::CopiesAt>,
     /// Alternatives the operator chose, applied in order.
     pub choices: Vec<super::recipe::propose::Choice>,
 }
@@ -135,6 +139,10 @@ pub struct CatalogProposal {
     pub positions: Vec<usize>,
     /// The draft and what the operator still chooses.
     pub proposal: super::recipe::propose::Proposal,
+    /// The system whose tables these are, when Elzevir knows it and filled
+    /// in the decisions.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub known: Option<super::recipe::ready::Known>,
 }
 
 /// What a proposed patron draft wrote and what the operator may still

@@ -17,7 +17,10 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use super::{Column, Decision, Member, Orphans, PRESERVE, Recipe, RecipeError, Status, item_field};
+use super::{
+    Column, Decision, Member, Orphans, PRESERVE, Recipe, RecipeError, Status, item_field,
+    leaves_out,
+};
 use crate::import::evidence::PersonalCount;
 use crate::import::evidence::keys::ORPHAN_REVIEW_PERCENT;
 use crate::import::sheet::DescriptionMapping;
@@ -180,6 +183,10 @@ pub struct Rehearsal {
     pub first_invalid: Option<u64>,
     /// Subject rows whose cells are all missing.
     pub blank: u64,
+    /// Subject rows with a value in a `leave_out` column. Only their keys
+    /// are checked.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub left_out: u64,
     /// One entry per declared primary key, in member order.
     pub keys: Vec<KeyCount>,
     /// One entry per declared foreign key, in member order.
@@ -211,6 +218,7 @@ impl Rehearsal {
             invalid: 0,
             first_invalid: None,
             blank: 0,
+            left_out: 0,
             keys: Vec::new(),
             references: Vec::new(),
             personal: Vec::new(),
@@ -405,6 +413,7 @@ where
             &mut link_plans,
             subject.map(|mapping| Subject {
                 report: &mut report,
+                leave_out: &recipe.mapping.leave_out,
                 mapping,
                 preserved: &mut preserved,
             }),
@@ -628,6 +637,7 @@ pub(super) fn item_values_fit(field: &str, values: &[String]) -> bool {
 /// recipe is complete, and the counts of its `preserve` columns.
 struct Subject<'a> {
     report: &'a mut Rehearsal,
+    leave_out: &'a [usize],
     mapping: Option<&'a DescriptionMapping>,
     preserved: &'a mut [(usize, PersonalCount)],
 }
@@ -798,6 +808,12 @@ impl<'r> Scan<'r> {
                     .all(|(column, cell)| present(column, cell).is_none());
             if !blank_patron {
                 self.count_keys(&cells, budget)?;
+            }
+            if let Some(subject) = &mut subject
+                && leaves_out(self.columns, subject.leave_out, &cells)
+            {
+                subject.report.left_out += 1;
+                continue;
             }
             links::observe(link_plans, self.number, row, self.columns, &cells, budget)?;
             let mut accepted = Accepted::default();

@@ -818,7 +818,7 @@ pub const fn most(choice: ChoiceKey) -> u32 {
         K::StaffIssueCount | K::OpacIssueCount | K::LastBorrowers => 100,
         // Years of age.
         K::PatronAgeRestriction | K::PatronSelfRegistrationAgeRestriction => 130,
-        K::CourseEndNoticeDays | K::OfflineOldestDays => 365,
+        K::CourseEndNoticeDays | K::OfflineOldestDays | K::OnlineNoticeDays => 365,
         // How many of something one patron or one Item has.
         K::ClaimReturnedWarningThreshold
         | K::HoldsPerItem
@@ -1339,6 +1339,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
             };
             set_of(groups.value.names(), groups.source)
         }
+        ChoiceKey::OnlineNoticeDays => whole(policies.technical.online_notice_days()),
         ChoiceKey::CopyLeavesEmpty => {
             let empty = policies.technical.copy_leaves_empty();
             set_of(empty.value.names(), empty.source)

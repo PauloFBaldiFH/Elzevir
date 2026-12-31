@@ -29,7 +29,11 @@ Koha, use the [Koha cutover](specs/migration/koha-cutover.md).
    such as passwords. Then press **Make a source set with these tables**.
    The new set offers to delete the dump; do it once you have what you need.
 3. Press **Propose recipe**. Choose what is in doubt. Where the dump declares
-   a key, the page says so.
+   a key, the page says so. For the tables of Biblioteca Fácil the recipe
+   comes ready: choose the branch and the circulation policy of the copies,
+   press **Propose again with these choices**, and check it. Mark at least the
+   tables of titles, authors, publishers, and the one that joins titles and
+   authors (`T09_ACER`, `T05_AUTO`, `T06_EDIT` and `T10_AUAC`).
 4. Check **Destination of each column**, and rehearse until the page says
    **Recipe ready for import**. A rehearsal reads every row and writes
    nothing.

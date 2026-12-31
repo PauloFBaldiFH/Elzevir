@@ -4295,6 +4295,10 @@ choice-preview-suggestion-branches = { $without ->
    *[other] { $without } of { $branches } branches have no e-mail address: the library's own address would receive theirs. The address is in the registry of branches.
 }
 choice-missing-mail-server = It is on, but the server has no mail server to send with: whoever looks after it sets [notices.email] in the server's file.
+choice-group-online = Online collection
+choice-online-notice-days = How many days before a date of an agreement about electronic resources does the library begin to be warned? At most 365, and 0 warns only on the day.
+choice-online-notice-days-search = agreement, license, subscription, renewal, notice, cancel, deadline, days, electronic, database, package, vendor, ERM, ERMModule
+choice-online-notice-days-no-origin = Koha has no preference for this: it keeps the last day to give notice and warns of nothing.
 choice-group-acquisitions = Acquisitions
 choice-create-items = When are the Items of an order created?
 choice-create-items-search = acquisition, purchase, order, basket, Item, create, receive, catalog, AcqCreateItem
@@ -11788,6 +11792,13 @@ import-propose = Propose recipe
 import-propose-help = Reads every table of the set, finds the columns that refer to other tables and proposes a draft recipe. Nothing is imported or saved, and every column waits for your decision.
 import-propose-title = Proposed recipe
 import-propose-nothing-stored = Nothing is saved yet. Choose what is in doubt, propose again if you like, then review the recipe.
+import-propose-known = Tables of { $system }
+import-propose-known-help = Elzevir knows these tables and filled in where each column goes. Check the recipe, change what you want, and see the totals before importing.
+import-propose-known-left = Titles the other system marked as deleted or withdrawn are left out and counted. The type of material, the language and the classification of the library go to notes that only staff see. The index of a title, loans, holds and patrons are not brought by this recipe.
+import-propose-known-no-copies = No copy will be created yet. Choose the branch and the circulation policy of the copies and propose again.
+import-propose-branch = Branch of the copies
+import-propose-policy = Circulation policy of the copies
+import-propose-no-copies = Choose
 import-propose-subject = Table that describes the titles
 import-propose-written = References in the draft
 import-propose-child = Column
@@ -11820,6 +11831,7 @@ import-recipe-digest = Recipe SHA-256
 import-recipe-valid = Valid rows
 import-recipe-invalid = Invalid rows
 import-recipe-blank = Blank rows
+import-recipe-left-out = Rows left out by the recipe
 import-recipe-first-invalid = First invalid row
 import-recipe-keys = Primary keys
 import-recipe-blank-keys = Blank keys
@@ -12035,7 +12047,7 @@ import-recipe-refused-ambiguous = Its identifier matches more than one stored re
 import-recipe-refused-too-many-copies = It has more copies than one page writes
 import-recipe-refused-link = One of its links is refused
 import-recipe-links = Links
-import-recipe-links-help = Authors, subjects and the place of publication read from the source. Each mapping is added and changed in the recipe text below; a main table column that a mapping reads takes the destination “link”.
+import-recipe-links-help = Authors, subjects, the place of publication, the publisher and notes read from the source. Each mapping is added and changed in the recipe text below; a main table column that a mapping reads takes the destination “link”.
 import-recipe-link-decision = Link: read by a link mapping
 import-recipe-link-role = What it links
 import-recipe-link-shape = Where the headings are
@@ -12044,6 +12056,8 @@ import-recipe-link-counts = Rehearsal
 import-recipe-link-contribution = Contributors
 import-recipe-link-subject = Subjects
 import-recipe-link-place = Place of publication
+import-recipe-link-publisher = Publisher
+import-recipe-link-note = Note for staff
 import-recipe-link-on-subject = In the main table
 import-recipe-link-to-one = In a table the main one points to
 import-recipe-link-junction = In a table reached through a junction table
@@ -14321,6 +14335,9 @@ staff-permission-course_items_remove = Course reserves: take Items out
 staff-permission-interlibrary_partners = Interlibrary loan: keep the partner libraries
 staff-permission-interlibrary_view = Interlibrary loan: see the requests
 staff-permission-interlibrary_requests = Interlibrary loan: handle the requests
+staff-permission-online_collection_view = Online collection: see the packages and platforms
+staff-permission-online_agreements = Online collection: keep the agreements
+staff-permission-online_packages = Online collection: keep the packages and platforms
 staff-permission-staff_accounts = Staff profiles and accounts
 staff-permission-news_and_pages = News and pages
 staff-permission-serial_settings = Serial frequencies and patterns
@@ -14404,6 +14421,9 @@ staff-permission-about-course_items_remove = Takes Items out of a course before 
 staff-permission-about-interlibrary_partners = Adds, changes and deletes the libraries outside this one that books are exchanged with.
 staff-permission-about-interlibrary_view = Shows the requests for books and copies between libraries, without changing any. The name of the patron who asked needs a permission of the desk.
 staff-permission-about-interlibrary_requests = Writes, approves, refuses and cancels requests between libraries, and writes down what the partners answer. It includes seeing them.
+staff-permission-about-online_collection_view = Shows what the library subscribes to, without changing any of it. The agreements, whose terms may be confidential, need their own permission.
+staff-permission-about-online_agreements = Shows and changes the agreements with the vendors of electronic resources: periods, terms of use, and the dates that warn.
+staff-permission-about-online_packages = Adds, changes and deletes the packages and the platforms where they are read. It includes seeing them.
 staff-permission-about-staff_accounts = Opens Staff profiles: accounts, passwords and what each person may do. Risk: whoever has it can give any other permission.
 staff-permission-about-news_and_pages = Opens News and pages: writes, publishes and deletes what the portal and the staff interface show.
 staff-permission-about-serial_settings = Opens Serial frequencies and Serial numbering patterns, which every subscription uses.
@@ -16747,6 +16767,10 @@ module-interlibrary-loan-open = { $open ->
    *[other] It cannot be switched off yet: { $open } requests between libraries are open, and nobody would see them. Finish or cancel them first.
 }
 module-interlibrary-loan-way = See the requests
+module-electronic-resources = Electronic resources
+module-electronic-resources-about = Keeps what the library subscribes to on the internet: the agreements with their dates, the platforms, and the packages of journals and books.
+module-electronic-resources-on = Acquisitions gains the page of the online collection, with three permissions. Nothing changes for patrons or in the catalog.
+module-electronic-resources-off = The pages of the online collection leave Acquisitions. Agreements kept there: { $agreements }. Packages kept there: { $packages }. Nothing is deleted, and all of it comes back with the module.
 module-course-reserves = Course reserves
 module-course-reserves-about = Sets books aside for a course: while the period lasts they follow another circulation policy or stand elsewhere, and afterwards they go back by themselves.
 module-course-reserves-on = Circulation gains the page of the courses, with three permissions. Nothing changes for any book until somebody sets it aside for a course.
@@ -18959,6 +18983,10 @@ vendor-error-has-baskets = { $count ->
     [one] One basket names this vendor, so it cannot be deleted. Make it inactive instead.
    *[other] { $count } baskets name this vendor, so it cannot be deleted. Make it inactive instead.
 }
+vendor-error-has-online = { $count ->
+    [one] One agreement, platform, or package of the online collection names this vendor, so it cannot be deleted. Take it from there first.
+   *[other] { $count } agreements, platforms, or packages of the online collection name this vendor, so it cannot be deleted. Take it from them first.
+}
 vendor-error-has-invoices = { $count ->
     [one] One invoice names this vendor, so it cannot be deleted. Make it inactive instead.
    *[other] { $count } invoices name this vendor, so it cannot be deleted. Make it inactive instead.
@@ -19299,6 +19327,235 @@ contract-error-in-use = { $count ->
     [one] One basket names this contract, so it cannot be deleted.
    *[other] { $count } baskets name this contract, so it cannot be deleted.
 }
+contract-error-of-agreement = { $count ->
+    [one] A period of an agreement in the online collection names this contract, so it cannot be deleted. Take it from the agreement first.
+   *[other] { $count } periods of agreements in the online collection name this contract, so it cannot be deleted. Take it from them first.
+}
+# The online collection (docs/specs/acquisitions/electronic-resources.md).
+online-title = Online collection
+online-hint = What the library subscribes to and does not keep: agreements, platforms, and packages of journals and books.
+online-warned = Dates to look after
+online-warned-none = No agreement has a date close by.
+online-warning = What is due
+online-ways-agreements = Agreements ({ $count })
+online-ways-packages = Packages ({ $count })
+online-ways-platforms = Platforms ({ $count })
+online-warns-notice = Tell the vendor by { $day } if it will not be renewed ({ $left }).
+online-warns-notice-passed = The last day to tell the vendor was { $day }.
+online-warns-ending = Ends on { $day }, and no period follows ({ $left }).
+online-warns-ended = Ended on { $day } and is still active.
+online-days-left = { $days ->
+    [0] today
+    [one] { $days } day left
+   *[other] { $days } days left
+}
+online-search = Search
+online-search-button = Search
+online-any = Any
+online-pages = Pages of the list
+online-order-name = by name
+online-order-in-use = those in use first, then by name
+online-save = Save
+online-saved = Saved.
+online-delete = Delete
+online-yes = Yes
+online-no = No
+online-about = About
+online-name = Name
+online-vendor = Vendor
+online-no-vendor = No vendor
+online-description = Description
+online-note = Note
+online-address = Address on the web
+online-in-use = In use
+online-agreement = Agreement
+online-agreements = Agreements
+online-agreements-hint = What was agreed with each vendor about access: for how long, on which terms, and who looks after it.
+online-agreements-none = There are no agreements here.
+online-agreements-total = { $count ->
+    [one] { $count } agreement
+   *[other] { $count } agreements
+}
+online-agreements-hidden = { $count ->
+    [one] It is under { $count } agreement, which your account may not see.
+   *[other] It is under { $count } agreements, which your account may not see.
+}
+online-agreement-new = New agreement
+online-agreement-added = The agreement was created.
+online-agreement-deleted = The agreement was deleted.
+online-agreement-delete-hint = Only an agreement made by mistake is deleted. One that ended is closed, and stays.
+online-state = State
+online-state-negotiating = Being negotiated
+online-state-active = Active
+online-state-closed = Closed
+online-closed-because = Why it was closed
+online-closed-because-hint = Only for a closed agreement: it ended, it was cancelled, or another reason.
+online-intent = When it ends
+online-intent-hint = One to be cancelled still warns of the day to tell the vendor.
+online-intent-unsaid = Not decided
+online-intent-review = To be reviewed
+online-intent-renew = To be renewed
+online-intent-cancel = To be cancelled
+online-perpetual = Access for ever
+online-perpetual-hint = What was paid for stays available after the end.
+online-ends-on = Ends on
+online-periods = Periods
+online-periods-hint = Leave the last day empty when it never ends. A period with no date and no note goes away when you save.
+online-period = Period { $number }
+online-period-more = Add a period
+online-first-day = First day
+online-last-day = Last day
+online-notice-day = Last day to give notice
+online-notice-day-hint = The day by which the vendor has to know that it will not be renewed.
+online-contract = Contract of the vendor
+online-no-contract = No contract
+online-terms = Terms of use
+online-terms-hint = What the license allows, in plain terms. Only one is in force on a given day.
+online-terms-one = Terms { $number }
+online-terms-more = Add terms
+online-terms-kind = Agreed by
+online-terms-kind-local = The library
+online-terms-kind-consortium = A consortium
+online-terms-kind-national = The whole country
+online-terms-kind-alliance = An alliance
+online-terms-role = Situation
+online-terms-role-controlling = In force
+online-terms-role-future = To come
+online-terms-role-past = Past
+online-terms-loan = Interlibrary loan
+online-terms-remote = Use from outside the library
+online-terms-printing = Printing and saving
+online-terms-visitors = Use by visitors
+online-terms-at-once = People at the same time
+online-terms-address = Address of the text
+online-terms-paper = Where the paper is
+online-allowed-unsaid = Not said
+online-allowed-yes = Allowed
+online-allowed-no = Not allowed
+online-people = Who looks after it
+online-person-one = Person { $number }
+online-person-more = Add a person
+online-person = Staff account
+online-nobody = Choose an account
+online-person-role = Role
+online-person-role-responsible = Responsible
+online-person-role-takes-part = Takes part
+online-related = Related agreements
+online-related-none = There is no other agreement to relate it to.
+online-related-by = Agreements that name this one
+online-no-agreement = Choose an agreement
+online-relation-one = Related agreement { $number }
+online-relation-more = Add a related agreement
+online-relation = This agreement
+online-relation-related = is related to
+online-relation-replaces = replaces
+online-relation-access-after = gives access after the end of
+online-relation-on-demand-of = follows the purchases on demand of
+online-relation-backfiles-of = has the older issues of
+online-relation-inverse-related = Related to { $name }
+online-relation-inverse-replaces = Replaced by { $name }
+online-relation-inverse-access-after = Access after its end is given by { $name }
+online-relation-inverse-on-demand-of = Its purchases on demand are followed by { $name }
+online-relation-inverse-backfiles-of = Its older issues are in { $name }
+online-platform = Platform
+online-platforms = Platforms
+online-platforms-hint = Where the titles are read, such as the site of a publisher.
+online-platforms-none = There are no platforms here.
+online-platforms-total = { $count ->
+    [one] { $count } platform
+   *[other] { $count } platforms
+}
+online-platform-new = New platform
+online-platform-added = The platform was created.
+online-platform-deleted = The platform was deleted.
+online-platform-delete-hint = A platform with packages is not deleted. Take it out of use instead.
+online-platform-in-use-hint = One out of use is not offered for a new package.
+online-public-name = Name patrons read
+online-public-name-hint = Leave it empty to show the same name.
+online-needs-proxy = Goes through the institution's proxy
+online-needs-proxy-hint = For a platform that only recognizes the network of the institution.
+online-packages = Packages
+online-package = Package
+online-packages-hint = The groups of titles the library subscribes to on each platform.
+online-packages-none = There are no packages here.
+online-packages-total = { $count ->
+    [one] { $count } package
+   *[other] { $count } packages
+}
+online-packages-on-it = { $count ->
+    [one] { $count } package on this platform
+   *[other] { $count } packages on this platform
+}
+online-package-new = New package
+online-package-added = The package was created.
+online-package-deleted = The package was deleted.
+online-package-delete-hint = Only a package made by mistake is deleted. One the library no longer has is taken out of use.
+online-package-in-use-hint = Whether the library has it now.
+online-no-platform = No platform
+online-content = What is in it
+online-content-journals = Journals
+online-content-books = Books
+online-content-both = Journals and books
+online-content-database = Database
+online-content-other = Something else
+online-choice = How it was taken
+online-choice-whole = Whole
+online-choice-title-by-title = Title by title
+online-refused-unread = The field "{ $field }" could not be understood. Nothing was saved. Fill it in again.
+online-refused-text = The field "{ $field }" takes at most { $most } characters, and no control characters.
+online-refused-stale = Somebody else changed this while the page was open, so nothing was saved. Look at what is typed here and save again to keep it.
+online-refused-name = The name is missing.
+online-refused-reason = Only a closed agreement says why it was closed. Close it, or empty the reason.
+online-refused-period-days = Period { $number } ends before it starts.
+online-refused-period-notice = In period { $number }, the last day to give notice comes after the last day.
+online-refused-period-overlap = Periods { $first } and { $second } share a day. End one before the other starts.
+online-refused-many = An agreement takes at most { $most } periods.
+online-refused-many-terms = An agreement takes at most { $most } sets of terms.
+online-refused-many-people = An agreement takes at most { $most } people.
+online-refused-many-related = An agreement takes at most { $most } related agreements.
+online-refused-many-agreements = A package is under at most { $most } agreements.
+online-refused-terms-name = Terms { $number } need a name.
+online-refused-terms-days = Terms { $number } end before they start.
+online-refused-terms-at-once = In terms { $number }, the people at the same time go from 1 to { $most }.
+online-refused-terms-address = In terms { $number }, the address must start with http:// or https://.
+online-refused-two-controlling = "{ $first }" and "{ $second }" are both in force on the same day. Give them days that do not meet, or change the situation of one.
+online-refused-person = One of the staff accounts no longer exists. Choose another.
+online-refused-person-twice = The same person is there twice.
+online-refused-vendor = The vendor no longer exists. Choose another.
+online-refused-contract = A period names a contract that is not of this vendor. Choose no contract, save, and then choose one of the new vendor.
+online-refused-agreement-twice = The same agreement is there twice.
+online-refused-itself = An agreement is not related to itself.
+online-refused-agreement-unknown = This agreement no longer exists.
+online-refused-related-unknown = One of the related agreements no longer exists. Choose another.
+online-refused-has-packages = { $count ->
+    [one] { $count } package is under this agreement. Take it from there first.
+   *[other] { $count } packages are under this agreement. Take them from there first.
+}
+online-refused-platform-unknown = This platform no longer exists.
+online-refused-address = The address must start with http:// or https://.
+online-refused-platform-repeated = There is already a platform called "{ $name }".
+online-refused-platform-packages = { $count ->
+    [one] { $count } package is on this platform. Move it first, or take the platform out of use.
+   *[other] { $count } packages are on this platform. Move them first, or take the platform out of use.
+}
+online-refused-platform-out-of-use = The platform "{ $name }" is out of use. Choose another, or put it in use again.
+online-refused-package-unknown = This package no longer exists.
+online-refused-package-repeated = This platform already has a package called "{ $name }".
+online-refused-agreements-denied = Your account may not say which agreements a package is under.
+trail-online-added = Created as "{ $name }".
+trail-online-changed = Changed. Name: "{ $name }".
+trail-online-agreement-changed = Changed. Name: "{ $name }"; state: { $state }.
+trail-online-out-of-use = Changed. Name: "{ $name }"; out of use.
+trail-online-deleted = Deleted.
+trail-online-agreement-about = What happened to this agreement, the newest first.
+trail-online-agreement-gone = This agreement was deleted.
+trail-online-platform-about = What happened to this platform, the newest first.
+trail-online-platform-gone = This platform was deleted.
+trail-online-package-about = What happened to this package, the newest first.
+trail-online-package-gone = This package was deleted.
+online-agreements-go = To the agreements
+online-platforms-go = To the platforms
+online-packages-go = To the packages
 baskets-title = Baskets
 baskets-hint = Orders start here: choose the vendor, then open one of its baskets or start a new one. A basket gathers the lines sent to the vendor together.
 baskets-no-vendors = No vendors yet. Add one on the vendors page first.

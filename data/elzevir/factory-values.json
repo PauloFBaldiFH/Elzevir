@@ -297,6 +297,7 @@
     "technical.cataloging.related_terms_in_search": false,
     "technical.cataloging.show_heading_use": false,
     "technical.cataloging.unique_inventory_number": false,
+    "technical.online.online_notice_days": "60",
     "technical.printing.order_columns": "with_taxes",
     "technical.printing.order_text": "",
     "technical.serials.carry_notes": true,

@@ -14,6 +14,7 @@ use super::item_write::{ItemChoice, ItemReview};
 use super::project::{LeftOutTitleLink, ProjectedRow, SYSTEM};
 use super::rehearse::RefusedLink;
 use crate::catalog::NewRecord;
+use crate::import::catalog_field::CatalogField;
 use crate::import::identifiers::Scheme;
 use crate::import::joint_catalog;
 use crate::matching::{MatchKey, identifier_key};
@@ -315,7 +316,7 @@ pub fn classify(
 
 /// Mapped targets whose values differ between the two records, in the
 /// order given. Order and repetition of values do not count, except for
-/// the links (`contribution`, `subject` and `place`), which compare in
+/// the links (`contribution`, `subject`, `place`, `publisher` and `note`), which compare in
 /// order (spec `import-recipe.md`, Writing links, point 6).
 #[must_use]
 pub fn differences(projected: &NewRecord, stored: &NewRecord, targets: &[String]) -> Vec<String> {
@@ -362,6 +363,13 @@ fn links(record: &NewRecord, target: &str) -> Option<Vec<String>> {
             })
             .collect(),
         "place" => record.instance.place.iter().cloned().collect(),
+        "publisher" => record.instance.publisher.iter().cloned().collect(),
+        "note" => record
+            .instance
+            .notes
+            .iter()
+            .map(|note| note.text.clone())
+            .collect(),
         _ => return None,
     })
 }
@@ -372,6 +380,21 @@ fn values(record: &NewRecord, target: &str) -> BTreeSet<String> {
         return identifiers(record, scheme.kind());
     }
     let one = |value: &Option<String>| value.iter().cloned().collect();
+    if let Some(field) = CatalogField::named(target) {
+        let classified = |scheme: &str| record.classification_scheme.as_deref() == Some(scheme);
+        return match field {
+            // The subtitle has no place of its own: it is in the title.
+            CatalogField::Subtitle => BTreeSet::from([record.instance.title.clone()]),
+            CatalogField::Place => one(&record.instance.place),
+            CatalogField::Publisher => one(&record.instance.publisher),
+            CatalogField::Date => one(&record.instance.date),
+            CatalogField::Extent => one(&record.instance.extent),
+            CatalogField::Ddc if classified("ddc") => one(&record.classification),
+            CatalogField::Ddc => BTreeSet::new(),
+            CatalogField::Udc if classified("udc") => one(&record.classification),
+            CatalogField::Udc => statements(&record.work_description, "classification"),
+        };
+    }
     match target {
         "Work.title" => BTreeSet::from([record.work_title.clone()]),
         "Instance.title" => BTreeSet::from([record.instance.title.clone()]),
@@ -430,6 +453,9 @@ pub struct Counts {
     pub refused: u64,
     /// Rows whose cells are all missing.
     pub blank: u64,
+    /// Rows with a value in a `leave_out` column, not written.
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    pub left_out: u64,
     /// Subject columns marked `preserve`, kept outside the description.
     pub preserved_columns: usize,
     /// Members other than the subject, the item member and the members
@@ -459,6 +485,7 @@ impl Counts {
         self.matched += next.matched;
         self.refused += next.refused;
         self.blank += next.blank;
+        self.left_out += next.left_out;
     }
 }
 

@@ -111,6 +111,12 @@ four). An OCLC value is stored under its own identifier kind, the OCLC
 number, prefix or not. Search finds each by that spelling. None of them is
 ever a matching rule.
 
+The fields of the publication are targets too ("Fields of the
+publication"). `mapping.fixed` gives an Item field the same value in every
+copy, and `mapping.leave_out` names the columns that leave a row out ("Values
+for every copy and rows left out"). Both are optional, stand after
+`mapping.columns`, and are left out of the canonical form when empty.
+
 Version 2 (step 4n) adds Items. A version 2 recipe is a version 1 recipe
 with `"version": 2` and one of:
 
@@ -841,6 +847,87 @@ recipe".
 8. **Search.** Created Items are indexed like any Item: staff search finds
    them by barcode and the OPAC shows them on their record.
 
+## Fields of the publication
+
+`X-04`, second part. A recipe wrote a publisher or a date nowhere: the
+generated BIBFRAME model has them only as structured statements. Seven
+targets take plain text, each at most once:
+
+| Target | Where it goes |
+|---|---|
+| `Instance.catalog.subtitle` | after the title of the Instance, or of the Work when no column gives one, joined by ` : ` as MARC `245 $b` is |
+| `Instance.catalog.place` | the place of publication |
+| `Instance.catalog.publisher` | the publisher |
+| `Instance.catalog.date` | the date of publication, as written |
+| `Instance.catalog.extent` | the physical description, as written |
+| `Work.catalog.ddc` | the classification of the Work, with the scheme `ddc` |
+| `Work.catalog.udc` | the same with the scheme `udc`; beside a Dewey number, a `bf:ClassificationUdc` of the Work |
+
+A value that starts with `[`, such as `[1998?]`, is text here. The Dewey
+number is the main one when a row has both, as in a MARC record. The write
+review compares each target with the stored record like any other. Generic
+column names (`Editora`, `Year`) get no suggestion yet: that needs a new
+version of the header thesaurus.
+
+## Values for every copy and rows left out
+
+1. **`mapping.fixed`** is an object from `Item.catalog.home_branch`,
+   `holding_branch`, `policy`, `location` or `collection` to a name of at
+   most 256 bytes. A small system has one library and no column for it, and
+   an Item needs a branch and a policy. The value goes to each copy the
+   columns describe and makes no copy by itself. It is refused for a field a
+   column gives, and in a recipe without Items. The name is resolved as a
+   cell is, so an unknown one refuses the copy in the write review.
+2. **`mapping.leave_out`** lists 1 to 8 columns of the subject, in order. A
+   row with a value in any of them is not written, and is not checked beyond
+   its keys. The rehearsal and each page count these rows apart
+   (`left_out`), on the screen as "Rows left out by the recipe". A row left
+   out has no copy and no link; the links of a junction table that point to
+   it still count in the rehearsal. The title and the key cannot be listed,
+   nor can a recipe with an item member use it, since the copies of such a
+   title would disappear without a word.
+
+## Tables Elzevir knows
+
+A system with one fixed database has the same tables in every library.
+When a set has the table of titles of Biblioteca Fácil
+([5d](universal-import-v4.md#biblioteca-fácil-backup-5d)), known by the names
+of three of its columns, the proposal fills in the decisions. It takes that
+table as the subject unless another is asked for. The result is a draft like
+any other, reviewed and changed as one, and says so (`known`).
+
+| In Biblioteca Fácil | In Elzevir |
+|---|---|
+| `T09_TITULO`, `T09_SUBTITULO` | title and subtitle |
+| `T09_EDICAO`, `T09_ANOEDICAO2`, `T09_PAGINAS` | edition, date, extent |
+| `T09_ISBN` | ISBN, joined when it has hyphens |
+| `T09_CDD`, `T09_CDU` | classifications |
+| `T06_EDITORA`, `T06_LOCALIZACAO` | publisher and place |
+| `T05_AUTOR`, through `T10_AUAC` | contributors, persons, the first as the main entry; the system has no kind and no role |
+| `T09_PALAVRAS1` to `5` | subjects taken from no list |
+| `T09_OBS1`, `T09_OBS2` | notes for staff |
+| `T07_CLASSIFICACAO`, `T08_TIPOITEM`, `T14_IDIOMA` | notes for staff, with what each one is |
+| `T09_TOMBO`, `T09_EXEMPLAR` | inventory number and copy number |
+| `T09_EXCLUSAO`, `T09_BAIXA` | a title with a date in either is left out |
+| any other column of the titles | kept with the record |
+
+1. **Copies.** The backup names no branch and no policy. The operator chooses
+   both by name (`--branch` and `--policy`, or two lists on the proposal
+   page). The page chooses for a library with one of each. Without them the
+   draft writes no copy and says so. The system has no barcode, so the write
+   asks to accept Items without one.
+2. **What is missing from the set** is left out of the draft: a set without
+   `T06_EDIT` gives no publisher.
+3. **Not brought:** the index of a title (`T12_INDC`), loans, holds, patrons
+   and users. The proposal page says so.
+4. **One row, one title.** The system has one row for each copy, with its
+   inventory number, so two copies of a book are two rows and become two
+   records. Rows with the same ISBN are joined when the write matches by
+   ISBN.
+5. **A value in the wrong place.** A word where the ISBN goes refuses the
+   title, as in any recipe. The operator adds it to `null` or keeps the
+   column. The sample has two such titles.
+
 ## Writing links
 
 Step 4n, increment 2, writes the contributions, subjects and place of
@@ -862,7 +949,7 @@ N:N shapes are read from the link index of point 7.
     "primary": true}
    ```
 
-   - `role` is `contribution`, `subject` or `place`.
+   - `role` is `contribution`, `subject`, `place`, `publisher` or `note`.
    - `member` holds the headings and `heading` is the position of their
      column. `via` is optional and names a junction member (point 2).
    - `kind`: for `contribution`, an agent kind (`person`, `organization`,
@@ -870,7 +957,7 @@ N:N shapes are read from the link index of point 7.
      of at most 64 bytes, to agent kinds; a value is looked up after the
      column's `trim` and `null` rules. For `subject`, a subject kind
      (`topic`, `place`, `person`, `title`, `genre_form`, `temporal`,
-     `organization`, `meeting` or `family`). `place` takes no kind.
+     `organization`, `meeting` or `family`). The other roles take no kind.
    - `thesaurus` (only `subject`): a code of 1 to 32 ASCII letters, digits
      or `-`, such as `lcsh` or `local`; or `"uncontrolled": true` instead.
      A subject mapping with neither is `pending`: the recipe is `draft`
@@ -881,6 +968,8 @@ N:N shapes are read from the link index of point 7.
      one IRI or control number per heading.
    - `primary` (only `contribution`, optional, at most one mapping): the
      first link this mapping gives a title is its main entry.
+   - `label` (only `note`, optional): 1 to 64 characters written before each
+     note, followed by `: `.
 
    A column named in `kind`, `relator` or `identifier` is on `member` or on
    `via`. The `kind` map is written with its keys in byte order. Optional
@@ -920,6 +1009,10 @@ N:N shapes are read from the link index of point 7.
      thesaurus, or marked uncontrolled.
    - A `place` link becomes the Instance's place of publication; several
      are joined with ` ; ` in order, as MARC `260`/`264` `$a` are.
+   - A `publisher` link becomes its publisher; several are joined with
+     ` : `, as MARC `$b` is.
+   - A `note` link becomes a general note of the Instance that only staff
+     see, with the punctuation it had.
    - An identifier is passed as a MARC `$0` is (an authority record link).
 
    The store links each heading through the path every import uses: first

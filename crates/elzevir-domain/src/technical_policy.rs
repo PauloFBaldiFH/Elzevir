@@ -84,6 +84,8 @@ pub struct TechnicalRow {
     /// `technical.cataloging.existing_headings_only` (Koha:
     /// `RequireChoosingExistingAuthority`).
     pub existing_headings_only: Option<bool>,
+    /// `technical.online.online_notice_days`, which Koha does not have.
+    pub online_notice_days: Option<u32>,
     /// `technical.serials.copy_leaves_empty` (Koha: `SubscriptionDuplicateDroppedInput`).
     pub copy_leaves_empty: Option<LeftEmpty>,
     /// `technical.cataloging.import_protected`: the fields an import never changes.
@@ -132,6 +134,7 @@ impl TechnicalRow {
         order_text: None,
         unique_inventory_number: None,
         existing_headings_only: None,
+        online_notice_days: None,
         copy_leaves_empty: None,
         import_protected: None,
         import_fills: None,
@@ -174,6 +177,12 @@ impl TechnicalRow {
             (None, None) => (String::new(), Source::KohaDefault),
         };
         Resolved { value, source }
+    }
+
+    /// How many days before a date of an agreement the library is warned.
+    fn online_notice_days(&self) -> Resolved<u32> {
+        let days = u32::from(crate::acquisitions::agreement::NOTICE_DAYS);
+        self.saved(self.online_notice_days).unwrap_or(as_koha(days))
     }
 
     /// The groups of fields an import protects, fills, joins and never empties, none at first.
@@ -246,6 +255,7 @@ pub struct TechnicalPolicy {
     order_text: Resolved<String>,
     unique_inventory_number: Resolved<bool>,
     existing_headings_only: Resolved<bool>,
+    online_notice_days: Resolved<u32>,
     copy_leaves_empty: Resolved<LeftEmpty>,
     /// Protected, filled, joined and never emptied, in this order.
     overlay: [Resolved<FieldGroups>; 4],
@@ -367,6 +377,7 @@ impl TechnicalPolicy {
             authority_hierarchy: row.saved(row.authority_hierarchy).unwrap_or(off),
             related_terms_in_search: row.saved(row.related_terms_in_search).unwrap_or(off),
             existing_headings_only: row.saved(row.existing_headings_only).unwrap_or(off),
+            online_notice_days: row.online_notice_days(),
             copy_leaves_empty: row
                 .saved(row.copy_leaves_empty)
                 .unwrap_or(as_koha(LeftEmpty::default())),
@@ -540,6 +551,13 @@ impl TechnicalPolicy {
     #[must_use]
     pub const fn field_help_address(&self) -> &Resolved<String> {
         &self.field_help_address
+    }
+
+    /// How many days before a date of an agreement about electronic resources the library is
+    /// warned (docs/specs/acquisitions/electronic-resources.md, item 13).
+    #[must_use]
+    pub const fn online_notice_days(&self) -> Resolved<u32> {
+        self.online_notice_days
     }
 
     /// The fields that the copy of a subscription leaves empty.

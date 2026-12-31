@@ -104,9 +104,11 @@ pub(crate) fn apply(
         )
     };
     match module {
-        Module::Offline | Module::Cash | Module::CourseReserves | Module::InterlibraryLoan => {
-            write()
-        }
+        Module::Offline
+        | Module::Cash
+        | Module::CourseReserves
+        | Module::InterlibraryLoan
+        | Module::ElectronicResources => write(),
         Module::Repository => {
             crate::opac_rules::with_records_turned(connection, write)?;
             // The harvesters read again the records whose deposit comes or goes (item 28).
@@ -222,6 +224,9 @@ impl ModuleSettings for ElzevirStore {
                 Module::CourseReserves => courses(connection, today).map(ModuleUse::Courses),
                 Module::InterlibraryLoan => {
                     crate::interlibrary::in_use(connection).map(ModuleUse::Interlibrary)
+                }
+                Module::ElectronicResources => {
+                    crate::online_collection::in_use(connection).map(ModuleUse::ElectronicResources)
                 }
             })
             .map_err(|e| unavailable(&e))

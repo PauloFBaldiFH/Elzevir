@@ -65,6 +65,8 @@ fn recipe() -> Recipe {
             members: vec![titles, copies],
         },
         mapping: Mapping {
+            fixed: std::collections::BTreeMap::default(),
+            leave_out: Vec::new(),
             subject: 1,
             columns: decisions(&["ignore", "Work.title"]),
             items: Some(ItemMapping {

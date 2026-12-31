@@ -59,6 +59,14 @@ INSERT INTO partner_systems (partner_id, address, our_list, our_symbol, their_li
   VALUES (1, 'https://ill.example.org/iso18626', 'ISIL', 'XX-REQ', 'ISIL', 'XX-SUP', 'fictional', 'none');
 INSERT INTO interlibrary_requests (id, direction, kind, state, patron_id, partner_id, branch_id, title, searched, asked_on)
   SELECT i, 'ours', 'loan', 'approved', 1, 1, 1, 'Fictional work ' || i, 'fictional work ' || i, '2026-12-10' FROM n WHERE i <= 60;
+INSERT INTO online_agreements (id, name, description, state, closed_because, intent, is_perpetual, note)
+  SELECT i, 'Fictional agreement ' || i, '', 'active', '', 'review', 0, '' FROM n WHERE i <= 60;
+INSERT INTO online_agreement_periods (agreement_id, position, start_day, end_day, notice_day, note)
+  SELECT i, 1, '2020-01-01', '2020-12-31', '2020-10-01', '' FROM n WHERE i <= 60;
+INSERT INTO online_platforms (id, name, public_name, address, needs_proxy, note, in_use)
+  SELECT i, 'Fictional platform ' || i, '', 'https://platform.example.org', 0, '', 1 FROM n WHERE i <= 60;
+INSERT INTO online_packages (id, name, platform_id, content, choice, note, in_use)
+  SELECT i, 'Fictional package ' || i, i, 'journals', 'whole', '', 1 FROM n WHERE i <= 60;
 INSERT INTO interlibrary_batches (id, name, branch_id) VALUES (1, 'Fictional batch of requests', 1);
 UPDATE interlibrary_requests SET batch_id = 1 WHERE id BETWEEN 10 AND 12;
 INSERT INTO interlibrary_asks (request_id, position, partner_id, asked_on, answered_on, accepted, reason, system_number)

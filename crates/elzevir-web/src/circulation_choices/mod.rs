@@ -578,6 +578,7 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::ImportJoins => rows.technical.import_joins.is_some(),
         ChoiceKey::ImportKeepsMissing => rows.technical.import_keeps_missing.is_some(),
         ChoiceKey::CopyLeavesEmpty => rows.technical.copy_leaves_empty.is_some(),
+        ChoiceKey::OnlineNoticeDays => rows.technical.online_notice_days.is_some(),
         ChoiceKey::CarryNotes => rows.technical.carry_notes.is_some(),
         ChoiceKey::PreviousIssueLoanable => rows.technical.previous_issue_loanable.is_some(),
         ChoiceKey::UniqueInventoryNumber => rows.technical.unique_inventory_number.is_some(),

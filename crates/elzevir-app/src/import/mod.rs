@@ -9,6 +9,7 @@ pub mod authority;
 pub mod batches;
 pub(crate) mod biblioteca_facil;
 pub mod biblivre;
+mod catalog_field;
 pub mod containers;
 pub mod declared_keys;
 pub mod dump_tables;

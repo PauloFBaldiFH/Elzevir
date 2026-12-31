@@ -14,6 +14,8 @@ use crate::gifts::{GiftCommand, GiftOutput};
 use crate::invoice_adjustments::AdjustmentChange;
 use crate::invoices::{InvoiceCommand, InvoiceOutput};
 use crate::late_orders::LateOrderCommand;
+use crate::online_collection::agreements::AgreementCommand;
+use crate::online_collection::{OnlineCommand, OnlineOutput};
 use crate::order_lines::{LineCommand, LineOutput};
 use crate::password_recovery::{RecoveryCommand, RecoveryOutput};
 use crate::patron_details::DetailsCommand;
@@ -133,6 +135,32 @@ pub(super) fn vendor(command: &VendorCommand, output: &WriteOutput) -> Touched {
         | VendorCommand::DeleteContract(_)
         | VendorCommand::ChangePaymentMethod(_) => Touched::Nothing(Untouched::NoHistory),
         VendorCommand::MigrateKoha(_) => Touched::Nothing(Untouched::Bulk),
+    }
+}
+
+/// An agreement, a platform, or a package of electronic resources. The vendor's History
+/// shows the agreements that name it (electronic-resources.md, item 14).
+pub(super) fn online(command: &OnlineCommand, output: &WriteOutput) -> Touched {
+    let Some(output) = as_variant!(output, WriteOutput::Online) else {
+        return Touched::Nothing(Untouched::Run);
+    };
+    match *output {
+        OnlineOutput::Agreement(id) => {
+            let vendor = match command {
+                OnlineCommand::Agreement(
+                    AgreementCommand::Add(details) | AgreementCommand::Change { details, .. },
+                ) => details.vendor,
+                OnlineCommand::Agreement(AgreementCommand::Delete { .. })
+                | OnlineCommand::Platform(_)
+                | OnlineCommand::Package(_) => None,
+            };
+            Touches::default()
+                .id(E::OnlineAgreement, id.0)
+                .maybe(E::Vendor, vendor.map(|vendor| vendor.0))
+                .or(Untouched::Run)
+        }
+        OnlineOutput::Platform(id) => one(E::OnlinePlatform, id.0),
+        OnlineOutput::Package(id) => one(E::OnlinePackage, id.0),
     }
 }
 

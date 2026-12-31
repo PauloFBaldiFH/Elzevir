@@ -552,6 +552,8 @@ mod tests {
                 members: vec![member('a', &["id", "titulo"]), copies],
             },
             mapping: Mapping {
+                fixed: BTreeMap::default(),
+                leave_out: Vec::new(),
                 subject: 1,
                 columns: decisions(&["ignore", "Work.title"]),
                 items: Some(ItemMapping {

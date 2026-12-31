@@ -15,7 +15,7 @@ use super::table::{Delimiter, ITEM_CATALOG_COLUMNS};
 use super::thesaurus;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub use clean::{Clean, DateOrder, Edit, Form, Step};
 pub use links::{LINK, LinkMapping, LinkProblem, VERSION_LINKS};
@@ -36,6 +36,7 @@ pub mod patrons;
 pub mod project;
 pub mod propose;
 pub mod propose_patrons;
+pub mod ready;
 pub mod rehearse;
 pub mod whole;
 pub mod write;
@@ -73,6 +74,29 @@ pub fn item_targets() -> Vec<String> {
         .iter()
         .map(|field| format!("{ITEM_PREFIX}{field}"))
         .collect()
+}
+
+/// Item fields a recipe can give the same value in every copy.
+pub const FIXED_ITEM_FIELDS: [&str; 5] = [
+    "home_branch",
+    "holding_branch",
+    "policy",
+    "location",
+    "collection",
+];
+/// Longest value of `fixed`, in bytes.
+pub const MAX_FIXED_VALUE_BYTES: usize = 256;
+/// Most columns `leave_out` takes.
+pub const MAX_LEAVE_OUT: usize = 8;
+
+/// Whether one of the 1-based columns `leave_out` has a value in this row.
+pub(super) fn leaves_out(columns: &[Column], leave_out: &[usize], cells: &[String]) -> bool {
+    leave_out.iter().any(|position| {
+        position
+            .checked_sub(1)
+            .and_then(|index| Some((columns.get(index)?, cells.get(index)?)))
+            .is_some_and(|(column, cell)| rehearse::present(column, cell).is_some())
+    })
 }
 
 pub(super) fn is_item_target(target: &str) -> bool {
@@ -262,6 +286,13 @@ pub enum MappingProblem {
         /// 1-based column.
         position: usize,
     },
+    /// `leave_out` names too many columns, one out of range, out of order,
+    /// the title or a key column, or stands beside an item member.
+    #[error(
+        "leave_out takes up to {MAX_LEAVE_OUT} subject columns in order, not the title or the \
+         key, and no item member"
+    )]
+    LeaveOut,
 }
 
 /// Items mapped in a way version 2 does not allow.
@@ -299,6 +330,13 @@ pub enum ItemProblem {
         /// 1-based column of the item member.
         position: usize,
     },
+    /// `fixed` names a field that is not one of [`FIXED_ITEM_FIELDS`] or
+    /// that a column gives, has a blank or long value, or maps no Item.
+    #[error(
+        "fixed takes a branch, policy, location or collection that no column gives, in a recipe \
+         with Items"
+    )]
+    Fixed,
 }
 
 /// The only accepted value of the `recipe` field.
@@ -503,6 +541,14 @@ pub struct Mapping {
     pub subject: usize,
     /// One decision per column of the subject, in position order.
     pub columns: Vec<Decision>,
+    /// The same value for an Item field of every copy, by `Item.catalog.*`
+    /// target, for a source that has no column for it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub fixed: BTreeMap<String, String>,
+    /// 1-based subject columns that leave a row out when they have a value,
+    /// such as the date a title was withdrawn.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub leave_out: Vec<usize>,
     /// Version 2: the member whose rows each describe one Item.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub items: Option<ItemMapping>,
@@ -592,6 +638,8 @@ impl Recipe {
         validate_source(&self.source)?;
         self.validate_mapping()?;
         self.validate_items()?;
+        self.validate_fixed()?;
+        self.validate_leave_out()?;
         self.validate_links()?;
         self.validate_patrons()?;
         let written = self.canonical()?;
@@ -686,6 +734,64 @@ impl Recipe {
         }
         validate_item_decisions(&items.columns, member.columns.len())?;
         validate_steps(items.member, member, &items.columns)
+    }
+
+    /// The rules on Item fields with one value for every copy.
+    fn validate_fixed(&self) -> Result<(), RecipeError> {
+        let item_columns = self.mapping.items.iter().flat_map(|items| &items.columns);
+        let mapped: BTreeSet<&str> = self
+            .mapping
+            .columns
+            .iter()
+            .chain(item_columns)
+            .map(|decision| decision.target.as_str())
+            .collect();
+        let fits = |(target, value): (&String, &String)| {
+            item_field(target).is_some_and(|field| FIXED_ITEM_FIELDS.contains(&field))
+                && !mapped.contains(target.as_str())
+                && !value.trim().is_empty()
+                && value.len() <= MAX_FIXED_VALUE_BYTES
+        };
+        if self.mapping.fixed.is_empty()
+            || (self.has_items() && self.mapping.fixed.iter().all(fits))
+        {
+            Ok(())
+        } else {
+            Err(RecipeError::Items(ItemProblem::Fixed))
+        }
+    }
+
+    /// The rules on the columns that leave rows out.
+    fn validate_leave_out(&self) -> Result<(), RecipeError> {
+        let columns = &self.mapping.leave_out;
+        let width = self.subject().map_or(0, |subject| subject.columns.len());
+        let ordered = columns.windows(2).all(|pair| pair.first() < pair.last());
+        let title = self
+            .mapping
+            .columns
+            .iter()
+            .find(|decision| decision.target == TITLE)
+            .map(|decision| decision.position);
+        let fits = |&position: &usize| {
+            (1..=width).contains(&position)
+                && Some(position) != title
+                && !self
+                    .subject()
+                    .and_then(|subject| subject.primary_key.as_ref())
+                    .is_some_and(|key| key.contains(&position))
+        };
+        // The copies of an item member are read by title, so those of a
+        // title left out would go without a word.
+        if columns.is_empty()
+            || (self.mapping.items.is_none()
+                && columns.len() <= MAX_LEAVE_OUT
+                && ordered
+                && columns.iter().all(fits))
+        {
+            Ok(())
+        } else {
+            Err(RecipeError::Mapping(MappingProblem::LeaveOut))
+        }
     }
 
     /// The subject member, when the mapping names a listed one.
