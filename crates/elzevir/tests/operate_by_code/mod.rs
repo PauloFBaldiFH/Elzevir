@@ -6,6 +6,7 @@
 
 mod active_branch;
 mod branch_work;
+mod emergency;
 mod found;
 mod in_place;
 mod reach;

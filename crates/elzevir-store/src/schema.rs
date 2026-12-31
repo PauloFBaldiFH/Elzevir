@@ -1847,7 +1847,9 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 489: the hosts and parts linked again by the rules of today, `host_links`.
     "",
-    // 490: what the last count of a kit missed of its pieces (kits.md, item 6).
+    // 490: the staff accounts marked as emergency access (staff-profiles.md, items 62 to 67).
+    include_str!("emergency_staff.sql"),
+    // 491: what the last count of a kit missed of its pieces (kits.md, item 6).
     include_str!("missing_pieces.sql"),
 ];
 

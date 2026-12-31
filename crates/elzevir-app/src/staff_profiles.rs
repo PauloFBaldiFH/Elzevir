@@ -159,6 +159,17 @@ pub struct StaffMember {
     pub permissions: BTreeSet<Permission>,
     /// Whether it may log in (item 14).
     pub active: bool,
+    /// Whether it is marked as emergency access (item 62).
+    pub emergency: bool,
+}
+
+impl StaffMember {
+    /// Whether the library can count on this account when the institution's sign-in fails:
+    /// marked, enabled, and still managing the staff accounts (item 63).
+    #[must_use]
+    pub fn is_way_in(&self) -> bool {
+        self.emergency && self.active && keeps_an_administrator([&self.permissions].into_iter())
+    }
 }
 
 /// A change to the profiles.
@@ -212,6 +223,13 @@ pub enum ProfileCommand {
         /// Its new reach.
         reach: Reach,
     },
+    /// Marks an account as emergency access, or takes the mark away (item 62).
+    SetEmergency {
+        /// The account.
+        staff: StaffId,
+        /// Whether it is marked.
+        emergency: bool,
+    },
 }
 
 impl ProfileCommand {
@@ -226,6 +244,7 @@ impl ProfileCommand {
             Self::SetPassword { .. } => "staff.set_password",
             Self::SetActive { .. } => "staff.set_active",
             Self::SetReach { .. } => "staff.set_reach",
+            Self::SetEmergency { .. } => "staff.set_emergency",
         }
     }
 }
@@ -254,6 +273,14 @@ pub enum ProfileRefusal {
     /// No account would keep both staff interface and staff accounts (item 6).
     #[error("no account would keep the management of staff accounts")]
     LastAdministrator,
+    /// No enabled account that manages staff accounts would keep the mark of emergency
+    /// access (item 64).
+    #[error("no account would keep the emergency access")]
+    LastEmergency,
+    /// The account is disabled, or does not manage staff accounts, so it would let nobody
+    /// back in (item 63).
+    #[error("an emergency account is enabled and manages staff accounts")]
+    NotAWayIn,
     /// An account may not grant a report branch to itself (item 34).
     #[error("an account does not grant report branches to itself")]
     OwnReportBranch,
@@ -283,6 +310,8 @@ impl ProfileRefusal {
             Self::UnknownProfile | Self::UnknownAccount => "staff-profile-gone",
             Self::LoginTaken(_) => "staff-account-login-taken",
             Self::LastAdministrator => "staff-profile-last-administrator",
+            Self::LastEmergency => "staff-emergency-last",
+            Self::NotAWayIn => "staff-emergency-not-a-way-in",
             Self::OwnReportBranch => "staff-report-branch-own",
             Self::OwnReach => "staff-reach-own",
             Self::EmptyReach => "staff-reach-empty",

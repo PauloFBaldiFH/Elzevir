@@ -9217,6 +9217,10 @@ trail-staff-navigation = Own navigation changed
 trail-staff-preferences = Own preferences changed
 trail-staff-list-view = Own columns and order of a list changed
 trail-staff-active-branch = Active branch changed to { $branch }
+trail-staff-set-emergency = { $state ->
+    [on] Marked as emergency access
+   *[off] No longer an emergency access
+}
 trail-staff-set-reach = Permissions limited to these branches: { $branches }
 trail-staff-set-reach-everywhere = Permissions hold at every branch
 trail-reports-category = Report category updated
@@ -14267,6 +14271,16 @@ staff-account-login-taken = Another account already uses the login â€œ{ $name }â
 staff-account-title = Staff account
 staff-account-open = Open the account { $login }
 staff-account-page-history = History of this account
+staff-emergency = Emergency access
+staff-emergency-hint = The account that always signs in with the password kept here. If the institution's sign-in fails one day, this is how the library gets back in. Its sign-ins are always recorded in the History.
+staff-emergency-marked = This account is an emergency access.
+staff-emergency-idle = This account has the mark, but does not serve as an emergency access now: it is disabled, or no longer manages staff accounts.
+staff-emergency-unmarked = This account is not an emergency access.
+staff-emergency-mark = Mark as emergency access
+staff-emergency-unmark = Take the mark away
+staff-emergency-saved = Emergency access saved.
+staff-emergency-last = Nothing was changed: this is the last account with emergency access. Mark another account that manages staff accounts first.
+staff-emergency-not-a-way-in = Nothing was changed: an emergency account must be active, have a password, and have the staff profiles and accounts permission, with access to the staff interface. Enable it or give it a profile with both first.
 staff-reach = Branches where this account works
 staff-reach-hint = The permissions of the profile hold only at these branches: the account chooses among them in the header, and lending, returning, receiving payments and sending transfers are refused at any other. What belongs to no branch, such as the catalog, does not change.
 staff-reach-everywhere = Every branch, the ones created later too
