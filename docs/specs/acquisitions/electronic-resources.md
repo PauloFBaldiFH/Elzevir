@@ -8,7 +8,7 @@ What the library subscribes to and does not keep: databases, packages of journal
 
 - **Part 1** (`W7-04`): the module, the agreements with what warns of them, the platforms, and the packages (sections 2 to 5).
 - **Part 2** (`W7-04`): the list of titles of a package, the KBART file, next month's file, and the ties to the catalog (section 7); then the documents of item 12 and the switch from Koha.
-- **Part 3** (`W7-05`): the online access of the OPAC: sources, windows, audiences, proxy, embargo, and light results.
+- **Part 3** (`W7-05`): the online access of the OPAC: sources, windows, audiences, proxy, and embargo (section 8); then the light results.
 - **Part 4** (`W7-06`): usage and cost per use (COUNTER).
 
 Each part writes its own sections here before its code.
@@ -75,3 +75,19 @@ Each part writes its own sections here before its code.
 32. **The page of the list**: search by name, ISSN, or ISBN; filter by those that wait for a choice, without a tie, tied, or that left; 50 on a page, with the total; by the name.
 33. **Commands and history.** `online.begin_titles`, `online.read_titles`, `online.apply_titles`, `online.discard_titles`, `online.tie_title`, `online.look_again`. All ask for `online_packages`. The audit log keeps how many rows each slice of the file had, and not the rows. The history of the package shows each file sent, with its name and its number of titles, the end of its use, one discarded, each tie made by hand, and each search in the catalog.
 34. A package with titles is not deleted.
+
+## 8. The online access of the OPAC (part 3, `W7-05`)
+
+35. **One block.** "Online access" of the record ([search and record](../opac/search-and-record.md), item 22) keeps its place and gains sources, in this order: the library's own files ([deposit](../repository/deposit.md)), which depend on nobody; the addresses of the record itself; and one line for each platform with a package that gives access today. It never becomes two blocks. The address of a subscribed title is read when the page is shown: it is not in the record, in MARC, in RDF, in a citation, or in what the protocols send (ADR 0044, decision 4).
+36. **When a package gives access.** On the day of the visit, by the clock of the library:
+    - the package is in use, and the title is in its list;
+    - it is under no agreement; or one of its agreements is active and has a period that holds the day, or no period at all.
+
+    A package under an agreement that ended, or that is still in negotiation, gives none, but for item 37. Nothing has to be cleaned: the day after the end, the line is gone.
+37. **Perpetual access.** When no agreement of the package holds the day, and one of them is perpetual and has a period that ended, what came out until the last day of that period stays, also for a title that left the package after it.
+38. **Which issues.** The line says from when to when, with the days of the list and what the moving wall leaves of them today: "all but the last year" ends the coverage a year before today, and "only the last year" begins it there. When nothing is left, there is no line. A day known only by its month or year is worth its first day at the beginning and its last at the end. A title without days says none.
+39. **For whom** (ADR 0044, decision 6). A package is for everybody, or for a list: patron categories, branches where the patron is enrolled, and the computers of the library (those of [restricted pages](../opac/restricted-pages.md), item 7). Who fits one of them reads the link. Anybody else reads for whom it is and, when signing in may help, the way to sign in; **the address is not in the page**, in the API, or anywhere in that answer. The question is asked on the server at each request, no cache keeps the answer, and none is recorded.
+40. **The proxy** (ADR 0044, decision 7). On a platform that passes by the institution's proxy, the link is made with the proxy of [full text](../opac/full-text.md), items 2 and 3, whatever its list of sites. Without a proxy set, the link is the address itself.
+41. **Available now.** A title that somebody can read today counts as available online: "Available now" finds it, and the record without copies says "Available online", in its page and in a list of results, where "Open online" leads to the block of the record and never to the address. The search hears only of the records that turned: right after a change of an agreement, a platform, a package, or a list, and in the hourly task "Access to electronic resources", which also finds the days that began or ended. The task runs while the module is on. Turning the module off or on tells the search of all of them.
+42. **The staff** read on the page of a title tied to a record whether it can be read today, which issues, and for whom; or why it cannot: the package is out of use, the title left, no agreement holds the day, or the moving wall leaves no issue.
+43. **Whom a package is for** is said on its form: for everybody, or only for those ticked. One that is for some and has nobody ticked is refused. When a category or a branch is deleted, it leaves the list, and the package does not open to everybody by itself. A branch the public does not see ([branches](../opac/branches.md), item 11) is not named on the OPAC.

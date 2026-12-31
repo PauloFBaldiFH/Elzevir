@@ -2,7 +2,7 @@
 //! Discovery reads metadata only. Search hits are candidates until checked against SQLite;
 //! the search itself is the OPAC's ([`crate::opac::search`], deposit.md, stage 5, item 2).
 use super::{DepositId, DepositState, DigitalCollectionId, InstanceId, Result};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A published deposit and its public collection memberships.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,6 +37,15 @@ pub trait DiscoveryReader: Send + Sync {
         &self,
         instances: &[InstanceId],
     ) -> Result<BTreeMap<InstanceId, DepositState>>;
+    /// Those of `instances` with a subscribed title that somebody can read today
+    /// (docs/specs/acquisitions/electronic-resources.md, item 41); none where the store
+    /// keeps none.
+    ///
+    /// # Errors
+    /// The metadata store could not read this batch.
+    fn read_online(&self, _instances: &[InstanceId]) -> Result<BTreeSet<InstanceId>> {
+        Ok(BTreeSet::new())
+    }
     /// The names of those of `collections` that exist, for the "Digital collection" facet
     /// (stage 5, item 6).
     ///

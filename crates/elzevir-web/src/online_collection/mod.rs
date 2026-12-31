@@ -21,10 +21,11 @@ use crate::staff::current_session;
 use crate::{AppState, render};
 
 mod agreements;
+mod audience;
 mod forms;
 mod packages;
 mod platforms;
-mod title_words;
+pub(crate) mod title_words;
 mod titles;
 mod words;
 
@@ -204,13 +205,29 @@ fn notice(
     }
 }
 
-/// Leaves `said` for the page at `address` and goes there.
+/// Lets the search hear, after the answer, of the records that turned with what was just
+/// changed (item 41). What it cannot be told now it hears from the next hourly round.
+fn follow(state: &AppState) {
+    let Some(port) = state.modules.online_collection().cloned() else {
+        return;
+    };
+    let today = now(state).0;
+    drop(tokio::task::spawn_blocking(move || {
+        port.follow_access(today)
+    }));
+}
+
+/// Leaves `said` for the page at `address` and goes there. When it was done, the search hears
+/// of what it changed.
 fn go(
     state: &AppState,
     (headers, session): (&HeaderMap, &ActiveSession),
     address: &str,
     said: Notice,
 ) -> Response {
+    if !said.refused {
+        follow(state);
+    }
     let kept = Kept::Notices(vec![said]);
     // The session may end meanwhile; what was done stays done, and the page asks to sign in.
     after_post::see_other(state, (headers, session), (address, address), kept)

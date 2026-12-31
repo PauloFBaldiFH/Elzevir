@@ -5,6 +5,7 @@
 //! (docs/specs/acquisitions/receiving.md).
 //! Purchase suggestions are in [`crate::suggestion`].
 
+pub mod access;
 pub mod adjustment;
 pub mod agreement;
 pub mod amount;

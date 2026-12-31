@@ -256,6 +256,7 @@ mod opac_lists;
 mod opac_loan_note;
 mod opac_maintenance;
 mod opac_on_order;
+mod opac_online;
 mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;
@@ -1537,19 +1538,6 @@ impl AppState {
         finder: Arc<dyn elzevir_app::cover_lookup::search::choices::CoverFinder>,
     ) -> Self {
         self.cover_finder = Some(finder);
-        self
-    }
-
-    /// Connects the library's appearance (docs/specs/interface/appearance.md) and shows it
-    /// on every page from now on. Without it the pages show Elzevir's brand and the
-    /// appearance page answers 404.
-    #[must_use]
-    pub fn with_appearance(
-        mut self,
-        appearance: Arc<dyn elzevir_app::appearance::AppearanceSettings>,
-    ) -> Self {
-        appearance::refresh(&self, &*appearance);
-        self.appearance = Some(appearance);
         self
     }
 

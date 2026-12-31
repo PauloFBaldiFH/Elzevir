@@ -2,10 +2,13 @@
 //! What the library subscribes to and does not keep: agreements, platforms, and packages
 //! (docs/specs/acquisitions/electronic-resources.md, ADR 0044).
 
+pub mod access;
 pub mod agreements;
 pub mod packages;
 pub mod platforms;
 pub mod titles;
+
+use std::collections::BTreeSet;
 
 use elzevir_domain::acquisitions::agreement::AgreementWarning;
 use elzevir_domain::catalog::InstanceId;
@@ -13,6 +16,7 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::staff::{Permission, StaffId};
+use access::HeldTitle;
 use agreements::{
     Agreement, AgreementCommand, AgreementId, AgreementPage, AgreementQuery, AgreementRefusal,
     RelatedAgreement,
@@ -47,6 +51,14 @@ pub enum OnlineCommand {
     Package(PackageCommand),
     /// Of the list of titles of a package (section 7).
     Titles(TitleCommand),
+    /// Tells the search of these records, which can be read on the day and could not, or the
+    /// other way about (item 41).
+    Refresh {
+        /// The day at the library.
+        today: Date,
+        /// Up to [`titles::SLICE`] records.
+        instances: Vec<InstanceId>,
+    },
 }
 
 impl OnlineCommand {
@@ -58,6 +70,7 @@ impl OnlineCommand {
             Self::Platform(command) => command.kind(),
             Self::Package(command) => command.kind(),
             Self::Titles(command) => command.kind(),
+            Self::Refresh { .. } => "online.refresh",
         }
     }
 
@@ -66,7 +79,9 @@ impl OnlineCommand {
     pub const fn permission(&self) -> Permission {
         match self {
             Self::Agreement(_) => Permission::OnlineAgreements,
-            Self::Platform(_) | Self::Package(_) | Self::Titles(_) => Permission::OnlinePackages,
+            Self::Platform(_) | Self::Package(_) | Self::Titles(_) | Self::Refresh { .. } => {
+                Permission::OnlinePackages
+            }
         }
     }
 }
@@ -82,6 +97,8 @@ pub enum OnlineOutput {
     Package(PackageId),
     /// The list of titles of a package.
     Titles(TitlesDone),
+    /// How many records the search hears of.
+    Refreshed(usize),
 }
 
 /// Why nothing was changed.
@@ -294,6 +311,28 @@ pub trait OnlineCollection: Send + Sync {
     /// # Errors
     /// [`OnlineError::Unavailable`] when storage fails.
     fn title_list_sample(&self, list: &LoadedList) -> Result<ListSample, OnlineError>;
+
+    /// Every title of a package tied to `instance`, those that left too (section 8).
+    ///
+    /// # Errors
+    /// [`OnlineError::Unavailable`] when storage fails.
+    fn held_titles(&self, instance: InstanceId) -> Result<Vec<HeldTitle>, OnlineError>;
+
+    /// Those of `instances` with a title that somebody can read, as the search last heard
+    /// (item 41).
+    ///
+    /// # Errors
+    /// [`OnlineError::Unavailable`] when storage fails.
+    fn readable_now(&self, instances: &[InstanceId]) -> Result<BTreeSet<InstanceId>, OnlineError>;
+
+    /// Tells the search of every record that can be read on `today` and could not when it
+    /// last heard of it, or the other way about, and says how many they were (item 41).
+    /// Blocking: it goes through every title tied to a record, and writes only what turned.
+    ///
+    /// # Errors
+    /// [`OnlineError::Busy`] or [`OnlineError::Unavailable`], with what was told until then
+    /// already told.
+    fn follow_access(&self, today: Date) -> Result<u64, OnlineError>;
 
     /// Applies `command` for the staff account `actor`. Blocking.
     ///

@@ -1865,6 +1865,8 @@ const MIGRATIONS: &[&str] = &[
     // 497: the daily harvest and the repositories of authorities (oai-harvesting.md, sections
     // 4 and 5); columns added in code when missing.
     "",
+    // 498: whom a package is for, and what the search was told can be read.
+    include_str!("online_access.sql"),
 ];
 
 /// The migration that creates `match_keys`.

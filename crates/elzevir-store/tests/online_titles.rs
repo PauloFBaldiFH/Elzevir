@@ -27,6 +27,9 @@ use elzevir_marc::{Field, Record, Subfield, Tag};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::{Date, date};
 
+#[path = "online_titles/access.rs"]
+mod access;
+
 const TODAY: Date = date(2027, 3, 10);
 const HEAD: &str = "publication_title\tprint_identifier\tonline_identifier\t\
                     date_first_issue_online\tdate_last_issue_online\ttitle_url\ttitle_id\n";
