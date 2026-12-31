@@ -21,7 +21,9 @@ use elzevir_app::circulation_settings::CirculationSettingsStore as _;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::content_images::unused_before;
 use elzevir_app::contents::{ContentCommand, ContentOutput};
-use elzevir_app::patrons::{PatronCommand, PatronOutput, Retention, WaitingPatrons};
+use elzevir_app::patrons::{
+    PatronCommand, PatronOutput, Retention, RetentionApplied, WaitingPatrons,
+};
 use elzevir_app::return_claims::ReturnClaimCommand;
 use elzevir_app::self_registration::SelfRegistrations as _;
 use elzevir_app::tasks::TaskEnd;
@@ -101,15 +103,10 @@ pub(crate) async fn retain(
             .and_then(|marked| marked.or(waiting))
             .filter(|_| days > 0)
             .map(|category| WaitingPatrons { category, days });
-        store
-            .submit(WriteCommand::Patrons(PatronCommand::ApplyRetention {
-                today,
-                retention,
-            }))
-            .map(elzevir_store::Pending::wait)
+        in_steps(&store, today, retention)
     })
     .await;
-    if let Ok(Ok(Ok(WriteOutput::Patrons(PatronOutput::RetentionApplied(applied))))) = done {
+    if let Ok(Some(applied)) = done {
         if applied.ran {
             logging::emit(
                 instance,
@@ -135,6 +132,40 @@ pub(crate) async fn retain(
     } else {
         logging::emit(instance, Event::RetentionFailed);
         TaskEnd::FAILED
+    }
+}
+
+/// Applies the retention of the day, one command after the other while patrons are left, so
+/// that the desk writes between two of them; `None` when one fails, and the next round goes
+/// on from there.
+fn in_steps(
+    store: &ElzevirStore,
+    today: jiff::civil::Date,
+    retention: Retention,
+) -> Option<RetentionApplied> {
+    let mut whole = RetentionApplied::default();
+    loop {
+        let command = PatronCommand::ApplyRetention { today, retention };
+        let done = store.submit(WriteCommand::Patrons(command)).ok()?.wait();
+        let Ok(WriteOutput::Patrons(PatronOutput::RetentionApplied(step))) = done else {
+            return None;
+        };
+        whole = RetentionApplied {
+            ran: whole.ran || step.ran,
+            more: step.more,
+            history: whole.history + step.history,
+            log_lines: whole.log_lines + step.log_lines,
+            anonymized: whole.anonymized + step.anonymized,
+            // Those who stay are counted again by each step.
+            kept: step.kept,
+            waiting: whole.waiting + step.waiting,
+            suggestions: whole.suggestions + step.suggestions,
+            donors: whole.donors + step.donors,
+            report_results: whole.report_results + step.report_results,
+        };
+        if !step.more {
+            return Some(whole);
+        }
     }
 }
 
