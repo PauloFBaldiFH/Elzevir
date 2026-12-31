@@ -26,6 +26,7 @@ elzevir-ai.workspace = true
 elzevir-app.workspace = true
 elzevir-data.workspace = true
 elzevir-domain.workspace = true
+elzevir-identity.workspace = true
 elzevir-marc.workspace = true
 elzevir-panel.workspace = true
 elzevir-store.workspace = true
@@ -78,6 +79,8 @@ opendal = { version = "=0.59.5", default-features = false, features = ["services
 rusqlite.workspace = true
 elzevir-scenarios.workspace = true
 http-body-util.workspace = true
+# Signs the answers of the simulated sign-in of an institution.
+ring = "0.17"
 # The OAI-PMH validator of the tests reads the answers as a harvester does.
 quick-xml.workspace = true
 tower.workspace = true

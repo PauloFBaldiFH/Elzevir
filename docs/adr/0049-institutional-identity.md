@@ -150,6 +150,17 @@ The recommendation is the crate if `cargo deny` passes and its transport accepts
 client: the checks have been read by many more people than ours would be. The pull request
 that brings it records the measure, and falls back to the module only with the reason.
 
+**Measured on 2026-12-31: the module.** The crate worked with our `ureq` client and passed the
+licences and the sources. It takes the time from `chrono`, so a clock given to it, which every
+test of a validity needs, makes `chrono` a direct dependency of ours, and `cargo deny` 0.22.2,
+the version of the CI, refuses that: the crate is marked as unmaintained
+([RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543)), with no version to go
+to. As a dependency of a dependency it passes, so the way around would have been to build that
+time without naming its type. It also brought 31 packages the tree did not have. The module is
+`elzevir-identity`: it adds no package, leaves every signature to `ring`, and has a test in
+which only one check fails at a time, besides the signed example of RFC 7515. What is lost is
+the reading of many people, so its code is kept small and is read alone in its pull request.
+
 ## Consequences
 
 - One migration for providers and links, and one more for the mark of emergency access. They

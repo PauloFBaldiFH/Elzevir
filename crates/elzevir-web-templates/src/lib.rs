@@ -203,6 +203,7 @@ mod staff_import;
 mod staff_instance_move;
 mod staff_instance_orders;
 mod staff_instance_subscriptions;
+mod staff_institutional_login;
 mod staff_inventory;
 mod staff_item_batches;
 mod staff_item_grid;
@@ -521,6 +522,9 @@ pub use staff_import::{
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
 pub use staff_instance_subscriptions::{InstanceSubscriptionView, InstanceSubscriptionsDialog};
+pub use staff_institutional_login::{
+    ProviderForm, ProviderPage, ProviderRow, ProviderTested, ProvidersPage,
+};
 pub use staff_interlibrary::{
     IllArrival, IllAsk, IllAsks, IllBatchPage, IllBatchRow, IllBatchesPage, IllChoice, IllComment,
     IllCost, IllDay, IllFact, IllFillPage, IllFormPage, IllMailPage, IllMailed, IllMessage,

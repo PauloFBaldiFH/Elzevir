@@ -275,6 +275,7 @@ pub mod shelf_inventory;
 pub mod shelf_rules;
 pub mod shipments;
 pub mod sign_in_guard;
+pub mod sign_in_providers;
 pub mod sip_config;
 pub mod sip_terminals;
 pub mod site_map;

@@ -1707,6 +1707,7 @@ dependencies = [
  "elzevir-app",
  "elzevir-data",
  "elzevir-domain",
+ "elzevir-identity",
  "elzevir-marc",
  "elzevir-panel",
  "elzevir-print",
@@ -1734,6 +1735,7 @@ dependencies = [
  "quick-xml 0.41.0",
  "rcgen",
  "reqwest",
+ "ring",
  "rpassword",
  "rusqlite",
  "rustix 1.1.6",
@@ -1843,6 +1845,20 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "unicode-normalization",
+]
+
+[[package]]
+name = "elzevir-identity"
+version = "0.1.0-alpha.5"
+dependencies = [
+ "base64 0.23.1",
+ "elzevir-app",
+ "jiff 0.2.43",
+ "ring",
+ "serde_json",
+ "thiserror 2.0.21",
+ "url",
+ "zeroize",
 ]
 
 [[package]]
