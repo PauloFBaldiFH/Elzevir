@@ -1862,6 +1862,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("recalls.sql"),
     // 496: the lists of titles of the packages.
     include_str!("online_titles.sql"),
+    // 497: the daily harvest and the repositories of authorities (oai-harvesting.md, sections
+    // 4 and 5); columns added in code when missing.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2210,6 +2213,8 @@ const DEBTS_NOT_COUNTED_VERSION: i64 = 488;
 const BRANCH_DESKS_VERSION: i64 = 493;
 /// Migration that adds the recall of a hold, and the choice of who goes first.
 const RECALLS_VERSION: i64 = 495;
+/// The migration of the daily harvest and of the repositories of authorities.
+const HARVEST_COLUMNS_VERSION: i64 = 497;
 /// The migration that links the hosts and parts again by the rules of today.
 const HOSTS_AGAIN_VERSION: i64 = 489;
 /// The migration of the notes and the records the public does not see.
@@ -2847,6 +2852,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     crate::interlibrary::columns::add(connection, version)?;
     crate::online_collection::add_columns(connection, version)?;
+    if version == HARVEST_COLUMNS_VERSION {
+        crate::harvest_sources::add_columns(connection)?;
+    }
     loan_columns::add(connection, version)
 }
 

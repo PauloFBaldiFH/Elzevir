@@ -394,6 +394,24 @@ fn migrate_patron_details(
     Ok(())
 }
 
+/// What OAI-PMH takes from here and brings: the sets offered and the repositories harvested.
+fn migrate_harvest(
+    store: &Arc<ElzevirStore>,
+    plan: &KohaPlan,
+    report: &mut Vec<String>,
+) -> Result<(), String> {
+    let sets = crate::koha_oai_sets_cli::migrate(store, plan)
+        .map_err(|e| format!("sets for harvest: {e}"))?;
+    report.push(crate::koha_oai_sets_cli::report(&sets));
+    let harvests = crate::koha_harvest_servers_cli::migrate(store, plan)
+        .map_err(|e| format!("repositories to harvest: {e}"))?;
+    report.push(crate::koha_harvest_servers_cli::report(
+        &plan.harvest_servers,
+        &harvests,
+    ));
+    Ok(())
+}
+
 /// The covers, the vendors, the serial patterns, the purchase suggestions, the saved searches and the
 /// digital files, after the catalog (items 9 and 9a).
 fn migrate_files(
@@ -484,9 +502,7 @@ fn migrate_files(
     let groups = crate::koha_report_groups_cli::migrate(store, plan)
         .map_err(|e| format!("groups of reports: {e}"))?;
     report.push(groups);
-    let sets = crate::koha_oai_sets_cli::migrate(store, plan)
-        .map_err(|e| format!("sets for harvest: {e}"))?;
-    report.push(crate::koha_oai_sets_cli::report(&sets));
+    migrate_harvest(store, plan, report)?;
 
     let servers = crate::koha_source_servers_cli::migrate(store, plan)
         .map_err(|e| format!("servers to copy records from: {e}"))?;

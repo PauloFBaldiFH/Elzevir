@@ -20,10 +20,14 @@ pub(crate) struct ReportMailer {
 
 impl ReportMailer {
     pub(crate) fn of(loaded: &crate::config::Loaded, instance: &str) -> Option<Self> {
-        Some(Self {
-            settings: loaded.mail.clone()?,
+        Some(Self::new(loaded.mail.clone()?, instance))
+    }
+
+    pub(crate) fn new(settings: MailSettings, instance: &str) -> Self {
+        Self {
+            settings,
             instance: instance.to_owned(),
-        })
+        }
     }
 
     fn message(&self, message: &ReportMessage) -> Result<Message, String> {

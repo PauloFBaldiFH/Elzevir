@@ -66,6 +66,7 @@ mod koha_covers_cli;
 mod koha_currencies_cli;
 mod koha_dump_id;
 mod koha_guarantors_cli;
+mod koha_harvest_servers_cli;
 mod koha_interlibrary_cli;
 mod koha_invoice_files_cli;
 mod koha_invoices_cli;
@@ -1583,6 +1584,12 @@ impl Background {
         runs.push(runtime.spawn(harvest_run::run(
             Arc::clone(store),
             data_dir.to_owned(),
+            harvest_run::Telling {
+                mail:
+                    (self.mail.clone()).map(|mail| report_mail::ReportMailer::new(mail, instance)),
+                texts: Arc::clone(&t),
+                time_zone: self.time_zone.clone(),
+            },
             control.receiver(),
         )));
         runs.push(runtime.spawn(designation_run::run(
