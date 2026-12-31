@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `patrons.*`: patrons and patron categories (docs/specs/circulation/patrons.md).
 
-use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::patrons::{
     CategoryChange, NewDependent, PatronCommand, PatronField, PatronFields, PatronOutput,
@@ -16,6 +15,7 @@ use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::long_overdue::spare;
+use crate::next_id::next_id;
 use crate::shelf_pickup::allow;
 use crate::{CommandFailed, StoreError, WriteTx};
 
@@ -403,8 +403,13 @@ fn change_category(
             let (months, until) = enrolment_columns(enrolment);
             connection
                 .execute(
-                    "INSERT INTO patron_categories (name, enrolment_months, enrolment_until)
-                     VALUES (?1, ?2, ?3)",
+                    concat!(
+                        "INSERT INTO patron_categories (id, name, enrolment_months,
+                                                        enrolment_until)
+                     VALUES (",
+                        next_id!(patron_categories),
+                        ", ?1, ?2, ?3)"
+                    ),
                     params![name, months, until],
                 )
                 .map_err(StoreError::from)?;
@@ -679,12 +684,8 @@ fn values(fields: &PatronFields, expires: Date) -> [Box<dyn rusqlite::ToSql + '_
 /// another person's History (docs/specs/circulation/lgpd.md, item 45).
 fn next_id(connection: &Connection) -> rusqlite::Result<i64> {
     connection
-        .prepare_cached(
-            "SELECT 1 + max(
-                 coalesce((SELECT max(id) FROM patrons), 0),
-                 coalesce((SELECT max(entity_id) FROM audit_entities WHERE entity_kind = ?1), 0))",
-        )?
-        .query_row([AuditEntity::Patron.number()], |row| row.get(0))
+        .prepare_cached(concat!("SELECT ", next_id!(patrons)))?
+        .query_row([], |row| row.get(0))
 }
 
 /// Adds a patron whose fields pass every check, without a fee: an import from another system

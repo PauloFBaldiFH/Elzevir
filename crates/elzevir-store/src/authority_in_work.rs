@@ -10,6 +10,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::authority_merge::{merge_contributions, merge_subjects};
 use crate::authority_unlink::{changed, named_by};
 use crate::catalog::refused;
+use crate::next_id::next_id;
 use crate::{CommandFailed, StoreError, WriteTx};
 
 /// The statements of one kind of authority: constants, never built from input.
@@ -30,8 +31,12 @@ const AGENT: Class = Class {
     others: "SELECT other.id FROM agents other JOIN agents this ON this.id = ?1
              WHERE other.kind = this.kind AND other.heading = ?2 AND other.id <> this.id
              LIMIT 2",
-    create: "INSERT INTO agents (kind, heading) SELECT kind, ?2 FROM agents WHERE id = ?1
-             RETURNING id",
+    create: concat!(
+        "INSERT INTO agents (id, kind, heading) SELECT ",
+        next_id!(agents),
+        ", kind, ?2 FROM agents WHERE id = ?1
+             RETURNING id"
+    ),
     forget: "DELETE FROM contribution_identifiers WHERE work_id = ?1 AND contribution IN
              (SELECT position FROM contributions WHERE work_id = ?1 AND agent_id = ?2)",
 };
@@ -44,9 +49,13 @@ const SUBJECT: Class = Class {
                AND other.subdivisions = this.subdivisions
                AND other.uncontrolled = this.uncontrolled
              LIMIT 2",
-    create: "INSERT INTO subjects (kind, heading, thesaurus, subdivisions, uncontrolled)
-             SELECT kind, ?2, thesaurus, subdivisions, uncontrolled FROM subjects WHERE id = ?1
-             RETURNING id",
+    create: concat!(
+        "INSERT INTO subjects (id, kind, heading, thesaurus, subdivisions, uncontrolled)
+             SELECT ",
+        next_id!(subjects),
+        ", kind, ?2, thesaurus, subdivisions, uncontrolled FROM subjects WHERE id = ?1
+             RETURNING id"
+    ),
     forget: "DELETE FROM subject_identifiers WHERE work_id = ?1 AND subject IN
              (SELECT position FROM work_subjects WHERE work_id = ?1 AND subject_id = ?2)",
 };

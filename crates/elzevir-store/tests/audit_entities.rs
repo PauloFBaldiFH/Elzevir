@@ -11,9 +11,10 @@ use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, ItemData, NewInstance, NewItem, NewRecord, RecordItems,
 };
-use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
+use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::holds::{HoldCancellation, HoldId, HoldLevel, HoldRequest};
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest, RenewRequest};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
@@ -161,6 +162,75 @@ fn desk(dir: &tempfile::TempDir) -> Desk {
         patron,
         item,
     }
+}
+
+/// The number of a hold `patron` places on the Item, and nothing after it.
+fn hold(desk: &Desk, patron: PatronId, time: &str) -> HoldId {
+    let WriteOutput::Circulation(CirculationOutput::HoldPlaced(placed)) = submit(
+        &desk.store,
+        WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+            patron,
+            barcode: "0042".to_owned(),
+            level: HoldLevel::Record,
+            pickup: elzevir_domain::catalog::BranchId(1),
+            from: None,
+            until: None,
+            note: None,
+            at: at(time),
+            by_patron: false,
+            exception: None,
+        })),
+    ) else {
+        panic!("no hold");
+    };
+    placed.hold
+}
+
+/// B10 of the code audit: the hold of a second patron got the number of the ended hold of the
+/// first, and its History showed what had been done to the other one.
+#[test]
+fn a_new_hold_never_gets_the_number_of_an_ended_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let desk = desk(&dir);
+    let rules = [
+        ("reservesallowed", "5"),
+        ("holds_per_record", "5"),
+        ("onshelfholds", "1"),
+    ];
+    submit(
+        &desk.store,
+        WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey::default(),
+            values: rules
+                .iter()
+                .map(|(rule, value)| ((*rule).to_owned(), Some((*value).to_owned())))
+                .collect(),
+        })),
+    );
+    let WriteOutput::Patrons(PatronOutput::Added(other)) = submit(
+        &desk.store,
+        WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+            cardnumber: "000124".to_owned(),
+            ..patron_fields(desk.category)
+        }))),
+    ) else {
+        panic!("no second patron");
+    };
+    let first = hold(&desk, desk.patron, "2026-03-02T10:00:00");
+    submit(
+        &desk.store,
+        WriteCommand::Circulation(CirculationCommand::CancelHold(HoldCancellation {
+            patron: desk.patron,
+            hold: first,
+            at: at("2026-03-02T11:00:00"),
+            by_patron: false,
+            reason: None,
+        })),
+    );
+    let second = hold(&desk, other, "2026-03-02T12:00:00");
+    assert_ne!(second, first);
+    assert_eq!(history_rows(&desk.store, AuditEntity::Hold, second.0), 1);
+    assert_eq!(history_rows(&desk.store, AuditEntity::Hold, first.0), 2);
 }
 
 /// Rules, a checkout, a renewal, a check-in and a look at the patron record.

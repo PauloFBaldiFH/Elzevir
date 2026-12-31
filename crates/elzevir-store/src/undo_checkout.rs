@@ -17,6 +17,7 @@ use elzevir_domain::patron::PatronId;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::holds::fix_priority;
+use crate::next_id::next_id;
 use crate::{CommandFailed, StoreError};
 
 fn refused(refusal: UndoRefusal) -> CommandFailed<WriteRefusal> {
@@ -350,12 +351,16 @@ fn give_back(
         )?;
     }
     connection.execute(
-        "INSERT INTO holds (id, patron_id, instance_id, item_id, pickup_id, priority, placed_on,
-                            created_at, item_level, found, waiting_since, expires_on, suspended,
-                            suspended_until, channel, starts_on, wanted_until, note, passed_on)
-         VALUES (CASE WHEN NOT EXISTS (SELECT 1 FROM holds WHERE id = ?1) THEN ?1 END,
+        concat!(
+            "INSERT INTO holds (id, patron_id, instance_id, item_id, pickup_id, priority, placed_on,
+                                created_at, item_level, found, waiting_since, expires_on, suspended,
+                                suspended_until, channel, starts_on, wanted_until, note, passed_on)
+             VALUES (CASE WHEN NOT EXISTS (SELECT 1 FROM holds WHERE id = ?1) THEN ?1 ELSE ",
+            next_id!(holds),
+            " END,
                  ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
-                 ?18, ?19)",
+                 ?18, ?19)"
+        ),
         params![
             hold.id.0,
             patron.0,

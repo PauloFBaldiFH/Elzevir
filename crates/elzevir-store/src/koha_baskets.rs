@@ -18,6 +18,7 @@ use std::collections::BTreeMap;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::koha_vendors::{CONTRACT_KEY, VENDOR_KEY};
+use crate::next_id::next_id;
 use crate::places::{Coded, by_code};
 use crate::{CommandFailed, StoreError};
 
@@ -198,10 +199,14 @@ fn write_basket(
     let basket = &koha.basket;
     let id: i64 = connection
         .query_row(
-            "INSERT INTO baskets (vendor_id, name, note, vendor_note, billing_branch_id,
+            concat!(
+                "INSERT INTO baskets (id, vendor_id, name, note, vendor_note, billing_branch_id,
                  delivery_branch_id, managing_branch_id, standing, items_made, contract_id,
                  creator_id, created_on, closed_on)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13) RETURNING id",
+             VALUES (",
+                next_id!(baskets),
+                ", ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13) RETURNING id"
+            ),
             params![
                 vendor,
                 basket.name,
