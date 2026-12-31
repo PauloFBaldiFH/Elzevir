@@ -1539,19 +1539,6 @@ impl AppState {
         self
     }
 
-    /// Connects the library's appearance (docs/specs/interface/appearance.md) and shows it
-    /// on every page from now on. Without it the pages show Elzevir's brand and the
-    /// appearance page answers 404.
-    #[must_use]
-    pub fn with_appearance(
-        mut self,
-        appearance: Arc<dyn elzevir_app::appearance::AppearanceSettings>,
-    ) -> Self {
-        appearance::refresh(&self, &*appearance);
-        self.appearance = Some(appearance);
-        self
-    }
-
     /// Connects the list of possible duplicates (docs/specs/catalog/record-merge.md, section
     /// 11). Without it nobody is offered the page.
     #[must_use]
