@@ -18,9 +18,10 @@ use tantivy::query::{
     TermQuery,
 };
 use tantivy::schema::{Field, IndexRecordOption};
-use tantivy::tokenizer::{AsciiFoldingFilter, LowerCaser, SimpleTokenizer, TextAnalyzer};
+use tantivy::tokenizer::{AsciiFoldingFilter, LowerCaser, TextAnalyzer};
 
 use crate::TantivyIndex;
+use crate::words::{Words, joined};
 
 impl FieldSearch for TantivyIndex {
     fn search_fields(
@@ -295,7 +296,7 @@ impl TantivyIndex {
 
 /// `word` lower-cased and without accents, as the index keeps its words before the stem.
 pub(crate) fn fold(word: &str) -> String {
-    let mut analyzer = TextAnalyzer::builder(SimpleTokenizer::default())
+    let mut analyzer = TextAnalyzer::builder(Words::default())
         .filter(LowerCaser)
         .filter(AsciiFoldingFilter)
         .build();
@@ -404,7 +405,7 @@ pub(crate) fn named_values(source: &SearchDocument) -> Vec<(&'static str, &Strin
 /// one space, so punctuation and spacing do not count (docs/specs/catalog/advanced-search.md,
 /// item 9).
 pub(crate) fn start_key(text: &str) -> String {
-    let mut analyzer = TextAnalyzer::builder(SimpleTokenizer::default())
+    let mut analyzer = TextAnalyzer::builder(Words::default())
         .filter(LowerCaser)
         .filter(AsciiFoldingFilter)
         .build();
@@ -419,7 +420,8 @@ pub(crate) fn start_key(text: &str) -> String {
 /// The text with every character that is not a letter or a digit made a space, so the
 /// query parser reads words and nothing else.
 pub(crate) fn plain(text: &str) -> String {
-    text.chars()
+    joined(text)
+        .chars()
         .map(|c| if c.is_alphanumeric() { c } else { ' ' })
         .collect()
 }

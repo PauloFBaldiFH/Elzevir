@@ -7,10 +7,11 @@ use std::collections::BTreeMap;
 use elzevir_app::field_search::SearchField;
 use elzevir_app::search::{SearchDocument, SearchError};
 use tantivy::query::FuzzyTermQuery;
-use tantivy::tokenizer::{LowerCaser, SimpleTokenizer, TextAnalyzer};
+use tantivy::tokenizer::{LowerCaser, TextAnalyzer};
 use tantivy::{Searcher, Term};
 
 use crate::fields::{exact_name, fold, named_values, typing_errors};
+use crate::words::Words;
 use crate::{TantivyIndex, error};
 
 /// What separates a spelling term's field, folded word and written form.
@@ -29,7 +30,7 @@ const fn spelling_name(field: SearchField) -> Option<&'static str> {
 /// The spelling terms of a document: each word of each searched field, folded and in its
 /// lower-case form, under the field's name and under `any`.
 pub(crate) fn terms(source: &SearchDocument) -> Vec<String> {
-    let mut analyzer = TextAnalyzer::builder(SimpleTokenizer::default())
+    let mut analyzer = TextAnalyzer::builder(Words::default())
         .filter(LowerCaser)
         .build();
     let notes = source

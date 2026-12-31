@@ -34,6 +34,10 @@
 13. Bytes from `0x00` through `0x7F` pass through unchanged except `0x00`, `0x01`, and `0x0F`, which are removed.
 14. For `0xC0` through `0xDF` (diacritics), if the pair with the next byte is in Koha's table, emit that character and consume both bytes. Otherwise look up the byte alone, falling back to the Unicode character with the same number.
 15. Other bytes (`0x80`–`0xBF`, `0xE0`–`0xFF`): look up the individual byte or use the Unicode character with the same number.
+
+### Into the model
+
+16. The model takes the text of the data fields in Unicode NFC, each accent in one character with its letter, whether the record came by file, MARCXML, Z39.50, SRU, or OAI-PMH, and whatever its character set. The two tables above write accents apart, as Koha's do, and Koha joins them afterwards (`SetUTF8Flag`, NFC unless asked for NFD). Without this, a title is not found by its own words and one author becomes two. The record kept as it arrived is not touched, and neither is what is already in the database. A value that is not UTF-8 is left as it is.
 16. Then remove only the **first** occurrence of each, in this order: `ESC` followed by any character other than `\n`, `0x0E`, and `ESC [`.
 
 ## 2. Source in Koha
@@ -54,7 +58,7 @@
 `exigida` (importing records later exported and exchanged over Z39.50). Evidence in this version:
 
 - Unit tests for the cases documented in `MARC::Charset` tests, such as the ligature and double tilde.
-- Unit tests for each behavior noted above.
+- Unit tests for each behavior noted above, and `crates/elzevir/tests/accents.rs` for item 16.
 
 The differential scenario with a corpus of legacy records converted by the oracle awaits import (task 1.7). Batch import in Koha requires staff sign-in.
 
@@ -79,5 +83,5 @@ None.
 - **`MARC::Charset` version.** Version 1.36 (October 2026) adds a CCCII character (`0x212024` → U+FF65) and fixes a failure with `%` in text. This spec follows the earlier 1.35 without that character. The installed oracle version still needs confirmation (`dpkg -l libmarc-charset-perl`).
 - Record with leader 9 = `a` and bytes that are invalid UTF-8: Koha's `MARC::File::USMARC` decodes before conversion, and this path has not been verified.
 - UNIMARC record conversion (record-level ISO 5426 and marking in `100$a`) is in [UNIMARC](../catalog/unimarc.md), item 2. This spec covers ISO 5426 text conversion.
-- NFC/NFD normalization after conversion: export (1.11) and import (1.7).
+- NFC/NFD normalization on export (1.11).
 - User-selected encodings (`$source_encoding` via `Text::Iconv`).

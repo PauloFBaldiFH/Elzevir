@@ -25,7 +25,7 @@ use tantivy::schema::{
     TextOptions, Value,
 };
 use tantivy::tokenizer::{
-    AsciiFoldingFilter, LowerCaser, RemoveLongFilter, SimpleTokenizer, TextAnalyzer, TokenStream,
+    AsciiFoldingFilter, LowerCaser, RemoveLongFilter, TextAnalyzer, TokenStream,
 };
 use tantivy::{
     DocAddress, Index, IndexReader, IndexSettings, IndexWriter, Order, ReloadPolicy, Searcher,
@@ -34,6 +34,7 @@ use tantivy::{
 
 use crate::fields::escape;
 use crate::{error, id};
+use crate::words::Words;
 
 /// Tantivy's smallest writer budget is plenty for headings.
 const WRITER_MEMORY: usize = 15 * 1024 * 1024;
@@ -132,7 +133,7 @@ impl TantivyAuthorities {
         // Tokenizers are not saved in the index, so every open registers it again.
         index.tokenizers().register(
             WORDS,
-            TextAnalyzer::builder(SimpleTokenizer::default())
+            TextAnalyzer::builder(Words::default())
                 .filter(RemoveLongFilter::limit(40))
                 .filter(LowerCaser)
                 .filter(AsciiFoldingFilter)

@@ -24,6 +24,7 @@ mod schema;
 mod spelling;
 mod subscriptions;
 mod visibility;
+mod words;
 
 pub use acquisitions::AcquisitionsIndex;
 pub use authorities::TantivyAuthorities;

@@ -597,7 +597,9 @@ pub fn koha_record_type(record: &Record) -> Option<String> {
 
 /// Maps one MARC21 record, already in UTF-8, to a Work, its Instance and its Items.
 ///
-/// `source` is the record as it arrived, kept byte for byte in `source_records`.
+/// `source` is the record as it arrived, kept byte for byte in `source_records`. The model
+/// takes the text with each accent and its letter in one character ([`Record::composed`]),
+/// whatever the file, the server or the character set it came from.
 ///
 /// # Errors
 ///
@@ -606,6 +608,7 @@ pub fn marc_to_bibframe(
     record: &Record,
     source: Option<Vec<u8>>,
 ) -> Result<NewRecord, MappingError> {
+    let record = &*record.composed();
     let marc = Marc(record);
     let work = work::map(&marc)?;
     let mut instance = instance::map(&marc);
