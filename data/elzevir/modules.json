@@ -191,6 +191,25 @@
         "online_agreements",
         "online_packages"
       ]
+    },
+    {
+      "key": "recalls",
+      "starts_on": false,
+      "hub": null,
+      "sources": [
+        "recalls/"
+      ],
+      "routes": [
+        "/equipe/circulacao/pedidos-de-devolucao",
+        "/equipe/circulacao/pedidos-de-devolucao/{hold}"
+      ],
+      "commands": [
+        "recalls."
+      ],
+      "choices": ["circulation.recalls."],
+      "permissions": [
+        "manage_recalls"
+      ]
     }
   ]
 }

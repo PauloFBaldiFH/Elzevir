@@ -1857,6 +1857,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("branch_desks.sql"),
     // 494: the repositories harvested by OAI-PMH (oai-harvesting.md, section 3), none at first.
     include_str!("harvest_sources.sql"),
+    // 495: the permission of the recalls (recall.md, item 24); the request of a hold and the
+    // choice of who goes first are columns added in code when missing.
+    include_str!("recalls.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2203,6 +2206,8 @@ const ITEM_PARTS_VERSION: i64 = 475;
 const DEBTS_NOT_COUNTED_VERSION: i64 = 488;
 /// Migration that adds the desks of a branch, and the one where a hold waits.
 const BRANCH_DESKS_VERSION: i64 = 493;
+/// Migration that adds the recall of a hold, and the choice of who goes first.
+const RECALLS_VERSION: i64 = 495;
 /// The migration that links the hosts and parts again by the rules of today.
 const HOSTS_AGAIN_VERSION: i64 = 489;
 /// The migration of the notes and the records the public does not see.
@@ -2894,6 +2899,10 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
             crate::catalog_columns::add_catalog_form_columns(connection)?;
         }
         HOSTS_AGAIN_VERSION => crate::host_links::link_all_again(connection)?,
+        RECALLS_VERSION => {
+            crate::recalls::add_columns(connection)?;
+            crate::circulation_columns::add_recall_column(connection)?;
+        }
         BRANCH_DESKS_VERSION => crate::branch_desks::add_column(connection)?,
         DEBTS_NOT_COUNTED_VERSION => {
             crate::circulation_columns::add_debts_not_counted_columns(connection)?;

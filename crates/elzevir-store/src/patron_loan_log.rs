@@ -42,6 +42,10 @@ const HOLD: &[&str] = &[
 /// Those of a hold that lose the patron only when the patron asks.
 const HOLD_ASKED: &[&str] = &["circ.not_on_shelf", "circ.expire_holds"];
 
+/// Those of a recall (recall.md, item 24), which name whoever has the Item and whoever waits
+/// for it: each leaves once neither a loan nor a hold of theirs in the line is open.
+const RECALL: &[&str] = &["recalls.ask", "recalls.withdraw"];
+
 /// How far the patron leaves the log.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Reach {
@@ -89,7 +93,7 @@ const CLAIM: &str = "a dispute about the Item, with a period of its own (return-
 /// Whether the lists above say what becomes of the patron in a line of `kind`, which names
 /// them beside an Item or a hold.
 pub(crate) fn is_declared(kind: &str) -> bool {
-    [LOAN, LOAN_ASKED, HOLD, HOLD_ASKED]
+    [LOAN, LOAN_ASKED, HOLD, HOLD_ASKED, RECALL]
         .iter()
         .any(|kinds| kinds.contains(&kind))
         || KEPT.iter().any(|(kept, _)| *kept == kind)
@@ -102,16 +106,27 @@ pub(crate) fn is_declared(kind: &str) -> bool {
 /// all. A command that links no Item (its barcode changed before migration 216) counts as
 /// ended when the patron has no loan. `?1` is the patrons' kind, `?2` the Items'.
 fn ended_loan(reach: Reach) -> String {
+    format!(
+        "(a.kind IN ({})
+      OR (a.kind = 'offline.apply'
+          AND json_extract(a.command, '$.Offline.Apply.act') <> 'Payment'))
+    AND {}
+    AND (EXISTS (SELECT 1 FROM audit_entities i WHERE i.audit_seq = a.seq AND i.entity_kind = ?2)
+         OR NOT EXISTS (SELECT 1 FROM loans l WHERE l.patron_id = e.entity_id))",
+        reach.kinds(LOAN, LOAN_ASKED),
+        no_open_loan(reach)
+    )
+}
+
+/// The patron has no open loan the line is part of.
+fn no_open_loan(reach: Reach) -> String {
     let at_terminal = if reach == Reach::Asked {
         "json_extract(c.command, '$.Circulation.CheckoutAtTerminal.at'),"
     } else {
         ""
     };
     format!(
-        "(a.kind IN ({})
-      OR (a.kind = 'offline.apply'
-          AND json_extract(a.command, '$.Offline.Apply.act') <> 'Payment'))
-    AND NOT EXISTS (
+        "NOT EXISTS (
         SELECT 1 FROM audit_entities i JOIN loans l ON l.item_id = i.entity_id
         WHERE i.audit_seq = a.seq AND i.entity_kind = ?2 AND l.patron_id = e.entity_id
           AND a.seq >= coalesce((
@@ -119,10 +134,7 @@ fn ended_loan(reach: Reach) -> String {
               WHERE t.entity_kind = ?2 AND t.entity_id = l.item_id AND c.kind IN ('circ.checkout', 'offline.apply')
                 AND coalesce(json_extract(c.command, '$.Circulation.Checkout.at'),
                              {at_terminal}
-                             json_extract(c.command, '$.Offline.Apply.moment')) = l.issued_at), 0))
-    AND (EXISTS (SELECT 1 FROM audit_entities i WHERE i.audit_seq = a.seq AND i.entity_kind = ?2)
-         OR NOT EXISTS (SELECT 1 FROM loans l WHERE l.patron_id = e.entity_id))",
-        reach.kinds(LOAN, LOAN_ASKED)
+                             json_extract(c.command, '$.Offline.Apply.moment')) = l.issued_at), 0))"
     )
 }
 
@@ -135,16 +147,29 @@ fn ended_hold(reach: Reach) -> String {
         "(a.kind IN ({})
      OR (a.kind = 'circ.checkin' AND EXISTS (
          SELECT 1 FROM audit_entities i WHERE i.audit_seq = a.seq AND i.entity_kind = ?3)))
-    AND NOT EXISTS (
+    AND {NO_OPEN_HOLD}
+    AND (EXISTS (SELECT 1 FROM audit_entities i WHERE i.audit_seq = a.seq AND i.entity_kind = ?3)
+         OR NOT EXISTS (SELECT 1 FROM holds h WHERE h.patron_id = e.entity_id))",
+        reach.kinds(HOLD, HOLD_ASKED)
+    )
+}
+
+/// The patron has no open hold the line is about.
+const NO_OPEN_HOLD: &str = "NOT EXISTS (
         SELECT 1 FROM audit_entities i JOIN holds h ON h.id = i.entity_id
         WHERE i.audit_seq = a.seq AND i.entity_kind = ?3 AND h.patron_id = e.entity_id
           AND a.seq >= coalesce((
               SELECT max(c.seq) FROM audit_entities t JOIN audit_log c ON c.seq = t.audit_seq
               WHERE t.entity_kind = ?3 AND t.entity_id = h.id
-                AND c.kind IN ('circ.place_hold', 'circ.hold_any_edition')), 0))
-    AND (EXISTS (SELECT 1 FROM audit_entities i WHERE i.audit_seq = a.seq AND i.entity_kind = ?3)
-         OR NOT EXISTS (SELECT 1 FROM holds h WHERE h.patron_id = e.entity_id))",
-        reach.kinds(HOLD, HOLD_ASKED)
+                AND c.kind IN ('circ.place_hold', 'circ.hold_any_edition')), 0))";
+
+/// The logged commands of a recall whose loan, for who had the Item, or whose hold, for who
+/// waited for it, has ended.
+fn ended_recall(reach: Reach) -> String {
+    format!(
+        "a.kind IN ({}) AND {} AND {NO_OPEN_HOLD}",
+        reach.kinds(RECALL, &[]),
+        no_open_loan(reach)
     )
 }
 
@@ -158,6 +183,7 @@ pub(crate) fn forget(
     for (wanted, ended) in [
         (part.loans(), ended_loan(reach)),
         (part.holds(), ended_hold(reach)),
+        (part.loans() || part.holds(), ended_recall(reach)),
     ] {
         if wanted {
             lines += take_off(connection, (&ended, reach), "e.entity_id = ?4", patron.0)?;
@@ -176,7 +202,11 @@ pub(crate) fn forget(
 /// history now, and of any patron those written before `cutoff`; how many lines.
 pub(crate) fn apply(connection: &Connection, cutoff: Option<&str>) -> Result<usize, StoreError> {
     let mut lines = 0;
-    for ended in [ended_loan(Reach::Usual), ended_hold(Reach::Usual)] {
+    for ended in [
+        ended_loan(Reach::Usual),
+        ended_hold(Reach::Usual),
+        ended_recall(Reach::Usual),
+    ] {
         lines += take_off(
             connection,
             (&ended, Reach::Usual),

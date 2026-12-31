@@ -412,6 +412,9 @@ impl Site {
         if route.starts_with("/equipe/circulacao/caixa") {
             return route.replace("{register}", "1").replace("{session}", "1");
         }
+        if route.starts_with("/equipe/circulacao/pedidos-de-devolucao") {
+            return route.replace("{hold}", "1");
+        }
         if route.starts_with("/equipe/circulacao/parceiras") {
             return route.replace("{partner}", "1");
         }

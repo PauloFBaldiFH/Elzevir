@@ -175,6 +175,7 @@ fn the_renewal_debt_limit_refuses_where_koha_refuses() {
             other_overdue: false,
             balance: Money(cents(balance)),
             on_hold: false,
+            recalled: false,
             left_out: None,
             wanted_back: None,
             now: now.clone(),

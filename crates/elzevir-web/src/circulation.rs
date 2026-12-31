@@ -503,6 +503,7 @@ fn hold_routes() -> axum::Router<AppState> {
         )
         .merge(crate::hold_queue::routes())
         .merge(crate::title_holds::routes())
+        .merge(crate::recalls::routes())
 }
 
 /// The statuses of an Item, their names and what the desk changes by itself, and its pieces.

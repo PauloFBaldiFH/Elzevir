@@ -717,7 +717,10 @@ async fn page(
             &scope,
             (
                 shown.typed.as_ref(),
-                state.modules.has_interlibrary_loan(),
+                [
+                    state.modules.has_interlibrary_loan(),
+                    state.modules.has_recalls(),
+                ],
                 crate::circulation::now(state).date(),
             ),
         ),
@@ -873,12 +876,16 @@ fn groups(
     names: &Names,
     stored: &[CirculationRule],
     scope: &RuleScopeKey,
-    (typed, interlibrary, today): (Option<&Typed>, bool, Date),
+    (typed, [interlibrary, recalls], today): (Option<&Typed>, [bool; 2], Date),
 ) -> Vec<RuleGroupPart> {
     GROUPS
         .iter()
         // The rules of a module go with it (docs/specs/operations/modules.md, item 8).
-        .filter(|(label_key, _)| interlibrary || *label_key != "rules-group-interlibrary")
+        .filter(|(label_key, _)| match *label_key {
+            "rules-group-interlibrary" => interlibrary,
+            "rules-group-recalls" => recalls,
+            _ => true,
+        })
         .map(|(label_key, members)| RuleGroupPart {
             label_key,
             rows: members
@@ -1094,7 +1101,7 @@ mod tests {
                 ),
             },
             CirculationRefusal::Repeated,
-            CirculationRefusal::HiddenRule("recalls_allowed".to_owned()),
+            CirculationRefusal::HiddenRule("recall_overdue_fine".to_owned()),
             CirculationRefusal::UnknownBranch,
             CirculationRefusal::UnknownCategory,
             CirculationRefusal::UnknownPolicy,

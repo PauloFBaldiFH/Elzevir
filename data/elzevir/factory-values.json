@@ -180,6 +180,7 @@
     "circulation.privacy.patron_activity": "",
     "circulation.privacy.policy_consent": "not_asked",
     "circulation.privacy.unsubscribe_reflection_days": "",
+    "circulation.recalls.recall_goes_first": false,
     "circulation.renewal_notices.renewal_notice": false,
     "circulation.return_claims.claim_returned_charge_fee": "ask",
     "circulation.return_claims.claim_returned_lost_value": "",

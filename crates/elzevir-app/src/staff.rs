@@ -121,6 +121,11 @@ pub enum Permission {
     ///
     /// Koha: the `circulate.circulate_remaining_permissions` permission.
     OfflineOperations,
+    /// May ask for a loan to be returned sooner, for a hold that waits, and take the request
+    /// back (docs/specs/circulation/recall.md, item 24).
+    ///
+    /// Koha: the `recalls.manage_recalls` permission.
+    ManageRecalls,
     /// May lend with a due date other than the loan period's
     /// (docs/specs/circulation/checkout.md, item 36); past the loan period it also needs
     /// [`Self::DeskException`].
@@ -429,7 +434,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 86] = [
+    pub const ALL: [Self; 87] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -473,6 +478,7 @@ impl Permission {
         Self::OperateDesk,
         Self::DeskException,
         Self::OfflineOperations,
+        Self::ManageRecalls,
         Self::ChooseDueDate,
         Self::ManageRestrictions,
         Self::CirculationBackOffice,
@@ -551,6 +557,7 @@ impl Permission {
             Self::CirculationBackOffice => "circulation_back_office",
             Self::DeskException => "desk_exception",
             Self::OfflineOperations => "offline_operations",
+            Self::ManageRecalls => "manage_recalls",
             Self::ChooseDueDate => "choose_due_date",
             Self::SeePatrons => "see_patrons",
             Self::SeeOtherBranchPatrons => "see_other_branch_patrons",
@@ -644,6 +651,7 @@ impl Permission {
             "circulation_back_office" => Some(Self::CirculationBackOffice),
             "desk_exception" => Some(Self::DeskException),
             "offline_operations" => Some(Self::OfflineOperations),
+            "manage_recalls" => Some(Self::ManageRecalls),
             "choose_due_date" => Some(Self::ChooseDueDate),
             "see_patrons" => Some(Self::SeePatrons),
             "see_other_branch_patrons" => Some(Self::SeeOtherBranchPatrons),
@@ -741,6 +749,7 @@ impl Permission {
                 Self::CashSessions,
                 Self::DeskException,
                 Self::OfflineOperations,
+                Self::ManageRecalls,
                 Self::ChooseDueDate,
                 Self::ManageRestrictions,
                 Self::CirculationBackOffice,
