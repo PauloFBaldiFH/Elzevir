@@ -192,12 +192,10 @@ fn a_notice_without_its_item_is_not_sent_again() {
     );
 }
 
-/// AUT-4 of the audit of 2026-12: each of these commands kept the patron beside the Item for
-/// good, whatever the patron asked. A loan of a terminal kept them in its own text.
-#[test]
-fn no_command_of_a_loan_or_hold_keeps_a_patron_who_asked() {
+/// A library that takes notes about loans, passes an expired hold on, and lets the desk say
+/// that an Item is not on the shelf.
+fn library_with_every_command() -> Library {
     let library = library();
-    let ana = library.ana;
     for (choice, value) in [
         (ChoiceKey::PatronLoanNotes, true),
         (ChoiceKey::ExpireWaitingHolds, true),
@@ -225,6 +223,15 @@ fn no_command_of_a_loan_or_hold_keeps_a_patron_who_asked() {
             values: vec![("holds_pickup_period".to_owned(), Some("3".to_owned()))],
         })),
     );
+    library
+}
+
+/// AUT-4 of the audit of 2026-12: each of these commands kept the patron beside the Item for
+/// good, whatever the patron asked. A loan of a terminal kept them in its own text.
+#[test]
+fn no_command_of_a_loan_or_hold_keeps_a_patron_who_asked() {
+    let library = library_with_every_command();
+    let ana = library.ana;
     // A hold of Bruno's that expires and passes the Item on to Ana, who borrows it at a
     // terminal, writes a note about it, takes it back, and returns the Item.
     let first = library.hold(library.bruno, "0001", 2);
