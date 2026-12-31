@@ -20444,6 +20444,77 @@ online-refused-has-titles = { $count ->
     [one] The package has a list with { $count } title, and is not deleted. Take it out of use.
    *[other] The package has a list with { $count } titles, and is not deleted. Take it out of use.
 }
+online-usage = Usage
+online-usage-of = Usage of "{ $name }"
+online-usage-hint = How much each title was used, as the vendor counts it. A year is the sum of its months.
+online-usage-only = Of this year there is only: { $months }.
+online-usage-empty = This platform has no usage yet. Send the report the vendor gives you.
+online-usage-report = Report and year
+online-usage-year = { $report }, { $year }
+online-usage-kind = What is counted
+online-usage-uses = Uses
+online-usage-sum = Year
+online-usage-order = the most used first
+online-usage-total = { $count ->
+    [one] { $count } use
+   *[other] { $count } uses
+}
+online-usage-send = Send a usage report
+online-usage-file = Usage report
+online-usage-file-of = Usage report of "{ $name }"
+online-usage-file-hint = The report in the COUNTER format, release 5 or 5.1, by title or by database, saved as text (TSV or CSV). Nothing changes before you check it.
+online-usage-read = The report was read. Check its months and use it.
+online-usage-state-reading = The report "{ $file }", of { $day }, was not read to its end. If it stopped, send it again.
+online-usage-state-waiting = The report "{ $file }", of { $day }, was read and has changed nothing yet.
+online-usage-state-used = The last report used is "{ $file }", of { $day }.
+online-usage-is = Report: { $report }
+online-usage-months = Months: { $months }
+online-usage-institution = Institution named in the report: { $name }
+online-usage-replaces = Months already here, which this report replaces: { $months }
+online-usage-use = Use this report
+online-usage-used = The report is in use.
+online-usage-discarded = The report was discarded. The usage stays as it was.
+online-usage-not-a-report = This file is not a COUNTER report: the lines with its name and its columns were not found. If it came as a spreadsheet, save it as CSV first.
+online-usage-release = This report is of release { $release } of COUNTER. Only releases 5 and 5.1 are read. Ask the vendor for a new one.
+online-usage-not-by-title = The report { $report } is not by title. Send one whose name begins with TR (titles) or DR (databases).
+online-usage-no-months = The report has no column with a month. Ask the vendor for the monthly report.
+online-usage-too-long = The report has over { $most } lines or over ten years. Nothing was read. Ask for a shorter period.
+online-usage-cut = The file ends in the middle of a line. Get it from the vendor again.
+online-usage-row-no-title = Line { $row }: no title. The line was left out.
+online-usage-row-metric = Line { $row }: "{ $metric }" is not something the format counts. The line was left out.
+online-usage-row-number = Line { $row }: "{ $number }" in { $month } is not a number. The line was left out.
+online-usage-refused-used = This report is already in use.
+online-usage-refused-changed = Somebody else has replaced or discarded this report. Check where it is now.
+online-usage-title = Usage of a title
+online-usage-title-none = No use of this title in the reports there are.
+online-usage-online-issn = Online ISSN
+online-usage-print-issn = Print ISSN
+online-usage-isbn = ISBN
+online-usage-vendor-number = Number the vendor gives
+online-report-TR = Titles (TR)
+online-report-TR_J1 = Journals, without open access (TR_J1)
+online-report-TR_J2 = Journals, access denied (TR_J2)
+online-report-TR_J3 = Journals, all access (TR_J3)
+online-report-TR_J4 = Journals, by year of publication (TR_J4)
+online-report-TR_B1 = Books, without open access (TR_B1)
+online-report-TR_B2 = Books, access denied (TR_B2)
+online-report-TR_B3 = Books, all access (TR_B3)
+online-report-DR = Databases (DR)
+online-report-DR_D1 = Databases, searches and use (DR_D1)
+online-report-DR_D2 = Databases, access denied (DR_D2)
+online-metric-unique_item_requests = Texts opened, once each session
+online-metric-unique_title_requests = Books opened, once each session
+online-metric-total_item_requests = Every opening
+online-metric-unique_item_investigations = Texts looked at, once each session
+online-metric-unique_title_investigations = Books looked at, once each session
+online-metric-total_item_investigations = Every look
+online-metric-searches = Searches
+online-metric-no_license = Denied: not subscribed
+online-metric-limit_exceeded = Denied: too many at once
+online-refused-platform-usage = { $count ->
+    [one] The usage of { $count } month of this platform is kept. Put the platform out of use instead.
+   *[other] The usage of { $count } months of this platform is kept. Put the platform out of use instead.
+}
 trail-online-file = { $count ->
     [one] File "{ $file }" sent, with { $count } title.
    *[other] File "{ $file }" sent, with { $count } titles.
@@ -20453,6 +20524,9 @@ trail-online-file-discarded = The last file of titles was discarded.
 trail-online-title-tied = Title { $title } linked by hand to the record { $record }.
 trail-online-title-no-record = Title { $title } marked as having no record in the catalog.
 trail-online-looked = The titles without a record were looked for in the catalog.
+trail-online-usage-sent = Usage report sent: { $report }; { $months }; file "{ $file }".
+trail-online-usage-used = The last usage report sent is in use.
+trail-online-usage-discarded = The last usage report sent was discarded.
 trail-online-agreement-about = What happened to this agreement, the newest first.
 trail-online-agreement-gone = This agreement was deleted.
 trail-online-platform-about = What happened to this platform, the newest first.

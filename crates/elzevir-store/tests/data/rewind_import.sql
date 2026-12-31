@@ -1,3 +1,8 @@
+-- Undo migration 504 (the usage of the online collection).
+DROP TABLE online_usage;
+DROP TABLE online_usage_months;
+DROP TABLE online_usage_loads;
+DROP TABLE online_usage_titles;
 -- Undo migration 503 (the documents of an agreement); its table goes with migration 368.
 DROP INDEX purchase_files_of_agreement;
 -- Undo migration 502 (the providers of the institution's sign-in).

@@ -15,6 +15,7 @@ pub mod basket_totals;
 pub mod budget;
 pub mod budget_copy;
 pub mod contract;
+pub mod counter;
 pub mod currency;
 pub mod distribution;
 pub mod donor;

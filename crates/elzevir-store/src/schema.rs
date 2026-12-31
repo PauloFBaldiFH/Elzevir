@@ -1878,6 +1878,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("sign_in_providers.sql"),
     // 503: the documents of an agreement, beside those of a purchase.
     include_str!("agreement_files.sql"),
+    // 504: how much the titles of each platform were used, by month.
+    include_str!("online_usage.sql"),
 ];
 
 /// The migration that creates `match_keys`.

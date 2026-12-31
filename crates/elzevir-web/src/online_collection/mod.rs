@@ -28,6 +28,8 @@ mod packages;
 mod platforms;
 pub(crate) mod title_words;
 mod titles;
+mod usage;
+mod usage_words;
 mod words;
 
 /// The agreements.
@@ -76,6 +78,21 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/acervo-online/plataformas/{platform}/historico",
             get(platforms::history),
         )
+        .route(
+            "/equipe/acervo-online/plataformas/{platform}/uso",
+            get(usage::all),
+        )
+        .route(
+            "/equipe/acervo-online/plataformas/{platform}/uso/arquivo",
+            get(usage::file)
+                .post(usage::upload)
+                .layer(DefaultBodyLimit::max(titles::MAX_FORM)),
+        )
+        .route(
+            "/equipe/acervo-online/plataformas/{platform}/uso/arquivo/{load}",
+            post(usage::use_file),
+        )
+        .route("/equipe/acervo-online/uso/{title}", get(usage::show))
         .route("/equipe/acervo-online/pacotes", get(packages::all))
         .route(
             "/equipe/acervo-online/pacotes/novo",
@@ -252,7 +269,7 @@ fn go(
 }
 
 /// What the address of a list asks for.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 struct Asked {
     q: String,
@@ -260,6 +277,8 @@ struct Asked {
     plataforma: String,
     conteudo: String,
     acordo: String,
+    relatorio: String,
+    uso: String,
     pagina: Option<usize>,
 }
 
@@ -286,6 +305,8 @@ impl Asked {
                 ("plataforma", &self.plataforma),
                 ("conteudo", &self.conteudo),
                 ("acordo", &self.acordo),
+                ("relatorio", &self.relatorio),
+                ("uso", &self.uso),
             ] {
                 if !value.is_empty() {
                     let value = elzevir_web_templates::url_encode(value);

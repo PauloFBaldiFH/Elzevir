@@ -20448,6 +20448,77 @@ online-refused-has-titles = { $count ->
     [one] O pacote tem uma lista com { $count } título, e não é apagado. Tire-o de uso.
    *[other] O pacote tem uma lista com { $count } títulos, e não é apagado. Tire-o de uso.
 }
+online-usage = Uso
+online-usage-of = Uso de "{ $name }"
+online-usage-hint = Quanto cada título foi usado, pela contagem do fornecedor. O ano é a soma dos meses.
+online-usage-only = Deste ano só há: { $months }.
+online-usage-empty = Esta plataforma ainda não tem uso. Envie o relatório que o fornecedor manda.
+online-usage-report = Relatório e ano
+online-usage-year = { $report }, { $year }
+online-usage-kind = O que é contado
+online-usage-uses = Usos
+online-usage-sum = Ano
+online-usage-order = do mais usado ao menos usado
+online-usage-total = { $count ->
+    [one] { $count } uso
+   *[other] { $count } usos
+}
+online-usage-send = Enviar um relatório de uso
+online-usage-file = Relatório de uso
+online-usage-file-of = Relatório de uso de "{ $name }"
+online-usage-file-hint = O relatório no formato COUNTER, versão 5 ou 5.1, por título ou por base de dados, salvo como texto (TSV ou CSV). Nada muda antes de você conferir.
+online-usage-read = O relatório foi lido. Confira os meses e use o relatório.
+online-usage-state-reading = A leitura do relatório "{ $file }", de { $day }, não terminou. Se ela parou, envie o relatório de novo.
+online-usage-state-waiting = O relatório "{ $file }", de { $day }, foi lido e ainda não mudou nada.
+online-usage-state-used = O último relatório usado é "{ $file }", de { $day }.
+online-usage-is = Relatório: { $report }
+online-usage-months = Meses: { $months }
+online-usage-institution = Instituição citada no relatório: { $name }
+online-usage-replaces = Meses que já existem e que este relatório troca: { $months }
+online-usage-use = Usar este relatório
+online-usage-used = O relatório está em uso.
+online-usage-discarded = O relatório foi descartado. O uso continua como estava.
+online-usage-not-a-report = Este arquivo não é um relatório COUNTER: faltam as linhas com o nome do relatório e das colunas. Se ele veio como planilha, salve como CSV antes.
+online-usage-release = Este relatório é da versão { $release } do COUNTER. Só as versões 5 e 5.1 são lidas. Peça um novo ao fornecedor.
+online-usage-not-by-title = O relatório { $report } não é por título. Envie um com nome que comece por TR (títulos) ou DR (bases de dados).
+online-usage-no-months = O relatório não tem coluna de mês. Peça ao fornecedor o relatório mensal.
+online-usage-too-long = O relatório passa de { $most } linhas ou de dez anos. Nada foi lido. Peça um período menor.
+online-usage-cut = O arquivo termina no meio de uma linha. Baixe de novo com o fornecedor.
+online-usage-row-no-title = Linha { $row }: sem título. A linha ficou de fora.
+online-usage-row-metric = Linha { $row }: "{ $metric }" não é algo que o formato conta. A linha ficou de fora.
+online-usage-row-number = Linha { $row }: "{ $number }" em { $month } não é um número. A linha ficou de fora.
+online-usage-refused-used = Este relatório já está em uso.
+online-usage-refused-changed = Este relatório já foi trocado ou descartado por outra pessoa. Confira a situação dele agora.
+online-usage-title = Uso de um título
+online-usage-title-none = Nenhum uso deste título nos relatórios que existem.
+online-usage-online-issn = ISSN on-line
+online-usage-print-issn = ISSN impresso
+online-usage-isbn = ISBN
+online-usage-vendor-number = Número que o fornecedor dá
+online-report-TR = Títulos (TR)
+online-report-TR_J1 = Periódicos, sem acesso aberto (TR_J1)
+online-report-TR_J2 = Periódicos, acesso negado (TR_J2)
+online-report-TR_J3 = Periódicos, todo acesso (TR_J3)
+online-report-TR_J4 = Periódicos, por ano de publicação (TR_J4)
+online-report-TR_B1 = Livros, sem acesso aberto (TR_B1)
+online-report-TR_B2 = Livros, acesso negado (TR_B2)
+online-report-TR_B3 = Livros, todo acesso (TR_B3)
+online-report-DR = Bases de dados (DR)
+online-report-DR_D1 = Bases de dados, buscas e uso (DR_D1)
+online-report-DR_D2 = Bases de dados, acesso negado (DR_D2)
+online-metric-unique_item_requests = Textos abertos, um por visita
+online-metric-unique_title_requests = Livros abertos, um por visita
+online-metric-total_item_requests = Toda abertura
+online-metric-unique_item_investigations = Textos consultados, um por visita
+online-metric-unique_title_investigations = Livros consultados, um por visita
+online-metric-total_item_investigations = Toda consulta
+online-metric-searches = Buscas
+online-metric-no_license = Negado: não assinado
+online-metric-limit_exceeded = Negado: gente demais ao mesmo tempo
+online-refused-platform-usage = { $count ->
+    [one] Esta plataforma guarda o uso de { $count } mês. Em vez de apagar, tire a plataforma de uso.
+   *[other] Esta plataforma guarda o uso de { $count } meses. Em vez de apagar, tire a plataforma de uso.
+}
 trail-online-file = { $count ->
     [one] Arquivo "{ $file }" enviado, com { $count } título.
    *[other] Arquivo "{ $file }" enviado, com { $count } títulos.
@@ -20457,6 +20528,9 @@ trail-online-file-discarded = O último arquivo de títulos foi deixado de lado.
 trail-online-title-tied = Título { $title } ligado à mão ao registro { $record }.
 trail-online-title-no-record = Título { $title } marcado como sem registro no catálogo.
 trail-online-looked = Os títulos sem registro foram procurados no catálogo.
+trail-online-usage-sent = Relatório de uso enviado: { $report }; { $months }; arquivo "{ $file }".
+trail-online-usage-used = O último relatório de uso enviado está em uso.
+trail-online-usage-discarded = O último relatório de uso enviado foi descartado.
 trail-online-agreement-about = O que aconteceu com este acordo, do mais novo ao mais antigo.
 trail-online-agreement-gone = Este acordo foi apagado.
 trail-online-platform-about = O que aconteceu com esta plataforma, do mais novo ao mais antigo.

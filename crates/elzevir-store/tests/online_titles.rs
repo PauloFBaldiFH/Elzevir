@@ -29,13 +29,15 @@ use jiff::civil::{Date, date};
 
 #[path = "online_titles/access.rs"]
 mod access;
+#[path = "online_titles/usage.rs"]
+mod usage;
 
 const TODAY: Date = date(2027, 3, 10);
 const HEAD: &str = "publication_title\tprint_identifier\tonline_identifier\t\
                     date_first_issue_online\tdate_last_issue_online\ttitle_url\ttitle_id\n";
 
 struct Library {
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
     store: ElzevirStore,
     staff: StaffId,
     package: PackageId,
@@ -77,7 +79,7 @@ impl Library {
             panic!("expected a package")
         };
         Self {
-            _dir: dir,
+            dir,
             store,
             staff,
             package,

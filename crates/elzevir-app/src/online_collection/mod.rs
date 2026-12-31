@@ -7,6 +7,7 @@ pub mod agreements;
 pub mod packages;
 pub mod platforms;
 pub mod titles;
+pub mod usage;
 
 use std::collections::BTreeSet;
 
@@ -26,6 +27,11 @@ use platforms::{Platform, PlatformCommand, PlatformId, PlatformPage, PlatformRef
 use titles::{
     ListSample, LoadedList, PackageTitle, TitleCommand, TitleCounts, TitleId, TitlePage,
     TitleQuery, TitlesDone, TitlesRefusal,
+};
+
+use usage::{
+    UsageCommand, UsageCommandRefusal, UsageDone, UsageLoad, UsagePage, UsageQuery, UsageYear,
+    UsedTitleId, UsedTitleSheet,
 };
 
 /// Lines on one page of a list.
@@ -51,6 +57,8 @@ pub enum OnlineCommand {
     Package(PackageCommand),
     /// Of the list of titles of a package (section 7).
     Titles(TitleCommand),
+    /// Of the usage of a platform (section 9).
+    Usage(UsageCommand),
     /// Tells the search of these records, which can be read on the day and could not, or the
     /// other way about (item 41).
     Refresh {
@@ -70,6 +78,7 @@ impl OnlineCommand {
             Self::Platform(command) => command.kind(),
             Self::Package(command) => command.kind(),
             Self::Titles(command) => command.kind(),
+            Self::Usage(command) => command.kind(),
             Self::Refresh { .. } => "online.refresh",
         }
     }
@@ -79,9 +88,11 @@ impl OnlineCommand {
     pub const fn permission(&self) -> Permission {
         match self {
             Self::Agreement(_) => Permission::OnlineAgreements,
-            Self::Platform(_) | Self::Package(_) | Self::Titles(_) | Self::Refresh { .. } => {
-                Permission::OnlinePackages
-            }
+            Self::Platform(_)
+            | Self::Package(_)
+            | Self::Titles(_)
+            | Self::Usage(_)
+            | Self::Refresh { .. } => Permission::OnlinePackages,
         }
     }
 }
@@ -97,6 +108,8 @@ pub enum OnlineOutput {
     Package(PackageId),
     /// The list of titles of a package.
     Titles(TitlesDone),
+    /// The usage of a platform.
+    Usage(UsageDone),
     /// How many records the search hears of.
     Refreshed(usize),
 }
@@ -116,6 +129,9 @@ pub enum OnlineRefusal {
     /// Of a list of titles.
     #[error(transparent)]
     Titles(#[from] TitlesRefusal),
+    /// Of the usage of a platform.
+    #[error(transparent)]
+    Usage(#[from] UsageCommandRefusal),
 }
 
 /// The online collection could not be read or changed.
@@ -311,6 +327,30 @@ pub trait OnlineCollection: Send + Sync {
     /// # Errors
     /// [`OnlineError::Unavailable`] when storage fails.
     fn title_list_sample(&self, list: &LoadedList) -> Result<ListSample, OnlineError>;
+
+    /// The last report of usage sent for the platform and not discarded (item 47).
+    ///
+    /// # Errors
+    /// [`OnlineError::Unavailable`] when storage fails.
+    fn last_usage_load(&self, platform: PlatformId) -> Result<Option<UsageLoad>, OnlineError>;
+
+    /// The years there are of each report in use, the last year first (item 50).
+    ///
+    /// # Errors
+    /// [`OnlineError::Unavailable`] when storage fails.
+    fn usage_years(&self, platform: PlatformId) -> Result<Vec<UsageYear>, OnlineError>;
+
+    /// The usage that `query` asks for, the most used first (item 50).
+    ///
+    /// # Errors
+    /// [`OnlineError::Unavailable`] when storage fails.
+    fn usage(&self, platform: PlatformId, query: &UsageQuery) -> Result<UsagePage, OnlineError>;
+
+    /// A title of the usage with all of its months; `None` when there is none.
+    ///
+    /// # Errors
+    /// [`OnlineError::Unavailable`] when storage fails.
+    fn used_title(&self, id: UsedTitleId) -> Result<Option<UsedTitleSheet>, OnlineError>;
 
     /// Every title of a package tied to `instance`, those that left too (section 8).
     ///

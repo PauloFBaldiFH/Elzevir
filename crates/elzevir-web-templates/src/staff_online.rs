@@ -263,6 +263,12 @@ pub struct OnlineFilePage<'a> {
     pub notice: Option<Notice>,
     /// Whether a new file can be sent now.
     pub sends: bool,
+    /// The heading of the form of a new file.
+    pub send: String,
+    /// What the file is.
+    pub hint: String,
+    /// The kinds of file it offers.
+    pub accepts: &'static str,
     /// The last file.
     pub file: Option<OnlineFile>,
 }
@@ -273,6 +279,33 @@ impl OnlineFilePage<'_> {
     fn has_focus(&self) -> bool {
         self.notice.as_ref().is_none_or(|notice| notice.refused)
     }
+}
+
+/// How much a title was used in the year of a report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OnlineUsageTable {
+    /// The report and the year.
+    pub title: String,
+    /// The months there are.
+    pub months: Vec<String>,
+    /// Each kind of use, with how much in each month and in all.
+    pub rows: Vec<(String, Vec<String>, String)>,
+}
+
+/// The page of a title of the usage.
+#[derive(Template)]
+#[template(path = "staff_online_usage.html")]
+pub struct OnlineUsedTitlePage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The way back.
+    pub back: OnlineSaid,
+    /// The name of the title.
+    pub title: String,
+    /// Its numbers.
+    pub facts: Vec<(String, String)>,
+    /// How much it was used, the last year first.
+    pub tables: Vec<OnlineUsageTable>,
 }
 
 /// The page of a title of a package.

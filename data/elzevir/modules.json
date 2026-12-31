@@ -182,6 +182,10 @@
         "/equipe/acervo-online/pacotes/{package}/titulos",
         "/equipe/acervo-online/pacotes/{package}/titulos/arquivo",
         "/equipe/acervo-online/pacotes/{package}/titulos/arquivo/{list}",
+        "/equipe/acervo-online/plataformas/{platform}/uso",
+        "/equipe/acervo-online/plataformas/{platform}/uso/arquivo",
+        "/equipe/acervo-online/plataformas/{platform}/uso/arquivo/{load}",
+        "/equipe/acervo-online/uso/{title}",
         "/equipe/acervo-online/titulos/{title}"
       ],
       "commands": [

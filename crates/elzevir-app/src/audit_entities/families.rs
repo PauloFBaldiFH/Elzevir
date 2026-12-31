@@ -16,6 +16,7 @@ use crate::invoices::{InvoiceCommand, InvoiceOutput};
 use crate::late_orders::LateOrderCommand;
 use crate::online_collection::agreements::AgreementCommand;
 use crate::online_collection::titles::TitleCommand;
+use crate::online_collection::usage::UsageCommand;
 use crate::online_collection::{OnlineCommand, OnlineOutput};
 use crate::order_lines::{LineCommand, LineOutput};
 use crate::password_recovery::{RecoveryCommand, RecoveryOutput};
@@ -156,6 +157,7 @@ pub(super) fn online(command: &OnlineCommand, output: &WriteOutput) -> Touched {
                 | OnlineCommand::Platform(_)
                 | OnlineCommand::Package(_)
                 | OnlineCommand::Titles(_)
+                | OnlineCommand::Usage(_)
                 | OnlineCommand::Refresh { .. } => None,
             };
             Touches::default()
@@ -166,6 +168,22 @@ pub(super) fn online(command: &OnlineCommand, output: &WriteOutput) -> Touched {
         OnlineOutput::Platform(id) => one(E::OnlinePlatform, id.0),
         OnlineOutput::Package(id) => one(E::OnlinePackage, id.0),
         OnlineOutput::Refreshed(_) => Touched::Nothing(Untouched::Run),
+        // What was put to use or discarded: never each slice, nor the cleaning.
+        OnlineOutput::Usage(done) => {
+            let shows = matches!(
+                command,
+                OnlineCommand::Usage(
+                    UsageCommand::Begin(_)
+                        | UsageCommand::Use { .. }
+                        | UsageCommand::Discard { .. }
+                )
+            );
+            if shows {
+                one(E::OnlinePlatform, done.platform.0)
+            } else {
+                Touched::Nothing(Untouched::Run)
+            }
+        }
         // The beginning and the end of a file, and what was done by hand: never each slice.
         OnlineOutput::Titles(done) => {
             let is_read = matches!(command, OnlineCommand::Titles(TitleCommand::Read { .. }));

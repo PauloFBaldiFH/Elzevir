@@ -303,3 +303,96 @@ fn an_agreement_keeps_its_documents() {
     assert_status(&all.get(&list), 404);
     drop(server);
 }
+
+#[test]
+fn a_usage_report_is_checked_used_and_read_on_the_pages() {
+    let data = tempfile::tempdir().unwrap();
+    let (server, [all, sees, _]) = served(data.path());
+    assert_status(&all.switch_module("electronic_resources", true), 303);
+    let token = all.token();
+    all.done(
+        &format!("{PLATFORMS}/nova"),
+        &format!("csrf={token}&acao=salvar&nome=Portal&endereco=https://p.example&em_uso=1"),
+    );
+    let usage = format!("{PLATFORMS}/1/uso");
+    let file = format!("{usage}/arquivo");
+    says(&all.get(&format!("{PLATFORMS}/1")), &[&usage]);
+    says(
+        &all.get(&usage),
+        &["has no usage yet", "Send a usage report"],
+    );
+    never(&sees.get(&usage), &["Send a usage report"]);
+    assert_status(&sees.get(&file), 403);
+    assert_status(&send_file(&sees, &file, &token, "x"), 403);
+
+    let report = |id: &str, release: &str, rows: &str| {
+        format!(
+            "Report_ID,{id}\r\nRelease,{release}\r\nInstitution_Name,Biblioteca Exemplo\r\n\r\n\
+             Title,Online_ISSN,Metric_Type,Jan-2025,Feb-2025\r\n{rows}"
+        )
+    };
+    for (sent, said) in [
+        ("a,b\r\nc,d".to_owned(), "is not a COUNTER report"),
+        (report("TR_J1", "4", ""), "release 4"),
+        (report("PR_P1", "5", ""), "PR_P1 is not by title"),
+    ] {
+        let refused = send_file(&all, &file, &token, &sent);
+        assert_status(&refused, 422);
+        says(&refused, &[said]);
+    }
+    says(&all.get(&usage), &["has no usage yet"]);
+
+    let rows = "Revista <Alfa>,2345-6789,Unique_Item_Requests,3,4\r\n\
+                Revista Beta,,Unique_Item_Requests,x,1";
+    let sent = report("TR_J1", "5.1", rows);
+    assert_status(&send_file(&all, &file, &token, &sent), 303);
+    says(
+        &all.get(&file),
+        &[
+            "The report was read.",
+            "Journals, without open access (TR_J1)",
+            "Biblioteca Exemplo",
+            "Line 7: \"x\" in",
+            "Use this report",
+        ],
+    );
+    says(&all.get(&usage), &["waits for you to check it"]);
+    let page = all.done(&format!("{file}/1"), &format!("csrf={token}&acao=usar"));
+    says(
+        &page,
+        &[
+            "The report is in use.",
+            "Revista &#60;Alfa&#62;",
+            "7 uses",
+            "Of this year there is only",
+        ],
+    );
+    let page = sees.get("/equipe/acervo-online/uso/1");
+    says(
+        &page,
+        &[
+            "Texts opened, once each session",
+            "2345-6789",
+            "<strong>7</strong>",
+        ],
+    );
+
+    // The same report again says what it replaces, and can be put aside.
+    assert_status(&send_file(&all, &file, &token, &sent), 303);
+    says(&all.get(&file), &["Months already here"]);
+    let page = all.done(
+        &format!("{file}/2"),
+        &format!("csrf={token}&acao=descartar"),
+    );
+    says(&page, &["The report was discarded.", "7 uses"]);
+    let refused = all.post(&format!("{file}/1"), &format!("csrf={token}&acao=usar"));
+    assert_status(&refused, 422);
+    says(&refused, &["already in use"]);
+    says(
+        &all.get(&format!("{PLATFORMS}/1/historico")),
+        &["Usage report sent", "janeiro.txt", "was discarded"],
+    );
+    assert_status(&all.switch_module("electronic_resources", false), 303);
+    assert_status(&all.get(&usage), 404);
+    drop(server);
+}

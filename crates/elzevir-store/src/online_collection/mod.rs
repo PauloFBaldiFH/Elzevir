@@ -7,6 +7,7 @@ mod agreements;
 mod packages;
 mod platforms;
 mod titles;
+mod usage;
 
 use std::collections::BTreeSet;
 
@@ -20,6 +21,9 @@ use elzevir_app::online_collection::packages::{Package, PackageId, PackagePage, 
 use elzevir_app::online_collection::platforms::{Platform, PlatformId, PlatformPage};
 use elzevir_app::online_collection::titles::{
     ListSample, LoadedList, PackageTitle, TitleCounts, TitleId, TitlePage, TitleQuery,
+};
+use elzevir_app::online_collection::usage::{
+    UsageLoad, UsagePage, UsageQuery, UsageYear, UsedTitleId, UsedTitleSheet,
 };
 use elzevir_app::online_collection::{
     OnlineCollection, OnlineCommand, OnlineCounts, OnlineError, OnlineOutput, OnlineRefusal,
@@ -61,6 +65,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &OnlineCommand) -> Result<WriteOu
         }
         OnlineCommand::Package(command) => OnlineOutput::Package(packages::apply(tx, command)?),
         OnlineCommand::Titles(command) => OnlineOutput::Titles(titles::apply(connection, command)?),
+        OnlineCommand::Usage(command) => OnlineOutput::Usage(usage::apply(connection, command)?),
         OnlineCommand::Refresh { today, instances } => {
             OnlineOutput::Refreshed(access::refresh(connection, *today, instances)?)
         }
@@ -285,6 +290,30 @@ impl OnlineCollection for ElzevirStore {
     fn title_list_sample(&self, list: &LoadedList) -> Result<ListSample, OnlineError> {
         self.readers()
             .read(|connection| titles::sample(connection, list))
+            .map_err(unavailable)
+    }
+
+    fn last_usage_load(&self, platform: PlatformId) -> Result<Option<UsageLoad>, OnlineError> {
+        self.readers()
+            .read(|connection| usage::last_load(connection, platform))
+            .map_err(unavailable)
+    }
+
+    fn usage_years(&self, platform: PlatformId) -> Result<Vec<UsageYear>, OnlineError> {
+        self.readers()
+            .read(|connection| usage::years(connection, platform))
+            .map_err(unavailable)
+    }
+
+    fn usage(&self, platform: PlatformId, query: &UsageQuery) -> Result<UsagePage, OnlineError> {
+        self.readers()
+            .read(|connection| usage::usage(connection, platform, query))
+            .map_err(unavailable)
+    }
+
+    fn used_title(&self, id: UsedTitleId) -> Result<Option<UsedTitleSheet>, OnlineError> {
+        self.readers()
+            .read(|connection| usage::used_title(connection, id))
             .map_err(unavailable)
     }
 
