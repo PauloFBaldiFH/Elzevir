@@ -81,6 +81,7 @@ pub(crate) fn row(t: &I18n, hold: &PatronHold, (suspend, notes): (bool, bool)) -
             (true, None, None) => HoldSuspensionAction::Suspend,
         },
         pickup_may_change: hold.pickup_may_change,
+        recall: None,
         editions: Vec::new(),
     }
 }

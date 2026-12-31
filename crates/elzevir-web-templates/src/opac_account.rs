@@ -397,6 +397,9 @@ pub struct OpacLoan {
     pub renewals_left: String,
     /// Whether the renewal button is offered.
     pub renewable: bool,
+    /// Whether somebody waits for it and it was asked back
+    /// (docs/specs/circulation/recall.md, item 34).
+    pub asked_back: bool,
     /// The automatic renewal, as shown, while it is on.
     pub auto_renewal: Option<String>,
     /// The patron's note, while the library takes notes about this loan
@@ -465,6 +468,8 @@ pub struct OpacHoldRow {
     pub suspension: HoldSuspensionAction,
     /// Whether they may move it to another pickup branch.
     pub pickup_may_change: bool,
+    /// What it says of asking for the book back, while the library lets holds do so.
+    pub recall: Option<OpacRecallLink>,
     /// The editions of a request for any of them that still waits; empty for a hold on one
     /// record.
     pub editions: Vec<OpacRequestEdition>,
@@ -519,6 +524,53 @@ pub struct HoldItemChoice {
     pub chosen: bool,
     /// Why no hold was placed on it, as shown.
     pub why: Option<String>,
+}
+
+/// What the account says of asking for the book of a hold back
+/// (docs/specs/circulation/recall.md, item 32).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpacRecallLink {
+    /// The hold the link is of.
+    pub hold: i64,
+    /// That it was asked back, and when it is due, as shown; `None` while it may be asked.
+    pub asked: Option<String>,
+}
+
+/// What the page of the request shows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OpacRecallView {
+    /// The book may be asked back.
+    Possible {
+        /// When the loan is due, as shown.
+        due: String,
+        /// When it would be due, as shown; `None` when it is already due by then.
+        sooner: Option<String>,
+        /// The loan, posted back.
+        loan: i64,
+        /// Its due date, posted back.
+        due_shown: String,
+    },
+    /// It was asked back.
+    Open {
+        /// When it is due, as shown.
+        due: String,
+    },
+}
+
+/// `GET /conta/reservas/{hold}/devolucao`: asking for the book of a hold to be returned sooner.
+#[derive(Template)]
+#[template(path = "opac_recall.html")]
+pub struct OpacRecall<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the patron's session.
+    pub csrf: &'a str,
+    /// Where the form posts.
+    pub action: String,
+    /// The Instance's title.
+    pub title: String,
+    /// What it shows.
+    pub view: OpacRecallView,
 }
 
 /// `GET /conta/reservas/{hold}/retirada`: moving a hold to another pickup branch.

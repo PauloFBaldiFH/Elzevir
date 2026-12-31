@@ -575,9 +575,10 @@ fn populate(
             }
         }
     }
-    drop(crate::open_index(data_dir)?);
-    drop(crate::open_subscription_index(data_dir)?);
-    drop(crate::open_lone_works(data_dir)?);
+    let opener = crate::indexes::Opener::of(data_dir, &data.store)?;
+    drop(opener.catalog()?);
+    drop(opener.subscriptions()?);
+    drop(opener.lone_works()?);
     crate::operations::start_daily(
         data_dir,
         &jiff::tz::TimeZone::system(),

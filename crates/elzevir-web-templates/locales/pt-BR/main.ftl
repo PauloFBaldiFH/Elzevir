@@ -1793,6 +1793,7 @@ rules-hard-due-date-past = Este dia já passou: todo empréstimo que estas regra
 rules-hourly-never-suspends = Estes empréstimos são por hora, e empréstimo por hora nunca suspende o leitor. Esta regra não tem efeito aqui.
 rules-longest-suspension-zero = A suspensão máxima aqui é de zero dias, então ninguém fica suspenso. Deixe “Suspensão máxima (dias)” em branco para não ter limite.
 rules-fine-without-interval = Esta multa não cobra de ninguém: falta o intervalo. Preencha “Intervalo de cobrança da multa”: 1 cobra por dia de atraso, 7 por semana.
+rules-recall-fine-missing = O atraso de um livro pedido de volta não é cobrado: esta multa fica no lugar da comum e está sem valor. Informe o valor de cada intervalo.
 rules-origin-from = de { $branch } · { $category } · { $policy }
 rules-why = Por que vale esta regra?
 rules-priority-branch = A regra de uma unidade específica tem prioridade sobre a que vale para todas as unidades.
@@ -1879,6 +1880,7 @@ koha-switch-step-notice-languages = Lida pela troca para o idioma dos avisos de 
 koha-switch-step-cash-registers = Lida pela troca para ligar o módulo Caixa.
 koha-switch-step-interlibrary = Lida na troca para trazer as bibliotecas parceiras e os pedidos, e ligar o módulo Empréstimo entre bibliotecas.
 koha-switch-step-course-reserves = Lida pela troca para ligar o módulo Reserva de curso.
+koha-switch-step-recalls = Lida pela troca para ligar o módulo Livros pedidos de volta e para gravar por quantos dias o livro aguarda como regra de circulação.
 koha-switch-step-new-items = Lida pela troca para a localização inicial dos exemplares novos de cada unidade.
 koha-switch-step-fine-values = Lida pela troca: os valores de multa só vêm quando o Koha cobra multas (production).
 koha-switch-step-general-rule = Lida pela troca: virou a regra de circulação para qualquer unidade, categoria e política de circulação, onde nenhuma regra tinha valor.
@@ -2231,7 +2233,6 @@ koha-left-topic-item-types-checkin-message = políticas de circulação com um r
 koha-left-topic-item-types-returned-alone = políticas de circulação com exemplares que o Koha devolvia sozinho no fim do prazo; aqui a equipe devolve
 koha-left-topic-branches-reply-to = unidades com endereço próprio para as respostas dos e-mails; aqui as respostas vão para o e-mail da unidade
 koha-left-topic-interlibrary-loans = mensagens que outros sistemas mandaram sobre empréstimos entre bibliotecas
-koha-left-topic-recalls = solicitações de devolução antecipada
 koha-left-topic-bookings = agendamentos de exemplares
 koha-left-topic-article-requests = pedidos de artigos
 koha-left-topic-clubs = clubes de leitores
@@ -3883,6 +3884,7 @@ notices-text-membership-expiry = Aviso de inscrição perto do fim
 notices-text-membership-renewed = Confirmação a quem renovou a própria inscrição
 notices-text-checkout = Aviso de empréstimo
 notices-text-renewed = Aviso de renovação
+notices-text-return-recalled-item = Livro pedido de volta, com prazo menor
 notices-text-checkin = Aviso de devolução
 notices-text-checkout-note = Nota sobre um empréstimo, para a biblioteca
 notices-text-ill-pickup-ready = Chegou o livro de outra biblioteca
@@ -4691,6 +4693,7 @@ health-search-now = { $count ->
 health-search-oldest = A mais antiga foi feita em { $since }.
 health-search-failed = A última tentativa de atualizar a busca falhou. Ela tenta de novo sozinha; se isto não sumir, peça a quem cuida do servidor para ver o registro do servidor.
 health-search-late = A busca está atrasada e pode não achar o que foi mudado há pouco. Se isto não sumir, peça a quem cuida do servidor para reiniciá-lo.
+health-search-unread = Registros que não podem ser lidos, e por isso a busca não tem a última mudança deles: { $count }. Números: { $numbers }. Os outros não são afetados. Passe os números a quem cuida do servidor; o que costuma trazê-los de volta é restaurar a última cópia de segurança boa.
 health-index = O que a busca tem
 health-index-about = O que cada busca tem, em comparação com o banco de dados.
 health-index-records = Registros
@@ -4703,6 +4706,8 @@ health-index-complete = { $documents }, todos.
 health-index-updating = { $documents } de { $rows }, em atualização.
 health-index-differs = { $documents } na busca e { $rows } no banco de dados.
 health-index-unread = não foi possível ler.
+health-index-remade-damaged = os arquivos desta busca estavam estragados quando o servidor ligou, e ela foi refeita a partir do banco de dados. Nada se perdeu.
+health-index-remade-ahead = quando o servidor ligou, esta busca tinha mudanças que o banco de dados não tem, o que acontece quando falta luz. Ela foi refeita a partir do banco de dados. Confira se está lá o que foi gravado nos últimos segundos antes disso.
 health-index-trouble = Uma busca não confere com o banco de dados, e não há nada a caminho. Quem cuida do servidor refaz o índice da busca.
 health-notices = Avisos aos leitores
 health-notices-about = O que saiu, o que falhou e o que espera, por canal.
@@ -6162,13 +6167,14 @@ recall-passes = { $count ->
     [one] Esta reserva passa { $count } outra e vira a primeira da fila.
    *[other] Esta reserva passa { $count } outras e vira a primeira da fila.
 }
-recall-hint = A partir daí o empréstimo não é renovado. Quem está com o livro não fica sabendo quem pediu. Avise essa pessoa da nova data: nenhuma mensagem sai sozinha.
+recall-hint = A partir daí o empréstimo não é renovado. Quem está com o livro não fica sabendo quem pediu. Essa pessoa recebe uma mensagem com a data, se aceita mensagens.
 recall-ask = Pedir o livro de volta
 recall-open = Pedido de volta em { $day }: exemplar { $barcode }, com prazo até { $date }.
 recall-was-due = O prazo era { $date }.
 recall-withdraw-hint = Se o pedido for retirado, o empréstimo pode ser renovado de novo e fica com o prazo que tem agora.
 recall-withdraw = Retirar o pedido
-recall-asked = O livro foi pedido de volta.
+recall-asked = O livro foi pedido de volta. Nenhuma mensagem vai para quem está com ele: avise essa pessoa da data.
+recall-asked-told = O livro foi pedido de volta. Quem está com ele vai receber uma mensagem com a data.
 recall-withdrawn = O pedido foi retirado. O prazo do empréstimo continua como está.
 recall-ask-link = Pedir o livro de volta
 recall-asked-link = Pedido de volta, prazo { $date }
@@ -6198,6 +6204,22 @@ loan-source-recall = Origem: o pedido feito na fila de reservas do título.
 loan-next-recalled = Próximo passo: devolver o exemplar até o prazo ou retirar o pedido em “Livros pedidos de volta”.
 notice-renewal-recalled = a biblioteca precisa do livro de volta para outro leitor.
 opac-renew-recalled = A biblioteca precisa deste livro de volta até o prazo, então ele não pode ser renovado.
+opac-loan-asked-back = Alguém espera este livro: devolva até o prazo, por favor. Ele não pode ser renovado.
+opac-recall-ask = Pedir que o livro volte antes
+opac-recall-out = O livro está emprestado até { $date }.
+opac-recall-sooner = Se você pedir, quem está com ele deve devolver até { $date }.
+opac-recall-same-date = Ele já vence até a data que o seu pedido daria, então o prazo não muda. O pedido só impede que o empréstimo seja renovado.
+opac-recall-hint = Quem está com o livro não fica sabendo quem pediu. A fila de reservas continua decidindo quem recebe o livro.
+opac-recall-asked = Pedido de volta: o prazo é { $date }.
+opac-recall-withdraw = Retirar o pedido
+opac-recall-withdraw-hint = Retirar o pedido não cancela a sua reserva. Quem está com o livro pode renovar de novo.
+opac-recall-done = Pedido feito: o livro foi pedido de volta. A biblioteca avisa quando ele estiver pronto para você.
+opac-recall-withdrawn = Pedido retirado. A sua reserva continua na fila.
+opac-recall-changed = O empréstimo mudou desde que a página foi aberta, então nada foi pedido. Abra o pedido de novo e confira as datas.
+opac-recall-none = Não havia pedido para retirar: o livro voltou, ou o pedido já tinha acabado.
+opac-recall-on-shelf = Há um exemplar na estante, então não é preciso pedir de volta o que está emprestado. Fale com o balcão da biblioteca.
+opac-recall-limit = Você chegou ao número de livros que pode pedir de volta ao mesmo tempo. Retire um pedido de que não precisa mais ou espere um livro voltar.
+opac-recall-not-now = As regras da biblioteca não deixam esta reserva pedir o livro de volta agora. Fale com o balcão da biblioteca.
 trail-recalls-ask = O livro foi pedido de volta para esta reserva, antes do prazo
 trail-recalls-ask-other = Outra reserva do título pediu o livro de volta e passou à frente desta
 trail-recalls-withdraw = O pedido para o livro voltar antes foi retirado
@@ -8468,6 +8490,17 @@ notice-renewed-body =
     { $items }
 
     { $library }
+notice-asked-back-subject = Devolva antes, por favor: { $library }
+notice-asked-back-body =
+    Olá, { $name }.
+
+    A biblioteca precisa destes exemplares de volta. O prazo deles agora é este:
+
+    { $items }
+
+    Eles não podem ser renovados. Devolva até essa data, por favor.
+
+    { $library }
 notice-checkout-subject = Exemplares emprestados na { $library }
 notice-checkout-body =
     Olá, { $name }.
@@ -8519,6 +8552,7 @@ notice-mobile-due = { $library }: vence hoje: { $items }.
 notice-mobile-renewal = { $library }: renovação automática: { $items }.
 notice-mobile-checkout = { $library }: você levou { $items }. Obrigado pela visita!
 notice-mobile-renewed = { $library }: renovados { $items }.
+notice-mobile-asked-back = { $library } precisa de volta { $items }. Não dá para renovar; devolva até essa data, por favor.
 notice-mobile-checkin = { $library }: você devolveu { $items }. Obrigado!
 notice-mobile-item-due = { $title } (vence em { $date })
 notice-mobile-not-renewed = { $title } (não renovado)
@@ -8689,6 +8723,7 @@ due-notices-serial = E-mail quando chegar fascículo novo de um periódico com a
 due-notices-expiry = E-mail quando a inscrição estiver perto do fim
 due-notices-hold-reminder = E-mail para lembrar de uma reserva ainda não retirada
 due-notices-request = E-mail com o que acontece com cada pedido a outra biblioteca
+due-notices-recall = E-mail quando um livro emprestado é pedido de volta e o prazo diminui
 due-notices-mobile = Mensagem no celular
 auto-renew-patron = Renovar automaticamente os empréstimos deste leitor
 auto-renew-own = Renovar meus empréstimos automaticamente

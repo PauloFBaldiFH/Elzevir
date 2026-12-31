@@ -41,6 +41,7 @@ enum Message {
     Expiry,
     HoldReminder,
     Request,
+    Recall,
 }
 
 /// The owner of a preference row.
@@ -65,6 +66,7 @@ fn messages(attributes: &[Row]) -> BTreeMap<String, Message> {
                 "Patron_Expiry" => Message::Expiry,
                 "Hold_Reminder" => Message::HoldReminder,
                 "Ill_ready" | "Ill_unavailable" | "Ill_update" => Message::Request,
+                "Recall_Requested" => Message::Recall,
                 _ => return None,
             };
             Some((text(row, "message_attribute_id")?, message))
@@ -104,6 +106,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     let mut wanted: BTreeMap<Owner, DueNotices> = BTreeMap::new();
     let mut phone_only = BTreeSet::new();
     let mut asked_requests = false;
+    let mut asked_recalls = false;
     for row in rows(Table::MessagePreferences) {
         let Some(message) = text(row, "message_attribute_id").and_then(|id| messages.get(&id))
         else {
@@ -159,6 +162,10 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
                 asked_requests = true;
                 notices.request = Some(about_requests(notices.request, by));
             }
+            (Message::Recall, _) => {
+                asked_recalls = true;
+                notices.recall = notice(false);
+            }
             (Message::Advance, None) => {}
         }
     }
@@ -173,6 +180,9 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     // so everyone starts with them, as in a new library
     // (docs/specs/circulation/interlibrary-loan.md, item 60).
     let request = (!asked_requests).then(|| DueNotice::email(false));
+    // The same of the message that a loan was asked back (docs/specs/circulation/recall.md,
+    // item 28).
+    let recall = (!asked_recalls).then(|| DueNotice::email(false));
     for category in &mut plan.categories {
         if let Some(notices) = wanted.get(&Owner::Category(category.code.clone())) {
             category.due_notices = *notices;
@@ -181,6 +191,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
         category.due_notices.suggestion = suggestion;
         category.due_notices.serial = serial;
         category.due_notices.request = category.due_notices.request.or(request);
+        category.due_notices.recall = category.due_notices.recall.or(recall);
     }
     for patron in &mut plan.patrons {
         let owner = Owner::Patron(patron.borrowernumber);
@@ -193,5 +204,6 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
         patron.due_notices.suggestion = suggestion;
         patron.due_notices.serial = serial;
         patron.due_notices.request = patron.due_notices.request.or(request);
+        patron.due_notices.recall = patron.due_notices.recall.or(recall);
     }
 }

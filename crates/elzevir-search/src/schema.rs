@@ -7,9 +7,10 @@ use tantivy::schema::{
     FAST, INDEXED, IndexRecordOption, STORED, STRING, Schema, TextFieldIndexing, TextOptions,
 };
 use tantivy::tokenizer::{
-    AsciiFoldingFilter, Language, LowerCaser, RemoveLongFilter, SimpleTokenizer, Stemmer,
-    TextAnalyzer,
+    AsciiFoldingFilter, Language, LowerCaser, RemoveLongFilter, Stemmer, TextAnalyzer,
 };
+
+use crate::words::Words;
 
 /// Words lower-cased, stemmed as Portuguese and without accents, so `coração` finds
 /// `Coracao` and `histórias` finds `história`. Folding runs before stemming so that a
@@ -280,8 +281,9 @@ pub(crate) fn build() -> (Schema, Fields) {
     };
     // No document has it: its name says how the values are written, so that an index with
     // them written another way has another schema and is built again when it opens. Two: the
-    // ISBN and the ISSN lost every sign, not only the hyphen (BIB-9).
-    builder.add_text_field("written_2", TextOptions::default());
+    // ISBN and the ISSN lost every sign, not only the hyphen (BIB-9). Three: accents apart
+    // from their letters are joined (item 2b).
+    builder.add_text_field("written_3", TextOptions::default());
     (builder.build(), fields)
 }
 
@@ -289,7 +291,7 @@ pub(crate) fn build() -> (Schema, Fields) {
 pub(crate) fn register_tokenizers(index: &Index) {
     index.tokenizers().register(
         FOLDED,
-        TextAnalyzer::builder(SimpleTokenizer::default())
+        TextAnalyzer::builder(Words::default())
             .filter(RemoveLongFilter::limit(40))
             .filter(LowerCaser)
             .filter(AsciiFoldingFilter)

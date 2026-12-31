@@ -5,6 +5,8 @@
 //! The token is a session like the OPAC's, kept in its own store: it travels in the
 //! `Authorization` header and never in a cookie, so no anti-forgery token is needed.
 
+use std::collections::BTreeMap;
+
 use axum::Json;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, State};
@@ -26,6 +28,7 @@ use elzevir_app::loans::{LoanDesk, PatronLoan, RenewRequest};
 use elzevir_app::opac;
 use elzevir_app::patron_account::PatronIdentity;
 use elzevir_app::patrons::ReadingHistory;
+use elzevir_app::recalls::RowRecall;
 use elzevir_app::restrictions::{HeldRestriction, RestrictionCause};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
 use elzevir_domain::hold::{Found, HoldRefusal};
@@ -38,6 +41,7 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use super::error;
+use super::recalls::RecallJson;
 use crate::AppState;
 use crate::circulation::now;
 use crate::opac_account::refusal_code;
@@ -94,7 +98,7 @@ fn empty(status: StatusCode) -> Response {
     response
 }
 
-fn unavailable() -> Response {
+pub(super) fn unavailable() -> Response {
     error(StatusCode::SERVICE_UNAVAILABLE, "unavailable")
 }
 
@@ -317,6 +321,8 @@ struct LoanJson {
     #[serde(skip_serializing_if = "Option::is_none")]
     renewal_fee: Option<i64>,
     on_site: bool,
+    /// Whether somebody waits for it and it was asked back (recall.md, item 34).
+    asked_back: bool,
     note: Option<NoteJson>,
 }
 
@@ -346,6 +352,7 @@ fn loan_json(loan: PatronLoan, notes: &[(ItemId, LoanNote)]) -> LoanJson {
         renewals_left: loan.renewals_left,
         renewal_fee: loan.renewal_fee.map(|fee| fee.0),
         on_site: loan.on_site,
+        asked_back: loan.recalled_from.is_some(),
     }
 }
 
@@ -466,9 +473,10 @@ struct HoldJson {
     pickup_may_change: bool,
     note: Option<String>,
     request: Option<i64>,
+    recall: Option<RecallJson>,
 }
 
-fn hold_json(hold: PatronHold) -> HoldJson {
+fn hold_json((hold, recall): (PatronHold, Option<RowRecall>)) -> HoldJson {
     HoldJson {
         hold: hold.id.0,
         title: hold.title,
@@ -496,6 +504,7 @@ fn hold_json(hold: PatronHold) -> HoldJson {
         pickup_may_change: hold.pickup_may_change,
         note: hold.note,
         request: hold.request.map(|request| request.0),
+        recall: recall.map(RecallJson::from),
     }
 }
 
@@ -508,13 +517,27 @@ pub(crate) async fn holds(State(state): State<AppState>, headers: HeaderMap) -> 
     let shape = if policy.patron_hold_notes().value {
         hold_json
     } else {
-        |hold| hold_json(PatronHold { note: None, ..hold })
+        |(hold, recall)| hold_json((PatronHold { note: None, ..hold }, recall))
     };
-    let today = now(&state).date();
+    let at = now(&state);
+    let recalls = state.modules.has_recalls();
     read_own(
         &state,
         &headers,
-        move |desk, patron| desk.holds(patron, today),
+        move |desk, patron| {
+            let mut asked = if recalls {
+                desk.patron_recalls(patron, &at)?
+            } else {
+                BTreeMap::new()
+            };
+            let holds = desk.holds(patron, at.date())?.into_iter();
+            Ok(holds
+                .map(|hold| {
+                    let recall = asked.remove(&hold.id);
+                    (hold, recall)
+                })
+                .collect())
+        },
         shape,
     )
     .await

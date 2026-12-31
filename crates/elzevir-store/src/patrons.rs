@@ -368,14 +368,15 @@ fn change_own_password(
     Ok(PatronOutput::PasswordSet(patron))
 }
 
-/// Gives a new category the suggestion, serial and request messages by e-mail: Koha sends the
+/// Gives a new category the suggestion, serial, request and recall messages by e-mail: Koha sends the
 /// suggestion letters and the new-issue alerts by e-mail to every reader
 /// (docs/specs/acquisitions/suggestions.md, item 24; history-and-alerts.md, item 28).
 fn suggestion_message(connection: &Connection, category: i64) -> rusqlite::Result<()> {
     connection
         .execute(
             "INSERT INTO due_notice_preferences (category_id, kind, digest)
-             VALUES (?1, 'SUGGESTION', 0), (?1, 'SERIAL', 0), (?1, 'REQUEST', 0)",
+             VALUES (?1, 'SUGGESTION', 0), (?1, 'SERIAL', 0), (?1, 'REQUEST', 0),
+                    (?1, 'RECALL', 0)",
             [category],
         )
         .map(drop)
@@ -483,7 +484,7 @@ fn delete_category(
                   + (SELECT count(*) FROM circulation_exceptions WHERE category_id = ?1)
                   + (SELECT count(*) FROM overdue_notice_rules WHERE category_id = ?1)
                   + (SELECT count(*) FROM due_notice_preferences
-                     WHERE category_id = ?1 AND kind NOT IN ('SUGGESTION', 'SERIAL', 'REQUEST'))
+                     WHERE category_id = ?1 AND kind NOT IN ('SUGGESTION', 'SERIAL', 'REQUEST', 'RECALL'))
                   + (SELECT count(*) FROM patron_fields WHERE category_id = ?1)
                   + (SELECT count(*) FROM patron_categories
                      WHERE next_category_id = ?1)",

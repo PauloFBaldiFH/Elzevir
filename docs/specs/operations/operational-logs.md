@@ -10,13 +10,19 @@
    rotation.
 2. The event API accepts only known events, all in
    `crates/elzevir/src/logging.rs`: the server and the indexer started,
-   stopped or failed, what each task did or that it failed, the requests of
-   the protocols, and what failed inside the system (items 7 to 11).
+   stopped or failed, an index made again (`index.remade`) or a record it
+   could not read (`indexer.record_unread`), what each task did or that it
+   failed, the requests of the protocols, and what failed inside the system
+   (items 7 to 11).
    The context is `institution = local` (one institution per process)
    and the random run identity. Startup includes the PID. Commits include
    only the numeric effect count.
 3. Empty cycles generate no events. Indexing failures record a static code and
    message and retry on the next cycle. They omit the raw dependency error.
+   `indexer.failed` says which index and one of three causes: `disk_full`,
+   `database`, or `search`. `index.remade` says which index and whether it was
+   `damaged` or `ahead` of the database. `indexer.record_unread` has the number
+   of the record.
    Failures after the run is configured produce `server.failed`. Errors
    before the context is created still go to the terminal.
 4. Only the exact `elzevir::ops` target and INFO/WARN/ERROR levels are

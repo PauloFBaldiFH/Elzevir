@@ -260,6 +260,7 @@ mod opac_online;
 mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;
+mod opac_recalls;
 mod opac_rules;
 mod opac_search_suggestions;
 mod opac_self_renewal;
@@ -2231,6 +2232,7 @@ fn patron_routes() -> Router<AppState> {
         .merge(opac_holds::routes())
         .merge(opac_any_edition::routes())
         .merge(opac_hold_pickup::routes())
+        .merge(opac_recalls::routes())
         .merge(opac_loan_note::routes())
         .merge(loan_notes::routes())
         .merge(return_claims::routes())

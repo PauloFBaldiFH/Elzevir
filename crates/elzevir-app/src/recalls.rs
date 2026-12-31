@@ -24,6 +24,9 @@ pub struct AskRecall {
     pub due: Zoned,
     /// Now.
     pub at: Zoned,
+    /// The patron who asks for their own hold; `None` when the staff ask (item 32).
+    #[serde(default)]
+    pub patron: Option<PatronId>,
 }
 
 /// A write about recalls.
@@ -33,6 +36,13 @@ pub enum RecallCommand {
     Ask(AskRecall),
     /// Takes the request of a hold back; the due date stays as it is (item 15).
     Withdraw(HoldId),
+    /// The patron takes the request of their own hold back (item 32).
+    OwnWithdraw {
+        /// The hold.
+        hold: HoldId,
+        /// Whose it is; `None` once the history forgot them.
+        patron: Option<PatronId>,
+    },
 }
 
 impl RecallCommand {
@@ -41,7 +51,26 @@ impl RecallCommand {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Ask(_) => "recalls.ask",
-            Self::Withdraw(_) => "recalls.withdraw",
+            Self::Withdraw(_) | Self::OwnWithdraw { .. } => "recalls.withdraw",
+        }
+    }
+
+    /// The hold it is about.
+    #[must_use]
+    pub const fn hold(&self) -> HoldId {
+        match self {
+            Self::Ask(asked) => asked.hold,
+            Self::Withdraw(hold) | Self::OwnWithdraw { hold, .. } => *hold,
+        }
+    }
+
+    /// The patron who does it for their own hold; `None` when the staff do.
+    #[must_use]
+    pub const fn by_patron(&self) -> Option<PatronId> {
+        match self {
+            Self::Ask(asked) => asked.patron,
+            Self::Withdraw(_) => None,
+            Self::OwnWithdraw { patron, .. } => *patron,
         }
     }
 }
@@ -82,6 +111,8 @@ pub struct RecallDone {
     pub due: Zoned,
     /// The holds the one that recalls passed.
     pub passed: Vec<HoldId>,
+    /// Whether a message goes to the borrower (item 28).
+    pub told: bool,
 }
 
 /// An open recall (item 22).

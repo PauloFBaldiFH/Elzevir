@@ -1224,6 +1224,33 @@ pub trait LoanDesk: Send + Sync {
         now: &Zoned,
     ) -> Result<Option<crate::recalls::RecallOfHold>, CirculationDeskError>;
 
+    /// The holds of `patron` that asked, or may ask at `now`, for a loan to be returned
+    /// sooner (docs/specs/circulation/recall.md, item 32).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn patron_recalls(
+        &self,
+        patron: PatronId,
+        now: &Zoned,
+    ) -> Result<
+        std::collections::BTreeMap<elzevir_domain::hold::HoldId, crate::recalls::RowRecall>,
+        CirculationDeskError,
+    >;
+
+    /// The recall of `hold`, as [`LoanDesk::recall_of`]; `None` when it is not of `patron`.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn patron_recall(
+        &self,
+        patron: PatronId,
+        hold: elzevir_domain::hold::HoldId,
+        now: &Zoned,
+    ) -> Result<Option<crate::recalls::RecallOfHold>, CirculationDeskError>;
+
     /// The open recalls, by the due date of the loan
     /// (docs/specs/circulation/recall.md, item 22).
     ///

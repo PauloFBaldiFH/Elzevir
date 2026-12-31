@@ -24,7 +24,7 @@ use elzevir_domain::hold::{
     HoldRequestFacts, HoldShelf, HoldTarget, QueueState, QueuedHold, RequestId, ShelvedItem,
     TransferLimit, WaitingPatron, check_hold, expires_despite_closed_days, fixed_pickup,
     hold_for_item, holdable_ignoring_counts, kept_from_holds, last_pickup_day, others_fill_queue,
-    passes_by_exception, pickup_days,
+    passes_by_exception, pickup_days, recalled_pickup_days,
 };
 use elzevir_domain::hold_days::{check_days, state_in_queue};
 use elzevir_domain::hold_end::{past_end, queue_end, waiting_end};
@@ -1033,13 +1033,16 @@ struct Aside {
     wanted_until: Option<String>,
     patron: PatronId,
     waiting: bool,
+    /// It asked for a loan to be returned sooner (recall.md, item 18b).
+    recalled: bool,
 }
 
 fn find_aside(connection: &Connection, hold: HoldId) -> rusqlite::Result<Option<Aside>> {
     connection
         .query_row(
             "SELECT h.instance_id, h.item_id, h.pickup_id, p.category_id, h.waiting_since,
-                    h.patron_id, h.found = 'W', h.wanted_until
+                    h.patron_id, h.found = 'W', h.wanted_until,
+                    h.recall_loan_id IS NOT NULL
              FROM holds h JOIN patrons p ON p.id = h.patron_id WHERE h.id = ?1",
             [hold.0],
             |row| {
@@ -1052,6 +1055,7 @@ fn find_aside(connection: &Connection, hold: HoldId) -> rusqlite::Result<Option<
                     patron: PatronId(row.get(5)?),
                     waiting: row.get::<_, Option<bool>>(6)?.unwrap_or(false),
                     wanted_until: row.get(7)?,
+                    recalled: row.get(8)?,
                 })
             },
         )
@@ -1216,10 +1220,15 @@ fn waits_until(
     let mode = loan_rule(&rules, &scope, USE_DAYS_MODE).days_mode;
     let wanted_until = hold.wanted_until.as_deref();
     let wanted_until = wanted_until.map(|day| date(day, 0)).transpose()?;
+    let days = if hold.recalled {
+        recalled_pickup_days(&rules, &scope)
+    } else {
+        pickup_days(&rules, &scope)
+    };
     Ok(waiting_end(
         last_pickup_day(
             since,
-            pickup_days(&rules, &scope),
+            days,
             calendar.as_ref().map(|calendar| (mode, calendar)),
         ),
         wanted_until,

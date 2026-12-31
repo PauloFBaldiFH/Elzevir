@@ -117,6 +117,7 @@ fn catalog() -> (TantivyIndex, Vec<SearchDocument>) {
                 upserts,
                 removals,
                 cursor,
+                unread: Vec::new(),
             })
             .unwrap();
     };
@@ -420,6 +421,7 @@ fn a_heading_written_twice_in_one_document_counts_once() {
             upserts: vec![twice],
             removals: Vec::new(),
             cursor: 1,
+            unread: Vec::new(),
         })
         .unwrap();
     let counts = index

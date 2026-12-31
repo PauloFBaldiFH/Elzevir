@@ -220,3 +220,63 @@ fn only_the_first_recalls_unless_a_recall_goes_first() {
 fn an_interval_past_the_calendar_keeps_the_date() {
     assert_eq!(sooner_due(&now(), &moment("12 23:59"), u32::MAX), None);
 }
+
+/// Four days late, by the daily fine of 1.00 of the recorder. Koha charges every copy of the
+/// record while one is asked back; here the loan asked back alone is (DEV-0099).
+#[test]
+fn a_late_loan_asked_back_is_charged_as_the_oracle_charged_it() {
+    let calendar = crate::calendar::Calendar::default();
+    let cases = recorded("fine");
+    assert_eq!(cases.len(), 10);
+    for case in cases {
+        let [state, _, which, fine, cap, amount] = case[..] else {
+            panic!("{case:?}");
+        };
+        if which == "sibling" {
+            continue;
+        }
+        let rules = rules(&[
+            (RuleKind::Fine, None, "1.00"),
+            (RuleKind::Chargeperiod, None, "1"),
+            (RuleKind::RecallOverdueFine, None, fine),
+            (RuleKind::Overduefinescap, None, cap),
+        ]);
+        let rule = crate::account::fine_rule(&rules, &at(1), crate::due_date::LengthUnit::Days);
+        let settings = crate::policy::CirculationPolicy::koha_defaults().fine();
+        let charged = crate::fine::calc_fine(
+            &moment("-4 23:59"),
+            &moment("0 23:59"),
+            &crate::fine::FineContext {
+                rule: &rule,
+                calendar: &calendar,
+                fines_calendar: settings.calendar,
+                include_grace: settings.include_grace,
+                replacement_price: None,
+                default_replacement_cost: None,
+                overdue_recall: state == "overdue",
+            },
+        );
+        assert_eq!(
+            Some(charged.amount),
+            crate::account::rule_money(amount),
+            "{case:?}"
+        );
+    }
+}
+
+#[test]
+fn a_hold_that_asked_a_loan_back_waits_the_days_the_oracle_gave() {
+    let cases = recorded("shelf");
+    assert_eq!(cases.len(), 3);
+    for case in cases {
+        let [days, last] = case[..] else {
+            panic!("{case:?}");
+        };
+        let rules = rules(&[(RuleKind::RecallShelfTime, None, days)]);
+        let waits = crate::hold::recalled_pickup_days(&rules, &at(1));
+        assert_eq!(waits.to_string(), last, "{case:?}");
+    }
+    // Without a value it waits like any other hold of the library.
+    let usual = rules(&[(RuleKind::HoldsPickupPeriod, None, "4")]);
+    assert_eq!(crate::hold::recalled_pickup_days(&usual, &at(1)), 4);
+}

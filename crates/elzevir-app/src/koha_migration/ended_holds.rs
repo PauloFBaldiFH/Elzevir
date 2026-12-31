@@ -32,8 +32,11 @@ pub enum KohaHoldEnd {
 /// An ended hold (`old_reserves`), item 18.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KohaEndedHold {
-    /// `reserve_id`.
+    /// `reserve_id`, or the `recall_id` of a recall.
     pub reserve_id: u64,
+    /// Whether it was a recall, whose numbers are another sequence (item 28).
+    #[serde(default)]
+    pub recall: bool,
     /// `borrowernumber`; kept only for a patron who keeps a reading history.
     pub borrowernumber: Option<u64>,
     /// `biblionumber`.
@@ -101,6 +104,7 @@ fn ended(
     };
     Some(KohaEndedHold {
         reserve_id: (reserve_id > 0).then_some(reserve_id)?,
+        recall: false,
         borrowernumber: number(text(row, "borrowernumber").as_deref()),
         biblionumber: number(text(row, "biblionumber").as_deref())?,
         item,

@@ -207,6 +207,18 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
             take_the_place_of(kind, &value, plan);
         }
     }
+    recall_shelf_days(tables, plan);
+}
+
+/// The days a recalled book waits when no rule says so: `RecallsMaxPickUpDelay`, which is one
+/// general rule here (koha-circulation.md, item 29). Without recalls nobody chose it.
+///
+/// Koha: `Koha::Recall::calc_expirationdate`.
+fn recall_shelf_days(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    let used = preference_value(tables, "UseRecalls").as_deref() == Some("1");
+    if let Some(days) = preference_value(tables, "RecallsMaxPickUpDelay").filter(|_| used) {
+        take_the_place_of(RuleKind::RecallShelfTime, &days, plan);
+    }
 }
 
 /// The preferences Koha reads when no rule, or a blank one, answers, and the kind that
@@ -233,7 +245,9 @@ fn leave_fines_out(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
         return;
     }
     let charges = |rule: &KohaRule| {
-        rule.name == RuleKind::Fine.koha_name()
+        [RuleKind::Fine, RuleKind::RecallOverdueFine]
+            .iter()
+            .any(|kind| rule.name == kind.koha_name())
             && rule.value.chars().any(|digit| ('1'..='9').contains(&digit))
     };
     let (off, rules) = std::mem::take(&mut plan.rules)

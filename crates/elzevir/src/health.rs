@@ -2,10 +2,13 @@
 //! Readiness only, on a separate loopback listener. No administrative commands.
 
 use axum::{Json, extract::State, http::StatusCode};
+use elzevir_app::system_health::{IndexName, Remade};
 use elzevir_store::ElzevirStore;
 use serde::{Deserialize, Serialize};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
+
+use crate::logging::{self, Event};
 
 /// A component's last observed state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,6 +51,7 @@ pub(crate) struct Probe {
     store: Arc<ElzevirStore>,
     started: Instant,
     indexer: Mutex<Option<(Check, Instant)>>,
+    remade: OnceLock<Vec<(IndexName, Remade)>>,
     inspections: Arc<tokio::sync::Semaphore>,
     integrity_checks: Arc<tokio::sync::Semaphore>,
 }
@@ -62,6 +66,7 @@ impl Probe {
             store,
             started: Instant::now(),
             indexer: Mutex::new(None),
+            remade: OnceLock::new(),
             inspections: Arc::new(tokio::sync::Semaphore::new(4)),
             integrity_checks: Arc::new(tokio::sync::Semaphore::new(1)),
         })
@@ -69,6 +74,27 @@ impl Probe {
 
     pub(crate) fn instance(&self) -> &str {
         &self.instance
+    }
+
+    /// Keeps, and logs, the indexes made again as this server started.
+    pub(crate) fn remade(&self, indexes: Vec<(IndexName, Remade)>) {
+        for (index, why) in &indexes {
+            let event = Event::IndexRemade {
+                index: index.code(),
+                cause: match why {
+                    Remade::Damaged => "damaged",
+                    Remade::Ahead => "ahead",
+                },
+            };
+            logging::emit(&self.instance, event);
+        }
+        // Said once, at the start; a second time would change nothing.
+        self.remade.set(indexes).ok();
+    }
+
+    /// The indexes made again as this server started.
+    pub(crate) fn indexes_remade(&self) -> Vec<(IndexName, Remade)> {
+        self.remade.get().cloned().unwrap_or_default()
     }
 
     pub(crate) fn indexed(&self, success: bool) {

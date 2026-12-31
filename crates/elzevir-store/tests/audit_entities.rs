@@ -393,7 +393,7 @@ fn migration_216_backfills_from_the_log_what_the_store_links_live() {
         .unwrap();
     connection
         .execute_batch(
-            "DELETE FROM due_notice_preferences WHERE kind = 'REQUEST';
+            "DELETE FROM due_notice_preferences WHERE kind IN ('REQUEST', 'RECALL');
              PRAGMA user_version = 215;",
         )
         .unwrap();
@@ -430,7 +430,7 @@ fn migration_216_backfills_from_the_log_what_the_store_links_live() {
     let connection = rusqlite::Connection::open(&path).unwrap();
     connection
         .execute_batch(
-            "DELETE FROM due_notice_preferences WHERE kind = 'REQUEST';
+            "DELETE FROM due_notice_preferences WHERE kind IN ('REQUEST', 'RECALL');
              PRAGMA user_version = 215;",
         )
         .unwrap();

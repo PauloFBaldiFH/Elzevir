@@ -18,7 +18,7 @@ use elzevir_app::loss_charges::{LossCharge, LossChargeChange, LossChargeRefusal}
 use elzevir_app::registries::BranchContact;
 use elzevir_app::staff::Permission;
 use elzevir_data::RuleScope;
-use elzevir_domain::account::fine_without_interval;
+use elzevir_domain::account::{fine_without_interval, recall_charges_nothing};
 use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
 use elzevir_domain::checkout::loan_rule;
 use elzevir_domain::circulation_rules::{
@@ -1022,6 +1022,9 @@ fn warning(
         RuleKind::Fine => {
             fine_without_interval(stored, scope).then_some("rules-fine-without-interval")
         }
+        RuleKind::RecallOverdueFine => {
+            recall_charges_nothing(stored, scope).then_some("rules-recall-fine-missing")
+        }
         _ => None,
     }
 }
@@ -1101,7 +1104,7 @@ mod tests {
                 ),
             },
             CirculationRefusal::Repeated,
-            CirculationRefusal::HiddenRule("recall_overdue_fine".to_owned()),
+            CirculationRefusal::HiddenRule("bookings_lead_period".to_owned()),
             CirculationRefusal::UnknownBranch,
             CirculationRefusal::UnknownCategory,
             CirculationRefusal::UnknownPolicy,

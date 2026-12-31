@@ -11,6 +11,7 @@ use elzevir_app::loans::{LoanDesk as _, RenewRefusal, RenewRequest};
 use elzevir_app::modules::{
     Module, ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings as _,
 };
+use elzevir_app::notices::{NoticeAbout, NoticeQueue as _};
 use elzevir_app::patrons::Retention;
 use elzevir_app::recalls::{
     AskRecall, LoanId, RecallCommand, RecallDone, RecallOfHold, RecallPreview, RecallRefused,
@@ -19,6 +20,7 @@ use elzevir_app::recalls::{
 use elzevir_app::staff::StaffId;
 use elzevir_app::trail::{TrailReader as _, What, describe};
 use elzevir_app::undo_checkout::UndoCheckout;
+use elzevir_domain::catalog::Money;
 use elzevir_domain::recall::RecallRefusal;
 use elzevir_domain::renewal::RenewalRefusal;
 use jiff::{ToSpan as _, Zoned};
@@ -138,6 +140,7 @@ impl Recalls {
             loan: may.loan,
             due: may.due,
             at: now(),
+            patron: None,
         }))
         .unwrap()
     }
@@ -175,17 +178,44 @@ impl Recalls {
     }
 
     fn check_in(&self, barcode: &str) {
-        self.send(CirculationCommand::Checkin(CheckinRequest {
+        self.check_in_at(barcode, now());
+    }
+
+    /// The fine the return charged.
+    fn check_in_at(&self, barcode: &str, at: Zoned) -> Option<Money> {
+        let returned = self.send(CirculationCommand::Checkin(CheckinRequest {
             barcode: barcode.to_owned(),
             desk: self.library.central,
-            at: now(),
+            at,
             returned: None,
             at_desk: false,
             parts_checked: false,
             fill_hold: false,
             branch_desk: None,
-        }))
-        .unwrap();
+        }));
+        match returned {
+            Ok(CirculationOutput::CheckedIn(done)) => done.fine,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// The daily run at `at`, and then the fine of each late loan, in cents, by its barcode.
+    fn fines(&self, at: Zoned) -> Vec<(String, i64)> {
+        self.send(CirculationCommand::ChargeOverdues { at })
+            .unwrap();
+        self.library
+            .store
+            .readers()
+            .read(|c| {
+                c.prepare(
+                    "SELECT i.barcode, a.amount
+                     FROM account_lines a JOIN items i ON i.id = a.item_id
+                     WHERE a.debit_type = 'OVERDUE' ORDER BY i.barcode",
+                )?
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+                .collect()
+            })
+            .unwrap()
     }
 }
 
@@ -229,6 +259,7 @@ fn a_recall_shortens_one_loan_and_stops_only_its_renewal() {
         loan: LoanId(1),
         due: sooner,
         at: now(),
+        patron: None,
     });
     assert!(matches!(
         recalls.recall(again),
@@ -449,6 +480,7 @@ fn the_rules_the_shelf_and_an_old_screen_refuse() {
             loan,
             due,
             at: now(),
+            patron: None,
         }))
     };
     assert_eq!(
@@ -512,4 +544,128 @@ fn the_history_of_both_patrons_and_of_the_holds_passed_says_so() {
     };
     assert!(shares(second, patron));
     assert!(!shares(first, patron));
+}
+
+/// Items 17a to 17c: three days late, at the fine of the recalls while the request is open, and
+/// at the usual one for the other copy and once the request was withdrawn.
+#[test]
+fn a_late_loan_asked_back_pays_the_fine_of_the_recalls() {
+    let recalls = Recalls::usual();
+    recalls.rules(&[
+        ("fine", "1.00"),
+        ("chargeperiod", "1"),
+        ("recall_overdue_fine", "4.00"),
+    ]);
+    let (_, hold) = recalls.waits("1", None);
+    let done = recalls.ask(hold);
+    let late = |days: i64| done.due.checked_add(days.days()).unwrap();
+    assert_eq!(recalls.fines(late(3)), [("0001".to_owned(), 1_200)]);
+    // Both are late now: only the one asked back pays the fine of the recalls.
+    let both = recalls.fines(late(12));
+    let days_of_the_other = (late(12).date() - recalls.due("0002").0.date()).get_days();
+    assert_eq!(
+        both,
+        [
+            ("0001".to_owned(), 4_800),
+            ("0002".to_owned(), 100 * i64::from(days_of_the_other))
+        ]
+    );
+    // Without a value the delay is charged nothing, as in Koha.
+    recalls.rules(&[("recall_overdue_fine", "")]);
+    assert_eq!(recalls.check_in_at("0001", late(12)), None);
+}
+
+#[test]
+fn a_request_withdrawn_brings_the_fine_back_to_the_usual_one() {
+    let recalls = Recalls::usual();
+    recalls.rules(&[
+        ("fine", "1.00"),
+        ("chargeperiod", "1"),
+        ("recall_overdue_fine", "4.00"),
+    ]);
+    let (_, hold) = recalls.waits("1", None);
+    let done = recalls.ask(hold);
+    let late = done.due.checked_add(3.days()).unwrap();
+    assert_eq!(recalls.fines(late.clone()), [("0001".to_owned(), 1_200)]);
+    recalls.recall(RecallCommand::Withdraw(hold)).unwrap();
+    assert_eq!(recalls.check_in_at("0001", late), Some(Money(300)));
+}
+
+/// Item 18b: the days on the shelf of a hold that asked, and those of any other.
+#[test]
+fn a_hold_that_asked_waits_its_own_days_on_the_shelf() {
+    for (asks, days) in [(true, 2), (false, 9)] {
+        let recalls = Recalls::usual();
+        recalls.rules(&[("holds_pickup_period", "9"), ("recall_shelf_time", "2")]);
+        let (patron, hold) = recalls.waits("1", None);
+        if asks {
+            recalls.ask(hold);
+        }
+        recalls.library.give_back_and_set_aside("0001");
+        let holds = recalls.library.store.holds(patron, now().date()).unwrap();
+        assert_eq!(
+            holds.first().unwrap().expires_on,
+            Some(now().date().checked_add(i64::from(days).days()).unwrap())
+        );
+    }
+}
+
+#[test]
+fn whoever_has_the_book_gets_a_message_with_the_date_and_no_name() {
+    let recalls = Recalls::usual();
+    let database = recalls.library.dir.path().join("elzevir.db");
+    let edit = |sql: &str| {
+        let connection = rusqlite::Connection::open(&database).unwrap();
+        connection.execute_batch(sql).unwrap();
+    };
+    let messages = || {
+        let connection = rusqlite::Connection::open(&database).unwrap();
+        let mut statement = connection
+            .prepare(
+                "SELECT n.patron_id, n.status, x.due FROM notices n
+                 JOIN notice_items x ON x.notice_id = n.id
+                 WHERE n.kind = 'RETURN_RECALLED_ITEM' ORDER BY n.id",
+            )
+            .unwrap();
+        statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+            .unwrap()
+            .collect::<rusqlite::Result<Vec<(i64, String, String)>>>()
+            .unwrap()
+    };
+    let borrower = recalls.borrower.0;
+    let waiting = || {
+        let mails = recalls.library.store.pending_emails(10).unwrap();
+        mails
+            .iter()
+            .filter(|mail| mail.about == NoticeAbout::AskedBack)
+            .count()
+    };
+
+    // Without an address the message is kept as not sent, and the desk is told.
+    edit("UPDATE patrons SET email = NULL");
+    let (_, first) = recalls.waits("1", None);
+    let done = recalls.ask(first);
+    assert!(!done.told);
+    let kept = |status: &str| (borrower, status.to_owned(), done.due.to_string());
+    assert_eq!(messages(), [kept("failed")]);
+    recalls.recall(RecallCommand::Withdraw(first)).unwrap();
+
+    // With one it waits to go, with the date the loan has now, though it did not change.
+    edit("UPDATE patrons SET email = 'fulano@example.org'");
+    let again = recalls.ask(first);
+    assert!(again.told);
+    assert_eq!(again.before, again.due);
+    assert_eq!(messages(), [kept("failed"), kept("pending")]);
+    assert_eq!(waiting(), 1);
+
+    // Withdrawn before it goes, it goes no more.
+    recalls.recall(RecallCommand::Withdraw(first)).unwrap();
+    assert_eq!(waiting(), 0);
+
+    // Who wants no such message gets none.
+    edit("DELETE FROM due_notice_preferences WHERE kind = 'RECALL'");
+    let before = messages().len();
+    assert!(!recalls.ask(first).told);
+    assert_eq!(messages().len(), before);
 }

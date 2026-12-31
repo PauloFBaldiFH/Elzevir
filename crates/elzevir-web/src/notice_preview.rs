@@ -232,6 +232,7 @@ impl Sample<'_> {
             NoticeAbout::Advance => two(Some(2)),
             NoticeAbout::Due => two(Some(0)),
             NoticeAbout::Checkout | NoticeAbout::Renewed => two(Some(14)),
+            NoticeAbout::AskedBack => two(Some(5)),
             NoticeAbout::Checkin | NoticeAbout::HoldReminder(_) => two(None),
             NoticeAbout::HoldWaiting(_) => vec![item(1, None, None)],
             NoticeAbout::AutoRenewal => vec![
@@ -286,6 +287,7 @@ impl Sample<'_> {
             NoticeTextKind::Checkout => NoticeAbout::Checkout,
             NoticeTextKind::Checkin => NoticeAbout::Checkin,
             NoticeTextKind::Renewed => NoticeAbout::Renewed,
+            NoticeTextKind::AskedBack => NoticeAbout::AskedBack,
             NoticeTextKind::HoldPlaced | NoticeTextKind::HoldPlacedToLibrary => {
                 NoticeAbout::HoldPlaced(PlacedHoldAbout {
                     to_library: kind == NoticeTextKind::HoldPlacedToLibrary,

@@ -24,6 +24,7 @@ const WITH_MESSAGES: DueNotices = DueNotices {
     expiry: None,
     hold_reminder: None,
     request: None,
+    recall: None,
 };
 
 impl Library {

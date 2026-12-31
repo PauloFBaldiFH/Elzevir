@@ -455,6 +455,7 @@ fn a_new_patron_starts_from_the_category() {
             suggestion: Some(DueNotice::email(false)),
             serial: Some(DueNotice::email(false)),
             request: Some(DueNotice::email(false)),
+            recall: Some(DueNotice::email(false)),
             ..DueNotices::default()
         }
     );
@@ -581,6 +582,7 @@ fn the_eleven_messages_keep_their_transports() {
             digest: false,
             by: sms,
         }),
+        recall: Some(DueNotice::email(false)),
     };
     library
         .set(DueNoticeOwner::Category(library.category), all)
@@ -649,11 +651,11 @@ fn migration_93_turns_the_category_hold_notice_into_preferences() {
             [library.category.0],
         )
         .unwrap();
-    // The suggestion, serial and request messages came after migration 93 (migrations 128,
-    // 176, 459).
+    // The suggestion, serial, request and recall messages came after migration 93 (migrations 128,
+    // 176, 459, 495).
     connection
         .execute(
-            "DELETE FROM due_notice_preferences WHERE kind IN ('SUGGESTION', 'SERIAL', 'REQUEST')",
+            "DELETE FROM due_notice_preferences WHERE kind IN ('SUGGESTION', 'SERIAL', 'REQUEST', 'RECALL')",
             [],
         )
         .unwrap();
@@ -696,7 +698,7 @@ fn migration_128_gives_everyone_the_suggestion_message() {
     // The serial and request messages came after migration 128 (migrations 176, 459).
     connection
         .execute(
-            "DELETE FROM due_notice_preferences WHERE kind IN ('SERIAL', 'REQUEST')",
+            "DELETE FROM due_notice_preferences WHERE kind IN ('SERIAL', 'REQUEST', 'RECALL')",
             [],
         )
         .unwrap();
