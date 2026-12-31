@@ -308,6 +308,87 @@ pub struct OnlineUsedTitlePage<'a> {
     pub tables: Vec<OnlineUsageTable>,
 }
 
+/// An invoice, or a part of it, that pays for a package.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OnlinePayment {
+    /// Its number.
+    pub id: i64,
+    /// The page of the invoice.
+    pub href: String,
+    /// The number of the invoice.
+    pub number: String,
+    /// The months it pays for.
+    pub months: String,
+    /// How much of the invoice.
+    pub amount: String,
+    /// Whether it can be taken out.
+    pub removes: bool,
+}
+
+/// What each use of a package cost in a year, by one report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OnlineCostYear {
+    /// The year.
+    pub year: String,
+    /// How many of its months the report has.
+    pub months: String,
+    /// The report.
+    pub report: String,
+    /// What is counted.
+    pub kind: String,
+    /// What was paid for those months.
+    pub paid: String,
+    /// How much it was used in them.
+    pub uses: String,
+    /// What each use cost.
+    pub each: String,
+}
+
+/// The page of the cost of a package.
+#[derive(Template)]
+#[template(path = "staff_online_cost.html")]
+pub struct OnlineCostPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The address of the page.
+    pub url: String,
+    /// The way back.
+    pub back: OnlineSaid,
+    /// The title.
+    pub title: String,
+    /// What was just done, or why not.
+    pub notice: Option<Notice>,
+    /// What each use cost, the last year first.
+    pub years: Vec<OnlineCostYear>,
+    /// Why there is no year.
+    pub no_years: String,
+    /// That all of the platform is counted.
+    pub whole: Option<String>,
+    /// What pays for the package.
+    pub payments: Vec<OnlinePayment>,
+    /// The form of a new payment, for who may add one.
+    pub form: Option<OnlineSection>,
+    /// Why there is no such form.
+    pub nothing: Option<String>,
+    /// Whether the form holds what was typed and not saved.
+    pub warns: bool,
+}
+
+impl OnlineCostPage<'_> {
+    /// Whether the focus starts on the form.
+    fn focuses_form(&self) -> bool {
+        let fields = self.form.iter().flat_map(|form| &form.fields);
+        fields.into_iter().any(|field| field.has_focus)
+    }
+
+    /// Whether any payment can be taken out.
+    fn removes(&self) -> bool {
+        self.payments.iter().any(|one| one.removes)
+    }
+}
+
 /// The page of a title of a package.
 #[derive(Template)]
 #[template(path = "staff_online_title.html")]

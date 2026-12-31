@@ -4,6 +4,7 @@
 
 mod access;
 mod agreements;
+mod costs;
 mod packages;
 mod platforms;
 mod titles;
@@ -17,6 +18,7 @@ use elzevir_app::online_collection::access::HeldTitle;
 use elzevir_app::online_collection::agreements::{
     Agreement, AgreementId, AgreementPage, AgreementQuery, RelatedAgreement,
 };
+use elzevir_app::online_collection::costs::PackageCost;
 use elzevir_app::online_collection::packages::{Package, PackageId, PackagePage, PackageQuery};
 use elzevir_app::online_collection::platforms::{Platform, PlatformId, PlatformPage};
 use elzevir_app::online_collection::titles::{
@@ -37,6 +39,7 @@ use rusqlite::types::Type;
 use rusqlite::{Connection, Row};
 
 pub(crate) use access::{open_among, tell_all};
+pub(crate) use costs::{move_payments, packages_paid_by};
 
 use crate::cached::CachedStatements as _;
 use crate::{
@@ -66,6 +69,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &OnlineCommand) -> Result<WriteOu
         OnlineCommand::Package(command) => OnlineOutput::Package(packages::apply(tx, command)?),
         OnlineCommand::Titles(command) => OnlineOutput::Titles(titles::apply(connection, command)?),
         OnlineCommand::Usage(command) => OnlineOutput::Usage(usage::apply(connection, command)?),
+        OnlineCommand::Cost(command) => OnlineOutput::Cost(costs::apply(tx, command)?),
         OnlineCommand::Refresh { today, instances } => {
             OnlineOutput::Refreshed(access::refresh(connection, *today, instances)?)
         }
@@ -308,6 +312,12 @@ impl OnlineCollection for ElzevirStore {
     fn usage(&self, platform: PlatformId, query: &UsageQuery) -> Result<UsagePage, OnlineError> {
         self.readers()
             .read(|connection| usage::usage(connection, platform, query))
+            .map_err(unavailable)
+    }
+
+    fn package_cost(&self, id: PackageId) -> Result<Option<PackageCost>, OnlineError> {
+        self.readers()
+            .read(|connection| costs::cost(connection, id))
             .map_err(unavailable)
     }
 

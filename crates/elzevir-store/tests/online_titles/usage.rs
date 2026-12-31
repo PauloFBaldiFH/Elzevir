@@ -18,7 +18,7 @@ use rusqlite::Connection;
 use super::{Library, TODAY};
 
 impl Library {
-    fn platform(&self) -> PlatformId {
+    pub(super) fn platform(&self) -> PlatformId {
         let details = PlatformDetails {
             name: "Plataforma Fictícia".to_owned(),
             address: "https://plataforma.example".to_owned(),
@@ -42,7 +42,7 @@ impl Library {
     }
 
     /// Reads a report with these months and rows to its end.
-    fn report(&self, platform: PlatformId, months: &str, rows: &str) -> UsageLoadId {
+    pub(super) fn report(&self, platform: PlatformId, months: &str, rows: &str) -> UsageLoadId {
         let text = format!(
             "Report_ID\tTR_J1\nRelease\t5.1\nInstitution_Name\tBiblioteca Fictícia\n\n\
              Title\tOnline_ISSN\tMetric_Type\t{months}\n{rows}"
@@ -77,7 +77,7 @@ impl Library {
         load
     }
 
-    fn put_to_use(&self, load: UsageLoadId) {
+    pub(super) fn put_to_use(&self, load: UsageLoadId) {
         self.count_use(UsageCommand::Use { load }).unwrap();
     }
 

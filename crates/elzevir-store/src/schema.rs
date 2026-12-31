@@ -1880,6 +1880,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("agreement_files.sql"),
     // 504: how much the titles of each platform were used, by month.
     include_str!("online_usage.sql"),
+    // 505: what was paid for each package of electronic resources.
+    include_str!("online_costs.sql"),
 ];
 
 /// The migration that creates `match_keys`.

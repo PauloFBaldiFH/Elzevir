@@ -110,3 +110,20 @@ Each part writes its own sections here before its code.
 - The same title twice in a file, with its name written in two ways: it is one, by the vendor's number, else by the online ISSN, the ISBN, the printed ISSN, and the name.
 - A month with no use at all in the report is still a month of it: it replaces what was there with nothing.
 - Two people send a file to the same platform at once: the later one takes the place of the other, whose sender reads that it was put aside.
+
+## 10. Cost per use (part 4, `W7-06`)
+
+53. **What it is.** What the invoices say was paid for a package, divided by its uses (ADR 0044, decision 8). Koha has nothing like it: its usage module keeps the numbers and not the money.
+54. **An invoice pays for a package**, whole or in part, for some months, from one to another. The person chooses among the invoices of the vendor of the package. An order line is not asked for, because it needs a record of the catalog, and a package is no record. The invoice itself does not change.
+55. **How much.** An amount, or nothing typed for all that no package has of the invoice yet. The total of an invoice is the one on its page: lines with tax, shipping cost, and adjustments. All the packages together never have more than that total when the amount is typed; the refusal says how much is left.
+56. **Every month of a payment is worth the same.** An invoice of 1,200 for a year is worth 600 for the six months that a report has. So a year whose reports are not all here is not made dearer by the months that are missing.
+57. **The page** has a line for each year, report, and kind of use, with how many months the report has of the year, what was paid for those months, the uses, and the cost of each. The uses are those opened once in a session, of texts and of books. Reports are not summed (item 48). The titles counted are those of the platform with an ISSN or ISBN of the list of the package, those that left it too. A package without a list counts the whole platform when it is the only package there, and the page says so; else the page asks for the list. With no use there is no cost of each.
+58. **Commands and history.** `online.add_payment` and `online.remove_payment`, in the History of the package; the first one also in that of the invoice. Permission: `online_packages` and `invoices`, checked again by the writer. The page is for who sees the packages and has `invoices`; others do not see the way to it.
+59. **The invoice** that pays for a package is not deleted. Merged into another, it takes its payments along, each with its own months.
+
+### Edge cases
+
+- A line, an adjustment, or a cost of an invoice that changes later does not change what was already said to be of the package. The page of the invoice has the new total.
+- An invoice that is all credit, or has nothing left, is refused with zero left.
+- Two packages of one platform with a title in common both count its uses: each paid for it.
+- The cost of one title is not shown. The package was bought whole, and such a number would only be the cost per use again.

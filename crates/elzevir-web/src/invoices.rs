@@ -567,6 +567,7 @@ pub(crate) const fn refused_field(refusal: InvoiceChangeRefusal) -> &'static str
         | InvoiceChangeRefusal::MergeStates
         | InvoiceChangeRefusal::HasLines(_)
         | InvoiceChangeRefusal::HasDocuments(_)
+        | InvoiceChangeRefusal::PaysPackages(_)
         | InvoiceChangeRefusal::FieldsDiffer
         | InvoiceChangeRefusal::UnknownLine(_)
         | InvoiceChangeRefusal::LineStale

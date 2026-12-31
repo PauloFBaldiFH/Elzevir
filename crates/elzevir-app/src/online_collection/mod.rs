@@ -4,6 +4,7 @@
 
 pub mod access;
 pub mod agreements;
+pub mod costs;
 pub mod packages;
 pub mod platforms;
 pub mod titles;
@@ -22,6 +23,7 @@ use agreements::{
     Agreement, AgreementCommand, AgreementId, AgreementPage, AgreementQuery, AgreementRefusal,
     RelatedAgreement,
 };
+use costs::{CostCommand, CostRefusal, PackageCost};
 use packages::{Package, PackageCommand, PackageId, PackagePage, PackageQuery, PackageRefusal};
 use platforms::{Platform, PlatformCommand, PlatformId, PlatformPage, PlatformRefusal};
 use titles::{
@@ -59,6 +61,8 @@ pub enum OnlineCommand {
     Titles(TitleCommand),
     /// Of the usage of a platform (section 9).
     Usage(UsageCommand),
+    /// Of what pays for a package (section 10).
+    Cost(CostCommand),
     /// Tells the search of these records, which can be read on the day and could not, or the
     /// other way about (item 41).
     Refresh {
@@ -79,6 +83,7 @@ impl OnlineCommand {
             Self::Package(command) => command.kind(),
             Self::Titles(command) => command.kind(),
             Self::Usage(command) => command.kind(),
+            Self::Cost(command) => command.kind(),
             Self::Refresh { .. } => "online.refresh",
         }
     }
@@ -92,6 +97,7 @@ impl OnlineCommand {
             | Self::Package(_)
             | Self::Titles(_)
             | Self::Usage(_)
+            | Self::Cost(_)
             | Self::Refresh { .. } => Permission::OnlinePackages,
         }
     }
@@ -110,6 +116,8 @@ pub enum OnlineOutput {
     Titles(TitlesDone),
     /// The usage of a platform.
     Usage(UsageDone),
+    /// What pays for this package.
+    Cost(PackageId),
     /// How many records the search hears of.
     Refreshed(usize),
 }
@@ -132,6 +140,9 @@ pub enum OnlineRefusal {
     /// Of the usage of a platform.
     #[error(transparent)]
     Usage(#[from] UsageCommandRefusal),
+    /// Of what pays for a package.
+    #[error(transparent)]
+    Cost(#[from] CostRefusal),
 }
 
 /// The online collection could not be read or changed.
@@ -351,6 +362,13 @@ pub trait OnlineCollection: Send + Sync {
     /// # Errors
     /// [`OnlineError::Unavailable`] when storage fails.
     fn used_title(&self, id: UsedTitleId) -> Result<Option<UsedTitleSheet>, OnlineError>;
+
+    /// What was paid for the package and how much it was used (section 10); `None` when
+    /// there is no such package.
+    ///
+    /// # Errors
+    /// [`OnlineError::Unavailable`] when storage fails.
+    fn package_cost(&self, id: PackageId) -> Result<Option<PackageCost>, OnlineError>;
 
     /// Every title of a package tied to `instance`, those that left too (section 8).
     ///

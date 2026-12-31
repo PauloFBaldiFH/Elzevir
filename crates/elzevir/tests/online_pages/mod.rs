@@ -6,7 +6,14 @@
 use std::path::Path;
 
 use elzevir_app::commands::{StaffCommand, WriteCommand};
-use elzevir_app::staff::{Permission, hash_password};
+use elzevir_app::invoices::{InvoiceCommand, InvoiceHeader, Invoices as _};
+use elzevir_app::staff::{Permission, StaffId, hash_password};
+use elzevir_app::vendors::{VendorCommand, VendorOutput, Vendors as _};
+use elzevir_domain::acquisitions::amount::Amount;
+use elzevir_domain::acquisitions::invoice::InvoiceDraft;
+use elzevir_domain::acquisitions::purchasing::Purchasing;
+use elzevir_domain::acquisitions::vendor::Vendor;
+use elzevir_store::ElzevirStore;
 
 use super::cash_pages::{Person, never, plain, says};
 use super::{Server, assert_status, library, sign_in, start, value_of};
@@ -21,6 +28,11 @@ const PACKAGES: &str = "/equipe/acervo-online/pacotes";
 
 /// `all` may do everything, `sees` sees packages only, and `lends` only lends.
 fn served(data: &Path) -> (Server, [Person; 3]) {
+    served_with(data, |_| ())
+}
+
+/// The same, with what `prepare` leaves in the library.
+fn served_with(data: &Path, prepare: impl FnOnce(&ElzevirStore)) -> (Server, [Person; 3]) {
     library(data);
     let store = open(data);
     for (login, permissions) in [
@@ -43,6 +55,7 @@ fn served(data: &Path) -> (Server, [Person; 3]) {
             }),
         );
     }
+    prepare(&store);
     store.shutdown().unwrap();
     let (server, address) = start(data);
     let people = ["all", "sees", "lends"].map(|login| Person {
@@ -352,7 +365,7 @@ fn a_usage_report_is_checked_used_and_read_on_the_pages() {
             "The report was read.",
             "Journals, without open access (TR_J1)",
             "Biblioteca Exemplo",
-            "Line 7: \"x\" in",
+            "in 01/2025 is not a number",
             "Use this report",
         ],
     );
@@ -394,5 +407,126 @@ fn a_usage_report_is_checked_used_and_read_on_the_pages() {
     );
     assert_status(&all.switch_module("electronic_resources", false), 303);
     assert_status(&all.get(&usage), 404);
+    drop(server);
+}
+
+/// A vendor with an invoice of 1,200 that charges only its shipping cost.
+fn vendor_and_invoice(store: &ElzevirStore) {
+    // The account "all", the first after the three of the library.
+    let staff = StaffId(4);
+    let vendor = Vendor {
+        name: "Editora Exemplo".to_owned(),
+        active: true,
+        notes: String::new(),
+        contacts: Vec::new(),
+        purchasing: Purchasing::new_vendor(),
+    };
+    let vendor = match store.change(staff, VendorCommand::Add(vendor)) {
+        Ok(VendorOutput::Saved { id, .. }) => id,
+        other => panic!("expected a vendor, got {other:?}"),
+    };
+    let header = InvoiceHeader {
+        invoice: InvoiceDraft {
+            number: "NF-e <7>".to_owned(),
+            shipping: Some(Amount::from_millionths(1_200_000_000).unwrap()),
+            ..InvoiceDraft::default()
+        },
+        shipping_fund: None,
+    };
+    let add = InvoiceCommand::Add { vendor, header };
+    store.change_invoices(staff, add).unwrap();
+}
+
+#[test]
+fn the_cost_of_each_use_is_read_on_the_page_of_the_package() {
+    let data = tempfile::tempdir().unwrap();
+    let (server, [all, sees, _]) = served_with(data.path(), vendor_and_invoice);
+    assert_status(&all.switch_module("electronic_resources", true), 303);
+    let token = all.token();
+    all.done(
+        &format!("{PLATFORMS}/nova"),
+        &format!("csrf={token}&acao=salvar&nome=Portal&endereco=https://p.example&em_uso=1"),
+    );
+    let package = |vendor: &str| {
+        format!(
+            "csrf={token}&acao=salvar&nome=Pacote&plataforma=1&fornecedor={vendor}&\
+             conteudo=journals&escolha=whole&em_uso=1&publico=todos"
+        )
+    };
+    all.done(&format!("{PACKAGES}/novo"), &package(""));
+    let cost = format!("{PACKAGES}/1/custo");
+    says(&all.get(&format!("{PACKAGES}/1")), &[&cost]);
+    never(&sees.get(&format!("{PACKAGES}/1")), &[&cost]);
+    assert_status(&sees.get(&cost), 403);
+    let page = all.get(&cost);
+    says(
+        &page,
+        &[
+            "which vendor it is bought from",
+            "no usage report of the platform yet",
+        ],
+    );
+    all.done(
+        &format!("{PACKAGES}/1"),
+        &format!("{}&versao=1", package("1")),
+    );
+    says(
+        &all.get(&cost),
+        &["NF-e &#60;7&#62;", "Say which invoice paid"],
+    );
+
+    let form = |fields: &str| format!("csrf={token}&acao=juntar&nota=1&{fields}");
+    for (fields, said) in [
+        ("valor=1300&de=01/2025&ate=12/2025", "only 1,200.00 is left"),
+        ("valor=&de=05/2025&ate=01/2025", "comes before the first"),
+        ("valor=&de=ontem&ate=01/2025", "First month it pays for"),
+        ("valor=muito&de=01/2025&ate=12/2025", "Amount"),
+    ] {
+        let refused = all.post(&cost, &form(fields));
+        assert_status(&refused, 422);
+        says(&refused, &[said, "data-warn-unsaved=\"typed\""]);
+    }
+    assert_status(
+        &sees.post(&cost, &form("valor=&de=01/2025&ate=12/2025")),
+        403,
+    );
+    let page = all.done(&cost, &form("valor=&de=01/2025&ate=12/2025"));
+    says(
+        &page,
+        &[
+            "now counts in the cost",
+            "1,200.00",
+            "from 01/2025 to 12/2025",
+        ],
+    );
+
+    let file = format!("{PLATFORMS}/1/uso/arquivo");
+    let report = "Report_ID,TR_J1\r\nRelease,5.1\r\nInstitution_Name,Biblioteca Exemplo\r\n\r\n\
+                  Title,Online_ISSN,Metric_Type,Jan-2025,Feb-2025\r\n\
+                  Revista Alfa,2345-6789,Unique_Item_Requests,30,20";
+    assert_status(&send_file(&all, &file, &token, report), 303);
+    all.done(&format!("{file}/1"), &format!("csrf={token}&acao=usar"));
+    says(
+        &all.get(&cost),
+        &[
+            "2025 (2 months)",
+            "200.00",
+            "<td>50</td>",
+            "<strong>4.00</strong>",
+            "all the uses of the platform are counted",
+        ],
+    );
+    says(
+        &all.get(&format!("{PACKAGES}/1/historico")),
+        &["pays for the package with all that was left"],
+    );
+    let page = all.done(
+        &cost,
+        &format!("csrf={token}&acao=tirar&pagamento=1&numero=NF-e%20%3C7%3E"),
+    );
+    says(
+        &page,
+        &["no longer counts", "No invoice pays for this package"],
+    );
     drop(server);
 }

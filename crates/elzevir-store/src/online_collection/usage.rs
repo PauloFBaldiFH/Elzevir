@@ -17,7 +17,7 @@ use super::{Failed, count, count_at, day, refused, storage, word};
 use crate::cached::CachedStatements as _;
 
 /// A month as it is kept.
-fn kept_month(month: Month) -> String {
+pub(super) fn kept_month(month: Month) -> String {
     format!("{:04}-{:02}", month.year, month.month)
 }
 
@@ -25,7 +25,7 @@ fn kept_months(months: &[Month]) -> Result<String, Failed> {
     written(&months.iter().copied().map(kept_month).collect::<Vec<_>>())
 }
 
-fn month(row: &Row<'_>, at: usize) -> rusqlite::Result<Month> {
+pub(super) fn month(row: &Row<'_>, at: usize) -> rusqlite::Result<Month> {
     word(row, at, Month::read)
 }
 

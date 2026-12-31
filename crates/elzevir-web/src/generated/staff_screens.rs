@@ -801,6 +801,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::online_collection::sees_packages,
     },
     Screen {
+        route: "/equipe/acervo-online/pacotes/{package}/custo",
+        name_key: "online-cost",
+        hub: "acquisitions",
+        kind: "record",
+        from: Some("/equipe/acervo-online"),
+        words: &[],
+        allowed: crate::online_collection::sees_costs,
+    },
+    Screen {
         route: "/equipe/acervo-online/pacotes/{package}/titulos",
         name_key: "online-titles",
         hub: "acquisitions",

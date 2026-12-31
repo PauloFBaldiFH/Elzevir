@@ -265,6 +265,7 @@ pub(super) fn logged(t: &I18n, command: &OnlineCommand) -> String {
         }
         OnlineCommand::Titles(command) => logged_titles(t, command),
         OnlineCommand::Usage(command) => super::usage_words::logged(t, command),
+        OnlineCommand::Cost(command) => super::costs::logged(t, command),
         OnlineCommand::Agreement(AgreementCommand::Delete { .. })
         | OnlineCommand::Platform(PlatformCommand::Delete { .. })
         | OnlineCommand::Package(PackageCommand::Delete { .. }) => t.get("trail-online-deleted"),

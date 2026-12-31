@@ -75,6 +75,7 @@
 /equipe/acervo-online/pacotes/novo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/acervo-online/pacotes/{package}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/acervo-online/pacotes/{package}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/acervo-online/pacotes/{package}/custo	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/acervo-online/pacotes/{package}/titulos	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/acervo-online/pacotes/{package}/titulos/arquivo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/acervo-online/plataformas	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes

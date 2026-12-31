@@ -23,6 +23,7 @@ use crate::{AppState, render};
 
 mod agreements;
 mod audience;
+mod costs;
 mod forms;
 mod packages;
 mod platforms;
@@ -107,6 +108,10 @@ pub(crate) fn routes() -> Router<AppState> {
             get(packages::history),
         )
         .route(
+            "/equipe/acervo-online/pacotes/{package}/custo",
+            get(costs::show).post(costs::change),
+        )
+        .route(
             "/equipe/acervo-online/pacotes/{package}/titulos",
             get(titles::all).post(titles::look_again),
         )
@@ -152,6 +157,11 @@ pub(crate) fn sees_agreements(state: &AppState, session: &ActiveSession) -> bool
 /// Whether the session may see the platforms and the packages.
 pub(crate) fn sees_packages(state: &AppState, session: &ActiveSession) -> bool {
     opens(state, session, &SEES)
+}
+
+/// Whether the session may see what the packages cost.
+pub(crate) fn sees_costs(state: &AppState, session: &ActiveSession) -> bool {
+    opens(state, session, &SEES) && costs::sees(state, session)
 }
 
 /// The session and the port, for who has one of `needed`; else the answer to who has none.

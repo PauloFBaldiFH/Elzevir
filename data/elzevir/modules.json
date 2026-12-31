@@ -179,6 +179,7 @@
         "/equipe/acervo-online/pacotes/novo",
         "/equipe/acervo-online/pacotes/{package}",
         "/equipe/acervo-online/pacotes/{package}/historico",
+        "/equipe/acervo-online/pacotes/{package}/custo",
         "/equipe/acervo-online/pacotes/{package}/titulos",
         "/equipe/acervo-online/pacotes/{package}/titulos/arquivo",
         "/equipe/acervo-online/pacotes/{package}/titulos/arquivo/{list}",

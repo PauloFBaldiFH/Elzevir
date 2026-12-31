@@ -83,6 +83,11 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &InvoiceCommand) -> Checked<Write
             if documents > 0 {
                 return Err(refused(InvoiceChangeRefusal::HasDocuments(documents)));
             }
+            let packages =
+                crate::online_collection::packages_paid_by(connection, *id).map_err(storage)?;
+            if packages > 0 {
+                return Err(refused(InvoiceChangeRefusal::PaysPackages(packages)));
+            }
             // Its adjustments go with it, by the foreign key's cascade (item 5).
             connection
                 .execute("DELETE FROM invoices WHERE id = ?1", [id.0])
@@ -320,6 +325,7 @@ fn merge(
     for other in others.keys() {
         crate::order_receipts::move_lines(connection, *other, id)?;
         crate::purchase_files::move_to_invoice(connection, *other, id).map_err(storage)?;
+        crate::online_collection::move_payments(connection, *other, id).map_err(storage)?;
         crate::purchase_fields::join_invoice(connection, *other, id)?;
         connection
             .execute(

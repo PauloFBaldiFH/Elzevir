@@ -33,7 +33,7 @@ pub(super) fn numbers(title: &UsedTitle) -> String {
         .join(", ")
 }
 
-fn month(t: &I18n, month: Month) -> String {
+pub(super) fn month(t: &I18n, month: Month) -> String {
     t.get_texts(
         "online-month",
         &[

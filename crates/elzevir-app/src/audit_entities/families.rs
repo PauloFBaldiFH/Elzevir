@@ -15,6 +15,7 @@ use crate::invoice_adjustments::AdjustmentChange;
 use crate::invoices::{InvoiceCommand, InvoiceOutput};
 use crate::late_orders::LateOrderCommand;
 use crate::online_collection::agreements::AgreementCommand;
+use crate::online_collection::costs::CostCommand;
 use crate::online_collection::titles::TitleCommand;
 use crate::online_collection::usage::UsageCommand;
 use crate::online_collection::{OnlineCommand, OnlineOutput};
@@ -158,6 +159,7 @@ pub(super) fn online(command: &OnlineCommand, output: &WriteOutput) -> Touched {
                 | OnlineCommand::Package(_)
                 | OnlineCommand::Titles(_)
                 | OnlineCommand::Usage(_)
+                | OnlineCommand::Cost(_)
                 | OnlineCommand::Refresh { .. } => None,
             };
             Touches::default()
@@ -167,6 +169,17 @@ pub(super) fn online(command: &OnlineCommand, output: &WriteOutput) -> Touched {
         }
         OnlineOutput::Platform(id) => one(E::OnlinePlatform, id.0),
         OnlineOutput::Package(id) => one(E::OnlinePackage, id.0),
+        OnlineOutput::Cost(id) => {
+            let invoice = if let OnlineCommand::Cost(CostCommand::Add { invoice, .. }) = command {
+                Some(invoice.0)
+            } else {
+                None
+            };
+            Touches::default()
+                .id(E::OnlinePackage, id.0)
+                .maybe(E::Invoice, invoice)
+                .or(Untouched::Run)
+        }
         OnlineOutput::Refreshed(_) => Touched::Nothing(Untouched::Run),
         // What was put to use or discarded: never each slice, nor the cleaning.
         OnlineOutput::Usage(done) => {
