@@ -17,6 +17,7 @@ pub(super) const NATIONAL: StatementFields = StatementFields {
     tags: &TAGS,
     read: of_field,
     write: field_of,
+    twins: &[],
 };
 
 /// The field one number of the Instance is written as; `None` for any other statement.

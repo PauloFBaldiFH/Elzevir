@@ -14,6 +14,7 @@ pub(super) const FORMS: StatementFields = StatementFields {
     tags: &TAGS,
     read: of_field,
     write: field_of,
+    twins: &[],
 };
 
 /// The field one form of the Work is written as: a `bf:GenreForm` named only by its

@@ -1562,6 +1562,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::titles_to_catalog::catalogs_titles,
     },
     Screen {
+        route: "/equipe/acervo/fora-do-marc",
+        name_key: "marc-left-out-title",
+        hub: "catalog",
+        kind: "operation",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::any_staff,
+    },
+    Screen {
         route: "/equipe/acervo/desfazer/{save}",
         name_key: "undo-title",
         hub: "catalog",

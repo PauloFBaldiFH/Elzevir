@@ -1295,10 +1295,49 @@ date: 2026-12-29
 
 In Koha the desk's yes (`issueconfirmed`) passes whatever needs confirming at that moment: an Item reserved on the OPAC between the question and the answer is lent over the hold, and nobody is told. Elzevir lends only when nothing came up since the question, and otherwise asks again with everything there is ([checkout](specs/circulation/checkout.md), item 24a). Paulo decided on 2026-12-29.
 
-## DEV-0096: A recall stops the renewal of the loan it asks for, and of no other copy
+## DEV-0096: A MARC export leaves out what has no place in it, and says so
 
 ```deviation
 id: DEV-0096
+area: marc
+koha: C4::Biblio::AddBiblio
+scenarios: crates/elzevir-app/tests/marc_left_out.rs
+decided_by: Paulo
+date: 2026-12-31
+```
+
+In Koha the record is the MARC record, so whatever was typed leaves in the file. Elzevir keeps the record in BIBFRAME, whose form has properties that the MARC mapping does not write, the duration of a recording among them. Those stay out of MARC21 and UNIMARC, and the other library does not receive them. The export says which, field by field, before the file is made, and names the BIBFRAME export, which has everything ([what a MARC export leaves out](specs/catalog/marc-left-out.md)). The list gets shorter as the mapping grows. Paulo decided on 2026-12-31.
+
+## DEV-0097: A series linked here leaves in `440`
+
+```deviation
+id: DEV-0097
+area: marc
+koha: C4::Biblio::AddBiblio
+scenarios: crates/elzevir-app/tests/marc_left_out.rs
+decided_by: Paulo
+date: 2026-12-31
+```
+
+MARC 21 made `440` obsolete in 2008: a cataloger using Koha types the series in `490` and its controlled form in `830`. Elzevir writes a series linked to the Work in `440`, the field its own import reads as a series ([series](specs/catalog/series.md), item 10). On the oracle, Koha's series search finds the book in both. The change to `490` with `830` waits for a librarian to confirm it. Paulo decided on 2026-12-31.
+
+## DEV-0098: A record created here has part of the ISBD punctuation
+
+```deviation
+id: DEV-0098
+area: marc
+koha: C4::Biblio::AddBiblio
+scenarios: crates/elzevir-app/tests/marc_left_out.rs
+decided_by: Paulo
+date: 2026-12-31
+```
+
+Koha keeps the punctuation that the cataloger typed. Elzevir has the parts in separate fields and writes the punctuation of the title and of the publication (`São Paulo : Editora, 2020.`), but not that of the physical description (the ` ;` before the dimensions), of the series and of the printer's statement ([MARC21 mapping](specs/catalog/marc21-mapping.md)). The leader says that the record has ISBD punctuation. An imported record that nobody changed keeps its own. Completing it waits for a librarian to confirm it. Paulo decided on 2026-12-31.
+
+## DEV-0099: A recall stops the renewal of the loan it asks for, and of no other copy
+
+```deviation
+id: DEV-0099
 area: circulacao
 koha: C4::Circulation::CanBookBeRenewed, Koha::Item::can_be_recalled
 scenarios: crates/elzevir-domain/tests/data/koha-recalls-oracle.tsv, crates/elzevir-store/tests/hold_rules/recalls.rs
@@ -1308,10 +1347,10 @@ date: 2026-12-31
 
 In Koha, a recall of any copy of a title stops the renewal of every copy that is out, though it shortens the loan of one alone: with five copies lent and one patron waiting, five borrowers may not renew. In Elzevir only the loan that was asked for stops. The others still renew by their rules, which already count who waits for the title ([recall](specs/circulation/recall.md), item 17).
 
-## DEV-0097: A recalled book goes to the first of the hold queue
+## DEV-0100: A recalled book goes to the first of the hold queue
 
 ```deviation
-id: DEV-0097
+id: DEV-0100
 area: reservas
 koha: C4::Circulation::AddReturn, Koha::Item::check_recalls
 scenarios: crates/elzevir-domain/tests/data/koha-recalls-oracle.tsv, crates/elzevir-store/tests/hold_rules/recalls.rs

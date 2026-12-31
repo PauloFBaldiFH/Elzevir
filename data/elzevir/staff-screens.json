@@ -154,6 +154,7 @@
     { "route": "/equipe/acervo/registros-minimos", "hub": "catalog", "kind": "worklist", "access": "desk_records::reviews", "name": "desk-records-title", "words": ["fast", "review", "queue", "desk", "balcão", "fila", "revisar"] },
     { "route": "/equipe/acervo/erros-apontados", "hub": "catalog", "kind": "worklist", "access": "record_reports::sees_reports", "name": "record-reports-title", "words": ["error", "mistake", "public", "report", "erro", "erros", "público", "correção", "apontado"] },
     { "route": "/equipe/acervo/a-catalogar", "hub": "catalog", "kind": "worklist", "access": "titles_to_catalog::catalogs_titles", "name": "to-catalog-title", "words": ["received", "order", "gift", "exchange", "queue", "pending", "recebidos", "pedido", "doação", "permuta", "fila", "completar"] },
+    { "route": "/equipe/acervo/fora-do-marc", "hub": "catalog", "kind": "operation", "access": "staff_bar::any_staff", "name": "marc-left-out-title" },
     { "route": "/equipe/acervo/desfazer/{save}", "hub": "catalog", "kind": "record", "access": "staff_bar::catalogues", "name": "undo-title" },
     { "route": "/equipe/acervo/registros/lote", "hub": "catalog", "kind": "operation", "access": "record_batches::changes", "name": "record-batch-title", "words": ["batch", "bulk", "modify", "replace", "lote", "alterar", "corrigir", "trocar"] },
     { "route": "/equipe/acervo/registros/lote/{number}", "hub": "catalog", "kind": "record", "from": "/equipe/acervo/registros/lotes", "access": "record_batches::changes", "name": "record-batch-title" },
@@ -417,6 +418,7 @@
     { "route": "/equipe/repositorio/{deposit}", "hub": "repository", "kind": "record", "access": "staff_bar::repository_staff", "name": "desk-title" }
   ],
   "support": [
+    { "route": "/equipe/acervo/instancia/{id}/fora-do-marc", "serves": "/equipe/acervo" },
     { "route": "/equipe/circulacao/offline/planilha", "serves": "/equipe/circulacao/offline" },
     { "route": "/equipe/circulacao/offline/janela", "serves": "/equipe/circulacao/offline" },
     { "route": "/equipe/admin/perfil-da-biblioteca/baixar", "serves": "/equipe/admin/perfil-da-biblioteca" },

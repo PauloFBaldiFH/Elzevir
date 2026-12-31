@@ -48,11 +48,11 @@ A patron waits for a book that is on loan for a long term. The library asks for 
 ## 5. The renewal
 
 16. **A recalled loan is not renewed** (Koha: `recalled`), at the desk, on the OPAC, through the API, at a terminal, or by the daily run. The reason comes after the limits and before the hold. No desk exception and no limit override passes it, as in Koha: who decides otherwise withdraws the recall.
-17. Only the loan the recall names is stopped. In Koha a recall of any copy stops every loan of the record until one comes back ([known deviations](../../known-deviations.md), DEV-0096).
+17. Only the loan the recall names is stopped. In Koha a recall of any copy stops every loan of the record until one comes back ([known deviations](../../known-deviations.md), DEV-0099).
 
 ## 6. The return
 
-18. The Item that comes back is answered by the queue, by the rules of check-in with nothing added ([holds](holds.md), items 13 to 15). By default Koha would give the book to who recalled, even with a hold before it; here it goes to the first of the queue ([known deviations](../../known-deviations.md), DEV-0097; ADR 0042, item 3).
+18. The Item that comes back is answered by the queue, by the rules of check-in with nothing added ([holds](holds.md), items 13 to 15). By default Koha would give the book to who recalled, even with a hold before it; here it goes to the first of the queue ([known deviations](../../known-deviations.md), DEV-0100; ADR 0042, item 3).
 
 ## 7. At the desk
 

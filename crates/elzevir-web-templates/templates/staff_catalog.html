@@ -33,7 +33,8 @@
   <span class="selection-full muted" hidden>{{ t.get("selection-full") }}</span>
   <a class="selection-export" data-format="marc21" href="/equipe/acervo/lote/marc" download>{{ t.get("selection-export-marc21") }}</a>
   <a class="selection-export" data-format="marcxml" href="/equipe/acervo/lote/marc" download>{{ t.get("selection-export-marcxml") }}</a>
-  <a class="selection-export" data-format="unimarc" href="/equipe/acervo/lote/marc" title="{{ t.get("export-unimarc-leaves-out") }}" download>{{ t.get("selection-export-unimarc") }}</a>
+  <a class="selection-export" data-format="unimarc" href="/equipe/acervo/lote/marc" download>{{ t.get("selection-export-unimarc") }}</a>
+  <a class="selection-left-out" href="/equipe/acervo/fora-do-marc">{{ t.get("marc-left-out-title") }}</a>
   <a class="selection-labels" href="/equipe/acervo/lote/etiquetas" download>{{ t.get("selection-spine-labels") }}</a>
   {% if let Some(batch) = batch %}
   <button type="button" class="selection-identifiers" aria-haspopup="dialog">{{ t.get("identifier-review-open") }}</button>
@@ -294,14 +295,14 @@
             {% if photo_subjects.offered() %}<a class="card-add" href="/equipe/acervo/instancia/{{ instance.id }}/assuntos-por-foto">{{ t.get("photo-subjects-menu") }}</a>{% endif %}
             {% if block_merging.offered() %}<button type="button" class="card-add" data-action="merge-record" data-merge="/equipe/acervo/instancia/{{ instance.id }}/fundir" title="{{ t.get("merge-record-label") }}">{{ t.get("merge-record-button") }}</button>{% endif %}{% if block_deleting.offered() %}<button type="button" class="card-add card-delete" data-action="delete-block" data-delete="/equipe/acervo/instancia/{{ instance.id }}/exclusao" title="{{ t.get("delete-block-label") }}">{{ t.get("delete-block-button") }}</button>{% endif %}
             {% if !can_catalogue %}<a class="card-add" href="/equipe/acervo/instancia/{{ instance.id }}/apontar-erro">{{ t.get("record-report-title") }}</a>{% endif %}
-            <details class="export-menu">
+            <details class="export-menu" data-left-out="/equipe/acervo/instancia/{{ instance.id }}/fora-do-marc">
               <summary>{{ t.get("staff-export") }}</summary>
               <ul>
                 <li><a href="/equipe/acervo/instancia/{{ instance.id }}/marc?format=marc21" download>MARC21</a></li>
                 <li><a href="/equipe/acervo/instancia/{{ instance.id }}/marc?format=marcxml" download>MARCXML</a></li>
                 <li><a href="/equipe/acervo/instancia/{{ instance.id }}/marc?format=unimarc" download>UNIMARC</a></li>
                 <li><a href="/equipe/acervo/instancia/{{ instance.id }}/marc?format=unimarcxml" download>UNIMARC XML</a></li>
-                <li class="hint">{{ t.get("export-unimarc-leaves-out") }}</li>
+                <li class="hint left-out-note" aria-live="polite"><a href="/equipe/acervo/fora-do-marc?instancia={{ instance.id }}">{{ t.get("marc-left-out-title") }}</a></li>
                 <li><a href="/equipe/acervo/instancia/{{ instance.id }}/bibframe?format=turtle" download>BIBFRAME Turtle</a></li>
                 <li><a href="/equipe/acervo/instancia/{{ instance.id }}/bibframe?format=rdfxml" download>BIBFRAME RDF/XML</a></li>
                 <li><button type="button" class="menu-link" data-action="card-dialog" data-instance="{{ instance.id }}">{{ t.get("card-menu") }}</button></li>

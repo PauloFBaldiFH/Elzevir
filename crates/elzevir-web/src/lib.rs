@@ -220,6 +220,7 @@ mod loan_refusals;
 mod loan_simulator;
 mod lone_works;
 mod manual_entry;
+mod marc_left_out;
 mod missed_days;
 mod missed_searches;
 mod module_pages;
@@ -2805,6 +2806,7 @@ fn content_routes() -> Router<AppState> {
 fn export_routes() -> Router<AppState> {
     Router::new()
         .merge(print_adjustments::routes())
+        .merge(marc_left_out::routes())
         .route("/record/{id}/export", get(citation::opac))
         .route("/equipe/acervo/lote/marc", get(batch::export_marc))
         .route("/equipe/acervo/lote/etiquetas", get(batch::spine_labels))
