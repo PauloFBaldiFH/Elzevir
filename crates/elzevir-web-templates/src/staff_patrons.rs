@@ -1395,6 +1395,19 @@ pub struct PatronFormValues {
     pub refused_field: i64,
 }
 
+/// Whether the form offers to erase the value of an additional field: only when the patron
+/// holds it though the field is for another category, since it is kept otherwise
+/// (docs/specs/circulation/patron-attributes.md, item 11a).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Erasing {
+    /// The field applies to the patron, or they hold no value.
+    NotOffered,
+    /// It is kept unless the box is ticked.
+    Offered,
+    /// The box came ticked.
+    Marked,
+}
+
 /// One additional field on the patron form (docs/specs/circulation/patron-attributes.md,
 /// item 8).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1416,11 +1429,8 @@ pub struct ExtraInput {
     /// Boxes of a text or date field, filled with the values; one more, empty, when it
     /// repeats or has none.
     pub boxes: Vec<String>,
-    /// Whether the patron holds a value though it is for another category: it is kept, and
-    /// the form offers to erase it (item 11a).
-    pub kept: bool,
-    /// Whether it is marked to be erased.
-    pub erase: bool,
+    /// Whether the form offers to erase it (item 11a).
+    pub erasing: Erasing,
     /// Whether the last refusal names it.
     pub invalid: bool,
 }
@@ -1429,7 +1439,9 @@ impl StaffPatronForm<'_> {
     /// How many of the fields hold a value though they are for another category.
     fn kept(&self) -> u64 {
         let fields = self.extra_fields.iter();
-        fields.map(|field| u64::from(field.kept)).sum()
+        fields
+            .map(|field| u64::from(field.erasing != Erasing::NotOffered))
+            .sum()
     }
 }
 

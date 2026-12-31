@@ -22,7 +22,7 @@ use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
 use elzevir_domain::patron::{Cpf, PatronCategoryId, PatronFieldId, PatronFieldOptionId, PatronId};
 use elzevir_domain::patron_form::FormField;
 use elzevir_web_templates::{
-    AnonymizeSection, DueNoticesSection, ExtraInput, FirstCategoryView, PasswordSection,
+    AnonymizeSection, DueNoticesSection, Erasing, ExtraInput, FirstCategoryView, PasswordSection,
     PatronFormValues, StaffPatronForm,
 };
 use jiff::civil::Date;
@@ -582,7 +582,13 @@ fn extra_inputs(
                 .spec
                 .category
                 .is_some_and(|category| category.0 != values.category);
-            let kept = on_file && other_category && !boxes.is_empty();
+            let erasing = if !on_file || !other_category || boxes.is_empty() {
+                Erasing::NotOffered
+            } else if values.erase.contains(&id) {
+                Erasing::Marked
+            } else {
+                Erasing::Offered
+            };
             if kind != "list" && (boxes.is_empty() || line.spec.repeatable) {
                 boxes.push(String::new());
             }
@@ -600,8 +606,7 @@ fn extra_inputs(
                 options,
                 several: line.spec.repeatable,
                 boxes,
-                kept,
-                erase: values.erase.contains(&id),
+                erasing,
                 invalid: values.refused_field == id,
             }
         })

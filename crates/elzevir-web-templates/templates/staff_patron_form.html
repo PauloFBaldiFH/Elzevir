@@ -69,7 +69,7 @@
     {% else %}
       {% for value in field.boxes %}<input type="{{ field.kind }}" name="extra.{{ field.id }}.{{ loop.index0 }}" value="{{ value }}"{% if field.kind == "text" %} maxlength="255"{% endif %} aria-label="{{ field.name }}">{% endfor %}
     {% endif %}
-    {% if field.kept %}<label><input type="checkbox" name="erase_extra" value="{{ field.id }}"{% if field.erase %} checked{% endif %}> {{ t.get_with("patron-extra-erase", "field", field.name) }}</label>{% endif %}
+    {% if field.erasing != Erasing::NotOffered %}<label><input type="checkbox" name="erase_extra" value="{{ field.id }}"{% if field.erasing == Erasing::Marked %} checked{% endif %}> {{ t.get_with("patron-extra-erase", "field", field.name) }}</label>{% endif %}
   </fieldset>
   {% endfor %}
   {% if let Some(filled) = rules.folded(values) %}<details class="patron-more"{% if refused.is_some() %} open{% endif %}>
