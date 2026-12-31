@@ -64,7 +64,7 @@ O que testei e **passou**:
 - **Modo SQL dos relatórios:** 23 consultas hostis. Não muda dados e respeita as permissões.
 - **Campos internos dos registros:** não saem no catálogo, na API, no SRU, no OAI-PMH, nas exportações nem na busca pública.
 - **Catálogo fechado e páginas restritas:** com o catálogo fechado, só abrem a tela de entrada, a conferência de nada-consta, a descrição da API e o `robots.txt`.
-- **Assistente de IA:** não recebe dados de leitores, não grava nada sozinho e trata texto malicioso de um registro como texto. Os 73 testes do projeto passaram, com um fornecedor simulado.
+- **Assistente de IA:** não recebe nome nem dado de nenhum leitor (com ele ligado, vão só contagens e datas), não grava nada sozinho e trata texto malicioso de um registro como texto. Os 73 testes do projeto passaram, com um fornecedor simulado.
 - **Registros do sistema e arquivo de suporte:** nenhum dado pessoal em 63 execuções.
 - **Senhas e chaves:** nenhuma de verdade nos dois repositórios, nem no histórico. As de serviços ficam fora do banco e dos backups.
 - **Aplicativo de computador:** só li o código. Os dados da circulação offline ficam criptografados, com a chave guardada pelo sistema operacional.
@@ -143,7 +143,7 @@ A auditoria de busca, integrações e operação (ramo `claude/project-thread-dc
 
 **Defeito confirmado**, gravidade **alta**.
 
-- **O que observei:** Cortei uma atualização no fim, liguei o sistema, fiz 5 empréstimos e mandei recuperar. O sistema voltou à cópia de antes da atualização, e os 5 empréstimos sumiram, sem aviso e sem guardar o banco substituído. Aconteceu com o sistema desligado (2 vezes em 2) e também com ele ligado, quando o corte pega a volta à versão anterior. Com ele ligado e já na versão nova, nada some. A atualização seguinte só é aceita depois de recuperar, então isso pode acontecer semanas depois.
+- **O que observei:** Cortei uma atualização no fim, liguei o sistema, fiz 5 empréstimos e mandei recuperar. O sistema voltou à cópia de antes da atualização, e os 5 empréstimos sumiram, sem aviso. O banco substituído fica numa pasta oculta ao lado da biblioteca (`.elzevir-restore-…`), mas nada na tela diz isso. Aconteceu com o sistema desligado (2 vezes em 2) e também com ele ligado, quando o corte pega a volta à versão anterior. Com ele ligado e já na versão nova, nada some. A atualização seguinte só é aceita depois de recuperar, então isso pode acontecer semanas depois.
 - **Efeito no dia a dia:** É raro, mas pode apagar semanas de trabalho. Contorno: fazer um backup antes de recuperar.
 - **Como repetir:** Encerrar o atualizador à força na última etapa, trabalhar, parar o sistema e rodar `elzevir recover-update`.
 - **Onde no código:** `crates/elzevir/src/update_recovery.rs` `recover_with()`
