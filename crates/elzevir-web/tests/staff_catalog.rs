@@ -2383,8 +2383,14 @@ async fn a_cataloguer_links_an_authority_by_its_role() {
     )
     .await;
     assert_eq!(body(linked).await, r#"{"version":2}"#);
+}
 
-    // A place of publication needs the Instance in focus, named in the address.
+#[tokio::test]
+async fn a_place_of_publication_goes_to_the_instance_in_focus() {
+    let app = app();
+    let ana = signed_in(&app).await;
+    let token = page_token(&app, &ana).await;
+    // It needs the Instance in focus, named in the address.
     let form = body(
         send(
             &app,
@@ -2399,7 +2405,17 @@ async fn a_cataloguer_links_an_authority_by_its_role() {
     .await;
     assert!(form.contains(r#"data-endpoint="/equipe/acervo/obra/3/autoridades?instancia=30""#));
     let place = r#"{"changes": [{"Link": {"kind": "place", "heading": "Rio de Janeiro", "role": "place", "relator": null, "thesaurus": null}}]}"#;
-    let without = body(send(&app, post(place)).await).await;
+    let without = send(
+        &app,
+        post_json(
+            "/equipe/acervo/obra/3/autoridades",
+            Some(&ana),
+            Some(&token),
+            place,
+        ),
+    )
+    .await;
+    let without = body(without).await;
     assert!(without.contains(r#""key":"link-error-no-instance""#));
     let placed = send(
         &app,
