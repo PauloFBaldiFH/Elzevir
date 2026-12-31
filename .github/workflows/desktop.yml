@@ -27,9 +27,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Pull requests check Linux only; Windows and macOS, and the Windows
-        # release build, run after the merge, on main.
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["ubuntu-24.04", "windows-2025", "macos-15"]') }}
+        # Pull requests check Linux and Windows; macOS, and the Windows release
+        # build, run after the merge, on main.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04", "windows-2025"]' || '["ubuntu-24.04", "windows-2025", "macos-15"]') }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -58,9 +58,9 @@ jobs:
         if: runner.os == 'Linux'
         run: cargo deny --config ../deny.toml check
       - name: Build the window for manual tests
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && github.event_name != 'pull_request'
         run: cargo build --release --locked
-      - if: runner.os == 'Windows'
+      - if: runner.os == 'Windows' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: elzevir-desktop-windows-x86_64
