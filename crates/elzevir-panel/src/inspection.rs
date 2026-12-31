@@ -17,8 +17,10 @@ pub enum InstallationIssue {
     Legacy,
     /// Configuration exists but cannot be loaded.
     InvalidConfig,
-    /// A configured database is absent.
+    /// A configured database is absent or empty.
     MissingDatabase,
+    /// A configured database cannot be read: it is damaged, or of a newer version.
+    DamagedDatabase,
     /// A read under the institution lock found no administrator.
     MissingAdministrator,
     /// Inspection could not establish safe startup.
@@ -50,17 +52,28 @@ pub struct Inspection {
 }
 
 impl Inspection {
-    /// Whether a backup can become the library here: nothing exists yet.
+    /// Whether a backup can become the library here: nothing exists yet, or the library
+    /// that existed has no database to open.
     #[must_use]
     pub fn can_restore(&self) -> bool {
-        self.issue == InstallationIssue::New && !self.running && !self.managed
+        (self.issue == InstallationIssue::New || self.lost_database())
+            && !self.running
+            && !self.managed
+    }
+
+    /// Whether the library exists and its database is gone or unreadable.
+    pub(crate) fn lost_database(&self) -> bool {
+        matches!(
+            self.issue,
+            InstallationIssue::MissingDatabase | InstallationIssue::DamagedDatabase
+        )
     }
 
     /// The one place for guidance: what was found, and the single next step of this section.
     pub(crate) fn content(&self, panel: &Panel, m: &Messages) -> Content {
         let section = panel.section;
         if section == Section::Backup && self.can_restore() {
-            return restore(panel, &self.location, m);
+            return restore(panel, self, m);
         }
         let fresh = self.issue == InstallationIssue::New;
         let tint = if fresh { theme::ACCENT } else { theme::WARNING };
@@ -76,6 +89,7 @@ impl Inspection {
             InstallationIssue::MissingAdministrator => "inspect-no-admin",
             InstallationIssue::Legacy => "inspect-legacy",
             InstallationIssue::MissingDatabase => "inspect-no-db",
+            InstallationIssue::DamagedDatabase => "inspect-bad-db",
             InstallationIssue::InvalidConfig => "inspect-config",
             InstallationIssue::Unavailable => "inspect-unknown",
         };
@@ -88,7 +102,13 @@ impl Inspection {
             }
             (Section::Diagnostics, InstallationIssue::Legacy) => "inspect-legacy-next",
             (Section::Diagnostics, InstallationIssue::InvalidConfig) => "inspect-config-next",
-            (Section::Diagnostics, InstallationIssue::MissingDatabase) => "inspect-db-next",
+            (Section::Diagnostics | Section::Dashboard, _) if self.lost_database() => {
+                if self.issue == InstallationIssue::MissingDatabase {
+                    "inspect-db-next"
+                } else {
+                    "inspect-bad-db-next"
+                }
+            }
             (Section::Diagnostics, InstallationIssue::Unavailable) => "inspect-preserve",
             (Section::Settings, _) => match self.administrator {
                 Some(true) => "inspect-admin-present",
@@ -128,7 +148,12 @@ impl Inspection {
 }
 
 /// The backup becomes the library: choose the file, see what it holds, confirm.
-fn restore(panel: &Panel, location: &str, m: &Messages) -> Content {
+fn restore(panel: &Panel, inspection: &Inspection, m: &Messages) -> Content {
+    let (last, folder) = if inspection.lost_database() {
+        ("inspect-restore-kept", "inspect-restore-same-folder")
+    } else {
+        ("inspect-restore-cloud", "inspect-restore-folder")
+    };
     let ops = panel.observed_operations();
     let pending = panel.diagnostics.pending;
     let review = ops.and_then(|o| o.review.as_ref()).filter(|_| !pending);
@@ -175,16 +200,16 @@ fn restore(panel: &Panel, location: &str, m: &Messages) -> Content {
                     "inspect-restore-choose",
                     "inspect-restore-check",
                     "inspect-restore-accounts",
-                    "inspect-restore-cloud",
+                    last,
                 ]
                 .map(|key| Line::from(m.get(key)))
                 .into(),
             ),
             Card::new("inspect-restore-file", Side::Left, chosen),
             Card::new(
-                "inspect-restore-folder",
+                folder,
                 Side::Right,
-                vec![Line::from(text(location))],
+                vec![Line::from(text(&inspection.location))],
             ),
         ],
         commands: vec![

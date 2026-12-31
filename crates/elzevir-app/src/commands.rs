@@ -1233,6 +1233,10 @@ impl WriteCommand {
             Self::Staff(StaffCommand::MigrateKoha(batch)) => Some(batch.accounts.len()),
             // The texts and images are the library's own, already in the contents
             // (news-and-pages.md, item 24).
+            // The rows of a file are the vendor's (electronic-resources.md, item 33).
+            Self::Online(crate::online_collection::OnlineCommand::Titles(command)) => {
+                command.rows()
+            }
             Self::Content(ContentCommand::MigrateKoha { batch, .. }) => Some(batch.contents.len()),
             // Koha's numbers stay at the edge (frequencies-and-patterns.md, item 21).
             Self::Serials(SerialCommand::MigrateKoha { batch }) => {
@@ -2184,6 +2188,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::CollectWaitingHold(_) => Permission::Holds,
         // Koha: `reserveforothers.modify_holds_priority`.
         CirculationCommand::MoveHold(_) => Permission::ReorderHolds,
+        // Koha: `recalls.manage_recalls`.
+        CirculationCommand::Recall(_) => Permission::ManageRecalls,
         // Koha: `updatecharges.writeoff` to write off, and to void a credit, which takes
         // back what was received.
         CirculationCommand::Pay(PaymentRequest {

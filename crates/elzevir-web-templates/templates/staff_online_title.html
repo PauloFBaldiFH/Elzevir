@@ -1,0 +1,36 @@
+{# A title of a package (docs/specs/acquisitions/electronic-resources.md, items 22, 30, and 31). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="registries online-collection">
+<p class="back-link">{% if let Some(href) = back.href %}<a href="{{ href }}">{{ back.text }}</a>{% endif %}</p>
+<h1 tabindex="-1" autofocus>{{ title }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if let Some(left) = left %}<p class="codes-alert">{{ left }}</p>{% endif %}
+<h2>{{ t.get("online-title-said") }}</h2>
+<dl>{% for (name, said) in facts %}<dt>{{ name }}</dt><dd>{{ said }}</dd>{% endfor %}{% if !address.is_empty() %}<dt>{{ t.get("online-address") }}</dt><dd><a href="{{ address }}" rel="noopener noreferrer">{{ address }}</a></dd>{% endif %}</dl>
+<h2>{{ t.get("online-in-catalog") }}</h2>
+<p>{{ tie }}{% if let Some(instance) = instance %} {% if let Some(href) = instance.href %}<a href="{{ href }}">{{ instance.text }}</a>{% else %}{{ instance.text }}{% endif %}{% endif %}</p>
+{% if changes %}
+{% if !candidates.is_empty() %}
+<p>{{ t.get("online-title-candidates") }}</p>
+<ul>{% for (id, name) in candidates %}<li><form method="post" action="{{ url }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="registro" value="{{ id }}">
+  <button type="submit" name="acao" value="ligar">{{ name }}</button>
+</form></li>{% endfor %}</ul>
+{% endif %}
+<form method="post" action="{{ url }}" class="content-form" data-warn-unsaved autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>{{ t.get("online-title-record") }} <input type="text" id="registro" name="registro" value="{{ typed }}" inputmode="numeric" maxlength="19" required aria-describedby="registro-hint"></label>
+  <p class="form-hint" id="registro-hint">{{ t.get("online-title-record-hint") }}</p>
+  <div class="form-actions"><button type="submit" name="acao" value="ligar">{{ t.get("online-title-tie") }}</button></div>
+</form>
+{% if !has_no_record %}<form method="post" action="{{ url }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p class="form-hint" id="online-no-record-hint">{{ t.get("online-title-no-record-hint") }}</p>
+  <button type="submit" name="acao" value="sem-registro" class="quiet" aria-describedby="online-no-record-hint">{{ t.get("online-title-no-record") }}</button>
+</form>{% endif %}
+{% endif %}
+</div>
+{% endblock %}

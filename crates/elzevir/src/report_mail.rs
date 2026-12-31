@@ -9,7 +9,7 @@ use lettre::message::header::ContentType;
 use lettre::message::{Attachment, MultiPart, SinglePart};
 
 use crate::logging::{self, Event};
-use crate::notice_mail::MailSettings;
+use crate::notice_mail::{MailSettings, new_message};
 
 /// The library's mail server, when it has one.
 pub(crate) struct ReportMailer {
@@ -29,8 +29,7 @@ impl ReportMailer {
     fn message(&self, message: &ReportMessage) -> Result<Message, String> {
         let to = (message.to.parse())
             .map_err(|error: lettre::address::AddressError| error.to_string())?;
-        let mut builder = Message::builder()
-            .from(self.settings.from.clone())
+        let mut builder = new_message(&self.settings.from, None)
             .to(to)
             .subject(message.subject.as_str());
         if let Some(reply_to) = &self.settings.reply_to {

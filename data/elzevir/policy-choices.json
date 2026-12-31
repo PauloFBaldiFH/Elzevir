@@ -3103,7 +3103,7 @@
     {
       "key": "opac.portal.hidden_notes",
       "type": "option_set",
-      "options": ["general", "contents", "local", "with", "biblio", "report", "issuance", "computer", "addphys", "repro", "orig", "fundinfo", "related", "adminhist", "biogdata", "lang", "issuing", "finding", "index", "doc", "exhibit", "descsource"],
+      "options": ["general", "contents", "local", "with", "biblio", "credits", "refcitation", "participants", "report", "issuance", "computer", "citeas", "suppl", "addphys", "repro", "orig", "fundinfo", "related", "adminhist", "biogdata", "lang", "issuing", "finding", "index", "doc", "binding", "exhibit", "award", "datasource", "datanf", "descsource"],
       "koha_default": "",
       "exceptions": [],
       "koha_origin": ["NotesToHide"],
@@ -3896,6 +3896,22 @@
       "group": "choice-group-courses",
       "question": "choice-course-end-notice-days",
       "search_words": "choice-course-end-notice-days-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.recalls.recall_goes_first",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-recall-goes-first-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-recalls",
+      "question": "choice-recall-goes-first",
+      "search_words": "choice-recall-goes-first-search",
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk"]

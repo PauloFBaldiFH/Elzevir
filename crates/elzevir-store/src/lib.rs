@@ -354,6 +354,7 @@ mod popular;
 mod postponed_dues;
 mod preview;
 mod readers;
+mod recalls;
 mod receipt_numbers;
 mod receipts;
 mod record_batches;

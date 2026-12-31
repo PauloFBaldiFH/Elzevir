@@ -10,7 +10,9 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use elzevir_app::advanced_search::Rows;
 use elzevir_app::browse::{BrowseField, BrowseFrom};
-use elzevir_app::catalog::{CatalogReader, CodeLists, ItemStatus, ItemView, Movement};
+use elzevir_app::catalog::{
+    CatalogReader, CodeLists, InstanceView, ItemStatus, ItemView, Movement,
+};
 use elzevir_app::covers::ShownCover;
 use elzevir_app::description::{ElectronicLocation, LocationKind};
 use elzevir_app::field_search::FieldQuery;
@@ -36,7 +38,7 @@ use elzevir_web_templates::{
     ActiveFilter, AdvancedPanel, ContributorText, CoverLink, DigitalFile, FacetLink, FamilyLine,
     HeadingsView, I18n, IconText, ItemLine, OnlineLink, OpacHome, OpacNotFound, OpacRecord,
     OpacRecordBody, OpacResults, OpacWithdrawn, PatronPanel, PickedTitles, PlaceLine, RecentCard,
-    ResultLine, ResultsPanel, SearchKeeping, url_encode, with_words,
+    RecordDetail, ResultLine, ResultsPanel, SearchKeeping, url_encode, with_words,
 };
 
 use crate::catalog::family_line;
@@ -1417,7 +1419,9 @@ fn record_body<'a>(state: &'a AppState, page: &'a RecordPage) -> OpacRecordBody<
             .map(|code| crate::concepts::language(&state.inner.i18n, code))
             .collect(),
         content_warnings: &instance.content_warnings,
-        summary: instance.summary.as_deref(),
+        summaries: (instance.summary.iter().chain(&instance.other_summaries))
+            .map(String::as_str)
+            .collect(),
         audience: instance.audience.as_deref(),
         notes: notes(&instance.notes, |kind| {
             kind != NoteKind::Contents && !hidden.has(note_kind(kind))
@@ -1426,15 +1430,68 @@ fn record_body<'a>(state: &'a AppState, page: &'a RecordPage) -> OpacRecordBody<
         .chain(
             (instance.typed_notes.iter())
                 .filter(|note| note.kind.is_none_or(|kind| !hidden.has(kind)))
+                .filter(|note| !note.kind.is_some_and(is_detail))
                 .map(|note| note.text.as_str()),
         )
         .collect(),
         contents: notes(&instance.notes, |kind| {
             kind == NoteKind::Contents && !hidden.has(note_kind(kind))
         }),
+        details: details(&state.inner.i18n, instance, hidden),
         online: online_links(state, &instance.electronic_locations, false),
         related: online_links(state, &instance.electronic_locations, true),
     }
+}
+
+/// The types of note that show under "More details", each with its name, in their order
+/// (docs/specs/opac/search-and-record.md, item 7b). The others are among the notes.
+const DETAIL_NOTES: [&str; 7] = [
+    "participants",
+    "credits",
+    "award",
+    "binding",
+    "suppl",
+    "refcitation",
+    "citeas",
+];
+
+fn is_detail(kind: &str) -> bool {
+    DETAIL_NOTES.contains(&kind)
+}
+
+/// "More details": the edition, the physical description, the properties the record has of
+/// the public list, and the notes that say what they are (item 7b).
+fn details(t: &I18n, instance: &InstanceView, hidden: HiddenNotes) -> Vec<RecordDetail> {
+    let written = [
+        ("opac-record-edition", &instance.edition),
+        ("opac-record-physical", &instance.physical),
+    ];
+    let written = written
+        .into_iter()
+        .filter_map(|(key, text)| Some((t.get(key), vec![text.clone()?])));
+    let properties = instance.details.iter().map(|detail| {
+        let label = elzevir_data::bibframe::property(detail.property).map_or_else(
+            || detail.property.to_owned(),
+            |property| t.ontology(property.name, property.label),
+        );
+        let values = (detail.values.iter())
+            .filter_map(|value| crate::card_summary::value_text(t, value))
+            .collect();
+        (label, values)
+    });
+    let notes = DETAIL_NOTES.iter().filter_map(|kind| {
+        let texts = (instance.typed_notes.iter())
+            .filter(|note| note.kind == Some(*kind) && !hidden.has(kind))
+            .map(|note| note.text.clone())
+            .collect();
+        Some((crate::card_summary::note_kind_label(t, kind)?, texts))
+    });
+    written
+        .chain(properties)
+        .chain(notes)
+        .filter(|(_, values): &(String, Vec<String>)| !values.is_empty())
+        .map(|(label, values)| RecordDetail { label, values })
+        .collect()
 }
 
 /// The electronic locations of `locations` that are related resources, or else those that

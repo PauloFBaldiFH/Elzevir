@@ -157,7 +157,6 @@ fn data_left(
         Occurrences::All => false,
         Occurrences::First => true,
         Occurrences::FirstWithSecond(digit) => field.indicators[1] == digit,
-        Occurrences::FirstWithoutFirst(digit) => field.indicators[0] != digit,
     };
     if once {
         if firsts.contains(&tag) {

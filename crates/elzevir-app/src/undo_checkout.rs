@@ -106,9 +106,23 @@ pub struct FilledHold {
     /// The desk of the branch it waited at.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub branch_desk: Option<i64>,
+    /// The loan it asked to be returned sooner.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recall: Option<FilledRecall>,
     /// The request it was part of, whose other holds the checkout ended.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request: Option<FilledRequest>,
+}
+
+/// The recall a hold had made (docs/specs/circulation/recall.md), as stored.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FilledRecall {
+    /// The loan.
+    pub loan: i64,
+    /// When it was asked for.
+    pub asked_at: String,
+    /// When the loan was due before.
+    pub due_before: String,
 }
 
 /// A request for any edition that a checkout met (docs/specs/circulation/any-edition.md,

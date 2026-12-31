@@ -127,6 +127,7 @@ fn instance() -> InstanceImage {
         lists: Vec::new(),
         suggestions: Vec::new(),
         reading_entries: Vec::new(),
+        online_titles: Vec::new(),
     }
 }
 

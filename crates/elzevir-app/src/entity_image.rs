@@ -445,6 +445,9 @@ pub struct InstanceImage {
     /// The entries of reading lists that ask for it, by number.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reading_entries: Vec<i64>,
+    /// The titles of packages of electronic resources tied to it, by number.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub online_titles: Vec<i64>,
 }
 
 /// A registry row an Item names: its number and its name, for the person who reads what

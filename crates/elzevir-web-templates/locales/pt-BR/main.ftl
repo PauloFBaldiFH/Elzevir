@@ -1772,7 +1772,7 @@ rules-group-fees = Tarifas
 rules-group-holds = Reservas
 rules-group-returns = Devolução
 rules-group-interlibrary = Livros de outras bibliotecas
-rules-group-recalls = Chamadas de volta
+rules-group-recalls = Livros pedidos de volta
 rules-group-bookings = Agendamentos
 rules-group-articles = Pedidos de artigo
 rules-error-unknown-rule = Não há regra chamada { $rule }.
@@ -1859,7 +1859,7 @@ koha-switch-summed-types = Guardada, sem efeito: no Koha este limite somava os t
 koha-switch-pending-hold-rules = Guardada, ainda sem efeito: estas regras de reserva passam a valer numa versão futura.
 koha-switch-pending-waiting-cancellation = Guardada, ainda sem efeito: cancelar uma reserva aguardando retirada passa a valer numa versão futura.
 koha-switch-pending-fees = Guardada, ainda sem efeito: as tarifas de reserva e de locação passam a valer numa versão futura.
-koha-switch-hidden-recalls = Guardada e oculta: chamadas de volta são um módulo que esta versão não tem.
+koha-switch-hidden-recalls = Guardada e oculta: esta parte dos livros pedidos de volta ainda não existe nesta versão.
 koha-switch-hidden-bookings = Guardada e oculta: agendamentos de exemplar são um módulo que esta versão não tem.
 koha-switch-hidden-article-requests = Guardada e oculta: pedidos de artigo são um módulo que esta versão não tem.
 koha-switch-hidden-unseen-renewals = Guardada e oculta: esta versão não conta renovações sem o exemplar.
@@ -2430,9 +2430,14 @@ choice-hidden-notes-contents = Conteúdo
 choice-hidden-notes-local = Notas locais
 choice-hidden-notes-with = Encadernado ou publicado com
 choice-hidden-notes-biblio = Bibliografia
+choice-hidden-notes-credits = Créditos
+choice-hidden-notes-refcitation = Onde a obra é citada
+choice-hidden-notes-participants = Elenco ou intérpretes
 choice-hidden-notes-report = Tipo de relatório
 choice-hidden-notes-issuance = Como os fascículos saíram
 choice-hidden-notes-computer = Tipo de arquivo de computador
+choice-hidden-notes-citeas = Como citar
+choice-hidden-notes-suppl = Suplementos
 choice-hidden-notes-addphys = Outros formatos do título
 choice-hidden-notes-repro = Reprodução
 choice-hidden-notes-orig = Versão original
@@ -2445,7 +2450,11 @@ choice-hidden-notes-issuing = Entidade publicadora
 choice-hidden-notes-finding = Instrumento de pesquisa
 choice-hidden-notes-index = Índice
 choice-hidden-notes-doc = Documentação
+choice-hidden-notes-binding = Encadernação
 choice-hidden-notes-exhibit = Exposições
+choice-hidden-notes-award = Prêmios
+choice-hidden-notes-datasource = Fonte dos dados
+choice-hidden-notes-datanf = Dados não encontrados
 choice-hidden-notes-descsource = Fonte da descrição
 choice-sign-in-with = O que o leitor digita para entrar no OPAC?
 choice-sign-in-with-search = opac, portal, conta, entrar, login, e-mail, CPF, número do cartão, OPACLoginLabelTextContent
@@ -4235,6 +4244,10 @@ notice-center-no-mail = { $count ->
     [one] 1 aviso por e-mail espera
    *[other] { $count } avisos por e-mail esperam
 } porque este servidor não tem servidor de e-mail configurado. Nenhum se perde. Próximo passo: quem cuida do servidor preenche a seção [notices.email] do elzevir.toml.
+notice-center-no-password = { $count ->
+    [one] 1 aviso por e-mail espera
+   *[other] { $count } avisos por e-mail esperam
+} porque a senha do servidor de e-mail não está neste computador. Nenhum se perde. Próximo passo: quem cuida do servidor cria a variável indicada em password_env, no elzevir.toml, e liga o servidor de novo.
 notice-center-states = Situações
 notice-center-every-state = Todos
 notice-center-to-send = A enviar
@@ -4256,6 +4269,7 @@ notice-center-what = Aviso
 notice-center-branch = Unidade
 notice-center-state = Situação
 notice-center-is-to-send = A enviar
+notice-center-is-postponed-on = Espera: recusado por enquanto desde { $date }
 notice-center-is-to-print = A imprimir
 notice-center-is-sent = Enviado
 notice-center-is-sent-on = Enviado em { $date }
@@ -4265,6 +4279,20 @@ notice-center-is-failed-on = Falhou em { $date }
 notice-center-again = Enviar de novo
 notice-center-print-again = Imprimir de novo
 notice-center-resent = O aviso espera para sair de novo, para o endereço que está na ficha do leitor.
+notice-center-resent-all = { $count ->
+    [0] Nenhum aviso foi enviado de novo.
+    [one] Um aviso espera para sair de novo.
+   *[other] { $count } avisos esperam para sair de novo.
+}{ $kept ->
+    [0] {""}
+    [one] {" "}Um ficou como estava: abra a linha dele e envie de novo para ver o motivo.
+   *[other] {" "}{ $kept } ficaram como estavam: envie de novo pela linha de cada um para ver o motivo.
+}
+notice-center-again-all = { $count ->
+    [one] Enviar de novo o que pode sair
+   *[other] Enviar de novo os { $count } que podem sair
+}
+notice-center-again-all-about = Alguns avisos dos últimos 7 dias falharam por um motivo que pode ser da biblioteca, como a conta de e-mail ou a chave do WhatsApp. Depois de resolver isso, envie todos de novo de uma vez.
 notice-center-to-guarantors = { $guarantors ->
     [one] Também foi para o fiador do leitor.
    *[other] Também foi para { $guarantors } fiadores do leitor.
@@ -4278,6 +4306,11 @@ notice-center-because-refused-code = O servidor de e-mail recusou o endereço �
 notice-center-because-not-accepted = O servidor de e-mail não aceitou a mensagem para “{ $to }” (código { $code }), e o motivo não é o endereço: ele pode ter tomado a mensagem por spam. A ficha está certa. Próximo passo: quem cuida do servidor confere a conta de e-mail da biblioteca, e então envie de novo.
 notice-center-because-no-channel = A biblioteca não tinha canal de WhatsApp, SMS ou Telegram configurado. Próximo passo: quem cuida do servidor configura um, e então envie de novo.
 notice-center-because-not-taken = Nenhum canal de telefone aceitou o número “{ $to }”. Próximo passo: confira com o leitor, corrija a ficha e envie de novo.
+notice-center-because-postponed = O servidor ainda não aceitou este aviso; a caixa do leitor pode estar cheia. O sistema tenta de novo a cada 15 minutos, por 5 dias, e os outros avisos seguem. Nada a fazer agora.
+notice-center-because-gave-up = O endereço “{ $to }” não recebeu nada em 5 dias de tentativas{ $code ->
+    [none] {""}
+   *[other] {" "}(código { $code })
+}. A caixa pode estar cheia ou abandonada. Próximo passo: confira com o leitor, corrija a ficha se for preciso e envie de novo.
 notice-center-because-unknown = O motivo não foi gravado (endereço “{ $to }”). Próximo passo: confira o endereço na ficha do leitor e envie de novo.
 notice-center-refused-gone = Este aviso não existe mais, ou o leitor dele foi anonimizado. Nada foi enviado.
 notice-center-refused-pending = Este aviso já espera para sair. Nada mudou.
@@ -4388,6 +4421,8 @@ hub-pending-health-troubles = { $count ->
 opac-maintenance-title = Fechado para manutenção
 opac-maintenance-text = O catálogo da biblioteca está fechado para manutenção e volta logo. Seus empréstimos e suas reservas não mudam. Se precisar de algo agora, fale com a biblioteca.
 home-opac-closed = O OPAC está fechado
+home-backup-never = Nenhuma cópia de segurança foi feita
+home-backup-old = Última cópia de segurança há { $count } dias
 
 ## O que uma atualização mudou (docs/specs/operations/what-changed.md)
 
@@ -4628,6 +4663,8 @@ health-notices-now = nos últimos { $days } dias, { $sent } enviados e { $failed
 health-notices-off = esta biblioteca não configurou. Esperando agora: { $waiting }.
 health-notices-stuck = { $channel }: há aviso esperando há mais de duas horas. Peça a quem cuida do servidor para conferir este canal.
 health-notices-failing = { $channel }: os últimos avisos falharam, e não por causa do endereço dos leitores. Peça a quem cuida do servidor para conferir este canal.
+health-notices-no-secret = { $channel }: parado, porque a senha ou a chave dele não está neste computador. Os avisos esperam e nenhum se perde. Peça a quem cuida do servidor para criar a variável indicada em { $keys }, no elzevir.toml, e ligar o servidor de novo.
+health-notices-key-refused = { $channel }: a senha ou a chave da biblioteca foi recusada. Os avisos esperam e nenhum se perde. Peça a quem cuida do servidor para trocar a senha ou a chave e ligar o servidor de novo.
 health-notices-see = Ver os avisos
 health-writes = Gravação do que é feito
 health-writes-about = Cada empréstimo, devolução e edição espera a sua vez de ser gravado. Com coisas demais ao mesmo tempo, o sistema recusa as próximas em vez de perdê-las em silêncio.
@@ -4774,7 +4811,7 @@ rule-kind-no_auto_renewal_after_hard_limit = Sem renovação automática depois 
 rule-kind-noautorenewalbefore = Sem renovação automática antes de
 rule-kind-norenewalbefore = Sem renovação antes de
 rule-kind-note = Observação
-rule-kind-on_shelf_recalls = Chamadas de volta de exemplar na estante
+rule-kind-on_shelf_recalls = Pedir de volta com exemplar na estante
 rule-kind-onshelfholds = Reserva de exemplar na estante
 rule-kind-opacitemholds = Reserva de exemplar específico pelo OPAC
 rule-kind-open_article_requests_limit = Pedidos de artigo em aberto
@@ -4782,11 +4819,11 @@ rule-kind-overduefinescap = Teto das multas de atraso (valor)
 rule-kind-patron_maxissueqty = Total de empréstimos simultâneos
 rule-kind-patron_maxonsiteissueqty = Total de empréstimos locais simultâneos
 rule-kind-processingreturn = Reembolso da tarifa de processamento na devolução
-rule-kind-recall_due_date_interval = Novo prazo depois de uma chamada de volta (dias)
-rule-kind-recall_overdue_fine = Multa de atraso em chamada de volta
-rule-kind-recall_shelf_time = Prazo para retirar a chamada de volta (dias)
-rule-kind-recalls_allowed = Chamadas de volta permitidas (total)
-rule-kind-recalls_per_record = Chamadas de volta por registro
+rule-kind-recall_due_date_interval = Novo prazo do livro pedido de volta (dias)
+rule-kind-recall_overdue_fine = Multa de atraso do livro pedido de volta
+rule-kind-recall_shelf_time = Prazo para retirar o livro pedido de volta (dias)
+rule-kind-recalls_allowed = Livros que o leitor pede de volta (total)
+rule-kind-recalls_per_record = Livros que o leitor pede de volta (por título)
 rule-kind-renewalperiod = Prazo da renovação
 rule-kind-renewalsallowed = Renovações permitidas
 rule-kind-rental_fee = Tarifa de empréstimo
@@ -6050,6 +6087,82 @@ checkin-patron-holds-waiting = { $holds ->
 checkin-patron-owes = O leitor que devolveu deve { $amount } ao todo.
 checkin-parts = Ele vem com: { $parts }.
 checkin-missing = Já faltava antes desta devolução: { $pieces }.
+recalls-title = Livros pedidos de volta
+recalls-hint = Empréstimos que devem voltar mais cedo, porque alguém com reserva espera o livro. O pedido é feito na fila de reservas do título.
+recalls-total = { $count ->
+    [0] Nenhum livro foi pedido de volta.
+    [one] { $count } livro pedido de volta
+   *[other] { $count } livros pedidos de volta
+}
+recalls-range = { $first } a { $last } de { $total }
+recalls-order = Os que vencem antes vêm primeiro
+recalls-column-due = Prazo
+recalls-column-before = Prazo anterior
+recalls-column-asked = Pedido em
+recall-title = Pedir o livro de volta
+recall-queue = Fila de reservas do título
+recall-item = Exemplar { $barcode }, emprestado até { $date }.
+recall-sooner = O novo prazo será { $date }.
+recall-same-date = Ele já vence antes do novo prazo, então a data não muda.
+recall-passes = { $count ->
+    [one] Esta reserva passa { $count } outra e vira a primeira da fila.
+   *[other] Esta reserva passa { $count } outras e vira a primeira da fila.
+}
+recall-hint = A partir daí o empréstimo não é renovado. Quem está com o livro não fica sabendo quem pediu. Avise essa pessoa da nova data: nenhuma mensagem sai sozinha.
+recall-ask = Pedir o livro de volta
+recall-open = Pedido de volta em { $day }: exemplar { $barcode }, com prazo até { $date }.
+recall-was-due = O prazo era { $date }.
+recall-withdraw-hint = Se o pedido for retirado, o empréstimo pode ser renovado de novo e fica com o prazo que tem agora.
+recall-withdraw = Retirar o pedido
+recall-asked = O livro foi pedido de volta.
+recall-withdrawn = O pedido foi retirado. O prazo do empréstimo continua como está.
+recall-ask-link = Pedir o livro de volta
+recall-asked-link = Pedido de volta, prazo { $date }
+loan-recalled = Pedido de volta: o prazo era { $date }
+recall-error-changed = O empréstimo mudou desde que esta página foi aberta, então nada foi feito. Próximo passo: conferir as datas abaixo e confirmar de novo.
+recall-error-none = Esta reserva não tem pedido aberto, então nada mudou: o livro voltou, ou o pedido foi retirado nesse meio-tempo.
+recall-error-not-in-queue = Esta reserva não está mais na fila: foi separada, retirada ou cancelada. Próximo passo: abrir a fila de reservas do título.
+recall-error-not-now = Esta reserva está suspensa ou começa em outro dia, então o leitor não quer o livro agora. Próximo passo: retomar a reserva na ficha do leitor.
+recall-error-not-allowed = As regras não deixam este leitor pedir um livro de volta.
+recall-error-too-many = O leitor já pediu { $count } de volta, o máximo que as regras permitem.
+recall-error-too-many-title = { $count ->
+    [0] As regras não deixam este leitor pedir de volta um livro por título.
+   *[other] O leitor já pediu { $count } deste título de volta, o máximo que as regras permitem.
+}
+recall-error-on-shelf = Há um exemplar na estante, e as regras só deixam pedir de volta quando todos estão emprestados.
+recall-error-nothing-out = Nenhum exemplar que serve a esta reserva está emprestado a outra pessoa. Próximo passo: ver os exemplares na fila de reservas do título.
+recall-error-already = Esta reserva já pediu este empréstimo de volta. Próximo passo: esperar a devolução.
+recall-error-not-first = { $count ->
+    [one] { $count } reserva vem antes na fila, e só a primeira pede o livro de volta.
+   *[other] { $count } reservas vêm antes na fila, e só a primeira pede o livro de volta.
+} Origem: a escolha da política sobre quem passa à frente quando um livro é pedido de volta. Próximo passo: mover esta reserva para a primeira posição, com um motivo, ou esperar a vez dela.
+recall-next-wait = Próximo passo: esperar a devolução ou emprestar outro título.
+recall-next-withdraw = Próximo passo: retirar um pedido que não é mais necessário.
+recall-next-pull = Próximo passo: separar o exemplar da estante para esta reserva.
+renew-error-recalled = Alguém com reserva pediu este livro de volta; ele não pode ser renovado.
+loan-source-recall = Origem: o pedido feito na fila de reservas do título.
+loan-next-recalled = Próximo passo: devolver o exemplar até o prazo ou retirar o pedido em “Livros pedidos de volta”.
+notice-renewal-recalled = a biblioteca precisa do livro de volta para outro leitor.
+opac-renew-recalled = A biblioteca precisa deste livro de volta até o prazo, então ele não pode ser renovado.
+trail-recalls-ask = O livro foi pedido de volta para esta reserva, antes do prazo
+trail-recalls-ask-other = Outra reserva do título pediu o livro de volta e passou à frente desta
+trail-recalls-withdraw = O pedido para o livro voltar antes foi retirado
+staff-permission-manage_recalls = Pedir de volta um livro emprestado
+staff-permission-about-manage_recalls = Na fila de reservas de um título, pede que um empréstimo volte mais cedo e retira o pedido. Risco: muda o prazo do empréstimo de outra pessoa, que não pode mais renovar. Anda junto com Reservas para leitores, que abre a fila.
+module-recalls = Livros pedidos de volta
+module-recalls-about = Deixa uma reserva pedir que um livro em empréstimo longo volte mais cedo: o empréstimo ganha um prazo menor e não é renovado.
+module-recalls-on = A fila de reservas de cada título ganha “Pedir o livro de volta”, e a Circulação ganha a lista dos livros pedidos de volta, com uma permissão, uma escolha da política e um grupo de regras de circulação. Nada muda em nenhum empréstimo até uma regra permitir e alguém pedir.
+module-recalls-off = O botão nas filas de reservas, a lista, a permissão, a escolha da política e o grupo de regras de circulação saem das páginas. As regras continuam guardadas.
+module-recalls-open = { $open ->
+    [one] Ainda não dá para desligar: { $open } livro está pedido de volta. Espere a devolução ou retire o pedido.
+   *[other] Ainda não dá para desligar: { $open } livros estão pedidos de volta. Espere as devoluções ou retire os pedidos.
+}
+module-recalls-way = Ver os livros pedidos de volta
+choice-group-recalls = Livros pedidos de volta
+choice-recall-goes-first = A reserva que pede o livro de volta passa para a frente da fila?
+choice-recall-goes-first-search = pedido de volta, devolução antecipada, chamada, reserva, fila, primeiro, prioridade, posição, recall
+choice-recall-goes-first-no-origin = O Koha não tem preferência para isto: lá, quem pede o livro de volta sempre passa à frente das reservas.
+
 pieces-title = Peças de um kit
 pieces-count-link = Contar as peças
 pieces-none = Este exemplar não tem lista de peças para contar.
@@ -11196,6 +11309,7 @@ studio-field-item-level = De um exemplar só
 studio-field-suspended-until = Suspensa até
 studio-field-waiting-since = Aguarda retirada desde
 studio-field-waits-at-desk = Balcão onde aguarda
+studio-field-asked-back-on = Livro pedido de volta em
 studio-field-pickup-by = Retirar até
 studio-field-hold-starts-on = Primeiro dia em que interessa
 studio-field-hold-wanted-until = Último dia em que ainda interessa
@@ -12341,6 +12455,9 @@ opac-record-genres = Gênero e forma
 opac-record-other-titles = Outros títulos
 opac-record-contents = Conteúdo
 opac-record-notes = Notas
+opac-record-more-details = Mais detalhes
+opac-record-edition = Edição
+opac-record-physical = Descrição física
 opac-record-series = Série
 opac-canvas-here = Você está aqui
 opac-canvas-more-works = { $count ->
@@ -19816,6 +19933,175 @@ trail-online-changed = Alterado. Nome: "{ $name }".
 trail-online-agreement-changed = Alterado. Nome: "{ $name }"; situação: { $state }.
 trail-online-out-of-use = Alterado. Nome: "{ $name }"; fora de uso.
 trail-online-deleted = Apagado.
+online-titles = Títulos do pacote
+online-titles-of = Títulos de "{ $name }"
+online-titles-hint = O que o fornecedor diz que o pacote tem. Esta lista não cria registros no catálogo.
+online-titles-there = { $count ->
+    [one] Lista de títulos: { $count } título
+   *[other] Lista de títulos: { $count } títulos
+}
+online-titles-total = { $count ->
+    [one] { $count } título
+   *[other] { $count } títulos
+}
+online-titles-none = Nenhum título com o que foi pedido.
+online-titles-empty = Este pacote ainda não tem lista. Envie o arquivo que o fornecedor manda.
+online-title-page = Título de um pacote
+online-show = Mostrar
+online-show-there = Os que estão no pacote ({ $count })
+online-show-tied = Ligados ao catálogo ({ $count })
+online-show-untied = Sem registro no catálogo ({ $count })
+online-show-doubts = À espera de escolha ({ $count })
+online-show-left = Os que saíram ({ $count })
+online-numbers = ISSN ou ISBN
+online-in-catalog = No catálogo
+online-tie-missing = Sem registro com este número
+online-tie-found = Ligado pelo número a:
+online-tie-doubt = Mais de um registro tem este número. Escolha um.
+online-tie-chosen = Ligado pela equipe a:
+online-tie-no_record = A equipe disse que não tem registro
+online-look-again = Procurar de novo no catálogo
+online-look-again-hint = Procura pelo ISSN ou ISBN os títulos que ainda não têm registro. O que foi escolhido à mão não muda.
+online-look-again-found = { $count ->
+    [one] { $count } título foi ligado ao catálogo.
+   *[other] { $count } títulos foram ligados ao catálogo.
+}
+online-covers = O que está disponível
+online-covers-both = de { $first } a { $last }
+online-covers-from = desde { $first }
+online-covers-to = até { $last }
+online-volume = v. { $value }
+online-issue = n. { $value }
+online-month = { $month }/{ $year }
+online-wall-newest-days = { $count ->
+    [one] só o último dia
+   *[other] só os últimos { $count } dias
+}
+online-wall-newest-months = { $count ->
+    [one] só o último mês
+   *[other] só os últimos { $count } meses
+}
+online-wall-newest-years = { $count ->
+    [one] só o último ano
+   *[other] só os últimos { $count } anos
+}
+online-wall-oldest-days = { $count ->
+    [one] menos o último dia
+   *[other] menos os últimos { $count } dias
+}
+online-wall-oldest-months = { $count ->
+    [one] menos o último mês
+   *[other] menos os últimos { $count } meses
+}
+online-wall-oldest-years = { $count ->
+    [one] menos o último ano
+   *[other] menos os últimos { $count } anos
+}
+online-kind = Tipo
+online-kind-book = Livro
+online-kind-serial = Periódico
+online-online-number = ISSN ou ISBN da versão online
+online-print-number = ISSN ou ISBN da versão impressa
+online-depth = Quanto há de cada um
+online-depth-full = Texto completo
+online-depth-selected = Só alguns artigos
+online-depth-abstracts = Só os resumos
+online-covers-notes = O que o fornecedor escreve sobre o acesso
+online-publisher = Editora
+online-author = Primeiro autor
+online-edition = Edição
+online-free = De graça para todos
+online-vendor-number = Número no fornecedor
+online-title-said = O que o fornecedor diz
+online-title-left = Saiu do pacote em { $day }. O leitor não vê mais este título por aqui.
+online-title-candidates = Registros com o mesmo número:
+online-title-tie-to = Ligar a "{ $name }" (registro { $number })
+online-title-record = Número do registro no catálogo
+online-title-record-hint = O número da edição, como aparece na página dela.
+online-title-tie = Ligar a este registro
+online-title-no-record = Dizer que não tem registro
+online-title-no-record-hint = O título deixa de ser procurado no catálogo quando chega outra lista.
+online-file = Arquivo do fornecedor
+online-file-page = Arquivo da lista de títulos
+online-file-of = Arquivo com os títulos de "{ $name }"
+online-file-send = Enviar um arquivo de títulos
+online-file-hint = O arquivo no formato KBART, que os fornecedores oferecem: um texto com as colunas separadas por tabulação. Nada muda antes de você conferir.
+online-file-read-it = Ler o arquivo
+online-file-read = O arquivo foi lido. Confira o que muda e use a lista.
+online-file-reading = A leitura do arquivo "{ $file }" não terminou.
+online-file-waits = O arquivo "{ $file }" espera a sua conferência.
+online-file-midway = O arquivo "{ $file }" começou a ser usado e não terminou.
+online-file-state-reading = A leitura do arquivo "{ $file }", de { $day }, não terminou. Se ela parou, envie o arquivo de novo.
+online-file-state-waiting = O arquivo "{ $file }", de { $day }, foi lido e ainda não mudou nada.
+online-file-state-leaving = O arquivo "{ $file }", de { $day }, começou a ser usado e não terminou. Continue de onde parou.
+online-file-state-entering = O arquivo "{ $file }", de { $day }, começou a ser usado e não terminou. Continue de onde parou.
+online-file-state-done = A lista de agora é a do arquivo "{ $file }", de { $day }.
+online-file-total = { $count ->
+    [one] O arquivo tem { $count } título.
+   *[other] O arquivo tem { $count } títulos.
+}
+online-file-same = { $count ->
+    [one] { $count } continua como estava.
+   *[other] { $count } continuam como estavam.
+}
+online-file-new = { $count ->
+    [one] { $count } título novo
+   *[other] { $count } títulos novos
+}
+online-file-changed = { $count ->
+    [one] { $count } título mudou ou voltou
+   *[other] { $count } títulos mudaram ou voltaram
+}
+online-file-gone = { $count ->
+    [one] { $count } título sai do pacote
+   *[other] { $count } títulos saem do pacote
+}
+online-file-more = { $count ->
+    [one] E mais { $count }.
+   *[other] E mais { $count }.
+}
+online-file-problems = { $count ->
+    [one] { $count } coisa do arquivo não foi entendida
+   *[other] { $count } coisas do arquivo não foram entendidas
+}
+online-file-use = Usar esta lista
+online-file-go-on = Continuar de onde parou
+online-file-discard = Deixar este arquivo de lado
+online-file-many = Confirmo que saem { $count } dos { $of } títulos do pacote.
+online-file-used = A lista está em uso, e os títulos foram procurados no catálogo.
+online-file-discarded = O arquivo foi deixado de lado. A lista continua como estava.
+online-file-too-large = O arquivo está vazio ou passa de { $most } MB. Nada foi lido.
+online-file-no-column = Este arquivo não é uma lista de títulos: falta a coluna "publication_title" na primeira linha. Peça ao fornecedor o arquivo KBART.
+online-file-no-titles = O arquivo não tem nenhum título. Nada foi lido.
+online-file-many-rows = O arquivo passa de { $most } linhas. Nada foi lido. Peça ao fornecedor um arquivo só deste pacote.
+online-changed-one = { $what }: era { $was }, passa a ser { $now }
+online-changed-nothing = vazio
+online-comes-back = Volta para o pacote
+online-problem-no-title = Linha { $line }: sem título. A linha não entra.
+online-problem-first-day = Linha { $line }: a data do primeiro número, "{ $said }", não foi entendida.
+online-problem-last-day = Linha { $line }: a data do último número, "{ $said }", não foi entendida.
+online-problem-inverted = Linha { $line }: termina antes de começar ({ $said }). As datas ficam de fora.
+online-problem-wall = Linha { $line }: o período bloqueado, "{ $said }", não foi entendido.
+online-problem-address = Linha { $line }: "{ $said }" não é um endereço da internet.
+online-problem-long = Linha { $line }: um texto passa de { $most } caracteres e foi cortado: "{ $said }".
+online-refused-file-changed = Este arquivo já foi usado, trocado ou deixado de lado por outra pessoa. Confira a situação dele agora.
+online-refused-file-midway = Outro arquivo deste pacote começou a ser usado e não terminou. Continue aquele antes de enviar um novo.
+online-refused-title-unknown = Este título não existe mais.
+online-refused-record = Não há registro com esse número no catálogo. Confira o número na página da edição.
+online-refused-many-leave = Saem { $count } dos { $of } títulos do pacote, e nada mudou. Se o arquivo é o certo, marque a confirmação e use a lista. Se não é, deixe o arquivo de lado.
+online-refused-has-titles = { $count ->
+    [one] O pacote tem uma lista com { $count } título, e não é apagado. Tire-o de uso.
+   *[other] O pacote tem uma lista com { $count } títulos, e não é apagado. Tire-o de uso.
+}
+trail-online-file = { $count ->
+    [one] Arquivo "{ $file }" enviado, com { $count } título.
+   *[other] Arquivo "{ $file }" enviado, com { $count } títulos.
+}
+trail-online-file-used = A lista de títulos passou a ser a do último arquivo.
+trail-online-file-discarded = O último arquivo de títulos foi deixado de lado.
+trail-online-title-tied = Título { $title } ligado à mão ao registro { $record }.
+trail-online-title-no-record = Título { $title } marcado como sem registro no catálogo.
+trail-online-looked = Os títulos sem registro foram procurados no catálogo.
 trail-online-agreement-about = O que aconteceu com este acordo, do mais novo ao mais antigo.
 trail-online-agreement-gone = Este acordo foi apagado.
 trail-online-platform-about = O que aconteceu com esta plataforma, do mais novo ao mais antigo.

@@ -88,13 +88,20 @@ fn of_channel(
         })?;
     // A notice whose loan or hold ended waits for nothing (notices.md, item 21a).
     let still_true = &*crate::notices::STILL_TRUE;
+    // One refused for now, while others went out after it, is not a channel that is stopped:
+    // it waits for a mailbox (notices.md, item 21b).
+    let last_sent: Option<String> = connection
+        .prepare_cached(crate::notices::LAST_SENT)?
+        .query_row([channel.as_str()], |row| row.get(0))?;
     let waiting: (u32, Option<String>) = connection
         .prepare_cached(&format!(
-            "SELECT count(*), min(created_at)
+            "SELECT count(*), min(CASE WHEN sent_at < ?2 THEN NULL ELSE created_at END)
              FROM notices n
              WHERE status = 'pending' AND transport = ?1 {known} AND {still_true}"
         ))?
-        .query_row([channel.as_str()], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        .query_row(params![channel.as_str(), last_sent], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })?;
     let last: Vec<(NoticeId, PatronId, bool, bool)> = connection
         .prepare_cached(&format!(
             "SELECT id, patron_id, status = 'failed', to_address IS NOT NULL
@@ -125,7 +132,7 @@ fn of_channel(
             && addressed
             && matches!(
                 crate::notice_center::said(connection, patron, notice)?,
-                FailedBecause::Said(why) if !why.is_about_the_address()
+                FailedBecause::Said(why) if why.is_about_the_library()
             );
     }
     Ok(ChannelNotices {

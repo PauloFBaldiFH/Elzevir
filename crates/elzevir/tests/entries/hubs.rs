@@ -174,7 +174,12 @@ fn home_cards(page: &str) -> Vec<String> {
         .unwrap_or_default();
     area.split(r#"class="module-card"#)
         .skip(1)
-        .filter_map(|card| card.split(r#"href=""#).nth(1))
+        .filter_map(|card| {
+            // A card with something pending is no link: its name is.
+            card.split_once(r#"class="module-link" href=""#)
+                .or_else(|| card.split_once(r#"href=""#))
+        })
+        .map(|(_, rest)| rest)
         .filter_map(|rest| rest.split('"').next())
         .map(str::to_owned)
         .collect()

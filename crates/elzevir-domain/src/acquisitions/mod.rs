@@ -20,6 +20,7 @@ pub mod donor;
 pub mod fund;
 pub mod gift;
 pub mod invoice;
+pub mod kbart;
 pub mod late_order;
 pub mod order_line;
 pub mod order_price;

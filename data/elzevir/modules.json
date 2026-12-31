@@ -178,7 +178,11 @@
         "/equipe/acervo-online/pacotes",
         "/equipe/acervo-online/pacotes/novo",
         "/equipe/acervo-online/pacotes/{package}",
-        "/equipe/acervo-online/pacotes/{package}/historico"
+        "/equipe/acervo-online/pacotes/{package}/historico",
+        "/equipe/acervo-online/pacotes/{package}/titulos",
+        "/equipe/acervo-online/pacotes/{package}/titulos/arquivo",
+        "/equipe/acervo-online/pacotes/{package}/titulos/arquivo/{list}",
+        "/equipe/acervo-online/titulos/{title}"
       ],
       "commands": [
         "online."
@@ -190,6 +194,25 @@
         "online_collection_view",
         "online_agreements",
         "online_packages"
+      ]
+    },
+    {
+      "key": "recalls",
+      "starts_on": false,
+      "hub": null,
+      "sources": [
+        "recalls/"
+      ],
+      "routes": [
+        "/equipe/circulacao/pedidos-de-devolucao",
+        "/equipe/circulacao/pedidos-de-devolucao/{hold}"
+      ],
+      "commands": [
+        "recalls."
+      ],
+      "choices": ["circulation.recalls."],
+      "permissions": [
+        "manage_recalls"
       ]
     }
   ]

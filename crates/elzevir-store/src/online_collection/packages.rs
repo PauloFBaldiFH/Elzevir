@@ -104,6 +104,15 @@ pub(super) fn apply(tx: &WriteTx<'_>, command: &PackageCommand) -> Result<Packag
         }
         PackageCommand::Delete { id, row_version } => {
             let kept = at(connection, (*id, *row_version))?;
+            let titles = count(
+                connection,
+                "SELECT count(*) FROM online_titles WHERE package_id = ?1",
+                kept.id.0,
+            )
+            .map_err(storage)?;
+            if titles > 0 {
+                return Err(refused(PackageRefusal::HasTitles(titles)));
+            }
             connection
                 .execute_cached("DELETE FROM online_packages WHERE id = ?1", [kept.id.0])
                 .map_err(storage)?;

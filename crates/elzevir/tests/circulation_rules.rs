@@ -1004,7 +1004,7 @@ fn the_screen_shows_the_rules_that_decide_and_hides_those_of_absent_modules() {
     rusqlite::Connection::open(data.path().join("elzevir.db"))
         .unwrap()
         .execute_batch(
-            "INSERT INTO circulation_rules (kind, value) VALUES ('recalls_allowed', '3');
+            "INSERT INTO circulation_rules (kind, value) VALUES ('recall_overdue_fine', '3');
              INSERT INTO circulation_rules (kind, value) VALUES ('rentaldiscount', '10');",
         )
         .unwrap();
@@ -1014,7 +1014,8 @@ fn the_screen_shows_the_rules_that_decide_and_hides_those_of_absent_modules() {
     let page = request(address, "GET", scope, &adm, "");
     assert_status(&page, 200);
 
-    // 49 kinds decide or annotate, and none is only stored; the 12 hidden are not there.
+    // 49 kinds decide or annotate with every module off, and none is only stored; the hidden
+    // ones are not there.
     assert_eq!(page.matches("class=\"rule-row\"").count(), 49, "{page}");
     assert_eq!(page.matches("data-effect=\"stored\"").count(), 0);
     assert_eq!(page.matches(">Stored, no effect yet<").count(), 0);
@@ -1078,12 +1079,12 @@ fn the_screen_shows_the_rules_that_decide_and_hides_those_of_absent_modules() {
         "POST",
         "/equipe/admin/regras",
         &headers,
-        &form("v.recalls_allowed=9"),
+        &form("v.recall_overdue_fine=9"),
     );
     assert_status(&refused, 422);
     assert!(
         refused.contains(
-            "Recalls allowed (total) belongs to a module this version of Elzevir does not have."
+            "Recall overdue fine amount belongs to a module this version of Elzevir does not have."
         ),
         "{refused}"
     );
@@ -1101,7 +1102,7 @@ fn the_screen_shows_the_rules_that_decide_and_hides_those_of_absent_modules() {
         count(
             data.path(),
             "SELECT count(*) FROM circulation_rules
-             WHERE (kind, value) IN (VALUES ('recalls_allowed', '3'), ('rentaldiscount', '15'))"
+             WHERE (kind, value) IN (VALUES ('recall_overdue_fine', '3'), ('rentaldiscount', '15'))"
         ),
         2
     );

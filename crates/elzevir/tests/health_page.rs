@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
-use running_server::{request, sign_in, start};
+use running_server::{first_round, request, sign_in, start};
 
 const PASSWORD: &str = "synthetic-password";
 const PAGE: &str = "/equipe/admin/saude";
@@ -80,6 +80,7 @@ fn a_new_library_reads_its_health_and_an_index_that_lost_a_record_is_told() {
     let data = dir.path();
     library(data);
     let (_server, address) = start(data);
+    first_round(data);
     let page_now = until(address, HOLDS, "Records: 0, all of them.");
     let backup = row(&page_now, "Backup");
     for said in ["No backup was ever made", "No copy leaves this computer"] {
@@ -160,4 +161,99 @@ fn a_name_of_the_file_that_a_screen_changed_does_not_stop_the_server() {
     let (_server, address) = start(data);
     assert!(row(&page(address, "ana"), names).contains("nobody can enrol there"));
     assert!(form(address).starts_with("HTTP/1.0 404"));
+}
+
+const NOTICES: &str = "Notices to patrons";
+
+fn backup(args: &[&str]) -> std::process::Output {
+    std::process::Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .arg("backup")
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+/// The computer broke, and the backup goes to another one, which has the configuration and
+/// none of the secrets (docs/specs/circulation/notices.md, item 18f; backup.md).
+#[test]
+fn a_library_restored_without_its_passwords_starts_and_tells_which_channels_stopped() {
+    let broken = tempfile::tempdir().unwrap();
+    let from = broken.path();
+    library(from);
+    let secret = |name: &str| {
+        format!(
+            "[covers]\nsources = []\n\
+             [notices.email]\nfrom = \"b@example.org\"\nhost = \"127.0.0.1\"\nuser = \"u\"\n\
+             password_env = \"{name}\"\n\
+             [notices.telegram]\napi = \"http://127.0.0.1:9\"\ntoken_env = \"{name}\"\n\
+             [notices.whatsapp]\nurl = \"http://127.0.0.1:9\"\ngateway = \"json\"\n\
+             token_env = \"{name}\"\n\
+             [notices.sms]\nurl = \"http://127.0.0.1:9\"\ntoken_env = \"{name}\"\n"
+        )
+    };
+    let missing = "ELZEVIR_NO_SUCH_VARIABLE_FOR_TESTS";
+    std::fs::write(from.join("elzevir.toml"), secret(missing)).unwrap();
+    std::fs::File::create(from.join("elzevir.lock")).unwrap();
+    let made = backup(&["now", "--data-dir", from.to_str().unwrap()]);
+    let said = String::from_utf8_lossy(&made.stderr).into_owned();
+    assert!(made.status.success(), "{said}");
+    let artifact: serde_json::Value = serde_json::from_slice(&made.stdout).unwrap();
+    let archive = broken.path().join("copy.elzevir.zst");
+    let archive = archive.to_str().unwrap();
+    let id = artifact["id"].as_str().unwrap();
+    let source = from.to_str().unwrap();
+    let exported = backup(&[
+        "export",
+        "--data-dir",
+        source,
+        "--id",
+        id,
+        "--output",
+        archive,
+    ]);
+    assert!(exported.status.success());
+
+    let other = tempfile::tempdir().unwrap();
+    let data = other.path();
+    library(data);
+    std::fs::File::create(data.join("elzevir.lock")).unwrap();
+    let target = data.to_str().unwrap();
+    let restored = backup(&[
+        "restore",
+        "--confirm-restore",
+        "--input",
+        archive,
+        "--data-dir",
+        target,
+    ]);
+    let said = String::from_utf8_lossy(&restored.stderr).into_owned();
+    assert!(restored.status.success(), "{said}");
+    let keys = [
+        "notices.email.password_env",
+        "notices.telegram.token_env",
+        "notices.whatsapp.token_env",
+        "notices.sms.token_env",
+    ];
+    for key in keys {
+        assert!(said.contains(key), "{key}: {said}");
+    }
+    {
+        let (_server, address) = start(data);
+        let page_now = page(address, "ana");
+        let notices = row(&page_now, NOTICES);
+        assert_eq!(notices.matches("stopped, because").count(), 2, "{notices}");
+        for key in keys {
+            assert!(notices.contains(key), "{key}: {notices}");
+        }
+        // What is written there may be the secret itself, by mistake.
+        let console = std::fs::read_to_string(data.join("output.log")).unwrap();
+        assert!(!page_now.contains(missing) && !console.contains(missing));
+    }
+    // `PATH` is always set: the secret is back, and so are the channels.
+    std::fs::write(data.join("elzevir.toml"), secret("PATH")).unwrap();
+    let (_server, address) = start(data);
+    let page_now = page(address, "ana");
+    let notices = row(&page_now, NOTICES);
+    assert!(notices.contains("E-mail: in the last"), "{notices}");
+    assert!(!notices.contains("stopped"), "{notices}");
 }

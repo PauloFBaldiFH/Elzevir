@@ -532,7 +532,15 @@ impl Client {
                     && let Some(policy) = &policy
                     && matches!(job.task, Task::Backup { .. } | Task::CloudBackup { .. })
                 {
-                    self.retain(policy.keep)?;
+                    // An empty library beside older backups is a sign that its database was
+                    // lost, so its own backups never push those out.
+                    match store.readers().has_registered_anything() {
+                        Ok(true) => self.retain(policy.keep)?,
+                        Ok(false) => {}
+                        Err(error) => {
+                            tracing::warn!(event = "backup.retention_failed", %error);
+                        }
+                    }
                 }
                 continue;
             }
@@ -855,6 +863,27 @@ fn automatic() -> Task {
     Task::Backup {
         options: elzevir_panel::BackupOptions::default(),
     }
+}
+
+/// Turns on the daily backup of a library that was just created and never started
+/// (docs/specs/operations/scheduler.md, "A new library"). One created after the hour of the
+/// backup starts on the next day, since it has nothing to lose yet.
+pub(crate) fn start_daily(
+    directory: &Path,
+    zone: &jiff::tz::TimeZone,
+    now: jiff::Timestamp,
+) -> Result<(), String> {
+    let policy = Policy::starting(zone);
+    crate::operations_config::save(directory, &policy)?;
+    let yesterday = policy.daily.as_ref().and_then(|daily| daily.start(now));
+    if let Some(today) = policy.due(now, yesterday) {
+        let history = History {
+            last_daily: Some(today),
+            ..History::default()
+        };
+        save_history(directory, &history)?;
+    }
+    Ok(())
 }
 
 /// Gives a schedule its first claim, and a new one when the clock was wrong at the last.
@@ -1297,6 +1326,85 @@ mod tests {
                 .unwrap()
                 .is_file()
         );
+    }
+    #[test]
+    fn a_new_library_has_its_daily_backup_and_starts_it_at_the_next_hour_that_comes() {
+        let zone = jiff::tz::TimeZone::get("America/Sao_Paulo").unwrap();
+        for (created, later, date) in [
+            // In the morning: that same night.
+            ("2026-12-10T13:00:00Z", "2026-12-10T23:00:00Z", "2026-12-10"),
+            // After 20:00 in the library: the next night, and nothing at the first start.
+            ("2026-12-11T01:00:00Z", "2026-12-11T23:00:00Z", "2026-12-11"),
+        ] {
+            let directory = tempfile::tempdir().unwrap();
+            let created = created.parse().unwrap();
+            start_daily(directory.path(), &zone, created).unwrap();
+            let policy = crate::operations_config::load(directory.path()).unwrap();
+            assert_eq!(policy.keep, 7);
+            let daily = policy.daily.as_ref().unwrap();
+            assert_eq!((daily.hour, daily.minute), (20, 0));
+            assert_eq!(daily.time_zone, "America/Sao_Paulo");
+            assert!(daily.days.is_every());
+            let mut history = read_history(directory.path()).unwrap();
+            claim_due(directory.path(), &mut history, &policy, created).unwrap();
+            assert!(history.jobs.is_empty(), "nothing at the first start");
+            claim_due(
+                directory.path(),
+                &mut history,
+                &policy,
+                later.parse().unwrap(),
+            )
+            .unwrap();
+            assert_eq!(history.jobs.len(), 1);
+            assert_eq!(history.last_daily, Some(date.parse().unwrap()));
+        }
+    }
+    #[test]
+    fn an_empty_library_removes_no_older_backup() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        std::fs::write(root.join("operations.toml"), "keep = 1").unwrap();
+        // The good backup of the library whose database was replaced by a new one.
+        let good = "a".repeat(32);
+        std::fs::create_dir(root.join("backups")).unwrap();
+        std::fs::write(crate::backup_cli::artifact(root, &good).unwrap(), "good").unwrap();
+        crate::local_artifacts::record(root, &good).unwrap();
+        let count = || std::fs::read_dir(root.join("backups")).unwrap().count();
+        let store = {
+            // Prepared aside, because this folder already holds the backup of a library.
+            let new = tempfile::tempdir().unwrap();
+            let crate::DataDir { store, _lock } = crate::open_store(new.path()).unwrap();
+            store.shutdown().unwrap();
+            std::fs::copy(new.path().join("elzevir.db"), root.join("elzevir.db")).unwrap();
+            Arc::new(crate::open_store(root).unwrap().store)
+        };
+        let backup = || {
+            let worker = Worker::start(
+                root.to_owned(),
+                "[server]\ndata_dir='.'\n".to_owned(),
+                Arc::clone(&store),
+            )
+            .unwrap();
+            worker
+                .client()
+                .submit(Task::Backup {
+                    options: elzevir_panel::BackupOptions::default(),
+                })
+                .unwrap();
+            worker.finish().unwrap();
+        };
+        backup();
+        backup();
+        assert_eq!(count(), 3, "an empty library removes nothing");
+        rusqlite::Connection::open(root.join("elzevir.db"))
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO works (id, title) VALUES (1, 'Dom Casmurro');
+                 INSERT INTO instances (id, work_id, title) VALUES (1, 1, 'Dom Casmurro');",
+            )
+            .unwrap();
+        backup();
+        assert_eq!(count(), 1, "a library with a record keeps its limit");
     }
     #[test]
     fn retention_preserves_unknown_files_and_the_latest_snapshot() {

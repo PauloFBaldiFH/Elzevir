@@ -166,6 +166,7 @@ mod staff_partners;
 mod staff_purchase_fields;
 mod staff_purchase_files;
 mod staff_purchase_overview;
+mod staff_recalls;
 mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
@@ -578,8 +579,9 @@ pub use staff_offline::{
     OfflineFileRow, OfflineLinePage, OfflinePage, OfflinePreview, OfflineTurn, OfflineWaitingRow,
 };
 pub use staff_online::{
-    OnlineField, OnlineFormPage, OnlineHomePage, OnlineInput, OnlineListPage, OnlineMore,
-    OnlineOption, OnlineRow, OnlineSaid, OnlineSection,
+    OnlineAct, OnlineField, OnlineFile, OnlineFilePage, OnlineFormPage, OnlineGroup,
+    OnlineHomePage, OnlineInput, OnlineListPage, OnlineMore, OnlineOption, OnlineRow, OnlineSaid,
+    OnlineSection, OnlineTitlePage,
 };
 pub use staff_opac_rules::{
     MissedDaysView, OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,
@@ -644,6 +646,7 @@ pub use staff_quality_rules::{
     IncompleteMenu, IncompleteOption, MissingMark, QualityEntity, QualityGroup, QualityOption,
     QualityRulesPage, QualitySuggestion,
 };
+pub use staff_recalls::{OpenRecallRow, RecallView, StaffRecall, StaffRecalls};
 pub use staff_record_batch::{
     RecordBatchChoice, RecordBatchLeft, RecordBatchListed, RecordBatchPage, RecordBatchPreview,
     RecordBatchResult, RecordBatchRow, RecordBatchUndo, RecordBatchValues, RecordBatches,
@@ -2038,8 +2041,8 @@ pub struct OpacRecordBody<'a> {
     pub identifiers: Vec<&'a str>,
     /// Language codes.
     pub languages: Vec<String>,
-    /// Summary.
-    pub summary: Option<&'a str>,
+    /// The summaries, the first one first.
+    pub summaries: Vec<&'a str>,
     /// Target audience.
     pub audience: Option<&'a str>,
     /// What warns of the content (docs/specs/catalog/editing.md, item 69).
@@ -2048,11 +2051,23 @@ pub struct OpacRecordBody<'a> {
     pub notes: Vec<&'a str>,
     /// Contents notes.
     pub contents: Vec<&'a str>,
+    /// What the record says besides, under "More details" (item 7b).
+    pub details: Vec<RecordDetail>,
     /// Its electronic locations that are the resource itself
     /// (search-and-record.md, item 22).
     pub online: Vec<OnlineLink<'a>>,
     /// Its related resources, each with its notes (item 22).
     pub related: Vec<OnlineLink<'a>>,
+}
+
+/// A line of "More details" on the record page (docs/specs/opac/search-and-record.md,
+/// item 7b).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecordDetail {
+    /// What it is.
+    pub label: String,
+    /// What the record says of it.
+    pub values: Vec<String>,
 }
 
 /// An electronic location on the record page (docs/specs/opac/search-and-record.md,

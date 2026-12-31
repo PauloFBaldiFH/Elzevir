@@ -18,6 +18,23 @@ fn migrations_apply_once_and_are_idempotent() {
 }
 
 #[test]
+fn a_commit_reaches_the_disk_before_the_screen_says_it_is_done() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("elzevir.db");
+    // The first opening writes a new database, and the second one finds it ready.
+    for _ in 0..2 {
+        let connection = open_writer(&path).unwrap();
+        let setting = |name: &str| -> i64 {
+            connection
+                .query_row(&format!("PRAGMA {name}"), [], |row| row.get(0))
+                .unwrap()
+        };
+        assert_eq!(setting("synchronous"), 2, "2 is FULL");
+        assert_eq!(setting("fullfsync"), 1);
+    }
+}
+
+#[test]
 fn restore_preflight_accepts_legacy_and_current_images_and_refuses_future_schema() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("snapshot.sqlite");

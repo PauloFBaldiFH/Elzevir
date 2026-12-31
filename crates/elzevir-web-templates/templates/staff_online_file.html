@@ -1,0 +1,48 @@
+{# The file a list of titles comes from (docs/specs/acquisitions/electronic-resources.md, items 23 to 28). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="registries online-collection">
+<p class="back-link">{% if let Some(href) = back.href %}<a href="{{ href }}">{{ back.text }}</a>{% endif %}</p>
+<h1 tabindex="-1"{% if notice.is_none() && !sends %} autofocus{% endif %}>{{ title }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}"{% if !notice.refused %} tabindex="-1" autofocus{% endif %}>{{ notice.text }}</p>{% endif %}
+{% if let Some(file) = file %}
+<p>{{ file.text }}</p>
+<ul>{% for said in file.said %}<li>{{ said }}</li>{% endfor %}</ul>
+{% for group in file.groups %}
+{% if group.rows.is_empty() %}<p>{{ group.title }}</p>{% else %}
+<details><summary>{{ group.title }}</summary>
+  <ul>{% for (name, said) in group.rows %}<li><strong>{{ name }}</strong>{% if !said.is_empty() %}. {{ said }}{% endif %}</li>{% endfor %}</ul>
+  {% if let Some(more) = group.more %}<p class="muted">{{ more }}</p>{% endif %}
+</details>{% endif %}
+{% endfor %}
+{% if let Some(said) = file.problems_said %}
+<details><summary>{{ said }}</summary>
+  <ul>{% for problem in file.problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+</details>
+{% endif %}
+{% if let Some(label) = file.use_label %}
+<form method="post" action="{{ url }}/{{ file.id }}" class="content-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(confirm) = file.confirm %}<label><input type="checkbox" name="muitos" value="1"> {{ confirm }}</label>{% endif %}
+  <div class="form-actions"><button type="submit" name="acao" value="usar">{{ label }}</button></div>
+</form>
+{% endif %}
+{% if file.discards %}
+<form method="post" action="{{ url }}/{{ file.id }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit" name="acao" value="descartar" class="quiet">{{ t.get("online-file-discard") }}</button>
+</form>
+{% endif %}
+{% endif %}
+{% if sends %}
+<h2 id="online-file-new">{{ t.get("online-file-send") }}</h2>
+<p class="form-hint" id="online-file-hint">{{ t.get("online-file-hint") }}</p>
+<form method="post" enctype="multipart/form-data" action="{{ url }}" class="content-form" aria-labelledby="online-file-new">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>{{ t.get("online-file") }} <input type="file" id="file" name="file" required accept=".txt,.tsv,.kbart,text/plain,text/tab-separated-values" aria-describedby="online-file-hint"{% if has_focus() %} autofocus{% endif %}></label>
+  <div class="form-actions"><button type="submit">{{ t.get("online-file-read-it") }}</button></div>
+</form>
+{% endif %}
+</div>
+{% endblock %}

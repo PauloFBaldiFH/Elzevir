@@ -319,6 +319,10 @@ pub struct Moved {
     /// Titles of gifts and exchanges. A merge made before they existed moved none.
     #[serde(default)]
     pub gift_titles: Vec<i64>,
+    /// Titles of packages of electronic resources. A merge made before they existed moved
+    /// none.
+    #[serde(default)]
+    pub online_titles: Vec<i64>,
     /// Places in lists.
     pub list_entries: Vec<i64>,
     /// Entries of reading lists. A merge made before they existed moved none.
@@ -581,6 +585,7 @@ mod tests {
             lists: Vec::new(),
             suggestions: Vec::new(),
             reading_entries: Vec::new(),
+            online_titles: Vec::new(),
         }
     }
 

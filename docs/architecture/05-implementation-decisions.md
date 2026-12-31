@@ -37,6 +37,7 @@ Rules:
 - The current time (`at`) is included in the command and determined at the boundary. The writer never reads the clock.
 - The queue is bounded. When it is full, the caller receives `WriteError::Busy` and replies with 503 and `Retry-After`. This never blocks the asynchronous runtime.
 - The writer groups commands that arrive together into one transaction, subject to size and time limits. Each command gets its own reply.
+- **A reply means the disk has it** (Paulo, 2026-12-31). The writer's connection uses `synchronous=FULL` and, for macOS, `fullfsync=ON`. With `NORMAL`, SQLite in WAL mode asks the disk to store the changes only at a checkpoint, so a power cut could undo work that the screen had already confirmed ([store](../specs/operations/store-shutdown.md#durability-of-a-commit)).
 
 ## 2. Multiple institutions: one writer per institution, with limits
 

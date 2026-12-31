@@ -1,6 +1,7 @@
 # ADR 0003: Complete Library of Congress BIBFRAME without profiles or item types
 
 - **Status:** accepted (mandatory directive from Paulo on 2026-11-14). Replaces decision 3 of [ADR 0002](0002-hub-relationships-and-category.md) (`material_type`) and item 12 of the [bibliographic model](../specs/catalog/bibliographic-model.md) (`extra`).
+- **Changed in part:** decision 5, by [ADR 0050](0050-record-templates.md) (Paulo, 2026-12-31). The library may have templates that choose what the form shows, always with "Show all fields".
 - **Spec:** [complete-bibframe.md](../specs/catalog/complete-bibframe.md).
 
 ## Context
@@ -22,7 +23,7 @@ The model was "inspired by BIBFRAME 2.0." It had the right entities, a subset of
 2. Pinned version: 3.0.1, as published at the address in the directive.
 3. Relational storage uses typed tables for queried data and a statements table for the rest. Remove `extra` and `material_type`.
 4. Remove item type from the model. Koha codes live only in a mapping table at the MARC boundary because MARC export is a parity area.
-5. Remove per-category profiles and collapsed sections from the forms.
+5. Remove per-category profiles and collapsed sections from the forms. *(Changed by [ADR 0050](0050-record-templates.md): the complete form stays, and a library may add templates of its own.)*
 
 ## Consequences
 

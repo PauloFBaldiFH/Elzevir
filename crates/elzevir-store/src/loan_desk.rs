@@ -2,6 +2,8 @@
 //! The circulation desk port: a patron's loans and restrictions, and the circulation
 //! commands (interface §18.3).
 
+use std::collections::BTreeMap;
+
 use elzevir_app::accounts::{AccountLine, AccountLineId, CreditReceipt};
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
@@ -116,7 +118,7 @@ impl LoanDesk for ElzevirStore {
                             i.policy_id, i.id, i.call_number, b.name,
                             l.auto_renew = 1 AND p.auto_renew = 1, l.auto_renew_result,
                             i.home_branch, i.holding_branch, p.branch_id, l.branch_id,
-                            i.instance_id
+                            i.instance_id, l.id
                      FROM loans l
                      JOIN items i ON i.id = l.item_id
                      JOIN branches b ON b.id = i.holding_branch
@@ -169,6 +171,7 @@ impl LoanDesk for ElzevirStore {
                             .unwrap_or(u32::MAX),
                         renewal_fee: None,
                         on_site: row.get(4)?,
+                        recalled_from: crate::recalls::due_before(c, row.get(19)?)?,
                         auto_renewal: scheduled(row.get(12)?, row.get(13)?)?,
                     })
                 })?;
@@ -514,6 +517,41 @@ impl LoanDesk for ElzevirStore {
                 let policy = crate::policy::circulation_policy(c, &self.circulation)?;
                 crate::hold_queue::title_queue(c, instance, &policy)
             })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn queue_recalls(
+        &self,
+        instance: InstanceId,
+        today: Date,
+    ) -> Result<
+        BTreeMap<elzevir_domain::hold::HoldId, elzevir_app::recalls::RowRecall>,
+        CirculationDeskError,
+    > {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::recalls::of_queue(c, instance, (today, &policy))
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn recall_of(
+        &self,
+        hold: elzevir_domain::hold::HoldId,
+        now: &Zoned,
+    ) -> Result<Option<elzevir_app::recalls::RecallOfHold>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::recalls::of_hold(c, hold, (now, &policy))
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn open_recalls(&self) -> Result<Vec<elzevir_app::recalls::OpenRecall>, CirculationDeskError> {
+        self.readers()
+            .read(crate::recalls::open)
             .map_err(|error| unavailable(&error))
     }
 

@@ -4076,6 +4076,28 @@ const UNSUBSCRIBE_REFLECTION_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::PeriodicRun],
 };
 
+/// `circulation.recalls.recall_goes_first`.
+const RECALL_GOES_FIRST: ChoiceInfo = ChoiceInfo {
+    key: "circulation.recalls.recall_goes_first",
+    domain: ChoiceDomain::Circulation,
+    column: "recall_goes_first",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-recall-goes-first-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-recalls",
+    question: "choice-recall-goes-first",
+    search_words: "choice-recall-goes-first-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.renewal_notices.renewal_notice`.
 const RENEWAL_NOTICE: ChoiceInfo = ChoiceInfo {
     key: "circulation.renewal_notices.renewal_notice",
@@ -5104,9 +5126,14 @@ const HIDDEN_NOTES: ChoiceInfo = ChoiceInfo {
             "local",
             "with",
             "biblio",
+            "credits",
+            "refcitation",
+            "participants",
             "report",
             "issuance",
             "computer",
+            "citeas",
+            "suppl",
             "addphys",
             "repro",
             "orig",
@@ -5119,7 +5146,11 @@ const HIDDEN_NOTES: ChoiceInfo = ChoiceInfo {
             "finding",
             "index",
             "doc",
+            "binding",
             "exhibit",
+            "award",
+            "datasource",
+            "datanf",
             "descsource",
         ],
         koha_default: &[],
@@ -7523,6 +7554,8 @@ pub enum ChoiceKey {
     PolicyConsent,
     /// `circulation.privacy.unsubscribe_reflection_days`.
     UnsubscribeReflectionDays,
+    /// `circulation.recalls.recall_goes_first`.
+    RecallGoesFirst,
     /// `circulation.renewal_notices.renewal_notice`.
     RenewalNotice,
     /// `circulation.return_claims.claim_returned_charge_fee`.
@@ -7787,7 +7820,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 299] = [
+    pub const ALL: [Self; 300] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7957,6 +7990,7 @@ impl ChoiceKey {
         Self::PatronActivity,
         Self::PolicyConsent,
         Self::UnsubscribeReflectionDays,
+        Self::RecallGoesFirst,
         Self::RenewalNotice,
         Self::ClaimReturnedChargeFee,
         Self::ClaimReturnedLostValue,
@@ -8265,6 +8299,7 @@ impl ChoiceKey {
             Self::PatronActivity => &PATRON_ACTIVITY,
             Self::PolicyConsent => &POLICY_CONSENT,
             Self::UnsubscribeReflectionDays => &UNSUBSCRIBE_REFLECTION_DAYS,
+            Self::RecallGoesFirst => &RECALL_GOES_FIRST,
             Self::RenewalNotice => &RENEWAL_NOTICE,
             Self::ClaimReturnedChargeFee => &CLAIM_RETURNED_CHARGE_FEE,
             Self::ClaimReturnedLostValue => &CLAIM_RETURNED_LOST_VALUE,

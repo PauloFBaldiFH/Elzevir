@@ -363,6 +363,8 @@ pub struct CirculationRow {
     pub course_end_notice_days: Option<u32>,
     /// `circulation.offline.offline_payments`, which Koha does not have.
     pub offline_payments: Option<bool>,
+    /// `circulation.recalls.recall_goes_first`, which Koha does not have.
+    pub recall_goes_first: Option<bool>,
     /// `circulation.cash.difference_closed_alone`, which Koha does not have.
     pub difference_closed_alone: Option<MoneyLimit>,
     /// `circulation.cash.require_cash_session` (Koha: `RequireCashRegister`).
@@ -706,6 +708,7 @@ impl CirculationRow {
         offline_oldest_days: None,
         course_end_notice_days: None,
         offline_payments: None,
+        recall_goes_first: None,
         difference_closed_alone: None,
         require_cash_session: None,
         receipt_numbering: None,
@@ -943,6 +946,7 @@ pub struct CirculationPolicy {
     offline_oldest_days: Resolved<u32>,
     course_end_notice_days: Resolved<u32>,
     offline_payments: Resolved<bool>,
+    recall_goes_first: Resolved<bool>,
     difference_closed_alone: Resolved<MoneyLimit>,
     require_cash_session: Resolved<bool>,
     pub(crate) receipt_numbering: Resolved<ReceiptNumbering>,
@@ -1387,6 +1391,10 @@ impl CirculationPolicy {
             offline_payments: saved_or_koha(
                 row.saved(row.offline_payments),
                 koha_boolean(ChoiceKey::OfflinePayments),
+            ),
+            recall_goes_first: saved_or_koha(
+                row.saved(row.recall_goes_first),
+                koha_boolean(ChoiceKey::RecallGoesFirst),
             ),
             difference_closed_alone: saved_or_koha(
                 row.saved(row.difference_closed_alone),
@@ -2525,6 +2533,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn offline_payments(&self) -> Resolved<bool> {
         self.offline_payments
+    }
+
+    /// Whether a recall puts its hold before the others of its queue, as Koha does
+    /// (docs/specs/circulation/recall.md, items 8 and 9).
+    #[must_use]
+    pub const fn recall_goes_first(&self) -> Resolved<bool> {
+        self.recall_goes_first
     }
 
     /// Whether patrons may too, where the staff may (Koha: `OPACAllowHoldDateInFuture`, off).

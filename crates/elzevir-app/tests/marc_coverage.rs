@@ -252,7 +252,6 @@ fn the_register_says_when_only_the_first_field_is_read() {
                     Occurrences::All => false,
                     Occurrences::First => true,
                     Occurrences::FirstWithSecond(digit) => second == digit,
-                    Occurrences::FirstWithoutFirst(digit) => first != digit,
                 };
                 if ignored != said {
                     wrong.push(format!(
@@ -281,7 +280,7 @@ fn control(name: &str, value: &str) -> Field {
 
 const BOOK: [u8; 24] = *b"00000nam a2200000 a 4500";
 
-/// What a record leaves in the source, as `700 $t`, `520+` (from the second on) or `502`.
+/// What a record leaves in the source, as `700 $t`, `490+` (from the second on) or `538`.
 fn left(record: &Record) -> Vec<String> {
     (left_in_source(record).fields.iter())
         .map(|left| {
@@ -401,7 +400,7 @@ fn each_kind_of_material_gives_its_exact_list() {
     let text = |tag: &str| field(tag, *b"  ", &[('a', "Texto")]);
     let coded = |codes: &str| control("008", &format!("250321s1995    bl {codes:<17}por d"));
     let kinds: [Kind; 8] = [
-        ("thesis", BOOK, vec![title(), text("502")], &["502"]),
+        ("thesis", BOOK, vec![title(), text("502")], &[]),
         (
             "music on disc",
             *b"00000njm a2200000 a 4500",
@@ -422,7 +421,7 @@ fn each_kind_of_material_gives_its_exact_list() {
                     &[('a', "Alguém"), ('t', "Canção"), ('n', "n. 2")],
                 ),
             ],
-            &["007", "024", "028", "245 $h", "306", "511", "700 $nt"],
+            &["007", "024", "028", "245 $h", "306", "700 $nt"],
         ),
         (
             "score",
@@ -440,7 +439,7 @@ fn each_kind_of_material_gives_its_exact_list() {
             "film",
             *b"00000ngm a2200000 a 4500",
             vec![title(), text("257"), text("508"), text("538"), text("586")],
-            &["257", "508", "538", "586"],
+            &["257", "538"],
         ),
         (
             "journal",
@@ -475,7 +474,7 @@ fn each_kind_of_material_gives_its_exact_list() {
                 field("264", *b" 3", &[('a', "Campinas")]),
                 field("264", *b" 1", &[('a', "Rio de Janeiro")]),
             ],
-            &["490+", "520+", "264+"],
+            &["490+", "264+"],
         ),
     ];
     for (kind, leader, fields, expected) in kinds {
@@ -522,11 +521,11 @@ fn the_review_counts_records_and_names_the_prices_by_place() {
             item("3", "1.234,56"),
         ],
         vec![
-            field("502", *b"  ", &[('a', "Tese A")]),
-            field("502", *b"  ", &[('a', "Tese B")]),
+            field("538", *b"  ", &[('a', "Tese A")]),
+            field("538", *b"  ", &[('a', "Tese B")]),
         ],
         vec![
-            field("502", *b"  ", &[('a', "Tese C")]),
+            field("538", *b"  ", &[('a', "Tese C")]),
             item("4", "doação"),
         ],
     ]
@@ -542,7 +541,7 @@ fn the_review_counts_records_and_names_the_prices_by_place() {
     let lines: Vec<_> = (report.left.lines().into_iter())
         .map(|line| (line.tag, line.records))
         .collect();
-    assert_eq!(lines, [("502".to_owned(), 2)]);
+    assert_eq!(lines, [("538".to_owned(), 2)]);
     assert_eq!(report.left.prices(), 3);
     let places: Vec<_> = (report.left.named_prices().iter())
         .map(|price| (price.record, price.item))

@@ -6,7 +6,7 @@ The directive in four sentences:
 
 - Elzevir implements the Library of Congress BIBFRAME ontology **in full and without modification**. Every official class and property exists in the model, form, and RDF export.
 - **No invented abbreviations** for material type (BK, RO, GB) or profiles by category. Type comes from official classes and vocabularies, in a selection box with an icon.
-- **No "expand" control** that hides an official property.
+- **No "expand" control** that hides an official property. [ADR 0050](../../adr/0050-record-templates.md) changes this for the libraries that make [record templates](record-templates.md) of their own: the complete form stays, and is always one step away.
 - **Keep description separate from loan rules.** The circulation policy links to the item through `bf:usageAndAccessPolicy`.
 
 ## 1. Behavior
@@ -157,6 +157,7 @@ Stage 4 changes everything the item points to, so it is delivered in four PRs. T
 
 24. Each entity's form always displays **all** its applicable properties, grouped into fixed sections in ontology order (title, content, contributions, subjects, classification, relationships, notes, administrative metadata; for Instance: title, responsibility, edition, provision, physical description, media and carrier, identifiers, series, notes, electronic locator, administrative metadata).
 25. There is no collapsed section, "expand" button, or category-based profile. Selecting `bf:Text` does not hide music properties. An empty field does not prevent saving.
+    - From the pull requests of [record templates](record-templates.md) on, items 24 and 25 describe the template "Complete", which every library has and nobody can change. Until then they hold for every form.
 26. A repeatable property has "+" on the row. A nested resource (a `bf:Publication` with place, agent, and date) is a group of fields.
 27. The interaction spec's keyboard shortcuts and `Esc` rule still apply.
 27a. **Stage 6 in parts.** Form coverage is tested. Each property the ontology gives the entity has a field, except those listed as pending, a list that can only shrink.

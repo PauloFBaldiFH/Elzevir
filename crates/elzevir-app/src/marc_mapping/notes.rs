@@ -14,9 +14,10 @@ use super::titles::Owner;
 use super::{DataField, Marc};
 
 /// The fields this module reads, in tag order.
-pub(super) const TAGS: [&[u8; 3]; 22] = [
-    b"310", b"321", b"501", b"504", b"513", b"515", b"516", b"520", b"530", b"533", b"534", b"536",
-    b"544", b"545", b"546", b"550", b"555", b"556", b"561", b"581", b"585", b"588",
+pub(super) const TAGS: [&[u8; 3]; 30] = [
+    b"310", b"321", b"501", b"504", b"508", b"510", b"511", b"513", b"515", b"516", b"520", b"524",
+    b"525", b"530", b"533", b"534", b"536", b"544", b"545", b"546", b"550", b"555", b"556", b"561",
+    b"563", b"581", b"585", b"586", b"587", b"588",
 ];
 
 /// Subfields that hold the text of a note: letters only; `$3` to `$8` are control data.
@@ -62,16 +63,41 @@ pub(super) fn of_field(tag: [u8; 3], field: DataField<'_>) -> Option<(Owner, Sta
         )),
         _ => {
             let (owner, code) = note_type(tag, field.indicators[0])?;
-            // `546 $b` is the script (`bf:notation`), not part of the note.
-            let codes = if tag == *b"546" { b"a" } else { TEXT_CODES };
+            let codes: &[u8] = match &tag {
+                // `546 $b` is the script (`bf:notation`), not part of the note.
+                b"508" | b"511" | b"524" | b"525" | b"546" | b"563" | b"586" => b"a",
+                b"510" => b"abcx",
+                b"587" => b"ab",
+                _ => TEXT_CODES,
+            };
             let text = field.raw_joined(codes)?;
             Some((owner, note(code, text)))
         }
     }
 }
 
+/// Whether the first indicator of a `510` says that the source indexes the resource, which
+/// makes it a relation (`relations`), and not a reference to it.
+pub(super) const fn indexed(first: u8) -> bool {
+    matches!(first, b'0'..=b'2')
+}
+
 /// The entity and the `mnotetype` code of a note field.
 fn note_type(tag: [u8; 3], first: u8) -> Option<(Owner, &'static str)> {
+    // What describes the content is of the Work.
+    let of_work = match &tag {
+        b"508" => Some("credits"),
+        b"511" => Some("participants"),
+        b"525" => Some("suppl"),
+        b"546" => Some("lang"),
+        b"586" => Some("award"),
+        b"587" if first == b'0' => Some("datanf"),
+        b"587" => Some("datasource"),
+        _ => None,
+    };
+    if let Some(code) = of_work {
+        return Some((Owner::Work, code));
+    }
     let code = match &tag {
         b"501" => "with",
         b"504" => "biblio",
@@ -85,8 +111,9 @@ fn note_type(tag: [u8; 3], first: u8) -> Option<(Owner, &'static str)> {
         b"544" | b"581" => "related",
         b"545" if first == b'1' => "adminhist",
         b"545" => "biogdata",
-        // The language of the content describes the Work.
-        b"546" => return Some((Owner::Work, "lang")),
+        b"510" if !indexed(first) => "refcitation",
+        b"524" => "citeas",
+        b"563" => "binding",
         b"550" => "issuing",
         b"555" if first == b'0' => "finding",
         b"555" => "index",

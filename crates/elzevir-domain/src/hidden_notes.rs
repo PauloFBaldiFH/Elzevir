@@ -4,15 +4,20 @@
 
 /// The notes with no type, the contents and the local notes, and then the codes of the
 /// `mnotetype` list that the notes of a record have.
-pub const NOTE_KINDS: [&str; 22] = [
+pub const NOTE_KINDS: [&str; 31] = [
     "general",
     "contents",
     "local",
     "with",
     "biblio",
+    "credits",
+    "refcitation",
+    "participants",
     "report",
     "issuance",
     "computer",
+    "citeas",
+    "suppl",
     "addphys",
     "repro",
     "orig",
@@ -25,7 +30,11 @@ pub const NOTE_KINDS: [&str; 22] = [
     "finding",
     "index",
     "doc",
+    "binding",
     "exhibit",
+    "award",
+    "datasource",
+    "datanf",
     "descsource",
 ];
 

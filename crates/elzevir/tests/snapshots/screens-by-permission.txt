@@ -127,6 +127,7 @@
 /equipe/circulacao/ordem-de-separacao: circulation_policy
 /equipe/circulacao/parceiras: interlibrary_partners
 /equipe/circulacao/pecas: cataloguing operate_desk
+/equipe/circulacao/pedidos-de-devolucao: none
 /equipe/circulacao/registro-minimo: cataloguing fast_cataloging
 /equipe/circulacao/remessas: circulation_back_office
 /equipe/circulacao/renovacao: operate_desk

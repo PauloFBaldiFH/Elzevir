@@ -118,6 +118,7 @@ fn a_suspension_stops_a_renewal_as_in_koha() {
             other_overdue: false,
             balance: Money(0),
             on_hold: false,
+            recalled: false,
             left_out: None,
             wanted_back: None,
             now: now.clone(),

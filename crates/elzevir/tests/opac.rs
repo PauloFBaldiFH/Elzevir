@@ -920,6 +920,49 @@ fn an_lcgft_genre_shows_its_label_on_the_record() {
     assert!(!record.contains("gf2015026020"));
 }
 
+/// What "More details" shows is found, after the titles that say the same word; what the
+/// staff alone reads, and the number of an edition, are not (docs/specs/catalog/search.md,
+/// item 2a).
+#[test]
+fn the_search_finds_the_thesis_and_the_other_details() {
+    use elzevir_app::import::{ImportOptions, import_marc_text};
+    let (_dir, store) = imported();
+    let store = Arc::new(store);
+    let input = concat!(
+        "=LDR  00000nam a2200000 a 4500\n",
+        "=245  00$aMarés e portos\n",
+        "=250  \\\\$a74747. ed. comemorativissima\n",
+        "=300  \\\\$a86868 p.\n",
+        "=502  \\\\$bDoutoradoficticio$cUniversidade Ventaniense$d2009\n",
+        "=561  1\\$aPertenceu a Zarquilonex\n",
+        "\n",
+        "=LDR  00000nam a2200000 a 4500\n",
+        "=245  00$aA escola ventaniense\n",
+    );
+    let result = import_marc_text(input.as_bytes(), &*store, &ImportOptions::default()).unwrap();
+    assert_eq!(result.imported, 2);
+    let index = Arc::new(TantivyIndex::in_memory(Parallelism::Serial).unwrap());
+    index_pending(&*store, &*store, &*index, &options()).unwrap();
+    let found = |text: &str| -> Vec<String> {
+        index
+            .search(&SearchQuery::words(text), SearchScope::Public, 0, 10)
+            .unwrap()
+            .hits
+            .into_iter()
+            .map(|hit| hit.title)
+            .collect()
+    };
+    assert_eq!(found("doutoradoficticio"), ["Marés e portos"]);
+    assert_eq!(found("comemorativissima marés"), ["Marés e portos"]);
+    assert_eq!(
+        found("ventaniense"),
+        ["A escola ventaniense", "Marés e portos"]
+    );
+    for none in ["74747", "86868", "zarquilonex"] {
+        assert_eq!(found(none), Vec::<String>::new(), "{none}");
+    }
+}
+
 #[test]
 fn local_notes_require_explicit_visibility_for_opac_search_and_rdf() {
     use elzevir_app::import::{ImportOptions, import_marc_text};

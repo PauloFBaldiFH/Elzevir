@@ -1857,6 +1857,11 @@ const MIGRATIONS: &[&str] = &[
     include_str!("branch_desks.sql"),
     // 494: the repositories harvested by OAI-PMH (oai-harvesting.md, section 3), none at first.
     include_str!("harvest_sources.sql"),
+    // 495: the permission of the recalls (recall.md, item 24); the request of a hold and the
+    // choice of who goes first are columns added in code when missing.
+    include_str!("recalls.sql"),
+    // 496: the lists of titles of the packages.
+    include_str!("online_titles.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2203,6 +2208,8 @@ const ITEM_PARTS_VERSION: i64 = 475;
 const DEBTS_NOT_COUNTED_VERSION: i64 = 488;
 /// Migration that adds the desks of a branch, and the one where a hold waits.
 const BRANCH_DESKS_VERSION: i64 = 493;
+/// Migration that adds the recall of a hold, and the choice of who goes first.
+const RECALLS_VERSION: i64 = 495;
 /// The migration that links the hosts and parts again by the rules of today.
 const HOSTS_AGAIN_VERSION: i64 = 489;
 /// The migration of the notes and the records the public does not see.
@@ -2341,9 +2348,12 @@ pub(crate) fn open_and_migrate(path: &Path) -> Result<Connection, StoreError> {
     let mut connection = Connection::open(path)?;
     connection.busy_timeout(BUSY_TIMEOUT)?;
     stable_plans(&connection)?;
+    // A commit is on the disk before anyone is told it is done, so a power cut loses nothing
+    // already confirmed (docs/specs/operations/store-shutdown.md). `fullfsync` is for macOS.
     connection.execute_batch(
         "PRAGMA journal_mode = WAL;
-         PRAGMA synchronous = NORMAL;
+         PRAGMA synchronous = FULL;
+         PRAGMA fullfsync = ON;
          PRAGMA foreign_keys = ON;
          PRAGMA temp_store = MEMORY;",
     )?;
@@ -2837,102 +2847,13 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     crate::interlibrary::columns::add(connection, version)?;
     crate::online_collection::add_columns(connection, version)?;
-    add_fee_choice_columns(connection, version)
-}
-
-/// The columns of the choices about the fees of holds and loans, and of the payment methods.
-fn add_fee_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
-    if version == HOLD_FEES_VERSION {
-        crate::circulation_columns::add_hold_fee_columns(connection)?;
-        return Ok(());
-    }
-    add_loan_choice_columns(connection, version)
-}
-
-/// The columns of what the library chooses for the loans of its desk
-/// (docs/specs/circulation/checkout.md).
-fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
-    match version {
-        ON_SITE_LOANS_VERSION => {
-            crate::circulation_columns::add_on_site_loans_columns(connection)?;
-        }
-        ON_SITE_USE_VERSION => crate::circulation_columns::add_on_site_use_columns(connection)?,
-        YOUNGER_THAN_AUDIENCE_VERSION => {
-            crate::circulation_columns::add_younger_than_audience_column(connection)?;
-        }
-        PREVIOUS_LOAN_VERSION => {
-            crate::circulation_columns::add_previous_loan_columns(connection)?;
-        }
-        TERMINAL_CHOICES_VERSION => crate::circulation_columns::add_terminal_columns(connection)?,
-        RENEWAL_EXCEPTIONS_VERSION => {
-            crate::circulation_columns::add_renewal_exception_columns(connection)?;
-        }
-        GUARANTOR_COPY_VERSION => {
-            crate::circulation_columns::add_guarantor_copy_columns(connection)?;
-        }
-        CHECKIN_TOLD_VERSION => {
-            crate::circulation_columns::add_checkin_told_columns(connection)?;
-        }
-        REGISTRATION_MAILS_VERSION => {
-            crate::circulation_columns::add_registration_mail_columns(connection)?;
-        }
-        ITEM_PARTS_VERSION => {
-            crate::circulation_columns::add_confirm_parts_column(connection)?;
-        }
-        HIDDEN_FROM_PUBLIC_VERSION => {
-            crate::circulation_columns::add_hidden_from_public_columns(connection)?;
-        }
-        OVERLAY_VERSION => crate::catalog_columns::add_overlay_columns(connection)?,
-        GOING_BACK_VERSION => crate::circulation_columns::add_going_back_columns(connection)?,
-        AUTHORITY_RECORD_VERSION => {
-            crate::catalog_columns::add_authority_record_columns(connection)?;
-        }
-        AUTHORITY_RELATIONS_VERSION => {
-            crate::catalog_columns::add_authority_relation_columns(connection)?;
-        }
-        CATALOG_FORM_VERSION => {
-            crate::catalog_columns::add_catalog_form_columns(connection)?;
-        }
-        HOSTS_AGAIN_VERSION => crate::host_links::link_all_again(connection)?,
-        BRANCH_DESKS_VERSION => crate::branch_desks::add_column(connection)?,
-        DEBTS_NOT_COUNTED_VERSION => {
-            crate::circulation_columns::add_debts_not_counted_columns(connection)?;
-        }
-        SUBSCRIPTION_COPY_VERSION => {
-            crate::circulation_columns::add_subscription_copy_column(connection)?;
-        }
-        CATALOGING_CHOICES_VERSION => {
-            crate::catalog_columns::add_cataloging_choice_columns(connection)?;
-        }
-        _ => {}
-    }
-    if version == RENTAL_FEES_VERSION {
-        crate::circulation_columns::add_rental_fee_columns(connection)?;
-    }
-    if version == CASH_REGISTERS_VERSION {
-        crate::cash::add_columns(connection)?;
-    }
-    if version == CASH_CHOICES_VERSION {
-        crate::circulation_columns::add_cash_columns(connection)?;
-    }
-    if version == RECEIPT_NUMBERS_VERSION {
-        crate::receipt_numbers::add_column(connection)?;
-        crate::circulation_columns::add_receipt_columns(connection)?;
-    }
-    if version == COURSES_VERSION {
-        crate::courses::add_columns(connection)?;
-    }
-    if version == READING_LISTS_VERSION {
-        crate::circulation_columns::add_reading_list_columns(connection)?;
-    }
-    if version == COURSE_END_VERSION {
-        crate::circulation_columns::add_course_end_columns(connection)?;
-    }
-    Ok(())
+    loan_columns::add(connection, version)
 }
 
 #[path = "schema_backfills.rs"]
 mod backfills;
+#[path = "schema_loan_columns.rs"]
+mod loan_columns;
 
 #[path = "schema_network.rs"]
 mod network;

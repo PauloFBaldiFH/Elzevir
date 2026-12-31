@@ -17,6 +17,7 @@ use elzevir_app::hold_queue::{
 use elzevir_app::holds::Suspension;
 use elzevir_app::patrons::{PatronCommand, PatronDesk, PatronDeskError};
 use elzevir_app::purchase_suggestions::Suggestion;
+use elzevir_app::recalls::RowRecall;
 use elzevir_app::staff::Permission;
 use elzevir_app::suggestion_catalog::in_progress;
 use elzevir_domain::catalog::{BranchId, InstanceId};
@@ -264,13 +265,17 @@ struct Answer {
 }
 
 /// What the page read: the queue, the page of it shown, and the purchase suggestion in
-/// progress for the title, for who works them, and the patrons the operator does not see.
+/// progress for the title, for who works them, and the patrons the operator does not see, with
+/// the recalls of the queue.
 type Read = (
     TitleQueue,
     PageOf<TitleHold>,
     Option<Suggestion>,
-    BTreeMap<PatronId, BranchId>,
+    (BTreeMap<PatronId, BranchId>, Recalls),
 );
+
+/// The holds that asked, or may ask, for a loan to be returned sooner.
+type Recalls = BTreeMap<HoldId, RowRecall>;
 
 /// The queue at `place`, under the answer to a move.
 async fn show(
@@ -284,6 +289,8 @@ async fn show(
         return StatusCode::NOT_FOUND.into_response();
     };
     let actor = session.identity.id;
+    let recalls = crate::recalls::recalls(state, session);
+    let today = crate::circulation::now(state).date();
     let chosen = answer.hold;
     let buys = crate::staff_bar::works_suggestions(state, session);
     let suggestions = state.suggestions.clone().filter(|_| buys);
@@ -319,10 +326,16 @@ async fn show(
             .transpose()
             .map_err(|error| PatronDeskError::Unavailable(error.to_string()))?
             .and_then(|made| in_progress(&made).cloned());
-        Ok::<Option<Read>, PatronDeskError>(Some((queue, page, made, elsewhere)))
+        let asked = if recalls {
+            loans.queue_recalls(place.instance, today)
+        } else {
+            Ok(BTreeMap::new())
+        };
+        let asked = asked.map_err(unavailable)?;
+        Ok::<Option<Read>, PatronDeskError>(Some((queue, page, made, (elsewhere, asked))))
     })
     .await;
-    let (queue, page, made, elsewhere) = match read {
+    let (queue, page, made, (elsewhere, asked)) = match read {
         Ok(Ok(Some(read))) => read,
         Ok(Ok(None)) => return (StatusCode::NOT_FOUND, "no such title").into_response(),
         Ok(Err(error)) => return failed(&error),
@@ -340,7 +353,7 @@ async fn show(
         place,
         answer,
         (queue, page, &elsewhere),
-        purchase,
+        (purchase, &asked),
     ))
 }
 
@@ -396,7 +409,7 @@ fn view<'a>(
     place: Place,
     answer: Answer,
     (queue, page, elsewhere): (TitleQueue, PageOf<TitleHold>, &Elsewhere),
-    purchase: Option<QueuePurchase>,
+    (purchase, asked): (Option<QueuePurchase>, &Recalls),
 ) -> StaffHoldQueue<'a> {
     let may_move = session.identity.can(Permission::ReorderHolds);
     let copies = u64::from(queue.in_circulation());
@@ -437,12 +450,19 @@ fn view<'a>(
         set_aside: queue
             .set_aside
             .iter()
-            .map(|hold| row(t, elsewhere, hold, false))
+            .map(|hold| row(t, elsewhere, hold, (false, None)))
             .collect(),
         rows: page
             .rows
             .iter()
-            .map(|hold| row(t, elsewhere, hold, chosen == Some(hold.hold)))
+            .map(|hold| {
+                row(
+                    t,
+                    elsewhere,
+                    hold,
+                    (chosen == Some(hold.hold), asked.get(&hold.hold)),
+                )
+            })
             .collect(),
         title: queue.title,
         author: queue.author,
@@ -476,7 +496,12 @@ fn pickups(queue: &TitleQueue, chosen: Option<BranchId>) -> Vec<DeskOption> {
         .collect()
 }
 
-fn row(t: &I18n, elsewhere: &Elsewhere, hold: &TitleHold, chosen: bool) -> QueueRowView {
+fn row(
+    t: &I18n,
+    elsewhere: &Elsewhere,
+    hold: &TitleHold,
+    (chosen, asked): (bool, Option<&RowRecall>),
+) -> QueueRowView {
     let (patron, patron_url) = elsewhere.person(
         hold.patron,
         full_name(&hold.surname, hold.first_name.as_deref()),
@@ -508,6 +533,7 @@ fn row(t: &I18n, elsewhere: &Elsewhere, hold: &TitleHold, chosen: bool) -> Queue
             (None, None) => t.get("queue-queued"),
         },
         barcode: hold.barcode.clone(),
+        recall: asked.map(|asked| recall(t, hold.hold, asked)),
         history_url: elsewhere.words(hold.patron).is_none().then(|| {
             format!(
                 "/equipe/leitores/{}/reservas/{}/historico",
@@ -515,6 +541,20 @@ fn row(t: &I18n, elsewhere: &Elsewhere, hold: &TitleHold, chosen: bool) -> Queue
             )
         }),
     }
+}
+
+/// The way to the recall of a hold: asked for already, or that may be asked for now
+/// (docs/specs/circulation/recall.md, items 19 and 20).
+fn recall(t: &I18n, hold: HoldId, asked: &RowRecall) -> (String, String) {
+    let text = match asked {
+        RowRecall::Offered => t.get("recall-ask-link"),
+        RowRecall::Asked(due) => t.get_with(
+            "recall-asked-link",
+            "date",
+            &crate::circulation::due_text(t, due),
+        ),
+    };
+    (crate::recalls::address(hold), text)
 }
 
 #[cfg(test)]

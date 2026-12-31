@@ -468,7 +468,7 @@ fn cell(row: &[u8], field: &Field) -> Cell {
 }
 
 /// Windows-1252, whose 32 codes from 0x80 are its own and the rest Latin-1.
-fn windows_1252(bytes: &[u8]) -> Result<String, &'static str> {
+pub(crate) fn windows_1252(bytes: &[u8]) -> Result<String, &'static str> {
     const OWN: [char; 32] = [
         '€', '\0', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\0', 'Ž', '\0', '\0',
         '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\0', 'ž', 'Ÿ',

@@ -9,8 +9,8 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use elzevir_app::staff::Permission;
 use elzevir_app::system_health::{
-    ChannelNotices, ChannelTrouble, DiskSpace, FiledNameOf, IndexCount, IndexMatch, IndexName,
-    NOTICE_DAYS, REFUSAL_DAYS, SearchTrouble, ServerHealth, WriteQueue,
+    ChannelNotices, ChannelSetUp, ChannelTrouble, DiskSpace, FiledNameOf, IndexCount, IndexMatch,
+    IndexName, NOTICE_DAYS, REFUSAL_DAYS, SearchTrouble, ServerHealth, WriteQueue,
 };
 use elzevir_domain::notice::Transport;
 use elzevir_web_templates::{HealthPart, I18n, StaffHealth};
@@ -22,7 +22,7 @@ use crate::tasks::{self, TasksHealth, moment, now};
 use crate::{AppState, render};
 
 /// The page's address.
-const PATH: &str = "/equipe/admin/saude";
+pub(crate) const PATH: &str = "/equipe/admin/saude";
 
 /// The page.
 pub(crate) fn routes() -> Router<AppState> {
@@ -310,7 +310,9 @@ fn notices(t: &I18n, server: &ServerHealth, center: bool, now: &Zoned) -> Health
     };
     let days = u64::try_from(NOTICE_DAYS).unwrap_or(0);
     let lines = channels.iter().map(|(notices, set_up)| {
-        let said = if *set_up {
+        let said = if *set_up == ChannelSetUp::Off {
+            t.get_numbers("health-notices-off", &[("waiting", notices.waiting)])
+        } else {
             let counts = [
                 ("sent", notices.sent),
                 ("failed", notices.failed),
@@ -318,14 +320,24 @@ fn notices(t: &I18n, server: &ServerHealth, center: bool, now: &Zoned) -> Health
                 ("days", days),
             ];
             t.get_numbers("health-notices-now", &counts)
-        } else {
-            t.get_numbers("health-notices-off", &[("waiting", notices.waiting)])
         };
         format!("{}: {said}", name(notices))
     });
     let troubles = channels.iter().filter_map(|(notices, set_up)| {
-        let trouble = notices.trouble(*set_up, now.timestamp())?;
+        let trouble = notices.trouble(set_up, now.timestamp())?;
         let why = match trouble {
+            ChannelTrouble::NoSecret => {
+                let keys = match set_up {
+                    ChannelSetUp::NoSecret(keys) => keys.join(", "),
+                    ChannelSetUp::Off | ChannelSetUp::On | ChannelSetUp::KeyRefused => {
+                        String::new()
+                    }
+                };
+                let texts = [("channel", name(notices)), ("keys", keys)];
+                let texts = texts.each_ref().map(|(key, text)| (*key, text.as_str()));
+                return Some(t.get_texts("health-notices-no-secret", &texts));
+            }
+            ChannelTrouble::KeyRefused => "health-notices-key-refused",
             ChannelTrouble::Stuck => "health-notices-stuck",
             ChannelTrouble::Failing => "health-notices-failing",
         };

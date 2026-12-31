@@ -377,6 +377,11 @@ pub enum What {
         /// Why.
         reason: String,
     },
+    /// A loan was asked to be returned sooner (docs/specs/circulation/recall.md, item 25).
+    Recalled {
+        /// Which hold: the History of a hold it passed shows the line too.
+        hold: i64,
+    },
     /// A patron moved their own hold to another pickup branch
     /// (docs/specs/opac/patron-account.md, item 25b).
     HoldPickup {
@@ -1044,9 +1049,23 @@ fn counted(kind: &str, missing: u64) -> What {
     }
 }
 
+/// The line of a claim of return that was settled, by how it was.
+fn settled(kind: &str, how: &ClaimSettlement) -> What {
+    let how = match how {
+        ClaimSettlement::Lost { .. } => "lost",
+        ClaimSettlement::Withdrawn => "withdrawn",
+        ClaimSettlement::BroughtByPatron => "brought",
+    };
+    What::Named {
+        kind: format!("{kind}.{how}"),
+        name: String::new(),
+    }
+}
+
 /// The line of a circulation command: who borrowed, renewed or held which Item, a payment, or
 /// a change of Item status. Kept apart from [`describe`] so each stays one screen long.
 fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> What {
+    use crate::desk_exceptions::DeskException;
     let named = |barcode: Option<&String>, patron: Option<i64>| What::Done {
         kind: entry.kind.clone(),
         barcode: barcode.cloned(),
@@ -1055,6 +1074,13 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
         chosen_due: None,
     };
     let done = |barcode: Option<&String>| named(barcode, None);
+    let with = |barcode: &str, patron: Option<i64>, exception: Option<&DeskException>| What::Done {
+        kind: entry.kind.clone(),
+        barcode: Some(barcode.to_owned()),
+        patron,
+        exception: exception.cloned(),
+        chosen_due: None,
+    };
     match circulation {
         CirculationCommand::Checkout(request) | CirculationCommand::CheckoutAtTerminal(request) => {
             What::Done {
@@ -1066,13 +1092,11 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
                 chosen_due: request.chosen_due.filter(|_| !request.on_site),
             }
         }
-        CirculationCommand::UndoCheckout(request) => What::Done {
-            kind: entry.kind.clone(),
-            barcode: Some(request.barcode.clone()),
-            patron: Some(request.patron.0),
-            exception: Some(request.reason.clone()),
-            chosen_due: None,
-        },
+        CirculationCommand::UndoCheckout(request) => with(
+            &request.barcode,
+            Some(request.patron.0),
+            Some(&request.reason),
+        ),
         CirculationCommand::Checkin(request) => match &request.returned {
             Some(date) if minute(date.moment()) != minute(&request.at) => What::Returned {
                 barcode: request.barcode.clone(),
@@ -1080,21 +1104,17 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             },
             _ => done(Some(&request.barcode)),
         },
-        CirculationCommand::Renew(request) => What::Done {
-            kind: entry.kind.clone(),
-            barcode: Some(request.barcode.clone()),
-            patron: request.by_patron.map(|p| p.0),
-            exception: request.exception.clone(),
-            chosen_due: None,
-        },
+        CirculationCommand::Renew(request) => with(
+            &request.barcode,
+            request.by_patron.map(|p| p.0),
+            request.exception.as_ref(),
+        ),
         CirculationCommand::PlaceHold(request)
-        | CirculationCommand::PlaceHoldAtTerminal(request) => What::Done {
-            kind: entry.kind.clone(),
-            barcode: Some(request.barcode.clone()),
-            patron: Some(request.patron.0),
-            exception: request.exception.clone(),
-            chosen_due: None,
-        },
+        | CirculationCommand::PlaceHoldAtTerminal(request) => with(
+            &request.barcode,
+            Some(request.patron.0),
+            request.exception.as_ref(),
+        ),
         CirculationCommand::HoldAnyEdition(asked) => named(None, Some(asked.patron.0)),
         CirculationCommand::Pay(payment) => What::Paid {
             kind: payment.kind,
@@ -1105,6 +1125,9 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             kind: entry.kind.clone(),
             on: void.no_money_left,
         },
+        CirculationCommand::Recall(crate::recalls::RecallCommand::Ask(asked)) => {
+            What::Recalled { hold: asked.hold.0 }
+        }
         CirculationCommand::MoveHold(change) => What::MovedInQueue {
             hold: change.hold.0,
             from: change.from,
@@ -1132,14 +1155,9 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
                 reason: lift.reason.clone(),
             }
         }
-        CirculationCommand::ReturnClaim(ReturnClaimCommand::Settle(asked)) => What::Named {
-            kind: match asked.how {
-                ClaimSettlement::Lost { .. } => format!("{}.lost", entry.kind),
-                ClaimSettlement::Withdrawn => format!("{}.withdrawn", entry.kind),
-                ClaimSettlement::BroughtByPatron => format!("{}.brought", entry.kind),
-            },
-            name: String::new(),
-        },
+        CirculationCommand::ReturnClaim(ReturnClaimCommand::Settle(asked)) => {
+            settled(&entry.kind, &asked.how)
+        }
         CirculationCommand::CountPieces(asked) => counted(&entry.kind, asked.missing()),
         CirculationCommand::SetItemStatus(change) => What::Status {
             status: change.kind,

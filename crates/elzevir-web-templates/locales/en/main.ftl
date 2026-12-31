@@ -607,6 +607,9 @@ opac-record-genres = Genre and form
 opac-record-other-titles = Other titles
 opac-record-contents = Contents
 opac-record-notes = Notes
+opac-record-more-details = More details
+opac-record-edition = Edition
+opac-record-physical = Physical description
 opac-record-series = Series
 opac-canvas-here = You are here
 opac-canvas-more-works = { $count ->
@@ -3706,7 +3709,7 @@ rules-group-fees = Fees
 rules-group-holds = Holds
 rules-group-returns = Returns
 rules-group-interlibrary = Books from other libraries
-rules-group-recalls = Recalls
+rules-group-recalls = Books asked back
 rules-group-bookings = Bookings
 rules-group-articles = Article requests
 rules-error-unknown-rule = There is no rule named { $rule }.
@@ -3793,7 +3796,7 @@ koha-switch-summed-types = Kept, no effect: in Koha this limit counted the types
 koha-switch-pending-hold-rules = Kept, no effect yet: these hold rules are applied in a later version.
 koha-switch-pending-waiting-cancellation = Kept, no effect yet: cancelling a hold waiting for pickup is applied in a later version.
 koha-switch-pending-fees = Kept, no effect yet: hold and rental fees are applied in a later version.
-koha-switch-hidden-recalls = Kept and hidden: recalls are a module this version does not have.
+koha-switch-hidden-recalls = Kept and hidden: this part of the books asked back is not in this version yet.
 koha-switch-hidden-bookings = Kept and hidden: bookings are a module this version does not have.
 koha-switch-hidden-article-requests = Kept and hidden: article requests are a module this version does not have.
 koha-switch-hidden-unseen-renewals = Kept and hidden: this version does not count unseen renewals.
@@ -4364,9 +4367,14 @@ choice-hidden-notes-contents = Contents
 choice-hidden-notes-local = Local notes
 choice-hidden-notes-with = Bound or issued with
 choice-hidden-notes-biblio = Bibliography
+choice-hidden-notes-credits = Credits
+choice-hidden-notes-refcitation = Where the resource is cited
+choice-hidden-notes-participants = Cast or performers
 choice-hidden-notes-report = Type of report
 choice-hidden-notes-issuance = How the issues came out
 choice-hidden-notes-computer = Type of computer file
+choice-hidden-notes-citeas = How to cite
+choice-hidden-notes-suppl = Supplements
 choice-hidden-notes-addphys = Other formats of the title
 choice-hidden-notes-repro = Reproduction
 choice-hidden-notes-orig = Original version
@@ -4379,7 +4387,11 @@ choice-hidden-notes-issuing = Issuing body
 choice-hidden-notes-finding = Finding aid
 choice-hidden-notes-index = Index
 choice-hidden-notes-doc = Documentation
+choice-hidden-notes-binding = Binding
 choice-hidden-notes-exhibit = Exhibitions
+choice-hidden-notes-award = Awards
+choice-hidden-notes-datasource = Source of the data
+choice-hidden-notes-datanf = Data not found
 choice-hidden-notes-descsource = Source of the description
 choice-sign-in-with = What do patrons type to sign in to the OPAC?
 choice-sign-in-with-search = opac, account, sign in, login, e-mail, ID number, card number, OPACLoginLabelTextContent
@@ -6167,6 +6179,10 @@ notice-center-no-mail = { $count ->
     [one] 1 e-mail notice waits
    *[other] { $count } e-mail notices wait
 } because this server has no mail server configured. None is lost. Next: whoever looks after the server fills in the [notices.email] section of elzevir.toml.
+notice-center-no-password = { $count ->
+    [one] 1 e-mail notice waits
+   *[other] { $count } e-mail notices wait
+} because the password of the mail server is not on this computer. None is lost. Next: whoever looks after the server sets the variable named in password_env of elzevir.toml and starts the server again.
 notice-center-states = States
 notice-center-every-state = All
 notice-center-to-send = To send
@@ -6188,6 +6204,7 @@ notice-center-what = Notice
 notice-center-branch = Branch
 notice-center-state = State
 notice-center-is-to-send = To send
+notice-center-is-postponed-on = Waits: refused for now since { $date }
 notice-center-is-to-print = To print
 notice-center-is-sent = Sent
 notice-center-is-sent-on = Sent on { $date }
@@ -6197,6 +6214,20 @@ notice-center-is-failed-on = Failed on { $date }
 notice-center-again = Send again
 notice-center-print-again = Print again
 notice-center-resent = The notice waits to go out again, to the address on the patron record.
+notice-center-resent-all = { $count ->
+    [0] No notice was sent again.
+    [one] One notice waits to go out again.
+   *[other] { $count } notices wait to go out again.
+}{ $kept ->
+    [0] {""}
+    [one] {" "}One stayed as it was: send it again from its line to see why.
+   *[other] {" "}{ $kept } stayed as they were: send each again from its line to see why.
+}
+notice-center-again-all = { $count ->
+    [one] Send again the one that may go now
+   *[other] Send again the { $count } that may go now
+}
+notice-center-again-all-about = Some notices of the last 7 days failed for a reason that may be the library's, such as its e-mail account or its WhatsApp key. Once that is solved, send them all again at once.
 notice-center-to-guarantors = { $guarantors ->
     [one] It also went to the patron's guarantor.
    *[other] It also went to { $guarantors } guarantors of the patron.
@@ -6210,6 +6241,11 @@ notice-center-because-refused-code = The mail server refused the address “{ $t
 notice-center-because-not-accepted = The mail server did not accept the message to “{ $to }” (code { $code }), and the address is not the reason: it may have taken it for spam. The record is right. Next: whoever looks after the server checks the library's mail account, then send again.
 notice-center-because-no-channel = The library had no WhatsApp, SMS or Telegram channel configured. Next: whoever looks after the server configures one, then send again.
 notice-center-because-not-taken = No phone channel took the number “{ $to }”. Next: check it with the patron, correct the record and send again.
+notice-center-because-postponed = The server has not taken this notice yet; the patron's mailbox may be full. The system tries again every 15 minutes, for 5 days, and the other notices go on. Nothing to do now.
+notice-center-because-gave-up = “{ $to }” took nothing in 5 days of tries{ $code ->
+    [none] {""}
+   *[other] {" "}(code { $code })
+}. The mailbox may be full or abandoned. Next step: check with the patron, correct the record if needed and send it again.
 notice-center-because-unknown = The reason was not recorded (address “{ $to }”). Next: check the address on the patron record and send again.
 notice-center-refused-gone = This notice does not exist any more, or its patron was anonymized. Nothing was sent.
 notice-center-refused-pending = This notice already waits to go out. Nothing changed.
@@ -6320,6 +6356,8 @@ hub-pending-health-troubles = { $count ->
 opac-maintenance-title = Closed for maintenance
 opac-maintenance-text = The library's catalog is closed for maintenance and comes back soon. Your loans and holds are not affected. If you need something now, talk to the library.
 home-opac-closed = The OPAC is closed
+home-backup-never = No backup was ever made
+home-backup-old = Last backup { $count } days ago
 
 ## What an update changed (docs/specs/operations/what-changed.md)
 
@@ -6560,6 +6598,8 @@ health-notices-now = in the last { $days } days, { $sent } sent and { $failed } 
 health-notices-off = this library did not set it up. Waiting now: { $waiting }.
 health-notices-stuck = { $channel }: a notice has been waiting for more than two hours. Ask whoever looks after the server to check this channel.
 health-notices-failing = { $channel }: the last notices failed, and not because of the patrons' addresses. Ask whoever looks after the server to check this channel.
+health-notices-no-secret = { $channel }: stopped, because its password or key is not on this computer. The notices wait and none is lost. Ask whoever looks after the server to set the variable named in { $keys } of elzevir.toml and start the server again.
+health-notices-key-refused = { $channel }: the library's password or key was refused. The notices wait and none is lost. Ask whoever keeps the server to change the password or the key and start the server again.
 health-notices-see = See the notices
 health-writes = Recording what is done
 health-writes-about = Every loan, return and edit waits its turn to be recorded. With too many at once, the system refuses the next ones instead of losing them in silence.
@@ -7977,6 +8017,82 @@ checkin-patron-holds-waiting = { $holds ->
 checkin-patron-owes = The patron who returned it owes { $amount } in all.
 checkin-parts = It comes with: { $parts }.
 checkin-missing = Already missing before this return: { $pieces }.
+recalls-title = Books asked back
+recalls-hint = Loans that must be returned sooner, because someone with a hold waits for the book. The request is made on the hold queue of the title.
+recalls-total = { $count ->
+    [0] No book was asked back.
+    [one] { $count } book asked back
+   *[other] { $count } books asked back
+}
+recalls-range = { $first } to { $last } of { $total }
+recalls-order = The first due come first
+recalls-column-due = Due
+recalls-column-before = Was due
+recalls-column-asked = Asked on
+recall-title = Ask for the book back
+recall-queue = Hold queue of the title
+recall-item = Item { $barcode }, on loan until { $date }.
+recall-sooner = It will be due on { $date }.
+recall-same-date = It is already due soon enough, so its date does not change.
+recall-passes = { $count ->
+    [one] This hold passes { $count } other and becomes the first of the queue.
+   *[other] This hold passes { $count } others and becomes the first of the queue.
+}
+recall-hint = From then on the loan is not renewed. Whoever has the book is not told who asked. Tell them of the new date: no message goes out by itself.
+recall-ask = Ask for the book back
+recall-open = Asked back on { $day }: Item { $barcode }, due on { $date }.
+recall-was-due = It was due on { $date }.
+recall-withdraw-hint = If the request is withdrawn, the loan may be renewed again and keeps the due date it has now.
+recall-withdraw = Withdraw the request
+recall-asked = The book was asked back.
+recall-withdrawn = The request was withdrawn. The due date of the loan stays as it is.
+recall-ask-link = Ask for the book back
+recall-asked-link = Asked back, due on { $date }
+loan-recalled = Asked back: was due on { $date }
+recall-error-changed = The loan changed since this page was opened, so nothing was done. Next: check the dates below and confirm again.
+recall-error-none = This hold has no request open, so nothing changed: the book came back, or the request was withdrawn in the meantime.
+recall-error-not-in-queue = This hold is no longer in the queue: it was set aside, picked up or cancelled. Next: open the hold queue of the title.
+recall-error-not-now = This hold is suspended or begins on a later day, so its patron does not want the book now. Next: resume the hold on the patron’s record.
+recall-error-not-allowed = The rules do not let this patron ask for a book back.
+recall-error-too-many = The patron already asked for { $count } back, the most the rules allow.
+recall-error-too-many-title = { $count ->
+    [0] The rules do not let this patron ask for a book back by title.
+   *[other] The patron already asked for { $count } of this title back, the most the rules allow.
+}
+recall-error-on-shelf = A copy is on the shelf, and the rules ask for a book back only when every copy is on loan.
+recall-error-nothing-out = No copy this hold could take is on loan to somebody else. Next: look for the copies on the hold queue of the title.
+recall-error-already = This hold already asked for this loan back. Next: wait for the return.
+recall-error-not-first = { $count ->
+    [one] { $count } hold comes first in the queue, and only the first one asks for a book back.
+   *[other] { $count } holds come first in the queue, and only the first one asks for a book back.
+} Source: the policy choice about who goes first when a book is asked back. Next: move this hold to the first position, with a reason, or wait its turn.
+recall-next-wait = Next: wait for the return, or lend another title.
+recall-next-withdraw = Next: withdraw a request that is no longer needed.
+recall-next-pull = Next: pull the copy from the shelf for this hold.
+renew-error-recalled = Someone with a hold asked for this book back; it cannot be renewed.
+loan-source-recall = Source: the request on the hold queue of the title.
+loan-next-recalled = Next: return the item by the due date, or withdraw the request in “Books asked back”.
+notice-renewal-recalled = the library needs the book back for another patron.
+opac-renew-recalled = The library needs this book back by the due date, so it cannot be renewed.
+trail-recalls-ask = The book was asked back for this hold, sooner than it was due
+trail-recalls-ask-other = Another hold of the title asked for the book back and passed this one
+trail-recalls-withdraw = The request for the book to come back sooner was withdrawn
+staff-permission-manage_recalls = Ask for a book on loan back
+staff-permission-about-manage_recalls = On the hold queue of a title, asks for a loan to be returned sooner, and takes the request back. Risk: the due date of someone else’s loan changes, and they may no longer renew. Goes with Holds for patrons, which opens the queue.
+module-recalls = Books asked back
+module-recalls-about = Lets a hold ask for a book on a long loan to be returned sooner: the loan gets an earlier due date and is not renewed.
+module-recalls-on = The hold queue of each title gains “Ask for the book back”, and Circulation gains the list of the books asked back, with a permission, a policy choice and a group of circulation rules. Nothing changes for any loan until a rule allows it and somebody asks.
+module-recalls-off = The button on the hold queues, the list, the permission, the policy choice and the group of circulation rules leave the pages. The rules stay stored.
+module-recalls-open = { $open ->
+    [one] It cannot be switched off yet: { $open } book is asked back. Wait for its return, or withdraw the request.
+   *[other] It cannot be switched off yet: { $open } books are asked back. Wait for their return, or withdraw the requests.
+}
+module-recalls-way = See the books asked back
+choice-group-recalls = Books asked back
+choice-recall-goes-first = Does a hold that asks for the book back go to the front of the queue?
+choice-recall-goes-first-search = recall, asked back, sooner, hold, queue, first, priority, position
+choice-recall-goes-first-no-origin = Koha has no preference for this: there, whoever asks for the book back always goes before the holds.
+
 pieces-title = Pieces of a kit
 pieces-count-link = Count the pieces
 pieces-none = This item has no list of pieces to count.
@@ -12971,6 +13087,7 @@ studio-field-item-level = For one item
 studio-field-suspended-until = Suspended until
 studio-field-waiting-since = Waiting since
 studio-field-waits-at-desk = Desk where it waits
+studio-field-asked-back-on = Book asked back on
 studio-field-pickup-by = Pickup by
 studio-field-hold-starts-on = First day it is wanted
 studio-field-hold-wanted-until = Last day it is still wanted
@@ -19812,6 +19929,175 @@ trail-online-changed = Changed. Name: "{ $name }".
 trail-online-agreement-changed = Changed. Name: "{ $name }"; state: { $state }.
 trail-online-out-of-use = Changed. Name: "{ $name }"; out of use.
 trail-online-deleted = Deleted.
+online-titles = Titles of the package
+online-titles-of = Titles of "{ $name }"
+online-titles-hint = What the vendor says the package has. This list creates no record in the catalog.
+online-titles-there = { $count ->
+    [one] List of titles: { $count } title
+   *[other] List of titles: { $count } titles
+}
+online-titles-total = { $count ->
+    [one] { $count } title
+   *[other] { $count } titles
+}
+online-titles-none = No title with what was asked for.
+online-titles-empty = This package has no list yet. Send the file the vendor gives you.
+online-title-page = Title of a package
+online-show = Show
+online-show-there = Those in the package ({ $count })
+online-show-tied = Linked to the catalog ({ $count })
+online-show-untied = Without a record in the catalog ({ $count })
+online-show-doubts = Waiting for a choice ({ $count })
+online-show-left = Those that left ({ $count })
+online-numbers = ISSN or ISBN
+online-in-catalog = In the catalog
+online-tie-missing = No record with this number
+online-tie-found = Linked by its number to:
+online-tie-doubt = More than one record has this number. Choose one.
+online-tie-chosen = Linked by the staff to:
+online-tie-no_record = The staff said it has no record
+online-look-again = Look in the catalog again
+online-look-again-hint = Looks by ISSN or ISBN for the titles that have no record yet. What was chosen by hand does not change.
+online-look-again-found = { $count ->
+    [one] { $count } title was linked to the catalog.
+   *[other] { $count } titles were linked to the catalog.
+}
+online-covers = What is available
+online-covers-both = from { $first } to { $last }
+online-covers-from = since { $first }
+online-covers-to = until { $last }
+online-volume = vol. { $value }
+online-issue = no. { $value }
+online-month = { $month }/{ $year }
+online-wall-newest-days = { $count ->
+    [one] only the last day
+   *[other] only the last { $count } days
+}
+online-wall-newest-months = { $count ->
+    [one] only the last month
+   *[other] only the last { $count } months
+}
+online-wall-newest-years = { $count ->
+    [one] only the last year
+   *[other] only the last { $count } years
+}
+online-wall-oldest-days = { $count ->
+    [one] except the last day
+   *[other] except the last { $count } days
+}
+online-wall-oldest-months = { $count ->
+    [one] except the last month
+   *[other] except the last { $count } months
+}
+online-wall-oldest-years = { $count ->
+    [one] except the last year
+   *[other] except the last { $count } years
+}
+online-kind = Kind
+online-kind-book = Book
+online-kind-serial = Journal
+online-online-number = ISSN or ISBN of the online version
+online-print-number = ISSN or ISBN of the printed version
+online-depth = How much of each there is
+online-depth-full = Full text
+online-depth-selected = Some articles only
+online-depth-abstracts = Abstracts only
+online-covers-notes = What the vendor writes about the access
+online-publisher = Publisher
+online-author = First author
+online-edition = Edition
+online-free = Free to everybody
+online-vendor-number = Number at the vendor
+online-title-said = What the vendor says
+online-title-left = It left the package on { $day }. Patrons no longer see this title from here.
+online-title-candidates = Records with the same number:
+online-title-tie-to = Link to "{ $name }" (record { $number })
+online-title-record = Number of the record in the catalog
+online-title-record-hint = The number of the edition, as its page shows it.
+online-title-tie = Link to this record
+online-title-no-record = Say that it has no record
+online-title-no-record-hint = The title is no longer looked for in the catalog when another list arrives.
+online-file = File of the vendor
+online-file-page = File of the list of titles
+online-file-of = File with the titles of "{ $name }"
+online-file-send = Send a file of titles
+online-file-hint = The file in the KBART format, which vendors offer: a text with the columns separated by tabs. Nothing changes before you check it.
+online-file-read-it = Read the file
+online-file-read = The file was read. Check what changes and use the list.
+online-file-reading = The file "{ $file }" was not read to its end.
+online-file-waits = The file "{ $file }" waits for you to check it.
+online-file-midway = The file "{ $file }" began to be used and did not finish.
+online-file-state-reading = The file "{ $file }", of { $day }, was not read to its end. If it stopped, send it again.
+online-file-state-waiting = The file "{ $file }", of { $day }, was read and has changed nothing yet.
+online-file-state-leaving = The file "{ $file }", of { $day }, began to be used and did not finish. Go on from where it stopped.
+online-file-state-entering = The file "{ $file }", of { $day }, began to be used and did not finish. Go on from where it stopped.
+online-file-state-done = The list of now is the one of the file "{ $file }", of { $day }.
+online-file-total = { $count ->
+    [one] The file has { $count } title.
+   *[other] The file has { $count } titles.
+}
+online-file-same = { $count ->
+    [one] { $count } stays as it was.
+   *[other] { $count } stay as they were.
+}
+online-file-new = { $count ->
+    [one] { $count } new title
+   *[other] { $count } new titles
+}
+online-file-changed = { $count ->
+    [one] { $count } title changed or came back
+   *[other] { $count } titles changed or came back
+}
+online-file-gone = { $count ->
+    [one] { $count } title leaves the package
+   *[other] { $count } titles leave the package
+}
+online-file-more = { $count ->
+    [one] And { $count } more.
+   *[other] And { $count } more.
+}
+online-file-problems = { $count ->
+    [one] { $count } thing in the file was not understood
+   *[other] { $count } things in the file were not understood
+}
+online-file-use = Use this list
+online-file-go-on = Go on from where it stopped
+online-file-discard = Discard this file
+online-file-many = I confirm that { $count } of the { $of } titles leave the package.
+online-file-used = The list is in use, and its titles were looked for in the catalog.
+online-file-discarded = The file was discarded. The list stays as it was.
+online-file-too-large = The file is empty or over { $most } MB. Nothing was read.
+online-file-no-column = This file is not a list of titles: its first line has no column "publication_title". Ask the vendor for the KBART file.
+online-file-no-titles = The file has no title. Nothing was read.
+online-file-many-rows = The file has over { $most } lines. Nothing was read. Ask the vendor for a file of this package alone.
+online-changed-one = { $what }: it was { $was }, it becomes { $now }
+online-changed-nothing = empty
+online-comes-back = Comes back to the package
+online-problem-no-title = Line { $line }: no title. The line does not enter.
+online-problem-first-day = Line { $line }: the date of the first issue, "{ $said }", was not understood.
+online-problem-last-day = Line { $line }: the date of the last issue, "{ $said }", was not understood.
+online-problem-inverted = Line { $line }: it ends before it starts ({ $said }). The dates are left out.
+online-problem-wall = Line { $line }: the blocked period, "{ $said }", was not understood.
+online-problem-address = Line { $line }: "{ $said }" is not a web address.
+online-problem-long = Line { $line }: a text is over { $most } characters and was cut: "{ $said }".
+online-refused-file-changed = Somebody else has used, replaced, or discarded this file. Check where it is now.
+online-refused-file-midway = Another file of this package began to be used and did not finish. Go on with that one before you send a new one.
+online-refused-title-unknown = This title no longer exists.
+online-refused-record = The catalog has no record with that number. Check the number on the page of the edition.
+online-refused-many-leave = { $count } of the { $of } titles would leave the package, and nothing changed. If the file is the right one, tick the confirmation and use the list. If it is not, discard it.
+online-refused-has-titles = { $count ->
+    [one] The package has a list with { $count } title, and is not deleted. Take it out of use.
+   *[other] The package has a list with { $count } titles, and is not deleted. Take it out of use.
+}
+trail-online-file = { $count ->
+    [one] File "{ $file }" sent, with { $count } title.
+   *[other] File "{ $file }" sent, with { $count } titles.
+}
+trail-online-file-used = The list of titles became the one of the last file.
+trail-online-file-discarded = The last file of titles was discarded.
+trail-online-title-tied = Title { $title } linked by hand to the record { $record }.
+trail-online-title-no-record = Title { $title } marked as having no record in the catalog.
+trail-online-looked = The titles without a record were looked for in the catalog.
 trail-online-agreement-about = What happened to this agreement, the newest first.
 trail-online-agreement-gone = This agreement was deleted.
 trail-online-platform-about = What happened to this platform, the newest first.

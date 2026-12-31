@@ -280,6 +280,122 @@ fn is_physical(note: &elzevir_domain::statement::Resource) -> bool {
     })
 }
 
+/// The summaries of a Work after the first, in order (docs/specs/catalog/marc21-mapping.md,
+/// section 1.3).
+#[must_use]
+pub fn other_summaries(work: &Description) -> Vec<String> {
+    work.statements
+        .iter()
+        .filter(|statement| elzevir_domain::statement::is_other_summary(statement))
+        .filter_map(|statement| match &statement.value {
+            Value::Resource(summary) => summary.label.clone(),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The properties under "More details" on the OPAC record, in the order they show
+/// (docs/specs/opac/search-and-record.md, item 7b). It is a closed list: a property that is
+/// not here stays with the staff.
+pub const PUBLIC_DETAILS: [&str; 30] = [
+    "dissertation",
+    "responsibilityStatement",
+    "originDate",
+    "originPlace",
+    "copyrightDate",
+    "frequency",
+    "firstIssue",
+    "lastIssue",
+    "duration",
+    "capture",
+    "scale",
+    "cartographicAttributes",
+    "geographicCoverage",
+    "temporalCoverage",
+    "ensemble",
+    "keyMode",
+    "tempo",
+    "musicFormat",
+    "notation",
+    "illustrativeContent",
+    "colorContent",
+    "supplementaryContent",
+    "soundCharacteristic",
+    "videoCharacteristic",
+    "projectionCharacteristic",
+    "digitalCharacteristic",
+    "systemRequirement",
+    "contentAccessibility",
+    "awards",
+    "credits",
+];
+
+/// A property of [`PUBLIC_DETAILS`] with its values, of the Work and then of the Instance.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PublicDetail {
+    /// The name of the property.
+    pub property: &'static str,
+    /// Each value once, in order.
+    pub values: Vec<Value>,
+}
+
+/// What `descriptions` say of the properties of [`PUBLIC_DETAILS`]; one that has nothing is
+/// left out.
+#[must_use]
+pub fn public_details(descriptions: &[&Description]) -> Vec<PublicDetail> {
+    PUBLIC_DETAILS
+        .iter()
+        .filter_map(|property| {
+            let mut values: Vec<Value> = Vec::new();
+            for statement in descriptions.iter().flat_map(|of| &of.statements) {
+                if statement.property == *property && !values.contains(&statement.value) {
+                    values.push(statement.value.clone());
+                }
+            }
+            (!values.is_empty()).then_some(PublicDetail { property, values })
+        })
+        .collect()
+}
+
+/// The words of `details` that the search reads (docs/specs/catalog/search.md, item 2a):
+/// every text a value has, at any depth, without the notes that are the staff's. A term of
+/// an official list has none here: its name depends on the language of the page.
+#[must_use]
+pub fn detail_texts(details: &[PublicDetail]) -> Vec<String> {
+    let mut texts = Vec::new();
+    for value in details.iter().flat_map(|detail| &detail.values) {
+        push_texts(value, &mut texts);
+    }
+    texts
+}
+
+fn push_texts(value: &Value, texts: &mut Vec<String>) {
+    match value {
+        Value::Literal { text, .. } => texts.push(text.clone()),
+        Value::Resource(resource) => {
+            texts.extend(resource.label.clone());
+            for statement in &resource.statements {
+                if !elzevir_domain::item_note::is_staff_note(statement) {
+                    push_texts(&statement.value, texts);
+                }
+            }
+        }
+        Value::Concept { .. } | Value::Iri(_) | Value::Entity(_) => {}
+    }
+}
+
+/// The words of an edition statement or of a physical description worth searching: those of
+/// three letters or more, without digits. "2. ed." and "23 cm" are in most records, and a
+/// search for a volume by its number would find them all.
+#[must_use]
+pub fn descriptive_words(text: &str) -> Option<String> {
+    let words: Vec<&str> = text
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| word.chars().count() > 2 && word.chars().all(char::is_alphabetic))
+        .collect();
+    (!words.is_empty()).then(|| words.join(" "))
+}
+
 /// The physical description of an Instance as ISBD writes it: the extent, then ` : ` and
 /// the physical details, ` ; ` and the dimensions, ` + ` and the accompanying material
 /// (bibframe-completo.md, item 29, part 5e).
@@ -448,6 +564,71 @@ pub fn is_link_address(address: &str) -> bool {
 mod tests {
     use super::*;
     use elzevir_domain::statement::{EntityKind, check_description};
+
+    /// Text at any depth is searched; a note of the staff and a term of an official list,
+    /// whose name depends on the language, are not.
+    #[test]
+    fn the_details_give_the_search_their_texts() {
+        let said = |property: &str, value: Value| Statement {
+            property: property.to_owned(),
+            value,
+        };
+        let text = |text: &str| Value::Literal {
+            text: text.to_owned(),
+            language: None,
+        };
+        let resource = |class: &str, label: Option<&str>, statements| {
+            Value::Resource(elzevir_domain::statement::Resource {
+                class: class.to_owned(),
+                label: label.map(str::to_owned),
+                statements,
+            })
+        };
+        let internal = resource(
+            "Note",
+            Some("Só da equipe"),
+            vec![said("noteType", text("internal"))],
+        );
+        let thesis = resource(
+            "Dissertation",
+            Some("Tese apresentada em 2009"),
+            vec![
+                said("degree", text("Doutorado")),
+                said(
+                    "grantingInstitution",
+                    resource("Agent", Some("Universidade Fictícia"), Vec::new()),
+                ),
+                said("note", internal),
+            ],
+        );
+        let work = Description {
+            classes: vec!["Text".to_owned()],
+            statements: vec![
+                said("dissertation", thesis),
+                said(
+                    "colorContent",
+                    Value::Concept {
+                        scheme: "mcolor".to_owned(),
+                        code: "mul".to_owned(),
+                    },
+                ),
+                said("custodialHistory", text("Doação")),
+            ],
+        };
+        assert_eq!(
+            detail_texts(&public_details(&[&work])),
+            [
+                "Tese apresentada em 2009",
+                "Doutorado",
+                "Universidade Fictícia"
+            ]
+        );
+        assert_eq!(
+            descriptive_words("2. ed. comemorativa").as_deref(),
+            Some("comemorativa")
+        );
+        assert_eq!(descriptive_words("2. ed., 220 p. ; 23 cm"), None);
+    }
 
     #[test]
     fn original_languages_are_the_language_parts_named_original() {

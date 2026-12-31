@@ -61,6 +61,7 @@ mod camera;
 mod capture_station;
 pub use assistant::AssistantStation;
 pub use capture_station::PhotoStation;
+pub use notice_center::NoticeMail;
 mod branch_pages;
 mod branch_shipments;
 mod call_batches;
@@ -339,6 +340,7 @@ mod purchase_routes;
 mod purchase_suggestions;
 mod quality_rules;
 mod quick_labels;
+mod recalls;
 mod record_batch_words;
 mod record_batches;
 mod record_batches_done;
@@ -490,9 +492,9 @@ pub struct WebConfig {
     /// The library gets a hidden copy of the notices sent by e-mail; the Privacy page says so
     /// (docs/specs/circulation/notices.md, item 18e).
     pub notices_copied: bool,
-    /// The server sends the e-mail notices: `[notices.email]` is set
-    /// (docs/specs/circulation/notices.md, item 47).
-    pub notices_by_email: bool,
+    /// Whether the notices go out by e-mail: without a mail server they wait
+    /// (docs/specs/circulation/notices.md, items 18f and 47).
+    pub notice_mail: NoticeMail,
     /// Whether an Item made without a barcode is numbered automatically
     /// (docs/specs/serials/receiving.md, item 22.5; Koha: `autoBarcode`).
     pub auto_barcode: elzevir_domain::barcode::AutoBarcode,
@@ -540,7 +542,7 @@ impl Default for WebConfig {
             suggestions_days: None,
             policy_url: None,
             notices_copied: false,
-            notices_by_email: false,
+            notice_mail: NoticeMail::Off,
             auto_barcode: elzevir_domain::barcode::AutoBarcode::Off,
             file_says: elzevir_app::file_keys::FileSays::default(),
             receipt_item_statuses:

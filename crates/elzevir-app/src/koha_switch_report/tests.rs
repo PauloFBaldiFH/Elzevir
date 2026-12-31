@@ -147,7 +147,7 @@ fn each_rule_goes_by_its_declared_effect_or_the_reason_it_was_left_out() {
             rule(1, "maxissueqty", "5"),
             rule(2, "note", "Fictional note"),
             rule(3, "rentaldiscount", "10"),
-            rule(4, "recalls_allowed", "2"),
+            rule(4, "recall_overdue_fine", "2"),
             rule(6, "maxissueqty", "3"),
         ],
         rules_left: vec![(5, RuleLeftover::Incomplete)],
