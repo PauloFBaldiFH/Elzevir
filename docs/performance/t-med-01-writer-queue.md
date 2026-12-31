@@ -146,3 +146,20 @@ One run of 20 s for each size on 2026-12-25, release (bench) profile without LTO
 
 - **A part has 64 titles.** It stays inside the budget of 50 ms at the 95th percentile with room for a slower machine. A part of 128 is inside it too, but only just, and its longest waits are twice as long. No desk was told to try again.
 - **A title with many copies makes a longer part.** Here each has one. A part of 64 titles with many copies each was not measured.
+
+## The titles of a package (W7-04)
+
+The file that the vendor of an electronic package sends each month is read and put in use in slices of 50 titles, one command and one transaction each, and each slice waits for the one before it. The load "package of 30,000 titles" sends a file of 30,000 titles, puts it in use, and then sends the file of the next month, in which 500 titles come in, 500 leave, and 500 change, while the eight desks lend and return.
+
+```sh
+cargo bench -p elzevir --bench writer_queue -- "package of 30,000 titles"
+```
+
+One run of 20 s for each load on 2026-12-31, release (bench) profile without LTO, in a cloud container with four cores, in milliseconds. This machine is slow: with nothing else running, its 95th percentile is 22.1 ms.
+
+| Load | Checkouts | p50 | p95 | p99 | Maximum | Busy |
+|---|---|---|---|---|---|---|
+| Nothing else | 5,568 | 13.9 | **22.1** | 25.9 | 35.0 | 0 |
+| Package of 30,000 titles | 5,072 | 16.2 | **25.2** | 29.0 | 34.5 | 0 |
+
+The first file, with every title new, took 20.1 s from the first slice to the last beside the desks, so the run ended before the second month was in use: the change of a month was not timed on its own. The desk stays inside the budget of 50 ms, and no desk was told to try again.

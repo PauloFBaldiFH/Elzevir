@@ -67,6 +67,10 @@ INSERT INTO online_platforms (id, name, public_name, address, needs_proxy, note,
   SELECT i, 'Fictional platform ' || i, '', 'https://platform.example.org', 0, '', 1 FROM n WHERE i <= 60;
 INSERT INTO online_packages (id, name, platform_id, content, choice, note, in_use)
   SELECT i, 'Fictional package ' || i, i, 'journals', 'whole', '', 1 FROM n WHERE i <= 60;
+INSERT INTO online_titles (id, package_id, key, place, folded, print_number, online_number, listed)
+  SELECT i, 1, 't:' || i, 0, 'fictional title ' || i, '', '', '{"title":"Fictional title ' || i || '","print_number":"","online_number":"","first":{"day":{"Year":1998},"volume":"","number":""},"last":{"day":null,"volume":"","number":""},"address":"https://platform.example.org","author":"","vendor_id":"","embargo":[],"depth":"FullText","notes":"","publisher":"","is_book":false,"edition":"","is_free":false}' FROM n WHERE i <= 60;
+INSERT INTO online_title_lists (id, package_id, file, state, total, new, changed, same, gone, problems, problem_count, sent_on)
+  VALUES (1, 1, 'fictional.txt', 'waiting', 60, 0, 0, 0, 60, '[]', 0, '2026-12-10');
 INSERT INTO interlibrary_batches (id, name, branch_id) VALUES (1, 'Fictional batch of requests', 1);
 UPDATE interlibrary_requests SET batch_id = 1 WHERE id BETWEEN 10 AND 12;
 INSERT INTO interlibrary_asks (request_id, position, partner_id, asked_on, answered_on, accepted, reason, system_number)

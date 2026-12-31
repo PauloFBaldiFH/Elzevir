@@ -19,7 +19,10 @@
 //!   of the Instances and a subject of the Works (docs/specs/catalog/record-batches.md,
 //!   item 3);
 //! - a recipe confirmed whole, title after title with a copy each, in parts of several sizes
-//!   (docs/adr/0048-confirming-a-whole-recipe-import.md, item 6).
+//!   (docs/adr/0048-confirming-a-whole-recipe-import.md, item 6);
+//! - the list of titles of a package, a file of 30,000 rows read, put in use, and followed by
+//!   the one of the next month, again and again
+//!   (docs/adr/0044-subscribed-electronic-resources.md, proof required).
 //!
 //! Criterion reports the mean wait of a checkout. Each scenario also prints the median, the
 //! 95th and 99th percentiles and the maximum over every checkout it timed, and how often the
@@ -36,6 +39,7 @@
 )]
 
 use std::collections::BTreeSet;
+use std::fmt::Write as _;
 use std::num::NonZeroUsize;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -64,6 +68,10 @@ use elzevir_app::import::undoing::{self, undo_import};
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest};
 use elzevir_app::marc_mapping::marc_to_bibframe;
+use elzevir_app::modules::{Module, ModuleCommand, ModuleSettings as _};
+use elzevir_app::online_collection::packages::{PackageCommand, PackageDetails};
+use elzevir_app::online_collection::titles::{self, FileEnd, TitleCommand};
+use elzevir_app::online_collection::{OnlineCollection as _, OnlineCommand, OnlineOutput};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::patron_batches::{MAX_PATRONS, PatronChange, change_all};
 use elzevir_app::patrons::{
@@ -131,6 +139,8 @@ enum Load {
     UndoImport,
     /// A confirmed recipe, in parts of this many titles.
     Recipe(usize),
+    /// The files of the list of titles of a package.
+    Titles,
 }
 
 impl Load {
@@ -152,6 +162,7 @@ impl Load {
             Self::Recipe(64) => "recipe in parts of 64",
             Self::Recipe(128) => "recipe in parts of 128",
             Self::Recipe(_) => "recipe in parts of 256",
+            Self::Titles => "package of 30,000 titles",
         }
     }
 }
@@ -201,6 +212,7 @@ fn writer_queue(criterion: &mut Criterion) {
         Load::Recipe(64),
         Load::Recipe(128),
         Load::Recipe(256),
+        Load::Titles,
     ] {
         let timings = Timings::default();
         let stop = AtomicBool::new(false);
@@ -234,6 +246,9 @@ fn writer_queue(criterion: &mut Criterion) {
             if let Load::Recipe(part) = load {
                 let (library, stop, imported) = (&library, &stop, &imported);
                 scope.spawn(move || recipe_parts(library, part, stop, imported));
+            }
+            if load == Load::Titles {
+                scope.spawn(|| title_lists(&library, &stop, &batches));
             }
             group.bench_function(load.name(), |bench| {
                 bench.iter_custom(|iterations| desks(&library, iterations, &timings));
@@ -511,10 +526,10 @@ fn report_batches(load: Load, batches: &mut [Duration]) {
     let (Some(middle), Some(longest)) = (batches.get(batches.len() / 2), batches.last()) else {
         return;
     };
-    let (item, slice) = if load == Load::UndoImport {
-        ("W3-06", undoing::SLICE)
-    } else {
-        ("W3-05", record_batches::SLICE)
+    let (item, slice) = match load {
+        Load::UndoImport => ("W3-06", undoing::SLICE),
+        Load::Titles => ("W7-04", titles::SLICE),
+        _ => ("W3-05", record_batches::SLICE),
     };
     println!(
         "{item}\t{}\tslice={slice}\tbatches={}\tp50_ms={}\tmax_ms={}",
@@ -523,6 +538,96 @@ fn report_batches(load: Load, batches: &mut [Duration]) {
         middle.as_millis(),
         longest.as_millis(),
     );
+}
+
+/// Rows of each file of the package.
+const PACKAGE_TITLES: usize = 30_000;
+
+/// The file of a month: 500 titles come in, 500 leave, and the first 500 of those that stay
+/// change their last day.
+fn month(number: usize) -> Vec<titles::KeyedTitle> {
+    let mut file = "publication_title\tonline_identifier\tdate_first_issue_online\t\
+                    date_last_issue_online\ttitle_url\ttitle_id\n"
+        .to_owned();
+    let first = number * 500;
+    for title in first..first + PACKAGE_TITLES {
+        let last = if title < first + 500 {
+            "2026-12-31"
+        } else {
+            ""
+        };
+        writeln!(
+            file,
+            "Revista Inventada {title}\t\t2001-01-01\t{last}\t\
+             https://revistas.example.org/{title}\tR{title}"
+        )
+        .unwrap();
+    }
+    titles::keyed(titles::read_file(file.as_bytes()).unwrap().titles)
+}
+
+/// Reads and puts in use the file of one month after the other, until told to stop. Keeps
+/// how long each took.
+fn title_lists(library: &Library, stop: &AtomicBool, batches: &Mutex<Vec<Duration>>) {
+    let module = Module::ElectronicResources;
+    let kept = library.store.modules().unwrap();
+    let state = kept.iter().find(|state| state.module == module).unwrap();
+    let row_version = state.row_version;
+    let on = ModuleCommand::Switch {
+        module,
+        on: true,
+        row_version,
+    };
+    library.store.change_module(library.clerk, on).unwrap();
+    let send = |command: OnlineCommand| library.store.change_online(library.clerk, command);
+    let details = PackageDetails {
+        name: "Pacote inventado".to_owned(),
+        in_use: true,
+        ..PackageDetails::default()
+    };
+    let added = send(OnlineCommand::Package(PackageCommand::Add(details))).unwrap();
+    let OnlineOutput::Package(package) = added else {
+        panic!("expected a package, got {added:?}")
+    };
+    let on = date(2026, 11, 19);
+    let titled = |command: TitleCommand| match send(OnlineCommand::Titles(command)).unwrap() {
+        OnlineOutput::Titles(done) => done,
+        other => panic!("expected an answer about titles, got {other:?}"),
+    };
+    for number in 0.. {
+        let rows = month(number);
+        let started = Instant::now();
+        let list = titled(TitleCommand::Begin {
+            package,
+            file: format!("mes-{number}.txt"),
+            total: u64::try_from(rows.len()).unwrap(),
+            on,
+        })
+        .list
+        .unwrap();
+        let mut slices = rows.chunks(titles::SLICE).peekable();
+        while let Some(slice) = slices.next() {
+            if stop.load(Ordering::Relaxed) {
+                return;
+            }
+            titled(TitleCommand::Read {
+                list,
+                rows: slice.to_vec(),
+                end: slices.peek().is_none().then(|| FileEnd::of(Vec::new())),
+            });
+        }
+        let apply = TitleCommand::Apply {
+            list,
+            on,
+            many_leave: false,
+        };
+        while !titled(apply.clone()).is_finished {
+            if stop.load(Ordering::Relaxed) {
+                return;
+            }
+        }
+        batches.lock().unwrap().push(started.elapsed());
+    }
 }
 
 /// Titles of the recipe confirmed beside the desks: more than they see written.

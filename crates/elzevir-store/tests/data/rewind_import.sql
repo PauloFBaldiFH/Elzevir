@@ -1,3 +1,7 @@
+-- Undo migration 496 (the lists of titles of the online collection).
+DROP TABLE online_title_rows;
+DROP TABLE online_title_lists;
+DROP TABLE online_titles;
 -- Undo migration 495 (the recall of a hold).
 DROP INDEX holds_by_recall;
 ALTER TABLE holds DROP COLUMN recall_loan_id;
