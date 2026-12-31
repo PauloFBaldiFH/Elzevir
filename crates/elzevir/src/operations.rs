@@ -489,6 +489,7 @@ impl Client {
     /// again, because a full disk or a damaged file must not end every later backup.
     fn work(&self, config: &str, store: &elzevir_store::ElzevirStore) -> Result<(), String> {
         let mut problems = Problems::default();
+        let mut cleaning = crate::deleted_data::Cleaning::new();
         loop {
             let mut state = self
                 .0
@@ -546,6 +547,11 @@ impl Client {
             }
             if state.stopping {
                 break;
+            }
+            if cleaning.is_due(&self.0.directory, store) {
+                drop(state);
+                cleaning.run(store);
+                continue;
             }
             // Waits are interruptible by submission and shutdown; they never block the UI.
             drop(

@@ -48,6 +48,7 @@ mod catalog_settings;
 mod cataloging_rules;
 mod change_templates;
 mod circulation_settings;
+mod deleted_data;
 mod desk_exceptions;
 mod desk_statuses;
 mod joint_catalog;
@@ -506,6 +507,24 @@ impl<H: CommandHandler> Store<H> {
         } = self;
         drop(readers);
         writer.shutdown()
+    }
+
+    /// The bytes of the database, while what was deleted from it before it erased as it
+    /// deletes may still be in its free space (docs/specs/operations/deleted-data.md).
+    ///
+    /// # Errors
+    /// When storage fails.
+    pub fn deleted_data_due(&self) -> Result<Option<u64>, StoreError> {
+        self.readers.read(deleted_data::due)
+    }
+
+    /// Rewrites the database without that space. The commands that arrive meanwhile wait.
+    /// Must not be called inside an async runtime.
+    ///
+    /// # Errors
+    /// When it does not fit in the disk or storage fails; the database stays as it was.
+    pub fn clean_deleted_data(&self) -> Result<(), StoreError> {
+        self.writer.clean()
     }
 
     /// Opens (creating if needed) the database at `path`, applies pending migrations and
