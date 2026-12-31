@@ -21,6 +21,7 @@ pub mod independent;
 pub mod inspection;
 pub mod joint_catalog;
 pub mod koha_sql;
+pub mod left;
 mod marc_input;
 pub mod mixed;
 pub mod movements;
@@ -55,6 +56,7 @@ use crate::koha_types::TypeTranslations;
 use crate::marc_mapping::{MappingError, koha_record_type, marc_to_bibframe};
 use crate::matching::Matching;
 pub use crate::parallelism::Parallelism;
+use left::{LeftInSource, SourceLeft};
 
 /// Settings of one import.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -214,6 +216,8 @@ pub struct ImportReport {
     pub failures: Vec<FailedRecord>,
     /// Items refused one by one while the rest of their record went in, in file order.
     pub item_failures: Vec<FailedItem>,
+    /// What stayed only in the source records of what was stored.
+    pub left: LeftInSource,
 }
 
 /// A record of the file that matched a stored one.
@@ -481,7 +485,7 @@ fn import_chunks<S: RecordSink>(
     let mut report = ImportReport::default();
     // The previous chunk's answers, collected after the next chunk is mapped so that the
     // writer commits one chunk while the threads map the next.
-    let mut waiting: VecDeque<(RawPlace, S::Pending)> = VecDeque::new();
+    let mut waiting: Waiting<S::Pending> = VecDeque::new();
     loop {
         let chunk = read(&mut report)?;
         if chunk.is_empty() {
@@ -491,8 +495,9 @@ fn import_chunks<S: RecordSink>(
         collect(&mut waiting, &mut report);
         for (place, result) in mapped {
             match result {
-                Ok(record) => {
-                    waiting.push_back((place, sink.submit(record, options.matching)?));
+                Ok((record, left)) => {
+                    let pending = sink.submit(record, options.matching)?;
+                    waiting.push_back((place, Some(left), pending));
                 }
                 Err(failure) => report.failures.push(place.failed(failure)),
             }
@@ -502,6 +507,12 @@ fn import_chunks<S: RecordSink>(
     report.failures.sort_by_key(|failed| failed.index);
     Ok(report)
 }
+
+/// A record mapped to the model, and what it leaves in its source.
+type Mapped = (NewRecord, SourceLeft);
+
+/// Records sent to the writer, with what each leaves in its source; none for a native one.
+type Waiting<P> = VecDeque<(RawPlace, Option<SourceLeft>, P)>;
 
 /// Index and offset of a record, kept after its bytes are gone.
 #[derive(Debug, Clone, Copy)]
@@ -561,22 +572,19 @@ fn read_chunk<R: BufRead>(
 fn map_chunk(
     chunk: Vec<RawRecord>,
     options: &ImportOptions,
-) -> Vec<(RawPlace, Result<NewRecord, RecordFailure>)> {
+) -> Vec<(RawPlace, Result<Mapped, RecordFailure>)> {
     options.parallelism.map(chunk, |raw| prepare(raw, options))
 }
 
 /// Decodes and maps one record. Pure: the same bytes give the same result on any thread.
-fn prepare(
-    raw: RawRecord,
-    options: &ImportOptions,
-) -> (RawPlace, Result<NewRecord, RecordFailure>) {
+fn prepare(raw: RawRecord, options: &ImportOptions) -> (RawPlace, Result<Mapped, RecordFailure>) {
     let place = RawPlace {
         index: raw.index,
         offset: raw.offset,
     };
     (
         place,
-        to_model(raw.bytes, options).and_then(|mut record| {
+        to_model(raw.bytes, options).and_then(|(mut record, left)| {
             for note in &mut record.instance.notes {
                 if note.kind == elzevir_domain::catalog::NoteKind::Local {
                     note.visibility = options.local_note_visibility;
@@ -598,7 +606,7 @@ fn prepare(
             if let Some(profile) = &options.biblivre {
                 profile.map(&mut record)?;
             }
-            Ok(record)
+            Ok((record, left))
         }),
     )
 }
@@ -621,7 +629,7 @@ fn marc21_declaration(code: u8) -> &'static str {
     }
 }
 
-fn to_model(bytes: Vec<u8>, options: &ImportOptions) -> Result<NewRecord, RecordFailure> {
+fn to_model(bytes: Vec<u8>, options: &ImportOptions) -> Result<Mapped, RecordFailure> {
     let translations = &options.translations;
     let parsed = RecordRef::parse(&bytes, &options.limits).map_err(RecordFailure::Unreadable)?;
     if matches!(
@@ -633,7 +641,8 @@ fn to_model(bytes: Vec<u8>, options: &ImportOptions) -> Result<NewRecord, Record
     let already_utf8 = parsed.leader().get(9) == Some(&b'a');
     let mut record = Record::from_ref(&parsed);
     if unimarc::recognizes(&record) {
-        return unimarc::map(record, bytes, options.warning_field);
+        let model = unimarc::map(record, bytes, options.warning_field)?;
+        return Ok((model, SourceLeft::of(None)));
     }
     let detected = record.marc21_to_utf8();
     // Keep the bytes as they arrived when they already were UTF-8 MARC21; otherwise keep
@@ -678,19 +687,25 @@ fn to_model(bytes: Vec<u8>, options: &ImportOptions) -> Result<NewRecord, Record
             &mut model.instance.description,
         );
     }
-    Ok(model)
+    Ok((model, SourceLeft::of(Some(&record))))
 }
 
-fn collect<P: PendingRecord>(waiting: &mut VecDeque<(RawPlace, P)>, report: &mut ImportReport) {
-    while let Some((place, pending)) = waiting.pop_front() {
+fn collect<P: PendingRecord>(waiting: &mut Waiting<P>, report: &mut ImportReport) {
+    while let Some((place, left, pending)) = waiting.pop_front() {
         match pending.wait() {
             Ok(CatalogOutput::Record { items, .. }) => {
                 report.imported = report.imported.saturating_add(1);
                 report.items = report
                     .items
                     .saturating_add(u64::try_from(items.len()).unwrap_or(u64::MAX));
+                if let Some(left) = &left {
+                    report.left.add_fields(left);
+                    report.left.add_prices(place.index, left);
+                }
             }
-            Ok(CatalogOutput::Imported(outcome)) => record_outcome(place, outcome, report),
+            Ok(CatalogOutput::Imported(outcome)) => {
+                record_outcome(place, left.as_ref(), outcome, report);
+            }
             Ok(_) => report.imported = report.imported.saturating_add(1),
             Err(rejected) => report
                 .failures
@@ -699,7 +714,12 @@ fn collect<P: PendingRecord>(waiting: &mut VecDeque<(RawPlace, P)>, report: &mut
     }
 }
 
-fn record_outcome(place: RawPlace, outcome: ImportOutcome, report: &mut ImportReport) {
+fn record_outcome(
+    place: RawPlace,
+    left: Option<&SourceLeft>,
+    outcome: ImportOutcome,
+    report: &mut ImportReport,
+) {
     let mut matched = |instance| {
         report.matched.push(MatchedRecord {
             index: place.index,
@@ -716,11 +736,17 @@ fn record_outcome(place: RawPlace, outcome: ImportOutcome, report: &mut ImportRe
                 matched(instance);
             }
             report.imported = report.imported.saturating_add(1);
+            if let Some(left) = left {
+                report.left.add_fields(left);
+            }
             items
         }
         ImportOutcome::Replaced { instance, items } => {
             matched(instance);
             report.replaced = report.replaced.saturating_add(1);
+            if let Some(left) = left {
+                report.left.add_fields(left);
+            }
             items
         }
         ImportOutcome::Matched { instance, items } => {
@@ -737,6 +763,11 @@ fn record_outcome(place: RawPlace, outcome: ImportOutcome, report: &mut ImportRe
         replaced,
         refused,
     } = items;
+    if let Some(left) = left
+        && !(added.is_empty() && replaced.is_empty())
+    {
+        report.left.add_prices(place.index, left);
+    }
     let count = |ids: &[_]| u64::try_from(ids.len()).unwrap_or(u64::MAX);
     report.items = report.items.saturating_add(count(&added));
     report.replaced_items = report.replaced_items.saturating_add(count(&replaced));

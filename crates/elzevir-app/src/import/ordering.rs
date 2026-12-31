@@ -87,7 +87,7 @@ pub fn order_sources(
                 let index = raw.index;
                 let marc = utf8_fields(&raw.bytes, options);
                 let (_, mapped) = prepare(raw, options);
-                let read = mapped.and_then(|mut record| {
+                let read = mapped.and_then(|(mut record, _)| {
                     record.items = RecordItems::default();
                     Ok(OrderRecord {
                         record: Box::new(record),
