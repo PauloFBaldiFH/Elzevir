@@ -15,6 +15,7 @@ use elzevir_app::staff_profiles::{
     ProfileCommand, ProfileError, ProfileId, ProfileName, ProfileRefusal, StaffMember,
     StaffProfile, StaffProfiles,
 };
+use elzevir_domain::staff_password::{self, StaffPasswordRefusal};
 use elzevir_web_templates::{
     DeskOption, I18n, MemberView, Notice, PermissionBox, ProfileView, StaffProfilesPage,
     UndecidedView,
@@ -224,16 +225,14 @@ enum NeedsPassword {
     Replace(StaffId),
 }
 
-/// Fewest characters of a staff password, as for `elzevir add-staff`.
-const MIN_PASSWORD: usize = 8;
-/// Most bytes of a staff password, as for `elzevir init`.
-const MAX_PASSWORD: usize = 1024;
-
-fn with_password(password: &str, then: NeedsPassword) -> Asked {
-    if password.chars().count() < MIN_PASSWORD || password.len() > MAX_PASSWORD {
-        return Asked::Invalid("staff-account-invalid-password");
+/// The message that refuses a new password (item 26b).
+fn password_refusal(refusal: StaffPasswordRefusal) -> &'static str {
+    match refusal {
+        StaffPasswordRefusal::Length => "staff-account-invalid-password",
+        StaffPasswordRefusal::Login => "staff-account-password-is-login",
+        StaffPasswordRefusal::Library => "staff-account-password-is-library",
+        StaffPasswordRefusal::Common => "staff-account-password-common",
     }
-    Asked::Password(password.to_owned(), then)
 }
 
 /// Reads the form, which repeats `permission`; `None` when it is malformed.
@@ -278,11 +277,12 @@ fn read_form(fields: &[(String, String)]) -> Option<(String, Asked)> {
             },
             "dado",
         ),
-        "open" if staff_login_ok(login?) => {
-            with_password(password?, NeedsPassword::Open(login?.to_owned(), profile?))
-        }
+        "open" if staff_login_ok(login?) => Asked::Password(
+            password?.to_owned(),
+            NeedsPassword::Open(login?.to_owned(), profile?),
+        ),
         "open" => Asked::Invalid("staff-account-invalid-login"),
-        "password" => with_password(password?, NeedsPassword::Replace(staff?)),
+        "password" => Asked::Password(password?.to_owned(), NeedsPassword::Replace(staff?)),
         "disable" | "enable" => Asked::Command(
             ProfileCommand::SetActive {
                 staff: staff?,
@@ -305,16 +305,36 @@ fn staff_login_ok(login: &str) -> bool {
 
 /// The command `asked` stands for, hashing its password away from the async threads;
 /// otherwise the key of the message that refuses it.
-async fn command_of(asked: Asked) -> Result<(ProfileCommand, &'static str), &'static str> {
+async fn command_of(
+    asked: Asked,
+    profiles: Arc<dyn StaffProfiles>,
+    library: String,
+) -> Result<(ProfileCommand, &'static str), &'static str> {
     let (password, then) = match asked {
         Asked::Command(command, done) => return Ok((command, done)),
         Asked::Invalid(key) => return Err(key),
         Asked::Password(password, then) => (password, then),
     };
-    let hashed = tokio::task::spawn_blocking(move || hash_password(&password)).await;
-    let Ok(Ok(password_hash)) = hashed else {
-        return Err("staff-account-invalid-password");
-    };
+    let (checked, then) = tokio::task::spawn_blocking(move || {
+        let login = match &then {
+            NeedsPassword::Open(login, _) => login.clone(),
+            // An account that is gone is refused by the command itself.
+            NeedsPassword::Replace(staff) => profiles
+                .members()
+                .unwrap_or_default()
+                .into_iter()
+                .find(|member| member.id == *staff)
+                .map(|member| member.login)
+                .unwrap_or_default(),
+        };
+        let checked = staff_password::check(&password, &login, &library)
+            .map_err(password_refusal)
+            .and_then(|()| hash_password(&password).map_err(|_| "staff-account-invalid-password"));
+        (checked, then)
+    })
+    .await
+    .map_err(|_| "staff-account-invalid-password")?;
+    let password_hash = checked?;
     Ok(match then {
         NeedsPassword::Open(login, profile) => (
             ProfileCommand::Open {
@@ -363,7 +383,7 @@ pub(crate) async fn change(
         return StatusCode::FORBIDDEN.into_response();
     }
     let t = &state.inner.i18n;
-    let (command, done) = match command_of(asked).await {
+    let (command, done) = match command_of(asked, Arc::clone(&profiles), t.site_name()).await {
         Ok(command) => command,
         Err(key) => {
             let notices = vec![refused(t.get(key))];
@@ -469,14 +489,14 @@ mod tests {
                 NeedsPassword::Open("eva".to_owned(), ProfileId(3))
             )
         );
-        let short = read_form(&fields(&[
+        let replaced = read_form(&fields(&[
             ("action", "password"),
             ("staff", "2"),
             ("password", "short"),
         ]));
         assert_eq!(
-            short.unwrap().1,
-            Asked::Invalid("staff-account-invalid-password")
+            replaced.unwrap().1,
+            Asked::Password("short".to_owned(), NeedsPassword::Replace(StaffId(2)))
         );
         let spaced = read_form(&fields(&[
             ("action", "open"),
