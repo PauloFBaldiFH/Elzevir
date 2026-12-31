@@ -445,18 +445,18 @@ async fn merging_needs_its_permission_and_the_token_of_the_page() {
     assert_eq!(nobody.status(), StatusCode::UNAUTHORIZED);
     let sent = r#"{"into":11,"from_version":1,"into_version":1}"#;
     // Cataloguing does not merge records.
-    for login in ["ana", "duda"] {
+    for (login, moves_blocks) in [("ana", true), ("duda", false)] {
         let session = signed_in_as(&app, login).await;
         let page = body(send(&app, get("/equipe/acervo", Some(&session), None)).await).await;
         assert!(!page.contains(r#"data-action="merge-record""#));
-        let work = page.split_once(r#"class="card card-work""#).unwrap().1;
-        assert!(
-            !work
-                .split_once("entity-pill")
-                .unwrap()
-                .0
-                .contains("draggable")
-        );
+        let draggable = |card: &str| {
+            let block = page.split_once(card).unwrap().1;
+            let handle = block.split_once("entity-pill").unwrap().0;
+            handle.contains("draggable")
+        };
+        assert!(!draggable(r#"class="card card-hub"#));
+        // A cataloguer drags a Work to move it (moving.md, item 33), and nobody else does.
+        assert_eq!(draggable(r#"class="card card-work"#), moves_blocks);
         let asked = send(&app, get(MERGE, Some(&session), None)).await;
         assert_eq!(asked.status(), StatusCode::FORBIDDEN);
         let token = page_token(&app, &session).await;

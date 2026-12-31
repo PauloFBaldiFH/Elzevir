@@ -1993,6 +1993,28 @@ fn expression_added(of: WorkId) -> elzevir_app::catalog::CatalogOutput {
     }
 }
 
+/// A Work moved out of the Hub it has in the fictional catalog.
+fn work_moved(movement: &elzevir_app::work_move::WorkMove) -> elzevir_app::catalog::CatalogOutput {
+    elzevir_app::catalog::CatalogOutput::WorkMoved {
+        work: movement.work,
+        from: Some(elzevir_domain::catalog::HubId(16)),
+        to: movement.to,
+        removed: movement.emptied == elzevir_app::work_move::EmptiedHub::Remove,
+    }
+}
+
+/// An Instance moved out of the Work it has in the fictional catalog.
+fn instance_moved(
+    movement: &elzevir_app::instance_move::InstanceMove,
+) -> elzevir_app::catalog::CatalogOutput {
+    elzevir_app::catalog::CatalogOutput::InstanceMoved {
+        instance: movement.instance,
+        from: WorkId(2),
+        to: movement.to,
+        removed: removed_by(movement.emptied),
+    }
+}
+
 fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::CatalogOutput {
     use elzevir_app::catalog::CatalogOutput;
     use elzevir_app::editing::Edit;
@@ -2031,21 +2053,11 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             to: movement.to,
             holds: 1,
         },
+        Edit::MoveInstance(movement) => instance_moved(movement),
+        Edit::MoveWork(movement) => work_moved(movement),
         Edit::HubToSeries(change) => CatalogOutput::HubTurnedSeries {
             hub: change.hub,
             works: change.volumes.iter().map(|volume| volume.work).collect(),
-        },
-        Edit::MoveWork(movement) => CatalogOutput::WorkMoved {
-            work: movement.work,
-            from: Some(elzevir_domain::catalog::HubId(16)),
-            to: movement.to,
-            removed: movement.emptied == elzevir_app::work_move::EmptiedHub::Remove,
-        },
-        Edit::MoveInstance(movement) => CatalogOutput::InstanceMoved {
-            instance: movement.instance,
-            from: WorkId(2),
-            to: movement.to,
-            removed: removed_by(movement.emptied),
         },
         Edit::Unlink(unlink) => CatalogOutput::AuthorityUnlinked {
             works: unlink.works.iter().map(|w| w.work).collect(),
