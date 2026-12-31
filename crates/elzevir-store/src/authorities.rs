@@ -494,7 +494,8 @@ fn authority_record(identifier: Option<&str>) -> Vec<AuthorityLink> {
 }
 
 /// The place of publication of `instance`, which must be of `work`; only the Instance's
-/// record changes.
+/// record changes. The text of the publication is never replaced: an Instance that states
+/// another place is refused (docs/specs/catalog/authorities.md, item 15).
 fn publication_place(
     tx: &WriteTx<'_>,
     work: WorkId,
@@ -515,6 +516,9 @@ fn publication_place(
     };
     if place.as_deref() == Some(heading) {
         return Err(refused(CatalogRefusal::AlreadyLinked(heading.to_owned())));
+    }
+    if let Some(stated) = place.filter(|stated| !stated.trim().is_empty()) {
+        return Err(refused(CatalogRefusal::PlaceAlreadyStated(stated)));
     }
     connection
         .execute(

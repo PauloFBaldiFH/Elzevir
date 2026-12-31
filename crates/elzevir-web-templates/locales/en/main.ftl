@@ -1634,6 +1634,7 @@ authority-review-reused = Another heading or class has this control number on th
 authority-from = From
 link-error-no-instance = The Work has no Instance to give a place of publication.
 link-error-already-linked = The Work already names this authority in this role.
+link-error-place-stated = Nothing was changed: this Instance already says it was published in “{ $place }”, and linking does not replace what the publication says. To correct it, open the Instance and change “Place of publication”.
 staff-cord-written-by = written by
 staff-cord-contributor = contribution
 staff-cord-about = about
