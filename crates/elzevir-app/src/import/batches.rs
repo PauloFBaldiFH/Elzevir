@@ -592,6 +592,9 @@ pub enum BatchRefusal {
     /// MARC edit rules were saved for a spreadsheet.
     #[error("MARC edits do not apply to a spreadsheet")]
     EditsNotForSpreadsheet,
+    /// The archive or the workbook is larger than one import reads.
+    #[error("the file is larger than one import reads")]
+    SourceTooLarge,
     /// The recipe is larger than its manifest limit.
     #[error("recipe exceeds its byte limit")]
     RecipeTooLarge,

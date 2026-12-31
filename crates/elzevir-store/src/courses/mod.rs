@@ -20,6 +20,7 @@ use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension as _, params};
 
 use crate::cached::CachedStatements;
+use crate::next_id::next_id;
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 type Failed = CommandFailed<WriteRefusal>;
@@ -110,7 +111,11 @@ fn said(text: &str) -> Option<&str> {
 fn add(connection: &Connection, details: &CourseDetails) -> Result<CourseOutput, Failed> {
     connection
         .execute_cached(
-            "INSERT INTO courses (department, number, name) VALUES (?1, ?2, ?3)",
+            concat!(
+                "INSERT INTO courses (id, department, number, name) VALUES (",
+                next_id!(courses),
+                ", ?1, ?2, ?3)"
+            ),
             params![
                 said(&details.department),
                 said(&details.number),

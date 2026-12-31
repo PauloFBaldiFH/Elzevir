@@ -38,6 +38,7 @@ use rusqlite::types::{Type, Value};
 use rusqlite::{Connection, OptionalExtension, Row, params_from_iter};
 
 use crate::baskets::{Manager, closed_day, day};
+use crate::next_id::next_id;
 use crate::order_cancellations::cancel;
 use crate::order_line_items::{self, Moment};
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
@@ -669,8 +670,9 @@ fn insert(
     connection
         .execute(
             &format!(
-                "INSERT INTO order_lines (basket_id, instance_id, creator_id, created_on, \
-                 {TERM_COLUMNS}) VALUES (?1, ?2, ?3, ?4, {})",
+                "INSERT INTO order_lines (id, basket_id, instance_id, creator_id, created_on, \
+                 {TERM_COLUMNS}) VALUES ({}, ?1, ?2, ?3, ?4, {})",
+                next_id!(order_lines),
                 (5..=TERM_COUNT + 4)
                     .map(|at| format!("?{at}"))
                     .collect::<Vec<_>>()

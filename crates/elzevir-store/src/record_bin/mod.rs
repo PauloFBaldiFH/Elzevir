@@ -135,11 +135,7 @@ const fn table(kind: EntityKind) -> &'static str {
 }
 
 fn unread(error: ReadFailure) -> StoreError {
-    match error {
-        ReadFailure::Store(error) => error,
-        ReadFailure::Sql(error) => error.into(),
-        ReadFailure::UnknownCode { .. } => StoreError::Sqlite(error.to_string()),
-    }
+    error.into()
 }
 
 /// The image of `instance`, which is in the catalog.

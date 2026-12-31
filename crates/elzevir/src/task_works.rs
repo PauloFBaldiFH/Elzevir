@@ -221,9 +221,11 @@ impl Works {
     }
 
     async fn begin(&self, task: Task, at: &Zoned, staff: Option<StaffId>) -> Tried {
+        // On the heap: the work of the largest task would make every caller's future large.
+        let work = Box::pin(self.work(task, at));
         match self.asked(task, at).await {
             TaskSwitch::Off => Tried::Off,
-            _ => self.tasks.run(task, at, staff, self.work(task, at)).await,
+            _ => self.tasks.run(task, at, staff, work).await,
         }
     }
 

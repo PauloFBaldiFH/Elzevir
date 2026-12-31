@@ -11,9 +11,10 @@ use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Barrier};
+use std::sync::{Arc, Barrier, Mutex};
 use std::time::Duration;
 
+use elzevir_app::failures::{Failure, FailureCause, READING, StoreFailure};
 use elzevir_store::{
     CommandFailed, CommandHandler, Pending, Store, StoreConfig, SubmitError, WriteTx,
 };
@@ -36,6 +37,8 @@ enum Command {
     },
     /// Holds the writer until this one of [`GATES`] opens.
     WaitForGate(usize),
+    /// Breaks a rule of the database that nothing checked before.
+    BreakRule,
     Panic,
     PanicInAudit,
     PanicInBatchChoice,
@@ -61,6 +64,7 @@ impl CommandHandler for Counters {
             Command::WriteThenRefuse { .. } => "write_then_refuse",
             Command::Page { .. } => "page",
             Command::WaitForGate(_) => "wait_for_gate",
+            Command::BreakRule => "break_rule",
             Command::Panic | Command::PanicInAudit | Command::PanicInBatchChoice => "panic",
         }
     }
@@ -130,6 +134,12 @@ impl CommandHandler for Counters {
                 panic!("failure after a write");
             }
             Command::PanicInAudit | Command::PanicInBatchChoice => Ok(0),
+            Command::BreakRule => {
+                tx.connection()
+                    .execute("INSERT INTO counters (key, value) VALUES ('x', NULL)", [])
+                    .map_err(|e| CommandFailed::Storage(e.into()))?;
+                Ok(0)
+            }
             Command::WaitForGate(gate) => {
                 while !GATES.get(*gate).unwrap().load(Ordering::SeqCst) {
                     std::thread::sleep(Duration::from_millis(1));
@@ -315,6 +325,52 @@ fn a_refused_command_leaves_no_trace_and_does_not_affect_its_batch() {
     );
     assert_eq!(audit(&store).len(), 2);
     assert_eq!(effect_count(&store), 2);
+}
+
+/// docs/specs/operations/operational-logs.md, items 7 and 8.
+#[test]
+fn what_failed_is_told_with_its_cause_and_a_refusal_is_not() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = StoreConfig::default();
+    let store = open(&dir.path().join("elzevir.db"), &config);
+    let told = Arc::new(Mutex::new(Vec::new()));
+    let hears = Arc::clone(&told);
+    config.failures.report_to(move |failure| {
+        if let Failure::Store(StoreFailure { cause, operation }) = failure {
+            hears.lock().unwrap().push((*cause, *operation));
+        }
+    });
+    let refuse = Command::WriteThenRefuse {
+        key: "a".to_owned(),
+    };
+    store.submit(refuse).unwrap().wait().unwrap_err();
+    store
+        .submit(Command::BreakRule)
+        .unwrap()
+        .wait()
+        .unwrap_err();
+    store.submit(Command::Panic).unwrap().wait().unwrap_err();
+    store
+        .readers()
+        .read(|db| {
+            db.query_row("SELECT value FROM no_such_table", [], |row| {
+                row.get::<_, i64>(0)
+            })
+        })
+        .unwrap_err();
+    store
+        .readers()
+        .read(|db| db.query_row("SELECT 'text'", [], |row| row.get::<_, i64>(0)))
+        .unwrap_err();
+    assert_eq!(
+        *told.lock().unwrap(),
+        [
+            (FailureCause::DatabaseRule, "break_rule"),
+            (FailureCause::Program, "panic"),
+            (FailureCause::Program, READING),
+            (FailureCause::UnreadableValue, READING),
+        ]
+    );
 }
 
 fn effect_count(store: &Store<Counters>) -> i64 {

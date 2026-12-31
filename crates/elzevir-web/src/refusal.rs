@@ -8,11 +8,12 @@ use std::collections::BTreeSet;
 use askama::Template;
 use axum::body::HttpBody as _;
 use axum::{
-    extract::{Request, State},
+    extract::{MatchedPath, Request, State},
     http::{HeaderMap, Method, StatusCode, header},
     middleware::Next,
     response::{Html, IntoResponse, Response},
 };
+use elzevir_app::failures::{AnswerFailure, FailureCause, FailureMark, FailureWatch};
 use elzevir_app::staff::Permission;
 use elzevir_app::staff_profiles::{StaffMember, StaffProfile};
 use elzevir_web_templates::{
@@ -29,6 +30,11 @@ enum Stated {
     /// The account has the permission, and no branch whose loans it may count.
     NoReportBranches,
 }
+
+/// What a 503 carries when it is the answer that was wanted, such as the page of an OPAC
+/// closed for maintenance: it is no failure.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct OnPurpose;
 
 /// A 403 that says which permissions the screen asks for, any one of which opens it.
 pub(crate) fn lacks(permissions: &[Permission]) -> Response {
@@ -108,8 +114,12 @@ const LONGEST_SENTENCE: usize = 16 * 1024;
 
 /// Puts in the frame that explains it an error answered to a signed-in staff member's
 /// browser with nothing or with bare text: the refusal by permission, the address of
-/// nothing, and what a form sent that was refused before its page could answer. An empty 503
-/// is explained to anyone, and so is an address of the OPAC that nothing answers. The status stays; every other answer passes untouched.
+/// nothing, and what a form sent that was refused before its page could answer. What the
+/// system did not finish is explained to anyone, and so is an address of the OPAC that
+/// nothing answers. The status stays; every other answer passes untouched.
+///
+/// Every answer that says the system did not finish goes to the log, whoever asked
+/// (docs/specs/operations/operational-logs.md, item 9).
 pub(crate) async fn explain(
     State(state): State<AppState>,
     request: Request,
@@ -119,16 +129,26 @@ pub(crate) async fn explain(
     let wanted = wanted(request.headers());
     let opened = request.method() == Method::GET;
     let headers = request.headers().clone();
-    let response = next.run(request).await;
+    let asked = Asked::of(&request, &state.server.failures);
+    let mut response = next.run(request).await;
     let status = response.status();
+    let failure = asked.failed(&response, &state.server.failures);
     let empty = response.body().size_hint().exact() == Some(0);
     let Some(wanted) = wanted else {
         return response;
     };
-    if status == StatusCode::SERVICE_UNAVAILABLE && empty {
-        return busy(&state.inner.i18n, &path, &wanted, status).unwrap_or(response);
-    }
     let in_part = matches!(wanted, Wanted::Part);
+    if let Some(failure) = &failure {
+        let left_unsaid;
+        (left_unsaid, response) = if empty || in_part {
+            (empty, response)
+        } else {
+            says_nothing(response).await
+        };
+        if left_unsaid {
+            return unfinished(&state.inner.i18n, &path, &wanted, failure).unwrap_or(response);
+        }
+    }
     if status == StatusCode::NOT_FOUND && empty && opened && !in_part && !of_the_staff(&path) {
         let t = &state.inner.i18n;
         // Never kept: a module that is off answers here too, and may come back.
@@ -167,10 +187,6 @@ pub(crate) async fn explain(
                 Wanted::Part => Ok(alert(&refusal.fact)),
             }
         }
-        (None, status) if status.is_server_error() => {
-            return busy(t, &path, &wanted, status)
-                .unwrap_or_else(|| Response::from_parts(parts, text.into()));
-        }
         _ if in_part => return Response::from_parts(parts, text.into()),
         _ => StaffNotDone {
             t,
@@ -186,6 +202,48 @@ pub(crate) async fn explain(
     }
 }
 
+/// What was asked, kept until its answer is known: never the address itself, which can hold
+/// a card number or what was searched for.
+struct Asked {
+    since: FailureMark,
+    method: &'static str,
+    route: String,
+}
+
+impl Asked {
+    fn of(request: &Request, failures: &FailureWatch) -> Self {
+        let method = match *request.method() {
+            Method::GET => "GET",
+            Method::HEAD => "HEAD",
+            Method::POST => "POST",
+            Method::PUT => "PUT",
+            Method::PATCH => "PATCH",
+            Method::DELETE => "DELETE",
+            _ => "other",
+        };
+        let route = request
+            .extensions()
+            .get::<MatchedPath>()
+            .map(|route| route.as_str().to_owned())
+            .unwrap_or_default();
+        Self {
+            since: failures.mark(),
+            method,
+            route,
+        }
+    }
+
+    /// Writes down an answer that says the system did not finish; `None` for any other.
+    fn failed(self, response: &Response, failures: &FailureWatch) -> Option<AnswerFailure> {
+        let status = response.status();
+        let failed = status.is_server_error() && response.extensions().get::<OnPurpose>().is_none();
+        failed.then(|| {
+            let answer = (self.method, self.route, status.as_u16());
+            failures.answer_failed(self.since, answer, jiff::Timestamp::now())
+        })
+    }
+}
+
 /// Whether the answer is text with no page around it, and not a file to keep.
 fn bare_text(response: &Response) -> bool {
     let headers = response.headers();
@@ -194,6 +252,20 @@ fn bare_text(response: &Response) -> bool {
             .get(header::CONTENT_TYPE)
             .and_then(|kind| kind.to_str().ok())
             .is_some_and(|kind| kind.starts_with("text/plain"))
+}
+
+/// Whether an answer has text, with no page around it, that says nothing to the person; with
+/// the answer as it was.
+async fn says_nothing(response: Response) -> (bool, Response) {
+    if !bare_text(&response) {
+        return (false, response);
+    }
+    let (parts, body) = response.into_parts();
+    let Ok(text) = axum::body::to_bytes(body, LONGEST_SENTENCE).await else {
+        return (true, parts.status.into_response());
+    };
+    let said = std::str::from_utf8(&text).is_ok_and(sentence);
+    (!said, Response::from_parts(parts, text.into()))
 }
 
 /// Whether a bare answer is a sentence of the interface, for the person, and not a word for
@@ -223,18 +295,23 @@ fn came_from(headers: &HeaderMap) -> Option<&str> {
     of_the_staff(path.split(['?', '#']).next()?).then_some(path)
 }
 
-/// What to do after the system did not finish: it does not say that nothing was recorded,
-/// because a 503 also answers a change whose end nobody saw
-/// (docs/specs/operations/system-health.md, item 16).
-fn busy(t: &I18n, path: &str, wanted: &Wanted, status: StatusCode) -> Option<Response> {
+/// What to do after the system did not finish, and the code that finds the failure in the
+/// log. It does not say that nothing was recorded, because a 503 also answers a change whose
+/// end nobody saw (docs/specs/operations/system-health.md, item 16).
+fn unfinished(t: &I18n, path: &str, wanted: &Wanted, failure: &AnswerFailure) -> Option<Response> {
+    let status = StatusCode::from_u16(failure.status).ok()?;
+    // Only what trying again can solve is called busy.
+    let passes = matches!(failure.cause, None | Some(FailureCause::DatabaseBusy));
+    let fact = t.get(if passes && status == StatusCode::SERVICE_UNAVAILABLE {
+        "staff-busy-fact"
+    } else {
+        "staff-failed-fact"
+    });
+    let code = t.get_with("staff-failed-code", "code", &failure.code);
     let html = match wanted {
-        Wanted::Page if of_the_staff(path) => StaffBusy { t }.render().ok()?,
-        Wanted::Page => OpacBusy { t }.render().ok()?,
-        Wanted::Part => alert(&format!(
-            "{} {}",
-            t.get("staff-busy-fact"),
-            t.get("staff-busy-check")
-        )),
+        Wanted::Page if of_the_staff(path) => StaffBusy { t, fact, code }.render().ok()?,
+        Wanted::Page => OpacBusy { t, fact, code }.render().ok()?,
+        Wanted::Part => alert(&format!("{fact} {} {code}", t.get("staff-busy-check"))),
     };
     Some((status, [(header::RETRY_AFTER, "5")], Html(html)).into_response())
 }
@@ -387,11 +464,16 @@ async fn profiles(state: &AppState) -> (Vec<StaffProfile>, Vec<StaffMember>) {
 #[cfg(test)]
 mod tests {
     use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+    use axum::response::{IntoResponse as _, Response};
+    use elzevir_app::failures::{AnswerFailure, FailureCause, FailureWatch};
     use elzevir_app::staff::Permission;
     use elzevir_app::staff_profiles::{ProfileId, StaffProfile};
     use elzevir_web_templates::I18n;
 
-    use super::{Wanted, busy, came_from, holders, of_the_staff, quoted, sentence, wanted};
+    use super::{
+        Asked, OnPurpose, Wanted, came_from, holders, of_the_staff, quoted, sentence, unfinished,
+        wanted,
+    };
 
     fn accepting(accept: &'static str) -> HeaderMap {
         let mut headers = HeaderMap::new();
@@ -444,6 +526,25 @@ mod tests {
         assert_eq!(from("/equipe"), None);
     }
 
+    fn read(answer: Response) -> String {
+        let body = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap()
+            .block_on(axum::body::to_bytes(answer.into_body(), usize::MAX))
+            .unwrap();
+        String::from_utf8(body.to_vec()).unwrap()
+    }
+
+    fn failure(status: u16, cause: Option<FailureCause>) -> AnswerFailure {
+        AnswerFailure {
+            code: "K3F9QZ".to_owned(),
+            route: String::new(),
+            method: "GET",
+            status,
+            cause,
+        }
+    }
+
     #[test]
     fn a_request_the_system_did_not_finish_says_what_to_do() {
         let t = I18n::english().unwrap();
@@ -452,18 +553,71 @@ mod tests {
             ("/conta", Wanted::Page, "tell the library"),
             ("/equipe/circulacao", Wanted::Part, "role=\"alert\""),
         ] {
-            let answer = busy(&t, path, &wanted, StatusCode::SERVICE_UNAVAILABLE).unwrap();
+            let answer = unfinished(&t, path, &wanted, &failure(503, None)).unwrap();
             assert_eq!(answer.status(), StatusCode::SERVICE_UNAVAILABLE);
             assert_eq!(answer.headers()[header::RETRY_AFTER], "5");
-            let body = tokio::runtime::Builder::new_current_thread()
+            let body = read(answer);
+            for said in ["see whether it was recorded", "is busy", "K3F9QZ", next] {
+                assert!(body.contains(said), "{said}: {body}");
+            }
+        }
+    }
+
+    #[test]
+    fn only_what_trying_again_can_solve_is_called_busy() {
+        let t = I18n::english().unwrap();
+        for (status, cause, busy) in [
+            (503, Some(FailureCause::DatabaseBusy), true),
+            (503, Some(FailureCause::DiskFull), false),
+            (503, Some(FailureCause::DatabaseRule), false),
+            (500, None, false),
+        ] {
+            let failure = failure(status, cause);
+            let body = read(unfinished(&t, "/conta", &Wanted::Page, &failure).unwrap());
+            assert_eq!(body.contains("is busy"), busy, "{failure:?}");
+            assert_eq!(body.contains("went wrong inside"), !busy, "{failure:?}");
+        }
+    }
+
+    #[test]
+    fn a_failure_is_noted_with_its_route_and_not_its_address() {
+        let watch = FailureWatch::default();
+        let asked = |status: StatusCode| {
+            let request = axum::http::Request::get("/equipe/leitores/12345?q=Maria")
+                .body(axum::body::Body::empty())
+                .unwrap();
+            Asked::of(&request, &watch).failed(&status.into_response(), &watch)
+        };
+        assert!(asked(StatusCode::OK).is_none() && asked(StatusCode::NOT_FOUND).is_none());
+        let failed = asked(StatusCode::SERVICE_UNAVAILABLE).unwrap();
+        assert_eq!((failed.route.as_str(), failed.method), ("", "GET"));
+        assert!(!format!("{failed:?}").contains("Maria"));
+        // An OPAC closed for maintenance is no failure.
+        let mut closed = StatusCode::SERVICE_UNAVAILABLE.into_response();
+        closed.extensions_mut().insert(OnPurpose);
+        let request = axum::extract::Request::default();
+        assert!(
+            Asked::of(&request, &watch)
+                .failed(&closed, &watch)
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn bare_words_are_not_an_answer_for_the_person() {
+        let says_nothing = |response| {
+            tokio::runtime::Builder::new_current_thread()
                 .build()
                 .unwrap()
-                .block_on(axum::body::to_bytes(answer.into_body(), usize::MAX))
-                .unwrap();
-            let body = String::from_utf8(body.to_vec()).unwrap();
-            assert!(body.contains("see whether it was recorded"), "{body}");
-            assert!(body.contains(next), "{body}");
-        }
+                .block_on(super::says_nothing(response))
+        };
+        let (nothing, _) = says_nothing("catalog unavailable".into_response());
+        assert!(nothing);
+        let (nothing, kept) = says_nothing("The covers could not be looked for.".into_response());
+        assert!(!nothing);
+        assert_eq!(read(kept), "The covers could not be looked for.");
+        let (nothing, _) = says_nothing(axum::response::Html("<p>page</p>").into_response());
+        assert!(!nothing);
     }
 
     #[test]

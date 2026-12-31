@@ -10,14 +10,16 @@ use elzevir_app::catalog::{
 };
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::export::{ExportOptions, export_marc21};
-use elzevir_app::import::sheet::{GroupBy, PreparedTable, SheetError, TableSettings, prepare};
+use elzevir_app::import::sheet::{
+    CellReason, GroupBy, PreparedTable, SheetError, TableSettings, prepare,
+};
 use elzevir_app::import::table::{Delimiter, Encoding, model_columns};
 use elzevir_app::import::{PendingRecord, RecordFailure, RecordRejected, RecordSink};
 use elzevir_app::items::{ItemColumn, RowProblem};
 use elzevir_app::matching::{ItemAction, Matching};
 use elzevir_app::registries::{RegistryChange, RegistryEntry};
 use elzevir_domain::catalog::MatchRule;
-use elzevir_domain::statement::{Resource, Value};
+use elzevir_domain::statement::{Resource, Statement, Value};
 use elzevir_marc::{Limits, MarcReader};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
@@ -106,6 +108,112 @@ fn prepared(
         &BTreeSet::new(),
         &BTreeSet::new(),
     )
+}
+
+/// The generated model with one row, of a printed text with `values` in the columns named.
+fn one_row(values: &[(&str, &str)]) -> String {
+    let header = model_columns();
+    let fields = header
+        .iter()
+        .map(|column| {
+            let given = values.iter().find(|(name, _)| name == column);
+            let value = match (given, column.as_str()) {
+                (Some((_, value)), _) => value,
+                (None, "Work.@type") => "Text",
+                (None, "Instance.@type") => "Print",
+                (None, _) => "",
+            };
+            format!("\"{}\"", value.replace('"', "\"\""))
+        })
+        .collect::<Vec<_>>();
+    format!("{}\n{}", header.join(","), fields.join(","))
+}
+
+/// B6 of the code audit: one `[2. ed.]`, which is how a cataloger writes what the book does
+/// not say, refused the whole sheet as invalid JSON.
+#[test]
+fn what_a_cataloger_puts_in_brackets_is_text() {
+    let codes = CodeLists::default();
+    let source = one_row(&[
+        ("Work.title", "[Cartas]"),
+        ("Work.summary", "[Sem resumo]"),
+        ("Instance.title", " [Cartas a um amigo]"),
+        ("Instance.editionStatement", "[2. ed.]"),
+        ("Instance.seriesStatement", "[Coleção azul]"),
+        ("Instance.copyrightDate", "[1998]"),
+        ("Instance.dimensions", "[20 cm]"),
+    ]);
+    let table = prepared(&source, &codes, None).unwrap();
+    let record = &table.records().first().unwrap().record;
+    assert_eq!(record.work_title, "[Cartas]");
+    assert_eq!(record.summary.as_deref(), Some("[Sem resumo]"));
+    assert_eq!(record.instance.title, "[Cartas a um amigo]");
+    assert_eq!(record.instance.edition.as_deref(), Some("[2. ed.]"));
+    assert_eq!(record.instance.series.as_deref(), Some("[Coleção azul]"));
+    let literals: BTreeSet<_> = record
+        .instance
+        .description
+        .statements
+        .iter()
+        .map(|statement| match &statement.value {
+            Value::Literal { text, .. } => (statement.property.as_str(), text.as_str()),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(
+        literals,
+        BTreeSet::from([("copyrightDate", "[1998]"), ("dimensions", "[20 cm]")])
+    );
+    for date in ["[1998?]", "[199-]", "[ca. 1998]"] {
+        let source = one_row(&[("Work.title", "Cartas"), ("Instance.copyrightDate", date)]);
+        prepared(&source, &codes, None).unwrap_or_else(|error| panic!("{date}: {error}"));
+    }
+}
+
+#[test]
+fn a_structured_cell_is_still_read_as_its_structure() {
+    let codes = CodeLists::default();
+    let structured = serde_json::to_string(&[Value::Resource(Resource {
+        class: "Title".to_owned(),
+        label: None,
+        statements: vec![Statement {
+            property: "mainTitle".to_owned(),
+            value: Value::Literal {
+                text: "Cartas".to_owned(),
+                language: None,
+            },
+        }],
+    })])
+    .unwrap();
+    let source = one_row(&[
+        ("Work.title", &structured),
+        (
+            "Instance.copyrightDate",
+            r#" [ {"Literal":{"text":"1998","language":null}}]"#,
+        ),
+    ]);
+    let table = prepared(&source, &codes, None).unwrap();
+    let record = &table.records().first().unwrap().record;
+    assert_eq!(record.work_title, "Cartas");
+    assert_eq!(
+        record.instance.description.statements,
+        [Statement {
+            property: "copyrightDate".to_owned(),
+            value: Value::Literal {
+                text: "1998".to_owned(),
+                language: None,
+            },
+        }]
+    );
+    // A structure with a mistake is not taken for a title.
+    let source = one_row(&[("Work.title", r#"[{"Resource":{"class":"Title""#)]);
+    assert!(matches!(
+        prepared(&source, &codes, None),
+        Err(SheetError::Cell {
+            reason: CellReason::Json { .. },
+            ..
+        })
+    ));
 }
 
 #[test]
