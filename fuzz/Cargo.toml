@@ -58,6 +58,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "library_style"
+path = "fuzz_targets/library_style.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "marc_text"
 path = "fuzz_targets/marc_text.rs"
 test = false
@@ -168,6 +175,13 @@ bench = false
 [[bin]]
 name = "guided_report"
 path = "fuzz_targets/guided_report.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "page_html"
+path = "fuzz_targets/page_html.rs"
 test = false
 doc = false
 bench = false

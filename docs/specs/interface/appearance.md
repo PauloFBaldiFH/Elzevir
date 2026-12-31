@@ -101,7 +101,7 @@ Elzevir serves libraries of every size, many of them small, with one person who 
 
 ## 5. Deviations and choices
 
-- Koha's library styles its OPAC with CSS and script it writes into preferences. Elzevir offers a checked list of colors and a logo instead, and loads no style or script the library writes, so the page security policy holds and every page stays readable. A checked style for the public pages is card `W7-18` (Paulo, 2026-12-24, [ADR 0046](../../adr/0046-controlled-extension-points.md)).
+- Koha's library styles its OPAC with CSS and script it writes into preferences. Elzevir offers a checked list of colors and a logo instead, so the page security policy holds and every page stays readable. For whoever needs more, the [library's own style](library-style.md) is checked rule by rule and reaches the public pages only (Paulo, 2026-12-24, [ADR 0046](../../adr/0046-controlled-extension-points.md)).
 - Koha's HTML customizations are HTML; Elzevir's blocks are Markdown, as news and pages.
 - Koha shows the blocks per language; Elzevir keeps one text per block, as news and pages ([news and pages](news-and-pages.md), item 21).
 - The staff interface keeps its domain tones whatever the accent: they mark the module, not the library.
@@ -118,6 +118,6 @@ Elzevir serves libraries of every size, many of them small, with one person who 
 - A background per branch or per page, a moving background, and a photo repeated as a pattern.
 - An `.ico` file as the icon: every browser in use reads PNG.
 
-- A free color, a font choice, or a style editor.
+- A free color or a font choice, which the [library's own style](library-style.md) has.
 - A logo per branch, and a different name for the staff interface.
 - The block locations listed in item 13, and blocks with days.

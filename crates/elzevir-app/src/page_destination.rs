@@ -181,6 +181,12 @@ fn plain_words(text: &str) -> bool {
     !text.chars().any(char::is_control)
 }
 
+/// Whether a link the library writes by hand may open `address`: a path of this site or an
+/// outside address, by the rules of every destination.
+pub(crate) fn kept_address(address: &str) -> bool {
+    same_site(address) || outside(address)
+}
+
 /// An address with no space and no control character.
 fn plain(address: &str) -> bool {
     !address.chars().any(|c| c.is_whitespace() || c.is_control())

@@ -14,6 +14,7 @@ use std::collections::BTreeSet;
 use elzevir_app::accounts::{
     AccountLineId, ManualEntry, PaymentRequest, ReduceCharge, SendId, VoidRequest,
 };
+use elzevir_app::appearance::AppearanceCommand;
 use elzevir_app::assistant::audit::{TurnEvent, TurnOutcome};
 use elzevir_app::basket_groups::{GroupCommand, GroupId};
 use elzevir_app::baskets::{BasketCommand, BasketDeletion, BasketId};
@@ -29,6 +30,7 @@ use elzevir_app::currencies::CurrencyCommand;
 use elzevir_app::holds::HoldCancellation;
 use elzevir_app::invoices::{InvoiceCommand, InvoiceId};
 use elzevir_app::item_deletion::ItemDeletion;
+use elzevir_app::library_style::StyleCommand;
 use elzevir_app::loans::CheckinRequest;
 use elzevir_app::patrons::PatronCommand;
 use elzevir_app::print_settings::{AdjustmentId, PrintSettingsCommand};
@@ -279,6 +281,11 @@ fn desk_record_command(on: jiff::civil::Date) -> WriteCommand {
     )))
 }
 
+fn style_command() -> WriteCommand {
+    let take_off = StyleCommand::TakeOff { row_version: 1 };
+    WriteCommand::Appearance(AppearanceCommand::Style(take_off))
+}
+
 /// Refused as an end without its beginning, once the permission is there.
 fn assistant_command() -> WriteCommand {
     let end = TurnEvent::Finished {
@@ -404,6 +411,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::StaffInterface => note(Audience::Staff, author),
         Permission::Assistant => assistant_command(),
         Permission::OpacAppearance => note(Audience::Public, author),
+        Permission::OpacStyle => style_command(),
         Permission::CatalogPolicy => catalog_policy_command(),
         Permission::CatalogServers => servers_command(),
         Permission::SelfCheckTerminals => terminals_command(),
@@ -751,6 +759,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::CatalogServers,
         Permission::SelfCheckTerminals,
         Permission::OpacAppearance,
+        Permission::OpacStyle,
         Permission::StaffAccounts,
         Permission::Cataloguing,
         Permission::OperateDesk,

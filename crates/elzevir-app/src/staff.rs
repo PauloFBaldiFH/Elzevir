@@ -82,6 +82,11 @@ pub enum Permission {
     ///
     /// Koha: the `parameters.manage_sysprefs` permission.
     OpacAppearance,
+    /// Writes the library's own style and HTML for the public pages
+    /// (docs/specs/interface/library-style.md, item 12).
+    ///
+    /// Koha: `parameters.manage_sysprefs` (`OPACUserCSS`).
+    OpacStyle,
     /// May add and edit records and Items.
     ///
     /// Koha: the `editcatalogue` permission.
@@ -439,7 +444,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 88] = [
+    pub const ALL: [Self; 89] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -452,6 +457,7 @@ impl Permission {
         Self::CatalogServers,
         Self::SelfCheckTerminals,
         Self::OpacAppearance,
+        Self::OpacStyle,
         Self::StaffAccounts,
         Self::NewsAndPages,
         Self::PurchaseSuggestions,
@@ -556,6 +562,7 @@ impl Permission {
             Self::CatalogServers => "catalog_servers",
             Self::SelfCheckTerminals => "self_check_terminals",
             Self::OpacAppearance => "opac_appearance",
+            Self::OpacStyle => "opac_style",
             Self::Cataloguing => "cataloguing",
             Self::FastCataloging => "fast_cataloging",
             Self::OperateDesk => "operate_desk",
@@ -651,6 +658,7 @@ impl Permission {
             "catalog_servers" => Some(Self::CatalogServers),
             "self_check_terminals" => Some(Self::SelfCheckTerminals),
             "opac_appearance" => Some(Self::OpacAppearance),
+            "opac_style" => Some(Self::OpacStyle),
             "cataloguing" => Some(Self::Cataloguing),
             "fast_cataloging" => Some(Self::FastCataloging),
             "operate_desk" => Some(Self::OperateDesk),
@@ -797,6 +805,7 @@ impl Permission {
                 Self::CatalogServers,
                 Self::SelfCheckTerminals,
                 Self::OpacAppearance,
+                Self::OpacStyle,
                 Self::StaffAccounts,
                 Self::NewsAndPages,
                 Self::SerialSettings,

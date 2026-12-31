@@ -5,7 +5,7 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::order_lines::LineId;
-use crate::staff::StaffId;
+use crate::staff::{Permission, StaffId};
 
 /// Most notes the board keeps (spec, item 2).
 pub const MAX_NOTES: usize = 50;
@@ -187,6 +187,18 @@ impl BoardCommand {
             }
             Self::Remove { was, .. } => matches!(was, Audience::Public),
             Self::ArrivalsSeen(_) => false,
+        }
+    }
+
+    /// What it asks for. Koha: `tools.edit_additional_contents` for all news; here the staff
+    /// notes are the whole team's, as in the draft, and only what the public sees needs the
+    /// portal's permission (docs/specs/interface/noticeboard.md, item 3).
+    #[must_use]
+    pub const fn permission(&self) -> Permission {
+        if self.is_public() {
+            Permission::OpacAppearance
+        } else {
+            Permission::StaffInterface
         }
     }
 }

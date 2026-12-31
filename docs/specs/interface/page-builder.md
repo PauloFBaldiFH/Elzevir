@@ -112,6 +112,17 @@ Every example in this specification and in its tests is fictional. Nothing from 
 36. **Pages from Koha.** Each page the switch brings ([news and pages](news-and-pages.md), item 20) gets an address name by item 1, in the order of Koha's ids, is published, and is ticked for the home list as today. Area entries and news come as today.
 37. **Old Koha addresses.** `GET /cgi-bin/koha/opac-page.pl?page_id={n}` answers `301` to the page that came from Koha page `n` (by `koha_keys`, kind 7), and `GET /cgi-bin/koha/opac-main.pl?news_id={n}` to the news item that came from news `n`; an unknown number, or a content the reader would not see, gives 404. A Markdown link in a converted text whose address is such a Koha path to a content that came in the same switch is written as the new address; others stay, and the redirect answers them.
 
+### The HTML block (roadmap `W7-18`, second part)
+
+38. **HTML.** A page and an entry of the two home areas may have a block of HTML the library writes ([ADR 0046](../../adr/0046-controlled-extension-points.md), items 8 and 9). The server keeps the text as typed and never sends it: what a page shows is written again from it, tag by tag, each time it is drawn.
+   - **What passes:** paragraphs, headings (`h1` becomes `h2`), lists, definition lists, tables, quotations, `pre`, `code`, `kbd`, emphasis, `mark`, `small`, `sub`, `sup`, `abbr`, `cite`, `q`, `div`, `span`, `figure`, `details`, `br`, `hr`, links and images. The attributes are `href`, `src` and `alt`, `colspan` and `rowspan` up to 50, `scope`, `start`, `lang`, and the `title` of an `abbr`.
+   - **What goes with all it has inside:** scripts, styles, frames, objects, forms and their fields, SVG, MathML and templates. **What leaves only its text:** any other tag, and one where it does not fit, such as a cell outside a table. No `id`, `class`, `style` or event attribute passes, so a piece cannot borrow the face of a notice or of a button.
+   - **Links and images** follow the rules of the other blocks (items 11 and 13): the same addresses, and only pictures the server keeps.
+   - **What is open is closed** at the end of the block, and what was not opened closes nothing, so a piece never reaches what comes after it. At most 32 tags go one inside another.
+   - **The report.** The editor and the preview list what was left out, with its line and the reason, up to 50; the others are counted. A piece of which nothing would show is refused.
+   - **Permission.** Writing or changing HTML takes the permission of the [library's style](library-style.md). Who edits pages without it moves and removes the block, and saves the page with it as it is; a new or changed piece is refused, saying which permission it needs. The history (item 35) and the preview are those of the page.
+   - The words of the piece go to the page's search (item 34) and to the document's limit of characters (item 11).
+
 ## 2. Edge cases
 
 1. Titles `Horário de funcionamento`, `Ação Cultural!!` and `2026` give `horario-de-funcionamento`, `acao-cultural` and `page-{id}` (digits only are refused); a second `Horário de funcionamento` gives `horario-de-funcionamento-2`.
@@ -135,12 +146,15 @@ Every example in this specification and in its tests is fictional. Nothing from 
 19. A search for `horario` finds the page `Horário de funcionamento`; a draft, an expired page, a staff page and another branch's page are not found; the catalog's count for the same words does not change.
 20. `opac-page.pl?page_id=99` for a page Koha had but the switch left behind gives 404; `opac-page.pl?page_id=abc` gives 404.
 21. A page saved 25 times keeps its last 20 earlier versions; restoring the oldest one, written in Markdown, into a page now in blocks gives the Markdown form with that text, and saving it keeps the blocks as the newest version and drops the oldest, so 20 remain.
+22. `<b><i>x</b>y</i>` shows `x` in both and `y` in none; `</div>` alone does nothing; `<table><td>a` gets its row and its ends.
+23. `<a href="java&#10;script:x">`, `<svg onload=x>`, `<img src=x onerror=y>` and `<iframe>` leave at most their words.
+24. Who may not write HTML saves a page after moving its HTML block; after changing one letter of it, the save is refused and the form keeps what was typed.
 
 ## 3. Origin in Koha
 
 - `Koha::AdditionalContents` and `tools/additional-contents.pl` (the list by category with location, library, number, dates and author, the "Page URL" column with OPAC and staff links, "Show expired", preview, "New entry"), `koha-tmpl/intranet-tmpl/prog/en/modules/tools/additional-contents.tt`.
 - `opac/opac-page.pl` and `tools/page.pl` (pages by `page_id`, checked by category, branch and location, never by date), `opac/opac-main.pl` (`news_id`).
-- Koha has no block builder: it offers TinyMCE or a CodeMirror HTML editor, and libraries link pages by writing HTML into `OpacNav` blocks. Elzevir takes the list, the links and the preview, and leaves the free HTML.
+- Koha has no block builder: it offers TinyMCE or a CodeMirror HTML editor, and libraries link pages by writing HTML into `OpacNav` blocks. Elzevir takes the list, the links and the preview; HTML enters as one block, cleaned (item 38).
 
 ## 4. Parity
 
@@ -151,7 +165,7 @@ Every example in this specification and in its tests is fictional. Nothing from 
 - Koha addresses pages by number (`opac-page.pl?page_id=`); Elzevir by a name, with the numbers and Koha's old addresses redirected.
 - Koha shows a page whatever its dates; Elzevir hides a page that is a draft or outside its window.
 - Koha does not search its pages; Elzevir's OPAC search finds published OPAC pages in a box of their own (item 34), since a reader who searches "opening hours" expects the page.
-- Koha's editor writes HTML; Elzevir's blocks are typed values drawn by its own templates, so the page security policy needs no exception.
+- Koha's editor writes HTML and shows it as typed; Elzevir's blocks are typed values drawn by its own templates, and its HTML block is written again from a closed list (item 38), so the page security policy needs no exception.
 - The OPAC bar has no menu of pages; the home list and the footer links take its place on narrow screens.
 - A page may be only for who signed in on the OPAC ([restricted pages](../opac/restricted-pages.md)).
 - One permission writes and publishes, as in Koha (`tools.edit_additional_contents`).

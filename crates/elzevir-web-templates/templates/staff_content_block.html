@@ -99,5 +99,9 @@
         <input type="file" id="block-{{ block.number }}-image" class="visually-hidden" accept="image/png,image/jpeg,image/gif,image/webp">
         <p class="content-image-status" role="status" aria-live="polite"></p>
       </div>{% endif %}
+      {% if block.kind == "html" %}<label for="block-{{ block.number }}-text">{{ t.get("contents-html") }}</label>
+      <textarea id="block-{{ block.number }}-text" name="block-{{ block.number }}-text" class="pb-html-source" rows="12" spellcheck="false" aria-describedby="block-{{ block.number }}-html-hint">{{ block.text }}</textarea>
+      <p class="form-hint" id="block-{{ block.number }}-html-hint">{{ t.get("contents-html-hint") }}</p>
+      {% if !block.left_out.is_empty() %}<div class="pb-html-left" role="note"><strong>{{ t.get("contents-html-left") }}</strong><ul>{% for line in block.left_out %}<li>{{ line }}</li>{% endfor %}</ul></div>{% endif %}{% endif %}
       </div>
     </section>

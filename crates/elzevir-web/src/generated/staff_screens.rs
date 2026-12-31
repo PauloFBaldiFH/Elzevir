@@ -3622,6 +3622,17 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::page_problems::sees_problems,
     },
     Screen {
+        route: "/equipe/admin/estilo",
+        name_key: "tool-library-style",
+        hub: "portal",
+        kind: "policy",
+        from: None,
+        words: &[
+            "css", "style", "font", "color", "html", "estilo", "fonte", "letra", "cor",
+        ],
+        allowed: crate::library_style::writes_style,
+    },
+    Screen {
         route: "/equipe/admin/aparencia",
         name_key: "tool-appearance",
         hub: "portal",

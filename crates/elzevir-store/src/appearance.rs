@@ -126,6 +126,7 @@ pub(crate) fn apply(
             crate::elsewhere::save(connection, places, *row_version)?;
             AppearanceOutput::Done
         }
+        AppearanceCommand::Style(command) => crate::library_style::apply(connection, command)?,
         AppearanceCommand::MigrateKohaName(name) => {
             name_from_koha(connection, name)?;
             AppearanceOutput::Done
@@ -362,17 +363,20 @@ fn stored_languages(tags: &str) -> Option<OpacLanguages> {
     OpacLanguages::of(&list?)
 }
 
-/// The logo, the background image and the icon, which the hourly run keeps whatever the
-/// texts mention (spec, item 4).
+/// The logo, the background image, the icon and those of the library's style, which the
+/// hourly run keeps whatever the texts mention (spec, item 4).
 pub(crate) fn images(connection: &Connection) -> rusqlite::Result<Vec<ImageId>> {
-    connection.query_row(
+    let mut images = crate::library_style::images(connection)?;
+    let own = connection.query_row(
         "SELECT logo_id, background_image_id, icon_id FROM appearance WHERE id = 1",
         [],
         |row| {
             let kept: [Option<i64>; 3] = [row.get(0)?, row.get(1)?, row.get(2)?];
-            Ok(kept.into_iter().flatten().map(ImageId).collect())
+            Ok(kept)
         },
-    )
+    )?;
+    images.extend(own.into_iter().flatten().map(ImageId));
+    Ok(images)
 }
 
 /// The columns of the background and the icon, each with the step that adds it.

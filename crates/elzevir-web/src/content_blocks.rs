@@ -14,6 +14,7 @@ use elzevir_app::page_document::{
     ShortField, ShortProblem, TypedBlock, TypedButton,
 };
 use elzevir_app::page_hero::{HeroFocus, HeroHeight, HeroTone, MAX_HERO_BUTTONS};
+use elzevir_app::page_html::{HtmlReason, PageHtml};
 use elzevir_app::page_links::{LinkStyle, MAX_LINK_ITEMS, PageIcon};
 use elzevir_app::page_showcase::ShowcaseSource;
 use elzevir_app::popular::{Use, UsePeriod};
@@ -205,6 +206,7 @@ pub(crate) const fn type_key(kind: BlockType) -> &'static str {
         BlockType::Cards => "contents-block-type-cards",
         BlockType::Columns => "contents-block-type-columns",
         BlockType::Showcase => "contents-block-type-showcase",
+        BlockType::Html => "contents-block-type-html",
     }
 }
 
@@ -246,6 +248,33 @@ fn choices<const N: usize>(
         .collect()
 }
 
+/// What a page does not show of a piece of HTML, one line for each thing, for its editor and
+/// its preview (spec, item 38).
+pub(crate) fn left_out(t: &I18n, html: &PageHtml) -> Vec<String> {
+    let mut lines: Vec<String> = html
+        .left_out()
+        .iter()
+        .map(|left| {
+            t.get_texts(
+                match left.reason {
+                    HtmlReason::Unsafe => "contents-html-left-unsafe",
+                    HtmlReason::Tag => "contents-html-left-tag",
+                    HtmlReason::Misplaced => "contents-html-left-misplaced",
+                    HtmlReason::Attribute => "contents-html-left-attribute",
+                    HtmlReason::Link => "contents-html-left-link",
+                    HtmlReason::Image => "contents-html-left-image",
+                },
+                &[("line", &left.line.to_string()), ("name", &left.name)],
+            )
+        })
+        .collect();
+    if html.more_left_out() > 0 {
+        let more = html.more_left_out().to_string();
+        lines.push(t.get_with("contents-html-left-more", "count", &more));
+    }
+    lines
+}
+
 /// The blocks typed, as the form draws them, with the pages their buttons may go to,
 /// the branches a contact card may show and the sources a Showcase may show.
 pub(crate) fn block_forms(
@@ -264,7 +293,7 @@ pub(crate) fn block_forms(
             // A Links or Cards block offers one empty slot past its items or cards, and at
             // least three or two, so one is added without scripts (spec, item 18).
             let (slots, legend) = match kind {
-                BlockType::Text | BlockType::Columns | BlockType::Showcase => {
+                BlockType::Text | BlockType::Columns | BlockType::Showcase | BlockType::Html => {
                     (0, "contents-button-legend")
                 }
                 BlockType::Hero => (
@@ -335,6 +364,11 @@ pub(crate) fn block_forms(
                     Vec::new()
                 },
                 count: block.count.clone(),
+                left_out: if kind == BlockType::Html {
+                    left_out(t, &PageHtml::new(&block.text))
+                } else {
+                    Vec::new()
+                },
                 buttons: (0..slots)
                     .map(|slot| {
                         let mut form = button_form(
@@ -666,6 +700,7 @@ const fn about_key(kind: BlockType) -> &'static str {
         BlockType::Cards => "contents-block-about-cards",
         BlockType::Columns => "contents-block-about-columns",
         BlockType::Showcase => "contents-block-about-showcase",
+        BlockType::Html => "contents-block-about-html",
     }
 }
 
@@ -792,6 +827,8 @@ const fn block_error_key(error: BlockFieldError) -> &'static str {
         BlockFieldError::CellTextEmpty => "contents-error-cell-text-empty",
         BlockFieldError::CellTextTooLong => "contents-error-cell-text-long",
         BlockFieldError::NoImage => "contents-error-cell-no-image",
+        BlockFieldError::HtmlEmpty => "contents-error-html-empty",
+        BlockFieldError::HtmlNotAllowed => "contents-error-html-not-allowed",
         BlockFieldError::ShowcaseCount => "contents-error-showcase-count",
         BlockFieldError::Destination(error) => match error {
             // No form sends an unknown kind; it is refused before it is named.

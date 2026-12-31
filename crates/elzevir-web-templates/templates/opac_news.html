@@ -1,5 +1,6 @@
 {# docs/specs/interface/news-and-pages.md, item 13. #}
 {% extends "base.html" %}
+{% block library_style %}{% include "library_style.html" %}{% endblock %}
 {% block title %}{{ t.get("content-all-news") }}{% endblock %}
 {% block content %}
 <div class="content-reading">

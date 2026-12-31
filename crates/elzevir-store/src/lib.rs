@@ -248,6 +248,7 @@ mod label_reading;
 mod last_borrowers;
 mod late_orders;
 mod library_profiles;
+mod library_style;
 mod linking_entries;
 mod links;
 mod listing;

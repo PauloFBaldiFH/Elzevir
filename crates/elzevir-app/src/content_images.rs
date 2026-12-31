@@ -31,6 +31,17 @@ impl ImageId {
     pub fn url(self) -> String {
         format!("{MEDIA_PATH}{}", self.0)
     }
+
+    /// The image at `address`, when it is the address of one.
+    #[must_use]
+    pub fn from_url(address: &str) -> Option<Self> {
+        address
+            .strip_prefix(MEDIA_PATH)
+            .filter(|digits| digits.bytes().all(|byte| byte.is_ascii_digit()))
+            .and_then(|digits| digits.parse().ok())
+            .filter(|number| *number > 0)
+            .map(Self)
+    }
 }
 
 /// The kinds of image the server keeps; SVG is not one, since it can carry a script.

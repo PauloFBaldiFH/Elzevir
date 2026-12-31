@@ -362,6 +362,7 @@
 /equipe/portal/buscas-sem-resultado/ruido	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/portal/buscas-sem-resultado/autoridade	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/portal/problemas	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
+/equipe/admin/estilo	yes	yes	yes	n/a	n/a:the parts that a style can name, always whole	yes	yes	yes	yes	yes
 /equipe/admin/aparencia	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/modulo/circulacao	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/modulo/leitores	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
