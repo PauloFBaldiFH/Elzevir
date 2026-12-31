@@ -12804,6 +12804,7 @@ studio-field-hold-position = Place in the queue
 studio-field-item-level = For one item
 studio-field-suspended-until = Suspended until
 studio-field-waiting-since = Waiting since
+studio-field-waits-at-desk = Desk where it waits
 studio-field-pickup-by = Pickup by
 studio-field-hold-starts-on = First day it is wanted
 studio-field-hold-wanted-until = Last day it is still wanted
