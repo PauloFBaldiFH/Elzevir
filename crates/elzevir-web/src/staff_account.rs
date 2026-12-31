@@ -57,6 +57,9 @@ pub(crate) async fn page(
         (None, None) if params.feito.as_deref() == Some("alcance") => {
             vec![ok(t.get("staff-reach-saved"))]
         }
+        (None, None) if params.feito.as_deref() == Some("emergencia") => {
+            vec![ok(t.get("staff-emergency-saved"))]
+        }
         (None, None) => Vec::new(),
         (granted, revoked) => vec![ok(saved(t, granted.unwrap_or(0), revoked.unwrap_or(0)))],
     };
@@ -124,6 +127,8 @@ async fn show(
         } else {
             "staff-account-inactive"
         }),
+        emergency: member.emergency,
+        way_in: member.is_way_in(),
         reach: reach_view(t, &reach, &branches, session.identity.id == member.id),
         scope: t.get_with("staff-report-branches-scope", "count", &granted.to_string()),
         without_circulation: (!member.permissions.contains(&Permission::OperateDesk))
@@ -246,6 +251,58 @@ pub(crate) async fn change_reach(
                     ProfileRefusal::UnknownBranch => "staff-reach-branch-gone",
                     _ => refusal.message_key(),
                 }))],
+                status: StatusCode::CONFLICT,
+            };
+            show(&state, &session, profiles, staff, shown).await
+        }
+        Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+/// Fields of the emergency access form.
+#[derive(Deserialize)]
+pub(crate) struct EmergencyForm {
+    csrf: String,
+    /// `mark` or `unmark`.
+    action: String,
+}
+
+/// `POST /equipe/admin/perfis/contas/{id}/emergencia`: marks the account as emergency access,
+/// or takes the mark away (items 62 to 67).
+pub(crate) async fn change_emergency(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(form): Form<EmergencyForm>,
+) -> Response {
+    let (session, profiles) = match crate::staff_profiles::open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&session.csrf, &form.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let emergency = match form.action.as_str() {
+        "mark" => true,
+        "unmark" => false,
+        _ => return StatusCode::BAD_REQUEST.into_response(),
+    };
+    let staff = StaffId(id);
+    let (writer, actor) = (Arc::clone(&profiles), session.identity.id);
+    let command = ProfileCommand::SetEmergency { staff, emergency };
+    match tokio::task::spawn_blocking(move || writer.change(actor, command)).await {
+        Ok(Ok(_)) => Redirect::to(&format!(
+            "/equipe/admin/perfis/contas/{id}?feito=emergencia#emergency"
+        ))
+        .into_response(),
+        Ok(Err(ProfileError::Refused(ProfileRefusal::UnknownAccount))) => {
+            StatusCode::NOT_FOUND.into_response()
+        }
+        Ok(Err(ProfileError::Refused(refusal))) => {
+            let shown = Shown {
+                ticked: None,
+                revoking: Vec::new(),
+                notices: vec![refused(state.inner.i18n.get(refusal.message_key()))],
                 status: StatusCode::CONFLICT,
             };
             show(&state, &session, profiles, staff, shown).await

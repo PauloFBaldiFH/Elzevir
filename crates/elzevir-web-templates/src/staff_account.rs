@@ -22,6 +22,11 @@ pub struct StaffAccountPage<'a> {
     pub profile: String,
     /// Whether it is enabled, in words.
     pub standing: String,
+    /// Whether it is marked as emergency access (item 62).
+    pub emergency: bool,
+    /// Whether the library can count on it: marked, enabled and managing the staff accounts
+    /// (item 63).
+    pub way_in: bool,
     /// Where the account's permissions hold; `None` in an institution with one branch or
     /// none, where there is nothing to choose (item 42a).
     pub reach: Option<ReachView>,
