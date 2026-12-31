@@ -204,11 +204,13 @@ const ACADEMIC_WORK: [&str; 7] = [
 /// is of the work itself and not of a book made from it (item 14a).
 fn academic_work(record: &Record) -> Option<String> {
     let note = first_field(record, *b"502")?;
-    let text = chop(note.value(b'a').trim(), " .;,");
+    let recorded = chop(note.value(b'a').trim(), " .;,");
+    let text = if says_kind(&recorded) {
+        recorded
+    } else {
+        academic_work_in_parts(record, note)?
+    };
     let lower = text.to_lowercase();
-    if !ACADEMIC_WORK.iter().any(|kind| lower.starts_with(kind)) {
-        return None;
-    }
     // A publisher that is not the institution published a book.
     let publisher = publication_part(record, b'b')
         .map(|name| name.to_lowercase())
@@ -226,6 +228,50 @@ fn academic_work(record: &Record) -> Option<String> {
     } else {
         format!("{text}, {}", bare_year(record))
     })
+}
+
+/// Whether `text` starts with the kind of academic work.
+fn says_kind(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    ACADEMIC_WORK.iter().any(|kind| lower.starts_with(kind))
+}
+
+/// The kind of academic work each degree ends with, by a word of the degree.
+const KIND_OF_DEGREE: [(&str, &str); 9] = [
+    ("mestrado", "Dissertação"),
+    ("doutorado", "Tese"),
+    ("livre-docência", "Tese"),
+    ("livre-docencia", "Tese"),
+    ("especialização", "Trabalho de Conclusão de Curso"),
+    ("especializacao", "Trabalho de Conclusão de Curso"),
+    ("graduação", "Trabalho de Conclusão de Curso"),
+    ("bacharelado", "Trabalho de Conclusão de Curso"),
+    ("licenciatura", "Trabalho de Conclusão de Curso"),
+];
+
+/// The note of an academic work whose degree, institution and year are in parts (`$b`,
+/// `$c`, `$d`), as in 7.1.2; `None` when the degree does not say which kind it is.
+fn academic_work_in_parts(record: &Record, note: DataField<'_>) -> Option<String> {
+    let part = |code: u8| {
+        let text = chop(note.value(code).trim(), " .;,:");
+        (!text.is_empty()).then_some(text)
+    };
+    let degree = part(b'b')?;
+    let institution = part(b'c')?;
+    let lower = degree.to_lowercase();
+    let work = if says_kind(&degree) {
+        degree
+    } else {
+        let (_, kind) = (KIND_OF_DEGREE.iter()).find(|(word, _)| lower.contains(word))?;
+        format!("{kind} ({degree})")
+    };
+    let mut text = format!("{work} – {institution}");
+    let place = publication_part(record, b'a').filter(|place| !institution.ends_with(&**place));
+    for more in [place, part(b'd')].into_iter().flatten() {
+        text.push_str(", ");
+        text.push_str(&more);
+    }
+    Some(text)
 }
 
 /// The year of an academic work, as recorded.

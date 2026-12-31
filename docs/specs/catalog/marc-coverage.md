@@ -12,7 +12,7 @@ An import keeps every record whole in `source_records`, and maps to the model wh
    - `not_converted`: the conversion of the Library of Congress does not read it either;
    - `system`: it says something of the system that wrote the record, and nothing of the resource (`066`, `999`).
 2. `quiet` lists subfields left out of the report although only the source has them: the agency that transcribed the record (`040 $c`), Koha's counters of an item (`952 $l $m $n $q $r $s`) and of a record (`942`). The control subfields (`$0`, `$1`, `$2`, `$4` to `$9`, `$w`) are out of the report in every field, unless a line names them in `left` (`856 $7`).
-3. `occurrences` says when the model takes only the first of several fields: `first` (`250`, `260`, `300`, `334`, `490`, `521`), `first_with_second=1` (`264`, whose second indicator `1` is the publication) and `first_without_first=4` (`520`, whose first indicator `4` is a content warning, each one read).
+3. `occurrences` says when the model takes only the first of several fields: `first` (`250`, `260`, `300`, `334`, `490`, `521`) and `first_with_second=1` (`264`, whose second indicator `1` is the publication).
 4. The register cannot drift from the reader. A test walks every field and subfield of the framework, gives it to `marc_to_bibframe` alone and among others, and compares what changed in the model with the line. A field that starts to be read, or a new one of the framework, fails the test until its line says so. Three lines are settled by hand, because no single field shows them: `863` and `876`, which are read only through each other, and the coded positions of item 6.
 
 ## 2. What an import counts
@@ -35,7 +35,7 @@ An import keeps every record whole in `source_records`, and maps to the model wh
 
 1. Nothing in the import changes: the same records are stored, refused and matched as before.
 2. An ordinary book, as Koha exports it, gives an empty report.
-3. The same tag may have two lines in the report: `520` from the second one on in one record, and `520 $3` in another.
+3. The same tag may have two lines in the report: `490` from the second one on in one record, and `490 $3` in another.
 4. A `490` and an `830` of the same series are both `read`, although the model has one series: which of them wins is a matter of [series](series.md).
 
 ## 5. Koha
