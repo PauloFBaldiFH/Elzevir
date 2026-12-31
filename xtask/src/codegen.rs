@@ -125,6 +125,7 @@ fn all_files(root: &Path) -> Result<Vec<Generated>, String> {
         personal_data(root)?,
         glossary(root)?,
         modules(root)?,
+        marc_coverage(root)?,
         library_profiles(
             root,
             &rule_kind_rows(&rule_kinds, &own_rule_kinds)?,
@@ -220,6 +221,15 @@ fn library_profiles(
             &names,
             &header(crate::library_profiles::JSON),
         )?,
+    })
+}
+
+/// What the MARC21 reader does with each field, validated.
+fn marc_coverage(root: &Path) -> Result<Generated, String> {
+    let lines = crate::marc_coverage::read(&read_json(&root.join(crate::marc_coverage::JSON))?)?;
+    Ok(Generated {
+        name: "marc_coverage.rs".to_owned(),
+        source: crate::marc_coverage::generate(&lines, &header(crate::marc_coverage::JSON))?,
     })
 }
 
@@ -368,6 +378,7 @@ fn module_index() -> String {
          pub(crate) mod marc8;\n\
          pub(crate) mod marc8_eacc;\n\
          pub(crate) mod library_profiles;\n\
+         pub(crate) mod marc_coverage;\n\
          pub(crate) mod modules;\n\
          pub(crate) mod personal_data;\n\
          pub(crate) mod policy_choices;\n\

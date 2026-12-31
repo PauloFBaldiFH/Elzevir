@@ -10,7 +10,7 @@ use elzevir_marc::{Limits, ReadError, Record};
 
 use super::{
     FailedRecord, ImportError, ImportOptions, MarcReader, RawPlace, RawRecord, RecordFailure,
-    encode_source, prepare,
+    LeftInSource, SourceLeft, encode_source, prepare,
 };
 use crate::catalog::{CatalogReadError, CatalogRefusal, ItemData, NewRecord, RecordItem};
 use crate::import_detection::{
@@ -159,6 +159,8 @@ pub struct PreviewReport {
     pub scopes: Vec<(u64, crate::matching::MatchScope)>,
     /// All blocking diagnostics.
     pub issues: Vec<PreviewIssue>,
+    /// What would stay only in the source records.
+    pub left: LeftInSource,
 }
 
 /// Prepares a MARC stream against an existing catalog or an empty catalog.
@@ -209,7 +211,7 @@ pub fn preview_table(
             index: index as u64,
             offset: row.offset,
         };
-        inspection.prepared(place, &row.record)?;
+        inspection.prepared(place, &row.record, None)?;
     }
     Ok(inspection.report)
 }
@@ -239,6 +241,7 @@ fn inspection<'a>(
             scopes: Vec::new(),
             matches: Vec::new(),
             issues: Vec::new(),
+            left: LeftInSource::default(),
         },
     }
 }
@@ -428,7 +431,7 @@ impl Inspection<'_> {
                 .map(|record| (place, record))
                 .map_err(|error| place.failed(error))
         });
-        let (place, record) = match prepared {
+        let (place, (record, left)) = match prepared {
             Ok(record) => record,
             Err(error) => {
                 self.issue(
@@ -443,10 +446,15 @@ impl Inspection<'_> {
                 return Ok(());
             }
         };
-        self.prepared(place, &record)
+        self.prepared(place, &record, Some(&left))
     }
 
-    fn prepared(&mut self, place: RawPlace, record: &NewRecord) -> Result<(), PreviewError> {
+    fn prepared(
+        &mut self,
+        place: RawPlace,
+        record: &NewRecord,
+        left: Option<&SourceLeft>,
+    ) -> Result<(), PreviewError> {
         self.report.prepared += 1;
         if place.index >= self.from && self.report.samples.len() < MAX_PREVIEW_RECORDS {
             self.report.samples.push(PreviewSample {
@@ -463,6 +471,9 @@ impl Inspection<'_> {
             self.predict(place, record)?
         };
         if decision.record != RecordAction::Ignore {
+            if let Some(left) = left {
+                self.report.left.add_fields(left);
+            }
             for (kind, description) in [
                 (EntityKind::Work, &record.work_description),
                 (EntityKind::Instance, &record.instance.description),
@@ -478,6 +489,9 @@ impl Inspection<'_> {
             }
         }
         if decision.items != ItemsDecision::Ignore {
+            if let Some(left) = left {
+                self.report.left.add_prices(place.index, left);
+            }
             self.report.items += record.items.len() as u64;
             for (position, item) in record.items.entries().enumerate() {
                 match item {

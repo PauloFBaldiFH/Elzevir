@@ -12,6 +12,7 @@ use clap::{Args, ValueEnum};
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput, CatalogReader};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::export::{Addressed, ExportOptions, export_marc21, item_codes};
+use elzevir_app::import::left::LeftInSource;
 use elzevir_app::import::register::{ImportSource, ImportWay};
 use elzevir_app::import::{ImportOptions, ImportReport, Parallelism, import_marc21};
 use elzevir_app::import_detection::{Evidence, ImportFormat, MAX_DETECTION_BYTES, detect_format};
@@ -22,6 +23,7 @@ use elzevir_app::search::{IndexOptions, index_alongside};
 use elzevir_domain::catalog::MatchRule;
 use elzevir_marc::Limits;
 use elzevir_store::ElzevirStore;
+use elzevir_web::import_left::left_text;
 
 use crate::open_store;
 
@@ -277,6 +279,7 @@ pub(crate) fn print_preview(report: &elzevir_app::import::preview::PreviewReport
             instance.0
         );
     }
+    print_left(&report.left);
     for issue in &report.issues {
         let item = issue
             .item
@@ -465,6 +468,18 @@ fn print_import(report: &ImportReport) {
         report.replaced_items,
         report.item_failures.len()
     );
+    print_left(&report.left);
+}
+
+/// What stayed only in the source records (docs/specs/catalog/marc-coverage.md, item 13).
+fn print_left(left: &LeftInSource) {
+    // The bundle is compiled in: without it there is nothing to say the names with.
+    let Ok(texts) = crate::language_bundle("en") else {
+        return;
+    };
+    for line in left_text(&texts, left, |index| index.saturating_add(1).to_string()) {
+        println!("{line}");
+    }
 }
 
 pub(crate) fn export(args: &ExportArgs) -> Result<(), String> {

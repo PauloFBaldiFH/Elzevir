@@ -247,7 +247,7 @@ fn project_with(
             PreviewError::Edit(format!("invalid bibliographic record {}", r.index + 1))
         })?;
         let (place, record) = super::prepare(raw, &options);
-        let record = record.map_err(|_| {
+        let (record, _) = record.map_err(|_| {
             PreviewError::Edit(format!("invalid bibliographic record {}", place.index + 1))
         })?;
         let source = elzevir_marc::RecordRef::parse(

@@ -1056,6 +1056,8 @@ pub struct ImportPreview {
     pub record_pages: (Option<String>, Option<String>),
     /// Previous and next links for diagnostics.
     pub diagnostic_pages: (Option<String>, Option<String>),
+    /// What will stay only in the source records, when they are MARC.
+    pub left: Option<ImportLeft>,
 }
 
 /// One record on the review screen.
@@ -1096,6 +1098,40 @@ pub struct RecordBlocks {
     pub item_count: usize,
 }
 
+/// What stayed only in the source records (docs/specs/catalog/marc-coverage.md).
+pub struct ImportLeft {
+    /// Everything was read.
+    pub nothing: bool,
+    /// Fields, by what happens to them.
+    pub groups: Vec<ImportLeftGroup>,
+    /// How many Items have a price that was not understood.
+    pub prices: Option<String>,
+    /// Where the first of them are.
+    pub priced: Vec<String>,
+    /// That only the first ones are listed.
+    pub more: Option<String>,
+    /// How many records are in a format that is not measured.
+    pub unmeasured: Option<String>,
+}
+
+/// Fields to which the same thing happens.
+pub struct ImportLeftGroup {
+    /// What happens to them.
+    pub heading: String,
+    /// The fields, by tag.
+    pub fields: Vec<ImportLeftField>,
+}
+
+/// One field that stayed in the source, in whole or in part.
+pub struct ImportLeftField {
+    /// The three digits.
+    pub tag: String,
+    /// Its name, and the part that stayed.
+    pub name: String,
+    /// How many records have it.
+    pub records: u64,
+}
+
 /// Actual write report for the operator.
 pub struct ImportReceipt {
     /// "This is import 12.", and its page, when something entered.
@@ -1110,4 +1146,6 @@ pub struct ImportReceipt {
     pub more: bool,
     /// Whether the source and recipe were removed.
     pub removed: bool,
+    /// What stayed only in the source records, when they were MARC.
+    pub left: Option<ImportLeft>,
 }

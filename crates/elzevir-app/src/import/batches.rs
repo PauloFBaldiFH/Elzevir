@@ -340,6 +340,8 @@ pub struct Completion {
     /// The number by which the import can be undone; none when nothing entered
     /// (docs/specs/catalog/undoing-an-import.md, items 4 and 5).
     pub import: Option<elzevir_domain::catalog::BatchId>,
+    /// What stayed only in the source records of what was stored.
+    pub left: super::left::LeftInSource,
 }
 
 /// How an edit changes the source format selection.

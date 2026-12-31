@@ -1,0 +1,22 @@
+{# What stayed only in the original record: `left` is an ImportLeft and `title` its heading. #}
+{% macro left_in_source(left, title) %}
+<section class="import-left" aria-labelledby="import-left">
+  <h3 id="import-left">{{ title }}</h3>
+  {% if left.nothing %}<p>{{ t.get("import-left-none") }}</p>{% else %}
+  <p>{{ t.get("import-left-help") }}</p>
+  {% for group in left.groups %}
+  <table><caption>{{ group.heading }}</caption>
+    <thead><tr><th scope="col">{{ t.get("import-left-field") }}</th><th scope="col">{{ t.get("import-left-name") }}</th><th scope="col">{{ t.get("import-left-count") }}</th></tr></thead>
+    <tbody>{% for field in group.fields %}<tr><td>{{ field.tag }}</td><th scope="row">{{ field.name }}</th><td>{{ field.records }}</td></tr>{% endfor %}</tbody></table>
+  {% endfor %}
+  {% if let Some(prices) = left.prices.as_ref() %}
+  <p>{{ prices }} {{ t.get("import-left-prices-help") }}</p>
+  <details><summary>{{ t.get("import-left-prices-which") }}</summary>
+    <ul>{% for price in left.priced %}<li>{{ price }}</li>{% endfor %}</ul>
+    {% if let Some(more) = left.more.as_ref() %}<p>{{ more }}</p>{% endif %}
+  </details>
+  {% endif %}
+  {% if let Some(unmeasured) = left.unmeasured.as_ref() %}<p>{{ unmeasured }}</p>{% endif %}
+  {% endif %}
+</section>
+{% endmacro %}

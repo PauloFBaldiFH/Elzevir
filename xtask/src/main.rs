@@ -38,6 +38,7 @@ mod ledger;
 mod library_people;
 mod library_profiles;
 mod marc_framework;
+mod marc_coverage;
 mod modules;
 mod personal_data;
 mod policy_choices;
