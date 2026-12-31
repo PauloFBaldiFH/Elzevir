@@ -8,7 +8,7 @@
 //! answer is a wait that grows and ends by itself, counted by account and by origin.
 
 use std::collections::{HashMap, HashSet};
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv6Addr};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -25,7 +25,8 @@ const FIRST_WAIT: Duration = Duration::from_secs(30);
 const LONGEST_WAIT: Duration = Duration::from_mins(15);
 /// How long a count is remembered (spec, item 22).
 const MEMORY: Duration = Duration::from_mins(15);
-/// Most keys followed at once, so that random logins cannot fill memory (spec, item 26).
+/// Most keys followed at once, so that random logins cannot fill memory: past it, the
+/// smallest count makes room for the new one (spec, item 26).
 const MAX_FOLLOWED: usize = 10_000;
 /// The longest login an account can have (spec, item 13).
 const MAX_LOGIN: usize = 64;
@@ -128,12 +129,42 @@ fn counted_login(login: &str) -> &str {
     if login.len() <= MAX_LOGIN { login } else { "" }
 }
 
+/// What an origin is counted under: a home has a whole range of IPv6 addresses, which count
+/// as one.
+fn place(origin: Origin) -> Origin {
+    origin.map(|address| match address {
+        IpAddr::V6(address) => IpAddr::V6(Ipv6Addr::from(u128::from(address) >> 64 << 64)),
+        address @ IpAddr::V4(_) => address,
+    })
+}
+
+/// Leaves room in `counts` for those of `keys` that are new, when there are as many as are
+/// followed: what is forgotten goes first, and then the smallest count, the oldest of its size.
+fn make_room(counts: &mut HashMap<Key, Count>, keys: &[Key], now: Instant) {
+    let over = |counts: &HashMap<Key, Count>| {
+        let new = keys.iter().filter(|key| !counts.contains_key(key)).count();
+        counts.len() + new > MAX_FOLLOWED
+    };
+    if !over(counts) {
+        return;
+    }
+    counts.retain(|key, count| !count.forgotten(key, now));
+    while over(counts) {
+        let least = counts
+            .iter()
+            .filter(|(key, _)| !keys.contains(key))
+            .min_by_key(|(_, count)| (count.refusals, count.last))
+            .map(|(key, _)| key.clone());
+        let Some(least) = least else { return };
+        counts.remove(&least);
+    }
+}
+
 fn keys(login: &str, origin: Origin, proven: bool) -> Vec<Key> {
     let login = counted_login(login).to_owned();
     if proven {
         return vec![Key::Pair(login, origin)];
     }
-    // The origin first: when the table is full, it is the key an attacker cannot vary.
     vec![
         Key::Origin(origin),
         Key::Login(login.clone()),
@@ -172,6 +203,7 @@ impl SignInGuard {
     pub fn attempt(&self, login: &str, origin: Origin, now: Instant) -> Result<Counted, Duration> {
         let mut guard = self.lock();
         let state = &mut *guard;
+        let origin = place(origin);
         let pair = (counted_login(login).to_owned(), origin);
         let keys = keys(login, origin, state.proven.contains(&pair));
         let pair = Key::Pair(pair.0, pair.1);
@@ -189,19 +221,13 @@ impl SignInGuard {
             return Err(left);
         }
 
-        if state.counts.len() >= MAX_FOLLOWED {
-            state.counts.retain(|key, count| !count.forgotten(key, now));
-        }
+        make_room(&mut state.counts, &keys, now);
         let mut counted = Counted {
             refusals: 1,
             wait: None,
             unchecked: 0,
         };
         for key in keys {
-            let full = state.counts.len() >= MAX_FOLLOWED;
-            if full && !state.counts.contains_key(&key) {
-                continue;
-            }
             let free = self.free(&key);
             let is_pair = key == pair;
             let fresh = Count {
@@ -233,6 +259,7 @@ impl SignInGuard {
     /// Takes back the count of an attempt whose password was not refused: a sign-in, a
     /// disabled account, or storage that could not answer (spec, item 21).
     fn uncount(&self, state: &mut Counts, login: &str, origin: Origin, now: Instant) {
+        let origin = place(origin);
         let pair = (counted_login(login).to_owned(), origin);
         for key in keys(login, origin, state.proven.contains(&pair)) {
             let free = self.free(&key);
@@ -261,7 +288,7 @@ impl SignInGuard {
         let mut guard = self.lock();
         let state = &mut *guard;
         self.uncount(state, login, origin, now);
-        let pair = (counted_login(login).to_owned(), origin);
+        let pair = (counted_login(login).to_owned(), place(origin));
         state.counts.remove(&Key::Pair(pair.0.clone(), pair.1));
         if state.proven.len() < MAX_FOLLOWED {
             state.proven.insert(pair);
@@ -497,5 +524,78 @@ mod tests {
         let later = start + MEMORY;
         refuse_until_wait(&guard, "new", origin(1), later);
         assert!(guard.attempt("new", origin(1), later).is_err());
+    }
+
+    /// As many keys as are followed, each refused `times`.
+    fn full(times: u32, start: Instant) -> SignInGuard {
+        let guard = SignInGuard::default();
+        for login in 0..u32::try_from(MAX_FOLLOWED / 3 + 1).unwrap() {
+            let address = Some(IpAddr::V4(Ipv4Addr::from(0x0a00_0000 + login)));
+            for _ in 0..times {
+                guard
+                    .attempt(&format!("login-{login}"), address, start)
+                    .unwrap();
+            }
+        }
+        assert!(guard.lock().counts.len() >= MAX_FOLLOWED - 1);
+        guard
+    }
+
+    #[test]
+    fn a_full_table_follows_whoever_comes_next() {
+        let start = Instant::now();
+        for times in [1, 2] {
+            let guard = full(times, start);
+            let next = start + seconds(1);
+            for _ in 0..FREE_FOR_PAIR {
+                assert_eq!(guard.attempt("ana", origin(1), next).unwrap().wait, None);
+            }
+            let fifth = guard.attempt("ana", origin(1), next).unwrap();
+            assert_eq!((fifth.refusals, fifth.wait), (5, Some(FIRST_WAIT)));
+
+            // The login alone, from many places, and one place, for many logins.
+            let guard = full(times, start);
+            for from in 0..FREE_FOR_ONE_SIDE {
+                let from = origin(u8::try_from(from).unwrap());
+                assert_eq!(guard.attempt("rui", from, next).unwrap().wait, None);
+            }
+            assert!(
+                guard
+                    .attempt("rui", origin(200), next)
+                    .unwrap()
+                    .wait
+                    .is_some()
+            );
+            for login in 0..FREE_FOR_ONE_SIDE {
+                let login = format!("other-{login}");
+                assert_eq!(guard.attempt(&login, origin(201), next).unwrap().wait, None);
+            }
+            assert!(
+                guard
+                    .attempt("last", origin(201), next)
+                    .unwrap()
+                    .wait
+                    .is_some()
+            );
+            assert!(guard.lock().counts.len() <= MAX_FOLLOWED);
+        }
+    }
+
+    #[test]
+    fn the_addresses_of_one_ipv6_network_are_one_origin() {
+        let guard = SignInGuard::default();
+        let start = Instant::now();
+        let from = |network: u16, host: u16| {
+            let address = Ipv6Addr::new(0x2001, 0xdb8, 0, network, 0, 0, 0, host);
+            Some(IpAddr::V6(address))
+        };
+        for host in 0..5 {
+            guard.attempt("ana", from(1, host), start).unwrap();
+        }
+        assert!(guard.attempt("ana", from(1, 99), start).is_err());
+        assert!(guard.attempt("ana", from(2, 1), start).is_ok());
+        // A sign-in from one address answers for the network too.
+        guard.signed_in("rui", from(3, 1), start);
+        assert!(guard.attempt("rui", from(3, 2), start).is_ok());
     }
 }
