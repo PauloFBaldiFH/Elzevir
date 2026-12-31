@@ -129,6 +129,11 @@ impl LibraryHours {
         let index = usize::from(date.weekday().to_sunday_zero_offset().unsigned_abs());
         self.0.get(index).copied().flatten()
     }
+
+    /// When the library opens and closes on `date`; `None` when the week does not say both.
+    fn bounds(&self, date: Date) -> Option<(Time, Time)> {
+        self.on(date).and_then(|day| day.open.zip(day.close))
+    }
 }
 
 /// How hourly loans meet the library's closing time (`ConsiderLibraryHoursInCirculation`).
@@ -138,8 +143,36 @@ pub enum ConsiderLibraryHours {
     Ignore,
     /// A loan that would end after closing ends at closing time.
     Close,
-    /// A loan that would end after closing ends at the next opening.
+    /// A loan that would end after closing ends when the library opens the next day.
     Open,
+    /// A loan that would end while the library is closed ends when it opens again, on whichever
+    /// day that is. Koha has no such value.
+    NextOpening,
+}
+
+impl ConsiderLibraryHours {
+    /// The name of the value: Koha's, but for the one of our own.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::Ignore => "ignore",
+            Self::Close => "close",
+            Self::Open => "open",
+            Self::NextOpening => "next_opening",
+        }
+    }
+
+    /// The value with this name.
+    #[must_use]
+    pub const fn from_koha(name: &str) -> Option<Self> {
+        match name.as_bytes() {
+            b"ignore" => Some(Self::Ignore),
+            b"close" => Some(Self::Close),
+            b"open" => Some(Self::Open),
+            b"next_opening" => Some(Self::NextOpening),
+            _ => None,
+        }
+    }
 }
 
 /// Everything `calc_date_due` reads besides the start.
@@ -261,6 +294,9 @@ fn hourly_due(
     hours: u32,
     context: &DueDateContext<'_>,
 ) -> Result<Zoned, DueDateError> {
+    if context.consider_hours == ConsiderLibraryHours::NextOpening {
+        return next_opening(start, hours, context);
+    }
     let mode = context.rule.days_mode;
     let today = context.hours.on(start.date());
     let tomorrow = context.hours.on(start
@@ -316,6 +352,36 @@ fn hourly_due(
         }
         None => add_hours(start, span, context),
     }
+}
+
+/// `start` plus `hours`, or when the library opens again if it is closed then: before it opens,
+/// after it closes, or on a closed day of the calendar. A day whose hours are not known counts
+/// as open the whole day, and opens at 10 o'clock for a loan that comes from a closed one.
+fn next_opening(
+    start: &Zoned,
+    hours: u32,
+    context: &DueDateContext<'_>,
+) -> Result<Zoned, DueDateError> {
+    let span = Span::new()
+        .try_hours(hours)
+        .map_err(|_| DueDateError::OutOfRange)?;
+    let due = start
+        .checked_add(span)
+        .map_err(|_| DueDateError::OutOfRange)?;
+    let bounds = context.hours.bounds(due.date());
+    let day_off = context.calendar.is_closed(due.date());
+    match bounds {
+        Some((opens, _)) if !day_off && due.time() < opens => {
+            return at(&due, opens.hour(), opens.minute());
+        }
+        Some((_, closes)) if !day_off && due.time() <= closes => return Ok(due),
+        None if !day_off => return Ok(due),
+        _ => {}
+    }
+    let day = context.calendar.next_open(due.date(), 1, Push::Daily)?;
+    let opens = context.hours.bounds(day).map(|(opens, _)| opens);
+    let (hour, minute) = opens.map_or((RETURN_BY_HOUR, 0), |time| (time.hour(), time.minute()));
+    at(&with_date(&due, day)?, hour, minute)
 }
 
 /// `from` plus `hours`; a closed day moves to the next open day at 10 o'clock.

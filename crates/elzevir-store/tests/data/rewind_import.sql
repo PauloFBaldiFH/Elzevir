@@ -1,3 +1,5 @@
+-- Undo migration 501 (loans by the hour and the closing time).
+ALTER TABLE circulation_settings DROP COLUMN opening_hours;
 -- Undo migration 500 (the record templates).
 DROP TABLE form_template_fields;
 DROP TABLE form_template_sections;

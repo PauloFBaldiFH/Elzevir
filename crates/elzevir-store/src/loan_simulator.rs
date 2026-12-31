@@ -13,6 +13,7 @@ use elzevir_domain::calendar::Calendar;
 use elzevir_domain::checkout::{LimitQuery, loan_rule, too_many};
 use elzevir_domain::circulation::checkout_due;
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
+use elzevir_domain::due_date::LibraryHours;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::rule_branch::{ItemPlaces, Places};
 use jiff::Zoned;
@@ -20,7 +21,7 @@ use jiff::civil::Date;
 use rusqlite::Connection;
 
 use crate::CommandFailed;
-use crate::calendar::read_calendar;
+use crate::calendar::{read_calendar, read_hours};
 use crate::circulation_rules::read_rules;
 use crate::loans::{USE_DAYS_MODE, find_item, find_patron, would_be_due};
 
@@ -71,8 +72,10 @@ pub(crate) fn read(
     };
     let rules = read_rules(connection)?;
     let calendar = read_calendar(connection, branch.0)?;
+    let hours = read_hours(connection, branch.0)?;
     let by_rules = |calendar: &Calendar| {
-        due_by_the_rules(&rules, &scope, (calendar, expires), (&loan.at, choices))
+        let when = (calendar, &hours);
+        due_by_the_rules(&rules, &scope, (when, expires), (&loan.at, choices))
     };
     let regular = by_rules(&calendar);
     let (answer, due) =
@@ -122,11 +125,11 @@ pub(crate) fn read(
 fn due_by_the_rules(
     rules: &[CirculationRule],
     scope: &RuleScopeKey,
-    (calendar, expires): (&Calendar, Option<Date>),
+    (when, expires): ((&Calendar, &LibraryHours), Option<Date>),
     (at, choices): (&Zoned, &CirculationPolicy),
 ) -> Option<Zoned> {
     let rule = loan_rule(rules, scope, USE_DAYS_MODE);
-    checkout_due(at, &choices.due_date(&rule, calendar, expires)).ok()
+    checkout_due(at, &choices.due_date(&rule, when, expires)).ok()
 }
 
 /// What the desk would answer to `request`, and the due date once whatever it asks to confirm

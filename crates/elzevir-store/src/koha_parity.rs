@@ -18,7 +18,7 @@ use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::StoreError;
-use crate::calendar::read_calendar;
+use crate::calendar::{read_calendar, read_hours};
 use crate::circulation_rules::read_rules;
 use crate::course_rules::current_policy;
 use crate::holds::{CheckinItem, hold_at_checkin};
@@ -109,11 +109,14 @@ fn answer(
         policy: Some(loan.late.policy),
     };
     let calendar = read_calendar(connection, loan.lends.0)?;
+    let hours = read_hours(connection, loan.lends.0)?;
     let rule = loan_rule(rules, &scope, USE_DAYS_MODE);
     // The same computation as `circ.checkout`, from the loan's own start.
     let due = checkout_due(
         &loan.issued_at,
-        &asked.policy.due_date(&rule, &calendar, Some(expires)),
+        &asked
+            .policy
+            .due_date(&rule, (&calendar, &hours), Some(expires)),
     )
     .map(|due| due.strftime(KOHA_MINUTE).to_string())
     .map_err(|_| ParityGap::NoDueDate);

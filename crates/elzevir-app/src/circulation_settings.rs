@@ -21,6 +21,7 @@ use elzevir_domain::checkout::LostItemCheckout;
 use elzevir_domain::checkout::OverduesBlockCheckout;
 use elzevir_domain::checkout::TerminalHeldItems;
 use elzevir_domain::circulation::RenewalBase;
+use elzevir_domain::due_date::ConsiderLibraryHours;
 use elzevir_domain::expired_patron::OwnAction;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::{SharedField, SharedFields};
@@ -1596,6 +1597,9 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::CourseEndNoticeDays => whole(policy.course_end_notice_days()),
         ChoiceKey::OfflineOldestDays => whole(policy.offline_oldest_days()),
         ChoiceKey::OfflinePayments => boolean(policy.offline_payments()),
+        ChoiceKey::OpeningHours => {
+            named_by(policy.opening_hours(), ConsiderLibraryHours::koha_name)
+        }
         ChoiceKey::RecallGoesFirst => boolean(policy.recall_goes_first()),
         ChoiceKey::DifferenceClosedAlone => money(policy.difference_closed_alone()),
         ChoiceKey::RequireCashSession => boolean(policy.require_cash_session()),

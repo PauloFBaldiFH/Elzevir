@@ -737,6 +737,7 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::SeveralItems => row.several_items.is_some(),
         ChoiceKey::CourseEndNoticeDays => row.course_end_notice_days.is_some(),
         ChoiceKey::OfflineOldestDays => row.offline_oldest_days.is_some(),
+        ChoiceKey::OpeningHours => row.opening_hours.is_some(),
         ChoiceKey::RecallGoesFirst => row.recall_goes_first.is_some(),
         ChoiceKey::OfflinePayments => row.offline_payments.is_some(),
         ChoiceKey::DifferenceClosedAlone => row.difference_closed_alone.is_some(),
