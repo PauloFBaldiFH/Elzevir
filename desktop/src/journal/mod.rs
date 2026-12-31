@@ -117,10 +117,9 @@ fn private(options: &mut OpenOptions) -> &mut OpenOptions {
 /// Makes a file just created or renamed in `folder` outlive a power cut.
 fn settle(folder: &Path) -> io::Result<()> {
     // Windows keeps its folders by itself and refuses to open one as a file.
-    #[cfg(unix)]
-    File::open(folder)?.sync_all()?;
-    #[cfg(not(unix))]
-    let _ = folder;
+    if cfg!(unix) {
+        File::open(folder)?.sync_all()?;
+    }
     Ok(())
 }
 
