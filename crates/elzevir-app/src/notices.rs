@@ -5,11 +5,11 @@ use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::interlibrary_notices::RequestNotice;
 use elzevir_domain::language::Language;
-use elzevir_domain::notice::NoticeLevel;
+use elzevir_domain::notice::{NoticeLevel, Transport};
 use elzevir_domain::notice_text::NoticeText;
 use elzevir_domain::suggestion::SuggestionDecision;
-use jiff::Zoned;
 use jiff::civil::Date;
+use jiff::{SignedDuration, Zoned};
 use serde::{Deserialize, Serialize};
 
 use crate::account_messages::PaymentAbout;
@@ -33,6 +33,40 @@ pub enum NoticeOutcome {
     Failed,
     /// It will not go out, and why.
     NotDelivered(NoticeFailure),
+    /// It did not go this time, and waits for other tries
+    /// (docs/specs/circulation/notices.md, item 21b).
+    Postponed {
+        /// The server's reply code, when it gave one.
+        code: Option<u16>,
+    },
+}
+
+/// The days a notice that is refused for now is tried again before it fails
+/// (docs/specs/circulation/notices.md, item 21c; RFC 5321, section 4.5.4.1, asks for four or
+/// five).
+pub const DAYS_OF_TRIES: i64 = 5;
+
+/// A notice that was refused for now at least once and still waits.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PostponedNotice {
+    /// The notice.
+    pub notice: PendingNotice,
+    /// When it was first refused.
+    pub since: Zoned,
+    /// Whether the channel took any other notice since then: what tells one full mailbox
+    /// from a server that takes nothing.
+    pub others_went: bool,
+}
+
+impl PostponedNotice {
+    /// Whether one more refusal at `now` ends the tries: they lasted [`DAYS_OF_TRIES`], and
+    /// the channel took other notices meanwhile. While it takes none the fault is not of this
+    /// notice, which waits as the others do.
+    #[must_use]
+    pub fn is_given_up(&self, now: &Zoned) -> bool {
+        self.others_went
+            && now.duration_since(&self.since) >= SignedDuration::from_hours(24 * DAYS_OF_TRIES)
+    }
 }
 
 /// Why a notice did not go out (docs/specs/circulation/notices.md, item 44).
@@ -58,6 +92,11 @@ pub enum NoticeFailure {
     NoChannel,
     /// Every channel to the phone refused it.
     NotTaken,
+    /// It was refused for now at every try, for [`DAYS_OF_TRIES`].
+    GaveUp {
+        /// The last reply code, when there was one.
+        code: Option<u16>,
+    },
 }
 
 impl NoticeFailure {
@@ -76,6 +115,14 @@ impl NoticeFailure {
                 }
         )
     }
+
+    /// Whether the failure may be the library's own: its account, its channels or its text.
+    /// Sent again after that is put right, the notice may go
+    /// (docs/specs/circulation/notices.md, item 45a).
+    #[must_use]
+    pub const fn is_about_the_library(self) -> bool {
+        !self.is_about_the_address() && !matches!(self, Self::GaveUp { .. })
+    }
 }
 
 impl NoticeOutcome {
@@ -92,6 +139,7 @@ impl NoticeOutcome {
         match self {
             Self::Sent | Self::SentWithCopies(_) => "sent",
             Self::Failed | Self::NotDelivered(_) => "failed",
+            Self::Postponed { .. } => "pending",
         }
     }
 
@@ -102,7 +150,7 @@ impl NoticeOutcome {
         match self {
             Self::Sent => Some(0),
             Self::SentWithCopies(copies) => Some(copies),
-            Self::Failed | Self::NotDelivered(_) => None,
+            Self::Failed | Self::NotDelivered(_) | Self::Postponed { .. } => None,
         }
     }
 }
@@ -386,6 +434,45 @@ pub trait NoticeQueue: Send + Sync {
     ///
     /// When storage fails.
     fn pending_emails(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError>;
+
+    /// The oldest notices by `transport` after `after` that wait and were not refused yet, at
+    /// most `limit` (docs/specs/circulation/notices.md, item 21b).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn fresh(
+        &self,
+        transport: Transport,
+        after: NoticeId,
+        limit: usize,
+    ) -> Result<Vec<PendingNotice>, NoticeQueueError>;
+
+    /// The same of those that were refused for now.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn postponed(
+        &self,
+        transport: Transport,
+        after: NoticeId,
+        limit: usize,
+    ) -> Result<Vec<PostponedNotice>, NoticeQueueError>;
+
+    /// The notices `ask` wants that failed since `since` for what may be the library's own fault
+    /// ([`NoticeFailure::is_about_the_library`]) and still tell something true, the oldest first and at most `ask.per_page`, among the
+    /// patrons `actor` sees (docs/specs/circulation/notices.md, item 45a).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn failed_by_the_library(
+        &self,
+        actor: StaffId,
+        ask: &NoticeAsk,
+        since: Date,
+    ) -> Result<Vec<NoticeId>, NoticeQueueError>;
 
     /// The oldest printed notices still pending, at most `limit`,
     /// among the patrons `actor` sees (docs/specs/operations/staff-profiles.md, item 42b).

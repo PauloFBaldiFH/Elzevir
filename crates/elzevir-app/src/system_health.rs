@@ -343,6 +343,8 @@ pub enum ChannelSetUp {
     /// key of `elzevir.toml` that names the variable, since what is written there may be the
     /// secret itself, by mistake.
     NoSecret(Vec<&'static str>),
+    /// It is set up, and the last time it was used its password or key was refused (item 10b).
+    KeyRefused,
 }
 
 /// Why a channel needs attention.
@@ -350,6 +352,8 @@ pub enum ChannelSetUp {
 pub enum ChannelTrouble {
     /// Its password or token is not on this computer.
     NoSecret,
+    /// Its password or key is not accepted any more.
+    KeyRefused,
     /// A notice has been waiting for too long.
     Stuck,
     /// The last ones tried failed, and not for the patrons' addresses.
@@ -366,6 +370,7 @@ impl ChannelNotices {
             ChannelSetUp::Off => return None,
             // At once, before any notice waits: nobody else will say it.
             ChannelSetUp::NoSecret(_) => return Some(ChannelTrouble::NoSecret),
+            ChannelSetUp::KeyRefused => return Some(ChannelTrouble::KeyRefused),
             ChannelSetUp::On => {}
         }
         if self.keeps_failing {
@@ -490,6 +495,10 @@ mod tests {
         let lacks = ChannelSetUp::NoSecret(vec!["notices.email.password_env"]);
         let idle = notices(Transport::Email, None, false);
         assert_eq!(idle.trouble(&lacks, now), Some(ChannelTrouble::NoSecret));
+        assert_eq!(
+            idle.trouble(&ChannelSetUp::KeyRefused, now),
+            Some(ChannelTrouble::KeyRefused)
+        );
         let paper = notices(Transport::Print, Some("2026-01-01T00:00:00Z"), true);
         assert_eq!(paper.trouble(&ChannelSetUp::On, now), None);
     }

@@ -16,6 +16,7 @@ use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan as _};
 
 use crate::health::Probe;
+use crate::notice_queue::RefusedKeys;
 
 /// The channels the library set up.
 #[derive(Debug, Clone)]
@@ -24,11 +25,14 @@ pub(crate) struct SetUp {
     pub email: ChannelSetUp,
     /// The channels to the phone.
     pub mobile: ChannelSetUp,
+    /// What the senders found of their keys.
+    pub keys: Arc<RefusedKeys>,
 }
 
 impl SetUp {
-    /// What `loaded` configures, and what of it waits for its secret.
-    pub(crate) fn of(loaded: &crate::config::Loaded) -> Self {
+    /// What `loaded` configures, what of it waits for its secret, and where the senders say
+    /// what became of their `keys`.
+    pub(crate) fn of(loaded: &crate::config::Loaded, keys: Arc<RefusedKeys>) -> Self {
         const EMAIL: &str = "notices.email.";
         let (email, mobile): (Vec<_>, Vec<_>) = (loaded.missing_secrets.iter())
             .copied()
@@ -41,6 +45,21 @@ impl SetUp {
         Self {
             email: state(email, loaded.mail.is_some()),
             mobile: state(mobile, !loaded.phone.is_empty()),
+            keys,
+        }
+    }
+
+    /// How `transport` is now.
+    fn now(&self, transport: Transport) -> ChannelSetUp {
+        let set_up = match transport {
+            Transport::Email => &self.email,
+            Transport::Mobile => &self.mobile,
+            Transport::Print => &ChannelSetUp::On,
+        };
+        if *set_up == ChannelSetUp::On && self.keys.has(transport) {
+            ChannelSetUp::KeyRefused
+        } else {
+            set_up.clone()
         }
     }
 }
@@ -111,11 +130,7 @@ impl HealthReader for Reader {
             channels
                 .into_iter()
                 .map(|notices| {
-                    let set_up = match notices.channel {
-                        Transport::Email => self.set_up.email.clone(),
-                        Transport::Mobile => self.set_up.mobile.clone(),
-                        Transport::Print => ChannelSetUp::On,
-                    };
+                    let set_up = self.set_up.now(notices.channel);
                     (notices, set_up)
                 })
                 .collect()

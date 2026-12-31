@@ -329,12 +329,15 @@ fn notices(t: &I18n, server: &ServerHealth, center: bool, now: &Zoned) -> Health
             ChannelTrouble::NoSecret => {
                 let keys = match set_up {
                     ChannelSetUp::NoSecret(keys) => keys.join(", "),
-                    ChannelSetUp::Off | ChannelSetUp::On => String::new(),
+                    ChannelSetUp::Off | ChannelSetUp::On | ChannelSetUp::KeyRefused => {
+                        String::new()
+                    }
                 };
                 let texts = [("channel", name(notices)), ("keys", keys)];
                 let texts = texts.each_ref().map(|(key, text)| (*key, text.as_str()));
                 return Some(t.get_texts("health-notices-no-secret", &texts));
             }
+            ChannelTrouble::KeyRefused => "health-notices-key-refused",
             ChannelTrouble::Stuck => "health-notices-stuck",
             ChannelTrouble::Failing => "health-notices-failing",
         };

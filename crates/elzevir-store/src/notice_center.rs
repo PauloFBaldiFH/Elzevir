@@ -168,6 +168,54 @@ fn lines(
         .collect()
 }
 
+/// The notices `ask` wants that failed since `since` for what may be the library's own fault and
+/// still tell something true, the oldest first (notices.md, item 45a).
+pub(crate) fn failed_by_the_library(
+    connection: &Connection,
+    sight: Option<&str>,
+    ask: &NoticeAsk,
+    since: Date,
+) -> rusqlite::Result<Vec<NoticeId>> {
+    let from = if ask.patron.is_some() {
+        OF_PATRON
+    } else {
+        OF_EVERYONE
+    };
+    let still_true = &*crate::notices::STILL_TRUE;
+    // Only the constants go into the text; every value is bound.
+    let mut statement = connection.prepare_cached(&format!(
+        "SELECT n.id, n.patron_id {from}
+           AND n.status = 'failed' AND n.to_address IS NOT NULL
+           AND substr(n.sent_at, 1, 10) >= ?2
+           AND (?3 IS NULL OR n.transport = ?3)
+           AND (?4 IS NULL OR n.patron_id IN (SELECT id FROM patrons WHERE branch_id IN
+                    (SELECT value FROM json_each(?4))))
+           AND {still_true}
+         ORDER BY n.id"
+    ))?;
+    let mut rows = statement.query(params![
+        ask.patron.map(|patron| patron.0),
+        since.to_string(),
+        ask.channel.map(Transport::as_str),
+        sight
+    ])?;
+    let mut failed = Vec::new();
+    while let Some(row) = rows.next()? {
+        if failed.len() == ask.per_page {
+            break;
+        }
+        let (notice, patron) = (NoticeId(row.get(0)?), PatronId(row.get(1)?));
+        if matches!(
+            said(connection, patron, notice)?,
+            FailedBecause::Said(why) if why.is_about_the_library()
+        ) && !crate::hold_cancellation_notice::forgotten(connection, notice)?
+        {
+            failed.push(notice);
+        }
+    }
+    Ok(failed)
+}
+
 fn line(row: &Row<'_>) -> rusqlite::Result<NoticeLine> {
     let kind: String = row.get(4)?;
     let level: Option<i64> = row.get(5)?;

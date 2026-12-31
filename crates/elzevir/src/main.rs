@@ -108,6 +108,7 @@ mod missed_searches_run;
 mod notice_languages;
 mod notice_mail;
 mod notice_phone;
+mod notice_queue;
 mod notice_telegram;
 mod oai_config;
 mod object_storage;
@@ -1493,6 +1494,8 @@ struct Background {
     phone: Vec<notice_phone::Channel>,
     /// The hours of the day in which they send.
     phone_hours: notice_phone::PhoneHours,
+    /// What the senders find of the library's password and keys.
+    keys: Arc<notice_queue::RefusedKeys>,
     /// The country and area code the numbers patrons share with the bot are read with.
     numbers: elzevir_domain::mobile_number::NumberDefaults,
     /// Where self-registration puts new patrons, by name
@@ -1518,6 +1521,7 @@ impl From<&config::Loaded> for Background {
             mail: loaded.mail.clone(),
             phone: loaded.phone.clone(),
             phone_hours: loaded.phone_hours,
+            keys: Arc::default(),
             numbers: loaded.numbers.clone(),
             registration: loaded.self_registration.clone(),
             covers: loaded.covers.clone(),
@@ -1588,7 +1592,7 @@ impl Background {
             runs.push(runtime.spawn(notice_mail::run(
                 Arc::clone(store),
                 (mail, Arc::clone(&spoken), self.time_zone.clone()),
-                instance.to_owned(),
+                (instance.to_owned(), Arc::clone(&self.keys)),
                 control.receiver(),
             )));
         }
@@ -1611,7 +1615,7 @@ impl Background {
         runs.push(runtime.spawn(notice_phone::run(
             Arc::clone(store),
             (self.phone, self.phone_hours, spoken, self.time_zone),
-            instance.to_owned(),
+            (instance.to_owned(), self.keys),
             control.receiver(),
         )));
         Ok(runs)
@@ -1714,6 +1718,7 @@ fn serve_controlled(
         )?;
         let sources = source_servers(&store, data_dir, &loaded)?;
         let background = Background::from(&loaded);
+        let keys = Arc::clone(&background.keys);
         let catalog = public_catalog(&store, settings);
         let (oai, sru) =
             public_services((settings, &loaded), (&store, &catalog), &index, &instance);
@@ -1741,7 +1746,7 @@ fn serve_controlled(
                 oai,
                 sru,
                 elzevir_print::TypstPrinter::new(loaded.templates.clone()),
-                (loaded.phone.clone(), health_page::SetUp::of(&loaded)),
+                (loaded.phone.clone(), health_page::SetUp::of(&loaded, keys)),
             ),
         )?;
         works.reports_by(Some(app.state.clone()));
