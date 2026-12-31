@@ -4243,6 +4243,10 @@ notice-center-no-mail = { $count ->
     [one] 1 aviso por e-mail espera
    *[other] { $count } avisos por e-mail esperam
 } porque este servidor não tem servidor de e-mail configurado. Nenhum se perde. Próximo passo: quem cuida do servidor preenche a seção [notices.email] do elzevir.toml.
+notice-center-no-password = { $count ->
+    [one] 1 aviso por e-mail espera
+   *[other] { $count } avisos por e-mail esperam
+} porque a senha do servidor de e-mail não está neste computador. Nenhum se perde. Próximo passo: quem cuida do servidor cria a variável indicada em password_env, no elzevir.toml, e liga o servidor de novo.
 notice-center-states = Situações
 notice-center-every-state = Todos
 notice-center-to-send = A enviar
@@ -4264,6 +4268,7 @@ notice-center-what = Aviso
 notice-center-branch = Unidade
 notice-center-state = Situação
 notice-center-is-to-send = A enviar
+notice-center-is-postponed-on = Espera: recusado por enquanto desde { $date }
 notice-center-is-to-print = A imprimir
 notice-center-is-sent = Enviado
 notice-center-is-sent-on = Enviado em { $date }
@@ -4273,6 +4278,20 @@ notice-center-is-failed-on = Falhou em { $date }
 notice-center-again = Enviar de novo
 notice-center-print-again = Imprimir de novo
 notice-center-resent = O aviso espera para sair de novo, para o endereço que está na ficha do leitor.
+notice-center-resent-all = { $count ->
+    [0] Nenhum aviso foi enviado de novo.
+    [one] Um aviso espera para sair de novo.
+   *[other] { $count } avisos esperam para sair de novo.
+}{ $kept ->
+    [0] {""}
+    [one] {" "}Um ficou como estava: abra a linha dele e envie de novo para ver o motivo.
+   *[other] {" "}{ $kept } ficaram como estavam: envie de novo pela linha de cada um para ver o motivo.
+}
+notice-center-again-all = { $count ->
+    [one] Enviar de novo o que pode sair
+   *[other] Enviar de novo os { $count } que podem sair
+}
+notice-center-again-all-about = Alguns avisos dos últimos 7 dias falharam por um motivo que pode ser da biblioteca, como a conta de e-mail ou a chave do WhatsApp. Depois de resolver isso, envie todos de novo de uma vez.
 notice-center-to-guarantors = { $guarantors ->
     [one] Também foi para o fiador do leitor.
    *[other] Também foi para { $guarantors } fiadores do leitor.
@@ -4286,6 +4305,11 @@ notice-center-because-refused-code = O servidor de e-mail recusou o endereço �
 notice-center-because-not-accepted = O servidor de e-mail não aceitou a mensagem para “{ $to }” (código { $code }), e o motivo não é o endereço: ele pode ter tomado a mensagem por spam. A ficha está certa. Próximo passo: quem cuida do servidor confere a conta de e-mail da biblioteca, e então envie de novo.
 notice-center-because-no-channel = A biblioteca não tinha canal de WhatsApp, SMS ou Telegram configurado. Próximo passo: quem cuida do servidor configura um, e então envie de novo.
 notice-center-because-not-taken = Nenhum canal de telefone aceitou o número “{ $to }”. Próximo passo: confira com o leitor, corrija a ficha e envie de novo.
+notice-center-because-postponed = O servidor ainda não aceitou este aviso; a caixa do leitor pode estar cheia. O sistema tenta de novo a cada 15 minutos, por 5 dias, e os outros avisos seguem. Nada a fazer agora.
+notice-center-because-gave-up = O endereço “{ $to }” não recebeu nada em 5 dias de tentativas{ $code ->
+    [none] {""}
+   *[other] {" "}(código { $code })
+}. A caixa pode estar cheia ou abandonada. Próximo passo: confira com o leitor, corrija a ficha se for preciso e envie de novo.
 notice-center-because-unknown = O motivo não foi gravado (endereço “{ $to }”). Próximo passo: confira o endereço na ficha do leitor e envie de novo.
 notice-center-refused-gone = Este aviso não existe mais, ou o leitor dele foi anonimizado. Nada foi enviado.
 notice-center-refused-pending = Este aviso já espera para sair. Nada mudou.
@@ -4636,6 +4660,8 @@ health-notices-now = nos últimos { $days } dias, { $sent } enviados e { $failed
 health-notices-off = esta biblioteca não configurou. Esperando agora: { $waiting }.
 health-notices-stuck = { $channel }: há aviso esperando há mais de duas horas. Peça a quem cuida do servidor para conferir este canal.
 health-notices-failing = { $channel }: os últimos avisos falharam, e não por causa do endereço dos leitores. Peça a quem cuida do servidor para conferir este canal.
+health-notices-no-secret = { $channel }: parado, porque a senha ou a chave dele não está neste computador. Os avisos esperam e nenhum se perde. Peça a quem cuida do servidor para criar a variável indicada em { $keys }, no elzevir.toml, e ligar o servidor de novo.
+health-notices-key-refused = { $channel }: a senha ou a chave da biblioteca foi recusada. Os avisos esperam e nenhum se perde. Peça a quem cuida do servidor para trocar a senha ou a chave e ligar o servidor de novo.
 health-notices-see = Ver os avisos
 health-writes = Gravação do que é feito
 health-writes-about = Cada empréstimo, devolução e edição espera a sua vez de ser gravado. Com coisas demais ao mesmo tempo, o sistema recusa as próximas em vez de perdê-las em silêncio.

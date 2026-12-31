@@ -207,6 +207,91 @@ fn logged(data: &Path, kind: &str, patron: PatronId) -> i64 {
         .unwrap()
 }
 
+/// notices.md, items 21b and 45a: one that waits for a mailbox says so, and those that failed
+/// for the library's own fault go again with one press.
+#[test]
+fn what_failed_for_the_librarys_fault_is_sent_again_at_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let [_, _, caio] = library(dir.path());
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    // The last one is about a loan the patron asked to forget: it cannot go again.
+    for (id, kind) in [
+        (101, "WELCOME"),
+        (102, "WELCOME"),
+        (103, "WELCOME"),
+        (104, "CHECKIN"),
+    ] {
+        connection
+            .execute(
+                "INSERT INTO notices (id, patron_id, kind, branch_id, transport, to_address, day,
+                                      created_at)
+                 SELECT ?1, ?2, ?3, id, 'email', 'caio@example.org', '2026-12-' || (?1 - 90),
+                        '2026-12-01T08:00:00-03:00[America/Sao_Paulo]' FROM branches",
+                rusqlite::params![id, caio.0, kind],
+            )
+            .unwrap();
+    }
+    drop(connection);
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let refused = NoticeOutcome::NotDelivered(NoticeFailure::NotAccepted { code: 554 });
+    for (id, outcome) in [
+        (101, refused),
+        (102, refused),
+        (104, refused),
+        (103, NoticeOutcome::Postponed { code: Some(450) }),
+    ] {
+        submit(
+            &store,
+            WriteCommand::Circulation(CirculationCommand::MarkNotice {
+                notice: NoticeId(id),
+                outcome,
+                at: jiff::Zoned::now(),
+            }),
+        );
+    }
+    store.shutdown().unwrap();
+    let (_server, address) = start(dir.path());
+    let (desk, csrf) = sign_in(address, "balcao", PASSWORD);
+    let get = |path: &str| request(address, "GET", path, &desk, "");
+
+    let waiting = get(&format!("{PAGE}?estado=a-enviar"));
+    assert!(
+        waiting.contains("Waits: refused for now since"),
+        "{waiting}"
+    );
+    assert!(!waiting.contains("name=\"todos\""), "{waiting}");
+    let failed = get(&format!("{PAGE}?estado=falharam"));
+    assert!(
+        failed.contains("Send again the 2 that may go now"),
+        "{failed}"
+    );
+
+    let post = |token: &str| {
+        request(
+            address,
+            "POST",
+            PAGE,
+            &format!("{desk}{FORM}"),
+            &format!("csrf={token}&todos=1&estado=falharam&pagina=1"),
+        )
+    };
+    assert_eq!(status(&post("forged")), "403");
+    let resent = post(&csrf);
+    assert_eq!(status(&resent), "200", "{resent}");
+    assert!(
+        resent.contains("2 notices wait to go out again."),
+        "{resent}"
+    );
+    // The one with a wrong address stays, and the button is gone.
+    assert!(resent.contains("ana@exmaple.org"), "{resent}");
+    assert!(!resent.contains("name=\"todos\""), "{resent}");
+}
+
 #[test]
 fn a_failed_notice_shows_its_reason_and_is_sent_again() {
     let dir = tempfile::tempdir().unwrap();

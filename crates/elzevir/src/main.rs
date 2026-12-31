@@ -109,6 +109,7 @@ mod missed_searches_run;
 mod notice_languages;
 mod notice_mail;
 mod notice_phone;
+mod notice_queue;
 mod notice_telegram;
 mod oai_config;
 mod object_storage;
@@ -1060,7 +1061,11 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
             .mail
             .as_ref()
             .is_some_and(|mail| mail.notice_copy_to.is_some()),
-        notices_by_email: loaded.mail.is_some(),
+        notice_mail: match &loaded.mail {
+            Some(_) => elzevir_web::NoticeMail::On,
+            None if loaded.mail_lacks_password() => elzevir_web::NoticeMail::NoPassword,
+            None => elzevir_web::NoticeMail::Off,
+        },
         auto_barcode: loaded.auto_barcode,
         file_says: loaded.file_says.clone(),
         receipt_item_statuses: loaded.receipt_item_statuses,
@@ -1242,6 +1247,9 @@ fn with_acquisitions(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_purchase_overview(Arc::clone(store) as _)
 }
 
+/// The channels to the phone, and what the page of the system's health says of every channel.
+type PhoneSetUp = (Vec<notice_phone::Channel>, health_page::SetUp);
+
 /// What the page of the system's health reads: the database and the indexes, the probe of a
 /// server that started at that moment, and the channels the library set up.
 fn health_reader(
@@ -1249,7 +1257,7 @@ fn health_reader(
     indexes: &SharedIndexes<TantivyIndex>,
     server: (jiff::Timestamp, Arc<health::Probe>),
     config: &WebConfig,
-    phone: &[notice_phone::Channel],
+    set_up: health_page::SetUp,
 ) -> health_page::Reader {
     let (records, acquisitions, subscriptions, authorities, pages, lone) = shared(indexes);
     health_page::Reader {
@@ -1264,10 +1272,7 @@ fn health_reader(
         ],
         server,
         directory: data_dir.to_owned(),
-        set_up: health_page::SetUp {
-            email: config.notices_by_email,
-            mobile: !phone.is_empty(),
-        },
+        set_up,
         time_zone: config.time_zone.clone(),
         filed: Vec::new(),
         has_file: true,
@@ -1285,16 +1290,16 @@ fn web_app(
         OpacExtras,
         (task_copies::History, task_works::Runner),
     ),
-    (sources, oai, sru, printer, phone): (
+    (sources, oai, sru, printer, (phone, set_up)): (
         &Arc<source_directory::Directory>,
         Option<elzevir_web::OaiRepository>,
         Option<elzevir_web::SruServer>,
         elzevir_print::TypstPrinter,
-        Vec<notice_phone::Channel>,
+        PhoneSetUp,
     ),
 ) -> Result<WebRuntime, String> {
     let i18n = language_bundle(language)?;
-    let health = health_reader((store, data_dir), &indexes, tasks.server(), &config, &phone);
+    let health = health_reader((store, data_dir), &indexes, tasks.server(), &config, set_up);
     let health = extras.told_to(health, store)?;
     let (index, acquisitions, subscriptions, authorities, pages, lone) = indexes;
     let opac = OpacPorts {
@@ -1497,6 +1502,8 @@ struct Background {
     phone: Vec<notice_phone::Channel>,
     /// The hours of the day in which they send.
     phone_hours: notice_phone::PhoneHours,
+    /// What the senders find of the library's password and keys.
+    keys: Arc<notice_queue::RefusedKeys>,
     /// The country and area code the numbers patrons share with the bot are read with.
     numbers: elzevir_domain::mobile_number::NumberDefaults,
     /// Where self-registration puts new patrons, by name
@@ -1522,6 +1529,7 @@ impl From<&config::Loaded> for Background {
             mail: loaded.mail.clone(),
             phone: loaded.phone.clone(),
             phone_hours: loaded.phone_hours,
+            keys: Arc::default(),
             numbers: loaded.numbers.clone(),
             registration: loaded.self_registration.clone(),
             covers: loaded.covers.clone(),
@@ -1599,7 +1607,7 @@ impl Background {
             runs.push(runtime.spawn(notice_mail::run(
                 Arc::clone(store),
                 (mail, Arc::clone(&spoken), self.time_zone.clone()),
-                instance.to_owned(),
+                (instance.to_owned(), Arc::clone(&self.keys)),
                 control.receiver(),
             )));
         }
@@ -1622,7 +1630,7 @@ impl Background {
         runs.push(runtime.spawn(notice_phone::run(
             Arc::clone(store),
             (self.phone, self.phone_hours, spoken, self.time_zone),
-            instance.to_owned(),
+            (instance.to_owned(), self.keys),
             control.receiver(),
         )));
         Ok(runs)
@@ -1654,16 +1662,29 @@ fn source_servers(
     source_directory::Directory::open(Arc::clone(store) as _, data_dir, zone, file).map(Arc::new)
 }
 
-/// Says on the console what was read of the file: the author table, or that there is no file.
+/// Says on the console what was read of the file: the author table, the channels that wait for
+/// their secret, or that there is no file.
 fn say_loaded(data_dir: &Path, loaded: &config::Loaded) {
     if let Some((path, report)) = &loaded.table_report {
         println!("{}", config::summary(path, report));
     }
+    say_missing_secrets(loaded);
     if !loaded.file.present {
         let file = data_dir.join("elzevir.toml");
         println!(
             "elzevir: there is no {}: what it may set has its default",
             file.display()
+        );
+    }
+}
+
+/// Says which channels of the notices are stopped for want of their secret. The page of the
+/// system's health says it too (docs/specs/operations/system-health.md, item 10a).
+pub(crate) fn say_missing_secrets(loaded: &config::Loaded) {
+    for key in &loaded.missing_secrets {
+        eprintln!(
+            "elzevir: {key}: the variable it names is not set on this computer, so this channel \
+             is stopped and its notices wait; set it for the server and start it again"
         );
     }
 }
@@ -1712,6 +1733,7 @@ fn serve_controlled(
         )?;
         let sources = source_servers(&store, data_dir, &loaded)?;
         let background = Background::from(&loaded);
+        let keys = Arc::clone(&background.keys);
         let catalog = public_catalog(&store, settings);
         let (oai, sru) =
             public_services((settings, &loaded), (&store, &catalog), &index, &instance);
@@ -1739,7 +1761,7 @@ fn serve_controlled(
                 oai,
                 sru,
                 elzevir_print::TypstPrinter::new(loaded.templates.clone()),
-                loaded.phone.clone(),
+                (loaded.phone.clone(), health_page::SetUp::of(&loaded, keys)),
             ),
         )?;
         works.reports_by(Some(app.state.clone()));

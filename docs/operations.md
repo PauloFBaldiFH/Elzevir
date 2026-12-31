@@ -62,6 +62,55 @@ In the private set, select the file and the reader in **Inspect source**. CLI of
 
 To move a whole library in from a database dump or spreadsheets, follow [Bringing a library in from another system](import-from-another-system.md), which also says what to do when the disk fills up, the machine stops or a backup is restored in the middle.
 
+## Passwords of the notices
+
+The password of the mail server and the keys of WhatsApp, SMS and Telegram are never written in `elzevir.toml`, in the database or in a backup. The file has only the name of an environment variable, chosen by you:
+
+```toml
+[notices.email]
+from = "Biblioteca <biblioteca@example.org>"
+host = "smtp.example.org"
+user = "biblioteca@example.org"
+password_env = "ELZEVIR_MAIL_PASSWORD"
+```
+
+The variable has to exist for the account that runs the server. Keep the passwords in a safe place of your own too, because a new computer needs them again. While a variable is missing, Elzevir runs, only that channel stops, its notices wait, and **Administration → System health** says so. After setting it, start the server again.
+
+In the commands below, `elzevir` is the name of the service. Additional institutions have their own, such as `elzevir-ID`.
+
+**Linux with systemd.** Create a file that only the administrator reads, and tell the service about it:
+
+```sh
+sudo install -m 600 /dev/null /etc/elzevir/passwords.env
+sudo nano /etc/elzevir/passwords.env      # one line for each: ELZEVIR_MAIL_PASSWORD="the password"
+sudo systemctl edit elzevir
+```
+
+In the editor that opens, write these two lines, save, and restart:
+
+```ini
+[Service]
+EnvironmentFile=/etc/elzevir/passwords.env
+```
+
+```sh
+sudo systemctl restart elzevir
+```
+
+**Linux with OpenRC.** Write `export ELZEVIR_MAIL_PASSWORD='the password'` in `/etc/conf.d/elzevir`, protect it with `sudo chmod 600 /etc/conf.d/elzevir`, and run `sudo rc-service elzevir restart`.
+
+**Windows service.** In PowerShell opened with "Run as administrator":
+
+```powershell
+$service = 'HKLM:\SYSTEM\CurrentControlSet\Services\elzevir'
+New-ItemProperty -Path $service -Name Environment -PropertyType MultiString -Force -Value 'ELZEVIR_MAIL_PASSWORD=the password'
+Restart-Service elzevir
+```
+
+For more than one, write them after `-Value` with a comma between them, because the command replaces the whole list. Other accounts of this computer may read this value.
+
+**Personal installation.** Set the variable for your own account and open Elzevir again. On Windows, search for "Edit environment variables for your account". On Linux and macOS, use the file your session reads when you sign in, such as `~/.profile`.
+
 ## Backups and Recovery
 
 ```sh
@@ -70,7 +119,7 @@ elzevir operations --config CAMINHO/server.toml list
 elzevir backup verify --input "CAMINHO/backups/elzevir-<id>.elzevir.zst"
 ```
 
-A full .elzevir.zst backup includes a consistent SQLite image, library settings and repository objects. Elzevir checks their hashes and rebuilds the search index on restore. Authorize remote storage again after a full restore. Historical .age files require the original recovery key. Save existing cloud plans again to enable automatic uploads in the new format.
+A full .elzevir.zst backup includes a consistent SQLite image, library settings and repository objects. Elzevir checks their hashes and rebuilds the search index on restore. Authorize remote storage again after a full restore. On another computer, set the [passwords of the notices](#passwords-of-the-notices) again too: the restore does not need them, and says which ones are missing. Historical .age files require the original recovery key. Save existing cloud plans again to enable automatic uploads in the new format.
 
 The Backup section allows you to create, verify, export, restore and set local and cloud retention/scheduling. Managed restore in the panel stops the service, preserves the previous files, and checks health after restart. In **Backup**, press `o` and use `F2` in the copy or key field. `F4` lists managed copies of the institution. `F3` opens the home folder in the panel host. Use `F5` to include files with other extensions. In SSH, both paths must exist on the server. Pasting a path only fills the field. F7 chooses the literal form and F8 the interpreted when both identify files. **Verify copy** checks the file hashes and SQLite integrity before opening the review. The focus begins at **Back**. To apply, select **Restore** with the arrow and confirm with Enter. **Database only** preserves the installation settings and credentials and rebuilds the index. History distinguishes failure before replacement, return to previous installation and pending recovery. Failure of health causes an attempt to return to the previous installation. The backup restore command is offline and requires stopped server and --confirm-restore.
 

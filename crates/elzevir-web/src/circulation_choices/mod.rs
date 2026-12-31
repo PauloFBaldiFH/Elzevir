@@ -1023,22 +1023,22 @@ fn missing(state: &AppState, choice: ChoiceKey, policy: &Policies) -> Option<Str
                 ChoiceKey::ClaimsFrom => policy.technical.claims_from(),
                 _ => policy.technical.claims_reply_to(),
             };
-            return (!address.value.is_empty() && !config.notices_by_email)
+            return (!address.value.is_empty() && !config.notice_mail.sends())
                 .then(|| state.inner.i18n.get("choice-missing-mail-server"));
         }
         ChoiceKey::RequestMails => {
             let on = policy.opac.request_mails().value != RequestMails::NONE;
-            return (on && !config.notices_by_email)
+            return (on && !config.notice_mail.sends())
                 .then(|| state.inner.i18n.get("choice-missing-mail-server"));
         }
         ChoiceKey::NewSuggestionMail => {
             let on = policy.opac.new_suggestion_mail().value != SuggestionMail::Nobody;
-            return (on && !config.notices_by_email)
+            return (on && !config.notice_mail.sends())
                 .then(|| state.inner.i18n.get("choice-missing-mail-server"));
         }
         ChoiceKey::RegistrationMail => {
             let on = policy.opac.registration_mail().value != RegistrationMail::Nobody;
-            return (on && !config.notices_by_email)
+            return (on && !config.notice_mail.sends())
                 .then(|| state.inner.i18n.get("choice-missing-mail-server"));
         }
         ChoiceKey::OthersSuggestions | ChoiceKey::VisitorSuggestions => {
@@ -1051,7 +1051,7 @@ fn missing(state: &AppState, choice: ChoiceKey, policy: &Policies) -> Option<Str
         }
         _ => return None,
     };
-    let lacks_mail = needs_mail && !config.notices_by_email;
+    let lacks_mail = needs_mail && !config.notice_mail.sends();
     let key = match (config.list_sharing.is_none(), lacks_mail) {
         (false, false) => return None,
         (true, false) => "choice-missing-address",

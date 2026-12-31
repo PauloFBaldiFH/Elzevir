@@ -9,11 +9,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use elzevir_app::basket_mail::{OrderMail, OrderMessage};
-use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
-use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::circulation_rules::CirculationCommand;
+use elzevir_app::commands::WriteCommand;
 use elzevir_app::interlibrary::partner_mail::{AskMail, AskMessage};
 use elzevir_app::notices::{
-    MailNow, MailNowError, NoticeFailure, NoticeOutcome, NoticeQueue, PendingNotice,
+    MailNow, MailNowError, NoticeFailure, NoticeId, NoticeOutcome, NoticeQueue, PendingNotice,
 };
 use elzevir_app::page_problems::PageProblemCommand;
 use elzevir_app::patrons::PatronCommand;
@@ -21,6 +21,7 @@ use elzevir_app::purchase_suggestions::{SuggestionCommand, SuggestionToTell};
 use elzevir_app::record_reports::RecordReportCommand;
 use elzevir_app::self_registration::RegistrationsToTell;
 use elzevir_app::serial_claims::{ClaimMail, ClaimMessage, Recipient};
+use elzevir_domain::notice::Transport as Channel;
 use elzevir_domain::technical_policy::TechnicalPolicy;
 use elzevir_store::ElzevirStore;
 use elzevir_web::{
@@ -30,18 +31,17 @@ use elzevir_web_templates::I18n;
 use jiff::tz::TimeZone;
 use lettre::address::Envelope;
 use lettre::message::header::ContentType;
-use lettre::message::{Mailbox, Mailboxes};
+use lettre::message::{Mailbox, Mailboxes, MessageBuilder};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{Address, Message, SmtpTransport, Transport};
+use sha2::{Digest, Sha256};
 
 use crate::logging::{self, Event};
 use crate::notice_languages::NoticeLanguages;
+use crate::notice_queue::{self, Delivery, Done, RefusedKeys, failed};
 
 /// How long between runs (Koha's crontab runs the queue every 15 minutes).
 const EVERY: Duration = Duration::from_mins(15);
-
-/// Most notices one run sends.
-const BATCH: usize = 100;
 
 /// How the connection to the mail server is protected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -147,6 +147,40 @@ impl MailSettings {
     }
 }
 
+/// A message from `from` with its `Message-ID`: `id`, or one of its own. The receiving
+/// servers may refuse a message without it, and not every mail server adds one (RFC 5322,
+/// section 3.6.4). Every message of Elzevir starts here.
+pub(crate) fn new_message(from: &Mailbox, id: Option<String>) -> MessageBuilder {
+    let id = id.or_else(|| {
+        let mut bytes = [0; 16];
+        getrandom::fill(&mut bytes).ok()?;
+        Some(message_id(u128::from_be_bytes(bytes), from))
+    });
+    // Without a source of random numbers, the library that writes the message makes one.
+    Message::builder().from(from.clone()).message_id(id)
+}
+
+/// `number` as a `Message-ID` of the domain of `from`, which says nothing of the computer.
+fn message_id(number: u128, from: &Mailbox) -> String {
+    format!("<{number:032x}@{}>", from.email.domain())
+}
+
+/// The `Message-ID` of `notice`, which the staff sent again `times`. A notice that goes twice
+/// because the connection fell has the same, so that the patron's mailbox may show it once;
+/// one that a person sends again is another message. Nobody reads the patron in it.
+fn notice_message_id(settings: &MailSettings, notice: &PendingNotice, times: u64) -> String {
+    let mut seen = Sha256::new();
+    seen.update(notice.id.0.to_be_bytes());
+    seen.update(times.to_be_bytes());
+    for text in [notice.to.as_deref().unwrap_or_default(), &notice.library] {
+        seen.update(text.as_bytes());
+        seen.update([0]);
+    }
+    let first =
+        (seen.finalize().iter().take(16)).fold(0, |number, byte| (number << 8) | u128::from(*byte));
+    message_id(first, &settings.from)
+}
+
 /// The mail server for a message that cannot wait for the queue: the link of a password
 /// recovery (docs/specs/opac/patron-account.md, item 31).
 #[derive(Clone)]
@@ -162,8 +196,7 @@ impl MailNow for MailAtOnce {
     fn send_now(&self, to: &str, subject: &str, body: &str) -> Result<(), MailNowError> {
         let sent = (|| {
             let to = to.parse::<Mailbox>().map_err(|e| e.to_string())?;
-            let mut builder = Message::builder()
-                .from(self.settings.from.clone())
+            let mut builder = new_message(&self.settings.from, None)
                 .to(to)
                 .subject(subject)
                 .header(ContentType::TEXT_PLAIN);
@@ -307,8 +340,9 @@ impl VendorMailer {
     ) -> Result<(), MailNowError> {
         let sent = (|| {
             let (from, reply_to) = self.chosen()?;
+            let from = from.as_ref().unwrap_or(&self.settings.from);
             let message = vendor_message(
-                from.as_ref().unwrap_or(&self.settings.from),
+                new_message(from, None),
                 answers_to
                     .or(reply_to.as_ref())
                     .or(self.settings.reply_to.as_ref()),
@@ -333,7 +367,7 @@ impl VendorMailer {
 ///
 /// Koha: `C4::Letters::SendAlerts` (`claimissues`, `orderacquisition`)
 fn vendor_message(
-    from: &Mailbox,
+    builder: MessageBuilder,
     reply_to: Option<&Mailbox>,
     (to, copies): (&Recipient, &[Recipient]),
     subject: &str,
@@ -350,8 +384,7 @@ fn vendor_message(
             address,
         ))
     };
-    let mut builder = Message::builder()
-        .from(from.clone())
+    let mut builder = builder
         .to(mailbox(to)?)
         .subject(subject)
         .header(ContentType::TEXT_PLAIN);
@@ -390,25 +423,15 @@ impl AskMail for VendorMailer {
     }
 }
 
-/// What became of one notice.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Delivery {
-    /// Taken or refused for good: recorded on the notice.
-    Done(NoticeOutcome),
-    /// The server could not be reached or refused for now: tried again next run.
-    Later,
-}
-
-/// The notice will not go out, and why (notices.md, item 44).
-const fn failed(why: NoticeFailure) -> Delivery {
-    Delivery::Done(NoticeOutcome::NotDelivered(why))
-}
-
+/// Sends one notice. One that was refused before, `again`, goes without the guarantors when
+/// they are what the server refuses for now: the patron's own does not wait for them.
 fn deliver(
     transport: &SmtpTransport,
     settings: &MailSettings,
+    id: &str,
     text: (String, String),
     notice: &PendingNotice,
+    again: bool,
 ) -> Delivery {
     let Some(addresses) = addresses(notice) else {
         return failed(NoticeFailure::BadAddress);
@@ -423,6 +446,7 @@ fn deliver(
         match deliver_copied(
             transport,
             settings,
+            Some(id.to_owned()),
             text.clone(),
             addresses.clone(),
             &copies,
@@ -432,10 +456,12 @@ fn deliver(
             }
             // A refusal may be of a guarantor's address, and says nothing of the patron's.
             Delivery::Done(_) => {}
-            Delivery::Later => return Delivery::Later,
+            Delivery::Postponed(_) if again => {}
+            waits => return waits,
         }
     }
-    deliver_to(transport, settings, text, addresses)
+    let id = Some(id.to_owned());
+    deliver_copied(transport, settings, id, text, addresses, &[])
 }
 
 /// Whom the notice goes to and where its answers go; `None` without an address that reads as
@@ -457,7 +483,7 @@ fn deliver_to(
     text: (String, String),
     addresses: (Mailboxes, Option<Mailbox>),
 ) -> Delivery {
-    deliver_copied(transport, settings, text, addresses, &[])
+    deliver_copied(transport, settings, None, text, addresses, &[])
 }
 
 /// The same, with `copies` in copy: the server takes it for all of them or for none.
@@ -466,20 +492,25 @@ fn deliver_to(
 fn deliver_copied(
     transport: &SmtpTransport,
     settings: &MailSettings,
+    id: Option<String>,
     text: (String, String),
     addresses: (Mailboxes, Option<Mailbox>),
     copies: &[Mailbox],
 ) -> Delivery {
-    let Some(message) = compose(settings, text, addresses, copies) else {
+    let Some(message) = compose(settings, id, text, addresses, copies) else {
         return failed(NoticeFailure::NotWritten);
     };
     match settings.send(transport, &message) {
         Ok(()) => Delivery::Done(NoticeOutcome::Sent),
-        Err(error) if error.is_permanent() => {
+        Err(error) => {
             let said = std::error::Error::source(&error).map(ToString::to_string);
-            refused(error.status().map(u16::from), said.as_deref())
+            let code = error.status().map(u16::from);
+            if error.is_permanent() {
+                refused(code, said.as_deref())
+            } else {
+                refused_for_now(code, said.as_deref())
+            }
         }
-        Err(_) => Delivery::Later,
     }
 }
 
@@ -490,12 +521,11 @@ fn refused(code: Option<u16>, said: Option<&str>) -> Delivery {
     let Some(code) = code else {
         return failed(NoticeFailure::Refused { code });
     };
-    match (code, said.and_then(enhanced)) {
-        // The account or its password (RFC 4954, sections 4 and 6), and the day's limit.
-        // `x.1.7` and `x.1.8` are the sender's own address.
-        (530 | 534 | 535 | 538, _) | (_, Some((1, 7 | 8) | (4, 5) | (7, 0 | 8 | 9 | 11))) => {
-            Delivery::Later
-        }
+    match (code, said.and_then(|said| enhanced('5', said))) {
+        // The account or its password (RFC 4954, sections 4 and 6).
+        (530 | 534 | 535 | 538, _) | (_, Some((7, 8 | 9 | 11))) => Delivery::KeyRefused,
+        // The day's limit, and `x.1.7` and `x.1.8`, the sender's own address.
+        (_, Some((1, 7 | 8) | (4, 5) | (7, 0))) => Delivery::Stop,
         // Nobody receives at the address: `5.1.x` and `5.2.1`, and `5.4.1` from the servers
         // that hide it so. Without the longer code, the short one says it.
         (_, Some((1, _) | (2 | 4, 1)) | None) => {
@@ -505,25 +535,39 @@ fn refused(code: Option<u16>, said: Option<&str>) -> Delivery {
     }
 }
 
-/// The subject and the detail of the enhanced status code a refusal starts with, such as
-/// `5.4.5` (RFC 3463, section 2).
-fn enhanced(said: &str) -> Option<(u16, u16)> {
-    let mut parts = said.split_whitespace().next()?.split('.');
-    let class = parts.next()?;
-    let subject = parts.next()?.parse().ok()?;
-    let detail = parts.next()?.parse().ok()?;
-    (class == "5" && parts.next().is_none()).then_some((subject, detail))
+/// What a refusal for now, or no answer at all, means. A full mailbox, a server that asks a
+/// new sender to come back later or an address nobody can check yet is of one notice, and the
+/// others go on. Without a code nobody answered, and the rest is the server's or the
+/// account's: every notice waits (docs/specs/circulation/notices.md, item 21b).
+fn refused_for_now(code: Option<u16>, said: Option<&str>) -> Delivery {
+    match (code, said.and_then(|said| enhanced('4', said))) {
+        // The sign-in (RFC 4954, sections 4 and 6), which the server could not check now.
+        (None | Some(421 | 432 | 454), _)
+        // The mail system itself (`x.3.x`), the messages it takes in a while, and who sends.
+        | (_, Some((3, _) | (4, 5) | (7, 0 | 8 | 28))) => Delivery::Stop,
+        (code, _) => Delivery::Postponed(code),
+    }
 }
 
-/// The message of one text; `None` when it cannot be written.
+/// The subject and the detail of the enhanced status code of `class` a refusal starts with,
+/// such as `5.4.5` (RFC 3463, section 2).
+fn enhanced(class: char, said: &str) -> Option<(u16, u16)> {
+    let mut parts = said.split_whitespace().next()?.split('.');
+    let given = parts.next()?;
+    let subject = parts.next()?.parse().ok()?;
+    let detail = parts.next()?.parse().ok()?;
+    (given.chars().eq([class]) && parts.next().is_none()).then_some((subject, detail))
+}
+
+/// The message of one text, with `id` or one of its own; `None` when it cannot be written.
 fn compose(
     settings: &MailSettings,
+    id: Option<String>,
     (subject, body): (String, String),
     (to, reply_to): (Mailboxes, Option<Mailbox>),
     copies: &[Mailbox],
 ) -> Option<Message> {
-    let mut builder = Message::builder()
-        .from(settings.from.clone())
+    let mut builder = new_message(&settings.from, id)
         .subject(subject)
         .header(ContentType::TEXT_PLAIN);
     for to in to {
@@ -546,11 +590,12 @@ fn compose(
 fn send_copy(
     transport: &SmtpTransport,
     settings: &MailSettings,
+    id: String,
     text: (String, String),
     addresses: (Mailboxes, Option<Mailbox>),
     copy_to: &Address,
 ) -> bool {
-    let Some(message) = compose(settings, text, addresses, &[]) else {
+    let Some(message) = compose(settings, Some(id), text, addresses, &[]) else {
         return false;
     };
     let from = settings
@@ -621,7 +666,7 @@ fn send_reports(
         match tell_branch(store, settings, report)? {
             Told::Sent => sent += 1,
             Told::Failed => failed += 1,
-            Told::NoAddress => {}
+            Told::NoAddress | Told::Waits => {}
         }
     }
     Some((sent, failed))
@@ -692,6 +737,8 @@ enum Told {
     Failed,
     /// The branch has nowhere to be told.
     NoAddress,
+    /// Its mailbox refused it for now: it is told at the next run.
+    Waits,
 }
 
 /// Sends `report` to the address the library set, else to the branch's, else to the
@@ -707,9 +754,11 @@ fn tell_branch(
         return Some(Told::NoAddress);
     };
     let transport = settings.transport().ok()?;
-    let Delivery::Done(outcome) = deliver_to(&transport, settings, report.text, (to.into(), None))
-    else {
-        return None;
+    let outcome = match deliver_to(&transport, settings, report.text, (to.into(), None)) {
+        Delivery::Done(outcome) => outcome,
+        // One mailbox does not keep the other branches from being told.
+        Delivery::Postponed(_) => return Some(Told::Waits),
+        Delivery::Waits | Delivery::Stop | Delivery::KeyRefused => return None,
     };
     let told = if outcome == NoticeOutcome::Sent {
         Told::Sent
@@ -764,65 +813,70 @@ fn tell(
     let done = match deliver_to(&transport, settings, text, (to, None)) {
         Delivery::Done(NoticeOutcome::Sent) => (1, 0),
         Delivery::Done(_) => (0, 1),
-        Delivery::Later => return None,
+        Delivery::Postponed(_) => return Some((0, 0)),
+        Delivery::Waits | Delivery::Stop | Delivery::KeyRefused => return None,
     };
     // Refused for good, it is not tried again: the list still has everything.
     let marked = store.submit(told).map(elzevir_store::Pending::wait);
     matches!(marked, Ok(Ok(_))).then_some(done)
 }
 
-/// Sends up to [`BATCH`] pending notices and records each outcome; how many were sent, how
-/// many failed and how many copies for the library did not go (item 18d), or `None` when the
-/// queue or the server could not be reached.
+/// Sends the notices that wait, from `turn` on for those refused before, and records each
+/// outcome; what was done and how many copies for the library did not go (item 18d), or
+/// `None` when the queue could not be reached.
 fn send_pending(
     store: &ElzevirStore,
-    settings: &MailSettings,
+    (settings, keys): (&MailSettings, &RefusedKeys),
     languages: &NoticeLanguages,
     time_zone: &TimeZone,
-) -> Option<(u64, u64, u64)> {
-    let mut pending = store.pending_emails(BATCH).ok()?;
-    if pending.is_empty() {
-        return Some((0, 0, 0));
-    }
+    turn: &mut NoticeId,
+) -> Option<(Done, u64)> {
     let transport = settings.transport().ok()?;
-    let (mut sent, mut failed, mut uncopied) = (0, 0, 0);
-    for notice in &mut pending {
+    let mut to_copy = Vec::new();
+    let done = notice_queue::run((store, Channel::Email, time_zone), turn, |notice, again| {
         let texts = languages.choose(notice);
         let text = notice_text(texts, notice, time_zone);
-        let outcome = match deliver(&transport, settings, text.clone(), notice) {
-            Delivery::Done(outcome) => outcome,
-            Delivery::Later => return None,
-        };
-        let at = jiff::Timestamp::now().to_zoned(time_zone.clone());
-        let marked = store
-            .submit(WriteCommand::Circulation(CirculationCommand::MarkNotice {
-                notice: notice.id,
-                outcome,
-                at,
-            }))
-            .map(elzevir_store::Pending::wait);
-        if !matches!(
-            marked,
-            Ok(Ok(WriteOutput::Circulation(
-                CirculationOutput::NoticeMarked { .. }
-            )))
-        ) {
-            return None;
-        }
-        match outcome {
-            NoticeOutcome::Sent | NoticeOutcome::SentWithCopies(_) => sent += 1,
-            NoticeOutcome::Failed | NoticeOutcome::NotDelivered(_) => failed += 1,
-        }
-        // After the mark: a notice sent is never sent again for the sake of its copy.
-        if outcome.copies().is_some()
+        // Unread, it only makes a copy of a notice look like the first one.
+        let times = store.times_sent_again(notice.id).unwrap_or(0);
+        let id = notice_message_id(settings, notice, times);
+        let delivery = deliver(&transport, settings, &id, text.clone(), notice, again);
+        keys.set(Channel::Email, delivery == Delivery::KeyRefused);
+        if let Delivery::Done(outcome) = delivery
+            && outcome.copies().is_some()
             && let Some(copy_to) = &settings.notice_copy_to
             && let Some(addresses) = addresses(notice)
-            && !send_copy(&transport, settings, text, addresses, copy_to)
         {
+            to_copy.push((id, text, addresses, copy_to));
+        }
+        delivery
+    });
+    // After the marks: a notice sent is never sent again for the sake of its copy.
+    let mut uncopied = 0;
+    for (id, text, addresses, copy_to) in to_copy {
+        if !send_copy(&transport, settings, id, text, addresses, copy_to) {
             uncopied += 1;
         }
     }
-    Some((sent, failed, uncopied))
+    Some((done?, uncopied))
+}
+
+/// Sends what else goes by e-mail: the reports to the branches, the mistakes and the problems
+/// reported. How many went and how many failed, or `None` when the storage or the server
+/// could not be reached.
+fn send_others(
+    store: &ElzevirStore,
+    settings: &MailSettings,
+    t: &I18n,
+    time_zone: &TimeZone,
+) -> Option<(u64, u64)> {
+    let today = jiff::Timestamp::now().to_zoned(time_zone.clone()).date();
+    let reports = send_reports(store, settings, t, today)?;
+    let mistakes = send_mistakes(store, settings, t)?;
+    let problems = send_problems(store, settings, t)?;
+    Some((
+        reports.0 + mistakes.0 + problems.0,
+        reports.1 + mistakes.1 + problems.1,
+    ))
 }
 
 /// Sends the pending e-mail notices now and then every 15 minutes, until `shutdown` turns
@@ -830,44 +884,55 @@ fn send_pending(
 pub(crate) async fn run(
     store: Arc<ElzevirStore>,
     (settings, t, time_zone): (MailSettings, Arc<NoticeLanguages>, TimeZone),
-    instance: String,
+    (instance, keys): (String, Arc<RefusedKeys>),
     mut shutdown: tokio::sync::watch::Receiver<bool>,
 ) {
+    let mut turn = NoticeId(0);
     loop {
-        let (store_now, settings_now, t_now, zone_now) = (
+        let (store_now, settings_now, t_now, zone_now, keys_now) = (
             Arc::clone(&store),
             settings.clone(),
             Arc::clone(&t),
             time_zone.clone(),
+            Arc::clone(&keys),
         );
         let done = tokio::task::spawn_blocking(move || {
-            let notices = send_pending(&store_now, &settings_now, &t_now, &zone_now)?;
-            let today = jiff::Timestamp::now().to_zoned(zone_now).date();
-            let reports = send_reports(&store_now, &settings_now, t_now.own(), today)?;
-            let mistakes = send_mistakes(&store_now, &settings_now, t_now.own())?;
-            let problems = send_problems(&store_now, &settings_now, t_now.own())?;
-            let sent = notices.0 + reports.0 + mistakes.0 + problems.0;
-            let failed = notices.1 + reports.1 + mistakes.1 + problems.1;
-            Some(((sent, failed), notices.2))
+            let mut turn = turn;
+            let how = (&settings_now, &*keys_now);
+            let (notices, uncopied) = send_pending(&store_now, how, &t_now, &zone_now, &mut turn)?;
+            // A server that takes no notice takes no report: they wait for the next run too.
+            let others = if notices.stopped {
+                None
+            } else {
+                send_others(&store_now, &settings_now, t_now.own(), &zone_now)
+            };
+            Some((notices, others, uncopied, turn))
         })
         .await;
-        if let Ok(Some((_, copies @ 1..))) = done {
-            logging::emit(&instance, Event::NoticeCopiesFailed { copies });
-        }
-        match done {
-            // A quiet run leaves no line in the log.
-            Ok(Some(((0, 0), _))) => {}
-            Ok(Some(((sent, failed), _))) => {
-                logging::emit(
-                    &instance,
-                    Event::NoticesSent {
-                        by: "email",
-                        sent,
-                        failed,
-                    },
-                );
+        let (mut sent, mut failed, mut reached) = (0, 0, false);
+        if let Ok(Some((notices, others, copies, next))) = done {
+            turn = next;
+            let others_done = others.unwrap_or_default();
+            sent = notices.sent + others_done.0;
+            failed = notices.failed + others_done.1;
+            reached = others.is_some();
+            if copies > 0 {
+                logging::emit(&instance, Event::NoticeCopiesFailed { copies });
             }
-            _ => logging::emit(&instance, Event::NoticesSendFailed { by: "email" }),
+        }
+        // A quiet run leaves no line in the log.
+        if (sent, failed) != (0, 0) {
+            logging::emit(
+                &instance,
+                Event::NoticesSent {
+                    by: "email",
+                    sent,
+                    failed,
+                },
+            );
+        }
+        if !reached {
+            logging::emit(&instance, Event::NoticesSendFailed { by: "email" });
         }
         tokio::select! {
             () = tokio::time::sleep(EVERY) => {}
@@ -884,11 +949,13 @@ pub(crate) async fn run(
 pub(crate) mod tests {
     use super::*;
     use elzevir_app::notices::OverdueReport;
-    use elzevir_app::notices::{NoticeAbout, NoticeId, NoticeItem};
+    use elzevir_app::notices::{NoticeAbout, NoticeItem};
     use elzevir_domain::notice::NoticeLevel;
     use elzevir_domain::notice_text::NoticeText;
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpListener;
+
+    const ID: &str = "<1@example.org>";
 
     fn notice() -> PendingNotice {
         PendingNotice {
@@ -1119,6 +1186,8 @@ pub(crate) mod tests {
                     }
                     seen.push_str(&line);
                 }
+                // Whatever it is about (notices.md, item 20b).
+                assert!(seen.contains("\nMessage-ID: <"), "{seen}");
                 b"250 queued\r\n"
             } else if command.starts_with("QUIT") {
                 writer.write_all(b"221 bye\r\n").unwrap();
@@ -1676,7 +1745,7 @@ pub(crate) mod tests {
             let transport = settings.transport().unwrap();
             let text = ("Subject".to_owned(), "Body".to_owned());
             assert_eq!(
-                deliver(&transport, &settings, text, notice),
+                deliver(&transport, &settings, ID, text, notice, false),
                 Delivery::Done(NoticeOutcome::Sent)
             );
             drop(transport);
@@ -1755,12 +1824,13 @@ pub(crate) mod tests {
         let transport = settings.transport().unwrap();
         let text = ("Subject".to_owned(), "Olá, Ana.".to_owned());
         assert_eq!(
-            deliver(&transport, &settings, text, &notice()),
+            deliver(&transport, &settings, ID, text, &notice(), false),
             Delivery::Done(NoticeOutcome::Sent)
         );
         drop(transport);
         let seen = server.join().unwrap();
         assert!(seen.contains("To: ana@example.org"), "{seen}");
+        assert!(seen.contains("Message-ID: <1@example.org>"), "{seen}");
         assert!(seen.contains("Reply-To: central@example.org"), "{seen}");
         assert!(
             seen.contains("From: Biblioteca <biblioteca@example.org>"),
@@ -1781,7 +1851,7 @@ pub(crate) mod tests {
                 ..notice()
             };
             let text = ("Subject".to_owned(), "Body".to_owned());
-            let done = deliver(&transport, &settings, text, &notice);
+            let done = deliver(&transport, &settings, ID, text, &notice, false);
             drop(transport);
             (done, server.join().unwrap())
         };
@@ -1819,6 +1889,7 @@ pub(crate) mod tests {
             let went = send_copy(
                 &transport,
                 &settings,
+                ID.to_owned(),
                 ("Subject".to_owned(), "Olá, Ana.".to_owned()),
                 addresses(&notice()).unwrap(),
                 &address("avisos@example.org").unwrap(),
@@ -1871,12 +1942,22 @@ pub(crate) mod tests {
         };
         let zone = TimeZone::get("America/Sao_Paulo").unwrap();
         let languages = NoticeLanguages::of(I18n::portuguese().unwrap()).unwrap();
-        let done = send_pending(&store, &settings, &languages, &zone);
-        assert_eq!(done, Some((1, 0, 1)));
+        let done = send_pending(
+            &store,
+            (&settings, &RefusedKeys::default()),
+            &languages,
+            &zone,
+            &mut NoticeId(0),
+        );
+        let sent = Done {
+            sent: 1,
+            ..Done::default()
+        };
+        assert_eq!(done, Some((sent, 1)));
         let seen = server.join().unwrap();
         assert!(seen.contains("RCPT TO:<ana@example.org>"), "{seen}");
         assert!(!seen.contains("copias@example.org"), "{seen}");
-        assert!(store.pending_emails(BATCH).unwrap().is_empty());
+        assert!(store.pending_emails(1).unwrap().is_empty());
     }
 
     /// notices.md, item 17b.1: what the library's own account did wrong leaves the notices
@@ -1889,15 +1970,15 @@ pub(crate) mod tests {
             (
                 535,
                 "5.7.8 Username and Password not accepted",
-                Delivery::Later,
+                Delivery::KeyRefused,
             ),
-            (530, "Authentication required", Delivery::Later),
+            (530, "Authentication required", Delivery::KeyRefused),
             (
                 550,
                 "5.4.5 Daily user sending limit exceeded",
-                Delivery::Later,
+                Delivery::Stop,
             ),
-            (550, "5.1.8 Sender address rejected", Delivery::Later),
+            (550, "5.1.8 Sender address rejected", Delivery::Stop),
             (550, "5.7.1 Message rejected as spam", other(550)),
             (552, "5.2.2 Mailbox full", other(552)),
             (550, "5.1.1 No such user here", address(550)),
@@ -1914,6 +1995,28 @@ pub(crate) mod tests {
         assert!(!NoticeFailure::NotAccepted { code: 550 }.is_about_the_address());
     }
 
+    /// notices.md, item 21b.
+    #[test]
+    fn a_refusal_for_now_tells_one_mailbox_from_the_server() {
+        for (code, said, means) in [
+            (450, "4.2.2 Mailbox full", Delivery::Postponed(Some(450))),
+            (452, "4.2.2 Over quota", Delivery::Postponed(Some(452))),
+            (451, "4.7.1 Greylisted", Delivery::Postponed(Some(451))),
+            (450, "Host not found", Delivery::Postponed(Some(450))),
+            (421, "4.7.0 Try again later", Delivery::Stop),
+            (454, "4.7.0 Temporary failure", Delivery::Stop),
+            (452, "4.3.1 Insufficient storage", Delivery::Stop),
+            (450, "4.7.28 Unusual rate", Delivery::Stop),
+        ] {
+            assert_eq!(
+                refused_for_now(Some(code), Some(said)),
+                means,
+                "{code} {said}"
+            );
+        }
+        assert_eq!(refused_for_now(None, None), Delivery::Stop);
+    }
+
     /// docs/specs/circulation/patrons.md, item 76: `both` is one message to the two.
     #[test]
     fn a_notice_to_two_addresses_is_one_message() {
@@ -1924,7 +2027,7 @@ pub(crate) mod tests {
         both.to = Some("ana@home.example, ana@work.example".to_owned());
         let text = ("Subject".to_owned(), "Olá, Ana.".to_owned());
         assert_eq!(
-            deliver(&transport, &settings, text, &both),
+            deliver(&transport, &settings, ID, text, &both, false),
             Delivery::Done(NoticeOutcome::Sent)
         );
         drop(transport);
@@ -1935,6 +2038,36 @@ pub(crate) mod tests {
         );
     }
 
+    /// notices.md, item 20b.
+    #[test]
+    fn every_message_has_an_id_and_the_same_notice_keeps_its_own() {
+        let settings = settings(25);
+        let id = |notice: &PendingNotice, times| notice_message_id(&settings, notice, times);
+        let first = id(&notice(), 0);
+        assert!(
+            first.starts_with('<') && first.ends_with("@example.org>"),
+            "{first}"
+        );
+        assert_eq!(id(&notice(), 0), first, "a try after the connection fell");
+        assert_ne!(id(&notice(), 1), first, "the staff sent it again");
+        let mut other = notice();
+        other.id = NoticeId(2);
+        assert_ne!(id(&other, 0), first);
+        // What goes at once, a claim, an order or a report has one of its own each time.
+        let of = || {
+            let message = new_message(&settings.from, None);
+            let message = message
+                .to(settings.from.clone())
+                .body(String::new())
+                .unwrap();
+            let text = String::from_utf8(message.formatted()).unwrap();
+            let line = text.lines().find(|line| line.starts_with("Message-ID: <"));
+            line.unwrap().to_owned()
+        };
+        assert!(of().ends_with("@example.org>"));
+        assert_ne!(of(), of());
+    }
+
     #[test]
     fn a_refused_address_fails_and_an_unreachable_server_waits() {
         let (port, server) = mail_server(true);
@@ -1942,14 +2075,14 @@ pub(crate) mod tests {
         let transport = settings.transport().unwrap();
         let text = || ("Subject".to_owned(), "Body".to_owned());
         assert_eq!(
-            deliver(&transport, &settings, text(), &notice()),
+            deliver(&transport, &settings, ID, text(), &notice(), false),
             failed(NoticeFailure::Refused { code: Some(550) }),
             "the reason keeps the server's reply code"
         );
         let mut unreadable = notice();
         unreadable.to = Some("ana at example.org".to_owned());
         assert_eq!(
-            deliver(&transport, &settings, text(), &unreadable),
+            deliver(&transport, &settings, ID, text(), &unreadable, false),
             failed(NoticeFailure::BadAddress)
         );
         drop(transport);
@@ -1957,8 +2090,8 @@ pub(crate) mod tests {
         // Nobody listens on the port any more.
         let transport = settings.transport().unwrap();
         assert_eq!(
-            deliver(&transport, &settings, text(), &notice()),
-            Delivery::Later
+            deliver(&transport, &settings, ID, text(), &notice(), false),
+            Delivery::Stop
         );
     }
 
