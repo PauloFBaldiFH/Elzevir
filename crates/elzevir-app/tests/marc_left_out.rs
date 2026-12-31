@@ -362,3 +362,69 @@ fn series(name: &str) -> Statement {
         ],
     )
 }
+
+/// What Koha answered about the six records of the file above (specification, section 5).
+#[test]
+fn koha_received_the_records_as_the_report_says() {
+    const RECORDING: &str = include_str!("data/koha-marc-left-out.tsv");
+    const FILE: &[u8] = include_bytes!("data/koha-marc-left-out.mrc");
+    let lines: Vec<Vec<&str>> = RECORDING
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+        .map(|line| line.split('\t').collect())
+        .collect();
+    let of = |kind: &str| -> Vec<&[&str]> {
+        (lines.iter().filter(|line| line[0] == kind))
+            .map(|line| &line[1..])
+            .collect()
+    };
+    // With the search by control number, Koha takes only an article with Leader/07 `a` for a
+    // part of the journal: record 2 has `m`, record 3 is what Elzevir writes.
+    assert_eq!(of("components"), [["0", "2,3", "0"], ["1", "3", "0"]]);
+    // Both name their host, and where they stand in it.
+    assert_eq!(of("host")[2], ["3", "1", "v. 2, n. 3, p. 10-20"]);
+    // The series is found by its name in `440` as in `490` and `830`.
+    assert_eq!(of("series"), [["4", "4", "0"], ["5", "5", "0"]]);
+
+    // Of the full record, Koha has every field of the file, and so nothing of the report.
+    let raw = (FILE.split_inclusive(|&byte| byte == 0x1d)).nth(5).unwrap();
+    let sent = Record::from_ref(&RecordRef::parse(raw, &Limits::default()).unwrap());
+    let sent: Vec<String> = (sent.fields.iter())
+        .filter_map(|field| match field {
+            Field::Control { .. } => None,
+            Field::Data {
+                tag,
+                indicators,
+                subfields,
+            } => Some(format!(
+                "{}\t{}\t{}",
+                String::from_utf8_lossy(tag.as_bytes()),
+                String::from_utf8_lossy(indicators).replace(' ', "#"),
+                (subfields.iter())
+                    .map(|part| format!(
+                        "${} {}",
+                        char::from(part.code),
+                        String::from_utf8_lossy(&part.value)
+                    ))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            )),
+        })
+        .collect();
+    let stored: Vec<String> = (of("field").iter())
+        .filter(|field| !field[0].starts_with("00"))
+        .map(|field| field.join("\t"))
+        .collect();
+    assert_eq!(stored, sent);
+    let (record, texts) = full();
+    let left = left_out(&record, RecordFormat::Marc21, &Limits::default()).unwrap();
+    let report = format!("{left:?}");
+    let arrived = stored.join("\n");
+    for value in &texts {
+        assert_ne!(
+            arrived.contains(value.as_str()),
+            report.contains(&format!("{value:?}")),
+            "{value}"
+        );
+    }
+}

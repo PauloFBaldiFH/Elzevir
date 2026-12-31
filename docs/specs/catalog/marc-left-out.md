@@ -33,3 +33,11 @@ The record form has every property of the ontology, and MARC has a place for par
 
 - `elzevir-app/tests/marc_left_out.rs`: an ordinary book and an article lose nothing in any format; the 200 records of the oracle's export lose nothing; every text of a record with every property of the ontology filled is in the file or in the report; a role in words; a short text; items 14 and 15.
 - `elzevir-web/tests/staff_catalog`: the note and the page, for one edition and for a selection, and without signing in.
+
+## 5. Proof on the oracle
+
+Recorded on 2026-12-31 on Koha 26.05.06 with `tools/marc-left-out-recorder/record.pl` and six fictional records that Elzevir writes (`crates/elzevir-app/tests/data/koha-marc-left-out.mrc`); the answer is in `koha-marc-left-out.tsv`, beside it, and `koha_received_the_records_as_the_report_says` reads it.
+
+- **The article.** With `UseControlNumber` on, Koha lists as part of the journal only the article with Leader/07 `a`; the one with `m`, which is what Elzevir wrote before item 14, does not show. With it off, it lists both. In both, the article finds its journal and says where it stands in it (`$g`).
+- **The series.** Koha's series search finds the book by the name of the series in `440` and in `490` with `830` alike.
+- **The full record.** Koha keeps every field that the file has, with its indicators and subfields. What the report names is not there.

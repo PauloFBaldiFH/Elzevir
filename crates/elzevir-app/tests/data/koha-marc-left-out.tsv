@@ -1,0 +1,22 @@
+# Koha 26.0506000 on the oracle: tools/marc-left-out-recorder/record.pl
+components	0	2,3	0
+components	1	3	0
+host	1	0	
+host	2	1	v. 2, n. 3, p. 10-20
+host	3	1	v. 2, n. 3, p. 10-20
+host	4	0	
+host	5	0	
+host	6	0	
+series	4	4	0
+series	5	5	0
+field	001		22924
+field	008		      |||||||||              000 0 por  
+field	020	##	$a 9788535914849
+field	100	1#	$a Exemplo, Ana $4 aut
+field	245	10	$a Livro fictício / $c valor de edição em responsibilityStatement.
+field	264	#1	$a São Paulo : $b Editora Fictícia, $c 2020.
+field	264	#4	$c valor de edição em copyrightDate
+field	300	##	$a 120 p. $c valor de edição em dimensions
+field	362	0#	$a valor de edição em firstIssue-valor de edição em lastIssue
+field	520	##	$a Um resumo inventado.
+field	561	##	$a valor de edição em custodialHistory

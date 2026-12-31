@@ -32,6 +32,16 @@ async function serve(dir) {
   return { server, base };
 }
 
+// The search answers with the new family once the index took it in.
+async function listed(page, base, title) {
+  for (let turn = 0; turn < 40; turn += 1) {
+    await page.goto(`${base}/equipe/acervo?q=${encodeURIComponent(title)}`);
+    if ((await page.locator("details.family-focus").count()) > 0) return;
+    await page.waitForTimeout(250);
+  }
+  assert.fail(`${title} is not in the listing: ${(await page.innerText("main")).slice(0, 400)}`);
+}
+
 async function check(name, browser, base) {
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await context.newPage();
@@ -49,8 +59,6 @@ async function check(name, browser, base) {
   for (const part of ["work", "instance"]) {
     await form.locator(`[data-part="${part}"] .form-field[data-change="Title"] input`).first().fill(title);
   }
-  const field = (property) => form.locator(`[data-part="instance"] .form-field[data-property="${property}"][data-change="Statements"]`);
-
   // A duration has no place in the export yet; the title has.
   const duration = form.locator('[data-part="work"] .form-field[data-property="duration"][data-change="Statements"]');
   await duration.locator(".row-add").press("Enter");
@@ -58,7 +66,7 @@ async function check(name, browser, base) {
   await form.locator('button[type="submit"]').first().press("Enter");
   await form.waitFor({ state: "detached" });
 
-  await page.goto(`${base}/equipe/acervo?q=${encodeURIComponent(title)}`);
+  await listed(page, base, title);
   const menu = page.locator("details.export-menu[data-left-out]").first();
   if (!(await menu.isVisible())) await page.locator("details.family-focus > summary").first().press("Enter");
   await menu.locator("summary").press("Enter");
@@ -79,7 +87,7 @@ async function check(name, browser, base) {
   assert.equal(await row.count(), 1);
 
   // The selected families lead to the same page.
-  await page.goto(`${base}/equipe/acervo?q=${encodeURIComponent(title)}`);
+  await listed(page, base, title);
   await page.locator("input.family-select").first().focus();
   await page.keyboard.press("Space");
   await page.locator("a.selection-left-out").press("Enter");
