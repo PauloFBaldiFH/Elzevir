@@ -90,7 +90,10 @@ pub(super) async fn all(
     let (previous, next) = asked.around(PACKAGES, read.total);
     render(&OnlineListPage {
         t,
-        url: PACKAGES,
+        url: PACKAGES.to_owned(),
+        back: super::to_home(t),
+        warning: None,
+        act: None,
         notice: notice(&state, &headers, &session, PACKAGES),
         title: t.get("online-packages"),
         hint: t.get("online-packages-hint"),
@@ -274,6 +277,16 @@ async fn page(
             said_under(t, own, &agreements, sees),
         ));
     }
+    let ways = match &kept {
+        None => Vec::new(),
+        Some(kept) => {
+            let id = kept.id;
+            match with(port, move |port| port.title_counts(id)).await {
+                Ok(counts) => vec![super::titles::on_package(t, id, counts)],
+                Err(error) => return failed(&error, &NEEDED),
+            }
+        }
+    };
     let page = OnlineFormPage {
         t,
         csrf: &session.csrf,
@@ -290,6 +303,7 @@ async fn page(
         ),
         is_kept: kept.is_some(),
         row_version: kept.as_ref().map_or(0, |kept| kept.row_version),
+        ways,
         warnings: Vec::new(),
         sections,
         said,

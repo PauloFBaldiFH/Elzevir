@@ -5,6 +5,7 @@
 mod agreements;
 mod packages;
 mod platforms;
+mod titles;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::modules::ElectronicResourcesUse;
@@ -13,12 +14,16 @@ use elzevir_app::online_collection::agreements::{
 };
 use elzevir_app::online_collection::packages::{Package, PackageId, PackagePage, PackageQuery};
 use elzevir_app::online_collection::platforms::{Platform, PlatformId, PlatformPage};
+use elzevir_app::online_collection::titles::{
+    ListSample, LoadedList, PackageTitle, TitleCounts, TitleId, TitlePage, TitleQuery,
+};
 use elzevir_app::online_collection::{
     OnlineCollection, OnlineCommand, OnlineCounts, OnlineError, OnlineOutput, OnlineRefusal,
     WarnedAgreement,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::vendors::VendorId;
+use elzevir_domain::catalog::InstanceId;
 use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, Row};
@@ -47,6 +52,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &OnlineCommand) -> Result<WriteOu
             OnlineOutput::Platform(platforms::apply(connection, command)?)
         }
         OnlineCommand::Package(command) => OnlineOutput::Package(packages::apply(tx, command)?),
+        OnlineCommand::Titles(command) => OnlineOutput::Titles(titles::apply(connection, command)?),
     };
     Ok(WriteOutput::Online(output))
 }
@@ -228,6 +234,46 @@ impl OnlineCollection for ElzevirStore {
     fn package(&self, id: PackageId) -> Result<Option<Package>, OnlineError> {
         self.readers()
             .read(|connection| packages::one(connection, id))
+            .map_err(unavailable)
+    }
+
+    fn package_titles(
+        &self,
+        package: PackageId,
+        query: &TitleQuery,
+    ) -> Result<TitlePage, OnlineError> {
+        self.readers()
+            .read(|connection| titles::titles(connection, package, query))
+            .map_err(unavailable)
+    }
+
+    fn title_counts(&self, package: PackageId) -> Result<TitleCounts, OnlineError> {
+        self.readers()
+            .read(|connection| titles::counts(connection, package))
+            .map_err(unavailable)
+    }
+
+    fn package_title(&self, id: TitleId) -> Result<Option<PackageTitle>, OnlineError> {
+        self.readers()
+            .read(|connection| titles::title(connection, id))
+            .map_err(unavailable)
+    }
+
+    fn title_candidates(&self, id: TitleId) -> Result<Vec<(InstanceId, String)>, OnlineError> {
+        self.readers()
+            .read(|connection| titles::candidates(connection, id))
+            .map_err(unavailable)
+    }
+
+    fn last_title_list(&self, package: PackageId) -> Result<Option<LoadedList>, OnlineError> {
+        self.readers()
+            .read(|connection| titles::last_list(connection, package))
+            .map_err(unavailable)
+    }
+
+    fn title_list_sample(&self, list: &LoadedList) -> Result<ListSample, OnlineError> {
+        self.readers()
+            .read(|connection| titles::sample(connection, list))
             .map_err(unavailable)
     }
 

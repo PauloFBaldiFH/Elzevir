@@ -6,6 +6,7 @@ use elzevir_app::online_collection::agreements::{
 };
 use elzevir_app::online_collection::packages::{MAX_AGREEMENTS, PackageCommand, PackageRefusal};
 use elzevir_app::online_collection::platforms::{PlatformCommand, PlatformRefusal};
+use elzevir_app::online_collection::titles::{TitleCommand, TitlesRefusal};
 use elzevir_app::online_collection::{BadText, OnlineCommand, TextField};
 use elzevir_domain::acquisitions::agreement::{AgreementWarning, MAX_PERIODS, PeriodRefusal};
 use elzevir_web_templates::{I18n, OnlineOption};
@@ -154,6 +155,9 @@ pub(super) fn said_of_platform(t: &I18n, refusal: &PlatformRefusal) -> String {
 pub(super) fn said_of_package(t: &I18n, refusal: &PackageRefusal) -> String {
     match refusal {
         PackageRefusal::Unknown => t.get("online-refused-package-unknown"),
+        PackageRefusal::HasTitles(count) => {
+            t.get_numbers("online-refused-has-titles", &[("count", *count)])
+        }
         PackageRefusal::Stale => t.get("online-refused-stale"),
         PackageRefusal::NoName => t.get("online-refused-name"),
         PackageRefusal::Text(bad) => bad_text(t, *bad),
@@ -172,6 +176,53 @@ pub(super) fn said_of_package(t: &I18n, refusal: &PackageRefusal) -> String {
             t.get_with("online-refused-many-agreements", "most", &most)
         }
         PackageRefusal::AgreementsDenied => t.get("online-refused-agreements-denied"),
+    }
+}
+
+/// Why a list of titles was not changed.
+pub(super) fn said_of_titles(t: &I18n, refusal: &TitlesRefusal) -> String {
+    match refusal {
+        TitlesRefusal::UnknownPackage => t.get("online-refused-package-unknown"),
+        TitlesRefusal::UnknownList | TitlesRefusal::NotNow(_) | TitlesRefusal::TooManyRows => {
+            t.get("online-refused-file-changed")
+        }
+        TitlesRefusal::UnknownTitle => t.get("online-refused-title-unknown"),
+        TitlesRefusal::UnknownInstance => t.get("online-refused-record"),
+        TitlesRefusal::AnotherMidway(_) => t.get("online-refused-file-midway"),
+        TitlesRefusal::ManyLeave { gone, of } => t.get_numbers(
+            "online-refused-many-leave",
+            &[("count", *gone), ("of", *of)],
+        ),
+    }
+}
+
+/// What a command of a list of titles did, for the History.
+fn logged_titles(t: &I18n, command: &TitleCommand) -> String {
+    match command {
+        TitleCommand::Begin { file, total, .. } => {
+            t.get_numbers_and_texts("trail-online-file", &[("count", *total)], &[("file", file)])
+        }
+        TitleCommand::Read { .. } | TitleCommand::Apply { .. } => t.get("trail-online-file-used"),
+        TitleCommand::Discard { .. } => t.get("trail-online-file-discarded"),
+        TitleCommand::Tie {
+            instance: Some(instance),
+            title,
+        } => t.get_texts(
+            "trail-online-title-tied",
+            &[
+                ("title", &title.0.to_string()),
+                ("record", &instance.0.to_string()),
+            ],
+        ),
+        TitleCommand::Tie {
+            instance: None,
+            title,
+        } => t.get_with(
+            "trail-online-title-no-record",
+            "title",
+            &title.0.to_string(),
+        ),
+        TitleCommand::LookAgain { .. } => t.get("trail-online-looked"),
     }
 }
 
@@ -204,6 +255,7 @@ pub(super) fn logged(t: &I18n, command: &OnlineCommand) -> String {
         OnlineCommand::Package(PackageCommand::Change { details, .. }) => {
             named(changed(details.in_use), &details.name)
         }
+        OnlineCommand::Titles(command) => logged_titles(t, command),
         OnlineCommand::Agreement(AgreementCommand::Delete { .. })
         | OnlineCommand::Platform(PlatformCommand::Delete { .. })
         | OnlineCommand::Package(PackageCommand::Delete { .. }) => t.get("trail-online-deleted"),

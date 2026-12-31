@@ -19927,6 +19927,175 @@ trail-online-changed = Alterado. Nome: "{ $name }".
 trail-online-agreement-changed = Alterado. Nome: "{ $name }"; situação: { $state }.
 trail-online-out-of-use = Alterado. Nome: "{ $name }"; fora de uso.
 trail-online-deleted = Apagado.
+online-titles = Títulos do pacote
+online-titles-of = Títulos de "{ $name }"
+online-titles-hint = O que o fornecedor diz que o pacote tem. Esta lista não cria registros no catálogo.
+online-titles-there = { $count ->
+    [one] Lista de títulos: { $count } título
+   *[other] Lista de títulos: { $count } títulos
+}
+online-titles-total = { $count ->
+    [one] { $count } título
+   *[other] { $count } títulos
+}
+online-titles-none = Nenhum título com o que foi pedido.
+online-titles-empty = Este pacote ainda não tem lista. Envie o arquivo que o fornecedor manda.
+online-title-page = Título de um pacote
+online-show = Mostrar
+online-show-there = Os que estão no pacote ({ $count })
+online-show-tied = Ligados ao catálogo ({ $count })
+online-show-untied = Sem registro no catálogo ({ $count })
+online-show-doubts = À espera de escolha ({ $count })
+online-show-left = Os que saíram ({ $count })
+online-numbers = ISSN ou ISBN
+online-in-catalog = No catálogo
+online-tie-missing = Sem registro com este número
+online-tie-found = Ligado pelo número a:
+online-tie-doubt = Mais de um registro tem este número. Escolha um.
+online-tie-chosen = Ligado pela equipe a:
+online-tie-no_record = A equipe disse que não tem registro
+online-look-again = Procurar de novo no catálogo
+online-look-again-hint = Procura pelo ISSN ou ISBN os títulos que ainda não têm registro. O que foi escolhido à mão não muda.
+online-look-again-found = { $count ->
+    [one] { $count } título foi ligado ao catálogo.
+   *[other] { $count } títulos foram ligados ao catálogo.
+}
+online-covers = O que está disponível
+online-covers-both = de { $first } a { $last }
+online-covers-from = desde { $first }
+online-covers-to = até { $last }
+online-volume = v. { $value }
+online-issue = n. { $value }
+online-month = { $month }/{ $year }
+online-wall-newest-days = { $count ->
+    [one] só o último dia
+   *[other] só os últimos { $count } dias
+}
+online-wall-newest-months = { $count ->
+    [one] só o último mês
+   *[other] só os últimos { $count } meses
+}
+online-wall-newest-years = { $count ->
+    [one] só o último ano
+   *[other] só os últimos { $count } anos
+}
+online-wall-oldest-days = { $count ->
+    [one] menos o último dia
+   *[other] menos os últimos { $count } dias
+}
+online-wall-oldest-months = { $count ->
+    [one] menos o último mês
+   *[other] menos os últimos { $count } meses
+}
+online-wall-oldest-years = { $count ->
+    [one] menos o último ano
+   *[other] menos os últimos { $count } anos
+}
+online-kind = Tipo
+online-kind-book = Livro
+online-kind-serial = Periódico
+online-online-number = ISSN ou ISBN da versão online
+online-print-number = ISSN ou ISBN da versão impressa
+online-depth = Quanto há de cada um
+online-depth-full = Texto completo
+online-depth-selected = Só alguns artigos
+online-depth-abstracts = Só os resumos
+online-covers-notes = O que o fornecedor escreve sobre o acesso
+online-publisher = Editora
+online-author = Primeiro autor
+online-edition = Edição
+online-free = De graça para todos
+online-vendor-number = Número no fornecedor
+online-title-said = O que o fornecedor diz
+online-title-left = Saiu do pacote em { $day }. O leitor não vê mais este título por aqui.
+online-title-candidates = Registros com o mesmo número:
+online-title-tie-to = Ligar a "{ $name }" (registro { $number })
+online-title-record = Número do registro no catálogo
+online-title-record-hint = O número da edição, como aparece na página dela.
+online-title-tie = Ligar a este registro
+online-title-no-record = Dizer que não tem registro
+online-title-no-record-hint = O título deixa de ser procurado no catálogo quando chega outra lista.
+online-file = Arquivo do fornecedor
+online-file-page = Arquivo da lista de títulos
+online-file-of = Arquivo com os títulos de "{ $name }"
+online-file-send = Enviar um arquivo de títulos
+online-file-hint = O arquivo no formato KBART, que os fornecedores oferecem: um texto com as colunas separadas por tabulação. Nada muda antes de você conferir.
+online-file-read-it = Ler o arquivo
+online-file-read = O arquivo foi lido. Confira o que muda e use a lista.
+online-file-reading = A leitura do arquivo "{ $file }" não terminou.
+online-file-waits = O arquivo "{ $file }" espera a sua conferência.
+online-file-midway = O arquivo "{ $file }" começou a ser usado e não terminou.
+online-file-state-reading = A leitura do arquivo "{ $file }", de { $day }, não terminou. Se ela parou, envie o arquivo de novo.
+online-file-state-waiting = O arquivo "{ $file }", de { $day }, foi lido e ainda não mudou nada.
+online-file-state-leaving = O arquivo "{ $file }", de { $day }, começou a ser usado e não terminou. Continue de onde parou.
+online-file-state-entering = O arquivo "{ $file }", de { $day }, começou a ser usado e não terminou. Continue de onde parou.
+online-file-state-done = A lista de agora é a do arquivo "{ $file }", de { $day }.
+online-file-total = { $count ->
+    [one] O arquivo tem { $count } título.
+   *[other] O arquivo tem { $count } títulos.
+}
+online-file-same = { $count ->
+    [one] { $count } continua como estava.
+   *[other] { $count } continuam como estavam.
+}
+online-file-new = { $count ->
+    [one] { $count } título novo
+   *[other] { $count } títulos novos
+}
+online-file-changed = { $count ->
+    [one] { $count } título mudou ou voltou
+   *[other] { $count } títulos mudaram ou voltaram
+}
+online-file-gone = { $count ->
+    [one] { $count } título sai do pacote
+   *[other] { $count } títulos saem do pacote
+}
+online-file-more = { $count ->
+    [one] E mais { $count }.
+   *[other] E mais { $count }.
+}
+online-file-problems = { $count ->
+    [one] { $count } coisa do arquivo não foi entendida
+   *[other] { $count } coisas do arquivo não foram entendidas
+}
+online-file-use = Usar esta lista
+online-file-go-on = Continuar de onde parou
+online-file-discard = Deixar este arquivo de lado
+online-file-many = Confirmo que saem { $count } dos { $of } títulos do pacote.
+online-file-used = A lista está em uso, e os títulos foram procurados no catálogo.
+online-file-discarded = O arquivo foi deixado de lado. A lista continua como estava.
+online-file-too-large = O arquivo está vazio ou passa de { $most } MB. Nada foi lido.
+online-file-no-column = Este arquivo não é uma lista de títulos: falta a coluna "publication_title" na primeira linha. Peça ao fornecedor o arquivo KBART.
+online-file-no-titles = O arquivo não tem nenhum título. Nada foi lido.
+online-file-many-rows = O arquivo passa de { $most } linhas. Nada foi lido. Peça ao fornecedor um arquivo só deste pacote.
+online-changed-one = { $what }: era { $was }, passa a ser { $now }
+online-changed-nothing = vazio
+online-comes-back = Volta para o pacote
+online-problem-no-title = Linha { $line }: sem título. A linha não entra.
+online-problem-first-day = Linha { $line }: a data do primeiro número, "{ $said }", não foi entendida.
+online-problem-last-day = Linha { $line }: a data do último número, "{ $said }", não foi entendida.
+online-problem-inverted = Linha { $line }: termina antes de começar ({ $said }). As datas ficam de fora.
+online-problem-wall = Linha { $line }: o período bloqueado, "{ $said }", não foi entendido.
+online-problem-address = Linha { $line }: "{ $said }" não é um endereço da internet.
+online-problem-long = Linha { $line }: um texto passa de { $most } caracteres e foi cortado: "{ $said }".
+online-refused-file-changed = Este arquivo já foi usado, trocado ou deixado de lado por outra pessoa. Confira a situação dele agora.
+online-refused-file-midway = Outro arquivo deste pacote começou a ser usado e não terminou. Continue aquele antes de enviar um novo.
+online-refused-title-unknown = Este título não existe mais.
+online-refused-record = Não há registro com esse número no catálogo. Confira o número na página da edição.
+online-refused-many-leave = Saem { $count } dos { $of } títulos do pacote, e nada mudou. Se o arquivo é o certo, marque a confirmação e use a lista. Se não é, deixe o arquivo de lado.
+online-refused-has-titles = { $count ->
+    [one] O pacote tem uma lista com { $count } título, e não é apagado. Tire-o de uso.
+   *[other] O pacote tem uma lista com { $count } títulos, e não é apagado. Tire-o de uso.
+}
+trail-online-file = { $count ->
+    [one] Arquivo "{ $file }" enviado, com { $count } título.
+   *[other] Arquivo "{ $file }" enviado, com { $count } títulos.
+}
+trail-online-file-used = A lista de títulos passou a ser a do último arquivo.
+trail-online-file-discarded = O último arquivo de títulos foi deixado de lado.
+trail-online-title-tied = Título { $title } ligado à mão ao registro { $record }.
+trail-online-title-no-record = Título { $title } marcado como sem registro no catálogo.
+trail-online-looked = Os títulos sem registro foram procurados no catálogo.
 trail-online-agreement-about = O que aconteceu com este acordo, do mais novo ao mais antigo.
 trail-online-agreement-gone = Este acordo foi apagado.
 trail-online-platform-about = O que aconteceu com esta plataforma, do mais novo ao mais antigo.

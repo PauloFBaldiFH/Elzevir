@@ -7,7 +7,7 @@ What the library subscribes to and does not keep: databases, packages of journal
 ## 1. Parts
 
 - **Part 1** (`W7-04`): the module, the agreements with what warns of them, the platforms, and the packages (sections 2 to 5).
-- **Part 2** (`W7-04`): the list of titles of a package, the KBART file, next month's file, the ties to the catalog, and the switch from Koha.
+- **Part 2** (`W7-04`): the list of titles of a package, the KBART file, next month's file, and the ties to the catalog (section 7); then the documents of item 12 and the switch from Koha.
 - **Part 3** (`W7-05`): the online access of the OPAC: sources, windows, audiences, proxy, embargo, and light results.
 - **Part 4** (`W7-06`): usage and cost per use (COUNTER).
 
@@ -58,3 +58,20 @@ Each part writes its own sections here before its code.
 ## 6. Personal data
 
 21. Only the staff appear, as people of an agreement. A staff account that is deleted leaves the agreement. No use by a patron is ever recorded (ADR 0044, decision 9).
+
+
+## 7. The list of titles of a package (part 2)
+
+22. **A list between the file and the catalog** (ADR 0044, decision 2; Koha: `erm_eholdings_titles` and `erm_eholdings_resources`). A title of a package has: its name; the ISSN or ISBN of the printed one and of the online one; the first and the last issue there, each with its day, month, or year, its volume, and its number; the address; the moving wall; how much of it is there; what the vendor writes about the coverage; the publisher; whether it is a book, with its first author and edition; whether it is free to everybody; and the number the vendor gives it. It is not a record: it has no page in the OPAC, and is not exported, counted, or lent.
+23. **The file** (KBART, [NISO RP-9](https://www.niso.org/publications/rp-9-2026-kbart); Koha: `Koha::BackgroundJob::ImportKBARTFile`). Text with a title in each line and the columns apart by tabs. The columns are read by the names of the recommendation, in any order, in capitals or not; one nobody knows is passed over. UTF-8, UTF-16 with its mark, or Windows-1252 when it is not UTF-8. Up to 32 MB and 200,000 lines.
+24. **What is wrong in a row** is told with its line, and the rest of the row enters: a day that is not a day, a month, or a year; a last day before the first; a moving wall in another form; an address that is not of the web; a text over 2,000 characters, which is cut. A row without a title does not enter. A file without the column of the title, or without a title, is refused.
+25. **The same title** in this month's file and in the last is found, inside the package, by the number the vendor gives; without one, by the online ISSN or ISBN; then by the printed one; then by its name, whatever the case and the accents. Rows with the same key, which are the pieces of a coverage with gaps, are compared in the order of their first day. Koha adds again whatever is not equal in the numbers and in the first day.
+26. **Nothing changes before somebody sees it.** The page shows how many titles are new, how many changed, how many are the same, and how many left, with the first 30 of each, and what was not read. "Use this list" applies it and "Discard" forgets it. Koha adds what is new, and neither corrects nor withdraws.
+27. **A file that takes away more than a tenth** of the titles asks for one more confirmation, with the number, since it is more often the wrong file than a real cut.
+28. **In slices of 50** (ADR 0044, consequences), each one a transaction, so that the desk waits for a slice and not for the file. A list that stopped midway says so on the page of the package and goes on from where it was. A package has one list being read at a time: a new file takes the place of one that nobody used, and waits for one that is being applied.
+29. **One that left** stays in the list with the day it left, for what perpetual access may need, and out of what patrons see. When it comes back, the day goes away.
+30. **The tie to the catalog.** Each title is tied to the Instance that has its online ISSN or ISBN; when none has it, to the one that has the printed one. When more than one has it, the title waits as a doubt, and somebody chooses. No Instance is ever created (ADR 0044, decision 3): Koha can create one with only the title in it. "Look again" tries those without a tie once more, for records that came in later; so does every list.
+31. **By hand.** On the page of a title somebody ties it to the Instance with a number, or says that it has none. What was said by hand is not changed by a later list. When the Instance is merged, its titles follow it to the one that stays. When it is deleted they lose the tie, and have it again if it comes back from the bin.
+32. **The page of the list**: search by name, ISSN, or ISBN; filter by those that wait for a choice, without a tie, tied, or that left; 50 on a page, with the total; by the name.
+33. **Commands and history.** `online.begin_titles`, `online.read_titles`, `online.apply_titles`, `online.discard_titles`, `online.tie_title`, `online.look_again`. All ask for `online_packages`. The audit log keeps how many rows each slice of the file had, and not the rows. The history of the package shows each file sent, with its name and its number of titles, the end of its use, one discarded, each tie made by hand, and each search in the catalog.
+34. A package with titles is not deleted.

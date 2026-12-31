@@ -529,6 +529,16 @@ const OWN = /^(catalog\.change_(saved_search|saved_list|template)|staff\.list_vi
 /** What has its own page with who did it: a code read at the shelf, a file of a desk offline. */
 const READING = /^(inventory\.read|offline\.receive)$/;
 
+/**
+ * A work done in pieces, so that the desk does not wait for it: the History has one line for the
+ * whole of it, and each kind here is told by the line of the kind it names.
+ */
+const PIECES = new Map([
+  ["online.read_titles", "online.begin_titles"],
+  ["online.apply_titles", "online.apply_titles"],
+  ["online.look_again", "online.look_again"],
+]);
+
 /** The types of field a person writes in. */
 const WRITTEN = ["text", "textarea", "number", "date", "search", "email", "url", "tel", "password"];
 
@@ -892,6 +902,7 @@ async function writeAll(browser, base, db, screens, addressOf, seen) {
       await visit(page, base + link);
       row.shown = await page.evaluate((who) => [...document.querySelectorAll("main .history-who")].some((part) => part.textContent === who), login);
     }
+    for (const row of rows) row.shown ||= rows.some(({ kind, shown }) => shown && kind === PIECES.get(row.kind));
     commands.get(screen.route).push({ at, status, ...stands, rows, own: left.some(({ kind }) => OWN.test(kind)) });
   };
   await all(async (own, screen) => {

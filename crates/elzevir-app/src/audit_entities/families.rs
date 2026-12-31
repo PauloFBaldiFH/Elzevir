@@ -15,6 +15,7 @@ use crate::invoice_adjustments::AdjustmentChange;
 use crate::invoices::{InvoiceCommand, InvoiceOutput};
 use crate::late_orders::LateOrderCommand;
 use crate::online_collection::agreements::AgreementCommand;
+use crate::online_collection::titles::TitleCommand;
 use crate::online_collection::{OnlineCommand, OnlineOutput};
 use crate::order_lines::{LineCommand, LineOutput};
 use crate::password_recovery::{RecoveryCommand, RecoveryOutput};
@@ -152,7 +153,8 @@ pub(super) fn online(command: &OnlineCommand, output: &WriteOutput) -> Touched {
                 ) => details.vendor,
                 OnlineCommand::Agreement(AgreementCommand::Delete { .. })
                 | OnlineCommand::Platform(_)
-                | OnlineCommand::Package(_) => None,
+                | OnlineCommand::Package(_)
+                | OnlineCommand::Titles(_) => None,
             };
             Touches::default()
                 .id(E::OnlineAgreement, id.0)
@@ -161,6 +163,16 @@ pub(super) fn online(command: &OnlineCommand, output: &WriteOutput) -> Touched {
         }
         OnlineOutput::Platform(id) => one(E::OnlinePlatform, id.0),
         OnlineOutput::Package(id) => one(E::OnlinePackage, id.0),
+        // The beginning and the end of a file, and what was done by hand: never each slice.
+        OnlineOutput::Titles(done) => {
+            let is_read = matches!(command, OnlineCommand::Titles(TitleCommand::Read { .. }));
+            let begins = matches!(command, OnlineCommand::Titles(TitleCommand::Begin { .. }));
+            if begins || (done.is_finished && !is_read) {
+                one(E::OnlinePackage, done.package.0)
+            } else {
+                Touched::Nothing(Untouched::Run)
+            }
+        }
     }
 }
 
