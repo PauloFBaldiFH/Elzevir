@@ -4559,6 +4559,7 @@ configuration-unset-elzevir = O modelo do próprio Elzevir
 configuration-why-disk = Só no arquivo: indica um arquivo no disco do servidor.
 configuration-why-network = Só no arquivo: trata do que o servidor oferece a outras máquinas.
 configuration-why-service = Só no arquivo: liga a um serviço de fora da biblioteca.
+configuration-why-viewers = Só no arquivo: liga a serviços de fora da biblioteca. As capas do Google e da Amazon são abertas pelo navegador de quem vê o catálogo, e por isso essas empresas veem o endereço de rede da pessoa e a capa, nunca o nome nem a busca. Para usar só capas que o servidor da biblioteca entrega, escreva sources = ["open_library", "internet_archive"] na seção [covers].
 configuration-why-secret = Só no servidor, e nunca mostrado: é uma senha ou chave, ou leva a uma.
 configuration-why-deletes = Só no arquivo: decide o que é apagado de vez.
 configuration-why-task = Só no arquivo: orienta uma tarefa automática do servidor.
@@ -14446,6 +14447,7 @@ contents-image-hint = PNG, JPEG, GIF ou WebP, até 5 MB. A imagem entra onde est
 contents-image-description = Descrição da imagem
 contents-image-sending = Enviando a imagem…
 contents-image-too-big = A imagem passa de 5 MB.
+contents-image-pixels = A imagem tem mais de 10.000 pixels de lado ou 40 milhões no total. Diminua a imagem e envie de novo.
 contents-image-kind = Só é possível adicionar imagens PNG, JPEG, GIF e WebP.
 contents-image-failed = Não foi possível enviar a imagem. Tente de novo.
 contents-error-images-full = A biblioteca já guarda 10.000 imagens.

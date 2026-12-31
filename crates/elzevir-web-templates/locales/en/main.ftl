@@ -6508,6 +6508,7 @@ configuration-unset-elzevir = Elzevir's own template
 configuration-why-disk = Only in the file: it names a file on the server's disk.
 configuration-why-network = Only in the file: it is about what the server offers to other machines.
 configuration-why-service = Only in the file: it connects to a service outside the library.
+configuration-why-viewers = Only in the file: it connects to services outside the library. Covers from Google and Amazon are opened by the browser of whoever views the catalog, so these companies see that person's network address and the cover, never the name or the search. To use only covers that the library's own server delivers, write sources = ["open_library", "internet_archive"] in the section [covers].
 configuration-why-secret = Only on the server, and never shown: it is a password or a key, or leads to one.
 configuration-why-deletes = Only in the file: it decides what is deleted for good.
 configuration-why-task = Only in the file: it guides an automatic task of the server.
@@ -14452,6 +14453,7 @@ contents-image-hint = PNG, JPEG, GIF or WebP, up to 5 MB. The image goes where t
 contents-image-description = Image description
 contents-image-sending = Sending the image…
 contents-image-too-big = The image is larger than 5 MB.
+contents-image-pixels = The image has more than 10,000 pixels on a side or 40 million in all. Make it smaller and send it again.
 contents-image-kind = Only PNG, JPEG, GIF and WebP images can be added.
 contents-image-failed = The image could not be sent. Try again.
 contents-error-images-full = The library already keeps 10,000 images.

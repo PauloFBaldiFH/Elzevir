@@ -126,7 +126,7 @@ impl Place {
     /// `None` when they count for the card alone.
     fn of(self, card: &str) -> Option<Tried> {
         let here = match self {
-            Self::Network(from) => Tries::Network(Addresses::place(from)?),
+            Self::Network(from) => Tries::Network(network(from)?),
             Self::Session => Tries::Session,
             Self::Recovery => Tries::Recovery,
         };
@@ -275,21 +275,21 @@ impl Attempts {
     }
 }
 
+/// What `from` is counted under: a home has a whole range of IPv6 addresses, which count as
+/// one.
+pub(crate) fn network(from: Origin) -> Option<IpAddr> {
+    Some(match from? {
+        IpAddr::V6(address) => IpAddr::V6(Ipv6Addr::from(u128::from(address) >> 64 << 64)),
+        address @ IpAddr::V4(_) => address,
+    })
+}
+
 /// Refused sign-ins of patrons by the network address they come from, whatever the card
 /// (spec, item 7a), beside the count of each card.
 #[derive(Default)]
 pub(crate) struct Addresses(Mutex<HashMap<IpAddr, Tally>>);
 
 impl Addresses {
-    /// What `from` is counted under: a home has a whole range of IPv6 addresses, which count
-    /// as one.
-    fn place(from: Origin) -> Option<IpAddr> {
-        Some(match from? {
-            IpAddr::V6(address) => IpAddr::V6(Ipv6Addr::from(u128::from(address) >> 64 << 64)),
-            address @ IpAddr::V4(_) => address,
-        })
-    }
-
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<IpAddr, Tally>> {
         // A poisoned lock only means a request panicked mid-update of one count.
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
@@ -299,7 +299,7 @@ impl Addresses {
     /// nothing counted, while the address waits. A count is of one window, from its first
     /// refusal on, so the mistakes of a day in a busy place do not add up.
     fn begin(&self, from: Origin, now: Instant) -> bool {
-        let Some(place) = Self::place(from) else {
+        let Some(place) = network(from) else {
             return true;
         };
         let mut counts = self.lock();
@@ -319,7 +319,7 @@ impl Addresses {
 
     /// The try counted for `from` was not refused.
     fn not_refused(&self, from: Origin) {
-        if let Some(place) = Self::place(from) {
+        if let Some(place) = network(from) {
             take_back(&mut self.lock(), &place);
         }
     }
@@ -340,8 +340,8 @@ fn is_local(address: IpAddr) -> bool {
     }
 }
 
-/// Where a visitor is, for the count of [`Addresses`] alone; `None` when it is not known, and
-/// then nothing is counted (spec, item 7a).
+/// Where a visitor is, for counts alone; `None` when it is not known, and then nothing is
+/// counted (spec, item 7a).
 ///
 /// It is the address of the connection. When the connection is of a local network and says
 /// that it passes the visit on, it is a tunnel or a server of the library, shared by everyone,

@@ -1751,7 +1751,8 @@ pub(crate) async fn preview(
 
 /// The page policy of the live preview's frame and of the slip of a hold: the server's own
 /// pages may frame them and nothing else may (page-builder.md, item 24; holds.md, item 50a).
-const FRAME_POLICY: &str = "default-src 'self'; frame-ancestors 'self'; form-action 'self'";
+const FRAME_POLICY: &str =
+    "default-src 'self'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'";
 
 /// `GET /equipe/conteudo/previa/quadro`: the empty page of the live preview, with the
 /// reader's styles and the library's accent, which the editor's script fills from
