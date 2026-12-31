@@ -1693,6 +1693,32 @@ fn barcode_label(barcode: Option<&str>) -> String {
     barcode.map_or_else(String::new, |code| format!(" (barcode {code:?})"))
 }
 
+/// Who took part in a Work, and in what.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Contributor {
+    /// Person, organization, meeting or family.
+    pub kind: AgentKind,
+    /// The heading.
+    pub name: String,
+    /// The code of the role, as the record gives it; none when it gives no role.
+    pub role: Option<String>,
+    /// The term of the role, as the record writes it.
+    pub role_term: Option<String>,
+}
+
+impl Contributor {
+    /// A contributor whose record gives no role.
+    #[must_use]
+    pub const fn new(kind: AgentKind, name: String) -> Self {
+        Self {
+            kind,
+            name,
+            role: None,
+            role_term: None,
+        }
+    }
+}
+
 /// An Instance as the catalog shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstanceView {
@@ -1752,8 +1778,8 @@ pub struct InstanceView {
     pub original_languages: Vec<String>,
     /// The labels of the Work's genres and forms, in order.
     pub genres: Vec<String>,
-    /// Contributor headings with their kind, in order.
-    pub contributors: Vec<(AgentKind, String)>,
+    /// The contributors, in order: the first is the main one.
+    pub contributors: Vec<Contributor>,
     /// Subject headings with their kind, in order.
     pub subjects: Vec<(SubjectKind, String)>,
     /// The variant forms of its contributors' agents, which search finds as contributors

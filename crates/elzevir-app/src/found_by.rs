@@ -6,7 +6,7 @@
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, SubjectKind};
 use serde_json::{Map, Value, json};
 
-use crate::catalog::InstanceView;
+use crate::catalog::{Contributor, InstanceView};
 use crate::material::ContentKind;
 
 /// The most characters of a description (item 5): what a search engine shows of it.
@@ -30,7 +30,7 @@ pub fn schema_org(instance: &InstanceView) -> Map<String, Value> {
     let agents: Vec<Value> = instance
         .contributors
         .iter()
-        .map(|(kind, name)| {
+        .map(|Contributor { kind, name, .. }| {
             let class = match kind {
                 AgentKind::Person | AgentKind::Family => "Person",
                 AgentKind::Organization | AgentKind::Meeting => "Organization",
@@ -164,7 +164,7 @@ pub fn description(instance: &InstanceView) -> String {
         .map(|part| part.trim_end_matches(['.', ',', ' ']))
         .collect::<Vec<_>>()
         .join(", ");
-    let author = instance.contributors.first().map(|(_, name)| name.clone());
+    let author = instance.contributors.first().map(|main| main.name.clone());
     let said = [author, Some(publication), instance.summary.clone()]
         .into_iter()
         .flatten()
@@ -270,7 +270,7 @@ impl<'a> Cited<'a> {
         Self {
             serial: instance.material.content == Some(ContentKind::Serial),
             title: &instance.title,
-            author: (instance.contributors.first()).map(|(_, name)| name.as_str()),
+            author: (instance.contributors.first()).map(|main| main.name.as_str()),
             date: instance.date.as_deref(),
             publisher: instance.publisher.as_deref(),
             place: instance.place.as_deref(),
@@ -293,8 +293,8 @@ mod tests {
         };
         view.title = "Livro de teste: um exemplo".to_owned();
         view.contributors = vec![
-            (AgentKind::Person, "Fictícia, Autora".to_owned()),
-            (AgentKind::Organization, "Editora Exemplo".to_owned()),
+            Contributor::new(AgentKind::Person, "Fictícia, Autora".to_owned()),
+            Contributor::new(AgentKind::Organization, "Editora Exemplo".to_owned()),
         ];
         view.publisher = Some("Editora Exemplo".to_owned());
         view.place = Some("Cidade".to_owned());

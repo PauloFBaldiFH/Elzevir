@@ -1597,6 +1597,17 @@ pub struct IconText<'a> {
     pub text: &'a str,
 }
 
+/// Who took part in a Work, with the icon of its kind of agent, and in what.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContributorText<'a> {
+    /// Symbol id in `/static/elzevir-icons.svg`.
+    pub icon: &'static str,
+    /// The heading.
+    pub name: &'a str,
+    /// The role in the language of the page; none when the record gives none.
+    pub role: Option<String>,
+}
+
 /// One returned loan of the reading history page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HistoryLoan {
@@ -2003,7 +2014,7 @@ pub struct OpacRecordBody<'a> {
     /// Variant, parallel and abbreviated titles.
     pub other_titles: Vec<&'a str>,
     /// Contributor headings, each with the icon of its kind of agent.
-    pub contributors: Vec<IconText<'a>>,
+    pub contributors: Vec<ContributorText<'a>>,
     /// The Work's genres and forms.
     pub genres: Vec<&'a str>,
     /// Its content and carrier, each with its icon.
