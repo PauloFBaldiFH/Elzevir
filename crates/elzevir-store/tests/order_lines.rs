@@ -557,7 +557,7 @@ fn a_line_brings_its_new_record_in_the_same_write() {
     let instance = line.instance.unwrap();
     let view = library.store.instance(instance).unwrap().unwrap();
     assert_eq!(
-        view.contributors.first().map(|(_, name)| name.as_str()),
+        view.contributors.first().map(|agent| agent.name.as_str()),
         Some("Souza, Bia Fictícia")
     );
     // Its history says it was created, by the buyer.

@@ -23,7 +23,7 @@ fn request() -> HarvestRequest {
 }
 
 fn run(pages: Vec<Page>) -> Result<Harvested, HarvestError> {
-    harvest(&Pages(Mutex::new(pages)), &request(), || ())
+    harvest(&Pages(Mutex::new(pages)), &request(), &mut Every(|| ()))
 }
 
 fn page(records: Vec<Sent>, token: Option<&str>) -> Page {

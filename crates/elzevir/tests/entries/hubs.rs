@@ -266,6 +266,7 @@ fn recent_records_come_from_the_accounts_own_commands() {
             at_desk: false,
             parts_checked: false,
             fill_hold: false,
+            branch_desk: None,
         })),
     ] {
         store.submit_as(adm, command).unwrap().wait().unwrap();

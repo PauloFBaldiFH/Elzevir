@@ -150,6 +150,8 @@ pub const RECORD_DEFAULTS: i64 = 7;
 pub const OAI_SETS: i64 = 8;
 /// The id of the self-check terminals as an [`AuditEntity::Settings`] entity.
 pub const SIP_TERMINALS: i64 = 10;
+/// The id of the repositories to harvest as an [`AuditEntity::Settings`] entity.
+pub const HARVEST_SOURCES: i64 = 11;
 
 impl AuditEntity {
     /// Every kind, in number order.
@@ -540,6 +542,11 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
         WriteCommand::OpacRules(_) => one(E::Settings, OPAC_SETTINGS),
         WriteCommand::OaiSets(_) => one(E::Settings, OAI_SETS),
+        // The history is of what people asked; how a harvest goes is on its page.
+        WriteCommand::HarvestSources(command) if command.step().is_some() => {
+            Touched::Nothing(Untouched::NoHistory)
+        }
+        WriteCommand::HarvestSources(_) => one(E::Settings, HARVEST_SOURCES),
         WriteCommand::SipTerminals(command) => families::sip_terminal(command, output),
         WriteCommand::Modules(_) => one(E::Settings, MODULES),
         WriteCommand::Offline(_) => offline(output),
@@ -955,6 +962,10 @@ fn shipped(output: &CirculationOutput) -> Touched {
         .or(Untouched::Run)
 }
 
+fn desk_branch(output: &CirculationOutput) -> Option<i64> {
+    as_variant!(output, CirculationOutput::BranchDeskChanged).map(|changed| changed.branch.0)
+}
+
 fn passed_on(output: &CirculationOutput) -> Touched {
     let CirculationOutput::HoldsExpired {
         passed_on, left, ..
@@ -1336,6 +1347,9 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::ItemFoundAgain(item) => one(E::Item, item.0),
         CirculationCommand::ChangeBranchGroup(change) => Touches::default()
             .ids(E::Branch, change.branches().iter().map(|branch| branch.0))
+            .or(Untouched::Run),
+        CirculationCommand::ChangeBranchDesk(_) => Touches::default()
+            .maybe(E::Branch, desk_branch(output))
             .or(Untouched::Run),
         CirculationCommand::SetPullOrder(change) => Touches::default()
             .ids(E::Branch, change.order.iter().map(|branch| branch.0))

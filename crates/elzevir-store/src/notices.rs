@@ -1056,7 +1056,10 @@ pub(crate) fn prints_shortened(connection: &Connection, most: u32) -> rusqlite::
 /// a notice of the due date, those the patron still has.
 fn notice_items(connection: &Connection, notice: NoticeId) -> rusqlite::Result<Vec<NoticeItem>> {
     let mut statement = connection.prepare_cached(&format!(
-        "SELECT coalesce(i.barcode, ''), t.title, x.due, x.renewal
+        "SELECT coalesce(i.barcode, ''), t.title, x.due, x.renewal,
+                (SELECT k.name FROM holds h JOIN branch_desks k ON k.id = h.branch_desk_id
+                 WHERE n.kind IN ('HOLD', 'HOLD_REMINDER') AND h.item_id = x.item_id
+                   AND h.found = 'W' AND h.patron_id = n.patron_id)
          FROM notice_items x
          JOIN notices n ON n.id = x.notice_id
          JOIN items i ON i.id = x.item_id
@@ -1092,6 +1095,7 @@ fn notice_items(connection: &Connection, notice: NoticeId) -> rusqlite::Result<V
                 title: row.get(1)?,
                 due,
                 renewal,
+                desk: row.get(4)?,
             })
         })?
         .collect()

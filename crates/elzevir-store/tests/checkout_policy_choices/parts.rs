@@ -21,6 +21,7 @@ fn give_back(library: &Library, checked: bool) -> Result<Option<String>, Checkin
         at_desk: true,
         parts_checked: checked,
         fill_hold: false,
+        branch_desk: None,
     };
     let command = CirculationCommand::Checkin(request);
     match submit(&library.store, WriteCommand::Circulation(command)) {

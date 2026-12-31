@@ -1,10 +1,10 @@
 # Harvesting records from other repositories (`W7-15`)
 
-> Status: v0. Fronts and reasons in the [study of Koha's modules](../../architecture/koha-modules-study.md); the card is in [doc 03](../../architecture/03-reconstruction-strategy.md). The other direction, Elzevir answering harvesters, is [oai-pmh.md](../opac/oai-pmh.md).
+> Status: v1, parts a and b. Fronts and reasons in the [study of Koha's modules](../../architecture/koha-modules-study.md); the card is in [doc 03](../../architecture/03-reconstruction-strategy.md). The other direction, Elzevir answering harvesters, is [oai-pmh.md](../opac/oai-pmh.md).
 
 A library in a consortium fills its catalog from the repositories and catalogs of the other members, and an open journal portal gives good records for an online collection. Elzevir asks them by [OAI-PMH 2.0](https://www.openarchives.org/OAI/openarchivesprotocol.html), and what arrives goes through the [import](universal-import.md) that every file goes through: the batch, the preview, the [matching](record-matching.md), the confirmation by a person, and the [undoing](undoing-an-import.md).
 
-Delivered in four parts, each in its own pull request:
+Delivered in four parts, the last two in one pull request:
 
 | Part | What it brings |
 |---|---|
@@ -58,15 +58,17 @@ Delivered in four parts, each in its own pull request:
 
 ## 3. The list of repositories (part b)
 
-13. A repository has a name, an address, a set, a format, what it holds (bibliographic records or authorities), and one state: in use or paused. Koha: `oai_servers`, all its columns but `add_xslt`.
-14. The page of a repository shows its last harvests: when, by whom, from which day, how many records came, how many were deleted or unreadable, and the batch.
-15. **From which day.** The first harvest asks for everything. The next ones propose the day of the last one that finished, minus one day, because the clocks of the two sides differ. The operator changes it, or asks for everything again (Koha: `--days` and `--force`).
-16. **Not newer.** A record whose `datestamp` is not later than the one that was brought does not go to the batch again, and is counted (Koha: `skipped`). Asking for everything again takes this away (Koha: `--force`).
-17. **Deleted at the other side.** Each record a repository says it deleted, and that came from it, is a line with the title here, its copies and a link. A person decides to delete it here, or to keep it, which takes it off the list. In Koha the harvest deletes the record at once; see `known-deviations.md`.
-18. Authorities go to the authority import, by the same rules (part d).
+13. A repository has a name, an address, a set, a format, whether it may be inside the library's own network (item 9), and one state: in use or paused. Koha: `oai_servers`, all its columns but `add_xslt` and the record type, which comes with part c. A name is of one repository only, and a library keeps up to 200.
+14. **The harvest from the screen.** The page of a repository asks for a harvest, which goes on in the server while the person works on something else, one at a time. It shows how far it is, and has a button to stop it. A harvest that stopped, by a person or by itself, keeps nothing (item 8). One that a stop of the server interrupted starts again when the server is back. The page shows the last twenty: when, by whom, from which day, how many records came, how many were the same, deleted or refused, which ones were refused and why, and the batch. The batch is of the person who asked, as every import batch is, and nobody else opens it from here.
+15. **From which day.** The first harvest asks for everything. The next ones propose the day the last one that ended well was asked for, minus one day, because the clocks of the two sides differ. The operator changes it, or clears it to ask for everything again (Koha: `--days` and `--force`). When the address, the format or the set changes, the proposal is everything again, since what the new question brings never came.
+16. **What did not change.** A record equal to the one the catalog keeps from the last import, by its number and agency, does not go to the batch again, and is counted. Deviation, on purpose: Koha compares the `datestamp` (`skipped`), and here the content is compared. A repository that dates everything anew brings no false news, and a record of a batch that nobody confirmed comes again. A person may ask for the equal ones too (Koha: `--force`), for example to undo what was edited here. A record without an agency, as in UNIMARC, is always sent.
+17. **Deleted at the other side.** Each record a repository says it deleted, that came from it in a harvest of this list, and that is still in the catalog, is a line with the title here, its copies and a link. A person opens it and deletes it here, or keeps it, which takes it off the list. A record that comes back in a later harvest leaves the list too. Deviation, on purpose: in Koha the harvest deletes the record at once ([known deviations](../../known-deviations.md)).
+18. **Who may.** Harvesting, stopping and keeping a record need what an import needs. Adding, changing and deleting a repository need the permission of the servers of the catalog, as in Koha (`parameters.manage_oai_servers` beside `manage_search_targets`). The History of the list says who did each of these. How a harvest goes is on its page, and the audit keeps the numbers of each step without the identifiers.
+18a. **No switch of a module.** Harvesting is another way into the import, as a file is, and Koha has no preference for it either. Nothing is asked of anybody until a person adds a repository and asks for a harvest.
 
-## 4. By itself (part c)
+## 4. By itself (part c), and authorities (part d)
 
+18b. A repository says what it holds, bibliographic records or authorities, and authorities go to the authority import by the same rules.
 19. A repository may be harvested every day, by the [scheduler](../operations/scheduler.md). The harvest ends in a batch that waits for a person, and shows among what needs attention. It never confirms by itself.
 20. The report by e-mail (Koha: `OAI-PMH:HarvestEmailReport`) goes to an address of the library, with the numbers of items 3 and 16 and no title.
 21. The switch from Koha brings `oai_servers` paused, and says which ones used an XSLT.
@@ -78,7 +80,7 @@ Delivered in four parts, each in its own pull request:
 | Koha | Here |
 |---|---|
 | Endpoint, set, format, record type | Kept |
-| `--days`, `--force` | Kept (items 15 and 16) |
+| `--days`, `--force` | Kept (items 15 and 16), with the content compared in place of the `datestamp` |
 | Add, update, skip by `datestamp`, count of each | Kept, with the change made by the confirmation and not by the harvest |
 | Deletes the record at a remote word, even one edited here | A line for a person to decide (item 17) |
 | Overwrites a record edited here | The match is reviewed, and the operator chooses to keep or replace |
@@ -88,3 +90,5 @@ Delivered in four parts, each in its own pull request:
 ## 6. Evidence
 
 Part a is proven against recorded answers written for the tests, with fictional records, and against Elzevir's own `/oai`. No public repository was asked: that needs the network and a repository that agrees. Exit class N2.
+
+Part b is proven through the running server with a repository that stands in for another library (`crates/elzevir/tests/harvest_sources_page.rs`), in the database (`crates/elzevir-store/tests/harvest_sources.rs`), and with a harvest stopped by a person and by the server (`crates/elzevir/src/harvest_run.rs`). Exit class N2, awaiting N4.

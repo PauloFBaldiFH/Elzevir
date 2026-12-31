@@ -336,6 +336,7 @@ fn lend(store: &ElzevirStore, desk: u32, done: &AtomicBool) -> Vec<Duration> {
                 at_desk: false,
                 parts_checked: false,
                 fill_hold: false,
+                branch_desk: None,
             }))
         });
         round += 1;

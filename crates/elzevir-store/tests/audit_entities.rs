@@ -281,6 +281,7 @@ fn script(patron: PatronId) -> Vec<WriteCommand> {
             at_desk: false,
             parts_checked: false,
             fill_hold: false,
+            branch_desk: None,
         })),
         WriteCommand::Patrons(PatronCommand::View(patron)),
     ]

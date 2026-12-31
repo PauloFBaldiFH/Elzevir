@@ -37,6 +37,7 @@ mod due_notices_koha_cli;
 mod failure_log;
 mod file_owner;
 mod first_use;
+mod harvest_run;
 mod health;
 mod health_page;
 mod host_jobs;
@@ -1169,6 +1170,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_public_shelves(Arc::clone(store) as _)
         .with_opac_rules(Arc::clone(store) as _)
         .with_oai_sets(Arc::clone(store) as _)
+        .with_harvest_sources(Arc::clone(store) as _)
         .with_module_settings(Arc::clone(store) as _)
         .with_cash_desk(Arc::clone(store) as _)
         .with_course_desk(Arc::clone(store) as _)
@@ -1580,6 +1582,13 @@ impl Background {
             Arc::clone(store),
             data_dir.to_owned(),
             self.time_zone.clone(),
+            control.receiver(),
+        )));
+        // It waits for somebody to ask for a harvest (docs/specs/catalog/oai-harvesting.md,
+        // item 14).
+        runs.push(runtime.spawn(harvest_run::run(
+            Arc::clone(store),
+            data_dir.to_owned(),
             control.receiver(),
         )));
         runs.push(runtime.spawn(designation_run::run(

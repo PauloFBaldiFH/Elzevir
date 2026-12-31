@@ -13,8 +13,12 @@
 /equipe/acervo/exemplares: cataloguing
 /equipe/acervo/exemplares/lote: cataloguing change_item_fields delete_items
 /equipe/acervo/exemplares/numeros: cataloguing
+/equipe/acervo/fora-do-marc: everyone
 /equipe/acervo/importacoes: cataloguing
 /equipe/acervo/importar: cataloguing
+/equipe/acervo/importar/repositorios: cataloguing
+/equipe/acervo/importar/repositorios/historico: cataloguing
+/equipe/acervo/importar/repositorios/novo: none
 /equipe/acervo/importar/todos: cataloguing
 /equipe/acervo/inventario: cataloguing
 /equipe/acervo/lixeira: delete_items delete_records purge_bin
@@ -34,6 +38,7 @@
 /equipe/admin/autoatendimento/separacao: self_check_terminals
 /equipe/admin/autoatendimento/separacao/nova: self_check_terminals
 /equipe/admin/avisos: notices_policy
+/equipe/admin/balcoes: circulation_policy
 /equipe/admin/cadastros: cataloguing
 /equipe/admin/caixas: cash_registers
 /equipe/admin/calendario: circulation_policy

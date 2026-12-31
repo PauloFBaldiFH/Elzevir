@@ -78,8 +78,10 @@ pub use sketched_cover::sketched_cover;
 mod due_notices;
 mod full_text;
 mod harvest_sets;
+mod harvest_sources;
 mod home_carousel;
 mod loan_notes;
+mod marc_left_out;
 mod markdown;
 mod next_shelf;
 mod opac_account;
@@ -88,6 +90,10 @@ mod self_check_terminals;
 pub use harvest_sets::{
     HarvestItemsView, HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage,
     HarvestSource, HarvestSources,
+};
+pub use harvest_sources::{
+    DeletedThereRow, HarvestLine, RepositoriesPage, RepositoryField, RepositoryForm,
+    RepositoryPage, RepositoryRow, RepositoryView,
 };
 pub use home_carousel::{CarouselCover, HomeCarouselView};
 pub use self_check_bins::{
@@ -172,6 +178,7 @@ mod patron_sections;
 mod record_reports;
 mod relation_map;
 mod staff_account;
+mod staff_branch_desks;
 mod staff_branch_shipments;
 mod staff_call_audit;
 mod staff_call_batches;
@@ -288,6 +295,7 @@ pub use found_by::{DiscoveryGroup, OpenSearch, SiteMap, SiteMapIndex, SiteMapRec
 pub use full_text::{ElsewhereLink, FullTextGroup, FullTextKind, ResolverLink};
 pub use list_choices::{ListChoices, ListColumn};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
+pub use marc_left_out::{MarcLeftOutNote, MarcLeftOutPage, MarcLeftOutRecord, MarcLeftOutRow};
 pub use markdown::{markdown_excerpt, markdown_html, with_words};
 pub use next_shelf::{NextShelfView, OpacShelf, ShelfStand};
 pub use opac_account::{
@@ -401,6 +409,7 @@ pub use staff_block_deletion::{
     FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine, RecordDeletionPage,
     RecordsDeletedPage,
 };
+pub use staff_branch_desks::{BranchDeskForm, StaffBranchDesks};
 pub use staff_branch_shipments::{
     ShipmentItemView, ShipmentLineView, ShipmentView, ShipmentsTo, StaffBranchShipment,
     StaffBranchShipments,
@@ -1595,6 +1604,17 @@ pub struct IconText<'a> {
     pub text: &'a str,
 }
 
+/// Who took part in a Work, with the icon of its kind of agent, and in what.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContributorText<'a> {
+    /// Symbol id in `/static/elzevir-icons.svg`.
+    pub icon: &'static str,
+    /// The heading.
+    pub name: &'a str,
+    /// The role in the language of the page; none when the record gives none.
+    pub role: Option<String>,
+}
+
 /// One returned loan of the reading history page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HistoryLoan {
@@ -2001,7 +2021,7 @@ pub struct OpacRecordBody<'a> {
     /// Variant, parallel and abbreviated titles.
     pub other_titles: Vec<&'a str>,
     /// Contributor headings, each with the icon of its kind of agent.
-    pub contributors: Vec<IconText<'a>>,
+    pub contributors: Vec<ContributorText<'a>>,
     /// The Work's genres and forms.
     pub genres: Vec<&'a str>,
     /// Its content and carrier, each with its icon.

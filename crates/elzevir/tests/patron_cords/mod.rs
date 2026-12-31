@@ -120,6 +120,7 @@ fn states(data: &Path, patron: i64) {
             hold: ready,
             barcode: "0005".to_owned(),
             desk,
+            branch_desk: None,
             at: now,
         }),
     );

@@ -400,6 +400,10 @@ pub struct HoldAside {
     pub barcode: String,
     /// The desk's branch, where the Item is.
     pub desk: BranchId,
+    /// The desk of that branch the computer is at, where the Item waits
+    /// (docs/specs/circulation/branch-desks.md, item 9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch_desk: Option<crate::branch_desks::BranchDeskId>,
     /// When, in the library's time zone.
     pub at: Zoned,
 }

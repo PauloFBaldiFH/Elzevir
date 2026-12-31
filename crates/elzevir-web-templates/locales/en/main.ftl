@@ -199,6 +199,13 @@ active-branch-other-network = { $branch } can be worked at only from its own com
 active-branch-stays = This session stays at { $branch }.
 active-branch-choose-again = Choose another branch in the header, or go back to the screen you were on.
 active-branch-back = Back to the screen you were on
+branch-desk-choose = This computer is at the desk:
+branch-desk-none = no desk chosen
+branch-desk-refused-title = The desk was not chosen
+branch-desk-refused = This desk is not of the branch the session is at, or was deleted meanwhile. The computer stays at the desk where it was.
+branch-desk-choose-again = Choose another desk in the header, or go back to the screen you were on.
+branch-desk-put = It waits at the desk { $desk }.
+branch-desk-put-nowhere = This branch has several desks and this computer is at none, so the hold does not say at which one the item is. Next step: choose the desk in the header, beside the branch, and read the item again.
 service-back = Back to the service
 service-lend = Lend to the patron being served
 service-lend-ask = Lend to { $name }, card { $card }?
@@ -586,7 +593,7 @@ opac-availability-online = Available online
 opac-online-open = Open online
 
 ## OPAC record
-opac-record-contributors = Authors
+opac-record-contributors = Authors and contributors
 opac-record-material = Type
 opac-record-publication = Publication
 opac-record-classification = Classification
@@ -980,7 +987,37 @@ selection-full = The limit is 500 families.
 selection-export-marc21 = Export MARC21
 selection-export-marcxml = Export MARCXML
 selection-export-unimarc = Export UNIMARC
-export-unimarc-leaves-out = UNIMARC has no place for a person's role given only in words, the form of the work, the mode of issuance, and distinctive and portion titles. To keep everything, use MARC21.
+marc-left-out-title = What does not go in MARC
+marc-left-out-intro = This is in Elzevir and has no place in { $format } yet. It stays in the record here, and goes in the BIBFRAME export (Turtle or RDF/XML), which has everything.
+marc-left-out-format = Format
+marc-left-out-all-goes = { $format }: everything in this record goes.
+marc-left-out-some = { $format }: does not take { $fields }.
+marc-left-out-some-more = { $format }: does not take { $fields } and other fields.
+marc-left-out-see = See what stays out
+marc-left-out-total = { $records ->
+    [0] { $checked ->
+        [one] Everything in this record goes.
+       *[other] Everything goes, in each of the { $checked } records.
+    }
+    [one] { $checked ->
+        [one] This record has something that does not go.
+       *[other] 1 of { $checked } records has something that does not go.
+    }
+   *[other] { $records } of { $checked } records have something that does not go.
+}
+marc-left-out-none-chosen = No record was chosen. Tick families in the catalog, or open the Export menu of an edition.
+marc-left-out-failed = These records cannot be written in this format, and stay out of the file: { $records }.
+marc-left-out-entity = Part of the record
+marc-left-out-field = Field
+marc-left-out-value = What does not go
+marc-left-out-role = Role in the work
+marc-left-out-class = Kind
+marc-left-out-relations = { $works ->
+    [one] Link to 1 work of this catalog
+   *[other] Links to { $works } works of this catalog
+}
+marc-left-out-in-catalog = Link to a record of this catalog
+marc-left-out-back = Back to the catalog
 selection-spine-labels = Spine labels (PDF)
 selection-clear = Clear selection
 identifier-correct = Verify on publication
@@ -3071,6 +3108,140 @@ import-biblivre-remove = Remove Biblivre profile
 import-biblivre-required = Select the installation, date interpretation, both libraries and circulation policy.
 import-matching-save = Save matching
 import-advanced = Advanced: edit the recipe as JSON
+
+# The repositories the library harvests (docs/specs/catalog/oai-harvesting.md, section 3).
+repositories-title = Repositories to harvest
+repositories-link = Harvest records from another repository (OAI protocol)
+repositories-hint = Other libraries, portals and digital repositories that offer their records by the OAI protocol. What a harvest brings waits in an import batch, and nothing enters the catalog before you review and confirm it.
+repositories-back-import = Back to the import
+repositories-back = Back to the repositories
+repositories-new = New repository
+repositories-one = Repository { $name }
+repositories-none-keeper = Whoever keeps the servers of the catalog adds the repositories.
+repositories-name = Name
+repositories-address = Address
+repositories-address-hint = The address the repository gives for the OAI protocol, without the question mark and what comes after it, such as https://repository.example/oai.
+repositories-format = Format
+repositories-format-hint = marcxml, marc21 or marc-xml for a library catalog, and oai_dc for a digital repository. The repository says which ones it offers. Without a set, everything it has is asked for.
+repositories-set = Set
+repositories-set-optional = Set (optional)
+repositories-whole = Everything it has
+repositories-state = State
+repositories-state-used = In use
+repositories-state-paused = Paused
+repositories-last = Last harvest
+repositories-never = No harvest yet
+repositories-own-network = It is inside the library's own network
+repositories-pause = Paused: do not harvest for now
+repositories-data = Data of the repository
+repositories-edit = Change this repository
+repositories-harvest = Harvest
+repositories-paused-now = This repository is paused. To harvest it, clear “Paused” in its data.
+repositories-from = Records changed since
+repositories-from-hint = It starts at the day before the last harvest. Leave it empty to ask for everything, as the first harvest does.
+repositories-again = Bring also the records that are the same as when they came
+repositories-start = Harvest now
+repositories-stop = Stop the harvest
+repositories-runs = Last harvests (up to 20)
+repositories-run-when = When
+repositories-run-who = Who asked
+repositories-run-from = From
+repositories-run-result = Result
+repositories-run-batch = Batch
+repositories-review = Review the batch
+repositories-batch-another = With whoever asked
+repositories-from-start = The beginning
+repositories-from-day = { $day }
+repositories-run-waiting = Waiting to start
+repositories-run-running = Harvesting
+repositories-run-done = Finished
+repositories-run-stopped = Stopped by a person; nothing was kept
+repositories-run-failed = It did not finish; nothing was kept
+repositories-going-on = Harvesting: { $pages } pages and { $records } records so far. You may leave this page; the harvest goes on.
+repositories-problem-request = The repository cannot be asked with these data. Correct them and harvest again.
+repositories-problem-batch = The records came, but the import batch could not be made. Nothing was kept; harvest again.
+repositories-problem-refused = The repository refused: { $message } ({ $code }). Check the format and the set.
+repositories-problem-status = The repository answered with error { $status } on page { $page }. Nothing was kept; try again later.
+repositories-problem-not-oai = What answers at this address is not the OAI protocol. Check the address with the repository.
+repositories-problem-silent = The repository did not answer on page { $page }. Nothing was kept; try again later. If it is inside the library's network, say so in its data.
+repositories-problem-loop = The repository kept sending the same page, so the harvest stopped. Nothing was kept; tell whoever looks after it.
+repositories-problem-large = There are more records than one harvest takes. Nothing was kept; ask for one set, or for a later day.
+repositories-refused = Records that could not enter
+repositories-refused-more = The first { $shown } of { $total } are listed.
+repositories-reason-deleted = deleted in the repository
+repositories-reason-unknown = neither MARC nor Dublin Core, or larger than a record can be
+repositories-reason-title = has no title
+repositories-reason-text = has characters that cannot be read
+repositories-deleted = Deleted at the repository
+repositories-deleted-hint = The repository deleted these records, which came from it and are still in the catalog. Nothing is deleted here by itself: open the record to delete it, or keep it, and it leaves this list.
+repositories-deleted-title = Title
+repositories-deleted-copies = Copies here
+repositories-deleted-since = We know since
+repositories-deleted-choice = Decision
+repositories-deleted-first = The first { $shown } of { $total } records are listed.
+repositories-keep = Keep
+repositories-keep-one = Keep { $title }
+repositories-delete = Delete this repository
+repositories-delete-warning = The repository leaves the list with its harvests. The records that came from it stay in the catalog, and the batches stay in the import.
+repositories-delete-confirm = Delete the repository
+repositories-saved = Repository saved.
+repositories-deleted-done = Repository deleted. Its records stay in the catalog.
+repositories-started = The harvest starts in a few seconds.
+repositories-stopped = The harvest was stopped. Nothing was kept.
+repositories-kept = The record stays in the catalog and left the list.
+repositories-error-day = The harvest did not start: the day does not exist. Write another, or leave it empty.
+repositories-error-name = Nothing was saved: the name has 1 to { $limit } characters.
+repositories-error-taken = Nothing was saved: another repository already has this name.
+repositories-error-address = Nothing was saved: the address starts with http:// or https:// and carries no name or password.
+repositories-error-query = Nothing was saved: write the address only up to the question mark. The harvest adds the rest.
+repositories-error-format = Nothing was saved: the format is a name without spaces, such as marcxml or oai_dc.
+repositories-error-set = Nothing was saved: the set is a name without spaces, as the repository writes it.
+repositories-error-many = Nothing was saved: the library already has { $limit } repositories, the most it keeps. Delete one first.
+repositories-error-gone = Nothing was done: someone deleted this repository meanwhile.
+repositories-error-stale = Nothing was saved: someone changed this repository meanwhile. What you typed is still here; save again to keep yours.
+repositories-error-paused = The harvest did not start: the repository is paused. Clear “Paused” in its data first.
+repositories-error-going = A harvest of this repository is going on. Wait for it to finish, or stop it.
+repositories-total = { $count ->
+    [0] No repository
+    [one] { $count } repository
+   *[other] { $count } repositories
+}
+repositories-deleted-total = { $count ->
+    [one] { $count } record
+   *[other] { $count } records
+}
+repositories-copies = { $count ->
+    [0] None
+    [one] { $count } copy
+   *[other] { $count } copies
+}
+repositories-count-brought = { $count ->
+    [0] Nothing new
+    [one] { $count } record for the batch
+   *[other] { $count } records for the batch
+}
+repositories-count-unchanged = { $count ->
+    [one] { $count } is the same as here
+   *[other] { $count } are the same as here
+}
+repositories-count-deleted = { $count ->
+    [one] { $count } was deleted there
+   *[other] { $count } were deleted there
+}
+repositories-count-refused = { $count ->
+    [one] { $count } could not enter
+   *[other] { $count } could not enter
+}
+repositories-count-repeated = { $count ->
+    [one] { $count } earlier copy of a record that came again
+   *[other] { $count } earlier copies of records that came again
+}
+trail-harvest-add-source = Repository “{ $name }” added
+trail-harvest-change-source = Repository “{ $name }” changed
+trail-harvest-delete-source = Repository “{ $name }” deleted
+trail-harvest-start = Harvest of “{ $name }” asked for
+trail-harvest-stop = Harvest of “{ $name }” stopped
+trail-harvest-keep-record = A record that “{ $name }” deleted was kept here
 
 ## Patrons (docs/specs/circulation/patrons.md)
 patrons-title = Patrons
@@ -7967,6 +8138,30 @@ pull-order-unused = Today every branch with a copy pulls, so this order decides 
 pull-order-shuffled = Today the order is shuffled for each title, so this one decides nothing.
 pull-order-choices = Policy choices
 pull-order-error-branch = Nothing changed: the list has a branch twice or one that is not registered. Source: the registry of branches. Next: open this page again and set the order.
+branch-desks-title = Desks of the branches
+branch-desks-hint = A branch with more than one desk says in which one each hold waits. Register at least two desks of the same branch, and then choose, in the header of each computer, at which one it is.
+branch-desks-none = There is no desk yet. A branch with a single desk needs none here.
+branch-desks-new = New desk
+branch-desks-branch = Branch
+branch-desks-name = Name of the desk
+branch-desks-create = Create desk
+branch-desks-save = Save name
+branch-desks-waiting = { $count ->
+    [one] 1 hold waits here
+   *[other] { $count } holds wait here
+}
+branch-desks-delete = Delete the desk { $desk }
+branch-desks-delete-hint = The holds that wait here go on waiting at the branch, without a desk.
+branch-desks-saved = Desk saved.
+branch-desks-deleted = Desk deleted.
+branch-desks-deleted-holds = { $count ->
+    [one] Desk deleted. 1 hold that waited there goes on waiting at the branch, without a desk.
+   *[other] Desk deleted. { $count } holds that waited there go on waiting at the branch, without a desk.
+}
+branch-desks-error-name = Nothing changed: the name is empty or longer than 100 characters. Source: the register of desks. Next step: write a shorter name and save again.
+branch-desks-error-taken = Nothing changed: this branch already has a desk called “{ $name }”. Source: the register of desks. Next step: choose another name.
+branch-desks-error-branch = Nothing changed: the branch is not registered any more. Source: the register of branches. Next step: open this page again and choose the branch.
+branch-desks-error-gone = Nothing changed: this desk is not on record any more. Source: the register of desks. Next step: open this page again to see the desks there are.
 branch-groups-title = Groups of branches
 branch-groups-hint = A group says which branches act as one. The circulation rules read the groups: a hold may be kept to the group (values “from_local_hold_group”, “holdgroup” and “patrongroup”), and an item returned in another branch of its group may stay there (value “returnbylibrarygroup”). A branch may be in several groups, and only branches together in one group share.
 branch-groups-rules = Circulation rules
@@ -9579,6 +9774,7 @@ trail-circ-change-calendar = Calendar changed
 trail-circ-postpone-dues = Due dates on closed days postponed
 trail-circ-shipment = A shipment between branches was formed, undone or received
 trail-circ-change-branch-group = Group of branches changed
+trail-circ-change-branch-desk = Desk of a branch changed
 trail-circ-set-pull-order = Order of the branches that pull changed
 trail-circ-set-transfer-limits = Transfer limits changed
 trail-circ-set-loss-charge = Charge for lost Items changed
@@ -9866,6 +10062,7 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-hold-item-desk = - { $title } ({ $barcode }), at the desk { $desk }
 notice-overdue-report-subject = Overdue notices to print at { $library }: { $count }
 notice-overdue-report-body =
     { $count ->
@@ -10070,6 +10267,7 @@ notice-renewal-overdue = you have overdue items.
 notice-renewal-owing = you owe more than the library allows.
 notice-renewal-on-hold = another patron has a hold on it.
 notice-mobile-overdue = { $library }: overdue items: { $items }.
+notice-mobile-item-desk = { $title } (desk { $desk })
 notice-mobile-hold = { $library }: your hold { $items } is waiting for you until { $date }.
 notice-mobile-hold-reminder = { $library }: your hold { $items } still waits for you, until { $date }.
 notice-mobile-expiry = { $library }: your enrolment ends on { $date }. Renew it to keep borrowing.
@@ -12772,6 +12970,7 @@ studio-field-hold-position = Place in the queue
 studio-field-item-level = For one item
 studio-field-suspended-until = Suspended until
 studio-field-waiting-since = Waiting since
+studio-field-waits-at-desk = Desk where it waits
 studio-field-pickup-by = Pickup by
 studio-field-hold-starts-on = First day it is wanted
 studio-field-hold-wanted-until = Last day it is still wanted

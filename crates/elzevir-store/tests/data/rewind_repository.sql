@@ -1,3 +1,10 @@
+-- Undo migration 494 (the repositories to harvest).
+DROP TABLE harvest_records;
+DROP TABLE harvest_runs;
+DROP TABLE harvest_sources;
+-- Undo migration 493 (the desks of a branch).
+ALTER TABLE holds DROP COLUMN branch_desk_id;
+DROP TABLE branch_desks;
 -- Undo migration 492 (what is missing of the kits).
 DROP TABLE missing_pieces;
 -- Undo migration 491 (the online collection).

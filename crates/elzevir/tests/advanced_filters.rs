@@ -381,6 +381,7 @@ fn the_item_status_filter_follows_circulation() {
             at_desk: false,
             parts_checked: false,
             fill_hold: false,
+            branch_desk: None,
         })),
     );
     index_pending(&store, &store, &index, &options).unwrap();

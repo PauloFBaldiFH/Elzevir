@@ -33,6 +33,16 @@ const PATH: &str = "/equipe/circulacao/avisos";
 /// Most notices one page shows and one press marks.
 const PAGE: usize = 200;
 
+/// The line of an Item set aside, with the desk where it waits when its branch has several.
+fn held_item_line(t: &I18n, item: &NoticeItem) -> String {
+    let title = ("title", item.title.as_str());
+    let barcode = ("barcode", item.barcode.as_str());
+    item.desk.as_deref().map_or_else(
+        || t.get_texts("notice-hold-item", &[title, barcode]),
+        |desk| t.get_texts("notice-hold-item-desk", &[title, barcode, ("desk", desk)]),
+    )
+}
+
 /// The subject and the text of a notice, in the language of `t`.
 #[must_use]
 pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (String, String) {
@@ -59,25 +69,22 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         | NoticeAbout::PasswordChange
         | NoticeAbout::Payment(_) => "notice-overdue-item",
     };
-    let item_line = |item: &NoticeItem| match &item.due {
-        Some(due) => {
-            let date = shown(t, due.with_time_zone(time_zone.clone()).date());
-            let (key, reason) = item.renewal.map_or((due_key, None), renewal_line);
-            let reason = reason.map(|reason| t.get(reason)).unwrap_or_default();
-            t.get_texts(
-                key,
-                &[
-                    ("title", &item.title),
-                    ("barcode", &item.barcode),
-                    ("date", &date),
-                    ("reason", &reason),
-                ],
-            )
-        }
-        None => t.get_texts(
-            "notice-hold-item",
-            &[("title", &item.title), ("barcode", &item.barcode)],
-        ),
+    let item_line = |item: &NoticeItem| {
+        let Some(due) = &item.due else {
+            return held_item_line(t, item);
+        };
+        let date = shown(t, due.with_time_zone(time_zone.clone()).date());
+        let (key, reason) = item.renewal.map_or((due_key, None), renewal_line);
+        let reason = reason.map(|reason| t.get(reason)).unwrap_or_default();
+        t.get_texts(
+            key,
+            &[
+                ("title", &item.title),
+                ("barcode", &item.barcode),
+                ("date", &date),
+                ("reason", &reason),
+            ],
+        )
     };
     let mut lines = notice.items.iter().map(item_line).collect::<Vec<_>>();
     if notice.left_out > 0 {

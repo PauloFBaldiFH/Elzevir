@@ -50,6 +50,7 @@ mod bin_period;
 mod block_deletion;
 mod block_matrix;
 mod board;
+mod branch_desks;
 mod branch_groups;
 mod browse_view;
 mod budget_copy;
@@ -219,6 +220,7 @@ mod loan_refusals;
 mod loan_simulator;
 mod lone_works;
 mod manual_entry;
+mod marc_left_out;
 mod missed_days;
 mod missed_searches;
 mod module_pages;
@@ -2202,6 +2204,7 @@ fn staff_session_routes() -> Router<AppState> {
         .route("/equipe/login", get(staff::login_form).post(staff::log_in))
         .route("/equipe/logout", post(staff::log_out))
         .route("/equipe/unidade", post(active_branch::change))
+        .route(branch_desks::CHOICE, post(branch_desks::choose))
         .merge(service::routes())
         .merge(staff_preferences::routes())
         .merge(list_views::routes())
@@ -2802,6 +2805,7 @@ fn content_routes() -> Router<AppState> {
 fn export_routes() -> Router<AppState> {
     Router::new()
         .merge(print_adjustments::routes())
+        .merge(marc_left_out::routes())
         .route("/record/{id}/export", get(citation::opac))
         .route("/equipe/acervo/lote/marc", get(batch::export_marc))
         .route("/equipe/acervo/lote/etiquetas", get(batch::spine_labels))

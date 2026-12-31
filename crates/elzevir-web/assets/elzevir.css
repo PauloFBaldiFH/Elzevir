@@ -1220,6 +1220,7 @@ a.chip-identifier:hover { text-decoration: underline; }
 }
 .export-menu a { display: block; padding: 5px 8px; border-radius: 6px; text-decoration: none; font-size: 0.8rem; font-weight: 600; }
 .export-menu a:hover { background: var(--work-bg); }
+.left-out-line { display: block; }
 .card:has(.export-menu[open]) { z-index: 6; }
 /* Focus on one level of the open family (listagem.md, items 37 to 41): its column takes
    about 80 % of the width; the neighbours stay visible and linked. */

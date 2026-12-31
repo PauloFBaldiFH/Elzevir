@@ -298,6 +298,7 @@ fn lend(store: &ElzevirStore, items: i64, desk: i64) -> (Vec<Duration>, Vec<Dura
                 at_desk: false,
                 parts_checked: false,
                 fill_hold: false,
+                branch_desk: None,
             }))
         };
         back.push(until_done(store, checkin, &mut busy));

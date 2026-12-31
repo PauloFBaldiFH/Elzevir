@@ -252,6 +252,7 @@ fn desks(data: &Path) {
                                 at_desk: false,
                                 parts_checked: false,
                                 fill_hold: false,
+                                branch_desk: None,
                             }))
                         });
                         busy.fetch_add(refused + refused_back, Ordering::Relaxed);

@@ -192,6 +192,13 @@ active-branch-other-network = { $branch } só pode ser usada pelos computadores 
 active-branch-stays = Esta sessão continua em { $branch }.
 active-branch-choose-again = Escolha outra unidade no cabeçalho, ou volte à tela em que estava.
 active-branch-back = Voltar à tela em que estava
+branch-desk-choose = Este computador está no balcão:
+branch-desk-none = sem balcão escolhido
+branch-desk-refused-title = O balcão não foi escolhido
+branch-desk-refused = Este balcão não é da unidade em que a sessão está, ou foi apagado nesse meio-tempo. O computador continua no balcão em que estava.
+branch-desk-choose-again = Escolha outro balcão no cabeçalho, ou volte à tela em que estava.
+branch-desk-put = Aguarda no balcão { $desk }.
+branch-desk-put-nowhere = Esta unidade tem vários balcões e este computador não está em nenhum, então a reserva não diz em qual deles o exemplar está. Próximo passo: escolha o balcão no cabeçalho, ao lado da unidade, e leia o exemplar de novo.
 service-back = Voltar ao atendimento
 service-lend = Emprestar ao leitor em atendimento
 service-lend-ask = Emprestar a { $name }, carteirinha { $card }?
@@ -1061,6 +1068,140 @@ import-biblivre-remove = Retirar perfil Biblivre
 import-biblivre-required = Informe a instalação, o uso da data, as duas bibliotecas e a política de circulação.
 import-matching-save = Salvar casamento
 import-advanced = Avançado: editar a receita em JSON
+
+# The repositories the library harvests (docs/specs/catalog/oai-harvesting.md, section 3).
+repositories-title = Repositórios para coletar
+repositories-link = Coletar registros de outro repositório (protocolo OAI)
+repositories-hint = Outras bibliotecas, portais e repositórios digitais que oferecem seus registros pelo protocolo OAI. O que a coleta traz espera em um lote de importação, e nada entra no acervo antes de você conferir e confirmar.
+repositories-back-import = Voltar para a importação
+repositories-back = Voltar para os repositórios
+repositories-new = Novo repositório
+repositories-one = Repositório { $name }
+repositories-none-keeper = Quem cuida dos servidores do acervo é que inclui os repositórios.
+repositories-name = Nome
+repositories-address = Endereço
+repositories-address-hint = O endereço que o repositório informa para o protocolo OAI, sem o ponto de interrogação e o que vem depois, como https://repositorio.example/oai.
+repositories-format = Formato
+repositories-format-hint = marcxml, marc21 ou marc-xml para o catálogo de uma biblioteca, e oai_dc para um repositório digital. O repositório informa quais oferece. Sem conjunto, tudo o que ele tem é pedido.
+repositories-set = Conjunto
+repositories-set-optional = Conjunto (opcional)
+repositories-whole = Tudo o que ele tem
+repositories-state = Situação
+repositories-state-used = Em uso
+repositories-state-paused = Pausado
+repositories-last = Última coleta
+repositories-never = Nenhuma coleta ainda
+repositories-own-network = Fica dentro da rede da própria biblioteca
+repositories-pause = Pausado: não coletar por enquanto
+repositories-data = Dados do repositório
+repositories-edit = Alterar este repositório
+repositories-harvest = Coletar
+repositories-paused-now = Este repositório está pausado. Para coletar, desmarque “Pausado” nos dados dele.
+repositories-from = Registros alterados desde
+repositories-from-hint = Começa no dia anterior ao da última coleta. Deixe vazio para pedir tudo, como faz a primeira coleta.
+repositories-again = Trazer também os registros que estão iguais a quando vieram
+repositories-start = Coletar agora
+repositories-stop = Parar a coleta
+repositories-runs = Últimas coletas (até 20)
+repositories-run-when = Quando
+repositories-run-who = Quem pediu
+repositories-run-from = A partir de
+repositories-run-result = Resultado
+repositories-run-batch = Lote
+repositories-review = Conferir o lote
+repositories-batch-another = Com quem pediu
+repositories-from-start = Desde o começo
+repositories-from-day = { $day }
+repositories-run-waiting = Esperando para começar
+repositories-run-running = Coletando
+repositories-run-done = Terminada
+repositories-run-stopped = Parada por uma pessoa; nada foi guardado
+repositories-run-failed = Não terminou; nada foi guardado
+repositories-going-on = Coletando: { $pages } páginas e { $records } registros até agora. Você pode sair desta página; a coleta continua.
+repositories-problem-request = Não dá para consultar o repositório com estes dados. Corrija e colete de novo.
+repositories-problem-batch = Os registros vieram, mas não foi possível montar o lote de importação. Nada foi guardado; colete de novo.
+repositories-problem-refused = O repositório recusou: { $message } ({ $code }). Confira o formato e o conjunto.
+repositories-problem-status = O repositório respondeu com o erro { $status } na página { $page }. Nada foi guardado; tente mais tarde.
+repositories-problem-not-oai = O que responde neste endereço não é o protocolo OAI. Confira o endereço com o repositório.
+repositories-problem-silent = O repositório não respondeu na página { $page }. Nada foi guardado; tente mais tarde. Se ele fica dentro da rede da biblioteca, marque isso nos dados dele.
+repositories-problem-loop = O repositório ficou mandando a mesma página, então a coleta parou. Nada foi guardado; avise quem cuida dele.
+repositories-problem-large = Há mais registros do que cabem em uma coleta. Nada foi guardado; peça um conjunto, ou um dia mais recente.
+repositories-refused = Registros que não puderam entrar
+repositories-refused-more = Aparecem os primeiros { $shown } de { $total }.
+repositories-reason-deleted = apagado no repositório
+repositories-reason-unknown = não é MARC nem Dublin Core, ou é maior do que um registro pode ser
+repositories-reason-title = não tem título
+repositories-reason-text = tem letras que não dá para ler
+repositories-deleted = Apagados no repositório
+repositories-deleted-hint = O repositório apagou estes registros, que vieram dele e continuam no acervo. Aqui nada é apagado sozinho: abra o registro para apagar, ou mantenha, e ele sai desta lista.
+repositories-deleted-title = Título
+repositories-deleted-copies = Exemplares aqui
+repositories-deleted-since = Sabemos desde
+repositories-deleted-choice = Decisão
+repositories-deleted-first = Aparecem os primeiros { $shown } de { $total } registros.
+repositories-keep = Manter
+repositories-keep-one = Manter { $title }
+repositories-delete = Apagar este repositório
+repositories-delete-warning = O repositório sai da lista junto com as coletas dele. Os registros que vieram dele ficam no acervo, e os lotes ficam na importação.
+repositories-delete-confirm = Apagar o repositório
+repositories-saved = Repositório salvo.
+repositories-deleted-done = Repositório apagado. Os registros dele ficam no acervo.
+repositories-started = A coleta começa em alguns segundos.
+repositories-stopped = A coleta foi parada. Nada foi guardado.
+repositories-kept = O registro fica no acervo e saiu da lista.
+repositories-error-day = A coleta não começou: o dia não existe. Escreva outro, ou deixe vazio.
+repositories-error-name = Nada foi salvo: o nome tem de 1 a { $limit } letras.
+repositories-error-taken = Nada foi salvo: outro repositório já tem este nome.
+repositories-error-address = Nada foi salvo: o endereço começa com http:// ou https:// e não leva nome nem senha.
+repositories-error-query = Nada foi salvo: escreva o endereço só até o ponto de interrogação. A coleta põe o resto.
+repositories-error-format = Nada foi salvo: o formato é um nome sem espaços, como marcxml ou oai_dc.
+repositories-error-set = Nada foi salvo: o conjunto é um nome sem espaços, como o repositório escreve.
+repositories-error-many = Nada foi salvo: a biblioteca já tem { $limit } repositórios, o máximo. Apague um antes.
+repositories-error-gone = Nada foi feito: alguém apagou este repositório nesse meio-tempo.
+repositories-error-stale = Nada foi salvo: alguém alterou este repositório nesse meio-tempo. O que você escreveu continua aqui; salve de novo para valer o seu.
+repositories-error-paused = A coleta não começou: o repositório está pausado. Desmarque “Pausado” nos dados dele antes.
+repositories-error-going = Há uma coleta deste repositório em andamento. Espere terminar, ou pare a coleta.
+repositories-total = { $count ->
+    [0] Nenhum repositório
+    [one] { $count } repositório
+   *[other] { $count } repositórios
+}
+repositories-deleted-total = { $count ->
+    [one] { $count } registro
+   *[other] { $count } registros
+}
+repositories-copies = { $count ->
+    [0] Nenhum
+    [one] { $count } exemplar
+   *[other] { $count } exemplares
+}
+repositories-count-brought = { $count ->
+    [0] Nada de novo
+    [one] { $count } registro para o lote
+   *[other] { $count } registros para o lote
+}
+repositories-count-unchanged = { $count ->
+    [one] { $count } está igual ao daqui
+   *[other] { $count } estão iguais aos daqui
+}
+repositories-count-deleted = { $count ->
+    [one] { $count } foi apagado lá
+   *[other] { $count } foram apagados lá
+}
+repositories-count-refused = { $count ->
+    [one] { $count } não pôde entrar
+   *[other] { $count } não puderam entrar
+}
+repositories-count-repeated = { $count ->
+    [one] { $count } versão anterior de registro que veio de novo
+   *[other] { $count } versões anteriores de registros que vieram de novo
+}
+trail-harvest-add-source = Repositório “{ $name }” incluído
+trail-harvest-change-source = Repositório “{ $name }” alterado
+trail-harvest-delete-source = Repositório “{ $name }” apagado
+trail-harvest-start = Coleta de “{ $name }” pedida
+trail-harvest-stop = Coleta de “{ $name }” parada
+trail-harvest-keep-record = Um registro que “{ $name }” apagou foi mantido aqui
 
 opac-home-title = Catálogo da biblioteca
 opac-home-search-label = Buscar no catálogo
@@ -6070,6 +6211,30 @@ pull-order-unused = Hoje toda unidade que tem exemplar separa, e esta ordem não
 pull-order-shuffled = Hoje a ordem é sorteada para cada título, e esta não decide nada.
 pull-order-choices = Escolhas de política
 pull-order-error-branch = Nada mudou: a lista tem uma unidade repetida ou que não está cadastrada. Origem: o cadastro de unidades. Próximo passo: abra esta página de novo e defina a ordem.
+branch-desks-title = Balcões das unidades
+branch-desks-hint = A unidade que tem mais de um balcão diz em qual deles cada reserva espera. Cadastre pelo menos dois balcões da mesma unidade e depois escolha, no cabeçalho de cada computador, em qual deles ele está.
+branch-desks-none = Ainda não há balcão. A unidade que tem um balcão só não precisa de nenhum aqui.
+branch-desks-new = Novo balcão
+branch-desks-branch = Unidade
+branch-desks-name = Nome do balcão
+branch-desks-create = Criar balcão
+branch-desks-save = Salvar nome
+branch-desks-waiting = { $count ->
+    [one] 1 reserva espera aqui
+   *[other] { $count } reservas esperam aqui
+}
+branch-desks-delete = Apagar o balcão { $desk }
+branch-desks-delete-hint = As reservas que esperam aqui continuam esperando na unidade, sem balcão.
+branch-desks-saved = Balcão salvo.
+branch-desks-deleted = Balcão apagado.
+branch-desks-deleted-holds = { $count ->
+    [one] Balcão apagado. 1 reserva que esperava nele continua esperando na unidade, sem balcão.
+   *[other] Balcão apagado. { $count } reservas que esperavam nele continuam esperando na unidade, sem balcão.
+}
+branch-desks-error-name = Nada mudou: o nome está vazio ou tem mais de 100 caracteres. Origem: o cadastro de balcões. Próximo passo: escreva um nome mais curto e salve de novo.
+branch-desks-error-taken = Nada mudou: esta unidade já tem um balcão chamado “{ $name }”. Origem: o cadastro de balcões. Próximo passo: escolha outro nome.
+branch-desks-error-branch = Nada mudou: a unidade não está mais cadastrada. Origem: o cadastro de unidades. Próximo passo: abra esta página de novo e escolha a unidade.
+branch-desks-error-gone = Nada mudou: este balcão não está mais cadastrado. Origem: o cadastro de balcões. Próximo passo: abra esta página de novo para ver os balcões que existem.
 branch-groups-title = Grupos de unidades
 branch-groups-hint = Um grupo diz quais unidades agem como uma só. As regras de circulação leem os grupos: a reserva pode ficar só dentro do grupo (valores “from_local_hold_group”, “holdgroup” e “patrongroup”), e o exemplar devolvido em outra unidade do grupo pode ficar nela (valor “returnbylibrarygroup”). Uma unidade pode estar em vários grupos, e só dividem as unidades que estão juntas em um mesmo grupo.
 branch-groups-rules = Regras de circulação
@@ -7680,6 +7845,7 @@ trail-circ-change-calendar = Calendário alterado
 trail-circ-postpone-dues = Vencimentos em dias fechados adiados
 trail-circ-shipment = Uma remessa entre unidades foi formada, desfeita ou recebida
 trail-circ-change-branch-group = Mudou um grupo de unidades
+trail-circ-change-branch-desk = Mudou um balcão da unidade
 trail-circ-set-pull-order = Mudou a ordem das unidades que separam
 trail-circ-set-transfer-limits = Limites de transferência alterados
 trail-circ-set-loss-charge = Cobrança por exemplares perdidos alterada
@@ -7971,6 +8137,7 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-hold-item-desk = - { $title } ({ $barcode }), no balcão { $desk }
 notice-overdue-report-subject = Avisos de atraso para imprimir, { $library }: { $count }
 notice-overdue-report-body =
     { $count ->
@@ -8175,6 +8342,7 @@ notice-renewal-overdue = você tem empréstimos em atraso.
 notice-renewal-owing = você deve mais do que a biblioteca permite.
 notice-renewal-on-hold = outro leitor tem uma reserva para ele.
 notice-mobile-overdue = { $library }: exemplares em atraso: { $items }.
+notice-mobile-item-desk = { $title } (balcão { $desk })
 notice-mobile-hold = { $library }: sua reserva { $items } aguarda retirada até { $date }.
 notice-mobile-hold-reminder = { $library }: sua reserva { $items } ainda espera por você, até { $date }.
 notice-mobile-expiry = { $library }: sua inscrição termina em { $date }. Renove para continuar pegando emprestado.
@@ -11027,6 +11195,7 @@ studio-field-hold-position = Lugar na fila
 studio-field-item-level = De um exemplar só
 studio-field-suspended-until = Suspensa até
 studio-field-waiting-since = Aguarda retirada desde
+studio-field-waits-at-desk = Balcão onde aguarda
 studio-field-pickup-by = Retirar até
 studio-field-hold-starts-on = Primeiro dia em que interessa
 studio-field-hold-wanted-until = Último dia em que ainda interessa
@@ -12158,7 +12327,7 @@ opac-availability-available-read-here = { $available } de { $items } disponívei
 opac-availability-no-items = Nenhum exemplar
 opac-availability-online = Disponível on-line
 opac-online-open = Abrir on-line
-opac-record-contributors = Autores
+opac-record-contributors = Autores e colaboradores
 opac-record-material = Tipo
 opac-record-publication = Publicação
 opac-record-classification = Classificação
@@ -12543,7 +12712,37 @@ selection-full = O limite é de 500 famílias.
 selection-export-marc21 = Exportar MARC21
 selection-export-marcxml = Exportar MARCXML
 selection-export-unimarc = Exportar UNIMARC
-export-unimarc-leaves-out = No UNIMARC não cabem o papel de uma pessoa só por extenso, a forma da obra, o modo de publicação e os títulos distintivo e parcial. Para guardar tudo, use MARC21.
+marc-left-out-title = O que não vai no MARC
+marc-left-out-intro = Estes dados estão no Elzevir e ainda não têm lugar no { $format }. Eles continuam na ficha e vão na exportação BIBFRAME (Turtle ou RDF/XML), que leva tudo.
+marc-left-out-format = Formato
+marc-left-out-all-goes = { $format }: vai tudo o que há nesta ficha.
+marc-left-out-some = { $format }: não leva { $fields }.
+marc-left-out-some-more = { $format }: não leva { $fields } e outros campos.
+marc-left-out-see = Ver o que fica de fora
+marc-left-out-total = { $records ->
+    [0] { $checked ->
+        [one] Vai tudo o que há nesta ficha.
+       *[other] Vai tudo, em cada uma das { $checked } fichas.
+    }
+    [one] { $checked ->
+        [one] Esta ficha tem dados que não vão.
+       *[other] 1 de { $checked } fichas tem dados que não vão.
+    }
+   *[other] { $records } de { $checked } fichas têm dados que não vão.
+}
+marc-left-out-none-chosen = Nenhuma ficha foi escolhida. Marque famílias no acervo ou abra o menu Exportar de uma edição.
+marc-left-out-failed = Estas fichas não podem ser gravadas neste formato e ficam fora do arquivo: { $records }.
+marc-left-out-entity = Parte da ficha
+marc-left-out-field = Campo
+marc-left-out-value = O que não vai
+marc-left-out-role = Papel na obra
+marc-left-out-class = Tipo
+marc-left-out-relations = { $works ->
+    [one] Ligação com 1 Obra deste acervo
+   *[other] Ligações com { $works } Obras deste acervo
+}
+marc-left-out-in-catalog = Ligação com um registro deste acervo
+marc-left-out-back = Voltar ao acervo
 selection-clear = Limpar seleção
 identifier-correct = Conferir na publicação
 identifier-transcribe = Digite o número completo que consta na publicação

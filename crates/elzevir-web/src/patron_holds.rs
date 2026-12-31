@@ -232,6 +232,7 @@ pub(crate) async fn set_aside(
         hold: HoldId(form.hold),
         barcode: form.barcode,
         desk,
+        branch_desk: session.desk,
         at: now(&state),
     });
     let actor = session.identity.id;
@@ -242,6 +243,10 @@ pub(crate) async fn set_aside(
         Ok(Ok(CirculationOutput::HoldSetAside(aside))) => {
             line.notices = vec![ok(t.get("hold-set-aside-done"))];
             line.notices.extend(told_otherwise(t, aside.told));
+            if aside.found == Found::Waiting {
+                line.notices
+                    .extend(crate::branch_desks::put_at(&state, &session, desk).await);
+            }
             // Whoever sets an Item aside may print its slip (holds.md, items 50 and 51).
             line.slip = Some(crate::hold_slip::url(form.hold));
             line.next = Some(match aside.expires_on {

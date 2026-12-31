@@ -161,6 +161,7 @@ fn before(hold: Option<i64>) -> BeforeCheckout {
                 wanted_until: None,
                 note: None,
                 passed_on: None,
+                branch_desk: None,
                 request: None,
             })
         }),

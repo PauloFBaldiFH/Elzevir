@@ -68,7 +68,7 @@ pub(crate) fn whole_hold(connection: &Connection, hold: HoldId) -> rusqlite::Res
     connection.query_row(
         "SELECT instance_id, item_id, pickup_id, priority, placed_on, created_at, item_level,
                 found, waiting_since, expires_on, suspended, suspended_until,
-                channel, starts_on, wanted_until, note, passed_on
+                channel, starts_on, wanted_until, note, passed_on, branch_desk_id
          FROM holds WHERE id = ?1",
         [hold.0],
         |row| {
@@ -92,6 +92,7 @@ pub(crate) fn whole_hold(connection: &Connection, hold: HoldId) -> rusqlite::Res
                 wanted_until: row.get(14)?,
                 note: row.get(15)?,
                 passed_on: row.get(16)?,
+                branch_desk: row.get(17)?,
                 request: None,
             })
         },
@@ -333,7 +334,8 @@ fn withdraw_notice(
 }
 
 /// The hold as it was: set aside again, or at its place in the queue, with those behind it
-/// one place back. It keeps its number unless a hold placed since then took it.
+/// one place back. It keeps its number unless another hold has it, as one
+/// placed before `next_id` may.
 fn give_back(
     connection: &Connection,
     patron: PatronId,
@@ -354,12 +356,13 @@ fn give_back(
         concat!(
             "INSERT INTO holds (id, patron_id, instance_id, item_id, pickup_id, priority, placed_on,
                                 created_at, item_level, found, waiting_since, expires_on, suspended,
-                                suspended_until, channel, starts_on, wanted_until, note, passed_on)
+                                suspended_until, channel, starts_on, wanted_until, note, passed_on,
+                                branch_desk_id)
              VALUES (CASE WHEN NOT EXISTS (SELECT 1 FROM holds WHERE id = ?1) THEN ?1 ELSE ",
             next_id!(holds),
             " END,
                  ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
-                 ?18, ?19)"
+                 ?18, ?19, (SELECT id FROM branch_desks WHERE id = ?20))"
         ),
         params![
             hold.id.0,
@@ -381,6 +384,7 @@ fn give_back(
             hold.wanted_until,
             hold.note,
             hold.passed_on,
+            hold.branch_desk,
         ],
     )?;
     let id = HoldId(connection.last_insert_rowid());

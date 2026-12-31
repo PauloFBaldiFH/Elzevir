@@ -64,6 +64,7 @@ impl Library {
                 at_desk: false,
                 parts_checked: false,
                 fill_hold: false,
+                branch_desk: None,
             })),
         )
         .unwrap();

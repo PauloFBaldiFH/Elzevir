@@ -15,9 +15,9 @@ use crate::record_bin::restore_deletion;
 use elzevir_app::carousel::CoverOrigin;
 use elzevir_app::catalog::{
     AuthorityLink, CatalogCommand, CatalogOutput, CatalogReadError, CatalogReader, CatalogRefusal,
-    CodeLists, CopyNow, HubLink, InstanceView, ItemData, ItemNotes, ItemState, ItemStatus,
-    ItemView, Movement, NamePart, NewContribution, NewIdentifier, NewInstance, NewInstanceOfWork,
-    NewNote, NewRecord, NewSubject, NewWorkRelation, RecentInstance,
+    CodeLists, Contributor, CopyNow, HubLink, InstanceView, ItemData, ItemNotes, ItemState,
+    ItemStatus, ItemView, Movement, NamePart, NewContribution, NewIdentifier, NewInstance,
+    NewInstanceOfWork, NewNote, NewRecord, NewSubject, NewWorkRelation, RecentInstance,
 };
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::listing::{filing_key, hub_nonsort, sort_key};
@@ -2161,15 +2161,7 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         return Ok(None);
     };
     let work = row.work;
-    let contributors = coded_list(
-        c,
-        "SELECT agents.kind, agents.heading FROM contributions
-         JOIN agents ON agents.id = contributions.agent_id
-         WHERE work_id = ?1 ORDER BY position",
-        work,
-        "agent kind",
-        AgentKind::from_code,
-    )?;
+    let contributors = contributors(c, work)?;
     let subjects = coded_list(
         c,
         "SELECT subjects.kind, subjects.heading FROM work_subjects
@@ -2367,6 +2359,35 @@ pub(crate) fn work_relations(
                     what: "work relation kind",
                     code,
                 })
+        })
+        .collect()
+}
+
+/// The contributors of Work `work`, in order, each with its role as the record gives it.
+fn contributors(c: &Connection, work: i64) -> Result<Vec<Contributor>, ReadFailure> {
+    let mut statement = c.prepare_cached(
+        "SELECT agents.kind, agents.heading, terms.code, contributions.role_term
+         FROM contributions JOIN agents ON agents.id = contributions.agent_id
+         LEFT JOIN terms ON terms.id = contributions.role
+         WHERE work_id = ?1 ORDER BY position",
+    )?;
+    let rows = statement
+        .query_map(params![work], |row| {
+            Ok((row.get::<_, u8>(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    rows.into_iter()
+        .map(|(code, name, role, role_term)| {
+            let kind = AgentKind::from_code(code).ok_or(ReadFailure::UnknownCode {
+                what: "agent kind",
+                code,
+            })?;
+            Ok(Contributor {
+                kind,
+                name,
+                role,
+                role_term,
+            })
         })
         .collect()
 }

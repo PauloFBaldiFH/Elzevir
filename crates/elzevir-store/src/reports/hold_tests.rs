@@ -34,6 +34,8 @@ fn holds() -> (tempfile::TempDir, Connection) {
              '2024-03-17', 0, NULL, 2),
             (5, 1, 2, 6, 1, 0, '2024-03-05', '2024-03-05T09:00:00-05:00', 1, 'T', NULL, NULL, 0,
              NULL, 4);
+         INSERT INTO branch_desks (id, branch_id, name) VALUES (9, 1, 'Ground floor');
+         UPDATE holds SET branch_desk_id = 9 WHERE id = 4;
          INSERT INTO hold_cancellation_requests (hold_id, requested_at)
             VALUES (4, '2024-03-11T09:00:00-04:00');
          INSERT INTO ended_holds (id, patron_id, instance_id, item_id, pickup_id, placed_on,
@@ -60,6 +62,7 @@ fn a_hold_is_one_row_active_or_ended() {
         "item.barcode",
         "suspended_until",
         "waiting_since",
+        "waits_at_desk",
         "expires_on",
         "cancel_requested",
         "ended_at",
@@ -70,12 +73,12 @@ fn a_hold_is_one_row_active_or_ended() {
         lines(ask(&dir, DESK, &rows("hold", &columns)).unwrap()),
         [
             // Its title is gone from the catalog.
-            "-2 | 6 | 3 | - | - | - | - | - | - | - | - | 2024-02-09T10:30:00 | Damaged",
-            "-1 | 5 | - | - | - | Tides | A1 | - | - | - | - | 2024-01-09T10:00:00 | -",
-            "1 | 1 | 2 | 1 | 0 | Tides | - | - | - | - | 0 | - | -",
-            "2 | 2 | 1 | 2 | 1 | Tides | A2 | 2024-04-01 | - | - | 0 | - | -",
-            "4 | 4 | 2 | - | 0 | Winds | B1 | - | 2024-03-10 | 2024-03-17 | 1 | - | -",
-            "5 | 3 | 4 | - | 1 | Winds | B2 | - | - | - | 0 | - | -",
+            "-2 | 6 | 3 | - | - | - | - | - | - | - | - | - | 2024-02-09T10:30:00 | Damaged",
+            "-1 | 5 | - | - | - | Tides | A1 | - | - | - | - | - | 2024-01-09T10:00:00 | -",
+            "1 | 1 | 2 | 1 | 0 | Tides | - | - | - | - | - | 0 | - | -",
+            "2 | 2 | 1 | 2 | 1 | Tides | A2 | 2024-04-01 | - | - | - | 0 | - | -",
+            "4 | 4 | 2 | - | 0 | Winds | B1 | - | 2024-03-10 | Ground floor | 2024-03-17 | 1 | - | -",
+            "5 | 3 | 4 | - | 1 | Winds | B2 | - | - | - | - | 0 | - | -",
         ]
     );
 }

@@ -578,6 +578,14 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn branch_desks(
+        &self,
+    ) -> Result<Vec<elzevir_app::branch_desks::BranchDesk>, CirculationDeskError> {
+        self.readers()
+            .read(crate::branch_desks::all)
+            .map_err(|error| unavailable(&error))
+    }
+
     fn pull_order(&self) -> Result<Vec<BranchId>, CirculationDeskError> {
         self.readers()
             .read(crate::hold_designations::order)

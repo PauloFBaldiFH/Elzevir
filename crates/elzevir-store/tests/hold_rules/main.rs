@@ -34,6 +34,7 @@ use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 
 mod any_edition;
+mod branch_desks;
 mod cancellation_notice;
 mod cancellation_requests;
 mod high_holds;
@@ -289,6 +290,7 @@ impl Library {
                 at_desk: false,
                 parts_checked: false,
                 fill_hold: false,
+                branch_desk: None,
             })),
         );
         assert!(returned.is_ok(), "{returned:?}");
@@ -303,6 +305,7 @@ impl Library {
                 hold: HoldId(hold),
                 barcode: barcode.to_owned(),
                 desk: self.central,
+                branch_desk: None,
                 at: AT.parse().unwrap(),
             })),
         );

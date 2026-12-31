@@ -147,6 +147,7 @@ fn a_check_in_says_the_return_date_and_who_gave_it_when_it_is_another() {
                 at_desk: false,
                 parts_checked: false,
                 fill_hold: false,
+                branch_desk: None,
             }));
         describe(&entry(3, &command), None)
     };
@@ -243,6 +244,7 @@ fn the_desk_is_the_one_the_command_holds() {
         at_desk: false,
         parts_checked: false,
         fill_hold: false,
+        branch_desk: None,
     });
     assert_eq!(desk(back), Some(BranchId(5)));
     let paid = CirculationCommand::Pay(crate::accounts::PaymentRequest {
@@ -272,6 +274,7 @@ fn the_desk_is_the_one_the_command_holds() {
         hold: elzevir_domain::hold::HoldId(3),
         barcode: "0042".to_owned(),
         desk: BranchId(8),
+        branch_desk: None,
         at: at.clone(),
     });
     assert_eq!(desk(aside), Some(BranchId(8)));

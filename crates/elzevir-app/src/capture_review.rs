@@ -184,7 +184,9 @@ impl CaptureLookup {
         let view = reader.instance(id)?.ok_or(ReviewError::Unavailable)?;
         let edition = CaptureFields {
             work_title: Some(view.work_title),
-            contributions: view.contributors,
+            contributions: (view.contributors.into_iter())
+                .map(|contributor| (contributor.kind, contributor.name))
+                .collect(),
             isbns: view
                 .identifiers
                 .into_iter()

@@ -112,6 +112,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "starts_on",
             "request_id",
             "passed_on",
+            "branch_desk_id",
         ],
         export: &["holds"],
         anonymized: Anonymized::Refused,

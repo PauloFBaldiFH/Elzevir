@@ -155,6 +155,7 @@
 /equipe/acervo/registros-minimos	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/acervo/erros-apontados	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/acervo/a-catalogar	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/acervo/fora-do-marc	yes	yes	yes	n/a	n/a	n/a	n/a	n/a	n/a	yes
 /equipe/acervo/desfazer/{save}	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/acervo/registros/lote	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/acervo/registros/lote/{number}	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
@@ -234,6 +235,7 @@
 /equipe/circulacao/remessas/{id}	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/circulacao/transferencias	yes	yes	yes	yes	yes	yes	yes	yes	yes	yes
 /equipe/admin/grupos-de-unidades	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
+/equipe/admin/balcoes	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/circulacao/ordem-de-separacao	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/circulacao/limites	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/circulacao/formas-de-pagamento	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
@@ -397,6 +399,10 @@
 /equipe/admin/perfis/contas/{id}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe	yes	yes	yes	n/a	n/a	n/a	n/a	n/a	n/a	yes
 /equipe/acervo/importar/todos	yes	yes	yes	n/a	yes:e2e/prefetch.mjs	yes	yes	yes	yes	yes
+/equipe/acervo/importar/repositorios	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/acervo/importar/repositorios/novo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/acervo/importar/repositorios/{id}	yes	yes	yes	n/a	yes:crates/elzevir/tests/harvest_sources_page.rs	yes	yes	yes	yes	yes
+/equipe/acervo/importar/repositorios/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/acervo/importar/{id}	yes	yes	yes	n/a	n/a	yes	yes	yes:crates/elzevir/tests/staff_import.rs	n/a:works on a batch kept apart, which changes nothing in the library until it is recorded	yes
 /equipe/acervo/importar/{id}/resultado	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/acervo/importar/{id}/receita/conferencia	yes	yes	yes	n/a	yes:crates/elzevir/tests/staff_import/recipe_whole.rs	yes:crates/elzevir/tests/staff_import/recipe_whole.rs	yes	yes:crates/elzevir/tests/staff_import/recipe_whole.rs	yes	yes
