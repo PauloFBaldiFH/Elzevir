@@ -3,7 +3,7 @@
 31 de dezembro de 2026. Fase 1, somente leitura: nenhum código, configuração ou dado do Elzevir foi mudado.
 
 - **Versão auditada:** commit `d98f709522` da main, de 31/12/2026 às 07:36 (número 0.1.0-alpha.5).
-- **Ficaram de fora, por ainda estarem em construção:** login pela instituição, segundo fator, API da equipe, repositório acadêmico e aplicativo de celular. O empréstimo entre bibliotecas está terminado e entrou.
+- **Ficaram de fora, por ainda estarem em construção:** login pela instituição, segundo fator, API da equipe, repositório acadêmico e aplicativo de celular (está no repositório, mas o próprio projeto o chama de rascunho). O empréstimo entre bibliotecas está terminado e entrou.
 - **Dados:** todos fictícios, em cópias próprias. Não usei a sua instalação, nenhum Koha e nenhum servidor de fora.
 
 > Este repositório é público. Por isso, dos achados de segurança, aqui ficam só o título e a gravidade. Os detalhes estão na conversa do projeto.
@@ -14,7 +14,7 @@
 
 **Ainda não como único sistema. Para ensaio, ou ao lado do sistema atual, sim.**
 
-Faltam seis correções, todas pequenas (PRs 1 a 6 do plano). Depois delas, sim, com quatro cuidados:
+Faltam oito correções, quase todas pequenas (PRs 1 a 8 do plano). Depois delas, sim, com quatro cuidados:
 
 1. um no-break no computador em que o sistema roda;
 2. o backup diário ligado e uma cópia fora desse computador;
@@ -23,7 +23,7 @@ Faltam seis correções, todas pequenas (PRs 1 a 6 do plano). Depois delas, sim,
 
 **O que me dá confiança.** Nenhum visitante e nenhum leitor conseguiu ver dados de outra pessoa ou mudar alguma coisa. Fechei o programa à força 15 vezes no meio do trabalho, com 1.231 operações confirmadas, e nenhuma se perdeu. Atualizei dados de quatro versões anteriores sem perda. Um backup feito com o balcão em uso voltou igual. Com 10 mil títulos, o balcão e o catálogo respondem em até 0,1 segundo.
 
-**O que me preocupa.** Os três primeiros achados da lista: dois podem perder dados, e o terceiro atrapalha acervos médios e grandes.
+**O que me preocupa.** Os quatro primeiros achados da lista: em situações raras, mas reais, a biblioteca perde trabalho ou não consegue usar a cópia boa. O quinto só atrapalha acervos médios e grandes. A auditoria de busca, integrações e operação achou outras falhas graves, como multas enormes quando o relógio do computador está errado. Elas também precisam entrar antes do uso como único sistema.
 
 ### Os 10 achados mais graves
 
@@ -31,16 +31,16 @@ Faltam seis correções, todas pequenas (PRs 1 a 6 do plano). Depois delas, sim,
 |---|---|---|---|
 | 1 | D1. Queda de energia apaga trabalho já confirmado na tela | Alta | Somem até cerca de 30 segundos de empréstimos, devoluções e pagamentos, sem aviso |
 | 2 | D2. Se o arquivo do banco some, o sistema abre como biblioteca nova | Alta | Nada avisa e, em 7 backups, as cópias boas são trocadas por cópias vazias |
-| 3 | V1. Busca pública lenta em acervos médios e grandes | Alta | 1 segundo por busca com 100 mil títulos e 4 com 500 mil, e o balcão fica lento junto. Com 10 mil ninguém percebe |
-| 4 | S1. Login da equipe | Média | Detalhes só na conversa |
-| 5 | S2. Dados de leitores excluídos | Média | Detalhes só na conversa |
-| 6 | D3. Backup diário desligado de fábrica | Média | Uma biblioteca sem técnico pode ficar sem nenhuma cópia |
-| 7 | S3. Área da equipe na rede interna | Média | Detalhes só na conversa |
-| 8 | S6. Regras de senha da equipe | Média | Detalhes só na conversa |
-| 9 | D5. Atualização que falha pode deixar o sistema desligado | Média | O balcão e o catálogo ficam fora do ar até alguém iniciar à mão |
-| 10 | D4. Backup que não termina com o balcão em uso | Média | Em acervos grandes, a cópia feita no expediente recomeça sempre e acaba falhando |
+| 3 | D6. A cópia boa é recusada quando o banco estraga ou some | Alta | A restauração para com uma mensagem técnica. Há um contorno, que nenhum documento conta |
+| 4 | D10. Recuperar uma atualização interrompida, dias depois, apaga o trabalho feito nesse meio-tempo | Alta | Raro, mas podem ser semanas de trabalho. Contorno: fazer um backup antes de recuperar |
+| 5 | V1. Busca pública lenta em acervos médios e grandes | Alta | 1 segundo por busca com 100 mil títulos e 4 com 500 mil, e o balcão fica lento junto. Com 10 mil ninguém percebe |
+| 6 | S1. Login da equipe | Média | Detalhes só na conversa |
+| 7 | S2. Dados de leitores excluídos | Média | Detalhes só na conversa |
+| 8 | D3. Backup diário desligado de fábrica | Média | Uma biblioteca sem técnico pode ficar sem nenhuma cópia |
+| 9 | S3. Área da equipe na rede interna | Média | Detalhes só na conversa |
+| 10 | S6. Regras de senha da equipe | Média | Detalhes só na conversa |
 
-Conferência na main atual: em andamento.
+**Os 10 continuam na main atual.** Em 31/12/2026, às 11h58, compilei a main (commit `accbaf43d7`) e repeti os testes de nove deles. O da rede interna (S3) conferi pela leitura. O D5 também continua. Nos nove commits que entraram depois, até `421ceed9`, os trechos desses achados não mudaram.
 
 ## 2. Achados por área e gravidade
 
@@ -49,7 +49,7 @@ Conferência na main atual: em andamento.
 | Área | Alta | Média | Baixa |
 |---|---|---|---|
 | Segurança e privacidade | 0 | 7 | 11 |
-| Dados que não se perdem, instalação e atualização | 2 | 4 | 3 |
+| Dados que não se perdem, instalação e atualização | 4 | 3 | 3 |
 | Velocidade | 1 | 1 | 2 |
 | Bibliotecas externas e licenças | 0 | 1 | 3 |
 
@@ -96,6 +96,13 @@ Os detalhes, com quem conseguiria explorar e de onde, estão só na conversa do 
 
 ### Dados que não se perdem, instalação e atualização
 
+A auditoria de busca, integrações e operação (ramo `claude/project-thread-dcke4x`) andou ao mesmo tempo. Li o relatório dela só depois de fechar a minha lista. Marquei em cada achado o que ela também achou. Ela ainda tem estes, que tocam o mesmo assunto e que não repeti:
+
+- **O-4:** com o relógio do computador errado, o sistema cobra multas enormes e, se a limpeza de cadastros antigos estiver ligada, apaga leitores.
+- **B-1 e B-4:** depois de disco cheio ou de queda de energia, a busca deixa de achar livros que existem.
+- **B-3:** um arquivo da busca estragado impede o sistema de ligar.
+- **E-1:** a cópia não volta num computador novo se a biblioteca usava e-mail ou WhatsApp com senha.
+
 #### D1. Uma queda de energia pode apagar até cerca de 30 segundos de trabalho já confirmado na tela
 
 **Defeito confirmado**, gravidade **alta**.
@@ -104,7 +111,7 @@ Os detalhes, com quem conseguiria explorar e de onde, estão só na conversa do 
 - **Efeito no dia a dia:** Depois de um apagão, livros que saíram aparecem na estante, pagamentos recebidos voltam a ser dívida e ninguém é avisado.
 - **Como repetir:** Disco virtual ext4 em arquivo, biblioteca fictícia dentro dele, um empréstimo por segundo; copiar o arquivo do disco no meio (é o que a energia deixaria) e abrir a cópia.
 - **Onde no código:** `crates/elzevir-store/src/schema.rs:2334` (abertura do banco: `PRAGMA synchronous = NORMAL`)
-- **Correção proposta:** Usar o modo seguro de gravação. O custo medido foi de 1 a 2 milésimos de segundo por empréstimo, que ninguém percebe. Um no-break continua recomendado.
+- **Correção proposta:** Usar o modo seguro de gravação. O custo medido foi de 1 a 2 milésimos de segundo por empréstimo, que ninguém percebe, e nenhum na importação de 5 mil títulos. Um no-break continua recomendado.
 - **Testes necessários:** Conferir o modo do banco na abertura; repetir a simulação do corte; medir o empréstimo antes e depois.
 - **Observação:** O modo atual está pedido no documento 01 da arquitetura, linha 78. Não reabro a decisão: aponto que ela perde dados e proponho trocá-la.
 
@@ -118,6 +125,31 @@ Os detalhes, com quem conseguiria explorar e de onde, estão só na conversa do 
 - **Onde no código:** `crates/elzevir-store/src/schema.rs` (abertura cria o banco quando falta); `crates/elzevir/src/operations.rs:879` `retain()` e `crates/elzevir/src/operations_config.rs:22` (guarda 7 cópias)
 - **Correção proposta:** Se a pasta tem sinais de biblioteca (configuração, backups, índice) e o banco falta ou está vazio, não iniciar: explicar e oferecer a restauração. E o rodízio nunca apagar a última cópia que tem dados quando a nova é de uma biblioteca vazia.
 - **Testes necessários:** Iniciar sem o arquivo e com arquivo de 0 byte: recusa explicada; rodízio com cópia vazia mantém a boa; primeira instalação continua funcionando.
+- **Observação:** A auditoria de operação achou o mesmo (O-2).
+
+#### D6. A restauração é recusada justamente quando o banco está estragado, sumido ou é de uma versão mais nova
+
+**Defeito confirmado**, gravidade **alta**.
+
+- **O que observei:** Antes de restaurar, o sistema copia o banco atual, para poder voltar atrás. Se o banco atual não pode ser lido, essa cópia falha e a restauração para, com "cannot create restore safety image" ou "file unavailable". Aconteceu nos cinco estragos que testei (começo apagado, três páginas apagadas, arquivo cortado, vazio e sumido) e também ao voltar à versão anterior depois de uma atualização.
+- **Efeito no dia a dia:** A biblioteca tem a cópia boa na mão e não consegue usá-la. Há um contorno, que testei e nenhum documento conta: tirar os arquivos `elzevir.db*` da pasta, ligar, desligar e só então restaurar. Para voltar à versão anterior, é preciso também informar a chave de recuperação à mão.
+- **Como repetir:** Fazer uma cópia, estragar ou apagar `elzevir.db` e rodar `elzevir backup restore` com a cópia boa.
+- **Onde no código:** `crates/elzevir/src/backup_cli.rs:937-944` (cópia de segurança do banco atual antes de restaurar) e `crates/elzevir-store/src/backup.rs` `snapshot_offline()`
+- **Correção proposta:** Se a cópia do banco atual falhar, guardar os arquivos como estão e seguir com a restauração. Usar a chave que já está na pasta. Escrever o passo a passo no manual.
+- **Testes necessários:** Restaurar sobre cada um dos cinco estragos e sobre um banco mais novo; os arquivos estragados ficam guardados.
+- **Observação:** A parte do banco estragado foi achada antes pela auditoria de operação (O-1). Li o relatório dela depois de fechar a minha lista e repeti o teste. A volta à versão anterior é minha.
+
+#### D10. Recuperar uma atualização interrompida, dias depois, apaga o trabalho feito nesse meio-tempo
+
+**Defeito confirmado**, gravidade **alta**.
+
+- **O que observei:** Cortei uma atualização no fim, liguei o sistema, fiz 5 empréstimos e mandei recuperar. O sistema voltou à cópia de antes da atualização, e os 5 empréstimos sumiram, sem aviso e sem guardar o banco substituído. Aconteceu com o sistema desligado (2 vezes em 2) e também com ele ligado, quando o corte pega a volta à versão anterior. Com ele ligado e já na versão nova, nada some. A atualização seguinte só é aceita depois de recuperar, então isso pode acontecer semanas depois.
+- **Efeito no dia a dia:** É raro, mas pode apagar semanas de trabalho. Contorno: fazer um backup antes de recuperar.
+- **Como repetir:** Encerrar o atualizador à força na última etapa, trabalhar, parar o sistema e rodar `elzevir recover-update`.
+- **Onde no código:** `crates/elzevir/src/update_recovery.rs` `recover_with()`
+- **Correção proposta:** Com o sistema desligado, primeiro ligar a versão nova e ver se ela responde. Se for preciso voltar, comparar com a cópia, perguntar quando houve trabalho depois dela e guardar sempre o banco substituído.
+- **Testes necessários:** Cortar em cada etapa, trabalhar e recuperar, com o sistema ligado e desligado: nada some.
+- **Observação:** Achado da auditoria de operação (O-3), que já avisou você. Repeti o teste, porque faz parte desta auditoria.
 
 #### D3. O backup diário vem desligado de fábrica
 
@@ -129,7 +161,7 @@ Os detalhes, com quem conseguiria explorar e de onde, estão só na conversa do 
 - **Onde no código:** `docs/specs/operations/scheduler.md` ("By default it schedules nothing"); `crates/elzevir/src/operations_config.rs`
 - **Correção proposta:** Ligar de fábrica um backup diário local, com 7 cópias, em instalações novas, e avisar na página inicial da equipe quando o último backup passou de 2 dias. Quem já instalou recebe só o aviso.
 - **Testes necessários:** Instalação nova agenda; instalação antiga não muda; aviso aparece e some.
-- **Observação:** É mudança de valor padrão: depende da sua aprovação (pergunta 2).
+- **Observação:** É mudança de valor padrão: depende da sua aprovação (pergunta 2). A auditoria de operação achou o mesmo (E-10).
 
 #### D4. O backup recomeça a cada gravação e pode não terminar com o balcão em uso num acervo grande
 
@@ -141,6 +173,7 @@ Os detalhes, com quem conseguiria explorar e de onde, estão só na conversa do 
 - **Onde no código:** `crates/elzevir-store/src/backup.rs` `snapshot()` (cópia em pedaços de 128 páginas por outra conexão; limite de 15 minutos)
 - **Correção proposta:** Copiar a partir de uma leitura fixa do banco (uma transação de leitura aberta durante a cópia, ou `VACUUM INTO`), que não recomeça.
 - **Testes necessários:** Backup com gravações contínuas termina e a cópia restaurada é consistente; medir antes e depois.
+- **Observação:** A auditoria de operação achou o mesmo (E-4).
 
 #### D5. Se a cópia feita antes da atualização falha, o sistema fica desligado
 
@@ -153,23 +186,12 @@ Os detalhes, com quem conseguiria explorar e de onde, estão só na conversa do 
 - **Correção proposta:** Guardar o estado (ligado ou desligado) só na primeira parada e religar no fim. A mensagem deve dizer por que falhou.
 - **Testes necessários:** Falha na cópia com o programa ligado: ele volta ligado; com ele desligado: continua desligado.
 
-#### D6. Voltar à versão anterior à mão, na mesma pasta, é recusado com uma mensagem que não ajuda
-
-**Defeito confirmado**, gravidade **média**.
-
-- **O que observei:** Depois de uma atualização concluída, o programa antigo não abre o banco novo (correto). Mas restaurar com ele a cópia feita antes da atualização também falha: "cannot create restore safety image". Só funciona numa pasta nova, com `init`, e informando a chave de recuperação à mão.
-- **Efeito no dia a dia:** Se uma versão nova der problema no balcão, a volta exige um técnico.
-- **Como repetir:** Banco com número de versão maior que o do programa e `elzevir backup restore` da cópia anterior sobre ele.
-- **Onde no código:** `crates/elzevir/src/backup_cli.rs:939` (cópia de segurança do banco mais novo) e `crates/elzevir-store/src/backup.rs` `snapshot_offline()`
-- **Correção proposta:** Na restauração, quando o banco atual é de versão mais nova, guardar o arquivo como está (cópia simples) em vez de abri-lo, e usar a chave que já está na pasta. Escrever o passo a passo no manual.
-- **Testes necessários:** Restaurar cópia antiga sobre banco mais novo; a cópia de segurança do banco novo fica guardada.
-
 #### D7. Banco danificado: a mensagem é técnica, em inglês, e não diz o que fazer
 
 **Melhoria**, gravidade **baixa**.
 
 - **O que observei:** Com o começo do arquivo estragado, o programa não inicia e mostra "sqlite: file is not a database". Estragos em partes ainda não lidas não são percebidos até alguém passar por elas ou até o próximo backup, que confere o banco.
-- **Efeito no dia a dia:** A pessoa não sabe que basta restaurar o último backup.
+- **Efeito no dia a dia:** A pessoa não sabe o que fazer, e a restauração também é recusada (D6).
 - **Como repetir:** Escrever lixo no começo de uma cópia de `elzevir.db` e iniciar.
 - **Onde no código:** `crates/elzevir/src/main.rs` (início do servidor); `crates/elzevir-store/src/error.rs`
 - **Correção proposta:** Mensagem no idioma da biblioteca, com o caminho: Backup, Restaurar, última cópia de tal dia.
@@ -320,10 +342,10 @@ Testei de verdade só em **Linux** de 64 bits. Do **Windows** e do **Mac** só l
 | Programa fechado à força | 15 vezes, com 4 pessoas emprestando, devolvendo, cobrando e recebendo | 1.231 operações confirmadas, nenhuma perdida nem pela metade. Volta em menos de 1 segundo |
 | Pagamento interrompido | 10 cortes no meio do envio | Nada gravado. Enviar de novo grava uma vez só |
 | Importação interrompida | 10 mil títulos, cortada 2 vezes | Banco inteiro. Repetir traz o que faltou. Registros sem código de barras podem vir em dobro se a pessoa não ligar a conferência |
-| Queda de energia (simulada) | 11 cortes, com um empréstimo por segundo | Banco inteiro, mas de 0 a 25 empréstimos perdidos (**D1**). No modo seguro, 6 cortes e nenhuma perda |
-| Disco cheio | Disco de 70 MB cheio durante o uso | Nada perdido. A mensagem engana (**D8**) |
+| Queda de energia (simulada) | 11 cortes, com um empréstimo por segundo | Banco inteiro, mas de 0 a 25 empréstimos perdidos (**D1**). No modo seguro, 6 cortes e nenhuma perda. Na main atual, 5 cortes e de 0 a 21 perdidos |
+| Disco cheio | Disco de 70 MB cheio durante o uso | Nenhum dado perdido, mas a mensagem engana (**D8**). A auditoria de operação achou que a busca pode deixar de mostrar livros mexidos depois (B-1 dela) |
 | Banco bloqueado por outro programa | Bloqueio durante o empréstimo | Recusa depois de 5 segundos, nada perdido |
-| Banco danificado | Começo do arquivo estragado e arquivo cortado | Não inicia, com mensagem técnica (**D7**) |
+| Banco danificado | Começo do arquivo estragado e arquivo cortado | Não inicia, com mensagem técnica (**D7**), e a restauração da cópia boa é recusada (**D6**). Com o contorno, tudo volta |
 | Banco ausente ou vazio | Arquivo renomeado e arquivo de 0 byte | Abre como biblioteca nova (**D2**) |
 | Backup com o sistema em uso | 4 pessoas trabalhando; restaurado em outra pasta | Igual, com 171.805 linhas comparadas tabela por tabela |
 | Backup em acervo grande e em uso | 100 mil e 500 mil títulos | Recomeça a cada gravação (**D4**) |
@@ -332,9 +354,15 @@ Testei de verdade só em **Linux** de 64 bits. Do **Windows** e do **Mac** só l
 | Instalação do zero | Instalador do Linux, como faria um usuário comum | Funcionou, sem pedir nada técnico |
 | Atualização com dados | A partir da alpha.1, da alpha.2, da alpha.5 e de uma versão de testes, com 3 mil títulos | De 3 a 6 segundos, nada perdido |
 | Atualização interrompida | 12 cortes durante a mudança do banco e outros durante a troca do programa | Todas continuaram e terminaram iguais |
+| Atualização interrompida e recuperada dias depois | 4 cortes no fim, 5 empréstimos e então a recuperação | Em 3 dos 4, os 5 empréstimos somem (**D10**) |
 | Atualização com versão defeituosa | Uma que não inicia e uma que muda o banco e para | Volta sozinha à anterior em 11 segundos |
 | Atualização sem espaço para a cópia | Disco quase cheio | Dados certos, mas o sistema fica desligado (**D5**) |
 | Volta à versão anterior, à mão | Restaurar a cópia de antes da atualização | Recusada na mesma pasta (**D6**). Numa pasta nova funciona |
+
+Onde a documentação diz uma coisa e o sistema faz outra:
+
+- A especificação da distribuição, item 6, diz que, na recuperação, a versão nova fica se responder. Com o sistema desligado, ela nem é ligada para conferir (**D10**).
+- A mesma especificação, item 4, diz que, se a atualização falha, volta tudo, inclusive o servidor. Quando falha por falta de espaço, ele fica desligado (**D5**).
 
 ## 5. Tempos medidos
 
@@ -420,7 +448,9 @@ A conclusão é simples: a busca pública lenta é o que atrasa o balcão. Corri
 
 ## 8. Plano de PRs
 
-Um PR por vez, nesta ordem. Antes de abrir cada um, mostro o que vai mudar e espero o seu "aprovo". Nenhum muda a estrutura do banco. O PR 5 inclui uma limpeza única do arquivo, que não se desfaz.
+Um PR por vez, nesta ordem. Antes de abrir cada um, mostro o que vai mudar e espero o seu "aprovo". Os obrigatórios e os importantes não mudam a estrutura do banco. Se um opcional precisar, pergunto antes.
+
+Os PRs 2, 3, 4, 8 e 10 corrigem erros que a auditoria de busca, integrações e operação também achou. As duas conversas já combinaram que eles ficam nesta, se você concordar (pergunta 10).
 
 ### Obrigatórios
 
@@ -429,7 +459,7 @@ Um PR por vez, nesta ordem. Antes de abrir cada um, mostro o que vai mudar e esp
 - **Escopo:** Uma linha na abertura do banco e o parágrafo do documento 01 que pede o modo atual.
 - **Depende de:** Sua resposta à pergunta 1.
 - **Testes:** Conferir o modo na abertura; repetir o corte de energia simulado; tempo do empréstimo antes e depois.
-- **Risco:** Cada gravação fica de 1 a 2 milésimos de segundo mais lenta. Em disco antigo pode ser um pouco mais, ainda sem ninguém perceber.
+- **Risco:** Cada gravação fica de 1 a 2 milésimos de segundo mais lenta. A importação de 5 mil títulos não mudou (cerca de 7 segundos). Num disco antigo (HD), calculo até uns 40 milésimos por gravação, ainda imperceptível. Não tenho um para medir.
 - **Como desfazer:** Reverter o PR. O banco não muda.
 
 **PR 2. Não abrir como biblioteca nova quando o banco some** (D2)
@@ -440,7 +470,23 @@ Um PR por vez, nesta ordem. Antes de abrir cada um, mostro o que vai mudar e esp
 - **Risco:** Recusar por engano uma instalação nova de verdade. O teste da primeira instalação cobre isso.
 - **Como desfazer:** Reverter o PR.
 
-**PR 3. Busca pública rápida em qualquer tamanho** (V1)
+**PR 3. Restauração que funciona com o banco estragado ou mais novo** (D6)
+
+- **Escopo:** O comando de restauração e uma página do manual.
+- **Depende de:** Nada.
+- **Testes:** Os cinco estragos e a volta à versão anterior, com os testes que já preparei.
+- **Risco:** Seguir com a restauração sem poder voltar atrás. Por isso os arquivos estragados ficam guardados.
+- **Como desfazer:** Reverter o PR.
+
+**PR 4. Recuperar uma atualização sem apagar trabalho** (D10)
+
+- **Escopo:** A recuperação de atualização interrompida.
+- **Depende de:** Nada.
+- **Testes:** Corte em cada etapa, com trabalho depois, com o sistema ligado e desligado.
+- **Risco:** O atualizador é delicado. Por isso só este ponto, com teste de cada etapa.
+- **Como desfazer:** Reverter o PR.
+
+**PR 5. Busca pública rápida em qualquer tamanho** (V1)
 
 - **Escopo:** Uma consulta do catálogo.
 - **Depende de:** Nada.
@@ -448,11 +494,11 @@ Um PR por vez, nesta ordem. Antes de abrir cada um, mostro o que vai mudar e esp
 - **Risco:** Baixo: muda como se lê, não o que se lê.
 - **Como desfazer:** Reverter o PR.
 
-**PR 4. Login da equipe e Regras de senha da equipe** (S1, S6). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
+**PR 6. Login da equipe e Regras de senha da equipe** (S1, S6). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
 
-**PR 5. Dados de leitores excluídos** (S2). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
+**PR 7. Dados de leitores excluídos** (S2). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
 
-**PR 6. Backup diário ligado de fábrica, com aviso na página inicial** (D3)
+**PR 8. Backup diário ligado de fábrica, com aviso na página inicial** (D3)
 
 - **Escopo:** Instalações novas e a página inicial da equipe. Quem já instalou só ganha o aviso.
 - **Depende de:** Sua resposta à pergunta 2.
@@ -462,15 +508,15 @@ Um PR por vez, nesta ordem. Antes de abrir cada um, mostro o que vai mudar e esp
 
 ### Importantes
 
-**PR 7. Atualização que volta a ligar e volta à versão anterior** (D5, D6)
+**PR 9. Atualização que falha volta a ligar o sistema** (D5)
 
-- **Escopo:** O atualizador, a restauração e uma página do manual.
-- **Depende de:** Nada.
-- **Testes:** Os descritos nos dois achados, com os pacotes de teste que já preparei.
-- **Risco:** O atualizador é delicado. Por isso só esses dois pontos, com teste de cada etapa.
+- **Escopo:** O atualizador.
+- **Depende de:** Depois do 4.
+- **Testes:** Os descritos no achado, com os pacotes de teste que já preparei.
+- **Risco:** O mesmo do 4.
 - **Como desfazer:** Reverter o PR.
 
-**PR 8. Backup que termina com o balcão em uso** (D4)
+**PR 10. Backup que termina com o balcão em uso** (D4)
 
 - **Escopo:** A cópia do banco.
 - **Depende de:** Nada.
@@ -478,17 +524,17 @@ Um PR por vez, nesta ordem. Antes de abrir cada um, mostro o que vai mudar e esp
 - **Risco:** Durante a cópia, o arquivo de gravações recentes cresce. Medir e limitar.
 - **Como desfazer:** Reverter o PR.
 
-**PR 9. Conexões do endereço local** (S4). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
+**PR 11. Conexões do endereço local** (S4). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
 
-**PR 10. Relatório do acervo e página de números mais rápidos** (V2, V3)
+**PR 12. Relatório do acervo e página de números mais rápidos** (V2, V3)
 
 - **Escopo:** As consultas dos relatórios.
-- **Depende de:** Depois do 3.
+- **Depende de:** Depois do 5.
 - **Testes:** Números iguais aos de hoje; tempos antes e depois.
 - **Risco:** Um número guardado por alguns minutos pode estar atrasado. A tela mostra a hora.
 - **Como desfazer:** Reverter o PR.
 
-**PR 11. Avisos de licença nos pacotes** (L1)
+**PR 13. Avisos de licença nos pacotes** (L1)
 
 - **Escopo:** A montagem dos pacotes.
 - **Depende de:** Nada.
@@ -496,33 +542,33 @@ Um PR por vez, nesta ordem. Antes de abrir cada um, mostro o que vai mudar e esp
 - **Risco:** Os instaladores antigos exigem exatamente 3 arquivos. Os avisos vão dentro do `LICENSE`.
 - **Como desfazer:** Reverter o PR; vale na versão seguinte.
 
-**PR 12. Troca da própria senha pela equipe** (S7). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
+**PR 14. Troca da própria senha pela equipe** (S7). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
 
-**PR 13. Área da equipe na rede interna** (S3). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
+**PR 15. Área da equipe na rede interna** (S3). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
 
 ### Opcionais
 
-**PR 14. Mensagens claras para banco danificado, disco cheio e restauração** (D7, D8, D9)
+**PR 16. Mensagens claras para banco danificado, disco cheio e restauração** (D7, D8, D9)
 
 - **Escopo:** Textos e telas de erro.
-- **Depende de:** Depois do 2.
+- **Depende de:** Depois do 3.
 - **Testes:** Os descritos nos três achados.
 - **Risco:** Baixo.
 - **Como desfazer:** Reverter o PR.
 
-**PR 15. Recuperação de senha do leitor e Bloqueio de entrada do leitor** (S8, S9). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
+**PR 17. Recuperação de senha do leitor e Bloqueio de entrada do leitor** (S8, S9). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
 
-**PR 16. Pequenas correções de segurança** (S13, S14, S15, S16, S17, S18). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
+**PR 18. Pequenas correções de segurança** (S13, S14, S15, S16, S17, S18). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
 
-**PR 17. Permissão de contas da equipe em redes** (S5). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
+**PR 19. Permissão de contas da equipe em redes** (S5). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
 
-**PR 18. Proteção das cópias de backup** (S10). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
+**PR 20. Proteção das cópias de backup** (S10). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
 
-**PR 19. Assinatura dos pacotes** (S11). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
+**PR 21. Assinatura dos pacotes** (S11). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
 
-**PR 20. Autoatendimento** (S12). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
+**PR 22. Autoatendimento** (S12). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
 
-**PR 21. Arquivos de demonstração no Elzevir-Misc** (L4). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
+**PR 23. Arquivos de demonstração no Elzevir-Misc** (L4). Correção de segurança. Escopo, testes, riscos e como desfazer estão na conversa.
 
 ## 9. Perguntas para você
 
@@ -535,6 +581,7 @@ Um PR por vez, nesta ordem. Antes de abrir cada um, mostro o que vai mudar e esp
 7. Pergunta sobre segurança, só na conversa.
 8. Pergunta sobre segurança, só na conversa.
 9. Pergunta sobre segurança, só na conversa.
+10. **Cinco correções aparecem nas duas auditorias (PRs 2, 3, 4, 8 e 10 deste plano). Posso fazer aqui?** Recomendo: sim. Banco, backup e atualização são o assunto desta conversa. As duas já combinaram assim, e a outra não vai abrir PRs para eles.
 
 ## Anexo: texto dos testes
 
@@ -905,9 +952,25 @@ def main():
     print('D. audited -> a version that does not start'); D,P=setup('D',AUD,'/work/vol/desk'); update(D,P,'0.1.0-alpha.7'); shown(D,P); stop(D,P); compare('/work/vol/desk',P,None)
 ```
 
+### `update5.py`
+
+D5. Atualização com o disco quase cheio (`/work/small` é um disco virtual pequeno).
+
+```python
+import sys; sys.path.insert(0,'/work/tests')
+from update2 import *
+import update2
+def procs(k): return subprocess.run(f"ps -eo pid,args | grep '[u]pd/bin-{k}/elzevir background'",shell=True,capture_output=True,text=True).stdout.split('\n')[0][:120]
+print('I. running, and the disk of the library fills up before the update'); D,P=setup('I',AUD,'/work/vol/desk'); S='/work/small/upd-I'; shutil.rmtree('/work/small',ignore_errors=True) if False else None
+for f in os.listdir('/work/small'): x='/work/small/'+f; shutil.rmtree(x) if os.path.isdir(x) else os.remove(x)
+shutil.copytree(P,S); open(S+'/server.toml','w').write(CONF.replace('@@',S)); print('   start',run(D,'background','--data-dir',S)); print('  ',run(D,'status','--data-dir',S)[1][:80], procs('I'))
+free=os.statvfs('/work/small'); n=free.f_bavail*free.f_frsize-2_000_000; open('/work/small/filler','wb').write(b'x'*max(0,n)); free=os.statvfs('/work/small'); print('   free bytes',free.f_bavail*free.f_frsize)
+update(D,S,'0.1.0-alpha.6'); print('   after:',run(D,'status','--data-dir',S)[1][:80].replace('\n',' | '),'| process:',procs('I') or 'none'); os.remove('/work/small/filler'); print('   by hand again:',run(D,'background','--data-dir',S),run(D,'status','--data-dir',S)[1][:60]); run(D,'stop','--data-dir',S)
+```
+
 ### `update6.py`
 
-D5. Atualização com o disco quase cheio.
+Atualização cortada durante a troca do programa.
 
 ```python
 import sys,signal; sys.path.insert(0,'/work/tests')
@@ -927,6 +990,50 @@ for cut in [float(x) for x in sys.argv[1:]]:
     r=run(D,'background','--data-dir',P); run(D,'stop','--data-dir',P); after=pic(P); print('     data:',after[0],after[1],'broken links',after[2],'differences in rows:',{k:(before[3].get(k),after[3].get(k)) for k in set(before[3])|set(after[3]) if before[3].get(k) not in (None,after[3].get(k)) and k not in ('daily_runs','audit_log','task_runs')} or 'none')
 ```
 
+### `damaged.py`
+
+D6. Restaura a cópia boa sobre um banco estragado de cinco jeitos.
+
+```python
+"""The database is damaged and the good copy is restored over it. Then: an update is cut near its end, the library works on, and somebody recovers it later."""
+import sys,signal; sys.path.insert(0,'/work/tests')
+from update2 import *
+import desk
+def damage(name,how):
+    D,P=setup('DM',AUD,'/work/vol/desk'); r=run(D,'backup','snapshot-zst','--data-dir',P,'--output',P+'/backups/good.elzevir.zst') if os.makedirs(P+'/backups',exist_ok=True) is None else 0
+    b=(glob.glob(P+'/backups/*.zst') or [None])[0]
+    if not b: print(name,'no copy',r); return
+    for x in glob.glob(P+'/elzevir.db-*'): os.remove(x)
+    how(P+'/elzevir.db'); a=run(D,'backup','restore','--input',b,'--data-dir',P,'--config',P+'/server.toml','--confirm-restore'); ok=''
+    try: d=sqlite3.connect(P+'/elzevir.db'); ok=d.execute('select count(*) from instances').fetchone(); d.close()
+    except Exception as e: ok=str(e)
+    print(name,'-> restore says',a[0],a[1][-160:].replace('\n',' '),'| titles after:',ok)
+def zero(at,n):
+    def go(p):
+        with open(p,'r+b') as f: f.seek(at); f.write(b'\0'*n)
+    return go
+damage('start of the file zeroed',zero(0,4096)); damage('three pages in the middle zeroed',zero(4096*900,4096*3)); damage('file cut in half',lambda p: os.truncate(p,os.path.getsize(p)//2)); damage('file empty',lambda p: os.truncate(p,0)); damage('file missing',os.remove)
+```
+
+### `damaged_way_out.py`
+
+D6. O contorno.
+
+```python
+"""D6, the way out: move the damaged files away, start once, stop, and restore the good copy in the same folder."""
+import sys; sys.path.insert(0,'/work/tests')
+from update2 import *
+def go(name,how):
+    D,P=setup('DW',AUD,'/work/vol/desk'); os.makedirs(P+'/backups',exist_ok=True); run(D,'backup','snapshot-zst','--data-dir',P,'--output',P+'/backups/good.elzevir.zst'); b=P+'/backups/good.elzevir.zst'
+    n=lambda:(lambda d:(d.execute('select (select count(*) from instances),(select count(*) from loans),(select count(*) from patrons)').fetchone(),d.close())[0])(sqlite3.connect('file:%s/elzevir.db?mode=ro'%P,uri=True)); before=n()
+    for x in glob.glob(P+'/elzevir.db-*'): os.remove(x)
+    how(P+'/elzevir.db'); r=lambda:run(D,'backup','restore','--input',b,'--data-dir',P,'--config',P+'/server.toml','--confirm-restore')
+    first=r(); os.makedirs(P+'-aside',exist_ok=True)
+    for x in glob.glob(P+'/elzevir.db*'): os.replace(x,P+'-aside/'+os.path.basename(x))
+    run(D,'background','--data-dir',P); time.sleep(3); empty=n(); run(D,'stop','--data-dir',P); second=r(); print(name,'| first restore',first[0],'| empty library',empty,'| second restore',second[0],second[1][-90:].replace('\n',' '),'| before',before,'after',n())
+go('start of the file zeroed',lambda p:(lambda f:(f.write(b'\0'*4096),f.close()))(open(p,'r+b'))); go('file missing',os.remove)
+```
+
 ### `goback2.py`
 
 D6. Volta à versão anterior.
@@ -943,6 +1050,42 @@ q=subprocess.run([D+'/elzevir','serve','--data-dir',P,'--listen','127.0.0.1:0'],
 print('restore over it:',run(D,'backup','restore','--input',b,'--data-dir',P,'--config',P+'/server.toml','--confirm-restore')); print('restore over it, with the key:',run(D,'backup','restore','--input',b,'--recovery-key',P+'/backup.key','--data-dir',P,'--config',P+'/server.toml','--confirm-restore')); print('  schema',pic(P)[0:3], [x for x in os.listdir('/work/vol') if 'GC' in x])
 N='/work/vol/upd-GC-new'; shutil.rmtree(N,ignore_errors=True); print('new folder:',run(D,'init','--data-dir',N,'--name','Volta')); open(N+'/server.toml','w').write(CONF.replace('@@',N))
 print('restore there:',run(D,'backup','restore','--input',b,'--recovery-key',P+'/backup.key','--data-dir',N,'--config',N+'/server.toml','--confirm-restore')); print('  schema',pic(N)[0:3]); compare('/work/vol/desk',N,None)
+```
+
+### `late_recovery.py`
+
+D10. Recupera uma atualização interrompida depois de trabalhar.
+
+```python
+"""An update is cut at each phase; the library works on with what is there; somebody recovers days later, with the server stopped."""
+import sys,signal,json; sys.path.insert(0,'/work/tests')
+from update2 import *
+import desk
+def port(P):
+    for f in(P+'/elzevir-runtime.json',):
+        if os.path.exists(f): return open(f).read()[:230]
+def go(phase_wanted,label):
+    D,P=setup('LR',AUD,'/work/vol/desk'); r=run(D,'background','--data-dir',P) ; time.sleep(2)
+    q=subprocess.Popen([D+'/elzevir','update','--data-dir',P,'--version',os.environ.get('PKG','v0.1.0-alpha.6'),'--package','/work/upd/packages/elzevir-%s-x86_64-unknown-linux-musl.tar.gz'%os.environ.get('PKG','v0.1.0-alpha.6'),'--checksums','/work/upd/packages/SHA256SUMS','--confirm-update'],env=E,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); seen=[]
+    while q.poll() is None:
+        for j in glob.glob(D+'/.elzevir-update-*.json'):
+            try: ph=json.load(open(j)).get('phase')
+            except Exception: continue
+            if ph and (not seen or seen[-1]!=ph): seen.append(ph)
+        if phase_wanted in seen: time.sleep(float(sys.argv[1]) if len(sys.argv)>1 else 0); q.send_signal(signal.SIGKILL); q.wait(); break
+        time.sleep(0.005)
+    print('==',label,'phases seen',seen,'journal left',bool(glob.glob(D+'/.elzevir-update-*.json')))
+    st=run(D,'status','--data-dir',P); print('   status',st[1][:150].replace('\n',' | ')); time.sleep(1)
+    if 'running' not in st[1].lower(): print('   start by hand',run(D,'background','--data-dir',P)[1][-200:]); time.sleep(3)
+    n=lambda:(lambda d:(d.execute('select count(*) from loans').fetchone()[0],d.close())[0])(sqlite3.connect('file:%s/elzevir.db?mode=ro'%P,uri=True)); before=n()
+    info=json.load(open(P+'/elzevir-runtime.json')); addr=re.search(r'127\.0\.0\.1:(\d+)',json.dumps(info)); print('   runtime',{k:info[k] for k in list(info)[:6]})
+    class S: host='127.0.0.1'
+    S.port=int(info['listen'].rsplit(':',1)[1])
+    c=lib.Client(S).staff('admin'); d=sqlite3.connect('file:%s/elzevir.db?mode=ro'%P,uri=True); free=[r[0] for r in d.execute('select barcode from items where id not in (select item_id from loans) limit 5')]; d.close()
+    print('   5 loans',[desk.lend(c,k+1,free[k]).status for k in range(5)],'loans',before,'to',n()); print('   stop',run(D,'stop','--data-dir',P)[1][-80:] if not os.environ.get('KEEP_ON') else 'no, the server stays on'); 
+    if os.environ.get('NEXT'): print('   next update first',run(D,'update','--data-dir',P,'--version','v0.1.0-alpha.7','--package','/work/upd/packages/elzevir-v0.1.0-alpha.7-x86_64-unknown-linux-musl.tar.gz','--checksums','/work/upd/packages/SHA256SUMS','--confirm-update'))
+    print('   recover',run(D,'recover-update','--executable',D+'/elzevir','--config',P+'/server.toml','--confirm-recovery','--wait')); print('   loans after the recovery',n(),'schema',sqlite3.connect(P+'/elzevir.db').execute('pragma user_version').fetchone()); print('   program',run(D,'--version')[1],'kept beside:',[x for x in os.listdir('/work/vol') if 'upd-LR' in x], [x for x in os.listdir(P) if 'db' in x]); run(D,'stop','--data-dir',P)
+for ph in(sys.argv[2:] or ['Started']): go(ph,'cut at '+ph)
 ```
 
 ### `before_after.py`
