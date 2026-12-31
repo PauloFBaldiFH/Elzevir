@@ -527,7 +527,10 @@ fn a_value_of_another_category_stays_until_it_is_erased() {
     library(data.path());
     let (_server, address) = start(data.path());
     let lei = sign_in(address, "lei");
+    let cir = sign_in(address, "cir");
     let get = |path: &str| request(address, "GET", path, &lei, "");
+    // Who lends opens the record and its History.
+    let at_the_desk = |path: &str| request(address, "GET", path, &cir, "");
     let token = csrf(&get("/equipe/leitores/campos")).to_owned();
     let form = format!("{lei}Content-Type: application/x-www-form-urlencoded\r\n");
     let post = |path: &str, body: &str| {
@@ -573,16 +576,16 @@ fn a_value_of_another_category_stays_until_it_is_erased() {
     assert!(page.contains("This patron has 1 field of another category."));
     assert!(page.contains("name=\"extra.1.0\" value=\"Letters\""));
     assert!(page.contains("name=\"erase_extra\" value=\"1\""));
-    let page = get(&record);
+    let page = at_the_desk(&record);
     assert!(page.contains("This patron has 1 field of another category."));
     assert!(page.contains("<dd>Letters</dd>") && page.contains("(only for Estudante)"));
     // Keeping it is not a change, so the History names the field only once it is erased.
     let named = "Additional field “Course”";
-    assert!(!get(&format!("{record}/historico")).contains(named));
+    assert!(!at_the_desk(&format!("{record}/historico")).contains(named));
 
     save("category=2&phone=4433221100&extra.1.0=Letters&erase_extra=1");
-    assert!(!get(&record).contains("Letters"));
-    let history = get(&format!("{record}/historico"));
+    assert!(!at_the_desk(&record).contains("Letters"));
+    let history = at_the_desk(&format!("{record}/historico"));
     assert!(history.contains(named), "{history}");
     assert!(!history.contains("Letters"));
 }
