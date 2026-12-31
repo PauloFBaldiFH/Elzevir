@@ -26,9 +26,9 @@ See the commits of the branch, one for each fix above.
 
 ## Next
 
-1. Run every check once after the last edit.
-2. Remove `AUDIT_CODIGO.md` and this file in the last commits.
-3. Show Paulo what changes, wait for "aprovo", then open the pull request.
+1. Wait for Paulo's "aprovo" for this batch.
+2. Merge `origin/main`, delete this file, open the pull request, and follow its checks.
+3. Batch 2 of the audit's plan, on this branch, the same way.
 
 ## Decisions
 
