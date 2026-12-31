@@ -55,7 +55,7 @@ Standard mode uses `$XDG_DATA_HOME/elzevir` or `~/.local/share/elzevir` on Linux
 
 ## Entering the panel
 
-The interactive launch opens the panel for a new or incomplete installation. The inspection distinguishes new destination, preexisting data without configuration, unreadable or invalid configuration, and configuration without a database. Opening, browsing, and exiting in this situation creates no data and starts no server. Settings opens the wizard by explicit choice only in new destination compatible with initialization. Canceling returns to the panel. When stopped, checking the system permission requires the existing lock and a database with no pending journal. An immutable SQLite read preserves the institution's files. For legacy data with identified active server, Settings offers to open the active operations session. Configured personal installations preserve automatic start when the stop is confirmed. Editing existing installations and recovering an administrator require their own authorization and checks; absence of TOML does not prove absence of administrator.
+The interactive launch opens the panel for a new or incomplete installation. The inspection distinguishes new destination, preexisting data without configuration, unreadable or invalid configuration, and configuration without a database. Opening, browsing, and exiting in this situation creates no data and starts no server. Settings opens the wizard by explicit choice only in new destination compatible with initialization. Canceling returns to the panel. When stopped, checking the system permission requires the existing lock and a database with no pending journal. After a power cut the journal still holds confirmed changes: the panel then skips this check and starts the server as usual, because the start is what applies them. An immutable SQLite read preserves the institution's files. For legacy data with identified active server, Settings offers to open the active operations session. Configured personal installations preserve automatic start when the stop is confirmed. Editing existing installations and recovering an administrator require their own authorization and checks; absence of TOML does not prove absence of administrator.
 
 The wizard suspends editing and confirmation when the terminal is smaller than 38 columns or ten lines. Enlarging the window restores the entered values. The operator can also cancel on the screen of insufficient size.
 
@@ -66,10 +66,38 @@ After a personal installation the operator can start the service or open the das
 
 With the local service running, Settings offers Create administrator. The operator enters a login and confirms a masked password. The private administrative channel submits the account through the institution's existing writer with the same permissions as the first administrator. Cancelling discards the draft. A duplicate login leaves the existing account intact.
 
+## A folder that lost its database
+
+SQLite creates a file that is missing and takes an empty one for a new
+database. So a library whose `elzevir.db` was deleted, quarantined by an
+antivirus or emptied opened as a new library, with an empty catalog and no
+accounts, and its daily backups replaced the good ones.
+
+1. **What is refused.** Every command that opens the library (`serve`,
+   `background`, the panel's Start, the offline commands) refuses a folder
+   whose `elzevir.db` is missing or has zero bytes when the folder shows that
+   it held a library: the search index, the database's `-wal`
+   or `-shm`, the list of backups, the job history, the repository, or
+   anything in `backups/`. Nothing is created and nothing is changed.
+2. **What the refusal says.** The file, what is wrong with it, and the next
+   step: connect the disk when the folder is on one, or restore a backup
+   ([backup.md](backup.md), "When the library's database is damaged or
+   missing"). The panel says the same in its diagnosis.
+3. **What is still a new library.** A folder that does not exist, an empty
+   one, and one that holds only what can come before the first start:
+   `server.toml`, `elzevir.toml`, the lock, the logs, an empty `backups/`. A start with
+   `--config` and a data folder that does not exist creates it, as before.
+4. **Backups of an empty library remove nothing.** While the library has no
+   record and no patron, the local retention removes no older backup
+   ([scheduler](scheduler.md)). It is the second barrier: a database replaced
+   by a new one does not cost the backups of the library that was there.
+
 ## A personal backup on first use
 
-Only a new default personal destination offers recovery from the overview
-and the Backup tab. The operator chooses the file, sees what it holds and
+Only a new default personal destination, or a personal library that lost its
+database ([backup.md](backup.md), "When the library's database is damaged or
+missing"), offers recovery from the overview and the Backup tab. This section
+is about the first. The operator chooses the file, sees what it holds and
 confirms, and the backup itself becomes the library. No empty library, name
 or administrator is created first. Opening the page, choosing a file,
 checking it or leaving writes nothing in the destination. The steps and what

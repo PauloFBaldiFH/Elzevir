@@ -532,7 +532,15 @@ impl Client {
                     && let Some(policy) = &policy
                     && matches!(job.task, Task::Backup { .. } | Task::CloudBackup { .. })
                 {
-                    self.retain(policy.keep)?;
+                    // An empty library beside older backups is a sign that its database was
+                    // lost, so its own backups never push those out.
+                    match store.readers().has_registered_anything() {
+                        Ok(true) => self.retain(policy.keep)?,
+                        Ok(false) => {}
+                        Err(error) => {
+                            tracing::warn!(event = "backup.retention_failed", %error);
+                        }
+                    }
                 }
                 continue;
             }
@@ -1297,6 +1305,53 @@ mod tests {
                 .unwrap()
                 .is_file()
         );
+    }
+    #[test]
+    fn an_empty_library_removes_no_older_backup() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        std::fs::write(root.join("operations.toml"), "keep = 1").unwrap();
+        // The good backup of the library whose database was replaced by a new one.
+        let good = "a".repeat(32);
+        std::fs::create_dir(root.join("backups")).unwrap();
+        std::fs::write(crate::backup_cli::artifact(root, &good).unwrap(), "good").unwrap();
+        crate::local_artifacts::record(root, &good).unwrap();
+        let count = || std::fs::read_dir(root.join("backups")).unwrap().count();
+        let store = {
+            // Prepared aside, because this folder already holds the backup of a library.
+            let new = tempfile::tempdir().unwrap();
+            let crate::DataDir { store, _lock } = crate::open_store(new.path()).unwrap();
+            store.shutdown().unwrap();
+            std::fs::copy(new.path().join("elzevir.db"), root.join("elzevir.db")).unwrap();
+            Arc::new(crate::open_store(root).unwrap().store)
+        };
+        let backup = || {
+            let worker = Worker::start(
+                root.to_owned(),
+                "[server]\ndata_dir='.'\n".to_owned(),
+                Arc::clone(&store),
+            )
+            .unwrap();
+            worker
+                .client()
+                .submit(Task::Backup {
+                    options: elzevir_panel::BackupOptions::default(),
+                })
+                .unwrap();
+            worker.finish().unwrap();
+        };
+        backup();
+        backup();
+        assert_eq!(count(), 3, "an empty library removes nothing");
+        rusqlite::Connection::open(root.join("elzevir.db"))
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO works (id, title) VALUES (1, 'Dom Casmurro');
+                 INSERT INTO instances (id, work_id, title) VALUES (1, 1, 'Dom Casmurro');",
+            )
+            .unwrap();
+        backup();
+        assert_eq!(count(), 1, "a library with a record keeps its limit");
     }
     #[test]
     fn retention_preserves_unknown_files_and_the_latest_snapshot() {

@@ -60,7 +60,10 @@ present comes from a wrong clock. The schedule then starts again on the current
 day instead of waiting for that date.
 
 There is no hourly schedule. The retention limit counts copies, so a schedule
-with fewer days keeps a longer period with the same number.
+with fewer days keeps a longer period with the same number. While the library
+has no record and no patron, the local retention removes nothing: an empty
+library next to older backups is a sign that its database was lost
+([startup](startup.md), "A folder that lost its database").
 
 Schedules shows the chosen days and the next eligible local time in the
 configured zone, and Home shows that next time. If a run is due but unclaimed,
