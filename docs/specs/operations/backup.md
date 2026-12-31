@@ -250,11 +250,43 @@ returns with the choice between Back and Restore. Nothing is restored by the
 stop. When the restore ends, the page offers **Start the server**. A stop that
 is canceled or that fails, or one asked in Service, checks nothing.
 
+## When the library's database is damaged or missing
+
+A good backup is worth most when the current database cannot be read. The
+restore needs nothing from it.
+
+1. **What the restore accepts.** A database that is damaged, empty, missing,
+   or of a newer version than the program. It keeps the independent image of
+   "The previous copy" only when this program can read the database. When it
+   cannot, the replaced files go to the previous copy as they are
+   (`original-elzevir.db` and its `-wal` and `-shm`), and the restore goes on.
+   The CLI's answer then has `replaced_database_readable: false`.
+2. **What it still refuses.** A database that this program can read and whose
+   image could not be written, for example on a full disk: nothing is
+   replaced. A link in the place of the database. A running server.
+3. **The previous copy of an unreadable database** is listed, kept and removed
+   like the others, but `restore-previous-copy` refuses it, says why, and
+   names its folder.
+4. **The key.** A backup of the older encrypted format (`.age`) uses the
+   `backup.key` of the library's folder when `--recovery-key` is not given.
+5. **In the panel.** A personal installation whose database is missing, empty
+   or cannot be read opens the installation page, which says so and offers
+   **I have a backup** and the Backup section, with the same steps as "Restore
+   on a new installation". It restores over the library in its own folder and
+   keeps the replaced files, as above.
+6. **After a power cut** the changes already confirmed can still be in the
+   database's own journal (`-wal`). That is not damage: the panel starts the
+   server as usual, and the start applies them.
+
+Step by step, for whoever looks after the computer:
+[operations manual](../../operations.md#when-the-database-is-damaged-or-missing).
+
 ## Restore on a new installation
 
 A computer without a library can start from a backup. The panel offers it on
 the first screen and in the Backup tab, for a personal destination that is
-absent or empty. The command line keeps its own path: `elzevir init` and then
+absent or empty. A library that exists and lost its database is the section
+above. The command line keeps its own path: `elzevir init` and then
 `elzevir backup restore`.
 
 1. The operator chooses the file. The picker shows the computer's folders. It

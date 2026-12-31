@@ -6355,6 +6355,8 @@ hub-pending-health-troubles = { $count ->
 opac-maintenance-title = Closed for maintenance
 opac-maintenance-text = The library's catalog is closed for maintenance and comes back soon. Your loans and holds are not affected. If you need something now, talk to the library.
 home-opac-closed = The OPAC is closed
+home-backup-never = No backup was ever made
+home-backup-old = Last backup { $count } days ago
 
 ## What an update changed (docs/specs/operations/what-changed.md)
 

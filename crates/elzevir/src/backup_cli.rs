@@ -156,6 +156,14 @@ pub(crate) fn lock(directory: &Path) -> Result<crate::InstitutionLock, String> {
     lock_existing(directory)
 }
 
+/// [`lock`] for a restore, which may be what brings a missing database back.
+fn lock_for_restore(directory: &Path) -> Result<crate::InstitutionLock, String> {
+    match std::fs::symlink_metadata(directory.join("elzevir.db")) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => lock_existing(directory),
+        _ => lock(directory),
+    }
+}
+
 pub(crate) fn lock_existing(directory: &Path) -> Result<crate::InstitutionLock, String> {
     let path = directory.join("elzevir.lock");
     archive::regular(&path)?;
@@ -364,7 +372,7 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
             }
             let kept = restore(
                 &input,
-                recovery_key.as_deref().unwrap_or(Path::new("")),
+                &crate::backup_cli::recovery_key(recovery_key.as_deref(), &input, &data_dir),
                 &data_dir,
                 config.as_deref(),
             )?;
@@ -459,6 +467,22 @@ fn previous_copies(directory: &Path, now: jiff::Timestamp) -> Result<serde_json:
     }))
 }
 
+/// The key that opens `input`: the one given or, for a backup of the older encrypted
+/// format, the one the library keeps in its own folder.
+fn recovery_key(given: Option<&Path>, input: &Path, directory: &Path) -> PathBuf {
+    let own = directory.join("backup.key");
+    match given {
+        Some(key) => key.to_owned(),
+        None if elzevir_panel::BackupFormat::from_path(input)
+            == elzevir_panel::BackupFormat::Age
+            && own.is_file() =>
+        {
+            own
+        }
+        None => PathBuf::new(),
+    }
+}
+
 /// The CLI's answer to a completed restore. The restore is complete: a failure to
 /// describe the copy or apply the retention is reported beside it, never as a failure.
 fn restore_answer(directory: &Path, kept: &Kept, now: jiff::Timestamp) -> serde_json::Value {
@@ -472,6 +496,9 @@ fn restore_answer(directory: &Path, kept: &Kept, now: jiff::Timestamp) -> serde_
         "replaced_database_written_after_the_backup".into(),
         kept.written_after_backup.into(),
     );
+    if !kept.replaced_readable {
+        answer.insert("replaced_database_readable".into(), false.into());
+    }
     match restored(directory, &kept.id, now) {
         Ok(report) => {
             answer.insert("previous_copy".into(), report.copy);
@@ -622,6 +649,9 @@ pub(crate) struct Kept {
     pub id: String,
     /// Whether the replaced database was written after the backup was made.
     pub written_after_backup: bool,
+    /// Whether this program could read the replaced database. When it could not (damaged,
+    /// missing or of a newer version), the previous copy keeps its files as they were.
+    pub replaced_readable: bool,
 }
 
 /// Returns the previous copy the restore kept.
@@ -673,7 +703,28 @@ fn restore_with(
     .map(|journal| Kept {
         id: journal.id().to_owned(),
         written_after_backup,
+        replaced_readable: crate::restore_journal::safety_path(directory, journal.id())
+            .is_ok_and(|copy| copy.join(crate::previous_copies::IMAGE).is_file()),
     })
+}
+
+/// Restores the checked archive over the stopped library in `directory`, whose database is
+/// missing or unreadable, and returns the identity of the previous copy it kept.
+pub(crate) fn restore_lost(
+    archive: archive::Extracted,
+    directory: &Path,
+    config: &Path,
+) -> Result<String, String> {
+    restore_inner(
+        prepare(archive, directory, true)?,
+        directory,
+        Some(config),
+        rebuild,
+        true,
+        &mut false,
+        None,
+    )
+    .map(|journal| journal.id().to_owned())
 }
 
 /// Fills the empty institution in `directory`, which keeps no previous copy.
@@ -799,8 +850,9 @@ pub(crate) fn personal_signature(
                 digest.update(file.len().to_le_bytes());
                 digest.update(modified.as_nanos().to_le_bytes());
             }
-            Err(error)
-                if name == "elzevir.db-wal" && error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                digest.update(b"absent");
+            }
             _ => return Err("restore database unavailable".into()),
         }
     }
@@ -870,7 +922,7 @@ fn restore_inner(
     let directory = directory
         .canonicalize()
         .map_err(|_| "restore directory must already exist")?;
-    let institution_lock = lock(&directory)?;
+    let institution_lock = lock_for_restore(&directory)?;
     let Prepared {
         archive: restored,
         configuration,
@@ -935,13 +987,8 @@ fn restore_inner(
     }
     crate::repository_fs::restore_archive(&directory, &restored, &institution_lock)?;
     let safety = crate::restore_journal::create_safety(&directory, keeper)?;
-    // A consistent independent image is retained even if rebuilding the replacement fails.
     if safety_snapshot {
-        elzevir_store::snapshot_offline(
-            &directory.join("elzevir.db"),
-            &safety.join("database.sqlite"),
-        )
-        .map_err(|_| "cannot create restore safety image")?;
+        keep_image(&directory, &safety)?;
     }
     let journal = crate::restore_journal::Journal::begin_scoped(
         &directory,
@@ -969,6 +1016,25 @@ fn restore_inner(
         crate::restore_journal::Journal::commit(&directory)?;
     }
     result.map(|()| journal)
+}
+
+/// Keeps a consistent independent image of the database about to be replaced, even if
+/// rebuilding the replacement fails.
+///
+/// A database that this program cannot read has no such image, and it is exactly when the
+/// restore is needed. Its files go to the previous copy as they are, with the journal.
+fn keep_image(directory: &Path, safety: &Path) -> Result<(), String> {
+    let database = directory.join("elzevir.db");
+    let image = safety.join(crate::previous_copies::IMAGE);
+    match elzevir_store::snapshot_offline(&database, &image) {
+        Ok(_) => Ok(()),
+        Err(error) if elzevir_store::inspect_snapshot(&database).is_err() => {
+            tracing::warn!(target: "elzevir::ops", event = "restore.replaced_unreadable", %error);
+            Ok(())
+        }
+        // The database is good, so what failed is the copy: a full disk, for example.
+        Err(_) => Err("cannot create restore safety image".to_owned()),
+    }
 }
 
 /// Moves the staged files into place, rebuilds search, and gives every published
@@ -1337,3 +1403,7 @@ mod tests {
 #[cfg(test)]
 #[path = "backup_author_sections.rs"]
 mod author_sections;
+
+#[cfg(test)]
+#[path = "restore_over_damage.rs"]
+mod over_damage;

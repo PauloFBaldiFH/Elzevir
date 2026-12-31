@@ -4420,6 +4420,8 @@ hub-pending-health-troubles = { $count ->
 opac-maintenance-title = Fechado para manutenção
 opac-maintenance-text = O catálogo da biblioteca está fechado para manutenção e volta logo. Seus empréstimos e suas reservas não mudam. Se precisar de algo agora, fale com a biblioteca.
 home-opac-closed = O OPAC está fechado
+home-backup-never = Nenhuma cópia de segurança foi feita
+home-backup-old = Última cópia de segurança há { $count } dias
 
 ## O que uma atualização mudou (docs/specs/operations/what-changed.md)
 

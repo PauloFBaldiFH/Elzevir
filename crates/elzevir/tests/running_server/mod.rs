@@ -66,6 +66,11 @@ pub(crate) fn start_with(data: &Path, more: &[&str]) -> (Server, SocketAddr) {
     }
 }
 
+/// Waits until the automatic tasks that run as the server on `data` starts have ended.
+pub(crate) fn first_round(data: &Path) {
+    index_ready::first_round(data);
+}
+
 /// One HTTP/1.0 request; the whole answer, headers included. An operation that was done
 /// goes on to its page, as a browser does.
 pub(crate) fn request(

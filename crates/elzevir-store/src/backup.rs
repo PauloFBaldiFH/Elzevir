@@ -139,6 +139,19 @@ fn snapshot(
 }
 
 impl ReadPool {
+    /// Whether the library has a bibliographic record or a patron: what a person registers.
+    ///
+    /// # Errors
+    /// When SQLite cannot read the database.
+    pub fn has_registered_anything(&self) -> Result<bool, StoreError> {
+        self.read(|connection| {
+            Ok(connection.query_row(
+                "SELECT EXISTS (SELECT 1 FROM instances) OR EXISTS (SELECT 1 FROM patrons)",
+                [],
+                |row| row.get(0),
+            )?)
+        })
+    }
     /// Copies a live WAL database through a pooled reader into a new standalone file.
     ///
     /// # Errors
