@@ -484,7 +484,7 @@ fn import_chunks<S: RecordSink>(
     let mut report = ImportReport::default();
     // The previous chunk's answers, collected after the next chunk is mapped so that the
     // writer commits one chunk while the threads map the next.
-    let mut waiting: VecDeque<(RawPlace, SourceLeft, S::Pending)> = VecDeque::new();
+    let mut waiting: Waiting<S::Pending> = VecDeque::new();
     loop {
         let chunk = read(&mut report)?;
         if chunk.is_empty() {
@@ -496,7 +496,7 @@ fn import_chunks<S: RecordSink>(
             match result {
                 Ok((record, left)) => {
                     let pending = sink.submit(record, options.matching)?;
-                    waiting.push_back((place, left, pending));
+                    waiting.push_back((place, Some(left), pending));
                 }
                 Err(failure) => report.failures.push(place.failed(failure)),
             }
@@ -506,6 +506,9 @@ fn import_chunks<S: RecordSink>(
     report.failures.sort_by_key(|failed| failed.index);
     Ok(report)
 }
+
+/// Records sent to the writer, with what each leaves in its source; none for a native one.
+type Waiting<P> = VecDeque<(RawPlace, Option<SourceLeft>, P)>;
 
 /// Index and offset of a record, kept after its bytes are gone.
 #[derive(Debug, Clone, Copy)]
@@ -689,10 +692,7 @@ fn to_model(
     Ok((model, SourceLeft::of(Some(&record))))
 }
 
-fn collect<P: PendingRecord>(
-    waiting: &mut VecDeque<(RawPlace, SourceLeft, P)>,
-    report: &mut ImportReport,
-) {
+fn collect<P: PendingRecord>(waiting: &mut Waiting<P>, report: &mut ImportReport) {
     while let Some((place, left, pending)) = waiting.pop_front() {
         match pending.wait() {
             Ok(CatalogOutput::Record { items, .. }) => {
@@ -700,10 +700,14 @@ fn collect<P: PendingRecord>(
                 report.items = report
                     .items
                     .saturating_add(u64::try_from(items.len()).unwrap_or(u64::MAX));
-                report.left.add_fields(&left);
-                report.left.add_prices(place.index, &left);
+                if let Some(left) = &left {
+                    report.left.add_fields(left);
+                    report.left.add_prices(place.index, left);
+                }
             }
-            Ok(CatalogOutput::Imported(outcome)) => record_outcome(place, &left, outcome, report),
+            Ok(CatalogOutput::Imported(outcome)) => {
+                record_outcome(place, left.as_ref(), outcome, report);
+            }
             Ok(_) => report.imported = report.imported.saturating_add(1),
             Err(rejected) => report
                 .failures
@@ -714,7 +718,7 @@ fn collect<P: PendingRecord>(
 
 fn record_outcome(
     place: RawPlace,
-    left: &SourceLeft,
+    left: Option<&SourceLeft>,
     outcome: ImportOutcome,
     report: &mut ImportReport,
 ) {
@@ -734,13 +738,17 @@ fn record_outcome(
                 matched(instance);
             }
             report.imported = report.imported.saturating_add(1);
-            report.left.add_fields(left);
+            if let Some(left) = left {
+                report.left.add_fields(left);
+            }
             items
         }
         ImportOutcome::Replaced { instance, items } => {
             matched(instance);
             report.replaced = report.replaced.saturating_add(1);
-            report.left.add_fields(left);
+            if let Some(left) = left {
+                report.left.add_fields(left);
+            }
             items
         }
         ImportOutcome::Matched { instance, items } => {
@@ -757,7 +765,9 @@ fn record_outcome(
         replaced,
         refused,
     } = items;
-    if !added.is_empty() || !replaced.is_empty() {
+    if let Some(left) = left
+        && !(added.is_empty() && replaced.is_empty())
+    {
         report.left.add_prices(place.index, left);
     }
     let count = |ids: &[_]| u64::try_from(ids.len()).unwrap_or(u64::MAX);

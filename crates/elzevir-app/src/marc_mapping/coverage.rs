@@ -165,10 +165,14 @@ fn data_left(
         }
         firsts.push(tag);
     }
+    // The code in `$b` says what the term in `$a` does, and is the one that is read.
+    let coded = matches!(&tag, b"337" | b"338") && field.raw(b'b').is_some();
     let mut codes = Codes::default();
     for subfield in field.subfields {
-        if line.left.as_bytes().contains(&subfield.code)
-            && !subfield.value.trim_ascii().is_empty()
+        if coded && subfield.code == b'a' {
+            continue;
+        }
+        if line.left.as_bytes().contains(&subfield.code) && !subfield.value.trim_ascii().is_empty()
         {
             codes.insert(subfield.code);
         }

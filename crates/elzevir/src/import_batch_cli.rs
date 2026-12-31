@@ -771,6 +771,9 @@ fn print_reply(reply: BatchReply) -> Result<(), String> {
             if let Some(import) = completion.import {
                 eprintln!("elzevir: this is import {}", import.0);
             }
+            for line in crate::catalog_cli::left_lines(&completion.left) {
+                eprintln!("{line}");
+            }
             completion.error.map_or(Ok(()), Err)
         }
         BatchReply::Cancelled

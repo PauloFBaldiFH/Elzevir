@@ -74,10 +74,11 @@ impl LeftInSource {
         };
         self.measured = self.measured.saturating_add(1);
         for field in &left.fields {
-            let (_, codes, records) = self
-                .fields
-                .entry((field.tag, field.part))
-                .or_insert((field.coverage, Codes::default(), 0));
+            let (_, codes, records) = self.fields.entry((field.tag, field.part)).or_insert((
+                field.coverage,
+                Codes::default(),
+                0,
+            ));
             *codes = codes.with(field.codes);
             *records = records.saturating_add(1);
         }

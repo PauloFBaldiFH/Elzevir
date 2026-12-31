@@ -9,8 +9,8 @@ use elzevir_domain::statement::{EntityKind, check_description};
 use elzevir_marc::{Limits, ReadError, Record};
 
 use super::{
-    FailedRecord, ImportError, ImportOptions, MarcReader, RawPlace, RawRecord, RecordFailure,
-    LeftInSource, SourceLeft, encode_source, prepare,
+    FailedRecord, ImportError, ImportOptions, LeftInSource, MarcReader, RawPlace, RawRecord,
+    RecordFailure, SourceLeft, encode_source, prepare,
 };
 use crate::catalog::{CatalogReadError, CatalogRefusal, ItemData, NewRecord, RecordItem};
 use crate::import_detection::{

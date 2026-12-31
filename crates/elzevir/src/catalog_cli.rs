@@ -473,13 +473,18 @@ fn print_import(report: &ImportReport) {
 
 /// What stayed only in the source records (docs/specs/catalog/marc-coverage.md, item 13).
 fn print_left(left: &LeftInSource) {
-    // The bundle is compiled in: without it there is nothing to say the names with.
-    let Ok(texts) = crate::language_bundle("en") else {
-        return;
-    };
-    for line in left_text(&texts, left, |index| index.saturating_add(1).to_string()) {
+    for line in left_lines(left) {
         println!("{line}");
     }
+}
+
+/// The lines of that report, in English as the rest of the command line.
+pub(crate) fn left_lines(left: &LeftInSource) -> Vec<String> {
+    // The bundle is compiled in: without it there is nothing to say the names with.
+    crate::language_bundle("en").map_or_else(
+        |_| Vec::new(),
+        |texts| left_text(&texts, left, |index| index.saturating_add(1).to_string()),
+    )
 }
 
 pub(crate) fn export(args: &ExportArgs) -> Result<(), String> {

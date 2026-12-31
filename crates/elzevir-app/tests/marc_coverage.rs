@@ -132,11 +132,18 @@ const CONTROL: &str = "012456789w";
 fn disagreement(def: &MarcFieldDefinition) -> Option<String> {
     let line = marc_coverage::of(def.tag.as_bytes().try_into().unwrap());
     let (read, unread) = survey(def);
-    let says = |what: &str| Some(format!("{}: {what} (read {read:?}, unread {unread:?})", def.tag));
+    let says = |what: &str| {
+        Some(format!(
+            "{}: {what} (read {read:?}, unread {unread:?})",
+            def.tag
+        ))
+    };
     let Some(line) = line else {
         let local = def.label.contains("OBSOLETE")
             || def.label.contains("LOCAL")
-            || ["(OCLC", "(RLIN", "OCLC)", "RLIN)"].iter().any(|of| def.label.contains(of))
+            || ["(OCLC", "(RLIN", "OCLC)", "RLIN)"]
+                .iter()
+                .any(|of| def.label.contains(of))
             || def.tag.starts_with('9');
         return match (read.is_empty(), local) {
             (false, _) => says("it is read, and has no line"),
@@ -146,7 +153,11 @@ fn disagreement(def: &MarcFieldDefinition) -> Option<String> {
     };
     // `863` and `876` are read only through each other (docs/specs/catalog/marc21-mapping.md, 1.4).
     if line.coverage != Coverage::Read || matches!(def.tag, "863" | "876") {
-        return if read.is_empty() { None } else { says("it is read") };
+        return if read.is_empty() {
+            None
+        } else {
+            says("it is read")
+        };
     }
     let expected: String = (unread.chars())
         .filter(|code| !line.quiet.contains(*code))
@@ -154,7 +165,10 @@ fn disagreement(def: &MarcFieldDefinition) -> Option<String> {
         .collect();
     let sorted = |codes: &str| codes.chars().collect::<BTreeSet<_>>();
     if sorted(&expected) != sorted(line.left) {
-        return says(&format!("left should be {expected:?}, and is {:?}", line.left));
+        return says(&format!(
+            "left should be {expected:?}, and is {:?}",
+            line.left
+        ));
     }
     if line.quiet.chars().any(|code| read.contains(code)) {
         return says("a quiet subfield is read");
@@ -294,11 +308,19 @@ fn ordinary_book() -> Vec<Field> {
         field("020", *b"  ", &[('a', "9788535914849"), ('q', "broch.")]),
         field("040", *b"  ", &[('a', "BR"), ('b', "por"), ('c', "BR")]),
         field("082", *b"04", &[('a', "869.3"), ('2', "23")]),
-        field("100", *b"1 ", &[('a', "Autoria Fictícia,"), ('d', "1950-"), ('9', "7")]),
+        field(
+            "100",
+            *b"1 ",
+            &[('a', "Autoria Fictícia,"), ('d', "1950-"), ('9', "7")],
+        ),
         field(
             "245",
             *b"10",
-            &[('a', "Título :"), ('b', "resto /"), ('c', "Autoria Fictícia.")],
+            &[
+                ('a', "Título :"),
+                ('b', "resto /"),
+                ('c', "Autoria Fictícia."),
+            ],
         ),
         field("250", *b"  ", &[('a', "2. ed.")]),
         field(
@@ -307,12 +329,23 @@ fn ordinary_book() -> Vec<Field> {
             &[('a', "São Paulo :"), ('b', "Editora,"), ('c', "1995.")],
         ),
         field("300", *b"  ", &[('a', "200 p. ;"), ('c', "21 cm.")]),
+        field("336", *b"  ", &[('a', "texto"), ('b', "txt"), ('2', "rdacontent")]),
+        field("337", *b"  ", &[('a', "sem mediação"), ('b', "n"), ('2', "rdamedia")]),
+        field("338", *b"  ", &[('a', "volume"), ('b', "nc"), ('2', "rdacarrier")]),
         field("490", *b"0 ", &[('a', "Coleção ;"), ('v', "v. 3")]),
         field("500", *b"  ", &[('a', "Inclui índice.")]),
         field("520", *b"  ", &[('a', "Resumo.")]),
-        field("650", *b"04", &[('a', "Romance"), ('x', "História"), ('9', "9")]),
+        field(
+            "650",
+            *b"04",
+            &[('a', "Romance"), ('x', "História"), ('9', "9")],
+        ),
         field("700", *b"1 ", &[('a', "Outra Pessoa"), ('e', "trad.")]),
-        field("942", *b"  ", &[('2', "ddc"), ('c', "LIVRO"), ('n', "0"), ('k', "869")]),
+        field(
+            "942",
+            *b"  ",
+            &[('2', "ddc"), ('c', "LIVRO"), ('n', "0"), ('k', "869")],
+        ),
         field(
             "952",
             *b"  ",
@@ -361,10 +394,18 @@ fn each_kind_of_material_gives_its_exact_list() {
                 control("007", "sd fsngnnmmned"),
                 field("024", *b"1 ", &[('a', "7891430012345")]),
                 text("028"),
-                field("245", *b"10", &[('a', "Título"), ('h', "[gravação de som]")]),
+                field(
+                    "245",
+                    *b"10",
+                    &[('a', "Título"), ('h', "[gravação de som]")],
+                ),
                 text("306"),
                 text("511"),
-                field("700", *b"12", &[('a', "Alguém"), ('t', "Canção"), ('n', "n. 2")]),
+                field(
+                    "700",
+                    *b"12",
+                    &[('a', "Alguém"), ('t', "Canção"), ('n', "n. 2")],
+                ),
             ],
             &["007", "024", "028", "245 $h", "306", "511", "700 $nt"],
         ),
@@ -435,7 +476,11 @@ fn local_fields_and_those_of_old_versions_have_no_official_name() {
         field("305", *b"  ", &[('a', "Antigo")]),
     ];
     let left = left_in_source(&record(BOOK, fields));
-    let seen: Vec<_> = left.fields.iter().map(|left| (left.tag, left.coverage)).collect();
+    let seen: Vec<_> = left
+        .fields
+        .iter()
+        .map(|left| (left.tag, left.coverage))
+        .collect();
     assert_eq!(seen, [(*b"901", None), (*b"305", None)]);
 }
 
@@ -446,17 +491,29 @@ fn the_review_counts_records_and_names_the_prices_by_place() {
         field(
             "952",
             *b"  ",
-            &[('a', "CENTRAL"), ('y', "LIVRO"), ('p', barcode), ('g', price)],
+            &[
+                ('a', "CENTRAL"),
+                ('y', "LIVRO"),
+                ('p', barcode),
+                ('g', price),
+            ],
         )
     };
     let mut file = Vec::new();
     for (at, extra) in [
-        vec![item("1", "R$ 45,90"), item("2", "45,90"), item("3", "1.234,56")],
+        vec![
+            item("1", "R$ 45,90"),
+            item("2", "45,90"),
+            item("3", "1.234,56"),
+        ],
         vec![
             field("502", *b"  ", &[('a', "Tese A")]),
             field("502", *b"  ", &[('a', "Tese B")]),
         ],
-        vec![field("502", *b"  ", &[('a', "Tese C")]), item("4", "doação")],
+        vec![
+            field("502", *b"  ", &[('a', "Tese C")]),
+            item("4", "doação"),
+        ],
     ]
     .into_iter()
     .enumerate()
