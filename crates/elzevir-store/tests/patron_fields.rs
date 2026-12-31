@@ -628,6 +628,79 @@ fn an_edit_keeps_the_value_of_a_field_of_another_category() {
     assert_eq!(shown(&library, patron), [("History".to_owned(), None)]);
 }
 
+/// What Koha did on the oracle with each case (`tools/koha-parity/other_category_fields.pl`).
+const KOHA: &str = include_str!("data/koha-other-category-fields-oracle.tsv");
+
+/// The values Koha was left with in `case`, as `FIELD=value` in the order of the names.
+fn in_koha(case: &str) -> &'static str {
+    let mut lines = KOHA.lines().filter_map(|line| line.split_once('\t'));
+    lines.find(|(name, _)| *name == case).unwrap().1
+}
+
+#[test]
+fn values_of_another_category_follow_koha() {
+    let library = library();
+    let visitor = visitors(&library);
+    let mut limited = spec("FICTCOURSE", FieldKind::Text);
+    limited.category = Some(library.category);
+    let course = create(&library, limited.clone());
+    let locker = create(&library, spec("FICTLOCKER", FieldKind::Text));
+    let [patron, other] = library.patrons;
+    let both = || vec![text(course, "Letras"), text(locker, "7")];
+    let saved = |patron: PatronId, category, phone: Option<&str>, extra| {
+        let stored = library.store.patron(patron).unwrap().unwrap();
+        let fields = PatronFields {
+            category,
+            phone: phone.map(str::to_owned),
+            extra,
+            ..stored.fields
+        };
+        let update = PatronUpdate {
+            patron,
+            row_version: stored.row_version,
+            category_notices: false,
+            checked_on: None,
+            erase: Vec::new(),
+            fields,
+        };
+        submit(&library.store, PatronCommand::Update(Box::new(update))).unwrap();
+        let lines = library.store.patron(patron).unwrap().unwrap().extra_lines;
+        let lines = lines
+            .iter()
+            .map(|line| format!("{}={}", line.name, line.value));
+        lines.collect::<Vec<_>>().join(", ")
+    };
+    let pupil = library.category;
+    let phone = Some("4433221100");
+    for (case, category, phone) in [
+        ("enrolled in the category", pupil, None),
+        ("moved to another category", visitor, None),
+        ("then only the phone changed", visitor, phone),
+        ("then back to the category", pupil, phone),
+    ] {
+        assert_eq!(
+            saved(patron, category, phone, both()),
+            in_koha(case),
+            "{case}"
+        );
+    }
+    limited.required = true;
+    update(&library, course, limited).unwrap();
+    let case = "mandatory in the other category only";
+    let only_locker = || vec![text(locker, "7")];
+    assert_eq!(saved(other, visitor, phone, only_locker()), in_koha(case));
+
+    // Two differences: Koha deletes what a caller leaves out, and gives the field to whoever
+    // asks. Its form does neither, since it posts the hidden fields as they are.
+    let case = "the value left out of what is posted";
+    assert_eq!(in_koha(case), "FICTLOCKER=7");
+    let kept = saved(patron, visitor, phone, only_locker());
+    assert_eq!(kept, "FICTCOURSE=Letras, FICTLOCKER=7");
+    let case = "a patron of another category who had none";
+    assert_eq!(in_koha(case), "FICTCOURSE=Letras");
+    assert_eq!(saved(other, visitor, phone, both()), "FICTLOCKER=7");
+}
+
 #[test]
 fn only_erasing_takes_the_value_of_another_category_away() {
     let library = library();

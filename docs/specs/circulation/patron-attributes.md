@@ -73,11 +73,12 @@ Koha lets a library define its own patron fields (`borrower_attribute_types`), a
 
 ## 4. Parity
 
-`free` for the screens. The migration is checked on the oracle's copy with `verify-koha` (item 19). The rules of items 4 and 10 have unit tests, refusal tests and a test of concurrent edits; the search has a store test with fictitious patrons.
+`free` for the screens. The migration is checked on the oracle's copy with `verify-koha` (item 19). The rules of items 4 and 10 have unit tests, refusal tests and a test of concurrent edits; the search has a store test with fictitious patrons. Item 11 follows what Koha did on the oracle on 2026-12-31 (`tools/koha-parity/other_category_fields.pl`, recorded in `koha-other-category-fields-oracle.tsv`): an edit, a change of category and the way back keep the value, and a field required in the other category is not asked.
 
 ## 5. Deviations
 
 - Koha lets the kind of a field change while patrons hold values; the Elzevir refuses (item 4).
+- A value of a field of another category goes only with "Erase" (item 11a). In Koha it also goes when an import or a tool saves the patron without it: a spreadsheet that names another field and does not preserve the rest deletes it, as recorded. Koha also takes the field for a patron of another category who never had it, when a tool sends it; its form hides it, and the Elzevir leaves it out (item 11).
 - Koha's branch limits, `class`, OPAC editing and `keep_for_pseudonymization` are not kept. OPAC editing is part of A14 (Phase 8); the others are counted by the migration (item 18).
 
 ## 6. Out of this version
