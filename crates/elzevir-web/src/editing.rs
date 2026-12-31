@@ -752,6 +752,12 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
             "edit-error-identifier",
             &[("value", &value)],
         ),
+        Ok(Err(EditFailed::Refused(CatalogRefusal::PlaceAlreadyStated(place)))) => field_message(
+            state,
+            "link",
+            "link-error-place-stated",
+            &[("place", &place)],
+        ),
         Ok(Err(EditFailed::Refused(refusal))) => match field_refusal(&refusal) {
             Some((field, message_key)) => invalid(state, &[FieldError { field, message_key }]),
             None => (StatusCode::UNPROCESSABLE_ENTITY, refusal.to_string()).into_response(),

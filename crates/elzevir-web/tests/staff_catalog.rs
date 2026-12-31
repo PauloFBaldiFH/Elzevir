@@ -2412,6 +2412,22 @@ async fn a_cataloguer_links_an_authority_by_its_role() {
     )
     .await;
     assert_eq!(body(placed).await, r#"{"version":2}"#);
+
+    // An Instance that states another place keeps it; the refusal quotes what it says.
+    let stated = send(
+        &app,
+        post_json(
+            "/equipe/acervo/obra/3/autoridades?instancia=30",
+            Some(&ana),
+            Some(&token),
+            r#"{"changes": [{"Link": {"kind": "place", "heading": "Curitiba (PR)", "role": "place", "relator": null, "thesaurus": null}}]}"#,
+        ),
+    )
+    .await;
+    assert_eq!(stated.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let stated = body(stated).await;
+    assert!(stated.contains(r#""field":"link","key":"link-error-place-stated""#));
+    assert!(stated.contains("São Paulo ; Rio de Janeiro"), "{stated}");
 }
 
 /// The UNIMARC record a source sent, as the draft keeps it.

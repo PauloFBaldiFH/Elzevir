@@ -1675,6 +1675,10 @@ pub enum CatalogRefusal {
     /// The Work already has this authority in this role.
     #[error("the work already names `{0}` in this role")]
     AlreadyLinked(String),
+    /// The Instance states another place of publication, by its text, which a link never
+    /// replaces (docs/specs/catalog/authorities.md, item 15).
+    #[error("the instance already states the place `{0}`")]
+    PlaceAlreadyStated(String),
     /// Someone changed the row after the editor read it.
     #[error("changed by someone else (version {current}, edit read {read}); reload")]
     Stale {
