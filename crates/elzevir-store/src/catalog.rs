@@ -10,6 +10,7 @@ use crate::authority_relatives as relatives;
 use crate::authority_search_terms as search_terms;
 use crate::authority_unlink::unlink_authority;
 use crate::authority_unused::delete_authorities;
+use crate::next_id::next_id;
 use crate::record_bin::restore_deletion;
 use elzevir_app::carousel::CoverOrigin;
 use elzevir_app::catalog::{
@@ -43,10 +44,29 @@ use elzevir_domain::statement::{CONTENT_WARNING, EntityKind, EntityRef, Statemen
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 
+/// Creates a branch with only a name.
+fn new_branch(connection: &Connection, name: &str) -> Result<CatalogOutput, StoreError> {
+    connection.execute_cached(
+        concat!(
+            "INSERT INTO branches (id, name) VALUES (",
+            next_id!(branches),
+            ", ?1)"
+        ),
+        params![name],
+    )?;
+    Ok(CatalogOutput::Branch(BranchId(
+        connection.last_insert_rowid(),
+    )))
+}
+
 /// Creates a circulation policy with only a name.
 fn new_policy(connection: &Connection, name: &str) -> Result<CatalogOutput, StoreError> {
     connection.execute_cached(
-        "INSERT INTO circulation_policies (name) VALUES (?1)",
+        concat!(
+            "INSERT INTO circulation_policies (id, name) VALUES (",
+            next_id!(circulation_policies),
+            ", ?1)"
+        ),
         params![name],
     )?;
     Ok(CatalogOutput::Policy(PolicyId(
@@ -71,12 +91,7 @@ fn written(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
     // What the command saves, as it was, for undoing it (undo.md, item 3).
     let before = crate::record_bin::before(tx, command)?;
     let output = match command {
-        CatalogCommand::CreateBranch { name } => {
-            connection
-                .execute_cached("INSERT INTO branches (name) VALUES (?1)", params![name])
-                .map_err(StoreError::from)?;
-            CatalogOutput::Branch(BranchId(connection.last_insert_rowid()))
-        }
+        CatalogCommand::CreateBranch { name } => new_branch(connection, name)?,
         CatalogCommand::CreatePolicy { name } => new_policy(connection, name)?,
         CatalogCommand::CreateHub { title } => {
             CatalogOutput::Hub(new_hub(connection, title, None)?)
@@ -772,11 +787,15 @@ pub(crate) fn link_contributions_at_from(
             let identity = heading_identity(origin, &contribution.identifiers)?;
             let args = params![contribution.kind.code(), contribution.heading, identity];
             connection
-            .execute_cached(
-                "INSERT INTO agents(kind,heading,identity) VALUES(?1,?2,?3) ON CONFLICT DO NOTHING",
-                args,
-            )
-            .map_err(StoreError::from)?;
+                .execute_cached(
+                    concat!(
+                        "INSERT INTO agents (id, kind, heading, identity) VALUES (",
+                        next_id!(agents),
+                        ", ?1, ?2, ?3) ON CONFLICT DO NOTHING"
+                    ),
+                    args,
+                )
+                .map_err(StoreError::from)?;
             let agent: i64 = connection
                 .query_row_cached(
                     "SELECT id FROM agents WHERE kind=?1 AND heading=?2 AND identity=?3",
@@ -970,7 +989,18 @@ pub(crate) fn link_subjects_at_from(
                 identity,
                 subject.uncontrolled
             ];
-            connection.execute_cached("INSERT INTO subjects(kind,heading,thesaurus,subdivisions,identity,uncontrolled) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT DO NOTHING",args).map_err(StoreError::from)?;
+            connection
+                .execute_cached(
+                    concat!(
+                        "INSERT INTO subjects (id, kind, heading, thesaurus, subdivisions,
+                                               identity, uncontrolled)
+                         VALUES (",
+                        next_id!(subjects),
+                        ", ?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT DO NOTHING"
+                    ),
+                    args,
+                )
+                .map_err(StoreError::from)?;
             let subject_id:i64 = connection.query_row_cached("SELECT id FROM subjects WHERE kind=?1 AND heading=?2 AND thesaurus IS ?3 AND subdivisions=?4 AND identity=?5 AND uncontrolled=?6",args,|r|r.get(0)).map_err(StoreError::from)?;
             if !subject.name_parts.is_empty() {
                 connection

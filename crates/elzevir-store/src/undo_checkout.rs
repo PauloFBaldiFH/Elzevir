@@ -18,6 +18,7 @@ use elzevir_domain::patron::PatronId;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::holds::fix_priority;
+use crate::next_id::next_id;
 use crate::{CommandFailed, StoreError};
 
 fn refused(refusal: UndoRefusal) -> CommandFailed<WriteRefusal> {
@@ -343,7 +344,8 @@ fn withdraw_notice(
 }
 
 /// The hold as it was: set aside again, or at its place in the queue, with those behind it
-/// one place back. It keeps its number unless a hold placed since then took it.
+/// one place back. It keeps its number unless another hold has it, as one
+/// placed before `next_id` may.
 fn give_back(
     connection: &Connection,
     patron: PatronId,
@@ -361,14 +363,18 @@ fn give_back(
         )?;
     }
     connection.execute(
-        "INSERT INTO holds (id, patron_id, instance_id, item_id, pickup_id, priority, placed_on,
-                            created_at, item_level, found, waiting_since, expires_on, suspended,
-                            suspended_until, channel, starts_on, wanted_until, note, passed_on,
-                            branch_desk_id, recall_loan_id, recall_asked_at, recall_due_before)
-         VALUES (CASE WHEN NOT EXISTS (SELECT 1 FROM holds WHERE id = ?1) THEN ?1 END,
+        concat!(
+            "INSERT INTO holds (id, patron_id, instance_id, item_id, pickup_id, priority, placed_on,
+                                created_at, item_level, found, waiting_since, expires_on, suspended,
+                                suspended_until, channel, starts_on, wanted_until, note, passed_on,
+                                branch_desk_id, recall_loan_id, recall_asked_at, recall_due_before)
+             VALUES (CASE WHEN NOT EXISTS (SELECT 1 FROM holds WHERE id = ?1) THEN ?1 ELSE ",
+            next_id!(holds),
+            " END,
                  ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
                  ?18, ?19, (SELECT id FROM branch_desks WHERE id = ?20),
-                 ?21, ?22, ?23)",
+                 ?21, ?22, ?23)"
+        ),
         params![
             hold.id.0,
             patron.0,

@@ -10,7 +10,7 @@ use super::{
     Column, FileRefusal, LineFault, MAX_OFFLINE_LINES, OfflineFile, SheetWords, TableRow, act,
     encoding, moment,
 };
-use crate::import::containers::{Kind, Selected, Selection, inspect, select};
+use crate::import::containers::{Error, Kind, Selected, Selection, inspect, select};
 use crate::import::table::{Delimiter, TableReader};
 
 /// Where each column is.
@@ -108,7 +108,10 @@ fn serial(text: &str) -> Option<DateTime> {
 
 /// The rows of the first sheet that has any.
 fn workbook(input: &[u8]) -> Result<Vec<TableRow>, FileRefusal> {
-    let unreadable = |_| FileRefusal::Unreadable { line: None };
+    let unreadable = |error| match error {
+        Error::Limit(_) => FileRefusal::SheetTooLarge,
+        _ => FileRefusal::Unreadable { line: None },
+    };
     let inventory = inspect(input).map_err(unreadable)?;
     let book = inventory
         .entries

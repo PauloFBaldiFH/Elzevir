@@ -10,6 +10,7 @@ use elzevir_domain::acquisitions::order_line::LineStatus;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::baskets::Manager;
+use crate::next_id::next_id;
 use crate::{CommandFailed, StoreError, WriteTx};
 
 type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
@@ -113,20 +114,24 @@ fn to_move(connection: &Connection, id: LineId) -> Checked<ToMove> {
 fn copy_line(connection: &Connection, id: LineId, basket: BasketId) -> Checked<LineId> {
     connection
         .execute(
-            "INSERT INTO order_lines (
-                 basket_id, instance_id, deleted_instance_id, fund_id, quantity, currency,
+            concat!(
+                "INSERT INTO order_lines (
+                 id, basket_id, instance_id, deleted_instance_id, fund_id, quantity, currency,
                  rate, list_includes_tax, list_price, discount, tax_rate, typed_replacement,
                  typed_unit, retail, replacement, estimated, unit, retail_tax_included,
                  retail_tax_excluded, estimated_tax_included, estimated_tax_excluded,
                  unit_tax_included, unit_tax_excluded, tax_value, uncertain, note,
                  vendor_note, delivery_on, status, creator_id, created_on)
-             SELECT ?2, instance_id, deleted_instance_id, fund_id, quantity, currency,
+             SELECT ",
+                next_id!(order_lines),
+                ", ?2, instance_id, deleted_instance_id, fund_id, quantity, currency,
                  rate, list_includes_tax, list_price, discount, tax_rate, typed_replacement,
                  typed_unit, retail, replacement, estimated, unit, retail_tax_included,
                  retail_tax_excluded, estimated_tax_included, estimated_tax_excluded,
                  unit_tax_included, unit_tax_excluded, tax_value, uncertain, note,
                  vendor_note, delivery_on, ?3, creator_id, created_on
-             FROM order_lines WHERE id = ?1",
+             FROM order_lines WHERE id = ?1"
+            ),
             params![id.0, basket.0, LineStatus::New.as_str()],
         )
         .map_err(storage)?;

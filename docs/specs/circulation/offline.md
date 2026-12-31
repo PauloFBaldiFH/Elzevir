@@ -48,14 +48,17 @@ duplicates a loan or a payment, and every conflict is shown to the staff.**
    content) or a text table with commas, semicolons, or tabs, in UTF-8 or
    Latin-1. Its first line names four columns, in any order: **time**, **act**,
    **card**, and **barcode or amount**. Other columns are ignored. A column
-   missing, or named twice, refuses the file and says which.
+   missing, or named twice, refuses the file and says which. Rows and columns left
+   empty at the end of a sheet do not count, which LibreOffice writes to the last one;
+   a workbook larger than what is read says so, and what to do.
 10. **Words.** The names of the columns and of the acts are those of the interface
     in each of its languages, or another common word for the same, without regard to
     case, accents, or signs.
 11. **The moment** is `2026-12-07 10:30`, with or without seconds, with a space or
     a `T` between the two; or the date as the library writes it
-    (`07/12/2026`, `07.12.2026`, `12/07/2026`); or the number by which a workbook
-    keeps a date. A date without a time is not a moment.
+    (`07/12/2026`, `07.12.2026`, `12/07/2026`); or a cell of a workbook with the
+    format of a date, or the number by which a workbook keeps one. A date without a
+    time is not a moment.
 12. **The time zone** is the library's, since neither file states one. The preview
     shows the first and the last moment, so that a person notices a wrong clock.
 13. **The amount** has a point or a comma and at most two decimals. `1,234` is not

@@ -268,6 +268,7 @@ mod missed_searches;
 mod module_settings;
 mod movement_import;
 mod native_items;
+mod next_id;
 mod next_shelf;
 mod notice_center;
 mod notice_destinations;
@@ -435,7 +436,7 @@ pub use backup::{
 };
 pub use config::StoreConfig;
 pub use elzevir::{ElzevirHandler, ElzevirStore, inspect_offline_administrator};
-pub use error::{CommandFailed, StoreError, SubmitError};
+pub use error::{CommandFailed, HasCause, StoreError, SubmitError};
 pub use harvest_authorities::AuthoritiesKept;
 pub use import::{NumberedImport, PendingAdd};
 pub use preview::{preview_import, preview_sheet, preview_table_source};
@@ -443,6 +444,9 @@ pub use readers::ReadPool;
 pub use writer::{CommandHandler, Pending, WriteTx};
 
 use std::path::Path;
+use std::sync::Arc;
+
+use elzevir_app::failures::FailureWatch;
 
 /// An open institution database: the writer thread plus the read pool.
 ///
@@ -515,7 +519,7 @@ impl<H: CommandHandler> Store<H> {
         let connection = schema::open_writer(path)?;
         module_settings::load(&connection, &config.modules)?;
         let writer = writer::WriterHandle::start(connection, config, handler)?;
-        let readers = ReadPool::open(path, config.readers)?;
+        let readers = ReadPool::open(path, config.readers)?.telling(Arc::clone(&config.failures));
         Ok(Self {
             writer,
             readers,
@@ -587,6 +591,12 @@ impl<H: CommandHandler> Store<H> {
     #[must_use]
     pub fn module_switches(&self) -> elzevir_app::modules::ModuleSwitches {
         self.modules.clone()
+    }
+
+    /// Where this store says what failed, for whoever writes the log and for the pages.
+    #[must_use]
+    pub fn failures(&self) -> Arc<FailureWatch> {
+        self.readers.failures()
     }
 
     /// The read-only connection pool.

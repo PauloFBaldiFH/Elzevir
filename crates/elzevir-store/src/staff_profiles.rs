@@ -19,6 +19,7 @@ use elzevir_domain::staff_policy::StaffPolicy;
 use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
 
 use crate::cached::CachedStatements;
+use crate::next_id::next_id;
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 pub(crate) type Failed = CommandFailed<WriteRefusal>;
@@ -346,7 +347,11 @@ fn save(
             return Err(refused(ProfileRefusal::TooMany));
         }
         connection.execute_cached(
-            "INSERT INTO staff_profiles (name) VALUES (?1)",
+            concat!(
+                "INSERT INTO staff_profiles (id, name) VALUES (",
+                next_id!(staff_profiles),
+                ", ?1)"
+            ),
             params![name.as_str()],
         )
     };

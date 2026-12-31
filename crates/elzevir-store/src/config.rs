@@ -3,7 +3,9 @@
 //! with. Defaults follow docs/architecture/05-implementation-decisions.md, §§1-2.
 
 use std::num::NonZeroUsize;
+use std::sync::Arc;
 
+use elzevir_app::failures::FailureWatch;
 use elzevir_app::modules::ModuleSwitches;
 use elzevir_domain::opac_policy::OpacFile;
 use elzevir_domain::policy::CirculationFile;
@@ -37,6 +39,9 @@ pub struct StoreConfig {
     /// Which modules are on, shared with whoever else asks (docs/specs/operations/modules.md,
     /// item 7).
     pub modules: ModuleSwitches,
+    /// Told of each read and each change that failed, shared with the pages
+    /// (docs/specs/operations/operational-logs.md, items 7 to 10).
+    pub failures: Arc<FailureWatch>,
 }
 
 impl Default for StoreConfig {
@@ -51,6 +56,7 @@ impl Default for StoreConfig {
             technical: TechnicalFile::default(),
             time_zone: TimeZone::UTC,
             modules: ModuleSwitches::default(),
+            failures: Arc::default(),
         }
     }
 }

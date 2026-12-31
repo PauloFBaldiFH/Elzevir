@@ -596,10 +596,14 @@ impl DescriptionMapping {
                 {
                     return None;
                 }
-                // Structured statements and records need their own mapping. The
-                // catalog fields take text alone, where `[1998?]` is a date.
+                // Structured statements, class lists and records need their own mapping.
+                let own_mapping = match field {
+                    Target::Catalog(_) => false,
+                    Target::Classes(_) => raw.trim_start().starts_with('['),
+                    _ => structured(raw),
+                };
                 if super::evidence::Embedded::transport(raw).is_some()
-                    || (!matches!(field, Target::Catalog(_)) && raw.trim_start().starts_with('['))
+                    || own_mapping
                     || draft.apply(field, raw).is_err()
                 {
                     return None;
@@ -745,11 +749,11 @@ impl Draft {
                 self.once(entity, property.name)?;
                 self.instance.push(InstanceChange::Title(title(input)?));
             }
-            (EntityKind::Work, "summary") if !input.trim_start().starts_with('[') => {
+            (EntityKind::Work, "summary") if !structured(input) => {
                 self.once(entity, property.name)?;
                 self.work.push(WorkChange::Summary(Some(input.to_owned())));
             }
-            (EntityKind::Work, "intendedAudience") if !input.trim_start().starts_with('[') => {
+            (EntityKind::Work, "intendedAudience") if !structured(input) => {
                 self.once(entity, property.name)?;
                 self.work.push(WorkChange::Audience(Some(input.to_owned())));
             }
@@ -770,20 +774,18 @@ impl Draft {
                     self.identifiers.push(from_identifier(value)?);
                 }
             }
-            (EntityKind::Instance, "editionStatement") if !input.trim_start().starts_with('[') => {
+            (EntityKind::Instance, "editionStatement") if !structured(input) => {
                 self.once(entity, property.name)?;
                 self.instance
                     .push(InstanceChange::Edition(Some(input.to_owned())));
             }
-            (EntityKind::Instance, "seriesStatement") if !input.trim_start().starts_with('[') => {
+            (EntityKind::Instance, "seriesStatement") if !structured(input) => {
                 self.once(entity, property.name)?;
                 self.instance
                     .push(InstanceChange::Series(Some(input.to_owned())));
             }
             _ => {
-                let values = if property.kind == PropertyKind::Datatype
-                    && !input.trim_start().starts_with('[')
-                {
+                let values = if property.kind == PropertyKind::Datatype && !structured(input) {
                     vec![Value::Literal {
                         text: input.to_owned(),
                         language: None,
@@ -900,8 +902,19 @@ fn json_error(error: serde_json::Error) -> CellReason {
     }
 }
 
+/// Whether a cell holds the structured form of a value, a JSON list of objects.
+///
+/// Brackets alone do not tell: they are also how a cataloger marks what the source does not
+/// say, as in `[2. ed.]`, `[S.l.]` and `[1998?]`, and `[1998]` is even a JSON list.
+fn structured(input: &str) -> bool {
+    input
+        .trim_start()
+        .strip_prefix('[')
+        .is_some_and(|rest| rest.trim_start().starts_with(['{', ']']))
+}
+
 fn title(input: &str) -> Result<String, CellReason> {
-    if !input.trim_start().starts_with('[') {
+    if !structured(input) {
         return Ok(input.to_owned());
     }
     let mut values = json_values(input)?;

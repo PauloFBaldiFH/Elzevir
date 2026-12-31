@@ -27,6 +27,7 @@ use jiff::civil::Date;
 use rusqlite::types::{Type, Value};
 use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
 
+use crate::next_id::next_id;
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 pub(crate) type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
@@ -233,9 +234,13 @@ fn add(
     let invoice = checked(connection, actor, header, None)?;
     connection
         .execute(
-            "INSERT INTO invoices (vendor_id, number, number_key, shipped_on, billed_on,
+            concat!(
+                "INSERT INTO invoices (id, vendor_id, number, number_key, shipped_on, billed_on,
                  shipping, shipping_fund_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+             VALUES (",
+                next_id!(invoices),
+                ", ?1, ?2, ?3, ?4, ?5, ?6, ?7)"
+            ),
             params![
                 vendor.0,
                 invoice.number,

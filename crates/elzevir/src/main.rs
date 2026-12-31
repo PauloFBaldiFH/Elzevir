@@ -34,6 +34,7 @@ mod diagnostics;
 mod discovery_run;
 mod draft_search;
 mod due_notices_koha_cli;
+mod failure_log;
 mod file_owner;
 mod first_use;
 mod harvest_run;
@@ -1361,6 +1362,7 @@ fn web_app(
     .with_tasks(Arc::new(history), Arc::new(tasks))
     .with_health(Arc::new(health))
     .with_versions(Arc::clone(store) as _)
+    .with_failures(store.failures())
     .with_board(Arc::clone(store) as _)
     .with_contents(Arc::clone(store) as _)
     .with_missed_searches(Arc::clone(store) as _)
@@ -1731,6 +1733,7 @@ fn serve_controlled(
         Arc::clone(&store),
     )?;
     let instance = probe.instance().to_owned();
+    failure_log::follow(&store.failures(), &instance);
     let result = (|| {
         let opener = indexes::Opener::of(data_dir, &store)?;
         let (index, options) = open_index_for(&opener, (&store, &loaded))?;

@@ -234,8 +234,5 @@ const fn instance_ref(id: i64) -> EntityRef {
 }
 
 fn read_failure(failure: ReadFailure) -> StoreError {
-    match failure {
-        ReadFailure::Store(error) => error,
-        other => StoreError::Sqlite(other.to_string()),
-    }
+    failure.into()
 }

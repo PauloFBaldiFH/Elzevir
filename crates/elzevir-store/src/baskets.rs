@@ -29,6 +29,7 @@ use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
+use crate::next_id::next_id;
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
@@ -372,10 +373,14 @@ fn add(
     let basket = checked(connection, vendor, header, None, today)?;
     connection
         .execute(
-            "INSERT INTO baskets (vendor_id, name, note, vendor_note, billing_branch_id,
+            concat!(
+                "INSERT INTO baskets (id, vendor_id, name, note, vendor_note, billing_branch_id,
                  delivery_branch_id, managing_branch_id, standing, items_made, contract_id,
                  creator_id, created_on)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+             VALUES (",
+                next_id!(baskets),
+                ", ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)"
+            ),
             params![
                 vendor.0,
                 basket.name,

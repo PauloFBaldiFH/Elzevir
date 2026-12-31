@@ -37,6 +37,10 @@ pub struct StaffNotDone<'a> {
 pub struct StaffBusy<'a> {
     /// Interface texts.
     pub t: &'a I18n,
+    /// What happened: it is busy, or something went wrong inside it.
+    pub fact: String,
+    /// The code that finds the failure in the log.
+    pub code: String,
 }
 
 /// The same, to a visitor of the OPAC.
@@ -45,6 +49,10 @@ pub struct StaffBusy<'a> {
 pub struct OpacBusy<'a> {
     /// Interface texts, in the visitor's language.
     pub t: &'a I18n,
+    /// What happened: it is busy, or something went wrong inside it.
+    pub fact: String,
+    /// The code that finds the failure in the log.
+    pub code: String,
 }
 
 /// Nothing answers a visitor of the OPAC at the address asked
