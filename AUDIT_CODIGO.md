@@ -3,7 +3,7 @@
 > Fase 1, só leitura. Feita para o Paulo, em linguagem simples. Nada no código foi alterado.
 >
 > **Versão auditada:** commit `d98f709522d93d74c17bbe87164c261f0585501d` da `main` (31/12/2026, 07h36, PR #2212).
-> **Situação deste documento:** em construção. Prontas: bugs, confiança e coerência. Faltam: excesso de engenharia, código morto, conferência na `main` atual e plano de PRs.
+> **Situação deste documento:** em construção. Prontas: bugs, confiança, coerência, excesso de engenharia e código morto. A lista de achados foi fechada aqui, antes de ler as auditorias anteriores. Faltam: comparação com elas, resumo, plano de PRs e perguntas.
 
 ## 2. Bugs, por gravidade
 
@@ -13,12 +13,13 @@ Como ler: **defeito confirmado** é o que eu vi acontecer no sistema ou num test
 
 #### B1. Ler o mesmo código duas vezes em Renovação renova duas vezes e cobra duas taxas
 
-- **Classificação:** defeito confirmado, grave (cobrança errada). Avisado na hora, em 31/12.
+- **Classificação:** dúvida para você (pergunta P1). Avisei em 31/12 como erro grave e depois corrigi o aviso: **a especificação diz que é assim de propósito** (`renewal.md`, item 13: duas leituras do mesmo código renovam duas vezes, "como no balcão do Koha"). Não é esquecimento. Discordo dessa regra, e o motivo está abaixo.
 - **O que acontece:** se o leitor de código de barras "gagueja", ou se a pessoa lê o mesmo livro de novo, a segunda leitura vale como outra renovação. A data avança duas vezes, o leitor perde duas das renovações a que tem direito e, onde a biblioteca cobra taxa por empréstimo, a taxa de renovação é cobrada duas vezes.
 - **Como reproduzir:** com uma regra de taxa de R$ 3,00, ler o código 000142 duas vezes seguidas em Renovação. No meu teste, com o navegador de verdade: devolução de 22/01 para 29/01, contador em 2 renovações e duas cobranças de R$ 3,00 com 25 milésimos de segundo entre elas. Teste T1.
-- **No dia a dia:** a pessoa do balcão vê "renovado" e não percebe. O leitor descobre depois, na conta. Sem taxa, o prejuízo é só a data e a renovação perdida.
-- **Onde fica:** `crates/elzevir-store/src/renewals.rs` (aplicação do comando `Renew`) e `crates/elzevir-store/src/rental_fees.rs`, função `charge_renewal`. O empréstimo e a devolução já têm a proteção "mesma leitura em até 5 minutos" (`crates/elzevir-domain/src/repeated_reading.rs`, item 30 de `barcode-scan.md`). A renovação ficou de fora.
-- **Correção proposta:** usar a mesma regra dos 5 minutos na renovação feita no balcão: a segunda leitura responde "já tinha sido renovado às 10:32, até 22/01; nada foi gravado de novo". O dado necessário já existe (`loans.renewed_at`), então não precisa mudar o banco.
+- **Por que acho que vale mudar:** a frase da especificação é de 20/12. Dois dias depois, o projeto ganhou a regra da leitura repetida: no empréstimo e na devolução, a segunda leitura em até 5 minutos responde "já tinha sido feito" (`barcode-scan.md`, item 30). A renovação ficou com a regra antiga. Das três operações do balcão, é a única em que a leitura repetida custa dinheiro ao leitor, e a tela só diz "renovado", sem avisar que foi a segunda vez.
+- **Proteção que já existe:** a opção "renovar só a partir de X dias antes do prazo" barra a segunda leitura. E, desde 31/12, quem conta o prazo novo "a partir de hoje" também está protegido, porque o sistema passou a recusar renovação que não dá mais tempo. Quem conta "a partir do prazo", que é o padrão de fábrica, continua exposto: reproduzi na `main` de hoje.
+- **Onde fica:** `crates/elzevir-store/src/renewals.rs` (comando `Renew`) e `crates/elzevir-store/src/rental_fees.rs`, função `charge_renewal`. A regra dos 5 minutos está em `crates/elzevir-domain/src/repeated_reading.rs`.
+- **Mudança proposta:** usar a mesma regra dos 5 minutos na renovação feita no balcão: a segunda leitura responde "já tinha sido renovado às 10:32, até 22/01; nada foi gravado de novo". O dado necessário já existe (`loans.renewed_at`), então não muda o banco. Seria uma diferença do Koha, a registrar na lista de desvios, como já foi feito na devolução (DEV-0015).
 - **Testes necessários:** T1 ao contrário (uma renovação, uma taxa); segunda leitura depois de 5 minutos continua renovando; leitura repetida com exceção do balcão; renovação automática e autoatendimento sem mudança.
 
 #### B2. Um único e-mail com problema trava a fila inteira de avisos
@@ -26,9 +27,9 @@ Como ler: **defeito confirmado** é o que eu vi acontecer no sistema ou num test
 - **Classificação:** defeito confirmado, grave (aviso que não chega).
 - **O que acontece:** o Elzevir manda os avisos em fila, do mais antigo para o mais novo. Quando o servidor de e-mail responde "não consigo agora" para **um** destinatário, o programa para a rodada ali. Quinze minutos depois começa de novo pelo mesmo aviso, recebe a mesma resposta e para de novo. Ninguém depois dele recebe nada.
 - **Como reproduzir:** com um servidor de e-mail de mentira que responde `450 4.1.2` só para o primeiro endereço, depois de três rodadas os 4 avisos continuavam "pendentes". Sem esse endereço, os 4 saíram na primeira rodada. Teste T2.
-- **No dia a dia:** a resposta 450 é a que muitos servidores dão para endereço com domínio digitado errado (por exemplo, `gmial.con`). Se o aviso travado for de atraso, ele continua valendo enquanto o livro não volta, o que pode levar semanas. Nesse tempo os avisos de "vence hoje" dos outros leitores passam do dia e nunca saem, e os de reserva pronta podem passar do prazo de retirada. Também param os relatórios por e-mail, as respostas de sugestão e os outros envios da mesma rodada.
+- **No dia a dia:** a resposta 450 é a que o Postfix, um dos programas de e-mail mais usados em servidores próprios e de hospedagem, [dá de fábrica](https://go.mail-archive.com/postfix-users@postfix.org/msg61983.html) para endereço com domínio que não existe (por exemplo, `gmial.con`). Depende do servidor da biblioteca: um serviço que aceita tudo na hora e devolve o erro depois não causa o problema. Se o aviso travado for de atraso, ele continua valendo enquanto o livro não volta, o que pode levar semanas. Nesse tempo os avisos de "vence hoje" dos outros leitores passam do dia e nunca saem, e os de reserva pronta podem passar do prazo de retirada. Também param os relatórios por e-mail, as respostas de sugestão e os outros envios da mesma rodada.
 - **Onde fica:** `crates/elzevir/src/notice_mail.rs`, função `send_pending`, linha `Delivery::Later => return None`. O mesmo desenho está em `crates/elzevir/src/notice_phone.rs` (WhatsApp e SMS).
-- **Está na especificação:** sim, de propósito (`notices.md`, item 21, e `message-preferences.md`, item 20): a ideia era não insistir quando o servidor está fora. O problema é tratar "este endereço não" como "o servidor inteiro não". Por isso a mudança precisa da sua aprovação (pergunta P1).
+- **Está na especificação:** sim, de propósito (`notices.md`, item 21, e `message-preferences.md`, item 20): a ideia era não insistir quando o servidor está fora. O problema é tratar "este endereço não" como "o servidor inteiro não". Por isso a mudança precisa da sua aprovação (pergunta P2).
 - **Correção proposta:** quando a recusa temporária é do destinatário, pular esse aviso e seguir com os outros. Parar a rodada só quando o problema é do servidor, da conta ou da conexão. Depois de um número de dias tentando (sugiro 5), marcar o aviso como não entregue, com o motivo, para a equipe ver na central de avisos.
 - **Testes necessários:** T2 ao contrário (3 de 4 enviados, 1 pendente); servidor fora continua parando a rodada; aviso marcado como não entregue depois do limite; o mesmo para celular.
 
@@ -45,13 +46,13 @@ Como ler: **defeito confirmado** é o que eu vi acontecer no sistema ou num test
 
 #### B18. Se o horário de verão voltar, os livros que já estavam emprestados não podem ser devolvidos
 
-- **Classificação:** defeito confirmado, grave no efeito. **Não é urgente:** só acontece se a regra do relógio mudar, e o governo decidiu não adotar o horário de verão em 2026/2027 ([DCI, 18/12/2026](https://www.dci.com.br/economia/vai-ter-horario-de-verao-em-2027-ou-nao-relembre-como-funciona/)). O mesmo governo diz que reavalia o assunto periodicamente ([Jornal do Brasil, 05/10/2026](https://www.jb.com.br/editorias/2026/10/05/horario-de-verao-2026.html)).
+- **Situação: já corrigido na `main`**, pelo PR #2213, que entrou em 31/12 (08h19), depois do commit que auditei. Rodei o T13 na `main` de hoje e ele passa. Nada a fazer; fica aqui como registro.
+- **Classificação:** defeito confirmado no commit auditado, grave no efeito e sem urgência: só aconteceria se a regra do relógio mudar, e o governo decidiu não adotar o horário de verão em 2026/2027 ([DCI, 18/12/2026](https://www.dci.com.br/economia/vai-ter-horario-de-verao-em-2027-ou-nao-relembre-como-funciona/)). O mesmo governo diz que reavalia o assunto periodicamente ([Jornal do Brasil, 05/10/2026](https://www.jb.com.br/editorias/2026/10/05/horario-de-verao-2026.html)).
 - **O que acontece:** cada prazo é guardado junto com a diferença de horário daquele dia, assim: `2027-01-14T23:59:00-03:00[America/Sao_Paulo]`. Se o horário de verão voltar, a diferença daquele dia passa a ser `-02:00`. O programa vê que o texto guardado não combina com a regra nova e se recusa a ler o empréstimo.
 - **Como reproduzir:** fiz empréstimos numa cópia, troquei a tabela de horários do computador por uma em que o horário de verão volta e abri de novo. A devolução, a renovação, um novo empréstimo ao mesmo leitor, a ficha dele e a busca que encontra o exemplar responderam "sistema ocupado". A rodada de multas falhou para a **biblioteca inteira**, de hora em hora, sem dizer a causa. Não se resolve sozinho. Com a tabela de hoje, tudo funciona. Teste T13.
 - **No dia a dia:** o balcão pararia para todos os livros emprestados antes da mudança e com prazo depois dela. No Linux a tabela chega com a atualização do sistema; no Windows ela vem dentro do próprio Elzevir.
 - **Onde fica:** cerca de 20 lugares de `crates/elzevir-store/src` leem o texto guardado, cada um do seu jeito, com a leitura mais rígida que a biblioteca de datas oferece. Entre eles: `returns.rs` (`moment`), `overdue_fines.rs` (`loans_out`), `patron_desk.rs`, `loan_desk.rs`, `catalog.rs`, `item_status.rs`, `due_notices.rs`, `long_overdue.rs`, `notices.rs`, `lost_found.rs`, `transfers.rs`, `receipt_numbers.rs`.
-- **Correção proposta:** uma função única para ler momentos guardados, usada em todos esses lugares. Para prazos, vale a hora do relógio (23:59 continua 23:59). Para o que já aconteceu, vale o instante. Não muda o banco.
-- **Testes necessários:** T13 ao contrário; os dois sentidos (horário de verão que entra e que sai); uma linha ilegível não para a rodada dos outros (veja C2).
+- **Como foi corrigido:** uma função única lê os momentos guardados (`crates/elzevir-domain/src/moment.rs`), e vale a hora do relógio: 23:59 continua 23:59, como no Koha. Sobra só o C2: uma linha ilegível por outro motivo ainda para a rodada de todos.
 
 ### Médios
 
@@ -60,7 +61,7 @@ Como ler: **defeito confirmado** é o que eu vi acontecer no sistema ou num test
 - **Classificação:** defeito confirmado, médio.
 - **O que acontece:** quando o sistema demora um pouco e a pessoa clica outra vez, o segundo envio grava de novo. Os formulários de dinheiro (pagamento, débito, crédito, caixa) já têm proteção. Outros 27 não têm.
 - **Como reproduzir:** no navegador de verdade, com a resposta atrasada, dois cliques criaram dois fornecedores iguais, **duas restrições no mesmo leitor** e duas cópias do mesmo orçamento, com 61 fundos cada uma. Depois enviei os 379 formulários da equipe duas vezes seguidas: 27 gravaram na segunda. Teste T4.
-- **Os 27** (o repositório conta duas vezes): renovação (B1); curso novo; oferta nova e cópia de oferta; pedido e comentário do empréstimo entre bibliotecas; inventário de estante; lote de etiquetas e de carteirinhas; mensagem ao leitor; troca de senha do leitor; restrição nova; quitação em turma; conteúdo; mural; chave de relatório; doação nova; fornecedor novo, contrato e grupo de cestas; cópia de orçamento; fascículos; tarefas; separação do autoatendimento; capas; arquivos do repositório.
+- **Os 27** (o repositório conta duas vezes): renovação (prevista na especificação, veja B1); curso novo; oferta nova e cópia de oferta; pedido e comentário do empréstimo entre bibliotecas; inventário de estante; lote de etiquetas e de carteirinhas; mensagem ao leitor; troca de senha do leitor; restrição nova; quitação em turma; conteúdo; mural; chave de relatório; doação nova; fornecedor novo, contrato e grupo de cestas; cópia de orçamento; fascículos; tarefas; separação do autoatendimento; capas; arquivos do repositório.
 - **No dia a dia:** a restrição repetida é a pior: a equipe tira uma, e o leitor continua bloqueado pela outra sem ninguém entender.
 - **Onde fica:** falta uma proteção comum. A que existe (`crates/elzevir-store/src/sent_once.rs`, regra W2-07) foi feita formulário por formulário.
 - **Correção proposta:** duas camadas. No navegador, um bloqueio único para todos os formulários enquanto o envio está em andamento (`crates/elzevir-web/assets/elzevir-staff.js`). No servidor, estender a proteção que já existe aos que bloqueiam leitor ou mexem com dinheiro: restrição, cópia de orçamento e doação.
@@ -93,7 +94,7 @@ Como ler: **defeito confirmado** é o que eu vi acontecer no sistema ou num test
 - **Como reproduzir:** T7. Se em vez de baixa a pessoa marca "perdido", a reserva volta para a fila, como deve ser (`holds.md`, item 16b).
 - **No dia a dia:** o leitor recebeu o aviso "seu livro chegou", vem buscar e não há livro. E perde a vez para os próximos exemplares.
 - **Onde fica:** `crates/elzevir-store/src/item_status.rs`, função `lose`: trata só o "perdido".
-- **Correção proposta:** a baixa segue o mesmo caminho do "perdido": a reserva volta ao lugar dela na fila. Preciso confirmar com você se vale também para "não emprestável" (pergunta P2).
+- **Correção proposta:** a baixa segue o mesmo caminho do "perdido": a reserva volta ao lugar dela na fila. Preciso confirmar com você se vale também para "não emprestável" (pergunta P3).
 - **Testes necessários:** T7 ao contrário; baixa em lote; baixa de exemplar em trânsito para a reserva.
 
 #### B8. Duas pessoas no mesmo cadastro: a segunda apaga a mudança da primeira, em 13 telas
@@ -228,7 +229,7 @@ Como ler: **defeito confirmado** é o que eu vi acontecer no sistema ou num test
 
 #### C2. Uma linha ruim para a rodada automática de todo mundo
 
-- **Classificação:** risco possível; o caso do B18 foi reproduzido.
+- **Classificação:** risco possível. Vi acontecer com o B18, que já foi corrigido; o desenho continua, e qualquer outra linha ilegível teria o mesmo efeito.
 - **O que acontece:** as rodadas de multas, renovação automática, reservas, avisos e livros há muito atrasados trabalham em "tudo ou nada". Se um único empréstimo não puder ser lido, ninguém recebe multa, renovação nem aviso naquele dia, e a rodada seguinte para no mesmo lugar.
 - **No dia a dia:** a tela de tarefas mostra que falhou, mas não diz por quê (B3) nem qual registro atrapalhou.
 - **Onde fica:** `overdue_fines.rs`, `auto_renewals`, `due_notices.rs`, `long_overdue.rs`, em `crates/elzevir-store/src`.
@@ -249,7 +250,7 @@ Como ler: **defeito confirmado** é o que eu vi acontecer no sistema ou num test
 
 #### C4. Os testes gastam metade do tempo num detalhe de configuração
 
-- **Classificação:** melhoria. Sua decisão de 24/12 está envolvida (pergunta P3).
+- **Classificação:** melhoria. Sua decisão de 24/12 está envolvida (pergunta P4).
 - **O que acontece:** o SQLite é compilado sem otimização nos testes. O motivo escrito no `Cargo.toml` é "o SQLite será trocado um dia" (24/12), e hoje a decisão é ficar só com SQLite. Medi o mesmo teste: 6,0 segundos do jeito atual, 3,3 a 3,7 com otimização. A rodada completa da `main` gasta cerca de 7.000 segundos de teste em cada máquina.
 - **Correção proposta:** mudar um número no `Cargo.toml` e apagar o comentário. Compilar o SQLite uma vez demora um pouco mais, e o resultado fica guardado.
 - **Risco:** nenhum para a biblioteca, porque só vale nos testes.
@@ -268,11 +269,12 @@ Como ler: **defeito confirmado** é o que eu vi acontecer no sistema ou num test
 
 **Resumo:** para um código escrito por tantos chats, é muito coerente. As camadas da arquitetura são respeitadas, os nomes no banco seguem um padrão só e a mesma conta com uma só permissão recebe a mesma recusa em todas as telas. O problema se repete num ponto: **peças pequenas de uso geral** (ler um preço, tirar acentos, ler uma data guardada, avisar um erro) foram escritas de novo a cada módulo, e as cópias já discordam. Vários defeitos da seção 2 vêm daí.
 
-#### K1. Datas guardadas são lidas em 20 lugares, cada um do seu jeito
+#### K1. Datas são lidas em dezenas de lugares, cada um do seu jeito
 
-- **Classificação:** melhoria que resolve um defeito confirmado (B18).
-- **Hoje:** cada arquivo tem a sua pequena função para ler prazo e momento. Todas têm a mesma fraqueza do B18, e a correção teria de ser feita 20 vezes. Além disso há 29 leitores de data em texto, em 25 arquivos, e dois leitores de data do Excel, um certo e um errado (B5).
-- **Padrão que recomendo:** uma função para prazo, uma para momento e uma para data de planilha, num lugar só. **Por quê:** a regra fica testada uma vez, e o próximo chat encontra a peça pronta.
+- **Classificação:** melhoria, em parte **já feita na `main`**.
+- **No commit auditado:** 20 arquivos tinham a sua própria função para ler prazo e momento guardados, todas com a fraqueza do B18. Na `main` de hoje, esses 20 já usam uma função só (`moment.rs`). É a prova de que vale a pena.
+- **O que falta:** 29 leitores de data escrita, em 25 arquivos, e dois leitores de data do Excel, um certo e um errado (B5).
+- **Padrão que recomendo:** uma função para data de planilha, no lugar comum (é a própria correção do B5), e uma para data digitada, adotada aos poucos. **Por quê:** a regra fica testada uma vez, e o próximo chat encontra a peça pronta.
 
 #### K2. O mesmo preço é aceito numa tela e recusado em outra
 
@@ -324,7 +326,7 @@ Como ler: **defeito confirmado** é o que eu vi acontecer no sistema ou num test
 
 - **Classificação:** melhoria, baixa. Lido no código.
 - **Hoje:** quando um exemplar tem dois estados ao mesmo tempo (por exemplo, perdido **e** com baixa), o texto da tela diz "perdido", a cor é a de "baixa", e a API segue uma terceira ordem. Além disso, um exemplar encomendado e ainda não recebido aparece como "encomendado" no catálogo público e como "não emprestável" na API.
-- **Onde fica:** `web/src/opac.rs` (`status_key`), `app/src/catalog.rs` (`signal`), `web/src/api/mod.rs` (`item_status`).
+- **Onde fica:** `elzevir-web/src/opac.rs` (`status_key`), `elzevir-app/src/catalog.rs` (`signal`), `elzevir-web/src/api/mod.rs` (`item_status`).
 - **Padrão que recomendo:** uma função só decide o estado; texto, cor e API leem dela. A API ganha o valor `on_order`, o que é uma mudança de contrato e precisa do seu "aprovo".
 
 #### K8. Especificações com endereços velhos
@@ -339,7 +341,7 @@ Como ler: **defeito confirmado** é o que eu vi acontecer no sistema ou num test
 | `universal-import.md`, linhas 640 e 641 | `docs/magic-import.md` e `docs/field-mapping.md` | não existem mais |
 | ADR 0015, linha 29 | `import-header-aliases.tsv` | não existe mais |
 | `notices.md` | item "17a" | aparece duas vezes, com textos diferentes |
-| `Cargo.toml`, linha 136 | "o SQLite será trocado um dia" | contradiz a decisão de ficar só com SQLite (P3) |
+| `Cargo.toml`, linha 136 | "o SQLite será trocado um dia" | contradiz a decisão de ficar só com SQLite (P4) |
 
 #### Itens pequenos
 
@@ -347,6 +349,131 @@ Como ler: **defeito confirmado** é o que eu vi acontecer no sistema ou num test
 |---|---|---|
 | K9 | De 422 formulários da equipe, 261 conferem a permissão antes de ler o que foi digitado, e cerca de 141 depois. A recusa funciona nos dois casos. O padrão deveria ser "antes", porque a pessoa sem permissão recebe a resposta certa em vez de "campo inválido" | Melhoria, baixa |
 | K10 | Etiquetas e carteirinhas são módulos gêmeos (cerca de 460 linhas quase iguais só na gravação dos lotes, com 61 linhas de diferença). **Não recomendo juntar agora:** funcionam, têm testes e as permissões são diferentes. Só vale se surgir um terceiro tipo de lote | Melhoria opcional |
+
+### 3.3 Excesso de engenharia
+
+**Resumo:** encontrei pouco. O sistema é grande (cerca de 780 mil linhas de programa e 525 mil de teste) porque faz muita coisa, e não porque tenha camadas inúteis. O que atrapalha de verdade são três arquivos por onde quase todo trabalho novo passa e que chegaram ao tamanho máximo permitido.
+
+#### E1. Três arquivos centrais não têm mais espaço para o próximo trabalho
+
+- **Classificação:** melhoria, **importante e com prazo curto**: não estraga nada, mas vai parar alguém nos próximos dias.
+- **O que acontece:** o projeto recusa arquivo com mais de 3.000 linhas, e a regra é boa. Na `main` de hoje:
+
+| Arquivo | O que guarda | Linhas | Quanto cada mudança soma | Cabem mais |
+|---|---|---|---|---|
+| `elzevir-store/src/schema.rs` | a lista de mudanças do banco | 2.996 | 2 a 9 | **nenhuma ou uma** |
+| `elzevir-domain/src/policy.rs` | as opções de circulação | 2.984 | cerca de 9 | uma |
+| `elzevir-web/src/lib.rs` | os endereços de todas as telas | 2.986 | 3 a 10 | uma ou duas |
+
+- **No dia a dia dos chats:** o próximo que mexer no banco terá de dividir o arquivo no meio de outro trabalho. Já aconteceu duas vezes com o `schema.rs` (dezembro) e uma com o `lib.rs`, que chegou a 3.011 linhas num ramo e foi espremido. Os dois também são os mais disputados: nos últimos 14 dias, mais de 1.400 junções de ramos encontraram cada um deles mudado dos dois lados.
+- **Correção proposta:** um PR só de mudança de lugar, sem mudar nenhuma regra:
+  - `schema.rs`: as constantes de versão e os passos de atualização (cerca de 1.100 linhas) vão para um arquivo ao lado. **A lista de migrações fica onde está, sem tocar em nenhuma letra.**
+  - `lib.rs`: os grupos de endereços (periódicos, leitores, sugestões, aparência, conteúdos) já são funções separadas; cada uma vai para o arquivo da sua área.
+  - `policy.rs`: a função que resolve as opções (609 linhas) vai para um arquivo ao lado.
+- **Testes necessários:** os que já existem (atualização de banco antigo, registro de telas). Mais uma conferência: a lista de endereços e a de migrações saem iguais antes e depois.
+- **Risco:** conflito com os PRs que estiverem abertos. O melhor momento é quando houver poucos.
+
+#### E2. Cada opção da biblioteca é escrita em seis ou sete listas
+
+- **Classificação:** melhoria **opcional**. Não recomendo fazer agora.
+- **Hoje:** são 298 opções. Para criar uma, é preciso escrevê-la em seis ou sete listas do programa. A última mexeu em 50 arquivos, contando testes, textos e documentos. Quatro das maiores funções do sistema são essas listas.
+- **O que está certo:** não dá para esquecer nenhuma. O programa nem compila se faltar uma, e um teste salva cada opção e lê de volta. É trabalhoso, mas é seguro, e foi desenhado assim (ADR 0021).
+- **Proposta, se um dia incomodar:** o gerador que já escreve a lista das opções a partir de `policy-choices.json` pode escrever também as duas listas mecânicas (nome da coluna e "foi salva?"). Faz sentido junto com o próximo lote grande de opções.
+
+#### E3. Conversão de "planos antigos" de importação que o programa nunca chama
+
+- **Classificação:** dúvida para você (pergunta P5).
+- **O que é:** três funções (339 linhas, mais 157 de teste) que transformam formatos antigos de plano de importação em receita. Foram escritas em 17/12, estão na especificação (`import-recipe.md`, "Earlier plans") e passam nos testes, mas nenhuma tela ou comando as usa. Os formatos antigos continuam funcionando sem elas.
+- **Onde fica:** `crates/elzevir-app/src/import/recipe/convert.rs`.
+- **O que recomendo:** esperar o trabalho de importação de outros sistemas (Biblioteca Fácil, ISIS, PHL) terminar. Se ele não usar, apagar.
+
+#### O que parece excesso e não é
+
+Registro para que outro chat não "limpe" sem necessidade:
+
+- **184 das 213 interfaces têm uma implementação só.** É a arquitetura decidida: o programa não conhece o banco diretamente, e isso permite testar sem banco.
+- **As funções mais longas são listas**, uma linha por opção ou por tabela do Koha. Cortar em pedaços não as deixaria mais claras. Só 164 de 26.170 funções passam de 100 linhas.
+- **211 funções só repassam para outra**, e todas têm motivo: ligam uma camada à outra ou escondem um campo interno.
+- **81 chaves só mudam no arquivo `elzevir.toml`.** Cada uma tem o motivo escrito (disco, rede, senha, tarefa automática) em `file_keys.rs`. Não dá para saber pelo código quais as bibliotecas usam.
+- **As dependências** têm o motivo num comentário, e não achei nenhuma usada para algo pequeno.
+
+### 3.4 Código morto
+
+**Resumo:** quase não há. Conferi 21.606 nomes públicos, 21.249 textos, 404 tabelas, 1.187 colunas, 542 páginas, 71 arquivos de tela e 1.900 classes de estilo. Tudo o que sobrou cabe num PR pequeno. Nenhuma tela está sem caminho: o registro de telas do projeto confere isso a cada PR.
+
+| Código | O que é | Por que existe | O que recomendo |
+|---|---|---|---|
+| M1 | Quatro nomes que nem os testes usam: `ListOwner` (`elzevir-domain/src/record_list.rs`), `sru_url` (`elzevir-sources/src/lib.rs`), `from_sql_name` (`elzevir-app/src/reports/catalog.rs`), `with_capture_settings` (`elzevir-web/src/ai_settings.rs`) | Restos de versões de dezembro: cada um foi trocado por outra função | Apagar |
+| M2 | O caminho da estação de fotos **sem histórico**: oito funções e uma variante (`Evidence::Plain`) que só os testes usam | Primeira versão, de 12/12. O programa de verdade usa só o caminho que registra cada leitura | Apagar e passar os testes para o caminho real. Além de sobrar, é um risco: quem ligar a função errada terá leitura de foto sem histórico |
+| M3 | 14 textos que nenhuma tela mostra (como `unlink-button`, "Desvincular…", e `folder-title`, do painel) e uma classe de estilo (`row-hub`) | Telas que mudaram | Apagar nos dois idiomas |
+| M4 | A tabela `hold_notice_preferences`, vazia e sem uso | Trocada por outra; a migração já moveu os dados | **Deixar.** Tirar exige uma migração nova e não traz ganho |
+| M5 | `tools/review-v73` e `tools/review-v74` (roteiros antigos de revisão, com um ZIP) e `docs/handoff/codex/elzevir-v73-download.md` | Feitos em 18 e 19/12 para você baixar. O v7.5, que vale, é citado pelas decisões e fica | Apagar, se você já não precisa deles (pergunta P6) |
+| M6 | `term_passed`, a cópia da regra que ninguém usa | Veja K4 | Apagar junto com o K4 |
+
+**Parece morto, mas fica:**
+
+- `import_marcxml`, `import_marc_text` e `import_koha_sql`: o programa não as chama, porque converte tudo para um formato só antes. Os testes as usam 57 vezes como atalho. Trocar daria trabalho sem ganho. Conferi que o caminho de verdade também tem testes e guarda o texto original do registro.
+- `desk_exceptions` e `opac_sign_ins`: parecem só gravadas, mas os relatórios leem.
+- Todas as migrações e os passos de atualização de bancos antigos.
+- As ferramentas `tools/*-recorder` e `tools/koha-parity`: só servem com o Koha de teste ligado, e são o que permite conferir o comportamento de novo.
+
+## 4. O que está bem feito e deve servir de modelo
+
+O resultado geral é bom, e em vários pontos muito acima do comum. Estas peças já funcionam e deveriam ser o padrão quando alguém for escrever algo novo:
+
+| Peça | Por que é boa | Onde ver |
+|---|---|---|
+| **Um gravador só** | Tudo o que muda o banco passa por uma fila única, com a permissão conferida de novo, o Histórico gravado junto e proteção contra queda. Duas pessoas nunca gravam ao mesmo tempo por cima uma da outra | `elzevir-store/src/writer.rs` |
+| **Marca de envio único** | O mesmo pagamento enviado duas vezes dá um lançamento e mostra o recibo do primeiro | `elzevir-store/src/sent_once.rs` |
+| **Leitura repetida** | No empréstimo e na devolução, o segundo bipe em 5 minutos responde "já foi feito" | `elzevir-domain/src/repeated_reading.rs` |
+| **Aviso de mudança de outra pessoa** | O formulário leva uma marca do que foi lido; se mudou, avisa e guarda o que foi digitado | `elzevir-app/src/read_mark.rs` |
+| **Rodada que não para** | Trata cada assinatura em separado, pula a que falha e conta as que ficaram de fora | `elzevir/src/late_issues_run.rs` |
+| **Momento guardado lido num lugar só** | A regra do fuso está num arquivo de 60 linhas com os testes ao lado (entrou na `main` hoje) | `elzevir-domain/src/moment.rs` |
+| **Dinheiro em centavos inteiros** | Nada de conta com casas decimais aproximadas. A única exceção copia de propósito o arredondamento do Koha no desconto da taxa de empréstimo | tipo `Money` |
+| **Gravações do Koha como prova** | O comportamento do Koha foi gravado uma vez, e os testes comparam com ele sem precisar do Koha ligado | `scenarios/`, `tests/data/*oracle*` |
+| **Desvios escritos** | Cada diferença do Koha tem número, motivo e quem decidiu | `docs/known-deviations.md` |
+| **Importação com revisão** | Arquivo de texto e planilha só entram depois de uma prévia, com impressão digital do que foi revisado | `elzevir/src/import_service` |
+| **Dados pessoais declarados** | Cada coluna com dado pessoal é declarada, e um teste percorre o banco inteiro ao apagar um leitor | `personal_data` |
+| **Registro de telas** | Nenhuma tela entra sem endereço, permissão, nome nos dois idiomas e caminho de volta | `data/elzevir/staff-screens.json` |
+
+Outros sinais de cuidado que vi nos testes: a mesma conta com uma só permissão recebe a mesma recusa em 375 de 393 telas (as outras são as que qualquer pessoa da equipe pode abrir); cada uma das 298 opções é salva e lida de volta; o domínio nunca lê o relógio do computador; e só 98 grupos de funções têm o corpo idêntico, em cerca de 25.500.
+
+## 5. O que não foi verificado, e por quê
+
+- **Comparação com o Koha.** Não acessei nenhum Koha, como você pediu. Ficam para comparar: a multa antiga sem empréstimo (B12), a baixa de exemplar separado (B7), o segundo bipe na renovação (B1) e o texto de preço que o Koha aceita no 952 (B19).
+- **Empréstimo entre bibliotecas.** As 16 partes previstas estão na `main` desde 28/12, mas a cópia de artigos (`W7-11`), que depende dele, ainda vem, e um desvio espera a sua confirmação (DEV-0052). Entrou só nos testes que percorrem todas as telas; não li as regras dele a fundo.
+- **O que outros chats estão construindo agora:** entrada pelo sistema da instituição, segundo fator, API da equipe, repositório acadêmico e os itens 2, 4 e 7 a 14 do roteiro. Não estavam no commit auditado.
+- **O aplicativo de celular** (`elzevir-mobile`) e **o programa de janela** (`desktop`): são projetos à parte. Não rodei nem li.
+- **Painel de operação, bandeja, atualização, túnel e backup:** só o que apareceu no caminho. Backup é de outra auditoria.
+- **Assistente e inteligência artificial:** conferi só código sem uso. Não usei nenhum serviço pago.
+- **Avisos de verdade:** usei um servidor de e-mail de mentira. WhatsApp, SMS e Telegram foram só lidos.
+- **Windows e macOS:** rodei tudo em Linux.
+- **Acervo grande:** usei uma biblioteca fictícia pequena. Velocidade é de outra auditoria.
+- **Todos os testes do projeto de uma vez:** não rodei. Rodei todos os do domínio, cerca de 50 programas de teste do banco, da aplicação e do terminal, e os meus. A `main` roda o conjunto inteiro a cada mudança e estava verde.
+- **Textos montados por partes:** as chaves de texto cujo nome é montado durante o uso não foram conferidas uma a uma.
+
+## 6. Para as outras auditorias
+
+Anotei o que encontrei no caminho, sem investigar a fundo.
+
+**Segurança**
+
+- Se as escolhas de entrada da equipe (por exemplo, "só entrar pela rede da biblioteca") não puderem ser lidas naquele instante, valem as de fábrica, que não restringem nada (`active_branch.rs`, `session_choices`). Convém decidir se o certo não seria recusar.
+- Cerca de 141 formulários conferem a permissão depois de ler o que foi digitado (K9). A recusa funciona.
+- O caminho da estação de fotos sem histórico existe no código, embora o programa não o use (M2).
+
+**Velocidade**
+
+- Nos testes, quatro bancos abertos no mesmo processo se atrapalharam: o mesmo trabalho em processos separados terminou antes. Pode valer também para o servidor com muita gente ao mesmo tempo. Não medi.
+
+**Telas**
+
+- A importação de planilha com menos colunas deixa um campo obrigatório vazio na tela de escolha das colunas.
+- A prévia da importação mostra só os títulos, e não as outras colunas (é o que esconde o B5 e o B19).
+- A grade de exemplares mostra o preço sempre com vírgula, também em inglês.
+- A escolha de código de barras automático volta ao valor do arquivo quando não pode ser lida, sem dizer.
+- As listas têm tamanhos de página diferentes (20, 25, 50, 60 e 100). Não achei lista cortada sem aviso.
+- A lista de trabalho ordena sem desempate (`worklist.rs`): títulos mudados pelo mesmo comando podem trocar de página ou aparecer duas vezes.
 
 ## Anexo A. Textos dos testes
 
