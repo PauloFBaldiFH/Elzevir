@@ -100,9 +100,7 @@ fn tags_of(
                 let twin = (group.twins.iter())
                     .find(|(first, _)| *first == tag)
                     .and_then(|(first, second)| {
-                        take(&|_, field| {
-                            [first, second].contains(&field.tag().as_bytes())
-                        })
+                        take(&|_, field| [first, second].contains(&field.tag().as_bytes()))
                     });
                 Some(twin.unwrap_or(tag))
             })

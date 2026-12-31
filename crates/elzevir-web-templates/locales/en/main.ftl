@@ -998,6 +998,7 @@ marc-left-out-total = { $records ->
     }
    *[other] { $records } of { $checked } records have something that does not go.
 }
+marc-left-out-none-chosen = No record was chosen. Tick families in the catalog, or open the Export menu of an edition.
 marc-left-out-failed = These records cannot be written in this format, and stay out of the file: { $records }.
 marc-left-out-entity = Part of the record
 marc-left-out-field = Field

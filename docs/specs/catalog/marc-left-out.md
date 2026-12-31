@@ -7,7 +7,7 @@ The record form has every property of the ontology, and MARC has a place for par
 ## 1. What is left out
 
 1. The answer is **measured**: the record is written as the export writes it (`bibframe_to_marc`, and the projection to UNIMARC), the file is read back as the import reads it, and what is missing is the report. There is no list to keep up to date: a mapping added later changes the answer by itself.
-2. A statement **goes** when reading the file back gives the same statement, or when each of its texts stands in a subfield of the file and each of its codes comes back. A text of up to three characters, such as a volume number, must be all that the subfield says; a longer one must stand there as whole words.
+2. A statement **goes** when reading the file back gives the same statement, or when each of its texts stands in a subfield of the file and each of its codes comes back. The class `Print` is what MARC says when it says nothing else, so it always goes. A text of up to three characters, such as a volume number, must be all that the subfield says; a longer one must stand there as whole words.
 3. The report has the classes and the statements of the Work and of the Instance, the contributors whose role does not go, and how many links to other Works of the catalog there are: they are numbers of this catalog, which MARC does not carry.
 4. A record imported from MARC21 and not changed loses nothing in MARC21: it goes out as the stored bytes. In UNIMARC it can lose what [UNIMARC](unimarc.md), item 14, has no place for.
 5. **Not in the report:** what the record itself does not say, as the details of an Item beyond Koha's `952` and the statements of a Hub, which has no record in MARC. The BIBFRAME export has both.
@@ -18,6 +18,7 @@ The record form has every property of the ontology, and MARC has a place for par
 7. **Export menu of an edition.** When the menu opens, a note says for MARC21 and for UNIMARC either that everything goes or what does not, with up to three field names, and a link to the page of item 9. It replaces the fixed sentence about UNIMARC, which ended with "to keep everything, use MARC21" (UNIMARC, item 16).
 8. The note is announced to a screen reader and never delays the menu: until it arrives, and when it does not, the menu has the link to the page. Nothing is computed before the menu opens.
 9. **Page** "What does not go in MARC" (`GET /equipe/acervo/fora-do-marc`), for one edition (`instancia=`) or for the selected families (`head=`, up to the limit of the [selection](batch.md)), in MARC21 (`format=marc21`, also when absent) or UNIMARC (`format=unimarc`). MARCXML carries what MARC21 carries. It says how many of the records checked lose something, and lists those with each field, whether it is of the Work or of the Instance, and its values.
+   Opened without a record, it says how to choose one.
 10. A record that cannot be written at all in the format is named on the page.
 11. **Selection.** The bar of the selected families links to the page beside the export buttons.
 12. The page and the note are for whoever may export: any signed-in staff member. They write nothing.

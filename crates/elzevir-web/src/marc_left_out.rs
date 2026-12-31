@@ -124,7 +124,7 @@ fn asked(pairs: &[(String, String)]) -> Option<Asked> {
             .filter(|(name, _)| name == "head")
             .map(|(_, value)| value.as_str()),
     );
-    (instance.is_some() || !heads.is_empty()).then_some(Asked {
+    Some(Asked {
         format,
         instance,
         heads,
@@ -154,9 +154,9 @@ fn read(state: &AppState, asked: &Asked) -> Result<Read, CatalogReadError> {
         .into_iter()
         .map(|(id, left)| {
             let found = catalog.instance(id)?;
-            let href = found.as_ref().and_then(|record| {
-                crate::titles_to_catalog::record_href(catalog, record.work, id)
-            });
+            let href = found
+                .as_ref()
+                .and_then(|record| crate::titles_to_catalog::record_href(catalog, record.work, id));
             let title = found.map_or_else(|| id.0.to_string(), |record| record.title);
             Ok((left, title, href))
         })
@@ -179,9 +179,10 @@ async fn page(
         return Redirect::to("/equipe/login").into_response();
     }
     let Some(asked) = asked(&pairs) else {
-        return Redirect::to(crate::facets::STAFF_LISTING).into_response();
+        return (StatusCode::BAD_REQUEST, "unknown format").into_response();
     };
     let format = asked.format;
+    let chosen = asked.instance.is_some() || !asked.heads.is_empty();
     let worker = state.clone();
     let Ok(Ok(read)) = tokio::task::spawn_blocking(move || read(&worker, &asked)).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
@@ -201,7 +202,10 @@ async fn page(
                 .collect();
             (
                 label,
-                format!("{PAGE}?{}", serde_urlencoded::to_string(query).unwrap_or_default()),
+                format!(
+                    "{PAGE}?{}",
+                    serde_urlencoded::to_string(query).unwrap_or_default()
+                ),
                 name == format.1,
             )
         })
@@ -210,13 +214,17 @@ async fn page(
         t,
         format: format.2,
         others,
-        total: t.get_numbers(
-            "marc-left-out-total",
-            &[
-                ("records", count(read.poorer.len())),
-                ("checked", count(read.checked)),
-            ],
-        ),
+        total: if chosen {
+            t.get_numbers(
+                "marc-left-out-total",
+                &[
+                    ("records", count(read.poorer.len())),
+                    ("checked", count(read.checked)),
+                ],
+            )
+        } else {
+            t.get("marc-left-out-none-chosen")
+        },
         failed: (!read.failed.is_empty()).then(|| {
             let numbers: Vec<String> = read.failed.iter().map(|id| id.0.to_string()).collect();
             t.get_with("marc-left-out-failed", "records", &numbers.join(", "))

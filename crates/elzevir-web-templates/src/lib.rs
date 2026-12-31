@@ -289,6 +289,7 @@ pub use found_by::{DiscoveryGroup, OpenSearch, SiteMap, SiteMapIndex, SiteMapRec
 pub use full_text::{ElsewhereLink, FullTextGroup, FullTextKind, ResolverLink};
 pub use list_choices::{ListChoices, ListColumn};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
+pub use marc_left_out::{MarcLeftOutNote, MarcLeftOutPage, MarcLeftOutRecord, MarcLeftOutRow};
 pub use markdown::{markdown_excerpt, markdown_html, with_words};
 pub use next_shelf::{NextShelfView, OpacShelf, ShelfStand};
 pub use opac_account::{
@@ -338,7 +339,6 @@ pub use purchase_suggestions::{
     SuggestionHoldRow, SuggestionHolder, SuggestionInput, SuggestionInputKind, TitleAsked,
     WorklistLine, WorklistReader, WorklistTab,
 };
-pub use marc_left_out::{MarcLeftOutNote, MarcLeftOutPage, MarcLeftOutRecord, MarcLeftOutRow};
 pub use record_reports::{
     OpacReport, OpacReportStep, RecordReportRow, StaffRecordReports, StaffReportPage,
     WhoReportsView,

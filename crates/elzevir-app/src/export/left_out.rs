@@ -10,7 +10,9 @@ use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::statement::{Description, Statement, Value};
 use elzevir_marc::{Field, Limits, Record, RecordRef};
 
-use super::{ExportFailure, RecordFormat, RecordSource, stored_record, to_marc, to_unimarc, unchanged};
+use super::{
+    ExportFailure, RecordFormat, RecordSource, stored_record, to_marc, to_unimarc, unchanged,
+};
 use crate::catalog::{CatalogReadError, NewContribution, NewRecord};
 use crate::marc_mapping::marc_to_bibframe;
 
@@ -190,7 +192,7 @@ impl Sent {
             classes: wanted
                 .classes
                 .iter()
-                .filter(|class| !back.classes.contains(class))
+                .filter(|class| !back.classes.contains(class) && *class != PRINT)
                 .cloned()
                 .collect(),
             statements,
@@ -209,7 +211,10 @@ impl Sent {
             Value::Entity(_) => false,
             Value::Resource(resource) => {
                 (resource.label.is_some() || !resource.statements.is_empty())
-                    && resource.label.as_deref().is_none_or(|label| self.says(label))
+                    && resource
+                        .label
+                        .as_deref()
+                        .is_none_or(|label| self.says(label))
                     && resource
                         .statements
                         .iter()
@@ -248,12 +253,21 @@ impl Sent {
         let Some(role) = wanted.role.as_deref().or(wanted.role_term.as_deref()) else {
             return true;
         };
-        back.iter()
+        let came_back = back
+            .iter()
             .filter(|other| trimmed(&other.heading) == trimmed(&wanted.heading))
-            .any(|other| other.role == wanted.role || other.role_term == wanted.role_term)
-            || self.says(role)
+            .any(|other| {
+                [&other.role, &other.role_term]
+                    .into_iter()
+                    .flatten()
+                    .any(|said| said == role)
+            });
+        came_back || self.says(role)
     }
 }
+
+/// The class MARC21 gives by saying nothing else: `008/23` blank and no `007`.
+const PRINT: &str = "Print";
 
 /// The longest text that must be all that a subfield says.
 const SHORT: usize = 3;

@@ -12559,6 +12559,7 @@ marc-left-out-total = { $records ->
     }
    *[other] { $records } de { $checked } fichas têm dados que não vão.
 }
+marc-left-out-none-chosen = Nenhuma ficha foi escolhida. Marque famílias no acervo ou abra o menu Exportar de uma edição.
 marc-left-out-failed = Estas fichas não podem ser gravadas neste formato e ficam fora do arquivo: { $records }.
 marc-left-out-entity = Parte da ficha
 marc-left-out-field = Campo

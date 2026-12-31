@@ -32,6 +32,16 @@ fn text(property: &str, text: &str) -> Statement {
     }
 }
 
+fn concept(property: &str, scheme: &str, code: &str) -> Statement {
+    Statement {
+        property: property.to_owned(),
+        value: Value::Concept {
+            scheme: scheme.to_owned(),
+            code: code.to_owned(),
+        },
+    }
+}
+
 /// An ordinary book, as the form of a new record makes it.
 fn book() -> NewRecord {
     let mut record = NewRecord {
@@ -51,6 +61,7 @@ fn book() -> NewRecord {
         ..NewRecord::default()
     };
     record.work_description.classes = vec!["Text".to_owned(), "Monograph".to_owned()];
+    record.work_description.statements = vec![concept("content", "contentTypes", "txt")];
     record.instance.title = "Livro fictício".to_owned();
     record.instance.place = Some("São Paulo".to_owned());
     record.instance.publisher = Some("Editora Fictícia".to_owned());
@@ -206,7 +217,11 @@ fn a_short_text_is_not_taken_for_a_part_of_another() {
     let mut record = book();
     // "20" stands inside "2020" and "120 p.", and has no place of its own.
     let duration = text("duration", "20");
-    record.instance.description.statements.push(duration.clone());
+    record
+        .instance
+        .description
+        .statements
+        .push(duration.clone());
     let left = left_out(&record, RecordFormat::Marc21, &Limits::default()).unwrap();
     assert_eq!(left.instance.statements, [duration]);
 }
@@ -280,8 +295,8 @@ fn a_note_of_publications_about_the_material_stays_in_581_when_edited() {
 /// whose arrival in Koha is recorded. `UPDATE_MARC_LEFT_OUT=1` writes it again.
 #[test]
 fn the_records_that_koha_received_are_the_ones_written_today() {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/data/koha-marc-left-out.mrc");
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/koha-marc-left-out.mrc");
     let part = bibframe_to_marc(&article(), None);
     let mut whole = part.clone();
     whole.leader[7] = b'm';
@@ -336,19 +351,12 @@ fn series(name: &str) -> Statement {
             statements,
         }),
     };
-    let relationship = Statement {
-        property: "relationship".to_owned(),
-        value: Value::Concept {
-            scheme: "relationship".to_owned(),
-            code: "series".to_owned(),
-        },
-    };
     let title = resource("title", "Title", vec![text("mainTitle", name)]);
     resource(
         "relation",
         "Relation",
         vec![
-            relationship,
+            concept("relationship", "relationship", "series"),
             resource("associatedResource", "Series", vec![title]),
             text("seriesEnumeration", "7"),
         ],

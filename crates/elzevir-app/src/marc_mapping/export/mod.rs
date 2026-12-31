@@ -202,7 +202,12 @@ fn level_said(record: &NewRecord) -> (Option<&str>, bool) {
         .classes
         .iter()
         .map(String::as_str)
-        .find(|class| matches!(*class, "Monograph" | "Serial" | "Collection" | "Integrating"));
+        .find(|class| {
+            matches!(
+                *class,
+                "Monograph" | "Serial" | "Collection" | "Integrating"
+            )
+        });
     let in_host = (record.instance.description.statements.iter())
         .any(|statement| crate::hosts::described_host(statement).is_some());
     (level, in_host)
