@@ -245,7 +245,34 @@ fn rdf_start(reader: &NsReader<&[u8]>, element: &BytesStart<'_>) -> Vec<u8> {
 /// The prefix of the element around an RDF document, which no server uses.
 const RDF_PREFIX: &str = "elzevir-rdf";
 
-fn position(reader: &NsReader<&[u8]>) -> usize {
+/// One MARC record, cut out of the envelope and read by the MARCXML reader with its limits.
+/// The namespace may have been declared on an ancestor, so the prefix is declared again
+/// around the record, as MARCXML whichever the layout's namespace was.
+pub(crate) fn marc_record(slice: &[u8], prefix: Option<&[u8]>) -> Option<Record> {
+    let mut xml = b"<collection xmlns=\"http://www.loc.gov/MARC21/slim\"".to_vec();
+    if let Some(prefix) = prefix {
+        xml.extend_from_slice(b" xmlns:");
+        xml.extend_from_slice(prefix);
+        xml.extend_from_slice(b"=\"http://www.loc.gov/MARC21/slim\"");
+    }
+    xml.push(b'>');
+    xml.extend_from_slice(slice);
+    xml.extend_from_slice(b"</collection>");
+    let limits = XmlLimits {
+        max_input_bytes: MAX_RESPONSE_BYTES,
+        max_records: 1,
+        // Authority servers answer with authority records; a bibliographic search
+        // leaves them out when no summary can be made of them.
+        authorities: true,
+        marcxchange: true,
+        ..XmlLimits::default()
+    };
+    MarcXmlReader::new(xml.as_slice(), limits)
+        .next()
+        .and_then(Result::ok)
+}
+
+pub(crate) fn position(reader: &NsReader<&[u8]>) -> usize {
     usize::try_from(reader.buffer_position()).unwrap_or(usize::MAX)
 }
 
@@ -280,29 +307,8 @@ impl Reading {
         }
     }
 
-    /// One MARC record, cut out of the envelope and read by the MARCXML reader with its
-    /// limits. The namespace may have been declared on an ancestor, so the prefix is declared
-    /// again around the record, as MARCXML whichever the layout's namespace was.
+    /// One MARC record of the page.
     fn record(&mut self, slice: &[u8], prefix: Option<&[u8]>) {
-        let mut xml = b"<collection xmlns=\"http://www.loc.gov/MARC21/slim\"".to_vec();
-        if let Some(prefix) = prefix {
-            xml.extend_from_slice(b" xmlns:");
-            xml.extend_from_slice(prefix);
-            xml.extend_from_slice(b"=\"http://www.loc.gov/MARC21/slim\"");
-        }
-        xml.push(b'>');
-        xml.extend_from_slice(slice);
-        xml.extend_from_slice(b"</collection>");
-        let limits = XmlLimits {
-            max_input_bytes: MAX_RESPONSE_BYTES,
-            max_records: 1,
-            // Authority servers answer with authority records; a bibliographic search
-            // leaves them out when no summary can be made of them.
-            authorities: true,
-            marcxchange: true,
-            ..XmlLimits::default()
-        };
-        let read = MarcXmlReader::new(xml.as_slice(), limits).next();
-        self.keep(read.and_then(Result::ok).map(SentRecord::Marc));
+        self.keep(marc_record(slice, prefix).map(SentRecord::Marc));
     }
 }

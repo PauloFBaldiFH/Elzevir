@@ -44,6 +44,7 @@ mod import_batch_cli;
 mod import_batches;
 mod import_config;
 mod import_expiry_run;
+mod import_harvest_cli;
 mod import_service;
 mod init;
 mod installation;
