@@ -1,0 +1,36 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("marc-left-out-title") }}{% endblock %}
+{% block content %}
+<div class="registries">
+<h1>{{ t.get("marc-left-out-title") }}</h1>
+<p class="form-hint">{{ t.get_with("marc-left-out-intro", "format", format) }}</p>
+<nav class="authority-tabs" aria-label="{{ t.get("marc-left-out-format") }}">{% for (name, href, shown) in others %}<a href="{{ href }}"{% if *shown %} aria-current="page"{% endif %}>{{ name }}</a> {% endfor %}</nav>
+<p class="muted" role="status">{{ total }}</p>
+{% if let Some(failed) = failed %}<p class="form-error" role="alert">{{ failed }}</p>{% endif %}
+{% for record in records %}
+<section>
+  <h2>{% if let Some(href) = record.href %}<a href="{{ href }}">{{ record.title }}</a>{% else %}{{ record.title }}{% endif %}</h2>
+  <div class="table-scroll">
+  <table class="bin-table">
+    <thead><tr>
+      <th scope="col">{{ t.get("marc-left-out-entity") }}</th>
+      <th scope="col">{{ t.get("marc-left-out-field") }}</th>
+      <th scope="col">{{ t.get("marc-left-out-value") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for row in record.rows %}
+      <tr>
+        <td>{{ row.entity }}</td>
+        <th scope="row">{{ row.label }}</th>
+        <td>{% for value in row.values %}<div>{{ value.text }}{% if let Some(qualifier) = value.qualifier %} <small class="muted">({{ qualifier }})</small>{% endif %}</div>{% endfor %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endfor %}
+<p><a href="/equipe/acervo">{{ t.get("marc-left-out-back") }}</a></p>
+</div>
+{% endblock %}

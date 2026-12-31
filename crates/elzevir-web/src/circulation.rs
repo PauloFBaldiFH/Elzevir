@@ -17,8 +17,8 @@ use elzevir_app::code_list::without;
 use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::{LostFound, NoRefund};
 use elzevir_app::loans::{
-    CheckedOut, CheckinRefusal, CheckinRequest, CheckoutRefusal, CheckoutRequest, DuePreview,
-    LoanDesk, RenewRefusal, RenewRequest, Renewed,
+    CheckedIn, CheckedOut, CheckinRefusal, CheckinRequest, CheckoutRefusal, CheckoutRequest,
+    DuePreview, LoanDesk, RenewRefusal, RenewRequest, Renewed,
 };
 use elzevir_app::patrons::{Patron, PatronCommand, PatronDesk, ReadingHistory};
 use elzevir_app::staff::{Permission, StaffId};
@@ -648,6 +648,10 @@ fn network_routes() -> axum::Router<AppState> {
         .route(
             crate::branch_groups::PATH,
             get(crate::branch_groups::show).post(crate::branch_groups::change),
+        )
+        .route(
+            crate::branch_desks::PATH,
+            get(crate::branch_desks::show).post(crate::branch_desks::change),
         )
         .route(
             crate::pull_order::PATH,
@@ -1492,6 +1496,7 @@ fn desk_command(
             at_desk: true,
             parts_checked: false,
             fill_hold: true,
+            branch_desk: None,
         }),
         _ => return None,
     })
@@ -2309,6 +2314,18 @@ pub(crate) struct CheckinAnswer {
     pub(crate) ended: bool,
 }
 
+/// The form that sends the returned Item where it belongs, when no hold waits for it.
+fn send_form(back: &CheckedIn, code: &str, desk: BranchId) -> Option<SendForm> {
+    let Destination::Needs { to, .. } = back.destination else {
+        return None;
+    };
+    back.hold.is_none().then(|| SendForm {
+        barcode: code.to_owned(),
+        desk: desk.0,
+        to: to.0,
+    })
+}
+
 /// Checks in the Item with `barcode` at `desk`, on the return date chosen, and says in one
 /// line everything the check-in found and what to do with the Item (check-in.md, items 28
 /// to 32). The header's result strip shows the same line (interface §22 item 2). None of it
@@ -2340,6 +2357,7 @@ pub(crate) async fn checked_in(
         at_desk: true,
         parts_checked,
         fill_hold: true,
+        branch_desk: session.desk,
     });
     let actor = session.identity.id;
     let writer = Arc::clone(loans);
@@ -2362,16 +2380,7 @@ pub(crate) async fn checked_in(
                     carried: returns.carried(),
                 });
             // A return that waits for the desk to send the Item, by who may send it.
-            line.send = match back.destination {
-                Destination::Needs { to, .. } if sets_aside && back.hold.is_none() => {
-                    Some(SendForm {
-                        barcode: code.to_owned(),
-                        desk: desk.0,
-                        to: to.0,
-                    })
-                }
-                _ => None,
-            };
+            line.send = send_form(&back, code, desk).filter(|_| sets_aside);
             // One the check-in set aside by itself may have its slip printed, like any other.
             line.slip = back
                 .hold
@@ -2388,6 +2397,10 @@ pub(crate) async fn checked_in(
             }
             let moved = crate::desk_statuses::moved_notice(state, &back).await;
             line.notices.extend(moved);
+            if crate::checkin_line::waits_here(&back) {
+                line.notices
+                    .extend(crate::branch_desks::put_at(state, session, desk).await);
+            }
             line.next = Some(next_step(t, &back, &names, (desk, sets_aside, item.marked)).text);
             line.count = item.count;
             line.title = item.title;

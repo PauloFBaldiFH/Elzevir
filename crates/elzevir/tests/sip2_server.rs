@@ -1016,6 +1016,7 @@ fn read_in(setup: &Setup) {
         at_desk: true,
         parts_checked: false,
         fill_hold: false,
+        branch_desk: None,
     });
     let Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) =
         submit(&setup.store, WriteCommand::Circulation(checkin))
@@ -1027,6 +1028,7 @@ fn read_in(setup: &Setup) {
             hold,
             barcode: "1001".to_owned(),
             desk: setup.unit,
+            branch_desk: None,
             at,
         });
         submit(&setup.store, WriteCommand::Circulation(aside)).unwrap();

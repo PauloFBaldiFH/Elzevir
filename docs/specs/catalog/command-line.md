@@ -34,6 +34,7 @@
 9. A record with no source (cataloged in Elzevir) is written solely from the model. Records that do not fit in ISO 2709 are reported and skipped.
 9a. With `--format turtle` or `--format rdfxml`, writes the catalog in BIBFRAME as one document, with IRIs under `--iri-base` (required for these formats). See [complete BIBFRAME](complete-bibframe.md), item 28.
 9b. With `--public-address`, each record with a published deposit gets the deposit's `856 40` ([deposit](../repository/deposit.md), item 26), and such a record is rewritten rather than copied from the stored bytes. Without it no record names a server. The address follows the rule of `server.public_address` ([configuration](../operations/configuration.md), item 2).
+9c. At the end it says how many of the records written have data with no place in MARC21 ([what a MARC export leaves out](marc-left-out.md), item 13).
 
 ### `elzevir export-authorities --data-dir DIR [--output FILE] [--format marc21|marcxml|turtle|rdfxml] [--iri-base URL] [--class CLASS]... [--agency CODE]`
 

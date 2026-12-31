@@ -42,6 +42,7 @@ pub mod bin_listing;
 pub mod bin_purge;
 pub mod block_deletion;
 pub mod board;
+pub mod branch_desks;
 pub mod branch_groups;
 pub mod browse;
 pub mod budgets;

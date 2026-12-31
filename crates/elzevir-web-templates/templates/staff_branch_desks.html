@@ -1,0 +1,36 @@
+{% extends "staff_base.html" %}
+{% block scope %}devolucao{% endblock %}
+{% block title %}{{ t.get("branch-desks-title") }}{% endblock %}
+{% block content %}
+<div class="patrons">
+<h1>{{ t.get("branch-desks-title") }}</h1>
+<p class="form-hint">{{ t.get("branch-desks-hint") }}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if desks.is_empty() %}<p>{{ t.get("branch-desks-none") }}</p>{% endif %}
+<div data-listed="{{ t.get("list-order-name") }}">
+{% for desk in desks %}<details{% if desk.open %} open{% endif %}>
+<summary><strong>{{ desk.name }}</strong> ({{ desk.branch }}){% if desk.waiting > 0 %}: {{ t.get_numbers("branch-desks-waiting", [("count", desk.waiting)]) }}{% endif %}</summary>
+<form method="post" action="/equipe/admin/balcoes">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="balcao" value="{{ desk.id }}">
+<p><label>{{ t.get("branch-desks-name") }} <input name="nome" value="{{ desk.typed }}" maxlength="100" required></label></p>
+<button type="submit">{{ t.get("branch-desks-save") }}</button>
+</form>
+<form method="post" action="/equipe/admin/balcoes">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="balcao" value="{{ desk.id }}">
+{% if desk.waiting > 0 %}<p class="form-hint">{{ t.get("branch-desks-delete-hint") }}</p>{% endif %}
+<button type="submit" name="apagar" value="1">{{ t.get_with("branch-desks-delete", "desk", desk.name) }}</button>
+</form>
+</details>
+{% endfor %}<details class="registry-new"{% if new_name.is_some() || desks.is_empty() %} open{% endif %}>
+<summary>{{ t.get("branch-desks-new") }}</summary>
+<form method="post" action="/equipe/admin/balcoes">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<p><label>{{ t.get("branch-desks-branch") }} <select name="unidade" required>{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label></p>
+<p><label>{{ t.get("branch-desks-name") }} <input name="nome" value="{% if let Some(name) = new_name %}{{ name }}{% endif %}" maxlength="100" required></label></p>
+<button type="submit">{{ t.get("branch-desks-create") }}</button>
+</form>
+</details></div>
+</div>
+{% endblock %}

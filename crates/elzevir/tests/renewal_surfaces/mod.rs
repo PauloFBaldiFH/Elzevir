@@ -395,6 +395,7 @@ fn the_four_surfaces_refuse_a_loan_for_the_same_reason() {
             at_desk: false,
             parts_checked: false,
             fill_hold: false,
+            branch_desk: None,
         }),
     );
     for (choice, cents) in [

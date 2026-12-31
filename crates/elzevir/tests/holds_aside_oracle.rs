@@ -150,13 +150,16 @@ fn a_hold_the_checkin_fills_by_itself_ends_as_the_oracle_did() {
     set_aside_as_the_oracle_did(true);
 }
 
+/// What the oracle answered, from the recording `file`.
+fn recorded<T: serde::de::DeserializeOwned>(file: &str) -> T {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scenarios/circulacao");
+    serde_json::from_str(&std::fs::read_to_string(folder.join(file)).unwrap()).unwrap()
+}
+
 /// Replays the recording, with the hold set aside by the desk or, `by_itself`, by the
 /// check-in.
 fn set_aside_as_the_oracle_did(by_itself: bool) {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../scenarios/circulacao/reservas-devolucao.koha.json");
-    let recording: Recording =
-        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let recording: Recording = recorded("reservas-devolucao.koha.json");
     let codes = codes(&recording);
     let dir = tempfile::tempdir().unwrap();
     let library = Library::new(
@@ -207,6 +210,7 @@ fn set_aside_as_the_oracle_did(by_itself: bool) {
                 at_desk: false,
                 parts_checked: false,
                 fill_hold: by_itself,
+                branch_desk: None,
             })),
         ) else {
             panic!("step {number}: no checkin");
@@ -224,6 +228,7 @@ fn set_aside_as_the_oracle_did(by_itself: bool) {
                     hold: placed.hold,
                     barcode: item.barcode.clone(),
                     desk: pickup,
+                    branch_desk: None,
                     at,
                 })),
             )
@@ -368,10 +373,7 @@ fn add_holder(library: &Library, branch: BranchId) -> PatronId {
 
 #[test]
 fn a_hold_is_not_set_aside_for_an_item_lent_meanwhile_as_the_oracle_refused() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../scenarios/circulacao/reservas-exemplar-emprestado.koha.json");
-    let recording: LentMeanwhile =
-        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let recording: LentMeanwhile = recorded("reservas-exemplar-emprestado.koha.json");
     let item = &recording.item;
     let codes = BTreeSet::from([
         (true, recording.patron.library.clone()),
@@ -424,6 +426,7 @@ fn a_hold_is_not_set_aside_for_an_item_lent_meanwhile_as_the_oracle_refused() {
             at_desk: false,
             parts_checked: false,
             fill_hold: false,
+            branch_desk: None,
         })),
     ) else {
         panic!("no checkin");
@@ -442,6 +445,7 @@ fn a_hold_is_not_set_aside_for_an_item_lent_meanwhile_as_the_oracle_refused() {
             hold: placed.hold,
             barcode: item.barcode.clone(),
             desk: pickup,
+            branch_desk: None,
             at,
         })),
     );

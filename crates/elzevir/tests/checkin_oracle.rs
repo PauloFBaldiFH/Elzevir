@@ -349,6 +349,7 @@ fn a_renewed_late_loan_is_answered_as_the_oracle_answered() {
             at_desk: false,
             parts_checked: false,
             fill_hold: false,
+            branch_desk: None,
         }),
     ) else {
         panic!("the checkin failed");
@@ -545,6 +546,7 @@ fn late_returns_are_fined_and_settled_as_the_oracle_did() {
                 at_desk: false,
                 parts_checked: false,
                 fill_hold: false,
+                branch_desk: None,
             }),
         ) else {
             panic!("the checkin failed");

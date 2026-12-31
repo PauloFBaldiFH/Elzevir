@@ -191,6 +191,7 @@ pub(super) fn place(setup: &Setup, patron: PatronId, barcode: &str, how: &str) {
                 hold: placed.hold,
                 barcode: barcode.to_owned(),
                 desk: setup.unit,
+                branch_desk: None,
                 at: zoned(ASKED),
             }),
         );

@@ -505,6 +505,7 @@ mod tests {
             },
             csrf: String::new(),
             branch: None,
+            desk: None,
             preferences: Preferences::default(),
             lists: ListViews::new(),
             serving: None,

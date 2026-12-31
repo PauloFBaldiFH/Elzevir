@@ -30,7 +30,7 @@ impl Told {
             coins: attribute(&Cited::of(instance)),
             content: instance.material.content,
             title: instance.title.clone(),
-            author: (instance.contributors.first()).map(|(_, name)| name.clone()),
+            author: (instance.contributors.first()).map(|main| main.name.clone()),
         }
     }
 

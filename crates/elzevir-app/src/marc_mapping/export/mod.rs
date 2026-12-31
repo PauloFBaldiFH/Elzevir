@@ -70,6 +70,9 @@ pub fn bibframe_to_marc(model: &NewRecord, original: Option<&Record>) -> Record 
     if changed(&|b| b.work_description.classes == model.work_description.classes) {
         set_leader_type(&mut out, &model.work_description.classes);
     }
+    if changed(&|b| level_said(b) == level_said(model)) {
+        set_leader_level(&mut out, model);
+    }
     if changed(&|b| b.instance.description.classes == model.instance.description.classes) {
         set_electronic(&mut out, &model.instance.description.classes);
     }
@@ -165,7 +168,7 @@ fn set_opac_hidden(out: &mut Record, hidden: bool) {
     }
 }
 
-/// Leader/06 and /07 from the Work's classes, the reverse of the import (bibframe-
+/// Leader/06 from the Work's classes, the reverse of the import (bibframe-
 /// completo.md, item 10j). A position no class speaks for keeps its byte.
 fn set_leader_type(out: &mut Record, classes: &[String]) {
     let has = |class: &str| classes.iter().any(|name| name == class);
@@ -186,17 +189,53 @@ fn set_leader_type(out: &mut Record, classes: &[String]) {
         "Object" => Some(b'r'),
         _ => None,
     });
-    let level = classes.iter().find_map(|class| match class.as_str() {
-        "Monograph" => Some(b'm'),
-        "Serial" => Some(b's'),
-        "Collection" => Some(b'c'),
-        "Integrating" => Some(b'i'),
-        _ => None,
-    });
-    for (position, byte) in [(6, record_type), (7, level)] {
-        if let (Some(slot), Some(byte)) = (out.leader.get_mut(position), byte) {
-            *slot = byte;
-        }
+    if let (Some(slot), Some(byte)) = (out.leader.get_mut(6), record_type) {
+        *slot = byte;
+    }
+}
+
+/// What Leader/07 is written from: the Work's class of level, and whether the Instance
+/// names what it is in (`773`).
+fn level_said(record: &NewRecord) -> (Option<&str>, bool) {
+    let level = record
+        .work_description
+        .classes
+        .iter()
+        .map(String::as_str)
+        .find(|class| {
+            matches!(
+                *class,
+                "Monograph" | "Serial" | "Collection" | "Integrating"
+            )
+        });
+    let in_host = (record.instance.description.statements.iter())
+        .any(|statement| crate::hosts::described_host(statement).is_some());
+    (level, in_host)
+}
+
+/// Whether an Instance that names its host is a part with nothing of its own, such as an
+/// article or a chapter: a volume of a set has Items or an ISBN.
+fn is_component(record: &NewRecord) -> bool {
+    record.items.is_empty()
+        && !(record.instance.identifiers.iter()).any(|id| id.kind == IdentifierKind::Isbn)
+}
+
+/// Leader/07, the reverse of the import (marc21-mapping.md, §1.1): `a` and `b` are the parts
+/// of a book and of a serial. A level no class speaks for keeps its byte.
+fn set_leader_level(out: &mut Record, model: &NewRecord) {
+    let (level, in_host) = level_said(model);
+    let was_part = matches!(out.leader.get(7), Some(b'a' | b'b'));
+    let byte = match (level, in_host && (was_part || is_component(model))) {
+        (None, false) => return,
+        (Some("Serial"), true) => b'b',
+        (Some("Serial"), false) => b's',
+        (Some("Collection"), _) => b'c',
+        (Some("Integrating"), _) => b'i',
+        (_, true) => b'a',
+        (Some(_), false) => b'm',
+    };
+    if let Some(slot) = out.leader.get_mut(7) {
+        *slot = byte;
     }
 }
 

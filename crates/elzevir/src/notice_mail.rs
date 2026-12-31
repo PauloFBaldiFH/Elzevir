@@ -976,6 +976,7 @@ pub(crate) mod tests {
                         .unwrap(),
                 ),
                 renewal: None,
+                desk: None,
             }],
             copies: Vec::new(),
             left_out: 0,

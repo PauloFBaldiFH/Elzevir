@@ -181,6 +181,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::ChangeBranchGroup(change) => {
             crate::branch_groups::apply(connection, change)
         }
+        CirculationCommand::ChangeBranchDesk(change) => {
+            crate::branch_desks::apply(connection, change)
+        }
         CirculationCommand::SetPullOrder(change) => {
             crate::hold_designations::set_order(connection, change)
         }

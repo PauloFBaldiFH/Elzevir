@@ -103,6 +103,9 @@ pub struct FilledHold {
     /// The day the run gave it the Item of an expired hold, as stored.
     #[serde(default)]
     pub passed_on: Option<String>,
+    /// The desk of the branch it waited at.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch_desk: Option<i64>,
     /// The request it was part of, whose other holds the checkout ended.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request: Option<FilledRequest>,

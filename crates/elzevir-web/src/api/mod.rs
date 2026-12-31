@@ -13,7 +13,7 @@ use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{delete, get, post, put};
 use std::collections::BTreeMap;
 
-use elzevir_app::catalog::{CodeLists, ItemNotes, ItemView, Movement};
+use elzevir_app::catalog::{CodeLists, Contributor, ItemNotes, ItemView, Movement};
 use elzevir_app::material::{CarrierKind, ContentKind, Material};
 use elzevir_app::opac::{self, Missing, RecordPage, ResultRow, ResultsPage};
 use elzevir_app::opac_rules::OpacSight;
@@ -278,7 +278,7 @@ struct InstanceJson {
     languages: Vec<String>,
     content: Option<&'static str>,
     carrier: Option<&'static str>,
-    contributors: Vec<Named<AgentKind>>,
+    contributors: Vec<ApiContributor>,
     subjects: Vec<Named<SubjectKind>>,
     identifiers: Vec<Valued<IdentifierKind>>,
     notes: Vec<Valued<NoteKind>>,
@@ -288,6 +288,28 @@ struct InstanceJson {
     hosts: Vec<hosts::HostJson>,
     /// How many of its parts the OPAC shows.
     parts: usize,
+}
+
+/// A contributor and what the record says they did.
+#[derive(Serialize)]
+struct ApiContributor {
+    kind: AgentKind,
+    name: String,
+    /// The code of the role, such as `trl`.
+    role: Option<String>,
+    /// The role as the record writes it, such as `tradutor`.
+    role_term: Option<String>,
+}
+
+impl From<Contributor> for ApiContributor {
+    fn from(contributor: Contributor) -> Self {
+        Self {
+            kind: contributor.kind,
+            name: contributor.name,
+            role: contributor.role,
+            role_term: contributor.role_term,
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -345,7 +367,9 @@ impl InstanceJson {
             languages: instance.languages,
             content,
             carrier,
-            contributors: named(instance.contributors),
+            contributors: (instance.contributors.into_iter())
+                .map(ApiContributor::from)
+                .collect(),
             subjects: named(instance.subjects),
             identifiers: valued(instance.identifiers),
             notes: valued(instance.notes),

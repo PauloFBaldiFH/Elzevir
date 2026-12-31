@@ -76,6 +76,7 @@ fn lent_and_damaged(data: &Path, ana: i64) -> i64 {
             at_desk: false,
             parts_checked: false,
             fill_hold: false,
+            branch_desk: None,
         })),
     );
     submit(

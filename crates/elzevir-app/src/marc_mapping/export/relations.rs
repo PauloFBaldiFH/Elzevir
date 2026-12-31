@@ -16,6 +16,7 @@ pub(super) const RELATIONS: StatementFields = StatementFields {
     tags: &TAGS,
     read: of_field,
     write: field_of,
+    twins: &[],
 };
 
 /// The field one relation is written as; `None` for any other statement.

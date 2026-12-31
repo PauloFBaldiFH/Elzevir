@@ -955,6 +955,10 @@ fn shipped(output: &CirculationOutput) -> Touched {
         .or(Untouched::Run)
 }
 
+fn desk_branch(output: &CirculationOutput) -> Option<i64> {
+    as_variant!(output, CirculationOutput::BranchDeskChanged).map(|changed| changed.branch.0)
+}
+
 fn passed_on(output: &CirculationOutput) -> Touched {
     let CirculationOutput::HoldsExpired {
         passed_on, left, ..
@@ -1336,6 +1340,9 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::ItemFoundAgain(item) => one(E::Item, item.0),
         CirculationCommand::ChangeBranchGroup(change) => Touches::default()
             .ids(E::Branch, change.branches().iter().map(|branch| branch.0))
+            .or(Untouched::Run),
+        CirculationCommand::ChangeBranchDesk(_) => Touches::default()
+            .maybe(E::Branch, desk_branch(output))
             .or(Untouched::Run),
         CirculationCommand::SetPullOrder(change) => Touches::default()
             .ids(E::Branch, change.order.iter().map(|branch| branch.0))

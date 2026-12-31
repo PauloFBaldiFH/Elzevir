@@ -45,6 +45,7 @@ fn give_back(library: &Library, day: Option<u32>) -> CheckedIn {
         at_desk: false,
         parts_checked: false,
         fill_hold: false,
+        branch_desk: None,
     };
     let command = WriteCommand::Circulation(CirculationCommand::Checkin(request));
     match submit(&library.store, command) {

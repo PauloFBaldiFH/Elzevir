@@ -304,6 +304,7 @@ impl Library {
                 at_desk: false,
                 parts_checked: false,
                 fill_hold: false,
+                branch_desk: None,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => done.hold,
@@ -408,6 +409,7 @@ fn an_item_leaves_from_the_desk_replaces_an_open_transfer_and_can_be_cancelled()
             at_desk: false,
             parts_checked: false,
             fill_hold: false,
+            branch_desk: None,
         })),
     )
     .unwrap();
@@ -510,6 +512,7 @@ fn a_transfer_limit_refuses_the_transfer_and_the_return_from_that_branch() {
                 at_desk: false,
                 parts_checked: false,
                 fill_hold: false,
+                branch_desk: None,
             })),
         )
     };

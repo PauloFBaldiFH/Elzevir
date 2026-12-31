@@ -122,6 +122,7 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
                 at_desk: false,
                 parts_checked: false,
                 fill_hold: false,
+                branch_desk: None,
             }))
         }
         Permission::CirculationBackOffice => {
