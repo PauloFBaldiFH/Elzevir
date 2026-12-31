@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use elzevir_app::circulation_settings::CirculationSettingsStore as _;
+use elzevir_app::clock_hold;
 use elzevir_app::patrons::Retention;
 use elzevir_app::search::SearchIndex;
 use elzevir_app::serial_issues::LateNumbering;
@@ -24,6 +25,7 @@ use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp, Zoned};
 
 use crate::bin_purge_run::{self, Asked};
+use crate::clock_watch::{self, Clock};
 use crate::covers_config::CoverSettings;
 use crate::health::Probe;
 use crate::import_config::ImportRetention;
@@ -111,6 +113,9 @@ pub(crate) struct WorkSettings {
 pub(crate) struct Works {
     tasks: Tasks,
     store: Arc<ElzevirStore>,
+    /// The date of the computer: while it is in doubt most tasks wait
+    /// (docs/specs/operations/clock.md, item 4).
+    clock: Arc<Clock>,
     settings: WorkSettings,
     instance: String,
     /// When this server started.
@@ -147,7 +152,7 @@ impl WorkSettings {
 impl Works {
     /// The tasks of a server that starts now; closes the runs a stopped one left open.
     pub(crate) fn open(
-        store: Arc<ElzevirStore>,
+        (store, clock): (Arc<ElzevirStore>, Arc<Clock>),
         settings: WorkSettings,
         instance: String,
         closing: tokio::sync::watch::Receiver<bool>,
@@ -155,6 +160,7 @@ impl Works {
         Self {
             tasks: Tasks::open(Arc::clone(&store), instance.clone()),
             store,
+            clock,
             settings,
             instance,
             up_since: Timestamp::now(),
@@ -178,7 +184,22 @@ impl Works {
             loops.push(runtime.spawn(later(Arc::clone(self), task)));
         }
         loops.push(runtime.spawn(reports_due(Arc::clone(self))));
+        loops.push(runtime.spawn(clock_looks(Arc::clone(self))));
         loops
+    }
+
+    /// The date of the computer, for whoever else depends on it.
+    pub(crate) fn clock(&self) -> Arc<Clock> {
+        Arc::clone(&self.clock)
+    }
+
+    /// Whether the date is in doubt, after one more look: a clock that jumps while the server
+    /// runs is found before the task that would follow it.
+    async fn date_in_doubt(&self) -> bool {
+        let clock = self.clock();
+        tokio::task::spawn_blocking(move || clock.is_held())
+            .await
+            .unwrap_or(true)
     }
 
     /// Gives the interface that runs the reports on a schedule, or takes it back.
@@ -213,11 +234,15 @@ impl Works {
             Tried::Ran(end) => AskedRun::Ran(end),
             Tried::DoneToday => AskedRun::DoneToday,
             Tried::Off => AskedRun::Off,
+            Tried::Held => AskedRun::Held,
             Tried::NotBegun => AskedRun::NotBegun,
         }
     }
 
     async fn begin(&self, task: Task, at: &Zoned, staff: Option<StaffId>) -> Tried {
+        if clock_hold::waits(task) && self.date_in_doubt().await {
+            return Tried::Held;
+        }
         match self.asked(task, at).await {
             TaskSwitch::Off => Tried::Off,
             _ => self.tasks.run(task, at, staff, self.work(task, at)).await,
@@ -368,15 +393,19 @@ async fn round(works: Arc<Works>) {
             let again = match works.run(task, &at).await {
                 Tried::Off => matches!(task, Task::ExpiryNotices | Task::HoldReminders),
                 Tried::DoneToday => task == Task::HoldReminders,
-                Tried::Ran(_) | Tried::NotBegun => false,
+                Tried::Ran(_) | Tried::NotBegun | Tried::Held => false,
             };
             if again {
                 works.work(task, &at).await;
             }
         }
         works.next_in(&ROUND, EVERY);
-        if !works.wait(EVERY).await {
-            return;
+        tokio::select! {
+            goes_on = works.wait(EVERY) => if !goes_on {
+                return;
+            },
+            // What waited for the date does not wait an hour more.
+            () = works.clock.trusted_again() => {}
         }
     }
 }
@@ -394,6 +423,13 @@ async fn later(works: Arc<Works>, task: Task) {
         if works.due(task, &at).await {
             works.run(task, &at).await;
         }
+    }
+}
+
+/// Looks at the clock every minute, so that the pages and the desk know at once.
+async fn clock_looks(works: Arc<Works>) {
+    while works.wait(clock_watch::EACH_LOOK).await {
+        works.date_in_doubt().await;
     }
 }
 
@@ -451,6 +487,11 @@ impl Runner {
             index,
             probe,
         }
+    }
+
+    /// The date of the computer, for the staff pages.
+    pub(crate) fn clock(&self) -> Arc<Clock> {
+        self.works.clock()
     }
 
     /// When the server started, and how it was last seen, for the page of its health.

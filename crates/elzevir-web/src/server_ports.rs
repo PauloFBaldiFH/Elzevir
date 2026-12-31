@@ -5,6 +5,7 @@
 
 use std::sync::Arc;
 
+use elzevir_app::clock_hold::ClockWatch;
 use elzevir_app::reports::delivery::ReportMail;
 use elzevir_app::system_health::HealthReader;
 use elzevir_app::tasks::{TaskHistory, TaskRunner};
@@ -20,6 +21,8 @@ pub(crate) struct ServerPorts {
     pub tasks: Option<tasks::Ports>,
     /// How the server is.
     pub health: Option<Arc<dyn HealthReader>>,
+    /// The date of the computer, and whether it is in doubt.
+    pub clock: Option<Arc<dyn ClockWatch>>,
     /// The mail server of the results of reports.
     pub report_mail: Option<Arc<dyn ReportMail>>,
     /// What each version of this installation had.
@@ -42,6 +45,14 @@ impl AppState {
     #[must_use]
     pub fn with_health(mut self, health: Arc<dyn HealthReader>) -> Self {
         self.server.health = Some(health);
+        self
+    }
+
+    /// Connects the date of the computer (docs/specs/operations/clock.md). Without it no page
+    /// warns of a date in doubt.
+    #[must_use]
+    pub fn with_clock(mut self, clock: Arc<dyn ClockWatch>) -> Self {
+        self.server.clock = Some(clock);
         self
     }
 

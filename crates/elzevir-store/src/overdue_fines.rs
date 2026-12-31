@@ -73,7 +73,9 @@ impl FineMoment {
 /// Works out the loan's fine at `at` and charges it, or brings its growing fine to it; returns
 /// the fine as it stands, or `None` when nothing was charged.
 ///
-/// The rules, the calendar and the branch of the fine are those of `late.branch`.
+/// The rules, the calendar and the branch of the fine are those of `late.branch`. While the
+/// date of the computer is in doubt nothing is worked out, at the desk too
+/// (docs/specs/operations/clock.md, item 5).
 ///
 /// Koha: `C4::Circulation::_CalculateAndUpdateFine`, `misc/cronjobs/fines.pl`.
 pub(crate) fn update_overdue_fine(
@@ -83,6 +85,9 @@ pub(crate) fn update_overdue_fine(
     at: &Zoned,
     (moment, policy): (FineMoment, &CirculationPolicy),
 ) -> rusqlite::Result<Option<FineNow>> {
+    if crate::clock_hold::is_held(connection)? {
+        return Ok(None);
+    }
     let policy = &crate::policy_exceptions::at(connection, policy, Some(late.branch), None)?;
     let settings = policy.fine();
     if moment == FineMoment::DailyRun

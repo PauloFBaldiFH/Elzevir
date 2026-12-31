@@ -332,6 +332,7 @@ mod patron_reading_history;
 pub use patron_import::review_patrons;
 mod call_batches;
 mod call_batches_read;
+mod clock_hold;
 mod import_past;
 mod import_register;
 mod import_shared;

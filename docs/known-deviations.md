@@ -1331,3 +1331,16 @@ date: 2026-12-31
 ```
 
 Koha keeps the punctuation that the cataloger typed. Elzevir has the parts in separate fields and writes the punctuation of the title and of the publication (`São Paulo : Editora, 2020.`), but not that of the physical description (the ` ;` before the dimensions), of the series and of the printer's statement ([MARC21 mapping](specs/catalog/marc21-mapping.md)). The leader says that the record has ISBD punctuation. An imported record that nobody changed keeps its own. Completing it waits for a librarian to confirm it. Paulo decided on 2026-12-31.
+
+## DEV-0099: A date in doubt charges, suspends and tells nobody
+
+```deviation
+id: DEV-0099
+area: multas
+koha: C4::Overdues::CalcFine
+scenarios: crates/elzevir-store/tests/backdated_returns.rs
+decided_by: Paulo
+date: 2026-12-31
+```
+
+Koha's cron jobs and its check-in follow the server's clock, whatever it says: a server in the wrong year charges years of fines, suspends and cancels holds. In Elzevir, when the clock went back more than 24 hours or is more than 90 days ahead of the last moment the server worked, the desk works, and what charges, suspends, tells, ends or deletes by the date waits until somebody confirms it ([the date of the computer](specs/operations/clock.md)). With the date trusted nothing differs from Koha. Setting the clock right does not undo what a wrong date charged and erased. Paulo approved it on 2026-12-31, with the plan of the operation audit.

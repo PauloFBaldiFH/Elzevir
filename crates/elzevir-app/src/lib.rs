@@ -65,6 +65,7 @@ pub mod circulation_rules;
 pub mod circulation_settings;
 pub mod citation;
 pub mod classification_rows;
+pub mod clock_hold;
 pub mod code_list;
 pub mod codes;
 pub mod commands;

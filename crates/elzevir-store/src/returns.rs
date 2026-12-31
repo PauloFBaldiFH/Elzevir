@@ -319,7 +319,8 @@ fn return_policy(
 /// Suspends the patron of a late return, and returns when their suspension ends.
 ///
 /// The control branch is the desk's: the Item is already there when Koha suspends. The days
-/// after a claim that the Item was already returned do not count (DEV-0025).
+/// after a claim that the Item was already returned do not count (DEV-0025). A date in doubt
+/// suspends nobody (docs/specs/operations/clock.md, item 5).
 ///
 /// Koha: `C4::Circulation::_debar_user_on_return`.
 fn suspend_late(
@@ -329,6 +330,9 @@ fn suspend_late(
     loan: &Loan,
     (returned, request, policy): Late<'_>,
 ) -> rusqlite::Result<Result<Option<Date>, NoSuspensionDay>> {
+    if crate::clock_hold::is_held(connection)? {
+        return Ok(Ok(None));
+    }
     let Some((category, _)) = find_patron(connection, loan.patron)? else {
         return Ok(Ok(None));
     };

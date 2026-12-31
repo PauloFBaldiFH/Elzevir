@@ -1757,7 +1757,10 @@ impl WriteCommand {
             | Self::Tasks(
                 TaskCommand::Begin { .. }
                 | TaskCommand::Finish { .. }
-                | TaskCommand::Interrupted { .. },
+                | TaskCommand::Interrupted { .. }
+                // Nor does anybody but it doubt the date (clock.md, item 3).
+                | TaskCommand::HoldForClock(_)
+                | TaskCommand::ClockCameRight,
             )
             | Self::Patrons(PatronCommand::Message(MessageCommand::Read { .. }))
             // Nor does the staff write a note of theirs (loan-notes.md, item 2).

@@ -274,6 +274,25 @@ pub struct FiledName {
     pub name: String,
 }
 
+/// The time zone of the library (docs/specs/operations/clock.md, item 11).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServerZone {
+    /// Its name, when it has one.
+    pub name: Option<String>,
+    /// Whether the library chose it; otherwise it is the computer's.
+    pub chosen: bool,
+    /// Whether it is that of a computer nobody gave a place to.
+    pub no_place: bool,
+}
+
+impl ServerZone {
+    /// Whether nobody chose the zone and the computer has none to lend (item 12 there).
+    #[must_use]
+    pub const fn is_missing(&self) -> bool {
+        !self.chosen && self.no_place
+    }
+}
+
 /// How the server is, as it says at one moment. A part that could not be read is `None`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerHealth {
@@ -298,6 +317,8 @@ pub struct ServerHealth {
     pub disk: Option<DiskSpace>,
     /// When the last change was recorded.
     pub last_change: Option<Timestamp>,
+    /// The time zone the library's days follow.
+    pub zone: ServerZone,
     /// The version that runs.
     pub version: String,
     /// When this server started.
@@ -464,6 +485,22 @@ mod tests {
     }
 
     #[test]
+    fn only_a_computer_with_no_place_and_no_choice_misses_a_zone() {
+        for (chosen, no_place, expected) in [
+            (false, true, true),
+            (true, true, false),
+            (false, false, false),
+        ] {
+            let zone = ServerZone {
+                name: None,
+                chosen,
+                no_place,
+            };
+            assert_eq!(zone.is_missing(), expected, "{zone:?}");
+        }
+    }
+
+    #[test]
     fn a_change_is_late_after_ten_minutes_of_a_server_that_was_on() {
         let search = |failed, oldest: Option<&str>| SearchHealth {
             changes: WaitingChanges {
@@ -591,6 +628,11 @@ mod tests {
             notices: None,
             queue: None,
             disk: None,
+            zone: ServerZone {
+                name: None,
+                chosen: false,
+                no_place: true,
+            },
             last_change: last.map(at),
             version: "1.0.0".to_owned(),
             up_since: at("2026-12-24T08:00:00Z"),

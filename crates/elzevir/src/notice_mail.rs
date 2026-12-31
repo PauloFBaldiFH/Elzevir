@@ -36,6 +36,7 @@ use lettre::transport::smtp::authentication::Credentials;
 use lettre::{Address, Message, SmtpTransport, Transport};
 use sha2::{Digest, Sha256};
 
+use crate::clock_watch::Clock;
 use crate::logging::{self, Event};
 use crate::notice_languages::NoticeLanguages;
 use crate::notice_queue::{self, Delivery, Done, RefusedKeys, failed};
@@ -884,22 +885,28 @@ fn send_others(
 pub(crate) async fn run(
     store: Arc<ElzevirStore>,
     (settings, t, time_zone): (MailSettings, Arc<NoticeLanguages>, TimeZone),
-    (instance, keys): (String, Arc<RefusedKeys>),
+    (instance, keys, clock): (String, Arc<RefusedKeys>, Arc<Clock>),
     mut shutdown: tokio::sync::watch::Receiver<bool>,
 ) {
     let mut turn = NoticeId(0);
     loop {
-        let (store_now, settings_now, t_now, zone_now, keys_now) = (
+        let (store_now, settings_now, t_now, zone_now, keys_now, clock_now) = (
             Arc::clone(&store),
             settings.clone(),
             Arc::clone(&t),
             time_zone.clone(),
             Arc::clone(&keys),
+            Arc::clone(&clock),
         );
         let done = tokio::task::spawn_blocking(move || {
             let mut turn = turn;
             let how = (&settings_now, &*keys_now);
-            let (notices, uncopied) = send_pending(&store_now, how, &t_now, &zone_now, &mut turn)?;
+            // They wait for whoever confirms the date (docs/specs/operations/clock.md, item 4).
+            let (notices, uncopied) = if clock_now.is_held() {
+                Default::default()
+            } else {
+                send_pending(&store_now, how, &t_now, &zone_now, &mut turn)?
+            };
             // A server that takes no notice takes no report: they wait for the next run too.
             let others = if notices.stopped {
                 None
