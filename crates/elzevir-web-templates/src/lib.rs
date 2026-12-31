@@ -489,14 +489,15 @@ pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
 pub use staff_import::{
     AlternativeOption, AlternativesView, BiblivreForm, DumpColumnRow, DumpOffer, DumpSources,
     DumpTableRow, DumpTablesView, FieldMapping, ImportBatchLink, ImportChoice, ImportColumn,
-    ImportColumns, ImportDetail, ImportDraft, ImportMatch, ImportMatching, ImportPage,
-    ImportPreview, ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView,
-    JunctionMapping, KnownTablesView, LibraryBatchRow, PatronChoiceView, PatronPartView,
-    PatronProposalView, PatronRecipeView, PatronWriteView, PostgresTable, ProposalView,
-    RecipeAgain, RecipeColumnView, RecipeFinding, RecipeItemsView, RecipeLinkView, RecipeStepView,
-    RecipeView, RecipeWholeEnded, RecipeWholeState, RecipeWholeView, RecipeWriteItems,
-    RecipeWriteView, RecordBlocks, RefusedLinkRow, RefusedTitle, RelationView, RelationsView,
-    ReviewExtent, SourceMemberRow, UnfinishedImport, WholeConfirmed, WholeWriting,
+    ImportColumns, ImportDetail, ImportDraft, ImportLeft, ImportLeftField, ImportLeftGroup,
+    ImportMatch, ImportMatching, ImportPage, ImportPreview, ImportReceipt, ImportRule,
+    ImportSample, ImportUpload, ImportView, JunctionMapping, KnownTablesView, LibraryBatchRow,
+    PatronChoiceView, PatronPartView, PatronProposalView, PatronRecipeView, PatronWriteView,
+    PostgresTable, ProposalView, RecipeAgain, RecipeColumnView, RecipeFinding, RecipeItemsView,
+    RecipeLinkView, RecipeStepView, RecipeView, RecipeWholeEnded, RecipeWholeState,
+    RecipeWholeView, RecipeWriteItems, RecipeWriteView, RecordBlocks, RefusedLinkRow, RefusedTitle,
+    RelationView, RelationsView, ReviewExtent, SourceMemberRow, UnfinishedImport, WholeConfirmed,
+    WholeWriting,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;

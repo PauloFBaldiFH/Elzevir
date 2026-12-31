@@ -1,4 +1,5 @@
 {% extends "staff_base.html" %}
+{% import "staff_import_left.html" as stayed %}
 {% macro source_format(id, selection) %}
   <label for="{{ id }}">{{ t.get("import-format") }}</label>
   <select id="{{ id }}" name="format">
@@ -860,6 +861,7 @@
           {% if let Some(url) = preview.record_pages.0 %}<a href="{{ url }}">{{ t.get("import-previous") }}</a>{% endif %}
           {% if let Some(url) = preview.record_pages.1 %}<a href="{{ url }}">{{ t.get("import-next") }}</a>{% endif %}
         </nav>
+        {% if let Some(left) = preview.left.as_ref() %}{% call stayed::left_in_source(left, t.get("import-left-review")) %}{% endcall %}{% endif %}
         {% if !preview.diagnostics.is_empty() %}
         <h3 id="import-diagnostics">{{ t.get("import-diagnostics") }}</h3>
         <ul>{% for diagnostic in preview.diagnostics %}
@@ -903,6 +905,7 @@
     <ul>{% for refusal in receipt.refusals %}<li>{{ refusal }}</li>{% endfor %}</ul>
     {% endif %}
     {% if receipt.more %}<p>{{ t.get("import-more-refusals") }}</p>{% endif %}
+    {% if let Some(left) = receipt.left.as_ref() %}{% call stayed::left_in_source(left, t.get("import-left")) %}{% endcall %}{% endif %}
     <p><a data-no-prefetch href="{{ receipt.download }}">{{ t.get("import-download") }}</a></p>
     <p><a href="/equipe/acervo/importar">{{ t.get("import-drafts-back") }}</a></p>
   {% when ImportView::DumpUnread with (back) %}

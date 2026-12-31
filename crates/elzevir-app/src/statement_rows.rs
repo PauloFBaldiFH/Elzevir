@@ -9,15 +9,29 @@
 //! it was keeps what the cells do not show (a resource's own statements, an entity of
 //! the catalogue).
 
-use elzevir_data::bibframe::{self, Property, PropertyKind};
+use elzevir_data::bibframe::{self, Class, Property, PropertyKind};
 use elzevir_data::vocabulary;
-use elzevir_domain::statement::{self, EntityKind, Resource, Statement, Value};
+use elzevir_domain::statement::{self, EntityKind, Resource, Statement, StatementRefusal, Value};
 use serde::{Deserialize, Serialize};
 
 use crate::editing::FieldError;
 
-/// The message of a property whose rows cannot be stored.
+/// The message of a property whose rows cannot be stored, when no other says what is wrong.
 const REFUSED: &str = "edit-error-statement";
+/// The row has a value and not the kind of thing it is (editing.md, item 59b).
+const NO_CLASS: &str = "edit-error-row-class";
+/// The kind of number was chosen, and the number is missing.
+const NO_NUMBER: &str = "edit-error-row-number";
+/// A number of `bf:Local` with no `bf:source`: nothing says whose number it is.
+const NO_SOURCE: &str = "edit-error-row-source";
+/// The activity has neither place, nor agent, nor date.
+const NO_PROVISION: &str = "edit-error-row-provision";
+/// A note without a type, which has its own field.
+const NO_NOTE_TYPE: &str = "edit-error-row-note-type";
+/// A text where only an address is taken.
+const ONLY_ADDRESS: &str = "edit-error-row-only-address";
+/// An address that is not `http://` or `https://`.
+const BAD_ADDRESS: &str = "edit-error-row-address";
 
 /// The class a new resource takes where the property names none the form can use.
 const NEW_CLASSES: &[(&str, &str)] = &[
@@ -35,6 +49,8 @@ pub struct StatementRow {
     pub text: Option<String>,
     /// A literal's language tag.
     pub language: Option<String>,
+    /// The kind of resource, for a property that [`class_choices`] gives a choice.
+    pub class: Option<String>,
     /// A concept, as `scheme/code`.
     pub concept: Option<String>,
     /// An outside resource.
@@ -53,6 +69,50 @@ pub struct StatementRows {
     pub property: String,
     /// Its rows, in order.
     pub rows: Vec<StatementRow>,
+}
+
+/// Why the rows of a property were refused, and which of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RowRefused {
+    /// The field and the reason.
+    pub error: FieldError,
+    /// The row, from 0; none when the refusal is of the whole field.
+    pub row: Option<usize>,
+    /// The entity the rows are of: a new family sends a Work and an Instance, which both
+    /// have fields such as `identifiedBy`.
+    pub entity: Option<EntityKind>,
+}
+
+impl From<FieldError> for RowRefused {
+    fn from(error: FieldError) -> Self {
+        Self {
+            error,
+            row: None,
+            entity: None,
+        }
+    }
+}
+
+/// The classes a new row of `property` of an entity of `kind` chooses from (editing.md,
+/// item 59a): a provision activity and an identifier say nothing without one. Empty for a
+/// property whose resources have one class.
+#[must_use]
+pub fn class_choices(kind: EntityKind, property: &str) -> Vec<&'static Class> {
+    match property {
+        "provisionActivity" => statement::OTHER_PROVISIONS
+            .iter()
+            .filter_map(|name| bibframe::class(name))
+            .collect(),
+        "identifiedBy" => bibframe::classes()
+            .iter()
+            .filter(|class| {
+                statement::is_other_identifier_class(kind, class.name)
+                    // With its source, `bf:Local` is a statement of an Instance too.
+                    || (kind == EntityKind::Instance && class.name == "Local")
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
 }
 
 /// Whether the values of `property` are literals rather than resources.
@@ -105,6 +165,7 @@ fn cells_of(value: &Value) -> StatementRow {
         Value::Concept { scheme, code } => row.concept = Some(format!("{scheme}/{code}")),
         Value::Iri(iri) => row.iri = Some(iri.clone()),
         Value::Resource(resource) => {
+            row.class = Some(resource.class.clone());
             row.text.clone_from(&resource.label);
             row.details = Some(resource.statements.clone()).filter(|d| !d.is_empty());
         }
@@ -123,49 +184,80 @@ fn cells_of(value: &Value) -> StatementRow {
 ///
 /// # Errors
 ///
-/// The property's field, when a row cannot be read or the statements are refused.
+/// The property's field, with the row that cannot be read or stored and what is missing in
+/// it, when one row says it.
 pub fn statements_of(
     kind: EntityKind,
     rows: &StatementRows,
-) -> Result<(&'static str, Vec<Statement>), FieldError> {
+) -> Result<(&'static str, Vec<Statement>), RowRefused> {
     let property = bibframe::property(&rows.property)
         .filter(|property| property.applies_to(kind.bibframe()))
         .ok_or(FieldError {
             field: "statements",
             message_key: REFUSED,
         })?;
-    let refused = FieldError {
-        field: property.name,
-        message_key: REFUSED,
+    let refused = |row: Option<usize>, message_key: &'static str| RowRefused {
+        error: FieldError {
+            field: property.name,
+            message_key,
+        },
+        row,
+        entity: Some(kind),
     };
     let mut statements = Vec::new();
-    for row in &rows.rows {
-        if let Some(value) = value_of(kind, property, row).map_err(|()| refused)? {
-            statements.push(Statement {
-                property: property.name.to_owned(),
-                value,
-            });
+    for (at, row) in rows.rows.iter().enumerate() {
+        let value = value_of(kind, property, row).map_err(|key| refused(Some(at), key))?;
+        let Some(value) = value else {
+            continue;
+        };
+        let statement = Statement {
+            property: property.name.to_owned(),
+            value,
+        };
+        if let Err(refusal) = statement::check(kind, std::slice::from_ref(&statement)) {
+            return Err(refused(Some(at), reason(&statement, &refusal)));
         }
+        statements.push(statement);
     }
-    statement::check(kind, &statements).map_err(|_| refused)?;
+    // Alone each row is right; together they may be too many.
+    statement::check(kind, &statements).map_err(|_| refused(None, REFUSED))?;
     Ok((property.name, statements))
 }
 
-/// The value of one row: `None` for an empty row; an error for one that cannot be read.
+/// The message that says what is missing in a row the store would refuse.
+fn reason(statement: &Statement, refusal: &StatementRefusal) -> &'static str {
+    let class = match &statement.value {
+        Value::Resource(resource) => resource.class.as_str(),
+        Value::Iri(_) if matches!(refusal, StatementRefusal::BadText(_)) => return BAD_ADDRESS,
+        _ => "",
+    };
+    match (refusal, statement.property.as_str(), class) {
+        (StatementRefusal::Typed(_), "note", "Note") => NO_NOTE_TYPE,
+        (StatementRefusal::Typed(_), "identifiedBy", "Local") => NO_SOURCE,
+        _ => REFUSED,
+    }
+}
+
+/// The value of one row: `None` for an empty row; the message for one that cannot be read.
 fn value_of(
     kind: EntityKind,
     property: &Property,
     row: &StatementRow,
-) -> Result<Option<Value>, ()> {
+) -> Result<Option<Value>, &'static str> {
     let kept: Option<Value> = match row.kept.as_deref().map(str::trim) {
         None | Some("") => None,
-        Some(json) => Some(serde_json::from_str(json).map_err(drop)?),
+        Some(json) => Some(serde_json::from_str(json).map_err(|_| REFUSED)?),
     };
     let cells = trimmed(row);
-    if let Some(kept) = kept
-        .as_ref()
-        .filter(|kept| trimmed(&cells_of(kept)) == cells)
-    {
+    let unchanged = |kept: &&Value| {
+        let mut stored = trimmed(&cells_of(kept));
+        // A row drawn without the choice of a class says nothing of it.
+        if row.class.is_none() {
+            stored.class = None;
+        }
+        stored == cells
+    };
+    if let Some(kept) = kept.as_ref().filter(unchanged) {
         return Ok(Some(kept.clone()));
     }
     if is_literal(property) {
@@ -175,7 +267,7 @@ fn value_of(
         }));
     }
     if let Some(concept) = cells.concept {
-        let (scheme, code) = concept.split_once('/').ok_or(())?;
+        let (scheme, code) = concept.split_once('/').ok_or(REFUSED)?;
         return Ok(Some(Value::Concept {
             scheme: scheme.to_owned(),
             code: code.to_owned(),
@@ -184,20 +276,50 @@ fn value_of(
     if let Some(iri) = cells.iri {
         return Ok(Some(Value::Iri(iri)));
     }
-    if cells.text.is_none() && cells.details.is_none() {
+    if cells.text.is_none() && cells.details.is_none() && cells.class.is_none() {
         return Ok(None);
     }
-    // A stored resource keeps its class; its statements are the lines sent.
-    let class = match kept {
-        Some(Value::Resource(resource)) => resource.class,
-        _ => new_class(kind, property).ok_or(())?.to_owned(),
-    };
-    let statements = cells.details.unwrap_or_default();
-    Ok(Some(Value::Resource(Resource {
-        class,
+    let resource = Resource {
+        class: class_of(kind, property, row, kept)?,
         label: cells.text,
-        statements,
-    })))
+        statements: cells.details.unwrap_or_default(),
+    };
+    match property.name {
+        "identifiedBy" if resource.label.is_none() => Err(NO_NUMBER),
+        "provisionActivity" if resource.statements.is_empty() && resource.label.is_none() => {
+            Err(NO_PROVISION)
+        }
+        _ => Ok(Some(Value::Resource(resource))),
+    }
+}
+
+/// The class of the resource of a row: the one chosen, else the stored one, else the one
+/// that the property gives.
+fn class_of(
+    kind: EntityKind,
+    property: &Property,
+    row: &StatementRow,
+    kept: Option<Value>,
+) -> Result<String, &'static str> {
+    let stored = match kept {
+        Some(Value::Resource(resource)) => Some(resource.class),
+        _ => None,
+    };
+    let choices = class_choices(kind, property.name);
+    if choices.is_empty() {
+        return stored
+            .or_else(|| new_class(kind, property).map(str::to_owned))
+            .ok_or(ONLY_ADDRESS);
+    }
+    match (row.class.as_deref().map(str::trim), stored) {
+        (None, Some(stored)) => Ok(stored),
+        (None | Some(""), _) => Err(NO_CLASS),
+        (Some(chosen), stored) => {
+            let offered = choices.iter().any(|class| class.name == chosen)
+                || stored.as_deref() == Some(chosen);
+            offered.then(|| chosen.to_owned()).ok_or(REFUSED)
+        }
+    }
 }
 
 /// The cells of a row, trimmed, an empty one as `None`; without what it keeps.
@@ -212,6 +334,7 @@ fn trimmed(row: &StatementRow) -> StatementRow {
     StatementRow {
         text: cell(&row.text),
         language: cell(&row.language),
+        class: cell(&row.class),
         concept: cell(&row.concept),
         iri: cell(&row.iri),
         details: row.details.clone().filter(|details| !details.is_empty()),
@@ -399,15 +522,20 @@ mod tests {
                     ..StatementRow::default()
                 }
             ),
-            FieldError {
-                field: "content",
-                message_key: REFUSED
+            RowRefused {
+                error: FieldError {
+                    field: "content",
+                    message_key: REFUSED
+                },
+                row: Some(0),
+                entity: Some(EntityKind::Work),
             }
         );
         // The preferred title has its own field; a title here is a variant one.
         assert!(statements_of(EntityKind::Work, &rows("title", vec![text("Outro")])).is_ok());
         // Not a property of a Work.
-        assert_eq!(refused("dimensions", text("21 cm")).field, "statements");
+        let elsewhere = refused("dimensions", text("21 cm"));
+        assert_eq!((elsewhere.error.field, elsewhere.row), ("statements", None));
         assert_eq!(
             refused(
                 "content",
@@ -416,6 +544,7 @@ mod tests {
                     ..StatementRow::default()
                 }
             )
+            .error
             .field,
             "content"
         );
@@ -474,6 +603,7 @@ mod tests {
         // A line of a property the ontology does not have is refused at the field.
         let unknown = StatementRow {
             details: Some(vec![line("nonsense", literal("x"))]),
+            class: Some("Production".to_owned()),
             ..StatementRow::default()
         };
         assert_eq!(
@@ -482,9 +612,158 @@ mod tests {
                 &rows("provisionActivity", vec![unknown])
             )
             .unwrap_err()
+            .error
             .field,
             "provisionActivity"
         );
+    }
+
+    /// The probe of the study (BF-3, EXEM-3) with its assertion inverted: these rows were
+    /// always refused, because nothing said the kind.
+    #[test]
+    fn every_kind_of_number_and_of_provision_is_stored_and_read_again() {
+        let number = |class: &str| StatementRow {
+            class: Some(class.to_owned()),
+            ..text("BR-ABC-12-00001")
+        };
+        let offered = |kind| class_choices(kind, "identifiedBy").len();
+        assert_eq!(offered(EntityKind::Work), 53);
+        assert_eq!(offered(EntityKind::Hub), 53);
+        // Seven have a field of their own; `Local` is also here, with its source.
+        assert_eq!(offered(EntityKind::Instance), 46);
+        assert_eq!(offered(EntityKind::Item), 47);
+        for kind in EntityKind::ALL {
+            for class in class_choices(kind, "identifiedBy") {
+                let mut row = number(class.name);
+                if class.name == "Local" {
+                    row.details = Some(vec![Statement {
+                        property: "source".to_owned(),
+                        value: Value::Resource(Resource {
+                            class: "Source".to_owned(),
+                            label: Some("Fundação".to_owned()),
+                            statements: Vec::new(),
+                        }),
+                    }]);
+                }
+                let (_, stored) = statements_of(kind, &rows("identifiedBy", vec![row])).unwrap();
+                assert!(matches!(&stored[0].value,
+                    Value::Resource(resource) if resource.class == class.name));
+                let again = rows("identifiedBy", vec![row_of(&stored[0].value)]);
+                assert_eq!(statements_of(kind, &again).unwrap().1, stored);
+            }
+        }
+        let date = Statement {
+            property: "date".to_owned(),
+            value: Value::Literal {
+                text: "1998".to_owned(),
+                language: None,
+            },
+        };
+        let names: Vec<_> = class_choices(EntityKind::Instance, "provisionActivity")
+            .iter()
+            .map(|class| class.name)
+            .collect();
+        assert_eq!(
+            names,
+            ["Production", "Distribution", "Manufacture", "Modification"]
+        );
+        for class in names {
+            let row = StatementRow {
+                class: Some(class.to_owned()),
+                details: Some(vec![date.clone()]),
+                ..StatementRow::default()
+            };
+            let rows = rows("provisionActivity", vec![row]);
+            assert!(
+                statements_of(EntityKind::Instance, &rows).is_ok(),
+                "{class}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_refused_row_says_which_one_and_what_is_missing() {
+        let of_class = |class: &str| StatementRow {
+            class: Some(class.to_owned()),
+            ..StatementRow::default()
+        };
+        let address = |iri: &str| StatementRow {
+            iri: Some(iri.to_owned()),
+            ..StatementRow::default()
+        };
+        for (property, row, message) in [
+            ("identifiedBy", text("123"), NO_CLASS),
+            (
+                "identifiedBy",
+                StatementRow {
+                    class: Some(String::new()),
+                    ..text("123")
+                },
+                NO_CLASS,
+            ),
+            ("identifiedBy", of_class("Isrc"), NO_NUMBER),
+            (
+                "identifiedBy",
+                StatementRow {
+                    class: Some("Local".to_owned()),
+                    ..text("123")
+                },
+                NO_SOURCE,
+            ),
+            // The ISBN has its own field, and the page does not offer it here.
+            (
+                "identifiedBy",
+                StatementRow {
+                    class: Some("Isbn".to_owned()),
+                    ..text("123")
+                },
+                REFUSED,
+            ),
+            ("provisionActivity", of_class("Manufacture"), NO_PROVISION),
+            ("note", text("Nota"), NO_NOTE_TYPE),
+            ("electronicLocator", text("na estante"), ONLY_ADDRESS),
+            ("electronicLocator", address("exemplo.org"), BAD_ADDRESS),
+        ] {
+            let refused = statements_of(
+                EntityKind::Instance,
+                &rows(property, vec![StatementRow::default(), row]),
+            )
+            .unwrap_err();
+            assert_eq!(
+                (refused.error.field, refused.error.message_key, refused.row),
+                (property, message, Some(1))
+            );
+        }
+    }
+
+    #[test]
+    fn a_stored_row_changes_its_kind_and_never_loses_it() {
+        let stored = Value::Resource(Resource {
+            class: "Isrc".to_owned(),
+            label: Some("BR-ABC-12-00001".to_owned()),
+            statements: Vec::new(),
+        });
+        let of = |row: StatementRow| {
+            statements_of(EntityKind::Instance, &rows("identifiedBy", vec![row]))
+        };
+        let changed = StatementRow {
+            class: Some("AudioIssueNumber".to_owned()),
+            ..row_of(&stored)
+        };
+        let (_, statements) = of(changed).unwrap();
+        assert!(matches!(&statements[0].value,
+            Value::Resource(resource) if resource.class == "AudioIssueNumber"));
+        let emptied = StatementRow {
+            class: Some(String::new()),
+            ..row_of(&stored)
+        };
+        assert_eq!(of(emptied).unwrap_err().error.message_key, NO_CLASS);
+        // A form that does not send the kind keeps it.
+        let without = StatementRow {
+            class: None,
+            ..row_of(&stored)
+        };
+        assert_eq!(of(without).unwrap().1[0].value, stored);
     }
 
     #[test]

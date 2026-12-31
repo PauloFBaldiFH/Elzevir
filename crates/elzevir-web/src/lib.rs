@@ -164,6 +164,7 @@ mod hub_recent;
 mod hub_series;
 mod icons;
 mod import_cells;
+pub mod import_left;
 mod import_rules;
 mod import_sheets;
 mod importing;

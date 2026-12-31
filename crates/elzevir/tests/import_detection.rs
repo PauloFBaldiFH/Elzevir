@@ -129,3 +129,56 @@ fn empty_input_and_a_damaged_first_iso_record_keep_the_existing_report() {
     assert!(output.status.success(), "{output:?}");
     assert!(String::from_utf8_lossy(&output.stdout).contains("2 records read, 1 stored"));
 }
+
+/// The report of the command line has fields and places, and never a title, a name or a
+/// price (docs/specs/catalog/marc-coverage.md, items 9, 10 and 13).
+#[test]
+fn the_command_says_what_stays_only_in_the_original_record() {
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("source.mrc");
+    let field = |tag: &[u8; 3], subfields: &[(u8, &str)]| Field::Data {
+        tag: Tag::new(*tag),
+        indicators: *b"  ",
+        subfields: (subfields.iter())
+            .map(|(code, value)| Subfield {
+                code: *code,
+                value: value.as_bytes().to_vec(),
+            })
+            .collect(),
+    };
+    let record = Record {
+        leader: *b"00000nam a2200000 a 4500",
+        fields: vec![
+            field(b"245", &[(b'a', "Private title")]),
+            field(b"502", &[(b'a', "Private thesis")]),
+            field(b"700", &[(b'a', "Private person"), (b't', "Private work")]),
+            field(
+                b"952",
+                &[
+                    (b'a', "MAIN"),
+                    (b'y', "BOOK"),
+                    (b'p', "1"),
+                    (b'g', "R$ 45,90"),
+                ],
+            ),
+        ],
+    };
+    let mut bytes = Vec::new();
+    record.write_iso2709(&mut bytes).unwrap();
+    std::fs::write(&file, bytes).unwrap();
+    let imported = import(&file, &directory.path().join("data"), true);
+    assert!(imported.status.success(), "{imported:?}");
+    let said = String::from_utf8_lossy(&imported.stdout);
+    for line in [
+        "What stayed only in the original record\n",
+        "    502  Thesis note: 1 record\n",
+        "    700  Other person, only part $t: 1 record\n",
+        "  1 item has a price that Elzevir did not understand.\n    Record 1, item 1\n",
+    ] {
+        assert!(said.contains(line), "{line}: {said}");
+    }
+    assert!(
+        !said.contains("Private") && !said.contains("45,90"),
+        "{said}"
+    );
+}

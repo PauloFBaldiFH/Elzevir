@@ -58,8 +58,36 @@ pub(crate) fn detail_cell(
     let mut lines = Vec::new();
     if let Some(statements) = &row.details {
         push_lines(t, statements, 0, &mut lines);
+    } else if property.name == "provisionActivity" && row.kept.is_none() {
+        lines.extend(activity_lines());
     }
     DetailCell { class, lines }
+}
+
+/// The empty lines of a new activity: where, by whom and when, which is all it says
+/// (editing.md, item 59a). The place is a name, as `264 $a` has it; "+ Detail" offers the
+/// country, which is a code.
+fn activity_lines() -> impl Iterator<Item = DetailLine> {
+    let named = |class: &str| DetailValue::Named {
+        class: class.to_owned(),
+        name: String::new(),
+    };
+    let date = DetailValue::Literal {
+        text: String::new(),
+        language: String::new(),
+    };
+    [
+        ("place", named("Place")),
+        ("agent", named("Agent")),
+        ("date", date),
+    ]
+    .into_iter()
+    .map(|(property, value)| DetailLine {
+        depth: 0,
+        property: property.to_owned(),
+        label: bibframe::property(property).map_or("", |known| known.label),
+        value,
+    })
 }
 
 fn push_lines(t: &I18n, statements: &[Statement], depth: usize, lines: &mut Vec<DetailLine>) {

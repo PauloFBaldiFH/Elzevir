@@ -34,6 +34,7 @@ use elzevir_web_templates::{
 use serde::Deserialize;
 use tokio::sync::mpsc;
 
+use crate::import_left::{left_json, left_view};
 use crate::import_rules::RuleForm;
 use crate::record_fields::{instance_group, item_fields, native_item_fields, work_group};
 use crate::security::tokens_match;
@@ -1451,6 +1452,7 @@ fn preview_page(
         diagnostics,
         record_pages,
         diagnostic_pages,
+        left: left_view(t, &report.left, |index| (index + 1).to_string()),
     }
 }
 
@@ -1620,7 +1622,7 @@ async fn result(
             [(header::CONTENT_DISPOSITION, "attachment; filename=\"elzevir-import.json\"")],
             Json(serde_json::json!({
                 "receipt": result.receipt, "refusals": result.refusals, "removed": result.error.is_none(),
-                "import": result.import,
+                "import": result.import, "left": left_json(&result.left),
             })),
         ).into_response();
     }
@@ -1663,6 +1665,7 @@ async fn result(
         refusals,
         more: result.refusals.len() > DIAGNOSTICS_PER_PAGE,
         removed: result.error.is_none(),
+        left: left_view(t, &result.left, |index| (index + 1).to_string()),
     };
     let notice = result.error.is_some().then_some("import-incomplete");
     session.page(
