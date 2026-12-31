@@ -34,9 +34,9 @@ pub(crate) fn apply(
         }
     }
     for hold in &batch.holds {
-        match add_hold(connection, hold)? {
-            Ok(true) => done.holds += 1,
-            Ok(false) => done.already_migrated += 1,
+        match add_hold(connection, hold, &hold.reserve_id.to_string())? {
+            Ok(Some(_)) => done.holds += 1,
+            Ok(None) => done.already_migrated += 1,
             Err(why) => done.holds_left.push((hold.reserve_id, why)),
         }
     }
@@ -45,6 +45,7 @@ pub(crate) fn apply(
     for group in &batch.groups {
         add_group(connection, group, &mut done)?;
     }
+    crate::koha_recalls::add_recalls(connection, &batch.recalls, &mut done)?;
     Ok(PatronOutput::KohaCirculationMigrated(done))
 }
 
@@ -285,11 +286,15 @@ fn unnumbered_hold(
     ])?)
 }
 
-/// Item 5: only the same reserve number counts as already migrated (`Ok(false)`).
-fn add_hold(connection: &Connection, hold: &KohaHold) -> Result<Found<bool>, StoreError> {
-    let number = hold.reserve_id.to_string();
-    if key(connection, Keyed::ActiveHold, &number)?.is_some() {
-        return Ok(Ok(false));
+/// Item 5: the id of the hold added under `number`. Only the same number counts as already
+/// migrated (`Ok(None)`).
+pub(crate) fn add_hold(
+    connection: &Connection,
+    hold: &KohaHold,
+    number: &str,
+) -> Result<Found<Option<i64>>, StoreError> {
+    if key(connection, Keyed::ActiveHold, number)?.is_some() {
+        return Ok(Ok(None));
     }
     let patron = match patron(connection, hold.borrowernumber)? {
         Ok(id) => id,
@@ -364,7 +369,7 @@ fn add_hold(connection: &Connection, hold: &KohaHold) -> Result<Found<bool>, Sto
         ],
     )?;
     let id = connection.last_insert_rowid();
-    set_key(connection, Keyed::ActiveHold, &number, id)?;
+    set_key(connection, Keyed::ActiveHold, number, id)?;
     if let Some(at) = &hold.cancellation_requested_at {
         connection.execute(
             "INSERT INTO hold_cancellation_requests (hold_id, requested_at) VALUES (?1, ?2)",
@@ -382,5 +387,5 @@ fn add_hold(connection: &Connection, hold: &KohaHold) -> Result<Found<bool>, Sto
         )?;
     }
     crate::holds::fix_priority(connection, instance)?;
-    Ok(Ok(true))
+    Ok(Ok(Some(id)))
 }

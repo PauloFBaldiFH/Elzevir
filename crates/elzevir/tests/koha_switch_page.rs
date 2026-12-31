@@ -139,7 +139,7 @@ fn dump() -> String {
              `rule_value` varchar(32) NOT NULL);\n\
              INSERT INTO `circulation_rules` VALUES (1,NULL,NULL,NULL,'issuelength','21'),\
              (2,'CTR','ADU',NULL,'note','Fictional note'),(3,NULL,NULL,NULL,'rentaldiscount','10'),\
-             (4,NULL,'ADU',NULL,'recall_overdue_fine','2'),(5,'LUA',NULL,NULL,'issuelength','7'),\
+             (4,NULL,'ADU',NULL,'unseen_renewals_allowed','2'),(5,'LUA',NULL,NULL,'issuelength','7'),\
              (6,NULL,NULL,NULL,'no_such_rule','1'),(7,NULL,NULL,NULL,'fine','0.75'),\
              (8,'CTR',NULL,NULL,'daysmode','');\n\
              CREATE TABLE `itemtypes` (`itemtype` varchar(10) NOT NULL, `description` longtext, \
@@ -429,7 +429,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
         "  id 2: note = \"Fictional note\" (branch CTR, category ADU, item type any): the note of the rule line",
         "  id 3: rentaldiscount = \"10\" (branch any, category any, item type any)",
         "circulation rules stored without effect (1):",
-        "  id 4: recall_overdue_fine = \"2\" (branch any, category ADU, item type any): recalls, a module this version does not have",
+        "  id 4: unseen_renewals_allowed = \"2\" (branch any, category ADU, item type any): unseen renewals, which this version does not count",
         "circulation rules not brought (3):",
         "  id 5: issuelength = \"7\" (branch LUA, category any, item type any): branchcode not in the Elzevir",
         "  id 6: a rule_name Koha 26.05 does not have",
@@ -697,11 +697,11 @@ fn the_switch_leaves_none_of_the_rules_a_new_library_starts_with() {
         ("holds_pickup_period", "3"),
         ("issuelength", "21"),
         ("note", "Fictional note"),
-        ("recall_overdue_fine", "2"),
         // The fees of the item type `FLM` (item 7e).
         ("rental_fee", "2.50"),
         ("rental_fee_daily", "0.75"),
         ("rentaldiscount", "10"),
+        ("unseen_renewals_allowed", "2"),
     ]
     .map(|(kind, value)| (kind, value.to_owned()));
     assert_eq!(rules, koha);
@@ -898,7 +898,7 @@ fn the_page_shows_the_lists(data: &Path) {
         "Stored without effect (2)",
         "Not brought (61)",
         "<td>ArticleRequests</td><td></td><td>Kept in [koha_legacy]: Elzevir does not have the setting for it yet.</td>",
-        "Recall overdue fine amount (rule 4; branch any, category ADU, item type any)</td><td>2</td>",
+        "Unseen renewals allowed (rule 4; branch any, category ADU, item type any)</td><td>2</td>",
     ] {
         assert!(stored.contains(text), "{text} not in\n{stored}");
     }

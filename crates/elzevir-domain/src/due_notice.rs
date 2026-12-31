@@ -95,7 +95,8 @@ impl DueNotice {
 /// A patron's or a category's message preferences; `None` is no message.
 ///
 /// Koha: `borrower_message_preferences` for `Advance_Notice`, `Item_Due`, `Auto_Renewals`,
-/// `Hold_Filled`, `Hold_Reminder`, `Item_Checkout`, `Item_Check_in` and `Patron_Expiry`; Koha
+/// `Hold_Filled`, `Hold_Reminder`, `Item_Checkout`, `Item_Check_in`, `Patron_Expiry` and
+/// `Recall_Requested`; Koha
 /// has no preference for the suggestion letters, which it sends by e-mail to every reader (`ModSuggestion`), nor for
 /// the new-issue alert, which it sends by e-mail to every requester (`SendAlerts`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -137,6 +138,10 @@ pub struct DueNotices {
     /// `Ill_update`; docs/specs/circulation/interlibrary-loan.md, item 60); never a digest.
     #[serde(default)]
     pub request: Option<DueNotice>,
+    /// Somebody asked for a loan to be returned sooner, so its due date changed (Koha:
+    /// `Recall_Requested`; docs/specs/circulation/recall.md, item 28); never a digest.
+    #[serde(default)]
+    pub recall: Option<DueNotice>,
 }
 
 /// Why preferences are refused.
@@ -145,10 +150,10 @@ pub enum DueNoticesError {
     /// Days before the due date outside 1 to [`MAX_DAYS_BEFORE`].
     #[error("the days before the due date are 1 to 30")]
     Days,
-    /// A digest of the checkout, check-in, suggestion, serial, enrolment, hold reminder or
-    /// request message, which have none.
+    /// A digest of the checkout, check-in, suggestion, serial, enrolment, hold reminder,
+    /// request or recall message, which have none.
     #[error(
-        "the checkout, check-in, suggestion, serial, enrolment, hold reminder and request messages have no digest"
+        "the checkout, check-in, suggestion, serial, enrolment, hold reminder, request and recall messages have no digest"
     )]
     Digest,
 }
@@ -174,6 +179,7 @@ pub fn checked(mut notices: DueNotices) -> Result<DueNotices, DueNoticesError> {
         notices.expiry,
         notices.hold_reminder,
         notices.request,
+        notices.recall,
     ]
     .iter()
     .flatten()
@@ -193,6 +199,7 @@ pub fn checked(mut notices: DueNotices) -> Result<DueNotices, DueNoticesError> {
         &mut notices.expiry,
         &mut notices.hold_reminder,
         &mut notices.request,
+        &mut notices.recall,
     ] {
         *notice = notice.filter(|notice| notice.by.any());
     }

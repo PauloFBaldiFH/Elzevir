@@ -80,7 +80,7 @@ fn accounts(data: &Path) {
     connection
         // The message about requests to other libraries is of a later kind (migration 459).
         .execute_batch(&format!(
-            "DELETE FROM due_notice_preferences WHERE kind = 'REQUEST';
+            "DELETE FROM due_notice_preferences WHERE kind IN ('REQUEST', 'RECALL');
              PRAGMA user_version = {BEFORE_THE_SPLIT};"
         ))
         .unwrap();

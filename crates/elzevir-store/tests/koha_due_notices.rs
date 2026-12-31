@@ -95,6 +95,20 @@ fn every_category_has(store: &ElzevirStore, adult: DueNotices) {
     assert!(categories.iter().any(|(_, notices)| *notices == adult));
 }
 
+/// Koha e-mails the suggestion letters and the serial alerts to all (suggestions.md,
+/// item 24, and history-and-alerts.md, item 28).
+fn sent_to_all() -> DueNotices {
+    DueNotices {
+        suggestion: Some(DueNotice::email(false)),
+        serial: Some(DueNotice::email(false)),
+        // Nobody there chose a message about requests to other libraries or books asked back
+        // (interlibrary-loan.md, item 60; recall.md, item 29).
+        request: Some(DueNotice::email(false)),
+        recall: Some(DueNotice::email(false)),
+        ..DueNotices::default()
+    }
+}
+
 #[test]
 fn preferences_by_e_mail_and_sms_come_and_replace_the_category_copy() {
     let plan = the_plan();
@@ -116,16 +130,7 @@ fn preferences_by_e_mail_and_sms_come_and_replace_the_category_copy() {
     )
     .unwrap();
     migrate(&store, &plan);
-    // Koha e-mails the suggestion letters and the serial alerts to all (suggestions.md,
-    // item 24, and history-and-alerts.md, item 28).
-    let for_all = DueNotices {
-        suggestion: Some(DueNotice::email(false)),
-        serial: Some(DueNotice::email(false)),
-        // Nobody there chose a message about requests to other libraries
-        // (interlibrary-loan.md, item 60).
-        request: Some(DueNotice::email(false)),
-        ..DueNotices::default()
-    };
+    let for_all = sent_to_all();
     let adult = DueNotices {
         advance: Some(AdvanceNotice::email(3, false)),
         due: Some(DueNotice::email(true)),
@@ -237,6 +242,32 @@ INSERT INTO `borrower_message_transport_preferences` VALUES (18,'email'),(19,'sm
     assert_eq!(of("A0006"), None);
     let categories = store.notice_rules().unwrap().due;
     let mut kept: Vec<_> = categories.iter().map(|(_, one)| one.request).collect();
+    kept.sort_by_key(Option::is_some);
+    assert_eq!(kept, [None, None, Some(DueNotice::email(false))]);
+}
+
+/// The message of a book asked back comes as each one chose it, and who did not choose it,
+/// where somebody did, has none (recall.md, item 29).
+#[test]
+fn the_message_of_a_book_asked_back_comes_as_it_was_chosen() {
+    let dump = format!(
+        "{PATRONS}\n{NOTICES}
+INSERT INTO `message_attributes` VALUES (13,'Recall_Requested',0);
+INSERT INTO `borrower_message_preferences` VALUES (18,1,NULL,13,NULL,1),(19,NULL,'ADU',13,NULL,0);
+INSERT INTO `borrower_message_transport_preferences` VALUES (18,'email'),(18,'sms'),(19,'email');
+"
+    );
+    let zone = TimeZone::get("America/Sao_Paulo").unwrap();
+    let plan = plan(dump.as_bytes(), date(2026, 12, 3), &zone).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("elzevir.db");
+    let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    migrate(&store, &plan);
+    let of = |card: &str| patron_notices(&store, card).recall;
+    assert_eq!(of("A0001"), Some(once(BOTH)));
+    assert_eq!(of("A0002"), None);
+    let categories = store.notice_rules().unwrap().due;
+    let mut kept: Vec<_> = categories.iter().map(|(_, one)| one.recall).collect();
     kept.sort_by_key(Option::is_some);
     assert_eq!(kept, [None, None, Some(DueNotice::email(false))]);
 }

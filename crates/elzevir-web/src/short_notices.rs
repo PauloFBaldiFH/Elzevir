@@ -91,6 +91,7 @@ pub(crate) fn built_in_short_text(t: &I18n, kind: NoticeTextKind) -> String {
         NoticeTextKind::Checkout => "notice-mobile-checkout",
         NoticeTextKind::Checkin => "notice-mobile-checkin",
         NoticeTextKind::Renewed => "notice-mobile-renewed",
+        NoticeTextKind::AskedBack => "notice-mobile-asked-back",
         NoticeTextKind::Request(notice) => {
             let key = match notice {
                 RequestNotice::Arrived => "notice-mobile-request-arrived",

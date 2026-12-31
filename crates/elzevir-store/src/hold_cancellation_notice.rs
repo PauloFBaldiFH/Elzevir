@@ -85,7 +85,7 @@ pub(crate) fn forgotten(connection: &Connection, notice: NoticeId) -> rusqlite::
                     SELECT 1 FROM notice_placed_holds c WHERE c.notice_id = n.id))
                 OR (n.kind = ?5 AND NOT EXISTS (
                     SELECT 1 FROM notice_loan_notes c WHERE c.notice_id = n.id))
-                OR (n.kind IN (?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 'OVERDUE') AND NOT EXISTS (
+                OR (n.kind IN (?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, 'OVERDUE') AND NOT EXISTS (
                     SELECT 1 FROM notice_items c WHERE c.notice_id = n.id))
                 OR (n.kind LIKE 'ILL\\_%' ESCAPE '\\' AND NOT EXISTS (
                     SELECT 1 FROM notice_requests c WHERE c.notice_id = n.id))))",
@@ -104,7 +104,8 @@ pub(crate) fn forgotten(connection: &Connection, notice: NoticeId) -> rusqlite::
             NoticeTextKind::Checkin.as_str(),
             NoticeTextKind::Renewed.as_str(),
             NoticeTextKind::Hold.as_str(),
-            NoticeTextKind::HoldReminder.as_str()
+            NoticeTextKind::HoldReminder.as_str(),
+            NoticeTextKind::AskedBack.as_str()
         ],
         |row| row.get(0),
     )

@@ -391,6 +391,7 @@ fn check_format(kind: RuleKind, value: &str) -> Result<(), RuleValueError> {
         | K::Noautorenewalbefore
         | K::Norenewalbefore
         | K::RecallDueDateInterval
+        | K::RecallShelfTime
         | K::Renewalperiod => whole_number(value, 3_650)
             .then_some(())
             .ok_or(RuleValueError::PeriodOutOfRange),
@@ -431,7 +432,6 @@ fn check_format(kind: RuleKind, value: &str) -> Result<(), RuleValueError> {
         | K::BookingsTrailPeriod
         | K::OpenArticleRequestsLimit
         | K::RecallOverdueFine
-        | K::RecallShelfTime
         | K::UnseenRenewalsAllowed => Ok(()),
     }
 }
@@ -462,8 +462,7 @@ pub enum PendingRule {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AbsentModule {
     /// Recalls, until evolution card H-01a gave its rules their effect. No kind is hidden for
-    /// it any more but those of the fine and of the shelf; switch reports stored before still
-    /// name it.
+    /// it any more; switch reports stored before still name it.
     Recalls,
     /// Item bookings (horizon item H-01).
     Bookings,
@@ -535,11 +534,10 @@ pub const fn rule_effect(kind: RuleKind) -> RuleEffect {
         | K::RecallsPerRecord
         | K::OnShelfRecalls
         | K::RecallDueDateInterval
+        | K::RecallOverdueFine
+        | K::RecallShelfTime
         | K::WaitingHoldCancellation => RuleEffect::Decides,
         K::Note => RuleEffect::Note,
-        // The fine of a recalled loan and the days its Item waits on the shelf enter with the
-        // next part of recall.md.
-        K::RecallOverdueFine | K::RecallShelfTime => RuleEffect::Hidden(AbsentModule::Recalls),
         K::BookingsLeadPeriod | K::BookingsTrailPeriod => {
             RuleEffect::Hidden(AbsentModule::Bookings)
         }
@@ -621,6 +619,7 @@ mod tests {
             K::NoAutoRenewalAfter,
             K::HoldsPickupPeriod,
             K::RecallDueDateInterval,
+            K::RecallShelfTime,
         ] {
             let staff = |value| checked_staff_value(kind, &scope, Some(value));
             for value in ["0", "3650", "003650"] {
@@ -805,19 +804,19 @@ mod tests {
     }
 
     #[test]
-    fn the_declared_effects_count_57_shown_and_8_hidden() {
+    fn the_declared_effects_count_59_shown_and_6_hidden() {
         let effects: Vec<RuleEffect> = RuleKind::ALL
             .iter()
             .map(|kind| rule_effect(*kind))
             .collect();
         let count = |wanted: fn(&RuleEffect) -> bool| effects.iter().filter(|e| wanted(e)).count();
         assert_eq!(effects.len(), 66);
-        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 57);
+        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 59);
         assert_eq!(count(|e| matches!(e, RuleEffect::Note)), 1);
         assert_eq!(
             count(|e| matches!(e, RuleEffect::StoredWithoutEffect(_))),
             0
         );
-        assert_eq!(count(|e| matches!(e, RuleEffect::Hidden(_))), 8);
+        assert_eq!(count(|e| matches!(e, RuleEffect::Hidden(_))), 6);
     }
 }

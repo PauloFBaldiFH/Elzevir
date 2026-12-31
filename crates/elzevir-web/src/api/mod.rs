@@ -29,6 +29,7 @@ mod any_edition;
 mod hosts;
 mod patron;
 mod reading_lists;
+mod recalls;
 pub(crate) use patron::{bearer, bearer_text, unauthorized};
 
 /// The `OpenAPI` document, written by hand and checked against the routes by the tests.
@@ -68,6 +69,8 @@ const HOLD_PATH: &str = "/api/v1/patron/holds/{id}";
 const SUSPENSION_PATH: &str = "/api/v1/patron/holds/{id}/suspension";
 /// Path of a hold's pickup branch.
 const PICKUP_PATH: &str = "/api/v1/patron/holds/{id}/pickup";
+/// Path of a hold's request that its book is returned sooner.
+const RECALL_PATH: &str = "/api/v1/patron/holds/{id}/recall";
 
 /// Largest body of a request, in bytes (an explicit input limit, spec item 8).
 const MAX_BODY: usize = 4 * 1024;
@@ -75,7 +78,9 @@ const MAX_BODY: usize = 4 * 1024;
 /// Every operation the router answers under `/api/v1`, as path and method, each of which
 /// the document describes (spec, item 2).
 #[cfg(test)]
-const OPERATIONS: [(&str, &str); 21] = [
+const OPERATIONS: [(&str, &str); 23] = [
+    (RECALL_PATH, "put"),
+    (RECALL_PATH, "delete"),
     (reading_lists::LISTS, "get"),
     (reading_lists::LIST, "get"),
     (REPORT_PATH, "get"),
@@ -121,6 +126,7 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route(NOTE_PATH, put(patron::write_note))
         .route(PICKUP_PATH, put(patron::change_pickup))
+        .route(RECALL_PATH, put(recalls::ask).delete(recalls::withdraw))
         .route(REQUESTS_PATH, post(any_edition::place))
         .route(REQUEST_PATH, delete(any_edition::take_out))
         .layer(DefaultBodyLimit::max(MAX_BODY))

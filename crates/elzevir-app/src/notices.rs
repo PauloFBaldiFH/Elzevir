@@ -326,6 +326,8 @@ pub enum NoticeAbout {
     /// Items renewed, with their new due dates
     /// (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 2).
     Renewed,
+    /// Loans asked back, with their new due dates (docs/specs/circulation/recall.md, item 28).
+    AskedBack,
     /// A hold was placed (renewal-and-hold-placed-notices.md, items 4 and 5).
     HoldPlaced(PlacedHoldAbout),
     /// A patron wrote a note about a loan (loan-notes.md, item 9).

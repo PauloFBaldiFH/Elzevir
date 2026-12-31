@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The checkout, renewal and check-in notices
-//! (docs/specs/circulation/message-preferences.md, items 10 to 12).
+//! (docs/specs/circulation/message-preferences.md, items 10 to 12), and the one of a loan asked
+//! back (docs/specs/circulation/recall.md, item 28).
 
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::due_notice::Transports;
@@ -20,6 +21,8 @@ pub(crate) enum DeskNotice {
     Renewal,
     /// A loan ended (Koha: `CHECKIN`, message `Item_Check_in`).
     Checkin,
+    /// A loan was asked back (Koha: `RETURN_RECALLED_ITEM`, message `Recall_Requested`).
+    AskedBack,
 }
 
 impl DeskNotice {
@@ -29,6 +32,7 @@ impl DeskNotice {
             Self::Checkout => NoticeTextKind::Checkout.as_str(),
             Self::Renewal => NoticeTextKind::Renewed.as_str(),
             Self::Checkin => NoticeTextKind::Checkin.as_str(),
+            Self::AskedBack => NoticeTextKind::AskedBack.as_str(),
         }
     }
 
@@ -38,6 +42,7 @@ impl DeskNotice {
         match self {
             Self::Checkout | Self::Renewal => "CHECKOUT",
             Self::Checkin => "CHECKIN",
+            Self::AskedBack => "RECALL",
         }
     }
 }
@@ -46,14 +51,14 @@ impl DeskNotice {
 pub(crate) struct DeskItem<'a> {
     /// The Item.
     pub item: i64,
-    /// The new due date of a checkout or a renewal; `None` for a check-in.
+    /// The new due date of a checkout, a renewal or a loan asked back; `None` for a check-in.
     pub due: Option<&'a str>,
 }
 
 /// Queues `notice` for `patron`, from `branch`, by each transport the patron wants: the
 /// Item joins the patron's notice of the kind and transport that has not gone out, or
 /// starts a new one. A patron without the address or mobile number gets it as failed, and
-/// the day's Items join that one.
+/// the day's Items join that one. Says whether a notice will go.
 ///
 /// Koha: `C4::Circulation::SendCirculationAlert`, with `C4::Message::find_last_message`
 /// and `append`.
@@ -64,7 +69,7 @@ pub(crate) fn queue_desk_notice(
     branch: BranchId,
     item: &DeskItem<'_>,
     at: &Zoned,
-) -> rusqlite::Result<()> {
+) -> rusqlite::Result<bool> {
     let wanted: Option<(bool, bool)> = connection
         .query_row(
             "SELECT email, sms FROM due_notice_preferences WHERE patron_id = ?1 AND kind = ?2",
@@ -73,10 +78,12 @@ pub(crate) fn queue_desk_notice(
         )
         .optional()?;
     let Some((email, sms)) = wanted else {
-        return Ok(());
+        return Ok(false);
     };
+    let mut told = false;
     let day = at.date().to_string();
     for (transport, to) in destinations(connection, patron, Transports { email, sms })? {
+        told |= to.is_some();
         let open: Option<i64> = connection
             .query_row(
                 "SELECT id FROM notices
@@ -112,5 +119,5 @@ pub(crate) fn queue_desk_notice(
             params![id, item.item, item.due],
         )?;
     }
-    Ok(())
+    Ok(told)
 }

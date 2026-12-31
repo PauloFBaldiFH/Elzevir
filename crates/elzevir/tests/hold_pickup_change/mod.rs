@@ -18,6 +18,7 @@ mod own_searches;
 mod page_problems;
 mod policy_consent;
 mod popular_titles;
+mod recalls;
 mod record_reports;
 mod search_feed;
 
