@@ -40,10 +40,13 @@ pub struct UnreadPrice {
     pub item: usize,
 }
 
+/// What happens to a field, the subfields that stayed, and how many records have it.
+type Count = (Option<Coverage>, Codes, u64);
+
 /// What an import left only in the source records.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LeftInSource {
-    fields: BTreeMap<([u8; 3], LeftPart), (Option<Coverage>, Codes, u64)>,
+    fields: BTreeMap<([u8; 3], LeftPart), Count>,
     prices: u64,
     named: Vec<UnreadPrice>,
     measured: u64,

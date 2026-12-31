@@ -50,7 +50,10 @@ fn the_review_and_the_result_say_what_stays_only_in_the_original() {
     let result = header(&confirmed, "location");
     let page = get(result);
     let section = part(&page, "O que ficou só no registro original");
-    assert!(section.contains(">Nota de tese</th><td>2</td>"), "{section}");
+    assert!(
+        section.contains(">Nota de tese</th><td>2</td>"),
+        "{section}"
+    );
     assert!(!section.contains("Reservad"), "{section}");
 
     let download = get(&format!("{result}?download=true"));

@@ -154,7 +154,12 @@ fn the_command_says_what_stays_only_in_the_original_record() {
             field(b"700", &[(b'a', "Private person"), (b't', "Private work")]),
             field(
                 b"952",
-                &[(b'a', "MAIN"), (b'y', "BOOK"), (b'p', "1"), (b'g', "R$ 45,90")],
+                &[
+                    (b'a', "MAIN"),
+                    (b'y', "BOOK"),
+                    (b'p', "1"),
+                    (b'g', "R$ 45,90"),
+                ],
             ),
         ],
     };
@@ -172,5 +177,8 @@ fn the_command_says_what_stays_only_in_the_original_record() {
     ] {
         assert!(said.contains(line), "{line}: {said}");
     }
-    assert!(!said.contains("Private") && !said.contains("45,90"), "{said}");
+    assert!(
+        !said.contains("Private") && !said.contains("45,90"),
+        "{said}"
+    );
 }

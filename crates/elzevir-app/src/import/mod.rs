@@ -507,6 +507,9 @@ fn import_chunks<S: RecordSink>(
     Ok(report)
 }
 
+/// A record mapped to the model, and what it leaves in its source.
+type Mapped = (NewRecord, SourceLeft);
+
 /// Records sent to the writer, with what each leaves in its source; none for a native one.
 type Waiting<P> = VecDeque<(RawPlace, Option<SourceLeft>, P)>;
 
@@ -568,15 +571,12 @@ fn read_chunk<R: BufRead>(
 fn map_chunk(
     chunk: Vec<RawRecord>,
     options: &ImportOptions,
-) -> Vec<(RawPlace, Result<(NewRecord, SourceLeft), RecordFailure>)> {
+) -> Vec<(RawPlace, Result<Mapped, RecordFailure>)> {
     options.parallelism.map(chunk, |raw| prepare(raw, options))
 }
 
 /// Decodes and maps one record. Pure: the same bytes give the same result on any thread.
-fn prepare(
-    raw: RawRecord,
-    options: &ImportOptions,
-) -> (RawPlace, Result<(NewRecord, SourceLeft), RecordFailure>) {
+fn prepare(raw: RawRecord, options: &ImportOptions) -> (RawPlace, Result<Mapped, RecordFailure>) {
     let place = RawPlace {
         index: raw.index,
         offset: raw.offset,
@@ -628,10 +628,7 @@ fn marc21_declaration(code: u8) -> &'static str {
     }
 }
 
-fn to_model(
-    bytes: Vec<u8>,
-    options: &ImportOptions,
-) -> Result<(NewRecord, SourceLeft), RecordFailure> {
+fn to_model(bytes: Vec<u8>, options: &ImportOptions) -> Result<Mapped, RecordFailure> {
     let translations = &options.translations;
     let parsed = RecordRef::parse(&bytes, &options.limits).map_err(RecordFailure::Unreadable)?;
     if matches!(
