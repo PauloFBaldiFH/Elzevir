@@ -175,6 +175,24 @@ fn texts<'a>(values: impl IntoIterator<Item = &'a String>) -> Vec<FieldValue> {
     values.into_iter().map(|text| plain(text)).collect()
 }
 
+/// Each contribution with its role, or else with what kind of agent it is.
+fn contribution_values(t: &I18n, record: &NewRecord) -> Vec<FieldValue> {
+    (record.contributions.iter())
+        .map(|contribution| FieldValue {
+            text: contribution.heading.clone(),
+            qualifier: joined(
+                [
+                    contribution.role.clone(),
+                    contribution.primary.then(|| t.get("staff-fields-primary")),
+                ]
+                .into_iter()
+                .flatten(),
+            )
+            .or_else(|| Some(t.get(agent_key(contribution.kind)))),
+        })
+        .collect()
+}
+
 /// The Work's fields in the order of item 45b, after its title, which the block keeps.
 pub(crate) fn work_rows(
     t: &I18n,
@@ -198,22 +216,7 @@ pub(crate) fn work_rows(
         row(
             4,
             label("staff-fields-contributions"),
-            record
-                .contributions
-                .iter()
-                .map(|contribution| FieldValue {
-                    text: contribution.heading.clone(),
-                    qualifier: joined(
-                        [
-                            contribution.role.clone(),
-                            contribution.primary.then(|| t.get("staff-fields-primary")),
-                        ]
-                        .into_iter()
-                        .flatten(),
-                    )
-                    .or_else(|| Some(t.get(agent_key(contribution.kind)))),
-                })
-                .collect(),
+            contribution_values(t, record),
             SummaryShape::Chips,
         ),
         row(
