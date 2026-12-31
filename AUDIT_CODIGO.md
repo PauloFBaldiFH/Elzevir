@@ -688,5 +688,278 @@ Em conformidade com a regra de só chamar de defeito confirmado o que foi reprod
 5. **`void` vs `void-unpaid` em reembolso em espécie (`accounts.rs`) e `any_report.rs:374` (`unwrap()`):** o primeiro é comportamento intencional coberto por `DEV-0064`; o segundo só é compilado em alvos de teste (`#[cfg(test)]`). **Descartados.**
 6. **`lost_found::settle()`, `patron_retention.rs`, `oai/mod.rs`:** já corrigidos nos PRs #2184–#2212 antes do commit `d98f7095`. **Confirmados como resolvidos.**
 
+## 3. Achados de Confiança, Coerência, Excesso de Engenharia e Código Morto
+
 ---
-*(Parte 2 — Seções 3 a 8 — em finalização na sequência.)*
+
+### 3.1 Confiança
+
+#### A. Lugares onde o programa pode parar de repente (`unwrap`, `expect`, `panic!`, índices)
+
+**Resultado excelente:** a configuração de lints do workspace (`Cargo.toml`) bloqueia `unwrap_used`, `expect_used`, `panic`, `indexing_slicing`, `string_slice` e `unsafe_code` em todo código de produção:
+
+- `unwrap_used` em produção: **0**
+- `panic!` / `todo!` / `unimplemented!` em produção: **0**
+- `indexing_slicing` e `string_slice` em produção: **0**
+- `unsafe_code` em produção: **0**
+- `expect_used` em produção: **apenas 1 ocorrência em 1,33 milhão de linhas** — `crates/elzevir-store/src/readers.rs:125-133` (`Lease::connection`), onde `Option<Connection>` nasce `Some` na construção e só vira `None` no `Drop` (invariante impossível de quebrar em uso real).
+- Outros dois locais verificados (`postgres_text.rs:190` `split_at` em `&[u8]` e `editing.rs:494, 683` `split_at` após validação de ISSN ASCII de 8 caracteres) também são seguros contra `panic`.
+
+#### B. Operações com vários passos que podem ficar pela metade
+
+A arquitetura de writer único com `CommandSavepoint` torna **cada comando isolado 100% atômico** no SQLite — excelente garantia. Os pontos de atenção ficam **fora** de um único comando:
+
+1. **Envio de e-mail antes de marcar como enviado no banco — *Risco possível***
+   - **Arquivo e função:** `crates/elzevir/src/notice_mail.rs:792-804` (`send_pending`), `719-720`, `770-771`.
+   - **Comportamento observado:** o servidor entrega o e-mail pelo SMTP (`deliver(...)`) e só **depois** envia `CirculationCommand::MarkNotice` ao SQLite. Se o servidor cair ou o banco retornar erro/fila cheia entre o `250 OK` do SMTP e a gravação de `MarkNotice`, o aviso continua como `'pending'` e será **enviado novamente** ao leitor no ciclo seguinte.
+   - **Efeito no dia a dia:** raro, mas pode gerar e-mails duplicados em quedas abruptas de energia ou travamento de disco.
+   - **Correção proposta:** documentar explicitamente entrega *at-least-once* ou adicionar estado intermediário `sending` com `lease` curto (apenas se biblioteca reportar duplicação em produção).
+
+2. **Lotes em loop abortados no meio descartam contagens já gravadas — *Risco possível***
+   - **Arquivo e função:** `crates/elzevir/src/overdue_run.rs:144-171` (`close_accounts`) e `176-215` (`settle_claims`).
+   - **Comportamento observado:** fecham contas e liquidam declarações de devolução com **um comando por item** (`for ... { store.submit(...) }`). Se o 1º ao 4º itens forem gravados com sucesso e o 5º sofrer erro transitório (`Busy`), o código faz `return None`, interrompe os itens restantes **e descarta o contador dos 4 itens já efetivados**, registrando apenas falha genérica (`AccountsClosed(None)` / `TaskEnd::FAILED`).
+   - **Efeito no dia a dia:** a equipe vê "tarefa falhou" sem saber que 4 contas já foram encerradas nem quantas ficaram pendentes.
+   - **Correção proposta:** continuar o laço registrando cada erro individualmente ou reportar `(concluídos, falhas)` no log e no `TaskEnd`.
+
+3. **Ordem de flag em `CommandSavepoint::release()` — *Risco possível***
+   - **Arquivo e função:** `crates/elzevir-store/src/writer.rs:559-564` (`CommandSavepoint::release`).
+   - **Comportamento observado:** `self.released = true;` é definido **antes** de executar `RELEASE elzevir_command`. Se `RELEASE` falhar por erro do SQLite, o `Drop` não tenta o `ROLLBACK TO elzevir_command`. (Na prática a transação externa do lote inteiro acaba sendo desfeita quando o commit do lote falha, o que evita corrupção silenciosa, mas inverter as duas linhas deixa o contrato do guardião exato.)
+
+*(Nota positiva: `crates/elzevir/src/import_service/recipe_confirm.rs` e `crates/elzevir/src/repository_fs/mod.rs` tratam corretamente operações longas em múltiplos passos com checkpoint retomável e `sync_directory` — citados como modelo na Seção 4.)*
+
+#### C. Tarefas automáticas e fundos que falham sem ninguém saber
+
+1. **Descoberta de servidores Z39.50/SRU engole todos os erros em silêncio — *Defeito confirmado (por código) / Risco alto de operação***
+   - **Arquivo e função:** `crates/elzevir/src/discovery_run.rs:31-59` (`advance`) e `62-77` (`run`).
+   - **Comportamento observado:** `advance()` usa `let Ok(...) = ... else { return false; }` e `.ok()?` para falhas de leitura do banco (`next_step`, `servers`, `progress`) e falha de gravação (`change_server`). `discovery_run.rs` nem sequer importa `logging::emit`! E em `run()` (linhas 68–77), se `HttpTransport::new()` ou `Tester::new()` falhar, a tarefa simplesmente faz `return;` sem log e sem encerrar o estado `'running'` no banco.
+   - **Efeito no dia a dia:** a descoberta de servidores para de avançar ou fica eternamente em "em andamento" sem nenhuma linha no log dizendo o porquê.
+   - **Correção proposta:** emitir evento de log estruturado com a causa em cada erro de `advance()` e `run()`, e encerrar com estado de erro quando a inicialização do transporte falhar.
+
+2. **Rotina de retenção LGPD engole erro ao ler política de pré-cadastros — *Risco possível***
+   - **Arquivo e função:** `crates/elzevir/src/overdue_run.rs:80-104` (`retain`).
+   - **Comportamento observado:** `store.policies_in_force().map_or(0, ...)` e `store.waiting_category().ok()` transformam erro de banco em "0 dias / desligado", pulam silenciosamente a limpeza de pré-cadastros vencidos e encerram reportando `TaskEnd::done` como se tudo tivesse funcionado!
+   - **Correção proposta:** propagar o erro de leitura (`?`) para que a tarefa registre `RetentionFailed` e `TaskEnd::FAILED` em vez de fingir sucesso.
+
+3. **Indexador Tantivy esconde a causa do erro e trava os 6 índices por 1 linha ruim na `effect_outbox` — *Risco possível (alto impacto operacional)***
+   - **Arquivos e funções:** `crates/elzevir/src/main.rs:735-737, 770-783` (`index_once`, `spawn_indexer`) e `crates/elzevir-store/src/effects.rs:99-145` (`read_after`).
+   - **Comportamento observado:**
+     - Em `main.rs:736`, qualquer erro em qualquer um dos 6 índices vira `_ => Err(())`, gravando só `Event::IndexerFailed` **sem dizer qual índice falhou nem o motivo**;
+     - Em `main.rs:770`, `while !stopped() && store.measure_quality_rules() == Ok(true) {}` silencia qualquer `Err(...)` da medição de regras de qualidade;
+     - Em `effects.rs:99-145`, `rows.into_iter().map(...).collect()` falha o lote inteiro se **uma única linha** de `effect_outbox` tiver JSON incompatível após atualização/migração, travando o cursor de **todos os 6 índices Tantivy** indefinidamente no mesmo `id`.
+   - **Correção proposta:** incluir nome do índice e mensagem de erro no log `IndexerFailed`, logar falhas de `measure_quality_rules`, e definir estratégia de isolamento (*dead-letter* / pular linha corrompida com alerta crítico na Saúde do Sistema — ver Pergunta 5 na Seção 8).
+
+4. **Falha de renderização de template devolve 500 mudo sem log — *Melhoria***
+   - **Arquivo e função:** `crates/elzevir-web/src/lib.rs:2976-2981` (`render`).
+   - **Comportamento observado:** `Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, "internal error")` descarta o erro do Askama sem registrar no log.
+
+#### D. Qualidade dos testes — Experimento real de mutação em cópia temporária
+
+Para avaliar se a suíte de testes percebe quebras reais em regras críticas (ou se só passa "por aparência"), apliquei **7 mutações cirúrgicas** — uma por vez — em regras importantes na cópia temporária `/tmp/elzevir-code-audit`, rodei os testes pertinentes e reverti cada alteração:
+
+| ID | Regra estragada de propósito | Arquivo e linha | Suíte executada | Resultado | Teste(s) que pegaram o erro |
+|---|---|---|---|---|---|
+| **M1** | Remover teto de multa (`overduefinescap`: `amount = cap;` → `let _ = cap;`) | `elzevir-domain/src/fine.rs:177` | `cargo test -p elzevir-domain` (todos os ~900 testes do crate!) | **SOBREVIVEU (0 falhas!)** | **Nenhum teste em `elzevir-domain` percebeu!** |
+| **M2** | Desligar `ReturnBeforeExpiry` (`if due.datetime() > limit` → `if false`) | `elzevir-domain/src/due_date.rs:364` | `due_date::` (14 testes) → `cargo test -p elzevir-domain` | Sobreviveu em `due_date::`, **MORTO** no crate inteiro (2 falhas) | `policy::tests::return_before_expiry_stops_the_due_date_at_the_enrolment_end` e `policy::oracle::the_saved_choice_gives_the_due_date_koha_gives_at_the_same_value` |
+| **M3** | Desligar limite de dívida para reservar (`maxoutstanding`) | `elzevir-domain/src/hold.rs:1013` | `elzevir-domain --lib hold::` | **MORTO** (1 falha em 21) | `hold::tests::the_patron_is_checked_before_the_rules` |
+| **M4** | Ignorar `LostReturn::RefundUnpaid` (reembolsar o que já foi pago) | `elzevir-domain/src/lost_item.rs:97` | `elzevir-domain --lib lost_item::` | **MORTO** (1 falha em 3) | `lost_item::tests::a_refund_gives_back_what_is_owed_and_what_was_paid` |
+| **M5** | Esquecer de apagar `cpf = NULL` na anonimização LGPD | `elzevir-store/src/patron_privacy.rs:95` | `patron_erasure` (7 testes) + `personal_data` (5 testes) | Sobreviveu nos 7 testes de `patron_erasure`, **MORTO** em `personal_data` (1 falha) | `personal_data::anonymizing_leaves_no_personal_value_in_any_declared_table` |
+| **M6** | Furar regra de "segunda pessoa" no fechamento de caixa com diferença alta | `elzevir-store/src/cash/mod.rs:368` | `elzevir-store --test cash_register` (15 testes) | **MORTO** (1 falha em 15) | `cash_register::closing_what_another_opened_and_a_large_difference_ask_for_who_may` |
+| **M7** | Desligar prazo `paid_lost_refund_days` (`paid_long_ago` → `false`) | `elzevir-domain/src/lost_item.rs:84` | `elzevir-domain --lib lost_item::` | **MORTO** (1 falha em 3) | `lost_item::tests::the_two_terms_end_on_different_days` |
+
+**Conclusão real da mutação (6 mortas de 7 — 85,7%, com 2 descobertas cirúrgicas):**
+- A suíte é **genuinamente forte** (pega regressões sutis em dívida, reembolso de perda, fechamento de caixa por segunda pessoa e privacidade LGPD) e os **meta-testes estruturais** (como `personal_data.rs`) salvam o projeto onde testes funcionais pontuais falham!
+- **Ponto cego comprovado (M1):** `crates/elzevir-domain/src/fine.rs` só tem **4 testes unitários** e **nenhum** testa `overduefinescap` (`rule.cap`) — mesmo rodando o crate `elzevir-domain` inteiro! (E em `due_date.rs`, `ReturnBeforeExpiry` só foi coberto por `policy::tests`, não em `due_date::tests`.) Recomenda-se cobrir `overduefinescap` e `cap_to_replacement_price` diretamente nos testes unitários de `fine.rs`.
+
+#### E. Partes importantes sem teste
+
+Apesar de o projeto somar **9.513 testes** (`#[test]` / `#[tokio::test]`) e **59 blocos `proptest!`**, os **orquestradores de tarefas em segundo plano** do binário `crates/elzevir/src/` estão sem cobertura automatizada:
+
+| Arquivo | Linhas | O que faz | Testes unitários / integração em `crates/elzevir/tests/` |
+|---|---:|---|---|
+| `crates/elzevir/src/overdue_run.rs` | 431 | Orquestra multas diárias, avisos de atraso, `longoverdue`, expiração de reservas, renovação automática, retenção LGPD, fechamento de contas e declarações de devolução | **0** |
+| `crates/elzevir/src/task_works.rs` | 514 | Despacho e registro de execução das tarefas agendadas | **0** |
+| `crates/elzevir/src/designation_run.rs` | 133 | Designação periódica de unidade para puxar reservas | **0** |
+| `crates/elzevir/src/sip2_tls.rs` | 121 | Configuração TLS do servidor SIP2 | **0** |
+| `crates/elzevir/src/discovery_run.rs` (`run()`) | 247 | Loop assíncrono e tratamento de erro de transporte (só `advance()` tem teste unitário) | Parcial (sem teste de `run()` nem de falha de banco) |
+
+---
+
+### 3.2 Coerência (código feito por muitos chats diferentes)
+
+Para cada incoerência abaixo, indico **qual padrão deve virar regra única** e **por quê**:
+
+| # | Incoerência encontrada | Onde aparece | Padrão recomendado e por quê |
+|---|---|---|---|
+| **C1** | **Filtro de leitor anonimizado (`anonymized_at IS NULL`)** | Presente em **47** módulos de `elzevir-store`, mas esquecido em **18** — inclusive nos 5 comandos críticos do BUG-01 (`loans`, `holds`, `accounts`, `account_reductions`, `patrons::update_patron`, `serial_alerts`). | **Padrão:** criar auxiliar único `patrons::active(connection, id)` (ou sempre `WHERE id = ?1 AND anonymized_at IS NULL`) em todo comando que opera sobre um leitor. **Por quê:** elimina o erro P0 de raiz e impede novos chats de repetir o esquecimento. |
+| **C2** | **Três mecanismos diferentes de proteção contra edição simultânea** | (1) `row_version` no SQLite em **27** tabelas editáveis (`patrons`, `works`, `instances`, `items`, `invoices`, `baskets`, `order_lines`, etc., conforme `doc 05 §3`); (2) `ReadMark` em `budgets` e `funds` + contador `after` em `cash_sessions`; (3) diff de tela `w.<rule>` só no `elzevir-web` para `circulation_rules` (`rules.md` 12a admite perda em envios no mesmo instante); (4) **sem proteção** em 5 cadastros (`patron_payment_methods`, `payment_methods`, `overdue_notice_rules`, `print_settings`, etc.). | **Padrão:** **`row_version` verificado dentro da transação do writer** (como define `doc 05 §3`), mantendo `ReadMark`/`after` apenas onde já funciona bem para não reescrever código estável, e adotando `row_version` em qualquer tela/cadastro novo. **Por quê:** protege até envios no mesmo milissegundo e funciona igual para web, API e CLI. |
+| **C3** | **Proteção contra clique duplo (`SendId`) incompleta** | Implementada em **8 comandos** (`Pay`, `PostManual`, `ReduceCharge`, `Basket`, `Gift`, `InvoiceAdjustment`, `OrderLine`, `Cash`), mas ausente em `Renew`, `PlaceHold` e `HoldAnyEdition` (BUG-02); enquanto `Checkout`/`Checkin` usam janela `repeats()` de 15s/5min (`DEV-0015`, `DEV-0086`). | **Padrão:** **`SendId` em todo comando acionado por botão/formulário que mexe com dinheiro, cota ou fila**, mantendo `repeats()` exclusivamente como filtro extra de "leitor de código de barras bipou duas vezes". **Por quê:** `SendId` é exato (nunca confunde duas operações legítimas seguidas com clique duplo) e já é o padrão da própria base em pagamentos e aquisições. |
+| **C4** | **Comparação de texto sem maiúsculas/minúsculas em português** | `self_registration.rs:198`, `invoices.rs` (`number_key`) e `interlibrary` normalizam Unicode em Rust; já **21 tabelas de cadastro** usam `COLLATE NOCASE` do SQLite (só ASCII — BUG-09). | **Padrão:** **normalização Unicode em Rust** (NFC + `.to_lowercase()`, ou coluna `*_key` como em `invoices.number_key` para tabelas grandes). **Por quê:** o Elzevir tem foco em bibliotecas brasileiras e multilíngues; `COLLATE NOCASE` nativo do SQLite não suporta acentos. |
+| **C5** | **Violação da regra do relógio (`doc 05 §1`: *"The writer never reads the clock"*)** | `crates/elzevir-store/src/movement_import.rs:212` chama `Timestamp::now()` dentro do writer; e **41 comandos SQL** em `elzevir-store/src/` usam `'now'` do SQLite — inclusive em lógica de negócio/idempotência como `sent_once.rs:30` (`at >= strftime(..., 'now', '-7 days')`) e `patron_privacy.rs:101` (`anonymized_at = strftime(..., 'now')`). | **Padrão:** **passar o instante `at` no comando** para toda regra de negócio, prazo, anonimização e janela de idempotência (`sent_once`), permitindo `'now'` em UTC apenas como carimbo técnico de `audit_log` e `instance_datestamps` (documentando explicitamente essa exceção em `doc 05 §1`). **Por quê:** preserva o replay determinístico do `audit_log` e testes reproduzíveis em qualquer data. |
+| **C6** | **Regras duplicadas que já divergem** | (1) `notices.rs:545-547` duplica (errado) `levels_for()` definida 60 linhas acima (BUG-08); (2) `holds.rs:560` trata `HoldPlacer::Terminal` diferente de `HoldPlacer::Patron` (BUG-05); (3) `due_date.rs:315` calcula amanhã diferente de `296-305` (BUG-07). | **Padrão:** **uma única função de decisão por regra**, chamada por todos os caminhos (balcão, OPAC, SIP2, API e tarefas diárias). **Por quê:** toda cópia acaba divergindo quando outro chat edita apenas um dos lugares. |
+| **C7** | **Nomenclatura de paginação na camada web** | `crates/elzevir-web/src/` mistura `PAGE_SIZE` (6 arquivos), `PER_PAGE` (3), `per_page` (2) e `page_size` (1). | **Padrão:** adotar `PER_PAGE` / `per_page` (já dominante nas constantes de `elzevir-app`, como `INVOICES_PER_PAGE`). **Por quê:** reduz atrito cognitivo na leitura sem impacto funcional (melhoria opcional). |
+
+*(Nota sobre fronteiras de camada: `cargo xtask check-layers` e `tools/layers.json` são respeitados integralmente; não foi encontrada nenhuma violação de dependência entre crates.)*
+
+---
+
+### 3.3 Excesso de Engenharia
+
+*(Todos os pontos abaixo foram avaliados após verificar histórico Git, `docs/architecture/04-decisions.md`, `05-implementation-decisions.md` e ADRs.)*
+
+1. **Quatro arquivos centrais espremidos no teto de 3.000 linhas do CI — *Melhoria***
+   - O projeto tem uma ótima regra automática em CI (`xtask/src/file_size.rs`: máximo 3.000 linhas por arquivo escrito à mão). Porém **4 arquivos nevrálgicos** estão entre **99,5% e 99,9% do limite**:
+     - `crates/elzevir-web/src/lib.rs` — **2.996 linhas** (roteador principal + `AppState` + helpers)
+     - `crates/elzevir-store/src/schema.rs` — **2.994 linhas** (migrações 1–300+)
+     - `crates/elzevir-search/src/lib.rs` — **2.993 linhas** (motor Tantivy do catálogo)
+     - `crates/elzevir-domain/src/policy.rs` — **2.984 linhas** (resolução de políticas de circulação)
+   - Além deles, `crates/elzevir-web/src/circulation.rs` tem **2.448 linhas** e uma função anotada com `#[expect(clippy::too_many_lines)]` (linha 1095).
+   - **Problema real que resolve:** qualquer PR novo nesses 4 arquivos esbarra no limite de 3.000 linhas, força malabarismos artificiais para economizar 5 linhas e aumenta conflitos de merge entre chats paralelos.
+   - **Custo:** baixo/médio (mover sub-rotas/blocos para submódulos sem alterar lógica; zero impacto em banco ou comportamento). **Fazer somente após corrigir os bugs** (e idealmente após estabilizar PRs grandes concorrentes).
+
+2. **Proliferação de 197 traits de porta em `elzevir-app` e 173 campos `Arc<dyn ...>` em `elzevir-web/src/lib.rs` — *Melhoria (com ressalva arquitetural)***
+   - **Por que existe:** `docs/architecture/04-decisions.md` §1 estabelece arquitetura hexagonal estrita — `elzevir-web` nunca importa `rusqlite` nem `elzevir-store`, acessando tudo via traits em `elzevir-app`. **Essa decisão é excelente e NÃO deve ser revertida.**
+   - **O excesso real:** a cada nova tela ou pequeno cadastro, criou-se mais um trait separado (são **197 traits** em `elzevir-app`, dos quais **125** têm apenas 1 implementação real: `ElzevirStore`). Isso obrigou `elzevir-web/src/lib.rs` a carregar **173 campos `Arc<dyn ...>`** individuais e 173 métodos `with_*()`, inflando `lib.rs` até as 2.996 linhas e obrigando `main.rs` e cada teste web a encadear dezenas de `.with_*()`.
+   - **Recomendação:** não reescrever tudo agora (custo alto, retorno imediato baixo), mas **para módulos novos** (e quando fatiar `elzevir-web/src/lib.rs`), agrupar leituras afins por domínio (ex.: um super-trait ou struct de contexto por módulo: `CirculationPorts`, `AcquisitionsPorts`, `SerialsPorts`) em vez de adicionar mais 100 `Arc<dyn ...>` soltos.
+
+3. **`#[expect(clippy::struct_excessive_bools)]` (38 ocorrências) e `too_many_lines` (22 funções escritas à mão) — *Aceitável na maior parte***
+   - A grande maioria dos `struct_excessive_bools` representa fielmente bandeiras reais de regras do Koha/biblioteconomia (políticas, permissões, opções de formulário) — **não devem ser "simplificadas" removendo opções**, conforme os princípios da auditoria.
+   - Os `too_many_lines` são em sua maioria tabelas `match` exaustivas de despacho de comandos (`elzevir.rs:177`, `circulation_rules.rs:74`, `policy.rs:429`), que ficam mais legíveis inteiras num lugar só; apenas `elzevir-web/src/circulation.rs:1095` e `elzevir-web/src/lib.rs:923` justificam quebra.
+
+4. **Dependências externas — *SEM excesso encontrado!***
+   - O workspace inteiro (1,33M linhas, servidor web + busca + PDF/Typst + SIP2 + Z39.50 + MARC + BIBFRAME RDF + planilhas Excel + QR code + e-mail) declara apenas **48 dependências externas** no `Cargo.toml`!
+   - Todas as dependências de uso pontual foram checadas: `tantivy-fst` (1 arquivo: busca por campo/autocompletar), `ttf-parser` (1 arquivo: fontes embutidas do Typst), `qrcode` (2 arquivos: carteirinha virtual e cartões), `oxrdf`/`oxttl`/`oxrdfxml` (BIBFRAME RDF/Turtle/XML), `calamine` (importação `.xlsx`/`.ods`), `argon2` + `bcrypt` (senhas novas + migração de hashes bcrypt do Koha). **Todas são justificadas — nenhuma remoção recomendada.**
+
+---
+
+### 3.4 Código Morto
+
+**Diagnóstico geral: base excepcionalmente limpa.** Varredura automatizada completa no commit `d98f7095`:
+
+- **Templates Askama (`crates/elzevir-web-templates/templates/`):** **542** templates no total, **0 não referenciados**.
+- **Traduções Fluent (`en/main.ftl` vs `pt-BR/main.ftl`):** **17.698** chaves em inglês e **17.698** em português — **0 chaves faltando ou sobrando entre idiomas**. *(Nota: 2.617 chaves não aparecem como literal exato porque são montadas dinamicamente com `format!("account-{code}")`, `ai-diagnosis-*`, etc. — ver Seção 5.)*
+- **Tabelas SQLite (`CREATE TABLE`):** **428** tabelas encontradas. Todas as 16 tabelas com ≤ 2 referências (`*_new`, `*_without_code`, `*_kept`, `*_receiving`) são **tabelas temporárias internas de migrações de reconstrução** no SQLite (criadas, populadas e renomeadas/apagadas na mesma migração), e `private_notes` existe apenas num teste de segurança de relatórios (`reports/mod.rs:1094`). **Nenhuma tabela de produção morta foi encontrada.** *(E, seguindo a regra inviolável do projeto, nenhuma migração já publicada deve ser apagada ou editada.)*
+- **Arquivos `.rs` órfãos:** **0** arquivos órfãos em todo `crates/*/src/` (o único arquivo fora de `mod` é o binário `crates/elzevir/src/bin/elzevir-tray.rs`, alvo legítimo do `Cargo.toml`).
+- **Traits sem implementação:** **0** em 208 traits públicos.
+- **Supressões `dead_code` em produção:** apenas **2** fora de benchmarks, ambas legítimas e documentadas (`crates/elzevir-app/src/import/evidence/detectors.rs:31` mantém `m`/`u` checados em teste unitário do ADR 0013; `crates/elzevir/src/tray/mod.rs:10` cobre macOS enquanto não há ícone de bandeja).
+
+---
+
+## 4. O Que Está Bem Feito e Deve Servir de Modelo
+
+1. **Disciplina de segurança contra travamentos (`Cargo.toml` lints):** zero `unwrap_used`, zero `panic!`, zero `unsafe`, zero fatiamento de índice/string em 1,33 milhão de linhas de produção. Manter esse rigor absoluto na Fase 2 e nos novos módulos.
+2. **Meta-testes de integridade estrutural (`crates/elzevir-store/tests/personal_data.rs` e `tests/record_bin/merge_whole.rs`):** na mutação M5, `personal_data.rs` pegou sozinho uma regressão LGPD (`cpf` não apagado) que 7 testes funcionais de `patron_erasure` deixaram passar! Esse padrão — testar o **esquema inteiro contra um contrato declarado** — deve ser replicado para:
+   - garantir que todo comando sobre leitor recusa leitor anonimizado (prevenindo volta do BUG-01);
+   - garantir cobertura de chaves estrangeiras em futuras tabelas de leitores e exemplares (hoje `patron_merge` e `patron_privacy` já cobrem **100%** das FKs de `patrons`!).
+3. **Modelos de idempotência e concorrência já prontos no projeto:**
+   - `crates/elzevir-store/src/order_receipts.rs` (`row_version` + `already_recorded`);
+   - `crates/elzevir-store/src/cash/mod.rs` (`send_id` + contagem otimista `after` + validação de segunda pessoa);
+   - `crates/elzevir/src/import_service/recipe_confirm.rs` (importação em lotes com checkpoint retomável em caso de queda);
+   - `crates/elzevir/src/repository_fs/mod.rs` (armazenamento de arquivos por hash de conteúdo + `staging` + `sync_directory` + trava exclusiva de instituição).
+4. **Automação de qualidade em `xtask/`:** `check-layers`, `check-file-size`, `check-deviations`, `check-entries`, `check-terms`, `check-ontology-labels` e `check-sysprefs` seguram a coerência global mesmo com dezenas de PRs paralelos.
+5. **Cobertura de testes de domínio e oráculo:** 9.513 testes automatizados + 59 propriedades `proptest!` + 89 desvios do Koha documentados e rastreados em `docs/known-deviations.md` (com provas em `.tsv`).
+
+---
+
+## 5. O Que Não Foi Verificado, e Por Quê
+
+1. **Módulos ainda em construção / não implementados no commit `d98f7095` (excluídos conforme orientação):**
+   - `W7-11` (cópias de artigos via EEB);
+   - `H-01a` / `H-01b` (recalls e agendamento/booking de exemplares, ADR 0042);
+   - `W7-04` a `W7-06` (ERM — gestão de recursos eletrônicos assinados, ADR 0044);
+   - `W7-07` a `W7-08` (EDIFACT em aquisições, ADR 0045);
+   - `W7-17` a `W7-18` (pontos de extensão controlados / CSS e HTML próprios, ADR 0046);
+   - `U-01` (login institucional OIDC e API da equipe, ADR 0049 — apenas aprovado em `aee3db63`);
+   - `AR-0` a `AR-6` (módulo de arquivo permanente estilo AtoM).
+   *(Nota: `W6-03` — Empréstimo Entre Bibliotecas / ISO 18626 — já estava **concluído** no commit `f6974908`, anterior a `d98f7095`, portanto foi incluído na varredura desta auditoria.)*
+2. **Turso / troca de banco:** excluído por definição (apenas SQLite foi avaliado).
+3. **Comparação ao vivo com o Koha:** não executada (proibido acessar qualquer Koha nesta auditoria). Ponto anotado para eventual conferência futura no Koha: se `NoRefundOnLostFinesPaidAge` (`BUG-04`) considera qualquer crédito válido ou somente pagamentos monetários (`PAYMENT`/`OVERPAYMENT`) ao contar o último movimento.
+4. **Chaves Fluent dinâmicas (2.617 chaves):** chaves cujo nome é montado em tempo de execução (`format!("account-{code}")` etc.) não podem ser provadas mortas apenas por busca textual estática; exigem análise de AST ou cobertura em execução.
+5. **Apps periféricos e camadas de outras auditorias:**
+   - interface desktop (`desktop/` Tauri) e aplicativo móvel (`elzevir-mobile/` Flutter);
+   - testes E2E em navegador real (`e2e/` Playwright), segurança aprofundada, benchmarks de carga/velocidade e revisão visual de telas (pertencem às próximas auditorias dedicadas);
+   - comandos CLI pontuais de migração única do Koha (`koha_*_cli.rs`, `switch_cli.rs`), inspecionados apenas por varredura de padrões (sem revisão linha a linha).
+6. **Mutação exaustiva de toda a base:** executada amostra controlada de 7 mutações em regras críticas (custando ~6 minutos em debug); rodar ferramentas de mutação total (`cargo-mutants`) sobre 1,33 milhão de linhas levaria horas e fica fora do escopo da Fase 1.
+
+---
+
+## 6. Lista Curta para as Outras Auditorias
+
+*(Registrado sem investigação profunda, conforme princípio da auditoria — exceto os erros graves já detalhados na Seção 2.)*
+
+### Segurança e Privacidade
+1. **BUG-01 (já detalhado — P0):** leitor anonimizado acessível por ID em comandos de escrita (`Update` grava dados pessoais de volta mantendo `anonymized_at`, quebrando garantias da LGPD).
+2. **BUG-05 (já detalhado — P1):** terminal SIP2 `15+` furando isolamento de rede (`IndependentBranches`) via `HoldPlacer::Terminal`.
+3. **Checar na auditoria de segurança:** revisão sistemática de todas as rotas POST de `elzevir-web` e `/api/` para confirmar CSRF, limites de tamanho de corpo (`DefaultBodyLimit`), rate limiting em rotas públicas/OPAC e expiração/revogação de sessões.
+
+### Velocidade e Desempenho
+1. **Loop O(dias) dentro da thread única do writer SQLite (`crates/elzevir-domain/src/calendar.rs:195-208`):** `Calendar::closed_days(first, last)` percorre dia a dia num `while day <= last`. Um intervalo extremo (ex.: data antiga ou ano `9999` vinda de erro de digitação/importação) executa milhões de iterações segurando a única thread de escrita do SQLite.
+2. **Varredura de `audit_log` por `json_extract` (`crates/elzevir-store/src/sent_once.rs:29-33`):** toda escrita protegida por `SendId` pesquisa `audit_log` com `json_extract(command, ?4) = ?5` nos últimos 7 dias sem índice dedicado — pode degradar sob alto volume de escritas/importações.
+3. **Scan completo de `patrons` em Rust dentro do writer (`crates/elzevir-store/src/self_registration.rs:203-208`):** `possible_duplicate()` carrega *todos* os leitores ativos da biblioteca (`SELECT surname, first_name, date_of_birth, preferred_name FROM patrons WHERE anonymized_at IS NULL`) para a memória dentro da transação única do writer a cada autocadastro no OPAC! Em um consórcio com 100.000+ leitores, isso pode causar picos de latência em todo o balcão.
+4. **Loop aninhado `O(unidades × edições)` relendo regras no banco (`crates/elzevir-store/src/hold_requests.rs:139-172`):** `offer()` chama `rules_answer()` dentro de um laço duplo de unidades × edições, relendo a tabela `circulation_rules` a cada iteração.
+
+### Telas e Interface
+1. **Clique duplo nos botões de Renovar e Reservar (BUG-02):** além da proteção obrigatória no servidor (`SendId` + `as_shown`), convém desabilitar o botão durante a requisição HTMX (`hx-disabled-elt`) para feedback imediato ao atendente e ao leitor.
+2. **Página de erro 500 crua em falha de template (`crates/elzevir-web/src/lib.rs:2976-2981`):** `render()` devolve texto puro `"internal error"` sem layout amigável nem registro em log.
+3. **Experiência inconsistente de conflito de edição entre telas:** algumas telas devolvem conflito de versão (`row_version`), `budgets`/`funds` usam `ReadMark` e a matriz de regras (`circulation_rules`) usa comparação por campo `w.<rule>` com comportamento diferente.
+
+---
+
+## 7. Plano de PRs (para a Fase 2 — somente após aprovação)
+
+> **Regras seguidas neste plano:**
+> - **Bugs sempre antes das limpezas.**
+> - **Bug e limpeza nunca no mesmo PR.**
+> - **Nenhum PR obrigatório ou importante exige migração de banco de dados** (todos são reversíveis com um simples `git revert`!).
+> - Antes de abrir cada PR na Fase 2, o problema será conferido novamente na `main` atual e o plano do PR será apresentado para seu `"aprovo"`.
+> - *(Nota: BUG-06 `renew_paid` já foi corrigido pelo PR #2213 na `main` `3d804f99`, portanto não entra neste plano.)*
+
+### A. Obrigatórios (Bugs P0 e P1 — corrigir antes da beta)
+
+| PR | Tipo | Escopo exato | Dependências | Testes | Riscos | Forma de desfazer |
+|---|---|---|---|---|---|---|
+| **PR-01** | Bug (P0) | Bloquear leitores anonimizados (`AND anonymized_at IS NULL`) em `loans/mod.rs::find_patron`, `holds.rs::hold_patron`, `accounts.rs` (`receive_payment`, `post_manual`, `use_credits`), `account_reductions.rs::reduce`, `patrons.rs::update_patron` e `serial_alerts.rs::apply` (BUG-01). *(Preservar `returns.rs::find_loan` e estornos de linhas legadas se necessário.)* | Nenhuma | Novo teste de regressão baseado no `repro_anonymized_patron_*` exigindo `UnknownPatron` nas 5 operações + `cargo test -p elzevir-store --test checkout --test patron_erasure --test personal_data`. | Baixo: um teste legado que mexa em leitor anonimizado sem querer pode falhar (o que revelaria outro bug). **Sem migração de banco.** | `git revert <commit>` |
+| **PR-02** | Bug (P1) | Proteger `circ.renew`, `circ.place_hold` e `circ.hold_any_edition` contra clique duplo: adicionar `send: Option<SendId>` (verificado via `sent_once`), preencher `as_shown` nos formulários de renovação do balcão e OPAC (`circulation.rs`, `patron_loans.rs`), e incluir campo oculto `send` nos formulários de renovação e reserva (BUG-02). | Nenhuma | Teste de regressão de clique duplo em renovação (1 renovação, 1 taxa) e reserva (1 reserva, 1 taxa) + testes web de balcão/OPAC/API. | Baixo: `send: Option<SendId>` com `#[serde(default)]` mantém 100% compatibilidade com `audit_log` antigo e chamadas de API sem `send`. **Sem migração de banco.** | `git revert <commit>` |
+| **PR-03** | Bug (P1) | Corrigir os dois defeitos de reembolso de livro perdido em `crates/elzevir-store/src/lost_found.rs`: (a) `days_since()` zerar valores negativos (`.max(0)`) em vez de `.unsigned_abs()` (BUG-03); (b) `out_of_term()` filtrar `o.amount < 0` e excluir créditos `VOID` (BUG-04). | Nenhuma | Dois testes de regressão (devolução anterior à perda recebe reembolso; estorno parcial de valor 0 / `VOID` não reinicia prazo `paid_lost_refund_days`) + suíte de `lost_items`/`checkout`. | Muito baixo; apenas duas consultas/cálculos em `lost_found.rs`. **Sem migração de banco.** | `git revert <commit>` |
+| **PR-04** | Bug (P1) | Incluir `HoldPlacer::Terminal` no braço `patron.apart.for_the_patron()` em `crates/elzevir-store/src/holds.rs:560` conforme `DEV-0039` (BUG-05). | Nenhuma | Teste de regressão SIP2 `PlaceHoldAtTerminal` sob `BranchesKeptApart = true` + `HoldOtherBranches = false` (tanto conta multiunidade quanto conta de outra unidade) + `sip2_server`. | Muito baixo; alinhamento estrito com `DEV-0039`. **Sem migração de banco.** | `git revert <commit>` |
+
+### B. Importantes (Bugs P2/P3 e Confiabilidade)
+
+| PR | Tipo | Escopo exato | Dependências | Testes | Riscos | Forma de desfazer |
+|---|---|---|---|---|---|---|
+| **PR-05** | Bug (P2) | Corrigir `due_date::hourly_due` (`crates/elzevir-domain/src/due_date.rs:315`) para calcular a abertura do dia seguinte usando `with_date(tomorrow) + at(open)` antes do ajuste de dia fechado, eliminando o desvio de ±1h em horário de verão (BUG-07). | Nenhuma | Testes de entrada e saída de horário de verão em `due_date::tests` para `Calendar`, `Datedue` e `Dayweek` + suíte completa de `elzevir-domain`. | Muito baixo; afeta apenas empréstimos por hora que cruzam o fechamento em noite de transição de horário de verão. | `git revert <commit>` |
+| **PR-06** | Bug (P2) | Corrigir `notices::end_overdue_restriction` (`crates/elzevir-store/src/notices.rs:515-563`) para filtrar `i.lost = 0` (`JOIN items`) e chamar `levels_for(&rules, *branch, category)` em vez da busca inline divergente (BUG-08). | Nenhuma | Dois testes de regressão em `notices.rs` (livro perdido não trava levantamento de restrição; paridade com `levels_for()`) + suíte de `notices`. | Baixo; alinha o levantamento de restrição com `DEV-0076`. **Sem migração de banco.** | `git revert <commit>` |
+| **PR-07** | Bug (P2) | Corrigir comparação insensível a maiúsculas/minúsculas com acentos do português em `patron_payment_methods` e nos demais cadastros que hoje dependem de `COLLATE NOCASE` do SQLite, fazendo a verificação de unicidade e busca (`cash_of`, `taken`) em Rust com normalização Unicode (BUG-09). | Nenhuma | Testes com pares acentuados (`"Cartão"`/`"CARTÃO"`, `"Débito"`/`"DÉBITO"`) para duplicata e busca em formas de pagamento, caixas, perfis e motivos. | Baixo: sem migração de banco; bancos antigos que já tenham duplicatas com acento continuam abrindo sem erro, apenas impedem novas duplicatas. | `git revert <commit>` |
+| **PR-08** | Bug (P3) | Corrigir `account::rule_money` (`crates/elzevir-domain/src/account.rs:540`) para não zerar `whole` em estouro de `i64` (BUG-10). | Nenhuma | Testes unitários em `account.rs` para 20+ dígitos com e sem centavos + `cargo test -p elzevir-domain`. | Mínimo. | `git revert <commit>` |
+| **PR-09** | Confiabilidade (Bugs operacionais) | Tornar observáveis e resilientes as falhas de fundo: (a) logar erros em `discovery_run.rs` e não deixar descoberta presa em `'running'`; (b) em `overdue_run.rs`, propagar erro em `retain()` e preservar contagens em `close_accounts()`/`settle_claims()`; (c) em `main.rs`/`effects.rs`, logar índice e erro real em `IndexerFailed`, logar erro de `measure_quality_rules` e tratar linha JSON corrompida na `effect_outbox` conforme decisão da Pergunta 5; (d) ajustar ordem em `writer.rs::CommandSavepoint::release`; (e) logar erro de template em `elzevir-web/src/lib.rs::render`. | Decisão na Pergunta 5 | Testes unitários/integração simulando erro de leitura em `retain`, erro no meio de `close_accounts`, JSON inválido na `effect_outbox` e falha de `discovery_run`. | Baixo; não altera regras de biblioteca, apenas observabilidade e recuperação de erro. | `git revert <commit>` |
+| **PR-10** | Testes (Qualidade) | Fechar os dois buracos de teste descobertos na mutação e no mapa de cobertura: (a) testes unitários de `overduefinescap` e `cap_to_replacement_price` em `elzevir-domain/src/fine.rs` (mutação M1); (b) testes de integração para `crates/elzevir/src/overdue_run.rs` e `designation_run.rs`. | `PR-09` (para testar o comportamento final de `overdue_run`) | Apenas adição de testes — zero alteração de código de produção. | Nulo. | `git revert <commit>` |
+
+### C. Opcionais (Limpezas e Coerência — SEM mudar comportamento; só depois dos bugs!)
+
+| PR | Tipo | Escopo exato | Dependências | Testes | Riscos | Forma de desfazer |
+|---|---|---|---|---|---|---|
+| **PR-11** | Limpeza | Centralizar o helper `patrons::is_active()` nos comandos de `elzevir-store` e remover leituras diretas de relógio no writer onde afetam determinismo (`movement_import.rs:212` `Timestamp::now()`, `sent_once.rs:30` `'now'` passando `at`), documentando a exceção de `audit_log`/`instance_datestamps` em `doc 05 §1`. | `PR-01`, `PR-02` | Registrar comportamento atual antes em teste de `movement_import` e `sent_once` + suíte completa de `elzevir-store`. | Baixo; exige cuidado na assinatura de `sent_once::earlier`. | `git revert <commit>` |
+| **PR-12** | Limpeza | Fatiar os 4 arquivos próximos ao limite de 3.000 linhas (`elzevir-web/src/lib.rs`, `elzevir-store/src/schema.rs`, `elzevir-search/src/lib.rs`, `elzevir-domain/src/policy.rs`) em submódulos coesos, sem alterar nenhuma assinatura pública nem comportamento. | Idealmente após estabilizar PRs paralelos | `cargo xtask ci` + `cargo test` nos 4 crates. | Médio de conflito de merge se outros chats estiverem mexendo nesses arquivos ao mesmo tempo. | `git revert <commit>` |
+| **PR-13** | Limpeza | Padronizar nomenclatura de paginação (`PER_PAGE` / `per_page`) em `elzevir-web` e avaliar adoção gradual de agrupamento de portas em novos módulos (sem reescrever os 173 campos atuais de uma vez). *(Obs.: adicionar `row_version` nos 5 cadastros sem proteção exigiria migração SQLite — só fazer se você aprovar separadamente.)* | Nenhuma | `cargo test -p elzevir-web`. | Mínimo (se mantiver sem migração de banco). | `git revert <commit>` |
+
+---
+
+## 8. Perguntas para o Paulo (com recomendações)
+
+1. **Aprovação da Fase 2 e ordem dos PRs:** quais PRs da Seção 7 você aprova executar na Fase 2?
+   - **Recomendação:** aprovar os **4 Obrigatórios (`PR-01` a `PR-04`)** imediatamente, seguidos pelos **Importantes (`PR-05` a `PR-10`)**. Deixar os **Opcionais de limpeza (`PR-11` a `PR-13`)** para depois (especialmente `PR-12`, que pode gerar conflito de merge se houver outros chats ativos ou migração para o Turso logo em seguida).
+
+2. **Regra do prazo de reembolso de livro perdido pago (`BUG-04` / `PR-03`):** quando uma taxa de reposição foi paga e depois houve um estorno manual parcial (ou pagamento anulado `VOID`), o prazo `paid_lost_refund_days` deve contar a partir da data do último **pagamento real e válido** (`amount < 0` e crédito não `VOID`), ignorando linhas de vínculo com valor zero?
+   - **Recomendação:** **Sim** — contar a partir do último movimento real (`o.amount < 0`) ligado a um crédito não anulado (`status <> 'VOID'`). Assim, um ajuste/estorno parcial posterior nunca reabre um prazo já expirado.
+
+3. **Como resolver acentos em português nos 21 cadastros `COLLATE NOCASE` (`BUG-09` / `PR-07`):** você prefere corrigir apenas em Rust (sem nenhuma migração de banco) ou criar colunas normalizadas `*_key` por migração SQLite?
+   - **Recomendação:** **Corrigir em Rust sem migração de banco.** Esses 21 cadastros (formas de pagamento, caixas registradoras, perfis de equipe, motivos de exceção/cancelamento) têm dezenas — não milhões — de linhas; validar unicidade e buscar em Rust com normalização Unicode resolve 100% do problema com zero risco de migração irreversível.
+
+4. **Proteção contra clique duplo na API (`BUG-02` / `PR-02`):** nos formulários da web (balcão e OPAC), colocaremos `SendId` obrigatório + `as_shown` na renovação. Na API externa (`/api/patron/...`), você prefere `SendId` **opcional** (para não quebrar clientes existentes) ou obrigatório?
+   - **Recomendação:** **`SendId` opcional na API** (quando enviado, garante idempotência; quando omitido, mantém compatibilidade com integrações já existentes) e **sempre enviado** pelas telas web do Elzevir.
+
+5. **Comportamento do indexador diante de uma linha JSON corrompida na `effect_outbox` (`PR-09`):** se um dia existir um registro malformado na fila de reindexação, o indexador deve **pular a linha corrompida** (registrando erro crítico no log e alerta na tela de Saúde do Sistema, para que o resto da busca continue funcionando) ou **parar toda a indexação** até intervenção manual?
+   - **Recomendação:** **Pular a linha corrompida, registrar erro crítico detalhado (`effect_id`, `kind` e causa) no log e sinalizar alerta na Saúde do Sistema.** Assim a busca do acervo da biblioteca inteira não congela por causa de um único registro problemático, e a equipe técnica ainda é avisada para investigar.
+
+6. **Migração de `row_version` nos 5 cadastros simples restantes (`patron_payment_methods`, `payment_methods`, `overdue_notice_rules`, `print_settings`):** vale abrir migração de banco para adicionar `row_version` neles agora, ou deixar sem migração porque são telas administrativas de raríssima edição simultânea?
+   - **Recomendação:** **Não fazer migração de banco agora.** O ganho prático nesses cadastros pequenos é muito baixo frente ao risco de migração irreversível, e o princípio da Fase 2 pede evitar mudanças de banco sem necessidade forte. Basta garantir `row_version` em toda tabela editável nova daqui para frente.
+
