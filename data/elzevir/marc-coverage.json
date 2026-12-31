@@ -124,7 +124,7 @@
     {"tag": "490", "status": "read", "left": "lxyz3", "occurrences": "first"},
     {"tag": "500", "status": "read", "left": "lnxz3"},
     {"tag": "501", "status": "read"},
-    {"tag": "502", "status": "source_only", "place": "Work: dissertation, degree, grantingInstitution, date"},
+    {"tag": "502", "status": "read"},
     {"tag": "504", "status": "read"},
     {"tag": "505", "status": "read", "left": "u"},
     {"tag": "506", "status": "source_only", "place": "Instance: usageAndAccessPolicy, AccessPolicy"},

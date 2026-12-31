@@ -400,7 +400,7 @@ fn each_kind_of_material_gives_its_exact_list() {
     let text = |tag: &str| field(tag, *b"  ", &[('a', "Texto")]);
     let coded = |codes: &str| control("008", &format!("250321s1995    bl {codes:<17}por d"));
     let kinds: [Kind; 8] = [
-        ("thesis", BOOK, vec![title(), text("502")], &["502"]),
+        ("thesis", BOOK, vec![title(), text("502")], &[]),
         (
             "music on disc",
             *b"00000njm a2200000 a 4500",

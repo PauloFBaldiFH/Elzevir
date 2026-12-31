@@ -20,6 +20,7 @@ mod coverage;
 pub use coverage::{Codes, Left, LeftPart, RecordLeft, left_in_source};
 mod description;
 pub(crate) use description::bibliographic_evidence;
+mod dissertation;
 mod export;
 mod fixed;
 mod form;

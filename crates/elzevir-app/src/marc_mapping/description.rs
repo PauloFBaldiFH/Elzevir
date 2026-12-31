@@ -14,6 +14,7 @@ use super::books;
 use super::cancelled;
 use super::classification;
 use super::content;
+use super::dissertation;
 use super::fixed;
 use super::form;
 use super::hosts;
@@ -44,6 +45,7 @@ pub(super) fn work(marc: &Marc<'_>) -> Description {
     }
     statements.extend(titles::of_owner(marc, Owner::Work));
     statements.extend(summaries::of_work(marc));
+    statements.extend(dissertation::of_work(marc));
     statements.extend(notes::of_owner(marc, Owner::Work));
     statements.extend(relations::of_owner(marc, Owner::Work));
     statements.extend(content::of_work(marc));

@@ -995,11 +995,11 @@ pub static MARC_COVERAGE: [FieldCoverage; 254] = [
     },
     FieldCoverage {
         tag: "502",
-        coverage: Coverage::SourceOnly,
+        coverage: Coverage::Read,
         left: "",
         quiet: "",
         occurrences: Occurrences::All,
-        place: Some("Work: dissertation, degree, grantingInstitution, date"),
+        place: None,
     },
     FieldCoverage {
         tag: "504",

@@ -28,6 +28,7 @@ On export, when classes have changed, leader 06 and 07 come from the reverse tab
 | classification and scheme | `082$a` (`ddc`), otherwise `080$a` (`udc`), otherwise `050$a` (`lcc`) |
 | summary | `520$a` of the first `520` whose first indicator is not `4` (content advice) |
 | other summaries | `$a`, `$b` and `$c` of each later `520`, content advice aside, as `bf:summary` statements |
+| thesis | `502` ([thesis](thesis.md)) |
 | target audience | `521$a` |
 | languages | each 3-letter code in each `041$a` (Koha sometimes joins them as `porfre` within a subfield); without `041`, use `008/35-37` when it is neither blank nor `|||` |
 | primary contribution | `100` (person or family when the 1st indicator is `3`), `110` (body), `111` (event) |

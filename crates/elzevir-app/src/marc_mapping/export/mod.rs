@@ -34,6 +34,7 @@ mod classification;
 mod coded;
 mod content;
 mod described;
+mod dissertation;
 mod fields;
 mod fixed;
 mod form;
@@ -91,6 +92,7 @@ pub fn bibframe_to_marc(model: &NewRecord, original: Option<&Record>) -> Record 
     for group in [
         &titles::TITLES,
         &notes::NOTES,
+        &dissertation::THESES,
         &relations::RELATIONS,
         &locators::LOCATORS,
         &national::NATIONAL,
