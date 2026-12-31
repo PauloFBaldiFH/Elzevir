@@ -9892,6 +9892,7 @@ trail-staff-remove-profile = Profile deleted
 trail-staff-give-profile = Profile given to an account
 trail-staff-open-account = Account opened with a profile
 trail-staff-set-password = Password set by a manager
+trail-staff-change-own-password = Own password changed
 trail-staff-set-active = { $state ->
     [on] Account reactivated
    *[off] Account deactivated
@@ -14996,6 +14997,18 @@ staff-account-enable = Enable
 staff-account-new = New staff account
 staff-account-create = Create account
 staff-account-opened = Account created.
+own-password-title = My password
+own-password-intro = Password of the account { $login }. No one else sees what you type here.
+own-password-now = Current password
+own-password-new = New password
+own-password-hint = At least 8 characters. A few words together are easier to remember and harder to guess.
+own-password-again = New password, again
+own-password-save = Change the password
+own-password-changed = Password changed. The other open sessions of this account were ended; this one goes on.
+own-password-differ = The two new passwords are not the same. Nothing was changed.
+own-password-unchanged = The new password is the current one. Choose another. Nothing was changed.
+own-password-wrong = The current password is not right. Nothing was changed.
+own-password-waiting = Too many wrong passwords for this account, so the password was not checked. Nothing was changed.
 staff-account-password-set = Password set. The account's open sessions ended.
 staff-account-disabled = Account disabled. Its open sessions ended.
 staff-account-enabled = Account enabled.

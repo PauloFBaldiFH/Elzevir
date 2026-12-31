@@ -402,6 +402,7 @@ mod sru;
 mod staff;
 mod staff_account;
 mod staff_bar;
+mod staff_own_password;
 mod staff_preferences;
 mod staff_profiles;
 mod staff_reading_history;
@@ -2197,6 +2198,7 @@ fn staff_session_routes() -> Router<AppState> {
         .route("/equipe/unidade", post(active_branch::change))
         .route(branch_desks::CHOICE, post(branch_desks::choose))
         .merge(service::routes())
+        .merge(staff_own_password::routes())
         .merge(staff_preferences::routes())
         .merge(list_views::routes())
         .merge(own_items::routes())

@@ -7954,6 +7954,7 @@ trail-staff-remove-profile = Perfil apagado
 trail-staff-give-profile = Perfil dado a uma conta
 trail-staff-open-account = Conta aberta com um perfil
 trail-staff-set-password = Senha definida por um gestor
+trail-staff-change-own-password = Trocou a própria senha
 trail-staff-set-active = { $state ->
     [on] Conta reativada
    *[off] Conta desativada
@@ -14990,6 +14991,18 @@ staff-account-enable = Ativar
 staff-account-new = Nova conta da equipe
 staff-account-create = Criar conta
 staff-account-opened = Conta criada.
+own-password-title = Minha senha
+own-password-intro = Senha da conta { $login }. Ninguém mais vê o que você digita aqui.
+own-password-now = Senha atual
+own-password-new = Senha nova
+own-password-hint = Pelo menos 8 caracteres. Algumas palavras juntas são mais fáceis de lembrar e mais difíceis de adivinhar.
+own-password-again = Senha nova, de novo
+own-password-save = Trocar a senha
+own-password-changed = Senha trocada. As outras sessões abertas desta conta foram encerradas; esta continua.
+own-password-differ = As duas senhas novas não são iguais. Nada foi trocado.
+own-password-unchanged = A senha nova é igual à atual. Escolha outra. Nada foi trocado.
+own-password-wrong = A senha atual não está certa. Nada foi trocado.
+own-password-waiting = Muitas senhas erradas para esta conta; por isso a senha não foi conferida. Nada foi trocado.
 staff-account-password-set = Senha trocada. As sessões abertas da conta foram encerradas.
 staff-account-disabled = Conta desativada. As sessões abertas dela foram encerradas.
 staff-account-enabled = Conta ativada.

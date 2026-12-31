@@ -172,6 +172,54 @@ fn an_account_is_opened_with_a_profile_and_its_password_stays_out_of_the_audit()
     assert!(commands.first().unwrap().contains("eva"));
 }
 
+/// Item 15b: the account needs no permission over the accounts, and changes only its own.
+#[test]
+fn an_account_changes_its_own_password_and_no_other() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let admin = manager(&store, "admin");
+    let desk = profile(
+        &store,
+        admin,
+        "Desk",
+        &[Permission::StaffInterface, Permission::OperateDesk],
+    );
+    let (eva, rui) = (
+        opened(&store, admin, "eva", desk),
+        opened(&store, admin, "rui", desk),
+    );
+    let change = |actor, staff| {
+        let password_hash = hash_password("a phrase of her own").unwrap();
+        store.change(
+            actor,
+            ProfileCommand::ChangeOwnPassword {
+                staff,
+                password_hash,
+            },
+        )
+    };
+    for (actor, other) in [(eva, rui), (admin, eva)] {
+        assert_eq!(
+            change(actor, other),
+            Err(ProfileError::Refused(ProfileRefusal::UnknownAccount))
+        );
+    }
+    assert_eq!(change(eva, eva).unwrap().signed_out, [eva]);
+    assert!(log_in(&store, "eva", "a phrase of her own").is_ok());
+    assert!(log_in(&store, "rui", "a phrase of her own").is_err());
+
+    let audit = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let (by, command): (i64, String) = audit
+        .query_row(
+            "SELECT actor, command FROM audit_log WHERE kind = 'staff.change_own_password'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(by, eva.0);
+    assert!(!command.contains("argon2"), "{command}");
+}
+
 #[test]
 fn a_disabled_account_cannot_log_in_or_act_and_the_last_manager_stays() {
     let dir = tempfile::tempdir().unwrap();
