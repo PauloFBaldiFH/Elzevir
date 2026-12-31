@@ -1,3 +1,5 @@
+-- Undo migration 492 (what is missing of the kits).
+DROP TABLE missing_pieces;
 -- Undo migration 491 (the online collection).
 ALTER TABLE technical_settings DROP COLUMN online_notice_days;
 DROP TABLE online_package_agreements;

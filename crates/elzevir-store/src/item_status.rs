@@ -426,6 +426,24 @@ impl ItemStatusDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn item_pieces(
+        &self,
+        item: ItemId,
+    ) -> Result<Option<elzevir_app::kit_pieces::ItemPieces>, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::kit_pieces::pieces_of_item(c, item))
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn incomplete_kits(
+        &self,
+        asked: elzevir_app::kit_pieces::KitsAsked,
+    ) -> Result<elzevir_app::kit_pieces::IncompleteKits, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::kit_pieces::incomplete(c, asked))
+            .map_err(|error| unavailable(&error))
+    }
+
     fn item_at_the_desk(
         &self,
         barcode: &str,

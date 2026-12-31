@@ -15,6 +15,7 @@ pub mod declared_keys;
 pub mod dump_tables;
 pub mod edits;
 pub mod evidence;
+pub mod harvest;
 mod identifiers;
 pub mod independent;
 pub mod inspection;

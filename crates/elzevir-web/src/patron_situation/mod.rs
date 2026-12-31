@@ -209,6 +209,9 @@ pub(crate) fn rows(
                         Alert::Parts(parts) => {
                             item_alert(t, t.get_with("checkout-alert-parts", "parts", parts))
                         }
+                        Alert::PiecesMissing(pieces) => {
+                            item_alert(t, t.get_with("checkout-alert-missing", "pieces", pieces))
+                        }
                         Alert::ReturnedFromAnother => {
                             item_alert(t, t.get("checkout-alert-returned"))
                         }

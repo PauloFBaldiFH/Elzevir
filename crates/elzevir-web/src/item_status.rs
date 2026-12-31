@@ -116,6 +116,7 @@ fn view(t: &I18n, item: ItemAtTheDesk, names: &[StatusName]) -> ItemStatusView {
         .collect();
     ItemStatusView {
         history: format!("/equipe/circulacao/exemplar/{}/historico", item.item.0),
+        pieces: crate::kit_pieces::address(&item.barcode),
         barcode: item.barcode,
         title: item.title,
         call_number: item.call_number.unwrap_or_default(),

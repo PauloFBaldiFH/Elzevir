@@ -12,15 +12,18 @@
 
 use std::path::Path;
 
-use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
+use elzevir_app::catalog::{CatalogCommand, CatalogOutput, PropertyEdit, PropertyStatements};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::export::{ExportOptions, export_marc21};
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::item_list::{ItemListChange, ItemResult, ListColumn, ListSet};
+use elzevir_app::item_status::ItemStatusDesk;
 use elzevir_app::matching::{ItemAction, Matching};
 use elzevir_domain::catalog::{ItemId, MatchRule};
 use elzevir_domain::item_note::NoteEdit;
+use elzevir_domain::pieces::{PIECES_PROPERTY, Piece, parts_with};
+use elzevir_domain::statement::{EntityKind, EntityRef};
 use elzevir_marc::{Field, Limits, Record, RecordRef, Subfield, Tag};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
@@ -448,4 +451,68 @@ fn a_list_change_sets_clears_and_adds_to_the_notes() {
             (text("FICT-N3"), Some(text("0")), staff),
         ]
     );
+}
+
+/// The pieces of a kit go out as its `$3` and come back without becoming a note; a note of the
+/// library's own goes out in their place (docs/specs/circulation/kits.md, item 4).
+#[test]
+fn a_kit_without_a_note_exports_its_pieces_and_takes_them_back_as_pieces() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ready(dir.path());
+    import(&store, &record(&[("FICT-N1", "869 F1", &[])]), None);
+    let pieces = [Piece {
+        name: text("cartas"),
+        count: 24,
+    }];
+    let (item, row_version) = store
+        .readers()
+        .read(|c| {
+            c.query_row("SELECT id, row_version FROM items", [], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })
+        })
+        .unwrap();
+    let edit = PropertyEdit {
+        subject: EntityRef {
+            entity: EntityKind::Item,
+            id: item,
+        },
+        row_version,
+        changes: vec![PropertyStatements {
+            property: PIECES_PROPERTY.to_owned(),
+            statements: parts_with(&[], &pieces),
+        }],
+    };
+    store
+        .submit(WriteCommand::Catalog(CatalogCommand::EditStatements(
+            Box::new(edit),
+        )))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let exported = || {
+        let mut out = Vec::new();
+        export_marc21(&store, &mut out, &ExportOptions::default()).unwrap();
+        String::from_utf8_lossy(&out).into_owned()
+    };
+    assert!(exported().contains("\u{1f}324 cartas"), "{}", exported());
+    let matching = Matching {
+        items: ItemAction::Replace,
+        ..Matching::new(MatchRule::KohaBiblionumber)
+    };
+    let back = |parts: &str| {
+        let notes = [(b'3', parts)];
+        import(
+            &store,
+            &record(&[("FICT-N1", "869 F1", &notes)]),
+            Some(matching),
+        );
+    };
+    back("24 cartas");
+    assert!(stored_notes(&store).is_empty());
+    back("Caixa azul");
+    assert_eq!(stored_notes(&store).len(), 1);
+    assert!(exported().contains("\u{1f}3Caixa azul"), "{}", exported());
+    let kit = store.item_pieces(ItemId(item)).unwrap().unwrap();
+    assert_eq!(kit.pieces(), pieces);
 }

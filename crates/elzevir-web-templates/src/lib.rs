@@ -150,6 +150,7 @@ mod staff_gifts;
 mod staff_holds_to_pull;
 mod staff_host_parts;
 mod staff_items_not_found;
+mod staff_kit_pieces;
 mod staff_koha_switch;
 mod staff_network;
 mod staff_order_search;
@@ -525,6 +526,7 @@ pub use staff_item_status::{
 };
 pub use staff_items_found::{FoundItemLine, ItemColumn, StaffItemsFound};
 pub use staff_items_not_found::{NotFoundRow, StaffItemsNotFound, StuckRow};
+pub use staff_kit_pieces::{IncompleteKitRow, KitView, PieceRow, StaffKitPieces};
 pub use staff_koha_switch::{
     StaffKohaPreview, StaffKohaPreviewGroup, StaffKohaSwitch, SwitchGap, SwitchGroup,
     SwitchListLink, SwitchRow,
