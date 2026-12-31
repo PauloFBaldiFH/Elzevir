@@ -2336,8 +2336,9 @@ pub(crate) fn work_relations(
 /// The contributors of Work `work`, in order, each with its role as the record gives it.
 fn contributors(c: &Connection, work: i64) -> Result<Vec<Contributor>, ReadFailure> {
     let mut statement = c.prepare_cached(
-        "SELECT agents.kind, agents.heading, contributions.role, contributions.role_term
+        "SELECT agents.kind, agents.heading, terms.code, contributions.role_term
          FROM contributions JOIN agents ON agents.id = contributions.agent_id
+         LEFT JOIN terms ON terms.id = contributions.role
          WHERE work_id = ?1 ORDER BY position",
     )?;
     let rows = statement
