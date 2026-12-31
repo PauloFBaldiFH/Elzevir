@@ -81,6 +81,7 @@ mod harvest_sets;
 mod harvest_sources;
 mod home_carousel;
 mod loan_notes;
+mod marc_left_out;
 mod markdown;
 mod next_shelf;
 mod opac_account;
@@ -294,6 +295,7 @@ pub use found_by::{DiscoveryGroup, OpenSearch, SiteMap, SiteMapIndex, SiteMapRec
 pub use full_text::{ElsewhereLink, FullTextGroup, FullTextKind, ResolverLink};
 pub use list_choices::{ListChoices, ListColumn};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
+pub use marc_left_out::{MarcLeftOutNote, MarcLeftOutPage, MarcLeftOutRecord, MarcLeftOutRow};
 pub use markdown::{markdown_excerpt, markdown_html, with_words};
 pub use next_shelf::{NextShelfView, OpacShelf, ShelfStand};
 pub use opac_account::{

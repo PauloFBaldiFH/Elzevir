@@ -4298,6 +4298,8 @@ function showSelection() {
   for (const link of bar.querySelectorAll("a.selection-export")) {
     link.href = `/equipe/acervo/lote/marc?format=${link.dataset.format}&${heads}`;
   }
+  const leftOut = bar.querySelector("a.selection-left-out");
+  if (leftOut) leftOut.href = `/equipe/acervo/fora-do-marc?${heads}`;
   const labels = bar.querySelector("a.selection-labels");
   if (labels) labels.href = `/equipe/acervo/lote/etiquetas?${heads}`;
   const itemBatch = bar.querySelector("a.selection-item-batch");
@@ -4657,6 +4659,20 @@ document.addEventListener("click", (event) => {
   box.open = false;
   box.querySelector("summary")?.focus();
 });
+
+// The export menu says, when it opens, what this record would lose in MARC. The link that
+// is there from the start stays when the answer does not come.
+document.addEventListener("toggle", async (event) => {
+  const menu = event.target;
+  if (!(menu instanceof HTMLDetailsElement) || !menu.dataset.leftOut || !menu.open) return;
+  try {
+    const answer = await fetch(menu.dataset.leftOut, { headers: { accept: "text/html" } });
+    const note = menu.querySelector(".left-out-note");
+    if (answer.ok && note) note.innerHTML = await answer.text();
+  } catch {
+    // Offline: the link stays.
+  }
+}, true);
 
 // A box that opens takes the card number at once; one swapped in after a refusal too. One
 // that closes forgets who was being served: no name stays in the catalog (§24.4, item 5).

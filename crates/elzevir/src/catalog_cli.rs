@@ -535,5 +535,12 @@ pub(crate) fn export(args: &ExportArgs) -> Result<(), String> {
         report.written,
         report.failures.len()
     );
+    if report.poorer > 0 {
+        eprintln!(
+            "elzevir: {} of them have data with no place in MARC21, which stays in the catalog; \
+             the BIBFRAME export (--format turtle or rdfxml) takes everything",
+            report.poorer
+        );
+    }
     Ok(())
 }

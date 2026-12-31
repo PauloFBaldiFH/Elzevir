@@ -2858,6 +2858,8 @@ mod correcting;
 mod duplicate_authorities;
 #[path = "staff_catalog/in_work.rs"]
 mod in_work;
+#[path = "staff_catalog/marc_left_out.rs"]
+mod marc_left_out;
 #[path = "staff_catalog/merging.rs"]
 mod merging;
 #[path = "staff_catalog/merging_blocks.rs"]

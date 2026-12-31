@@ -155,6 +155,7 @@
 /equipe/acervo/registros-minimos	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/acervo/erros-apontados	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/acervo/a-catalogar	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/acervo/fora-do-marc	yes	yes	yes	n/a	n/a	n/a	n/a	n/a	n/a	yes
 /equipe/acervo/desfazer/{save}	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/acervo/registros/lote	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/acervo/registros/lote/{number}	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes

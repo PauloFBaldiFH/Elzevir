@@ -18,7 +18,7 @@ Work classes come from leader positions 06 and 07, as in LC conversion ([complet
 
 The **Instance** receives class `bf:Electronic` when leader 06 is not `m` and the record describes an electronic resource: `007/00` = `c`, or `008/23` (form of item, applicable for leader 06 `a`, `t`, `c`, `d`, `o`, and `p`) is `o`, `q`, or `s`.
 
-On export, when classes have changed, leader 06 and 07 come from the reverse table (`Text` `a`, or `t` with `Manuscript`; `NotatedMusic` `c`/`d`; `Cartography` `e`/`f`; `MovingImage` `g`; `NonMusicAudio` `i`; `MusicAudio` and `Audio` `j`; `StillImage` `k`; `Multimedia` and `Kit` `m`; `MixedMaterial` `p`; `Object` `r`; `Monograph` `m`, `Serial` `s`, `Collection` `c`, `Integrating` `i`). A position without a corresponding class remains as it was. An Instance that became `bf:Electronic` and has no `007` gains `007` `cr`.
+On export, when classes have changed, leader 06 and 07 come from the reverse table (`Text` `a`, or `t` with `Manuscript`; `NotatedMusic` `c`/`d`; `Cartography` `e`/`f`; `MovingImage` `g`; `NonMusicAudio` `i`; `MusicAudio` and `Audio` `j`; `StillImage` `k`; `Multimedia` and `Kit` `m`; `MixedMaterial` `p`; `Object` `r`; `Monograph` `m`, `Serial` `s`, `Collection` `c`, `Integrating` `i`). An article or a chapter, which names its host and has neither Items nor an ISBN, has 07 `a`, or `b` when it is a serial ([what a MARC export leaves out](marc-left-out.md), item 14). A position without a corresponding class remains as it was. An Instance that became `bf:Electronic` and has no `007` gains `007` `cr`.
 
 ### 1.2 Work
 
@@ -98,7 +98,7 @@ An unambiguous link between the barcode in `876$p` and an `863` via `$8` provide
    - New item: new `952` after the others.
 5. Category: leader positions 06 and 07 through the reverse §1.1 table (book `am`, serial `as`, map `em`, score `cm`, sound recording `jm`, video `gm`, digital `mm`, visual `km`, mixed `pc`). A digital Instance without `007` gains `007` = `cr`.
 6. Languages: the first goes to `008/35-37`. `041 $a` is written only with multiple languages or when the field has other subfields (the original language, `$h`), as in the LC round trip (`02-010-048.xml`). A single language is already present in `008`.
-7. Generated text is exported without ISBD punctuation. The new record is valid, but does not reproduce the punctuation a cataloger would type.
+7. Of a record created here, the title and the publication are written with ISBD punctuation; the physical description, the series and the printer's statement go as typed, although the leader says that the record has it. This is a known deviation (DEV-0098) until the punctuation is completed.
 
 ### 1.6 Content warnings (W3-09)
 
