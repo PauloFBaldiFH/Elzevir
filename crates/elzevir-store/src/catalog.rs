@@ -2171,7 +2171,7 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
     let languages = statement
         .query_map(params![work], |row| row.get(0))?
         .collect::<Result<Vec<String>, _>>()?;
-    let described = described_texts(c, work, id.0)?;
+    let described = described_texts(c, work, id.0, row.extent.as_deref())?;
     let hosts = crate::host_view::hosts(c, id)?;
     Ok(Some(InstanceView {
         id,
@@ -2209,6 +2209,9 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         cancelled_numbers: described.cancelled_numbers,
         typed_notes: described.typed_notes,
         content_warnings: described.content_warnings,
+        other_summaries: described.other_summaries,
+        physical: described.physical,
+        details: described.details,
         languages,
         hosts: elzevir_app::host_view::indexed_hosts(&hosts.entries),
         electronic_locations: described.electronic_locations,
@@ -2230,6 +2233,12 @@ struct Described {
     typed_notes: Vec<elzevir_app::description::TypedNote>,
     /// The content warnings (editing.md, item 69).
     content_warnings: Vec<String>,
+    /// The Work's summaries after the first.
+    other_summaries: Vec<String>,
+    /// The physical description.
+    physical: Option<String>,
+    /// "More details" of the OPAC (search-and-record.md, item 7b).
+    details: Vec<elzevir_app::description::PublicDetail>,
     /// The content and carrier (item 15).
     material: Material,
     /// The Work's genres and forms (item 17b).
@@ -2246,7 +2255,12 @@ struct Described {
     electronic_locations: Vec<elzevir_app::description::ElectronicLocation>,
 }
 
-fn described_texts(c: &Connection, work: i64, instance: i64) -> Result<Described, ReadFailure> {
+fn described_texts(
+    c: &Connection,
+    work: i64,
+    instance: i64,
+    extent: Option<&str>,
+) -> Result<Described, ReadFailure> {
     let described = |entity, id| crate::statements::read_description(c, EntityRef { entity, id });
     let both = [
         &described(EntityKind::Work, work)?,
@@ -2258,6 +2272,9 @@ fn described_texts(c: &Connection, work: i64, instance: i64) -> Result<Described
         cancelled_numbers: elzevir_app::marc_mapping::cancelled_numbers(both[1]),
         typed_notes: elzevir_app::description::public_typed_notes(&both),
         content_warnings: elzevir_app::description::content_warnings(&both),
+        other_summaries: elzevir_app::description::other_summaries(both[0]),
+        physical: elzevir_app::description::physical_description(extent, both[1]),
+        details: elzevir_app::description::public_details(&both),
         material: material_of(both[0], both[1]),
         genres: elzevir_app::description::genres(both[0]),
         series_titles: elzevir_app::description::series_titles(both[0]),

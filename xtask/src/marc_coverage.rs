@@ -100,7 +100,7 @@ fn line(entry: &Value) -> Result<Line, String> {
     })
 }
 
-/// `first`, `first_with_second=1` or `first_without_first=4`; all when it is not said.
+/// `first` or `first_with_second=1`; all when it is not said.
 fn occurrences(written: Option<&str>) -> Option<String> {
     let Some(written) = written else {
         return Some("All".to_owned());
@@ -108,14 +108,9 @@ fn occurrences(written: Option<&str>) -> Option<String> {
     if written == "first" {
         return Some("First".to_owned());
     }
-    let (rule, indicator) = written.split_once('=')?;
-    let variant = match rule {
-        "first_with_second" => "FirstWithSecond",
-        "first_without_first" => "FirstWithoutFirst",
-        _ => return None,
-    };
+    let indicator = written.strip_prefix("first_with_second=")?;
     let digit = indicator.len() == 1 && indicator.bytes().all(|byte| byte.is_ascii_digit());
-    digit.then(|| format!("{variant}(b'{indicator}')"))
+    digit.then(|| format!("FirstWithSecond(b'{indicator}')"))
 }
 
 /// The table in Rust.

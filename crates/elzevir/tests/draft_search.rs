@@ -242,7 +242,7 @@ fn z3950_and_sru_servers_answer_together_in_the_configured_order() {
             "Z: 37 found\n  \
              O rio das águas claras : romance | Lemos, Teodora, 1950- | 2. ed | Curitiba · Editora Exemplo · 2020\n    \
              ISBN 9780000000002\n  \
-             Contos do serta\u{303}o\n  \
+             Contos do sertão\n  \
              not readable: 2\n  \
              not sent by the server: 16\n\
              Local: 37 found\n"

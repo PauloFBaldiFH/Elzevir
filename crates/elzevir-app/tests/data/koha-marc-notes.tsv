@@ -1,0 +1,28 @@
+# Koha 26.0506000 on the oracle: tools/marc-notes-recorder/record.pl
+field	245	00	$a Concerto inventado
+field	502	##	$b Mestrado em Música $c Universidade Fictícia $d 2005
+field	508	##	$a Gravação, Ana Exemplo.
+field	510	3#	$a Catálogo Fictício, n. 12
+field	510	0#	$a Índice Fictício $b 1980-1990
+field	511	0#	$a Bruno Exemplo, piano.
+field	520	4#	$a Um aviso.
+field	520	##	$a O primeiro resumo
+field	520	##	$a O segundo resumo. Mais dele.
+field	524	##	$a Cite como: Concerto.
+field	525	##	$a Tem um suplemento.
+field	563	##	$a Capa em couro.
+field	586	##	$a Prêmio Fictício, 2006.
+field	587	0#	$a Catálogo a data
+note	Mestrado em Música Universidade Fictícia 2005
+note	Gravação, Ana Exemplo.
+note	Catálogo Fictício, n. 12
+note	Índice Fictício 1980-1990
+note	Bruno Exemplo, piano.
+note	Um aviso.
+note	O primeiro resumo
+note	O segundo resumo. Mais dele.
+note	Cite como: Concerto.
+note	Tem um suplemento.
+note	Capa em couro.
+note	Prêmio Fictício, 2006.
+note	Catálogo a data

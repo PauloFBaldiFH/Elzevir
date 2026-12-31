@@ -6,10 +6,10 @@ use super::*;
 
 /// A thesis with a price that is not read, and a disc: the second has a local field.
 const SOURCE: &str = concat!(
-    "=LDR  00000nam a2200000 a 4500\n=245  10$aTítulo Reservado\n=502  \\\\$aTese fictícia\n",
+    "=LDR  00000nam a2200000 a 4500\n=245  10$aTítulo Reservado\n=538  \\\\$aRequisito fictício\n",
     "=853  20$8Numeração\n\n",
     "=LDR  00000njm a2200000 a 4500\n=245  10$aDisco Reservado\n",
-    "=502  \\\\$aOutra tese\n=700  12$aPessoa Reservada$tCanção\n=901  \\\\$aLocal\n",
+    "=538  \\\\$aOutro requisito\n=700  12$aPessoa Reservada$tCanção\n=901  \\\\$aLocal\n",
 );
 
 #[test]
@@ -36,7 +36,7 @@ fn the_review_and_the_result_say_what_stays_only_in_the_original() {
     assert_status(&review, 200);
     let section = part(&review, "O que vai ficar só no registro original");
     for said in [
-        ">502</td><th scope=\"row\">Nota de tese</th><td>2</td>",
+        ">538</td><th scope=\"row\">Requisitos do sistema</th><td>2</td>",
         ">700</td><th scope=\"row\">Outra pessoa, só a parte $t</th><td>1</td>",
         ">853</td><th scope=\"row\">Numeração prevista</th><td>1</td>",
         ">901</td><th scope=\"row\">Campo sem nome oficial</th><td>1</td>",
@@ -51,7 +51,7 @@ fn the_review_and_the_result_say_what_stays_only_in_the_original() {
     let page = get(result);
     let section = part(&page, "O que ficou só no registro original");
     assert!(
-        section.contains(">Nota de tese</th><td>2</td>"),
+        section.contains(">Requisitos do sistema</th><td>2</td>"),
         "{section}"
     );
     assert!(!section.contains("Reservad"), "{section}");
@@ -62,7 +62,7 @@ fn the_review_and_the_result_say_what_stays_only_in_the_original() {
     assert_eq!(
         report["left"]["fields"][0],
         serde_json::json!({
-            "tag": "502", "status": "source_only", "after_first": false,
+            "tag": "538", "status": "source_only", "after_first": false,
             "subfields": "", "records": 2,
         })
     );
