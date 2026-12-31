@@ -598,6 +598,7 @@ impl Collector {
                             crate::managed_restore::RECOVERED => "restore-recovered",
                             crate::managed_restore::PENDING => "restore-pending",
                             "undone" => "op-undone",
+                            "uncopied" => "op-uncopied",
                             "unfinished" => "op-unfinished",
                             "unreachable" => "op-unreachable",
                             "denied" => "op-denied",

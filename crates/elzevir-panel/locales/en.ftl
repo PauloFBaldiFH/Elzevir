@@ -72,6 +72,7 @@ op-completed = Completed
 op-failed = Failed
 op-interrupted = Interrupted
 op-undone = It did not work, and the previous version came back
+op-uncopied = The library could not be copied first, so nothing changed. Check the free space
 op-unfinished = Stopped halfway
 op-unreachable = Could not download from GitHub
 op-denied = Needs an administrator

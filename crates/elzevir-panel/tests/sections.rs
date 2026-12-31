@@ -428,13 +428,21 @@ fn after_an_update_the_panel_offers_only_to_reopen() {
 fn a_failed_installation_says_why_next_to_the_versions() {
     for lang in ["en", "pt-BR"] {
         let m = messages(lang);
-        for state in ["op-undone", "op-unreachable", "op-unfinished", "op-denied"] {
+        for state in [
+            "op-undone",
+            "op-uncopied",
+            "op-unreachable",
+            "op-unfinished",
+            "op-denied",
+        ] {
             let mut panel = with_program(false, ProgramState::Settled);
             let Mode::Live(live) = &mut panel.mode else {
                 unreachable!()
             };
             live.snapshot.as_mut().unwrap().operations.jobs[0].state = state;
+            // A long reason goes on in the next line.
             let shown = screen(&panel, lang, (80, 24)).join("\n");
+            let shown = shown.split_whitespace().collect::<Vec<_>>().join(" ");
             let said = format!("{} {}", m.get("version-last"), m.get(state));
             assert!(shown.contains(&said), "{said}\n{shown}");
         }

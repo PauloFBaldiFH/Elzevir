@@ -275,6 +275,27 @@ fn a_library_that_was_stopped_stays_stopped() {
 }
 
 #[test]
+fn a_copy_that_cannot_be_made_leaves_the_library_as_it_was() {
+    let library = Library::new();
+    let program = std::fs::read(&library.program).unwrap();
+    let package = library.package(&working());
+    // No folder can be made where a file already is, as no copy fits in a full disk.
+    std::fs::write(library.data.join("backups"), b"").unwrap();
+    for running in [true, false] {
+        if !running {
+            library.stop();
+        }
+        let undone = library.update(&package).output().unwrap();
+        assert!(!undone.status.success());
+        let said = String::from_utf8_lossy(&undone.stderr);
+        assert!(said.contains("nothing was changed"), "{said}");
+        assert!(library.runs(&program), "another program is installed");
+        assert_eq!(library.server().is_some(), running);
+        assert_eq!(library.leftovers(), Vec::<String>::new());
+    }
+}
+
+#[test]
 fn a_version_that_does_not_run_gives_the_place_back_to_the_previous_one() {
     let library = Library::new();
     let program = std::fs::read(&library.program).unwrap();

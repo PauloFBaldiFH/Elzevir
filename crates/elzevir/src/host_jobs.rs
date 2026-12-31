@@ -624,6 +624,7 @@ fn receipts_all(directory: &Path) -> Result<Vec<Receipt>, String> {
                     | "unsupported"
                     | "interrupted"
                     | "undone"
+                    | "uncopied"
                     | "unfinished"
                     | "unreachable"
                     | "denied"
@@ -686,6 +687,7 @@ pub(crate) fn wait(directory: &Path, id: &str) -> Result<(), String> {
         }
         match receipt.state.as_str() {
             "completed" => return Ok(()),
+            "uncopied" => return Err(crate::update::UNCOPIED.to_owned()),
             "failed"
             | "unsupported"
             | "interrupted"
