@@ -27,6 +27,8 @@ On export, when classes have changed, leader 06 and 07 come from the reverse tab
 | title | `245$a`; when the record has a uniform title (`130$a`, otherwise `240$a`), which names the Hub, the Work's own title is the title proper with its parts and subtitle (`245 $a $n $p : $b`, as the Instance title) |
 | classification and scheme | `082$a` (`ddc`), otherwise `080$a` (`udc`), otherwise `050$a` (`lcc`) |
 | summary | `520$a` of the first `520` whose first indicator is not `4` (content advice) |
+| other summaries | `$a`, `$b` and `$c` of each later `520`, content advice aside, as `bf:summary` statements |
+| thesis | `502` ([thesis](thesis.md)) |
 | target audience | `521$a` |
 | languages | each 3-letter code in each `041$a` (Koha sometimes joins them as `porfre` within a subfield); without `041`, use `008/35-37` when it is neither blank nor `|||` |
 | primary contribution | `100` (person or family when the 1st indicator is `3`), `110` (body), `111` (event) |
@@ -60,6 +62,17 @@ On export, when classes have changed, leader 06 and 07 come from the reverse tab
 | OCLC number | `035$a` starting with `(OCoLC)`, kept as written; on export a value stored without the prefix gets it back. Migration 213 moves control numbers stored before with that prefix to this kind |
 | control number | any other `035$a` |
 | notes, in order | `500$a` (general), `505` (contents: `$a`, or `$g`, `$t`, and `$r` in field order, joined by spaces), `590$a` (local); punctuation is retained |
+
+**Notes with a type.** Each becomes a `bf:Note` with the `bf:noteType` that the conversion of the Library of Congress gives it, from the `mnotetype` list, and goes back to the same field. The text keeps its punctuation.
+
+| Of | Fields and types |
+|---|---|
+| the Instance | `501` with, `504` bibliography, `510` reference citation (first indicator `3`, `4` or blank), `513` report type, `515` issuance information, `516` type of computer data, `524` cite as, `530` additional physical form, `533` reproduction version, `534` original version, `536` funding information, `544` and `581` related material, `545` biographical data or administrative history, `550` issuing body, `555` index or finding aid, `556` documentation, `563` binding, `585` exhibition, `588` description source |
+| the Work | `508` credits, `511` participants, `525` supplement, `546` language, `586` award, `587` data source, or data not found when the first indicator is `0` |
+
+- A `510` whose first indicator is `0`, `1` or `2` says that a source indexes the resource: it is a `bf:relation` of the Work, `indexedin`, to a Work with the title (`$a`), the ISSN (`$x`) and two notes, what it covers (`$b`) and where in it the resource is (`$c`).
+- An edited note is a new field, with the first indicator of the table: a `511` that asked for the word "Cast" before it (`1`) no longer does.
+- `583` (conservation) stays in the source record: it has dates, agents and a mark of privacy, and waits for a place of its own ([MARC coverage](marc-coverage.md)).
 
 New local notes have staff access by default. The recipe can preserve the existing policy on replacement or assign staff or public access. The OPAC, the public index, RDF and every public copy of the record honor note visibility ([what the public does not see](opac-visibility.md), item 11b).
 

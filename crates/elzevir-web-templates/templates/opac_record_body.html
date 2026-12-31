@@ -41,10 +41,10 @@
   {% for warning in content_warnings %}<span class="field-value">{{ warning }}</span>{% endfor %}
 </div>
 {% endif %}
-{% if let Some(summary) = summary %}
+{% if !summaries.is_empty() %}
 <div class="field-row">
   <span class="field-label">{{ t.get("opac-record-summary") }}</span>
-  <span class="field-value">{{ summary }}</span>
+  {% for summary in summaries %}<span class="field-value">{{ summary }}</span>{% endfor %}
 </div>
 {% endif %}
 {% if !contents.is_empty() %}
@@ -102,5 +102,15 @@
   <span class="field-label">{{ t.get("opac-record-related") }}</span>
   {% for location in related %}<span class="field-value">{% if location.link %}<a class="online-link" href="{% if let Some(through) = location.through %}{{ through }}{% else %}{{ location.address }}{% endif %}" rel="noopener noreferrer">{{ location.address }}</a>{% if location.through.is_some() %} <span class="muted">{{ t.get("opac-record-by-subscription") }}</span>{% endif %}{% else %}{{ location.address }}{% endif %}{% for note in location.notes %} · {{ note }}{% endfor %}</span>{% endfor %}
 </div>
+{% endif %}
+{% if !details.is_empty() %}
+<details class="more-details">
+  <summary>{{ t.get("opac-record-more-details") }}</summary>
+  {% for detail in details %}<div class="field-row">
+    <span class="field-label">{{ detail.label }}</span>
+    {% for value in detail.values %}<span class="field-value">{{ value }}</span>{% endfor %}
+  </div>
+  {% endfor %}
+</details>
 {% endif %}
 {% endblock %}

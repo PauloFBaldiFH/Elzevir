@@ -3103,7 +3103,7 @@
     {
       "key": "opac.portal.hidden_notes",
       "type": "option_set",
-      "options": ["general", "contents", "local", "with", "biblio", "report", "issuance", "computer", "addphys", "repro", "orig", "fundinfo", "related", "adminhist", "biogdata", "lang", "issuing", "finding", "index", "doc", "exhibit", "descsource"],
+      "options": ["general", "contents", "local", "with", "biblio", "credits", "refcitation", "participants", "report", "issuance", "computer", "citeas", "suppl", "addphys", "repro", "orig", "fundinfo", "related", "adminhist", "biogdata", "lang", "issuing", "finding", "index", "doc", "binding", "exhibit", "award", "datasource", "datanf", "descsource"],
       "koha_default": "",
       "exceptions": [],
       "koha_origin": ["NotesToHide"],
