@@ -129,6 +129,14 @@ pub enum RegistryChange {
         /// Whether it shows.
         shown: bool,
     },
+    /// Whether patrons pick up holds at the branch (docs/specs/circulation/holds.md, item
+    /// 5b).
+    HoldPickup {
+        /// The branch.
+        branch: BranchId,
+        /// Whether they do.
+        taken: bool,
+    },
     /// The switch: Koha's `NewItemsDefaultLocation`, one code for every branch (items.md,
     /// item 47).
     KohaNewItemPlace {
@@ -213,7 +221,8 @@ pub fn checked(change: RegistryChange) -> Result<RegistryChange, RegistryRefusal
         change @ (RegistryChange::Delete(_)
         | RegistryChange::NewItemPlace { .. }
         | RegistryChange::Registration { .. }
-        | RegistryChange::InTheOpac { .. }) => change,
+        | RegistryChange::InTheOpac { .. }
+        | RegistryChange::HoldPickup { .. }) => change,
         RegistryChange::KohaNewItemPlace { code } => {
             RegistryChange::KohaNewItemPlace { code: name(code)? }
         }

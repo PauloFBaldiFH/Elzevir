@@ -277,6 +277,9 @@ pub(crate) fn report(prefs: &PrefsReport) -> String {
         if choice.0 == ChoiceKey::NumberedCredits {
             text.push_str("account_credit_types.credit_number_enabled");
         }
+        if choice.0 == ChoiceKey::DebtsNotCounted {
+            text.push_str("account_debit_types.restricts_checkouts");
+        }
         text.push_str(&info.koha_origin.join(", "));
         text.push('\n');
     }

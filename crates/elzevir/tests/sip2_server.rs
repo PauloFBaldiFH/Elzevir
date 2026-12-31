@@ -29,7 +29,7 @@ use elzevir_app::catalog::ItemStatus;
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore as _,
-    OptionName,
+    OptionName, OptionSet,
 };
 use elzevir_app::commands::WriteOutput;
 use elzevir_app::commands::{StaffCommand, WriteCommand};
@@ -713,6 +713,55 @@ fn the_patron_status_tells_the_family_debt_over_its_limit() {
             "AFGreetings from Elzevir.  -- Patron blocked by fines (6) on related accounts|"
         ),
         "{status}"
+    );
+}
+
+/// The terminal hears only of the debts that count to the limit of loans, as in Koha
+/// (docs/specs/circulation/account.md, item 8a).
+#[test]
+fn a_kind_of_debt_that_does_not_count_is_not_told_to_the_terminal() {
+    let dir = tempfile::tempdir().unwrap();
+    let setup = library(&dir);
+    let database = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    database
+        .execute(
+            "INSERT INTO account_lines (patron_id, debit_type, status, amount, outstanding,
+                 created_at, updated_at)
+             VALUES (?1, 'OVERDUE', 'RETURNED', 600, 600,
+                 '2026-11-01T10:00:00-03:00[America/Sao_Paulo]',
+                 '2026-11-01T10:00:00-03:00[America/Sao_Paulo]')",
+            [setup.patron.0],
+        )
+        .unwrap();
+    let status = || {
+        let (answers, _) = converse(
+            &setup,
+            &[
+                "9300CNterm1|COterminal-secret|CPCentral|",
+                "2300120261126    143005AOCentral|AA000001|ADleitura-segura|",
+            ],
+        );
+        answers[1].clone()
+    };
+    let blocked = status();
+    assert!(
+        blocked.contains("|BV6|") && blocked.contains("Patron blocked by fines"),
+        "{blocked}"
+    );
+    submit(
+        &setup.store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+            choice: Choice(ChoiceKey::DebtsNotCounted),
+            value: ChoiceValue::OptionSet(OptionSet::from_text("OVERDUE").unwrap()),
+            row_version: setup.store.circulation_row().unwrap().row_version,
+            reason: Some("board decision".to_owned()),
+        }),
+    )
+    .unwrap();
+    let free = status();
+    assert!(
+        free.contains("|BV0|") && !free.contains("blocked"),
+        "{free}"
     );
 }
 

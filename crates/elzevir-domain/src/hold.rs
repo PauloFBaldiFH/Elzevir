@@ -753,7 +753,7 @@ pub struct HoldRequestFacts<'a> {
     pub instance: InstanceId,
     /// Its Items, in the order they were added, with where each stands.
     pub items: &'a [ShelvedItem],
-    /// The branches there are.
+    /// The branches that take holds for pickup (docs/specs/circulation/holds.md, item 5b).
     pub branches: &'a [BranchId],
     /// The transfer limits of the Items' policies and the groups of branches.
     pub network: BranchNetwork<'a>,
@@ -1115,9 +1115,11 @@ fn hold_allowed_refusal(
 
 /// Where a hold on the Item may be picked up.
 ///
-/// Koha: `Koha::Item::pickup_locations` (every branch is a pickup location, no transfer
-/// limits; a branch in no group offers nothing where the rule asks for a group). Kept apart, Koha answers with the Item's own branch before it reads
-/// any rule.
+/// `branches` are those that take holds for pickup, so no rule offers another one.
+///
+/// Koha: `Koha::Item::pickup_locations` (no transfer limits; a branch in no group offers
+/// nothing where the rule asks for a group). Kept apart, Koha answers with the Item's own
+/// branch before it reads any rule or whether that branch takes holds for pickup.
 #[must_use]
 pub fn pickup_locations(
     rules: &[CirculationRule],
@@ -1141,9 +1143,10 @@ pub fn pickup_locations(
     ) {
         return Vec::new();
     }
+    let only = |branch: BranchId| branches.iter().copied().filter(|b| *b == branch).collect();
     match fulfillment {
-        "homebranch" => vec![item.home],
-        "holdingbranch" => vec![item.holding],
+        "homebranch" => only(item.home),
+        "holdingbranch" => only(item.holding),
         "holdgroup" => network.hold_group_of(item.home, branches),
         "patrongroup" => network.hold_group_of(patron.branch, branches),
         _ => branches.to_vec(),
@@ -1179,7 +1182,8 @@ pub fn holds_on_one_title(facts: &HoldRequestFacts<'_>) -> Option<u32> {
 /// Whether the rules let the patron hold the Item; without a pickup branch, the transfer
 /// limits are not checked.
 ///
-/// Koha: `C4::Reserves::CanItemBeReserved` (no recalls; every branch is a pickup location).
+/// Koha: `C4::Reserves::CanItemBeReserved` (no recalls; whether the pickup branch takes
+/// holds, `libraryNotPickupLocation`, is asked before any rule).
 fn check_item(
     facts: &HoldRequestFacts<'_>,
     ShelvedItem {
@@ -1979,6 +1983,20 @@ mod tests {
             ),
             vec![ANNEX]
         );
+        // A branch that takes no holds for pickup is not offered, whatever the rule names.
+        for of_item in ["homebranch", "holdingbranch"] {
+            let rules = [rule(RuleKind::HoldFulfillmentPolicy, None, of_item)];
+            assert!(
+                pickup_locations(
+                    &rules,
+                    &patron(),
+                    &annex_item,
+                    &BranchNetwork::default(),
+                    &[CENTRAL]
+                )
+                .is_empty()
+            );
+        }
         let group = [rule(RuleKind::HoldFulfillmentPolicy, None, "holdgroup")];
         assert!(
             pickup_locations(

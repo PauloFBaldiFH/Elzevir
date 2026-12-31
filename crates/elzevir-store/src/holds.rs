@@ -265,6 +265,35 @@ pub(crate) fn branches(connection: &Connection) -> rusqlite::Result<Vec<BranchId
         .collect()
 }
 
+/// The branches where holds are picked up (docs/specs/circulation/holds.md, item 5b).
+///
+/// Koha: `Koha::Libraries` with `pickup_location` on.
+pub(crate) fn pickup_branches(connection: &Connection) -> rusqlite::Result<Vec<BranchId>> {
+    let without = crate::registries::without_pickup(connection)?;
+    let mut all = branches(connection)?;
+    all.retain(|branch| !without.contains(branch));
+    Ok(all)
+}
+
+/// Whether a hold may be picked up at `branch`: it exists, and the library takes holds there.
+///
+/// Koha: `C4::Reserves::CanItemBeReserved` (`libraryNotFound`, `libraryNotPickupLocation`).
+pub(crate) fn check_pickup(
+    connection: &Connection,
+    branch: BranchId,
+) -> Result<Vec<BranchId>, CommandFailed<WriteRefusal>> {
+    let there = pickup_branches(connection).map_err(storage)?;
+    if there.contains(&branch) {
+        return Ok(there);
+    }
+    let known = branches(connection).map_err(storage)?.contains(&branch);
+    Err(refused(if known {
+        HoldRefused::NoPickupThere
+    } else {
+        HoldRefused::UnknownBranch
+    }))
+}
+
 /// What the patron's hold form offers for `instance` on `today`: the next Item available
 /// and the Items the patron may choose (docs/specs/circulation/holds.md, item 4.9).
 /// `None` when the patron or the record is unknown.
@@ -306,7 +335,7 @@ pub(crate) fn with_facts<T>(
     }
     let rules = read_rules(connection)?;
     let holds = current_holds(connection, patron, today)?;
-    let branches = branches(connection)?;
+    let branches = pickup_branches(connection)?;
     let joined = Joined::read(connection, items.iter().map(|shelved| &shelved.item))?;
     let closed = shelf_pickup::closed(connection, (placer, holder.category), instance.0, policy)?;
     Ok(Some(answer(&HoldRequestFacts {
@@ -534,10 +563,7 @@ fn with_hold_facts<T>(
         }
         (HoldPlacer::Staff | HoldPlacer::Terminal, _) => patron.apart,
     };
-    let branches = branches(connection).map_err(storage)?;
-    if !branches.contains(&hold.pickup) {
-        return Err(refused(HoldRefused::UnknownBranch));
-    }
+    let branches = check_pickup(connection, hold.pickup)?;
     let rules = read_rules(connection).map_err(storage)?;
     let mut holds = current_holds(connection, hold.patron, today).map_err(storage)?;
     if joins.is_some() {

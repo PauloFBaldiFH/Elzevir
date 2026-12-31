@@ -161,11 +161,13 @@ fn facts(
 ) -> rusqlite::Result<SelfRenewalFacts> {
     let period = crate::patrons::enrolment_of(connection, found.category)
         .map_err(|_| rusqlite::Error::InvalidQuery)?;
-    let family = crate::guarantors::family_debt(connection, patron)?;
+    let spared = policy.debts_not_counted().value;
+    let family = crate::guarantors::family_debt(connection, patron, spared)?;
     // The patron renews in the portal, which is at the patron's own branch.
     let policy = &crate::policy_exceptions::for_patron(connection, policy, patron, None)?;
     let own = policy.debt().limit.value.map(|limit| {
-        crate::accounts::owed(connection, patron).map(|owed| LimitedDebt { owed, limit })
+        crate::accounts::owed_for_loans(connection, patron, spared)
+            .map(|owed| LimitedDebt { owed, limit })
     });
     Ok(SelfRenewalFacts {
         expiry: found.expires,

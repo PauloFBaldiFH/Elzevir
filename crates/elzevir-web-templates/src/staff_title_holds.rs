@@ -74,8 +74,8 @@ pub struct StaffTitleHolds<'a> {
     pub pickup_of_item: Option<(&'static str, String)>,
     /// Whether that choice is the one selected.
     pub from_item: bool,
-    /// The pickup branches.
-    pub desks: Vec<DeskOption>,
+    /// The branches where a hold may be picked up.
+    pub pickups: Vec<DeskOption>,
     /// Whether the hold may enter the queue on a later day.
     pub may_start_later: bool,
     /// The first day typed.
