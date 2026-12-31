@@ -4,6 +4,7 @@
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal};
 use elzevir_app::history::{Change, HistoryReader, entry};
 use elzevir_app::record_bin::Unfit;
+use elzevir_app::staff::Permission;
 use elzevir_app::undo::Undone;
 use elzevir_app::work_move::{EmptiedHub, WorkMove};
 use elzevir_domain::catalog::{HubId, WorkId};
@@ -12,6 +13,13 @@ use elzevir_domain::statement::{EntityKind, Statement, Value};
 use crate::library::{Answer, Library, at};
 use crate::merge_refusals::refusal;
 use crate::whole::{assert_same, snapshot, strings};
+
+/// The library whose Hub nothing links to: the full record names it in statements of its own.
+fn library() -> Library {
+    let library = Library::new();
+    library.write("DELETE FROM statements WHERE entity_kind = 1 AND entity_id = {hub};");
+    library
+}
 
 impl Library {
     fn try_move_work(&self, work: i64, to: Option<i64>, emptied: EmptiedHub) -> Answer {
@@ -53,7 +61,7 @@ impl Library {
 
 #[test]
 fn the_last_work_leaves_its_hub_and_undoing_brings_the_hub_back() {
-    let library = Library::new();
+    let library = library();
     let full = library.full;
     let before = snapshot(&library);
     let instance = library.version("instances", full.instance);
@@ -75,7 +83,7 @@ fn the_last_work_leaves_its_hub_and_undoing_brings_the_hub_back() {
 
 #[test]
 fn a_work_goes_to_another_hub_and_the_others_of_both_are_shown_again() {
-    let library = Library::new();
+    let library = library();
     let full = library.full;
     library.write(
         "INSERT INTO hubs (id, title) VALUES (71, 'Outro');
@@ -122,7 +130,7 @@ fn a_work_goes_to_another_hub_and_the_others_of_both_are_shown_again() {
 
 #[test]
 fn a_work_of_its_own_leaves_its_places_in_lists_to_the_hub() {
-    let library = Library::new();
+    let library = library();
     let full = library.full;
     library.write(
         "DELETE FROM saved_list_families;
@@ -148,13 +156,14 @@ fn a_work_of_its_own_leaves_its_places_in_lists_to_the_hub() {
 
 #[test]
 fn undoing_follows_a_merged_hub_and_says_when_the_hub_is_gone() {
-    let library = Library::new();
+    let library = library();
     let full = library.full;
     library.move_work(full.work, None, EmptiedHub::Keep);
     let save = library.last();
     library.write("INSERT INTO hubs (id, title) VALUES (71, 'Outro');");
     let merge = library.merging_hubs(71, full.hub);
-    library.run(CatalogCommand::MergeHubs(merge)).unwrap();
+    let staff = library.account("fusao", &[Permission::MergeRecords]);
+    library.merge_titles(staff, CatalogCommand::MergeHubs(merge));
     library.undo(save);
     assert_eq!(library.hub_of(full.work), 71);
 
@@ -168,7 +177,7 @@ fn undoing_follows_a_merged_hub_and_says_when_the_hub_is_gone() {
 
 #[test]
 fn a_move_that_cannot_be_is_refused_and_writes_nothing() {
-    let library = Library::new();
+    let library = library();
     let full = library.full;
     let before = snapshot(&library);
     let keep = EmptiedHub::Keep;
@@ -206,7 +215,7 @@ fn a_move_that_cannot_be_is_refused_and_writes_nothing() {
 
 #[test]
 fn a_hub_that_another_block_links_to_can_only_stay() {
-    let library = Library::new();
+    let library = library();
     let full = library.full;
     let hub = at(EntityKind::Hub, full.hub);
     library.describe(
