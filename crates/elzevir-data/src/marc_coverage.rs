@@ -24,8 +24,6 @@ pub enum Occurrences {
     First,
     /// The first one with this second indicator, and all the others.
     FirstWithSecond(u8),
-    /// The first one without this first indicator, and all those with it.
-    FirstWithoutFirst(u8),
 }
 
 /// One line of the register.

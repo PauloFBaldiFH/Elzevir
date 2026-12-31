@@ -486,12 +486,12 @@ fn option_set(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
     unique.dedup();
     // The places of a set are kept in one number.
     if values.is_empty()
-        || values.len() > 24
+        || values.len() > 32
         || unique.len() != values.len()
         || !values.iter().all(named)
     {
         return Err(format!(
-            "{JSON}: {at}: `options` names one to 24 different values, each a word of ASCII letters and digits"
+            "{JSON}: {at}: `options` names one to 32 different values, each a word of ASCII letters and digits"
         ));
     }
     let default = match value.get("koha_each") {

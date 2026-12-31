@@ -416,6 +416,7 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
             .map(|(_, text)| text.clone())
             .chain(instance.typed_notes.iter().map(|note| note.text.clone()))
             .chain(instance.content_warnings.iter().cloned())
+            .chain(instance.other_summaries.iter().cloned())
             .collect(),
         date: instance.date.clone(),
         material: instance.material,

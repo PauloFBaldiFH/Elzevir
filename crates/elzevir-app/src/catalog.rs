@@ -1799,6 +1799,13 @@ pub struct InstanceView {
     pub typed_notes: Vec<crate::description::TypedNote>,
     /// What warns the reader of the content (docs/specs/catalog/editing.md, item 69).
     pub content_warnings: Vec<String>,
+    /// The Work's summaries after the first, in order.
+    pub other_summaries: Vec<String>,
+    /// The physical description, as ISBD writes it.
+    pub physical: Option<String>,
+    /// What the OPAC shows under "More details" (docs/specs/opac/search-and-record.md,
+    /// item 7b).
+    pub details: Vec<crate::description::PublicDetail>,
     /// Language codes, in order.
     pub languages: Vec<String>,
     /// The titles and numbers of its hosts, which search finds it by
@@ -2412,6 +2419,9 @@ pub(crate) mod tests_support {
             cancelled_numbers: Vec::new(),
             typed_notes: Vec::new(),
             content_warnings: Vec::new(),
+            other_summaries: Vec::new(),
+            physical: None,
+            details: Vec::new(),
             publisher: None,
             date: None,
             classification: None,

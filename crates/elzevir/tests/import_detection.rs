@@ -150,7 +150,7 @@ fn the_command_says_what_stays_only_in_the_original_record() {
         leader: *b"00000nam a2200000 a 4500",
         fields: vec![
             field(b"245", &[(b'a', "Private title")]),
-            field(b"502", &[(b'a', "Private thesis")]),
+            field(b"538", &[(b'a', "Private system")]),
             field(b"700", &[(b'a', "Private person"), (b't', "Private work")]),
             field(
                 b"952",
@@ -171,7 +171,7 @@ fn the_command_says_what_stays_only_in_the_original_record() {
     let said = String::from_utf8_lossy(&imported.stdout);
     for line in [
         "What stayed only in the original record\n",
-        "    502  Thesis note: 1 record\n",
+        "    538  System requirements: 1 record\n",
         "    700  Other person, only part $t: 1 record\n",
         "  1 item has a price that Elzevir did not understand.\n    Record 1, item 1\n",
     ] {
