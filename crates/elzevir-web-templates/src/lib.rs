@@ -2033,8 +2033,8 @@ pub struct OpacRecordBody<'a> {
     pub identifiers: Vec<&'a str>,
     /// Language codes.
     pub languages: Vec<String>,
-    /// Summary.
-    pub summary: Option<&'a str>,
+    /// The summaries, the first one first.
+    pub summaries: Vec<&'a str>,
     /// Target audience.
     pub audience: Option<&'a str>,
     /// What warns of the content (docs/specs/catalog/editing.md, item 69).
@@ -2043,11 +2043,23 @@ pub struct OpacRecordBody<'a> {
     pub notes: Vec<&'a str>,
     /// Contents notes.
     pub contents: Vec<&'a str>,
+    /// What the record says besides, under "More details" (item 7b).
+    pub details: Vec<RecordDetail>,
     /// Its electronic locations that are the resource itself
     /// (search-and-record.md, item 22).
     pub online: Vec<OnlineLink<'a>>,
     /// Its related resources, each with its notes (item 22).
     pub related: Vec<OnlineLink<'a>>,
+}
+
+/// A line of "More details" on the record page (docs/specs/opac/search-and-record.md,
+/// item 7b).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecordDetail {
+    /// What it is.
+    pub label: String,
+    /// What the record says of it.
+    pub values: Vec<String>,
 }
 
 /// An electronic location on the record page (docs/specs/opac/search-and-record.md,

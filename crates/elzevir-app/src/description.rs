@@ -294,6 +294,69 @@ pub fn other_summaries(work: &Description) -> Vec<String> {
         .collect()
 }
 
+/// The properties under "More details" on the OPAC record, in the order they show
+/// (docs/specs/opac/search-and-record.md, item 7b). It is a closed list: a property that is
+/// not here stays with the staff.
+pub const PUBLIC_DETAILS: [&str; 30] = [
+    "dissertation",
+    "responsibilityStatement",
+    "originDate",
+    "originPlace",
+    "copyrightDate",
+    "frequency",
+    "firstIssue",
+    "lastIssue",
+    "duration",
+    "capture",
+    "scale",
+    "cartographicAttributes",
+    "geographicCoverage",
+    "temporalCoverage",
+    "ensemble",
+    "keyMode",
+    "tempo",
+    "musicFormat",
+    "notation",
+    "illustrativeContent",
+    "colorContent",
+    "supplementaryContent",
+    "soundCharacteristic",
+    "videoCharacteristic",
+    "projectionCharacteristic",
+    "digitalCharacteristic",
+    "systemRequirement",
+    "contentAccessibility",
+    "awards",
+    "credits",
+];
+
+/// A property of [`PUBLIC_DETAILS`] with its values, of the Work and then of the Instance.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PublicDetail {
+    /// The name of the property.
+    pub property: &'static str,
+    /// Each value once, in order.
+    pub values: Vec<Value>,
+}
+
+/// What `descriptions` say of the properties of [`PUBLIC_DETAILS`]; one that has nothing is
+/// left out.
+#[must_use]
+pub fn public_details(descriptions: &[&Description]) -> Vec<PublicDetail> {
+    PUBLIC_DETAILS
+        .iter()
+        .filter_map(|property| {
+            let mut values: Vec<Value> = Vec::new();
+            for statement in descriptions.iter().flat_map(|of| &of.statements) {
+                if statement.property == *property && !values.contains(&statement.value) {
+                    values.push(statement.value.clone());
+                }
+            }
+            (!values.is_empty()).then_some(PublicDetail { property, values })
+        })
+        .collect()
+}
+
 /// The physical description of an Instance as ISBD writes it: the extent, then ` : ` and
 /// the physical details, ` ; ` and the dimensions, ` + ` and the accompanying material
 /// (bibframe-completo.md, item 29, part 5e).
