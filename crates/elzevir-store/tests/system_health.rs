@@ -164,6 +164,30 @@ fn a_channel_counts_its_week_and_keeps_failing_only_after_three_in_a_row() {
     assert_eq!(mail.oldest, None);
 }
 
+/// system-health.md, item 10: a full mailbox is not a channel that is stopped, and a server
+/// that takes nothing is.
+#[test]
+fn a_notice_refused_for_now_is_no_trouble_while_the_others_go() {
+    let library = Library::new();
+    let created = "2026-12-20T09:00:00-03:00[America/Sao_Paulo]";
+    for id in 1..=2 {
+        library.notice(id, "email", Some("ana@example.org"), created);
+    }
+    let at = |hour: u8| format!("2026-12-21T{hour:02}:00:00-03:00[America/Sao_Paulo]");
+    let mail = || {
+        let all = library.store.channel_notices(date(2026, 12, 18)).unwrap();
+        *all.iter()
+            .find(|one| one.channel == Transport::Email)
+            .unwrap()
+    };
+    let refused = NoticeOutcome::Postponed { code: Some(450) };
+    library.mark(1, refused, &at(10));
+    library.mark(2, refused, &at(10));
+    assert!(mail().oldest.is_some(), "nothing went out since");
+    library.mark(2, NoticeOutcome::Sent, &at(11));
+    assert_eq!((mail().waiting, mail().oldest), (1, None));
+}
+
 /// How the queue is, from the first day of the count on.
 fn queue(store: &ElzevirStore) -> WriteQueue {
     store.write_queue(date(2000, 1, 1)).unwrap()

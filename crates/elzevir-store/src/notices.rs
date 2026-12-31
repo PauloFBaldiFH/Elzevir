@@ -18,7 +18,7 @@ use elzevir_app::notice_center::{DailyRun, NoticeAsk, NoticesPage};
 use elzevir_app::notices::{
     CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem, NoticeOutcome,
     NoticeQueue, NoticeQueueError, OverdueReport, PassedOnReport, PendingNotice, PlacedHoldAbout,
-    RequestAbout, SerialIssueAbout, SuggestionAbout, SuggestionHold,
+    PostponedNotice, RequestAbout, SerialIssueAbout, SuggestionAbout, SuggestionHold,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::tasks::Task;
@@ -603,7 +603,8 @@ fn enqueue(
 }
 
 /// Applies `circ.mark_notice`: a pending notice becomes sent or failed. The reason of a
-/// failure stays in the logged command (notices.md, item 44).
+/// failure stays in the logged command (notices.md, item 44). One refused for now stays
+/// pending, and `sent_at` keeps when that first happened (item 21b).
 ///
 /// Koha: `C4::Letters::_set_message_status`.
 pub(crate) fn mark(
@@ -614,7 +615,9 @@ pub(crate) fn mark(
 ) -> Applied {
     let marked: Option<(String, i64, String)> = connection
         .query_row(
-            "UPDATE notices SET status = ?2, sent_at = ?3
+            "UPDATE notices
+                SET status = ?2,
+                    sent_at = CASE ?2 WHEN 'pending' THEN coalesce(sent_at, ?3) ELSE ?3 END
              WHERE id = ?1 AND status = 'pending'
              RETURNING kind, patron_id, transport",
             params![notice.0, outcome.as_str(), at.to_string()],
@@ -641,7 +644,7 @@ pub(crate) fn mark(
         .filter(|(kind, _, _)| {
             !NoticeTextKind::from_name(kind).is_some_and(NoticeTextKind::to_library)
         })
-        .filter(|_| outcome.copies().is_none())
+        .filter(|_| outcome.as_str() == "failed")
         .map(|(_, patron, _)| PatronId(patron));
     if let Some(patron) = undelivered.filter(|_| outcome.is_about_the_address()) {
         restrict_for_failed_notice(connection, patron, &at.to_string()).map_err(storage)?;
@@ -758,8 +761,26 @@ fn pending_sql() -> String {
            AND (n.transport = 'print' OR n.to_address IS NOT NULL)
            AND {still_true}
            AND (?3 IS NULL OR p.branch_id IN (SELECT value FROM json_each(?3)))
+           AND n.id > ?4 AND (?5 IS NULL OR (n.sent_at IS NOT NULL) = ?5)
          ORDER BY n.id LIMIT ?1"
     )
+}
+
+/// Which of the notices that wait [`pending`] reads.
+#[derive(Clone, Copy)]
+struct Waiting {
+    /// Only those after this one.
+    after: NoticeId,
+    /// Only those refused for now already, or only the others; `None` for both.
+    postponed: Option<bool>,
+}
+
+impl Waiting {
+    /// Every one of them.
+    const ALL: Self = Self {
+        after: NoticeId(0),
+        postponed: None,
+    };
 }
 
 /// The oldest notices still pending by `transport`, at most `limit`, with their Items; an
@@ -769,6 +790,7 @@ fn pending(
     connection: &Connection,
     transport: Transport,
     sight: Option<&str>,
+    waiting: Waiting,
     limit: usize,
 ) -> rusqlite::Result<Vec<PendingNotice>> {
     let mut statement = connection.prepare_cached(&pending_sql())?;
@@ -776,61 +798,75 @@ fn pending(
     let offered = crate::notice_languages::offered(connection)?;
     let addresses = crate::notice_destinations::notice_email(connection)?;
     let notices = statement
-        .query_map(params![limit, transport.as_str(), sight], |row| {
-            let first: Option<String> = row.get(2)?;
-            let surname: String = row.get(3)?;
-            let kind: String = row.get(11)?;
-            let kept = kept(connection, row, &kind)?;
-            let (language, translation) = in_the_patrons_language(row, &kind, &offered)?;
-            let about = about(&kind, row.get(6)?, row.get(7)?, kept).ok_or_else(|| {
-                rusqlite::Error::FromSqlConversionFailure(6, Type::Integer, "no such notice".into())
-            })?;
-            let to: Option<String> = row.get(1)?;
-            let copies = if transport == Transport::Email && goes_to_guarantors(&kind) {
-                addresses.copies(connection, PatronId(row.get(42)?), to.as_deref())?
-            } else {
-                Vec::new()
-            };
-            Ok(PendingNotice {
-                id: NoticeId(row.get(0)?),
-                to,
-                copies,
-                address: row
-                    .get::<_, Option<String>>(8)?
-                    .filter(|address| !address.trim().is_empty()),
-                name: first.map_or_else(|| surname.clone(), |first| format!("{first} {surname}")),
-                library: row.get(4)?,
-                contact: BranchContact {
-                    address: row.get(35)?,
-                    phone: row.get(36)?,
-                    email: row.get(5)?,
-                    url: row.get(37)?,
-                },
-                // The branch answers the patron who wrote the note (loan-notes.md, item 9).
-                reply_to: row
-                    .get::<_, Option<String>>(if kind == NoticeTextKind::LoanNote.as_str() {
-                        30
-                    } else {
-                        5
-                    })?
-                    .filter(|email| !email.trim().is_empty()),
-                about,
-                items: Vec::new(),
-                left_out: 0,
-                chat: row.get(13)?,
-                // A notice to the phone carries the library's short text in the body.
-                text: if row.get(12)? {
-                    Some(NoticeText {
-                        subject: row.get(9)?,
-                        body: row.get(10)?,
-                    })
+        .query_map(
+            params![
+                limit,
+                transport.as_str(),
+                sight,
+                waiting.after.0,
+                waiting.postponed
+            ],
+            |row| {
+                let first: Option<String> = row.get(2)?;
+                let surname: String = row.get(3)?;
+                let kind: String = row.get(11)?;
+                let kept = kept(connection, row, &kind)?;
+                let (language, translation) = in_the_patrons_language(row, &kind, &offered)?;
+                let about = about(&kind, row.get(6)?, row.get(7)?, kept).ok_or_else(|| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        6,
+                        Type::Integer,
+                        "no such notice".into(),
+                    )
+                })?;
+                let to: Option<String> = row.get(1)?;
+                let copies = if transport == Transport::Email && goes_to_guarantors(&kind) {
+                    addresses.copies(connection, PatronId(row.get(42)?), to.as_deref())?
                 } else {
-                    None
-                },
-                language,
-                translation,
-            })
-        })?
+                    Vec::new()
+                };
+                Ok(PendingNotice {
+                    id: NoticeId(row.get(0)?),
+                    to,
+                    copies,
+                    address: row
+                        .get::<_, Option<String>>(8)?
+                        .filter(|address| !address.trim().is_empty()),
+                    name: first
+                        .map_or_else(|| surname.clone(), |first| format!("{first} {surname}")),
+                    library: row.get(4)?,
+                    contact: BranchContact {
+                        address: row.get(35)?,
+                        phone: row.get(36)?,
+                        email: row.get(5)?,
+                        url: row.get(37)?,
+                    },
+                    // The branch answers the patron who wrote the note (loan-notes.md, item 9).
+                    reply_to: row
+                        .get::<_, Option<String>>(if kind == NoticeTextKind::LoanNote.as_str() {
+                            30
+                        } else {
+                            5
+                        })?
+                        .filter(|email| !email.trim().is_empty()),
+                    about,
+                    items: Vec::new(),
+                    left_out: 0,
+                    chat: row.get(13)?,
+                    // A notice to the phone carries the library's short text in the body.
+                    text: if row.get(12)? {
+                        Some(NoticeText {
+                            subject: row.get(9)?,
+                            body: row.get(10)?,
+                        })
+                    } else {
+                        None
+                    },
+                    language,
+                    translation,
+                })
+            },
+        )?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     notices
         .into_iter()
@@ -1101,10 +1137,99 @@ fn notice_items(connection: &Connection, notice: NoticeId) -> rusqlite::Result<V
         .collect()
 }
 
+/// The notices by `transport` that were refused for now, with what [`NoticeQueue::postponed`]
+/// says of each.
+fn postponed(
+    connection: &Connection,
+    transport: Transport,
+    after: NoticeId,
+    limit: usize,
+) -> rusqlite::Result<Vec<PostponedNotice>> {
+    let which = Waiting {
+        after,
+        postponed: Some(true),
+    };
+    let notices = pending(connection, transport, None, which, limit)?;
+    if notices.is_empty() {
+        return Ok(Vec::new());
+    }
+    let last_sent: Option<String> = connection
+        .prepare_cached(LAST_SENT)?
+        .query_row([transport.as_str()], |row| row.get(0))?;
+    let mut first_refused =
+        connection.prepare_cached("SELECT sent_at FROM notices WHERE id = ?1")?;
+    notices
+        .into_iter()
+        .map(|notice| {
+            let since: String = first_refused.query_row([notice.id.0], |row| row.get(0))?;
+            Ok(PostponedNotice {
+                others_went: last_sent.as_ref().is_some_and(|last| *last > since),
+                since: elzevir_domain::moment::stored(&since).map_err(|error| {
+                    rusqlite::Error::FromSqlConversionFailure(0, Type::Text, error.into())
+                })?,
+                notice,
+            })
+        })
+        .collect()
+}
+
+/// When a notice of the transport `?1` last went out. Every moment is written in the
+/// library's time zone, so that the text compares as the time does.
+pub(crate) const LAST_SENT: &str =
+    "SELECT max(sent_at) FROM notices WHERE transport = ?1 AND status = 'sent'";
+
 impl NoticeQueue for ElzevirStore {
+    fn fresh(
+        &self,
+        transport: Transport,
+        after: NoticeId,
+        limit: usize,
+    ) -> Result<Vec<PendingNotice>, NoticeQueueError> {
+        let which = Waiting {
+            after,
+            postponed: Some(false),
+        };
+        self.readers()
+            .read(|c| pending(c, transport, None, which, limit))
+            .map_err(|error| NoticeQueueError(error.to_string()))
+    }
+
+    fn postponed(
+        &self,
+        transport: Transport,
+        after: NoticeId,
+        limit: usize,
+    ) -> Result<Vec<PostponedNotice>, NoticeQueueError> {
+        self.readers()
+            .read(|c| postponed(c, transport, after, limit))
+            .map_err(|error| NoticeQueueError(error.to_string()))
+    }
+
+    fn times_sent_again(&self, notice: NoticeId) -> Result<u64, NoticeQueueError> {
+        self.readers()
+            .read(|c| crate::notice_center::times_sent_again(c, notice))
+            .map_err(|error: rusqlite::Error| NoticeQueueError(error.to_string()))
+    }
+
+    fn failed_by_the_library(
+        &self,
+        actor: StaffId,
+        ask: &NoticeAsk,
+        since: Date,
+    ) -> Result<Vec<NoticeId>, NoticeQueueError> {
+        self.readers()
+            .read(|c| {
+                let sight = crate::patron_sight::seen_by(c, actor)?;
+                let failed =
+                    crate::notice_center::failed_by_the_library(c, sight.as_deref(), ask, since)?;
+                Ok(failed)
+            })
+            .map_err(|error: StoreError| NoticeQueueError(error.to_string()))
+    }
+
     fn pending_emails(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError> {
         self.readers()
-            .read(|c| pending(c, Transport::Email, None, limit))
+            .read(|c| pending(c, Transport::Email, None, Waiting::ALL, limit))
             .map_err(|error| NoticeQueueError(error.to_string()))
     }
 
@@ -1119,7 +1244,8 @@ impl NoticeQueue for ElzevirStore {
                     .print_notices_max_lines()
                     .value;
                 let sight = crate::patron_sight::seen_by(c, actor)?;
-                let mut notices = pending(c, Transport::Print, sight.as_deref(), limit)?;
+                let mut notices =
+                    pending(c, Transport::Print, sight.as_deref(), Waiting::ALL, limit)?;
                 for notice in &mut notices {
                     shorten(notice, most);
                 }
@@ -1145,7 +1271,7 @@ impl NoticeQueue for ElzevirStore {
 
     fn pending_mobiles(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError> {
         self.readers()
-            .read(|c| pending(c, Transport::Mobile, None, limit))
+            .read(|c| pending(c, Transport::Mobile, None, Waiting::ALL, limit))
             .map_err(|error| NoticeQueueError(error.to_string()))
     }
 

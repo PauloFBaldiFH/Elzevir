@@ -7,8 +7,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use elzevir_app::system_health::{
-    DiskSpace, FiledName, HealthReader, IndexCount, IndexName, IndexedDocuments, NOTICE_DAYS,
-    REFUSAL_DAYS, SearchHealth, ServerHealth, StoredHealth,
+    ChannelSetUp, DiskSpace, FiledName, HealthReader, IndexCount, IndexName, IndexedDocuments,
+    NOTICE_DAYS, REFUSAL_DAYS, SearchHealth, ServerHealth, StoredHealth,
 };
 use elzevir_domain::notice::Transport;
 use elzevir_store::ElzevirStore;
@@ -16,14 +16,52 @@ use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan as _};
 
 use crate::health::Probe;
+use crate::notice_queue::RefusedKeys;
 
 /// The channels the library set up.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(crate) struct SetUp {
     /// The mail server.
-    pub email: bool,
-    /// A channel to the phone.
-    pub mobile: bool,
+    pub email: ChannelSetUp,
+    /// The channels to the phone.
+    pub mobile: ChannelSetUp,
+    /// What the senders found of their keys.
+    pub keys: Arc<RefusedKeys>,
+}
+
+impl SetUp {
+    /// What `loaded` configures, what of it waits for its secret, and where the senders say
+    /// what became of their `keys`.
+    pub(crate) fn of(loaded: &crate::config::Loaded, keys: Arc<RefusedKeys>) -> Self {
+        const EMAIL: &str = "notices.email.";
+        let (email, mobile): (Vec<_>, Vec<_>) = (loaded.missing_secrets.iter())
+            .copied()
+            .partition(|key| key.starts_with(EMAIL));
+        let state = |missing: Vec<&'static str>, on: bool| match (missing.is_empty(), on) {
+            (false, _) => ChannelSetUp::NoSecret(missing),
+            (true, true) => ChannelSetUp::On,
+            (true, false) => ChannelSetUp::Off,
+        };
+        Self {
+            email: state(email, loaded.mail.is_some()),
+            mobile: state(mobile, !loaded.phone.is_empty()),
+            keys,
+        }
+    }
+
+    /// How `transport` is now.
+    fn now(&self, transport: Transport) -> ChannelSetUp {
+        let set_up = match transport {
+            Transport::Email => &self.email,
+            Transport::Mobile => &self.mobile,
+            Transport::Print => &ChannelSetUp::On,
+        };
+        if *set_up == ChannelSetUp::On && self.keys.has(transport) {
+            ChannelSetUp::KeyRefused
+        } else {
+            set_up.clone()
+        }
+    }
 }
 
 /// The server, as it reads itself.
@@ -92,11 +130,7 @@ impl HealthReader for Reader {
             channels
                 .into_iter()
                 .map(|notices| {
-                    let set_up = match notices.channel {
-                        Transport::Email => self.set_up.email,
-                        Transport::Mobile => self.set_up.mobile,
-                        Transport::Print => true,
-                    };
+                    let set_up = self.set_up.now(notices.channel);
                     (notices, set_up)
                 })
                 .collect()

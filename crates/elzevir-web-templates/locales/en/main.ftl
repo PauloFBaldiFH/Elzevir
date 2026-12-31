@@ -6178,6 +6178,10 @@ notice-center-no-mail = { $count ->
     [one] 1 e-mail notice waits
    *[other] { $count } e-mail notices wait
 } because this server has no mail server configured. None is lost. Next: whoever looks after the server fills in the [notices.email] section of elzevir.toml.
+notice-center-no-password = { $count ->
+    [one] 1 e-mail notice waits
+   *[other] { $count } e-mail notices wait
+} because the password of the mail server is not on this computer. None is lost. Next: whoever looks after the server sets the variable named in password_env of elzevir.toml and starts the server again.
 notice-center-states = States
 notice-center-every-state = All
 notice-center-to-send = To send
@@ -6199,6 +6203,7 @@ notice-center-what = Notice
 notice-center-branch = Branch
 notice-center-state = State
 notice-center-is-to-send = To send
+notice-center-is-postponed-on = Waits: refused for now since { $date }
 notice-center-is-to-print = To print
 notice-center-is-sent = Sent
 notice-center-is-sent-on = Sent on { $date }
@@ -6208,6 +6213,20 @@ notice-center-is-failed-on = Failed on { $date }
 notice-center-again = Send again
 notice-center-print-again = Print again
 notice-center-resent = The notice waits to go out again, to the address on the patron record.
+notice-center-resent-all = { $count ->
+    [0] No notice was sent again.
+    [one] One notice waits to go out again.
+   *[other] { $count } notices wait to go out again.
+}{ $kept ->
+    [0] {""}
+    [one] {" "}One stayed as it was: send it again from its line to see why.
+   *[other] {" "}{ $kept } stayed as they were: send each again from its line to see why.
+}
+notice-center-again-all = { $count ->
+    [one] Send again the one that may go now
+   *[other] Send again the { $count } that may go now
+}
+notice-center-again-all-about = Some notices of the last 7 days failed for a reason that may be the library's, such as its e-mail account or its WhatsApp key. Once that is solved, send them all again at once.
 notice-center-to-guarantors = { $guarantors ->
     [one] It also went to the patron's guarantor.
    *[other] It also went to { $guarantors } guarantors of the patron.
@@ -6221,6 +6240,11 @@ notice-center-because-refused-code = The mail server refused the address “{ $t
 notice-center-because-not-accepted = The mail server did not accept the message to “{ $to }” (code { $code }), and the address is not the reason: it may have taken it for spam. The record is right. Next: whoever looks after the server checks the library's mail account, then send again.
 notice-center-because-no-channel = The library had no WhatsApp, SMS or Telegram channel configured. Next: whoever looks after the server configures one, then send again.
 notice-center-because-not-taken = No phone channel took the number “{ $to }”. Next: check it with the patron, correct the record and send again.
+notice-center-because-postponed = The server has not taken this notice yet; the patron's mailbox may be full. The system tries again every 15 minutes, for 5 days, and the other notices go on. Nothing to do now.
+notice-center-because-gave-up = “{ $to }” took nothing in 5 days of tries{ $code ->
+    [none] {""}
+   *[other] {" "}(code { $code })
+}. The mailbox may be full or abandoned. Next step: check with the patron, correct the record if needed and send it again.
 notice-center-because-unknown = The reason was not recorded (address “{ $to }”). Next: check the address on the patron record and send again.
 notice-center-refused-gone = This notice does not exist any more, or its patron was anonymized. Nothing was sent.
 notice-center-refused-pending = This notice already waits to go out. Nothing changed.
@@ -6571,6 +6595,8 @@ health-notices-now = in the last { $days } days, { $sent } sent and { $failed } 
 health-notices-off = this library did not set it up. Waiting now: { $waiting }.
 health-notices-stuck = { $channel }: a notice has been waiting for more than two hours. Ask whoever looks after the server to check this channel.
 health-notices-failing = { $channel }: the last notices failed, and not because of the patrons' addresses. Ask whoever looks after the server to check this channel.
+health-notices-no-secret = { $channel }: stopped, because its password or key is not on this computer. The notices wait and none is lost. Ask whoever looks after the server to set the variable named in { $keys } of elzevir.toml and start the server again.
+health-notices-key-refused = { $channel }: the library's password or key was refused. The notices wait and none is lost. Ask whoever keeps the server to change the password or the key and start the server again.
 health-notices-see = See the notices
 health-writes = Recording what is done
 health-writes-about = Every loan, return and edit waits its turn to be recorded. With too many at once, the system refuses the next ones instead of losing them in silence.

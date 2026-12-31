@@ -24,6 +24,8 @@ pub struct StaffNoticeCenter<'a> {
     pub late_runs: u64,
     /// Why e-mail notices wait, when the server cannot send them.
     pub no_mail: Option<String>,
+    /// The button that sends again those that may go now, when there is any.
+    pub again_all: Option<String>,
     /// The states, "every state" first.
     pub tabs: Vec<NoticeTab>,
     /// The state chosen, as its address has it; empty for every state.
