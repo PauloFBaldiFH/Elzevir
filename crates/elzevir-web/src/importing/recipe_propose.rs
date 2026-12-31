@@ -10,9 +10,13 @@ use elzevir_app::import::batches::{
     BatchCommand, BatchError, BatchReply, CatalogProposal, ProposeRequest, SourceReview,
 };
 use elzevir_app::import::recipe::propose::{Alternatives, Choice, Disagreement, Proposal};
+use elzevir_app::import::recipe::ready::{CopiesAt, Known};
 use elzevir_app::import::recipe::{Chosen, Recipe};
-use elzevir_web_templates::{AlternativeOption, AlternativesView, ImportView, ProposalView};
+use elzevir_web_templates::{
+    AlternativeOption, AlternativesView, ImportView, KnownTablesView, ProposalView,
+};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// Most choices one form may carry, as many as a member's foreign keys.
 const MAX_CHOICES: usize = 64;
@@ -32,7 +36,15 @@ fn submission(form: Vec<(String, String)>) -> Result<(u64, ProposeRequest), Stri
     let revision = number(fields.remove("revision").ok_or(invalid)?)?;
     let subject = fields
         .remove("subject")
-        .map_or(Ok(1), |value| value.parse().map_err(|_| invalid))?;
+        .map(|value| value.parse().map_err(|_| invalid))
+        .transpose()?;
+    // Both, or neither: a copy needs a branch and a policy.
+    let copies = match (fields.remove("branch"), fields.remove("policy")) {
+        (Some(branch), Some(policy)) if !branch.is_empty() && !policy.is_empty() => {
+            Some(CopiesAt { branch, policy })
+        }
+        _ => None,
+    };
     let mut choices = Vec::new();
     for (key, value) in fields {
         let child = key.strip_prefix("choose-").ok_or(invalid)?;
@@ -48,7 +60,14 @@ fn submission(form: Vec<(String, String)>) -> Result<(u64, ProposeRequest), Stri
     if choices.len() > MAX_CHOICES {
         return Err(invalid.into());
     }
-    Ok((revision, ProposeRequest { subject, choices }))
+    Ok((
+        revision,
+        ProposeRequest {
+            subject,
+            copies,
+            choices,
+        },
+    ))
 }
 
 /// Proposes a catalog draft for the set, applying the posted choices.
@@ -68,15 +87,25 @@ pub(super) async fn propose(
     {
         return session.error(&state, StatusCode::FORBIDDEN, "import-forbidden", None);
     }
-    let (revision, request) = match submission(form) {
+    let first = !form.iter().any(|(key, _)| key == "subject");
+    let (revision, mut request) = match submission(form) {
         Ok(form) => form,
         Err(err) => return session.failure(&state, BatchError::Invalid(err)),
     };
+    let places = places(&state).await;
+    // A library with one branch and one policy has nothing to choose.
+    if first && let ([branch], [policy]) = (places.0.as_slice(), places.1.as_slice()) {
+        request.copies = Some(CopiesAt {
+            branch: branch.clone(),
+            policy: policy.clone(),
+        });
+    }
+    let copies = request.copies.clone().unwrap_or_default();
     match session
         .run(BatchCommand::Propose(id, revision, Box::new(request)))
         .await
     {
-        Ok(BatchReply::Proposal(review)) => match present(*review) {
+        Ok(BatchReply::Proposal(review)) => match present(*review, places, copies) {
             Ok(view) => session.page(
                 &state,
                 ImportView::Proposal(Box::new(view)),
@@ -94,6 +123,20 @@ pub(super) async fn propose(
             None,
         ),
     }
+}
+
+/// The names of the branches and of the circulation policies; none when they
+/// cannot be read, and the draft then has no copy.
+async fn places(state: &AppState) -> (Vec<String>, Vec<String>) {
+    let catalog = Arc::clone(&state.inner.opac.catalog);
+    let codes = tokio::task::spawn_blocking(move || catalog.codes_for_new_items()).await;
+    let Ok(Ok(codes)) = codes else {
+        return Default::default();
+    };
+    (
+        codes.branches.into_iter().map(|row| row.name).collect(),
+        codes.policies.into_iter().map(|row| row.name).collect(),
+    )
 }
 
 /// Names a key as its table's file name and its columns' headers.
@@ -124,7 +167,11 @@ fn joined(positions: &[usize]) -> String {
         .join("+")
 }
 
-fn present(review: SourceReview<CatalogProposal>) -> Result<ProposalView, BatchError> {
+fn present(
+    review: SourceReview<CatalogProposal>,
+    (branches, policies): (Vec<String>, Vec<String>),
+    copies: CopiesAt,
+) -> Result<ProposalView, BatchError> {
     let SourceReview {
         batch,
         revision,
@@ -135,7 +182,17 @@ fn present(review: SourceReview<CatalogProposal>) -> Result<ProposalView, BatchE
     let CatalogProposal {
         positions,
         proposal,
+        known,
     } = report;
+    let known = known.map(|system| KnownTablesView {
+        name: match system {
+            Known::BibliotecaFacil => "Biblioteca Fácil",
+        },
+        branches,
+        policies,
+        branch: copies.branch,
+        policy: copies.policy,
+    });
     let recipe = &proposal.recipe;
     let files: Vec<String> = positions
         .iter()
@@ -192,6 +249,7 @@ fn present(review: SourceReview<CatalogProposal>) -> Result<ProposalView, BatchE
         revision,
         members,
         subject: recipe.mapping.subject,
+        known,
         primary,
         written,
         disagreements,

@@ -58,6 +58,8 @@ fn recipe(members: Vec<Member>, subject: &[&str], items: Option<&[&str]>) -> Rec
         engine: Engine::current(),
         source: Source { members },
         mapping: Mapping {
+            fixed: std::collections::BTreeMap::default(),
+            leave_out: Vec::new(),
             subject: 1,
             columns: decisions(subject),
             items: items.map(|targets| ItemMapping {

@@ -94,6 +94,8 @@ fn role_key(role: LinkRole) -> &'static str {
         LinkRole::Contribution => "import-recipe-link-contribution",
         LinkRole::Subject => "import-recipe-link-subject",
         LinkRole::Place => "import-recipe-link-place",
+        LinkRole::Publisher => "import-recipe-link-publisher",
+        LinkRole::Note => "import-recipe-link-note",
     }
 }
 

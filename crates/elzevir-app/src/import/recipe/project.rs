@@ -28,6 +28,7 @@ use super::links::{LinkMapping, LinkRole, LinkShape, leaves_out_orphans, shape a
 use super::rehearse::{RefusedLink, item_values_fit, present, values};
 use super::{
     Column, IGNORE, Member, PRESERVE, Recipe, RecipeError, Status, is_item_target, item_field,
+    leaves_out,
 };
 use crate::catalog::NewRecord;
 use crate::import::sheet::DescriptionMapping;
@@ -161,6 +162,8 @@ pub struct Window {
     pub rows: Vec<ProjectedRow>,
     /// Rows of the window whose cells are all missing.
     pub blank: usize,
+    /// Rows of the window with a value in a `leave_out` column.
+    pub left_out: usize,
     /// Item rows of the whole member left out for a confirmed orphan
     /// reference; `None` when none was.
     pub left_out_items: Option<LeftOutItems>,
@@ -264,6 +267,10 @@ pub struct Projector<'r> {
     preserved: Vec<usize>,
     /// Zero-based subject columns mapped to an Item field.
     item_fields: Vec<(usize, &'static str)>,
+    /// Item fields with the same value in every copy.
+    fixed: Vec<(&'static str, &'r str)>,
+    /// 1-based subject columns that leave a row out.
+    leave_out: &'r [usize],
     /// The member that describes Items, when it is not the subject.
     item_member: Option<ItemProjector<'r>>,
     /// 1-based subject member.
@@ -320,6 +327,8 @@ impl<'r> Projector<'r> {
                 .chain(link_targets(recipe.links()))
                 .collect(),
             item_fields: item_fields(&recipe.mapping.columns),
+            fixed: fixed(recipe),
+            leave_out: &recipe.mapping.leave_out,
             item_member: ItemProjector::of(recipe, subject, key),
             subject_number: recipe.mapping.subject,
             links: recipe.links(),
@@ -368,6 +377,7 @@ impl<'r> Projector<'r> {
             .map_or(&self.item_fields, |member| &member.fields)
             .iter()
             .map(|&(_, field)| field)
+            .chain(self.fixed.iter().map(|&(field, _)| field))
             .collect()
     }
 
@@ -507,6 +517,7 @@ impl<'r> Projector<'r> {
             total: first,
             rows: Vec::new(),
             blank: 0,
+            left_out: 0,
             left_out_items: None,
         };
         let (mut items, mut links, mut ended) = (0_usize, 0_usize, false);
@@ -518,6 +529,13 @@ impl<'r> Projector<'r> {
             let index = window.total;
             window.total = window.total.saturating_add(1);
             if ended || index < committed || index >= end_limit {
+                continue;
+            }
+            if cells.len() == self.subject.columns.len()
+                && leaves_out(&self.subject.columns, self.leave_out, &cells)
+            {
+                window.end = window.total;
+                window.left_out = window.left_out.saturating_add(1);
                 continue;
             }
             let outside = if self.reads_other_members() {
@@ -645,7 +663,7 @@ impl<'r> Projector<'r> {
             &mut record,
             links.into_iter().map(|(_, link, at)| (link, at)).collect(),
         );
-        let items = item_cells(&self.item_fields, columns, cells)
+        let items = item_cells(&self.item_fields, &self.fixed, columns, cells)
             .map_err(|problem| ProjectionError::Item { row, problem })?
             .map(|fields| ProjectedItem {
                 row,
@@ -772,6 +790,8 @@ pub struct ItemProjector<'r> {
     /// with the header of the subject key column it refers to.
     link: Vec<(usize, &'r str)>,
     fields: Vec<(usize, &'static str)>,
+    /// Item fields with the same value in every copy.
+    fixed: Vec<(&'static str, &'r str)>,
     /// Zero-based positions of the `preserve` columns, in column order.
     preserved: Vec<usize>,
     /// The reference to the subject leaves orphan rows out (ADR 0022).
@@ -840,6 +860,7 @@ impl<'r> ItemProjector<'r> {
             key: member.primary_key.as_deref()?,
             link,
             fields: item_fields(&items.columns),
+            fixed: fixed(recipe),
             preserved: items
                 .columns
                 .iter()
@@ -914,9 +935,9 @@ impl<'r> ItemProjector<'r> {
         let title = self
             .title(cells)
             .ok_or(failed(ItemRowProblem::BlankTitle))?;
-        let fields = item_cells(&self.fields, columns, cells)
+        let fields = item_cells(&self.fields, &self.fixed, columns, cells)
             .map_err(failed)?
-            .unwrap_or_default();
+            .unwrap_or_else(|| of_fixed(&self.fixed).collect());
         Ok(Some(ItemRow {
             title,
             item: ProjectedItem {
@@ -964,9 +985,29 @@ fn item_fields(decisions: &[super::Decision]) -> Vec<(usize, &'static str)> {
         .collect()
 }
 
-/// The Item fields of one row, `None` when every one of them is missing.
+/// The Item fields with one value for every copy.
+fn fixed(recipe: &Recipe) -> Vec<(&'static str, &str)> {
+    recipe
+        .mapping
+        .fixed
+        .iter()
+        .filter_map(|(target, value)| Some((item_field(target)?, value.trim())))
+        .collect()
+}
+
+fn of_fixed<'a>(
+    fixed: &'a [(&'static str, &str)],
+) -> impl Iterator<Item = (&'static str, String)> + 'a {
+    fixed
+        .iter()
+        .map(|&(field, value)| (field, value.to_owned()))
+}
+
+/// The Item fields of one row, `None` when every mapped one is missing: a
+/// `fixed` value alone describes no copy.
 fn item_cells(
     fields: &[(usize, &'static str)],
+    fixed: &[(&'static str, &str)],
     columns: &[Column],
     cells: &[String],
 ) -> Result<Option<BTreeMap<&'static str, String>>, ItemRowProblem> {
@@ -983,7 +1024,11 @@ fn item_cells(
             read.insert(field, value);
         }
     }
-    Ok((!read.is_empty()).then_some(read))
+    if read.is_empty() {
+        return Ok(None);
+    }
+    read.extend(of_fixed(fixed));
+    Ok(Some(read))
 }
 
 /// The non-blank cells of the `preserve` columns, untouched, as
@@ -1031,6 +1076,8 @@ fn link_targets(links: &[LinkMapping]) -> impl Iterator<Item = String> + '_ {
         (LinkRole::Contribution, "contribution"),
         (LinkRole::Subject, "subject"),
         (LinkRole::Place, "place"),
+        (LinkRole::Publisher, "publisher"),
+        (LinkRole::Note, "note"),
     ]
     .into_iter()
     .filter(|(role, _)| links.iter().any(|link| link.role == *role))

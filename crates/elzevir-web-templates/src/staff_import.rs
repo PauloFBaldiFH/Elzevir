@@ -231,6 +231,8 @@ pub struct ProposalView {
     pub members: Vec<(usize, usize, String)>,
     /// Proposal number of the table that describes the titles.
     pub subject: usize,
+    /// Set when Elzevir knows these tables and filled in the draft.
+    pub known: Option<KnownTablesView>,
     /// Primary keys of the draft, all declared by the source.
     pub primary: Vec<String>,
     /// Child and parent of each reference written into the draft, and the
@@ -246,6 +248,20 @@ pub struct ProposalView {
     pub alternatives: Vec<AlternativesView>,
     /// Canonical draft, sent to the recipe review.
     pub canonical: String,
+}
+
+/// Tables of a system Elzevir knows, and where its copies are.
+pub struct KnownTablesView {
+    /// Name of the system.
+    pub name: &'static str,
+    /// Names of the branches on offer.
+    pub branches: Vec<String>,
+    /// Names of the circulation policies on offer.
+    pub policies: Vec<String>,
+    /// The branch of the copies, empty when none was chosen.
+    pub branch: String,
+    /// Their circulation policy, empty when none was chosen.
+    pub policy: String,
 }
 
 /// One child key in doubt and the parents on offer.
