@@ -410,3 +410,227 @@ Hoje a autoridade só se liga à Obra. O código tem três papéis e só dois cr
 - *Classe:* melhoria. *Gravidade:* baixa. A importação lê UNIMARC. Exportar só interessa a quem manda autoridades para Portugal ou França. Não proponho PR; fica registrado.
 
 ---
+
+### 2.5. Frente 3: exemplares
+
+Esta é a frente mais madura. Comparei campo a campo com o `952` do Koha e com o que uma biblioteca faz no dia a dia.
+
+#### O que você pediu para conferir
+
+| Assunto | Situação |
+|---|---|
+| **Campos do cadastro** | Código de barras, número de tombo, chamada, unidade, unidade atual, localização, coleção, política de circulação, número do exemplar e preço, na grade. Mais 26 campos descritivos no formulário do exemplar. Faltam três (EXEM-1) |
+| **Situações** | Completas: não emprestável, danificado, perdido e baixado, com nomes da biblioteca, data e regras de cobrança. "Restrito" não tem nomes (EXEM-5) |
+| **Localização permanente e temporária** | A temporária existe em dois casos: a que passa pelo carrinho ou pelo processamento, por regra, na devolução; e a de disciplina, por período ([ADR 0039](docs/adr/0039-course-rules-as-an-overlay.md)). Falta a posta à mão (EXEM-2) |
+| **Coleções** | Completas, criadas pela biblioteca, sem código fixo no programa |
+| **Inventário e tombo** | Completos: tombo em sequência, contagem na estante, lista do que faltou |
+| **Notas públicas e internas** | Separadas: pública, da equipe e de materiais que acompanham |
+| **Edição em lote** | Completa: até 1.000 exemplares por vez, com conferência antes de gravar e resultado por exemplar |
+| **Histórico** | Completo, com lixeira e restauração |
+| **Compras, doações e periódicos** | Ligados: o exemplar sabe de que pedido, doação ou fascículo veio |
+
+#### Os achados
+
+**EXEM-1. Fonte de aquisição, endereço na internet e data do preço ficam para trás**
+
+- *Classe:* lacuna confirmada. *Gravidade:* média.
+- *Onde:* `crates/elzevir-app/src/marc_mapping/items.rs:53` (`item_of`), que não lê `952 $e`, `$u` e `$w`; `crates/elzevir-app/src/koha_left_behind/columns.rs`, que lista as colunas que "ficam lá".
+- *O que acontece:* importei um exemplar com os três campos preenchidos e nenhum foi para o cadastro. Eles ficam só no registro original. O relatório da troca avisa que essas colunas não vêm.
+- *Por que importa:* muitas bibliotecas escrevem "Doação de Fulano" ou o nome do fornecedor no `$e`. É a única notícia de onde o livro veio, para tudo o que é anterior aos módulos de compras e doações.
+- *Um cuidado:* o texto do `$e` pode ter **nome de doador**, que é dado pessoal. O campo precisa nascer visível só para a equipe.
+- *Ficam também no original:* `$j` (controle de estante), `$2` (tipo de classificação) e `$f`. Poucas bibliotecas usam; não proponho trazer.
+- *Proposta:* PR 37.
+
+**EXEM-2. Não há localização temporária posta à mão**
+
+- *Classe:* lacuna confirmada. *Gravidade:* média.
+- *O que acontece:* para levar 30 livros à "Exposição de outubro" ou ao "Conserto", a equipe troca a localização de cada um e precisa lembrar qual era a antiga para voltar.
+- *No Koha:* há `permanent_location` e `location`, e a volta é manual ou pelo carrinho. Reservas de disciplina têm período.
+- *O caminho já existe:* a ADR 0039 fez isso para disciplinas: o valor próprio fica guardado e o temporário vale só entre duas datas, sem tarefa que "desfaça" nada. Basta a mesma ideia para uso geral.
+- *Proposta:* PR 38.
+
+**EXEM-3. A linha "Identificador" do exemplar nunca salva**
+
+- *Classe:* defeito. *Gravidade:* média. É o mesmo problema do BF-3, na tela do exemplar: não deixa escolher o tipo e recusa sem explicar. Serve a um número de patrimônio dado por outro órgão, por exemplo.
+- *Proposta:* PR 4, junto.
+
+**EXEM-4. Um preço escrito com "R$" ou com ponto de milhar some**
+
+- *Classe:* defeito. *Gravidade:* baixa.
+- *Onde:* `crates/elzevir-app/src/marc_mapping/items.rs:114` (`cents`).
+- *O que acontece:* "45,90", "45.90" e "45,9" entram certo. "R$ 45,90" e "1.234,56" entram **vazios**, e nada avisa. O preço é o que a biblioteca cobra de quem perde o livro.
+- *Proposta:* PR 3 (avisar quantos preços não foram entendidos) e PR 37 (entender os dois formatos).
+
+**EXEM-5. "Restrito" é só sim ou não**
+
+- *Classe:* lacuna confirmada. *Gravidade:* baixa.
+- *Onde:* [item-batches.md](docs/specs/catalog/item-batches.md), item 15, diz: "ainda não tem nomes no Elzevir". As outras quatro situações têm.
+- *Efeito:* não dá para distinguir "consulta com autorização" de "obra rara, só com luvas". Os números vindos do Koha entram, mas sem o nome.
+- *Proposta:* PR 39.
+
+**EXEM-6. O que se descreve no exemplar não sai no MARC**
+
+- *Classe:* melhoria. *Gravidade:* baixa.
+- *O que acontece:* encadernação, procedência e marcas de uso preenchidas no exemplar saem na exportação BIBFRAME (`crates/elzevir-app/src/rdf/items.rs:131`) e não no MARC. O MARC tem lugar: `541`, `561`, `563` e `583`, com `$5` dizendo de qual biblioteca é.
+- *A quem interessa:* obras raras e acervos históricos.
+- *Proposta:* PR 40.
+
+**EXEM-7. Dois trechos da documentação estão desatualizados**
+
+- *Classe:* melhoria. *Gravidade:* baixa.
+- [gifts.md](docs/specs/acquisitions/gifts.md) diz que a troca do Koha "continua trazendo" o texto do `952 $e`, e ela não traz.
+- [items.md](docs/specs/catalog/items.md), no fim da parte dos exemplares novos, diz que a localização permanente ainda está por fazer, e as regras de localização já foram feitas ([lost-items.md](docs/specs/circulation/lost-items.md), item 2b).
+- *Proposta:* junto do PR 37.
+
+**O que o Koha tem e eu não recomendo copiar:** o "visto pela última vez" que muda a cada empréstimo (aqui é a data da contagem do inventário, e o resto está no histórico), a coluna livre `more_subfields_xml` (é o MARC plano que você pediu para não copiar) e o "tipo de item" (aqui é a política de circulação, por decisão registrada).
+
+---
+
+### 2.6. Frente 4: frameworks catalográficos personalizados
+
+#### Primeiro, a decisão que isto muda
+
+Em 14/11/2026 você decidiu que o formulário mostra **sempre todos** os campos, sem perfil por tipo de material e sem seção recolhida ([ADR 0003](docs/adr/0003-complete-bibframe.md), decisão 5; [complete-bibframe.md](docs/specs/catalog/complete-bibframe.md), itens 24 e 25). A especificação de qualidade completa: uma regra "nunca esconde um campo nem impede de salvar" ([quality-rules.md](docs/specs/catalog/quality-rules.md), item 2). E o roteiro deixa de fora os "frameworks MARC editáveis" (doc 03, linhas 534 e 604).
+
+Um framework esconde campos e cobra outros. Então ele **muda** a decisão 5 e o item 2, e isso só pode acontecer com o seu sim: é a [pergunta 1](#5-perguntas-de-decisão).
+
+**A minha opinião:** vale a pena mudar, e o motivo da decisão antiga continua respeitado. Ela nasceu para que nenhuma propriedade oficial se perdesse. O que proponho mantém o banco, a exportação e o formulário "Completo" exatamente como estão, com "Mostrar todos os campos" sempre a um clique. O que ficou fora em doc 03 foi o framework **em MARC**, e este não é: ele fala de propriedades do BIBFRAME.
+
+#### O que já existe, e serve de base
+
+| Peça | O que faz | O que falta para ser framework |
+|---|---|---|
+| **Formulário** (`crates/elzevir-web/src/form_sections.rs`) | Desenha todos os campos em seções fixas, a partir da ontologia | A lista, a ordem e os nomes estão escritos no programa |
+| **Valores padrão** (`crates/elzevir-app/src/record_defaults.rs`) | A biblioteca guarda um conjunto por tipo de conteúdo; cada valor aparece marcado até ser confirmado | Livro e tese são os dois "texto", então dividem o mesmo conjunto |
+| **O que a biblioteca espera** (`crates/elzevir-domain/src/quality.rs`) | Marca o registro a que falta um campo, com lista e filtro | Uma regra só para todos: exigir "escala" marca todos os livros |
+| **Registro mínimo do balcão** (`/equipe/circulacao/registro-minimo`) | Cadastro rápido para emprestar já | Campos fixos |
+| **Só envia o que mudou** (e cada linha leva junto o que ela não mostra: `kept`, em `form_sections.rs:512`) | Um campo que a tela não desenha não é apagado | Nada: é a proteção de que os frameworks precisam |
+
+#### O que você pediu, item por item
+
+| Controle | No Koha | No Elzevir hoje | Achado |
+|---|---|---|---|
+| Quais campos aparecem | sim, por framework | sempre todos | FRAME-1 |
+| Ordem e seção | aba e posição | fixas | FRAME-4 |
+| Obrigatório, recomendado, opcional, oculto | obrigatório e "importante" | só o título é obrigatório; o resto é uma marca, igual para todos | FRAME-2 |
+| Repetir | sim ou não por subcampo | conforme a ontologia | FRAME-1 |
+| Valor padrão | por subcampo, com data e nome de quem cataloga | por tipo de conteúdo | FRAME-3 |
+| Vocabulário ou autoridade | por subcampo, com código da instalação | fixos e oficiais | FRAME-1 |
+| Nome e ajuda próprios | nome para a equipe e para o portal, e um link | não | FRAME-4 |
+| Proteger dado escondido | **só em parte**, veja abaixo | sim | bom |
+| Separar do modelo | não: o framework **é** o MARC | sim | bom |
+
+#### A armadilha do Koha que não devemos copiar
+
+No Koha, ao salvar, o registro é refeito só com o que estava no formulário (`TransformHtmlToMarc`, em `C4/Biblio.pm`). Um subcampo que o framework não descreve não vai para o formulário e, por isso, **some ao salvar**, a menos que a biblioteca configure regras de sobreposição. Vi isso no código dele; o oráculo pode confirmar. O Koha tem uma proteção boa, que recomendo copiar: um subcampo *oculto* que já tem dado aparece mesmo assim (`Koha/UI/Form/Builder/Biblio.pm`).
+
+O Elzevir já nasce protegido, porque só envia o que a pessoa mudou. O que falta é **avisar** que existe dado fora da tela.
+
+#### Os achados
+
+**FRAME-1. Não existe framework**
+
+- *Classe:* lacuna confirmada, por decisão registrada. *Gravidade:* alta.
+- *Onde:* `crates/elzevir-web/src/form_sections.rs:50` (`Layout`) e `:403` (`lay_out`).
+- *O que acontece:* uma obra nova com a primeira edição mostra 255 campos. Só a edição tem 139, em 13 seções; "Relações" tem 42 e "Descrição física" 29. São os mesmos para um romance, uma tese e um disco. O trabalho de interface já fez muito: a tela caiu de 22 alturas para menos de 6 ([editing.md](docs/specs/catalog/editing.md), item 64). O que falta é a biblioteca dizer o que usa.
+- *Efeito:* catalogar é mais lento, e quem começa não sabe o que preencher.
+- *Proposta:* PRs 14 a 20.
+
+**FRAME-2. O que a biblioteca espera vale para todos os materiais**
+
+- *Classe:* lacuna confirmada. *Gravidade:* média.
+- *Onde:* `crates/elzevir-domain/src/quality.rs:110` (`offered`): a regra é uma propriedade, sem dizer para qual material. A própria especificação lembra que o Koha tem um conjunto por framework e aqui há um só (item 30).
+- *Proposta:* PR 17: "obrigatório" e "recomendado" passam a ser do modelo, e a lista de incompletos continua a mesma.
+
+**FRAME-3. Livro e tese dividem os mesmos valores padrão**
+
+- *Classe:* lacuna confirmada. *Gravidade:* média.
+- *Onde:* `crates/elzevir-app/src/record_defaults.rs`: a chave é o tipo de conteúdo oficial.
+- *Proposta:* PR 18: o valor padrão passa a ser do modelo. Os conjuntos atuais viram a base dele, sem ninguém redigitar.
+
+**FRAME-4. A biblioteca não muda a ordem, o nome nem a ajuda de um campo**
+
+- *Classe:* lacuna confirmada. *Gravidade:* média.
+- *O que acontece:* o nome vem do arquivo de idioma. "Dados da tese ou dissertação" não pode virar "Programa e orientador", nem ganhar a dica "copie da folha de rosto".
+- *Proposta:* PRs 16 e 18.
+
+**FRAME-5. O registro mínimo do balcão tem campos fixos**
+
+- *Classe:* melhoria. *Gravidade:* baixa. Pede título, código de barras, autor, ISBN e política. Uma escola pode querer "série escolar"; outra, tirar o ISBN.
+- *Proposta:* PR 20: ele passa a usar o modelo marcado como "rápido". Sem modelo, fica como está.
+
+---
+
+### 2.7. Frente 5: frameworks do cadastro de leitores
+
+#### O que existe hoje
+
+São dois mecanismos que não conversam:
+
+| | Campos do programa | Campos extras da biblioteca |
+|---|---|---|
+| **Quais** | Dez: nome, nome social, CPF, identificador externo, nascimento, dois e-mails, telefone, endereço e nota da equipe (`FormField`, em `crates/elzevir-domain/src/patron_form.rs:9`) | Quantos a biblioteca criar, em `/equipe/leitores/campos` (tabela `patron_fields`) |
+| **Obrigatório** | `patron_required_fields`, para todos | Por campo |
+| **Oculto** | `patron_hidden_fields`, para todos | Só limitando a uma categoria |
+| **Recolhido em "Mais campos"** | `patron_folded_fields`, para todos | Nunca |
+| **Por categoria** | **não** | Uma categoria ou todas |
+| **Ordem, grupo, dica, valor padrão** | **não** | **não**: sempre em ordem alfabética |
+| **Formato** | CPF e e-mail são conferidos | Texto, data ou lista; sem outra regra |
+| **Dado sensível** | **não** | **não** |
+| **Campo escondido com valor** | O valor fica guardado | O valor é **apagado** (LEIT-1) |
+
+O que está bom: a mesma definição vale no balcão, no portal e na planilha, e o servidor confere (no Koha só o navegador confere). O obrigatório já trata bem o cadastro antigo: na próxima edição a equipe é lembrada, e no portal o que já estava vazio não impede de mudar outra coisa ([patron-form.md](docs/specs/circulation/patron-form.md), itens 5 e 7).
+
+#### Os achados
+
+**LEIT-1. Editar um leitor pode apagar um campo extra sem avisar**
+
+- *Classe:* defeito. *Gravidade:* **alta**. É o achado mais urgente do relatório.
+- *Onde:* `crates/elzevir-store/src/patron_fields.rs:442` (`write_values`): apaga todos os valores do leitor e grava de volta só os que valem para a categoria dele. A regra está escrita na especificação ([patron-attributes.md](docs/specs/circulation/patron-attributes.md), item 11 e caso 5), e um teste a confirma.
+- *Teste 1:* um leitor "Aluno" com "Curso: Letras" passou para "Comunidade". A tela perguntou da validade e dos avisos, e nada disse do curso. Voltando para "Aluno", o campo veio vazio.
+- *Teste 2, o pior:* com o campo limitado a outra categoria, mudei **só o telefone** do leitor. A tela disse "Alteração salva." e o valor sumiu.
+- *O histórico* diz só "Campos adicionais alterado". Não mostra o que havia, então não dá para refazer.
+- *Quem será atingido:* a troca do Koha traz de propósito os valores de outra categoria, porque o Koha os guarda. A primeira edição de cada um desses leitores apaga o valor.
+- *No Koha:* o campo some da tela, por JavaScript, mas o valor continua (lido em `members.js`; o oráculo confirma).
+- *Dentro do próprio Elzevir há duas regras:* para os campos do programa, o que a tela não mostra é guardado; para os extras, é apagado. Proponho a primeira para os dois.
+- *Proposta:* PR 2, na Beta. O valor fica guardado, a tela diz "este leitor tem 1 campo de outra categoria", e só um "Apagar" explícito apaga. A anonimização e a exportação da LGPD continuam pegando tudo.
+
+**LEIT-2. As regras do cadastro valem para todas as categorias**
+
+- *Classe:* lacuna confirmada. *Gravidade:* média.
+- *Onde:* `crates/elzevir-domain/src/policy.rs:482`, `:484` e `:506` (as três escolhas) e `crates/elzevir-domain/src/patron_form.rs:131` (`PatronForm`).
+- *O que acontece:* se a escola quer nascimento obrigatório para aluno, ele fica obrigatório para professor também. E o formulário de leitor novo mostra "Curso (só para Aluno)" a todos, com o aviso entre parênteses, porque a categoria ainda não foi escolhida.
+- *Proposta:* PR 24.
+
+**LEIT-3. Campos extras sem ordem, grupo, dica nem valor padrão**
+
+- *Classe:* lacuna confirmada. *Gravidade:* média. "Responsável" sempre vem antes de "Turma", mesmo que a ficha de papel da escola siga outra ordem. No Koha há `class`, que agrupa. A especificação declara a ordem fora do escopo ([patron-form.md](docs/specs/circulation/patron-form.md), §5).
+- *Proposta:* PR 23.
+
+**LEIT-4. Não há regra de formato**
+
+- *Classe:* lacuna confirmada. *Gravidade:* média. Um campo "Registro do aluno" aceita qualquer coisa: letras, espaços, um número a menos. O Koha também não tem, então aqui seria um ganho.
+- *Proposta:* PR 25, com uma lista fechada de regras simples, sem código nem fórmula.
+
+**LEIT-5. Não há como marcar um dado sensível**
+
+- *Classe:* lacuna confirmada. *Gravidade:* média.
+- *O que diz a lei:* a LGPD (Lei 13.709/2018, art. 5º, II) chama de sensível o dado sobre origem racial ou étnica, religião, opinião política, saúde, vida sexual, genética e biometria, e o art. 14 dá cuidado especial a crianças e adolescentes. Uma biblioteca pode querer registrar deficiência, para atender bem, ou raça e cor, para um relatório.
+- *O que acontece hoje:* um campo extra "Deficiência" é um campo como outro: aparece inteiro para qualquer atendente que abra a ficha e pode ser marcado como pesquisável e impresso na carteirinha.
+- *O que já está certo:* a anonimização apaga os campos extras e a exportação do leitor os inclui ([lgpd.md](docs/specs/circulation/lgpd.md)).
+- *Proposta:* PR 26.
+
+**LEIT-6. Um campo extra vale para uma categoria ou para todas**
+
+- *Classe:* lacuna confirmada. *Gravidade:* baixa. "Setor" para professor e funcionário precisa de dois campos iguais.
+- *Proposta:* PR 23.
+
+**LEIT-7. O que o cadastro do Koha tem e não vem**
+
+- *Classe:* lacuna confirmada. *Gravidade:* baixa.
+- *Colunas:* sexo, pronomes, título, iniciais, outros nomes, fax, endereço e contato alternativos, os dois campos estatísticos (`sort1`, `sort2`), nota para o leitor (`opacnote`) e forma de contato preferida.
+- *Opções dos campos extras:* editável e obrigatório no portal, mostrar no empréstimo, pesquisado por padrão, grupo e limite por unidade. O relatório da troca já conta quantos campos usavam cada uma ([patron-attributes.md](docs/specs/circulation/patron-attributes.md), item 18).
+- *O que recomendo:* não criar colunas novas. Na troca, oferecer cada coluna **que tenha dado** como campo extra, e a biblioteca escolhe. `sort1` e `sort2` costumam guardar o que alimenta as estatísticas, então são os que mais podem fazer falta.
+- *Proposta:* PR 27.
+
+---
