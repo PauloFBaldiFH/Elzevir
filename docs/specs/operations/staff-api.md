@@ -1,6 +1,6 @@
 # System accounts and the staff API
 
-> Status: **proposed**, waiting for Paulo's approval. Card `U-04` of [doc 03](../../architecture/03-reconstruction-strategy.md), roadmap work `T-DOC-09`. Nothing here is implemented. It extends the [REST API](../opac/api.md), whose items 1 to 4 (address, contract, errors, dates and money) hold here too. Reference: Koha 26.05.06, `Koha/REST/V1/Auth.pm`, `Koha/REST/V1/OAuth.pm`, `api/v1/swagger/paths/patrons.yaml` and `holds.yaml`, and the table `api_keys`.
+> Status: approved by Paulo on 2026-12-31. Card `U-04` of [doc 03](../../architecture/03-reconstruction-strategy.md), roadmap work `T-DOC-09`. Nothing here is implemented. It extends the [REST API](../opac/api.md), whose items 1 to 4 (address, contract, errors, dates and money) hold here too. Reference: Koha 26.05.06, `Koha/REST/V1/Auth.pm`, `Koha/REST/V1/OAuth.pm`, `api/v1/swagger/paths/patrons.yaml` and `holds.yaml`, and the table `api_keys`.
 
 Another system of the institution works with the library without a person at a screen: the academic system registers who enrolled, a portal shows whether a book is in, an app places a hold for a student. It does so with an account of its own, which reaches only what the library gave it, and every call is on record.
 

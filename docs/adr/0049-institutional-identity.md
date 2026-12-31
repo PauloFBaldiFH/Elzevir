@@ -1,6 +1,6 @@
 # ADR 0049: The institution signs people in, and the library decides who they are
 
-- **Status:** proposed. It waits for Paulo's approval, and no code of `U-01` starts before it.
+- **Status:** accepted (Paulo, 2026-12-31).
 - **Cards:** `U-01`; it also prepares `U-02` and `U-04`. Roadmap work `T-ADR-08`.
 - **Basis:** the [identity port](../specs/operations/identity.md) (`W2-36`), the
   [external identifier](../specs/circulation/patrons.md) of a patron (`W2-37`), Koha
