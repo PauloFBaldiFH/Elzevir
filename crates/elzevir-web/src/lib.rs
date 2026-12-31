@@ -220,6 +220,7 @@ mod loan_ports;
 mod loan_refusals;
 mod loan_simulator;
 mod lone_works;
+mod mail_lane;
 mod manual_entry;
 mod marc_left_out;
 mod missed_days;
@@ -785,6 +786,8 @@ struct Shared {
     patron_addresses: patron_login::Addresses,
     /// Codes of discharges not confirmed, by the visitor's address.
     discharge_checks: patron_login::Attempts,
+    /// The way out of the mails a visitor asks for.
+    mail_lane: mail_lane::MailLane,
     /// Wrong numbers of requests, by the address they came from.
     partner_numbers: patron_login::Attempts,
     /// Whether accounts that chose nothing hear the sounds of the desk.
@@ -866,6 +869,7 @@ impl Shared {
             attempts: patron_login::Attempts::default(),
             patron_addresses: patron_login::Addresses::default(),
             discharge_checks: patron_login::Attempts::of(discharge_check::MOST_WRONG),
+            mail_lane: mail_lane::MailLane::default(),
             partner_numbers: patron_login::Attempts::of(
                 elzevir_app::interlibrary::partner_answers::MOST_WRONG,
             ),
@@ -1533,19 +1537,6 @@ impl AppState {
         finder: Arc<dyn elzevir_app::cover_lookup::search::choices::CoverFinder>,
     ) -> Self {
         self.cover_finder = Some(finder);
-        self
-    }
-
-    /// Connects the library's appearance (docs/specs/interface/appearance.md) and shows it
-    /// on every page from now on. Without it the pages show Elzevir's brand and the
-    /// appearance page answers 404.
-    #[must_use]
-    pub fn with_appearance(
-        mut self,
-        appearance: Arc<dyn elzevir_app::appearance::AppearanceSettings>,
-    ) -> Self {
-        appearance::refresh(&self, &*appearance);
-        self.appearance = Some(appearance);
         self
     }
 

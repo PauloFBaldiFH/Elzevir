@@ -79,6 +79,20 @@ pub fn inspect_snapshot_controlled(
     })
 }
 
+/// The number of the last command that the library in `path` recorded, 0 when none. It tells
+/// a database that went on from a copy of it, whatever the schema of each.
+///
+/// # Errors
+/// Fails when the file is not a readable Elzevir database.
+pub fn last_recorded(path: &Path) -> Result<i64, StoreError> {
+    let connection = schema::open_reader(path)?;
+    Ok(
+        connection.query_row("SELECT COALESCE(MAX(seq), 0) FROM audit_log", [], |row| {
+            row.get(0)
+        })?,
+    )
+}
+
 fn snapshot(
     connection: &Connection,
     path: &Path,

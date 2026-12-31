@@ -339,6 +339,54 @@ fn the_choice_turns_recovery_on_and_off_over_the_file() {
     assert!(!offered("password_reset = true\n", Some(false)));
 }
 
+/// Twenty patrons ask for a link and the mail server takes each connection and says nothing.
+#[test]
+fn a_mail_server_that_says_nothing_delays_neither_the_pages_nor_the_end() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "WITH RECURSIVE more(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM more WHERE n < 20)
+             INSERT INTO patrons (cardnumber, surname, email, branch_id, category_id, enrolled,
+                                  expires)
+             SELECT '0009' || (10 + n), 'Silva', 'leitor' || n || '@example.org', branch_id,
+                    category_id, enrolled, expires
+             FROM more, (SELECT * FROM patrons WHERE cardnumber = '000123');",
+        )
+        .unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    configure(data.path(), listener.local_addr().unwrap().port());
+    #[cfg_attr(not(unix), expect(unused_mut, reason = "only stopped by hand on Unix"))]
+    let (mut server, address) = start(data.path());
+    let begun = Instant::now();
+    for card in 1..=20 {
+        ask(address, &format!("0009{}", 10 + card));
+    }
+    let (_visit, _) = listener.accept().unwrap();
+    assert_status(&request(address, "GET", "/", "", ""), 200);
+    assert!(
+        begun.elapsed() < Duration::from_secs(8),
+        "{:?}",
+        begun.elapsed()
+    );
+
+    #[cfg(unix)]
+    {
+        let pid = rustix::process::Pid::from_child(&server.0);
+        rustix::process::kill_process(pid, rustix::process::Signal::TERM).unwrap();
+        let asked = Instant::now();
+        let ended = loop {
+            if let Some(ended) = server.0.try_wait().unwrap() {
+                break ended;
+            }
+            assert!(asked.elapsed() < Duration::from_secs(8), "it did not end");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert!(ended.success(), "{ended}");
+    }
+}
+
 #[test]
 fn a_patron_chooses_a_new_password_from_the_mailed_link() {
     let data = tempfile::tempdir().unwrap();
