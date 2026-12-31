@@ -7,10 +7,11 @@ use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::catalog::NewRecord;
 use elzevir_app::description::content_warnings;
-use elzevir_app::description::{other_titles, physical_description, typed_notes};
+use elzevir_app::description::{other_summaries, other_titles, physical_description, typed_notes};
 use elzevir_domain::catalog::{InstanceId, NoteKind, WorkId};
 use elzevir_domain::statement::{
-    Description, Statement, Value, is_other_provision, is_other_title, is_typed_note,
+    Description, Statement, Value, is_other_provision, is_other_summary, is_other_title,
+    is_typed_note,
 };
 use elzevir_web_templates::{CardSummary, FieldValue, I18n, SummaryRow, SummaryShape};
 
@@ -266,7 +267,18 @@ pub(crate) fn work_rows(
         row(
             13,
             label("staff-fields-summary"),
-            texts(&record.summary),
+            texts(
+                record
+                    .summary
+                    .iter()
+                    .chain(&other_summaries(&record.work_description)),
+            ),
+            SummaryShape::Text,
+        ),
+        row(
+            14,
+            label("staff-summary-notes"),
+            note_values(t, &record.work_description),
             SummaryShape::Text,
         ),
     ]
@@ -275,6 +287,24 @@ pub(crate) fn work_rows(
     .collect();
     rows.extend(statement_rows(t, &record.work_description, WORK_PROPERTIES));
     finish(rows)
+}
+
+/// The name of a type of note, for the types that the notes of a record have.
+pub(crate) fn note_kind_label(t: &I18n, kind: &str) -> Option<String> {
+    elzevir_domain::hidden_notes::NOTE_KINDS
+        .contains(&kind)
+        .then(|| t.get(&format!("choice-hidden-notes-{kind}")))
+}
+
+/// The typed notes of `description`, each with its type.
+fn note_values(t: &I18n, description: &Description) -> Vec<FieldValue> {
+    typed_notes(&[description])
+        .into_iter()
+        .map(|note| FieldValue {
+            qualifier: note.kind.and_then(|kind| note_kind_label(t, kind)),
+            text: note.text,
+        })
+        .collect()
 }
 
 /// The Instance's fields in the order of item 45b, after its title, which the block keeps
@@ -346,11 +376,7 @@ pub(crate) fn instance_rows(t: &I18n, record: &NewRecord) -> Vec<SummaryRow> {
         row(
             11,
             label("staff-summary-notes"),
-            texts(
-                &(typed_notes(&[&instance.description]).into_iter())
-                    .map(|note| note.text)
-                    .collect::<Vec<_>>(),
-            ),
+            note_values(t, &instance.description),
             SummaryShape::Text,
         ),
     ]
@@ -386,7 +412,9 @@ fn statement_rows(t: &I18n, description: &Description, placed: &[Placed]) -> Vec
     let shown = description
         .statements
         .iter()
-        .filter(|statement| !is_other_title(statement) && !is_typed_note(statement))
+        .filter(|statement| {
+            !is_other_title(statement) && !is_typed_note(statement) && !is_other_summary(statement)
+        })
         .filter(|statement| !LEFT_OUT.contains(&statement.property.as_str()))
         // Host entries and named parts have their "In:" lines and the parts dialog
         // (parts-and-host.md, items 19 and 20).

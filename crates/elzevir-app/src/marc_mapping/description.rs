@@ -25,6 +25,7 @@ use super::physical;
 use super::provision;
 use super::relations;
 use super::responsibility;
+use super::summaries;
 use super::temporal;
 use super::titles::{self, Owner};
 use crate::description::concept;
@@ -42,6 +43,7 @@ pub(super) fn work(marc: &Marc<'_>) -> Description {
         statements.push(concept("content", "contentTypes", code));
     }
     statements.extend(titles::of_owner(marc, Owner::Work));
+    statements.extend(summaries::of_work(marc));
     statements.extend(notes::of_owner(marc, Owner::Work));
     statements.extend(relations::of_owner(marc, Owner::Work));
     statements.extend(content::of_work(marc));

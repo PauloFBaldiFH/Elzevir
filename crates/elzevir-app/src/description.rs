@@ -280,6 +280,20 @@ fn is_physical(note: &elzevir_domain::statement::Resource) -> bool {
     })
 }
 
+/// The summaries of a Work after the first, in order (docs/specs/catalog/marc21-mapping.md,
+/// section 1.3).
+#[must_use]
+pub fn other_summaries(work: &Description) -> Vec<String> {
+    work.statements
+        .iter()
+        .filter(|statement| elzevir_domain::statement::is_other_summary(statement))
+        .filter_map(|statement| match &statement.value {
+            Value::Resource(summary) => summary.label.clone(),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The physical description of an Instance as ISBD writes it: the extent, then ` : ` and
 /// the physical details, ` ; ` and the dimensions, ` + ` and the accompanying material
 /// (bibframe-completo.md, item 29, part 5e).

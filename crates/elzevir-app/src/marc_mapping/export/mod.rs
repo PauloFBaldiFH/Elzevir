@@ -47,6 +47,7 @@ mod physical;
 mod provision;
 mod relations;
 mod renamed;
+mod summaries;
 mod temporal;
 mod titles;
 
@@ -106,6 +107,12 @@ pub fn bibframe_to_marc(model: &NewRecord, original: Option<&Record>) -> Record 
         );
     }
     write_titles(&mut out, model, before.as_ref());
+    summaries::write(
+        &mut out,
+        model.summary.as_deref(),
+        &model.work_description,
+        before.as_ref().map(|before| &before.work_description),
+    );
     write_publication(&mut out, model, before.as_ref());
     provision::write(
         &mut out,

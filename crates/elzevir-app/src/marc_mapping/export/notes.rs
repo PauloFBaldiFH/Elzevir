@@ -47,9 +47,8 @@ fn field_of(owner: Owner, statement: &Statement) -> Option<Field> {
                 Value::Literal { text, .. } if s.property == "noteType" => Some(text.as_str()),
                 _ => None,
             })?;
-            let (tag, first) = field_for(note_code(label)?)?;
-            let on_work = tag == *b"546";
-            if on_work != (owner == Owner::Work) {
+            let (of, tag, first) = field_for(note_code(label)?)?;
+            if of != owner {
                 return None;
             }
             Some(data_field(
@@ -62,14 +61,16 @@ fn field_of(owner: Owner, statement: &Statement) -> Option<Field> {
     }
 }
 
-/// The tag and first indicator of a note of `mnotetype` code `code`.
-fn field_for(code: &str) -> Option<([u8; 3], u8)> {
-    Some(match code {
+/// The entity, the tag and the first indicator of a note of `mnotetype` code `code`.
+fn field_for(code: &str) -> Option<(Owner, [u8; 3], u8)> {
+    let (tag, first) = match code {
         "with" => (*b"501", b' '),
         "biblio" => (*b"504", b' '),
+        "refcitation" => (*b"510", b'3'),
         "report" => (*b"513", b' '),
         "issuance" => (*b"515", b' '),
         "computer" => (*b"516", b' '),
+        "citeas" => (*b"524", b' '),
         "addphys" => (*b"530", b' '),
         "repro" => (*b"533", b' '),
         "orig" => (*b"534", b' '),
@@ -77,15 +78,28 @@ fn field_for(code: &str) -> Option<([u8; 3], u8)> {
         "related" => (*b"544", b' '),
         "biogdata" => (*b"545", b'0'),
         "adminhist" => (*b"545", b'1'),
-        "lang" => (*b"546", b' '),
         "issuing" => (*b"550", b' '),
         "finding" => (*b"555", b'0'),
         "index" => (*b"555", b' '),
         "doc" => (*b"556", b' '),
+        "binding" => (*b"563", b' '),
         "exhibit" => (*b"585", b' '),
         "descsource" => (*b"588", b' '),
-        _ => return None,
-    })
+        _ => {
+            let (tag, first) = match code {
+                "credits" => (*b"508", b' '),
+                "participants" => (*b"511", b'0'),
+                "suppl" => (*b"525", b' '),
+                "lang" => (*b"546", b' '),
+                "award" => (*b"586", b' '),
+                "datasource" => (*b"587", b' '),
+                "datanf" => (*b"587", b'0'),
+                _ => return None,
+            };
+            return Some((Owner::Work, tag, first));
+        }
+    };
+    Some((Owner::Instance, tag, first))
 }
 
 #[cfg(test)]
@@ -119,6 +133,18 @@ mod tests {
             "doc",
             "exhibit",
             "descsource",
+            "refcitation",
+            "citeas",
+            "binding",
+        ];
+        let of_work = [
+            "lang",
+            "credits",
+            "participants",
+            "suppl",
+            "award",
+            "datasource",
+            "datanf",
         ];
         let instance = Description {
             classes: Vec::new(),
@@ -129,21 +155,25 @@ mod tests {
         };
         let work = Description {
             classes: Vec::new(),
-            statements: vec![note("lang", "Texto em português.".to_owned())],
+            statements: of_work
+                .iter()
+                .map(|code| note(code, format!("Nota {code}.")))
+                .collect(),
         };
         let mut out = Record {
             leader: *b"00000nam a2200000 i 4500",
             fields: Vec::new(),
         };
         write(&mut out, &NOTES, &work, &instance, None);
-        assert_eq!(out.fields.len(), codes.len() + 1);
+        assert_eq!(out.fields.len(), codes.len() + of_work.len());
         let marc = Marc(&out);
-        let mut back = of_owner(&marc, Owner::Instance);
-        back.sort_by_key(|statement| format!("{statement:?}"));
-        let mut expected = instance.statements.clone();
-        expected.sort_by_key(|statement| format!("{statement:?}"));
-        assert_eq!(back, expected);
-        assert_eq!(of_owner(&marc, Owner::Work), work.statements);
+        for (owner, written) in [(Owner::Instance, &instance), (Owner::Work, &work)] {
+            let mut back = of_owner(&marc, owner);
+            back.sort_by_key(|statement| format!("{statement:?}"));
+            let mut expected = written.statements.clone();
+            expected.sort_by_key(|statement| format!("{statement:?}"));
+            assert_eq!(back, expected);
+        }
     }
 
     #[test]
