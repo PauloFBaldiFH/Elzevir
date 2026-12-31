@@ -149,8 +149,9 @@ fn read(state: &AppState, asked: &Asked) -> Result<Read, CatalogReadError> {
         None => instances_of(&*state.inner.staff_ports.listing, &asked.heads)?,
     };
     let limits = ExportOptions::default().limits;
-    let (poorer, failed) = left_out_of_each(records, &instances, asked.format.0, &limits)?;
-    let poorer = poorer
+    let left = left_out_of_each(records, &instances, asked.format.0, &limits)?;
+    let poorer = left
+        .poorer
         .into_iter()
         .map(|(id, left)| {
             let found = catalog.instance(id)?;
@@ -164,7 +165,7 @@ fn read(state: &AppState, asked: &Asked) -> Result<Read, CatalogReadError> {
     Ok(Read {
         checked: instances.len(),
         poorer,
-        failed,
+        failed: left.failed,
     })
 }
 

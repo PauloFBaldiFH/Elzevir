@@ -62,7 +62,7 @@ fn book() -> NewRecord {
     };
     record.work_description.classes = vec!["Text".to_owned(), "Monograph".to_owned()];
     record.work_description.statements = vec![concept("content", "contentTypes", "txt")];
-    record.instance.title = "Livro fictício".to_owned();
+    "Livro fictício".clone_into(&mut record.instance.title);
     record.instance.place = Some("São Paulo".to_owned());
     record.instance.publisher = Some("Editora Fictícia".to_owned());
     record.instance.date = Some("2020".to_owned());
@@ -243,7 +243,7 @@ fn an_article_leaves_as_a_part_and_a_volume_as_a_whole() {
 
 #[test]
 fn an_imported_level_stays_when_something_else_changes() {
-    for level in [b'a', b'm'] {
+    for level in *b"am" {
         let mut leader = *b"00000nam a2200000 a 4500";
         leader[7] = level;
         let original = Record {

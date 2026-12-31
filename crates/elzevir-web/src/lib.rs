@@ -2448,7 +2448,7 @@ fn appearance_routes() -> Router<AppState> {
         .merge(form_settings::routes())
         .merge(discovery::routes())
         .merge(record_reports::routes())
-        .merge(staff_report::routes().merge(marc_left_out::routes()))
+        .merge(staff_report::routes())
         .merge(carousel_settings::routes())
 }
 
@@ -2803,6 +2803,7 @@ fn content_routes() -> Router<AppState> {
 fn export_routes() -> Router<AppState> {
     Router::new()
         .merge(print_adjustments::routes())
+        .merge(marc_left_out::routes())
         .route("/record/{id}/export", get(citation::opac))
         .route("/equipe/acervo/lote/marc", get(batch::export_marc))
         .route("/equipe/acervo/lote/etiquetas", get(batch::spine_labels))

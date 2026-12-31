@@ -34,7 +34,7 @@ use deposit::{DepositLocator, locator, place};
 pub use holdings::HoldingsSummary;
 use holdings::place_holdings;
 pub use holdings_import::{RecordedSummary, recorded_summaries, remove_summaries};
-pub use left_out::{LeftOut, left_out, left_out_of, left_out_of_each};
+pub use left_out::{LeftOut, SelectionLeftOut, left_out, left_out_of, left_out_of_each};
 use preserved::place_preserved;
 pub use preserved::{PRESERVED_SOURCE, preserved_cells};
 use public_fields::keep_public;

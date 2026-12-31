@@ -64,8 +64,16 @@ pub fn left_out_of<S: RecordSource + ?Sized>(
     Ok(Some(left_out(&stored.record, format, limits)?))
 }
 
-/// What each of `instances` loses in `format`, for those that lose something, in order.
-/// The second part are the records that cannot be written at all.
+/// What an export of several records leaves out.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SelectionLeftOut {
+    /// The records that lose something, in the order asked.
+    pub poorer: Vec<(InstanceId, LeftOut)>,
+    /// The records that cannot be written at all.
+    pub failed: Vec<InstanceId>,
+}
+
+/// What each of `instances` loses in `format`.
 ///
 /// # Errors
 ///
@@ -75,18 +83,17 @@ pub fn left_out_of_each<S: RecordSource + ?Sized>(
     instances: &[InstanceId],
     format: RecordFormat,
     limits: &Limits,
-) -> Result<(Vec<(InstanceId, LeftOut)>, Vec<InstanceId>), CatalogReadError> {
-    let mut poorer = Vec::new();
-    let mut failed = Vec::new();
+) -> Result<SelectionLeftOut, CatalogReadError> {
+    let mut of_each = SelectionLeftOut::default();
     for &instance in instances {
         match left_out_of(source, instance, format, limits) {
-            Ok(Some(left)) if !left.is_empty() => poorer.push((instance, left)),
+            Ok(Some(left)) if !left.is_empty() => of_each.poorer.push((instance, left)),
             Ok(_) => {}
             Err(super::RecordExportError::Read(error)) => return Err(error),
-            Err(super::RecordExportError::Failure(_)) => failed.push(instance),
+            Err(super::RecordExportError::Failure(_)) => of_each.failed.push(instance),
         }
     }
-    Ok((poorer, failed))
+    Ok(of_each)
 }
 
 /// What `record` loses in `format`.
