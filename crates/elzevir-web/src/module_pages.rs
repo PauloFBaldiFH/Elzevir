@@ -69,6 +69,7 @@ const fn name_key(module: Module) -> &'static str {
         Module::CourseReserves => "module-course-reserves",
         Module::InterlibraryLoan => "module-interlibrary-loan",
         Module::ElectronicResources => "module-electronic-resources",
+        Module::Recalls => "module-recalls",
     }
 }
 
@@ -81,6 +82,7 @@ const fn about_key(module: Module) -> &'static str {
         Module::CourseReserves => "module-course-reserves-about",
         Module::InterlibraryLoan => "module-interlibrary-loan-about",
         Module::ElectronicResources => "module-electronic-resources-about",
+        Module::Recalls => "module-recalls-about",
     }
 }
 
@@ -98,6 +100,7 @@ fn changes(t: &I18n, kept: &ModuleUse, on: bool) -> Vec<String> {
         ModuleUse::Courses(kept) => return course_changes(t, kept, on),
         ModuleUse::Interlibrary(kept) => return interlibrary_changes(t, kept, on),
         ModuleUse::ElectronicResources(kept) => return online_changes(t, kept, on),
+        ModuleUse::Recalls(open) => return recall_changes(t, open, on),
     };
     let either = |if_on, if_off| if on { if_on } else { if_off };
     let mut lines = vec![t.get_numbers(
@@ -201,6 +204,20 @@ fn open_requests(t: &I18n, open: u64) -> Option<String> {
     (open > 0).then(|| t.get_numbers("module-interlibrary-loan-open", &[("open", open)]))
 }
 
+fn recall_changes(t: &I18n, open: u64, on: bool) -> Vec<String> {
+    if on {
+        return vec![t.get("module-recalls-on")];
+    }
+    let mut lines = vec![t.get("module-recalls-off")];
+    lines.extend(open_recalls(t, open));
+    lines
+}
+
+/// The recalls that keep the module from being switched off; `None` when there is none.
+fn open_recalls(t: &I18n, open: u64) -> Option<String> {
+    (open > 0).then(|| t.get_numbers("module-recalls-open", &[("open", open)]))
+}
+
 /// The page where what keeps a module from being switched off is settled.
 fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
     match kept {
@@ -217,12 +234,16 @@ fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
             crate::interlibrary::REQUESTS,
             t.get("module-interlibrary-loan-way"),
         )),
+        ModuleUse::Recalls(open) if *open > 0 => {
+            Some((crate::recalls::PATH, t.get("module-recalls-way")))
+        }
         ModuleUse::Offline(_)
         | ModuleUse::Repository(_)
         | ModuleUse::Cash(_)
         | ModuleUse::Courses(_)
         | ModuleUse::Interlibrary(_)
-        | ModuleUse::ElectronicResources(_) => None,
+        | ModuleUse::ElectronicResources(_)
+        | ModuleUse::Recalls(_) => None,
     }
 }
 
@@ -376,6 +397,7 @@ async fn change(
                 ModuleRefusal::CashSessions { open, waiting } => {
                     open_sessions(t, open, waiting).unwrap_or_default()
                 }
+                ModuleRefusal::OpenRecalls(open) => open_recalls(t, open).unwrap_or_default(),
                 ModuleRefusal::OpenRequests(open) => open_requests(t, open).unwrap_or_default(),
                 ModuleRefusal::CourseRules(items) => rules_in_force(t, items).unwrap_or_default(),
             };

@@ -95,6 +95,12 @@ pub(crate) fn apply(
             return refused(ModuleRefusal::OpenRequests(kept.open));
         }
     }
+    if module == Module::Recalls && !on {
+        let open = crate::recalls::count(connection).map_err(StoreError::from)?;
+        if open > 0 {
+            return refused(ModuleRefusal::OpenRecalls(open));
+        }
+    }
     let write = || {
         connection.execute(
             "INSERT INTO module_settings (module, is_on, row_version) VALUES (?1, ?2, 1)
@@ -108,7 +114,8 @@ pub(crate) fn apply(
         | Module::Cash
         | Module::CourseReserves
         | Module::InterlibraryLoan
-        | Module::ElectronicResources => write(),
+        | Module::ElectronicResources
+        | Module::Recalls => write(),
         Module::Repository => {
             crate::opac_rules::with_records_turned(connection, write)?;
             // The harvesters read again the records whose deposit comes or goes (item 28).
@@ -222,6 +229,7 @@ impl ModuleSettings for ElzevirStore {
                 Module::Offline => offline(connection).map(ModuleUse::Offline),
                 Module::Cash => cash(connection).map(ModuleUse::Cash),
                 Module::CourseReserves => courses(connection, today).map(ModuleUse::Courses),
+                Module::Recalls => crate::recalls::count(connection).map(ModuleUse::Recalls),
                 Module::InterlibraryLoan => {
                     crate::interlibrary::in_use(connection).map(ModuleUse::Interlibrary)
                 }

@@ -226,6 +226,8 @@
     { "route": "/equipe/leitores/categorias/{id}/idades", "hub": "administration", "kind": "register", "access": "staff_bar::manages_patrons", "name": "category-ages-title" },
     { "route": "/equipe/leitores/categorias/{id}/renovacao", "hub": "administration", "kind": "register", "access": "staff_bar::manages_patrons", "name": "self-renewal-title" },
     { "route": "/equipe/leitores/categorias", "hub": "administration", "kind": "register", "access": "staff_bar::manages_patrons", "name": "patron-categories-title" },
+    { "route": "/equipe/circulacao/pedidos-de-devolucao", "hub": "circulation", "kind": "worklist", "access": "recalls::recalls", "name": "recalls-title", "words": ["recall", "sooner", "return", "hold", "due", "devolver", "antecipada", "antes", "pedir", "reserva", "prazo"] },
+    { "route": "/equipe/circulacao/pedidos-de-devolucao/{hold}", "hub": "circulation", "kind": "record", "from": "/equipe/circulacao/filas", "access": "recalls::recalls", "name": "recall-title" },
     { "route": "/equipe/circulacao/pecas", "hub": "circulation", "kind": "worklist", "access": "kit_pieces::sees_pieces", "name": "pieces-title", "words": ["kit", "game", "parts", "count", "missing", "jogo", "peça", "contar", "contagem", "faltando"] },
     { "route": "/equipe/circulacao/exemplar", "patron_data": true, "hub": "circulation", "kind": "operation", "access": "item_status::marks_items", "name": "item-status-title" },
     { "route": "/equipe/circulacao/exemplar/{id}/historico", "hub": "circulation", "kind": "record", "access": "item_trail::sees_item_history", "name": "history-heading" },

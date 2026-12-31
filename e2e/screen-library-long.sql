@@ -107,3 +107,4 @@ INSERT INTO statements (id, subject_kind, subject_id, position, property, class,
 INSERT INTO statements (parent, position, property, literal)
   SELECT 800000 + i.id, 0, p.id, '24' FROM items i, ontology_names p WHERE i.id <= 70 AND p.name = 'count';
 INSERT INTO missing_pieces (item_id, piece, missing, since) SELECT id, 'cards', 2, '2026-12-20' FROM items WHERE id <= 70;
+UPDATE holds SET recall_loan_id = 1, recall_asked_at = '2026-12-20T10:00:00-03:00[America/Sao_Paulo]', recall_due_before = '2027-01-20T23:59:00-03:00[America/Sao_Paulo]' WHERE id > 1200;

@@ -1855,6 +1855,11 @@
     last day to give notice and warns of nothing. It has no key in the file. Its
     effect is in [electronic
     resources](../acquisitions/electronic-resources.md), item 13.
+154. **A recall goes first, in the group "Recalls"** (evolution roadmap item
+    `H-01a`, ADR 0042), shown while the module `recalls` is on. Migration 495
+    adds `circulation.recalls.recall_goes_first` to `circulation_settings`, off
+    at first. It has no Koha preference: Koha always looks at a recall before
+    the holds. Its effect is in [recall](../circulation/recall.md), item 9.
 
 ## 2. Koha origins
 

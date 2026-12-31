@@ -48,13 +48,15 @@ pub enum AutoRenewalRefusal {
     Overdue,
     /// The balance is over the renewal limit (Koha: `too_much_owing`).
     TooMuchOwing,
+    /// Somebody asked for this loan to be returned sooner (Koha: `recalled`).
+    Recalled,
     /// Someone else waits for the Item (Koha: `on_reserve`).
     OnHold,
 }
 
 impl AutoRenewalRefusal {
     /// Every refusal.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::OnSite,
         Self::LeftOut,
         Self::WantedBack,
@@ -67,6 +69,7 @@ impl AutoRenewalRefusal {
         Self::Restricted,
         Self::Overdue,
         Self::TooMuchOwing,
+        Self::Recalled,
         Self::OnHold,
     ];
 
@@ -86,6 +89,7 @@ impl AutoRenewalRefusal {
             Self::Overdue => "overdue",
             Self::DebtFirst => "auto_too_much_owing",
             Self::TooMuchOwing => "too_much_owing",
+            Self::Recalled => "recalled",
             Self::OnHold => "on_reserve",
         }
     }
@@ -154,6 +158,7 @@ impl AutoRenewal {
                 | Self::Refused(
                     AutoRenewalRefusal::TooMany
                         | AutoRenewalRefusal::OnHold
+                        | AutoRenewalRefusal::Recalled
                         | AutoRenewalRefusal::LeftOut
                         | AutoRenewalRefusal::WantedBack
                         | AutoRenewalRefusal::NoMoreTime
@@ -321,6 +326,9 @@ pub fn auto_renewal(
             _ => Why::TooMany,
         });
     }
+    if facts.recalled {
+        return AutoRenewal::Refused(Why::Recalled);
+    }
     if facts.on_hold {
         return AutoRenewal::Refused(Why::OnHold);
     }
@@ -462,6 +470,7 @@ mod tests {
             other_overdue: false,
             balance: Money(0),
             on_hold: false,
+            recalled: false,
             left_out: None,
             wanted_back: None,
             now,

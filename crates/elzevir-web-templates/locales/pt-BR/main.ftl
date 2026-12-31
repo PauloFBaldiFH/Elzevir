@@ -1771,7 +1771,7 @@ rules-group-fees = Tarifas
 rules-group-holds = Reservas
 rules-group-returns = Devolução
 rules-group-interlibrary = Livros de outras bibliotecas
-rules-group-recalls = Chamadas de volta
+rules-group-recalls = Livros pedidos de volta
 rules-group-bookings = Agendamentos
 rules-group-articles = Pedidos de artigo
 rules-error-unknown-rule = Não há regra chamada { $rule }.
@@ -1858,7 +1858,7 @@ koha-switch-summed-types = Guardada, sem efeito: no Koha este limite somava os t
 koha-switch-pending-hold-rules = Guardada, ainda sem efeito: estas regras de reserva passam a valer numa versão futura.
 koha-switch-pending-waiting-cancellation = Guardada, ainda sem efeito: cancelar uma reserva aguardando retirada passa a valer numa versão futura.
 koha-switch-pending-fees = Guardada, ainda sem efeito: as tarifas de reserva e de locação passam a valer numa versão futura.
-koha-switch-hidden-recalls = Guardada e oculta: chamadas de volta são um módulo que esta versão não tem.
+koha-switch-hidden-recalls = Guardada e oculta: esta parte dos livros pedidos de volta ainda não existe nesta versão.
 koha-switch-hidden-bookings = Guardada e oculta: agendamentos de exemplar são um módulo que esta versão não tem.
 koha-switch-hidden-article-requests = Guardada e oculta: pedidos de artigo são um módulo que esta versão não tem.
 koha-switch-hidden-unseen-renewals = Guardada e oculta: esta versão não conta renovações sem o exemplar.
@@ -4773,7 +4773,7 @@ rule-kind-no_auto_renewal_after_hard_limit = Sem renovação automática depois 
 rule-kind-noautorenewalbefore = Sem renovação automática antes de
 rule-kind-norenewalbefore = Sem renovação antes de
 rule-kind-note = Observação
-rule-kind-on_shelf_recalls = Chamadas de volta de exemplar na estante
+rule-kind-on_shelf_recalls = Pedir de volta com exemplar na estante
 rule-kind-onshelfholds = Reserva de exemplar na estante
 rule-kind-opacitemholds = Reserva de exemplar específico pelo OPAC
 rule-kind-open_article_requests_limit = Pedidos de artigo em aberto
@@ -4781,11 +4781,11 @@ rule-kind-overduefinescap = Teto das multas de atraso (valor)
 rule-kind-patron_maxissueqty = Total de empréstimos simultâneos
 rule-kind-patron_maxonsiteissueqty = Total de empréstimos locais simultâneos
 rule-kind-processingreturn = Reembolso da tarifa de processamento na devolução
-rule-kind-recall_due_date_interval = Novo prazo depois de uma chamada de volta (dias)
-rule-kind-recall_overdue_fine = Multa de atraso em chamada de volta
-rule-kind-recall_shelf_time = Prazo para retirar a chamada de volta (dias)
-rule-kind-recalls_allowed = Chamadas de volta permitidas (total)
-rule-kind-recalls_per_record = Chamadas de volta por registro
+rule-kind-recall_due_date_interval = Novo prazo do livro pedido de volta (dias)
+rule-kind-recall_overdue_fine = Multa de atraso do livro pedido de volta
+rule-kind-recall_shelf_time = Prazo para retirar o livro pedido de volta (dias)
+rule-kind-recalls_allowed = Livros que o leitor pede de volta (total)
+rule-kind-recalls_per_record = Livros que o leitor pede de volta (por título)
 rule-kind-renewalperiod = Prazo da renovação
 rule-kind-renewalsallowed = Renovações permitidas
 rule-kind-rental_fee = Tarifa de empréstimo
@@ -6049,6 +6049,82 @@ checkin-patron-holds-waiting = { $holds ->
 checkin-patron-owes = O leitor que devolveu deve { $amount } ao todo.
 checkin-parts = Ele vem com: { $parts }.
 checkin-missing = Já faltava antes desta devolução: { $pieces }.
+recalls-title = Livros pedidos de volta
+recalls-hint = Empréstimos que devem voltar mais cedo, porque alguém com reserva espera o livro. O pedido é feito na fila de reservas do título.
+recalls-total = { $count ->
+    [0] Nenhum livro foi pedido de volta.
+    [one] { $count } livro pedido de volta
+   *[other] { $count } livros pedidos de volta
+}
+recalls-range = { $first } a { $last } de { $total }
+recalls-order = Os que vencem antes vêm primeiro
+recalls-column-due = Prazo
+recalls-column-before = Prazo anterior
+recalls-column-asked = Pedido em
+recall-title = Pedir o livro de volta
+recall-queue = Fila de reservas do título
+recall-item = Exemplar { $barcode }, emprestado até { $date }.
+recall-sooner = O novo prazo será { $date }.
+recall-same-date = Ele já vence antes do novo prazo, então a data não muda.
+recall-passes = { $count ->
+    [one] Esta reserva passa { $count } outra e vira a primeira da fila.
+   *[other] Esta reserva passa { $count } outras e vira a primeira da fila.
+}
+recall-hint = A partir daí o empréstimo não é renovado. Quem está com o livro não fica sabendo quem pediu. Avise essa pessoa da nova data: nenhuma mensagem sai sozinha.
+recall-ask = Pedir o livro de volta
+recall-open = Pedido de volta em { $day }: exemplar { $barcode }, com prazo até { $date }.
+recall-was-due = O prazo era { $date }.
+recall-withdraw-hint = Se o pedido for retirado, o empréstimo pode ser renovado de novo e fica com o prazo que tem agora.
+recall-withdraw = Retirar o pedido
+recall-asked = O livro foi pedido de volta.
+recall-withdrawn = O pedido foi retirado. O prazo do empréstimo continua como está.
+recall-ask-link = Pedir o livro de volta
+recall-asked-link = Pedido de volta, prazo { $date }
+loan-recalled = Pedido de volta: o prazo era { $date }
+recall-error-changed = O empréstimo mudou desde que esta página foi aberta, então nada foi feito. Próximo passo: conferir as datas abaixo e confirmar de novo.
+recall-error-none = Esta reserva não tem pedido aberto, então nada mudou: o livro voltou, ou o pedido foi retirado nesse meio-tempo.
+recall-error-not-in-queue = Esta reserva não está mais na fila: foi separada, retirada ou cancelada. Próximo passo: abrir a fila de reservas do título.
+recall-error-not-now = Esta reserva está suspensa ou começa em outro dia, então o leitor não quer o livro agora. Próximo passo: retomar a reserva na ficha do leitor.
+recall-error-not-allowed = As regras não deixam este leitor pedir um livro de volta.
+recall-error-too-many = O leitor já pediu { $count } de volta, o máximo que as regras permitem.
+recall-error-too-many-title = { $count ->
+    [0] As regras não deixam este leitor pedir de volta um livro por título.
+   *[other] O leitor já pediu { $count } deste título de volta, o máximo que as regras permitem.
+}
+recall-error-on-shelf = Há um exemplar na estante, e as regras só deixam pedir de volta quando todos estão emprestados.
+recall-error-nothing-out = Nenhum exemplar que serve a esta reserva está emprestado a outra pessoa. Próximo passo: ver os exemplares na fila de reservas do título.
+recall-error-already = Esta reserva já pediu este empréstimo de volta. Próximo passo: esperar a devolução.
+recall-error-not-first = { $count ->
+    [one] { $count } reserva vem antes na fila, e só a primeira pede o livro de volta.
+   *[other] { $count } reservas vêm antes na fila, e só a primeira pede o livro de volta.
+} Origem: a escolha da política sobre quem passa à frente quando um livro é pedido de volta. Próximo passo: mover esta reserva para a primeira posição, com um motivo, ou esperar a vez dela.
+recall-next-wait = Próximo passo: esperar a devolução ou emprestar outro título.
+recall-next-withdraw = Próximo passo: retirar um pedido que não é mais necessário.
+recall-next-pull = Próximo passo: separar o exemplar da estante para esta reserva.
+renew-error-recalled = Alguém com reserva pediu este livro de volta; ele não pode ser renovado.
+loan-source-recall = Origem: o pedido feito na fila de reservas do título.
+loan-next-recalled = Próximo passo: devolver o exemplar até o prazo ou retirar o pedido em “Livros pedidos de volta”.
+notice-renewal-recalled = a biblioteca precisa do livro de volta para outro leitor.
+opac-renew-recalled = A biblioteca precisa deste livro de volta até o prazo, então ele não pode ser renovado.
+trail-recalls-ask = O livro foi pedido de volta para esta reserva, antes do prazo
+trail-recalls-ask-other = Outra reserva do título pediu o livro de volta e passou à frente desta
+trail-recalls-withdraw = O pedido para o livro voltar antes foi retirado
+staff-permission-manage_recalls = Pedir de volta um livro emprestado
+staff-permission-about-manage_recalls = Na fila de reservas de um título, pede que um empréstimo volte mais cedo e retira o pedido. Risco: muda o prazo do empréstimo de outra pessoa, que não pode mais renovar. Anda junto com Reservas para leitores, que abre a fila.
+module-recalls = Livros pedidos de volta
+module-recalls-about = Deixa uma reserva pedir que um livro em empréstimo longo volte mais cedo: o empréstimo ganha um prazo menor e não é renovado.
+module-recalls-on = A fila de reservas de cada título ganha “Pedir o livro de volta”, e a Circulação ganha a lista dos livros pedidos de volta, com uma permissão, uma escolha da política e um grupo de regras de circulação. Nada muda em nenhum empréstimo até uma regra permitir e alguém pedir.
+module-recalls-off = O botão nas filas de reservas, a lista, a permissão, a escolha da política e o grupo de regras de circulação saem das páginas. As regras continuam guardadas.
+module-recalls-open = { $open ->
+    [one] Ainda não dá para desligar: { $open } livro está pedido de volta. Espere a devolução ou retire o pedido.
+   *[other] Ainda não dá para desligar: { $open } livros estão pedidos de volta. Espere as devoluções ou retire os pedidos.
+}
+module-recalls-way = Ver os livros pedidos de volta
+choice-group-recalls = Livros pedidos de volta
+choice-recall-goes-first = A reserva que pede o livro de volta passa para a frente da fila?
+choice-recall-goes-first-search = pedido de volta, devolução antecipada, chamada, reserva, fila, primeiro, prioridade, posição, recall
+choice-recall-goes-first-no-origin = O Koha não tem preferência para isto: lá, quem pede o livro de volta sempre passa à frente das reservas.
+
 pieces-title = Peças de um kit
 pieces-count-link = Contar as peças
 pieces-none = Este exemplar não tem lista de peças para contar.
@@ -11194,6 +11270,7 @@ studio-field-item-level = De um exemplar só
 studio-field-suspended-until = Suspensa até
 studio-field-waiting-since = Aguarda retirada desde
 studio-field-waits-at-desk = Balcão onde aguarda
+studio-field-asked-back-on = Livro pedido de volta em
 studio-field-pickup-by = Retirar até
 studio-field-hold-starts-on = Primeiro dia em que interessa
 studio-field-hold-wanted-until = Último dia em que ainda interessa

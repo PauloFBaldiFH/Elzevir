@@ -522,8 +522,8 @@ fn the_snapshot_of_a_hold_knows_every_column() {
                  SELECT name FROM pragma_table_info('holds') ORDER BY name)"
         ),
         "branch_desk_id channel created_at expires_on found id instance_id item_id item_level \
-         note passed_on patron_id pickup_id placed_on priority request_id starts_on suspended \
-         suspended_until waiting_since wanted_until"
+         note passed_on patron_id pickup_id placed_on priority recall_asked_at recall_due_before \
+         recall_loan_id request_id starts_on suspended suspended_until waiting_since wanted_until"
     );
 }
 

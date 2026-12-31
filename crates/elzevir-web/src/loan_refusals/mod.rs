@@ -30,6 +30,8 @@ use crate::circulation_rules::{Names, names};
 use crate::patrons::shown;
 use crate::session::ActiveSession;
 
+mod recall;
+
 /// What the explanation needs besides the refusal: the names of the scope of a rule, and
 /// whether the account may change the rules, which decides the next step (item 28).
 pub(crate) struct Sources<'a> {
@@ -98,7 +100,8 @@ fn names_a_rule(refusal: &CirculationRefusal) -> bool {
         )
         | CirculationRefusal::Checkin(
             CheckinRefusal::ReturnElsewhere(_) | CheckinRefusal::TransferLimit(_),
-        ) => true,
+        )
+        | CirculationRefusal::Recall(_) => true,
         CirculationRefusal::Renew(RenewRefusal::Refused(reason)) => matches!(
             reason,
             RenewalRefusal::TooMany { rule: Some(_), .. }
@@ -153,6 +156,7 @@ pub(crate) fn loan_refusal_notices(
             let next = t.get_with("checkin-next-return-at", "branch", &branch);
             vec![format!("{} {next}", t.get(refusal.message_key()))]
         }
+        CirculationRefusal::Recall(refusal) => vec![recall::explained(t, refusal, sources)],
         CirculationRefusal::Checkin(refusal @ CheckinRefusal::PartsToCheck(parts)) => {
             let next = t.get("checkin-next-parts-elsewhere");
             vec![format!(
@@ -585,6 +589,11 @@ fn why_not_renewed(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) -> 
             amounts(t, "renew-why-too-much-owing", *owed, *limit),
             setting_source(t, Setting::Choice(ChoiceKey::RenewalDebtLimit), *origin),
             next_for_choice(t, "loan-next-pay", sources),
+        ),
+        RenewalRefusal::Recalled => line(
+            t.get("renew-error-recalled"),
+            t.get("loan-source-recall"),
+            t.get("loan-next-recalled"),
         ),
         RenewalRefusal::OnHold => line(
             t.get("renew-error-on-hold"),

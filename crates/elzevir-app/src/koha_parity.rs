@@ -121,6 +121,7 @@ pub const fn renewal_answer(check: Result<(), &RenewalRefusal>) -> &'static str 
         Err(RenewalRefusal::Restricted { .. }) => "restriction",
         Err(RenewalRefusal::Overdue { .. }) => "overdue",
         Err(RenewalRefusal::TooMuchOwing { .. }) => "too_much_owing",
+        Err(RenewalRefusal::Recalled) => "recalled",
         Err(RenewalRefusal::OnHold) => "on_reserve",
         Err(RenewalRefusal::AutomaticExpired { .. }) => "auto_account_expired",
         Err(RenewalRefusal::AutomaticTooLate { .. }) => "auto_too_late",
@@ -413,6 +414,7 @@ mod tests {
                 },
                 "too_much_owing",
             ),
+            (RenewalRefusal::Recalled, "recalled"),
             (RenewalRefusal::OnHold, "on_reserve"),
             (
                 RenewalRefusal::TooSoon {

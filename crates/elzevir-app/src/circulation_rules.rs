@@ -158,6 +158,9 @@ pub enum CirculationCommand {
     /// Moves a hold in the queue of its title, with a reason
     /// (docs/specs/circulation/holds.md, items 55 to 58).
     MoveHold(crate::hold_queue::HoldMove),
+    /// Asks for a loan to be returned sooner for a hold, or takes the request back
+    /// (docs/specs/circulation/recall.md).
+    Recall(crate::recalls::RecallCommand),
     /// Suspends or resumes a hold (docs/specs/circulation/holds.md, item 19).
     SuspendHold(HoldSuspensionRequest),
     /// Moves a patron's own hold to another pickup branch
@@ -466,6 +469,7 @@ impl CirculationCommand {
             Self::ExpireHolds { .. } => "circ.expire_holds",
             Self::ForgetReturnClaims { .. } => "circ.forget_return_claims",
             Self::MoveHold(_) => "circ.move_hold",
+            Self::Recall(command) => command.kind(),
             Self::SuspendHold(_) => "circ.suspend_hold",
             Self::ChangeHoldPickup(_) => "circ.change_hold_pickup",
             Self::LoanNote(command) => command.kind(),
@@ -758,6 +762,8 @@ pub enum CirculationOutput {
     WaitingHoldCollected(crate::waiting_holds::WaitingHoldCollected),
     /// A hold was moved in the queue of its title.
     HoldMoved(crate::hold_queue::HoldMoved),
+    /// A loan was asked to be returned sooner, or the request was taken back.
+    Recalled(Box<crate::recalls::RecallDone>),
     /// A cancellation reason was added, renamed or removed.
     CancellationReasonChanged,
     /// The staff restricted a patron.
@@ -1071,6 +1077,9 @@ pub enum CirculationRefusal {
     /// A change to a desk of a branch was refused.
     #[error(transparent)]
     BranchDesk(#[from] crate::branch_desks::BranchDeskRefusal),
+    /// A recall was refused.
+    #[error(transparent)]
+    Recall(#[from] crate::recalls::RecallRefused),
     /// The levels of an overdue notice rule do not fit together.
     #[error(transparent)]
     NoticeLevels(#[from] LevelsError),
@@ -1151,6 +1160,7 @@ impl CirculationRefusal {
             Self::PullOrder(refusal) => refusal.message_key(),
             Self::BranchGroup(refusal) => refusal.message_key(),
             Self::BranchDesk(refusal) => refusal.message_key(),
+            Self::Recall(refusal) => refusal.message_key(),
             Self::Shipment(refusal) => refusal.message_key(),
             Self::Resend(refusal) => refusal.message_key(),
             Self::LoanNote(refusal) => refusal.message_key(),

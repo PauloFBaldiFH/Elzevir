@@ -1322,6 +1322,11 @@ pub(super) static HOLD: Entity = Entity {
                      AS TEXT)",
                 ),
                 ("expires_on", "expires_on"),
+                // The day it asked for a loan to be returned sooner (recall.md).
+                (
+                    "asked_back_on",
+                    "CAST(substr(recall_asked_at, 1, 10) AS TEXT)",
+                ),
                 ("starts_on", "starts_on"),
                 ("wanted_until", "wanted_until"),
                 (
@@ -1354,6 +1359,7 @@ pub(super) static HOLD: Entity = Entity {
                 ("suspended_until", "NULL"),
                 ("waiting_since", "NULL"),
                 ("waits_at_desk", "NULL"),
+                ("asked_back_on", "NULL"),
                 ("expires_on", "NULL"),
                 ("starts_on", "NULL"),
                 ("wanted_until", "NULL"),
@@ -1391,6 +1397,7 @@ pub(super) static HOLD: Entity = Entity {
         Field::new("waiting_since", "studio-field-waiting-since", Kind::Date).optional(),
         Field::new("waits_at_desk", "studio-field-waits-at-desk", Kind::Text).optional(),
         Field::new("expires_on", "studio-field-pickup-by", Kind::Date).optional(),
+        Field::new("asked_back_on", "studio-field-asked-back-on", Kind::Date).optional(),
         Field::new("starts_on", "studio-field-hold-starts-on", Kind::Date).optional(),
         Field::new("wanted_until", "studio-field-hold-wanted-until", Kind::Date).optional(),
         Field::new(

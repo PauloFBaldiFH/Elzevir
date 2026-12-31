@@ -3901,6 +3901,22 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.recalls.recall_goes_first",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-recall-goes-first-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-recalls",
+      "question": "choice-recall-goes-first",
+      "search_words": "choice-recall-goes-first-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.offline.offline_oldest_days",
       "type": "whole_number",
       "koha_default": "30",

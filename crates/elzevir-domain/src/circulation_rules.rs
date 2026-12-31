@@ -352,6 +352,7 @@ fn check_format(kind: RuleKind, value: &str) -> Result<(), RuleValueError> {
         K::Daysmode => choices(&["Calendar", "Datedue", "Days", "Dayweek"]),
         K::Lengthunit => choices(&["days", "hours"]),
         K::Hardduedatecompare => choices(&["-1", "0", "1"]),
+        K::OnShelfRecalls => choices(&["any", "all"]),
         K::Onshelfholds => choices(&["0", "1", "2"]),
         K::Opacitemholds => choices(&["Y", "N", "F"]),
         K::Holdallowed => choices(&[
@@ -389,6 +390,7 @@ fn check_format(kind: RuleKind, value: &str) -> Result<(), RuleValueError> {
         | K::NoAutoRenewalAfter
         | K::Noautorenewalbefore
         | K::Norenewalbefore
+        | K::RecallDueDateInterval
         | K::Renewalperiod => whole_number(value, 3_650)
             .then_some(())
             .ok_or(RuleValueError::PeriodOutOfRange),
@@ -407,6 +409,8 @@ fn check_format(kind: RuleKind, value: &str) -> Result<(), RuleValueError> {
         | K::Maxsuspensiondays
         | K::PatronMaxissueqty
         | K::PatronMaxonsiteissueqty
+        | K::RecallsAllowed
+        | K::RecallsPerRecord
         | K::Renewalsallowed
         | K::Reservesallowed
         | K::SuspensionChargeperiod => whole_number(value, u32::MAX)
@@ -425,13 +429,9 @@ fn check_format(kind: RuleKind, value: &str) -> Result<(), RuleValueError> {
         | K::ArticleRequests
         | K::BookingsLeadPeriod
         | K::BookingsTrailPeriod
-        | K::OnShelfRecalls
         | K::OpenArticleRequestsLimit
-        | K::RecallDueDateInterval
         | K::RecallOverdueFine
         | K::RecallShelfTime
-        | K::RecallsAllowed
-        | K::RecallsPerRecord
         | K::UnseenRenewalsAllowed => Ok(()),
     }
 }
@@ -461,7 +461,9 @@ pub enum PendingRule {
 /// The module a hidden rule belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AbsentModule {
-    /// Recalls (horizon item H-01).
+    /// Recalls, until evolution card H-01a gave its rules their effect. No kind is hidden for
+    /// it any more but those of the fine and of the shelf; switch reports stored before still
+    /// name it.
     Recalls,
     /// Item bookings (horizon item H-01).
     Bookings,
@@ -529,16 +531,15 @@ pub const fn rule_effect(kind: RuleKind) -> RuleEffect {
         | K::Reservesallowed
         | K::Returnbranch
         | K::SuspensionChargeperiod
-        | K::WaitingHoldCancellation => RuleEffect::Decides,
-        K::Note => RuleEffect::Note,
-        // `recall_overdue_fine` has a reader in the fine calculation, but no recall ever
-        // happens, so it changes nothing (Pass 3, document 10, section 3).
-        K::RecallsAllowed
+        | K::RecallsAllowed
         | K::RecallsPerRecord
         | K::OnShelfRecalls
         | K::RecallDueDateInterval
-        | K::RecallOverdueFine
-        | K::RecallShelfTime => RuleEffect::Hidden(AbsentModule::Recalls),
+        | K::WaitingHoldCancellation => RuleEffect::Decides,
+        K::Note => RuleEffect::Note,
+        // The fine of a recalled loan and the days its Item waits on the shelf enter with the
+        // next part of recall.md.
+        K::RecallOverdueFine | K::RecallShelfTime => RuleEffect::Hidden(AbsentModule::Recalls),
         K::BookingsLeadPeriod | K::BookingsTrailPeriod => {
             RuleEffect::Hidden(AbsentModule::Bookings)
         }
@@ -619,6 +620,7 @@ mod tests {
             K::Noautorenewalbefore,
             K::NoAutoRenewalAfter,
             K::HoldsPickupPeriod,
+            K::RecallDueDateInterval,
         ] {
             let staff = |value| checked_staff_value(kind, &scope, Some(value));
             for value in ["0", "3650", "003650"] {
@@ -803,19 +805,19 @@ mod tests {
     }
 
     #[test]
-    fn the_declared_effects_count_53_shown_and_12_hidden() {
+    fn the_declared_effects_count_57_shown_and_8_hidden() {
         let effects: Vec<RuleEffect> = RuleKind::ALL
             .iter()
             .map(|kind| rule_effect(*kind))
             .collect();
         let count = |wanted: fn(&RuleEffect) -> bool| effects.iter().filter(|e| wanted(e)).count();
         assert_eq!(effects.len(), 66);
-        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 53);
+        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 57);
         assert_eq!(count(|e| matches!(e, RuleEffect::Note)), 1);
         assert_eq!(
             count(|e| matches!(e, RuleEffect::StoredWithoutEffect(_))),
             0
         );
-        assert_eq!(count(|e| matches!(e, RuleEffect::Hidden(_))), 12);
+        assert_eq!(count(|e| matches!(e, RuleEffect::Hidden(_))), 8);
     }
 }

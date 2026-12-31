@@ -162,8 +162,8 @@ impl TrailReader for ElzevirStore {
     ) -> Result<bool, CatalogReadError> {
         self.readers()
             .read(|c| {
-                // Moving a hold in its queue touches the holds it passes, which are of other
-                // patrons: there, only the hold moved goes with the patron. A hold brought
+                // Moving a hold in its queue, or asking for a loan back, touches the holds it
+                // passes, which are of other patrons: there, only the hold moved goes with the patron. A hold brought
                 // from Koha may have no line of its own yet, so its row answers too.
                 c.prepare_cached(
                     "SELECT EXISTS (
@@ -173,7 +173,9 @@ impl TrailReader for ElzevirStore {
                          WHERE a.entity_kind = ?1 AND a.entity_id = ?2
                            AND b.entity_kind = ?3 AND b.entity_id = ?4
                            AND (l.kind <> 'circ.move_hold'
-                                OR json_extract(l.command, '$.Circulation.MoveHold.hold') = ?2))
+                                OR json_extract(l.command, '$.Circulation.MoveHold.hold') = ?2)
+                           AND (l.kind <> 'recalls.ask'
+                                OR json_extract(l.command, '$.Circulation.Recall.Ask.hold') = ?2))
                          OR (?1 = ?5 AND ?3 = ?6 AND EXISTS (
                              SELECT 1 FROM holds WHERE id = ?2 AND patron_id = ?4))",
                 )?

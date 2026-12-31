@@ -356,6 +356,16 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "what joins the holds of one request, a number with no name of its own",
     ),
     (
+        "holds",
+        "recall_loan_id",
+        "the loan it asked for, which its Item already leads to",
+    ),
+    (
+        "holds",
+        "recall_due_before",
+        "tells the desk when the loan was due before, while the request is open",
+    ),
+    (
         "loans",
         "auto_renew_result",
         "what the last automatic run answered, a code of the desk",

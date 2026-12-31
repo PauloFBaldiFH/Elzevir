@@ -106,6 +106,7 @@ const SERIALS: u32 = 15;
 const STAFF_ACCESS: u32 = 17;
 const LISTS: u32 = 20;
 const INTERLIBRARY: u32 = 22;
+const RECALLS: u32 = 27;
 const ELECTRONIC_RESOURCES: u32 = 28;
 const CASH_MANAGEMENT: u32 = 25;
 const SIP2: u32 = 31;
@@ -212,6 +213,7 @@ pub fn koha_permissions(
             // Koha gives it to every desk account while `SpecifyDueDate` is on
             // (staff-profiles.md, item 41).
             Permission::ChooseDueDate => chooses_due_date && desk(),
+            Permission::ManageRecalls => sub(RECALLS, "manage_recalls"),
             Permission::Holds => sub(RESERVE_FOR_OTHERS, "place_holds"),
             Permission::ReorderHolds => sub(RESERVE_FOR_OTHERS, "modify_holds_priority"),
             Permission::ReceivePayments => account("remaining_permissions"),

@@ -158,7 +158,7 @@
     <tbody>{% for loan in loans %}<tr data-loan-row="{{ loan.title }}, {{ loan.barcode }}, {{ loan.due }}">
       <td><input form="patron-loans-form" type="checkbox" name="loan" value="{{ loan.barcode }}" aria-label="{{ t.get_texts("loans-mark", [("title", loan.title.as_str()), ("barcode", loan.barcode.as_str())]) }}"></td>
       <th scope="row">{{ loan.title }} <code>{{ loan.barcode }}</code></th>
-      <td><span class="due-chip tone-{{ loan.urgency }}">{{ loan.due }}</span></td>
+      <td><span class="due-chip tone-{{ loan.urgency }}">{{ loan.due }}</span>{% if let Some(recalled) = loan.recalled %} {{ recalled }}{% endif %}</td>
       <td>{% if loan.held %}{{ t.get("loan-held") }} · {% endif %}{{ loan.renewals_left }}{% if let Some(renewals) = loan.renewals %} · {{ renewals }}{% endif %}{% if let Some(auto) = loan.auto_renewal %} · {{ auto }}{% endif %}{% if let Some(offline) = loan.offline %} · {{ offline }}{% endif %}</td>
       <td><span class="loan-actions"><button type="submit" formaction="/equipe/leitores/{{ id }}/circulacao?secao=emprestimos" name="op" value="renew:{{ loan.barcode }}">{{ t.get("loans-renew") }}</button> <button type="submit" formaction="/equipe/leitores/{{ id }}/circulacao?secao=emprestimos" name="op" value="return:{{ loan.barcode }}">{{ t.get("loans-return") }}</button> <a href="/equipe/leitores/{{ id }}/alegacoes{% if !loan.claimed %}?exemplar={{ loan.item }}{% endif %}">{% if loan.claimed %}{{ t.get("return-claims-claimed") }}{% else %}{{ t.get("return-claims-link") }}{% endif %}</a></span></td>
     </tr>{% endfor %}</tbody>
@@ -429,6 +429,7 @@
     <li class="loan urgency-{{ loan.urgency }}{% if loan.held %} loan-held{% endif %}{% if loan.on_site %} loan-on-site{% endif %}{% if loan.auto_renewal.is_some() %} loan-auto{% endif %}{% if loan.new %} loan-new{% endif %}" data-item="{{ loan.item }}">
       <span class="loan-top"><a class="loan-title" href="{{ loan.catalog_url }}" data-cross="{{ loan.item }}" title="{{ loan.title }}">{{ loan.title }}</a><span class="due-chip tone-{{ loan.urgency }}">{{ loan.due }}</span></span>
       <span class="loan-meta"><code>{{ loan.barcode }}</code><span class="z-full"> · {{ loan.place }}</span></span>
+      {% if let Some(recalled) = loan.recalled %}<span class="loan-meta">{{ recalled }}</span>{% endif %}
       {% if let Some(late) = loan.late_days %}<span class="loan-meta loan-late-days">{{ late }}</span>{% endif %}
       {% if loan.held %}<span class="loan-meta">{{ t.get("loan-held") }}</span>{% endif %}
       {% if loan.claimed %}<span class="loan-meta"><a href="/equipe/leitores/{{ id }}/alegacoes">{{ t.get("return-claims-claimed") }}</a></span>{% endif %}

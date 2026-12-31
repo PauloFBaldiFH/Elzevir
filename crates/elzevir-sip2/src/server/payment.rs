@@ -198,6 +198,7 @@ const fn why(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::NotOnLoan => "Item is not checked out",
         RenewRefusal::Restricted => "Patron is currently restricted",
         RenewRefusal::Refused(reason) => match reason {
+            RenewalRefusal::Recalled => "Item has been recalled",
             RenewalRefusal::OnHold => "On hold for another patron",
             RenewalRefusal::TooMany { .. } => "Renewed the maximum number of times",
             RenewalRefusal::TooSoon { .. } => "Cannot yet be renewed",
