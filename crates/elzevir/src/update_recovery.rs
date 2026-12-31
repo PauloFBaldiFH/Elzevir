@@ -3,6 +3,10 @@
 use crate::update_journal::{Host, Journal, Phase};
 use std::path::{Path, PathBuf};
 #[derive(clap::Args)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is an independent flag of the command line"
+)]
 pub(crate) struct Args {
     #[arg(long)]
     executable: PathBuf,
@@ -14,7 +18,22 @@ pub(crate) struct Args {
     dry_run: bool,
     #[arg(long)]
     wait: bool,
+    /// Goes back to the copy made before the update even when the library was used after it.
+    /// The database that is replaced stays kept as a previous copy.
+    #[arg(long)]
+    set_later_work_aside: bool,
 }
+
+/// Neither version opens the library, and going back would leave work behind.
+pub(crate) const LATER_WORK: &str = "the library was used after the copy made before the update, and \
+    neither version starts with what is there now; nothing was removed. To go back to that copy, \
+    repeat with --set-later-work-aside: the database in use now stays kept as a previous copy";
+
+/// The state of the receipt of a recovery that failed, where the panel has more to say of it.
+pub(crate) fn outcome(error: &str) -> Option<&'static str> {
+    (error == LATER_WORK).then_some("later_work")
+}
+
 pub(crate) fn run(args: &Args) -> Result<(), String> {
     let journal = Journal::load(&args.executable)?;
     if let Some(config) = &args.config
@@ -37,6 +56,7 @@ pub(crate) fn run(args: &Args) -> Result<(), String> {
         crate::host_jobs::Task::RecoverUpdate {
             executable: journal.executable.clone(),
             config: journal.config.clone(),
+            set_later_work_aside: args.set_later_work_aside,
         },
     )?;
     println!("{}", serde_json::json!({"id":id,"state":"queued"}));
@@ -49,6 +69,8 @@ trait Backend {
     fn healthy(&self, journal: &Journal, hash: &str) -> Result<bool, String>;
     fn stop(&self, journal: &Journal) -> Result<(), String>;
     fn start(&self, journal: &Journal) -> Result<(), String>;
+    /// Whether the library recorded anything after `backup` was made.
+    fn later_work(&self, journal: &Journal, backup: &Path) -> Result<bool, String>;
     fn restore(&self, journal: &Journal, backup: &Path) -> Result<(), String>;
 }
 struct Native;
@@ -82,6 +104,15 @@ impl Backend for Native {
             }
         }
     }
+    fn later_work(&self, journal: &Journal, backup: &Path) -> Result<bool, String> {
+        let copy =
+            crate::backup_archive::extract_full(backup, &journal.directory.join("backup.key"))?;
+        let last = |path: &Path| elzevir_store::last_recorded(path);
+        let copied = last(&copy.directory.path().join("database.sqlite"))
+            .map_err(|_| "the copy made before the update could not be read")?;
+        // A database that cannot be read has nothing to go on with, and stays kept.
+        Ok(last(&journal.directory.join("elzevir.db")).is_ok_and(|now| now > copied))
+    }
     fn restore(&self, journal: &Journal, backup: &Path) -> Result<(), String> {
         if crate::restore_journal::pending(&journal.directory) {
             crate::restore_journal::recover(&journal.directory, Some(&journal.config))?;
@@ -94,7 +125,12 @@ impl Backend for Native {
         )
     }
 }
-pub(crate) fn execute(directory: &Path, executable: &Path, config: &Path) -> Result<(), String> {
+pub(crate) fn execute(
+    directory: &Path,
+    executable: &Path,
+    config: &Path,
+    set_later_work_aside: bool,
+) -> Result<(), String> {
     if crate::installation::managed(executable) {
         crate::service::require_operator()?;
     }
@@ -108,9 +144,23 @@ pub(crate) fn execute(directory: &Path, executable: &Path, config: &Path) -> Res
     {
         return Err("update recovery belongs to another selected institution".to_owned());
     }
-    recover_with(&mut journal, &Native)
+    recover_with(&mut journal, &Native, set_later_work_aside)
 }
-fn recover_with(journal: &mut Journal, backend: &impl Backend) -> Result<(), String> {
+
+/// Whether the library runs with what is there now, once `hash`'s version is asked to start.
+fn starts(journal: &Journal, backend: &impl Backend, hash: &str) -> Result<bool, String> {
+    // A version that does not start is the reason to go back, not a failure of the recovery.
+    Ok(backend.start(journal).is_ok() && backend.healthy(journal, hash)?)
+}
+
+/// Ends an update cut short (docs/specs/operations/distribution.md, item 6). Whatever the
+/// library did since is only in the database in place, so that database stays while either
+/// version works with it.
+fn recover_with(
+    journal: &mut Journal,
+    backend: &impl Backend,
+    set_later_work_aside: bool,
+) -> Result<(), String> {
     let current = if journal.executable.exists() {
         Some(crate::release::hash(&journal.executable)?)
     } else {
@@ -144,11 +194,29 @@ fn recover_with(journal: &mut Journal, backend: &impl Backend) -> Result<(), Str
     } else {
         None
     };
+    let later_work = match &backup {
+        Some(backup) if !pending_restore => backend.later_work(journal, backup)?,
+        _ => false,
+    };
+    // The server may be only off: the new version is asked before anything goes back.
+    if !pending_restore
+        && current.as_deref() == Some(journal.new_hash.as_str())
+        && matches!(journal.phase, Phase::Swapping | Phase::Starting)
+        && starts(journal, backend, &journal.new_hash)?
+    {
+        return journal.finish();
+    }
     backend.stop(journal)?;
     if journal.phase != Phase::Restored {
         journal.phase(Phase::Recovering)?;
     }
     journal.rollback_binary()?;
+    if later_work && !set_later_work_aside {
+        if starts(journal, backend, &journal.old_hash)? {
+            return journal.finish();
+        }
+        return Err(LATER_WORK.to_owned());
+    }
     if let Some(backup) = backup {
         backend.restore(journal, &backup)?;
     }
@@ -214,6 +282,9 @@ mod tests {
     struct Fake {
         healthy: Cell<bool>,
         fail_start: bool,
+        /// The versions that open the library as it is; none of them needs a restore.
+        opens: Option<Vec<String>>,
+        later_work: bool,
         calls: RefCell<Vec<&'static str>>,
     }
     impl Fake {
@@ -221,6 +292,8 @@ mod tests {
             Self {
                 healthy: Cell::new(healthy),
                 fail_start: false,
+                opens: None,
+                later_work: false,
                 calls: RefCell::new(vec![]),
             }
         }
@@ -234,13 +307,24 @@ mod tests {
             self.healthy.set(false);
             Ok(())
         }
-        fn start(&self, _: &Journal) -> Result<(), String> {
+        fn start(&self, journal: &Journal) -> Result<(), String> {
             self.calls.borrow_mut().push("start");
-            if self.fail_start {
+            let restored = self.calls.borrow().contains(&"restore");
+            let hash = crate::release::hash(&journal.executable)?;
+            if self.fail_start
+                || !restored
+                    && self
+                        .opens
+                        .as_ref()
+                        .is_some_and(|open| !open.contains(&hash))
+            {
                 return Err("forced start failure".to_owned());
             }
             self.healthy.set(true);
             Ok(())
+        }
+        fn later_work(&self, _: &Journal, _: &Path) -> Result<bool, String> {
+            Ok(self.later_work)
         }
         fn restore(&self, _: &Journal, _: &Path) -> Result<(), String> {
             self.calls.borrow_mut().push("restore");
@@ -252,7 +336,7 @@ mod tests {
         let mut fixture = Fixture::new();
         fixture.journal.phase(Phase::Starting).unwrap();
         let backend = Fake::new(false);
-        recover_with(&mut fixture.journal, &backend).unwrap();
+        recover_with(&mut fixture.journal, &backend, false).unwrap();
         assert_eq!(*backend.calls.borrow(), ["stop", "start"]);
         assert!(!crate::update_journal::pending(&fixture.journal.executable).unwrap());
     }
@@ -261,7 +345,7 @@ mod tests {
         let mut fixture = Fixture::new();
         fixture.swap();
         let backend = Fake::new(true);
-        recover_with(&mut fixture.journal, &backend).unwrap();
+        recover_with(&mut fixture.journal, &backend, false).unwrap();
         assert!(backend.calls.borrow().is_empty());
         assert_eq!(
             std::fs::read(&fixture.journal.executable).unwrap(),
@@ -275,8 +359,80 @@ mod tests {
         fixture.journal.phase(Phase::Recovering).unwrap();
         fixture.journal.rollback_binary().unwrap();
         let backend = Fake::new(true);
-        recover_with(&mut fixture.journal, &backend).unwrap();
+        recover_with(&mut fixture.journal, &backend, false).unwrap();
         assert_eq!(*backend.calls.borrow(), ["stop", "restore", "start"]);
+    }
+    #[test]
+    fn a_new_version_that_was_only_off_stays_with_what_the_library_did() {
+        for later_work in [false, true] {
+            let mut fixture = Fixture::new();
+            fixture.swap();
+            let backend = Fake {
+                later_work,
+                ..Fake::new(false)
+            };
+            recover_with(&mut fixture.journal, &backend, false).unwrap();
+            assert_eq!(*backend.calls.borrow(), ["start"]);
+            assert_eq!(
+                std::fs::read(&fixture.journal.executable).unwrap(),
+                b"new executable"
+            );
+            assert!(!crate::update_journal::pending(&fixture.journal.executable).unwrap());
+        }
+    }
+    #[test]
+    fn a_new_version_that_does_not_start_goes_back_with_its_database() {
+        let mut fixture = Fixture::new();
+        fixture.swap();
+        let backend = Fake {
+            opens: Some(vec![]),
+            ..Fake::new(false)
+        };
+        recover_with(&mut fixture.journal, &backend, false).unwrap();
+        assert_eq!(
+            *backend.calls.borrow(),
+            ["start", "stop", "restore", "start"]
+        );
+        assert_eq!(
+            std::fs::read(&fixture.journal.executable).unwrap(),
+            b"old executable"
+        );
+    }
+    #[test]
+    fn work_done_after_the_copy_is_never_left_behind_without_asking() {
+        // The previous version works with the database as it is.
+        let mut fixture = Fixture::new();
+        fixture.swap();
+        let backend = Fake {
+            later_work: true,
+            opens: Some(vec![fixture.journal.old_hash.clone()]),
+            ..Fake::new(false)
+        };
+        recover_with(&mut fixture.journal, &backend, false).unwrap();
+        assert_eq!(*backend.calls.borrow(), ["start", "stop", "start"]);
+
+        // None does: it stops there, as many times as it is asked.
+        let mut fixture = Fixture::new();
+        fixture.swap();
+        for expected in [["start", "stop", "start"].as_slice(), &["stop", "start"]] {
+            let backend = Fake {
+                later_work: true,
+                opens: Some(vec![]),
+                ..Fake::new(false)
+            };
+            let error = recover_with(&mut fixture.journal, &backend, false).unwrap_err();
+            assert_eq!(outcome(&error), Some("later_work"));
+            assert_eq!(*backend.calls.borrow(), expected);
+            assert!(crate::update_journal::pending(&fixture.journal.executable).unwrap());
+        }
+        let backend = Fake {
+            later_work: true,
+            opens: Some(vec![]),
+            ..Fake::new(false)
+        };
+        recover_with(&mut fixture.journal, &backend, true).unwrap();
+        assert_eq!(*backend.calls.borrow(), ["stop", "restore", "start"]);
+        assert!(!crate::update_journal::pending(&fixture.journal.executable).unwrap());
     }
     #[test]
     fn divergent_binary_and_tampered_backup_are_preserved_before_service_changes() {
@@ -290,7 +446,7 @@ mod tests {
             };
             std::fs::write(&target, b"unexpected contents").unwrap();
             let backend = Fake::new(false);
-            assert!(recover_with(&mut fixture.journal, &backend).is_err());
+            assert!(recover_with(&mut fixture.journal, &backend, false).is_err());
             assert!(backend.calls.borrow().is_empty());
             assert_eq!(std::fs::read(&target).unwrap(), b"unexpected contents");
             assert!(crate::update_journal::pending(&fixture.journal.executable).unwrap());
@@ -302,11 +458,14 @@ mod tests {
         fixture.swap();
         let mut failing = Fake::new(false);
         failing.fail_start = true;
-        assert!(recover_with(&mut fixture.journal, &failing).is_err());
-        assert_eq!(*failing.calls.borrow(), ["stop", "restore", "start"]);
+        assert!(recover_with(&mut fixture.journal, &failing, false).is_err());
+        assert_eq!(
+            *failing.calls.borrow(),
+            ["start", "stop", "restore", "start"]
+        );
         let mut reloaded = Journal::load(&fixture.journal.executable).unwrap();
         let backend = Fake::new(false);
-        recover_with(&mut reloaded, &backend).unwrap();
+        recover_with(&mut reloaded, &backend, false).unwrap();
         assert_eq!(*backend.calls.borrow(), ["stop", "start"]);
     }
     #[test]
@@ -319,6 +478,7 @@ mod tests {
                 confirm_recovery: false,
                 dry_run: true,
                 wait: false,
+                set_later_work_aside: false,
             })
             .is_err()
         );

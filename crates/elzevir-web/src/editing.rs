@@ -597,6 +597,37 @@ fn invalid_headings(state: &AppState, headings: &[NewHeading]) -> Response {
     (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
 }
 
+/// The answer to a block moved: where it was and where it is.
+fn moved(output: &CatalogOutput) -> Response {
+    match output {
+        CatalogOutput::ItemMoved {
+            from, to, holds, ..
+        } => Json(MovedItem {
+            from: from.0,
+            to: to.0,
+            holds: *holds,
+        })
+        .into_response(),
+        CatalogOutput::InstanceMoved {
+            from, to, removed, ..
+        } => Json(MovedInstance {
+            from: from.0,
+            to: to.0,
+            removed: *removed != Removed::Nothing,
+        })
+        .into_response(),
+        CatalogOutput::WorkMoved {
+            from, to, removed, ..
+        } => Json(MovedWork {
+            from: from.map(|hub| hub.0),
+            to: to.map(|hub| hub.0),
+            removed: *removed,
+        })
+        .into_response(),
+        _ => (StatusCode::INTERNAL_SERVER_ERROR, "unexpected answer").into_response(),
+    }
+}
+
 /// The answer to a stored edit; `new_family` when a new record starts a family to show.
 fn accepted(output: CatalogOutput, new_family: bool) -> Response {
     match output {
@@ -654,30 +685,9 @@ fn accepted(output: CatalogOutput, new_family: bool) -> Response {
             }),
         )
             .into_response(),
-        CatalogOutput::ItemMoved {
-            from, to, holds, ..
-        } => Json(MovedItem {
-            from: from.0,
-            to: to.0,
-            holds,
-        })
-        .into_response(),
-        CatalogOutput::InstanceMoved {
-            from, to, removed, ..
-        } => Json(MovedInstance {
-            from: from.0,
-            to: to.0,
-            removed: removed != Removed::Nothing,
-        })
-        .into_response(),
-        CatalogOutput::WorkMoved {
-            from, to, removed, ..
-        } => Json(MovedWork {
-            from: from.map(|hub| hub.0),
-            to: to.map(|hub| hub.0),
-            removed,
-        })
-        .into_response(),
+        CatalogOutput::ItemMoved { .. }
+        | CatalogOutput::InstanceMoved { .. }
+        | CatalogOutput::WorkMoved { .. } => moved(&output),
         CatalogOutput::AuthorityUnlinked { works } => {
             Json(UnlinkedAuthority { works: works.len() }).into_response()
         }

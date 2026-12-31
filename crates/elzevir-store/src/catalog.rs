@@ -35,6 +35,7 @@ use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
 use crate::authority_matching::{self, Usage};
 use crate::cached::CachedStatements;
 use crate::codes::Which;
+use crate::instance_move::move_instance;
 use crate::places::{self, Coded};
 use crate::statements::store_description;
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
@@ -107,9 +108,7 @@ fn written(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::AddRelatedWork(new) => crate::expression::add_related_work(tx, new)?,
         CatalogCommand::SaveItems(update) => crate::items::save_items(tx, update)?,
         CatalogCommand::MoveItem(movement) => crate::item_move::move_item(tx, movement)?,
-        CatalogCommand::MoveInstance(movement) => {
-            crate::instance_move::move_instance(tx, movement)?
-        }
+        CatalogCommand::MoveInstance(movement) => move_instance(tx, movement)?,
         CatalogCommand::MoveWork(movement) => crate::work_move::move_work(tx, movement)?,
         CatalogCommand::ChangeItems(change) => crate::batch::change_items(tx, change)?,
         CatalogCommand::ChangeItemList(change) => crate::item_list::change_item_list(tx, change)?,

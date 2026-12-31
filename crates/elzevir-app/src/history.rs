@@ -33,6 +33,33 @@ fn with_records(blocks: &[EntityRef], records: &[InstanceId]) -> Vec<EntityRef> 
     blocks.iter().copied().chain(records).collect()
 }
 
+/// What moved, where it was and where it is now.
+fn moved(output: &CatalogOutput) -> Vec<EntityRef> {
+    let one = |entity, id| EntityRef { entity, id };
+    match output {
+        CatalogOutput::ItemMoved { item, from, to, .. } => vec![
+            one(EntityKind::Item, item.0),
+            one(EntityKind::Instance, from.0),
+            one(EntityKind::Instance, to.0),
+        ],
+        CatalogOutput::InstanceMoved {
+            instance, from, to, ..
+        } => vec![
+            one(EntityKind::Instance, instance.0),
+            one(EntityKind::Work, from.0),
+            one(EntityKind::Work, to.0),
+        ],
+        // Either place may be no Hub at all.
+        CatalogOutput::WorkMoved { work, from, to, .. } => {
+            let hubs = [from, to].into_iter().flatten();
+            std::iter::once(one(EntityKind::Work, work.0))
+                .chain(hubs.map(|hub| one(EntityKind::Hub, hub.0)))
+                .collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
 /// The entities a catalog command touched, given what it returned: the ones whose
 /// history it belongs to.
 #[must_use]
@@ -124,34 +151,9 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
             .chain(deleted.above)
             .collect(),
         CatalogOutput::StatementsSet { subject, .. } => vec![*subject],
-        CatalogOutput::ItemMoved { item, from, to, .. } => vec![
-            one(EntityKind::Item, item.0),
-            instance(from.0),
-            instance(to.0),
-        ],
-        CatalogOutput::InstanceMoved {
-            instance: i,
-            from,
-            to,
-            ..
-        } => {
-            vec![instance(i.0), work(from.0), work(to.0)]
-        }
-        CatalogOutput::WorkMoved {
-            work: moved,
-            from,
-            to,
-            ..
-        } => {
-            let mut entities = vec![work(moved.0)];
-            entities.extend(
-                [from, to]
-                    .into_iter()
-                    .flatten()
-                    .map(|hub| one(EntityKind::Hub, hub.0)),
-            );
-            entities
-        }
+        CatalogOutput::ItemMoved { .. }
+        | CatalogOutput::InstanceMoved { .. }
+        | CatalogOutput::WorkMoved { .. } => moved(output),
         CatalogOutput::AuthorityUnlinked { works }
         | CatalogOutput::AuthoritiesMerged { works, .. }
         | CatalogOutput::HeadingsLinked { works, .. } => works.iter().map(|w| work(w.0)).collect(),
