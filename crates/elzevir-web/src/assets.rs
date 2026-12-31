@@ -374,6 +374,17 @@ pub(crate) async fn shelf_script() -> impl IntoResponse {
     )
 }
 
+/// The camera of the phone on the staff pages (docs/specs/interface/camera.md).
+pub(crate) async fn camera_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-camera.js"),
+    )
+}
+
 /// The canvas cords, shared by the staff listing and the OPAC record
 /// (docs/specs/opac/search-and-record.md, item 21).
 pub(crate) async fn cords_script() -> impl IntoResponse {
@@ -646,6 +657,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/static/elzevir-pile.js", get(pile_script))
         .route("/static/elzevir-walk.js", get(walk_script))
         .route("/static/elzevir-shelf.js", get(shelf_script))
+        .route("/static/elzevir-camera.js", get(camera_script))
         .route("/static/elzevir-sound.js", get(sound_script))
         .route("/static/elzevir-items.js", get(items_script))
         .route("/static/elzevir-covers.js", get(covers_script))

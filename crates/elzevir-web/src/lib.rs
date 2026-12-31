@@ -56,6 +56,7 @@ mod budget_copy;
 mod budget_line_move;
 mod budgets;
 mod calendar;
+mod camera;
 mod capture_station;
 pub use assistant::AssistantStation;
 pub use capture_station::PhotoStation;
@@ -2019,7 +2020,7 @@ fn routes(state: AppState) -> Router {
         .merge(repository_staff::routes(&state))
         .route("/record/{id}", get(opac::record))
         .merge(koha_addresses::routes())
-        .merge(record_data::routes())
+        .merge(record_data::routes().merge(camera::routes()))
         .route("/oai", get(oai::get).post(oai::post))
         .route("/sru", get(sru::get).post(sru::post))
         .route("/equipe/barra", get(staff_bar::bar))

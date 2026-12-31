@@ -7,6 +7,7 @@
 
 pub mod authority;
 pub mod batches;
+pub(crate) mod biblioteca_facil;
 pub mod biblivre;
 pub mod containers;
 pub mod declared_keys;

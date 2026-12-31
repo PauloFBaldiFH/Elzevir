@@ -32,6 +32,7 @@ pub mod authority_unrecorded;
 pub mod authority_unused;
 pub mod authority_works;
 pub mod backdrop;
+pub mod barcode_picture;
 pub mod basic_records;
 pub mod basket_groups;
 pub mod basket_mail;

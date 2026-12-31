@@ -818,6 +818,8 @@ pub struct DumpTableRow {
     pub field: String,
     /// Rows of data.
     pub rows: u64,
+    /// Rows the source system had deleted, which are left out.
+    pub deleted: u64,
     /// Whether it is marked.
     pub chosen: bool,
     /// Whether the dump gives its rows no column names, so it cannot be used.

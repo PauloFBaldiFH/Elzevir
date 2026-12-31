@@ -637,7 +637,8 @@ The 2026-11-28 revision adds independent authority and patron imports to the uni
 | ADR 0022 (before 4p), merged | ADR 0022 (orphan references as graded evidence, option C): contract, `candidate_with_orphans` in key discovery, the proposal list and per-band scoring. The holdout engine freeze moves to its merge. Writer step merged after it: a recipe reference confirmed with `"orphans": "leave_out"` is offerable within the 5% review band; orphan link rows are left out, orphan Item rows are never written, and both are listed in the write review (key engine unchanged). |
 | 4p | Holdout evaluation as the phase 4 exit: freeze engine and thresholds, then import a data family no agent has seen, with every profile disabled, after approval. |
 | 5a to 5c, merged | [ADR 0036](../adr/0036-import-step-5-review-and-binary-sources.md), merged by 2026-12-25: choosing among ambiguous references, column diagnosis with declared cleaning, and the PostgreSQL custom archive, version 1.16. |
-| 5d and 5e, blocked | Biblioteca Fácil, and ISIS and PHL. No reader until there is a sample without personal data, its layout and version, and totals from the system itself. |
+| 5d | Biblioteca Fácil: its backup is read as a dump of tables since 2026-12-31 ([specification](../specs/catalog/universal-import-v4.md#biblioteca-fácil-backup-5d)). |
+| 5e, blocked | ISIS and PHL. No reader until there is a sample without personal data and its number of records. |
 | 6a, merged | The tables of a database dump as the source of a recipe, without a script outside the product. Four deliveries, 6a.1 to 6a.4, under [ADR 0047](../adr/0047-tables-of-a-dump-as-recipe-members.md) (Paulo, 2026-12-25). |
 | 6b, done | Scale: rehearsal, writing, resuming and undoing measured at 1,000, 100,000 and 1,000,000 rows, and what is slow corrected. Includes the desk's wait during an import, about 0.9 s at the 95th percentile against a budget of 50 ms ([T-MED-01](../performance/t-med-01-writer-queue.md)), now 44 ms. [Measurements](../evidence/import-v4/scale/README.md). |
 | 6c, done | Operation: full disk, a stop in the middle and a restored backup, tested, and a [guide](../import-from-another-system.md). Removal of idle batches and undoing an import of records already exist. |
@@ -1291,6 +1292,7 @@ Conditional items have a place and start only when an outside condition holds: t
 | `W7-16` | Audio and video of the library on the record | — | — | N2 |
 | `W7-17` | Outgoing events, the controlled extension point | `U-04` | [ADR 0046](../adr/0046-controlled-extension-points.md) (`T-ADR-18`) | N2 |
 | `W7-18` | The library's own style and HTML on the public pages, checked by the server | `W4-11` | ADR 0046, items 7 to 9 | N2, awaiting N4 |
+| `W7-19` | The camera of the phone on the staff pages: inventory, search, and covers ([camera.md](../specs/interface/camera.md)), asked for by Paulo on 2026-12-31 | `W3-17`, on `main` | — | N2, awaiting N4 |
 
 Waiting for a stated condition: transport cost, pickup at the door, reading clubs, the preservation queue, comments and ratings, musical notation, and borrowing from e-book platforms. Not entering: readers' tags, plugins, and the library's own JavaScript. The reasons are in the study, section 10.
 

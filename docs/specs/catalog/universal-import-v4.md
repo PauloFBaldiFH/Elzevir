@@ -269,6 +269,65 @@ the exact end of the original. The set remains available for review and
 cancellation. Discovery does not authorize catalog editing or confirmation.
 Links between files can be checked in the [1c relationship preview](cross-source-relationships.md).
 
+## Biblioteca Fácil backup (5d)
+
+Delivery 5d of [ADR 0036](../../adr/0036-import-step-5-review-and-binary-sources.md)
+and first part of `X-04`. Biblioteca Fácil writes its whole database to one
+`.bkp` file. Elzevir reads it as a dump: the tables are listed, chosen and
+written as in "Tables of a dump as members", on the screen and on the command
+line, and nothing in the file is executed. A set may keep other tables of the
+same backup out, such as the users with their passwords.
+
+1. **The file.** A fixed signature of 16 bytes, when the backup was made and
+   its description, the names of the tables, and then the files of a DBISAM
+   database: for each table one `.dat` with the rows and one `.idx`. Each
+   file is stored in chunks of 64 KiB compressed with zlib. The indexes are
+   decompressed only to check their size. Eight bytes of the header have no
+   known meaning and are not read.
+2. **A table.** The header states the columns, the size of a row and how many
+   rows there are. A column has a name, a type, a size and a place in the
+   row. A row starts with a mark that says whether it was deleted and with
+   the MD5 of its own columns.
+3. **Nothing disappears in silence.** The whole file is refused, naming the
+   table, when the MD5 of a row is not the one it carries, when the rows are
+   not as many as the header states, when a table that is listed has no
+   rows file, when a file comes twice or is not listed, or when the size is
+   not the one of the stated rows. MD5 finds damage here; it proves nothing
+   about who wrote the file.
+4. **Deleted rows.** The database keeps the space of a row its own system
+   deleted. Those rows are not data: the listing counts them apart
+   (`deleted`) and they are never written. A work the library marked as
+   excluded or withdrawn is not one of them: it is a row like any other, and
+   its `T09_EXCLUSAO` or `T09_BAIXA` has the date.
+5. **Values.** Text is Windows-1252 and becomes UTF-8. Dates are written as
+   `2026-09-30`, yes or no as `true` and `false`, whole numbers as digits,
+   and a value the row does not have as a blank cell. A type no sample has
+   shown is refused by table, column and row, unless the column is left out.
+   So is a text with a byte Windows-1252 does not define, and a date outside
+   the calendar.
+6. **Keys.** The database declares no reference. The system numbers the rows
+   of each table with one column and gives a reference the name of the column
+   it holds: `T09_NUMEDITORA` holds the `T06_NUMEDITORA` of a publisher.
+   Elzevir lists the counter as the primary key, and as a foreign key each
+   column whose name after the first `_` is the one of the counter of exactly
+   one other table. The rehearsal checks them as any declared key.
+7. **What is refused.** Another signature inside the tables (another version
+   of the database), a language other than Portuguese of Brazil, files stored
+   without compression, and files of another kind, such as the `.blb` of a
+   DBISAM table with long texts or pictures. No sample has shown one, so none
+   is guessed.
+8. **Limits.** 512 MiB decompressed, 256 tables, 1,024 columns.
+
+**Evidence.** The only sample is a backup of 30 September 2026 with 15 tables,
+3 works, 11 authors, 9 publishers, and no patron and no loan. There is no
+report from the system itself, so the answer key is of two kinds: the number
+of rows each table states, which the database wrote and not Elzevir, and a
+[separate reader](../../evidence/import-v4/biblioteca-facil/README.md) that
+shares no code with Elzevir and gives the same cells. Tables of patrons and
+loans are empty there: their columns are read, but no row of theirs has been
+seen. A real backup can show a type or a file that is refused today. Exit
+class N2.
+
 ## Tables of a dump as members (6a)
 
 [ADR 0047](../../adr/0047-tables-of-a-dump-as-recipe-members.md) (Paulo,
@@ -280,8 +339,8 @@ text of a current `pg_dump`, and 6a.4 the keys the dump declares.
 
 1. **Which dumps.** The PostgreSQL archive of 5c, the text COPY subset the
    inventory accepts, and the SQL VALUES files the structural inventory
-   accepts (`mysqldump`). The text of a current `pg_dump` is one of the COPY
-   dumps since 6a.3. The archive is known by its first bytes; a text
+   accepts (`mysqldump`), and the backup of Biblioteca Fácil (5d). The text of a current `pg_dump` is one of the COPY
+   dumps since 6a.3. The archive and the backup are known by their first bytes; a text
    dump is read as COPY when its first 64 KiB have a line that starts with
    `COPY ` or name a PostgreSQL dump, and as SQL VALUES otherwise. The
    answer names the reader used.

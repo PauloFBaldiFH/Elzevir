@@ -34,6 +34,7 @@
     "item-grid-batch": "node item-grid-batch.mjs",
     "pile-cataloging": "node pile-cataloging.mjs",
     "source-servers": "node source-servers.mjs",
+    "camera": "node camera.mjs",
     "shelf-inventory": "node shelf-inventory.mjs",
     "items-as-a-list": "node items-as-a-list.mjs",
     "record-batch": "node record-batch.mjs",

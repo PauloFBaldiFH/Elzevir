@@ -28,7 +28,8 @@
     <legend>{{ t.get("inventory-reading") }}</legend>
     <label>{{ t.get("inventory-seen-on") }} <input type="date" name="seen_on" value="{{ form.seen_on }}" required></label>
     <label>{{ t.get("inventory-barcodes") }}
-      <textarea name="barcodes" rows="10" autocomplete="off" spellcheck="false">{{ form.barcodes }}</textarea></label>
+      <textarea id="inventory-barcodes" name="barcodes" rows="10" autocomplete="off" spellcheck="false">{{ form.barcodes }}</textarea></label>
+    <button type="button" class="tool-btn camera-btn" data-camera="#inventory-barcodes" aria-expanded="false"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-camera"></use></svg> {{ t.get("camera-open") }}</button>
     <p class="form-hint">{{ t.get("inventory-barcodes-hint") }}</p>
     <label><input type="checkbox" name="compare" value="1"{% if form.compare %} checked{% endif %}> {{ t.get("inventory-compare") }}</label>
     <label><input type="checkbox" name="out_of_order" value="1"{% if form.out_of_order %} checked{% endif %}> {{ t.get("inventory-out-of-order") }}</label>
