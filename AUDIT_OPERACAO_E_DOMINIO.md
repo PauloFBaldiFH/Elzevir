@@ -1068,7 +1068,7 @@ O B-1 depende de quanto espaço sobra. Na primeira tentativa, as edições foram
 
 Conferi ainda o E-2, o primeiro da fila depois destes: continua igual.
 
-Enquanto eu escrevia, entraram os PRs 2218 e 2220. Conferi a lista do que eles mudam: nenhum mexe nestes pontos. Não compilei de novo.
+Enquanto eu escrevia, entraram os PRs 2218, 2220 e 2221. Conferi o que eles mudam: nenhum mexe nestes pontos. Não compilei de novo.
 
 # 5. O que não foi verificado, e por quê
 
