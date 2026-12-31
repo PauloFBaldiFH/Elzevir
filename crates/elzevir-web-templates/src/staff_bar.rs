@@ -67,6 +67,9 @@ pub struct StaffBar<'a> {
     /// The institution's branches, the session's active one marked (§22 item 2); empty
     /// when there are none. With more than one, the header offers to change it.
     pub branches: Vec<BarBranch>,
+    /// The desks to choose from at the active branch, this computer's marked; empty with
+    /// fewer than two (docs/specs/circulation/branch-desks.md, item 6).
+    pub desks: Vec<BarBranch>,
     /// Whether a change of branch is recorded, and so offered.
     pub branch_changes: bool,
     /// The address of the screen the header is drawn on, where a change of branch goes
@@ -378,6 +381,12 @@ impl StaffBar<'_> {
     #[must_use]
     pub fn changes_branch(&self) -> bool {
         self.branch_changes && self.branches.len() > 1
+    }
+
+    /// The desk this computer is at.
+    #[must_use]
+    pub fn desk(&self) -> Option<&BarBranch> {
+        self.desks.iter().find(|desk| desk.selected)
     }
 
     /// The scope the page starts with.

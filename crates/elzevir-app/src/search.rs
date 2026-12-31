@@ -400,11 +400,10 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
         persons: names(instance, &[AgentKind::Person, AgentKind::Family]),
         organizations: names(instance, &[AgentKind::Organization]),
         meetings: names(instance, &[AgentKind::Meeting]),
-        main_contributor: instance
-            .contributors
-            .first()
-            .map(|(_, heading)| heading.clone()),
-        contributors: headings(&instance.contributors),
+        main_contributor: instance.contributors.first().map(|main| main.name.clone()),
+        contributors: (instance.contributors.iter())
+            .map(|contributor| contributor.name.clone())
+            .collect(),
         contributor_variants: instance.contributor_variants.clone(),
         subjects: headings(&instance.subjects),
         subject_variants: instance.subject_variants.clone(),
@@ -556,13 +555,13 @@ fn names(instance: &InstanceView, kinds: &[AgentKind]) -> Vec<String> {
     let contributors = instance
         .contributors
         .iter()
-        .filter(|(kind, _)| kinds.contains(kind));
+        .filter(|contributor| kinds.contains(&contributor.kind));
     let subjects = instance
         .subjects
         .iter()
         .filter(|(kind, _)| kind.agent().is_some_and(|agent| kinds.contains(&agent)));
     contributors
-        .map(|(_, heading)| heading.clone())
+        .map(|contributor| contributor.name.clone())
         .chain(subjects.map(|(_, heading)| heading.clone()))
         .collect()
 }
@@ -1828,7 +1827,9 @@ mod tests {
             damaged: Mutex::default(),
         };
         let mut view = fake.instance(InstanceId(1)).unwrap().unwrap();
-        let agent = |kind: AgentKind, heading: &str| (kind, heading.to_owned());
+        let agent = |kind: AgentKind, heading: &str| {
+            crate::catalog::Contributor::new(kind, heading.to_owned())
+        };
         let subject = |kind: SubjectKind, heading: &str| (kind, heading.to_owned());
         view.contributors = vec![
             agent(AgentKind::Person, "Lima, Teodora"),

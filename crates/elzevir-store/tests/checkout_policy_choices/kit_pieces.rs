@@ -183,6 +183,7 @@ fn the_desk_is_told_the_pieces_and_what_was_already_missing() {
             at_desk: true,
             parts_checked: checked,
             fill_hold: false,
+            branch_desk: None,
         };
         submit(
             &library.store,

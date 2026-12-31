@@ -7,8 +7,7 @@
 | Gap | Meanwhile |
 |---|---|
 | BF-1, BF-6: fields of special materials (cast, duration, scale, musical key, recording number) stay only in the source record | The import says which ones ([MARC coverage](marc-coverage.md)). The page of the edition lets one download the original record. What must be found or seen goes in a note |
-| BF-2: most descriptive fields typed in a form are on the staff page and in the BIBFRAME export, and not on the OPAC, in the search or in MARC | Write in a general note what readers must see and find. Use the BIBFRAME export for a complete copy |
-| BF-4: the OPAC calls everyone "Authors" | The staff page has each role. Write the role in a note when it matters to readers |
+| BF-2: most descriptive fields typed in a form are on the staff page and in the BIBFRAME export, and not on the OPAC, in the search or in MARC | The export menu says what of each record does not go in MARC ([what a MARC export leaves out](marc-left-out.md)). Write in a general note what readers must see and find. Use the BIBFRAME export for a complete copy |
 | BF-5: the thesis note (`502`) does not fill "Dissertation", nor the other way round | Type degree, institution and year in "Dissertation" for the page and BIBFRAME. An imported thesis keeps its `502` in the MARC export and in the ABNT citation |
 | BF-7, BF-17: different Works with one uniform title share a Hub, and a Work cannot leave it | Create another Work outside the Hub and take the edition to it with "Move to…" ([moving](moving.md)) |
 | BF-8: genre and form are exported to BIBFRAME as a subject, and the title in `700 $t` is not on the screen | Type the Works inside a collection in the contents note, which is searched |

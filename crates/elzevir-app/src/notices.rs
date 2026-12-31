@@ -166,6 +166,9 @@ pub struct NoticeItem {
     pub due: Option<Zoned>,
     /// What the automatic renewal did, in a result notice.
     pub renewal: Option<AutoRenewal>,
+    /// The desk of the branch where it waits, in a notice of a hold
+    /// (docs/specs/circulation/branch-desks.md, item 15).
+    pub desk: Option<String>,
 }
 
 /// The suggestion a decision notice is about, as it was when queued.

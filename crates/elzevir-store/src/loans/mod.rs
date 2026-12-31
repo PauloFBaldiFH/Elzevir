@@ -535,6 +535,7 @@ fn return_first(
         at_desk: false,
         parts_checked: true,
         fill_hold: false,
+        branch_desk: None,
     };
     let settings = policy.checkin().at_checkout();
     match crate::returns::checkin_with(connection, &checkin, (policy, settings))? {

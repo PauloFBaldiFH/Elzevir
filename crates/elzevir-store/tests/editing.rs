@@ -488,9 +488,9 @@ fn a_contribution_typed_as_text_keeps_the_parts_of_its_agent() {
         .contributors
         .iter()
         .enumerate()
-        .map(|(position, (kind, heading))| NewContribution {
-            kind: *kind,
-            heading: heading.clone(),
+        .map(|(position, agent)| NewContribution {
+            kind: agent.kind,
+            heading: agent.name.clone(),
             role: None,
             primary: position == 0,
             name_parts: Vec::new(),
@@ -582,9 +582,9 @@ fn a_contribution_list_edit_keeps_the_relator_terms_and_authority_links() {
         .contributors
         .iter()
         .enumerate()
-        .map(|(position, (kind, heading))| NewContribution {
-            kind: *kind,
-            heading: heading.clone(),
+        .map(|(position, agent)| NewContribution {
+            kind: agent.kind,
+            heading: agent.name.clone(),
             role: Some(if position == 0 { "aut" } else { "autor" }.to_owned()),
             primary: position == 0,
             name_parts: Vec::new(),

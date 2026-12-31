@@ -15,6 +15,7 @@ pub(super) const NOTES: StatementFields = StatementFields {
     tags: &TAGS,
     read: of_field,
     write: field_of,
+    twins: &[(*b"544", *b"581")],
 };
 
 /// The field one statement is written as; `None` for any other statement.

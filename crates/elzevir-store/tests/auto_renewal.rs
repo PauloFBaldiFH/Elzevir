@@ -422,6 +422,7 @@ fn each_renewal_is_kept_with_who_made_it_after_the_loan_ends() {
             at_desk: false,
             parts_checked: false,
             fill_hold: false,
+            branch_desk: None,
         })),
     )
     .unwrap();
@@ -509,6 +510,7 @@ fn a_hold_a_debt_and_age_refuse_and_a_patron_can_turn_it_off() {
             at_desk: false,
             parts_checked: false,
             fill_hold: false,
+            branch_desk: None,
         })),
     );
     assert!(
@@ -580,6 +582,7 @@ fn a_notice_per_loan_for_a_renewal_or_a_changed_refusal_the_cron_names() {
             at_desk: false,
             parts_checked: false,
             fill_hold: false,
+            branch_desk: None,
         })),
     )
     .unwrap();

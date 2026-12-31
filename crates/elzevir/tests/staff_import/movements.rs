@@ -210,6 +210,7 @@ fn check_in(data: &Path) {
         at_desk: false,
         parts_checked: false,
         fill_hold: false,
+        branch_desk: None,
     };
     store
         .submit(WriteCommand::Circulation(CirculationCommand::Checkin(

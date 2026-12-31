@@ -16,7 +16,7 @@ use std::sync::atomic::Ordering;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use elzevir_app::catalog::{InstanceView, ItemStatus, ItemView, Movement};
+use elzevir_app::catalog::{Contributor, InstanceView, ItemStatus, ItemView, Movement};
 use elzevir_app::listing::{
     Family, FamilyCursor, FamilyHead, FamilyInstance, FamilyWork, ShownSubject,
 };
@@ -87,7 +87,18 @@ fn view(id: i64, title: &str) -> InstanceView {
         audience_codes: Vec::new(),
         supplements: Vec::new(),
         original_languages: Vec::new(),
-        contributors: vec![(AgentKind::Person, "Silva, Ana".to_owned())],
+        contributors: vec![
+            Contributor::new(AgentKind::Person, "Silva, Ana".to_owned()),
+            Contributor {
+                role: Some("trl".to_owned()),
+                role_term: Some("trad.".to_owned()),
+                ..Contributor::new(AgentKind::Person, "Souza, Rui".to_owned())
+            },
+            Contributor {
+                role: Some("ths".to_owned()),
+                ..Contributor::new(AgentKind::Person, "Prado, Inês".to_owned())
+            },
+        ],
         subjects: Vec::new(),
         contributor_variants: Vec::new(),
         subject_variants: Vec::new(),
@@ -439,6 +450,16 @@ async fn a_record_reads_as_the_staff_card() {
         r#"<span class="chip authority-chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#subject-topic"></use></svg>Democracia -- Paraná</span>"#
     ), "{html}");
     assert!(html.contains(r#"<span class="chip authority-chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#agent-person"></use></svg>Silva, Ana</span>"#));
+    // What each other person did is beside the name (search-and-record.md, item 7a).
+    assert!(
+        html.contains(r#"Souza, Rui <small class="muted">(translator)</small></span>"#),
+        "{html}"
+    );
+    assert!(
+        html.contains(r#"Prado, Inês <small class="muted">(thesis advisor)</small></span>"#),
+        "{html}"
+    );
+    assert!(html.contains("Authors and contributors"));
     assert!(html.contains(
         r#"<li class="item-pill signal-available" data-parent="i1" data-cord-label="items">"#
     ));
@@ -840,7 +861,7 @@ async fn the_api_gives_a_record_without_who_has_its_items() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
         body["contributors"][0],
-        serde_json::json!({"kind": "person", "name": "Silva, Ana"})
+        serde_json::json!({"kind": "person", "name": "Silva, Ana", "role": null, "role_term": null})
     );
     assert_eq!(
         body["notes"][1],

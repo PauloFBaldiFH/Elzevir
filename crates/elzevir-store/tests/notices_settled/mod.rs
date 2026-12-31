@@ -43,6 +43,7 @@ impl Library {
                 at_desk: false,
                 parts_checked: false,
                 fill_hold: false,
+                branch_desk: None,
             })),
         )
         .unwrap();
@@ -209,6 +210,7 @@ fn a_hold_cancelled_since_calls_nobody_to_the_library() {
             hold: placed.hold,
             barcode: "0001".to_owned(),
             desk: library.central,
+            branch_desk: None,
             at: at("2026-11-20"),
         })),
     )

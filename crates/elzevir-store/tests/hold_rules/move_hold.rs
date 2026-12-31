@@ -132,6 +132,7 @@ impl Queue {
                 at_desk: false,
                 parts_checked: false,
                 fill_hold: false,
+                branch_desk: None,
             })),
         ) else {
             panic!("not checked in");

@@ -252,6 +252,7 @@ impl Library {
             at_desk: false,
             parts_checked: false,
             fill_hold: false,
+            branch_desk: None,
         }));
     }
 
@@ -292,6 +293,7 @@ impl Library {
             hold,
             barcode: barcode.to_owned(),
             desk: DESK,
+            branch_desk: None,
             at: day(on),
         }));
         self.circulate(CirculationCommand::RequestHoldCancellation(

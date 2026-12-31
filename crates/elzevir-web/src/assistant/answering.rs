@@ -85,6 +85,8 @@ impl Asker {
             // No access test reads this.
             csrf: String::new(),
             branch: self.branch,
+            // The assistant sets nothing aside.
+            desk: None,
             preferences: Preferences::default(),
             lists: ListViews::new(),
             // The patron being served is never known here (assistant.md, section 6).

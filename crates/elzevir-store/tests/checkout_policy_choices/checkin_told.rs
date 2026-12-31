@@ -20,6 +20,7 @@ fn told(library: &Library, barcode: &str, desk: BranchId, at_desk: bool) -> Patr
         at_desk,
         parts_checked: false,
         fill_hold: false,
+        branch_desk: None,
     };
     let command = CirculationCommand::Checkin(request);
     match submit(&library.store, WriteCommand::Circulation(command)) {

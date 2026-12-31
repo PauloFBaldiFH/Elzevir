@@ -34,7 +34,13 @@ pub fn short_notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone)
                 &[("title", &item.title), ("date", &date)],
             )
         }
-        _ => item.title.clone(),
+        _ => match &item.desk {
+            Some(desk) => t.get_texts(
+                "notice-mobile-item-desk",
+                &[("title", &item.title), ("desk", desk)],
+            ),
+            None => item.title.clone(),
+        },
     };
     let items = notice.items.iter().map(item).collect::<Vec<_>>().join("; ");
     let kind = notice_kind(&notice.about);
@@ -179,6 +185,7 @@ mod tests {
             barcode: "0001".to_owned(),
             due: due.map(|due| due.parse().unwrap()),
             renewal,
+            desk: None,
         }
     }
 

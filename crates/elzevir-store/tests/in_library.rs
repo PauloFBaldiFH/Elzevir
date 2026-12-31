@@ -250,6 +250,7 @@ impl Library {
                 at_desk: false,
                 parts_checked: false,
                 fill_hold: false,
+                branch_desk: None,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => done,
@@ -404,6 +405,7 @@ fn a_reading_that_repeats_a_return_at_the_desk_counts_no_use() {
                 at_desk,
                 parts_checked: false,
                 fill_hold: false,
+                branch_desk: None,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => done,

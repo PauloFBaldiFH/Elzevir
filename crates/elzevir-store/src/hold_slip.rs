@@ -7,6 +7,7 @@ use elzevir_domain::hold::Found;
 use elzevir_domain::patron::PatronId;
 use rusqlite::{Connection, OptionalExtension};
 
+use crate::branch_desks::PICKUP;
 use crate::holds::date;
 
 /// The slip of `hold`; `None` when no Item is set aside for it.
@@ -18,7 +19,8 @@ pub(crate) fn hold_slip(
 ) -> rusqlite::Result<Option<HoldSlip>> {
     let slip = connection
         .query_row(
-            "SELECT h.patron_id, p.surname, coalesce(p.preferred_name, p.first_name), p.cardnumber, h.found, b.name, n.title,
+            &format!(
+                "SELECT h.patron_id, p.surname, coalesce(p.preferred_name, p.first_name), p.cardnumber, h.found, {PICKUP}, n.title,
                     (SELECT a.heading FROM contributions c JOIN agents a ON a.id = c.agent_id
                      WHERE c.work_id = n.work_id ORDER BY c.is_primary DESC, c.position LIMIT 1),
                     i.barcode, i.call_number, h.waiting_since, h.expires_on
@@ -27,7 +29,8 @@ pub(crate) fn hold_slip(
              JOIN branches b ON b.id = h.pickup_id
              JOIN instances n ON n.id = h.instance_id
              LEFT JOIN items i ON i.id = h.item_id
-             WHERE h.id = ?1 AND h.found IS NOT NULL",
+             WHERE h.id = ?1 AND h.found IS NOT NULL"
+            ),
             [hold.0],
             |row| {
                 let found: String = row.get(4)?;

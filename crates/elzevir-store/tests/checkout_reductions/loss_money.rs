@@ -311,6 +311,7 @@ impl Loss<'_> {
             at_desk: false,
             parts_checked: false,
             fill_hold: false,
+            branch_desk: None,
         };
         let command = WriteCommand::Circulation(CirculationCommand::Checkin(request));
         submit(&self.library.store, command).unwrap();
