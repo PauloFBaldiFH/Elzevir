@@ -431,6 +431,7 @@ fn a_failed_installation_says_why_next_to_the_versions() {
         for state in [
             "op-undone",
             "op-uncopied",
+            "op-later-work",
             "op-unreachable",
             "op-unfinished",
             "op-denied",

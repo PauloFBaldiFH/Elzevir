@@ -21,7 +21,9 @@ const UNFINISHED: &str = "recover the interrupted update before installing anoth
 
 /// The state of the receipt of an update that failed, for the panel to explain it.
 pub(crate) fn outcome(directory: &Path, error: &str, executable: &Path) -> &'static str {
-    if error.starts_with(UNDONE) {
+    if let Some(state) = crate::update_recovery::outcome(error) {
+        state
+    } else if error.starts_with(UNDONE) {
         "undone"
     } else if error.starts_with(UNCOPIED) {
         "uncopied"

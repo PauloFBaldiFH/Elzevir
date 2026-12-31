@@ -73,6 +73,7 @@ op-failed = Falhou
 op-interrupted = Interrompido
 op-undone = Não funcionou, e a versão anterior voltou
 op-uncopied = Não foi possível copiar a biblioteca antes, e nada mudou. Veja o espaço livre
+op-later-work = Parou para não perder o que foi feito depois da atualização. Veja o manual
 op-unfinished = Parou no meio
 op-unreachable = Não foi possível baixar do GitHub
 op-denied = Precisa de administrador

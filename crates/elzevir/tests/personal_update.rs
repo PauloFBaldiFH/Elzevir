@@ -318,7 +318,7 @@ fn a_version_that_does_not_run_gives_the_place_back_to_the_previous_one() {
 fn an_update_cut_short_blocks_another_and_can_be_recovered() {
     let library = Library::new();
     let program = std::fs::read(&library.program).unwrap();
-    let package = library.package(&broken("exec sleep 300"));
+    let package = library.package(&broken("exec sleep 20"));
     let mut updating = library.update(&package).spawn().unwrap();
     // Before the program is replaced the server ends and the database is copied, which has
     // taken over a minute on a slow machine of CI.
