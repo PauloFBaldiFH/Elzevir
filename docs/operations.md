@@ -21,7 +21,7 @@ In elevated PowerShell:
 .\install.ps1 -Name 'Minha biblioteca'
 ```
 
-Elzevir prompts for the administrator password. Keep it out of arguments. The installers verify the release before running the binary, create a restricted service account, and preserve existing installations. Initial setup checks port availability. Firewall setup is opt-in. The installer creates no Defender exclusion. To control the service, open the Start menu panel shortcut with "Run as administrator." Rerunning the installer uses the update flow with a backup and preserves the existing database and administrator.
+Elzevir prompts for the administrator password and for the library's time zone (`install.sh` also takes `--time-zone America/Sao_Paulo`). A rented server is almost always in UTC, and there the library's day ends at nine in the evening of Brasília. Keep the password out of arguments. The installers verify the release before running the binary, create a restricted service account, and preserve existing installations. Initial setup checks port availability. Firewall setup is opt-in. The installer creates no Defender exclusion. To control the service, open the Start menu panel shortcut with "Run as administrator." Rerunning the installer uses the update flow with a backup and preserves the existing database and administrator.
 
 In the default institution, Linux uses /etc/elzevir/library.toml and /var/lib/elzevir/library; Windows uses ProgramData\Elzevir\library. Additional institutions use --id/-Id, separate directories and executables. Choose different ports for services that share the host. The plan shows the final paths without downloading or installing.
 
