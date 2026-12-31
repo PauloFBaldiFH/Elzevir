@@ -16,6 +16,7 @@ use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::StoreError;
+use crate::accounts::counts_to_loans;
 
 /// Every exception, by choice, the branches before the categories, each by name.
 pub(crate) fn all(connection: &Connection) -> rusqlite::Result<Vec<ChoiceException>> {
@@ -208,18 +209,20 @@ pub(crate) fn debt_impact(
     let now = at(connection, policy, branch, category)?
         .checkout_debt_limit()
         .value;
+    let spared = policy.debts_not_counted().value.between_commas();
     let over = |limit: MoneyLimit| -> rusqlite::Result<u64> {
         let Some(limit) = limit.amount() else {
             return Ok(0);
         };
         connection
-            .prepare_cached(
+            .prepare_cached(concat!(
                 "SELECT count(*) FROM (
-                     SELECT l.patron_id FROM account_lines l JOIN patrons p ON p.id = l.patron_id
-                      WHERE l.debit_type IS NOT NULL AND (?2 IS NULL OR p.category_id = ?2)
-                      GROUP BY l.patron_id HAVING sum(l.outstanding) > ?1)",
-            )?
-            .query_row(params![limit.0, category.map(|id| id.0)], |row| {
+                     SELECT patron_id FROM account_lines JOIN patrons ON patrons.id = patron_id
+                      WHERE (?3 IS NULL OR category_id = ?3) AND ",
+                counts_to_loans!(),
+                " GROUP BY patron_id HAVING sum(outstanding) > ?1)"
+            ))?
+            .query_row(params![limit.0, spared, category.map(|id| id.0)], |row| {
                 row.get::<_, i64>(0)
             })
             .map(|count| u64::try_from(count).unwrap_or(0))

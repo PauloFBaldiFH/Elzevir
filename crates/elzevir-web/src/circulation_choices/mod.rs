@@ -741,6 +741,7 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::RequireCashSession => row.require_cash_session.is_some(),
         ChoiceKey::ReceiptNumbering => row.receipt_numbering.is_some(),
         ChoiceKey::NumberedCredits => row.numbered_credits.is_some(),
+        ChoiceKey::DebtsNotCounted => row.debts_not_counted.is_some(),
         ChoiceKey::OpenReceiptAfterPayment => row.open_receipt_after_payment.is_some(),
         ChoiceKey::PatronNotes => row.patron_hold_notes.is_some(),
         ChoiceKey::PatronsChoosePickup => row.patrons_choose_pickup.is_some(),

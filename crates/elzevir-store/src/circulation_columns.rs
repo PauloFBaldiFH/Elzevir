@@ -2064,6 +2064,29 @@ pub(crate) fn add_receipt_columns(connection: &Connection) -> rusqlite::Result<(
     add_missing(connection, &RECEIPT_COLUMNS)
 }
 
+/// Migration 488: adds the kinds of debt that do not count to the limit of loans, none at first,
+/// and what Koha said of a line whose kind the library made there
+/// (docs/specs/circulation/account.md, item 8a).
+pub(crate) fn add_debts_not_counted_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(
+        connection,
+        &[(
+            "debts_not_counted",
+            "ALTER TABLE circulation_settings ADD COLUMN debts_not_counted TEXT
+                 CHECK (length(debts_not_counted) <= 200)",
+        )],
+    )?;
+    add_missing_to(
+        connection,
+        "account_lines",
+        &[(
+            "counts_to_loans",
+            "ALTER TABLE account_lines ADD COLUMN counts_to_loans INTEGER
+                 CHECK (counts_to_loans IN (0, 1))",
+        )],
+    )
+}
+
 /// Migration 422: adds the computers of the library that read the pages only for who signed in
 /// (docs/specs/opac/restricted-pages.md, item 7), empty at first.
 pub(crate) fn add_library_networks_column(connection: &Connection) -> rusqlite::Result<()> {

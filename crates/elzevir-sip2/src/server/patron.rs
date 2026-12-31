@@ -127,7 +127,8 @@ pub(crate) fn find(
         .loans
         .restrictions(id, today)
         .map_err(|_| Unavailable)?;
-    let owed = desk.loans.owed(id).map_err(|_| Unavailable)?;
+    // Koha tells the terminal only what counts to the limit (`non_issues_charges`).
+    let owed = desk.loans.owed_for_loans(id).map_err(|_| Unavailable)?;
     let balance = desk
         .loans
         .account(id)

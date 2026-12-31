@@ -194,6 +194,11 @@ pub(crate) fn change_registry(tx: &WriteTx<'_>, change: &RegistryChange) -> Chan
             show_in_the_opac(connection, branch, shown).map_err(StoreError::from)?;
             Some(RegistryEntry::Branch(branch))
         }
+        RegistryChange::HoldPickup { branch, taken } => {
+            exists(connection, &BRANCHES, branch.0)?;
+            take_pickup(connection, branch, taken).map_err(StoreError::from)?;
+            Some(RegistryEntry::Branch(branch))
+        }
         RegistryChange::KohaNewItemPlace { code } => {
             koha_new_item_place(connection, &code)?;
             None
@@ -438,6 +443,27 @@ pub(crate) fn show_in_the_opac(
         "INSERT OR IGNORE INTO branches_not_public (branch_id) VALUES (?1)"
     };
     connection.execute(sql, params![branch.0]).map(drop)
+}
+
+/// Lets holds be picked up at `branch`, or not (docs/specs/circulation/holds.md, item 5b).
+pub(crate) fn take_pickup(
+    connection: &Connection,
+    branch: BranchId,
+    taken: bool,
+) -> rusqlite::Result<()> {
+    let sql = if taken {
+        "DELETE FROM branches_without_pickup WHERE branch_id = ?1"
+    } else {
+        "INSERT OR IGNORE INTO branches_without_pickup (branch_id) VALUES (?1)"
+    };
+    connection.execute(sql, params![branch.0]).map(drop)
+}
+
+/// The branches where no hold is picked up.
+pub(crate) fn without_pickup(c: &Connection) -> rusqlite::Result<BTreeSet<BranchId>> {
+    c.prepare_cached("SELECT branch_id FROM branches_without_pickup")?
+        .query_map([], |row| row.get(0).map(BranchId))?
+        .collect()
 }
 
 /// The branches the public does not see.

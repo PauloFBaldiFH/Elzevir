@@ -19,7 +19,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::branch_groups::Joined;
 use crate::circulation_rules::read_rules;
 use crate::hold_requests::whole_request;
-use crate::holds::{branches, hold_patron, instance_items};
+use crate::holds::{check_pickup, hold_patron, instance_items, pickup_branches};
 use crate::{CommandFailed, StoreError};
 
 fn refused(refusal: HoldRefused) -> CommandFailed<WriteRefusal> {
@@ -96,7 +96,7 @@ fn serving(
     };
     holder.apart = holder.apart.for_the_patron();
     let rules = read_rules(connection)?;
-    let mut serving = branches(connection)?;
+    let mut serving = pickup_branches(connection)?;
     for (instance, asked) in whole_request(connection, hold.id)? {
         let items: Vec<HoldItem> = instance_items(connection, instance.0, (today, policy))?
             .into_iter()
@@ -157,12 +157,7 @@ pub(crate) fn change(
         .ok_or_else(|| refused(HoldRefused::UnknownHold))?;
     may_move(&hold, policy.patron_changes_pickup().value)
         .map_err(|refusal| refused(HoldRefused::PickupChange(refusal)))?;
-    if !branches(connection)
-        .map_err(storage)?
-        .contains(&request.pickup)
-    {
-        return Err(refused(HoldRefused::UnknownBranch));
-    }
+    check_pickup(connection, request.pickup)?;
     let serves = serving(
         connection,
         request.patron,

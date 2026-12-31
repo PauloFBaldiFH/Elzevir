@@ -846,6 +846,14 @@ pub trait LoanDesk: Send + Sync {
     /// When storage fails.
     fn owed(&self, patron: PatronId) -> Result<Money, CirculationDeskError>;
 
+    /// The part of it that counts to the limit of loans: the library lends in spite of some
+    /// kinds of debt (docs/specs/circulation/account.md, item 8a).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn owed_for_loans(&self, patron: PatronId) -> Result<Money, CirculationDeskError>;
+
     /// What the patron's family owes, for each limit of the patron's category
     /// (docs/specs/circulation/guarantors.md, item 10).
     ///

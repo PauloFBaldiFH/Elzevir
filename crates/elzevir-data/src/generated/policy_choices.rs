@@ -1000,6 +1000,44 @@ const DEBT_BLOCKS_AUTOMATIC_RENEWAL: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
+/// `circulation.debt.debts_not_counted`.
+const DEBTS_NOT_COUNTED: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.debts_not_counted",
+    domain: ChoiceDomain::Circulation,
+    column: "debts_not_counted",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "ACCOUNT",
+            "ACCOUNT_RENEW",
+            "ARTICLE_REQUEST",
+            "LOST",
+            "MANUAL",
+            "NEW_CARD",
+            "OVERDUE",
+            "PROCESSING",
+            "RENT",
+            "RENT_DAILY",
+            "RENT_DAILY_RENEW",
+            "RENT_RENEW",
+            "RESERVE",
+            "RESERVE_EXPIRED",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-debts-not-counted-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-debts-not-counted",
+    search_words: "choice-debts-not-counted-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Sip2],
+};
+
 /// `circulation.debt.forgive_lost_item_fine`.
 const FORGIVE_LOST_ITEM_FINE: ChoiceInfo = ChoiceInfo {
     key: "circulation.debt.forgive_lost_item_fine",
@@ -7193,6 +7231,8 @@ pub enum ChoiceKey {
     CreditsLowerRenewalDebt,
     /// `circulation.debt.debt_blocks_automatic_renewal`.
     DebtBlocksAutomaticRenewal,
+    /// `circulation.debt.debts_not_counted`.
+    DebtsNotCounted,
     /// `circulation.debt.forgive_lost_item_fine`.
     ForgiveLostItemFine,
     /// `circulation.debt.hold_debt_limit`.
@@ -7725,7 +7765,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 297] = [
+    pub const ALL: [Self; 298] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7759,6 +7799,7 @@ impl ChoiceKey {
         Self::ConfirmRentalFee,
         Self::CreditsLowerRenewalDebt,
         Self::DebtBlocksAutomaticRenewal,
+        Self::DebtsNotCounted,
         Self::ForgiveLostItemFine,
         Self::HoldDebtLimit,
         Self::ListAsksDebtOnce,
@@ -8063,6 +8104,7 @@ impl ChoiceKey {
             Self::ConfirmRentalFee => &CONFIRM_RENTAL_FEE,
             Self::CreditsLowerRenewalDebt => &CREDITS_LOWER_RENEWAL_DEBT,
             Self::DebtBlocksAutomaticRenewal => &DEBT_BLOCKS_AUTOMATIC_RENEWAL,
+            Self::DebtsNotCounted => &DEBTS_NOT_COUNTED,
             Self::ForgiveLostItemFine => &FORGIVE_LOST_ITEM_FINE,
             Self::HoldDebtLimit => &HOLD_DEBT_LIMIT,
             Self::ListAsksDebtOnce => &LIST_ASKS_DEBT_ONCE,

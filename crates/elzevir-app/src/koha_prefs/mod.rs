@@ -344,6 +344,24 @@ impl PrefsReport {
         }
     }
 
+    /// Adds the kinds of debt Koha lent in spite of, a mark of each type and no preference
+    /// (docs/specs/circulation/account.md, item 8a). None of them leaves every debt counting,
+    /// as Koha's installer does. The kinds that are never owed bring nothing.
+    pub fn spare_debts(&mut self, spared: &[elzevir_domain::account::DebitType]) {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue, OptionSet};
+        use elzevir_domain::account::DebitType;
+
+        let owed = (spared.iter())
+            .filter(|kind| !matches!(kind, DebitType::Payout | DebitType::Void))
+            .map(|kind| kind.code());
+        if let Some(set) = OptionSet::of(owed).filter(|set| !set.names().is_empty()) {
+            self.policy_choices.push((
+                Choice(ChoiceKey::DebtsNotCounted),
+                ChoiceValue::OptionSet(set),
+            ));
+        }
+    }
+
     /// Adds the types of credit Koha numbered, a mark of each type and no preference, when
     /// that Koha numbered credits at all (docs/specs/circulation/receipts.md, item 12). One
     /// that numbered none leaves the types to be chosen with the way.

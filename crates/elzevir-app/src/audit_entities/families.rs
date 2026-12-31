@@ -586,7 +586,8 @@ pub(super) fn registry(change: &RegistryChange, output: &CatalogOutput) -> Touch
         | RegistryChange::RequestsMail { branch, .. }
         | RegistryChange::Registration { branch, .. }
         | RegistryChange::NewItemPlace { branch, .. }
-        | RegistryChange::InTheOpac { branch, .. } => Some(RegistryEntry::Branch(*branch)),
+        | RegistryChange::InTheOpac { branch, .. }
+        | RegistryChange::HoldPickup { branch, .. } => Some(RegistryEntry::Branch(*branch)),
         RegistryChange::KohaNewItemPlace { .. } => return Touched::Nothing(Untouched::Bulk),
     };
     match entry {
