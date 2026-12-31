@@ -19,7 +19,7 @@ A **planned choice** names the card of the [roadmap](../../architecture/03-recon
 | `OAI-PMH:AutoUpdateSetsEmbedItemData` | `0` | Fixed behavior: The sets are always as recent as the OPAC's search, with the Items, and there is nothing to turn on or to schedule (oai-pmh.md, item 11d). |
 | `OAI-PMH:ConfFile` | (empty) | Policy choice: It is a file with more formats and with items in the records. The server offers `oai_dc`, `marc21`, `marcxml` and BIBFRAME (oai-pmh.md, item 10), and whether the items go out is `catalog.portal.harvest_items` of data/elzevir/policy-choices.json (oai-pmh.md, item 15a), set under Administration > Harvest by other catalogs. The dump has the address of the file, not the file, so the switch asks the library to choose. |
 | `OAI-PMH:DeletedRecord` | `persistent` | Fixed behavior: Deleted records are announced for good, `persistent`, Koha's default (oai-pmh.md, item 8). A harvester that is not told would keep showing what left the collection. |
-| `OAI-PMH:HarvestEmailReport` | (empty) | Planned choice (`W7-15`): Harvesting enters by the import, with matching, review and undoing, and tells who follows it. |
+| `OAI-PMH:HarvestEmailReport` | (empty) | Interface: Each repository has the address that hears about its daily harvests, on its page. The switch puts Koha's address on each repository it brings (oai-harvesting.md, items 20 and 21). |
 | `OAI-PMH:MaxCount` | `50` | **`[oai] max_count`**. See docs/specs/opac/oai-pmh.md, item 2. |
 | `OAI-PMH:archiveID` | `KOHA-OAI-TEST` | **`[oai] repository_identifier`**. See docs/specs/opac/oai-pmh.md, item 2. |
 | `OPACdidyoumean` | (empty) | Interface: A search with no result suggests the corrected words (advanced-search.md, item 60). There are no plugins to choose. |

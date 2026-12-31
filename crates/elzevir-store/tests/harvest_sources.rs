@@ -9,9 +9,9 @@
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::harvest_sources::{
-    HarvestCounts, HarvestEnd, HarvestProblem, HarvestRun, HarvestSource, HarvestSourceCommand,
-    HarvestSourceError, HarvestSourceFields, HarvestSourceId, HarvestSourceRefusal, HarvestSources,
-    HarvestState, SeenRecord,
+    DailyResults, HarvestCounts, HarvestEnd, HarvestMail, HarvestProblem, HarvestRun,
+    HarvestSource, HarvestSourceCommand, HarvestSourceError, HarvestSourceFields, HarvestSourceId,
+    HarvestSourceRefusal, HarvestSources, HarvestState, Holds, SeenRecord,
 };
 use elzevir_app::import::harvest::{HarvestError, LeftOut, Limit, Numbered};
 use elzevir_app::staff::StaffId;
@@ -85,6 +85,7 @@ impl Library {
                     ..HarvestCounts::default()
                 },
                 batch: problem.is_none().then(|| "lote-1".to_owned()),
+                files: Vec::new(),
                 problem,
                 refused: vec![("oai:x:9".to_owned(), LeftOut::NoTitle)],
             },
@@ -111,10 +112,13 @@ fn fields(name: &str) -> HarvestSourceFields {
     HarvestSourceFields {
         name: name.to_owned(),
         address: "https://repositorio.example/oai".to_owned(),
+        holds: Holds::Records,
         format: "marcxml".to_owned(),
         set: None,
         own_network: false,
         paused: false,
+        daily: false,
+        report_to: None,
     }
 }
 
@@ -345,6 +349,107 @@ fn what_a_repository_deleted_waits_for_a_person() {
     assert!(told().is_empty());
     seen(vec![deleted("10")]).unwrap();
     assert_eq!(told(), ["O farol"]);
+}
+
+/// The daily harvests: whose they are, what is told of them, and when the account may no
+/// longer have a batch (items 19 to 20).
+#[test]
+fn a_daily_harvest_is_of_whoever_turned_it_on_and_says_when_it_cannot_be() {
+    let library = Library::new();
+    let every_day = |report_to: Option<&str>| HarvestSourceFields {
+        daily: true,
+        report_to: report_to.map(str::to_owned),
+        ..fields("Rede")
+    };
+    library
+        .by(
+            CHIEF,
+            HarvestSourceCommand::Add(every_day(Some("acervo@rede.example"))),
+        )
+        .unwrap();
+    let source = library.source();
+    assert_eq!(
+        source.daily_by.as_ref().unwrap().login.as_deref(),
+        Some("chefe")
+    );
+    let ask = || {
+        library.server(HarvestSourceCommand::Daily {
+            source: source.id,
+            from: None,
+            at: time("2026-12-20T10:00:00Z"),
+        })
+    };
+    ask().unwrap();
+    assert_eq!(refusal(ask()), HarvestSourceRefusal::GoingOn);
+    let run = library.open_run();
+    assert_eq!((run.operator, run.automatic), (CHIEF, true));
+    assert_eq!(library.store.harvest_to_tell().unwrap(), None);
+    library.end(None).unwrap();
+    let told = library.store.harvest_to_tell().unwrap().unwrap();
+    assert_eq!((told.id, told.mail), (run.id, Some(HarvestMail::Waiting)));
+    let mail = HarvestMail::Sent;
+    library
+        .server(HarvestSourceCommand::Told { run: run.id, mail })
+        .unwrap();
+    assert_eq!(library.store.harvest_to_tell().unwrap(), None);
+    let left = |who| library.store.daily_results(who).unwrap();
+    assert_eq!(
+        (left(CHIEF).batches, left(CHIEF).failed),
+        (vec!["lote-1".to_owned()], 0)
+    );
+    assert_eq!(left(CATALOGUER), DailyResults::default());
+
+    // Another person's change keeps whose it is, and who asks by hand has their own batch.
+    library.sql("INSERT INTO staff_permissions VALUES (2, 'catalog_servers')");
+    let changed = change(&library.source(), every_day(None));
+    library.by(CATALOGUER, changed).unwrap();
+    assert_eq!(library.source().daily_by.unwrap().id, CHIEF);
+    library.start("2026-12-20T12:00:00Z").unwrap();
+    library.end(None).unwrap();
+    assert_eq!(library.store.harvest_to_tell().unwrap(), None);
+    assert!(left(CATALOGUER).batches.is_empty());
+
+    // Without the permission the day fails at once, and says why.
+    library.sql("DELETE FROM staff_permissions WHERE staff_id = 1 AND permission = 'cataloguing'");
+    ask().unwrap();
+    let failed = library.store.harvest_runs(source.id).unwrap().remove(0);
+    assert_eq!(
+        (failed.state, failed.problem, failed.mail),
+        (HarvestState::Failed, Some(HarvestProblem::Operator), None)
+    );
+    assert_eq!(left(CHIEF).failed, 1);
+
+    // Turned off, there is nothing to ask; turned on again, it is of who did it.
+    let off = change(&library.source(), fields("Rede"));
+    library.by(CATALOGUER, off).unwrap();
+    assert_eq!(library.source().daily_by, None);
+    assert_eq!(refusal(ask()), HarvestSourceRefusal::Nothing);
+    let on = change(&library.source(), every_day(None));
+    library.by(CATALOGUER, on).unwrap();
+    assert_eq!(library.source().daily_by.unwrap().id, CATALOGUER);
+    ask().unwrap();
+    assert_eq!(library.open_run().operator, CATALOGUER);
+}
+
+/// Only the server asks for the harvest of the day.
+#[test]
+fn nobody_asks_for_the_harvest_of_another() {
+    let library = Library::new();
+    library
+        .by(
+            CHIEF,
+            HarvestSourceCommand::Add(HarvestSourceFields {
+                daily: true,
+                ..fields("Rede")
+            }),
+        )
+        .unwrap();
+    let daily = HarvestSourceCommand::Daily {
+        source: library.source().id,
+        from: None,
+        at: time("2026-12-20T10:00:00Z"),
+    };
+    assert_eq!(library.by(CHIEF, daily), Err(HarvestSourceError::Denied));
 }
 
 /// The audit says how many records a step had, and never which.

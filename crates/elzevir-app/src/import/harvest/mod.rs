@@ -7,9 +7,11 @@
 //!
 //! Koha: `Koha::OAI::Client::Harvester`.
 
+pub mod authorities;
 pub mod dublin_core;
 
 use std::collections::HashMap;
+use std::ops::Range;
 use std::time::Duration;
 
 use elzevir_domain::catalog::MatchRule;
@@ -270,6 +272,12 @@ pub enum LeftOut {
     NoTitle,
     /// Its text cannot be written as UTF-8.
     NotText,
+    /// Not an authority record of MARC21 that can enter (item 18d).
+    NotAuthority,
+    /// Another record of the same harvest has its number.
+    SameNumber,
+    /// It leads to an authority that neither came nor is here.
+    Unresolved,
 }
 
 /// How a harvested batch starts (item 5): the number of the repository finds the record it
@@ -301,6 +309,10 @@ pub struct Harvested {
     pub unidentified: usize,
     /// Earlier copies of records that came again.
     pub repeated: usize,
+    /// Where each record is in `marcxml`, by identifier, in order.
+    pub places: Vec<(String, Range<usize>)>,
+    /// The authorities that changed there and stay here as they are (item 18e).
+    pub changed: Vec<ChangedThere>,
     /// How many pages came.
     pub pages: usize,
     /// Records the follower had already.
@@ -319,6 +331,18 @@ pub struct Numbered {
     pub number: String,
     /// Its `003`.
     pub agency: String,
+}
+
+/// An authority of this library that the repository changed.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ChangedThere {
+    /// Which one.
+    #[serde(flatten)]
+    pub numbered: Numbered,
+    /// Its heading there now.
+    pub heading: String,
+    /// The fingerprint of what it says now, to know a further change from the same one.
+    pub said: String,
 }
 
 /// Asks `repository` for everything `request` names, telling `follower` of each page.
@@ -497,12 +521,14 @@ impl Gathering {
             pages: self.pages,
             ..Harvested::default()
         };
-        let mut xml = String::new();
+        let mut xml = MARCXML_COLLECTION_HEADER.to_owned();
         for (identifier, outcome) in self.kept {
             match outcome {
                 Came::New(record, numbered) => {
                     harvested.brought += 1;
+                    let start = xml.len();
                     xml.push_str(&record);
+                    harvested.places.push((identifier, start..xml.len()));
                     harvested.numbers.extend(numbered);
                 }
                 Came::Known(numbered) => {
@@ -513,8 +539,8 @@ impl Gathering {
             }
         }
         if harvested.brought > 0 {
-            harvested.marcxml =
-                [MARCXML_COLLECTION_HEADER, &xml, MARCXML_COLLECTION_FOOTER].concat();
+            xml.push_str(MARCXML_COLLECTION_FOOTER);
+            harvested.marcxml = xml;
         }
         harvested
     }

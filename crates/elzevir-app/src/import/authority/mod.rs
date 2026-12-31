@@ -13,7 +13,7 @@ pub mod koha;
 pub mod koha_headings;
 mod table;
 mod unimarc;
-pub use document::{Command, Document, Plan, digest, document, document_from_reader};
+pub use document::{Command, Document, Plan, digest, document, document_from_reader, single};
 use std::{collections::BTreeMap, io::BufRead};
 
 /// Maximum input bytes per independent review. Includes markup and record separators.
@@ -22,7 +22,7 @@ pub const MAX_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_RECORDS: usize = 8192;
 
 /// A control number within its agency. The enclosing source set supplies the installation.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub struct ControlKey {
     /// Issuing agency.
     pub agency: String,

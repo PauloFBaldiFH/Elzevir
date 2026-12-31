@@ -10,7 +10,7 @@ ALTER TABLE holds DROP COLUMN recall_due_before;
 ALTER TABLE circulation_settings DROP COLUMN recall_goes_first;
 DELETE FROM staff_permissions WHERE permission = 'manage_recalls';
 DELETE FROM staff_profile_permissions WHERE permission = 'manage_recalls';
--- Undo migration 494 (the repositories to harvest).
+-- Undo migrations 494 and 497 (the repositories to harvest).
 DROP TABLE harvest_records;
 DROP TABLE harvest_runs;
 DROP TABLE harvest_sources;

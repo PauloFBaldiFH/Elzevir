@@ -58,6 +58,8 @@ pub struct HarvestLine {
     pub refused: Vec<(String, String)>,
     /// Said when `refused` names only the first ones.
     pub refused_more: Option<String>,
+    /// Whether the message about it could not go.
+    pub not_told: bool,
 }
 
 /// A record of the catalog that its repository deleted.
@@ -68,6 +70,22 @@ pub struct DeletedThereRow {
     pub title: String,
     /// How many copies it has here, in words.
     pub copies: String,
+    /// The day the harvest brought the word.
+    pub since: String,
+    /// Its identifier in the repository.
+    pub identifier: String,
+}
+
+/// An authority of this library that its repository changed or deleted.
+pub struct AuthorityThereRow {
+    /// The list of authorities with it.
+    pub url: String,
+    /// Its heading here.
+    pub heading: String,
+    /// Its heading there now, or that it was deleted.
+    pub there: String,
+    /// How many Works here have it, in words.
+    pub works: String,
     /// The day the harvest brought the word.
     pub since: String,
     /// Its identifier in the repository.
@@ -86,6 +104,10 @@ pub struct RepositoryView {
     pub set: Option<String>,
     /// Whether it is out of use.
     pub paused: bool,
+    /// That it is harvested every day, and whose the batches are, in words.
+    pub daily: Option<String>,
+    /// Who hears by e-mail about each daily harvest.
+    pub report_to: Option<String>,
     /// How far the harvest that has not ended is, in words.
     pub going_on: Option<String>,
     /// The first day the next harvest proposes, as a date field reads it; empty for
@@ -93,6 +115,12 @@ pub struct RepositoryView {
     pub proposed: String,
     /// Its last harvests, newest first.
     pub runs: Vec<HarvestLine>,
+    /// Whether it holds authorities.
+    pub authorities: bool,
+    /// The authorities it changed or deleted that are here.
+    pub authorities_there: Vec<AuthorityThereRow>,
+    /// How many they are, in words.
+    pub authorities_total: String,
     /// The records it deleted that are here.
     pub deleted: Vec<DeletedThereRow>,
     /// How many they are, in words.
@@ -110,9 +138,15 @@ pub enum RepositoryField {
     Format,
     /// The set.
     Set,
+    /// The e-mail address of the report.
+    Mail,
 }
 
 /// The form of a repository.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one box of the form, as it was marked"
+)]
 pub struct RepositoryForm {
     /// The version it edits; `None` for a new one.
     pub row_version: Option<i64>,
@@ -120,6 +154,8 @@ pub struct RepositoryForm {
     pub name: String,
     /// The address typed.
     pub address: String,
+    /// Whether it holds authorities.
+    pub authorities: bool,
     /// The format typed.
     pub format: String,
     /// The set typed.
@@ -128,6 +164,10 @@ pub struct RepositoryForm {
     pub own_network: bool,
     /// Whether it is out of use.
     pub paused: bool,
+    /// Whether it is harvested every day.
+    pub daily: bool,
+    /// The e-mail address of the report.
+    pub report_to: String,
     /// Whether it holds what was not saved.
     pub unsaved: bool,
 }
@@ -175,6 +215,10 @@ impl RepositoryPage<'_> {
 
     fn wrong_set(&self) -> bool {
         self.wrong(RepositoryField::Set)
+    }
+
+    fn wrong_mail(&self) -> bool {
+        self.wrong(RepositoryField::Mail)
     }
 
     /// Whether the refusal takes the focus itself, for want of a field to correct.

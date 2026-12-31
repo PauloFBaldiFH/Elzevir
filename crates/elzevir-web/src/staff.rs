@@ -52,6 +52,7 @@ pub(crate) async fn home(
     pending.extend(crate::opac_maintenance::home_chip(&state, &session).await);
     pending.extend(crate::tasks::home_chip(&state, &session).await);
     pending.extend(crate::serials::expiry::home_chip(&state, &session).await);
+    pending.extend(crate::importing::repositories::home_chips(&state, &session).await);
     let personal = crate::personal_nav::of(&state, &session).await;
     render(&StaffHome {
         t: &state.inner.i18n,
