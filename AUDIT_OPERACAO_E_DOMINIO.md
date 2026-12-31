@@ -32,7 +32,7 @@ O que falha é o dia ruim: computador quebrado, banco estragado, disco cheio, at
 - **Fica pronto** depois dos seis PRs obrigatórios da seção 7, dos obrigatórios da auditoria de segurança e de uma restauração de verdade, feita em outro computador.
 - **Falta testar no Windows:** instalador, serviço e pastas com acento. Aqui só tenho Linux (seção 5).
 
-São 52 achados: 10 graves, 12 altos, 25 médios e 5 baixos (três destes juntam vários itens pequenos). **Os 10 graves continuam na main de hoje** (seção 4.10).
+São 56 achados: 10 graves, 13 altos, 27 médios e 6 baixos (três destes juntam vários itens pequenos). Quatro deles (B-13, I-11, I-12 e I-13) entraram depois da entrega, vindos do relatório do Codex e provados aqui. **Os 10 graves continuam na main de hoje** (seção 4.10).
 
 | | O que acontece | Saída enquanto não corrige |
 |---|---|---|
@@ -193,6 +193,17 @@ O Elzevir guarda os dados no banco (SQLite) e mantém ao lado um **índice**, qu
 - **Correção:** escrever "4 obras" no filtro ou mostrar os dois números. Na equipe a conta fecha, porque a lista também é por família.
 - **Testes:** cada filtro, com a palavra certa ao lado do número.
 
+### B-13. A busca aproximada não acha uma palavra longa com um erro só
+
+**Defeito confirmado · média** · apontado pelo relatório do Codex, provado aqui na main de 31/12 (`2f92e826`)
+
+- **Onde:** `crates/elzevir-search/src/fields.rs:212` (`approximate`).
+- **O que acontece:** na busca avançada, modo "Aproximada", a regra escrita promete até dois erros em palavras de oito letras ou mais (`advanced-search.md`, item 42). O programa conta os erros sobre a palavra já reduzida ("computador" em vez de "computadores"). Erro no fim da palavra impede a redução, e a conta passa de dois.
+- **Como reproduzi:** "computadorez" não acha "computadores", "bibliotexaz" não acha "bibliotecas" e "microbibliotexaz" não acha "microbibliotecas". "microbibliotexas", com a troca no meio, acha.
+- **No dia a dia:** quem escolheu a busca que perdoa erros recebe zero resultados e conclui que o livro não existe.
+- **Correção:** comparar também com a palavra inteira, sem reduzir.
+- **Testes:** um e dois erros no começo, no meio e no fim de palavras longas, no singular e no plural.
+
 ### O que foi bem na busca
 
 - Com e sem acento, maiúsculas e minúsculas: 14 de 14 buscas iguais.
@@ -320,6 +331,39 @@ Detalhes só na conversa, porque é uma falha de segurança.
 - **Correção:** gravar a data de criação, e a tela de exportar avisar que falta a sigla.
 - **Testes:** exportar um livro criado na tela, com e sem a sigla.
 
+### I-11. Em arquivo Latin-1, a palavra que termina em letra com acento perde a letra
+
+**Defeito confirmado · alta** · apontado pelo relatório do Codex, provado aqui na main de 31/12 (`2f92e826`)
+
+- **Onde:** `crates/elzevir-marc/src/charset/marc8.rs:82` (`run`).
+- **O que acontece:** é o mesmo engano do I-5, mas aqui o texto some. O programa lê o "é" como um acento à espera da letra seguinte. No fim do campo não há letra seguinte, e ele joga o sinal fora sem contar o problema.
+- **Como reproduzi:** "Café" virou "Caf", "Sofá" virou "Sof" e "Maré, José" virou "Mar,̌ Jos". A cópia guardada do registro e a exportação saem iguais. A prévia diz "0 problemas" e deixa o lote pronto.
+- **No dia a dia:** títulos e nomes entram mutilados, e o original correto fica só no arquivo de origem. Guarde esse arquivo. Dá para desfazer a importação.
+- **Saída enquanto não corrige:** converter o arquivo para UTF-8 antes de importar, por exemplo no MarcEdit.
+- **Correção:** contar o acento que ficou sem letra como sinal de que o texto não é MARC-8, e avisar na prévia.
+- **Testes:** palavras terminadas em á, é, ã e ç, sozinhas e no meio do campo, junto com as seis combinações do I-5.
+
+### I-12. Comparar por número de controle não avisa quando a ficha não diz de que biblioteca veio
+
+**Melhoria · média** · apontado pelo relatório do Codex, provado aqui na main de 31/12 (`2f92e826`)
+
+- **Onde:** `crates/elzevir-store/src/matching.rs:203` (`by_control_number`).
+- **O que acontece:** sem o campo `003`, o número do `001` não vale para comparar, porque duas bibliotecas podem ter o mesmo número. Isso é de propósito e está certo. O que falta é dizer: tudo entra como novo, e o relatório não conta quantas fichas ficaram sem a chave.
+- **Como reproduzi:** importei cinco fichas duas vezes, com "comparar por número de controle". Sem `003`, ficaram dez livros. Com `003`, cinco.
+- **No dia a dia:** a pessoa acha que se protegeu dos repetidos e fica com o acervo em dobro.
+- **Correção:** a prévia e o relatório dizem "5 fichas sem a sigla da biblioteca (003): não foram comparadas".
+- **Testes:** arquivo com todas, algumas e nenhuma ficha com `003`.
+
+### I-13. Confirmar de novo um lote que já entrou dá um erro de arquivo
+
+**Defeito confirmado · baixa** · apontado pelo relatório do Codex, provado aqui na main de 31/12 (`2f92e826`)
+
+- **Onde:** `crates/elzevir/src/import_batches/mod.rs:762` (`io_error`).
+- **O que acontece:** a segunda confirmação responde "cannot access private import files: No such file or directory", em inglês. Nada entra duas vezes. Provei pela linha de comando.
+- **No dia a dia:** quem não tem certeza se o lote entrou lê um erro e pode mandar tudo de novo por outro caminho.
+- **Correção:** responder "este lote já entrou, é a importação número tal".
+- **Testes:** confirmar duas vezes, e confirmar um lote que nunca existiu.
+
 ### O que foi bem na interoperabilidade
 
 - **Fontes externas com defeito:** 21 comportamentos ruins simulados (lenta, muda, cortada no meio, lixo, resposta gigante, erros 404, 429, 500 e 503). Todos terminaram no prazo, com o motivo e sem deixar nada pela metade.
@@ -416,6 +460,7 @@ Os problemas são de aviso e de apresentação, com uma exceção séria, a N-1.
 - **Tombo repetido entra sem aviso.** Existe a escolha "Cada número de tombo pertence a um exemplar só?", desligada como no Koha (pergunta 7). Código de barras repetido é sempre recusado, mas `t1` e `T1` contam como diferentes, o que no Koha não acontece.
 - **Desfazer um recebimento** deixa os exemplares criados no pedido como disponíveis, embora o livro não esteja na casa. É o padrão registrado, igual ao Koha, e pode ser mudado no arquivo de configuração.
 - **Exemplar baixado e ainda emprestado:** a devolução é recusada e a multa continua correndo. É o padrão do Koha, e a tela explica o que fazer.
+- **Importar direto pela linha de comando** grava no Histórico sem dizer quem foi (`crates/elzevir/src/catalog_cli.rs:200`). Pela tela e pelo lote preparado, o nome fica. Apontado pelo relatório do Codex, provado aqui. Correção: pedir o operador, como o lote preparado já faz.
 - **Testes:** um para cada item que for corrigido. No dia a dia, são dúvidas ou trabalho a mais no balcão, de vez em quando.
 
 ## 2.4 Cópia de segurança, nuvem, e-mail e IA
@@ -773,6 +818,12 @@ De código, há dois relatórios de hoje. A tabela abaixo usa a numeração do p
 | B-9, um registro ruim trava a busca | código, 3.1-C e PR-09 | lá era risco por leitura; reproduzi |
 | O-10, falha sem motivo no registro | código, 3.1-C e PR-09 | mesma causa, em mais lugares |
 
+**Relatório do Codex (conferido em 31/12).** Dos oito pontos que ele tinha a mais, cinco se confirmaram: B-13, I-11, I-12, I-13 e a importação sem autor (dentro do N-7). Três caíram:
+
+- **Importação com fichas recusadas termina com código 0:** acontece, mas é regra escrita (`command-line.md`, item 5). O programa lista cada ficha recusada e o total.
+- **A busca pela linha de comando pergunta de novo a um servidor que pediu espera:** é regra escrita (`copy-cataloging.md`, item 16b), e não existe busca agendada desse tipo. Na tela o servidor descansa.
+- **Um teste dos relatórios passa ou falha conforme a base:** o teste cria sempre a mesma base e passou. Só falhou quando eu forcei estatísticas do banco nessa base minúscula, onde ler a tabela inteira é normal. Não é defeito do programa.
+
 **Todos os outros são novos.** Dos dez mais graves, sete nasceram aqui: E-1, B-1, B-2, B-3, N-1, O-3 e O-4.
 
 **Divisão combinada entre as duas auditorias, se você concordar:** banco, cópia de segurança e atualização se corrigem lá (O-1, O-2, O-3, E-4, E-10 e E-8). Busca, dinheiro, datas, importação, avisos e o resto se corrigem aqui. Assim, nenhum PR sai em dobro.
@@ -892,7 +943,7 @@ Os outros formatos, pelo mesmo caminho da tela:
 | Resposta gigante | recusa ("grande demais") | recusa |
 | Erros 404, 429, 500, 503 | recusa e mostra o número | não se aplica |
 
-O Elzevir não tenta de novo sozinho nem lê o "volte daqui a 30 segundos" de um 429 ou 503. Para uma busca feita por uma pessoa, isso está certo.
+**Correção de 31/12:** eu tinha escrito que o Elzevir não lê o "volte daqui a 30 segundos" de um 429 ou 503. Isso só vale para a linha de comando, que testei e que sempre pergunta de novo, por regra escrita (`copy-cataloging.md`, item 16b). Na tela, a regra (item 18) é deixar o servidor descansar o tempo pedido. Essa parte eu li no código, não rodei.
 
 ### 4.5 Dinheiro, bloqueio e compras
 
@@ -1185,8 +1236,8 @@ Enquanto eu escrevia, entraram os PRs 2218, 2220 e 2221. Conferi o que eles muda
 - **Testes:** banco estragado, palavras-chave livres, serviço que não liga, registro no teto.
 - **Risco:** baixo. **Custo:** médio. **Desfazer:** reverter o PR.
 
-**PR 9. Importar sem emperrar** (I-1, I-2, I-5, I-8)
-- **Muda:** registro ruim é listado e pulado; quebra de linha entre registros é aceita; escolha dos acentos do arquivo; "Continuar" depois de uma queda.
+**PR 9. Importar sem emperrar** (I-1, I-2, I-5, I-8, I-11, I-12, I-13 e a importação sem autor do N-7)
+- **Muda:** registro ruim é listado e pulado; quebra de linha entre registros é aceita; escolha dos acentos do arquivo; aviso quando uma letra com acento se perderia; contagem das fichas que não puderam ser comparadas; resposta clara para lote que já entrou; autor da importação pela linha de comando; "Continuar" depois de uma queda.
 - **Depende de:** combinar com a conversa que constrói a importação de outros sistemas e a coleta OAI-PMH, que usam os mesmos lotes.
 - **Testes:** os arquivos com defeito do anexo e cortes no meio.
 - **Risco:** baixo. O "Continuar" pode precisar guardar no banco até onde foi; nesse caso, pergunto antes. **Custo:** grande. **Desfazer:** reverter o PR.
@@ -1197,8 +1248,8 @@ Enquanto eu escrevia, entraram os PRs 2218, 2220 e 2221. Conferi o que eles muda
 - **Testes:** notas longas em todos os formatos; disco cheio no meio.
 - **Risco:** baixo. **Custo:** médio. **Desfazer:** reverter o PR.
 
-**PR 11. Busca mais esperta** (B-5, B-6, B-7, B-8, B-10, B-11, B-12)
-- **Muda:** título original achado; livro acima dos guias sobre ele; plurais irregulares; páginas sem repetição, na busca e na lista de trabalho da equipe; segunda tentativa quando dá zero; filtro que diz o que conta.
+**PR 11. Busca mais esperta** (B-5, B-6, B-7, B-8, B-10, B-11, B-12, B-13)
+- **Muda:** título original achado; livro acima dos guias sobre ele; plurais irregulares; páginas sem repetição, na busca e na lista de trabalho da equipe; segunda tentativa quando dá zero; busca aproximada que perdoa os dois erros prometidos; filtro que diz o que conta.
 - **Depende de:** PR 2 e PR 3; **pergunta 2**.
 - **Testes:** os 382 registros fictícios viram um teste fixo, com a posição esperada de cada busca.
 - **Risco:** médio: melhorar uma busca pode piorar outra. **Custo:** grande. **Desfazer:** reverter o PR; o índice se refaz.
@@ -5673,6 +5724,45 @@ def work(k):
 T=[threading.Thread(target=work,args=(k,)) for k in range(4)]; print('começo: %d MB, %d arquivos abertos'%(rss(),fds())); [t.start() for t in T]; t0=time.time()
 while time.time()<stop: time.sleep(15); print('%4d s: %d MB, %d arquivos abertos, %d pedidos'%(time.time()-t0,rss(),fds(),sum(done)),flush=True)
 [t.join() for t in T]; time.sleep(5); print('parado 5 s: %d MB, %d arquivos abertos'%(rss(),fds())); print('erros',len(bad),bad[:3]); print('parar: %.1f s'%s.term())
+````
+
+</details>
+
+<details><summary><code>exp_codex8.py</code>: I-11, I-12, I-13 e importação sem autor, na main 2f92e826</summary>
+
+````python
+"""Codex points 1, 2, 3, 6, 7 on the program of ELZ_BIN; fictional records."""
+from setup_lib import *; import marcgen as M, re, sqlite3, shutil
+def q(D,s):
+    c=sqlite3.connect(D+'/elzevir.db'); r=c.execute(s).fetchall(); c.close(); return r
+W='/home/user/audit/data/codex_'
+def rec(n,title,with003=False,enc='utf-8',flag='a'):
+    r=M.Rec('00000nam %s2200000 a 4500'%flag); r.c('001',n)
+    if with003: r.c('003','BR-Xx')
+    r.c('008','260101s2020    bl            000 0 por d'); r.fields.append(('245',b'10\x1fa'+title.encode(enc))); return r.bytes()
+def lib(n,files=()):
+    D='/home/user/audit/lib/cx_'+n; make(D,files=files); return D
+def w(n,b): open(W+n,'wb').write(b); return W+n
+print('\n== 1 latin-1 terminado em acento'); D=lib('1')
+for t in ['Café','Café novo','Maré, José','Sofá']:
+    p=run('import','--data-dir',D,w('1.mrc',rec('C'+str(len(t)),t,enc='latin-1',flag=' '))); print(repr(t),p.returncode,p.stderr.strip()[:200])
+print(q(D,'select title from instances')); o=run('export','--data-dir',D,'--output',W+'1o.mrc'); print('exportado:',re.findall(rb'10\x1fa([^\x1e]*)',open(W+'1o.mrc','rb').read()))
+r=run('import','stage','--data-dir',D,'--operator','1',W+'1.mrc'); b=re.search(r'\b([0-9a-f]{32})\b',r.stdout+r.stderr).group(1); r=run('import','preview','--data-dir',D,'--operator','1',b); print('previa',r.returncode,(r.stdout+r.stderr)[-500:])
+for k in (False,True):
+    print('\n== 2 numero de controle, com 003 =',k); D=lib('2'); f=w('2.mrc',b''.join(rec('N%d'%i,'Livro repetido %d'%i,k) for i in range(5)))
+    for i in range(2):
+        p=run('import','--data-dir',D,'--match','control-number',f); print(p.returncode,(p.stdout+p.stderr).strip()[-260:])
+    print('titulos',q(D,'select count(*) from instances'))
+print('\n== 3 recusadas e codigo de saida'); D=lib('3'); bad=M.Rec().c('001','X1').c('008','260101s2020    bl            000 0 por d').bytes()
+p=run('import','--data-dir',D,w('3.mrc',rec('B1','Livro bom')+bad)); print('codigo',p.returncode,(p.stdout+p.stderr).strip()[-420:])
+print('\n== 6 confirmar de novo'); D=lib('6'); r=run('import','stage','--data-dir',D,'--operator','1',w('6.mrc',rec('L1','Livro do lote'))); o=r.stdout+r.stderr; b=re.search(r'\b([0-9a-f]{32})\b',o).group(1)
+r=run('import','preview','--data-dir',D,'--operator','1',b); o=r.stdout+r.stderr; print('previa',r.returncode,o.strip()[-200:])
+for i in range(2):
+    for rev in ('1',):
+        r=run('import','confirm','--data-dir',D,'--operator','1',b,rev); print('confirma',i+1,r.returncode,(r.stdout+r.stderr).strip()[-300:])
+print('titulos',q(D,'select count(*) from instances'))
+print('\n== 7 autor no historico'); 
+for n in '36': print(q('/home/user/audit/lib/cx_'+n,"select kind,json_extract(command,'$.actor'),count(*) from audit_log where kind like 'catalog.%' group by 1,2"))
 ````
 
 </details>
