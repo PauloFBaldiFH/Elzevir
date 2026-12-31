@@ -3,7 +3,7 @@
 //! and 4): the command, its answers, which blocks a save writes, and which parts of a
 //! block two images tell apart.
 
-use elzevir_domain::catalog::{InstanceId, ItemId};
+use elzevir_domain::catalog::{HubId, InstanceId, ItemId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use serde::{Deserialize, Serialize};
 
@@ -76,6 +76,8 @@ pub struct Undone {
     pub authority: Option<LinkedAuthority>,
     /// The records of the Items that went back.
     pub records: Vec<InstanceId>,
+    /// The Hubs that a Work left or went back to (moving.md, item 38).
+    pub hubs: Vec<HubId>,
     /// The blocks that stay as they are (item 10).
     pub left: Vec<Left>,
     /// The Items the save created, which stay (item 11).
@@ -271,6 +273,7 @@ pub fn saved_blocks(command: &CatalogCommand) -> Option<Vec<EntityRef>> {
             .iter()
             .map(|unlinked| block(Work, unlinked.work.0))
             .collect(),
+        CatalogCommand::MoveWork(movement) => vec![block(Work, movement.work.0)],
         CatalogCommand::NameInWork(change) => vec![block(Work, change.work.work.0)],
         CatalogCommand::SaveItems(update) => update
             .rows
@@ -304,6 +307,8 @@ pub enum WorkPart {
     Relations,
     /// The classes and statements.
     Description,
+    /// Its Hub (moving.md, item 38).
+    Hub,
 }
 
 /// A part of an Instance a save changes whole (item 8).
@@ -416,7 +421,8 @@ fn subject_key(subject: &SubjectImage) -> (i64, &[AuthorityLink]) {
     (subject.id.0, &subject.identifiers)
 }
 
-/// The parts in which two images of a Work differ.
+/// The parts in which two images of a Work differ, other than its Hub, which a merge moves by
+/// a rule of its own.
 #[must_use]
 pub fn work_parts(one: &WorkImage, other: &WorkImage) -> Vec<WorkPart> {
     differing(&[
@@ -520,7 +526,13 @@ fn hub_parts(one: &HubImage, other: &HubImage) -> Vec<()> {
 pub fn parts(one: &EntityImage, other: &EntityImage) -> Option<Parts> {
     Some(match (one, other) {
         (EntityImage::Hub(one), EntityImage::Hub(other)) => Parts::Hub(hub_parts(one, other)),
-        (EntityImage::Work(one), EntityImage::Work(other)) => Parts::Work(work_parts(one, other)),
+        (EntityImage::Work(one), EntityImage::Work(other)) => {
+            let mut parts = work_parts(one, other);
+            if one.hub != other.hub {
+                parts.push(WorkPart::Hub);
+            }
+            Parts::Work(parts)
+        }
         (EntityImage::Instance(one), EntityImage::Instance(other)) => {
             Parts::Instance(instance_parts(one, other))
         }

@@ -242,7 +242,17 @@ elzevir recover-update --executable CAMINHO/elzevir --dry-run
 elzevir recover-update --executable CAMINHO/elzevir --confirm-recovery --wait
 ```
 
-The private journal identifies the institution. Recovery refuses another config or divergent files. An already healthy new version only completes the journal, preserving its writes. An incomplete recovery keeps the backup files for a retry.
+The private journal identifies the institution. Recovery refuses another config or divergent files. An already healthy new version only completes the journal, preserving its writes, and one that is only off is started first. An incomplete recovery keeps the backup files for a retry.
+
+### When the recovery stops so as not to lose later work
+
+The library was used after the interrupted update, and neither version starts with what is there now. Nothing was removed. Make a copy of the data folder, then ask for help or go back to the moment of the update:
+
+```sh
+elzevir recover-update --executable CAMINHO/elzevir --confirm-recovery --wait --set-later-work-aside
+```
+
+What was done after the update leaves the library, and the database that was in use stays kept as a previous copy.
 
 ## Status of the operational roadmap
 

@@ -1,3 +1,8 @@
+-- Undo migration 498 (who reads the online collection).
+DROP TABLE online_open_instances;
+DROP TABLE online_package_branches;
+DROP TABLE online_package_categories;
+DROP TABLE online_package_audiences;
 -- Undo migration 496 (the lists of titles of the online collection).
 DROP TABLE online_title_rows;
 DROP TABLE online_title_lists;

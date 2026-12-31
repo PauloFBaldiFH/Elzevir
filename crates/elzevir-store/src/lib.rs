@@ -421,12 +421,13 @@ mod versioned;
 mod waiting_holds;
 mod what_changed;
 mod window;
+mod work_move;
 mod worklist;
 mod write_refusals;
 mod writer;
 
 pub use backup::{
-    SnapshotInfo, inspect_snapshot, inspect_snapshot_controlled, snapshot_offline,
+    SnapshotInfo, inspect_snapshot, inspect_snapshot_controlled, last_recorded, snapshot_offline,
     supported_schema_version,
 };
 pub use config::StoreConfig;

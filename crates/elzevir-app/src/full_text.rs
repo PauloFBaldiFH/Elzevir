@@ -130,11 +130,18 @@ impl Proxy {
         if !self.sites.iter().any(served) {
             return None;
         }
-        Some(if self.address.contains(PLACE) {
+        Some(self.way_to(address))
+    }
+
+    /// The way to `address` through the proxy, whatever its sites: the platform says that it
+    /// goes by it (docs/specs/acquisitions/electronic-resources.md, item 40).
+    #[must_use]
+    pub fn way_to(&self, address: &str) -> String {
+        if self.address.contains(PLACE) {
             self.address.replace(PLACE, &encoded(address))
         } else {
             format!("{}{address}", self.address)
-        })
+        }
     }
 }
 

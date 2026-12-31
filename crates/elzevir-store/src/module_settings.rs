@@ -114,8 +114,11 @@ pub(crate) fn apply(
         | Module::Cash
         | Module::CourseReserves
         | Module::InterlibraryLoan
-        | Module::ElectronicResources
         | Module::Recalls => write(),
+        // What the search says can be read online follows the module (item 41).
+        Module::ElectronicResources => {
+            write().and_then(|_| crate::online_collection::tell_all(connection))
+        }
         Module::Repository => {
             crate::opac_rules::with_records_turned(connection, write)?;
             // The harvesters read again the records whose deposit comes or goes (item 28).

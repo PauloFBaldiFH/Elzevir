@@ -94,9 +94,10 @@ pub(crate) async fn ask(
                 subject: t.get("opac-password-mail-subject"),
                 body: t.get_with("opac-password-mail-body", "link", &link),
             };
-            // The lookup, the write and the mail are blocking work; their outcome is not
-            // shown (item 29).
-            let _sent = tokio::task::spawn_blocking(move || send_link(&recovery, &key, mail)).await;
+            // The answer does not wait for the lookup, the write and the mail, because neither
+            // their outcome nor how long they take is shown (item 29); the binary logs a mail
+            // that does not go.
+            drop(tokio::spawn(send_link(state.clone(), recovery, key, mail)));
         }
     }
     ask_page(&state, true)
@@ -111,7 +112,32 @@ struct Mail {
 
 /// Sends a link to the patron the request matched, if any (items 30 and 31). A mail that
 /// does not go takes the link back; the binary logs why.
-fn send_link(recovery: &Recovery, key: &RecoveryKey, mail: Mail) -> Option<()> {
+async fn send_link(
+    state: AppState,
+    recovery: Arc<Recovery>,
+    key: RecoveryKey,
+    mail: Mail,
+) -> Option<()> {
+    let (links, hash) = (Arc::clone(&recovery), mail.key_hash.clone());
+    let to = tokio::task::spawn_blocking(move || keep_link(&links, &key, hash))
+        .await
+        .ok()??;
+    let text = (mail.subject, mail.body);
+    if state.inner.mail_lane.send(&recovery.mail, to, text).await {
+        return Some(());
+    }
+    // Withdrawing can fail as well; the link then lapses on its own in 2 days.
+    let _withdrawn = tokio::task::spawn_blocking(move || {
+        recovery.links.apply(RecoveryCommand::Withdraw {
+            key_hash: mail.key_hash,
+        })
+    })
+    .await;
+    None
+}
+
+/// Keeps the link of the patron the request matched and gives the address it goes to.
+fn keep_link(recovery: &Recovery, key: &RecoveryKey, key_hash: String) -> Option<String> {
     let now = Timestamp::now();
     let targets = recovery.links.targets(key).ok()?;
     let target = recipient(&targets, now)?;
@@ -120,22 +146,11 @@ fn send_link(recovery: &Recovery, key: &RecoveryKey, mail: Mail) -> Option<()> {
         .links
         .apply(RecoveryCommand::Start {
             patron: target.id,
-            key_hash: mail.key_hash.clone(),
+            key_hash,
             at: now,
         })
         .ok()?;
-    if recovery
-        .mail
-        .send_now(&to, &mail.subject, &mail.body)
-        .is_err()
-    {
-        // Withdrawing can fail as well; the link then lapses on its own in 2 days.
-        let _withdrawn = recovery.links.apply(RecoveryCommand::Withdraw {
-            key_hash: mail.key_hash,
-        });
-        return None;
-    }
-    Some(())
+    Some(to)
 }
 
 /// The key of a link in the query string.

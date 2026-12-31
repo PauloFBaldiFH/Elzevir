@@ -27,6 +27,7 @@ use crate::instance_move::{relating, take_hub, take_works};
 use crate::interlibrary::not_ours;
 use crate::record_bin::{entity, hub_now, work_now, write_work};
 use crate::statements::{changed, store_description};
+use crate::work_move::set_hub;
 use crate::{StoreError, WriteTx};
 
 pub(super) const fn work(id: WorkId) -> EntityRef {
@@ -127,18 +128,6 @@ pub(crate) fn merge_works(tx: &WriteTx<'_>, merge: &WorkMerge) -> Checked<Catalo
             .chain(manifest.named.iter().map(|named| named.subject))
             .collect(),
     }))
-}
-
-pub(super) fn set_hub(
-    connection: &Connection,
-    work: WorkId,
-    hub: Option<HubId>,
-) -> Result<(), StoreError> {
-    connection.execute_cached(
-        "UPDATE works SET hub_id = ?2 WHERE id = ?1 AND hub_id IS NOT ?2",
-        params![work.0, hub.map(|hub| hub.0)],
-    )?;
-    Ok(())
 }
 
 /// Every Work whose relations name the absorbed one relates to the kept one (item 21).

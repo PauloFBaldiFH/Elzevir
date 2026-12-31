@@ -17,7 +17,8 @@ use elzevir_app::loans::{
     CheckedIn, CheckinRequest, CheckoutRefusal, CheckoutRequest, RenewRefusal, RenewRequest,
 };
 use elzevir_app::record_merge::{InstanceMerge, MergeRefusal, Read, WorkMerge};
-use elzevir_domain::catalog::{InstanceId, ItemId, WorkId};
+use elzevir_app::work_move::{EmptiedHub, WorkMove};
+use elzevir_domain::catalog::{HubId, InstanceId, ItemId, WorkId};
 use elzevir_domain::checkout::{Confirm, Impossible};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::renewal::RenewalRefusal;
@@ -380,6 +381,18 @@ fn what_is_not_ours_is_in_no_export_and_matches_nothing() {
     library.store.shutdown().unwrap();
 }
 
+/// A record of the library's own beside the partner's, every block with the number 900.
+fn add_ours(raw: &rusqlite::Connection) {
+    raw.execute_batch(
+        "INSERT INTO works (id, title) VALUES (900, 'Nosso');
+         INSERT INTO hubs (id, title) VALUES (900, 'Nosso');
+         INSERT INTO instances (id, work_id, title) VALUES (900, 900, 'Nosso');
+         INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id)
+             SELECT 900, 900, 'NOSSO-1', home_branch, holding_branch, policy_id FROM items;",
+    )
+    .unwrap();
+}
+
 /// The record of the partner and one of ours are neither merged nor moved into one another,
 /// and the catalog deletes neither the Item nor the record (item 33).
 #[test]
@@ -390,13 +403,7 @@ fn what_is_not_ours_is_not_mixed_with_what_is() {
     let book = library.book(request);
     let (item, instance) = (book.item.unwrap(), book.instance.unwrap());
     let raw = rusqlite::Connection::open(library.dir.path().join("elzevir.db")).unwrap();
-    raw.execute_batch(
-        "INSERT INTO works (id, title) VALUES (900, 'Nosso');
-         INSERT INTO instances (id, work_id, title) VALUES (900, 900, 'Nosso');
-         INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id)
-             SELECT 900, 900, 'NOSSO-1', home_branch, holding_branch, policy_id FROM items;",
-    )
-    .unwrap();
+    add_ours(&raw);
     let ours = InstanceId(900);
     let one = |sql: &str, id: i64| -> i64 { raw.query_row(sql, [id], |row| row.get(0)).unwrap() };
     let version = |of: InstanceId| one("SELECT row_version FROM instances WHERE id = ?1", of.0);
@@ -439,6 +446,12 @@ fn what_is_not_ours_is_not_mixed_with_what_is() {
             emptied: EmptiedWork::Remove,
         })
     };
+    let into_hub = CatalogCommand::MoveWork(WorkMove {
+        work,
+        version: work_version(work),
+        to: Some(HubId(900)),
+        emptied: EmptiedHub::Keep,
+    });
     for (command, refusal) in [
         (merging(ours, instance), merged.clone()),
         (merging(instance, ours), merged.clone()),
@@ -458,6 +471,7 @@ fn what_is_not_ours_is_not_mixed_with_what_is() {
             CatalogRefusal::OfPartner,
         ),
         (move_record(ours, work), CatalogRefusal::OfPartner),
+        (into_hub, CatalogRefusal::OfPartner),
     ] {
         let answer = library.store.submit(WriteCommand::Catalog(command));
         let Err(CommandFailed::Rejected(WriteRefusal::Catalog(found))) = answer.unwrap().wait()

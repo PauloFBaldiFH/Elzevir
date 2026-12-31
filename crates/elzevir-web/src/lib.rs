@@ -78,6 +78,7 @@ mod carousel_settings;
 mod cash;
 mod catalog;
 mod catalog_settings;
+mod cataloging_ports;
 mod category_ages;
 mod category_move;
 mod charge_reduction;
@@ -220,6 +221,7 @@ mod loan_ports;
 mod loan_refusals;
 mod loan_simulator;
 mod lone_works;
+mod mail_lane;
 mod manual_entry;
 mod marc_left_out;
 mod missed_days;
@@ -254,6 +256,7 @@ mod opac_lists;
 mod opac_loan_note;
 mod opac_maintenance;
 mod opac_on_order;
+mod opac_online;
 mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;
@@ -424,6 +427,7 @@ mod visitor_suggestions;
 mod waiting_holds;
 mod waiting_registrations;
 mod what_changed;
+mod work_move;
 
 use elzevir_domain::call_number::AuthorTable;
 use std::sync::{Arc, OnceLock};
@@ -783,6 +787,8 @@ struct Shared {
     patron_addresses: patron_login::Addresses,
     /// Codes of discharges not confirmed, by the visitor's address.
     discharge_checks: patron_login::Attempts,
+    /// The way out of the mails a visitor asks for.
+    mail_lane: mail_lane::MailLane,
     /// Wrong numbers of requests, by the address they came from.
     partner_numbers: patron_login::Attempts,
     /// Whether accounts that chose nothing hear the sounds of the desk.
@@ -864,6 +870,7 @@ impl Shared {
             attempts: patron_login::Attempts::default(),
             patron_addresses: patron_login::Addresses::default(),
             discharge_checks: patron_login::Attempts::of(discharge_check::MOST_WRONG),
+            mail_lane: mail_lane::MailLane::default(),
             partner_numbers: patron_login::Attempts::of(
                 elzevir_app::interlibrary::partner_answers::MOST_WRONG,
             ),
@@ -1534,19 +1541,6 @@ impl AppState {
         self
     }
 
-    /// Connects the library's appearance (docs/specs/interface/appearance.md) and shows it
-    /// on every page from now on. Without it the pages show Elzevir's brand and the
-    /// appearance page answers 404.
-    #[must_use]
-    pub fn with_appearance(
-        mut self,
-        appearance: Arc<dyn elzevir_app::appearance::AppearanceSettings>,
-    ) -> Self {
-        appearance::refresh(&self, &*appearance);
-        self.appearance = Some(appearance);
-        self
-    }
-
     /// Connects the list of possible duplicates (docs/specs/catalog/record-merge.md, section
     /// 11). Without it nobody is offered the page.
     #[must_use]
@@ -1600,28 +1594,6 @@ impl AppState {
         rules: Arc<dyn elzevir_app::opac_rules::OpacRulesStore>,
     ) -> Self {
         self.opac_rules = Some(rules);
-        self
-    }
-
-    /// Connects what the library expects of a record (docs/specs/catalog/quality-rules.md,
-    /// item 12). Without it, its page answers 404.
-    #[must_use]
-    pub fn with_quality_rules(
-        mut self,
-        rules: Arc<dyn elzevir_app::quality_rules::QualityRulesStore>,
-    ) -> Self {
-        self.quality_rules = Some(rules);
-        self
-    }
-
-    /// Connects the default values of a new record (docs/specs/catalog/record-creation.md,
-    /// items 37 to 46). Without them, a new family starts as a printed book.
-    #[must_use]
-    pub fn with_record_defaults(
-        mut self,
-        defaults: Arc<dyn elzevir_app::record_defaults::RecordDefaultsStore>,
-    ) -> Self {
-        self.record_defaults = Some(defaults);
         self
     }
 
@@ -2839,6 +2811,7 @@ fn block_routes() -> Router<AppState> {
     Router::new()
         .merge(block_deletion::routes())
         .merge(record_merging::routes())
+        .merge(work_move::routes())
         .merge(record_batches::routes())
         .merge(record_batches_done::routes())
         .merge(past_imports::routes())
