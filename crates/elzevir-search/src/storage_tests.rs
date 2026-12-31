@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! A write that fails, in each of the six indexes, and the damage an index opens with.
+//! A write that fails, in each of the seven indexes, and the damage an index opens with.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -145,10 +145,10 @@ fn a_full_disk_costs_the_other_indexes_nothing() {
         },
     );
 
-    let (schema, fields) = crate::pages::schema();
+    let (schema, fields) = crate::whole::schema();
     a_full_disk_costs_nothing(
         schema,
-        |index| PagesIndex::start(index, fields).unwrap(),
+        |index| PagesIndex::over(crate::whole::WholeIndex::start(index, fields).unwrap()),
         |index, cursor| {
             index.apply(PageBatch {
                 pages: Some(vec![PageSearchDocument {

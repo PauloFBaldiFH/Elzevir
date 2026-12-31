@@ -20,13 +20,14 @@ use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use running_server::{request, sign_in, start};
 
 const PASSWORD: &str = "synthetic-password";
-const FOLDERS: [&str; 6] = [
+const FOLDERS: [&str; 7] = [
     "",
     "lone_works",
     "authorities",
     "subscriptions",
     "acquisitions",
     "pages",
+    "loose_titles",
 ];
 
 /// A library with somebody who may see its health, and the Works of `titles`.
@@ -108,7 +109,7 @@ const DAMAGED: &str = "the files of this search were damaged when the server sta
 const AHEAD: &str = "this search had changes the database does not have";
 
 #[test]
-fn six_damaged_indexes_are_made_again_and_the_server_starts() {
+fn seven_damaged_indexes_are_made_again_and_the_server_starts() {
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path();
     library(data, &["Livro casmurro"]);
@@ -125,8 +126,8 @@ fn six_damaged_indexes_are_made_again_and_the_server_starts() {
         let (_server, address) = start(data);
         let page = health(address, "Records: 1, all of them.");
         assert!(finds(address, "casmurro"));
-        assert_eq!(page.matches(DAMAGED).count(), 6, "{page}");
-        assert_eq!(logged(data, "index.remade").len(), 6);
+        assert_eq!(page.matches(DAMAGED).count(), 7, "{page}");
+        assert_eq!(logged(data, "index.remade").len(), 7);
         // What was damaged is kept, for whoever looks for the cause.
         assert!(data.join("index/damaged/records/meta.json").exists());
         assert!(data.join("index/damaged/pages/meta.json").exists());
@@ -135,7 +136,7 @@ fn six_damaged_indexes_are_made_again_and_the_server_starts() {
     let (_server, address) = start(data);
     let page = health(address, "Records: 1, all of them.");
     assert!(!page.contains(DAMAGED), "{page}");
-    assert_eq!(logged(data, "index.remade").len(), 6);
+    assert_eq!(logged(data, "index.remade").len(), 7);
 }
 
 /// The power went out: the index was on the disk and the last changes of the database were

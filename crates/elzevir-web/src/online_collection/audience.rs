@@ -114,6 +114,10 @@ pub(super) async fn section(state: &AppState, form: &Typed) -> OnlineSection {
         tick(t, form, field, ("online-audience-branch", name))
     });
     fields.extend(categories.chain(branches));
+    fields.push(
+        form.field(t, "na_busca", "online-shows-loose", OnlineInput::Tick)
+            .helped(t, "online-shows-loose-hint"),
+    );
     OnlineSection {
         title: t.get("online-audience"),
         hint: Some(t.get("online-audience-hint")),

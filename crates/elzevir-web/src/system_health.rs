@@ -418,6 +418,7 @@ const fn holds(name: IndexName) -> &'static str {
         IndexName::Subscriptions => "health-index-subscriptions",
         IndexName::Acquisitions => "health-index-acquisitions",
         IndexName::Pages => "health-index-pages",
+        IndexName::LooseTitles => "health-index-loose-titles",
     }
 }
 

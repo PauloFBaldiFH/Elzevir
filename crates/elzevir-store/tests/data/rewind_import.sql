@@ -1,3 +1,5 @@
+-- Undo migration 509 (the titles without a record in the public search).
+DROP TABLE online_shown_packages;
 -- Undo migration 508 (the staff by the institution's sign-in).
 DROP TABLE staff_link_invitations;
 DROP TABLE staff_sign_in_links;

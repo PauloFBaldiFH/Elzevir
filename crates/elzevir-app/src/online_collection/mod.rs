@@ -7,6 +7,7 @@ pub mod agreements;
 pub mod costs;
 pub mod packages;
 pub mod platforms;
+pub mod title_search;
 pub mod titles;
 pub mod usage;
 
@@ -382,6 +383,13 @@ pub trait OnlineCollection: Send + Sync {
     /// # Errors
     /// [`OnlineError::Unavailable`] when storage fails.
     fn readable_now(&self, instances: &[InstanceId]) -> Result<BTreeSet<InstanceId>, OnlineError>;
+
+    /// Those of `ids`, in that order, that have no record and whose package shows them in the
+    /// public search (item 71).
+    ///
+    /// # Errors
+    /// [`OnlineError::Unavailable`] when storage fails.
+    fn loose_titles(&self, ids: &[TitleId]) -> Result<Vec<HeldTitle>, OnlineError>;
 
     /// Tells the search of every record that can be read on `today` and could not when it
     /// last heard of it, or the other way about, and says how many they were (item 41).
