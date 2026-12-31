@@ -299,7 +299,7 @@ impl PreparedTable {
                 index: row.row - 1,
                 offset: row.offset,
             };
-            waiting.push_back((place, sink.submit(row.record, matching)?));
+            waiting.push_back((place, None, sink.submit(row.record, matching)?));
             report.read += 1;
             // Keep pending responses bounded even when many rows enter the queue.
             if waiting.len() == 256 {

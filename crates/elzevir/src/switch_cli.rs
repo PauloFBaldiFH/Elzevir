@@ -37,6 +37,7 @@ use elzevir_app::koha_switch_report::{SwitchReport, losses};
 use elzevir_app::koha_types::TypeTranslationSource;
 use elzevir_app::patrons::{PatronCommand, PatronOutput};
 use elzevir_store::ElzevirStore;
+use elzevir_web::import_left::left_text;
 
 use crate::koha_migration_cli::{
     accounts_report, circulation_report, history_report, migrate_circulation, migrate_patrons,
@@ -1044,14 +1045,16 @@ fn catalog_report(
     unreadable: &[UnreadableRecord],
     completed: &Completed,
 ) -> String {
-    let number = |index: u64| {
+    let biblionumber = |index: u64| {
         usize::try_from(index)
             .ok()
             .and_then(|index| biblionumbers.get(index))
-            .map_or_else(
-                || format!("record {}", index.saturating_add(1)),
-                |number| format!("biblionumber {number}"),
-            )
+    };
+    let number = |index: u64| {
+        biblionumber(index).map_or_else(
+            || format!("record {}", index.saturating_add(1)),
+            |number| format!("biblionumber {number}"),
+        )
     };
     let set_aside = u64::try_from(unreadable.len()).unwrap_or(u64::MAX);
     let mut lines = vec![format!(
@@ -1102,6 +1105,15 @@ fn catalog_report(
             failed.position.saturating_add(1),
             failed.refusal
         ));
+    }
+    // Compiled in, so that it is always there (docs/specs/catalog/marc-coverage.md, item 14).
+    if let Ok(texts) = crate::language_bundle("en") {
+        lines.extend(left_text(&texts, &report.left, |index| {
+            biblionumber(index).map_or_else(
+                || index.saturating_add(1).to_string(),
+                |number| format!("with biblionumber {number}"),
+            )
+        }));
     }
     let mut text = lines.join("\n");
     text.push('\n');

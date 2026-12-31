@@ -2,7 +2,7 @@
 //! The MARC21 edge of the catalog: `marc_to_bibframe` (docs/specs/catalog/marc21-mapping.md).
 //!
 //! This is the only place, with the export that will mirror it, that reads MARC tags.
-//! Everything it does not map stays in the preserved source record.
+//! Everything it does not map stays in the preserved source record, and `coverage` says what.
 
 mod admin;
 pub use admin::{number, sign};
@@ -16,6 +16,8 @@ mod cancelled;
 pub(crate) mod classification;
 mod content;
 mod content_warning;
+mod coverage;
+pub use coverage::{Codes, Left, LeftPart, RecordLeft, left_in_source};
 mod description;
 pub(crate) use description::bibliographic_evidence;
 mod export;
