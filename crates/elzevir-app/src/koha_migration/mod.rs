@@ -48,6 +48,7 @@ mod due_notices;
 pub(crate) mod dump;
 mod ended_holds;
 mod guarantors;
+mod harvest_servers;
 mod history;
 mod interlibrary;
 mod invoice_files;
@@ -168,6 +169,7 @@ pub use guarantors::{
     GuarantorsRead, KohaGuarantee, KohaGuarantorsBatch, KohaGuarantorsMigrated, KohaLink,
     KohaOutsideGuarantor, LINKS_PER_COMMAND, LinkLeftover,
 };
+pub use harvest_servers::HarvestServersRead;
 pub use history::{KohaHistoryBatch, KohaHistoryMigrated, KohaReturnedLoan, RETURNED_PER_COMMAND};
 pub use interlibrary::{
     KohaAsker, KohaInterlibrary, KohaInterlibraryBatch, KohaRequest, KohaRequestBatch,
@@ -943,6 +945,8 @@ pub struct KohaPlan {
     pub report_groups_left: usize,
     /// The OAI-PMH sets (oai-pmh.md, item 11j).
     pub oai_sets: Vec<KohaOaiSet>,
+    /// The repositories to harvest (oai-harvesting.md, item 21).
+    pub harvest_servers: HarvestServersRead,
     /// The servers records are copied from (copy-cataloging.md, item 9).
     pub source_servers: SourceServersRead,
     /// The acquisitions modules' letters (koha-cutover.md, item 9d).
@@ -1152,13 +1156,15 @@ fn opac_categories(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     suggesting::read(rows, plan);
 }
 
-/// The searches the library keeps: the filters of the OPAC and the sets for harvest.
+/// The searches the library keeps: the filters of the OPAC and the sets for harvest; and the
+/// repositories it harvests.
 fn kept_searches(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     search_filters::read(rows, plan);
     plan.overlay_rules = rows
         .get(&Table::OverlayRules)
         .map(|rows| overlay_rules::read(rows));
     oai_sets::read(rows, plan);
+    harvest_servers::read(rows, plan);
 }
 
 /// Reads what the modules that are off in a new library keep. After the staff, for a partner

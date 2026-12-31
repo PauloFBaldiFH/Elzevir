@@ -3123,6 +3123,10 @@ repositories-none-keeper = Whoever keeps the servers of the catalog adds the rep
 repositories-name = Name
 repositories-address = Address
 repositories-address-hint = The address the repository gives for the OAI protocol, without the question mark and what comes after it, such as https://repository.example/oai.
+repositories-holds = What it has
+repositories-holds-records = Records of documents
+repositories-holds-authorities = Authorities (names and subjects)
+repositories-holds-hint = A repository of authorities offers names and subjects already standardized, in marcxml. What is new waits for you to check it; what changed there is shown here for you to decide.
 repositories-format = Format
 repositories-format-hint = marcxml, marc21 or marc-xml for a library catalog, and oai_dc for a digital repository. The repository says which ones it offers. Without a set, everything it has is asked for.
 repositories-set = Set
@@ -3130,11 +3134,27 @@ repositories-set-optional = Set (optional)
 repositories-whole = Everything it has
 repositories-state = State
 repositories-state-used = In use
+repositories-state-daily = Harvested every day
 repositories-state-paused = Paused
 repositories-last = Last harvest
 repositories-never = No harvest yet
 repositories-own-network = It is inside the library's own network
 repositories-pause = Paused: do not harvest for now
+repositories-daily = Harvest every day
+repositories-daily-hint = The server asks once a day for what changed, and the batch waits for you to check it. The batches are of whoever turns this on.
+repositories-daily-title = Every day
+repositories-daily-by = Yes. The batches wait for { $login }.
+repositories-daily-gone = Yes, but the account the batches are of is gone. Turn it off, save, and turn it on again.
+repositories-mail = Report by e-mail
+repositories-mail-optional = Report by e-mail to (optional)
+repositories-mail-hint = After each daily harvest, this address receives how many records came and what could not enter.
+repositories-mail-not-sent = The message about this harvest could not be sent. Check the mail server of the notices.
+repositories-mail-done = Daily harvest of { $name }: done
+repositories-mail-failed = Daily harvest of { $name }: did not finish
+repositories-mail-about = Daily harvest of { $name }, asked on { $when }.
+repositories-mail-review = The batch waits for { $login } to check it, in Catalog, Import records.
+repositories-mail-review-gone = The batch waits in the import, but the account it is of is gone.
+repositories-mail-look = See the page of the repository in Catalog, Import records.
 repositories-data = Data of the repository
 repositories-edit = Change this repository
 repositories-harvest = Harvest
@@ -3147,6 +3167,7 @@ repositories-stop = Stop the harvest
 repositories-runs = Last harvests (up to 20)
 repositories-run-when = When
 repositories-run-who = Who asked
+repositories-run-daily = The server, every day
 repositories-run-from = From
 repositories-run-result = Result
 repositories-run-batch = Batch
@@ -3162,6 +3183,7 @@ repositories-run-failed = It did not finish; nothing was kept
 repositories-going-on = Harvesting: { $pages } pages and { $records } records so far. You may leave this page; the harvest goes on.
 repositories-problem-request = The repository cannot be asked with these data. Correct them and harvest again.
 repositories-problem-batch = The records came, but the import batch could not be made. Nothing was kept; harvest again.
+repositories-problem-operator = Nothing was harvested: the account the daily harvests are of may no longer import records, or is gone. Whoever may import turns the daily harvest off and on again.
 repositories-problem-refused = The repository refused: { $message } ({ $code }). Check the format and the set.
 repositories-problem-status = The repository answered with error { $status } on page { $page }. Nothing was kept; try again later.
 repositories-problem-not-oai = What answers at this address is not the OAI protocol. Check the address with the repository.
@@ -3174,6 +3196,9 @@ repositories-reason-deleted = deleted in the repository
 repositories-reason-unknown = neither MARC nor Dublin Core, or larger than a record can be
 repositories-reason-title = has no title
 repositories-reason-text = has characters that cannot be read
+repositories-reason-authority = not a MARC21 authority that can enter
+repositories-reason-number = has the number of another record of this harvest
+repositories-reason-unresolved = leads to an authority that did not come and is not here
 repositories-deleted = Deleted at the repository
 repositories-deleted-hint = The repository deleted these records, which came from it and are still in the catalog. Nothing is deleted here by itself: open the record to delete it, or keep it, and it leaves this list.
 repositories-deleted-title = Title
@@ -3183,6 +3208,19 @@ repositories-deleted-choice = Decision
 repositories-deleted-first = The first { $shown } of { $total } records are listed.
 repositories-keep = Keep
 repositories-keep-one = Keep { $title }
+repositories-authorities = Authorities that changed in the repository
+repositories-authorities-hint = These authorities came from it and are still here as they were. If you agree with the change, correct the authority in the catalog. Once you have looked, mark it as seen, and it leaves this list.
+repositories-authorities-here = Here
+repositories-authorities-there = In the repository
+repositories-authorities-works = Works here
+repositories-authority-deleted = Deleted
+repositories-authorities-first = The first { $shown } of { $total } authorities are shown.
+repositories-authorities-seen = Seen
+repositories-authorities-seen-one = Mark { $heading } as seen
+repositories-authorities-total = { $count ->
+    [one] { $count } authority
+   *[other] { $count } authorities
+}
 repositories-delete = Delete this repository
 repositories-delete-warning = The repository leaves the list with its harvests. The records that came from it stay in the catalog, and the batches stay in the import.
 repositories-delete-confirm = Delete the repository
@@ -3193,10 +3231,12 @@ repositories-stopped = The harvest was stopped. Nothing was kept.
 repositories-kept = The record stays in the catalog and left the list.
 repositories-error-day = The harvest did not start: the day does not exist. Write another, or leave it empty.
 repositories-error-name = Nothing was saved: the name has 1 to { $limit } characters.
+repositories-error-mail = Nothing was saved: write an e-mail address, such as catalog@library.example, or leave it empty.
 repositories-error-taken = Nothing was saved: another repository already has this name.
 repositories-error-address = Nothing was saved: the address starts with http:// or https:// and carries no name or password.
 repositories-error-query = Nothing was saved: write the address only up to the question mark. The harvest adds the rest.
 repositories-error-format = Nothing was saved: the format is a name without spaces, such as marcxml or oai_dc.
+repositories-error-authorities = Nothing was saved: the format oai_dc does not describe authorities. Write marcxml, or the name the repository gives to MARC21.
 repositories-error-set = Nothing was saved: the set is a name without spaces, as the repository writes it.
 repositories-error-many = Nothing was saved: the library already has { $limit } repositories, the most it keeps. Delete one first.
 repositories-error-gone = Nothing was done: someone deleted this repository meanwhile.
@@ -3225,6 +3265,15 @@ repositories-count-brought = { $count ->
 repositories-count-unchanged = { $count ->
     [one] { $count } is the same as here
    *[other] { $count } are the same as here
+}
+repositories-count-brought-authorities = { $count ->
+    [0] Nothing new
+    [one] { $count } authority for the batch
+   *[other] { $count } authorities for the batch
+}
+repositories-count-changed = { $count ->
+    [one] { $count } changed there and stayed here as it was
+   *[other] { $count } changed there and stayed here as they were
 }
 repositories-count-deleted = { $count ->
     [one] { $count } was deleted there
@@ -6314,6 +6363,7 @@ task-off-return-claims = Off in this library: an open claim waits until the staf
 task-off-long-overdue = Off in this library: a very late loan stays open. Whoever looks after the server turns it on with days in the section [circulation.long_overdue] of elzevir.toml.
 task-off-bin-purge = Off: nothing in the bin is deleted for good by itself. Turned on, or with the period changed, it waits a day before it starts. The choice is in Administration, Bin period.
 task-off-covers = Off in this library: no outside source of covers is asked. Whoever looks after the server chooses the sources in the section [covers] of elzevir.toml.
+task-off-harvests = No repository is marked to be harvested every day. Whoever keeps the list of repositories marks it, in Catalog, Import records.
 task-off-backup = No days chosen: a backup is made only when somebody asks. Whoever looks after the server chooses the days in the server’s panel, Backup.
 task-off-remote-copy = Off: no copy leaves this computer by itself. If the computer breaks, the backups on it are lost too. Whoever looks after the server chooses the place in the server’s panel, Backup.
 task-off-restore-rehearsal = Waits for the first backup made on this server.
@@ -6666,6 +6716,8 @@ task-name-bin-purge = Bin
 task-about-bin-purge = Deletes for good what is past the period of the bin.
 task-name-import-batches = Import batches
 task-about-import-batches = Removes the import batches that nobody finished and are past their period.
+task-name-harvests = Daily harvest of repositories
+task-about-harvests = Asks the repositories marked for every day for what changed. What comes waits in an import batch for a person.
 task-name-covers = Covers
 task-about-covers = Looks for the covers of titles without one, in the sources the library chose.
 task-name-backup = Backup
@@ -10626,6 +10678,14 @@ home-pending-expiring = { $count ->
     [one] 1 subscription to renew
    *[other] { $count } subscriptions to renew
 }
+home-pending-harvests = { $count ->
+    [one] 1 harvested batch to check
+   *[other] { $count } harvested batches to check
+}
+home-pending-harvests-failed = { $count ->
+    [one] 1 daily harvest that did not finish
+   *[other] { $count } daily harvests that did not finish
+}
 opac-hello = Hello, { $name }!
 opac-signed-in-hint = You are signed in to your patron account.
 opac-my-account = My account
@@ -12740,6 +12800,7 @@ import-patron-create = New registrations
 import-patron-unchanged = Existing registrations with the same data
 import-patron-confirm = Confirm registrations
 import-authority-plan = Authority mapping (JSON)
+import-authority-marcxml = See what will enter from { $name }
 import-authority-review = Review authorities
 import-authority-done = Authorities confirmed
 import-authority-create = New authorities

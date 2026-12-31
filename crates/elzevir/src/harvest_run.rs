@@ -9,19 +9,30 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use elzevir_app::harvest_sources::{
-    HarvestEnd, HarvestProblem, HarvestRun, HarvestSource, HarvestSourceCommand,
-    HarvestSourceError, HarvestSourceId, HarvestSources, seen,
+    HarvestEnd, HarvestMail, HarvestProblem, HarvestRun, HarvestSource, HarvestSourceCommand,
+    HarvestSourceError, HarvestSourceId, HarvestSources, Holds, seen,
 };
-use elzevir_app::import::batches::{BatchCommand, BatchError, BatchReply, FormatChoice};
+use elzevir_app::import::authority::digest;
+use elzevir_app::import::batches::{
+    BatchCommand, BatchError, BatchReply, FormatChoice, SourceInput,
+};
+use elzevir_app::import::harvest::authorities::{self, AuthoritiesError, KnownAuthorities};
 use elzevir_app::import::harvest::{
-    Follower, HarvestError, PAUSE, Repository, first_recipe, harvest, numbered, same,
+    Follower, HarvestError, Limit, PAUSE, Repository, first_recipe, harvest, numbered, same,
 };
+use elzevir_app::import::independent::Class;
+use elzevir_app::reports::delivery::{ReportMail as _, ReportMessage};
+use elzevir_app::tasks::TaskEnd;
 use elzevir_marc::Record;
 use elzevir_sources::OaiRepository;
+use elzevir_web::harvest_message;
+use elzevir_web_templates::I18n;
 use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use tokio::sync::watch::Receiver;
 
 use crate::draft_search::HttpTransport;
+use crate::report_mail::ReportMailer;
 
 /// How long between two looks for a harvest to do.
 const IDLE: Duration = Duration::from_secs(3);
@@ -71,7 +82,8 @@ impl<S: HarvestSources> Follower for Following<'_, S> {
     }
 
     fn has(&mut self, record: &Record) -> bool {
-        if self.run.again {
+        // The authorities are told apart once all of them came.
+        if self.run.again || self.run.holds == Holds::Authorities {
             return false;
         }
         // Without an answer it comes again, which the preview shows.
@@ -81,20 +93,54 @@ impl<S: HarvestSources> Follower for Following<'_, S> {
     }
 }
 
+/// What a harvest leaves for a person to confirm.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Brought {
+    /// Records, in MARCXML.
+    Records(String),
+    /// Files of authorities, in MARCXML, that came from the host `origin`.
+    Authorities {
+        /// Whose the numbers are when they do not say.
+        origin: String,
+        /// Each enters by itself.
+        files: Vec<String>,
+    },
+}
+
 /// Makes the batch of a harvest, of the person who asked for it: its identifier.
 trait Stage {
-    fn stage(&self, operator: i64, marcxml: String) -> Result<String, BatchError>;
+    fn stage(&self, operator: i64, brought: Brought) -> Result<String, BatchError>;
+}
+
+/// The command that stages `files` of authorities from `origin`.
+pub(crate) fn authority_set(origin: String, files: Vec<String>) -> BatchCommand {
+    let inputs = (1..).zip(files).map(|(number, file)| {
+        Ok(SourceInput {
+            name: format!("autoridades-{number}.xml"),
+            input: Box::new(Cursor::new(file.into_bytes())),
+        })
+    });
+    BatchCommand::StageSet(origin, Box::new(inputs), Some(Class::Authorities))
 }
 
 /// The batches of this installation.
 struct Batches(PathBuf);
 
 impl Stage for Batches {
-    fn stage(&self, operator: i64, marcxml: String) -> Result<String, BatchError> {
+    fn stage(&self, operator: i64, brought: Brought) -> Result<String, BatchError> {
         let operator = u64::try_from(operator)
             .map_err(|_| BatchError::Missing("invalid import operator".into()))?;
         let execute =
             |command| crate::import_service::execute(&self.0, operator, None, false, command);
+        let marcxml = match brought {
+            Brought::Records(marcxml) => marcxml,
+            Brought::Authorities { origin, files } => {
+                let BatchReply::Batch(view) = execute(authority_set(origin, files))? else {
+                    return Err(BatchError::Unavailable("another reply".into()));
+                };
+                return Ok(view.batch.id);
+            }
+        };
         let file = Box::new(Cursor::new(marcxml.into_bytes()));
         let BatchReply::Batch(view) = execute(BatchCommand::Stage(file, None))? else {
             return Err(BatchError::Unavailable("another reply".into()));
@@ -111,7 +157,7 @@ impl Stage for Batches {
 }
 
 /// Does `run` of `source`; an error is of the database, and the next look tries again.
-fn carry_out<S: HarvestSources>(
+fn carry_out<S: HarvestSources + KnownAuthorities>(
     (store, stage): (&S, &impl Stage),
     repository: &impl Repository,
     (source, run): (&HarvestSource, &HarvestRun),
@@ -146,6 +192,18 @@ fn carry_out<S: HarvestSources>(
         Err(HarvestError::Stopped) => return Ok(source.id),
         Err(error) => return failed(HarvestProblem::Harvest(error)),
     };
+    let origin = request.host();
+    let files = match run.holds {
+        Holds::Records => Vec::new(),
+        Holds::Authorities => match authorities::sort(&origin, &mut harvested, store) {
+            Ok(files) => files,
+            Err(AuthoritiesError::TooLarge) => {
+                let error = HarvestError::TooLarge(Limit::Records);
+                return failed(HarvestProblem::Harvest(error));
+            }
+            Err(AuthoritiesError::Unavailable(_)) => return failed(HarvestProblem::Batch),
+        },
+    };
     for records in seen(&mut harvested) {
         // Stopped while the last page came: there is nothing of it to keep.
         if !following.goes_on() {
@@ -160,23 +218,30 @@ fn carry_out<S: HarvestSources>(
     if !following.goes_on() {
         return Ok(source.id);
     }
+    let digests = files.iter().map(|file| digest(file.as_bytes())).collect();
     let batch = if harvested.brought == 0 {
         None
     } else {
-        let marcxml = std::mem::take(&mut harvested.marcxml);
-        match stage.stage(run.operator.0, marcxml) {
+        let brought = match run.holds {
+            Holds::Records => Brought::Records(std::mem::take(&mut harvested.marcxml)),
+            Holds::Authorities => Brought::Authorities { origin, files },
+        };
+        match stage.stage(run.operator.0, brought) {
             Ok(batch) => Some(batch),
             Err(_) => return failed(HarvestProblem::Batch),
         }
     };
     say(HarvestSourceCommand::End {
-        end: HarvestEnd::done(run.id, harvested, batch),
+        end: HarvestEnd {
+            files: digests,
+            ..HarvestEnd::done(run.id, harvested, batch)
+        },
         at: Timestamp::now(),
     })
 }
 
 /// Does the oldest harvest that waits, when there is one.
-fn advance<S: HarvestSources>(
+fn advance<S: HarvestSources + KnownAuthorities>(
     store: &S,
     data_dir: PathBuf,
     transport: &HttpTransport,
@@ -202,12 +267,84 @@ fn advance<S: HarvestSources>(
     ));
 }
 
+/// What the message about a daily harvest needs.
+pub(crate) struct Telling {
+    /// The library's mail server, when it has one.
+    pub mail: Option<ReportMailer>,
+    /// The texts, in the library's language.
+    pub texts: Arc<I18n>,
+    /// The library's time zone.
+    pub time_zone: TimeZone,
+}
+
+/// Sends the message about the oldest daily harvest that ended and was not told (item 20).
+/// It goes once: a mail server that refuses it is said on the page of the repository.
+fn tell<S: HarvestSources>(store: &S, telling: &Telling, send: impl Fn(&ReportMessage) -> bool) {
+    let Ok(Some(run)) = store.harvest_to_tell() else {
+        return;
+    };
+    let Ok(sources) = store.harvest_sources() else {
+        return;
+    };
+    let source = sources.into_iter().find(|source| source.id == run.source);
+    let message = source.as_ref().and_then(|source| {
+        let to = source.fields.report_to.as_deref()?;
+        let words = (&*telling.texts, &telling.time_zone);
+        Some(harvest_message(words, source, &run, to))
+    });
+    // Noted before it goes, so that a server that stops here does not send it at every start.
+    let note = |mail| {
+        let told = HarvestSourceCommand::Told { run: run.id, mail };
+        store.change_harvest(None, told).is_ok()
+    };
+    if note(HarvestMail::NotSent) && message.is_some_and(|message| send(&message)) {
+        // It went; without the note the page says that it did not, and no other goes.
+        note(HarvestMail::Sent);
+    }
+}
+
+/// Asks for the harvest of each repository of every day (item 19); the harvests go on by
+/// themselves, one after the other.
+pub(crate) async fn ask_daily<S: HarvestSources + 'static>(
+    store: &Arc<S>,
+    at: Timestamp,
+) -> TaskEnd {
+    let store = Arc::clone(store);
+    let asked = tokio::task::spawn_blocking(move || {
+        let sources = store.harvest_sources()?;
+        let (mut asked, mut left) = (0, 0);
+        for source in sources.iter().filter(|source| source.is_daily()) {
+            match store.change_harvest(
+                None,
+                HarvestSourceCommand::Daily {
+                    source: source.id,
+                    from: source.proposed_day(),
+                    at,
+                },
+            ) {
+                Ok(_) => asked += 1,
+                // A harvest of it is going on, or somebody changed it meanwhile.
+                Err(HarvestSourceError::Refused(_)) => left += 1,
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(TaskEnd::done(asked).leaving(left))
+    })
+    .await;
+    match asked {
+        Ok(Ok(end)) => end,
+        _ => TaskEnd::FAILED,
+    }
+}
+
 /// Does each harvest people ask for, until `shutdown` turns true.
-pub(crate) async fn run<S: HarvestSources + 'static>(
+pub(crate) async fn run<S: HarvestSources + KnownAuthorities + 'static>(
     store: Arc<S>,
     data_dir: PathBuf,
+    telling: Telling,
     mut shutdown: Receiver<bool>,
 ) {
+    let telling = Arc::new(telling);
     // Without TLS the server does not start at all, so this never happens here.
     let Ok(transport) = HttpTransport::new().map(Arc::new) else {
         return;
@@ -223,10 +360,15 @@ pub(crate) async fn run<S: HarvestSources + 'static>(
         }
         let (store, transport) = (Arc::clone(&store), Arc::clone(&transport));
         let (data_dir, closing) = (data_dir.clone(), shutdown.clone());
+        let telling = Arc::clone(&telling);
         // A panic there ends that harvest's turn only.
         drop(
             tokio::task::spawn_blocking(move || {
                 advance(&*store, data_dir, &transport, &closing);
+                tell(&*store, &telling, |message| {
+                    let mail = telling.mail.as_ref();
+                    mail.is_some_and(|mail| mail.send_report(message).is_ok())
+                });
             })
             .await,
         );
@@ -278,15 +420,15 @@ mod tests {
     }
 
     /// The batches made, and whether another can be.
-    struct Shelf(Mutex<Vec<String>>, bool);
+    struct Shelf(Mutex<Vec<Brought>>, bool);
 
     impl Stage for Shelf {
-        fn stage(&self, operator: i64, marcxml: String) -> Result<String, BatchError> {
+        fn stage(&self, operator: i64, brought: Brought) -> Result<String, BatchError> {
             assert_eq!(operator, ANA.0);
             if !self.1 {
                 return Err(BatchError::Unavailable("full disk".into()));
             }
-            self.0.lock().unwrap().push(marcxml);
+            self.0.lock().unwrap().push(brought);
             Ok("lote".to_owned())
         }
     }
@@ -305,10 +447,13 @@ mod tests {
         let fields = HarvestSourceFields {
             name: "Rede".to_owned(),
             address: "https://repositorio.example/oai".to_owned(),
+            holds: Holds::Records,
             format: "marcxml".to_owned(),
             set: None,
             own_network: false,
             paused: false,
+            daily: true,
+            report_to: Some("acervo@rede.example".to_owned()),
         };
         let added = store.change_harvest(Some(ANA), HarvestSourceCommand::Add(fields));
         (store, added.unwrap())
@@ -351,6 +496,74 @@ mod tests {
             at: Timestamp::now(),
         };
         store.change_harvest(Some(ANA), stop).unwrap();
+    }
+
+    /// Items 19 and 20: the day asks once, and its end is told once, without a title.
+    #[test]
+    fn the_harvest_of_the_day_is_asked_and_told_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let (store, source) = library(&dir);
+        let store = Arc::new(store);
+        let telling = Telling {
+            mail: None,
+            texts: Arc::new(I18n::english().unwrap()),
+            time_zone: TimeZone::UTC,
+        };
+        let sent = Mutex::new(Vec::new());
+        let told = |goes: bool| {
+            tell(&*store, &telling, |message| {
+                sent.lock().unwrap().push(message.clone());
+                goes
+            });
+            store.harvest_runs(source).unwrap().remove(0).mail
+        };
+        let at = "2026-12-20T10:00:00Z".parse().unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let ask = || runtime.block_on(ask_daily(&store, at));
+
+        assert_eq!(ask(), TaskEnd::done(1));
+        // It still waits: nothing is asked twice and nothing is told.
+        assert_eq!(ask(), TaskEnd::done(0).leaving(1));
+        assert_eq!(told(true), Some(HarvestMail::Waiting));
+
+        let run = store.open_harvest().unwrap().unwrap();
+        let end = HarvestEnd {
+            run: run.id,
+            counts: elzevir_app::harvest_sources::HarvestCounts {
+                brought: 3,
+                refused: 1,
+                ..Default::default()
+            },
+            batch: Some("lote".to_owned()),
+            files: Vec::new(),
+            problem: None,
+            refused: Vec::new(),
+        };
+        let end = HarvestSourceCommand::End { end, at };
+        store.change_harvest(None, end).unwrap();
+        assert_eq!(told(true), Some(HarvestMail::Sent));
+        assert_eq!(told(true), Some(HarvestMail::Sent));
+
+        ask();
+        let run = store.open_harvest().unwrap().unwrap();
+        let end = HarvestEnd::failed(run.id, HarvestProblem::Batch);
+        let end = HarvestSourceCommand::End { end, at };
+        store.change_harvest(None, end).unwrap();
+        assert_eq!(told(false), Some(HarvestMail::NotSent));
+
+        let sent = sent.into_inner().unwrap();
+        let [done, failed] = sent.as_slice() else {
+            panic!("{} messages", sent.len());
+        };
+        assert_eq!(done.to, "acervo@rede.example");
+        assert_eq!(done.subject, "Daily harvest of Rede: done");
+        for part in ["3 records for the batch", "waits for ana"] {
+            assert!(done.body.contains(part), "{part}: {}", done.body);
+        }
+        assert_eq!(failed.subject, "Daily harvest of Rede: did not finish");
+        assert!(failed.body.contains("See the page"), "{}", failed.body);
     }
 
     #[test]

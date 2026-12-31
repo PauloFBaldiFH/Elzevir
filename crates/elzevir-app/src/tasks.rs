@@ -83,6 +83,8 @@ pub enum Task {
     SubscriptionBatches,
     /// The reports on a schedule.
     ScheduledReports,
+    /// The repositories harvested every day.
+    Harvests,
 }
 
 impl Task {
@@ -106,6 +108,7 @@ impl Task {
         Self::Retention,
         Self::BinPurge,
         Self::ImportBatches,
+        Self::Harvests,
         Self::UnusedImages,
         Self::Covers,
         Self::Backup,
@@ -143,6 +146,7 @@ impl Task {
             Self::RestoreRehearsal => "restore_rehearsal",
             Self::SubscriptionBatches => "serials.batches",
             Self::ScheduledReports => "scheduled_reports",
+            Self::Harvests => "harvests",
         }
     }
 
@@ -180,6 +184,7 @@ impl Task {
             Self::SubscriptionBatches => 22,
             Self::ScheduledReports => 23,
             Self::AnyEditionRequests => 24,
+            Self::Harvests => 25,
         }
     }
 
@@ -216,7 +221,8 @@ impl Task {
             | Self::Retention
             | Self::LateIssues
             | Self::BinPurge
-            | Self::ImportBatches => Cadence::Daily,
+            | Self::ImportBatches
+            | Self::Harvests => Cadence::Daily,
             Self::Backup | Self::RemoteCopy => Cadence::Scheduled,
             Self::RestoreRehearsal => Cadence::Monthly,
         }
@@ -648,8 +654,8 @@ mod tests {
     fn every_task_is_listed_once_with_a_name_of_its_own() {
         let names: BTreeSet<&str> = Task::ALL.iter().map(|task| task.as_str()).collect();
         assert_eq!(names.len(), Task::ALL.len());
-        // `ScheduledReports` is the last variant: a task added after it has to be listed.
-        assert_eq!(Task::ALL.len(), Task::ScheduledReports as usize + 1);
+        // `Harvests` is the last variant: a task added after it has to be listed.
+        assert_eq!(Task::ALL.len(), Task::Harvests as usize + 1);
     }
 
     #[test]

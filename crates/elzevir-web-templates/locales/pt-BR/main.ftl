@@ -1080,6 +1080,10 @@ repositories-none-keeper = Quem cuida dos servidores do acervo é que inclui os 
 repositories-name = Nome
 repositories-address = Endereço
 repositories-address-hint = O endereço que o repositório informa para o protocolo OAI, sem o ponto de interrogação e o que vem depois, como https://repositorio.example/oai.
+repositories-holds = O que ele tem
+repositories-holds-records = Registros de documentos
+repositories-holds-authorities = Autoridades (nomes e assuntos)
+repositories-holds-hint = Um repositório de autoridades oferece os nomes e assuntos já padronizados, em marcxml. O que chega de novo espera você conferir; o que mudou lá aparece aqui para você decidir.
 repositories-format = Formato
 repositories-format-hint = marcxml, marc21 ou marc-xml para o catálogo de uma biblioteca, e oai_dc para um repositório digital. O repositório informa quais oferece. Sem conjunto, tudo o que ele tem é pedido.
 repositories-set = Conjunto
@@ -1087,11 +1091,27 @@ repositories-set-optional = Conjunto (opcional)
 repositories-whole = Tudo o que ele tem
 repositories-state = Situação
 repositories-state-used = Em uso
+repositories-state-daily = Coletado todo dia
 repositories-state-paused = Pausado
 repositories-last = Última coleta
 repositories-never = Nenhuma coleta ainda
 repositories-own-network = Fica dentro da rede da própria biblioteca
 repositories-pause = Pausado: não coletar por enquanto
+repositories-daily = Coletar todo dia
+repositories-daily-hint = Uma vez por dia o servidor pede o que mudou, e o lote espera você conferir. Os lotes ficam com quem marcar esta opção.
+repositories-daily-title = Todo dia
+repositories-daily-by = Sim. Os lotes esperam por { $login }.
+repositories-daily-gone = Sim, mas a conta dona dos lotes não existe mais. Desmarque, salve e marque de novo.
+repositories-mail = Aviso por e-mail
+repositories-mail-optional = Aviso por e-mail para (opcional)
+repositories-mail-hint = Depois de cada coleta diária, este endereço recebe quantos registros vieram e o que não pôde entrar.
+repositories-mail-not-sent = O aviso desta coleta não pôde ser enviado. Confira o servidor de e-mail dos avisos.
+repositories-mail-done = Coleta diária de { $name }: terminada
+repositories-mail-failed = Coleta diária de { $name }: não terminou
+repositories-mail-about = Coleta diária de { $name }, pedida em { $when }.
+repositories-mail-review = O lote espera { $login } conferir, em Acervo, Importar registros.
+repositories-mail-review-gone = O lote espera na importação, mas a conta dona dele não existe mais.
+repositories-mail-look = Veja a página do repositório em Acervo, Importar registros.
 repositories-data = Dados do repositório
 repositories-edit = Alterar este repositório
 repositories-harvest = Coletar
@@ -1104,6 +1124,7 @@ repositories-stop = Parar a coleta
 repositories-runs = Últimas coletas (até 20)
 repositories-run-when = Quando
 repositories-run-who = Quem pediu
+repositories-run-daily = O servidor, todo dia
 repositories-run-from = A partir de
 repositories-run-result = Resultado
 repositories-run-batch = Lote
@@ -1119,6 +1140,7 @@ repositories-run-failed = Não terminou; nada foi guardado
 repositories-going-on = Coletando: { $pages } páginas e { $records } registros até agora. Você pode sair desta página; a coleta continua.
 repositories-problem-request = Não dá para consultar o repositório com estes dados. Corrija e colete de novo.
 repositories-problem-batch = Os registros vieram, mas não foi possível montar o lote de importação. Nada foi guardado; colete de novo.
+repositories-problem-operator = Nada foi coletado: a conta dona das coletas diárias não pode mais importar registros, ou não existe mais. Quem pode importar desmarca a coleta diária e marca de novo.
 repositories-problem-refused = O repositório recusou: { $message } ({ $code }). Confira o formato e o conjunto.
 repositories-problem-status = O repositório respondeu com o erro { $status } na página { $page }. Nada foi guardado; tente mais tarde.
 repositories-problem-not-oai = O que responde neste endereço não é o protocolo OAI. Confira o endereço com o repositório.
@@ -1131,6 +1153,9 @@ repositories-reason-deleted = apagado no repositório
 repositories-reason-unknown = não é MARC nem Dublin Core, ou é maior do que um registro pode ser
 repositories-reason-title = não tem título
 repositories-reason-text = tem letras que não dá para ler
+repositories-reason-authority = não é uma autoridade MARC21 que possa entrar
+repositories-reason-number = tem o mesmo número de outro registro desta coleta
+repositories-reason-unresolved = aponta para uma autoridade que não veio e não está aqui
 repositories-deleted = Apagados no repositório
 repositories-deleted-hint = O repositório apagou estes registros, que vieram dele e continuam no acervo. Aqui nada é apagado sozinho: abra o registro para apagar, ou mantenha, e ele sai desta lista.
 repositories-deleted-title = Título
@@ -1140,6 +1165,19 @@ repositories-deleted-choice = Decisão
 repositories-deleted-first = Aparecem os primeiros { $shown } de { $total } registros.
 repositories-keep = Manter
 repositories-keep-one = Manter { $title }
+repositories-authorities = Autoridades que mudaram no repositório
+repositories-authorities-hint = Estas autoridades vieram dele e continuam aqui como estavam. Se concordar com a mudança, corrija a autoridade no acervo. Depois de olhar, marque como vista, e ela sai desta lista.
+repositories-authorities-here = Aqui
+repositories-authorities-there = No repositório
+repositories-authorities-works = Obras aqui
+repositories-authority-deleted = Apagada
+repositories-authorities-first = Aparecem as primeiras { $shown } de { $total } autoridades.
+repositories-authorities-seen = Já vi
+repositories-authorities-seen-one = Já vi { $heading }
+repositories-authorities-total = { $count ->
+    [one] { $count } autoridade
+   *[other] { $count } autoridades
+}
 repositories-delete = Apagar este repositório
 repositories-delete-warning = O repositório sai da lista junto com as coletas dele. Os registros que vieram dele ficam no acervo, e os lotes ficam na importação.
 repositories-delete-confirm = Apagar o repositório
@@ -1150,10 +1188,12 @@ repositories-stopped = A coleta foi parada. Nada foi guardado.
 repositories-kept = O registro fica no acervo e saiu da lista.
 repositories-error-day = A coleta não começou: o dia não existe. Escreva outro, ou deixe vazio.
 repositories-error-name = Nada foi salvo: o nome tem de 1 a { $limit } letras.
+repositories-error-mail = Nada foi salvo: escreva um endereço de e-mail, como acervo@biblioteca.example, ou deixe vazio.
 repositories-error-taken = Nada foi salvo: outro repositório já tem este nome.
 repositories-error-address = Nada foi salvo: o endereço começa com http:// ou https:// e não leva nome nem senha.
 repositories-error-query = Nada foi salvo: escreva o endereço só até o ponto de interrogação. A coleta põe o resto.
 repositories-error-format = Nada foi salvo: o formato é um nome sem espaços, como marcxml ou oai_dc.
+repositories-error-authorities = Nada foi salvo: o formato oai_dc não descreve autoridades. Escreva marcxml, ou o nome que o repositório dá ao MARC21.
 repositories-error-set = Nada foi salvo: o conjunto é um nome sem espaços, como o repositório escreve.
 repositories-error-many = Nada foi salvo: a biblioteca já tem { $limit } repositórios, o máximo. Apague um antes.
 repositories-error-gone = Nada foi feito: alguém apagou este repositório nesse meio-tempo.
@@ -1182,6 +1222,15 @@ repositories-count-brought = { $count ->
 repositories-count-unchanged = { $count ->
     [one] { $count } está igual ao daqui
    *[other] { $count } estão iguais aos daqui
+}
+repositories-count-brought-authorities = { $count ->
+    [0] Nada de novo
+    [one] { $count } autoridade para o lote
+   *[other] { $count } autoridades para o lote
+}
+repositories-count-changed = { $count ->
+    [one] { $count } mudou lá e ficou aqui como estava
+   *[other] { $count } mudaram lá e ficaram aqui como estavam
 }
 repositories-count-deleted = { $count ->
     [one] { $count } foi apagado lá
@@ -4379,6 +4428,7 @@ task-off-return-claims = Desligada nesta biblioteca: a alegação de devolução
 task-off-long-overdue = Desligada nesta biblioteca: o empréstimo muito atrasado continua aberto. Quem cuida do servidor liga com days na seção [circulation.long_overdue] do elzevir.toml.
 task-off-bin-purge = Desligada: nada da lixeira é apagado para sempre sozinho. Depois de ligada, ou de mudar o prazo, espera um dia para começar. A escolha fica em Administração, Prazo da lixeira.
 task-off-covers = Desligada nesta biblioteca: nenhuma fonte externa de capas é consultada. Quem cuida do servidor escolhe as fontes na seção [covers] do elzevir.toml.
+task-off-harvests = Nenhum repositório está marcado para coletar todo dia. Quem cuida da lista de repositórios marca, em Acervo, Importar registros.
 task-off-backup = Sem dias escolhidos: a cópia só é feita quando alguém pede. Quem cuida do servidor escolhe os dias no painel do servidor, em Backup.
 task-off-remote-copy = Desligada: nenhuma cópia sai deste computador sozinha. Se o computador quebrar, as cópias que estão nele se perdem junto. Quem cuida do servidor escolhe o lugar no painel do servidor, em Backup.
 task-off-restore-rehearsal = Espera a primeira cópia de segurança feita neste servidor.
@@ -4731,6 +4781,8 @@ task-name-bin-purge = Lixeira
 task-about-bin-purge = Apaga para sempre o que passou do prazo da lixeira.
 task-name-import-batches = Lotes de importação
 task-about-import-batches = Retira os lotes de importação que ninguém concluiu e que passaram do prazo.
+task-name-harvests = Coleta diária de repositórios
+task-about-harvests = Pede aos repositórios marcados para todo dia o que mudou. O que vem espera uma pessoa em um lote de importação.
 task-name-covers = Capas
 task-about-covers = Procura as capas dos títulos que não têm, nas fontes que a biblioteca escolheu.
 task-name-backup = Cópia de segurança
@@ -8698,6 +8750,14 @@ home-pending-expiring = { $count ->
     [one] 1 assinatura para renovar
    *[other] { $count } assinaturas para renovar
 }
+home-pending-harvests = { $count ->
+    [one] 1 lote coletado para conferir
+   *[other] { $count } lotes coletados para conferir
+}
+home-pending-harvests-failed = { $count ->
+    [one] 1 coleta diária que não terminou
+   *[other] { $count } coletas diárias que não terminaram
+}
 opac-hello = Olá, { $name }!
 opac-signed-in-hint = Você entrou na sua conta de leitor.
 opac-my-account = Minha conta
@@ -10962,6 +11022,7 @@ import-patron-create = Cadastros novos
 import-patron-unchanged = Cadastros existentes com os mesmos dados
 import-patron-confirm = Confirmar cadastros
 import-authority-plan = Mapeamento das autoridades (JSON)
+import-authority-marcxml = Ver o que vai entrar de { $name }
 import-authority-review = Revisar autoridades
 import-authority-done = Autoridades confirmadas
 import-authority-create = Novas autoridades
