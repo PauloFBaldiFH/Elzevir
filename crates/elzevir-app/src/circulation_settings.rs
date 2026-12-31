@@ -11,7 +11,7 @@ pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{
     ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity, TextFormat,
 };
-use elzevir_domain::account::CreditType;
+use elzevir_domain::account::{CreditType, DebitType};
 use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::totals::PriceRounding;
 use elzevir_domain::audience::YoungerThanAudience;
@@ -1603,6 +1603,10 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::NumberedCredits => {
             let resolved = policy.numbered_credits();
             set_of(resolved.value.iter().map(CreditType::code), resolved.source)
+        }
+        ChoiceKey::DebtsNotCounted => {
+            let resolved = policy.debts_not_counted();
+            set_of(resolved.value.iter().map(DebitType::code), resolved.source)
         }
         ChoiceKey::OpenReceiptAfterPayment => boolean(policy.open_receipt_after_payment()),
         ChoiceKey::PatronNotes => boolean(policy.patron_hold_notes()),

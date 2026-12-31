@@ -33,7 +33,7 @@
   </fieldset>{% endif %}
   <div class="currency-fields">
     <label class="currency-field"><span>{{ t.get("holds-pickup-label") }}</span>
-      <select name="pickup">{% if let Some((value, name)) = pickup_of_item %}<option value="{{ value }}"{% if from_item %} selected{% endif %}>{{ name }}</option>{% endif %}{% for desk in desks %}<option value="{{ desk.id }}"{% if desk.selected && !from_item %} selected{% endif %}>{{ desk.name }}</option>{% endfor %}</select></label>
+      <select name="pickup">{% if let Some((value, name)) = pickup_of_item %}<option value="{{ value }}"{% if from_item %} selected{% endif %}>{{ name }}</option>{% endif %}{% for desk in pickups %}<option value="{{ desk.id }}"{% if desk.selected && !from_item %} selected{% endif %}>{{ desk.name }}</option>{% endfor %}</select></label>
     {% if may_start_later %}<label class="currency-field"><span>{{ t.get("holds-first-day") }}</span><input type="date" name="first-day" value="{{ first_day }}"></label>
     {% endif %}<label class="currency-field"><span>{{ t.get("holds-last-day") }}</span><input type="date" name="last-day" value="{{ last_day }}"></label>
     <label class="currency-field"><span>{{ t.get("holds-note") }}</span><textarea name="note" rows="2" maxlength="1000">{{ note }}</textarea></label>

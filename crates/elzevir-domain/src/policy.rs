@@ -63,6 +63,7 @@ use crate::rule_branch::{
 };
 use crate::service_idle::ServiceIdle;
 use crate::suspension::{SuspensionSettings, SuspensionsCalendar};
+use crate::uncounted_debts::UncountedDebts;
 use crate::withdrawal::WithdrawalBlocks;
 
 #[path = "policy_exceptions.rs"]
@@ -370,6 +371,8 @@ pub struct CirculationRow {
     pub receipt_numbering: Option<ReceiptNumbering>,
     /// `circulation.debt.numbered_credits` (Koha: a mark on each credit type).
     pub numbered_credits: Option<NumberedCredits>,
+    /// `circulation.debt.debts_not_counted` (Koha: a mark on each debit type).
+    pub debts_not_counted: Option<UncountedDebts>,
     /// `circulation.debt.open_receipt_after_payment` (Koha: `FinePaymentAutoPopup`).
     pub open_receipt_after_payment: Option<bool>,
     /// `circulation.holds.patrons_choose_later_day` (Koha: `OPACAllowHoldDateInFuture`).
@@ -707,6 +710,7 @@ impl CirculationRow {
         require_cash_session: None,
         receipt_numbering: None,
         numbered_credits: None,
+        debts_not_counted: None,
         open_receipt_after_payment: None,
         patrons_choose_later_day: None,
         required_hold_days: None,
@@ -943,6 +947,7 @@ pub struct CirculationPolicy {
     require_cash_session: Resolved<bool>,
     pub(crate) receipt_numbering: Resolved<ReceiptNumbering>,
     pub(crate) numbered_credits: Resolved<NumberedCredits>,
+    pub(crate) debts_not_counted: Resolved<UncountedDebts>,
     pub(crate) open_receipt_after_payment: Resolved<bool>,
     patrons_choose_later_day: Resolved<bool>,
     required_hold_days: Resolved<RequiredHoldDays>,
@@ -1398,6 +1403,10 @@ impl CirculationPolicy {
             numbered_credits: saved_or_koha(
                 row.saved(row.numbered_credits),
                 koha_numbered_credits(),
+            ),
+            debts_not_counted: saved_or_koha(
+                row.saved(row.debts_not_counted),
+                UncountedDebts::NONE,
             ),
             open_receipt_after_payment: saved_or_koha(
                 row.saved(row.open_receipt_after_payment),

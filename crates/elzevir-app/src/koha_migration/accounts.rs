@@ -2,7 +2,7 @@
 //! Koha's patron accounts, read for the migration (docs/specs/migration/koha-circulation.md,
 //! items 9 to 13): every line, paid or not, and the offsets between them.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_domain::account::{CreditType, DebitType};
 use elzevir_domain::catalog::Money;
@@ -46,6 +46,11 @@ pub struct KohaAccountLine {
     /// The session of a cash register it belongs to (cash-register.md, item 44).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cash: Option<super::KohaCashPlace>,
+    /// Whether Koha counted it to the limit of loans, for a debit of a type the library made,
+    /// which comes as `MANUAL` (`account_debit_types.restricts_checkouts`; account.md, item
+    /// 8a). The types this version knows are said once, in the plan's `debts_not_counted`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub counts_to_loans: Option<bool>,
     /// `description`, the reason of a charge or a credit made by hand (item 10c).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
@@ -223,6 +228,16 @@ fn numbered_credits(rows: Option<&Vec<Row>>) -> Option<Vec<CreditType>> {
     )
 }
 
+/// The codes of the types of debt Koha lent in spite of (`restricts_checkouts` off).
+///
+/// Koha: `Koha::Account::non_issues_charges`
+fn spared_types(rows: &[Row]) -> BTreeSet<String> {
+    rows.iter()
+        .filter(|row| text(row, "restricts_checkouts").as_deref() == Some("0"))
+        .filter_map(|row| text(row, "code"))
+        .collect()
+}
+
 /// Reads `accountlines` and `account_offsets` into the plan, by patron.
 pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &mut KohaPlan) {
     let rows = |table| tables.get(&table).map_or(&[][..], Vec::as_slice);
@@ -243,6 +258,11 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
         .map(|(_, name)| name.clone())
         .collect();
     plan.numbered_credits = numbered_credits(tables.get(&Table::CreditTypes));
+    let spared = spared_types(rows(Table::DebitTypes));
+    plan.debts_not_counted = DebitType::ALL
+        .into_iter()
+        .filter(|kind| spared.contains(kind.code()))
+        .collect();
     let methods: BTreeMap<String, String> = methods.into_iter().collect();
     let read = &mut plan.accounts_read;
     let mut accounts: BTreeMap<u64, KohaAccount> = BTreeMap::new();
@@ -253,6 +273,9 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
             read.lines_left.push(id);
             continue;
         };
+        line.counts_to_loans = text(row, "debit_type_code")
+            .filter(|code| DebitType::from_code(code).is_none())
+            .map(|code| !spared.contains(&code));
         // A dump without the names still says which one it was.
         line.method = text(row, "payment_type")
             .map(|code| methods.get(&code).cloned().unwrap_or_else(|| named(&code)));
@@ -324,6 +347,7 @@ fn line(
                 .and_then(|issue| loans.get(&issue).cloned()),
             branch: text(row, "branchcode"),
             method: None,
+            counts_to_loans: None,
             reason: reason(row, kind),
             receipt_number: text(row, "credit_number")
                 .filter(|number| !number.trim().is_empty() && credit_line(kind)),

@@ -28,7 +28,7 @@ use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::accounts::owed;
+use crate::accounts::owed_for_loans;
 use crate::accounts::{FineNow, close_overdue};
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
@@ -284,7 +284,7 @@ fn facts<'a>(
         automatic: loan.automatic.then(|| loan.issued_at.clone()),
         balance: policy.renewal().debt(
             balance(connection, loan.patron)?,
-            owed(connection, loan.patron)?,
+            owed_for_loans(connection, loan.patron, policy.debts_not_counted().value)?,
         ),
         on_hold: on_hold(connection, rules, loan, (now, policy))?,
         left_out: crate::no_renewal::stops(connection, loan.item, now.date())?,

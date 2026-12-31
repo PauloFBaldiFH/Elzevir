@@ -133,6 +133,7 @@ fn save_branch(
         save_requests_mail(connection, id, branch)?;
         offer_registration(connection, id, branch)?;
         save_public(connection, id, branch)?;
+        save_pickup(connection, id, branch)?;
         done.branches_updated += 1;
     } else {
         connection.execute(
@@ -146,6 +147,7 @@ fn save_branch(
         save_requests_mail(connection, id, branch)?;
         offer_registration(connection, id, branch)?;
         save_public(connection, id, branch)?;
+        save_pickup(connection, id, branch)?;
         done.branches_created += 1;
     }
     Ok(())
@@ -194,6 +196,19 @@ fn save_public(connection: &Connection, id: i64, branch: &KohaBranch) -> Result<
             connection,
             BranchId(id),
             shown,
+        )?),
+        None => Ok(()),
+    }
+}
+
+/// Keeps the holds away from a branch where Koha lets nobody pick one up
+/// (docs/specs/circulation/holds.md, item 5b); a Koha that does not say leaves it as it is.
+fn save_pickup(connection: &Connection, id: i64, branch: &KohaBranch) -> Result<(), StoreError> {
+    match branch.pickup {
+        Some(taken) => Ok(crate::registries::take_pickup(
+            connection,
+            BranchId(id),
+            taken,
         )?),
         None => Ok(()),
     }

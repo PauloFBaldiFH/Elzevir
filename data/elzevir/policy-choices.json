@@ -355,6 +355,23 @@
       "consumers": ["desk", "sip2"]
     },
     {
+      "key": "circulation.debt.debts_not_counted",
+      "type": "option_set",
+      "options": ["ACCOUNT", "ACCOUNT_RENEW", "ARTICLE_REQUEST", "LOST", "MANUAL", "NEW_CARD", "OVERDUE", "PROCESSING", "RENT", "RENT_DAILY", "RENT_DAILY_RENEW", "RENT_RENEW", "RESERVE", "RESERVE_EXPIRED"],
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-debts-not-counted-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-debt-and-fines",
+      "question": "choice-debts-not-counted",
+      "search_words": "choice-debts-not-counted-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "opac", "sip2"]
+    },
+    {
       "key": "circulation.debt.numbered_credits",
       "type": "option_set",
       "options": ["PAYMENT", "COMPENSATION", "REPLACEMENT", "WRITEOFF", "FORGIVEN", "DISCOUNT", "REFUND", "CANCELLATION", "CREDIT", "LOST_FOUND", "PROCESSING_FOUND", "OVERPAYMENT", "PURCHASE"],

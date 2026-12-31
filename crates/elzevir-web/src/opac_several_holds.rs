@@ -132,13 +132,12 @@ async fn read(
             .codes()
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
         let pickups = codes
-            .branches
-            .into_iter()
+            .pickup_branches()
             .map(|branch| PickupChoice {
                 selected: home.as_deref() == Some(branch.name.as_str()),
                 closed: false,
                 id: branch.id.0,
-                name: branch.name,
+                name: branch.name.clone(),
             })
             .collect();
         Ok((titles, Pickups::Offered(pickups)))
