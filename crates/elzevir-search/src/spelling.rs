@@ -37,6 +37,7 @@ pub(crate) fn terms(source: &SearchDocument) -> Vec<String> {
         .summary
         .iter()
         .chain(&source.notes)
+        .chain(&source.details)
         .map(|note| ("note", note));
     let mut terms = Vec::new();
     for (name, value) in named_values(source).into_iter().chain(notes) {

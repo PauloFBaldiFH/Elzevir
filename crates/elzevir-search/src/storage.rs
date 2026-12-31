@@ -98,7 +98,7 @@ pub(crate) fn opened(directory: &Path, schema: Schema) -> Result<Index, OpenErro
 
 /// Says in the schema how the words are written, so that an index with them written another
 /// way has another schema and is made again when it opens. No document has the field. Two:
-/// accents apart from their letters are joined (docs/specs/catalog/search.md, item 2a).
+/// accents apart from their letters are joined (docs/specs/catalog/search.md, item 2b).
 pub(crate) fn mark_written(builder: &mut SchemaBuilder) {
     builder.add_text_field("written_2", TextOptions::default());
 }

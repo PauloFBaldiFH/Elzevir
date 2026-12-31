@@ -71,7 +71,7 @@ impl TantivyIndex {
             SearchField::Meeting => vec![f.meeting],
             SearchField::Publisher => vec![f.publisher],
             SearchField::Place => vec![f.place],
-            SearchField::Note => vec![f.summary, f.note],
+            SearchField::Note => vec![f.summary, f.note, f.detail],
             SearchField::Any
             | SearchField::Identifier
             | SearchField::Classification
@@ -203,6 +203,7 @@ impl TantivyIndex {
             f.place,
             f.summary,
             f.note,
+            f.detail,
             f.host_item,
         ]
     }
