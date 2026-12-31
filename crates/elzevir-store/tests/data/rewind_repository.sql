@@ -1,3 +1,5 @@
+-- Undo migration 503 (the documents of an agreement); its table goes with migration 368.
+DROP INDEX purchase_files_of_agreement;
 -- Undo migration 502 (the providers of the institution's sign-in).
 DROP TABLE sign_in_providers;
 -- Undo migration 501 (loans by the hour and the closing time).

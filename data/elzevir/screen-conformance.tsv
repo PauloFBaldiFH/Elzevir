@@ -308,6 +308,7 @@
 /equipe/aquisicao/cestas/{id}/linhas/nova	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/cestas/{id}/linhas/arquivo	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/cestas/{id}/planilha/trazer	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/acervo-online/acordos/{agreement}/documentos	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/aquisicao/cestas/{id}/documentos	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/aquisicao/notas-fiscais/{id}/documentos	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/aquisicao/cestas/{id}/campos	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes

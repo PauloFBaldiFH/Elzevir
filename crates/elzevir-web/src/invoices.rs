@@ -628,7 +628,7 @@ async fn parts(
     Ok(Parts {
         adjustments: Some(crate::invoice_adjustments::view(state, opened, stored, typed).await?),
         lines: Some(crate::invoice_lines::view(state, opened, stored).await?),
-        documents: crate::purchase_files::link(state, owner).await?,
+        documents: crate::purchase_files::link(state, owner.into()).await?,
         own: crate::purchase_fields::on_page(
             state,
             owner,

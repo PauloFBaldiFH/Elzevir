@@ -23,7 +23,7 @@ use crate::patron_details::DetailsCommand;
 use crate::patron_enrolment::{EnrolmentCommand, EnrolmentOutput};
 use crate::patrons::{CategoryChange, PatronOutput};
 use crate::purchase_fields::PurchaseFieldCommand;
-use crate::purchase_files::{PurchaseFileCommand, PurchaseOwner};
+use crate::purchase_files::{FileOwner, PurchaseFileCommand, PurchaseOwner};
 use crate::registries::{RegistryChange, RegistryEntry};
 use crate::serial_alerts::{SerialAlertChange, SerialAlertCommand};
 use crate::serial_issues::IssueCommand;
@@ -317,9 +317,13 @@ fn purchase(owner: PurchaseOwner) -> Touched {
     }
 }
 
-/// A document of a purchase, in the history of the basket or invoice it is attached to.
+/// A document, in the history of the basket, invoice or agreement it is attached to.
 pub(super) fn purchase_file(command: &PurchaseFileCommand) -> Touched {
-    purchase(command.owner())
+    match command.owner() {
+        FileOwner::Basket(id) => one(E::Basket, id.0),
+        FileOwner::Invoice(id) => one(E::Invoice, id.0),
+        FileOwner::Agreement(id) => one(E::OnlineAgreement, id.0),
+    }
 }
 
 /// The library's own fields: filling them is in the history of the basket or invoice.

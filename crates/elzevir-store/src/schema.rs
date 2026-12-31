@@ -1876,6 +1876,8 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 502: the providers of the institution's sign-in (institutional-login.md, section 1).
     include_str!("sign_in_providers.sql"),
+    // 503: the documents of an agreement, beside those of a purchase.
+    include_str!("agreement_files.sql"),
 ];
 
 /// The migration that creates `match_keys`.

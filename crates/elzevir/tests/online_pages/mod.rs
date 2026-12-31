@@ -252,3 +252,54 @@ fn a_list_of_titles_is_checked_used_and_tied_on_the_pages() {
     );
     drop(server);
 }
+
+#[test]
+fn an_agreement_keeps_its_documents() {
+    let data = tempfile::tempdir().unwrap();
+    let (server, [all, sees, _]) = served(data.path());
+    assert_status(&all.switch_module("electronic_resources", true), 303);
+    let token = all.token();
+    all.done(
+        &format!("{AGREEMENTS}/novo"),
+        &format!("csrf={token}&acao=salvar&nome=Base&estado=active&intencao=unsaid"),
+    );
+    let one = format!("{AGREEMENTS}/1");
+    let list = format!("{one}/documentos");
+    says(&all.get(&one), &[&list, "Documents"]);
+    says(
+        &all.get(&list),
+        &["Documents of the agreement", "No document yet."],
+    );
+    // Who sees the packages alone reaches neither the list nor a document.
+    assert_status(&sees.get(&list), 403);
+    assert_status(&send_file(&sees, &list, &token, "x"), 403);
+    assert_status(&all.get(&format!("{AGREEMENTS}/9/documentos")), 404);
+
+    assert_status(&send_file(&all, &list, &token, "Licence, fictional"), 303);
+    let file = format!("{list}/1");
+    says(&all.get(&list), &["janeiro.txt", &file]);
+    says(&all.get(&one), &["Documents (1)"]);
+    let saved = all.get(&file);
+    says(&saved, &["Licence, fictional", "attachment;", "no-store"]);
+    assert_status(&sees.get(&file), 403);
+    // A document of an agreement is not one of a basket.
+    assert_status(&all.get("/equipe/aquisicao/cestas/1/documentos/1"), 404);
+
+    let agreement = all.get(&one);
+    let delete = format!(
+        "csrf={token}&acao=apagar&versao={}",
+        value_of(&agreement, "versao")
+    );
+    let refused = all.post(&one, &delete);
+    assert_status(&refused, 422);
+    says(&refused, &["The agreement has 1 document."]);
+    let gone = all.post(&format!("{file}/apagar"), &format!("csrf={token}"));
+    assert_status(&gone, 303);
+    let history = all.get(&format!("{one}/historico"));
+    never(&history, &["janeiro.txt"]);
+    assert_status(&all.post(&one, &delete), 303);
+
+    assert_status(&all.switch_module("electronic_resources", false), 303);
+    assert_status(&all.get(&list), 404);
+    drop(server);
+}

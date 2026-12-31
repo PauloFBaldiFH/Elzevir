@@ -20094,6 +20094,7 @@ online-agreements-hidden = { $count ->
    *[other] It is under { $count } agreements, which your account may not see.
 }
 online-agreement-new = New agreement
+online-agreement-files = Documents of the agreement
 online-agreement-added = The agreement was created.
 online-agreement-deleted = The agreement was deleted.
 online-agreement-delete-hint = Only an agreement made by mistake is deleted. One that ended is closed, and stays.
@@ -20254,6 +20255,10 @@ online-refused-related-unknown = One of the related agreements no longer exists.
 online-refused-has-packages = { $count ->
     [one] { $count } package is under this agreement. Take it from there first.
    *[other] { $count } packages are under this agreement. Take them from there first.
+}
+online-refused-has-documents = { $count ->
+    [one] The agreement has { $count } document. Delete it first, or close the agreement.
+   *[other] The agreement has { $count } documents. Delete them first, or close the agreement.
 }
 online-refused-platform-unknown = This platform no longer exists.
 online-refused-address = The address must start with http:// or https://.
@@ -21061,7 +21066,7 @@ purchase-files-delete = Delete
 purchase-files-delete-one = Delete { $name }
 purchase-files-delete-warning = The document leaves this page for good. Its record in the History stays, without the file's name.
 purchase-files-delete-confirm = Delete this document
-purchase-files-error-owner = This basket or invoice no longer exists.
+purchase-files-error-owner = What this document belongs to no longer exists.
 purchase-files-error-unknown = This document is no longer here. Someone may have deleted it already.
 purchase-files-error-empty = No file was sent, or the file is empty. Choose the file and send it again.
 purchase-files-error-too-large = The file is over 20 MB. Save it in a smaller size, or split it, and send it again.

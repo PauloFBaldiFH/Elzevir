@@ -20098,6 +20098,7 @@ online-agreements-hidden = { $count ->
    *[other] Está em { $count } acordos, que a sua conta não pode ver.
 }
 online-agreement-new = Novo acordo
+online-agreement-files = Documentos do acordo
 online-agreement-added = O acordo foi criado.
 online-agreement-deleted = O acordo foi apagado.
 online-agreement-delete-hint = Apague só um acordo feito por engano. O que terminou é encerrado e continua aqui.
@@ -20258,6 +20259,10 @@ online-refused-related-unknown = Um dos acordos relacionados não existe mais. E
 online-refused-has-packages = { $count ->
     [one] { $count } pacote está neste acordo. Tire-o de lá primeiro.
    *[other] { $count } pacotes estão neste acordo. Tire-os de lá primeiro.
+}
+online-refused-has-documents = { $count ->
+    [one] O acordo tem { $count } documento. Apague-o primeiro, ou encerre o acordo.
+   *[other] O acordo tem { $count } documentos. Apague-os primeiro, ou encerre o acordo.
 }
 online-refused-platform-unknown = Esta plataforma não existe mais.
 online-refused-address = O endereço precisa começar com http:// ou https://.
@@ -21065,7 +21070,7 @@ purchase-files-delete = Apagar
 purchase-files-delete-one = Apagar { $name }
 purchase-files-delete-warning = O documento sai desta página de vez. O registro dele no Histórico fica, sem o nome do arquivo.
 purchase-files-delete-confirm = Apagar este documento
-purchase-files-error-owner = Esta cesta ou nota fiscal não existe mais.
+purchase-files-error-owner = Aquilo a que o documento pertence não existe mais.
 purchase-files-error-unknown = Este documento não está mais aqui. Alguém pode já tê-lo apagado.
 purchase-files-error-empty = Nenhum arquivo foi enviado, ou o arquivo está vazio. Escolha o arquivo e envie de novo.
 purchase-files-error-too-large = O arquivo passa de 20 MB. Salve em um tamanho menor, ou divida, e envie de novo.

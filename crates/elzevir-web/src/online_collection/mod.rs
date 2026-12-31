@@ -9,6 +9,7 @@ use axum::extract::{DefaultBodyLimit, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
+use elzevir_app::online_collection::agreements::AgreementId;
 use elzevir_app::online_collection::{OnlineCollection, OnlineCommand, OnlineError};
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{I18n, Notice, OnlineHomePage, OnlineRow, OnlineSaid};
@@ -153,6 +154,22 @@ fn opened(
     } else {
         Err(Box::new(crate::refusal::lacks(needed)))
     }
+}
+
+/// The page of an agreement.
+pub(crate) fn agreement_page(id: AgreementId) -> String {
+    agreements::address(id)
+}
+
+/// The session of who may open the agreement `id`, with the agreement's name; else the answer.
+pub(crate) async fn opened_agreement(
+    state: &AppState,
+    headers: &HeaderMap,
+    id: AgreementId,
+) -> Result<(ActiveSession, String), Box<Response>> {
+    let (session, port) = opened(state, headers, &[Permission::OnlineAgreements])?;
+    let kept = found(with(&port, move |port| port.agreement(id)).await)?;
+    Ok((session, kept.details.name))
 }
 
 /// Does `what` with the port away from the async threads.

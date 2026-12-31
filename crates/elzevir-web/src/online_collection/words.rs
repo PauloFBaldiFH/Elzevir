@@ -130,6 +130,9 @@ pub(super) fn said_of_agreement(t: &I18n, refusal: &AgreementRefusal) -> String 
         AgreementRefusal::HasPackages(packages) => {
             t.get_numbers("online-refused-has-packages", &[("count", *packages)])
         }
+        AgreementRefusal::HasDocuments(documents) => {
+            t.get_numbers("online-refused-has-documents", &[("count", *documents)])
+        }
     }
 }
 

@@ -15,7 +15,7 @@ use elzevir_app::invoices::{
     InvoiceHeader, InvoiceId, InvoiceOutput, InvoicePage, Invoices, InvoicesError, MAX_MERGED,
     StoredInvoice,
 };
-use elzevir_app::purchase_files::PurchaseOwner;
+use elzevir_app::purchase_files::FileOwner;
 use elzevir_app::staff::StaffId;
 use elzevir_app::suggestion_cost::FundChoice;
 use elzevir_app::vendors::VendorId;
@@ -78,7 +78,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &InvoiceCommand) -> Checked<Write
             if lines > 0 {
                 return Err(refused(InvoiceChangeRefusal::HasLines(lines)));
             }
-            let documents = crate::purchase_files::count(connection, PurchaseOwner::Invoice(*id))
+            let documents = crate::purchase_files::count(connection, FileOwner::Invoice(*id))
                 .map_err(storage)?;
             if documents > 0 {
                 return Err(refused(InvoiceChangeRefusal::HasDocuments(documents)));

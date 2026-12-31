@@ -3085,6 +3085,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::order_line_pages::keeps_order_lines,
     },
     Screen {
+        route: "/equipe/acervo-online/acordos/{agreement}/documentos",
+        name_key: "online-agreement-files",
+        hub: "acquisitions",
+        kind: "operation",
+        from: Some("/equipe/acervo-online"),
+        words: &[],
+        allowed: crate::online_collection::sees_agreements,
+    },
+    Screen {
         route: "/equipe/aquisicao/cestas/{id}/documentos",
         name_key: "purchase-files-title",
         hub: "acquisitions",
