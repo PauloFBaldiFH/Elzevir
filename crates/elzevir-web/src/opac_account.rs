@@ -2,6 +2,7 @@
 //! The patron's own account page on the OPAC: who they are, their loans, restrictions
 //! and debts, and renewing a loan (docs/specs/opac/patron-account.md, items 12 to 20).
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::Form;
@@ -11,23 +12,25 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::accounts::AccountLine;
 use elzevir_app::circulation_rules::{CirculationDeskError, CirculationRefusal};
 use elzevir_app::guarantors::SharedGuarantee;
-use elzevir_app::holds::PatronHold;
+use elzevir_app::holds::{HoldId, PatronHold};
 use elzevir_app::loan_notes::{LoanNote, LoanNotes};
 use elzevir_app::loans::{LoanDesk, PatronLoan, RenewRefusal, RenewRequest};
 use elzevir_app::patron_account::{PatronAccount, PatronAccounts};
 use elzevir_app::patron_messages::{PatronMessage, PatronMessages};
 use elzevir_app::patrons::ReadingHistory;
 use elzevir_app::purchase_suggestions::{PurchaseSuggestions, ReaderStanding};
+use elzevir_app::recalls::RowRecall;
 use elzevir_app::restrictions::{HeldRestriction, RestrictionCause};
 use elzevir_domain::catalog::{ItemId, Money};
 use elzevir_domain::expired_patron::OwnAction;
 use elzevir_domain::guarantor::GuarantorView;
 use elzevir_domain::patron::{PatronId, is_expired};
+use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::RestrictionKind;
 use elzevir_web_templates::{
-    DueNoticesForm, I18n, OpacAccount, OpacGuarantorView, OpacLoan, OpacNote, OpacNotice,
-    OpacRelative, OwnRenewalOffer,
+    DueNoticesForm, I18n, OpacAccount, OpacGuarantorView, OpacHoldRow, OpacLoan, OpacNote,
+    OpacNotice, OpacRelative, OwnRenewalOffer,
 };
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -46,6 +49,8 @@ struct Circulation {
     owed: Money,
     lines: Vec<AccountLine>,
     holds: Vec<PatronHold>,
+    /// The holds that asked, or may ask, for their book back; none while the module is off.
+    recalls: BTreeMap<HoldId, RowRecall>,
     /// The notes of the loans, by Item; `None` while the library takes none.
     notes: Option<Vec<(ItemId, LoanNote)>>,
 }
@@ -90,7 +95,7 @@ fn relatives(
 
 fn circulation(
     desk: Option<&dyn LoanDesk>,
-    notes: Option<&dyn LoanNotes>,
+    (notes, recalls): (Option<&dyn LoanNotes>, bool),
     patron: PatronId,
     now: &Zoned,
 ) -> Result<Circulation, CirculationDeskError> {
@@ -101,6 +106,7 @@ fn circulation(
             owed: Money(0),
             lines: Vec::new(),
             holds: Vec::new(),
+            recalls: BTreeMap::new(),
             notes: None,
         });
     };
@@ -115,11 +121,16 @@ fn circulation(
         owed: desk.owed(patron)?,
         lines: desk.account(patron)?,
         holds: desk.holds(patron, now.date())?,
+        recalls: if recalls {
+            desk.patron_recalls(patron, now)?
+        } else {
+            BTreeMap::new()
+        },
     })
 }
 
-/// The desk's own ports: the loans, and the notes about them.
-type DeskPorts = (Option<Arc<dyn LoanDesk>>, Option<Arc<dyn LoanNotes>>);
+/// The desk's own ports: the loans, the notes about them, and whether books are asked back.
+type DeskPorts = (Option<Arc<dyn LoanDesk>>, Option<Arc<dyn LoanNotes>>, bool);
 
 /// What the account page reads: the accounts, the desk, the suggestions and the messages.
 type Ports = (
@@ -140,7 +151,7 @@ type OwnRead = (
 
 /// Reads the account page of `patron`; `None` for a patron removed while signed in.
 fn read_own(
-    (accounts, (desk, notes), suggestions, messages): &Ports,
+    (accounts, (desk, notes, recalls), suggestions, messages): &Ports,
     patron: PatronId,
     now: &Zoned,
 ) -> Result<Option<OwnRead>, String> {
@@ -150,7 +161,7 @@ fn read_own(
     else {
         return Ok(None);
     };
-    let circulation = circulation(desk.as_deref(), notes.as_deref(), patron, now)
+    let circulation = circulation(desk.as_deref(), (notes.as_deref(), *recalls), patron, now)
         .map_err(|error| error.to_string())?;
     let relatives = relatives(desk.as_deref(), &account.shared, now.date())
         .map_err(|error| error.to_string())?;
@@ -205,7 +216,7 @@ async fn enrolment(
 }
 
 /// The patron's automatic renewal, on or off, when the library lets patrons change it.
-fn own_auto_renewal(policy: &elzevir_domain::policy::CirculationPolicy, on: bool) -> Option<bool> {
+fn own_auto_renewal(policy: &CirculationPolicy, on: bool) -> Option<bool> {
     policy
         .patrons_control_automatic_renewal()
         .value
@@ -225,7 +236,11 @@ pub(crate) async fn account(
         return Redirect::to("/conta/entrar").into_response();
     };
     let patron = session.identity.id;
-    let desk = (state.loans.clone(), state.loan_words.notes.clone());
+    let desk = (
+        state.loans.clone(),
+        state.loan_words.notes.clone(),
+        state.modules.has_recalls(),
+    );
     let suggestions = state.suggestions.clone();
     let messages = state.messages.clone();
     let moment = now(&state);
@@ -278,14 +293,7 @@ pub(crate) async fn account(
         can_renew: t.portal().renewals && circulation.restrictions.is_empty() && !expired,
         loans: own_loans(t, &circulation, &moment),
         account: account_rows(t, &circulation.lines),
-        holds: crate::opac_any_edition::rows(
-            t,
-            &circulation.holds,
-            (
-                policy.patrons_suspend_holds().value,
-                policy.patron_hold_notes().value,
-            ),
-        ),
+        holds: own_holds(t, &circulation, &policy),
         keeps_history: account.reading_history == ReadingHistory::Kept,
         due: due_form(&state, account.due_notices, account.notice_language).await,
         has_email: account.has_email,
@@ -343,6 +351,17 @@ fn own_loans(t: &I18n, circulation: &Circulation, now: &Zoned) -> Vec<OpacLoan> 
             ..loan_line(t, loan, now)
         })
         .collect()
+}
+
+/// The patron's holds as the page shows them.
+fn own_holds(t: &I18n, circulation: &Circulation, policy: &CirculationPolicy) -> Vec<OpacHoldRow> {
+    let may = (
+        policy.patrons_suspend_holds().value,
+        policy.patron_hold_notes().value,
+    );
+    let mut rows = crate::opac_any_edition::rows(t, &circulation.holds, may);
+    crate::opac_recalls::mark(t, &mut rows, &circulation.recalls);
+    rows
 }
 
 /// Where the patron's new-issue alerts are, while the library keeps subscriptions.
@@ -432,11 +451,7 @@ fn own_note(loan: &PatronLoan, notes: Option<&[(ItemId, LoanNote)]>) -> Option<O
 
 /// Whether the enrolment ended and the library leaves the renewals of such a patron to the
 /// desk (docs/specs/opac/patron-account.md, item 23a).
-fn left_to_the_desk(
-    policy: &elzevir_domain::policy::CirculationPolicy,
-    expires: Date,
-    today: Date,
-) -> bool {
+fn left_to_the_desk(policy: &CirculationPolicy, expires: Date, today: Date) -> bool {
     let closed = policy.expired_patron_may_not().value;
     expires < today && closed.contains(OwnAction::Renew)
 }
@@ -483,7 +498,8 @@ fn loan_line(t: &I18n, loan: &PatronLoan, now: &Zoned) -> OpacLoan {
         due: due_text(t, &loan.due),
         overdue: loan.due.timestamp() < now.timestamp(),
         renewals_left: crate::patron_card::renewals_left(t, loan, now),
-        renewable: !loan.on_site && loan.renewals_left > 0,
+        renewable: !loan.on_site && loan.renewals_left > 0 && loan.recalled_from.is_none(),
+        asked_back: loan.recalled_from.is_some(),
         auto_renewal: loan
             .auto_renewal
             .map(|scheduled| crate::print_notices::scheduled_text(t, scheduled)),
@@ -552,6 +568,13 @@ fn done_key(code: &str) -> Option<(bool, &'static str)> {
         "retirada" => (false, "opac-hold-pickup-changed"),
         "retirada_separada" => (true, "opac-hold-pickup-waiting"),
         "retirada_fixa" => (true, "opac-hold-pickup-off"),
+        "devolucao_pedida" => (false, "opac-recall-done"),
+        "devolucao_retirada" => (false, "opac-recall-withdrawn"),
+        "devolucao_mudou" => (true, "opac-recall-changed"),
+        "devolucao_sem_pedido" => (true, "opac-recall-none"),
+        "devolucao_na_estante" => (true, "opac-recall-on-shelf"),
+        "devolucao_limite" => (true, "opac-recall-limit"),
+        "devolucao_nao" => (true, "opac-recall-not-now"),
         "nota" => (false, "opac-loan-note-saved"),
         "politica" => (false, "opac-policy-saved"),
         "nota_tirada" => (false, "opac-loan-note-removed"),

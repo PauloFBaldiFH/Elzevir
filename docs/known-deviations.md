@@ -1361,10 +1361,23 @@ date: 2026-12-24
 
 Koha looks at the recalls before the holds when a book is returned, so who recalls passes everyone who was already waiting. In Elzevir a recall is an act on a hold, and the book goes to the first of the queue. A library that wants Koha's order turns on the choice `circulation.recalls.recall_goes_first`, and the hold that recalls then goes to the front ([recall](specs/circulation/recall.md), items 8, 9 and 18; [ADR 0042](adr/0042-recall-and-booking-beside-the-hold-queue.md), item 3).
 
-## DEV-0101: A date in doubt charges, suspends and tells nobody
+## DEV-0101: The fine of the recalls is of the loan that was asked for alone
 
 ```deviation
 id: DEV-0101
+area: multas
+koha: C4::Overdues::CalcFine, Koha::Item::can_be_recalled
+scenarios: crates/elzevir-domain/tests/data/koha-recalls-oracle.tsv, crates/elzevir-store/tests/hold_rules/recalls.rs
+decided_by: Paulo
+date: 2026-12-31
+```
+
+In Koha, while a recall of a title is late, every late copy of the title pays the fine of the recalls (`recall_overdue_fine`), also the copies nobody asked for, whose borrowers were told nothing. In Elzevir the loan that was asked back alone pays it, as it alone stops being renewed (DEV-0099), and the others pay the usual fine ([recall](specs/circulation/recall.md), item 17c).
+
+## DEV-0102: A date in doubt charges, suspends and tells nobody
+
+```deviation
+id: DEV-0102
 area: multas
 koha: C4::Overdues::CalcFine
 scenarios: crates/elzevir-store/tests/backdated_returns.rs

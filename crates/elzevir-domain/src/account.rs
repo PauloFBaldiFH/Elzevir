@@ -519,6 +519,21 @@ pub fn fine_without_interval(rules: &[CirculationRule], at: &RuleScopeKey) -> bo
         })
 }
 
+/// Whether a late loan there would cost nothing once somebody asked for it back: the rules
+/// allow recalls and charge a `fine`, and give no `recall_overdue_fine`, which takes its place
+/// (docs/specs/circulation/rules.md, item 16a).
+///
+/// Koha: `C4::Overdues::CalcFine`, which charges the same nothing and does not say so.
+#[must_use]
+pub fn recall_charges_nothing(rules: &[CirculationRule], at: &RuleScopeKey) -> bool {
+    let amount = |kind| effective_rule(rules, kind, at).and_then(|rule| rule_money(&rule.value));
+    let allowed = effective_rule(rules, RuleKind::RecallsAllowed, at)
+        .is_some_and(|rule| perl_whole(&rule.value) > 0);
+    allowed
+        && amount(RuleKind::Fine).is_some_and(|Money(cents)| cents > 0)
+        && amount(RuleKind::RecallOverdueFine).is_none()
+}
+
 /// An amount written in a rule (`0.50`, `1`, `2.5`), in cents; `None` when empty.
 ///
 /// Like Perl, the leading number counts and the rest is ignored; past the cents, the amount
@@ -956,5 +971,28 @@ mod tests {
         rules.truncate(1);
         rules.push(rule(RuleKind::Chargeperiod, any, "7"));
         assert!(!fine_without_interval(&rules, &any));
+    }
+
+    #[test]
+    fn a_recall_that_makes_the_delay_free_is_told() {
+        let any = RuleScopeKey::default();
+        let rule = |kind, value: &str| CirculationRule {
+            kind,
+            scope: any,
+            value: value.to_owned(),
+        };
+        let mut rules = vec![rule(RuleKind::Fine, "0.50")];
+        assert!(
+            !recall_charges_nothing(&rules, &any),
+            "no recall is allowed"
+        );
+        rules.push(rule(RuleKind::RecallsAllowed, "2"));
+        assert!(recall_charges_nothing(&rules, &any));
+        // A zero somebody wrote is a choice.
+        for amount in ["0", "3.00"] {
+            rules.truncate(2);
+            rules.push(rule(RuleKind::RecallOverdueFine, amount));
+            assert!(!recall_charges_nothing(&rules, &any), "{amount}");
+        }
     }
 }

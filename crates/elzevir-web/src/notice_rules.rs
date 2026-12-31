@@ -599,6 +599,7 @@ fn offered(state: &AppState, kind: NoticeTextKind) -> bool {
         NoticeTextKind::Order | NoticeTextKind::OrderClaim => state.order_mail.is_some(),
         NoticeTextKind::SerialAlert => state.serial_alerts.is_some(),
         NoticeTextKind::Request(_) => state.modules.requests().is_some(),
+        NoticeTextKind::AskedBack => state.modules.has_recalls(),
         NoticeTextKind::PartnerRequest => {
             state.ask_mail.is_some() && state.modules.requests().is_some()
         }

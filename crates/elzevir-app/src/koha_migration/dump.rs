@@ -78,6 +78,23 @@ const OLD_RESERVES: &[&str] = &[
     "timestamp",
 ];
 
+/// The columns kept of `recalls`.
+const RECALLS: &[&str] = &[
+    "recall_id",
+    "patron_id",
+    "created_date",
+    "biblio_id",
+    "pickup_library_id",
+    "completed_date",
+    "notes",
+    "status",
+    "timestamp",
+    "item_id",
+    "waiting_date",
+    "expiration_date",
+    "item_level",
+];
+
 /// The columns kept of `accountlines`.
 const ACCOUNT_LINES: &[&str] = &[
     "accountlines_id",
@@ -402,6 +419,8 @@ pub(super) enum Table {
     OldIssues,
     /// `old_reserves` (koha-circulation.md, item 18).
     OldReserves,
+    /// `recalls` (koha-circulation.md, item 24).
+    Recalls,
     /// `statistics`, only its `localuse` rows (koha-circulation.md, item 22).
     Statistics,
     /// `circulation_rules` (troca-do-koha.md, item 7a).
@@ -937,6 +956,8 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "TranslateNotices",
     "UseCashRegisters",
     "UseCourseReserves",
+    "UseRecalls",
+    "RecallsMaxPickUpDelay",
     "ILLModule",
     "ILLPartnerCode",
     "ILLHiddenRequestStatuses",
@@ -1074,6 +1095,7 @@ impl Table {
             Self::CourseReserves => &["course_id", "ci_id", "staff_note", "public_note"],
             Self::OldIssues => OLD_ISSUES,
             Self::OldReserves => OLD_RESERVES,
+            Self::Recalls => RECALLS,
             Self::Statistics => &["datetime", "branch", "type", "itemnumber"],
             Self::Rules => &[
                 "id",
@@ -1370,6 +1392,7 @@ impl Table {
             Self::Issues | Self::OldIssues => "issue_id",
             Self::Reserves | Self::OldReserves => "reserve_id",
             Self::HoldCancellationRequests => "hold_id",
+            Self::Recalls => "recall_id",
             Self::Statistics => "type",
             Self::TransferLimits => "limitid",
             Self::ItemTypes => "itemtype",
@@ -1630,6 +1653,7 @@ fn module_table(name: &str) -> Option<Table> {
         "illcomments" => Some(Table::RequestComments),
         "illbatches" => Some(Table::RequestBatches),
         "illbatch_statuses" => Some(Table::RequestBatchStatuses),
+        "recalls" => Some(Table::Recalls),
         "courses" => Some(Table::Courses),
         "course_instructors" => Some(Table::CourseInstructors),
         "course_items" => Some(Table::CourseItems),

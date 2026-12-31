@@ -39,6 +39,10 @@ pub enum HoldState {
 pub struct FoundHold {
     /// The hold's own number, absent for a local or older unnumbered hold.
     pub reserve_id: Option<u64>,
+    /// The number of the recall it was in Koha (koha-circulation.md, item 25).
+    pub recall_id: Option<u64>,
+    /// Whether it asks for a loan to be returned sooner.
+    pub asks_back: bool,
     /// The patron's `borrowernumber`.
     pub borrowernumber: Option<String>,
     /// Queue or set aside.
@@ -221,7 +225,7 @@ pub(super) fn holds(plan: &KohaPlan, found: &Footprint) -> TableCheck {
         }
     }
     for (record, holds) in &found.holds {
-        for hold in holds {
+        for hold in holds.iter().filter(|hold| hold.recall_id.is_none()) {
             if !hold
                 .reserve_id
                 .is_some_and(|id| held.contains(&(record.clone(), id)))
@@ -229,6 +233,61 @@ pub(super) fn holds(plan: &KohaPlan, found: &Footprint) -> TableCheck {
                 check.differ(record, Unexplained::ExtraBy("biblionumber"));
             }
         }
+    }
+    sorted(check)
+}
+
+/// The open recalls, each a hold here (koha-circulation.md, item 25). Its place in the queue is
+/// not compared: Koha has none for it.
+pub(super) fn recalls(plan: &KohaPlan, found: &Footprint) -> TableCheck {
+    let mut check = TableCheck::new(Table::Recalls);
+    for (number, why) in &plan.recalls.left {
+        check.in_dump += 1;
+        check.explain(Cause::Circulation(*why), &number.to_string());
+    }
+    let mut seen = BTreeSet::new();
+    for recall in &plan.recalls.open {
+        let hold = &recall.hold;
+        check.in_dump += 1;
+        seen.insert(hold.reserve_id);
+        let number = hold.reserve_id.to_string();
+        let stored = (found.holds.get(&hold.biblionumber.to_string()).into_iter())
+            .flatten()
+            .find(|stored| stored.recall_id == Some(hold.reserve_id));
+        let Some(stored) = stored else {
+            match hold_cause(hold, found) {
+                Some(cause) => check.explain(cause, &number),
+                None => check.differ(&number, Unexplained::Missing),
+            }
+            continue;
+        };
+        check.arrived += 1;
+        if stored.borrowernumber.as_deref() != Some(hold.borrowernumber.to_string().as_str()) {
+            check.differ(&number, Unexplained::Field("patron_id"));
+        } else if stored.state != HoldState::from(hold.state) {
+            check.differ(&number, Unexplained::Field("status"));
+        } else if !stored.asks_back
+            && stored.state == HoldState::Queued
+            && hold.item_level
+            && (hold.item.as_ref()).is_some_and(|item| {
+                found
+                    .loans
+                    .get(&item.itemnumber.to_string())
+                    .is_some_and(|loans| {
+                        (loans.iter()).any(|loan| loan.borrowernumber != stored.borrowernumber)
+                    })
+            })
+        {
+            check.differ(&number, Unexplained::Field("item_id"));
+        }
+    }
+    let known = found
+        .holds
+        .values()
+        .flatten()
+        .filter_map(|one| one.recall_id);
+    for number in known.filter(|number| !seen.contains(number)) {
+        check.differ(&number.to_string(), Unexplained::Extra);
     }
     sorted(check)
 }

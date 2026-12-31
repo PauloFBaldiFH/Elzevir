@@ -534,6 +534,7 @@ fn tell(
         &renewed,
         at,
     )
+    .map(drop)
 }
 
 /// Renews the late loan whose growing fine the credit has just paid whole, when the library

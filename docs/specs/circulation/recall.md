@@ -1,6 +1,6 @@
 # Recall: asking for a loan to be returned sooner
 
-> Status: evolution card `H-01a`, under [ADR 0042](../../adr/0042-recall-and-booking-beside-the-hold-queue.md). Pull request 1 (items 1 to 27): the recorded scenarios, the rules, the act, the new due date and the renewal. Pull request 2: the fine, the notices, the OPAC, the API and SIP2. Pull request 3: the switch from Koha. Based on Koha 26.05.06.
+> Status: evolution card `H-01a`, under [ADR 0042](../../adr/0042-recall-and-booking-beside-the-hold-queue.md). Pull request 1 (items 1 to 27): the recorded scenarios, the rules, the act, the new due date and the renewal. Pull request 2 (items 17a to 17c, 18b and 28 to 36): the fine, the days on the shelf, the message, the OPAC, the API and SIP2. Pull request 3: the switch from Koha ([Koha migration](../migration/koha-circulation.md), items 24 to 29). Based on Koha 26.05.06.
 
 A patron waits for a book that is on loan for a long term. The library asks for it back: the loan ends sooner, the borrower may not renew it, and the book goes to the hold queue when it returns.
 
@@ -8,7 +8,7 @@ A patron waits for a book that is on loan for a long term. The library asks for 
 
 1. Recall is the module `recalls` ([modules](../operations/modules.md)), **off by default**. While it is off nothing on this page exists: no page, no button, no permission, no choice, and a loan is renewed and returned as before. It cannot be turned off while a recall is open: the page says how many there are and leads to the list of item 22.
 2. With the module on and no recall made, every rule of holds, checkout, renewal and check-in answers as before.
-3. The six kinds of rule Koha has for recalls (`recalls_allowed`, `recalls_per_record`, `on_shelf_recalls`, `recall_due_date_interval`, `recall_overdue_fine`, `recall_shelf_time`) are the rules of this module. `recall_shelf_time` is not used: a hold has its own days on the shelf ([holds](holds.md), item 12a).
+3. The six kinds of rule Koha has for recalls (`recalls_allowed`, `recalls_per_record`, `on_shelf_recalls`, `recall_due_date_interval`, `recall_overdue_fine`, `recall_shelf_time`) are the rules of this module.
 
 ## 2. What a recall is
 
@@ -50,9 +50,23 @@ A patron waits for a book that is on loan for a long term. The library asks for 
 16. **A recalled loan is not renewed** (Koha: `recalled`), at the desk, on the OPAC, through the API, at a terminal, or by the daily run. The reason comes after the limits and before the hold. No desk exception and no limit override passes it, as in Koha: who decides otherwise withdraws the recall.
 17. Only the loan the recall names is stopped. In Koha a recall of any copy stops every loan of the record until one comes back ([known deviations](../../known-deviations.md), DEV-0099).
 
+### The fine
+
+17a. **A late loan that was asked back is charged by `recall_overdue_fine`** in place of `fine`, for every interval of the delay ([fines](fines.md), item 7), while the hold that asked is in the queue: by the daily run, and at the return, which is worked out before the queue answers. The caps, the grace and the closed days are those of any fine. Koha does so once its nightly run marks the recall as late, on the day after the due date; here the due date says it.
+17b. **Without a value nothing is charged**, as in Koha: the two fines are never added, and the usual one does not come in its place. The row of the rule says so where recalls are allowed and `fine` has an amount ([rules](rules.md), item 16a). A zero is a choice, and says nothing.
+17c. **Withdrawn, set aside or cancelled, the usual fine applies again**, to the whole delay: a fine the daily run had grown is brought to it. In Koha the copies that nobody asked for pay the fine of the recalls too, while one of the record is late ([known deviations](../../known-deviations.md), DEV-0101).
+
 ## 6. The return
 
 18. The Item that comes back is answered by the queue, by the rules of check-in with nothing added ([holds](holds.md), items 13 to 15). By default Koha would give the book to who recalled, even with a hold before it; here it goes to the first of the queue ([known deviations](../../known-deviations.md), DEV-0100; ADR 0042, item 3).
+18b. **Its days on the shelf.** A hold that asked waits the days of `recall_shelf_time`, and without a value those of any hold ([holds](holds.md), item 12a), by the same calendar and at the same scope: the pickup branch, the category and the policy of the Item. Koha reads this rule at the branch whose rules decide the loan, counts plain days, and without a value takes its preference `RecallsMaxPickUpDelay`, which the switch writes as the general rule ([Koha migration](../migration/koha-circulation.md), item 29).
+
+### The message
+
+28. **Whoever has the book gets a message** (`RETURN_RECALLED_ITEM`; Koha: the letter of the same code) in the transaction of the recall, with the title and the due date the loan has now, also when it did not change: the loan can no longer be renewed. It comes from the branch where the hold is picked up, as in Koha, by the transports of the preference of item 29, and its text is the library's to change ([notices](notices.md), item 34). It never says who asked, nor that a person did.
+29. **The preference** "a book on loan is asked back" (Koha: `Recall_Requested`) is one of the [messages a patron may want](message-preferences.md), of the patron and of the category, and its box shows only while the module is on. Everyone starts with it by e-mail, so that turning the module on tells the borrowers: without the message only a call from the library would. In Koha it starts with nobody. A Koha where somebody chose it brings those choices; from one where nobody did, everyone starts with it.
+30. **When none will go**, because the patron has no address or wants no such message, the answer of the desk says so and asks the staff to tell them. A message still to go is dropped when the loan is no longer asked back, was returned, or has another date.
+31. Koha's other message, `Recall_Waiting`, is the one of the hold that is ready ([notices](notices.md)): the hold is what waits.
 
 ## 7. At the desk
 
@@ -63,6 +77,14 @@ A patron waits for a book that is on loan for a long term. The library asks for 
 23. **Refusals** state the fact, the value, the source and the next step: the limit with the rule that sets it; the position of the hold and the choice of item 9; the copy on the shelf.
 24. **Permission.** `manage_recalls` (Koha: `recalls.manage_recalls`), a permission of the module. The switch to this version gives it to whoever could reorder holds, so nobody loses or gains more than that; the queue still asks for its own permission.
 25. **History.** `recalls.ask` and `recalls.withdraw` show in the History of the hold, of its patron, of the Item, and of the borrower, whose line does not say who asked. Each of the two patrons leaves the line once the loan or the hold that put them there has ended ([LGPD](lgpd.md), item 35b).
+
+### On the OPAC and through the API
+
+32. **The patron asks for their own hold** (Koha: `opac-recall.pl`), by the rules of item 7 and with nothing the desk would not do. The account offers "Ask for the book to be returned sooner" only on a hold the rules let ask now; the page (`/conta/reservas/{hold}/devolucao`) says until when the book is on loan, by when it must come back, that who has it is not told who asked, and that the queue still decides who gets it. A hold that asked shows the due date and offers to withdraw, which does not cancel the hold.
+33. **Refused** because something changed meanwhile, the account says why and what to do. Another patron's hold, or one that is gone, says nothing.
+34. **On their own loan** the borrower reads that somebody waits for the book, that it is due on that day and that it cannot be renewed. The button to renew goes away. The name of who waits is nowhere.
+35. **The API** has the same act (`PUT` and `DELETE /api/v1/patron/holds/{id}/recall`), and says in the list of holds whether it may be asked, and in the list of loans whether one was asked back ([api](../opac/api.md), items 15, 16 and 16d). The History has the act with no staff member behind it; the patron named in the command leaves it as in the other acts of a hold ([LGPD](lgpd.md), item 35b).
+36. **Terminals.** A self-service terminal refuses the renewal with Koha's words ([SIP2](sip2.md), item 28). The number of recalls it reads stays 0, as in Koha, which never fills it in (`C4::SIP::ILS::Patron`, "FIXME: populate recall_items"), and SIP2 has no message to ask for one.
 
 ## 8. Personal data
 

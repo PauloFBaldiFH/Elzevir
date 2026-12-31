@@ -1165,9 +1165,6 @@ fn moved(change: &crate::hold_queue::HoldMove, output: &CirculationOutput) -> To
 
 /// The hold of a recall and those it passed, both patrons and the Item (recall.md, item 25).
 fn recalled(command: &crate::recalls::RecallCommand, output: &CirculationOutput) -> Touched {
-    use crate::recalls::RecallCommand;
-    let (RecallCommand::Withdraw(hold)
-    | RecallCommand::Ask(crate::recalls::AskRecall { hold, .. })) = command;
     let done = as_variant!(output, CirculationOutput::Recalled);
     let passed = done
         .into_iter()
@@ -1179,7 +1176,10 @@ fn recalled(command: &crate::recalls::RecallCommand, output: &CirculationOutput)
                 .flat_map(|done| [done.patron.0, done.borrower.0]),
         )
         .ids(AuditEntity::Item, done.map(|done| done.item.0))
-        .ids(AuditEntity::Hold, std::iter::once(hold.0).chain(passed))
+        .ids(
+            AuditEntity::Hold,
+            std::iter::once(command.hold().0).chain(passed),
+        )
         .or(Untouched::Run)
 }
 

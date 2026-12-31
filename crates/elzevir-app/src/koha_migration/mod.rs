@@ -76,6 +76,7 @@ pub(crate) mod policy_answers;
 mod print_settings;
 mod pull_order;
 mod purchase_fields;
+mod recalls;
 mod registration;
 mod rental_fees;
 mod report_groups;
@@ -210,6 +211,7 @@ pub use print_settings::{
     LeftOutRow, PrintSettingsRead, profile_column, template_column,
 };
 pub use purchase_fields::{KohaPurchaseField, koha_field_place};
+pub use recalls::{KohaRecall, KohaRecalls};
 pub use rental_fees::KohaRentalCalendar;
 use restrictions::RestrictionTypes;
 pub use return_claims::KohaClaim;
@@ -724,6 +726,8 @@ pub struct KohaPlan {
     pub ended_holds: Vec<KohaEndedHold>,
     /// Ended holds the dump does not describe well enough, by `reserve_id`.
     pub ended_holds_left: Vec<(u64, CirculationLeftover)>,
+    /// The recalls (koha-circulation.md, items 24 to 29).
+    pub recalls: KohaRecalls,
     /// The names of the `HOLD_CANCELLATION` values (item 20).
     pub cancellation_reasons: Vec<String>,
     /// `HOLD_CANCELLATION` values left out: a name repeated or too long.
@@ -1078,7 +1082,7 @@ pub fn plan_with(
     circulation::read(&tables.rows, zone, &mut plan);
     accounts::read(&tables.rows, zone, &mut plan);
     history::read(&tables.rows, zone, &mut plan);
-    ended_holds::read(&tables.rows, zone, &mut plan);
+    ended_holds_and_recalls(&tables.rows, zone, &mut plan);
     local_uses::read(&tables.rows, zone, &mut plan);
     circulation_rules(&tables.rows, &mut plan);
     differences::read(&tables.rows, today, &mut plan);
@@ -1111,6 +1115,16 @@ pub fn plan_with(
     shelf_pickup::read(&tables.rows, &mut plan);
     opac_categories(&tables.rows, &mut plan);
     Ok(plan)
+}
+
+/// The holds that ended and, after them, the recalls: one that ended is one more hold.
+fn ended_holds_and_recalls(
+    tables: &BTreeMap<Table, Vec<Row>>,
+    zone: &TimeZone,
+    plan: &mut KohaPlan,
+) {
+    ended_holds::read(tables, zone, plan);
+    recalls::read(tables, zone, plan);
 }
 
 /// The patron's password hash that still works, or the old one Koha would renew.
