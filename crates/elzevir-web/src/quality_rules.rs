@@ -84,7 +84,12 @@ pub(crate) fn rule_of(posted: &str) -> Option<QualityRule> {
 
 /// The property as the record form calls it.
 pub(crate) fn label(t: &I18n, rule: &QualityRule) -> String {
-    match rule.property() {
+    property_label(t, rule.property())
+}
+
+/// A property of the ontology, or a part of the publication, as the record form calls it.
+pub(crate) fn property_label(t: &I18n, property: &str) -> String {
+    match property {
         "provisionActivity.place" => t.get("staff-fields-place"),
         "provisionActivity.agent" => t.get("staff-fields-publisher"),
         "provisionActivity.date" => t.get("staff-fields-date"),

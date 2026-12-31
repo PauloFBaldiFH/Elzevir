@@ -11,6 +11,7 @@ use elzevir_domain::catalog::InstanceId;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::baskets::Manager;
+use crate::next_id::next_id;
 use crate::{CommandFailed, StoreError, WriteTx};
 
 type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
@@ -92,20 +93,24 @@ fn copy_line(
 ) -> Checked<LineId> {
     connection
         .execute(
-            "INSERT INTO order_lines (
-                 basket_id, instance_id, fund_id, quantity, currency, rate,
+            concat!(
+                "INSERT INTO order_lines (
+                 id, basket_id, instance_id, fund_id, quantity, currency, rate,
                  list_includes_tax, list_price, discount, tax_rate, typed_replacement,
                  typed_unit, retail, replacement, estimated, unit, retail_tax_included,
                  retail_tax_excluded, estimated_tax_included, estimated_tax_excluded,
                  unit_tax_included, unit_tax_excluded, tax_value, uncertain, note,
                  vendor_note, delivery_on, status, creator_id, created_on)
-             SELECT ?2, instance_id, ?3, quantity, currency, rate,
+             SELECT ",
+                next_id!(order_lines),
+                ", ?2, instance_id, ?3, quantity, currency, rate,
                  list_includes_tax, list_price, discount, tax_rate, typed_replacement,
                  typed_unit, retail, replacement, estimated, unit, retail_tax_included,
                  retail_tax_excluded, estimated_tax_included, estimated_tax_excluded,
                  unit_tax_included, unit_tax_excluded, tax_value, uncertain,
                  coalesce(?4, note), coalesce(?5, vendor_note), delivery_on, ?6, ?7, ?8
-             FROM order_lines WHERE id = ?1",
+             FROM order_lines WHERE id = ?1"
+            ),
             params![
                 id.0,
                 asked.basket.0,

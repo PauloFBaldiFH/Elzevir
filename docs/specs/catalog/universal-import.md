@@ -218,8 +218,12 @@ The template uses qualified headers such as `Work.title` and
 `Instance.identifiedBy`. The template's two identity columns remain blank
 in data rows. Use `Work.@type`, `Instance.@type`, and `Item.@type` for
 classes. Cells for repeated and structured properties use JSON lists of
-existing `Value` values. Title, summary, target audience, edition, and
-series accept plain text. A profile's `Instance.catalog.isbn` target
+existing `Value` values. Title, summary, target audience, edition,
+series, and every property whose value is text accept plain text. Only a
+cell that opens a JSON list of objects (`[{`) is read as structure. What a
+cataloger supplies in brackets, such as `[2. ed.]`, `[S.l.]`, or `[1998?]`,
+is text, and so is `[1998]`, although it is a JSON list too. A structure
+with a mistake is refused, never taken for text. A profile's `Instance.catalog.isbn` target
 accepts the ISBN as text. Some normalized properties require a specific
 form or an existing identity. Staging rejects values with no compatible
 representation, and Hub association uses an existing identifier. Creation
@@ -568,6 +572,12 @@ exclude columns. The first occupied row of the sheet is the header. Cells
 retain their positions and use values saved in the file. Store identifiers
 with leading zeros as text.
 
+A cell formatted as a date is read as the day it shows, `2027-12-31`, with
+the time when it has one, `2026-12-30T10:00:00`. A cell with only a time of
+day or a duration is read as `10:30:00`. Excel keeps all of them as a number
+of days; a number without a date format stays a number, and so does one that
+Excel itself cannot show as a date.
+
 ```json
 {"archive":{"member":["acervo.xlsx"],"sheet":"Livros"}}
 ```
@@ -603,7 +613,12 @@ does not write files to the supplied paths.
 XLSX and ODS are recognized by internal parts and read using `calamine`.
 Package XML must be UTF-8. ODS requires a package manifest. Limits on
 dimensions, cells, repetitions, and content prevent amplification by
-spreadsheet coordinates and metadata before reading. Macros, formulas, and
+spreadsheet coordinates and metadata before reading. LibreOffice writes the
+rest of a formatted sheet as one empty row or cell repeated to the end of
+the sheet. What is empty after the last saved value of a row, or after the
+last saved row, takes no room and does not count toward the limits; what is
+empty before one does. A file over a limit is refused in words that say to
+split it or to delete the columns and rows not needed. Macros, formulas, and
 external references are inert data. Preview uses saved values and shows the
 selected sheet. Confirmation revalidates the original and binds member, sheet,
 and recipe to the revision. Tabular records go through the same validators

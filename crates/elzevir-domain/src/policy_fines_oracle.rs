@@ -8,6 +8,7 @@
 //! day, two closed days in a row, the grace and the turn of the year.
 
 use super::*;
+use crate::calendar::Calendar;
 use crate::calendar::DatedEntry;
 use crate::due_date::LengthUnit;
 use crate::fine::{FineContext, FineRule, calc_fine};

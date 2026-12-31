@@ -371,7 +371,7 @@ fn a_draft_is_diagnosed_column_by_column() {
 fn lists_spaces_and_required_blanks_are_told_apart() {
     let mut recipe = books("Work.summary");
     recipe.source.members[0].columns[2].separator = Some('|');
-    let rows = table("id,titulo,isbn\n1,Um,a|b\n2, Dois ,c\n3,,d\n4,Quatro,[x");
+    let rows = table("id,titulo,isbn\n1,Um,a|b\n2, Dois ,c\n3,,d\n4,Quatro,[{x");
     let report = run(&recipe, std::slice::from_ref(&rows));
     let summary = entry(&report, 1, 3);
     assert_eq!(summary["values"], 5);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Confirm independent authority forms and directed links against native catalog identities.
+use crate::next_id::next_id;
 use crate::{CommandFailed, ReadPool, StoreError, WriteTx, catalog};
 use elzevir_app::import::authority::Reference;
 use elzevir_app::{
@@ -262,13 +263,32 @@ pub(crate) fn create_node(
     let identity = serde_json::to_string(&("authority", origin, key)).map_err(StoreError::from)?;
     let name_parts = catalog::name_parts_column(&form.name_parts);
     let thesaurus = catalog::optional_term(c, Vocabulary::Thesaurus, form.thesaurus.as_deref())?;
-    c.execute("INSERT INTO subjects(kind,heading,identity,thesaurus,subdivisions,name_parts) VALUES(?1,?2,?3,?4,?5,?6)",
-        params![form.kind.code(),form.heading,identity,thesaurus,catalog::subdivisions_column(&form.subdivisions),name_parts]).map_err(StoreError::from)?;
+    c.execute(
+        concat!(
+            "INSERT INTO subjects (id, kind, heading, identity, thesaurus, subdivisions, name_parts)
+             VALUES (",
+            next_id!(subjects),
+            ", ?1, ?2, ?3, ?4, ?5, ?6)"
+        ),
+        params![
+            form.kind.code(),
+            form.heading,
+            identity,
+            thesaurus,
+            catalog::subdivisions_column(&form.subdivisions),
+            name_parts
+        ],
+    )
+    .map_err(StoreError::from)?;
     let subject = c.last_insert_rowid();
     let mut agent = None;
     if let Some(kind) = form.kind.agent().filter(|_| !unit.compound) {
         c.execute(
-            "INSERT INTO agents(kind,heading,identity,name_parts) VALUES(?1,?2,?3,?4)",
+            concat!(
+                "INSERT INTO agents (id, kind, heading, identity, name_parts) VALUES (",
+                next_id!(agents),
+                ", ?1, ?2, ?3, ?4)"
+            ),
             params![kind.code(), form.heading, identity, name_parts],
         )
         .map_err(StoreError::from)?;

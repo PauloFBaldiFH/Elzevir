@@ -1,0 +1,50 @@
+{# The record templates (docs/specs/catalog/record-templates.md, items 13 to 15). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("form-templates-title") }}{% endblock %}
+{% block content %}
+<div class="content-form form-templates">
+<h1>{{ t.get("form-templates-title") }}</h1>
+<p class="entity-history-link"><a href="/equipe/admin/modelos-de-cadastro/historico">{{ t.get("trail-item-link") }}</a></p>
+<p class="muted">{{ t.get("form-templates-intro") }}</p>
+<p class="codes-alert">{{ t.get("form-templates-not-yet") }}</p>
+{% if let Some((text, refused)) = notice %}<p class="codes-alert rules-answer{% if refused %} codes-refused{% else %} codes-saved{% endif %}" role="{% if refused %}alert{% else %}status{% endif %}" id="form-templates-said" tabindex="-1" autofocus>{{ text }}</p>{% endif %}
+<p id="form-templates-total">{{ total }}</p>
+{% for text in clashes %}<p class="codes-alert">{{ text }}</p>{% endfor %}
+{% if !rows.is_empty() %}
+<ol class="form-template-list">
+  {% for row in rows %}
+  <li>
+    <div>
+      <a class="form-template-name" href="{{ row.url }}">{{ row.name }}</a>
+      <span class="form-template-state">{% if row.on %}{{ t.get("form-templates-on") }}{% else %}{{ t.get("form-templates-off") }}{% endif %}</span>
+      <p class="muted">{{ row.uses }}</p>
+    </div>
+    <form method="post" action="/equipe/admin/modelos-de-cadastro">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="modelo" value="{{ row.id }}">
+      <input type="hidden" name="row_version" value="{{ row.row_version }}">
+      {% if !loop.first %}<button type="submit" class="quiet" name="acao" value="sobe" aria-label="{{ self.of("form-templates-up-of", row) }}"{% if notice.is_none() && self.focused("sobe", row) %} autofocus{% endif %}>{{ t.get("form-templates-up") }}</button>{% endif %}
+      {% if !loop.last %}<button type="submit" class="quiet" name="acao" value="desce" aria-label="{{ self.of("form-templates-down-of", row) }}"{% if notice.is_none() && self.focused("desce", row) %} autofocus{% endif %}>{{ t.get("form-templates-down") }}</button>{% endif %}
+      {% if row.on %}<button type="submit" class="quiet" name="acao" value="desliga" aria-label="{{ self.of("form-templates-turn-off-of", row) }}">{{ t.get("form-templates-turn-off") }}</button>{% else %}<button type="submit" class="quiet" name="acao" value="liga" aria-label="{{ self.of("form-templates-turn-on-of", row) }}">{{ t.get("form-templates-turn-on") }}</button>{% endif %}
+      <button type="submit" class="quiet" name="acao" value="copia" aria-label="{{ self.of("form-templates-copy-of", row) }}">{{ t.get("form-templates-copy") }}</button>
+    </form>
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}
+<section aria-labelledby="form-templates-new">
+  <h2 id="form-templates-new">{{ t.get("form-templates-new") }}</h2>
+  <form method="post" action="/equipe/admin/modelos-de-cadastro">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ t.get("form-templates-name") }} <input type="text" name="nome" value="{{ typed }}" maxlength="80" required autocomplete="off"></label>
+    <fieldset>
+      <legend>{{ t.get("form-templates-start") }}</legend>
+      <label><input type="radio" name="base" value="completo" checked> {{ t.get("form-templates-start-complete") }}</label>
+      <label><input type="radio" name="base" value="titulos"> {{ t.get("form-templates-start-titles") }}</label>
+    </fieldset>
+    <div class="form-actions"><button type="submit" name="acao" value="novo">{{ t.get("form-templates-create") }}</button></div>
+  </form>
+</section>
+</div>
+{% endblock %}

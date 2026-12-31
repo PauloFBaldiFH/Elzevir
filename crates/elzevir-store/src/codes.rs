@@ -9,6 +9,7 @@ use elzevir_app::commands::WriteRefusal;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::refused;
+use crate::next_id::next_id;
 use crate::places::{self, Coded};
 use crate::{CommandFailed, StoreError, WriteTx};
 
@@ -70,7 +71,11 @@ enum Change {
 fn branch(connection: &Connection, entry: &NamedCode) -> Result<Change, StoreError> {
     let Some(id) = places::by_code(connection, Coded::Branch, &entry.code)? else {
         connection.execute(
-            "INSERT INTO branches (name) VALUES (?1)",
+            concat!(
+                "INSERT INTO branches (id, name) VALUES (",
+                next_id!(branches),
+                ", ?1)"
+            ),
             params![entry.name],
         )?;
         let id = connection.last_insert_rowid();
@@ -98,7 +103,11 @@ fn branch(connection: &Connection, entry: &NamedCode) -> Result<Change, StoreErr
 fn item_type(connection: &Connection, entry: &NamedCode) -> Result<Change, StoreError> {
     let Some(id) = places::by_code(connection, Coded::Policy, &entry.code)? else {
         connection.execute(
-            "INSERT INTO circulation_policies (name) VALUES (?1)",
+            concat!(
+                "INSERT INTO circulation_policies (id, name) VALUES (",
+                next_id!(circulation_policies),
+                ", ?1)"
+            ),
             params![entry.name],
         )?;
         let id = connection.last_insert_rowid();

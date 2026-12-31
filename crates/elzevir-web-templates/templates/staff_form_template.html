@@ -1,0 +1,108 @@
+{# One record template (docs/specs/catalog/record-templates.md, items 13a to 15). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ kept_name }}{% endblock %}
+{% block content %}
+<div class="content-form form-templates">
+<p><a href="/equipe/admin/modelos-de-cadastro">{{ t.get("form-templates-back") }}</a></p>
+<h1>{{ kept_name }}</h1>
+<p class="muted">{{ t.get("form-templates-not-yet") }}</p>
+{% if let Some((text, refused)) = notice %}<p class="codes-alert rules-answer{% if refused %} codes-refused{% else %} codes-saved{% endif %}" role="{% if refused %}alert{% else %}status{% endif %}" id="form-template-said" tabindex="-1" autofocus>{{ text }}</p>{% endif %}
+<form method="post" action="{{ url }}" class="form-template-edit" data-unsaved="{{ unsaved }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  {# Enter in a field presses the first button of the form: it only counts. #}
+  <button type="submit" class="visually-hidden" name="acao" value="previa" tabindex="-1" aria-hidden="true">{{ t.get("choices-preview") }}</button>
+  {% if let Some(text) = preview %}<p class="rules-answer rules-preview" role="status" id="form-template-preview" tabindex="-1"{% if notice.is_none() %} autofocus{% endif %}>{{ text }}</p>{% endif %}
+  {% if unsaved %}<p class="muted" id="form-template-unsaved">{{ t.get("form-templates-unsaved") }}</p>{% endif %}
+  <label>{{ t.get("form-templates-name") }} <input type="text" name="nome" value="{{ name }}" maxlength="80" required autocomplete="off"></label>
+  <label>{{ t.get("form-templates-description") }} <textarea name="descricao" rows="2" maxlength="500">{{ description }}</textarea></label>
+
+  <h2>{{ t.get("form-templates-uses") }}</h2>
+  <p class="form-hint">{{ t.get("form-templates-uses-hint") }}</p>
+  {% for group in uses %}
+  <details class="rule-group"{% if group.open %} open{% endif %}>
+    <summary>{{ group.name }}</summary>
+    <ul aria-label="{{ group.name }}">
+    {% for choice in group.choices %}<li><label><input type="checkbox" name="uso" value="{{ choice.value }}"{% if choice.chosen %} checked{% endif %}> {{ choice.label }}</label></li>{% endfor %}
+    </ul>
+  </details>
+  {% endfor %}
+
+  <h2>{{ t.get("form-templates-shown") }}</h2>
+  <p>{{ counts }}</p>
+  {% for section in sections %}
+  <fieldset class="form-template-section">
+    <legend>{{ self.named("form-templates-section-of", section.name.as_str()) }}</legend>
+    <div class="form-template-line">
+      <label>{{ t.get("form-templates-section-name") }} <input type="text" name="secao" value="{{ section.name }}" maxlength="80" required autocomplete="off"></label>
+      <label><input type="checkbox" name="dobrada" value="sim"{% if section.folded %} checked{% endif %}> {{ t.get("form-templates-section-folded") }}</label>
+      {% if !loop.first %}<button type="submit" class="quiet" name="acao" value="secao-sobe/{{ section.at }}" aria-label="{{ self.named("form-templates-up-of", section.name.as_str()) }}"{% if self.focused("secao-sobe", section.at) %} autofocus{% endif %}>{{ t.get("form-templates-up") }}</button>{% endif %}
+      {% if !loop.last %}<button type="submit" class="quiet" name="acao" value="secao-desce/{{ section.at }}" aria-label="{{ self.named("form-templates-down-of", section.name.as_str()) }}"{% if self.focused("secao-desce", section.at) %} autofocus{% endif %}>{{ t.get("form-templates-down") }}</button>{% endif %}
+      {% if section.removable %}<button type="submit" class="quiet" name="acao" value="secao-tira/{{ section.at }}" aria-label="{{ self.named("form-templates-section-remove-of", section.name.as_str()) }}">{{ t.get("form-templates-section-remove") }}</button>{% endif %}
+    </div>
+    {% if section.fields.is_empty() %}<p class="muted">{{ t.get("form-templates-section-empty") }}</p>{% else %}
+    <ol class="form-template-fields">
+    {% for field in section.fields %}
+      <li>
+        <input type="hidden" name="campo" value="{{ field.value }}">
+        <div class="form-template-line">
+          <label class="form-template-field"><input type="checkbox" name="marcado" value="{{ field.value }}"> {{ field.name }}</label>
+          {% if field.fixed %}<span class="muted">{{ t.get("form-templates-fixed") }}</span>{% else %}
+          <select name="exigencia" aria-label="{{ self.named("form-templates-demand-of", field.name.as_str()) }}">{% for demand in field.demands %}<option value="{{ demand.value }}"{% if demand.chosen %} selected{% endif %}>{{ demand.label }}</option>{% endfor %}</select>{% endif %}
+          <button type="submit" class="quiet" name="acao" value="campo-sobe/{{ field.value }}" aria-label="{{ self.named("form-templates-up-of", field.name.as_str()) }}"{% if self.focused("campo-sobe", field.value) %} autofocus{% endif %}>{{ t.get("form-templates-up") }}</button>
+          <button type="submit" class="quiet" name="acao" value="campo-desce/{{ field.value }}" aria-label="{{ self.named("form-templates-down-of", field.name.as_str()) }}"{% if self.focused("campo-desce", field.value) %} autofocus{% endif %}>{{ t.get("form-templates-down") }}</button>
+        </div>
+        <details{% if field.changed() %} open{% endif %}>
+          <summary aria-label="{{ self.named("form-templates-more-of", field.name.as_str()) }}">{{ t.get("form-templates-more") }}</summary>
+          <label><input type="checkbox" name="unico" value="sim"{% if field.single %} checked{% endif %}> {{ t.get("form-templates-single") }}</label>
+          <label>{{ t.get("form-templates-label") }} <input type="text" name="rotulo" value="{{ field.label }}" maxlength="80" autocomplete="off"></label>
+          <label>{{ t.get("form-templates-help") }} <input type="text" name="ajuda" value="{{ field.help }}" maxlength="500" autocomplete="off"></label>
+        </details>
+      </li>
+    {% endfor %}
+    </ol>{% endif %}
+  </fieldset>
+  {% endfor %}
+  <div class="form-template-line">
+    <label>{{ t.get("form-templates-marked-to") }} <select name="levar_para">{% for section in sections %}<option value="{{ section.at }}">{{ section.name }}</option>{% endfor %}</select></label>
+    <button type="submit" class="quiet" name="acao" value="levar">{{ t.get("form-templates-marked-move") }}</button>
+    <button type="submit" class="quiet" name="acao" value="tirar">{{ t.get("form-templates-marked-remove") }}</button>
+  </div>
+  <div class="form-template-line">
+    <label>{{ t.get("form-templates-section-new-name") }} <input type="text" name="secao_nova" maxlength="80" autocomplete="off" data-enter="form-template-new-section"></label>
+    <button type="submit" class="quiet" name="acao" value="secao-nova" id="form-template-new-section">{{ t.get("form-templates-section-new") }}</button>
+  </div>
+
+  {% if !hidden.is_empty() %}
+  <h2>{{ t.get("form-templates-hidden") }}</h2>
+  <p class="form-hint">{{ t.get("form-templates-hidden-hint") }}</p>
+  {% for group in hidden %}
+  <details class="rule-group">
+    <summary>{{ group.name }}</summary>
+    <ul aria-label="{{ group.name }}">
+    {% for choice in group.choices %}<li><label><input type="checkbox" name="inclui" value="{{ choice.value }}"> {{ choice.label }}</label></li>{% endfor %}
+    </ul>
+  </details>
+  {% endfor %}
+  <div class="form-template-line">
+    <label>{{ t.get("form-templates-include-in") }} <select name="incluir_em">{% for section in sections %}<option value="{{ section.at }}">{{ section.name }}</option>{% endfor %}</select></label>
+    <button type="submit" class="quiet" name="acao" value="incluir">{{ t.get("form-templates-include") }}</button>
+  </div>
+  {% endif %}
+  <div class="form-actions">
+    <button type="submit" name="acao" value="previa">{{ t.get("choices-preview") }}</button>
+    <button type="submit" name="acao" value="salvar">{{ t.get("choices-save") }}</button>
+  </div>
+</form>
+<details class="content-remove">
+  <summary>{{ t.get("form-templates-delete") }}</summary>
+  <form method="post" action="{{ url }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    <p>{{ t.get("form-templates-delete-warning") }}</p>
+    <button type="submit" class="danger" name="acao" value="apagar">{{ t.get("form-templates-delete-confirm") }}</button>
+  </form>
+</details>
+</div>
+{% endblock %}

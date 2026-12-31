@@ -13,6 +13,7 @@ use elzevir_app::profiles::{InstanceField, WorkField};
 use elzevir_app::statement_rows::{StatementRow, class_choices, is_literal, is_relation, row_of};
 use elzevir_data::bibframe::{self, Class, Entity, Property, properties_of};
 use elzevir_domain::catalog::IdentifierKind;
+use elzevir_domain::form_template::{self, FieldName};
 use elzevir_domain::initial_articles::starts;
 use elzevir_domain::quality::{self, QualityRule};
 use elzevir_domain::statement::{EntityKind, Statement, Value, is_typed};
@@ -215,7 +216,10 @@ fn item_section(property: &Property) -> Section {
         | "electronicLocator"
         | "enumerationAndChronology"
         | "shelfMark"
-        | "sublocation" => Section::Location,
+        | "sublocation"
+        | "heldBy"
+        | "status"
+        | "usageAndAccessPolicy" => Section::Location,
         "adminMetadata" => Section::AdminMetadata,
         "immediateAcquisition" => Section::Notes,
         _ if is_note(property) => Section::Notes,
@@ -306,33 +310,49 @@ fn instance_section(property: &Property) -> Section {
 /// key of its heading (docs/specs/catalog/quality-rules.md, item 12). A section with
 /// nothing to expect is left out.
 pub(crate) fn expected_sections(entity: EntityKind) -> Vec<(&'static str, Vec<QualityRule>)> {
-    fn grouped<F>(
-        layout: &Layout<F>,
-        rules: &[QualityRule],
-    ) -> Vec<(&'static str, Vec<QualityRule>)> {
-        let in_section = |section: Section| {
-            rules
+    in_sections(
+        entity,
+        &quality::offered(entity),
+        QualityRule::ontology_property,
+    )
+}
+
+/// What a record template may show of `entity`, in the same sections
+/// (docs/specs/catalog/record-templates.md, item 3).
+pub(crate) fn template_sections(entity: EntityKind) -> Vec<(&'static str, Vec<FieldName>)> {
+    in_sections(entity, &form_template::offered(entity), |field| {
+        field.ontology_property()
+    })
+}
+
+/// `named` in the sections of the form of `entity`, by the property `of` gives of each.
+fn in_sections<T: Clone>(
+    entity: EntityKind,
+    named: &[T],
+    of: impl Fn(&T) -> &'static str,
+) -> Vec<(&'static str, Vec<T>)> {
+    let grouped = |sections: &[(Section, &'static str)], section_of: fn(&Property) -> Section| {
+        let in_section = |section: Section| -> Vec<T> {
+            named
                 .iter()
-                .filter(|rule| {
-                    bibframe::property(rule.ontology_property())
-                        .is_some_and(|property| (layout.section_of)(property) == section)
+                .filter(|one| {
+                    bibframe::property(of(one))
+                        .is_some_and(|property| section_of(property) == section)
                 })
                 .cloned()
-                .collect::<Vec<_>>()
+                .collect()
         };
-        layout
-            .sections
+        sections
             .iter()
             .map(|(section, heading)| (*heading, in_section(*section)))
-            .filter(|(_, rules)| !rules.is_empty())
+            .filter(|(_, named)| !named.is_empty())
             .collect()
-    }
-    let rules = quality::offered(entity);
+    };
     match entity {
-        EntityKind::Hub => grouped(&HUB, &rules),
-        EntityKind::Work => grouped(&WORK, &rules),
-        EntityKind::Instance => grouped(&INSTANCE, &rules),
-        EntityKind::Item => grouped(&ITEM, &rules),
+        EntityKind::Hub => grouped(HUB.sections, HUB.section_of),
+        EntityKind::Work => grouped(WORK.sections, WORK.section_of),
+        EntityKind::Instance => grouped(INSTANCE.sections, INSTANCE.section_of),
+        EntityKind::Item => grouped(ITEM.sections, ITEM.section_of),
     }
 }
 

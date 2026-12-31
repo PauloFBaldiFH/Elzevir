@@ -768,9 +768,8 @@
       "nota": "The library chooses whether the forms and the linking of headings leave out an authority whose record says another use."
     },
     "ConsiderLibraryHoursInCirculation": {
-      "destino": "planejada",
-      "item": "U-03",
-      "nota": "The calculation exists (due-date.md) and the calendar keeps the opening hours (docs/specs/circulation/calendar.md, item 15); the choice comes with hourly loans."
+      "destino": "escolha",
+      "nota": "`circulation.due_date.opening_hours` of data/elzevir/policy-choices.json (docs/specs/circulation/due-date.md, items 5 to 7a), set under Administration. A fourth value, of our own, takes the loan to the next opening."
     },
     "ConsiderOnSiteCheckoutsAsNormalCheckouts": {
       "destino": "escolha",

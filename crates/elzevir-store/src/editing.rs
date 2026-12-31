@@ -510,10 +510,7 @@ pub(crate) fn instances_of(
 /// A stored code this build cannot read is a corrupt or newer database: it is reported as
 /// the store error the writer answers with.
 fn store_error(failure: crate::catalog::ReadFailure) -> StoreError {
-    match failure {
-        crate::catalog::ReadFailure::Store(error) => error,
-        other => StoreError::Sqlite(other.to_string()),
-    }
+    failure.into()
 }
 
 /// Every edit uses this command's savepoint. A later refusal rolls back earlier
@@ -551,8 +548,8 @@ pub(crate) fn confirm_identifier(
     if !permitted || tx.actor() != Some(change.actor.0) {
         return Err(conflict());
     }
-    let mut identifiers = crate::export::identifiers(db, change.instance.0)
-        .map_err(|error| StoreError::Sqlite(error.to_string()))?;
+    let mut identifiers =
+        crate::export::identifiers(db, change.instance.0).map_err(StoreError::from)?;
     let index = change.position.checked_sub(1).ok_or_else(conflict)?;
     let row = identifiers.get_mut(index).ok_or_else(conflict)?;
     if !change.matches(row) {

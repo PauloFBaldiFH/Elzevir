@@ -19,6 +19,7 @@ use elzevir_domain::acquisitions::invoice::{Invoice, number_key};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::koha_vendors::VENDOR_KEY;
+use crate::next_id::next_id;
 use crate::{CommandFailed, StoreError};
 
 /// `koha_keys.kind` of a fund, as the budgets switch wrote it.
@@ -118,9 +119,13 @@ pub(crate) fn migrate(connection: &Connection, koha: &KohaInvoice) -> Written<In
         let header = &koha.invoice;
         connection
             .execute(
-                "INSERT INTO invoices (vendor_id, number, number_key, shipped_on, billed_on,
-                     shipping, shipping_fund_id, closed_on)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                concat!(
+                    "INSERT INTO invoices (id, vendor_id, number, number_key, shipped_on,
+                     billed_on, shipping, shipping_fund_id, closed_on)
+                 VALUES (",
+                    next_id!(invoices),
+                    ", ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"
+                ),
                 params![
                     vendor,
                     header.number,

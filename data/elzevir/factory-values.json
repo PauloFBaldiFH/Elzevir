@@ -83,6 +83,7 @@
     "circulation.desk_search.item_barcode_fallback_search": false,
     "circulation.discharges.discharge_on_date_at_once": false,
     "circulation.discharges.use_discharge": false,
+    "circulation.due_date.opening_hours": "close",
     "circulation.due_date.return_before_expiry": false,
     "circulation.enrolment.cardnumber_longest": "",
     "circulation.enrolment.cardnumber_shortest": "",

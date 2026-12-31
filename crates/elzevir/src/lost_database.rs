@@ -56,7 +56,7 @@ pub(crate) fn explain(directory: &Path, error: &elzevir_store::StoreError) -> St
         StoreError::SchemaTooNew { .. } => {
             format!("{error}. Update Elzevir, or restore a backup made by this version")
         }
-        StoreError::Sqlite(_) if unreadable(directory) => format!(
+        StoreError::Database(..) | StoreError::Sqlite(_) if unreadable(directory) => format!(
             "the library's database could not be read ({error}): {}. Restore a backup: open \
              `elzevir panel`, section Backup, or run `elzevir backup restore`. The damaged \
              files stay kept beside the data folder",

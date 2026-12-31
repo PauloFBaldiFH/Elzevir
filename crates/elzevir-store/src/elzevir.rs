@@ -261,6 +261,7 @@ fn dispatch(
         WriteCommand::SipTerminals(command) => crate::sip_terminals::apply(tx, command),
         WriteCommand::QualityRules(command) => crate::quality_rules::apply(tx, command),
         WriteCommand::RecordDefaults(command) => crate::record_defaults::apply(tx, command),
+        WriteCommand::FormTemplates(command) => crate::form_templates::apply(tx, command),
         WriteCommand::CirculationSettings(cmd) => crate::circulation_settings::apply(tx, cmd),
         WriteCommand::Cover(command) => crate::covers::apply(tx, command),
         WriteCommand::Serials(command) => crate::serial_settings::apply(tx, command),

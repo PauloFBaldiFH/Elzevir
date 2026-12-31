@@ -35,6 +35,7 @@ mod diagnostics;
 mod discovery_run;
 mod draft_search;
 mod due_notices_koha_cli;
+mod failure_log;
 mod file_owner;
 mod first_use;
 mod harvest_run;
@@ -1178,6 +1179,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_offline_desk(Arc::clone(store) as _)
         .with_quality_rules(Arc::clone(store) as _)
         .with_record_defaults(Arc::clone(store) as _)
+        .with_form_templates(Arc::clone(store) as _)
         .with_record_duplicates(Arc::clone(store) as _)
         .with_record_batches(Arc::clone(store) as _)
         .with_past_imports(Arc::clone(store) as _)
@@ -1346,6 +1348,7 @@ fn web_app(
     .with_health(Arc::new(health))
     .with_clock(clock)
     .with_versions(Arc::clone(store) as _)
+    .with_failures(store.failures())
     .with_board(Arc::clone(store) as _)
     .with_contents(Arc::clone(store) as _)
     .with_missed_searches(Arc::clone(store) as _)
@@ -1717,6 +1720,7 @@ fn serve_controlled(
         Arc::clone(&store),
     )?;
     let instance = probe.instance().to_owned();
+    failure_log::follow(&store.failures(), &instance);
     let result = (|| {
         let opener = indexes::Opener::of(data_dir, &store)?;
         let (index, options) = open_index_for(&opener, (&store, &loaded))?;

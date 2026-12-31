@@ -115,9 +115,7 @@ fn replace_imported_description(
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     let connection = tx.connection();
     let mut overlay = record.clone();
-    for local in crate::export::notes(connection, instance.0)
-        .map_err(|e| StoreError::Sqlite(e.to_string()))?
-    {
+    for local in crate::export::notes(connection, instance.0).map_err(StoreError::from)? {
         if local.kind == elzevir_domain::catalog::NoteKind::Local {
             if let Some(incoming) = overlay
                 .instance
@@ -722,8 +720,7 @@ fn with_what_stays<'a>(
     let stored = if rules.replaces_all() {
         None
     } else {
-        crate::export::record_of(connection, instance)
-            .map_err(|error| StoreError::Sqlite(error.to_string()))?
+        crate::export::record_of(connection, instance).map_err(StoreError::from)?
     };
     let Some(stored) = stored else {
         return Ok((Cow::Borrowed(arriving), of_source(arriving)));

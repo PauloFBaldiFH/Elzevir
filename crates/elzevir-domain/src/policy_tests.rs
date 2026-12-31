@@ -2,6 +2,8 @@
 //! Tests of the policy in force: where each value comes from.
 
 use super::*;
+use crate::calendar::Calendar;
+use crate::due_date::{LibraryHours, LoanRule};
 
 /// The values are those every structure had as its `Default` before the single
 /// resolution: moving the assembly changes no value (ADR 0021, item 1).
@@ -140,11 +142,11 @@ fn the_due_date_takes_return_before_expiry_from_the_registry() {
         days_mode: crate::due_date::DaysMode::Days,
         hard_due_date: None,
     };
-    let calendar = Calendar::always_open();
-    let context = CirculationPolicy::koha_defaults().due_date(&rule, &calendar, None);
+    let (calendar, hours) = (Calendar::always_open(), LibraryHours::default());
+    let context = CirculationPolicy::koha_defaults().due_date(&rule, (&calendar, &hours), None);
     assert!(!context.return_before_expiry);
-    assert_eq!(context.consider_hours, ConsiderLibraryHours::Ignore);
-    assert_eq!(*context.hours, LibraryHours::default());
+    assert_eq!(context.consider_hours, ConsiderLibraryHours::Close);
+    assert_eq!(*context.hours, hours);
 }
 
 #[test]
@@ -212,7 +214,7 @@ fn return_before_expiry_stops_the_due_date_at_the_enrolment_end() {
         crate::due_date::calc_date_due(
             &start,
             false,
-            &policy.due_date(&rule, &calendar, Some(expiry)),
+            &policy.due_date(&rule, (&calendar, &LibraryHours::default()), Some(expiry)),
         )
         .unwrap()
     };

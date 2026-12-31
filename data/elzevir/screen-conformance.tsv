@@ -96,6 +96,7 @@
 /equipe/leitores/categorias/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/regras/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/catalogo/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/admin/modelos-de-cadastro/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/valores-padrao/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/qualidade/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/modulos/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
@@ -375,6 +376,8 @@
 /equipe/admin/ia	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/admin/catalogo	yes	yes	yes	n/a	n/a:one form of settings	yes	yes	yes	yes	yes
 /equipe/admin/qualidade	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/admin/modelos-de-cadastro	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/admin/modelos-de-cadastro/{id}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/admin/valores-padrao	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/visibilidade	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/admin/caixas	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes

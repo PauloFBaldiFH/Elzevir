@@ -406,6 +406,19 @@ const RECORD_DEFAULTS: Kept = Kept {
     back: "trail-opac-rules-back",
 };
 
+/// The record templates, one entity.
+const FORM_TEMPLATES: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::form_templates::offered,
+    scope: "",
+    page: |_| crate::form_templates::PAGE.to_owned(),
+    address: |_| format!("{}/historico", crate::form_templates::PAGE),
+    about: "form-templates-title",
+    gone: "form-templates-title",
+    list: crate::form_templates::PAGE,
+    back: "form-templates-back",
+};
+
 /// What the library expects of a record, one entity.
 const QUALITY_RULES: Kept = Kept {
     entity: AuditEntity::Settings,
@@ -666,6 +679,11 @@ const RECENT: &[(&str, &Kept, Option<i64>)] = &[
     ),
     (
         "administration",
+        &FORM_TEMPLATES,
+        Some(elzevir_app::audit_entities::FORM_TEMPLATES),
+    ),
+    (
+        "administration",
         &MODULES,
         Some(elzevir_app::audit_entities::MODULES),
     ),
@@ -782,6 +800,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/equipe/admin/valores-padrao/historico",
             get(record_defaults),
+        )
+        .route(
+            "/equipe/admin/modelos-de-cadastro/historico",
+            get(form_templates),
         )
         .route("/equipe/admin/modulos/historico", get(modules))
         .route("/equipe/admin/coleta/historico", get(harvest_sets))
@@ -958,6 +980,13 @@ one!(
     record_defaults,
     RECORD_DEFAULTS,
     elzevir_app::audit_entities::RECORD_DEFAULTS
+);
+one!(
+    /// `GET /equipe/admin/modelos-de-cadastro/historico`: the History of the record
+    /// templates.
+    form_templates,
+    FORM_TEMPLATES,
+    elzevir_app::audit_entities::FORM_TEMPLATES
 );
 one!(
     /// `GET /equipe/admin/modulos/historico`: the History of the modules.

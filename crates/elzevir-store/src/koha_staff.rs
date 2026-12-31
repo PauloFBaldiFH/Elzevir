@@ -11,6 +11,7 @@ use elzevir_app::staff_profiles::{MAX_PROFILES, Reach};
 use elzevir_domain::catalog::BranchId;
 use rusqlite::{Connection, ErrorCode, params};
 
+use crate::next_id::next_id;
 use crate::places::{Coded, by_code};
 use crate::staff_profiles::{follow, read_profiles, set_reach};
 use crate::{CommandFailed, StoreError};
@@ -137,7 +138,11 @@ fn profile_for(
         .find(|name| !taken.contains(&name.to_lowercase()))
         .unwrap_or_else(|| format!("{base} ({})", existing.len() + NAME_TRIES));
     connection.execute(
-        "INSERT INTO staff_profiles (name) VALUES (?1)",
+        concat!(
+            "INSERT INTO staff_profiles (id, name) VALUES (",
+            next_id!(staff_profiles),
+            ", ?1)"
+        ),
         params![name],
     )?;
     let profile = connection.last_insert_rowid();

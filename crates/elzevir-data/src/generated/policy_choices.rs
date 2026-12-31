@@ -1905,6 +1905,35 @@ const USE_DISCHARGE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `circulation.due_date.opening_hours`.
+const OPENING_HOURS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.due_date.opening_hours",
+    domain: ChoiceDomain::Circulation,
+    column: "opening_hours",
+    value: ChoiceType::Options {
+        values: &["ignore", "close", "open", "next_opening"],
+        koha_default: "close",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ConsiderLibraryHoursInCirculation"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-opening-hours",
+    search_words: "choice-opening-hours-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
 /// `circulation.due_date.return_before_expiry`.
 const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
     key: "circulation.due_date.return_before_expiry",
@@ -7360,6 +7389,8 @@ pub enum ChoiceKey {
     DischargeOnDateAtOnce,
     /// `circulation.discharges.use_discharge`.
     UseDischarge,
+    /// `circulation.due_date.opening_hours`.
+    OpeningHours,
     /// `circulation.due_date.return_before_expiry`.
     ReturnBeforeExpiry,
     /// `circulation.enrolment.cardnumber_longest`.
@@ -7820,7 +7851,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 300] = [
+    pub const ALL: [Self; 301] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7893,6 +7924,7 @@ impl ChoiceKey {
         Self::ItemBarcodeFallbackSearch,
         Self::DischargeOnDateAtOnce,
         Self::UseDischarge,
+        Self::OpeningHours,
         Self::ReturnBeforeExpiry,
         Self::CardnumberLongest,
         Self::CardnumberShortest,
@@ -8200,6 +8232,7 @@ impl ChoiceKey {
             Self::ItemBarcodeFallbackSearch => &ITEM_BARCODE_FALLBACK_SEARCH,
             Self::DischargeOnDateAtOnce => &DISCHARGE_ON_DATE_AT_ONCE,
             Self::UseDischarge => &USE_DISCHARGE,
+            Self::OpeningHours => &OPENING_HOURS,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
             Self::CardnumberLongest => &CARDNUMBER_LONGEST,
             Self::CardnumberShortest => &CARDNUMBER_SHORTEST,

@@ -14,7 +14,7 @@ use elzevir_domain::rule_branch::{ItemPlaces, Places};
 use jiff::Zoned;
 use rusqlite::{Connection, OptionalExtension};
 
-use crate::calendar::read_calendar;
+use crate::calendar::{read_calendar, read_hours};
 use crate::circulation_rules::read_rules;
 use crate::loans::{USE_DAYS_MODE, find_item, find_patron};
 use crate::rental_fees::LentBy;
@@ -82,7 +82,9 @@ pub(crate) fn read(
     let rules = read_rules(connection)?;
     let rule = loan_rule(&rules, &scope, USE_DAYS_MODE);
     let calendar = read_calendar(connection, branch.0)?;
-    let Ok(due) = checkout_due(now, &choices.due_date(&rule, &calendar, Some(expires))) else {
+    let hours = read_hours(connection, branch.0)?;
+    let period = choices.due_date(&rule, (&calendar, &hours), Some(expires));
+    let Ok(due) = checkout_due(now, &period) else {
         return Ok(None);
     };
     let lent = LentBy {

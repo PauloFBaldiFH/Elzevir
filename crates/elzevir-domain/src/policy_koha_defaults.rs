@@ -9,6 +9,7 @@ use super::MoneyLimit;
 use crate::barcode_filter::BarcodeFilter;
 use crate::category_move::OnCategoryChange;
 use crate::checkout::{LostItemCheckout, OverduesBlockCheckout};
+use crate::due_date::ConsiderLibraryHours;
 use crate::expired_patron::ExpiredPatronBlocks;
 use crate::fine::FinesCalendar;
 use crate::high_holds::{HighHoldsControl, IgnoredStatuses};
@@ -246,6 +247,24 @@ pub(crate) const fn koha_whole_number(choice: ChoiceKey) -> u32 {
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::Options { .. }
         | ChoiceType::OptionSet { .. } => 0,
+    }
+}
+
+/// The value a new Koha installation has for `ConsiderLibraryHoursInCirculation`, from the
+/// registry.
+pub(super) const fn koha_opening_hours() -> ConsiderLibraryHours {
+    match ChoiceKey::OpeningHours.info().value {
+        ChoiceType::Options { koha_default, .. } => {
+            match ConsiderLibraryHours::from_koha(koha_default) {
+                Some(value) => value,
+                None => ConsiderLibraryHours::Close,
+            }
+        }
+        ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => ConsiderLibraryHours::Close,
     }
 }
 

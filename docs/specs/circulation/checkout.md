@@ -151,7 +151,7 @@
     - the loan leaves the open loans and does not enter the returned ones, so neither the reading history nor the circulation report sees it;
     - the Item is again in the branch that held it, and lost again, with its date, if the checkout found it so (item 16);
     - the status and the location that the library's rules changed at the checkout ([lost items](lost-items.md), items 5 to 7) are again what they were (EMP-12 of the audit of 2026-12: an Item could stay not for loan with no apparent reason);
-    - the borrower's hold that the checkout filled is as it was: waiting for pickup with its last day, or at its place in the queue, suspended if it was, with the queue renumbered ([holds](holds.md), item 17). It keeps its number, unless a hold placed in between took it. A hold of another patron over which the Item was lent never changed;
+    - the borrower's hold that the checkout filled is as it was: waiting for pickup with its last day, or at its place in the queue, suspended if it was, with the queue renumbered ([holds](holds.md), item 17). It keeps its number, which a hold placed in between no longer takes ([history](../catalog/history.md), section 4, item 8). Where one placed by an older version has it, the hold comes back with a new number. A hold of another patron over which the Item was lent never changed;
     - the Item leaves the patron's checkout notice that has not gone out, and an empty notice is not sent. A notice already sent stays, and does not stop the undo;
     - the day of the patron's latest checkout goes back, unless another checkout has it.
 

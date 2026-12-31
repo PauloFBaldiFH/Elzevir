@@ -1860,6 +1860,13 @@
     adds `circulation.recalls.recall_goes_first` to `circulation_settings`, off
     at first. It has no Koha preference: Koha always looks at a recall before
     the holds. Its effect is in [recall](../circulation/recall.md), item 9.
+155. **Loans by the hour and the opening hours, in the group "Loans and due
+    dates"** (evolution roadmap item `U-03`). Migration 500 adds
+    `circulation.due_date.opening_hours` (Koha:
+    `ConsiderLibraryHoursInCirculation`, `close`), empty at first. Its fourth
+    value, `next_opening`, is of Elzevir. It has no key in the file, and the
+    switch from Koha saves it. Its effect is in
+    [due dates](../circulation/due-date.md), items 5 to 7a.
 
 ## 2. Koha origins
 

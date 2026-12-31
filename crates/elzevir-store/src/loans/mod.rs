@@ -38,7 +38,7 @@ use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::accounts::owed_for_loans;
-use crate::calendar::read_calendar;
+use crate::calendar::{read_calendar, read_hours};
 use crate::catalog::exists;
 use crate::circulation_rules::read_rules;
 use crate::course_rules::current_policy;
@@ -1160,10 +1160,11 @@ fn checked(
     past_the_rules(&mut check, past)?;
     let scope = item.rules_at(rules_branch, category);
     let calendar = read_calendar(connection, rules_branch.0).map_err(storage)?;
+    let hours = read_hours(connection, rules_branch.0).map_err(storage)?;
     let rule = loan_rule(&rules, &scope, USE_DAYS_MODE);
     // The loan as the rules give it, on-site or not: what a shorter loan is measured
     // against (Koha: `checkHighHolds` calls `CalcDateDue` without the on-site flag).
-    let dates = policy.due_date(&rule, &calendar, Some(expires));
+    let dates = policy.due_date(&rule, (&calendar, &hours), Some(expires));
     let regular_due = checkout_due(&request.at, &dates);
     let chosen = match &of_partner {
         Some(day) => Some(day.clone()),

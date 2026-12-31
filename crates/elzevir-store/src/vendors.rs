@@ -21,6 +21,7 @@ use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
 use elzevir_domain::acquisitions::vendor::{Contact, Vendor, VendorRefusal};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
+use crate::next_id::next_id;
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -86,7 +87,11 @@ pub(crate) fn insert(
     check_currencies(connection, &vendor.purchasing, None)?;
     connection
         .execute(
-            "INSERT INTO vendors (name, active, notes) VALUES (?1, ?2, ?3)",
+            concat!(
+                "INSERT INTO vendors (id, name, active, notes) VALUES (",
+                next_id!(vendors),
+                ", ?1, ?2, ?3)"
+            ),
             params![vendor.name, vendor.active, vendor.notes],
         )
         .map_err(storage)?;
