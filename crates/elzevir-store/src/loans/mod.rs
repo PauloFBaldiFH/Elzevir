@@ -1146,7 +1146,7 @@ fn checked(
             younger_than: younger_than(connection, (request.patron, item.instance), today)
                 .map_err(storage)?,
             previous_loan: previous_loan(connection, &item, request, policy).map_err(storage)?,
-            parts: crate::catalog::item_parts(connection, ItemId(item.id))?,
+            parts: crate::kit_pieces::desk_parts(connection, ItemId(item.id))?,
             apart: kept_apart(connection, (request, actor), item.places(), policy)?,
         },
         &excepted.checkout(),

@@ -7185,6 +7185,7 @@ circulation-desk = Desk at
 checkout-done = Lent until { $date }: { $barcode }.
 checkout-alert-lost = The item was lost; it is found now.
 checkout-alert-parts = It comes with: { $parts }. Check that every part goes with it.
+checkout-alert-missing = Already missing before this loan: { $pieces }. Tell the patron.
 checkout-alert-debt = The patron owes { $amount }. The library chose to only warn below the checkout debt limit (Administration > Policy choices).
 checkout-hold-fee = Hold fee of { $amount } added to the patron's account. The amount comes from the “Hold fee” rule (Administration > Circulation rules).
 checkout-rental-fee = Loan fee of { $amount } added to the patron's account. The amount comes from the “Fees” rules (Administration > Circulation rules).
@@ -7531,6 +7532,48 @@ checkin-patron-holds-waiting = { $holds ->
 }
 checkin-patron-owes = The patron who returned it owes { $amount } in all.
 checkin-parts = It comes with: { $parts }.
+checkin-missing = Already missing before this return: { $pieces }.
+pieces-title = Pieces of a kit
+pieces-count-link = Count the pieces
+pieces-none = This item has no list of pieces to count.
+pieces-column-piece = Piece
+pieces-column-count = In the kit
+pieces-column-here = Here now
+pieces-column-missing = Missing
+pieces-here-label = How many are here now: { $piece }
+pieces-missing-since = { $count } since { $date }
+pieces-row-missing = { $piece }, since { $date }
+pieces-count-hint = Saving only records what is missing. The return is not changed and nobody is charged: to charge, open the patron's account.
+pieces-save-count = Save the count
+pieces-all-here = Everything is here
+pieces-counted = { $count ->
+    [0] Count saved. Every piece is here.
+    [one] Count saved. 1 piece is missing.
+   *[other] Count saved. { $count } pieces are missing.
+}
+pieces-list = List of pieces
+pieces-list-label = Pieces, one to a line, with the number first
+pieces-list-hint = For example: 24 cards. A line without a number is one piece. An empty list means that the item is not counted any more.
+pieces-list-save = Save the list
+pieces-list-saved = List of pieces saved.
+pieces-incomplete = Kits with a piece missing
+pieces-incomplete-total = { $count ->
+    [0] No kit has a piece missing.
+    [one] 1 kit
+   *[other] { $count } kits
+}
+pieces-error-none = Nothing was saved: this item has no list of pieces. Source: the item's record now. Next: write the list, below, or ask who catalogs to write it.
+pieces-error-stale = Nothing was saved: the list of pieces changed since you opened it. Source: the item's record now. Next: count again with the new list, below.
+pieces-error-more = Nothing was saved: { $here } counted of “{ $piece }”, and the kit has { $count }. Source: the list of pieces of the item. Next: correct the number, or the list if the kit has more.
+pieces-error-number = Nothing was saved: the number of “{ $piece }” is not a whole number. Next: type how many are here, or 0 if none is.
+pieces-error-too-many = Nothing was saved: an item has at most 100 pieces. Next: group the small ones, such as “30 small parts”.
+pieces-error-long-name = Nothing was saved: the name on line { $line } has more than 200 characters. Next: shorten it.
+pieces-error-count = Nothing was saved: the number on line { $line } must be from 1 to 9999. Next: correct it.
+pieces-error-no-name = Nothing was saved: line { $line } has a number and no name. Next: write what the piece is after the number.
+pieces-error-repeated = Nothing was saved: “{ $piece }” is on the list twice. Next: leave one line, with all of them.
+pieces-error-list-stale = Nothing was saved: somebody changed this item while you wrote. Source: the item's record now. Next: compare what you typed with the pieces above and save again.
+trail-circ-count-pieces = Pieces counted: every one was there
+trail-circ-count-pieces-missing = Pieces counted, how many were missing: { $name }
 checkin-suspended = The patron is suspended until { $date }.
 checkin-suspension-no-open-day = No open day was found after { $date } to calculate the end of the suspension. Check the calendar for { $branch } and review the suspension.
 checkin-fined = Overdue fine: { $amount }.

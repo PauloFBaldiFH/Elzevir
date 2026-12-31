@@ -381,6 +381,27 @@ pub trait ItemStatusDesk: Send + Sync {
         &self,
     ) -> Result<Vec<crate::shelf_rules::ShelfRule>, crate::circulation_rules::CirculationDeskError>;
 
+    /// The pieces of an Item, `None` when it is not in the catalog
+    /// (docs/specs/circulation/kits.md, item 5).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn item_pieces(
+        &self,
+        item: ItemId,
+    ) -> Result<Option<crate::kit_pieces::ItemPieces>, crate::circulation_rules::CirculationDeskError>;
+
+    /// A page of the kits with a piece missing (docs/specs/circulation/kits.md, item 11).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn incomplete_kits(
+        &self,
+        asked: crate::kit_pieces::KitsAsked,
+    ) -> Result<crate::kit_pieces::IncompleteKits, crate::circulation_rules::CirculationDeskError>;
+
     /// The Item with this barcode, if any.
     ///
     /// # Errors

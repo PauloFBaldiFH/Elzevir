@@ -16,6 +16,7 @@ use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use crate::due_date::{DaysMode, HardDueDate, HardDueDateCompare, LengthUnit, LoanRule};
 use crate::high_holds::HighHolds;
 use crate::patron::PatronCategoryId;
+use crate::pieces::PartsTold;
 use crate::policy::{Resolved, Source};
 use crate::previous_loan::{AskPreviousLoan, PreviousLoan};
 use crate::repeated_reading::repeats;
@@ -953,6 +954,8 @@ pub enum Alert {
     Lost(i64),
     /// The Item comes with these parts (Koha shows them at each checkout).
     Parts(String),
+    /// These pieces were already missing (docs/specs/circulation/kits.md, item 9).
+    PiecesMissing(String),
     /// The patron owes this, below the limit, and the library chose to warn only
     /// (`AllFinesNeedOverride` off, where Koha says nothing).
     Debt(Owed),
@@ -1083,7 +1086,7 @@ pub struct CheckoutFacts {
     /// the patron keeps a reading history.
     pub previous_loan: Option<PreviousLoan>,
     /// The parts the Item comes with.
-    pub parts: Option<String>,
+    pub parts: Option<PartsTold>,
     /// The three branches, when they are kept apart.
     pub apart: Option<BranchesApart>,
 }
@@ -1151,7 +1154,7 @@ fn previous_loan_line(
 ///
 /// Koha: `C4::Circulation::CanBookBeIssued` (`ADDITIONAL_MATERIALS`).
 fn parts_line(facts: &CheckoutFacts, settings: &CheckoutSettings, check: &mut CheckoutCheck) {
-    let Some(parts) = facts.parts.clone() else {
+    let Some(PartsTold { parts, missing }) = facts.parts.clone() else {
         return;
     };
     if settings.confirm_parts.value {
@@ -1160,6 +1163,7 @@ fn parts_line(facts: &CheckoutFacts, settings: &CheckoutSettings, check: &mut Ch
     } else {
         check.alerts.push(Alert::Parts(parts));
     }
+    (check.alerts).extend(missing.map(Alert::PiecesMissing));
 }
 
 /// A Work whose audience starts at an age the patron does not have yet.
@@ -1721,11 +1725,28 @@ mod tests {
             title_on_loan: false,
             younger_than: None,
             previous_loan: None,
-            parts: Some("2 discs".to_owned()),
+            parts: Some(PartsTold {
+                parts: "2 discs".to_owned(),
+                missing: None,
+            }),
             apart: None,
         };
         let told = check_checkout(&facts, &CheckoutSettings::default());
         assert_eq!(told.alerts, [Alert::Parts("2 discs".to_owned())]);
+        // What was already missing is told too (kits.md, item 9).
+        let short = CheckoutFacts {
+            parts: facts.parts.clone().map(|told| PartsTold {
+                missing: Some("1 disc".to_owned()),
+                ..told
+            }),
+            ..facts.clone()
+        };
+        let missing = Alert::PiecesMissing("1 disc".to_owned());
+        assert!(
+            check_checkout(&short, &CheckoutSettings::default())
+                .alerts
+                .contains(&missing)
+        );
         assert!(told.is_possible() && told.confirm.is_empty());
         let asking = CheckoutSettings {
             confirm_parts: Resolved::koha_default(true),

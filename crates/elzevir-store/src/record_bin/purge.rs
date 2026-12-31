@@ -118,6 +118,7 @@ fn empty(connection: &Connection, deletion: i64) -> rusqlite::Result<()> {
     )?;
     crate::call_batches::forget(connection, deletion)?;
     crate::kept_numbers::forget(connection, deletion)?;
+    crate::kit_pieces::forget_deleted(connection, deletion)?;
     crate::spine_labels::forget(connection, deletion)?;
     for (kind, also) in [
         (EntityKind::Hub, ""),

@@ -1031,6 +1031,15 @@ fn without_patron(entry: &TrailEntry) -> What {
     }
 }
 
+/// The line of a count of the pieces of a kit (docs/specs/circulation/kits.md, item 12).
+fn counted(kind: &str, missing: u64) -> What {
+    let after = if missing == 0 { "" } else { ".missing" };
+    What::Named {
+        kind: format!("{kind}{after}"),
+        name: missing.to_string(),
+    }
+}
+
 /// The line of a circulation command: who borrowed, renewed or held which Item, a payment, or
 /// a change of Item status. Kept apart from [`describe`] so each stays one screen long.
 fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> What {
@@ -1127,6 +1136,7 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             },
             name: String::new(),
         },
+        CirculationCommand::CountPieces(asked) => counted(&entry.kind, asked.missing()),
         CirculationCommand::SetItemStatus(change) => What::Status {
             status: change.kind,
             from: change.from,
