@@ -1429,6 +1429,12 @@ patron-field-error-printed-on-cards = Modelos de carteirinha imprimem este campo
 patron-field-error-unknown = Esse campo ou opção não existe mais.
 patron-group-extra = Campos adicionais
 patron-extra-only-for = só para
+patron-extra-other-category = { $count ->
+    [one] Este leitor tem 1 campo de outra categoria.
+   *[other] Este leitor tem { $count } campos de outra categoria.
+}
+patron-extra-kept = Salvar mantém o que está lá, mesmo com a caixa vazia. Só “Apagar” tira.
+patron-extra-erase = Apagar o que está em “{ $field }”
 patron-extra-error-missing = Um campo obrigatório (marcado abaixo) está sem valor.
 patron-extra-error-invalid = Um campo (marcado abaixo) tem um valor inválido: uma data que não é data, um texto com mais de 255 caracteres ou uma opção que não existe mais.
 patron-extra-error-repeated = Um campo (marcado abaixo) aceita um valor só, ou no máximo 20.
@@ -7211,6 +7217,7 @@ trail-change = { $part }: { $was } → { $became }
 trail-change-unshown = { $part } alterado
 trail-category-notices = Avisos, copiados da nova categoria
 trail-additional-fields = Campos adicionais
+trail-additional-field = Campo adicional “{ $name }”
 trail-patron-gone = O histórico deste leitor não é mostrado.
 trail-patron-gone-value = O leitor número { $patron } foi anonimizado ou não existe.
 trail-patron-gone-source = O histórico de um leitor anonimizado seria um histórico de leitura sem consentimento, por isso nenhuma tela o mostra (proteção de dados).

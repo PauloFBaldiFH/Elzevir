@@ -223,6 +223,7 @@ fn approving_puts_only_the_fields_asked_on_the_record() {
                 row_version: record.row_version,
                 category_notices: false,
                 checked_on: None,
+                erase: Vec::new(),
                 fields: edited,
             })),
         )

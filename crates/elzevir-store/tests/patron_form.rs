@@ -245,6 +245,7 @@ fn a_required_field_is_refused_when_empty() {
         row_version,
         category_notices: false,
         checked_on: None,
+        erase: Vec::new(),
         fields: bare("1"),
     };
     assert_eq!(
@@ -370,6 +371,7 @@ fn a_card_number_has_the_length_of_the_library() {
             row_version,
             category_notices: false,
             checked_on: None,
+            erase: Vec::new(),
             fields,
         })))
     };
@@ -459,6 +461,7 @@ fn an_age_limit_refuses_a_registration() {
             row_version,
             category_notices: false,
             checked_on: None,
+            erase: Vec::new(),
             fields: PatronFields {
                 surname: surname.to_owned(),
                 ..born("1", date_of_birth)

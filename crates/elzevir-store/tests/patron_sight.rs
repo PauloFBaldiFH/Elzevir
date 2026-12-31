@@ -219,6 +219,7 @@ impl Network {
             row_version: stored.row_version,
             category_notices: false,
             checked_on: None,
+            erase: Vec::new(),
             fields: PatronFields {
                 branch: *self.branches.get(to).unwrap(),
                 ..stored.fields

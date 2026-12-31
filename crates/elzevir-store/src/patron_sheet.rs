@@ -488,6 +488,7 @@ fn overwrite(
         row_version: patron.row_version,
         category_notices: false,
         checked_on: None,
+        erase: Vec::new(),
         fields: patron.fields,
     };
     let card = &update.fields.cardnumber;

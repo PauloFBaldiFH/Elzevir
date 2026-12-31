@@ -59,7 +59,7 @@ A school extends the enrolment of 400 pupils for another year; a library that cl
     - The category registrations wait in is not offered: it would turn patrons into registrations.
     - A registration that waits for acceptance ([patron account](../opac/patron-account.md), item 40) is not accepted by a batch: it is left as it is, counted with the reason.
     - A patron with a guarantor does not go to a category that never has guarantors, because the guarantor would be lost and undoing could not bring them back. They are left as they are, counted with the reason, and the change is made on their record.
-    - The values of additional fields of the former category stay until the next edit of the record ([additional fields](patron-attributes.md), item 11), so that undoing finds them.
+    - The values of additional fields of the former category stay ([additional fields](patron-attributes.md), item 11), so undoing finds them.
 23. **Branch.** The patron's own library. Loans, holds and debts stay where they are.
 24. **One additional field**: give it a value, or leave it empty. The value takes the place of every value the patron has in that field, also when the field takes more than one. A field whose value cannot be repeated between patrons is not offered (Koha: `next if $attr_type->unique_id`), and a required field cannot be left empty. A patron of a category the field is not for is left as they are, counted with the reason.
 25. **The preview, the page of the batch and the History** show the names of the categories, the branches and the options, not their numbers; one that was deleted since shows its number.

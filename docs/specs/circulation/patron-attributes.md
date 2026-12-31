@@ -27,16 +27,22 @@ Koha lets a library define its own patron fields (`borrower_attribute_types`), a
    - **repeatable** is turned off while a patron holds two values, or **unique** is turned on while two patrons share one (Koha: `Koha::Patron::Attribute::Type::check_repeatables` and `check_unique_ids`, 409);
    - an option some patron holds is removed (409);
    - the category does not exist.
-5. Turning **required** on does not touch patrons who have no value; their next edit asks for one. Limiting a field to a category keeps the values of patrons of other categories until their next edit.
+5. Turning **required** on does not touch patrons who have no value; their next edit asks for one. Limiting a field to a category keeps the values of patrons of other categories (item 11).
 6. Deleting a field is refused while a patron holds a value for it (Koha: `admin/patron-attr-types.pl`, `ERROR_delete_in_use`, 409).
 7. Every change goes to the `audit_log` with who made it.
 
 ### The values (part b)
 
 8. The patron form shows, after the fixed fields, the additional fields of the patron's category and those of all categories, in name order. A text field is a text box, a date field a date box, a list field a selection. A repeatable field shows its values and one empty box more; at most 20 values per field.
-9. The values are saved with the patron, in the same command, transaction and `row_version` as the other fields (patrons, item 7). Texts are trimmed and an empty box is no value. Saving replaces all of the patron's values.
+9. The values are saved with the patron, in the same command, transaction and `row_version` as the other fields (patrons, item 7). Texts are trimmed and an empty box is no value. Saving replaces the patron's values of the fields that apply to their category; item 11 says what happens to the others.
 10. The form comes back with what was typed and the reason (422) when a required field has no value, a date is not a date, a text is too long, an option does not belong to the field, or a field that is not repeatable has two values (or any field more than 20); with 409 when a unique value is another patron's (Koha: `Koha::Patron::Attribute::store`, `unique_ok`, `repeatable_ok`, `value_ok`).
-11. The values of fields that do not apply to the patron's category are dropped on save, so changing the category drops them without a refusal. The same value twice in one field counts once.
+11. **A value of a field of another category is kept.** The patron's category may change, a field may be limited after patrons have a value, and the switch brings such values from Koha (edge case 5). Saving keeps the value: with the form, a change of many patrons, a spreadsheet, the patron's own changes on the OPAC, and when two records are merged. Koha does the same: its form hides the field and posts it, value and all.
+    - An empty box does not take the value away, and a value that is typed over it is saved under the rules of item 10. The field is never required of that patron.
+    - A patron who holds no value of the field does not get one while it is for another category: what the form sends for it is left out.
+    - The value counts again, with nothing to do, when the patron goes back to the category.
+    - The same value twice in one field counts once.
+11a. **Only "Erase" takes it away.** The form and the record say how many fields of another category the patron has, and name the category beside each one. On the form, each has a box, "Erase what is in “Course”", which deletes the value when the form is saved. Anonymizing deletes it, and the LGPD export brings it, as with any other value (item 15).
+11b. **The History names the field.** A change of the record has a line for each additional field that changed or was erased, with the field's name as it is now and without the values, since what a library keeps in a field of its own may be sensitive. A field deleted since is "Additional fields". A value that was kept is not a change.
 12. The patron record (patrons, item 12) shows the values of every field, a list field by its label. Since the Elzevir's record is also the checkout screen, there is no separate "show at checkout" setting.
 13. The patron's OPAC account shows, read only, the fields marked **shown on the OPAC**.
 14. The staff patron search (patrons, item 10) also finds a patron by the value of a **searchable** field: by the words of the value, as with a name ([patrons](patrons.md), item 52), and with one character only by a whole word; a list field by its label. The patron search stays in SQLite behind the wall, like the names and the CPF, and does not go into the Tantivy index of the catalog.
@@ -53,11 +59,11 @@ Koha lets a library define its own patron fields (`borrower_attribute_types`), a
 
 ## 2. Edge cases
 
-1. A list field limited to a category, with a unique option: two patrons of that category cannot both hold it; a patron of another category cannot hold it at all.
+1. A list field limited to a category, with a unique option: two patrons cannot both hold it, a value kept by a patron of another category included; a patron of another category who does not hold it cannot get it.
 2. Two staff save the same patron with different values: the second is refused as stale (patrons, item 7).
 3. A field turned unique while two patrons share a value is refused, and the page counts the values shared.
 4. A Koha type whose `authorised_value_category` has no values becomes a list field with no option, which item 2 forbids: it becomes a text field instead, and the report counts it.
-5. A Koha value of a type limited to another category than the patron's is migrated anyway (Koha keeps it), and the patron's next edit drops it (item 11).
+5. A Koha value of a type limited to another category than the patron's is migrated anyway (Koha keeps it), and the patron's edits keep it (item 11).
 
 ## 3. Origin in Koha
 
@@ -67,11 +73,12 @@ Koha lets a library define its own patron fields (`borrower_attribute_types`), a
 
 ## 4. Parity
 
-`free` for the screens. The migration is checked on the oracle's copy with `verify-koha` (item 19). The rules of items 4 and 10 have unit tests, refusal tests and a test of concurrent edits; the search has a store test with fictitious patrons.
+`free` for the screens. The migration is checked on the oracle's copy with `verify-koha` (item 19). The rules of items 4 and 10 have unit tests, refusal tests and a test of concurrent edits; the search has a store test with fictitious patrons. Item 11 follows what Koha did on the oracle on 2026-12-31 (`tools/koha-parity/other_category_fields.pl`, recorded in `koha-other-category-fields-oracle.tsv`): an edit, a change of category and the way back keep the value, and a field required in the other category is not asked.
 
 ## 5. Deviations
 
 - Koha lets the kind of a field change while patrons hold values; the Elzevir refuses (item 4).
+- A value of a field of another category goes only with "Erase" (item 11a). In Koha it also goes when an import or a tool saves the patron without it: a spreadsheet that names another field and does not preserve the rest deletes it, as recorded. Koha also takes the field for a patron of another category who never had it, when a tool sends it; its form hides it, and the Elzevir leaves it out (item 11).
 - Koha's branch limits, `class`, OPAC editing and `keep_for_pseudonymization` are not kept. OPAC editing is part of A14 (Phase 8); the others are counted by the migration (item 18).
 
 ## 6. Out of this version

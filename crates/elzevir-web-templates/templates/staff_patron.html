@@ -393,7 +393,8 @@
   {% if !header.extra.is_empty() %}
   <section aria-labelledby="patron-group-extra">
     <h2 class="column-head" id="patron-group-extra">{{ t.get("patron-group-extra") }}</h2>
-    <dl class="patron-fields">{% for (name, value) in header.extra %}<dt>{{ name }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
+    {% if header.extra_of_other_category > 0 %}<p class="form-hint">{{ t.get_numbers("patron-extra-other-category", [("count", header.extra_of_other_category)]) }}</p>{% endif %}
+    <dl class="patron-fields">{% for line in header.extra %}<dt>{{ line.name }}{% if let Some(category) = line.other_category %} <span class="form-hint">({{ t.get("patron-extra-only-for") }} {{ category }})</span>{% endif %}</dt><dd>{{ line.value }}</dd>{% endfor %}</dl>
   </section>
   {% endif %}
 </div>

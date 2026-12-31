@@ -176,6 +176,7 @@ impl Library {
             row_version: found.row_version,
             category_notices: false,
             checked_on: None,
+            erase: Vec::new(),
             fields: PatronFields {
                 category,
                 ..found.fields

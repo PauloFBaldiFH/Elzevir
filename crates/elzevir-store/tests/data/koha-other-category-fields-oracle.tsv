@@ -1,0 +1,12 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/other_category_fields.pl
+# case	values held after
+enrolled in the category	FICTCOURSE=Letras, FICTLOCKER=7
+moved to another category	FICTCOURSE=Letras, FICTLOCKER=7
+then only the phone changed	FICTCOURSE=Letras, FICTLOCKER=7
+then back to the category	FICTCOURSE=Letras, FICTLOCKER=7
+the value left out of what is posted	FICTLOCKER=7
+a patron of another category who had none	FICTCOURSE=Letras
+mandatory in the other category only	FICTLOCKER=7
+a spreadsheet that names one	FICTLOCKER=8
+a spreadsheet that preserves the others	FICTCOURSE=Letras, FICTLOCKER=8
+# undone

@@ -22,7 +22,7 @@ use elzevir_app::patron_batches::{
 use elzevir_app::patron_fields::{ExtraProblem, ExtraValue};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronDeskError, PatronOutput, PatronRefusal,
-    Retention,
+    PatronUpdate, Retention,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::BranchId;
@@ -680,6 +680,42 @@ fn an_additional_field_is_filled_or_emptied_and_goes_back() {
         (changing, left),
         (vec![1, 2], vec![(Obstacle::OtherCategory, 7)])
     );
+}
+
+/// Item 22: a batch that changes the category leaves the values of the fields of the former
+/// one, an edit of the record keeps them, and undoing finds them.
+#[test]
+fn a_change_of_category_keeps_the_fields_of_the_former_one() {
+    let library = Library::with_fields();
+    library.run(
+        "UPDATE patrons SET category_id = 2 WHERE id = 1;
+         INSERT INTO patron_field_values (patron_id, field_id, text) VALUES (1, 2, 'Secretaria');",
+    );
+    let pupils = PatronChange::Category(NewCategory {
+        category: PatronCategoryId(1),
+        expires: None,
+        notices: false,
+        waiting: None,
+    });
+    let batch = library.change(&[1], &pupils);
+    assert_eq!(library.held(1, 2), "Secretaria");
+    let stored = library.store.patron(PatronId(1)).unwrap().unwrap();
+    let mut fields = stored.fields;
+    fields.phone = Some("4433221100".to_owned());
+    fields.extra.retain(|extra| extra.field != PatronFieldId(2));
+    let edit = PatronUpdate {
+        patron: PatronId(1),
+        row_version: stored.row_version,
+        category_notices: false,
+        checked_on: None,
+        erase: Vec::new(),
+        fields,
+    };
+    let edit = PatronCommand::Update(Box::new(edit));
+    library.store.apply(CLERK, edit).unwrap();
+    assert_eq!(library.held(1, 2), "Secretaria");
+    assert_eq!(library.undo(batch), 1);
+    assert_eq!(library.held(1, 2), "Secretaria");
 }
 
 /// Item 26: a value that no longer fits its field is not given back.
