@@ -154,7 +154,8 @@ pub(super) fn online(command: &OnlineCommand, output: &WriteOutput) -> Touched {
                 OnlineCommand::Agreement(AgreementCommand::Delete { .. })
                 | OnlineCommand::Platform(_)
                 | OnlineCommand::Package(_)
-                | OnlineCommand::Titles(_) => None,
+                | OnlineCommand::Titles(_)
+                | OnlineCommand::Refresh { .. } => None,
             };
             Touches::default()
                 .id(E::OnlineAgreement, id.0)
@@ -163,6 +164,7 @@ pub(super) fn online(command: &OnlineCommand, output: &WriteOutput) -> Touched {
         }
         OnlineOutput::Platform(id) => one(E::OnlinePlatform, id.0),
         OnlineOutput::Package(id) => one(E::OnlinePackage, id.0),
+        OnlineOutput::Refreshed(_) => Touched::Nothing(Untouched::Run),
         // The beginning and the end of a file, and what was done by hand: never each slice.
         OnlineOutput::Titles(done) => {
             let is_read = matches!(command, OnlineCommand::Titles(TitleCommand::Read { .. }));

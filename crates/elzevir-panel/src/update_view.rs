@@ -188,6 +188,8 @@ fn failed(job: &Job) -> bool {
         "op-failed"
             | "op-interrupted"
             | "op-undone"
+            | "op-uncopied"
+            | "op-later-work"
             | "op-unfinished"
             | "op-unreachable"
             | "op-denied"

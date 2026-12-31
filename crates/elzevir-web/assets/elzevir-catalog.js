@@ -448,9 +448,9 @@ function waysOf(block) {
     const others = [...document.querySelectorAll(beside.cards)].filter((card) => card.dataset.node !== block.dataset.node);
     way(others, says.mergeRecord, says.dropMerge, (card) => openMove(endpoint, beside.prefix + card.dataset.node.slice(1)));
   }
-  const parent = level === "instance" ? BESIDE.work : level === "items" ? BESIDE.instance : null;
-  if (parent && block.querySelector('[data-action="move-instance"], [data-action="move-item"]')) {
-    const mover = level === "instance" ? instanceMover(block.dataset.node.slice(1)) : itemMover(block.dataset.item);
+  const parent = { work: BESIDE.hub, instance: BESIDE.work, items: BESIDE.instance }[level];
+  if (parent && block.querySelector('[data-action="move-work"], [data-action="move-instance"], [data-action="move-item"]')) {
+    const mover = level === "items" ? itemMover(block.dataset.item) : MOVERS[level](block.dataset.node.slice(1));
     const others = [...document.querySelectorAll(parent.cards)].filter((card) => !tokens(block).includes(card.dataset.node));
     way(others, says.move, says.dropMove, (card) => openMove(mover, parent.prefix + card.dataset.node.slice(1)));
   }
@@ -4732,6 +4732,8 @@ document.addEventListener("click", (event) => {
 // shows the server's reading of both records and what moves with the Item.
 const itemMover = (item) => `/equipe/acervo/exemplar/${encodeURIComponent(item)}/mover`;
 const instanceMover = (instance) => `/equipe/acervo/instancia/${encodeURIComponent(instance)}/mover`;
+const workMover = (work) => `/equipe/acervo/obra/${encodeURIComponent(work)}/mover`;
+const MOVERS = { work: workMover, instance: instanceMover };
 
 // A destination chosen from the list or dropped is sent as its record number; the field
 // keeps what the person typed, never that number.
@@ -4828,7 +4830,8 @@ function moveBody(form) {
       })),
     };
   }
-  const body = { version: Number(form.dataset.version), to: Number(form.dataset.to) };
+  // A Work may go to no Hub at all (moving.md, item 42).
+  const body = { version: Number(form.dataset.version), to: form.dataset.to ? Number(form.dataset.to) : null };
   const emptied = form.querySelector("[name=emptied]:checked");
   if (emptied) body.emptied = emptied.value;
   return body;
@@ -4909,6 +4912,12 @@ document.addEventListener("click", (event) => {
   if (series) {
     event.preventDefault();
     openMove(`/equipe/acervo/matriz/${encodeURIComponent(series.dataset.hub)}/serie`);
+    return;
+  }
+  const work = target?.closest('[data-action="move-work"]');
+  if (work) {
+    event.preventDefault();
+    openMove(workMover(work.dataset.work));
     return;
   }
   const open = target?.closest('[data-action="move-item"], [data-action="move-instance"]');

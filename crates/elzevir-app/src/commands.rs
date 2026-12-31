@@ -1145,6 +1145,7 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::SaveItems(_) => "catalog.save_items",
         CatalogCommand::MoveItem(_) => "catalog.move_item",
         CatalogCommand::MoveInstance(_) => "catalog.move_instance",
+        CatalogCommand::MoveWork(_) => "catalog.move_work",
         CatalogCommand::ChangeItems(_) => "catalog.change_items",
         CatalogCommand::ChangeItemList(_) => "catalog.change_item_list",
         CatalogCommand::DeleteItems(_) => "catalog.delete_items",

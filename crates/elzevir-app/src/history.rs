@@ -33,6 +33,33 @@ fn with_records(blocks: &[EntityRef], records: &[InstanceId]) -> Vec<EntityRef> 
     blocks.iter().copied().chain(records).collect()
 }
 
+/// What moved, where it was and where it is now.
+fn moved(output: &CatalogOutput) -> Vec<EntityRef> {
+    let one = |entity, id| EntityRef { entity, id };
+    match output {
+        CatalogOutput::ItemMoved { item, from, to, .. } => vec![
+            one(EntityKind::Item, item.0),
+            one(EntityKind::Instance, from.0),
+            one(EntityKind::Instance, to.0),
+        ],
+        CatalogOutput::InstanceMoved {
+            instance, from, to, ..
+        } => vec![
+            one(EntityKind::Instance, instance.0),
+            one(EntityKind::Work, from.0),
+            one(EntityKind::Work, to.0),
+        ],
+        // Either place may be no Hub at all.
+        CatalogOutput::WorkMoved { work, from, to, .. } => {
+            let hubs = [from, to].into_iter().flatten();
+            std::iter::once(one(EntityKind::Work, work.0))
+                .chain(hubs.map(|hub| one(EntityKind::Hub, hub.0)))
+                .collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
 /// The entities a catalog command touched, given what it returned: the ones whose
 /// history it belongs to.
 #[must_use]
@@ -102,7 +129,11 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         // 46).
         CatalogOutput::Purged(purged) => with_records(&purged.blocks, &purged.records),
         // Every block that went back, and the records of the Items (undo.md, item 23).
-        CatalogOutput::Undone(undone) => with_records(&undone.blocks, &undone.records),
+        CatalogOutput::Undone(undone) => {
+            let mut entities = with_records(&undone.blocks, &undone.records);
+            entities.extend(undone.hubs.iter().map(|hub| one(EntityKind::Hub, hub.0)));
+            entities
+        }
         // Both records, the Work the absorbed one was of, and each entity that names the
         // other of the two now (record-merge.md, item 19).
         CatalogOutput::Merged(merged) => merged.entities(),
@@ -120,19 +151,9 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
             .chain(deleted.above)
             .collect(),
         CatalogOutput::StatementsSet { subject, .. } => vec![*subject],
-        CatalogOutput::ItemMoved { item, from, to, .. } => vec![
-            one(EntityKind::Item, item.0),
-            instance(from.0),
-            instance(to.0),
-        ],
-        CatalogOutput::InstanceMoved {
-            instance: i,
-            from,
-            to,
-            ..
-        } => {
-            vec![instance(i.0), work(from.0), work(to.0)]
-        }
+        CatalogOutput::ItemMoved { .. }
+        | CatalogOutput::InstanceMoved { .. }
+        | CatalogOutput::WorkMoved { .. } => moved(output),
         CatalogOutput::AuthorityUnlinked { works }
         | CatalogOutput::AuthoritiesMerged { works, .. }
         | CatalogOutput::HeadingsLinked { works, .. } => works.iter().map(|w| work(w.0)).collect(),
@@ -376,6 +397,8 @@ pub enum Change {
     ItemMoved,
     /// It moved an Instance from one Work to another (docs/specs/catalog/moving.md, §4).
     InstanceMoved,
+    /// It moved a Work to another Hub or out of one (docs/specs/catalog/moving.md, §5b).
+    WorkMoved,
     /// It said the title, received on an order, is cataloged
     /// (docs/specs/catalog/quality-rules.md, item 26).
     CatalogingFinished,
@@ -551,6 +574,7 @@ fn change_of(command: &WriteCommand) -> Change {
             Change::DeskRecordReviewed { shown: review.show }
         }
         CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
+        CatalogCommand::MoveWork(_) => Change::WorkMoved,
         _ => Change::Other,
     }
 }

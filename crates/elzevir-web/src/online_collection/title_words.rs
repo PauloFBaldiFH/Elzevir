@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What the pages of a list of titles say of a title and of a file.
 
+use elzevir_app::online_collection::access::{Audience, HeldTitle, NoAccess};
 use elzevir_app::online_collection::titles::MAX_FILE_BYTES;
 use elzevir_domain::acquisitions::kbart::{
     Depth, Embargo, EmbargoSide, EmbargoUnit, Issue, ListRefusal, ListedTitle, MAX_FIELD_CHARS,
     MAX_ROWS, PartialDay, ProblemKind, RowProblem,
 };
 use elzevir_web_templates::I18n;
+use jiff::civil::Date;
 
 /// A day, a month, or a year.
 fn partial(t: &I18n, day: PartialDay) -> String {
@@ -38,18 +40,46 @@ fn issue(t: &I18n, issue: &Issue) -> String {
     said.join(", ")
 }
 
+/// From which issue to which; `None` when neither is known.
+pub(crate) fn stretch(t: &I18n, first: &Issue, last: &Issue) -> Option<String> {
+    let (first, last) = (issue(t, first), issue(t, last));
+    match (first.is_empty(), last.is_empty()) {
+        (true, true) => None,
+        (false, true) => Some(t.get_with("online-covers-from", "first", &first)),
+        (true, false) => Some(t.get_with("online-covers-to", "last", &last)),
+        (false, false) => {
+            Some(t.get_texts("online-covers-both", &[("first", &first), ("last", &last)]))
+        }
+    }
+}
+
+/// Whether the title can be read `today`, which issues, and for whom; or why not (item 42).
+pub(super) fn today(t: &I18n, held: &HeldTitle, today: Date) -> String {
+    let covers = match held.read_on(today) {
+        Ok(covers) => covers,
+        Err(NoAccess::PackageOutOfUse) => return t.get("online-today-out-of-use"),
+        Err(NoAccess::Left(day)) => {
+            return t.get_with("online-today-left", "day", &super::words::day(t, day));
+        }
+        Err(NoAccess::NoAgreement) => return t.get("online-today-no-agreement"),
+        Err(NoAccess::NoIssues) => return t.get("online-today-no-issues"),
+    };
+    let whom = t.get(match held.audience {
+        Audience::Everybody => "online-today-everybody",
+        Audience::Some(_) => "online-today-some",
+    });
+    match stretch(t, &covers.first, &covers.last) {
+        Some(covers) => format!(
+            "{whom} {}",
+            t.get_with("online-today-covers", "covers", &covers)
+        ),
+        None => whom,
+    }
+}
+
 /// Which issues are there.
 pub(super) fn covers(t: &I18n, title: &ListedTitle) -> String {
-    let first = issue(t, &title.first);
-    let last = issue(t, &title.last);
-    let mut said = match (first.is_empty(), last.is_empty()) {
-        (true, true) => Vec::new(),
-        (false, true) => vec![t.get_with("online-covers-from", "first", &first)],
-        (true, false) => vec![t.get_with("online-covers-to", "last", &last)],
-        (false, false) => {
-            vec![t.get_texts("online-covers-both", &[("first", &first), ("last", &last)])]
-        }
-    };
+    let mut said: Vec<String> = stretch(t, &title.first, &title.last).into_iter().collect();
     said.extend(title.embargo.iter().map(|one| wall(t, *one)));
     said.join("; ")
 }

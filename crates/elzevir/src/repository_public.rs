@@ -44,6 +44,12 @@ impl PublicRepository for Public {
 }
 
 impl r::DiscoveryReader for Public {
+    fn read_online(
+        &self,
+        instances: &[r::InstanceId],
+    ) -> r::Result<std::collections::BTreeSet<r::InstanceId>> {
+        self.store.read_online(instances)
+    }
     fn published_deposits(
         &self,
         instances: &[r::InstanceId],

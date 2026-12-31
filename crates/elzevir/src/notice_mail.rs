@@ -44,6 +44,9 @@ use crate::notice_queue::{self, Delivery, Done, RefusedKeys, failed};
 /// How long between runs (Koha's crontab runs the queue every 15 minutes).
 const EVERY: Duration = Duration::from_mins(15);
 
+/// How long the mail server may take in each step of a mail that somebody waits for.
+const PATIENCE: Duration = Duration::from_secs(10);
+
 /// How the connection to the mail server is protected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Security {
@@ -112,12 +115,25 @@ impl std::fmt::Debug for MailSettings {
 
 impl MailSettings {
     pub(crate) fn transport(&self) -> Result<SmtpTransport, lettre::transport::smtp::Error> {
+        self.transport_within(None)
+    }
+
+    /// The connection, with how long the server may take in each step; without it, the minute
+    /// of the library that speaks to it.
+    fn transport_within(
+        &self,
+        patience: Option<Duration>,
+    ) -> Result<SmtpTransport, lettre::transport::smtp::Error> {
         let builder = match self.security {
             Security::Tls => SmtpTransport::relay(&self.host)?,
             Security::StartTls => SmtpTransport::starttls_relay(&self.host)?,
             Security::None => SmtpTransport::builder_dangerous(&self.host),
         };
         let builder = builder.port(self.port);
+        let builder = match patience {
+            Some(patience) => builder.timeout(Some(patience)),
+            None => builder,
+        };
         Ok(match &self.credentials {
             Some((user, password)) => {
                 builder.credentials(Credentials::new(user.clone(), password.clone()))
@@ -205,7 +221,10 @@ impl MailNow for MailAtOnce {
                 builder = builder.reply_to(reply_to.clone());
             }
             let message = builder.body(body.to_owned()).map_err(|e| e.to_string())?;
-            let transport = self.settings.transport().map_err(|e| e.to_string())?;
+            let transport = self
+                .settings
+                .transport_within(Some(PATIENCE))
+                .map_err(|e| e.to_string())?;
             self.settings
                 .send(&transport, &message)
                 .map_err(|e| e.to_string())

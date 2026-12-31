@@ -213,6 +213,7 @@ fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
         Change::ListedAgain => t.get("history-listed-again"),
         Change::ItemMoved => t.get("history-item-moved"),
         Change::InstanceMoved => t.get("history-instance-moved"),
+        Change::WorkMoved => t.get("history-work-moved"),
         Change::CatalogingFinished => t.get("history-cataloging-finished"),
         Change::MistakeReported => t.get("history-mistake-reported"),
         Change::MistakeReportedByStaff => t.get("history-mistake-reported-by-staff"),

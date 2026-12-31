@@ -69,6 +69,10 @@ const FATES: &[(&str, Merging)] = &[
         Bin("what the kept one misses is read again, with what it received"),
     ),
     (
+        "online_open_instances",
+        Bin("what the search was told can be read online: the kept one is told within the hour"),
+    ),
+    (
         "instances_to_catalog",
         Bin("the cataloger's list: whoever merged has just handled the record"),
     ),

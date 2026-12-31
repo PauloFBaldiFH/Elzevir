@@ -12,6 +12,8 @@ use super::cash_pages::{Person, never, plain, says};
 use super::{Server, assert_status, library, sign_in, start, value_of};
 use crate::store_access::{open, submit};
 
+mod access;
+
 const HOME: &str = "/equipe/acervo-online";
 const AGREEMENTS: &str = "/equipe/acervo-online/acordos";
 const PLATFORMS: &str = "/equipe/acervo-online/plataformas";
@@ -111,7 +113,7 @@ fn the_online_collection_is_kept_and_leaves_with_its_module() {
         &format!("{PACKAGES}/novo"),
         &format!(
             "csrf={token}&acao=salvar&nome=Peri%C3%B3dicos&plataforma=1&conteudo=journals\
-             &escolha=whole&acordo-1=1&em_uso=1"
+             &escolha=whole&publico=todos&acordo-1=1&em_uso=1"
         ),
     );
     says(&page, &["The package was created."]);
@@ -168,7 +170,7 @@ fn a_list_of_titles_is_checked_used_and_tied_on_the_pages() {
     let token = all.token();
     let page = all.done(
         &format!("{PACKAGES}/novo"),
-        &format!("csrf={token}&acao=salvar&nome=Pacote&conteudo=journals&escolha=whole&em_uso=1"),
+        &format!("csrf={token}&acao=salvar&nome=Pacote&conteudo=journals&escolha=whole&publico=todos&em_uso=1"),
     );
     says(&page, &["List of titles: 0 titles"]);
     let titles = format!("{PACKAGES}/1/titulos");

@@ -6,6 +6,8 @@
 // save goes back; a change somebody else made since is refused with who and when; and the
 // History of a block leads to the page that undoes, by keyboard. A merge of authorities is
 // undone from the list where it was made and from the History (authority-merge.md, item 61).
+// A Work goes out of its Hub by its button and into another one by M and the arrows, both by
+// keyboard, and Ctrl+Z brings back the Hub that went with it (moving.md, items 38 to 42).
 //
 // Usage: node catalog-undo.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -288,8 +290,90 @@ async function check(name, browser, base, dir) {
   await page.keyboard.press("Enter");
   await page.getByText("Merge undone.").waitFor();
   assert.deepEqual(by(), apart, `${name}: undone from the History`);
+  await moves(name, page, base, db);
   db.close();
   await context.close();
+}
+
+/** The Work "Caderno do rio" leaves its Hub, which goes with it, comes back, and goes to another. */
+async function moves(name, page, base, db) {
+  db.exec(`
+    INSERT INTO hubs (id, title, sort_key, title_key) VALUES (71, 'Cadernos', 'cadernos', 'cadernos'), (72, 'Marinhas', 'marinhas', 'marinhas');
+    UPDATE works SET hub_id = 71 WHERE id = (SELECT min(id) FROM works);
+    UPDATE works SET hub_id = 72 WHERE id = 900;
+    INSERT INTO instances (work_id, title) VALUES (900, 'Caderno de campo');
+  `);
+  const work = db.prepare("SELECT min(id) AS id FROM works").get().id;
+  const hub = () => db.prepare("SELECT hub_id AS id FROM works WHERE id = ?").get(work).id;
+  const hubs = () => db.prepare("SELECT count(*) AS n FROM hubs").get().n;
+  const dialog = page.locator("dialog.move-dialog[open]");
+  const card = page.locator(`.card-work[data-node="w${work}"]:visible`);
+  const focused = () => page.evaluate(() => document.activeElement?.textContent.trim());
+  const open = async (head) => {
+    await page.goto(`${base}/equipe/acervo`);
+    const details = page.locator("details.family-focus", { has: page.locator(`.card-work[data-node="w${head}"]`) });
+    if (!(await details.evaluate((element) => element.open))) {
+      await details.locator("summary.family-row").focus();
+      await page.keyboard.press("Enter");
+    }
+    await page.locator(`.card-work[data-node="w${head}"]:visible`).waitFor();
+  };
+
+  await open(work);
+  await card.locator('[data-action="move-work"]').focus();
+  await page.keyboard.press("Enter");
+  await dialog.locator("[name=para]").waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "move-query", `${name}: the dialog opens on its field`);
+  await dialog.locator('[data-choose="bf:Hub/none"]').focus();
+  await page.keyboard.press("Enter");
+  // It is the last Work of the Hub: "Move" waits for what becomes of it.
+  const goes = dialog.locator('[name=emptied][value="Remove"]');
+  await goes.waitFor();
+  assert.ok(await dialog.locator(".move-confirm").isDisabled(), `${name}: the question comes first`);
+  await goes.focus();
+  await page.keyboard.press("Space");
+  await dialog.locator(".move-confirm:not([disabled])").focus();
+  await Promise.all([page.waitForEvent("load"), page.keyboard.press("Enter")]);
+  assert.deepEqual([hub(), hubs()], [null, 1], `${name}: out of the Hub, which went to the bin`);
+  await card.waitFor();
+  await card.focus();
+  await Promise.all([page.waitForEvent("load"), page.keyboard.press("Control+z")]);
+  await page.locator(".undo-said", { hasText: "Undone. 1 block" }).waitFor();
+  assert.deepEqual([hub(), hubs()], [71, 2], `${name}: Ctrl+Z brings the Hub back with the Work`);
+
+  // The words of another Work find its Hub; it is chosen from the list, by keyboard.
+  await open(work);
+  await card.locator('[data-action="move-work"]').click();
+  await dialog.locator("[name=para]").fill("rio");
+  await page.keyboard.press("Enter");
+  await dialog.locator(".move-problem", { hasText: "are in no other Hub" }).waitFor();
+  await dialog.locator("[name=para]").fill("bf:Hub/72");
+  await page.keyboard.press("Enter");
+  await dialog.locator('form[data-to="72"]').or(dialog.locator('[name=emptied][value="Keep"]')).first().waitFor();
+  await dialog.locator('[name=emptied][value="Keep"]').focus();
+  await page.keyboard.press("Space");
+  await dialog.locator(".move-confirm:not([disabled])").focus();
+  assert.equal(await focused(), "Move", `${name}: Move can be pressed`);
+  await Promise.all([page.waitForEvent("load"), page.keyboard.press("Enter")]);
+  assert.deepEqual([hub(), hubs()], [72, 2], `${name}: in the other Hub, and the empty one stays`);
+
+  // M and the arrows, with every family open: the Hub of another one receives the Work.
+  db.exec("UPDATE works SET hub_id = 71 WHERE id = 900");
+  await page.goto(`${base}/equipe/acervo`);
+  await page.keyboard.press("Alt+z");
+  const other = page.locator('.card-hub[data-node="h71"]:visible');
+  await other.waitFor();
+  await card.focus();
+  await page.keyboard.press("m");
+  await until(page, async () => {
+    if (await other.evaluate((element) => element.classList.contains("drop-over"))) return true;
+    await page.keyboard.press("ArrowDown");
+    return false;
+  }, `${name}: the arrows reach the Hub`);
+  assert.match(await page.locator("#catalog-keys-status").textContent(), /^Move: /, `${name}: and it is a move`);
+  await page.keyboard.press("Enter");
+  await dialog.locator('form[data-to="71"]').waitFor();
+  await page.keyboard.press("Escape");
 }
 
 for (const name of browsers) {

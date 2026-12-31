@@ -77,7 +77,9 @@ pub(crate) struct RenderedRecord {
     /// have moved into or out of a Hub since, that family no longer holds the record and
     /// the canvas is left out until the record is rendered again.
     head: FamilyHead,
-    /// Whether it can be opened online (search-and-record.md, item 24).
+    /// Its electronic locations that are the resource itself (search-and-record.md, item 22).
+    addresses: Vec<ElectronicLocation>,
+    /// Whether one of them opens it online (item 24).
     online: bool,
     /// Whether everyone sees it; no when rendered for a patron the rules do not hold for.
     public: bool,
@@ -746,6 +748,15 @@ pub(crate) fn kept_by_no_cache(answer: Response, sight: OpacSight) -> Response {
     }
 }
 
+/// The same, and no cache keeps a page that is of its reader alone.
+fn kept_for(answer: Response, sight: OpacSight, by_reader: bool) -> Response {
+    if by_reader {
+        crate::patron_login::no_store(answer)
+    } else {
+        kept_by_no_cache(answer, sight)
+    }
+}
+
 /// `GET /search/contagem?…`: the live count of the OPAC's advanced search panel, in the
 /// public scope and without a sign-in, with the same parameters as `/search`
 /// (docs/specs/catalog/advanced-search.md, item 38).
@@ -860,6 +871,9 @@ pub(crate) struct BesideRows {
     branches: Option<(CodeLists, ItemPlace)>,
     /// The ways to the full text (docs/specs/opac/full-text.md, item 2).
     full_text: Arc<elzevir_app::full_text::FullText>,
+    /// Those that the library subscribes to and somebody can read
+    /// (docs/specs/acquisitions/electronic-resources.md, item 41).
+    subscribed: BTreeSet<InstanceId>,
 }
 
 impl BesideRows {
@@ -875,7 +889,24 @@ impl BesideRows {
                 .filter(|codes| codes.branches.len() > 1)
                 .map(|codes| (codes, state.inner.i18n.portal().results_show)),
             full_text: state.full_text(),
+            subscribed: (state.modules.online_collection())
+                .and_then(|port| port.readable_now(instances).ok())
+                .unwrap_or_default(),
         }
+    }
+
+    /// The way to read `row` online: the address of the record, through the proxy, or the
+    /// block of the record for what the library subscribes to, which says for whom it is.
+    fn online(&self, row: &ResultRow) -> Option<String> {
+        let id = row.hit.instance;
+        let own = row.online.as_ref().map(|address| {
+            let proxy = self.full_text.proxy.as_ref();
+            (proxy.and_then(|proxy| proxy.through(address))).unwrap_or_else(|| address.clone())
+        });
+        own.or_else(|| {
+            let is_there = self.subscribed.contains(&id);
+            is_there.then(|| format!("/record/{}#acesso-online", id.0))
+        })
     }
 
     /// The branches with a copy of `row` available, in the order of the list of branches,
@@ -918,10 +949,7 @@ pub(crate) fn result_line(row: &ResultRow, beside: &BesideRows) -> ResultLine {
         available: row.available,
         read_here: row.read_here,
         where_available: beside.where_available(row),
-        online: row.online.as_ref().map(|address| {
-            let proxy = beside.full_text.proxy.as_ref();
-            (proxy.and_then(|proxy| proxy.through(address))).unwrap_or_else(|| address.clone())
-        }),
+        online: beside.online(row),
         cover: covers.get(&row.hit.instance).map(ShownCover::thumbnail_url),
         sketch: covers
             .get(&row.hit.instance)
@@ -1076,6 +1104,7 @@ pub(crate) async fn record_page(
     let reader = crate::serials::opac_alerts::Reader::of(&state, headers);
     let signed_in = reader.signed_in();
     let viewer = crate::opac_rules::viewer(&state, headers);
+    let asks = crate::opac_online::Asks::of(&state, headers, viewer.patron);
     let worker_state = state.clone();
     let rendered = tokio::task::spawn_blocking(move || {
         let sight = crate::opac_rules::sight_of(&worker_state, viewer);
@@ -1091,15 +1120,11 @@ pub(crate) async fn record_page(
             crate::serials::opac_subscriptions::record_subscriptions(&worker_state, id, reader);
         let family = family
             .map(|(line, more)| (crate::catalog::with_main_covers(&worker_state, line), more));
-        let shown: Vec<InstanceId> = (family.iter())
-            .flat_map(|(line, _)| &line.works)
-            .flat_map(|work| &work.instances)
-            .map(|instance| InstanceId(instance.id))
-            .chain([id])
-            .collect();
+        let shown = with_its_family(id, family.as_ref().map(|(line, _)| line));
         let on_the_way = crate::opac_on_order::texts(&worker_state, &shown);
         let reading_lists = crate::courses::portal::asking(&worker_state, id, signed_in);
         let authors = crate::opac_authors::of(&worker_state, id);
+        let access = crate::opac_online::of(&worker_state, id, &record.addresses, asks);
         Ok::<_, ()>(Some((
             record,
             items,
@@ -1111,7 +1136,7 @@ pub(crate) async fn record_page(
                 links,
                 subscriptions,
                 on_the_way,
-                (reading_lists, authors),
+                (reading_lists, authors, access),
             ),
             crate::record_reports::offered(&worker_state, id),
             sight,
@@ -1120,8 +1145,9 @@ pub(crate) async fn record_page(
     .await;
     match rendered {
         Ok(Ok(Some((record, items, family, deposit, blocks, report_url, sight)))) => {
-            let (covers, hosts, links, subscriptions, on_the_way, (reading_lists, authors)) =
+            let (covers, hosts, links, subscriptions, on_the_way, (reading_lists, authors, access)) =
                 blocks;
+            let online = record.online || !access.block.subscribed.is_empty();
             let t = &state.inner.i18n;
             let origin = crate::catalog::request_origin(&state, headers);
             let page = render(&OpacRecord {
@@ -1145,7 +1171,7 @@ pub(crate) async fn record_page(
                     .then(|| format!("/conta/reservar/{}", id.0)),
                 // The same link for everyone too: the form asks who is signed in.
                 suggest_url: crate::visitor_suggestions::form_address(&state, id),
-                elsewhere_url: (t.asks_elsewhere() && items.is_empty() && !record.online)
+                elsewhere_url: (t.asks_elsewhere() && items.is_empty() && !online)
                     .then(|| crate::interlibrary::portal::address_of(id)),
                 // A list keeps public records only.
                 list_url: (state.keeps_patron_lists() && record.public)
@@ -1154,7 +1180,8 @@ pub(crate) async fn record_page(
                 authors,
                 report_url,
                 items,
-                online: record.online,
+                online,
+                access: access.block,
                 more_works: family.as_ref().map_or(0, |(_, more)| *more),
                 family: family.map(|(line, _)| line),
                 covers,
@@ -1165,16 +1192,23 @@ pub(crate) async fn record_page(
                 subscriptions,
                 on_the_way,
             });
-            // A patron's own alert buttons are never kept by a cache.
-            if signed_in {
-                crate::patron_login::no_store(page)
-            } else {
-                kept_by_no_cache(page, sight)
-            }
+            // A patron's own alert buttons are never kept by a cache, nor is what depends on
+            // who reads.
+            kept_for(page, sight, signed_in || access.depends_on_reader)
         }
         Ok(Ok(None)) => missing(&state, id, viewer, |kept| format!("/record/{kept}")).await,
         _ => unavailable(),
     }
+}
+
+/// The Instances the record page of `id` shows: those of its family, and itself.
+fn with_its_family(id: InstanceId, family: Option<&FamilyLine>) -> Vec<InstanceId> {
+    (family.into_iter())
+        .flat_map(|line| &line.works)
+        .flat_map(|work| &work.instances)
+        .map(|instance| InstanceId(instance.id))
+        .chain([id])
+        .collect()
 }
 
 /// The covers of `id`, main cover first, or else its outside address; covers that cannot
@@ -1353,6 +1387,10 @@ fn rendered_record(
         work_fields,
         edition_fields,
         head,
+        addresses: (page.instance.electronic_locations.iter())
+            .filter(|location| matches!(location.kind, LocationKind::Resource))
+            .cloned()
+            .collect(),
         online: elzevir_app::description::has_online_access(&page.instance.electronic_locations),
         public: page.instance.is_public(),
         told: crate::found_by::Told::of(&page.instance),
@@ -1438,8 +1476,7 @@ fn record_body<'a>(state: &'a AppState, page: &'a RecordPage) -> OpacRecordBody<
             kind == NoteKind::Contents && !hidden.has(note_kind(kind))
         }),
         details: details(&state.inner.i18n, instance, hidden),
-        online: online_links(state, &instance.electronic_locations, false),
-        related: online_links(state, &instance.electronic_locations, true),
+        related: related_links(state, &instance.electronic_locations),
     }
 }
 
@@ -1494,30 +1531,22 @@ fn details(t: &I18n, instance: &InstanceView, hidden: HiddenNotes) -> Vec<Record
         .collect()
 }
 
-/// The electronic locations of `locations` that are related resources, or else those that
-/// are the resource itself, in order (search-and-record.md, items 22 and 23).
-fn online_links<'a>(
-    state: &AppState,
-    locations: &'a [ElectronicLocation],
-    related: bool,
-) -> Vec<OnlineLink<'a>> {
+/// The electronic locations of `locations` that are related resources, in order
+/// (search-and-record.md, items 22 and 23).
+fn related_links<'a>(state: &AppState, locations: &'a [ElectronicLocation]) -> Vec<OnlineLink<'a>> {
     let full_text = state.full_text();
     locations
         .iter()
         .filter_map(|location| {
-            let notes = match (&location.kind, related) {
-                (LocationKind::Resource, false) => Vec::new(),
-                (LocationKind::Related { notes }, true) => {
-                    notes.iter().map(String::as_str).collect()
-                }
-                _ => return None,
+            let LocationKind::Related { notes } = &location.kind else {
+                return None;
             };
             Some(OnlineLink {
                 address: &location.address,
                 link: location.is_link(),
                 through: (full_text.proxy.as_ref())
                     .and_then(|proxy| proxy.through(&location.address)),
-                notes,
+                notes: notes.iter().map(String::as_str).collect(),
             })
         })
         .collect()

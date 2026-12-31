@@ -2,13 +2,17 @@
 //! What the library subscribes to and does not keep, on `SQLite`
 //! (docs/specs/acquisitions/electronic-resources.md).
 
+mod access;
 mod agreements;
 mod packages;
 mod platforms;
 mod titles;
 
+use std::collections::BTreeSet;
+
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::modules::ElectronicResourcesUse;
+use elzevir_app::online_collection::access::HeldTitle;
 use elzevir_app::online_collection::agreements::{
     Agreement, AgreementId, AgreementPage, AgreementQuery, RelatedAgreement,
 };
@@ -28,8 +32,12 @@ use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, Row};
 
+pub(crate) use access::{open_among, tell_all};
+
 use crate::cached::CachedStatements as _;
-use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
+use crate::{
+    CommandFailed, ElzevirHandler, ElzevirStore, Pending, StoreError, SubmitError, WriteTx,
+};
 
 type Failed = CommandFailed<WriteRefusal>;
 
@@ -53,6 +61,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &OnlineCommand) -> Result<WriteOu
         }
         OnlineCommand::Package(command) => OnlineOutput::Package(packages::apply(tx, command)?),
         OnlineCommand::Titles(command) => OnlineOutput::Titles(titles::apply(connection, command)?),
+        OnlineCommand::Refresh { today, instances } => {
+            OnlineOutput::Refreshed(access::refresh(connection, *today, instances)?)
+        }
     };
     Ok(WriteOutput::Online(output))
 }
@@ -277,23 +288,66 @@ impl OnlineCollection for ElzevirStore {
             .map_err(unavailable)
     }
 
+    fn held_titles(&self, instance: InstanceId) -> Result<Vec<HeldTitle>, OnlineError> {
+        self.readers()
+            .read(|connection| access::held(connection, instance))
+            .map_err(unavailable)
+    }
+
+    fn readable_now(&self, instances: &[InstanceId]) -> Result<BTreeSet<InstanceId>, OnlineError> {
+        self.readers()
+            .read(|connection| open_among(connection, instances))
+            .map_err(unavailable)
+    }
+
+    fn follow_access(&self, today: Date) -> Result<u64, OnlineError> {
+        let (mut told, mut after) = (0_u64, None);
+        loop {
+            let (turned, last) = self
+                .readers()
+                .read(|connection| access::turned(connection, today, after))
+                .map_err(unavailable)?;
+            for slice in turned.chunks(elzevir_app::online_collection::titles::SLICE) {
+                let command = OnlineCommand::Refresh {
+                    today,
+                    instances: slice.to_vec(),
+                };
+                // Nobody asked for it: the calendar, or a change already recorded, did.
+                if let OnlineOutput::Refreshed(count) =
+                    answered(self.submit(WriteCommand::Online(command)))?
+                {
+                    told = told.saturating_add(u64::try_from(count).unwrap_or(u64::MAX));
+                }
+            }
+            if last.is_none() {
+                return Ok(told);
+            }
+            after = last;
+        }
+    }
+
     fn change_online(
         &self,
         actor: StaffId,
         command: OnlineCommand,
     ) -> Result<OnlineOutput, OnlineError> {
-        let pending = self
-            .submit_as(actor.0, WriteCommand::Online(command))
-            .map_err(|error| match error {
-                SubmitError::Busy => OnlineError::Busy,
-                SubmitError::Closed => unavailable(error),
-            })?;
-        match pending.wait() {
-            Ok(WriteOutput::Online(output)) => Ok(output),
-            Ok(_) => Err(unavailable("another command's answer")),
-            Err(CommandFailed::Rejected(WriteRefusal::Online(refusal))) => Err(refusal.into()),
-            Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(_))) => Err(OnlineError::Denied),
-            Err(failure) => Err(unavailable(failure)),
-        }
+        answered(self.submit_as(actor.0, WriteCommand::Online(command)))
+    }
+}
+
+/// Waits for the writer's answer.
+fn answered(
+    sent: Result<Pending<ElzevirHandler>, SubmitError>,
+) -> Result<OnlineOutput, OnlineError> {
+    let pending = sent.map_err(|error| match error {
+        SubmitError::Busy => OnlineError::Busy,
+        SubmitError::Closed => unavailable(error),
+    })?;
+    match pending.wait() {
+        Ok(WriteOutput::Online(output)) => Ok(output),
+        Ok(_) => Err(unavailable("another command's answer")),
+        Err(CommandFailed::Rejected(WriteRefusal::Online(refusal))) => Err(refusal.into()),
+        Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(_))) => Err(OnlineError::Denied),
+        Err(failure) => Err(unavailable(failure)),
     }
 }

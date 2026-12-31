@@ -353,7 +353,7 @@ fn damaged(entity: EntityRef, why: impl std::fmt::Display) -> CommandFailed<Writ
 }
 
 /// Puts family `head` back in the saved lists that still have their name.
-fn rejoin_saved_lists(
+pub(super) fn rejoin_saved_lists(
     connection: &Connection,
     head: &str,
     places: &[SavedPlace],
@@ -406,6 +406,21 @@ fn restore_hub(connection: &Connection, hub: &HubImage, progress: &mut Progress)
     leave_bin(connection, subject)?;
     progress.restored.hubs.push(hub.id);
     Ok(())
+}
+
+/// The Hub a Work goes back to, out of the bin when it is there; `None`, and an unfit, when it
+/// is gone (moving.md, item 38).
+pub(super) fn hub_again(
+    connection: &Connection,
+    hub: HubId,
+    unfits: &mut Unfits,
+) -> Checked<Option<HubId>> {
+    let mut progress = Progress::default();
+    let found = hub_of(connection, hub, &mut progress)?;
+    for unfit in progress.finish(connection)?.unfit {
+        unfits.add(unfit);
+    }
+    Ok(found)
 }
 
 /// The Hub of a Work that comes back: in the catalog, or back from the bin with it.
