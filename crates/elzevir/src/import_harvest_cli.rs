@@ -8,7 +8,7 @@ use std::thread::sleep;
 use clap::Args;
 use elzevir_app::import::batches::{BatchCommand, BatchReply, FormatChoice};
 use elzevir_app::import::harvest::{
-    HarvestRequest, Harvested, LeftOut, PAUSE, first_recipe, harvest,
+    Every, HarvestRequest, Harvested, LeftOut, PAUSE, first_recipe, harvest,
 };
 use elzevir_sources::OaiRepository;
 use jiff::civil::Date;
@@ -47,8 +47,8 @@ impl HarvestArgs {
                 .map_err(|error| error.to_string())?;
         let repository =
             OaiRepository::new(HttpTransport::new()?, sleep).in_own_network(self.own_network);
-        let harvested =
-            harvest(&repository, &request, || sleep(PAUSE)).map_err(|error| error.to_string())?;
+        let harvested = harvest(&repository, &request, &mut Every(|| sleep(PAUSE)))
+            .map_err(|error| error.to_string())?;
         // The batch is what goes to the standard output, for a program to read.
         report(&harvested, &mut std::io::stderr().lock()).map_err(|error| error.to_string())?;
         if harvested.brought == 0 {
