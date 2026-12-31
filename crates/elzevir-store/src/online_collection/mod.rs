@@ -5,6 +5,7 @@
 mod access;
 mod agreements;
 mod costs;
+mod koha;
 mod packages;
 mod platforms;
 mod titles;
@@ -40,6 +41,7 @@ use rusqlite::{Connection, Row};
 
 pub(crate) use access::{open_among, tell_all};
 pub(crate) use costs::{move_payments, packages_paid_by};
+pub(crate) use koha::bring;
 
 use crate::cached::CachedStatements as _;
 use crate::{
