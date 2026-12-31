@@ -529,6 +529,8 @@ pub struct LoanLine {
     pub renewals: Option<String>,
     /// How many renewals are left, as shown.
     pub renewals_left: String,
+    /// That somebody asked for it to be returned sooner, with the due date it had, as shown.
+    pub recalled: Option<String>,
     /// The automatic renewal, as shown, while it is on.
     pub auto_renewal: Option<String>,
     /// How many days it is overdue, as shown, from the first whole day.
@@ -1758,6 +1760,7 @@ mod tests {
             place: String::new(),
             renewals: None,
             renewals_left: String::new(),
+            recalled: None,
             auto_renewal: None,
             late_days: None,
             held: false,

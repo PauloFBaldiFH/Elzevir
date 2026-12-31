@@ -788,7 +788,7 @@ fn restore_covers(connection: &Connection, instance: &InstanceImage) -> Result<(
 }
 
 /// Puts the Instance back in its lists, in the suggestions it answered, and in the order
-/// lines that kept its number (items 13 and 14).
+/// lines that kept its number (items 13 and 14), and ties it to its titles again.
 fn rejoin(
     connection: &Connection,
     instance: &InstanceImage,
@@ -820,6 +820,14 @@ fn rejoin(
         }
     }
     point_back(connection, &Of::Instance(id), &instance.reading_entries)?;
+    // One tied to another record meanwhile, or said to have none, stays as it is.
+    for title in &instance.online_titles {
+        connection.execute_cached(
+            "UPDATE online_titles SET instance_id = ?2
+             WHERE id = ?1 AND instance_id IS NULL AND tie IN ('found', 'chosen')",
+            params![title, id],
+        )?;
+    }
     rejoin_order_lines(connection, instance.id)
 }
 

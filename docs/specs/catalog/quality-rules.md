@@ -5,7 +5,7 @@
 ## 1. The rules
 
 1. **A rule names a property.** The library says which properties it expects of every record. A rule is an entity (Work, Instance or Item) and one property of the ontology that applies to it, and it asks for **at least one value**. It says nothing about which value is right.
-2. **A rule marks, and nothing else.** It never hides a field, never stops a save, never changes what the public sees and never changes a record. The form keeps every property ([complete BIBFRAME](complete-bibframe.md), items 24 to 26).
+2. **A rule marks, and nothing else.** It never hides a field, never stops a save, never changes what the public sees and never changes a record. The form keeps every property ([complete BIBFRAME](complete-bibframe.md), items 24 to 26). Hiding a field or refusing a save belongs to a [record template](record-templates.md), when the library makes one ([ADR 0050](../../adr/0050-record-templates.md)); a rule of this specification goes on marking only.
 3. **The program brings no rule.** A new library expects nothing beyond what the model already requires. The rules are the library's own.
 4. **What a rule may name.** Every property of the ontology for the entity, except:
    - what a record always has, since a rule about it could mark nothing: the title of a Work or an Instance; the links between a Work, its Instances and their Items; and an Item's branch, status and policy;

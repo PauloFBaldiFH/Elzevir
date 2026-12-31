@@ -110,6 +110,7 @@ impl RenewalExceptions {
             RenewalRefusal::OnSite
             | RenewalRefusal::LeftOut { .. }
             | RenewalRefusal::WantedBack { .. }
+            | RenewalRefusal::Recalled
             | RenewalRefusal::NoMoreTime { .. } => false,
             RenewalRefusal::Overdue { .. } => true,
             RenewalRefusal::TooMany { .. }
@@ -201,6 +202,9 @@ pub struct RenewalFacts<'a> {
     pub balance: Money,
     /// Whether a hold waits for this Item, on it or on its record (Koha: `on_reserve`).
     pub on_hold: bool,
+    /// Whether a hold asked for this loan to be returned sooner
+    /// (docs/specs/circulation/recall.md, item 16).
+    pub recalled: bool,
     /// What the Item has that the library listed as not renewed (renewal.md, item 9b).
     pub left_out: Option<NoRenewal>,
     /// The end of the day a partner library wants its book back, when the Item is one
@@ -230,6 +234,10 @@ pub enum RenewalRefusal {
         /// The end of that day.
         by: Zoned,
     },
+    /// Somebody who holds the title asked for the loan to be returned sooner (Koha:
+    /// `recalled`); not overridden.
+    #[error("the loan was asked to be returned sooner")]
+    Recalled,
     /// The rules give the renewed loan no later due date than the one it has, as past a hard due
     /// date (docs/specs/circulation/renewal.md, item 5a); not overridden. Koha renews it, and
     /// spends the renewal.
@@ -406,6 +414,7 @@ fn first_refusal(
     .chain(automatic.into_iter().flatten())
     .chain(limits(facts, settings))
     .chain([
+        facts.recalled.then_some(RenewalRefusal::Recalled),
         facts.on_hold.then_some(RenewalRefusal::OnHold),
         too_soon(facts, settings),
     ])
@@ -595,6 +604,7 @@ mod tests {
             other_overdue: false,
             balance: Money(0),
             on_hold: false,
+            recalled: false,
             left_out: None,
             wanted_back: None,
             now: on(20, 10),
@@ -834,6 +844,7 @@ mod tests {
         assert_eq!(can_renew(&owing(90_000), &no_limit, false), Ok(()));
         let held = RenewalFacts {
             on_hold: true,
+            recalled: false,
             ..facts(&rules)
         };
         assert_eq!(check(&held), Err(RenewalRefusal::OnHold));

@@ -196,10 +196,10 @@ fn hidden_kinds_are_refused_by_the_command_and_kept_by_the_migration() {
     let (store, _, _) = library(&dir);
     let any = RuleScopeKey::default();
     assert!(matches!(
-        set(&store, any, &[("issuelength", Some("14")), ("recalls_allowed", Some("3"))]),
+        set(&store, any, &[("issuelength", Some("14")), ("recall_overdue_fine", Some("3"))]),
         Err(CommandFailed::Rejected(WriteRefusal::Circulation(
             CirculationRefusal::HiddenRule(rule)
-        ))) if rule == "recalls_allowed"
+        ))) if rule == "recall_overdue_fine"
     ));
     assert!(store.rules().unwrap().is_empty());
     // A stored kind with no effect yet is still set by the command.
@@ -212,7 +212,7 @@ fn hidden_kinds_are_refused_by_the_command_and_kept_by_the_migration() {
                     branch: None,
                     category: None,
                     item_type: None,
-                    name: "recalls_allowed".to_owned(),
+                    name: "recall_overdue_fine".to_owned(),
                     value: "3".to_owned(),
                 }],
                 ..KohaRulesBatch::default()
@@ -231,7 +231,7 @@ fn hidden_kinds_are_refused_by_the_command_and_kept_by_the_migration() {
         .into_iter()
         .map(|rule| (rule.kind, rule.value))
         .collect();
-    assert!(kept.contains(&(RuleKind::RecallsAllowed, "3".to_owned())));
+    assert!(kept.contains(&(RuleKind::RecallOverdueFine, "3".to_owned())));
     assert!(kept.contains(&(RuleKind::HoldFee, "2.50".to_owned())));
 }
 

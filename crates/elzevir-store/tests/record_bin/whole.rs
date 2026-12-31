@@ -213,6 +213,10 @@ const FATES: &[(&str, Fate)] = &[
         Link("SELECT * FROM gift_titles WHERE instance_id = {instance}"),
     ),
     (
+        "online_titles",
+        Link("SELECT * FROM online_titles WHERE instance_id = {instance}"),
+    ),
+    (
         "order_lines",
         Link("SELECT * FROM order_lines WHERE instance_id = {instance}"),
     ),

@@ -66,6 +66,7 @@ fn facts<'a>(case: &str, rules: &'a [CirculationRule]) -> RenewalFacts<'a> {
         other_overdue: false,
         balance: Money(if case.contains("debt") { 5_000 } else { 0 }),
         on_hold: case.contains("hold"),
+        recalled: false,
         left_out: None,
         wanted_back: None,
         now,

@@ -1,6 +1,6 @@
 # BIBFRAME interface: listing, cataloging, and items (conceptual specification)
 
-> **Notice (2026-11-14):** the complete BIBFRAME directive ([ADR 0003](adr/0003-complete-bibframe.md), [spec](specs/catalog/complete-bibframe.md)) supersedes 80/20 focus inside the editing block (§3), category profiles (§4.2), and "All fields" (§20 item 10). The form shows every official property without an expand action, and material type comes from LC lists.
+> **Notice (2026-11-14):** the complete BIBFRAME directive ([ADR 0003](adr/0003-complete-bibframe.md), [spec](specs/catalog/complete-bibframe.md)) supersedes 80/20 focus inside the editing block (§3), category profiles (§4.2), and "All fields" (§20 item 10). The form shows every official property without an expand action, and material type comes from LC lists. [ADR 0050](adr/0050-record-templates.md) (2026-12-31) lets a library choose what its form shows, in [record templates](specs/catalog/record-templates.md) of its own, with "Show all fields" always on the screen.
 >
 > Status: v1. v0 (2026-11-13) started from the interactive sketch `bibframe-E.html` ("Theoretical Sketch v4"). v1 incorporates `elzevir-esboco-v9.html` (Authorities column, in-block capture stations, Catalog ↔ Patrons boundary, `Esc` directly to overview), with adjustments approved by Paulo on 2026-11-13 (§16 through §19). **This document contains no production code.** It is the interaction contract for frontend Waves 1 and 2 ([architecture vision](ARCHITECTURE_VISION.md), A.3 and B.6) and for the routes and commands that serve them.
 >

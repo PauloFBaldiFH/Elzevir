@@ -92,6 +92,7 @@ fn only_instance(property: Option<BatchProperty>, instance: InstanceImage) -> In
         lists: Vec::new(),
         suggestions: Vec::new(),
         reading_entries: Vec::new(),
+        online_titles: Vec::new(),
         ..instance
     }
 }

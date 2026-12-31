@@ -38,6 +38,7 @@ const FATES: &[(&str, Merging)] = &[
     ("suggestions", Moves),
     ("record_reports", Moves),
     ("gift_titles", Moves),
+    ("online_titles", Moves),
     ("record_list_entries", Moves),
     ("course_entries", Moves),
     ("covers", Moves),
@@ -228,6 +229,7 @@ pub(crate) fn both(library: &mut Library) -> [BTreeMap<&'static str, Rows>; 3] {
         "suggestions",
         "record_reports",
         "gift_titles",
+        "online_titles",
         "item_sources",
         "repo_deposits",
         "record_list_entries",
@@ -316,6 +318,7 @@ fn a_merge_leaves_no_reference_and_its_undoing_leaves_everything_as_it_was() {
             ("suggestions", 1),
             ("record_reports", 1),
             ("gift_titles", 1),
+            ("online_titles", 1),
             ("record_list_entries", 2),
             // Twice in the same list, until the staff takes one out.
             ("course_entries", 2),

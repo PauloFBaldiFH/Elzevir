@@ -3,9 +3,10 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <div class="registries online-collection">
-<p class="back-link"><a href="/equipe/acervo-online">{{ t.get("online-title") }}</a></p>
+<p class="back-link">{% if let Some(href) = back.href %}<a href="{{ href }}">{{ back.text }}</a>{% endif %}</p>
 <h1>{{ title }}</h1>
 {% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if let Some(warning) = warning %}<p class="codes-alert">{% if let Some(href) = warning.href %}<a href="{{ href }}">{{ warning.text }}</a>{% endif %}</p>{% endif %}
 <p class="form-hint">{{ hint }}</p>
 <form method="get" action="{{ url }}" class="checkout-box" role="search">
   <label for="online-query">{{ t.get("online-search") }}</label>
@@ -21,5 +22,10 @@
   <tbody>{% for row in rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a></th>{% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody>
 </table></div>{% endif %}
 {% if previous.is_some() || next.is_some() %}<nav class="duplicate-pages" aria-label="{{ t.get("online-pages") }}">{% if let Some(href) = previous %}<a href="{{ href }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %} {% if let Some(href) = next %}<a href="{{ href }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
+{% if let Some(act) = act %}<form method="post" action="{{ act.url }}">
+  <input type="hidden" name="csrf" value="{{ act.csrf }}">
+  <p class="form-hint" id="online-act-hint">{{ act.hint }}</p>
+  <button type="submit" class="quiet" aria-describedby="online-act-hint">{{ act.label }}</button>
+</form>{% endif %}
 </div>
 {% endblock %}

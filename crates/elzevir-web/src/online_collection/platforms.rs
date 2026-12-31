@@ -59,7 +59,10 @@ pub(super) async fn all(
     let (previous, next) = asked.around(PLATFORMS, read.total);
     render(&OnlineListPage {
         t,
-        url: PLATFORMS,
+        url: PLATFORMS.to_owned(),
+        back: super::to_home(t),
+        warning: None,
+        act: None,
         notice: notice(&state, &headers, &session, PLATFORMS),
         title: t.get("online-platforms"),
         hint: t.get("online-platforms-hint"),
@@ -216,6 +219,7 @@ async fn page(
         ),
         is_kept: kept.is_some(),
         row_version: kept.as_ref().map_or(0, |kept| kept.row_version),
+        ways: Vec::new(),
         warnings: Vec::new(),
         sections: vec![OnlineSection {
             title: t.get("online-about"),

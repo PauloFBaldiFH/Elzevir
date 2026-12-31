@@ -238,6 +238,7 @@ pub mod quality_rules;
 pub mod rdf;
 pub mod read_mark;
 pub mod reading_lists;
+pub mod recalls;
 mod received_record;
 pub mod record_address;
 pub mod record_batches;

@@ -412,13 +412,22 @@ impl Site {
         if route.starts_with("/equipe/circulacao/caixa") {
             return route.replace("{register}", "1").replace("{session}", "1");
         }
+        if route.starts_with("/equipe/circulacao/pedidos-de-devolucao") {
+            return route.replace("{hold}", "1");
+        }
         if route.starts_with("/equipe/circulacao/parceiras") {
             return route.replace("{partner}", "1");
         }
         if route.starts_with("/equipe/acervo-online") {
-            return ["{agreement}", "{platform}", "{package}"]
-                .iter()
-                .fold(route.to_owned(), |route, name| route.replace(name, "1"));
+            return [
+                "{agreement}",
+                "{platform}",
+                "{package}",
+                "{list}",
+                "{title}",
+            ]
+            .iter()
+            .fold(route.to_owned(), |route, name| route.replace(name, "1"));
         }
         if route.starts_with("/equipe/circulacao/emprestimo-entre-bibliotecas")
             || route.starts_with("/conta/pedidos-a-outras-bibliotecas")

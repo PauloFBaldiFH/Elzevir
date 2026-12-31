@@ -383,6 +383,10 @@ fn loan_line(
         } else {
             renewals_left(t, loan, now)
         },
+        recalled: loan
+            .recalled_from
+            .as_ref()
+            .map(|before| t.get_with("loan-recalled", "date", &due_text(t, before))),
         auto_renewal: loan
             .auto_renewal
             .map(|scheduled| crate::print_notices::scheduled_text(t, scheduled)),

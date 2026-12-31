@@ -166,6 +166,7 @@ mod staff_partners;
 mod staff_purchase_fields;
 mod staff_purchase_files;
 mod staff_purchase_overview;
+mod staff_recalls;
 mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
@@ -578,8 +579,9 @@ pub use staff_offline::{
     OfflineFileRow, OfflineLinePage, OfflinePage, OfflinePreview, OfflineTurn, OfflineWaitingRow,
 };
 pub use staff_online::{
-    OnlineField, OnlineFormPage, OnlineHomePage, OnlineInput, OnlineListPage, OnlineMore,
-    OnlineOption, OnlineRow, OnlineSaid, OnlineSection,
+    OnlineAct, OnlineField, OnlineFile, OnlineFilePage, OnlineFormPage, OnlineGroup,
+    OnlineHomePage, OnlineInput, OnlineListPage, OnlineMore, OnlineOption, OnlineRow, OnlineSaid,
+    OnlineSection, OnlineTitlePage,
 };
 pub use staff_opac_rules::{
     MissedDaysView, OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,
@@ -644,6 +646,7 @@ pub use staff_quality_rules::{
     IncompleteMenu, IncompleteOption, MissingMark, QualityEntity, QualityGroup, QualityOption,
     QualityRulesPage, QualitySuggestion,
 };
+pub use staff_recalls::{OpenRecallRow, RecallView, StaffRecall, StaffRecalls};
 pub use staff_record_batch::{
     RecordBatchChoice, RecordBatchLeft, RecordBatchListed, RecordBatchPage, RecordBatchPreview,
     RecordBatchResult, RecordBatchRow, RecordBatchUndo, RecordBatchValues, RecordBatches,

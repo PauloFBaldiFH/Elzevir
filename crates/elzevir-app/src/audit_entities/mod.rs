@@ -1159,6 +1159,26 @@ fn moved(change: &crate::hold_queue::HoldMove, output: &CirculationOutput) -> To
         .or(Untouched::Run)
 }
 
+/// The hold of a recall and those it passed, both patrons and the Item (recall.md, item 25).
+fn recalled(command: &crate::recalls::RecallCommand, output: &CirculationOutput) -> Touched {
+    use crate::recalls::RecallCommand;
+    let (RecallCommand::Withdraw(hold)
+    | RecallCommand::Ask(crate::recalls::AskRecall { hold, .. })) = command;
+    let done = as_variant!(output, CirculationOutput::Recalled);
+    let passed = done
+        .into_iter()
+        .flat_map(|done| done.passed.iter().map(|hold| hold.0));
+    Touches::default()
+        .ids(
+            AuditEntity::Patron,
+            done.into_iter()
+                .flat_map(|done| [done.patron.0, done.borrower.0]),
+        )
+        .ids(AuditEntity::Item, done.map(|done| done.item.0))
+        .ids(AuditEntity::Hold, std::iter::once(hold.0).chain(passed))
+        .or(Untouched::Run)
+}
+
 /// The patron of a notice that failed or was put to go out again. A delivery that went well
 /// shows in the notice center, not in the History.
 /// The Items whose notes the staff marked (docs/specs/circulation/loan-notes.md, item 12).
@@ -1325,6 +1345,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::ActOnWaitingHolds(change) => waiting_holds(change, output),
         CirculationCommand::CollectWaitingHold(collect) => collected(collect, output),
         CirculationCommand::MoveHold(change) => moved(change, output),
+        CirculationCommand::Recall(command) => recalled(command, output),
         CirculationCommand::SetHoldAside(aside) => Touches::default()
             .id(E::Hold, aside.hold.0)
             .barcode(&aside.barcode)
