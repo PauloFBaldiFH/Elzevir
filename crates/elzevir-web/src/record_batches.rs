@@ -11,6 +11,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::{Form, Json, Router};
+use elzevir_app::statement_rows::RowRefused;
 use elzevir_app::catalog::CatalogRefusal;
 use elzevir_app::editing::EditFailed;
 use elzevir_app::listing::FamilyHead;
@@ -553,17 +554,20 @@ pub(crate) type Refused = &'static str;
 /// The values typed in the fields of `property`.
 fn typed(property: BatchProperty, side: &Side) -> Result<Vec<PropertyValue>, Refused> {
     const UNREADABLE: Refused = "record-batch-error-value";
+    let first = |errors: Vec<RowRefused>| {
+        (errors.first()).map_or(UNREADABLE, |refused| refused.error.message_key)
+    };
     let changes = serde_json::Value::Array(side.clone());
     if property.entity() == EntityKind::Work {
         let changes = serde_json::from_value(changes).map_err(|_| UNREADABLE)?;
         work_changes(changes)
             .map(|changes| of_work(property, changes))
-            .map_err(|errors| errors.first().map_or(UNREADABLE, |error| error.message_key))
+            .map_err(first)
     } else {
         let changes = serde_json::from_value(changes).map_err(|_| UNREADABLE)?;
         instance_changes(changes)
             .map(|changes| of_instance(property, changes))
-            .map_err(|errors| errors.first().map_or(UNREADABLE, |error| error.message_key))
+            .map_err(first)
     }
 }
 

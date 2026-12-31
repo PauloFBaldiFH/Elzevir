@@ -125,7 +125,8 @@ fn of(description: &Description) -> Vec<Statement> {
         .statements
         .iter()
         .filter(|s| {
-            is_other_provision(s) || (s.property == "copyrightDate" && !is_coded_copyright(s))
+            class_of(s).and_then(second_indicator).is_some()
+                || (s.property == "copyrightDate" && !is_coded_copyright(s))
         })
         .cloned()
         .collect()
@@ -134,6 +135,17 @@ fn of(description: &Description) -> Vec<Statement> {
 fn class_of(statement: &Statement) -> Option<&str> {
     match &statement.value {
         Value::Resource(activity) if is_other_provision(statement) => Some(&activity.class),
+        _ => None,
+    }
+}
+
+/// The second indicator of the `264` that says an activity of `class`; none for a
+/// modification, which MARC21 has no field for.
+fn second_indicator(class: &str) -> Option<u8> {
+    match class {
+        "Production" => Some(b'0'),
+        "Distribution" => Some(b'2'),
+        "Manufacture" => Some(b'3'),
         _ => None,
     }
 }
@@ -172,11 +184,7 @@ fn field_of(group: &[Statement]) -> Field {
             .collect();
         return data_field(*b"264", *b" 4", &dates);
     }
-    let second = match class_of(first) {
-        Some("Production") => b'0',
-        Some("Distribution") => b'2',
-        _ => b'3',
-    };
+    let second = class_of(first).and_then(second_indicator).unwrap_or(b'3');
     let parts = parts_of(first);
     let mut subfields: Vec<(u8, &str)> = Vec::new();
     for (code, values) in b"abc".iter().copied().zip(&parts) {
@@ -187,6 +195,7 @@ fn field_of(group: &[Statement]) -> Field {
 
 #[cfg(test)]
 mod tests {
+    use elzevir_domain::statement::Resource;
     use elzevir_marc::Record;
 
     use super::super::super::Marc;
@@ -198,6 +207,43 @@ mod tests {
             leader: *b"00000nam a2200000 i 4500",
             fields,
         }
+    }
+
+    #[test]
+    fn each_activity_of_the_form_goes_to_the_264_of_its_kind() {
+        let activity = |class: &str| Statement {
+            property: "provisionActivity".to_owned(),
+            value: Value::Resource(Resource {
+                class: class.to_owned(),
+                label: None,
+                statements: vec![Statement {
+                    property: "agent".to_owned(),
+                    value: Value::Resource(Resource {
+                        class: "Agent".to_owned(),
+                        label: Some(class.to_owned()),
+                        statements: Vec::new(),
+                    }),
+                }],
+            }),
+        };
+        let instance = Description {
+            classes: Vec::new(),
+            // MARC21 has no field for a modification: it stays out, and no `264` says it is
+            // the manufacture.
+            statements: ["Production", "Distribution", "Manufacture", "Modification"]
+                .map(activity)
+                .to_vec(),
+        };
+        let mut out = record(Vec::new());
+        write(&mut out, &instance, None);
+        assert_eq!(
+            out,
+            record(vec![
+                data_field(*b"264", *b" 0", &[(b'b', "Production")]),
+                data_field(*b"264", *b" 2", &[(b'b', "Distribution")]),
+                data_field(*b"264", *b" 3", &[(b'b', "Manufacture")]),
+            ])
+        );
     }
 
     #[test]

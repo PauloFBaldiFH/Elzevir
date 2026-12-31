@@ -7,6 +7,7 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
+use elzevir_app::statement_rows::RowRefused;
 use elzevir_app::catalog::{InstanceChange, NewInstance, NewInstanceOfWork, WorkChange};
 use elzevir_app::creating::{new_instance, new_part, new_record};
 use elzevir_app::drafts::approved;
@@ -124,7 +125,10 @@ pub(crate) async fn create_work(
         Ok(session) => session,
         Err(status) => return status.into_response(),
     };
-    let made = work_changes(body.changes).and_then(|work| new_record(work, Vec::new()));
+    let made = work_changes(body.changes).and_then(|work| {
+        new_record(work, Vec::new())
+            .map_err(|errors| errors.into_iter().map(RowRefused::from).collect())
+    });
     let mut record = match made {
         Ok(record) => record,
         Err(errors) => return invalid(&state, &errors),

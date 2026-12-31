@@ -25,7 +25,7 @@ use elzevir_app::instance_move::Removed;
 use elzevir_app::items::RowRefusal;
 use elzevir_app::listing::FamilyHead;
 use elzevir_app::staff::Permission;
-use elzevir_app::statement_rows::{StatementRows, statements_of};
+use elzevir_app::statement_rows::{RowRefused, StatementRows, statements_of};
 use elzevir_app::worklist::SavedListRefusal;
 use elzevir_domain::catalog::{InstanceId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef, Statement};
@@ -80,7 +80,7 @@ fn read_rows<M, C>(
     statements: fn(String, Vec<Statement>) -> C,
     classifications: fn(&[ClassificationRow]) -> Result<Vec<C>, FieldError>,
     hosts: fn(Vec<HostRow>) -> Result<C, FieldError>,
-) -> Result<Vec<C>, Vec<FieldError>> {
+) -> Result<Vec<C>, Vec<RowRefused>> {
     let mut errors = Vec::new();
     let mut read = Vec::new();
     for change in changes {
@@ -88,11 +88,11 @@ fn read_rows<M, C>(
             FormChange::Model(change) => read.push(model(change)),
             FormChange::Classifications { rows } => match classifications(&rows) {
                 Ok(changes) => read.extend(changes),
-                Err(error) => errors.push(error),
+                Err(error) => errors.push(error.into()),
             },
             FormChange::Hosts { rows } => match hosts(rows) {
                 Ok(change) => read.push(change),
-                Err(error) => errors.push(error),
+                Err(error) => errors.push(error.into()),
             },
             FormChange::Statements { rows } => match statements_of(kind, &rows) {
                 Ok((property, list)) => read.push(statements(property.to_owned(), list)),
@@ -110,7 +110,7 @@ fn read_rows<M, C>(
 /// The changes of a Work as the screen sends them, the rows of each property read.
 pub(crate) fn work_changes(
     changes: Vec<FormChange<WorkChange>>,
-) -> Result<Vec<WorkChange>, Vec<FieldError>> {
+) -> Result<Vec<WorkChange>, Vec<RowRefused>> {
     read_rows(
         EntityKind::Work,
         changes,
@@ -145,7 +145,7 @@ fn not_of_an_instance<C>(_: Vec<HostRow>) -> Result<C, FieldError> {
 /// The changes of an Instance as the screen sends them, the rows of each property read.
 pub(crate) fn instance_changes(
     changes: Vec<FormChange<InstanceChange>>,
-) -> Result<Vec<InstanceChange>, Vec<FieldError>> {
+) -> Result<Vec<InstanceChange>, Vec<RowRefused>> {
     read_rows(
         EntityKind::Instance,
         changes,
@@ -502,15 +502,22 @@ pub(crate) fn authorize(
     Ok(session)
 }
 
-pub(crate) fn invalid(state: &AppState, errors: &[FieldError]) -> Response {
+pub(crate) fn invalid<E: Copy + Into<RowRefused>>(state: &AppState, errors: &[E]) -> Response {
     let t = &state.inner.i18n;
     let errors: Vec<FieldMessage> = errors
         .iter()
-        .map(|error| FieldMessage {
-            field: error.field,
-            key: error.message_key,
-            message: t.get(error.message_key),
-            row: None,
+        .map(|error| {
+            let RowRefused { error, row } = (*error).into();
+            let message = t.get(error.message_key);
+            FieldMessage {
+                field: error.field,
+                key: error.message_key,
+                message: match row {
+                    Some(row) => format!("{} {message}", row_name(t, row)),
+                    None => message,
+                },
+                row,
+            }
         })
         .collect();
     let invalid = Invalid {
@@ -518,6 +525,12 @@ pub(crate) fn invalid(state: &AppState, errors: &[FieldError]) -> Response {
         merge: None,
     };
     (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
+}
+
+/// "Row 2:", before what is wrong in the row at `row`, from 0.
+fn row_name(t: &I18n, row: usize) -> String {
+    let row = u64::try_from(row).unwrap_or(u64::MAX).saturating_add(1);
+    t.get_numbers("edit-error-host-row", &[("row", row)])
 }
 
 /// Host rows the store refused, each beside the "Contained in" field with its row
@@ -528,14 +541,10 @@ fn invalid_hosts(state: &AppState, refusals: &[HostRefusal]) -> Response {
         .iter()
         .map(|refusal| {
             let key = refusal.problem.message_key();
-            let row = t.get_numbers(
-                "edit-error-host-row",
-                &[("row", u64::try_from(refusal.row + 1).unwrap_or(u64::MAX))],
-            );
             FieldMessage {
                 field: "hosts",
                 key,
-                message: format!("{row} {}", t.get(key)),
+                message: format!("{} {}", row_name(t, refusal.row), t.get(key)),
                 row: Some(refusal.row),
             }
         })

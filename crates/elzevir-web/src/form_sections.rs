@@ -9,8 +9,11 @@
 
 use elzevir_app::catalog::NewRecord;
 use elzevir_app::profiles::{InstanceField, WorkField};
-use elzevir_app::statement_rows::{StatementRow, is_literal, is_relation, row_of};
-use elzevir_data::bibframe::{Entity, Property, properties_of};
+use elzevir_app::listing::sort_key;
+use elzevir_app::statement_rows::{
+    StatementRow, class_choices, is_literal, is_relation, row_of,
+};
+use elzevir_data::bibframe::{self, Class, Entity, Property, properties_of};
 use elzevir_domain::catalog::IdentifierKind;
 use elzevir_domain::initial_articles::starts;
 use elzevir_domain::quality::{self, QualityRule};
@@ -469,7 +472,7 @@ pub(crate) fn statement_field(
         .filter(|statement| !elzevir_app::host_editing::is_entry(statement))
         .map(|statement| &statement.value)
         .collect();
-    let columns = columns_of(t, property, &stored);
+    let columns = columns_of(t, entity, property, &stored);
     let rows = stored
         .iter()
         .map(|value| {
@@ -508,7 +511,12 @@ const fn column(name: &'static str, label_key: &'static str, kind: ColumnKind) -
 
 /// A literal is a text and its language; any other value a concept of the property's
 /// vocabularies (when it has one), a label or an IRI.
-fn columns_of(t: &I18n, property: &Property, stored: &[&Value]) -> Vec<FormColumn> {
+fn columns_of(
+    t: &I18n,
+    entity: Entity,
+    property: &Property,
+    stored: &[&Value],
+) -> Vec<FormColumn> {
     let kept = column("kept", "edit-column-kept", ColumnKind::Hidden);
     if is_literal(property) {
         return vec![
@@ -550,8 +558,25 @@ fn columns_of(t: &I18n, property: &Property, stored: &[&Value]) -> Vec<FormColum
             ColumnKind::Select(options),
         ));
     }
-    columns.push(column("text", "edit-column-label", ColumnKind::Text));
-    columns.push(column("iri", "edit-column-iri", ColumnKind::Text));
+    let classes = class_options(t, entity, property, stored);
+    let named = classes.is_empty();
+    if !named {
+        columns.push(FormColumn {
+            // An empty choice is sent as such: a stored kind is never dropped unsaid.
+            optional: false,
+            ..column("class", "edit-column-kind", ColumnKind::Select(classes))
+        });
+    }
+    let has = |shown: fn(&Value) -> bool| stored.iter().any(|value| shown(value));
+    // An activity is its place, agent and date, which are lines; an identifier is its number.
+    if property.name == "identifiedBy" {
+        columns.push(column("text", "edit-column-number", ColumnKind::Text));
+    } else if named || has(|value| matches!(value, Value::Resource(r) if r.label.is_some())) {
+        columns.push(column("text", "edit-column-label", ColumnKind::Text));
+    }
+    if named || has(|value| matches!(value, Value::Iri(_))) {
+        columns.push(column("iri", "edit-column-iri", ColumnKind::Text));
+    }
     // A nested resource is a group: its own statements, one named line each
     // (editing.md, item 57).
     columns.push(column(
@@ -563,6 +588,61 @@ fn columns_of(t: &I18n, property: &Property, stored: &[&Value]) -> Vec<FormColum
     columns
 }
 
+/// The name of a class where it is chosen and where it says what a value is: the ontology's,
+/// and for an activity also who does it.
+pub(crate) fn class_label(t: &I18n, class: &Class) -> String {
+    match class.name {
+        "Production" => t.get("edit-provision-production"),
+        "Distribution" => t.get("edit-provision-distribution"),
+        "Manufacture" => t.get("edit-provision-manufacture"),
+        "Modification" => t.get("edit-provision-modification"),
+        name => t.ontology(name, class.label),
+    }
+}
+
+/// The kinds a row of `property` chooses from, in the order of their names, the empty one
+/// first (editing.md, item 59a); none for a property that has no such choice. A stored kind
+/// that is not offered, such as a cancelled ISBN, stays choosable.
+fn class_options(
+    t: &I18n,
+    entity: Entity,
+    property: &Property,
+    stored: &[&Value],
+) -> Vec<FormOption> {
+    let kind = EntityKind::ALL
+        .into_iter()
+        .find(|kind| kind.bibframe() == entity);
+    let mut classes = kind.map_or_else(Vec::new, |kind| class_choices(kind, property.name));
+    if classes.is_empty() {
+        return Vec::new();
+    }
+    for value in stored {
+        if let Value::Resource(resource) = value
+            && !classes.iter().any(|class| class.name == resource.class)
+        {
+            classes.extend(bibframe::class(&resource.class));
+        }
+    }
+    let mut options: Vec<FormOption> = classes
+        .into_iter()
+        .map(|class| FormOption {
+            value: class.name.to_owned(),
+            label: class_label(t, class),
+            icon: None,
+        })
+        .collect();
+    options.sort_by_cached_key(|option| sort_key(&option.label));
+    options.insert(
+        0,
+        FormOption {
+            value: String::new(),
+            label: t.get("edit-choose-kind"),
+            icon: None,
+        },
+    );
+    options
+}
+
 fn cells(columns: &[FormColumn], row: &StatementRow, details: &DetailCell) -> Vec<FormCell> {
     columns
         .iter()
@@ -571,6 +651,7 @@ fn cells(columns: &[FormColumn], row: &StatementRow, details: &DetailCell) -> Ve
                 "text" => &row.text,
                 "language" => &row.language,
                 "concept" => &row.concept,
+                "class" => &row.class,
                 "iri" => &row.iri,
                 _ => &row.kept,
             };
@@ -666,6 +747,68 @@ mod tests {
         assert_eq!(rows[0][0].value, "contentTypes/txt");
         assert!(rows[0][4].value.contains("\"txt\""));
         assert_eq!(field.ontology_label, property.label);
+    }
+
+    #[test]
+    fn a_number_and_an_activity_choose_their_kind_and_an_activity_asks_where_who_and_when() {
+        use elzevir_domain::statement::Resource;
+
+        let t = I18n::portuguese().unwrap();
+        let blank_of = |entity, property: &str, stored: &[Statement]| {
+            let property = bibframe::property(property).unwrap();
+            let FormInput::Rows { blank, .. } = statement_field(&t, entity, property, stored).input
+            else {
+                panic!("rows")
+            };
+            blank
+        };
+        let names = |cells: &[FormCell]| -> Vec<&str> {
+            cells.iter().map(|cell| cell.column.name).collect()
+        };
+        let options = |cells: &[FormCell]| -> Vec<(String, String)> {
+            let ColumnKind::Select(options) = &cells[0].column.kind else {
+                panic!("a select")
+            };
+            options
+                .iter()
+                .map(|option| (option.value.clone(), option.label.clone()))
+                .collect()
+        };
+
+        let printer = blank_of(Entity::Instance, "provisionActivity", &[]);
+        assert_eq!(names(&printer), ["class", "details", "kept"]);
+        assert!(!printer[0].column.optional);
+        assert_eq!(options(&printer).len(), 5);
+        assert_eq!(options(&printer)[0].1, "Escolha o tipo");
+        let asked: Vec<_> = printer[1]
+            .details
+            .lines
+            .iter()
+            .map(|line| line.property.as_str())
+            .collect();
+        assert_eq!(asked, ["place", "agent", "date"]);
+
+        let number = blank_of(Entity::Instance, "identifiedBy", &[]);
+        assert_eq!(names(&number), ["class", "text", "details", "kept"]);
+        let kinds = options(&number);
+        assert_eq!(kinds.len(), 47);
+        assert!(kinds.iter().all(|(class, _)| class != "Isbn"));
+        // A cancelled ISBN is a statement, and its row keeps its kind.
+        let cancelled = Statement {
+            property: "identifiedBy".to_owned(),
+            value: Value::Resource(Resource {
+                class: "Isbn".to_owned(),
+                label: Some("8500000000".to_owned()),
+                statements: Vec::new(),
+            }),
+        };
+        let kinds = options(&blank_of(
+            Entity::Instance,
+            "identifiedBy",
+            std::slice::from_ref(&cancelled),
+        ));
+        assert!(kinds.iter().any(|(class, _)| class == "Isbn"));
+        assert_eq!(options(&blank_of(Entity::Item, "identifiedBy", &[])).len(), 48);
     }
 
     /// The probe of the audit (P3-CAT-01, `labels.js`) with its assertion inverted: 19 of
