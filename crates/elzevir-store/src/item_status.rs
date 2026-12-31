@@ -344,7 +344,7 @@ fn unavailable(error: &dyn std::fmt::Display) -> CirculationDeskError {
 
 fn moment(index: usize, text: Option<String>) -> rusqlite::Result<Option<Zoned>> {
     text.map(|text| {
-        text.parse::<Zoned>().map_err(|error| {
+        elzevir_domain::moment::stored(&text).map_err(|error| {
             rusqlite::Error::FromSqlConversionFailure(index, Type::Text, error.into())
         })
     })

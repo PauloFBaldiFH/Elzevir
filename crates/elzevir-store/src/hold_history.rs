@@ -4,7 +4,6 @@
 
 use elzevir_app::holds::{EndedHold, HOLD_HISTORY_LIMIT, HoldEnding, HoldHistory};
 use elzevir_domain::patron::PatronId;
-use jiff::Zoned;
 use rusqlite::Connection;
 use rusqlite::types::Type;
 
@@ -46,7 +45,7 @@ pub(crate) fn hold_history(
                 barcode: row.get(1)?,
                 pickup: row.get(2)?,
                 placed_on: date(&placed_on, 3)?,
-                ended_at: ended_at.parse::<Zoned>().map_err(|error| {
+                ended_at: elzevir_domain::moment::stored(&ended_at).map_err(|error| {
                     rusqlite::Error::FromSqlConversionFailure(4, Type::Text, error.into())
                 })?,
                 // The table's check allows only these two.

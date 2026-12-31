@@ -76,7 +76,8 @@ async fn a_renewal_is_prepared_with_counts_and_done_once_by_the_button() {
     assert_eq!(given["loans"], 2, "{given}");
     assert_eq!(given["renewed_so_far"], 0, "{given}");
     assert_eq!(given["would_renew"], 2, "{given}");
-    assert_eq!(given["still_overdue"], 1, "{given}");
+    // Sixty days late, one is renewed from now, so none is late the moment it is renewed.
+    assert_eq!(given["still_overdue"], 0, "{given}");
     for (name, value) in given.as_object().unwrap() {
         let date = |text: &str| text.parse::<jiff::civil::Date>().is_ok();
         let fits = value.is_u64() || value.is_null() || value.as_str().is_some_and(date);
@@ -102,10 +103,9 @@ async fn a_renewal_is_prepared_with_counts_and_done_once_by_the_button() {
             "FIC01",
             "data-assistant=\"confirm\"",
             "Nothing was changed yet",
-            // Sixty days late, the renewal counts from the old due date.
-            "Still overdue after the renewal",
         ],
     );
+    assert!(!card.body.contains("Still overdue after the renewal"));
 
     // Words confirm nothing, whatever they are.
     for typed in ["yes", "sim, pode fazer", "confirm the renewal"] {

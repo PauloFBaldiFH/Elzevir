@@ -1916,6 +1916,7 @@ fn a_suspended_item_hold_does_not_block_a_renewal_but_is_filled_by_its_own_check
         ("maxissueqty", "5"),
         ("issuelength", "7"),
         ("renewalsallowed", "3"),
+        ("renewalperiod", "7"),
         ("reservesallowed", "5"),
     ]);
     library

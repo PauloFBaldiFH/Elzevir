@@ -254,6 +254,7 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
         | CirculationCommand::SetRules(_)
         | CirculationCommand::SetStartingRules { .. }
         | CirculationCommand::ChangeCalendar(_)
+        | CirculationCommand::PostponeDues(_)
         | CirculationCommand::ChangePaymentMethod(_)
         | CirculationCommand::ChangeStatusName(_)
         | CirculationCommand::SetTransferLimits(_)

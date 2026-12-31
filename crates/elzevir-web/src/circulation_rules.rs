@@ -20,14 +20,17 @@ use elzevir_app::staff::Permission;
 use elzevir_data::RuleScope;
 use elzevir_domain::account::fine_without_interval;
 use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
+use elzevir_domain::checkout::loan_rule;
 use elzevir_domain::circulation_rules::{
     CirculationRule, RuleEffect, RuleScopeKey, charges_or_blocks, explain_rule, rule_effect,
 };
+use elzevir_domain::due_date::HardDueDateCompare;
 use elzevir_domain::patron::PatronCategoryId;
 use elzevir_domain::suspension::{lends_by_the_hour, longest_is_zero};
 use elzevir_web_templates::{
     Choice, I18n, LossPart, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
+use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::security::tokens_match;
@@ -712,7 +715,11 @@ async fn page(
             &names,
             &stored,
             &scope,
-            (shown.typed.as_ref(), state.modules.has_interlibrary_loan()),
+            (
+                shown.typed.as_ref(),
+                state.modules.has_interlibrary_loan(),
+                crate::circulation::now(state).date(),
+            ),
         ),
         loss: charge
             .and_then(|charge| loss_part(t, session, &names, (policy?, charge), shown.loss)),
@@ -866,7 +873,7 @@ fn groups(
     names: &Names,
     stored: &[CirculationRule],
     scope: &RuleScopeKey,
-    (typed, interlibrary): (Option<&Typed>, bool),
+    (typed, interlibrary, today): (Option<&Typed>, bool, Date),
 ) -> Vec<RuleGroupPart> {
     GROUPS
         .iter()
@@ -880,7 +887,7 @@ fn groups(
                 .filter(|kind| !matches!(rule_effect(*kind), RuleEffect::Hidden(_)))
                 .map(|kind| RuleRow {
                     locked: crate::staff_bar::locked(t, session, needed(kind)),
-                    ..row(t, names, stored, scope, typed, kind)
+                    ..row(t, names, stored, scope, (typed, today), kind)
                 })
                 .collect(),
         })
@@ -915,7 +922,7 @@ pub(crate) fn row(
     names: &Names,
     stored: &[CirculationRule],
     scope: &RuleScopeKey,
-    typed: Option<&Typed>,
+    (typed, today): (Option<&Typed>, Date),
     kind: RuleKind,
 ) -> RuleRow {
     let here = stored
@@ -981,21 +988,27 @@ pub(crate) fn row(
         effective,
         origin,
         explanation,
-        no_effect: no_effect(stored, scope, kind).map(|key| t.get(key)),
+        warning: warning(stored, (scope, today), kind).map(|key| t.get(key)),
     }
 }
 
-/// Why the value of `kind` that applies at `scope` changes nothing there, as a text (spec,
-/// item 16a).
-fn no_effect(
+/// What the rule of `kind` does at `scope` that its value does not say, as a text: that it
+/// changes nothing there (spec, item 16a; suspension.md, item 2a), or that a hard due date that
+/// has passed makes loans start overdue (checkout.md, item 34a).
+fn warning(
     stored: &[CirculationRule],
-    scope: &RuleScopeKey,
+    (scope, today): (&RuleScopeKey, Date),
     kind: RuleKind,
 ) -> Option<&'static str> {
     match kind {
         RuleKind::Finedays if lends_by_the_hour(stored, scope) => {
             Some("rules-hourly-never-suspends")
         }
+        // As a floor, a day that has passed changes no loan.
+        RuleKind::Hardduedate => loan_rule(stored, scope, "")
+            .hard_due_date
+            .filter(|hard| hard.date < today && hard.compare != HardDueDateCompare::After)
+            .map(|_| "rules-hard-due-date-past"),
         RuleKind::Finedays => {
             longest_is_zero(stored, scope).then_some("rules-longest-suspension-zero")
         }

@@ -261,9 +261,10 @@ fn loans_and_patrons(
     let loans = statement
         .query_map([], |row| {
             let due: String = row.get(3)?;
-            let due: Zoned = due.parse().map_err(|error: jiff::Error| {
-                rusqlite::Error::FromSqlConversionFailure(3, Type::Text, error.into())
-            })?;
+            let due: Zoned =
+                elzevir_domain::moment::stored(&due).map_err(|error: jiff::Error| {
+                    rusqlite::Error::FromSqlConversionFailure(3, Type::Text, error.into())
+                })?;
             Ok(DueLoan {
                 patron: PatronId(row.get(0)?),
                 branch: BranchId(row.get(1)?),

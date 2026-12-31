@@ -11,8 +11,9 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::calendar::{
     CalendarAction, CalendarBook, CalendarChange, DayHours, Holiday, HolidayText, HolidayWhen,
+    PostponeDues,
 };
-use elzevir_app::circulation_rules::{CirculationDeskError, CirculationRefusal};
+use elzevir_app::circulation_rules::{CirculationDeskError, CirculationOutput, CirculationRefusal};
 use elzevir_app::circulation_settings::ChoiceKey;
 use elzevir_app::staff::Permission;
 use elzevir_domain::calendar::{AnnualHoliday, Calendar, DatedEntry};
@@ -24,7 +25,7 @@ use jiff::ToSpan;
 use jiff::civil::{Date, Time};
 use serde::Deserialize;
 
-use crate::patrons::{shown, today};
+use crate::patrons::{now, shown, today};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -75,6 +76,8 @@ pub(crate) struct CalendarParams {
     branch: Option<i64>,
     month: Option<String>,
     saved: Option<String>,
+    /// How many due dates were just postponed.
+    postponed: Option<u64>,
 }
 
 /// `GET /equipe/admin/calendario`.
@@ -94,6 +97,7 @@ pub(crate) async fn calendar(
                 branch: params.branch,
                 first,
                 saved: params.saved.is_some(),
+                postponed: params.postponed,
                 refused: None,
                 typed: None,
             };
@@ -198,6 +202,9 @@ pub(crate) async fn change_calendar(
     if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
+    if form.action == "postpone" {
+        return postpone(&state, &session, book, &form).await;
+    }
     let today = today(&state);
     let Some(action) = action_of(&form, today) else {
         return (StatusCode::BAD_REQUEST, "unknown change").into_response();
@@ -209,6 +216,28 @@ pub(crate) async fn change_calendar(
         typed: None,
     };
     submit(&state, &session, book, sent, action).await
+}
+
+/// Postpones the loans due on days the branch is closed (calendar.md, items 21 to 24).
+async fn postpone(
+    state: &AppState,
+    session: &ActiveSession,
+    book: Arc<dyn CalendarBook>,
+    form: &CalendarForm,
+) -> Response {
+    let asked = PostponeDues {
+        branch: BranchId(form.branch),
+        at: now(state),
+    };
+    let first = month_start(&form.month).unwrap_or_else(|| today(state).first_of_month());
+    let (actor, branch) = (session.identity.id, form.branch);
+    match tokio::task::spawn_blocking(move || book.postpone_dues(actor, asked)).await {
+        Ok(Ok(CirculationOutput::DuesPostponed(items))) => {
+            let told = format!("&postponed={}#", items.len());
+            Redirect::to(&url_of(branch, first).replace('#', &told)).into_response()
+        }
+        _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
 }
 
 /// The opening and closing typed for each weekday, Sunday first.
@@ -297,6 +326,7 @@ async fn refused(
         branch: Some(sent.branch),
         first: sent.first,
         saved: false,
+        postponed: None,
         refused: Some(message),
         typed: sent.typed,
     };
@@ -343,6 +373,7 @@ struct Shown {
     branch: Option<i64>,
     first: Date,
     saved: bool,
+    postponed: Option<u64>,
     refused: Option<String>,
     /// The opening hours a refused form sent, shown in place of the stored ones.
     typed: Option<TypedHours>,
@@ -365,12 +396,13 @@ async fn page(
         .or_else(|| codes.branches.first().map(|row| row.id.0));
     let read = match branch {
         Some(id) => {
-            let book = Arc::clone(&book);
+            let (book, at) = (Arc::clone(&book), now(state));
             match tokio::task::spawn_blocking(move || {
                 Ok::<_, CirculationDeskError>((
                     book.calendar(BranchId(id))?,
                     book.holidays(BranchId(id))?,
                     book.hours(BranchId(id))?,
+                    book.dues_on_closed_days(BranchId(id), &at)?,
                 ))
             })
             .await
@@ -379,7 +411,12 @@ async fn page(
                 _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
             }
         }
-        None => (Calendar::always_open(), Vec::new(), LibraryHours::default()),
+        None => (
+            Calendar::always_open(),
+            Vec::new(),
+            LibraryHours::default(),
+            None,
+        ),
     };
     let t = &state.inner.i18n;
     let fines = crate::patron_form_rules::policy(state).await.map(|policy| {
@@ -390,7 +427,7 @@ async fn page(
     });
     let week = first_weekday(state, &session.preferences).week();
     let first = shown.first;
-    let (calendar, holidays, hours) = read;
+    let (calendar, holidays, hours, dues) = read;
     let typed = shown.typed.unwrap_or_else(|| typed_hours(&hours));
     let mut response = render(&StaffCalendar {
         t,
@@ -432,6 +469,16 @@ async fn page(
         months: (1..=12).map(|month| month_name(t, month)).collect(),
         saved: shown.saved,
         refused: shown.refused,
+        dues: dues.map(|dues| {
+            t.get_numbers_and_texts(
+                "calendar-dues",
+                &[("count", u64::try_from(dues.loans).unwrap_or(u64::MAX))],
+                &[("date", &crate::patrons::shown(t, dues.first))],
+            )
+        }),
+        postponed: shown
+            .postponed
+            .map(|count| t.get_numbers("calendar-dues-postponed", &[("count", count)])),
     });
     *response.status_mut() = status;
     response

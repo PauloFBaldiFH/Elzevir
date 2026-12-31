@@ -1208,6 +1208,17 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::SetRules(change) => rules(change),
         CirculationCommand::SetStartingRules { .. } => one(E::CirculationRules, RULES),
         CirculationCommand::ChangeCalendar(change) => one(E::Branch, change.branch.0),
+        // Not the patrons: who had which Item is not kept here (calendar.md, item 24).
+        CirculationCommand::PostponeDues(asked) => Touches::default()
+            .id(E::Branch, asked.branch.0)
+            .ids(
+                E::Item,
+                as_variant!(output, CirculationOutput::DuesPostponed)
+                    .into_iter()
+                    .flatten()
+                    .map(|item| item.0),
+            )
+            .or(Untouched::Run),
         CirculationCommand::Checkout(request) | CirculationCommand::CheckoutAtTerminal(request) => {
             lent(request.patron, &request.barcode, output)
         }

@@ -79,8 +79,8 @@ impl Write for Wire {
 }
 
 /// What the oracle held: the branch, a patron with the recording's card and an Item with
-/// its barcode, title and call number. The oracle has no `renewalperiod`, so a renewal
-/// keeps the due date (docs/specs/circulation/renewal.md, item 5).
+/// its barcode, title and call number. The oracle has no `renewalperiod`, so its renewal kept
+/// the due date, and ours is refused (docs/specs/circulation/renewal.md, item 5a).
 /// The one Item of the recording, at `branch`.
 fn item(branch: &str) -> ItemData {
     ItemData {
@@ -268,6 +268,13 @@ fn with_deviations(koha: &str) -> String {
     if koha.starts_with("121YNY") {
         koha.replacen("121YNY", "121NNY", 1)
             .replace("|AFItem already checked out to you: renewing item.|", "|")
+    } else if koha.starts_with("301YNN") {
+        // DEV-0090: without `renewalperiod` the renewal gives no more time, so it is refused.
+        let (start, dated) = koha.split_once("|AH").unwrap();
+        let (_, branch) = dated.split_once("|AO").unwrap();
+        let (branch, rest) = branch.split_once("|AY").unwrap();
+        format!("{start}|AH|AO{branch}|AFRenewal gives no later due date|AY{rest}")
+            .replacen("301YNN", "300NUN", 1)
     } else {
         koha
     }

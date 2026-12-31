@@ -37,6 +37,7 @@ fn five_loans(data: &Path, patron: i64) -> i64 {
         data,
         &[
             ("renewalsallowed", Some("1")),
+            ("renewalperiod", Some("7")),
             ("reservesallowed", Some("5")),
             ("holds_per_record", Some("1")),
         ],

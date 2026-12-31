@@ -15,7 +15,6 @@ use elzevir_app::circulation_rules::CirculationRefusal;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{BarBranch, CashChoice, CashOption, CashPage, CashRow, I18n, Notice};
-use jiff::Zoned;
 use serde::Deserialize;
 
 use crate::active_branch::branches;
@@ -315,7 +314,7 @@ fn answered(page: &impl askama::Template, warns: bool) -> Response {
 
 /// A moment as the store keeps it, in the words of the page.
 fn stored_moment(t: &I18n, stored: &str) -> String {
-    stored.parse::<Zoned>().map_or_else(
+    elzevir_domain::moment::stored(stored).map_or_else(
         |_| stored.to_owned(),
         |at| crate::patrons::moment_text(t, at.datetime()),
     )

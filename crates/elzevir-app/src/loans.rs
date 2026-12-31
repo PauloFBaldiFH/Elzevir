@@ -590,6 +590,7 @@ impl RenewRefusal {
             Self::Refused(RenewalRefusal::OnSite) => "renew-error-on-site",
             Self::Refused(RenewalRefusal::LeftOut { .. }) => "renew-error-left-out",
             Self::Refused(RenewalRefusal::WantedBack { .. }) => "renew-error-wanted-back",
+            Self::Refused(RenewalRefusal::NoMoreTime { .. }) => "renew-error-no-more-time",
             Self::Refused(RenewalRefusal::TooMany { .. }) => "renew-error-too-many",
             Self::Refused(RenewalRefusal::Restricted { .. }) => "renew-error-suspended",
             Self::Refused(RenewalRefusal::Overdue { .. }) => "renew-error-overdue",

@@ -123,6 +123,7 @@ fn four_reasons(data: &Path) -> i64 {
         data,
         &[
             ("renewalsallowed", Some("1")),
+            ("renewalperiod", Some("7")),
             ("reservesallowed", Some("5")),
             ("holds_per_record", Some("1")),
             ("fine", Some("3.00")),

@@ -323,7 +323,7 @@ fn dues(joined: Option<&str>) -> rusqlite::Result<Vec<Zoned>> {
         .into_iter()
         .flat_map(|text| text.split('\u{1f}'))
         .map(|text| {
-            text.parse::<Zoned>().map_err(|error| {
+            elzevir_domain::moment::stored(text).map_err(|error| {
                 rusqlite::Error::FromSqlConversionFailure(
                     7,
                     rusqlite::types::Type::Text,

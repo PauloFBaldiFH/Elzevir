@@ -71,14 +71,13 @@ const JUST_LENT: &str = "SELECT l.issued_at, l.due FROM loans l
 /// The moment a column keeps.
 fn moment(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<Zoned> {
     let text: String = row.get(index)?;
-    text.parse()
-        .map_err(|error: jiff::Error| conversion(index, error))
+    elzevir_domain::moment::stored(&text).map_err(|error| conversion(index, error))
 }
 
 fn item_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<SelfCheckItem> {
     let due = row
         .get::<_, Option<String>>(6)?
-        .map(|text| text.parse::<Zoned>().map_err(|error| conversion(6, error)))
+        .map(|text| elzevir_domain::moment::stored(&text).map_err(|error| conversion(6, error)))
         .transpose()?;
     let waiting_until = row
         .get::<_, Option<String>>(13)?
