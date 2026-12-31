@@ -233,6 +233,7 @@ mod notice_rules;
 mod oai;
 mod offline;
 mod on_the_spot;
+mod online_collection;
 mod opac;
 mod opac_account;
 mod opac_any_edition;
@@ -2841,7 +2842,7 @@ fn block_routes() -> Router<AppState> {
         .merge(cash::routes())
         .merge(courses::routes())
         .merge(courses::portal::routes())
-        .merge(interlibrary::routes())
+        .merge(interlibrary::routes().merge(online_collection::routes()))
         .merge(offline::routes())
         .merge(record_defaults::routes())
         .merge(harvest_sets::routes())

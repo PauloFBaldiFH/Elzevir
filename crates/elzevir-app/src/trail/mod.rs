@@ -398,6 +398,9 @@ pub enum What {
     /// What was done to a partner library, or to a request
     /// (docs/specs/circulation/interlibrary-loan.md, items 13 and 29).
     Interlibrary(crate::interlibrary::InterlibraryCommand),
+    /// What was done to an agreement, a platform, or a package
+    /// (docs/specs/acquisitions/electronic-resources.md, items 14, 17 and 19).
+    Online(crate::online_collection::OnlineCommand),
     /// A row named `name` was added or renamed (a branch, a circulation policy): the
     /// sentence of `kind` with `$name`.
     Named {
@@ -670,6 +673,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::Cash(command) => What::Cash(command.clone()),
         WriteCommand::Courses(command) => What::Courses(command.clone()),
         WriteCommand::Interlibrary(command) => What::Interlibrary(command.clone()),
+        WriteCommand::Online(command) => What::Online(command.clone()),
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         command => catalog_choice(command).unwrap_or_else(|| done(None)),
     }

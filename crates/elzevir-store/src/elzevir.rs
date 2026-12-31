@@ -255,6 +255,7 @@ fn dispatch(
         WriteCommand::Cash(command) => crate::cash::apply(tx, command),
         WriteCommand::Courses(command) => crate::courses::apply(tx, command),
         WriteCommand::Interlibrary(command) => crate::interlibrary::apply(tx, command),
+        WriteCommand::Online(command) => crate::online_collection::apply(tx, command),
         WriteCommand::OaiSets(command) => crate::oai_sets::apply(tx, command),
         WriteCommand::SipTerminals(command) => crate::sip_terminals::apply(tx, command),
         WriteCommand::QualityRules(command) => crate::quality_rules::apply(tx, command),

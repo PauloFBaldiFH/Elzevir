@@ -272,6 +272,7 @@ mod oai;
 mod oai_sets;
 mod offline;
 mod on_the_way;
+mod online_collection;
 mod opac_rules;
 mod overdue_fines;
 mod overdue_reports;

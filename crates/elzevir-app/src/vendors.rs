@@ -142,12 +142,26 @@ pub enum VendorChangeRefusal {
         /// How many baskets name it.
         baskets: usize,
     },
+    /// Periods of agreements about electronic resources name the contract
+    /// (docs/specs/acquisitions/electronic-resources.md, item 8).
+    #[error("{periods} periods of agreements name the contract")]
+    ContractOfAgreement {
+        /// How many periods name it.
+        periods: u64,
+    },
     /// Invoices name the vendor, so it cannot be deleted (item 7;
     /// docs/specs/acquisitions/receiving.md, item 5).
     #[error("{invoices} invoices name the vendor")]
     HasInvoices {
         /// How many invoices name it.
         invoices: usize,
+    },
+    /// Agreements, platforms, or packages of the online collection name the vendor, so it
+    /// cannot be deleted (docs/specs/acquisitions/electronic-resources.md, item 14).
+    #[error("{count} of the online collection name the vendor")]
+    HasOnline {
+        /// How many name it.
+        count: u64,
     },
     /// The currency registry has no such currency (item 15).
     #[error("there is no currency {0}")]
@@ -194,6 +208,7 @@ impl VendorChangeRefusal {
             Self::InUse { .. } => "vendor-error-in-use",
             Self::HasBaskets { .. } => "vendor-error-has-baskets",
             Self::HasInvoices { .. } => "vendor-error-has-invoices",
+            Self::HasOnline { .. } => "vendor-error-has-online",
             Self::UnknownCurrency(_) => "vendor-error-unknown-currency",
             Self::ArchivedCurrency(_) => "vendor-error-archived-currency",
             Self::UnlistedPaymentMethod => "vendor-error-unlisted-payment-method",
@@ -203,6 +218,7 @@ impl VendorChangeRefusal {
             Self::Contract(refusal) => refusal.message_key(),
             Self::UnknownContract(_) => "contract-error-unknown",
             Self::ContractInUse { .. } => "contract-error-in-use",
+            Self::ContractOfAgreement { .. } => "contract-error-of-agreement",
         }
     }
 }

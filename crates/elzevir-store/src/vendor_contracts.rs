@@ -102,6 +102,13 @@ pub(crate) fn delete(
     if baskets > 0 {
         return Err(refused(VendorChangeRefusal::ContractInUse { baskets }));
     }
+    let periods =
+        crate::online_collection::periods_of_contract(connection, id.0).map_err(storage)?;
+    if periods > 0 {
+        return Err(refused(VendorChangeRefusal::ContractOfAgreement {
+            periods,
+        }));
+    }
     let changed = connection
         .execute("DELETE FROM vendor_contracts WHERE id = ?1", [id.0])
         .map_err(storage)?;

@@ -1,0 +1,9 @@
+{# A field of the online collection. #}
+{% let help = format!("{}-hint", field.name) %}
+{% match field.input %}
+{% when OnlineInput::Tick %}<label><input type="checkbox" id="{{ field.name }}" name="{{ field.name }}" value="1"{% if !field.value.is_empty() %} checked{% endif %}{% if field.hint.is_some() %} aria-describedby="{{ help }}"{% endif %}> {{ field.label }}</label>
+{% when OnlineInput::Choice(options) %}<label>{{ field.label }} <select id="{{ field.name }}" name="{{ field.name }}"{% if field.hint.is_some() %} aria-describedby="{{ help }}"{% endif %}{% if field.has_focus %} autofocus{% endif %}>{% for option in options %}<option value="{{ option.value }}"{% if option.value == field.value %} selected{% endif %}>{{ option.label }}</option>{% endfor %}</select></label>
+{% when OnlineInput::Text(most) %}<label>{{ field.label }} <textarea id="{{ field.name }}" name="{{ field.name }}" rows="3" maxlength="{{ most }}"{% if field.hint.is_some() %} aria-describedby="{{ help }}"{% endif %}{% if field.has_focus %} autofocus{% endif %}>{{ field.value }}</textarea></label>
+{% when _ %}<label>{{ field.label }} <input id="{{ field.name }}" name="{{ field.name }}" value="{{ field.value }}"{% match field.input %}{% when OnlineInput::Day %} type="date"{% when OnlineInput::Number(most) %} type="number" min="1" max="{{ most }}"{% when OnlineInput::Address(most) %} type="url" maxlength="{{ most }}"{% when OnlineInput::Line(most) %} type="text" maxlength="{{ most }}"{% when _ %}{% endmatch %}{% if field.is_required %} required{% endif %}{% if field.hint.is_some() %} aria-describedby="{{ help }}"{% endif %}{% if field.has_focus %} autofocus{% endif %}></label>
+{% endmatch %}
+{% if let Some(hint) = field.hint %}<p class="form-hint" id="{{ help }}">{{ hint }}</p>{% endif %}

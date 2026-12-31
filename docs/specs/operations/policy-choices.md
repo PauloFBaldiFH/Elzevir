@@ -1847,6 +1847,14 @@
     (`restricts_checkouts`). The preview says how many patrons are over the limit
     of loans now and how many would be. Its effect is in
     [account](../circulation/account.md), item 8a.
+153. **When the dates of an agreement warn, in the group "Online collection"**
+    (evolution roadmap item `W7-04`, first part), of the domain `technical`,
+    while the module `electronic_resources` is on. Migration 491 adds
+    `technical.online.online_notice_days` to `technical_settings`, empty at
+    first: from 0 to 365 days (60). Koha has no preference for it: it keeps the
+    last day to give notice and warns of nothing. It has no key in the file. Its
+    effect is in [electronic
+    resources](../acquisitions/electronic-resources.md), item 13.
 
 ## 2. Koha origins
 

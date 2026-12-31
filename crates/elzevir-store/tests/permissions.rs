@@ -380,6 +380,13 @@ fn branch_command(author: StaffId) -> WriteCommand {
     })
 }
 
+fn catalog_policy_command() -> WriteCommand {
+    WriteCommand::CatalogSettings(CatalogSettingsCommand::Save {
+        auto_barcode: AutoBarcode::Off,
+        row_version: 1,
+    })
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at = morning();
@@ -387,10 +394,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::StaffInterface => note(Audience::Staff, author),
         Permission::Assistant => assistant_command(),
         Permission::OpacAppearance => note(Audience::Public, author),
-        Permission::CatalogPolicy => WriteCommand::CatalogSettings(CatalogSettingsCommand::Save {
-            auto_barcode: AutoBarcode::Off,
-            row_version: 1,
-        }),
+        Permission::CatalogPolicy => catalog_policy_command(),
         Permission::CatalogServers => servers_command(),
         Permission::SelfCheckTerminals => terminals_command(),
         Permission::System => WriteCommand::KohaSwitchReported(Box::default()),
@@ -488,6 +492,9 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::InterlibraryPartners
         | Permission::InterlibraryView
         | Permission::InterlibraryRequests
+        | Permission::OnlineCollectionView
+        | Permission::OnlineAgreements
+        | Permission::OnlinePackages
         | Permission::ChooseDueDate => {
             panic!("{permission:?} guards no command")
         }
