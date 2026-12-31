@@ -6,6 +6,8 @@ use elzevir_data::bibframe::{self, Entity, PropertyKind};
 use elzevir_data::vocabulary;
 use serde::{Deserialize, Serialize};
 
+use crate::catalog::IdentifierKind;
+
 /// Deepest nesting of resources (item 10d).
 pub const MAX_DEPTH: usize = 4;
 /// Most statements of one subject, nested ones included (item 10d).
@@ -224,6 +226,7 @@ pub fn check(subject: EntityKind, statements: &[Statement]) -> Result<(), Statem
             && !is_coded_audience(statement)
             && !is_sourced_number(statement)
             && !is_void_number(statement)
+            && !is_other_identifier(subject, statement)
         {
             return Err(StatementRefusal::Typed(statement.property.clone()));
         }
@@ -276,14 +279,44 @@ pub fn is_content_warning(statement: &Statement) -> bool {
             if note.class == "Note" && note.statements.iter().any(warns))
 }
 
+/// The provision activities that are statements: every one but the publication, which has
+/// its own fields.
+pub const OTHER_PROVISIONS: &[&str] =
+    &["Production", "Distribution", "Manufacture", "Modification"];
+
 /// Whether `statement` is a provision activity other than the publication: production,
-/// distribution or manufacture (bibframe-completo.md, item 29, part 5c). The publication
-/// has its own fields.
+/// distribution, manufacture or modification (bibframe-completo.md, item 29, part 5c). The
+/// publication has its own fields.
 #[must_use]
 pub fn is_other_provision(statement: &Statement) -> bool {
     statement.property == "provisionActivity"
         && matches!(&statement.value, Value::Resource(activity)
-            if matches!(activity.class.as_str(), "Production" | "Distribution" | "Manufacture"))
+            if OTHER_PROVISIONS.contains(&activity.class.as_str()))
+}
+
+/// Whether an identifier of `class` of an entity of `kind` is a statement
+/// (docs/specs/catalog/editing.md, item 59a): every kind of the ontology but those with a
+/// field of their own, which are the standard numbers of an Instance, and the barcode and the
+/// call number of an Item. An Instance's `bf:Local` is a statement only with its source.
+#[must_use]
+pub fn is_other_identifier_class(kind: EntityKind, class: &str) -> bool {
+    let own = match kind {
+        EntityKind::Instance => IdentifierKind::ALL
+            .iter()
+            .any(|kind| kind.bibframe_class() == class),
+        EntityKind::Item => class == "Barcode" || bibframe::is_a(class, "ShelfMark"),
+        EntityKind::Hub | EntityKind::Work => false,
+    };
+    !own && bibframe::is_a(class, "Identifier")
+}
+
+/// Whether `statement` is an identifier with no field of its own, such as the publisher's
+/// number of a disc or the plate number of a score (docs/specs/catalog/editing.md, item 59a).
+#[must_use]
+pub fn is_other_identifier(kind: EntityKind, statement: &Statement) -> bool {
+    statement.property == "identifiedBy"
+        && matches!(&statement.value, Value::Resource(number)
+            if number.label.is_some() && is_other_identifier_class(kind, &number.class))
 }
 
 /// Whether `statement` is a classification described as a statement (bibframe-completo.md,
@@ -697,6 +730,55 @@ mod tests {
             ),
             Err(StatementRefusal::UnknownClass("Book".to_owned()))
         );
+    }
+
+    /// Every kind of number is a statement but those with a field of their own.
+    #[test]
+    fn every_kind_of_number_is_a_statement_but_the_typed_ones() {
+        let number = |class: &str| {
+            let mut number = resource(class, vec![]);
+            if let Value::Resource(number) = &mut number {
+                number.label = Some("BR-ABC-12-00001".to_owned());
+            }
+            [statement("identifiedBy", number)]
+        };
+        let typed = || Err(StatementRefusal::Typed("identifiedBy".to_owned()));
+        for kind in EntityKind::ALL {
+            for class in bibframe::subclasses("Identifier") {
+                let own = match kind {
+                    EntityKind::Instance => [
+                        "Isbn",
+                        "Issn",
+                        "Lccn",
+                        "Ean",
+                        "Local",
+                        "Doi",
+                        "Ismn",
+                        "OclcNumber",
+                    ]
+                    .contains(&class.name),
+                    EntityKind::Item => {
+                        class.name == "Barcode" || class.name.starts_with("ShelfMark")
+                    }
+                    EntityKind::Hub | EntityKind::Work => false,
+                };
+                assert_eq!(
+                    check(kind, &number(class.name)),
+                    if own { typed() } else { Ok(()) },
+                    "{kind:?} {}",
+                    class.name
+                );
+            }
+        }
+        // One that says no number, and what is no identifier, are not.
+        assert_eq!(
+            check(
+                EntityKind::Instance,
+                &[statement("identifiedBy", resource("Isrc", vec![]))]
+            ),
+            typed()
+        );
+        assert_eq!(check(EntityKind::Instance, &number("Place")), typed());
     }
 
     #[test]

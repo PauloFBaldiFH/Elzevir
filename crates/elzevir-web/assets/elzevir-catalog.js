@@ -1220,7 +1220,9 @@ export async function reloadFields(card) {
 
 function showFieldErrors(form, answer) {
   for (const error of answer.errors) {
-    const field = form.querySelector(`.form-field[data-error="${error.field}"]`);
+    const named = `.form-field[data-error="${error.field}"]`;
+    // A new family has a block for the Work and one for the Instance.
+    const field = (error.part && form.querySelector(`[data-part="${error.part.toLowerCase()}"] ${named}`)) ?? form.querySelector(named);
     const line = field?.querySelector(".field-error");
     if (!field || !line) continue;
     field.classList.add("invalid");
@@ -1231,7 +1233,9 @@ function showFieldErrors(form, answer) {
     } else line.textContent = error.message;
     line.hidden = false;
   }
-  form.querySelector(".form-field.invalid input, .form-field.invalid textarea, .form-field.invalid select")?.focus();
+  // The refused row, when the field names one, is where the correction goes.
+  const refused = form.querySelector(".invalid-row :is(input:not([type=hidden]), select, textarea)");
+  (refused ?? form.querySelector(".form-field.invalid input, .form-field.invalid textarea, .form-field.invalid select"))?.focus();
 }
 
 async function submitForm(form) {
