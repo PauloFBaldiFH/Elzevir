@@ -34,6 +34,7 @@ mod diagnostics;
 mod discovery_run;
 mod draft_search;
 mod due_notices_koha_cli;
+mod failure_log;
 mod file_owner;
 mod first_use;
 mod health;
@@ -1345,6 +1346,7 @@ fn web_app(
     .with_tasks(Arc::new(history), Arc::new(tasks))
     .with_health(Arc::new(health))
     .with_versions(Arc::clone(store) as _)
+    .with_failures(store.failures())
     .with_board(Arc::clone(store) as _)
     .with_contents(Arc::clone(store) as _)
     .with_missed_searches(Arc::clone(store) as _)
@@ -1685,6 +1687,7 @@ fn serve_controlled(
         Arc::clone(&store),
     )?;
     let instance = probe.instance().to_owned();
+    failure_log::follow(&store.failures(), &instance);
     let result = (|| {
         let (mut index, parallelism) = open_index_for(data_dir, &loaded)?;
         // The public sees what the database allows, even before the indexer catches up

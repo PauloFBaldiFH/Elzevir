@@ -206,6 +206,62 @@ fn logs_are_structured_retained_and_do_not_capture_request_secrets() {
     }
 }
 
+/// What failed inside the system leaves a line in the log, and the page says the code that
+/// finds it (docs/specs/operations/operational-logs.md, items 7 to 10).
+#[test]
+fn a_page_that_failed_says_the_code_its_line_in_the_log_has() {
+    let root = tempfile::tempdir().unwrap();
+    let (_server, address, _) = start(root.path());
+    // A program that is not Elzevir takes a table away.
+    rusqlite::Connection::open(root.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "PRAGMA foreign_keys = OFF; PRAGMA legacy_alter_table = ON;
+             ALTER TABLE works RENAME TO works_away;",
+        )
+        .unwrap();
+    let marker = "typed-by-a-reader";
+    let mut stream = TcpStream::connect(address).unwrap();
+    write!(stream, "GET /record/1?de={marker} HTTP/1.1\r\nHost: localhost\r\nAccept: text/html\r\nConnection: close\r\n\r\n").unwrap();
+    let mut page = String::new();
+    stream.read_to_string(&mut page).unwrap();
+    assert!(page.starts_with("HTTP/1.1 503"), "{page}");
+    assert!(
+        page.contains("Something went wrong inside the system"),
+        "{page}"
+    );
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let failed = loop {
+        let text = log_text(&root.path().join("logs"));
+        assert!(!text.contains(marker), "{text}");
+        let rows: Vec<serde_json::Value> = text
+            .lines()
+            .filter_map(|line| serde_json::from_str(line).ok())
+            .collect();
+        let of = |event: &str| {
+            rows.iter()
+                .map(|row| row["fields"].clone())
+                .find(|fields| fields["event"] == event)
+        };
+        if let (Some(store), Some(page)) = (of("store.failed"), of("page.failed")) {
+            break (store, page);
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the failure was not written: {text}"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    let (store, answer) = failed;
+    assert_eq!(store["operation"], "read");
+    assert_eq!(answer["cause"], store["cause"]);
+    assert_eq!(answer["route"], "/record/{id}");
+    assert_eq!(answer["status"], 503);
+    let code = answer["code"].as_str().unwrap();
+    assert!(page.contains(code), "{code} is not in {page}");
+}
+
 fn log_text(directory: &Path) -> String {
     std::fs::read_dir(directory)
         .unwrap()

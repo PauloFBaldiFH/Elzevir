@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use elzevir_app::age_moves::AgeMovesDone;
+use elzevir_app::failures::{Failure, FailureCause};
 use tracing_subscriber::prelude::*;
 
 const TARGET: &str = "elzevir::ops";
@@ -208,6 +209,22 @@ pub(crate) fn oai_request(instance: &str, event: &elzevir_web::OaiEvent) {
     }
     if let Some(problem) = &event.sets_unread {
         tracing::warn!(target: TARGET, institution = "local", instance, event = "oai.sets_unread", problem, "OAI-PMH sets could not be read again: answered with them as last read");
+    }
+}
+
+/// Records what failed inside the system (docs/specs/operations/operational-logs.md, items 7
+/// to 11): the family of the cause and which command or screen, never what a person typed,
+/// the address or the message of the database. `omitted`: the lines left out before it.
+pub(crate) fn failed(instance: &str, failure: &Failure, omitted: u64) {
+    match failure {
+        Failure::Store(failure) => {
+            let cause = failure.cause.as_str();
+            tracing::error!(target: TARGET, institution = "local", instance, event = "store.failed", cause, operation = failure.operation, omitted, "the database did not finish a read or a change");
+        }
+        Failure::Answer(failure) => {
+            let cause = failure.cause.map_or("not_storage", FailureCause::as_str);
+            tracing::error!(target: TARGET, institution = "local", instance, event = "page.failed", code = failure.code, cause, method = failure.method, route = failure.route, status = failure.status, omitted, "an answer said that the system did not finish");
+        }
     }
 }
 
@@ -769,6 +786,52 @@ pub(crate) fn z3950_request(instance: &str, event: &elzevir_sources::z3950_serve
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The lines `write` writes in the log.
+    fn written(write: impl FnOnce()) -> Vec<serde_json::Value> {
+        let output = tempfile::NamedTempFile::new().unwrap();
+        let (writer, guard) = tracing_appender::non_blocking(output.reopen().unwrap());
+        tracing::subscriber::with_default(subscriber(writer), write);
+        drop(guard);
+        std::fs::read_to_string(output.path())
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn a_failure_is_written_with_its_cause_and_where_it_was() {
+        use elzevir_app::failures::{AnswerFailure, StoreFailure};
+        let rows = written(|| {
+            let store = StoreFailure {
+                cause: FailureCause::DiskFull,
+                operation: "circ.checkout",
+            };
+            failed("i", &Failure::Store(store), 0);
+            let answer = AnswerFailure {
+                code: "K3F9QZ".to_owned(),
+                route: "/equipe/leitores/{id}".to_owned(),
+                method: "GET",
+                status: 503,
+                cause: None,
+            };
+            failed("i", &Failure::Answer(answer), 7);
+        });
+        assert_eq!(rows[0]["level"], "ERROR");
+        assert_eq!(rows[0]["fields"]["event"], "store.failed");
+        assert_eq!(rows[0]["fields"]["cause"], "disk_full");
+        assert_eq!(rows[0]["fields"]["operation"], "circ.checkout");
+        let page = &rows[1]["fields"];
+        assert_eq!(page["event"], "page.failed");
+        assert_eq!(page["code"], "K3F9QZ");
+        assert_eq!(page["cause"], "not_storage");
+        assert_eq!(page["route"], "/equipe/leitores/{id}");
+        assert_eq!(
+            (&page["status"], &page["omitted"]),
+            (&503.into(), &7.into())
+        );
+    }
 
     #[test]
     fn only_known_events_are_written_without_span_or_dependency_payloads() {
