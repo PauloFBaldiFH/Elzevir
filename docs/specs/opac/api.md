@@ -67,6 +67,10 @@ An app, a municipal website, or another library's dashboard reads the public cat
 20. `GET /api/v1/reading-lists/{id}?page=`: one list, 50 titles to a page, with the note for the public and its `entries`: the title, whether it is basic or complementary, whether any edition serves, the note for the public, and up to 5 of the editions the public sees, each as a result of item 6, with how many more there are. A title hidden from the public or not in the catalog has no editions, and nothing says which of the two it is. A list that ended, is off, is empty or does not exist is `not_found`.
     When the library shows the lists only to who signs in, both ask for the token of a patron and answer `unauthorized` without one. When it does not say who teaches, `instructors` is empty and the search does not find by it. With the module off, both answer as an address the API does not have.
 
+### Staff side (`U-04`)
+
+21. Approved, not implemented yet: accounts for other systems and their addresses under `/api/v1/staff` have [a specification of their own](../operations/staff-api.md).
+
 ## 2. Edge cases
 
 - `GET /api/v1/instances/abc` and `/api/v1/instances/99999999999999999999`: `not_found`.
