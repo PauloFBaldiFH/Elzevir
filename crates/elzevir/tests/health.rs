@@ -239,12 +239,15 @@ fn a_page_that_failed_says_the_code_its_line_in_the_log_has() {
             .lines()
             .filter_map(|line| serde_json::from_str(line).ok())
             .collect();
-        let of = |event: &str| {
-            rows.iter()
-                .map(|row| row["fields"].clone())
-                .find(|fields| fields["event"] == event)
+        // The tasks of the start miss the table too, and leave lines of their own.
+        let of = |event: &str, operation: Option<&str>| {
+            rows.iter().map(|row| row["fields"].clone()).find(|fields| {
+                fields["event"] == event && fields["operation"].as_str() == operation
+            })
         };
-        if let (Some(store), Some(page)) = (of("store.failed"), of("page.failed")) {
+        if let (Some(store), Some(page)) =
+            (of("store.failed", Some("read")), of("page.failed", None))
+        {
             break (store, page);
         }
         assert!(
@@ -254,7 +257,6 @@ fn a_page_that_failed_says_the_code_its_line_in_the_log_has() {
         std::thread::sleep(Duration::from_millis(10));
     };
     let (store, answer) = failed;
-    assert_eq!(store["operation"], "read");
     assert_eq!(answer["cause"], store["cause"]);
     assert_eq!(answer["route"], "/record/{id}");
     assert_eq!(answer["status"], 503);
