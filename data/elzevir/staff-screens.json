@@ -477,6 +477,7 @@
     { "route": "/equipe/acervo/obra/{id}/exclusao", "serves": "/equipe/acervo" },
     { "route": "/equipe/acervo/obra/{id}/fundir", "serves": "/equipe/acervo" },
     { "route": "/equipe/acervo/obra/{id}/historico", "serves": "/equipe/acervo" },
+    { "route": "/equipe/acervo/obra/{id}/mover", "serves": "/equipe/acervo" },
     { "route": "/equipe/acervo/obra/{id}/nova-instancia", "serves": "/equipe/acervo" },
     { "route": "/equipe/acervo/lote/etiquetas", "serves": "/equipe/acervo" },
     { "route": "/equipe/acervo/lote/marc", "serves": "/equipe/acervo" },

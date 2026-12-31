@@ -422,6 +422,7 @@ mod versioned;
 mod waiting_holds;
 mod what_changed;
 mod window;
+mod work_move;
 mod worklist;
 mod write_refusals;
 mod writer;

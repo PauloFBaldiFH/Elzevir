@@ -23,6 +23,7 @@ use elzevir_web_templates::{
     OnlineSection,
 };
 
+use super::audience;
 use super::forms::{Said as _, Typed, Unread, numbered, vendors, words};
 use super::words::said_of_package;
 use super::{
@@ -210,6 +211,7 @@ fn values(details: &PackageDetails) -> Typed {
     form.put("escolha", details.choice.name());
     form.put("nota", &details.note);
     form.tick("em_uso", details.in_use);
+    audience::put(&mut form, &details.audience);
     for agreement in details.agreements.iter().flatten() {
         form.tick(&format!("acordo-{}", agreement.0), true);
     }
@@ -234,6 +236,7 @@ fn details(form: &Typed, sees: bool) -> Result<PackageDetails, Unread> {
         choice: form.word("escolha", "online-choice", PackageChoice::named)?,
         note: form.text("nota"),
         in_use: form.is_ticked("em_uso"),
+        audience: audience::read(form)?,
     })
 }
 
@@ -267,6 +270,7 @@ async fn page(
     );
     let sees = session.identity.can(Permission::OnlineAgreements);
     let mut sections = vec![about(t, &form, kept.is_none() || warns, platforms, vendors)];
+    sections.push(audience::section(state, &form).await);
     let mut said = Vec::new();
     if sees && changes(session) {
         sections.push(under(t, &form, &agreements));

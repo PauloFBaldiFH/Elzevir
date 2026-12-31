@@ -49,6 +49,8 @@ pub enum Edit {
     MoveItem(crate::item_move::ItemMove),
     /// Moves an Instance to another Work (docs/specs/catalog/moving.md, §4).
     MoveInstance(crate::instance_move::InstanceMove),
+    /// Moves a Work to another Hub or out of its own (docs/specs/catalog/moving.md, §5b).
+    MoveWork(crate::work_move::WorkMove),
     /// Every Item of the selected families' Instances (docs/specs/catalog/batch.md,
     /// part b).
     BatchItems(Box<ItemsChange>),
@@ -157,6 +159,7 @@ impl From<Edit> for CatalogCommand {
             Edit::Items(update) => Self::SaveItems(update),
             Edit::MoveItem(movement) => Self::MoveItem(movement),
             Edit::MoveInstance(movement) => Self::MoveInstance(movement),
+            Edit::MoveWork(movement) => Self::MoveWork(movement),
             Edit::BatchItems(change) => Self::ChangeItems(change),
             Edit::ItemList(change) => Self::ChangeItemList(change),
             Edit::DeleteItems(deletion) => Self::DeleteItems(deletion),

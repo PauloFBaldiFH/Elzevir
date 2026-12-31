@@ -11,6 +11,8 @@
 <dl>{% for (name, said) in facts %}<dt>{{ name }}</dt><dd>{{ said }}</dd>{% endfor %}{% if !address.is_empty() %}<dt>{{ t.get("online-address") }}</dt><dd><a href="{{ address }}" rel="noopener noreferrer">{{ address }}</a></dd>{% endif %}</dl>
 <h2>{{ t.get("online-in-catalog") }}</h2>
 <p>{{ tie }}{% if let Some(instance) = instance %} {% if let Some(href) = instance.href %}<a href="{{ href }}">{{ instance.text }}</a>{% else %}{{ instance.text }}{% endif %}{% endif %}</p>
+{% if let Some(today) = today %}<h2>{{ t.get("online-title-today") }}</h2>
+<p>{{ today }}</p>{% endif %}
 {% if changes %}
 {% if !candidates.is_empty() %}
 <p>{{ t.get("online-title-candidates") }}</p>

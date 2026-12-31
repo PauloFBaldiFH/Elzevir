@@ -1325,6 +1325,7 @@ where
             .collect();
         let mut deposits = catalog.published_deposits(&instances)?;
         let mut states = catalog.deposit_states(&instances)?;
+        let online = catalog.read_online(&instances)?;
         let built = options
             .parallelism
             .map(instances, |instance| build(catalog, instance));
@@ -1344,6 +1345,7 @@ where
                     });
                     for document in &mut documents {
                         document.deposit = deposit;
+                        document.available |= online.contains(&instance);
                         document.repository.clone_from(&repository);
                     }
                     report.indexed = report.indexed.saturating_add(1);
@@ -1614,6 +1616,13 @@ mod tests {
             &self,
             _: InstanceId,
         ) -> Result<Option<crate::instance_move::MovingInstance>, CatalogReadError> {
+            Ok(None)
+        }
+
+        fn moving_work(
+            &self,
+            _: WorkId,
+        ) -> Result<Option<crate::work_move::MovingWork>, CatalogReadError> {
             Ok(None)
         }
 

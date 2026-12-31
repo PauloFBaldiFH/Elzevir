@@ -301,6 +301,8 @@ pub struct OnlineTitlePage<'a> {
     pub tie: String,
     /// The Instance it is tied to.
     pub instance: Option<OnlineSaid>,
+    /// Whether it can be read today, and by whom, or why not; for one tied to a record.
+    pub today: Option<String>,
     /// Those with the same number, to choose from, each with the words of its button.
     pub candidates: Vec<(i64, String)>,
     /// Whether somebody said that it has none.

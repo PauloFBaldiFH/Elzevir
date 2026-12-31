@@ -55,6 +55,18 @@ pub(crate) fn brand(appearance: &Appearance) -> Brand {
     }
 }
 
+impl AppState {
+    /// Connects the library's appearance (docs/specs/interface/appearance.md) and shows it
+    /// on every page from now on. Without it the pages show Elzevir's brand and the
+    /// appearance page answers 404.
+    #[must_use]
+    pub fn with_appearance(mut self, appearance: Arc<dyn AppearanceSettings>) -> Self {
+        refresh(&self, &*appearance);
+        self.appearance = Some(appearance);
+        self
+    }
+}
+
 /// Reads the stored appearance into the brand every page shows (item 7). When it cannot
 /// be read, the pages keep the brand they had: Elzevir's, at start.
 pub(crate) fn refresh(state: &AppState, settings: &dyn AppearanceSettings) {

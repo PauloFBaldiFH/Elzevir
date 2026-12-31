@@ -85,6 +85,8 @@ pub enum Task {
     ScheduledReports,
     /// The repositories harvested every day.
     Harvests,
+    /// The subscribed titles whose access began or ended.
+    OnlineAccess,
 }
 
 impl Task {
@@ -110,6 +112,7 @@ impl Task {
         Self::ImportBatches,
         Self::Harvests,
         Self::UnusedImages,
+        Self::OnlineAccess,
         Self::Covers,
         Self::Backup,
         Self::RemoteCopy,
@@ -147,6 +150,7 @@ impl Task {
             Self::SubscriptionBatches => "serials.batches",
             Self::ScheduledReports => "scheduled_reports",
             Self::Harvests => "harvests",
+            Self::OnlineAccess => "online_access",
         }
     }
 
@@ -185,6 +189,7 @@ impl Task {
             Self::ScheduledReports => 23,
             Self::AnyEditionRequests => 24,
             Self::Harvests => 25,
+            Self::OnlineAccess => 26,
         }
     }
 
@@ -212,6 +217,7 @@ impl Task {
             | Self::AgeMoves
             | Self::UnusedImages
             | Self::SubscriptionBatches
+            | Self::OnlineAccess
             | Self::Covers => Cadence::Hourly,
             Self::AutoRenewals
             | Self::OverdueNotices
@@ -688,8 +694,8 @@ mod tests {
     fn every_task_is_listed_once_with_a_name_of_its_own() {
         let names: BTreeSet<&str> = Task::ALL.iter().map(|task| task.as_str()).collect();
         assert_eq!(names.len(), Task::ALL.len());
-        // `Harvests` is the last variant: a task added after it has to be listed.
-        assert_eq!(Task::ALL.len(), Task::Harvests as usize + 1);
+        // `OnlineAccess` is the last variant: a task added after it has to be listed.
+        assert_eq!(Task::ALL.len(), Task::OnlineAccess as usize + 1);
     }
 
     #[test]
