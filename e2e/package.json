@@ -68,6 +68,7 @@
     "quality-marks": "node quality-marks.mjs",
     "record-defaults": "node record-defaults.mjs",
     "statement-kinds": "node statement-kinds.mjs",
+    "marc-left-out": "node marc-left-out.mjs",
     "desk-record": "node desk-record.mjs",
     "page-editor": "node page-editor.mjs",
     "record-form-index": "node record-form-index.mjs",

@@ -15,6 +15,7 @@ pub(super) const TITLES: StatementFields = StatementFields {
     tags: &TAGS,
     read: of_field,
     write: field_of,
+    twins: &[],
 };
 
 /// The field one title is written as; `None` for a statement that is not another title.
