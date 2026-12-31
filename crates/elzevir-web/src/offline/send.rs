@@ -181,6 +181,7 @@ fn why(t: &I18n, refusal: &FileRefusal) -> String {
         FileRefusal::Unreadable { line: Some(line) } => {
             t.get_numbers("offline-refused-unreadable-line", &[("line", *line)])
         }
+        FileRefusal::SheetTooLarge => t.get("offline-refused-sheet-size"),
         FileRefusal::Unreadable { line: None } => t.get("offline-refused-unreadable"),
     }
 }

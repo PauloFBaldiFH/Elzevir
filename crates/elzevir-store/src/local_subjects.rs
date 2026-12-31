@@ -32,8 +32,7 @@ pub(crate) fn backfill(connection: &Connection) -> Result<(), StoreError> {
         if all.len() == before.len() {
             continue;
         }
-        let stored = crate::export::subjects(connection, work)
-            .map_err(|error| StoreError::Sqlite(error.to_string()))?;
+        let stored = crate::export::subjects(connection, work).map_err(StoreError::from)?;
         if unchanged(&stored, &before) {
             connection.execute(
                 "DELETE FROM subject_identifiers WHERE work_id = ?1",

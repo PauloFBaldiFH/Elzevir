@@ -23,6 +23,7 @@ use elzevir_domain::catalog::MatchRule;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::koha_baskets::BASKET_KEY;
+use crate::next_id::next_id;
 use crate::{CommandFailed, StoreError};
 
 /// `koha_keys.kind` of an order line.
@@ -223,15 +224,19 @@ fn insert(
         });
     connection
         .query_row(
-            "INSERT INTO order_lines (basket_id, instance_id, fund_id, quantity, received,
+            concat!(
+                "INSERT INTO order_lines (id, basket_id, instance_id, fund_id, quantity, received,
                  currency, rate, list_includes_tax, list_price, discount, tax_rate,
                  typed_replacement, typed_unit, retail, replacement, estimated, unit,
                  retail_tax_included, retail_tax_excluded, estimated_tax_included,
                  estimated_tax_excluded, unit_tax_included, unit_tax_excluded, tax_value,
                  uncertain, note, vendor_note, delivery_on, status, creator_id, created_on)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
+             VALUES (",
+                next_id!(order_lines),
+                ", ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
                  ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31)
-             RETURNING id",
+             RETURNING id"
+            ),
             params![
                 found.basket.id,
                 found.instance,

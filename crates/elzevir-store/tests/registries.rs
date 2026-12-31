@@ -259,6 +259,118 @@ fn what_items_use_stays_and_its_edge_code_goes_with_it() {
     );
 }
 
+/// Every table and column that names a row of `parent` and would be left naming nothing.
+fn that_name(connection: &rusqlite::Connection, parent: &str) -> Vec<(String, String)> {
+    let mut statement = connection
+        .prepare(
+            r#"SELECT m.name, f."from"
+               FROM sqlite_master m JOIN pragma_foreign_key_list(m.name) f
+               WHERE m.type = 'table' AND f."table" = ?1 AND f.on_delete = 'NO ACTION'
+               ORDER BY 1, 2"#,
+        )
+        .unwrap();
+    statement
+        .query_map([parent], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+/// Writes a row of `table` that names `id` in `column`, with any value in the other columns
+/// that need one.
+fn name_it(connection: &rusqlite::Connection, table: &str, column: &str, id: i64) {
+    let mut statement = connection
+        .prepare(
+            r#"SELECT name, type FROM pragma_table_info(?1)
+               WHERE name = ?2 OR pk > 0 OR ("notnull" = 1 AND dflt_value IS NULL)"#,
+        )
+        .unwrap();
+    let columns: Vec<(String, String)> = statement
+        .query_map([table, column], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let names: Vec<_> = columns.iter().map(|(name, _)| name.as_str()).collect();
+    let values: Vec<_> = columns
+        .iter()
+        .map(|(name, kind)| match kind.as_str() {
+            _ if name == column => id.to_string(),
+            "TEXT" => "'x'".to_owned(),
+            "BLOB" => "x'00'".to_owned(),
+            _ => "9001".to_owned(),
+        })
+        .collect();
+    let insert = format!(
+        "INSERT INTO {table} ({}) VALUES ({})",
+        names.join(", "),
+        values.join(", ")
+    );
+    connection
+        .execute(&insert, [])
+        .unwrap_or_else(|error| panic!("{insert}: {error}"));
+}
+
+/// B9 of the code audit: what the count of uses left out made the screen answer that the system
+/// was busy. Every table that names a row answers "in use", also the ones created after this
+/// test.
+#[test]
+fn what_any_record_names_is_in_use_and_never_a_failure() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir);
+    let central = branch(&store, "Biblioteca Central");
+    let made = |list| change(&store, create(list, "Infantil")).unwrap().unwrap();
+    let aside = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    aside
+        .execute_batch("PRAGMA foreign_keys = OFF; PRAGMA ignore_check_constraints = ON;")
+        .unwrap();
+    aside
+        .set_db_config(
+            rusqlite::config::DbConfig::SQLITE_DBCONFIG_ENABLE_TRIGGER,
+            false,
+        )
+        .unwrap();
+    let mut seen = 0;
+    for (parent, entry, id) in [
+        ("sublocations", made(RegistryList::Sublocations(central))),
+        ("collections", made(RegistryList::Collections(central))),
+        ("circulation_policies", made(RegistryList::Policies)),
+        ("branches", made(RegistryList::Branches)),
+    ]
+    .map(|(parent, entry)| {
+        let id = match entry {
+            RegistryEntry::Branch(id) => id.0,
+            RegistryEntry::Sublocation(id) => id.0,
+            RegistryEntry::Collection(id) => id.0,
+            RegistryEntry::Policy(id) => id.0,
+        };
+        (parent, entry, id)
+    }) {
+        let mut naming = that_name(&aside, parent);
+        if parent == "branches" {
+            // These two keep the branch by its number, with no foreign key.
+            naming.extend(
+                ["account_lines", "patron_discharges"]
+                    .map(|table| (table.to_owned(), "branch_id".to_owned())),
+            );
+        }
+        for (table, column) in naming {
+            name_it(&aside, &table, &column, id);
+            assert_eq!(
+                change(&store, RegistryChange::Delete(entry)),
+                Err(RegistryRefusal::InUse),
+                "{table}.{column}"
+            );
+            aside
+                .execute(&format!("DELETE FROM {table} WHERE {column} = ?1"), [id])
+                .unwrap();
+            seen += 1;
+        }
+        change(&store, RegistryChange::Delete(entry))
+            .unwrap_or_else(|refusal| panic!("nothing names it in {parent}: {refusal:?}"));
+    }
+    assert!(seen > 50, "{seen} columns name a registry");
+}
+
 fn branch(store: &ElzevirStore, name: &str) -> BranchId {
     let Some(RegistryEntry::Branch(branch)) =
         change(store, create(RegistryList::Branches, name)).unwrap()

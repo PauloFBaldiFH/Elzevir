@@ -24,6 +24,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::record_changed;
 use crate::editing::instances_of;
+use crate::next_id::next_id;
 use crate::subscription_reads::{
     frequency_rule, read_heading, read_lines, read_subscription, read_subscription_counts,
     read_subscriptions_of,
@@ -507,10 +508,14 @@ fn create(
     // The row starts with placeholders that `write_columns` replaces at once.
     let id: i64 = connection
         .query_row(
-            "INSERT INTO subscriptions (instance_id, branch_id, frequency_id, pattern_id,
+            concat!(
+                "INSERT INTO subscriptions (id, instance_id, branch_id, frequency_id, pattern_id,
                  value_x, value_y, value_z, inner_x, inner_y, inner_z, first_issue, start_date)
-             VALUES (?1, ?2, ?3, ?4, 0, 0, 0, 0, 0, 0, '', '')
-             RETURNING id",
+             VALUES (",
+                next_id!(subscriptions),
+                ", ?1, ?2, ?3, ?4, 0, 0, 0, 0, 0, 0, '', '')
+             RETURNING id"
+            ),
             params![
                 draft.instance.0,
                 draft.branch.0,

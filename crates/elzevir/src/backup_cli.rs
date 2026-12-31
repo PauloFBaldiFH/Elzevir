@@ -1148,14 +1148,15 @@ fn rebuild(directory: &Path) -> Result<(), String> {
     )
     .map_err(|_| "cannot open restored database")?;
     let result = (|| {
-        let (index, parallelism) = crate::open_index(directory)?;
+        let opener = crate::indexes::Opener::of(directory, &store)?;
+        let (index, parallelism) = opener.catalog()?;
         let options = elzevir_app::search::IndexOptions {
             parallelism,
             batch: crate::INDEX_BATCH,
         };
         elzevir_app::search::index_pending(&store, &store, &index, &options)
             .map_err(|_| "restored index rebuild failed")?;
-        let subscriptions = crate::open_subscription_index(directory)?;
+        let subscriptions = opener.subscriptions()?;
         elzevir_app::subscription_search::index_subscriptions_until(
             &store,
             &store,
@@ -1164,7 +1165,7 @@ fn rebuild(directory: &Path) -> Result<(), String> {
             || false,
         )
         .map_err(|_| "restored subscription index rebuild failed")?;
-        let lone = crate::open_lone_works(directory)?;
+        let lone = opener.lone_works()?;
         let batch = crate::INDEX_BATCH;
         elzevir_app::lone_works::index_lone_works_until(&store, &store, &lone, batch, || false)
             .map_err(|_| "restored index of Works with no Instance rebuild failed")?;

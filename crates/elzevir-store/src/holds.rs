@@ -46,6 +46,7 @@ use crate::course_rules::current_policy;
 use crate::hold_cancellation_requests::giving_up;
 use crate::hold_requests::{close, other_set_aside, passed_over};
 use crate::loans::USE_DAYS_MODE;
+use crate::next_id::next_id;
 use crate::notices::{WaitingHold, queue_hold_notice};
 use crate::renewals::expired;
 use crate::restrictions::restricted;
@@ -653,10 +654,14 @@ pub(crate) fn insert(
         |row| row.get(0),
     )?;
     connection.execute(
-        "INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority, placed_on,
-                            created_at, item_level, channel, wanted_until, expires_on,
+        concat!(
+            "INSERT INTO holds (id, patron_id, instance_id, item_id, pickup_id, priority,
+                            placed_on, created_at, item_level, channel, wanted_until, expires_on,
                             starts_on, note, request_id)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?3 IS NOT NULL, ?8, ?9, ?10, ?11, ?12, ?13)",
+         VALUES (",
+            next_id!(holds),
+            ", ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?3 IS NOT NULL, ?8, ?9, ?10, ?11, ?12, ?13)"
+        ),
         params![
             hold.patron.0,
             instance,

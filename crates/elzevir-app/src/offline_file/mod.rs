@@ -133,6 +133,9 @@ pub enum FileRefusal {
     /// It has more than [`MAX_OFFLINE_LINES`] lines.
     #[error("the file has more than {MAX_OFFLINE_LINES} lines")]
     TooManyLines,
+    /// It is a workbook whose sheets expand to more than a workbook read here may have.
+    #[error("the workbook has more cells than are read")]
+    SheetTooLarge,
     /// It has no line besides the heading.
     #[error("the file has no operation")]
     Empty,

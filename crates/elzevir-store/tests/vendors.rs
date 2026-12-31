@@ -284,6 +284,45 @@ fn deleting_a_vendor_takes_its_contacts_and_unknown_ones_are_refused() {
     );
 }
 
+/// B10 of the code audit: the new vendor got the number of the deleted one, and its History
+/// opened with the other's past.
+#[test]
+fn a_new_vendor_never_gets_the_number_of_a_deleted_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, staff) = open(&dir);
+    let add = |name| saved(store.change(staff, VendorCommand::Add(vendor(name, Vec::new()))));
+    let (old, row_version) = add("Editora");
+    store
+        .change(
+            staff,
+            VendorCommand::Delete {
+                id: old,
+                row_version,
+            },
+        )
+        .unwrap();
+    let (new, _) = add("Livraria");
+    assert_ne!(new, old);
+    let past: Vec<String> = store
+        .readers()
+        .read(|c| {
+            c.prepare(
+                "SELECT l.kind FROM audit_entities e JOIN audit_log l ON l.seq = e.audit_seq
+                 WHERE e.entity_kind = ?1 AND e.entity_id = ?2 ORDER BY l.seq",
+            )?
+            .query_map(
+                [
+                    elzevir_app::audit_entities::AuditEntity::Vendor.number(),
+                    new.0,
+                ],
+                |row| row.get(0),
+            )?
+            .collect::<Result<_, _>>()
+        })
+        .unwrap();
+    assert_eq!(past.len(), 1, "{past:?}");
+}
+
 #[test]
 fn the_list_is_by_name_without_regard_to_case() {
     let dir = tempfile::tempdir().unwrap();

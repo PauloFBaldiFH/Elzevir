@@ -162,6 +162,21 @@ To go back to an earlier version of Elzevir after an update, install that
 version and restore a backup made with it, in the same way. The database of
 the newer version is kept beside the data folder.
 
+## The search index
+
+The folder `index`, inside the data folder, holds what the search needs to be fast. All of it comes from the database, so it can be made again at any time and nothing is lost.
+
+The server does this by itself. When it starts and finds an index damaged, or ahead of the database after a power cut, it makes that index again and says so in the log (`index.remade`) and in **Administration, System health**. The damaged files stay in `index/damaged` until the next time, for whoever wants to look for the cause; they can be deleted. The desk works by barcode meanwhile, and the search fills up again in seconds or minutes, depending on the size of the catalog.
+
+To make every index again by hand, for example when the health page says that a search does not match the database and nothing is on its way:
+
+1. Stop the server.
+2. Rename the folder `index` to `index-old`. Leave everything else where it is, above all `elzevir.db`.
+3. Start the server. The page of the health shows the changes on their way going down to none.
+4. When the search answers as it should, delete `index-old`.
+
+If the health page gives numbers of **records that cannot be read**, making the index again does not help: the damage is in the database. Keep a copy of the data folder as it is and restore the last good backup.
+
 ## Storage and local access
 
 The dashboard checks the local catalog over HTTP. A successful check says nothing

@@ -34,6 +34,7 @@ mod diagnostics;
 mod discovery_run;
 mod draft_search;
 mod due_notices_koha_cli;
+mod failure_log;
 mod file_owner;
 mod first_use;
 mod harvest_run;
@@ -47,6 +48,7 @@ mod import_config;
 mod import_expiry_run;
 mod import_harvest_cli;
 mod import_service;
+mod indexes;
 mod init;
 mod installation;
 mod institution_repository;
@@ -187,15 +189,16 @@ use std::sync::mpsc::{self, RecvTimeoutError, Sender, TryRecvError};
 use std::time::Duration;
 
 use clap::{Parser, Subcommand};
-use elzevir_app::acquisition_search::index_acquisitions_until;
-use elzevir_app::authority_search::{IndexedSuggestions, index_authorities_until};
+use elzevir_app::acquisition_search::{AcquisitionIndexError, index_acquisitions_until};
+use elzevir_app::authority_search::{
+    AuthorityIndexError, IndexedSuggestions, index_authorities_until,
+};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
-use elzevir_app::lone_works::index_lone_works_until;
-use elzevir_app::page_search::index_pages_until;
-use elzevir_app::parallelism::Parallelism;
-use elzevir_app::search::{IndexOptions, SearchIndex, index_pending_until};
+use elzevir_app::lone_works::{LoneWorkIndexError, index_lone_works_until};
+use elzevir_app::page_search::{PageIndexError, index_pages_until};
+use elzevir_app::search::{IndexError, IndexOptions, SearchIndex, index_pending_until};
 use elzevir_app::staff::{Permission, hash_password};
-use elzevir_app::subscription_search::index_subscriptions_until;
+use elzevir_app::subscription_search::{SubscriptionIndexError, index_subscriptions_until};
 use elzevir_app::system_health::{FiledName, FiledNameOf, IndexName};
 use elzevir_search::{
     AcquisitionsIndex, PagesIndex, TantivyAuthorities, TantivyIndex, TantivyLoneWorks,
@@ -575,81 +578,22 @@ fn server_runtime(asked: Option<usize>) -> Result<tokio::runtime::Runtime, Strin
         .map_err(|e| e.to_string())
 }
 
-/// Opens the search index in `data_dir/index`.
-fn open_index(data_dir: &Path) -> Result<(TantivyIndex, Parallelism), String> {
-    let cores = std::thread::available_parallelism().unwrap_or(NonZeroUsize::MIN);
-    let switch = std::env::var("ELZEVIR_SERIAL").ok();
-    let parallelism = Parallelism::from_serial_switch(switch.as_deref(), "index", cores);
-    Ok((open_index_with(data_dir, parallelism)?, parallelism))
-}
-
 /// Opens the search index as the library chose to search in it.
 fn open_index_for(
-    data_dir: &Path,
-    loaded: &config::Loaded,
-) -> Result<(TantivyIndex, Parallelism), String> {
-    let (mut index, parallelism) = open_index(data_dir)?;
+    opener: &indexes::Opener<'_>,
+    (store, loaded): (&Arc<ElzevirStore>, &config::Loaded),
+) -> Result<(TantivyIndex, IndexOptions), String> {
+    let (mut index, parallelism) = opener.catalog()?;
+    // The public sees what the database allows, even before the indexer catches up
+    // (docs/specs/catalog/opac-visibility.md, item 7).
+    index.follow_visibility(Arc::clone(store) as _);
     index.complete_words(loaded.complete_words);
     index.cancelled_numbers(loaded.cancelled_numbers);
-    Ok((index, parallelism))
-}
-
-/// Opens the search index in `data_dir/index`, written with `parallelism`.
-fn open_index_with(data_dir: &Path, parallelism: Parallelism) -> Result<TantivyIndex, String> {
-    let directory = data_dir.join("index");
-    std::fs::create_dir_all(&directory)
-        .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
-    TantivyIndex::open(&directory, parallelism).map_err(|e| e.to_string())
-}
-
-/// Opens the acquisitions' search index in `data_dir/index/acquisitions`, inside the
-/// catalog's directory so that backups, restores and rebuilds treat both as one: a fresh
-/// or dropped index is filled again from the outbox.
-fn open_acquisitions_index(data_dir: &Path) -> Result<AcquisitionsIndex, String> {
-    let directory = data_dir.join("index").join("acquisitions");
-    std::fs::create_dir_all(&directory)
-        .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
-    AcquisitionsIndex::open(&directory).map_err(|e| e.to_string())
-}
-
-/// Opens the subscriptions' index in `data_dir/index/subscriptions`
-/// (docs/specs/serials/subscriptions.md, item 20.1), inside the catalog's directory as
-/// the acquisitions' index is.
-fn open_subscription_index(data_dir: &Path) -> Result<TantivySubscriptions, String> {
-    let directory = data_dir.join("index").join("subscriptions");
-    std::fs::create_dir_all(&directory)
-        .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
-    TantivySubscriptions::open(&directory).map_err(|e| e.to_string())
-}
-
-/// Opens the authorities' index in `data_dir/index/authorities`
-/// (docs/specs/catalog/editing.md, item 63), inside the catalog's directory as the
-/// acquisitions' index is.
-fn open_authority_index(data_dir: &Path) -> Result<TantivyAuthorities, String> {
-    let directory = data_dir.join("index").join("authorities");
-    std::fs::create_dir_all(&directory)
-        .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
-    TantivyAuthorities::open(&directory).map_err(|e| e.to_string())
-}
-
-/// Opens the pages' index in `data_dir/index/pages`
-/// (docs/specs/interface/page-builder.md, item 34), inside the catalog's directory as
-/// the acquisitions' index is; a fresh or dropped index is filled from storage.
-fn open_page_index(data_dir: &Path) -> Result<PagesIndex, String> {
-    let directory = data_dir.join("index").join("pages");
-    std::fs::create_dir_all(&directory)
-        .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
-    PagesIndex::open(&directory).map_err(|e| e.to_string())
-}
-
-/// Opens the index of the Works with no Instance in `data_dir/index/lone_works`
-/// (docs/specs/catalog/moving.md, item 28), inside the catalog's directory as the
-/// acquisitions' index is.
-fn open_lone_works(data_dir: &Path) -> Result<TantivyLoneWorks, String> {
-    let directory = data_dir.join("index").join("lone_works");
-    std::fs::create_dir_all(&directory)
-        .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
-    TantivyLoneWorks::open(&directory).map_err(|e| e.to_string())
+    let options = IndexOptions {
+        parallelism,
+        batch: INDEX_BATCH,
+    };
+    Ok((index, options))
 }
 
 /// The catalog's, the acquisitions', the subscriptions', the authorities', the pages' and
@@ -673,18 +617,18 @@ type SharedIndexes<C> = (
     Arc<TantivyLoneWorks>,
 );
 
-/// Opens the indexes beside the catalog's `index` in `data_dir`.
+/// Opens the indexes beside the catalog's `index`.
 fn open_indexes(
-    data_dir: &Path,
+    opener: &indexes::Opener<'_>,
     index: TantivyIndex,
 ) -> Result<SharedIndexes<TantivyIndex>, String> {
     Ok((
         Arc::new(index),
-        Arc::new(open_acquisitions_index(data_dir)?),
-        Arc::new(open_subscription_index(data_dir)?),
-        Arc::new(open_authority_index(data_dir)?),
-        Arc::new(open_page_index(data_dir)?),
-        Arc::new(open_lone_works(data_dir)?),
+        Arc::new(opener.acquisitions()?),
+        Arc::new(opener.subscriptions()?),
+        Arc::new(opener.authorities()?),
+        Arc::new(opener.pages()?),
+        Arc::new(opener.lone_works()?),
     ))
 }
 
@@ -709,7 +653,7 @@ fn index_once<C: SearchIndex>(
     indexes: Indexes<'_, C>,
     options: &IndexOptions,
     mut should_stop: impl FnMut() -> bool,
-) -> Result<u64, ()> {
+) -> Result<u64, (IndexName, bool)> {
     let (catalog, acquisitions, subscriptions, authorities, pages, lone) = indexes;
     let catalog = index_pending_until(store, store, catalog, options, &mut should_stop);
     let acquisitions =
@@ -720,30 +664,58 @@ fn index_once<C: SearchIndex>(
         index_authorities_until(store, store, authorities, options.batch, &mut should_stop);
     let pages = index_pages_until(store, store, pages, options.batch, &mut should_stop);
     let lone = index_lone_works_until(store, store, lone, options.batch, should_stop);
-    match (
-        catalog,
-        acquisitions,
-        subscriptions,
-        authorities,
-        pages,
-        lone,
-    ) {
+    // Whether the database could not be read, instead of the index.
+    let catalog = catalog
+        .map_err(|e| (IndexName::Records, !matches!(e, IndexError::Index(_))))?
+        .effects;
+    let acquisitions = acquisitions
+        .map_err(|e| {
+            (
+                IndexName::Acquisitions,
+                matches!(e, AcquisitionIndexError::Effects(_)),
+            )
+        })?
+        .effects;
+    let subscriptions = subscriptions.map_err(|e| {
+        let database = !matches!(e, SubscriptionIndexError::Index(_));
+        (IndexName::Subscriptions, database)
+    })?;
+    let authorities = authorities
+        .map_err(|e| {
+            (
+                IndexName::Authorities,
+                matches!(e, AuthorityIndexError::Effects(_)),
+            )
+        })?
+        .effects;
+    let pages = pages
+        .map_err(|e| (IndexName::Pages, matches!(e, PageIndexError::Effects(_))))?
+        .effects;
+    let lone = lone.map_err(|e| {
         (
-            Ok(catalog),
-            Ok(acquisitions),
-            Ok(subscriptions),
-            Ok(authorities),
-            Ok(pages),
-            Ok(lone),
-        ) => Ok(catalog
-            .effects
-            .max(acquisitions.effects)
-            .max(subscriptions)
-            .max(authorities.effects)
-            .max(pages.effects)
-            .max(lone)),
-        // The errors carry no personal data, but the log only records that a run failed.
-        _ => Err(()),
+            IndexName::LoneWorks,
+            matches!(e, LoneWorkIndexError::Effects(_)),
+        )
+    })?;
+    Ok(catalog
+        .max(acquisitions)
+        .max(subscriptions)
+        .max(authorities)
+        .max(pages)
+        .max(lone))
+}
+
+/// The free space under which a failure of the indexer is put down to the disk.
+const NO_SPACE: u64 = 64 * 1024 * 1024;
+
+/// Why the indexer failed, as the log names it. The errors themselves stay out of the log.
+fn cause(data_dir: &Path, database: bool) -> &'static str {
+    if fs4::available_space(data_dir).is_ok_and(|free| free < NO_SPACE) {
+        "disk_full"
+    } else if database {
+        "database"
+    } else {
+        "search"
     }
 }
 
@@ -755,6 +727,7 @@ fn spawn_indexer<C: SearchIndex + 'static>(
     indexes: SharedIndexes<C>,
     options: IndexOptions,
     probe: Arc<health::Probe>,
+    data_dir: PathBuf,
 ) -> Result<Indexer, String> {
     let (index, acquisitions, subscriptions, authorities, pages, lone) = indexes;
     let (stop, receiver) = mpsc::channel();
@@ -762,6 +735,7 @@ fn spawn_indexer<C: SearchIndex + 'static>(
     let task = std::thread::Builder::new()
         .name("elzevir-indexer".to_owned())
         .spawn(move || {
+            let mut known = Vec::new();
             loop {
                 // Dropping the sender wakes an idle worker and stops an active one before
                 // it fetches another batch.
@@ -779,18 +753,31 @@ fn spawn_indexer<C: SearchIndex + 'static>(
                 // item 8). A slice that fails is read again on the next tick.
                 while !stopped() && store.measure_quality_rules() == Ok(true) {}
                 let result = index_once(&store, indexes, &options, stopped);
-                if let Ok(effects) = result {
-                    probe.indexed(true);
-                    if effects > 0 {
-                        logging::emit(
-                            probe.instance(),
-                            logging::Event::IndexerCommitted { effects },
-                        );
+                match result {
+                    Ok(effects) => {
+                        probe.indexed(true);
+                        if effects > 0 {
+                            logging::emit(
+                                probe.instance(),
+                                logging::Event::IndexerCommitted { effects },
+                            );
+                        }
                     }
-                } else {
-                    probe.indexed(false);
-                    logging::emit(probe.instance(), logging::Event::IndexerFailed);
+                    Err((failed, database)) => {
+                        probe.indexed(false);
+                        let event = logging::Event::IndexerFailed {
+                            index: failed.code(),
+                            cause: cause(&data_dir, database),
+                        };
+                        logging::emit(probe.instance(), event);
+                    }
                 }
+                let unread = index.unread();
+                for instance in unread.iter().filter(|left| !known.contains(*left)) {
+                    let event = logging::Event::RecordUnread { record: instance.0 };
+                    logging::emit(probe.instance(), event);
+                }
+                known = unread;
                 match receiver.recv_timeout(INDEX_INTERVAL) {
                     Err(RecvTimeoutError::Timeout) => {}
                     _ => break,
@@ -1375,6 +1362,7 @@ fn web_app(
     .with_tasks(Arc::new(history), Arc::new(tasks))
     .with_health(Arc::new(health))
     .with_versions(Arc::clone(store) as _)
+    .with_failures(store.failures())
     .with_board(Arc::clone(store) as _)
     .with_contents(Arc::clone(store) as _)
     .with_missed_searches(Arc::clone(store) as _)
@@ -1745,21 +1733,19 @@ fn serve_controlled(
         Arc::clone(&store),
     )?;
     let instance = probe.instance().to_owned();
+    failure_log::follow(&store.failures(), &instance);
     let result = (|| {
-        let (mut index, parallelism) = open_index_for(data_dir, &loaded)?;
-        // The public sees what the database allows, even before the indexer catches up
-        // (docs/specs/catalog/opac-visibility.md, item 7).
-        index.follow_visibility(Arc::clone(&store) as _);
-        let all_indexes = open_indexes(data_dir, index)?;
+        let opener = indexes::Opener::of(data_dir, &store)?;
+        let (index, options) = open_index_for(&opener, (&store, &loaded))?;
+        let all_indexes = open_indexes(&opener, index)?;
+        probe.remade(opener.remade());
         let index = Arc::clone(&all_indexes.0);
         let indexer = spawn_indexer(
             Arc::clone(&store),
             shared(&all_indexes),
-            IndexOptions {
-                parallelism,
-                batch: INDEX_BATCH,
-            },
+            options,
             Arc::clone(&probe),
+            data_dir.to_owned(),
         )?;
         let sources = source_servers(&store, data_dir, &loaded)?;
         let background = Background::from(&loaded);
@@ -2175,27 +2161,17 @@ mod indexer_tests {
         let data = open_store(root.path()).unwrap();
         let store = Arc::new(data.store);
         let weak = Arc::downgrade(&store);
-        let (index, parallelism) = open_index(root.path()).unwrap();
+        let opener = indexes::Opener::of(root.path(), &store).unwrap();
+        let (index, parallelism) = opener.catalog().unwrap();
         let probe = Arc::new(health::Probe::new(Arc::clone(&store)).unwrap());
         {
             let options = IndexOptions {
                 parallelism,
                 batch: INDEX_BATCH,
             };
-            let acquisitions = Arc::new(open_acquisitions_index(root.path()).unwrap());
-            let subscriptions = Arc::new(open_subscription_index(root.path()).unwrap());
-            let authorities = Arc::new(open_authority_index(root.path()).unwrap());
-            let pages = Arc::new(open_page_index(root.path()).unwrap());
-            let lone = Arc::new(open_lone_works(root.path()).unwrap());
-            let indexes = (
-                Arc::new(index),
-                acquisitions,
-                subscriptions,
-                authorities,
-                pages,
-                lone,
-            );
-            let _worker = spawn_indexer(store, indexes, options, probe).unwrap();
+            let indexes = open_indexes(&opener, index).unwrap();
+            let folder = root.path().to_owned();
+            let _worker = spawn_indexer(store, indexes, options, probe, folder).unwrap();
         }
         assert!(weak.upgrade().is_none());
     }
@@ -2224,7 +2200,7 @@ mod indexer_tests {
             finish_batch: Mutex::new(finish_batch),
         });
         let options = IndexOptions {
-            parallelism: Parallelism::Serial,
+            parallelism: elzevir_app::parallelism::Parallelism::Serial,
             batch: NonZeroUsize::MIN,
         };
         let acquisitions = Arc::new(AcquisitionsIndex::in_memory().unwrap());
@@ -2240,7 +2216,9 @@ mod indexer_tests {
             pages,
             lone,
         );
-        let mut worker = spawn_indexer(Arc::clone(&store), indexes, options, probe).unwrap();
+        let folder = root.path().to_owned();
+        let mut worker =
+            spawn_indexer(Arc::clone(&store), indexes, options, probe, folder).unwrap();
 
         started.recv_timeout(Duration::from_secs(5)).unwrap();
         // Signal before letting the blocked commit complete, without waiting for join yet.

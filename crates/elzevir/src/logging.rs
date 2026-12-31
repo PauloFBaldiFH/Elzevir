@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use elzevir_app::age_moves::AgeMovesDone;
+use elzevir_app::failures::{Failure, FailureCause};
 use tracing_subscriber::prelude::*;
 
 const TARGET: &str = "elzevir::ops";
@@ -25,8 +26,22 @@ pub(crate) enum Event {
     IndexerCommitted {
         effects: u64,
     },
-    IndexerFailed,
+    /// `index` is an index by its code, and `cause` one of `disk_full`, `database` and
+    /// `search`.
+    IndexerFailed {
+        index: &'static str,
+        cause: &'static str,
+    },
     IndexerPanicked,
+    /// An index was made again at the start: it was `damaged`, or `ahead` of the database.
+    IndexRemade {
+        index: &'static str,
+        cause: &'static str,
+    },
+    /// A record the search left behind, by its number: it cannot be read.
+    RecordUnread {
+        record: i64,
+    },
     RuntimeCleanupFailed,
     AdminHandlerFailed,
     OverdueFinesCharged {
@@ -211,6 +226,22 @@ pub(crate) fn oai_request(instance: &str, event: &elzevir_web::OaiEvent) {
     }
 }
 
+/// Records what failed inside the system (docs/specs/operations/operational-logs.md, items 7
+/// to 11): the family of the cause and which command or screen, never what a person typed,
+/// the address or the message of the database. `omitted`: the lines left out before it.
+pub(crate) fn failed(instance: &str, failure: &Failure, omitted: u64) {
+    match failure {
+        Failure::Store(failure) => {
+            let cause = failure.cause.as_str();
+            tracing::error!(target: TARGET, institution = "local", instance, event = "store.failed", cause, operation = failure.operation, omitted, "the database did not finish a read or a change");
+        }
+        Failure::Answer(failure) => {
+            let cause = failure.cause.map_or("not_storage", FailureCause::as_str);
+            tracing::error!(target: TARGET, institution = "local", instance, event = "page.failed", code = failure.code, cause, method = failure.method, route = failure.route, status = failure.status, omitted, "an answer said that the system did not finish");
+        }
+    }
+}
+
 /// Records the rehearsal of a restore (docs/specs/operations/tasks.md, item 24): how many
 /// records the last backup has, or why it could not be restored.
 pub(crate) fn restore_rehearsed(instance: &str, rehearsed: &Result<u64, String>) {
@@ -354,6 +385,18 @@ fn reports_scheduled(instance: &str, counts: Option<[u64; 4]>) {
     }
 }
 
+/// The loans overdue and the fines brought up to date.
+fn overdue_fines(instance: &str, done: Option<(u64, u64)>) {
+    match done {
+        Some((overdue, charged)) => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "fines.charged", overdue, charged, "overdue fines brought up to date");
+        }
+        None => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "fines.failed", "overdue fines run failed; retried next hour");
+        }
+    }
+}
+
 /// The accounts closed once the days to change one's mind were over.
 fn accounts_closed(instance: &str, closed: Option<u64>) {
     match closed {
@@ -428,8 +471,14 @@ fn indexer(instance: &str, event: Event) {
         Event::IndexerCommitted { effects } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "indexer.committed", effects, "index batch committed");
         }
-        Event::IndexerFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "indexer.failed", "indexing failed; retry scheduled");
+        Event::IndexerFailed { index, cause } => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "indexer.failed", index, cause, "indexing failed; retry scheduled");
+        }
+        Event::IndexRemade { index, cause } => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "index.remade", index, cause, "a search index could not be trusted and is being made again from the database");
+        }
+        Event::RecordUnread { record } => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "indexer.record_unread", record, "a record cannot be read and the search does not have its last change");
         }
         _ => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "indexer.panicked", "indexer worker panicked");
@@ -471,6 +520,11 @@ fn overdue_notices(instance: &str, queued: Option<u64>) {
     } else {
         tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.overdue_failed", "overdue notices run failed; retried next hour");
     }
+}
+
+/// The notices one channel sent in a round, and those it could not send.
+fn notices_sent(instance: &str, by: &'static str, (sent, failed): (u64, u64)) {
+    tracing::info!(target: TARGET, institution = "local", instance, event = "notices.sent", by, sent, failed, "notices sent");
 }
 
 fn notices_send_failed(instance: &str, by: &'static str) {
@@ -585,18 +639,20 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::CaptureUnavailable => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "catalog.capture_unavailable", "staff photo capture unavailable at startup");
         }
-        Event::IndexerCommitted { .. } | Event::IndexerFailed | Event::IndexerPanicked => {
+        Event::IndexerCommitted { .. }
+        | Event::IndexerFailed { .. }
+        | Event::IndexRemade { .. }
+        | Event::RecordUnread { .. }
+        | Event::IndexerPanicked => {
             indexer(instance, event);
         }
         Event::AdminHandlerFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "admin.handler_failed", "administrative handler failed");
         }
         Event::OverdueFinesCharged { overdue, charged } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "fines.charged", overdue, charged, "overdue fines brought up to date");
+            overdue_fines(instance, Some((overdue, charged)));
         }
-        Event::OverdueFinesFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "fines.failed", "overdue fines run failed; retried next hour");
-        }
+        Event::OverdueFinesFailed => overdue_fines(instance, None),
         Event::LongOverdueMarked { lost, charged } => {
             long_overdue(instance, Some((lost, charged)));
         }
@@ -653,9 +709,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::TaskNotRecorded(task) => task_not_recorded(instance, task),
         Event::VersionNotRecorded => version_not_recorded(instance),
         Event::PatronsMovedByAge(done) => patrons_moved(instance, done),
-        Event::NoticesSent { by, sent, failed } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "notices.sent", by, sent, failed, "notices sent");
-        }
+        Event::NoticesSent { by, sent, failed } => notices_sent(instance, by, (sent, failed)),
         Event::DraftSourceAnswered { .. } | Event::AuthoritySourceAnswered { .. } => {
             source_answered(instance, event);
         }
@@ -769,6 +823,52 @@ pub(crate) fn z3950_request(instance: &str, event: &elzevir_sources::z3950_serve
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The lines `write` writes in the log.
+    fn written(write: impl FnOnce()) -> Vec<serde_json::Value> {
+        let output = tempfile::NamedTempFile::new().unwrap();
+        let (writer, guard) = tracing_appender::non_blocking(output.reopen().unwrap());
+        tracing::subscriber::with_default(subscriber(writer), write);
+        drop(guard);
+        std::fs::read_to_string(output.path())
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn a_failure_is_written_with_its_cause_and_where_it_was() {
+        use elzevir_app::failures::{AnswerFailure, StoreFailure};
+        let rows = written(|| {
+            let store = StoreFailure {
+                cause: FailureCause::DiskFull,
+                operation: "circ.checkout",
+            };
+            failed("i", &Failure::Store(store), 0);
+            let answer = AnswerFailure {
+                code: "K3F9QZ".to_owned(),
+                route: "/equipe/leitores/{id}".to_owned(),
+                method: "GET",
+                status: 503,
+                cause: None,
+            };
+            failed("i", &Failure::Answer(answer), 7);
+        });
+        assert_eq!(rows[0]["level"], "ERROR");
+        assert_eq!(rows[0]["fields"]["event"], "store.failed");
+        assert_eq!(rows[0]["fields"]["cause"], "disk_full");
+        assert_eq!(rows[0]["fields"]["operation"], "circ.checkout");
+        let page = &rows[1]["fields"];
+        assert_eq!(page["event"], "page.failed");
+        assert_eq!(page["code"], "K3F9QZ");
+        assert_eq!(page["cause"], "not_storage");
+        assert_eq!(page["route"], "/equipe/leitores/{id}");
+        assert_eq!(
+            (&page["status"], &page["omitted"]),
+            (&503.into(), &7.into())
+        );
+    }
 
     #[test]
     fn only_known_events_are_written_without_span_or_dependency_payloads() {

@@ -43,6 +43,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::record_changed;
 use crate::invoices::{Checked, refused, storage};
+use crate::next_id::next_id;
 use crate::order_line_items::make_received;
 use crate::suggestion_worklist::set_status;
 use crate::titles_to_catalog::{Arrival, announce_first_copy};
@@ -424,19 +425,23 @@ fn split(
     let kept = &priced.prices;
     connection
         .execute(
-            "INSERT INTO order_lines (basket_id, instance_id, deleted_instance_id, fund_id,
+            concat!(
+                "INSERT INTO order_lines (id, basket_id, instance_id, deleted_instance_id, fund_id,
                  quantity, received, currency, rate, list_includes_tax, list_price, discount,
                  tax_rate, typed_replacement, typed_unit, retail, replacement, estimated, unit,
                  retail_tax_included, retail_tax_excluded, estimated_tax_included,
                  estimated_tax_excluded, unit_tax_included, unit_tax_excluded, tax_value,
                  uncertain, note, vendor_note, delivery_on, status, creator_id, created_on)
-             SELECT basket_id, instance_id, deleted_instance_id, ?2, ?3, ?4, currency, rate,
+             SELECT ",
+                next_id!(order_lines),
+                ", basket_id, instance_id, deleted_instance_id, ?2, ?3, ?4, currency, rate,
                  list_includes_tax, list_price, discount, tax_rate, typed_replacement,
                  typed_unit, retail, ?5, estimated, ?6, retail_tax_included,
                  retail_tax_excluded, estimated_tax_included, estimated_tax_excluded, ?7, ?8,
                  ?9, uncertain, ?10, vendor_note, delivery_on, 'complete', creator_id,
                  created_on
-             FROM order_lines WHERE id = ?1",
+             FROM order_lines WHERE id = ?1"
+            ),
             params![
                 receipt.line.0,
                 receipt.fund.0,

@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::thread::JoinHandle;
 
+use elzevir_app::failures::{FailureWatch, StoreFailure};
 use elzevir_app::modules::ModuleSwitches;
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy};
 use jiff::tz::TimeZone;
@@ -17,7 +18,7 @@ use tokio::sync::oneshot;
 
 use crate::cached::CachedStatements;
 use crate::window::{Place, Window};
-use crate::{CommandFailed, StoreConfig, StoreError, SubmitError};
+use crate::{CommandFailed, HasCause, StoreConfig, StoreError, SubmitError};
 
 /// Applies typed commands to the database. Implemented once per application, by the layer
 /// that owns the command enum. The writer reuses the handler after a failed command,
@@ -64,7 +65,21 @@ struct Library {
     circulation: CirculationFile,
     time_zone: TimeZone,
     modules: ModuleSwitches,
+    failures: Arc<FailureWatch>,
 }
+
+impl Library {
+    /// Tells of a command that failed; a refusal is not a failure.
+    fn note(&self, operation: &'static str, error: &impl HasCause) {
+        if let Some(cause) = error.cause() {
+            self.failures
+                .store_failed(StoreFailure { cause, operation });
+        }
+    }
+}
+
+/// The [`StoreFailure::operation`] of a batch: what failed is of no command in it.
+const BATCH: &str = "batch";
 
 /// The write side of one command: its connection (inside the command's savepoint, or its own
 /// transaction) and the `audit_log` entry it belongs to.
@@ -275,6 +290,7 @@ impl<H: CommandHandler> WriterHandle<H> {
             circulation: config.circulation,
             time_zone: config.time_zone.clone(),
             modules: config.modules.clone(),
+            failures: Arc::clone(&config.failures),
         };
         let watch = Arc::new(QueueWatch::of(config.queue_capacity.get()));
         let watched = Arc::clone(&watch);
@@ -390,15 +406,16 @@ fn run<H: CommandHandler>(
 ) -> Result<(), StoreError> {
     // A command that goes alone, taken while a batch was being filled.
     let mut held = None;
-    while let Some((first, alone)) = held
-        .take()
-        .or_else(|| requests.iter().find_map(|request| taken(request, watch)))
-    {
+    while let Some((first, alone)) = held.take().or_else(|| {
+        requests
+            .iter()
+            .find_map(|request| taken(request, watch, library))
+    }) {
         let mut batch = Vec::with_capacity(max_batch);
         batch.push(first);
         while !alone && batch.len() < max_batch {
             let Ok(next) = requests.try_recv() else { break };
-            match taken(next, watch) {
+            match taken(next, watch, library) {
                 Some((next, false)) => batch.push(next),
                 Some(single) => {
                     held = Some(single);
@@ -425,12 +442,14 @@ fn run<H: CommandHandler>(
 fn taken<H: CommandHandler>(
     mut request: Request<H>,
     watch: &QueueWatch,
+    library: &Library,
 ) -> Option<(Request<H>, bool)> {
     watch.left();
     drop(request.place.take());
     match guard_command(|| H::alone(&request.command)) {
         Ok(alone) => Some((request, alone)),
         Err(error) => {
+            library.note(BATCH, &error);
             send(request.reply, Err(CommandFailed::Storage(error)));
             None
         }
@@ -460,14 +479,18 @@ fn commit_batch<H: CommandHandler>(
 ) {
     let tx = match connection.transaction() {
         Ok(tx) => tx,
-        Err(error) => return fail_all(batch, &StoreError::from(error)),
+        Err(error) => {
+            library.note(BATCH, &error);
+            return fail_all(batch, &StoreError::from(error));
+        }
     };
     let single = batch.len() == 1;
     let mut outcomes = Vec::with_capacity(batch.len());
     for request in batch {
         let origin = (request.actor, library);
         if !single {
-            let outcome = apply_one(&tx, handler, origin, &request.command);
+            let outcome = apply_one(&tx, handler, origin, &request.command)
+                .inspect_err(|error| library.note(H::kind(&request.command), error));
             outcomes.push((request.reply, outcome));
             continue;
         }
@@ -476,6 +499,7 @@ fn commit_batch<H: CommandHandler>(
         match apply_in(&tx, handler, origin, &request.command) {
             Ok(output) => outcomes.push((request.reply, Ok(output))),
             Err(refused) => {
+                library.note(H::kind(&request.command), &refused);
                 // Dropping a transaction rolls it back.
                 drop(tx);
                 return send(request.reply, Err(refused));
@@ -489,6 +513,7 @@ fn commit_batch<H: CommandHandler>(
             }
         }
         Err(error) => {
+            library.note(BATCH, &error);
             let error = StoreError::from(error);
             for (reply, _) in outcomes {
                 send(reply, Err(CommandFailed::Storage(error.clone())));

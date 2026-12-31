@@ -10,6 +10,7 @@ use crate::authority_relatives as relatives;
 use crate::authority_search_terms as search_terms;
 use crate::authority_unlink::unlink_authority;
 use crate::authority_unused::delete_authorities;
+use crate::next_id::next_id;
 use crate::record_bin::restore_deletion;
 use elzevir_app::carousel::CoverOrigin;
 use elzevir_app::catalog::{
@@ -43,10 +44,29 @@ use elzevir_domain::statement::{CONTENT_WARNING, EntityKind, EntityRef, Statemen
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 
+/// Creates a branch with only a name.
+fn new_branch(connection: &Connection, name: &str) -> Result<CatalogOutput, StoreError> {
+    connection.execute_cached(
+        concat!(
+            "INSERT INTO branches (id, name) VALUES (",
+            next_id!(branches),
+            ", ?1)"
+        ),
+        params![name],
+    )?;
+    Ok(CatalogOutput::Branch(BranchId(
+        connection.last_insert_rowid(),
+    )))
+}
+
 /// Creates a circulation policy with only a name.
 fn new_policy(connection: &Connection, name: &str) -> Result<CatalogOutput, StoreError> {
     connection.execute_cached(
-        "INSERT INTO circulation_policies (name) VALUES (?1)",
+        concat!(
+            "INSERT INTO circulation_policies (id, name) VALUES (",
+            next_id!(circulation_policies),
+            ", ?1)"
+        ),
         params![name],
     )?;
     Ok(CatalogOutput::Policy(PolicyId(
@@ -71,12 +91,7 @@ fn written(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
     // What the command saves, as it was, for undoing it (undo.md, item 3).
     let before = crate::record_bin::before(tx, command)?;
     let output = match command {
-        CatalogCommand::CreateBranch { name } => {
-            connection
-                .execute_cached("INSERT INTO branches (name) VALUES (?1)", params![name])
-                .map_err(StoreError::from)?;
-            CatalogOutput::Branch(BranchId(connection.last_insert_rowid()))
-        }
+        CatalogCommand::CreateBranch { name } => new_branch(connection, name)?,
         CatalogCommand::CreatePolicy { name } => new_policy(connection, name)?,
         CatalogCommand::CreateHub { title } => {
             CatalogOutput::Hub(new_hub(connection, title, None)?)
@@ -772,11 +787,15 @@ pub(crate) fn link_contributions_at_from(
             let identity = heading_identity(origin, &contribution.identifiers)?;
             let args = params![contribution.kind.code(), contribution.heading, identity];
             connection
-            .execute_cached(
-                "INSERT INTO agents(kind,heading,identity) VALUES(?1,?2,?3) ON CONFLICT DO NOTHING",
-                args,
-            )
-            .map_err(StoreError::from)?;
+                .execute_cached(
+                    concat!(
+                        "INSERT INTO agents (id, kind, heading, identity) VALUES (",
+                        next_id!(agents),
+                        ", ?1, ?2, ?3) ON CONFLICT DO NOTHING"
+                    ),
+                    args,
+                )
+                .map_err(StoreError::from)?;
             let agent: i64 = connection
                 .query_row_cached(
                     "SELECT id FROM agents WHERE kind=?1 AND heading=?2 AND identity=?3",
@@ -970,7 +989,18 @@ pub(crate) fn link_subjects_at_from(
                 identity,
                 subject.uncontrolled
             ];
-            connection.execute_cached("INSERT INTO subjects(kind,heading,thesaurus,subdivisions,identity,uncontrolled) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT DO NOTHING",args).map_err(StoreError::from)?;
+            connection
+                .execute_cached(
+                    concat!(
+                        "INSERT INTO subjects (id, kind, heading, thesaurus, subdivisions,
+                                               identity, uncontrolled)
+                         VALUES (",
+                        next_id!(subjects),
+                        ", ?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT DO NOTHING"
+                    ),
+                    args,
+                )
+                .map_err(StoreError::from)?;
             let subject_id:i64 = connection.query_row_cached("SELECT id FROM subjects WHERE kind=?1 AND heading=?2 AND thesaurus IS ?3 AND subdivisions=?4 AND identity=?5 AND uncontrolled=?6",args,|r|r.get(0)).map_err(StoreError::from)?;
             if !subject.name_parts.is_empty() {
                 connection
@@ -1456,22 +1486,25 @@ fn item_notes(
     Ok(notes)
 }
 
+/// The content warnings of one Instance, its Work's first. The Work and the Instance are
+/// looked up apart: with both in one condition, SQLite walked every note of the catalog.
+const CONTENT_WARNINGS: &str = "WITH described (kind, id) AS (
+         SELECT 2, work_id FROM instances WHERE id = ?1 UNION ALL SELECT 3, ?1)
+     SELECT note.label FROM described
+     CROSS JOIN statements note ON note.subject_kind = described.kind
+      AND note.subject_id = described.id AND note.parent IS NULL AND note.label IS NOT NULL
+     JOIN ontology_names p ON p.id = note.property AND p.name = 'note'
+     JOIN statements kind ON kind.parent = note.id
+     JOIN ontology_names k ON k.id = kind.property AND k.name = 'noteType'
+     WHERE lower(trim(kind.literal)) = ?2
+     ORDER BY note.subject_kind, note.position";
+
 /// The content warnings of `instances`, their Works' first (editing.md, item 69).
 fn content_warnings(
     c: &Connection,
     instances: &[InstanceId],
 ) -> Result<BTreeMap<InstanceId, Vec<String>>, StoreError> {
-    let mut of_one = c.prepare_cached(
-        "SELECT note.label FROM instances i
-         JOIN statements note ON note.parent IS NULL AND note.label IS NOT NULL
-          AND ((note.subject_kind = 2 AND note.subject_id = i.work_id)
-            OR (note.subject_kind = 3 AND note.subject_id = i.id))
-         JOIN ontology_names p ON p.id = note.property AND p.name = 'note'
-         JOIN statements kind ON kind.parent = note.id
-         JOIN ontology_names k ON k.id = kind.property AND k.name = 'noteType'
-         WHERE i.id = ?1 AND lower(trim(kind.literal)) = ?2
-         ORDER BY note.subject_kind, note.position",
-    )?;
+    let mut of_one = c.prepare_cached(CONTENT_WARNINGS)?;
     let mut warnings = BTreeMap::new();
     for instance in instances {
         let found = of_one
@@ -2409,4 +2442,63 @@ fn coded_list<T>(
                 .ok_or(ReadFailure::UnknownCode { what, code })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod content_warning_tests {
+    use super::*;
+    use crate::{ElzevirHandler, StoreConfig};
+
+    #[test]
+    fn warnings_come_from_the_index_of_the_record_the_work_first() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("warnings.db");
+        ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler)
+            .unwrap()
+            .shutdown()
+            .unwrap();
+        let c = Connection::open(&path).unwrap();
+        // Two Works, each with its Instance: the second has no warning. The notes of the
+        // first: a warning on the Instance, two on the Work, and one of another type.
+        c.execute_batch(
+            "INSERT INTO works (id, title) VALUES (1, 'O farol'), (2, 'A ponte');
+             INSERT INTO instances (id, work_id, title) VALUES (7, 1, 'O farol'), (8, 2, 'A ponte');
+             INSERT OR IGNORE INTO ontology_names (name) VALUES ('note'), ('noteType'), ('Note');
+             CREATE TEMP TABLE of AS SELECT
+                 (SELECT id FROM ontology_names WHERE name = 'note') AS note,
+                 (SELECT id FROM ontology_names WHERE name = 'noteType') AS type,
+                 (SELECT id FROM ontology_names WHERE name = 'Note') AS class;
+             INSERT INTO statements (id, subject_kind, subject_id, position, property, class, label)
+             SELECT v.column1, v.column2, v.column3, v.column4, note, class, v.column5 FROM of,
+                 (VALUES (1, 3, 7, 0, 'of the Instance'), (2, 2, 1, 1, 'second of the Work'),
+                         (3, 2, 1, 0, 'first of the Work'), (4, 2, 1, 2, 'a summary'),
+                         (5, 2, 7, 0, 'of another Work'), (6, 2, 2, 0, 'no type')) v;
+             INSERT INTO statements (parent, position, property, literal)
+             SELECT v.column1, 0, type, v.column2 FROM of,
+                 (VALUES (1, 'content warning'), (2, ' Content Warning '), (3, 'content warning'),
+                         (4, 'summary'), (5, 'content warning')) v;",
+        )
+        .unwrap();
+        let found = content_warnings(&c, &[InstanceId(7), InstanceId(8)]).unwrap();
+        let of_the_first = ["first of the Work", "second of the Work", "of the Instance"];
+        assert_eq!(
+            found,
+            [(InstanceId(7), of_the_first.map(str::to_owned).to_vec())].into()
+        );
+
+        // Read for each line of the results, so it never walks the notes of the whole catalog.
+        let steps: Vec<String> = c
+            .prepare(&format!("EXPLAIN QUERY PLAN {CONTENT_WARNINGS}"))
+            .unwrap()
+            .query_map(params![7, CONTENT_WARNING], |row| row.get(3))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert!(
+            steps
+                .iter()
+                .any(|step| step.contains("SEARCH note USING INDEX statements_of_subject")),
+            "{steps:?}"
+        );
+    }
 }

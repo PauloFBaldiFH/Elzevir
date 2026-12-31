@@ -7,8 +7,10 @@ use std::path::Path;
 
 use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
 use cap_std::fs::{Dir, DirBuilder, OpenOptions};
-use elzevir_app::import::batches::{BatchState as State, BatchSummary, MAX_BATCH_MANIFEST_BYTES};
-use elzevir_app::import::batches::{SourceInputs, SourceSet};
+use elzevir_app::import::batches::{
+    BatchError, BatchRefusal, BatchState as State, BatchSummary, MAX_BATCH_MANIFEST_BYTES,
+    SourceInputs, SourceSet,
+};
 use elzevir_app::import::containers::{self, Inventory};
 use elzevir_app::import::edits::{Recipe, RenderReport, render_page};
 use elzevir_app::import::preview::MAX_IMPORT_FILE_BYTES;
@@ -183,7 +185,7 @@ impl Batches {
         source: impl Read,
         selected: Option<ImportFormat>,
         mixed_access: bool,
-    ) -> Result<Batch, String> {
+    ) -> Result<Batch, SourceFailure> {
         self.stage_with("", |batch, dir, available| {
             let mut output = create_file(dir, SOURCE)?;
             let mut source = HashInput::new(source);
@@ -281,15 +283,16 @@ impl Batches {
         source_set::verify(set, read_file(&self.batch_dir(&batch.id)?, SOURCE)?)
     }
 
-    fn stage_with(
+    fn stage_with<E: From<String> + std::fmt::Display>(
         &self,
         format: &str,
-        capture: impl FnOnce(&mut Batch, &Dir, u64) -> Result<(), String>,
-    ) -> Result<Batch, String> {
+        capture: impl FnOnce(&mut Batch, &Dir, u64) -> Result<(), E>,
+    ) -> Result<Batch, E> {
         self.usage()?.room_for_a_batch()?;
         let id = crate::backup_archive::identifier()?;
         create_dir(&self.root, &id).map_err(io_error)?;
-        match sync_dir(&self.root).and_then(|()| self.capture(&id, format, capture)) {
+        let captured = sync_dir(&self.root).map_err(E::from);
+        match captured.and_then(|()| self.capture(&id, format, capture)) {
             Ok(batch) => Ok(batch),
             Err(error) => {
                 self.root
@@ -300,12 +303,12 @@ impl Batches {
         }
     }
 
-    fn capture(
+    fn capture<E: From<String>>(
         &self,
         id: &str,
         format: &str,
-        capture: impl FnOnce(&mut Batch, &Dir, u64) -> Result<(), String>,
-    ) -> Result<Batch, String> {
+        capture: impl FnOnce(&mut Batch, &Dir, u64) -> Result<(), E>,
+    ) -> Result<Batch, E> {
         let mut batch = Batch {
             version: VERSION,
             institution: self.institution.clone(),
@@ -339,7 +342,7 @@ impl Batches {
         batch: &mut Batch,
         selected: Option<ImportFormat>,
         mixed_access: bool,
-    ) -> Result<(), String> {
+    ) -> Result<(), SourceFailure> {
         let input = read_file(&self.batch_dir(&batch.id)?, SOURCE)?;
         let mut prefix = Vec::new();
         input
@@ -352,20 +355,21 @@ impl Batches {
             Evidence::ZipSignature | Evidence::GzipSignature
         ) {
             if selected.is_some_and(|format| format != ImportFormat::Archive) {
-                return Err(
+                return Err(SourceFailure::Other(
                     "select the member from the container inventory before choosing its reader"
-                        .into(),
-                );
+                        .to_owned(),
+                ));
             }
             let input = read_file(&self.batch_dir(&batch.id)?, SOURCE)?;
-            batch.archive = Some(containers::inspect(&read_archive(input)?).map_err(io_error)?);
+            batch.archive = Some(containers::inspect(&read_archive(input)?)?);
             batch.format = "Archive".into();
             batch.selected = selected;
             batch.table_separator = None;
             return Ok(());
         }
         if detected.format == ImportFormat::KohaFullBackup {
-            return Err(elzevir_app::import::koha_sql::DumpProblem::FullBackup.to_string());
+            let problem = elzevir_app::import::koha_sql::DumpProblem::FullBackup;
+            return Err(problem.to_string().into());
         }
         let table = is_delimited(detected, selected);
         let format = if table {
@@ -756,6 +760,40 @@ fn valid_id(id: &str) -> bool {
         && id
             .bytes()
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+/// Why a source could not be staged or read: too large, which the screen explains, or
+/// something else, with its technical detail.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum SourceFailure {
+    #[error(transparent)]
+    TooLarge(BatchRefusal),
+    #[error("{0}")]
+    Other(String),
+}
+
+impl From<String> for SourceFailure {
+    fn from(detail: String) -> Self {
+        Self::Other(detail)
+    }
+}
+
+impl From<containers::Error> for SourceFailure {
+    fn from(error: containers::Error) -> Self {
+        match error {
+            containers::Error::Limit(_) => Self::TooLarge(BatchRefusal::SourceTooLarge),
+            other => Self::Other(other.to_string()),
+        }
+    }
+}
+
+impl From<SourceFailure> for BatchError {
+    fn from(failure: SourceFailure) -> Self {
+        match failure {
+            SourceFailure::TooLarge(refusal) => Self::Refused(refusal),
+            SourceFailure::Other(detail) => Self::Invalid(detail),
+        }
+    }
 }
 
 fn io_error(error: impl std::fmt::Display) -> String {

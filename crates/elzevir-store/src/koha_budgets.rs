@@ -18,6 +18,7 @@ use elzevir_domain::acquisitions::budget::{Budget, BudgetId};
 use elzevir_domain::acquisitions::fund::{FundId, FundNode, Percent};
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::next_id::next_id;
 use crate::places::{Coded, by_code};
 use crate::{CommandFailed, StoreError, WriteTx};
 
@@ -89,8 +90,12 @@ pub(crate) fn migrate(tx: &WriteTx<'_>, koha: &KohaBudget) -> Written<BudgetOutp
     let budget = &koha.budget;
     let id: i64 = connection
         .query_row(
-            "INSERT INTO budgets (description, first_day, last_day, total, active, locked)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+            concat!(
+                "INSERT INTO budgets (id, description, first_day, last_day, total, active, locked)
+             VALUES (",
+                next_id!(budgets),
+                ", ?1, ?2, ?3, ?4, ?5, ?6) RETURNING id"
+            ),
             params![
                 budget.description,
                 budget.first_day.to_string(),
@@ -147,9 +152,13 @@ fn write_fund(
     let fund = &koha.fund;
     let id: i64 = connection
         .query_row(
-            "INSERT INTO funds (budget_id, parent_id, code, code_key, name, branch_id, allocated,
-                 warn_percent, warn_amount, notes, owner_id, access)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12) RETURNING id",
+            concat!(
+                "INSERT INTO funds (id, budget_id, parent_id, code, code_key, name, branch_id,
+                 allocated, warn_percent, warn_amount, notes, owner_id, access)
+             VALUES (",
+                next_id!(funds),
+                ", ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12) RETURNING id"
+            ),
             params![
                 budget,
                 parent,

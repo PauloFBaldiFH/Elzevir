@@ -2,7 +2,7 @@
 {% block title %}{{ t.get("staff-busy-title") }}{% endblock %}
 {% block content %}
 <h1>{{ t.get("staff-busy-title") }}</h1>
-<p role="alert">{{ t.get("staff-busy-fact") }}</p>
+<p role="alert">{{ fact }}</p>
 <p>{{ t.get("staff-busy-check") }}</p>
-<p>{{ t.get("opac-busy-next") }}</p>
+<p>{{ t.get("opac-busy-next") }} {{ code }}</p>
 {% endblock %}
