@@ -1950,7 +1950,7 @@ pub(crate) fn add_recall_column(connection: &Connection) -> rusqlite::Result<()>
     add_missing(connection, &RECALL_COLUMNS)
 }
 
-/// How a loan by the hour meets the hours the library is closed (migration 500;
+/// How a loan by the hour meets the hours the library is closed (migration 501;
 /// docs/specs/circulation/due-date.md, items 5 to 7a), empty at first.
 const OPENING_HOURS_COLUMNS: [(&str, &str); 1] = [(
     "opening_hours",
