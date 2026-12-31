@@ -1221,7 +1221,7 @@ A library whose language writes `20,50` may have typed a debt limit that way. Pe
 id: DEV-0090
 area: circulacao
 koha: C4::Circulation::AddRenewal
-scenarios: crates/elzevir-store/tests/checkout_policy_choices/no_more_time.rs, crates/elzevir/tests/sip2_choices/mod.rs
+scenarios: crates/elzevir-store/tests/checkout_policy_choices/renewal_dates_oracle.rs, crates/elzevir-store/tests/checkout_policy_choices/no_more_time.rs, crates/elzevir/tests/sip2_choices/mod.rs
 decided_by: Paulo
 date: 2026-12-29
 ```
@@ -1234,7 +1234,7 @@ Koha never compares the new due date with the old one. With a hard due date that
 id: DEV-0091
 area: circulacao
 koha: C4::Circulation::AddRenewal
-scenarios: crates/elzevir-store/tests/checkout_policy_choices/late_renewal.rs
+scenarios: crates/elzevir-store/tests/checkout_policy_choices/renewal_dates_oracle.rs, crates/elzevir-store/tests/checkout_policy_choices/late_renewal.rs
 decided_by: Paulo
 date: 2026-12-29
 ```
@@ -1247,7 +1247,7 @@ With the period counted from the due date, Koha renews a loan 19 days late with 
 id: DEV-0092
 area: circulacao
 koha: C4::Circulation::GetSoonestRenewDate
-scenarios: crates/elzevir-store/tests/checkout_policy_choices/late_renewal.rs, crates/elzevir-store/tests/auto_renewal.rs
+scenarios: crates/elzevir-store/tests/checkout_policy_choices/renewal_dates_oracle.rs, crates/elzevir-store/tests/checkout_policy_choices/late_renewal.rs, crates/elzevir-store/tests/auto_renewal.rs
 decided_by: Paulo
 date: 2026-12-29
 ```
@@ -1273,7 +1273,7 @@ Koha runs on a server that stays on, and a night without its run is lost: the lo
 id: DEV-0094
 area: circulacao
 koha: C4::Circulation::AddRenewal
-scenarios: crates/elzevir-store/tests/checkout_policy_choices/late_renewal.rs
+scenarios: crates/elzevir-store/tests/checkout_policy_choices/renewal_dates_oracle.rs, crates/elzevir-store/tests/checkout_policy_choices/late_renewal.rs
 decided_by: Paulo
 date: 2026-12-29
 ```
