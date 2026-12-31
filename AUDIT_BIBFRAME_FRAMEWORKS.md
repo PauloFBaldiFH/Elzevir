@@ -2,7 +2,7 @@
 
 - **O que é:** um estudo e um plano. Nada foi alterado no programa, nas migrações, nas configurações nem nos dados. O único arquivo novo é este.
 - **Situação:** esperando a aprovação do Paulo. Nenhum PR foi aberto.
-- **Versão auditada:** `d98f7095` (main de 31/12/2026, 7h36). As linhas citadas são as dela. Depois entrou o PR 2213, de empréstimos e renovações, que não muda nada do que está aqui.
+- **Versão auditada:** `d98f7095` (main de 31/12/2026, 7h36). As linhas citadas são as dela. Depois entraram os PRs 2213 (empréstimos), 2214 (câmera) e 2215 (Biblioteca Fácil). Conferi: nenhum muda o que está aqui.
 - **Koha de comparação:** 26.05.06, lido no código-fonte que o projeto usa como referência. O oráculo não foi ligado nesta fase: a parte 2.8 diz o que ele deve provar.
 - **BIBFRAME de comparação:** os arquivos publicados pela Library of Congress (a "LC"), consultados em 31/12/2026.
 - **Como foi testado:** uma biblioteca temporária, fora do repositório, com 15 registros importados e um leitor. Tudo inventado.
@@ -258,7 +258,7 @@ Um livro comum e bem preenchido vai e volta quase inteiro. Quem perde são os ou
 - *Onde:* `crates/elzevir-app/src/marc_mapping/work.rs:29` (lê só o `$a` do `240`) e `crates/elzevir-store/src/catalog.rs:398` (`titled_hub`).
 - *O que acontece:* importei "Sonatas, piano, n. 1" e "Sonatas, piano, n. 2" do mesmo compositor. As duas entraram no Hub "Sonatas", como se fossem versões da mesma obra. A Bíblia, as leis e as "Obras escolhidas" têm o mesmo problema.
 - *O que a LC faz:* a tabela oficial (campos `240` e `X30`, versão 3.0) monta o título do Hub com **todos** os subcampos, menos o meio físico (`$h`) e os de controle. Isso separa as duas sonatas.
-- *O cuidado:* a LC inclui também o idioma (`$l`), o que separaria a tradução do original. No Elzevir, o Hub existe justamente para juntar os dois ([ADR 0002](docs/adr/0002-hub-relationships-and-category.md)). Recomendo a regra da LC **sem** o idioma. Isso é o que o bibliotecário precisa confirmar.
+- *O cuidado:* a LC inclui também o idioma (`$l`), a versão (`$s`) e a data (`$f`), o que separaria a tradução do original. No Elzevir, o Hub existe justamente para juntar os dois ([ADR 0002](docs/adr/0002-hub-relationships-and-category.md)). Recomendo a regra da LC **sem** esses três. Isso é o que o bibliotecário precisa confirmar.
 - *Proposta:* PR 12.
 
 **BF-8. Quatro diferenças entre o mapa do Elzevir e o mapa oficial de 2026**
@@ -632,5 +632,670 @@ O que está bom: a mesma definição vale no balcão, no portal e na planilha, e
 - *Opções dos campos extras:* editável e obrigatório no portal, mostrar no empréstimo, pesquisado por padrão, grupo e limite por unidade. O relatório da troca já conta quantos campos usavam cada uma ([patron-attributes.md](docs/specs/circulation/patron-attributes.md), item 18).
 - *O que recomendo:* não criar colunas novas. Na troca, oferecer cada coluna **que tenha dado** como campo extra, e a biblioteca escolhe. `sort1` e `sort2` costumam guardar o que alimenta as estatísticas, então são os que mais podem fazer falta.
 - *Proposta:* PR 27.
+
+---
+
+### 2.8. Frente 6: comparação com o Koha e o que o oráculo pode provar
+
+O "oráculo" é o Koha de teste do projeto: a gente repete a mesma ação nos dois sistemas e compara. Nada disto rodou nesta fase. O que está abaixo sobre o Koha foi lido no código dele.
+
+#### Os quatro assuntos, lado a lado
+
+| Assunto | Koha 26.05.06 | Elzevir hoje | Elzevir com este plano |
+|---|---|---|---|
+| **Framework do catálogo** | Uma tabela por framework, com cada subcampo MARC: aba, ordem, oculto, obrigatório, padrão, valor autorizado, tipo de autoridade | Um formulário para tudo | Um modelo por material, sobre propriedades do BIBFRAME |
+| Dado fora do framework | Some ao salvar | Fica, sem aviso | Fica, **com aviso** |
+| Campo obrigatório | Conferido na tela | Só o título | Conferido na tela e no servidor; não prende registro antigo |
+| Trocar de framework | Refaz o formulário; o que não cabe se perde | Não se aplica | Só muda o que aparece |
+| **Autoridade na edição** | Não há diferença entre obra e edição | Só na Obra | Obra, edição, Hub e publicação |
+| Editor de autoridades | Completo, em MARC, com framework próprio | Nome, termos de busca e identificadores | Também remissivas, relações, notas e dados |
+| **Exemplar** | `952` com 35 subcampos, alguns só de contagem | 21 deles, mais 26 campos do BIBFRAME | Mais fonte, endereço, data do preço e lugar temporário |
+| Localização temporária | Carrinho, processamento e disciplina | As mesmas | E a posta à mão, com data para acabar |
+| **Campo extra de leitor** | Por categoria, com grupo, e alguns ajustes do portal | Por categoria, sem grupo | Várias categorias, grupo, ordem, dica, padrão, formato e sensível |
+| Valor de outra categoria | Fica guardado, escondido | É apagado | Fica guardado, com aviso |
+| Obrigatório e oculto por categoria | Não: preferências gerais | Não | Sim |
+
+Em três pontos o plano fica **igual** ao Koha (valor de outra categoria, editor de autoridades, fonte do exemplar). Nos outros ele vai além, de propósito.
+
+#### O que o oráculo deve provar, e em qual PR
+
+| # | Cenário | O que se compara | PR |
+|---|---|---|---|
+| O1 | Leitor com campo extra de outra categoria: mudar só o telefone; depois mudar a categoria e voltar | O valor continua nos dois | 2 |
+| O2 | Exemplar com `$e`, `$u` e `$w`: importar, editar a chamada e exportar | Os três voltam iguais | 3, 37 |
+| O3 | Preços "45,90", "R$ 45,90" e "1.234,56" no `952 $g` | Que número cada um guarda | 3, 37 |
+| O4 | Registro com `502`, `508` e `511` criado aqui, importado no Koha | Os campos chegam inteiros e aparecem na ficha dele | 7, 8 |
+| O5 | Artigo criado aqui, com `773` | O Koha o reconhece como parte de outro título | 13 |
+| O6 | Série em `490` com `830` | A busca por série do Koha acha o registro | 13 |
+| O7 | Framework sem um subcampo que o registro tem: abrir e salvar | O Koha perde; aqui fica. **Desvio de propósito** | 16 |
+| O8 | Subcampo oculto com dado | O Koha mostra mesmo assim; aqui há o aviso | 16 |
+| O9 | Obrigatório vazio, enviado sem passar pela tela | Se o servidor do Koha recusa | 17 |
+| O10 | Valor padrão em registro novo, duplicado e importado | Quando cada um preenche | 18 |
+| O11 | `710 $4 pbl` e `751 $4 pup` saídos daqui | O Koha importa e liga à autoridade | 30 |
+| O12 | Juntar duas autoridades que têm registro, com `4XX` nas duas | O que sobra de cada uma e o que a busca acha | 34 |
+| O13 | Localização trocada à mão e a permanente | Qual das duas cada tela mostra | 38 |
+
+**Três cuidados.** O oráculo precisa estar ligado na hora de cada um; se não estiver, o PR para e eu aviso, como manda o `CLAUDE.md`. Os cenários usam só registros e leitores inventados, desfeitos no fim. E tudo acontece no Koha de teste, nunca no de produção.
+
+**O que não vale levar ao oráculo:** desenho de tela, nomes em português, o modelo Hub, Obra e Instância, e os perfis por categoria. O Koha não tem com o que comparar.
+
+#### O que registrar como desvio de propósito
+
+O arquivo [known-deviations.md](docs/known-deviations.md) tem duas listas: a das áreas de paridade obrigatória (com número `DEV`) e a tabela "Fora das áreas de paridade".
+
+| Diferença | Onde registrar | PR |
+|---|---|---|
+| Salvar nunca apaga um campo que o modelo não mostra | Tabela "fora das áreas" | 16 |
+| O modelo de cadastro fala de propriedades do BIBFRAME, e não de campos MARC | Tabela "fora das áreas" | 15 |
+| O obrigatório vale no servidor e não prende um registro antigo que já estava sem o campo | Tabela "fora das áreas" | 17 |
+| A editora, a gráfica e o lugar ligados à autoridade saem em `710` e `751` | `DEV` da área `marc` | 30 |
+| Quem contribuiu só com a edição sai no `700` do registro dela e de nenhum outro | `DEV` da área `marc`, se a saída mudar | 29 |
+| Uma série criada aqui sai em `490` com `830` | `DEV` da área `marc`, se o bibliotecário aprovar | 13 |
+| O preço com "R$" ou ponto de milhar é entendido | `DEV` da área `marc`, como o DEV-0089, se o Koha ler outro número | 37 |
+
+O achado LEIT-1 é o contrário: hoje existe uma diferença **não registrada** entre o Elzevir e o Koha, e o PR 2 a desfaz.
+
+---
+
+## 3. Proposta de arquitetura
+
+### 3.1. Cinco regras que valem para tudo
+
+1. **Nada se apaga em silêncio.** O que a tela não mostra fica guardado, e a tela diz que existe.
+2. **Tela não muda modelo.** Um modelo de cadastro decide o que se vê e o que se cobra. O banco e as exportações nem sabem que ele existe.
+3. **O texto do livro fica.** A ligação com uma autoridade é um dado a mais, ao lado.
+4. **Tabela nova só para o que se procura ou se conta.** O resto já cabe na tabela `statements`, que guarda qualquer propriedade do BIBFRAME.
+5. **Toda migração só acrescenta.** Nenhuma apaga coluna nem reescreve dado de catálogo. Por isso desfazer um PR é seguro: a tabela nova fica parada, sem uso.
+
+### 3.2. BIBFRAME 3.0
+
+#### O mapa e o registro de cobertura
+
+A versão da ontologia fica como está. O que se atualiza é o **mapa** entre MARC e BIBFRAME, com as tabelas de conversão da LC (série 3.x, de 12/2025 a 10/2026) como referência oficial.
+
+Junto nasce um arquivo só, `data/elzevir/marc-coverage.json`, com uma linha para cada campo e subcampo MARC:
+
+| Campo | O que é | Situação | Vai para |
+|---|---|---|---|
+| `245 $a` | Título | lido | `title` da Instância |
+| `502 $b` | Grau da tese | só no original, até o PR 8 | `dissertation` / `degree` da Obra |
+| `853` | Numeração prevista | a LC não converte | módulo de periódicos |
+
+Quem usa: o resultado da importação, a linha de comando, o relatório da troca do Koha e o aviso ao exportar. Um teste importa um registro com cada campo e confere se a linha diz a verdade, para o arquivo nunca envelhecer.
+
+O aviso da importação ficaria assim:
+
+```text
+120 registros lidos, 120 guardados.
+O que ficou só no registro original (nada se perdeu):
+  502  Nota de tese ................ 18 registros
+  511  Elenco ou intérpretes ........ 7 registros
+  Preço que não entendi ............. 3 exemplares   [ver quais]
+```
+
+#### Onde cada dado novo passa a morar
+
+| Dado | Onde fica | Tabela nova? |
+|---|---|---|
+| Tese, duração, escala, elenco, prêmio, sistema, tom, números de disco e de editora | `statements`, na propriedade oficial | não |
+| Segundo resumo, segunda série, segunda edição | o primeiro continua na coluna; os outros em `statements` | não |
+| Obra dentro da coletânea (`700 $t`) | relação com um Hub, que já existe | não |
+| De onde a nota veio (`581` ou `544`) | um detalhe na própria nota | não |
+
+#### Reler os registros já importados
+
+Quem já importou tem os dados no original (`source_records`). O PR 10 relê cada um e **só acrescenta** o que faltava. Já existe precedente no código (`crates/elzevir-store/src/schema_backfills.rs:382`).
+
+- Antes de gravar, mostra um relatório: quantos registros ganham o quê.
+- Se alguém já preencheu o campo à mão, não mexe.
+- Cada valor acrescentado fica anotado com o número da releitura (tabela `source_rereads`), para poder desfazer tudo de uma vez.
+- **A prova principal:** exportar em MARC antes e depois tem de dar o mesmo arquivo, byte por byte.
+
+#### O nome do Hub
+
+A chave do Hub (`hubs.title_key`, que já existe) passa a juntar todas as partes do título que dizem **qual obra é** (número, parte, tom, instrumentos), e deixa de fora as que dizem **qual versão é** (idioma, versão, data, meio). Os Hubs que hoje juntam obras diferentes aparecem numa lista de conferência, e a pessoa separa. Nada é separado sozinho.
+
+### 3.3. Autoridades na edição, no Hub e na publicação
+
+#### No banco
+
+Três tabelas, cada uma no seu PR, com o mesmo desenho das que já existem:
+
+```sql
+-- PR 28: quem trabalhou só nesta edição
+CREATE TABLE instance_contributions (
+    instance_id INTEGER NOT NULL REFERENCES instances (id) ON DELETE CASCADE,
+    position    INTEGER NOT NULL,
+    agent_id    INTEGER NOT NULL REFERENCES agents (id),
+    role        INTEGER REFERENCES terms (id),
+    role_term   TEXT,
+    PRIMARY KEY (instance_id, position)
+) STRICT, WITHOUT ROWID;
+
+-- PR 30: a editora, a gráfica ou o lugar, ao lado do texto da publicação
+CREATE TABLE publication_links (
+    instance_id INTEGER NOT NULL REFERENCES instances (id) ON DELETE CASCADE,
+    position    INTEGER NOT NULL,
+    activity    INTEGER NOT NULL CHECK (activity BETWEEN 1 AND 4), -- publicou, produziu, distribuiu, imprimiu
+    agent_id    INTEGER REFERENCES agents (id),
+    place_id    INTEGER REFERENCES subjects (id),
+    CHECK ((agent_id IS NULL) <> (place_id IS NULL)),               -- um ou outro, nunca os dois
+    PRIMARY KEY (instance_id, position)
+) STRICT, WITHOUT ROWID;
+
+-- PR 31: hub_contributions, igual a contributions, presa a hub_id
+```
+
+As colunas `instances.place` e `instances.publisher` **não mudam**: guardam o que está escrito no livro.
+
+#### O ponto de maior risco, e como fechar
+
+Mais de 60 arquivos do banco leem hoje `contributions` e `work_subjects`: renomear, juntar, desfazer, desligar, listar as sem uso, apagar, exportar, buscar. Se um deles esquecer a tabela nova, uma autoridade ligada só a uma edição vai parecer "sem uso" e pode ser apagada.
+
+A solução é uma regra num lugar só: uma visão `authority_uses`, que junta todas as ligações, e todos perguntam a ela. O mesmo PR que cria a tabela troca as perguntas, e um teste liga uma autoridade **só** a uma edição e passa por todas as operações.
+
+#### Como sai no MARC
+
+| Ligação | Campo | Papel |
+|---|---|---|
+| Ilustrador ou prefaciador da edição | `700`, só no registro daquela edição | `$4 ill`, `$4 aui` |
+| Editora | `710` | `$4 pbl` |
+| Gráfica | `710` | `$4 prt` |
+| Distribuidora | `710` | `$4 dst` |
+| Lugar de publicação | `751` | `$4 pup`, com o número da autoridade em `$0` |
+
+O `264` continua com o texto do livro. Ao **importar**, quase nada muda: o nome vai para a Obra, como a LC faz, porque o MARC não diz se é só da edição, e quem cataloga o move para "só desta edição". A exceção são os papéis de editora, gráfica e distribuidora, que vão direto para a publicação e deixam de aparecer como autores.
+
+#### O editor de autoridades
+
+As tabelas de remissivas, relações, fontes e dados biográficos **já existem** (`authority_variants`, `authority_relations`, `authority_sources`, `authority_facts`); faltam a tela e o comando. Só as notas pedem tabela nova:
+
+```sql
+-- PR 32
+CREATE TABLE authority_notes (
+    node_id  INTEGER NOT NULL REFERENCES authority_nodes (id),
+    position INTEGER NOT NULL,
+    kind     INTEGER NOT NULL,  -- uso interno (667), histórico (678), nota pública (680)
+    text     TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 6000),
+    PRIMARY KEY (node_id, position)
+) STRICT;
+```
+
+Uma autoridade criada aqui, que ainda não tem registro próprio, ganha um quando recebe a primeira nota ou relação.
+
+#### Na tela
+
+```text
+Edição 3, 2024
+  Contribuição só desta edição     Souza, Ana (ilustradora)          [desligar]
+                                   + Ligar pessoa ou entidade
+  Local de publicação              São Paulo ; Rio de Janeiro
+     ligado a                      São Paulo (SP) · Rio de Janeiro (RJ)
+  Editora                          Cia. das Letras
+     ligada a                      Companhia das Letras              [trocar]
+```
+
+### 3.4. Exemplares
+
+| O que | Onde fica | Na tela |
+|---|---|---|
+| Fonte da aquisição | `immediateAcquisition` do exemplar, em `statements` | Campo no formulário do exemplar e coluna opcional na lista; **só a equipe vê** |
+| Endereço na internet | `electronicLocator` do exemplar, em `statements` | Campo; o portal mostra o link |
+| Data do preço | coluna nova `items.replacement_price_on` | Ao lado do preço de reposição |
+| Motivo da restrição | a tabela `item_status_names` passa a aceitar "restrito" | A mesma tela em que se dão nomes a "perdido" e "danificado" |
+| Localização temporária | tabela nova, abaixo | Botão "Levar para…", para um exemplar ou uma lista |
+
+```sql
+-- PR 38
+CREATE TABLE item_temporary_places (
+    id             INTEGER PRIMARY KEY,
+    item_id        INTEGER NOT NULL REFERENCES items (id) ON DELETE CASCADE,
+    sublocation_id INTEGER NOT NULL REFERENCES sublocations (id),
+    reason         TEXT NOT NULL,       -- "Exposição de outubro"
+    starts_on      TEXT NOT NULL,
+    ends_on        TEXT,                -- vazio: até alguém encerrar
+    CHECK (ends_on IS NULL OR starts_on <= ends_on)
+) STRICT;
+```
+
+O exemplar não é reescrito: a data decide qual lugar vale hoje, na mesma função que já resolve o das disciplinas (`in_force`, em `crates/elzevir-domain/src/course_rule.rs:184`). Quando houver mais de um, vale nesta ordem: carrinho ou processamento, posto à mão, disciplina, próprio. O balcão mostra "Exposição de outubro, até 31/10; volta para Estante 3".
+
+### 3.5. Modelos de cadastro: os frameworks do Elzevir
+
+Proponho o nome **"modelo de cadastro"** na tela, mais claro que "framework".
+
+#### O que um modelo tem
+
+- **Nome e quando usar:** "Tese e TCC", para obras da classe dissertação; ou só quando a pessoa escolhe.
+- **Seções**, na ordem e com o nome que a biblioteca quiser, abertas ou recolhidas.
+- **Campos** em cada seção. Um campo é uma propriedade do BIBFRAME, da Obra, da Instância ou do Exemplar, ou uma parte dela: "nota de elenco", "editora", "ISBN".
+- **Para cada campo:**
+
+| Ajuste | Opções |
+|---|---|
+| Exigência | **Obrigatório**, **recomendado**, **opcional**, **recolhido**. Oculto é não estar no modelo |
+| Repetir | como o BIBFRAME permite, ou "um só" |
+| Valor padrão | um valor, "ano atual" ou "data de hoje" |
+| De onde vem o valor | lista oficial da LC, lista da biblioteca, busca de autoridade (de quais tipos) ou texto livre |
+| Nome | o oficial ou um próprio |
+| Ajuda | um texto curto, em português, embaixo do campo |
+
+#### As regras de proteção
+
+1. **"Mostrar todos os campos"** está sempre na tela, para qualquer pessoa que cataloga.
+2. **O modelo "Completo"** vem com o programa, é o formulário de hoje, e não se muda nem se apaga. Biblioteca sem modelos trabalha exatamente como agora.
+3. **Campo preenchido que o modelo não mostra** aparece num aviso, com o nome dele e o botão para abrir. Salvar não toca nele.
+4. **Trocar de modelo** num registro só muda a tela. O registro não ganha versão nova nem entra no histórico por isso.
+5. **Obrigatório** impede de criar sem o valor e de **apagar** um que existia. Um registro antigo que já estava sem ele salva normalmente e fica marcado "a completar".
+6. **Recomendado** nunca impede. Marca, como as regras de qualidade de hoje.
+7. **Importação, lote, junção, API e protocolos** nunca são barrados por um modelo. O registro entra e fica marcado.
+8. **O servidor confere**, e não só o navegador.
+9. **Uma lista controlada** não recusa um valor que o registro já tinha. Mostra-o com a marca "fora da lista".
+10. **O núcleo não conhece modelos.** Os módulos que fazem MARC e BIBFRAME (`marc_mapping` e `rdf`) não podem usá-los, e um teste vigia: trocar o modelo e salvar sem mudar nada não altera um byte da exportação.
+
+#### No banco
+
+```sql
+-- PR 15
+CREATE TABLE entry_forms (
+    id          INTEGER PRIMARY KEY,
+    kind        INTEGER NOT NULL CHECK (kind IN (1, 2)),   -- 1 catálogo, 2 leitores
+    name        TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    is_quick    INTEGER NOT NULL DEFAULT 0 CHECK (is_quick IN (0, 1)),
+    is_on       INTEGER NOT NULL DEFAULT 0 CHECK (is_on IN (0, 1)),
+    position    INTEGER NOT NULL,
+    row_version INTEGER NOT NULL DEFAULT 1,
+    UNIQUE (kind, name)
+) STRICT;
+
+CREATE TABLE entry_form_uses (          -- quando o modelo vale
+    form_id  INTEGER NOT NULL REFERENCES entry_forms (id) ON DELETE CASCADE,
+    axis     TEXT NOT NULL,             -- classe da obra, tipo de conteúdo, forma de emissão, categoria de leitor
+    value    TEXT NOT NULL,
+    PRIMARY KEY (form_id, axis, value)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE entry_form_sections (
+    id       INTEGER PRIMARY KEY,
+    form_id  INTEGER NOT NULL REFERENCES entry_forms (id) ON DELETE CASCADE,
+    entity   INTEGER NOT NULL CHECK (entity BETWEEN 2 AND 5), -- Obra, Instância, Exemplar, Leitor
+    position INTEGER NOT NULL,
+    label    TEXT NOT NULL,
+    folded   INTEGER NOT NULL DEFAULT 0 CHECK (folded IN (0, 1)),
+    UNIQUE (form_id, entity, position)
+) STRICT;
+
+CREATE TABLE entry_form_fields (
+    form_id    INTEGER NOT NULL REFERENCES entry_forms (id) ON DELETE CASCADE,
+    entity     INTEGER NOT NULL,
+    field      TEXT NOT NULL,           -- "dissertation", "note/participants", "extra:12"
+    section_id INTEGER NOT NULL REFERENCES entry_form_sections (id) ON DELETE CASCADE,
+    position   INTEGER NOT NULL,
+    demand     INTEGER NOT NULL CHECK (demand BETWEEN 1 AND 4),
+    only_one   INTEGER NOT NULL DEFAULT 0 CHECK (only_one IN (0, 1)),
+    preset     TEXT CHECK (preset IS NULL OR json_valid(preset)),
+    source     TEXT,                    -- lista ou tipo de autoridade
+    label      TEXT,
+    help       TEXT,
+    PRIMARY KEY (form_id, entity, field)
+) STRICT, WITHOUT ROWID;
+```
+
+E uma coluna em `instances`, vazia para todos no começo: o modelo que aquela edição usa. Vazia quer dizer "o que combinar com o material"; se nenhum combinar, "Completo". Ela é só uma lembrança para abrir a tela certa e não sai em exportação nenhuma.
+
+#### O que ele absorve
+
+- **Valores padrão:** passam a ser do modelo. Os conjuntos atuais continuam valendo onde não houver modelo.
+- **O que a biblioteca espera:** a regra ganha "de qual modelo". As de hoje viram "de todos". A lista de incompletos, o filtro e a marca continuam iguais.
+- **Registro mínimo do balcão:** usa o modelo marcado "rápido", se houver.
+
+#### Na tela de quem cataloga
+
+```text
+Nova obra    Modelo [ Tese e TCC v ]                 Mostrar todos os campos (255)
+
+IDENTIFICAÇÃO
+  Título *             [                                        ]
+  Autor *              [ buscar autoridade                      ]
+  Programa *           [ Mestrado v ]  [ instituição ]  [ ano ]
+                       Copie da folha de rosto.
+CONTEÚDO
+  Resumo               [                                        ]   recomendado
+  Assuntos             [ buscar autoridade ]  +
+> Mais campos (4)
+
+Este registro tem 3 campos preenchidos que este modelo não mostra:
+Série, Escala e Nota de elenco.                                [Ver e editar]
+```
+
+#### Na tela de quem administra
+
+```text
+Modelo: Tese e TCC      Usar quando: Obra da classe "dissertação"      [ligado]
+
+Seção "Identificação"                                      [renomear] [recolher]
+  Título               obrigatório  v   nome [            ]  ajuda [              ]
+  Autor                obrigatório  v   nome [            ]  ajuda [              ]
+  Dados da tese        obrigatório  v   nome [Programa    ]  ajuda [Copie da folha]
+  + campo   (87 campos fora deste modelo)
+
+Prévia: 412 obras usam este modelo. 31 têm campos que ele não mostra.
+        12 estão sem um campo obrigatório e ficarão marcadas "a completar".
+```
+
+A ordem muda com "subir" e "descer", que funcionam no teclado e no leitor de tela, e não só arrastando.
+
+#### Os modelos que vêm de sugestão
+
+Livro, Tese e TCC, Periódico, Audiovisual, Analítica (artigo ou capítulo) e Catalogação rápida. Vêm **desligados**, como sugestão: a biblioteca copia, muda e liga. Isso respeita a regra "o programa não traz regra nenhuma". A lista de campos de cada um **precisa de avaliação de um bibliotecário**.
+
+### 3.6. Modelos do cadastro de leitores
+
+O mesmo mecanismo, com três diferenças.
+
+**1. Um modelo "Padrão" e um por categoria.** O "Padrão" nasce das três escolhas que você já tem (obrigatórios, ocultos e recolhidos), com resultado idêntico. Aluno, Professor, Comunidade ou Institucional podem ter o seu; quem não tem usa o "Padrão". O formulário de leitor novo passa a pedir a **categoria primeiro**.
+
+**2. Campos do programa e campos extras na mesma lista**, com a mesma ordem, grupo, nome, ajuda e valor padrão. O campo extra ganha:
+
+| Novo | O que faz |
+|---|---|
+| Várias categorias | tabela `patron_field_categories`, no lugar de "uma ou todas" |
+| Formato | lista fechada: só números; letras e números; tamanho mínimo e máximo; e-mail; CPF; CEP; telefone; faixa de datas. Sem fórmula nem código |
+| Dado sensível | marca com efeito, abaixo |
+
+**3. A mesma definição no balcão, no portal e na planilha**, como hoje. O obrigatório em cadastro antigo também fica como hoje: o balcão pede na próxima edição, e no portal o que já estava vazio não impede de mudar outra coisa.
+
+#### O que "dado sensível" faz
+
+| Onde | Efeito |
+|---|---|
+| Ao criar o campo | Pede "Para que a biblioteca precisa disto?", e o texto aparece no formulário e no portal |
+| Ficha no balcão | O valor aparece coberto; "Mostrar" pede permissão própria e fica no histórico |
+| Pesquisa, carteirinha, portal | Não aparece |
+| Relatórios e exportação em lote | Fica de fora, salvo com a permissão |
+| Cópia dos dados que o leitor pede | **Sempre inclui** |
+| Anonimização | **Sempre apaga** |
+
+#### Quando a categoria muda
+
+```text
+Categoria: de Aluno para Comunidade
+
+2 campos não fazem parte do modelo Comunidade e ficam guardados, escondidos:
+  Curso (Letras) · Turma (2º B)                         [Manter]  [Apagar os dois]
+```
+
+"Manter" é o que vem marcado. O histórico passa a dizer **qual** campo mudou, sem repetir o valor quando ele for sensível.
+
+#### Uma cautela técnica
+
+As três escolhas de hoje moram na política de circulação, um objeto pequeno que o programa copia a cada operação do balcão. Os modelos são maiores e não podem entrar ali, senão o balcão fica lento. Eles terão leitura própria.
+
+### 3.7. Impacto no banco SQLite
+
+São 15 PRs com migração, de 46. Todas só acrescentam; a do PR 12 também recalcula uma chave de busca.
+
+| PR | O que muda no banco |
+|---|---|
+| 10 | `source_rereads`: o que cada releitura acrescentou |
+| 12 | Recalcula `hubs.title_key` (os Hubs não se separam sozinhos) |
+| 15 | `entry_forms`, `entry_form_uses`, `entry_form_sections`, `entry_form_fields`; coluna do modelo em `instances` |
+| 17 | `quality_rules` ganha "de qual modelo" |
+| 19 | Listas de valores da biblioteca (`entry_lists` e `entry_list_values`) |
+| 23 | `patron_field_categories`; o modelo "Padrão" criado a partir das escolhas atuais |
+| 25 e 26 | `patron_fields` ganha formato, e depois sensível e finalidade |
+| 28 | `instance_contributions` e a visão `authority_uses` |
+| 30 | `publication_links` |
+| 31 | `hub_contributions` |
+| 32 | `authority_notes` |
+| 37 a 39 | data do preço em `items`; `item_temporary_places`; "restrito" em `item_status_names` |
+
+Só uma migração pode estar em andamento por vez no projeto inteiro, porque são numeradas em sequência (a última na versão auditada é a 489). Isso obriga estes PRs a esperar a vez uns dos outros e das outras conversas do projeto. Dado de leitor novo também precisa entrar em `data/elzevir/personal-data.json`, para a LGPD enxergar.
+
+**Tamanho:** pouco. Um modelo tem umas 60 linhas pequenas. As ligações somam uma linha por editora ou por ilustrador. A releitura é a que mais cresce: algumas linhas por registro em `statements`.
+
+### 3.8. Impacto na interface
+
+| Tela | O que muda |
+|---|---|
+| Resultado da importação e revisão | O quadro "o que ficou só no original" |
+| Exportar em MARC | O aviso do que não vai |
+| Registro no portal | Papel de cada pessoa; "Mais detalhes" |
+| Formulário da Obra, da edição e do exemplar | Escolha do modelo, "Mostrar todos", aviso de campo escondido, escolha do tipo de publicação e de identificador |
+| **Nova:** Administração, "Modelos de cadastro" | Criar, copiar, ordenar, ligar; prévia e histórico |
+| Ficha e formulário do leitor | Categoria primeiro; grupos; valores guardados de outra categoria; dado sensível coberto |
+| Campos extras do leitor | Várias categorias, formato, sensível |
+| Bloco da autoridade | Remissivas, relações, notas, dados; "Nova autoridade" |
+| **Nova:** página da autoridade no portal | Notas, veja também e títulos |
+| Exemplar no balcão | Lugar temporário e até quando |
+
+Toda tela nova segue o que o projeto já exige: entra no registro de telas, tem nome nas duas línguas, permissão, caminho pelo teclado e página de recusa que explica.
+
+### 3.9. O que não muda
+
+- A versão do BIBFRAME, o SQLite e o jeito de gravar (uma fila só).
+- O registro MARC original, guardado como veio.
+- A série como relação entre Obras; a coleção como atributo do exemplar; nada de tipo de item.
+- O formulário "Completo", com todas as propriedades.
+- Nenhum framework do Koha é migrado. O relatório da troca continua a listar os campos que ele exigia, como sugestão.
+
+---
+
+## 4. Plano de implementação
+
+### 4.1. Como o plano foi montado
+
+- **46 PRs pequenos, em 7 etapas**, um por vez, como você pediu. Nada começa sem o seu sim, e você pode aprovar só uma etapa, ou só um PR.
+- **A ordem tem um motivo:** primeiro parar de perder e começar a avisar; depois mostrar e exportar; só então esconder campos com os modelos. Ao contrário, os modelos aumentariam as perdas silenciosas.
+- **As etapas 3 a 6 não dependem umas das outras** (só a etapa 4 usa as tabelas do PR 15). Dá para trocar a ordem delas.
+- **"Migração"** marca os PRs que mudam a estrutura do banco. Só um deles pode estar em andamento por vez no projeto inteiro.
+- **Todos** passam pelos testes do projeto inteiro, atualizam a especificação antes do código, trazem os textos em português e inglês e registram o que gravam no histórico. A coluna "Testes" diz só o que é próprio de cada um.
+- **Prova:** N2 (o teste roda e passa) para todos; N3 (igual ao Koha) para os que têm cenário na [parte 2.8](#28-frente-6-comparação-com-o-koha-e-o-que-o-oráculo-pode-provar).
+- **Onde dá para juntar.** Você costuma preferir PRs maiores, porque a compilação demora. É seguro juntar: 1 com 4; 17 com 18; 25 com 26; 37 com 39. Os outros eu manteria separados.
+
+### 4.2. Etapa 1: obrigatória para a Beta
+
+Entram aqui os achados que perdem dado, enganam quem usa ou travam uma tela. Pelos critérios da Beta (doc 03), nenhum erro grave pode ficar aberto (B2) e a biblioteca precisa ler e aceitar tudo o que não vem na troca (C3). **Nenhum tem migração.**
+
+| PR | O que muda | Depende de | Testes | Risco | Como desfazer |
+|---|---|---|---|---|---|
+| **1** | Ligar um lugar de publicação não troca mais o texto. Se já há outro texto, recusa e diz o que está escrito e onde mudar. Se está vazio, preenche, como hoje (AUTOR-2) | nada | O mesmo teste que fiz, agora esperando a recusa; campo vazio continua preenchendo; "Desfazer" continua funcionando | baixo | Reverter o PR |
+| **2** | O valor de um campo extra de outra categoria fica guardado; a ficha mostra que existe; só "Apagar" apaga; o histórico diz qual campo mudou (LEIT-1) | nada | Os meus dois testes ao contrário; mudar em lote; planilha; juntar leitores; anonimizar apaga tudo; a cópia da LGPD traz tudo; cenário O1 no Koha | médio: mexe em gravação de leitor | Reverter. O que ficou guardado continua no banco |
+| **3** | O registro de cobertura (`marc-coverage.json`) e o quadro "o que ficou só no original" no resultado da importação, na revisão, na linha de comando e no relatório da troca; e o aviso de preço não entendido (BF-1, EXEM-4) | nada | Um registro de cada material dá a lista exata; um livro comum dá lista vazia; o arquivo bate com o que o leitor de MARC lê; nenhum título ou nome no relatório; tempo de importar 100 mil registros | médio: passa por toda importação | Reverter |
+| **4** | As linhas de publicação e de identificador ganham a escolha do tipo, com os 53 identificadores; a recusa diz qual linha e o que falta (BF-3, EXEM-3) | nada | Gravar e reabrir cada tipo; a gráfica sai no `264` certo; recusa aponta a linha; teclado e leitor de tela | baixo | Reverter. O que foi gravado continua válido |
+| **5** | O portal mostra o papel de cada pessoa: "Orientador", "Tradutora", "Editora" (BF-4) | nada | Tese, livro e disco; quem não tem papel; português e inglês; API e filtros | baixo | Reverter |
+
+**O que mais a Beta pede daqui:** os outros achados ficam abertos com um jeito escrito de contornar, como o critério B2 permite. Os três que precisam desse texto são BF-2 (o que não sai no MARC), BF-7 (Hubs juntados) e AUTOR-5 (duplicadas vindas do Koha). Eu escreveria os três no PR 3, junto com os avisos.
+
+### 4.3. Etapa 2: mostrar, achar e exportar (pós-Beta)
+
+| PR | O que muda | Depende de | Testes | Risco | Como desfazer |
+|---|---|---|---|---|---|
+| **6** | Ao exportar em MARC21 ou UNIMARC, diz o que daquele registro não vai, e em que formato iria (BF-2) | 3 | Registro cheio lista tudo; livro comum não lista nada; exportação em lote | baixo | Reverter |
+| **7** | As notas que faltam, ida e volta: elenco, créditos, prêmio, encadernação, "indexado em" e outras; a `581` volta como `581` (BF-1, BF-12) | 3 | Ida e volta de cada uma; importado e não mexido sai igual; par em UNIMARC; cenário O4 | médio | Reverter; as notas ficam como texto |
+| **8** | A tese: `502` vira grau, instituição e ano, e volta; a referência ABNT e a ficha leem do modelo (BF-5) | 3 | `502` inteira num texto só, `502` em partes e tese criada aqui; referência ABNT igual à de hoje | médio | Reverter |
+| **9** | O portal ganha "Mais detalhes", com o que o registro tem: extensão, duração, escala, elenco, tese (BF-2) | 5, 7, 8 | Nada fora da lista pública; registro simples não muda; leitor de tela | baixo | Reverter |
+| **10** | Reler os registros já importados para preencher os campos novos, com relatório antes. **Migração** (BF-1) | 7, 8; melhor ainda depois dos 41 a 45 | Exportar antes e depois dá o mesmo arquivo; não mexe no que foi editado; interromper e continuar; desfazer; 100 mil registros | **alto**: escreve em muitos registros | O botão de desfazer daquela releitura, e a cópia automática |
+| **11** | A busca acha o que está nesses campos (BF-2) | 7, 8 | Achar por elenco e por instituição da tese; a ordem dos resultados não piora; tamanho do índice | médio | Reverter e refazer o índice |
+| **12** | O nome do Hub usa o título completo; lista de Hubs a conferir (BF-7). **Migração.** *Espera o bibliotecário* | 3 | As duas sonatas separam; original e tradução continuam juntos; nada se separa sozinho | médio | Reverter; recalcular a chave |
+| **13** | Artigo sai como parte, série em `490` com `830`, pontuação completa, gênero no lugar certo do BIBFRAME (BF-8, BF-10, BF-11, BF-14). *Espera o bibliotecário* | nada | Importado e não mexido sai igual; cenários O5 e O6 | médio: muda a saída | Reverter |
+
+### 4.4. Etapa 3: modelos de cadastro do acervo (pós-Beta)
+
+| PR | O que muda | Depende de | Testes | Risco | Como desfazer |
+|---|---|---|---|---|---|
+| **14** | Só papel: a ADR nova, a especificação e a correção da ADR 0003, das duas especificações e do `CLAUDE.md`. Nenhum código | pergunta 1 | Nenhum | nenhum | Reverter |
+| **15** | As tabelas e a tela "Modelos de cadastro": criar, copiar, ordenar, ligar, histórico. Nada usa ainda. **Migração** (FRAME-1) | 14 | Permissão; dois editando ao mesmo tempo; tudo pelo teclado; o "Completo" não muda | baixo | Reverter; as tabelas ficam paradas |
+| **16** | O formulário é desenhado pelo modelo, com "Mostrar todos" e o aviso de campo escondido com dado (FRAME-1, FRAME-4) | 15 | **O principal:** com 3 campos escondidos e preenchidos, salvar outra coisa não muda nenhum deles; trocar de modelo não muda a exportação; sem modelos, a tela é a de hoje; cenários O7 e O8 | **alto**: é a tela mais usada do acervo | Desligar os modelos volta ao "Completo", sem reverter nada |
+| **17** | Obrigatório e recomendado, conferidos no servidor. **Migração** (FRAME-2) | 16 | Criar sem, esvaziar, registro antigo sem; importação e lote passam; a lista "a completar"; cenário O9 | médio | Desligar o modelo |
+| **18** | Nome, ajuda e valor padrão por campo; os padrões atuais continuam (FRAME-3, FRAME-4) | 16 | Padrão marcado até confirmar; duas línguas; cenário O10 | baixo | Desligar o modelo |
+| **19** | De onde vem o valor: lista oficial, lista da biblioteca ou autoridade; "um só". **Migração** (FRAME-1) | 16 | Valor antigo fora da lista continua; autoridade do tipo certo | médio | Desligar o modelo |
+| **20** | Os seis modelos de sugestão, desligados; o balcão usa o "rápido" (FRAME-5). *O bibliotecário confere os campos* | 17, 18 | Cada modelo cria um registro completo do material; o balcão sem modelo fica igual | baixo | Apagar os modelos |
+| **21** | O modelo vale também para o formulário e a grade do exemplar | 16 | Colar da planilha; leitura contínua de código de barras | médio | Desligar o modelo |
+| **22** | Guardar um modelo num arquivo e trazer de outra biblioteca. *Opcional* | 19 | Arquivo quebrado ou de outra versão é recusado com o motivo | baixo | Reverter |
+
+### 4.5. Etapa 4: modelos do cadastro de leitores (pós-Beta)
+
+| PR | O que muda | Depende de | Testes | Risco | Como desfazer |
+|---|---|---|---|---|---|
+| **23** | O modelo "Padrão", feito das três escolhas atuais; ordem, grupo, nome, dica e padrão de todos os campos; campo extra em várias categorias. **Migração** (LEIT-3, LEIT-6) | 2, 15 | Antes de alguém mexer, a tela pede e esconde exatamente o que pedia e escondia; portal e planilha iguais | médio | Reverter; as escolhas atuais continuam guardadas |
+| **24** | Um modelo por categoria; categoria primeiro; o aviso ao mudar de categoria (LEIT-2) | 23 | Aluno e Professor com regras diferentes no balcão, no portal e na planilha; velocidade do balcão | médio | Desligar os modelos por categoria |
+| **25** | Regras de formato. **Migração** (LEIT-4) | 23 | Cada regra; valor antigo fora do formato não trava outra mudança | baixo | Reverter |
+| **26** | Dado sensível, com permissão, valor coberto e finalidade. **Migração** (LEIT-5) | 23 | Nenhuma saída mostra: pesquisa, carteirinha, portal, relatório, registro de erros; a cópia da LGPD traz; anonimizar apaga | médio | Reverter volta a **mostrar** o valor: avisar antes |
+| **27** | Na troca do Koha, oferecer como campo extra as colunas que tenham dado. *Opcional* (LEIT-7) | 23 | Só contagens no relatório; coluna vazia não aparece | baixo | Reverter |
+
+### 4.6. Etapa 5: autoridades (pós-Beta)
+
+| PR | O que muda | Depende de | Testes | Risco | Como desfazer |
+|---|---|---|---|---|---|
+| **28** | Ligar pessoa ou entidade à edição; a visão `authority_uses`. **Migração** (AUTOR-1) | 1 | Uma autoridade ligada **só** a uma edição passa por renomear, juntar, desfazer, desligar, sem uso, apagar e exportar | **alto**: toca muitos lugares | Reverter antes de uso; depois, exportar as ligações |
+| **29** | A ligação da edição no MARC, no portal e na busca (AUTOR-1). *Papéis: bibliotecário* | 28, 5 | O nome sai só no registro daquela edição; ida e volta | médio | Reverter |
+| **30** | Editora, gráfica, distribuidora e lugar ligados à autoridade, ao lado do texto. **Migração** (AUTOR-2, AUTOR-3) | 28 | O texto do livro nunca muda; `710` e `751` certos; cenário O11 | médio | Reverter; o texto continua |
+| **31** | Criador do Hub e título uniforme ligado ao Hub. **Migração** (AUTOR-1, AUTOR-6) | 12, 28 | Renomear um muda o outro; a tradução continua no Hub | médio | Reverter |
+| **32** | "Nova autoridade", remissivas, notas e dados. **Migração** (AUTOR-4) | nada | Exportar e reimportar dá a mesma; autoridade importada mantém o original | médio | Reverter |
+| **33** | Relações: geral, específico e relacionado (AUTOR-4) | 32 | Não deixa fazer círculo; os dois lados se veem | baixo | Reverter |
+| **34** | Juntar duas que têm registro; apagar a que não é usada (AUTOR-5) | 32 | Desfazer devolve as duas inteiras; cenário O12 | médio | O "Desfazer" da junção |
+| **35** | O tipo "jurisdição" (AUTOR-7). *Só se o bibliotecário pedir* | nada | `110` com indicador `1`, ida e volta | baixo | Reverter |
+| **36** | A página da autoridade no portal (AUTOR-8) | 32 | Nenhum dado de pessoa viva sem a biblioteca marcar | baixo | Reverter |
+
+### 4.7. Etapa 6: exemplares (pós-Beta)
+
+| PR | O que muda | Depende de | Testes | Risco | Como desfazer |
+|---|---|---|---|---|---|
+| **37** | Fonte da aquisição (só a equipe vê), endereço e data do preço; preço com "R$" e com milhar; os dois trechos de documentação. **Migração** (EXEM-1, EXEM-4, EXEM-7) | 3 | A fonte não aparece no portal, na API nem nos protocolos; cenários O2 e O3 | baixo | Reverter |
+| **38** | "Levar para…", com motivo e data para voltar. **Migração** (EXEM-2) | nada | Volta sozinho no dia; junto com disciplina e carrinho; busca e inventário mostram o lugar certo; cenário O13 | médio | Encerrar os lugares temporários |
+| **39** | Nomes para "restrito". **Migração** (EXEM-5) | nada | Números vindos do Koha ganham nome | baixo | Reverter |
+| **40** | Procedência, encadernação e conservação do exemplar no MARC, com `$5` (EXEM-6) | 7 | Ida e volta; nota interna não sai na cópia pública | médio | Reverter |
+
+### 4.8. Etapa 7: materiais especiais e manutenção (pós-Beta)
+
+Um PR por material. Cada um lê, mostra, exporta e busca os campos daquele material. Sugiro começar pelo que a sua biblioteca tem.
+
+| PR | O que muda | Depende de | Testes | Risco | Como desfazer |
+|---|---|---|---|---|---|
+| **41** | Mapas: escala, projeção, coordenadas e área (BF-6) | 3, 7 | O registro de teste do material, ida e volta, no portal e na busca | médio | Reverter |
+| **42** | Partituras: instrumentos, opus, tom, formato e números de editora (BF-6) | 3, 4, 7, 12 | O mesmo, com a parte musical do título uniforme | médio | Reverter |
+| **43** | Filmes e discos: duração, gravação, som, vídeo e códigos `007` (BF-6) | 3, 4, 7 | O mesmo | médio | Reverter |
+| **44** | Periódicos: ISSN de ligação, CODEN, indexadores e códigos da `008` (BF-6) | 3, 7 | O mesmo; o módulo de assinaturas não muda | médio | Reverter |
+| **45** | Eletrônicos e raros: acesso, licença, sistema, texto do link, impressão tipográfica e citações (BF-6) | 3, 7 | O mesmo; o link do portal com o texto certo | médio | Reverter |
+| **46** | Marcar os quatro termos em desuso; avisar quando a LC publicar versão nova; trocar "2.0" por "3.0.1" nos documentos; o `README.md` que falta; os nomes em português que o bibliotecário revisar (BF-13, BF-15, BF-16) | nada | Conferência dos nomes | baixo | Reverter |
+
+### 4.9. O caminho das dependências
+
+```text
+Beta:      1   2   3   4   5
+                   |
+Etapa 2:   3 -> 6      3 -> 7, 8 -> 9, 10, 11      12      13
+Etapa 3:   14 -> 15 -> 16 -> 17, 18 -> 20      16 -> 19 -> 22      16 -> 21
+Etapa 4:   2 e 15 -> 23 -> 24, 25, 26, 27
+Etapa 5:   1 -> 28 -> 29, 30      12 e 28 -> 31      32 -> 33, 34, 36      35
+Etapa 6:   3 -> 37      38      39      7 -> 40
+Etapa 7:   3 e 7 -> 41 a 45      46
+```
+
+### 4.10. Riscos do plano inteiro
+
+| Risco | Como evitar |
+|---|---|
+| Um modelo esconder um campo que alguém precisa | "Mostrar todos" para todos; aviso de campo com dado; "Completo" sempre existe |
+| Uma tabela de ligação nova ficar fora de alguma operação | Uma visão só e o teste que passa por todas (PR 28) |
+| A releitura estragar registros | Só acrescenta, relatório antes, desfazer, e a prova da exportação idêntica (PR 10) |
+| Migrações em fila atrasarem | Agrupar por etapa e combinar a vez com as outras conversas |
+| Duas conversas mexerem na mesma tela | Tabela abaixo |
+| Dado sensível aparecer onde não devia | A lista de saídas do PR 26 é um teste, e não uma promessa |
+| Decidir catalogação sem quem entende | Os PRs 12, 13, 20, 29 e 35 esperam o bibliotecário |
+
+**Para desfazer, em geral:** reverter o PR devolve o comportamento antigo. As tabelas novas ficam no banco, vazias ou paradas, porque o projeto nunca apaga uma migração que já entrou. Antes de cada atualização o sistema faz uma cópia automática.
+
+### 4.11. O que outras conversas do projeto estão fazendo
+
+| Conversa | Encontro | Como combinar |
+|---|---|---|
+| Câmera, mídia e OPAC | PRs 5 e 9 mexem na página do registro no portal | Combinar a vez antes do PR 5 |
+| Login, API e repositório acadêmico | O repositório precisa dos dados de tese | O PR 8 define onde eles ficam; os dois usam o mesmo lugar |
+| Importar PHL, Biblioteca Fácil e ISIS | Ganha o aviso do PR 3 sem fazer nada | Avisar quando entrar |
+| Buscar, integrações e operação | Também olha a ida e volta do MARC | O [apêndice A](#apêndice-a-campos-marc-que-o-elzevir-não-lê-e-o-destino-oficial-de-cada-um) é a lista completa; não refazer |
+| Auditoria de regras | Correções 33 e 36 | [Pergunta 7](#5-perguntas-de-decisão) |
+
+---
+
+## 5. Perguntas de decisão
+
+### 5.1. As treze perguntas
+
+Você pode responder só com os números, por exemplo: "1 a 13, como recomenda", ou "sim, menos a 6". As duas primeiras são as que mais mudam o plano.
+
+**1. Posso criar os modelos de cadastro, que escondem e cobram campos?**
+Isso muda uma decisão sua de 14/11/2026 (mostrar sempre todos os campos).
+- **Recomendo: sim.** O modelo é só uma lente: "Mostrar todos os campos" fica sempre na tela, o formulário "Completo" continua, e nenhum dado escondido se apaga.
+- Se não: saem os PRs 14 a 22. Os modelos de leitores (23 a 27) continuam possíveis.
+
+**2. O que "obrigatório" deve fazer no acervo?**
+- **Recomendo:** impedir de **criar** sem o campo e de **apagar** o que havia. Um registro antigo que já estava sem ele salva e fica marcado "a completar". Importação e lote nunca são barrados.
+- As outras opções: só avisar sempre (mais leve, mas não garante nada); ou travar qualquer edição até completar (quem só quer corrigir uma vírgula fica preso).
+- No cadastro de leitores fica como hoje: o balcão pede na próxima edição.
+
+**3. O que entra na Beta?**
+- **Recomendo: só a etapa 1**, os PRs 1 a 5, sem migração. Os modelos ficam para depois.
+- Se você quiser os modelos já na Beta, eles exigem os PRs 14 a 18 e 20, com duas migrações, e adiam a Beta.
+
+**4. O sistema deve vir com modelos prontos?**
+- **Recomendo: sim, seis sugestões desligadas** (Livro, Tese e TCC, Periódico, Audiovisual, Analítica e Catalogação rápida), que a biblioteca copia e ajusta depois que um bibliotecário conferir.
+
+**5. Quando o leitor muda de categoria, o que fazer com o campo que não vale mais?**
+- **Recomendo: guardar, escondido, e avisar.** Só apaga quem clicar em "Apagar". É o que o Koha faz, menos o aviso.
+
+**6. Ligamos editora, gráfica e lugar a autoridades?**
+- **Recomendo: sim, sem obrigar ninguém**, e sempre ao lado do texto do livro, que não muda.
+- Se não: sai o PR 30. A ligação com a edição (28 e 29) continua, porque você já a aprovou em 13/11.
+
+**7. As correções 33 e 36 da auditoria de regras passam para este plano?**
+Elas estão paradas à espera de um bibliotecário e tratam da mesma coisa que o BF-1 e o BF-7.
+- **Recomendo: sim.** A tabela oficial da LC responde boa parte da dúvida, e evita fazer duas vezes. A 33 vira os PRs 3, 7 e 8, e a 36 vira o PR 12.
+
+**8. Posso reler os registros já importados para preencher os campos novos?**
+- **Recomendo: sim, só acrescentando**, com um relatório antes e um botão para desfazer. Sem isso, os campos novos só valem para o que for importado depois.
+
+**9. A série criada aqui deve sair no `490` com `830`, em vez do `440`?**
+- **Recomendo: sim**, porque o `440` foi desativado em 2008. Como a especificação registra a escolha atual, o bibliotecário confirma antes.
+
+**10. O portal deve mostrar o papel das pessoas e uma parte "Mais detalhes"?**
+- **Recomendo: sim.** O papel na Beta (PR 5); os detalhes depois (PR 9), só com o que existe em cada registro.
+
+**11. Localização temporária à mão, com data para voltar?**
+- **Recomendo: sim, depois da Beta**, com o mesmo mecanismo das disciplinas.
+
+**12. Quem pode ver um dado sensível do leitor?**
+- **Recomendo: uma permissão própria**, desligada para todos no começo, até para quem já edita leitores. Cada consulta fica no histórico.
+
+**13. Você tem um bibliotecário para conferir a lista abaixo?**
+- **Recomendo: procurar um antes dos PRs 12, 13 e 20.** A lista cabe numa conversa. Sem ele, faço todo o resto e deixo esses para o fim.
+
+### 5.2. Lista para um bibliotecário
+
+Tudo aqui **precisa de avaliação de um bibliotecário**. Para cada ponto, digo o que eu faria.
+
+| # | Dúvida | O que eu faria | Espera por isto |
+|---|---|---|---|
+| B1 | Quais campos cada modelo mostra, cobra e recomenda? | Livro, Tese e TCC, Periódico, Audiovisual, Analítica e Catalogação rápida, a partir dos campos que o Koha usa em cada um | PR 20 |
+| B2 | O que separa um Hub do outro? Idioma, versão e data ficam fora do nome? | Sim, para a tradução continuar junto do original | PR 12 |
+| B3 | E os títulos coletivos ("Obras", "Poemas escolhidos", "Leis")? | Um Hub por autor e título completo; nunca juntar só por "Obras" | PR 12 |
+| B4 | Quais papéis são da edição e quais são da Obra? Ilustrador e prefaciador, por exemplo | Tradutor na Obra; ilustrador, prefaciador e capista na edição, com quem cataloga decidindo | PR 29 |
+| B5 | Série em `490` com `830`, no lugar do `440`? | Sim | PR 13 |
+| B6 | Completar a pontuação ISBD ou tirar toda ela e mudar o código do líder? | Completar, que é o que as bibliotecas daqui esperam | PR 13 |
+| B7 | Gênero (`655`) é assunto ou gênero? O sumário (`505`) e o ISSN são da Obra ou da edição? | Gênero como gênero; sumário e ISSN na edição | PR 13 |
+| B8 | Uma edição nova deve entrar na mesma Obra da anterior? | O sistema sugere e a pessoa confirma | ideia, sem PR |
+| B9 | Manter "[gravação de som]" no título (`245 $h`), para quem ainda usa o AACR2? | Guardar e mostrar só com o AACR2 ligado | PR 43 |
+| B10 | A biblioteca usa a diferença entre entidade e jurisdição? | Só fazer se usar | PR 35 |
+| B11 | Os 455 nomes em português do BIBFRAME e os 1.900 das listas estão certos? | Conferir primeiro os que aparecem nos seis modelos | PR 46 |
+| B12 | Quais campos o portal mostra, e em que ordem, para cada material? | A ordem da ficha da equipe | PR 9 |
+| B13 | Traduzir os termos de gênero e forma no portal? A decisão registrada é não | Manter o termo oficial e mostrar uma tradução ao lado | sem PR |
+
+A lista de dados sensíveis (PR 26) é assunto da lei, e não de catalogação: convém conferir com quem cuida da LGPD na instituição.
+
+### 5.3. O que acontece agora
+
+Nada, até você responder. Este arquivo está num ramo próprio, sem PR. Quando você aprovar, começo pelo PR 1 e sigo um por vez, avisando a cada um.
 
 ---
