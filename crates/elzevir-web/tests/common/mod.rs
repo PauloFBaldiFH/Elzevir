@@ -665,7 +665,8 @@ impl elzevir_app::editing::CatalogEditor for Editor {
     }
 }
 
-/// The version read of a linking; the heading "Linked" is refused.
+/// The version read of a linking; the heading "Linked" is refused, and so is the
+/// place "Curitiba (PR)", as if the Instance stated others.
 fn link_read(
     link: &elzevir_app::catalog::WorkAuthority,
 ) -> Result<i64, elzevir_app::editing::EditFailed> {
@@ -676,6 +677,11 @@ fn link_read(
     if heading == "Linked" {
         return Err(elzevir_app::editing::EditFailed::Refused(
             CatalogRefusal::AlreadyLinked(heading.clone()),
+        ));
+    }
+    if heading == "Curitiba (PR)" && matches!(link.role, Role::PublicationPlace { .. }) {
+        return Err(elzevir_app::editing::EditFailed::Refused(
+            CatalogRefusal::PlaceAlreadyStated("São Paulo ; Rio de Janeiro".to_owned()),
         ));
     }
     Ok(1)

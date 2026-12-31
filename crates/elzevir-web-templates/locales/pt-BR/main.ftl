@@ -12918,6 +12918,7 @@ link-error-not-an-agent = Apenas uma pessoa, família, organização ou evento p
 link-error-not-a-place = Apenas um lugar pode ser local de publicação.
 link-error-no-instance = A Obra não tem Instância à qual atribuir um local de publicação.
 link-error-already-linked = A Obra já tem esta autoridade vinculada neste papel.
+link-error-place-stated = Nada foi alterado: esta Instância já diz que foi publicada em “{ $place }”, e vincular não troca o que está na publicação. Para corrigir, abra a Instância e mude “Local de publicação”.
 staff-cord-written-by = escrito por
 staff-cord-contributor = contribuição
 staff-cord-about = sobre
