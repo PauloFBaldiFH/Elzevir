@@ -44,7 +44,7 @@ In Koha the name need not be unique, and any computer may choose the desk of ano
 ## 3. Out of scope
 
 - The desks, and the desk of each waiting hold, in the switch from Koha: part 2.
-- The cash register of each desk, which Koha also offers beside the desk at the sign-in: a register has its own page ([cash registers](cash-registers.md)).
+- The cash register of each desk, which Koha also offers beside the desk at the sign-in: a register has its own page ([cash registers](cash-register.md)).
 - A patron choosing at which desk to pick up. The branch is what is chosen; the desk is where the Item was set aside. Koha does the same.
 
 ## 4. Parity
