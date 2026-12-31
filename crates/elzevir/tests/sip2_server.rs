@@ -446,6 +446,34 @@ fn a_checkout_sent_again_is_charged_once() {
     }
 }
 
+/// EMP-2 of the audit of 2026-12: nobody at a terminal confirms a loan that the rules make due
+/// before today, so it is refused, as in Koha (docs/specs/circulation/checkout.md, item 34a).
+#[test]
+fn a_loan_the_rules_make_overdue_is_refused_at_the_terminal() {
+    let dir = tempfile::tempdir().unwrap();
+    let setup = library(&dir);
+    submit(
+        &setup.store,
+        WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey::default(),
+            values: [("hardduedate".to_owned(), Some("2026-06-30".to_owned()))].into(),
+        })),
+    )
+    .unwrap();
+    let sign_in = "9300CNterm1|COterminal-secret|CPCentral|";
+    let lending = format!("11YN{NOW}                  AOCentral|AA000001|AB1001|ADleitura-segura|");
+    let (answers, _) = converse_at(&setup, "2026-11-26T14:30:05", &[sign_in, &lending]);
+    assert!(
+        answers[1].starts_with("120") && answers[1].contains("INVALID_DATE"),
+        "{answers:?}"
+    );
+    let database = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let loans: i64 = database
+        .query_row("SELECT count(*) FROM loans", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(loans, 0);
+}
+
 /// Only this terminal's own loan: what the desk lent a moment ago renews, as in Koha.
 #[test]
 fn a_loan_of_the_desk_a_moment_ago_is_renewed_at_the_terminal() {

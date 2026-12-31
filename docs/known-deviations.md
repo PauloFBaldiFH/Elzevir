@@ -1214,3 +1214,81 @@ date: 2026-12-29
 ```
 
 A library whose language writes `20,50` may have typed a debt limit that way. Perl stops at the comma, so Koha's limit was 20, and nobody was told. The switch takes the 20.50 the library wrote, and brings no value with both a point and a comma or with a currency: the report names it with the value that holds in its place ([policy choices](specs/operations/policy-choices.md), item 23). Paulo decided on 2026-12-29.
+
+## DEV-0090: A renewal that gives no more time is refused
+
+```deviation
+id: DEV-0090
+area: circulacao
+koha: C4::Circulation::AddRenewal
+scenarios: crates/elzevir-store/tests/checkout_policy_choices/renewal_dates_oracle.rs, crates/elzevir-store/tests/checkout_policy_choices/no_more_time.rs, crates/elzevir/tests/sip2_choices/mod.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+Koha never compares the new due date with the old one. With a hard due date that was reached, an enrolment that ended, no renewal period, or a period counted from the day of the renewal, a renewal can keep the date or bring it forward: it spends one of the renewals allowed, charges the loan's fee by the day again, and says "renewed". The nightly run does it every night, and closes the fine each time: with a fine of 1.00 a day, ten days late become 55.00. Elzevir refuses such a renewal, says why, and leaves the loan as it is ([renewal](specs/circulation/renewal.md), item 5a; [automatic renewal](specs/circulation/automatic-renewal.md), item 5b). A desk exception with a day of its own still renews until that day. Paulo decided on 2026-12-29.
+
+## DEV-0091: A loan late by more than its period is renewed from the day of the renewal
+
+```deviation
+id: DEV-0091
+area: circulacao
+koha: C4::Circulation::AddRenewal
+scenarios: crates/elzevir-store/tests/checkout_policy_choices/renewal_dates_oracle.rs, crates/elzevir-store/tests/checkout_policy_choices/late_renewal.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+With the period counted from the due date, Koha renews a loan 19 days late with a period of 7 days until a day that has passed: the 19 days are charged, the loan is late again at once, and 12 of the same days are charged a second time. Elzevir counts the period from the renewal when, counted from the due date, it would end before it ([renewal](specs/circulation/renewal.md), item 5b). Each late day is charged once. Paulo decided on 2026-12-29.
+
+## DEV-0092: A loan that renews itself is renewed on the day it is due
+
+```deviation
+id: DEV-0092
+area: circulacao
+koha: C4::Circulation::GetSoonestRenewDate
+scenarios: crates/elzevir-store/tests/checkout_policy_choices/renewal_dates_oracle.rs, crates/elzevir-store/tests/checkout_policy_choices/late_renewal.rs, crates/elzevir-store/tests/auto_renewal.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+With "No automatic renewal before" empty, Koha renews a loan by itself only once its due time, 23:59, has passed: the nightly run always comes a day late, and each automatic renewal charges a day of fine to a patron who was told that the loan renews itself. Elzevir renews a loan in days in the run of the day it is due ([automatic renewal](specs/circulation/automatic-renewal.md), item 5). A library that writes a number in the field keeps it. Paulo decided on 2026-12-29.
+
+## DEV-0093: The automatic renewal makes up for the days the server was off
+
+```deviation
+id: DEV-0093
+area: circulacao
+koha: misc/cronjobs/automatic_renewals.pl
+scenarios: crates/elzevir-store/tests/checkout_policy_choices/late_renewal.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+Koha runs on a server that stays on, and a night without its run is lost: the loans that would have been renewed are late, and the whole time is charged. Elzevir also runs on a library's own computer, which is turned off for the holidays. When it comes back, the automatic renewal goes through each day the server was off, in order, before today ([automatic renewal](specs/circulation/automatic-renewal.md), item 3a). A day on which the server ran and the automatic renewal was off is not made up for. Paulo decided on 2026-12-29.
+
+## DEV-0094: A renewal ends the restriction of an overdue notice only as the library chose
+
+```deviation
+id: DEV-0094
+area: circulacao
+koha: C4::Circulation::AddRenewal
+scenarios: crates/elzevir-store/tests/checkout_policy_choices/renewal_dates_oracle.rs, crates/elzevir-store/tests/checkout_policy_choices/late_renewal.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+`AutoRemoveOverduesRestrictions` says when the restriction of an overdue notice ends, and Koha looks at it only at a return: a renewal that leaves nothing overdue lifts the restriction even when the library chose that only the staff do. Elzevir follows the choice at both ([renewal](specs/circulation/renewal.md), item 6b). The choice comes as "only the staff", Koha's own default, so in a library that never changed it a renewal no longer lifts the restriction. Paulo decided on 2026-12-29.
+
+## DEV-0095: A confirmation answers only what the page asked
+
+```deviation
+id: DEV-0095
+area: circulacao
+koha: circ/circulation.pl
+scenarios: crates/elzevir/tests/desk_exception_page/asked_again.rs
+decided_by: Paulo
+date: 2026-12-29
+```
+
+In Koha the desk's yes (`issueconfirmed`) passes whatever needs confirming at that moment: an Item reserved on the OPAC between the question and the answer is lent over the hold, and nobody is told. Elzevir lends only when nothing came up since the question, and otherwise asks again with everything there is ([checkout](specs/circulation/checkout.md), item 24a). Paulo decided on 2026-12-29.

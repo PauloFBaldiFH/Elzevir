@@ -24,6 +24,20 @@ bar-hint-go-to = Digite o que quer fazer, como feriado ou multa…
 bar-hint-subscriptions = Título, ISSN ou número de chamada…
 bar-hint-orders = Título da obra pedida…
 bar-hint-contents = Palavras de uma notícia ou página…
+camera-open = Ler com a câmera
+camera-title = Câmera
+camera-opening = Abrindo a câmera…
+camera-aim = Aponte a câmera para o código de barras.
+camera-read = Lido: { $code }
+camera-insecure = O navegador só deixa uma página usar a câmera em um endereço seguro, que começa com https. Esta página está em um endereço http. Abra o Elzevir pelo endereço https ou peça a quem cuida do servidor para ligar o https. O leitor de código de barras e a digitação funcionam aqui como sempre.
+camera-denied = O navegador não deixou esta página usar a câmera. Permita a câmera para este endereço nas configurações do navegador e tente de novo.
+camera-none = Este aparelho não tem câmera.
+camera-failed = A câmera não abriu, ou outro programa ficou com ela. Feche o outro programa e tente de novo.
+camera-offline = O servidor não respondeu. Tentando de novo…
+camera-sign-in = Sua sessão terminou. Entre de novo para continuar lendo.
+camera-close = Fechar a câmera
+camera-photograph = Tirar foto da capa
+camera-sight = A foto tirada
 bar-advanced = Pesquisa avançada
 bar-suggestions = Sugestões
 bar-suggestions-count = { $count ->
@@ -1318,6 +1332,7 @@ rules-origin-here = este escopo
 rules-origin-none = sem regra
 rules-origin-none-on-shelf = sem regra: vale 0, “Se algum indisponível”, e só se reserva exemplar que já saiu
 rules-origin-none-opac-item = sem regra: o leitor pode escolher o exemplar, como em “Y”
+rules-hard-due-date-past = Este dia já passou: todo empréstimo que estas regras encurtam até ele começa em atraso, e o balcão é perguntado antes de emprestar. Escreva a data do novo período, ou deixe em branco.
 rules-hourly-never-suspends = Estes empréstimos são por hora, e empréstimo por hora nunca suspende o leitor. Esta regra não tem efeito aqui.
 rules-longest-suspension-zero = A suspensão máxima aqui é de zero dias, então ninguém fica suspenso. Deixe “Suspensão máxima (dias)” em branco para não ter limite.
 rules-fine-without-interval = Esta multa não cobra de ninguém: falta o intervalo. Preencha “Intervalo de cobrança da multa”: 1 cobra por dia de atraso, 7 por semana.
@@ -2599,8 +2614,8 @@ choice-preview-patrons-without-address = { $patrons ->
 choice-overdue-restriction-end = Quando a suspensão feita por um aviso de atraso termina sozinha?
 choice-overdue-restriction-end-search = suspenso, suspensão, atraso, atrasado, aviso, restrição, devolução, encerrar, terminar, AutoRemoveOverduesRestrictions
 choice-overdue-restriction-end-no = Não termina: a equipe encerra
-choice-overdue-restriction-end-when_no_overdue = Quando um exemplar volta e o leitor não tem mais nada em atraso
-choice-overdue-restriction-end-when_no_overdue_causing_debarment = Quando um exemplar volta e nada do que resta está atrasado o bastante para um aviso que suspende
+choice-overdue-restriction-end-when_no_overdue = Quando um exemplar volta ou é renovado e o leitor não tem mais nada em atraso
+choice-overdue-restriction-end-when_no_overdue_causing_debarment = Quando um exemplar volta ou é renovado e nada do que resta está atrasado o bastante para um aviso que suspende
 choice-group-closed-days = Dias fechados
 choice-fines-calendar = Os dias em que a biblioteca está fechada contam na multa por atraso?
 choice-fines-calendar-search = fechado, feriado, calendário, multa, atraso, dias, finesCalendar
@@ -4419,6 +4434,8 @@ renew-error-not-on-loan = Este exemplar não está emprestado.
 renew-error-on-site = Empréstimo para uso local não é renovado.
 renew-error-left-out = A biblioteca não renova exemplares como este.
 renew-error-wanted-back = A biblioteca parceira que emprestou este livro o quer de volta até o dia da devolução.
+renew-error-no-more-time = Renovar não dá uma data de devolução depois da que o empréstimo já tem.
+renew-why-no-more-time = As regras não dão a este empréstimo nenhum dia depois de { $date }, então renovar não mudaria nada e gastaria uma renovação.
 renew-why-wanted-back = A biblioteca parceira que emprestou este livro o quer de volta até { $date }, então renovar não dá mais dias.
 renew-error-too-many = Este empréstimo não tem mais renovações.
 renew-error-suspended = O leitor está suspenso, e a biblioteca não renova para leitor suspenso.
@@ -4457,6 +4474,18 @@ calendar-previous = Mês anterior
 calendar-next = Mês seguinte
 calendar-closed = fechado
 calendar-exception = aberto por exceção
+calendar-dues =
+    { $count ->
+        [one] Um empréstimo vence num dia em que esta unidade fecha, { $date }.
+       *[other] { $count } empréstimos vencem em dias em que esta unidade fecha, o primeiro em { $date }.
+    }
+calendar-dues-postpone = Adiar para o próximo dia aberto
+calendar-dues-postponed =
+    { $count ->
+        [0] Nenhum vencimento precisou ser adiado.
+        [one] Um vencimento adiado para o próximo dia aberto.
+       *[other] { $count } vencimentos adiados para o próximo dia aberto.
+    }
 calendar-add = Acrescentar fechamento
 calendar-first = De
 calendar-last = até
@@ -5334,6 +5363,7 @@ checkout-confirm-high-holds = { $holds ->
    *[other] { $days } dias
   }, até { $date }.
 checkout-confirm-due-past = A data escolhida, { $chosen }, é anterior a hoje, então o empréstimo já começa em atraso.
+checkout-confirm-rules-due-past = Pelas regras de circulação, este empréstimo venceria em { $due }, antes de hoje, então já começa em atraso.
 checkout-confirm-due-beyond = A data escolhida, { $chosen }, passa do prazo do empréstimo, que termina em { $period }.
 # De onde vem o valor de um empréstimo ou renovação recusados, e o que resolve
 # (docs/specs/circulation/checkout.md, itens 24 a 29).
@@ -5354,11 +5384,13 @@ loan-source-item = Origem: a situação do exemplar no catálogo.
 loan-source-loan = Origem: o empréstimo atual do exemplar.
 loan-source-partner = Origem: o pedido entre bibliotecas que levou o exemplar.
 loan-source-chosen-date = Vem da data em “Devolver em outra data”.
+loan-source-hard-due-date = Origem: a data-limite de devolução das regras de circulação ou, onde a biblioteca pede a devolução antes do fim da inscrição, a validade da inscrição.
 loan-source-loan-period = Vem do prazo e do calendário desta política.
 loan-source-hold = Origem: a fila de reservas.
 loan-source-see-limit = Origem: o limite de empréstimos da linha seguinte.
 loan-source-on-site = Origem: um empréstimo para uso local vence no fim do dia em que foi feito.
 loan-source-left-out = Origem: a lista do que não se renova, na página das situações dos exemplares, tem: { $items }.
+loan-source-no-more-time = Origem: o prazo de renovação e a data-limite de devolução das regras de circulação ou, onde a biblioteca pede a devolução antes do fim da inscrição, a validade da inscrição.
 loan-source-wanted-back = Origem: a data anotada no pedido entre bibliotecas.
 loan-next-lift-or-wait = Próximo passo: retirar a suspensão no cadastro do leitor, ou esperar que ela termine em { $date }.
 loan-next-lift = Próximo passo: retirar a suspensão no cadastro do leitor.
@@ -5384,6 +5416,7 @@ loan-next-ask-exception-or-sooner = Uma conta com a permissão Exceções no bal
 loan-next-confirm = Próximo passo: confirmar para emprestar mesmo assim.
 loan-next-open-exception-or-status = Próximo passo: abrir uma exceção no balcão, com o motivo, para emprestar mesmo assim, ou mudar a situação do exemplar no catálogo.
 loan-next-ask-exception-or-status = Próximo passo: mudar a situação do exemplar no catálogo, ou pedir a quem tem a permissão Exceções no balcão que abra uma exceção.
+loan-next-confirm-rules-due-past = Próximo passo: pedir que a data-limite seja trocada antes de emprestar, ou confirmar para emprestar já em atraso.
 loan-next-confirm-past-date = Próximo passo: confirmar para emprestar até essa data, como num empréstimo anotado antes no papel, ou escolher outra data.
 loan-next-confirm-found = Próximo passo: confirmar para emprestar; o empréstimo o marca como encontrado.
 loan-next-confirm-shortened = Próximo passo: confirmar para emprestar pelo prazo reduzido, ou marcar “Manter o prazo” antes de confirmar.
@@ -7325,6 +7358,7 @@ trail-catalog-change-registry-no-hold-pickup = Unidade não recebe mais reservas
 trail-circ-set-rules = Regras de circulação alteradas
 trail-circ-set-starting-rules = Regra inicial da biblioteca nova gravada na instalação
 trail-circ-change-calendar = Calendário alterado
+trail-circ-postpone-dues = Vencimentos em dias fechados adiados
 trail-circ-shipment = Uma remessa entre unidades foi formada, desfeita ou recebida
 trail-circ-change-branch-group = Mudou um grupo de unidades
 trail-circ-set-pull-order = Mudou a ordem das unidades que separam
@@ -7812,6 +7846,7 @@ notice-renewal-refused = - { $title } ({ $barcode }), vence em { $date }, não r
 notice-renewal-on-site = é um empréstimo para uso local.
 notice-renewal-left-out = a biblioteca não renova exemplares como este.
 notice-renewal-wanted-back = a biblioteca que nos emprestou este livro o quer de volta.
+notice-renewal-no-more-time = este já é o último dia que a biblioteca permite para ele.
 notice-renewal-too-late = passou do prazo permitido para a renovação automática.
 notice-renewal-too-soon = ainda é cedo para renová-lo.
 notice-renewal-too-many = você atingiu o número máximo de renovações.
@@ -8807,6 +8842,7 @@ opac-renew-at-desk = Enquanto houver restrição, a renovação é feita no balc
 opac-renew-no-loan = Este empréstimo não está na sua conta.
 opac-renew-on-site = Empréstimo para uso local não é renovado.
 opac-renew-left-out = A biblioteca não renova exemplares como este.
+opac-renew-no-more-time = Este empréstimo já tem a última data de devolução que a biblioteca permite, então renovar não mudaria nada.
 opac-renew-wanted-back = Este livro veio de outra biblioteca, que o quer de volta até a data de devolução.
 opac-renew-too-many = Este empréstimo não tem mais renovações.
 opac-renew-overdue = Empréstimos em atraso bloqueiam a renovação; devolva-os.
@@ -9691,10 +9727,11 @@ import-pg-large-objects-help = São arquivos guardados dentro do banco, como cap
 
 import-dump-file = Dump de banco de dados
 import-dump-open = Ver as tabelas do dump
-import-dump-help = Um dump de banco de dados tem muitas tabelas em um só arquivo. Escolha as tabelas que a receita vai ler. Só aparecem nomes e contagens de linhas, nunca o que está nas linhas.
+import-dump-help = Um dump de banco de dados, ou uma cópia de segurança do Biblioteca Fácil (.bkp), tem muitas tabelas em um só arquivo. Escolha as tabelas que a receita vai ler. Só aparecem nomes e contagens de linhas, nunca o que está nas linhas.
 import-dump-title = Tabelas do dump
 import-dump-choose-help = Marque as tabelas que você quer. Em cada uma, marque as colunas que devem ficar de fora, como senhas e imagens. As tabelas escolhidas viram um novo conjunto de fontes, e o dump continua como está.
 import-dump-total = Tabelas no dump: { $count }
+import-dump-deleted = e { $count } que o sistema antigo já tinha apagado, que ficam de fora
 import-dump-leave-out = Colunas que ficam de fora
 import-dump-columns = Colunas: { $count }
 import-dump-partial = falta em algumas linhas, por isso precisa ficar de fora
@@ -9704,7 +9741,7 @@ import-dump-stage = Criar conjunto de fontes com estas tabelas
 import-dump-choose = Nenhuma tabela foi marcada. Marque pelo menos uma.
 import-dump-too-many = Um conjunto de fontes aceita até 64 tabelas. Marque menos e crie outro conjunto com as restantes.
 import-dump-refused = O conjunto não foi criado, e o que você marcou continua aqui. Os detalhes dizem que tabela, coluna e linha foram recusadas. A seguir: marque essa coluna para ficar de fora ou desmarque a tabela.
-import-dump-unread = Não foi possível ler as tabelas deste arquivo. Os detalhes dizem onde a leitura parou. A seguir: confira se o arquivo é um dump do PostgreSQL ou do MySQL e traga-o de novo se estiver cortado.
+import-dump-unread = Não foi possível ler as tabelas deste arquivo. Os detalhes dizem onde a leitura parou. A seguir: confira se o arquivo é um dump do PostgreSQL ou do MySQL ou uma cópia de segurança do Biblioteca Fácil e traga-o de novo se estiver cortado.
 import-dump-kept = O dump ainda está guardado
 import-dump-kept-help = As tabelas escolhidas já estão neste conjunto. Se você não precisa de outra tabela, pode apagar o conjunto que guarda o dump, com estes arquivos:
 import-dump-remove = Apagar o dump

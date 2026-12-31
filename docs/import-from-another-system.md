@@ -1,8 +1,8 @@
 # Bringing a library in from another system
 
 A guide for the person who moves a library's catalog and patrons into
-Elzevir from tables: a database dump, or spreadsheets exported by the old
-system. For a file of MARC records, use the ordinary catalog import. For
+Elzevir from tables: a database dump, the backup of Biblioteca Fácil (a
+`.bkp` file), or spreadsheets exported by the old system. For a file of MARC records, use the ordinary catalog import. For
 Koha, use the [Koha cutover](specs/migration/koha-cutover.md).
 
 ## Before you start
@@ -24,7 +24,7 @@ Koha, use the [Koha cutover](specs/migration/koha-cutover.md).
 1. In the staff import area, choose the files, type the origin and press
    **Stage source set**. The origin is part of each title's identity, so
    write it the same way every time.
-2. When the file is a database dump, press **See the tables of the dump**,
+2. When the file is a database dump or a Biblioteca Fácil backup, press **See the tables of the dump**,
    mark the tables and mark what stays out under **Columns to leave out**,
    such as passwords. Then press **Make a source set with these tables**.
    The new set offers to delete the dump; do it once you have what you need.

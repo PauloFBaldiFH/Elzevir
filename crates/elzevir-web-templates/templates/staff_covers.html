@@ -51,6 +51,8 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label for="cover-image">{{ t.get("covers-file") }}</label>
   <input type="file" id="cover-image" name="image" accept="image/png,image/jpeg,image/gif,image/webp" required aria-describedby="cover-hint">
+  <button type="button" class="tool-btn camera-photo" data-camera-photo="#cover-image"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-camera"></use></svg> {{ t.get("camera-photograph") }}</button>
+  <canvas class="camera-sight" role="img" aria-label="{{ t.get("camera-sight") }}" hidden></canvas>
   <p class="form-hint" id="cover-hint">{{ t.get("covers-hint") }}</p>
   <label class="cover-first"><input type="checkbox" name="first" value="1" checked> {{ t.get("covers-add-first") }}</label>
   <button type="submit">{{ t.get("covers-add") }}</button>

@@ -470,6 +470,14 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 a.tool-btn { text-decoration: none; }
 .search-filter { display: grid; place-items: center; width: 33px; height: 32px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--elzevir-color-muted); }
 .search-filter[hidden] { display: none; }
+.camera-btn, .camera-photo { display: none; }
+:root[data-has-camera] .camera-btn, :root[data-touch] .camera-photo { display: inline-flex; gap: 6px; align-items: center; justify-content: center; }
+button.search-filter { cursor: pointer; }
+.camera-panel { position: sticky; z-index: 60; top: 0; display: grid; gap: 8px; width: min(420px, calc(100vw - 24px)); margin: 8px 12px; padding: 10px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); box-shadow: 0 8px 28px rgb(0 0 0 / 0.3); }
+.camera-panel video { width: 100%; height: 26vh; border-radius: 8px; background: #000; object-fit: cover; }
+.camera-panel video[hidden], .camera-sight[hidden] { display: none; }
+.camera-panel p { margin: 0; }
+.camera-sight { justify-self: start; max-width: 200px; border-radius: 6px; }
 a.search-filter:hover, a.search-filter:focus-visible { background: var(--elzevir-tone-catalog-soft); color: var(--elzevir-tone-catalog); }
 .scope-btn:has(input:disabled) { cursor: not-allowed; opacity: 0.5; }
 /* Hamburger drawer (§22 item 1): every module, then the screens that exist today. */

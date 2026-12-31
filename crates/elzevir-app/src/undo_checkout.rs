@@ -3,7 +3,7 @@
 //! statistics as if it had not been made ([ADR 0024](../../../docs/adr/0024-undoing-a-checkout.md);
 //! docs/specs/circulation/checkout.md, items 38 to 43).
 
-use elzevir_domain::catalog::{BranchId, InstanceId, WorkId};
+use elzevir_domain::catalog::{BranchId, InstanceId, SublocationId, WorkId};
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
@@ -30,6 +30,9 @@ pub struct BeforeCheckout {
     pub last_issued_on: Option<String>,
     /// The borrower's hold the checkout filled.
     pub hold: Option<Box<FilledHold>>,
+    /// The status and the location, which the library's rules may change at a checkout.
+    #[serde(default)]
+    pub stood: Stood,
     /// The hold of someone else the Item was set aside for, as it was: the checkout put it
     /// back at the head of the queue (docs/specs/circulation/holds.md, item 16a).
     #[serde(default)]
@@ -38,6 +41,20 @@ pub struct BeforeCheckout {
     /// (docs/specs/circulation/transfers.md, item 8a).
     #[serde(default)]
     pub transfer: Option<i64>,
+}
+
+/// The status of an Item and where it stood, which the rules of the desk change (lost-items.md)
+/// and an undone checkout gives back (docs/specs/circulation/checkout.md, item 40).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stood {
+    /// Its not-for-loan status (0 is none).
+    pub not_for_loan: i64,
+    /// Its location.
+    pub at: Option<SublocationId>,
+    /// Whether it was only passing through that location.
+    pub passing: bool,
+    /// Its own location, while it passes through another.
+    pub own: Option<SublocationId>,
 }
 
 /// A hold a checkout filled, whole, with the row of the ended holds it became.

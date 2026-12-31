@@ -75,7 +75,7 @@ pub(crate) fn lost_on(
 
 /// The day of the moment `text`, in the time zone of `at`.
 fn day_of(text: &str, at: &Zoned) -> rusqlite::Result<Date> {
-    text.parse::<Zoned>()
+    elzevir_domain::moment::stored(text)
         .map(|moment| moment.with_time_zone(at.time_zone().clone()).date())
         .map_err(|error| rusqlite::Error::FromSqlConversionFailure(0, Type::Text, error.into()))
 }
@@ -523,7 +523,7 @@ fn charge_last_loan(
     if last_loan != loan {
         return Ok(None);
     }
-    let due: Zoned = due.parse().map_err(|error: jiff::Error| {
+    let due: Zoned = elzevir_domain::moment::stored(&due).map_err(|error: jiff::Error| {
         rusqlite::Error::FromSqlConversionFailure(1, Type::Text, error.into())
     })?;
     let places = LoanPlaces {

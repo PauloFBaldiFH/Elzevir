@@ -244,6 +244,9 @@ pub struct StaffPatron<'a> {
     /// Whether that confirmation may keep the loan period although many patrons wait
     /// (docs/specs/circulation/high-holds.md, item 13).
     pub keep_offer: bool,
+    /// The marks of what the page asks to confirm, sent back with the answer (checkout.md,
+    /// item 24a).
+    pub asked: Option<String>,
     /// The fields of the desk exception form, when the last checkout or renewal needs an
     /// exception (docs/specs/circulation/desk-exceptions.md, items 10 and 39).
     pub exception: Option<ExceptionFields>,

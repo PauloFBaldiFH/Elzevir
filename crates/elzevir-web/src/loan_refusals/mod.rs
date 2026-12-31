@@ -104,6 +104,7 @@ fn names_a_rule(refusal: &CirculationRefusal) -> bool {
             RenewalRefusal::TooMany { rule: Some(_), .. }
                 | RenewalRefusal::LeftOut { .. }
                 | RenewalRefusal::WantedBack { .. }
+                | RenewalRefusal::NoMoreTime { .. }
                 | RenewalRefusal::TooSoon { .. }
                 | RenewalRefusal::AutomaticTooLate { .. }
         ),
@@ -476,6 +477,11 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             t.get("loan-source-chosen-date"),
             t.get("loan-next-confirm-past-date"),
         ),
+        Confirm::RulesDuePast(due) => line(
+            t.get_with("checkout-confirm-rules-due-past", "due", &due_text(t, due)),
+            t.get("loan-source-hard-due-date"),
+            next_for_rule(t, "loan-next-confirm-rules-due-past", sources),
+        ),
         Confirm::DueBeyond { chosen, period } => due_beyond(t, (chosen, period), sources),
         Confirm::Held(held) => line(
             t.get(held_key(*held)),
@@ -524,6 +530,11 @@ fn why_not_renewed(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) -> 
             t.get_with("renew-why-wanted-back", "date", &due_text(t, by)),
             t.get("loan-source-wanted-back"),
             t.get("loan-next-wanted-back"),
+        ),
+        RenewalRefusal::NoMoreTime { due } => line(
+            t.get_with("renew-why-no-more-time", "date", &due_text(t, due)),
+            t.get("loan-source-no-more-time"),
+            next_for_rule(t, "loan-next-return-by-due", sources),
         ),
         RenewalRefusal::TooMany { renewals, rule } => line(
             t.get_texts(

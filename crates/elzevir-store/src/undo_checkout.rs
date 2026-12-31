@@ -36,6 +36,7 @@ pub(crate) fn before(
     item: i64,
     patron: PatronId,
 ) -> rusqlite::Result<BeforeCheckout> {
+    let stood = crate::shelf_rules::stood(connection, item)?;
     connection.query_row(
         "SELECT i.holding_branch, i.lost, i.lost_on, p.last_issued_on
          FROM items i, patrons p WHERE i.id = ?1 AND p.id = ?2",
@@ -48,6 +49,7 @@ pub(crate) fn before(
                 settled: false,
                 last_issued_on: row.get(3)?,
                 hold: None,
+                stood,
                 put_back: None,
                 transfer: None,
             })
@@ -242,6 +244,7 @@ fn take_back(
             before.lost_on
         ],
     )?;
+    crate::shelf_rules::stand_again(connection, loan.item, before.stood)?;
     // Another Item lent since then keeps the day of that checkout.
     connection.execute(
         "UPDATE patrons SET last_issued_on = ?2

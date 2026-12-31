@@ -2,6 +2,10 @@
 
 - **Status:** accepted (Paulo, 2026-12-24), with the order 5a, 5b, 5c and
   5d and 5e blocked until their samples exist.
+- **Amended:** 2026-12-31. 5d is unblocked. Paulo asked for `X-04` and, for a
+  source with no report of its own, accepted a count made by a way
+  independent of the importer, stated as such. 5e stays blocked: no ISIS or
+  PHL sample exists.
 - **Track:** step 5 of the
   [universal import v4 track](../architecture/03-reconstruction-strategy.md#universal-import-v4-track):
   "Advanced review and binaries in separate deliveries. Require a layout
@@ -88,6 +92,20 @@ exit class.
 5a and 5b come first because they reduce work on every source, including
 the blind-run one. 5c follows because it is the only binary with an oracle
 in hand. 5d and 5e start only when their condition holds (`X-04`).
+
+## Amendment of 2026-12-31: 5d
+
+The layout of the Biblioteca Fácil sample is now read whole: container,
+DBISAM tables, column types and row digests. The backup carries its own check,
+which the decision above did not know: each table states its number of rows,
+and each row has the MD5 of its columns. With the independent reader in the
+[evidence](../evidence/import-v4/biblioteca-facil/README.md) they take the
+place of the totals from the system.
+
+What the condition asked for and is still missing is said where the format is
+specified: no totals printed by Biblioteca Fácil, and no row of a patron or a
+loan in the sample. The version is accepted by the signature of its tables, as
+for `PGDMP`, and anything the sample does not show is refused by name.
 
 ## Out of scope
 

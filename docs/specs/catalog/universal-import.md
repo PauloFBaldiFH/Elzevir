@@ -760,7 +760,7 @@ below describe the original series and the limits of its readers.
 - Implementation in I0 and starting another PR before merging the previous one.
 - Importing authorities (task 2.9), patrons, circulation and holds
   (Phase 3), passwords, and restoring a full Koha database.
-- Dedicated Biblivre, Pergamum, ISIS, and Biblioteca Fácil readers, UNIMARC,
+- Dedicated Biblivre, Pergamum, and ISIS readers, UNIMARC,
   `.xls`, `.dbf`, and unspecified SQL grammars.
 - Spelling correction, automatic capitalization, AI, and automatic generation
   of barcodes or institutional defaults.

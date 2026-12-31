@@ -149,6 +149,7 @@ fn undo(desk: BranchId) -> WriteCommand {
             settled: false,
             last_issued_on: None,
             hold: None,
+            stood: elzevir_app::undo_checkout::Stood::default(),
         },
         reason: DeskException {
             reason: None,

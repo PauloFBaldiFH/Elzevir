@@ -11,7 +11,7 @@
   <script src="/static/htmx.min.js" defer></script>
   <script src="/static/prefetch.js" defer></script>
   <script src="/static/elzevir-opac.js" defer></script>
-  <link rel="stylesheet" href="/static/elzevir-crossing.css"><script src="/static/elzevir-staff.js" defer></script><script src="/static/elzevir-suggest.js" defer></script><script src="/static/elzevir-assistant.js" defer></script>
+  <link rel="stylesheet" href="/static/elzevir-crossing.css"><script src="/static/elzevir-staff.js" defer></script><script src="/static/elzevir-suggest.js" defer></script><script src="/static/elzevir-assistant.js" defer></script><script type="module" src="/static/elzevir-camera.js"></script>
   <script src="/static/elzevir-import.js" defer></script>
 </head>
 <body>
@@ -61,6 +61,7 @@
       <input class="search-input" type="search" name="q" id="bar-query" value="" maxlength="200" autocomplete="off" enterkeyhint="search" placeholder="Title, author, ISBN or subject…" aria-label="Search term" aria-keyshortcuts="/" data-suggest="/equipe/barra/sugestoes" data-suggest-scopes="acervo autoridades">
       <a class="search-filter" href="/equipe/acervo?advanced=1" data-advanced aria-keyshortcuts="Alt+K" aria-label="Advanced search (Alt+K)" title="Advanced search · Alt+K"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-filter"></use></svg></a>
 
+      <button type="button" class="search-filter camera-btn" data-camera="#bar-query" aria-expanded="false" aria-label="Read with the camera" title="Read with the camera"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-camera"></use></svg></button>
       <button type="submit" class="search-submit" aria-label="Search" title="Search"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-search"></use></svg></button>
     </div>
     <fieldset class="scope-actions">
@@ -79,6 +80,7 @@
     </div>
     <dl class="keys-list"><div><dt><kbd>Alt+C</kbd></dt><dd>Catalog</dd></div><div><dt><kbd>Alt+A</kbd></dt><dd>Authorities</dd></div><div><dt><kbd>Alt+P</kbd></dt><dd>Repositories</dd></div><div><dt><kbd>/</kbd></dt><dd>Go to the search bar</dd></div><div><dt><kbd>Alt+N</kbd></dt><dd>New</dd></div><div><dt><kbd>Alt+K</kbd></dt><dd>Advanced search</dd></div><div><dt><kbd>Alt+I</kbd></dt><dd>AI · Local help</dd></div><div><dt><kbd>?</kbd></dt><dd>Keyboard shortcuts</dd></div></dl>
   </dialog>
+  <template id="camera-panel"><section class="camera-panel" aria-label="Camera" data-opening="Opening the camera…" data-aim="Point the camera at the barcode." data-read="Read: {code}" data-insecure="The browser only lets a page use the camera at a secure address, which starts with https. This page is at an http address. Open Elzevir by its https address, or ask who looks after the server to turn https on. A barcode scanner and typing work here as always." data-denied="The browser did not let this page use the camera. Allow the camera for this address in the settings of the browser and try again." data-none="This device has no camera." data-failed="The camera did not open, or some other program took it. Close the other program and try again." data-offline="The server did not answer. Trying again…" data-sign-in="Your session ended. Sign in again to go on reading."><video muted playsinline aria-hidden="true"></video><p role="status"></p><button type="button" class="tool-btn">Close the camera</button></section></template>
   <template id="guided-search">
     <form class="guided-search" method="post" action="/equipe/ia/pesquisa" autocomplete="off" data-unsupported="Check the fields, double quotes and years. Use up to 512 characters or try advanced search."
           data-invalid="The request exceeds the 256-character limit for remembered words. Shorten it and try again." data-empty="No match confirmed in the first 12 public results. Try fewer words."

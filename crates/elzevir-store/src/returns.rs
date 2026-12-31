@@ -152,10 +152,7 @@ fn find_loan(connection: &Connection, item: i64) -> rusqlite::Result<Option<Loan
 }
 
 pub(crate) fn moment(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Zoned> {
-    let text: String = row.get(column)?;
-    text.parse().map_err(|error: jiff::Error| {
-        rusqlite::Error::FromSqlConversionFailure(column, rusqlite::types::Type::Text, error.into())
-    })
+    crate::renewals::zoned(&row.get::<_, String>(column)?, column)
 }
 
 /// When the Item had come back to `request`'s desk, when this reading of an Item not on

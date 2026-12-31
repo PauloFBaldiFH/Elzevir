@@ -109,7 +109,8 @@ impl RenewalExceptions {
         match refusal {
             RenewalRefusal::OnSite
             | RenewalRefusal::LeftOut { .. }
-            | RenewalRefusal::WantedBack { .. } => false,
+            | RenewalRefusal::WantedBack { .. }
+            | RenewalRefusal::NoMoreTime { .. } => false,
             RenewalRefusal::Overdue { .. } => true,
             RenewalRefusal::TooMany { .. }
             | RenewalRefusal::TooSoon { .. }
@@ -228,6 +229,14 @@ pub enum RenewalRefusal {
     WantedBack {
         /// The end of that day.
         by: Zoned,
+    },
+    /// The rules give the renewed loan no later due date than the one it has, as past a hard due
+    /// date (docs/specs/circulation/renewal.md, item 5a); not overridden. Koha renews it, and
+    /// spends the renewal.
+    #[error("renewing gives no later due date than {due}")]
+    NoMoreTime {
+        /// The due date the loan keeps.
+        due: Zoned,
     },
     /// No more renewals are allowed (Koha: `too_many`).
     #[error("no more renewals are allowed")]

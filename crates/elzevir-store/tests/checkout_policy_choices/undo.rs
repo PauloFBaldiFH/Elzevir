@@ -563,3 +563,41 @@ fn a_checkout_that_charged_the_fee_of_the_loan_is_not_undone() {
         Err(UndoRefusal::Happened(HappenedSince::Charged))
     );
 }
+
+/// EMP-12 of the audit of 2026-12: the status and the location the library's rules change at a
+/// checkout stayed changed after the undo.
+#[test]
+fn undoing_gives_back_the_status_and_the_location() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    library.rules(&[("maxissueqty", "5"), ("issuelength", "7")]);
+    library.item("0009", ItemStatus::default());
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(&format!(
+            "INSERT INTO sublocations (id, branch_id, name) VALUES
+                 (1, {0}, 'Stacks'), (2, {0}, 'Cart'), (3, {0}, 'New books');
+             UPDATE items SET sublocation_id = 2 WHERE barcode = '0009';
+             INSERT INTO items_in_passing (item_id, at_sublocation, own_sublocation)
+                 SELECT id, 2, 1 FROM items WHERE barcode = '0009';
+             INSERT INTO desk_status_rules (at_check_in, policy_id, from_status, to_status)
+                 VALUES (0, NULL, 0, -2);
+             INSERT INTO shelf_rules (at_check_in, branch_id, reads, from_sublocation, gives,
+                                      to_sublocation)
+                 SELECT 0, home_branch, 0, NULL, 2, 3 FROM items WHERE barcode = '0009';",
+            library.central.0
+        ))
+        .unwrap();
+    let before = everything(&dir);
+    let stands = || {
+        library.read::<String>(
+            "SELECT not_for_loan || ' ' || sublocation_id FROM items WHERE barcode = '0009'",
+        )
+    };
+    let whom = (library.patron, "0009");
+    let lent = lend_as(&library, None, whom);
+    assert_eq!(stands(), "-2 3");
+    undo(&library, whom, &lent).unwrap();
+    assert_eq!(stands(), "0 2");
+    assert_eq!(differences(&before, &everything(&dir)), NOTHING);
+}

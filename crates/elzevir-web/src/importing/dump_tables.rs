@@ -271,6 +271,7 @@ fn row(table: DumpTable, picks: &[Pick<'_>]) -> DumpTableRow {
         field: format!("{LEAVE}{}", table.name),
         name: table.name,
         rows: table.rows,
+        deleted: table.deleted,
         chosen: pick.is_some_and(|pick| pick.chosen),
         unnamed: table.unnamed,
         left_out: columns.iter().filter(|column| column.left_out).count(),

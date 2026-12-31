@@ -94,6 +94,23 @@ fn the_biblivre_archive_gives_all_its_tables() {
 }
 
 #[test]
+fn the_biblioteca_facil_backup_gives_the_rows_an_independent_reading_gives() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let reading = root.join("docs/evidence/import-v4/biblioteca-facil/sample.tsv");
+    let reading = std::fs::read_to_string(reading).unwrap();
+    let dump = std::fs::read(root.join("samples-import-tool/biblioteca fácil backup.bkp")).unwrap();
+    let listed = list(dump.as_slice(), DumpReader::of(&dump)).unwrap();
+    assert_eq!(listed.reader, DumpReader::BibliotecaFacil);
+    let extracted = extracted(&dump);
+    assert_eq!(listed.tables.len(), reading.lines().count());
+    for ((line, table), written) in reading.lines().zip(&listed.tables).zip(extracted.lines()) {
+        // The last two columns: what the table states, and its deleted rows.
+        let counts = format!("\t{}\t{}", table.rows, table.deleted);
+        assert_eq!(line, format!("{written}{counts}"));
+    }
+}
+
+#[test]
 fn declared_keys_are_the_ones_pg_restore_writes() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let evidence = "docs/evidence/import-v4/dump-tables/biblivre-keys.tsv";

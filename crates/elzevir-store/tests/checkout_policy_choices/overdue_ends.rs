@@ -77,6 +77,33 @@ fn give_back(library: &Library, barcode: &str, day: &str) {
         .unwrap();
 }
 
+/// The restrictions left after `0001`, the only late loan, is renewed with the choice at `end`.
+pub(super) fn left_after_a_renewal(end: Option<&'static str>) -> i64 {
+    let dir = tempfile::tempdir().unwrap();
+    let library = suspended(&dir);
+    if let Some(end) = end {
+        choose(&library, end);
+    }
+    library
+        .renew("0001", "2026-11-24T11:00:00-03:00", true)
+        .unwrap();
+    restrictions(&library)
+}
+
+/// EMP-17 of the audit of 2026-12: a renewal lifted the restriction even where the library chose
+/// that only the staff do (docs/specs/circulation/renewal.md, item 6b).
+#[test]
+fn a_renewal_ends_the_suspension_as_the_library_chose() {
+    for (end, left) in [
+        (None, 1),
+        (Some("no"), 1),
+        (Some("when_no_overdue"), 0),
+        (Some("when_no_overdue_causing_debarment"), 0),
+    ] {
+        assert_eq!(left_after_a_renewal(end), left, "{end:?}");
+    }
+}
+
 /// By default the staff end it. The other two values look at the loan that stays: on the
 /// 30th `0002` is a day late, which is overdue and is not yet late enough to suspend.
 #[test]

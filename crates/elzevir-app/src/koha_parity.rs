@@ -115,6 +115,8 @@ pub const fn renewal_answer(check: Result<(), &RenewalRefusal>) -> &'static str 
         Err(RenewalRefusal::LeftOut { .. }) => "item_denied_renewal",
         // Koha has no such refusal: it renews past the day the partner wants the book.
         Err(RenewalRefusal::WantedBack { .. }) => "partner_wants_back",
+        // Nor this one, which the check itself does not give (renewal.md, item 5a).
+        Err(RenewalRefusal::NoMoreTime { .. }) => "no_later_due_date",
         Err(RenewalRefusal::TooMany { .. }) => "too_many",
         Err(RenewalRefusal::Restricted { .. }) => "restriction",
         Err(RenewalRefusal::Overdue { .. }) => "overdue",

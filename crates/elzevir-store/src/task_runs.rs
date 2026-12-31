@@ -149,6 +149,38 @@ pub(crate) fn last_day(connection: &Connection, task: Task) -> rusqlite::Result<
     Ok(day(claimed).or_else(|| day(done)))
 }
 
+/// Most days off that a task makes up for.
+const MOST_DAYS_OFF: usize = 60;
+
+/// The days between the last one `task` went through and `today` on which this server ran no
+/// task at all: it was off. A day with any other task is not one of them, since the library may
+/// have turned `task` off, and neither is any day before the first run the history has
+/// (docs/specs/operations/tasks.md, item 9a). The latest [`MOST_DAYS_OFF`], in order.
+pub(crate) fn days_off(
+    connection: &Connection,
+    task: Task,
+    today: Date,
+) -> rusqlite::Result<Vec<Date>> {
+    let mut ran =
+        connection.prepare_cached("SELECT EXISTS (SELECT 1 FROM task_runs WHERE day = ?1)")?;
+    let mut ran_on = |day: Date| -> rusqlite::Result<bool> {
+        ran.query_row([day.to_string()], |row| row.get(0))
+    };
+    let Some(last) = last_day(connection, task)?.filter(|last| *last < today) else {
+        return Ok(Vec::new());
+    };
+    if !ran_on(last)? {
+        return Ok(Vec::new());
+    }
+    let mut off = Vec::new();
+    for day in last.series(1.day()).skip(1).take_while(|day| *day < today) {
+        if !ran_on(day)? {
+            off.push(day);
+        }
+    }
+    Ok(off.split_off(off.len().saturating_sub(MOST_DAYS_OFF)))
+}
+
 /// The columns of a run and where they come from, for [`run`].
 const RUN: &str = "r.day, r.started_at, r.ended_at, r.outcome, r.handled, r.left_out, s.login
      FROM task_runs r LEFT JOIN staff_accounts s ON s.id = r.staff_id";

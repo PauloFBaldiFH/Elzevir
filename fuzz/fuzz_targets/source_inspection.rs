@@ -21,6 +21,13 @@ fuzz_target!(|data: &[u8]| {
         let header = [b'P', b'G', b'D', b'M', b'P', 1, 16, 0, 4, 8, 1, compression];
         let _ = inventory(BufReader::new(header.as_slice().chain(data)));
     }
+    // The signature of a Biblioteca Fácil backup before the fuzzed contents.
+    let backup = [
+        b"\x8a\xbe\x8e\x59\x23\x64\xcb\x40\x3d\x71\xd2\xe3\xbc\x64\xd0\x01".as_slice(),
+        data,
+    ]
+    .concat();
+    let _ = list(backup.as_slice(), DumpReader::of(&backup));
     let sql = [
         b"INSERT INTO rows_ (k, card, name, omitted) VALUES (".as_slice(),
         data,

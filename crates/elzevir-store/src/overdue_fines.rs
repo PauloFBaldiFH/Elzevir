@@ -172,7 +172,7 @@ fn loans_out(
     statement
         .query_map([], |row| {
             let due: String = row.get(5)?;
-            let due = due.parse().map_err(|error: jiff::Error| {
+            let due = elzevir_domain::moment::stored(&due).map_err(|error: jiff::Error| {
                 rusqlite::Error::FromSqlConversionFailure(5, Type::Text, error.into())
             })?;
             Ok(LateLoan {

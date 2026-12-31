@@ -206,6 +206,7 @@ const fn why(refusal: &RenewRefusal) -> &'static str {
             RenewalRefusal::LeftOut { .. } | RenewalRefusal::WantedBack { .. } => {
                 "Item is not allowed renewal"
             }
+            RenewalRefusal::NoMoreTime { .. } => "Renewal gives no later due date",
             RenewalRefusal::AutomaticExpired { .. } => {
                 "Scheduled for automatic renewal and cannot be renewed because the patron's account has expired"
             }

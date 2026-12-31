@@ -377,3 +377,33 @@ fn a_loan_follows_the_branch_the_network_chose_as_in_koha() {
         }
     }
 }
+
+/// EMP-11 of the audit of 2026-12: the notice of the loan went out in the name of the branch
+/// where the Item was, whatever branch the library chose for the rules.
+#[test]
+fn the_notice_of_the_loan_is_of_the_branch_whose_rules_count() {
+    for (option, place) in [
+        ("ItemHomeLibrary", "holding"),
+        ("PatronLibrary", "patron"),
+        ("PickupLibrary", "desk"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let network = Network::new(&dir);
+        let value = ChoiceValue::Option(OptionName(option));
+        choose(&network.library, ChoiceKey::LoanRulesOf, value);
+        network.write(
+            "INSERT INTO due_notice_preferences (patron_id, kind, email, sms, digest)
+                 SELECT id, 'CHECKOUT', 1, 0, 0 FROM patrons;
+             DELETE FROM loans;",
+        );
+        network.rule("every", "maxissueqty", Some("9".to_owned()));
+        network.lend("0001").unwrap();
+        assert_eq!(
+            network
+                .library
+                .read::<i64>("SELECT branch_id FROM notices WHERE kind = 'CHECKOUT'"),
+            network.at(place).0,
+            "{option}"
+        );
+    }
+}

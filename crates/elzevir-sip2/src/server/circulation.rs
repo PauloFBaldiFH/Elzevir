@@ -450,6 +450,9 @@ fn renew_as_checkout(
                     "Issue failed : NO_RENEWAL_FOR_ONSITE_CHECKOUTS",
                 ))
             }
+            Err(CirculationRefusal::Renew(RenewRefusal::Refused(RenewalRefusal::NoMoreTime {
+                ..
+            }))) => Err(refused(true, title, "Renewal gives no later due date")),
             Err(_) => Err(refused(true, title, "Issue failed : NO_MORE_RENEWALS")),
         },
     )
@@ -979,6 +982,7 @@ fn renewal_message(refusal: &CirculationRefusal) -> String {
             RenewalRefusal::LeftOut { .. } | RenewalRefusal::WantedBack { .. } => {
                 "Item renewal is not allowed"
             }
+            RenewalRefusal::NoMoreTime { .. } => "Renewal gives no later due date",
             RenewalRefusal::AutomaticExpired { .. } => "auto_account_expired",
             RenewalRefusal::AutomaticTooLate { .. } => "auto_too_late",
             RenewalRefusal::AutomaticDebt { .. } => "auto_too_much_owing",

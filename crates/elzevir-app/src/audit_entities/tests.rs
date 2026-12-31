@@ -139,6 +139,7 @@ fn before(hold: Option<i64>) -> BeforeCheckout {
         transfer: None,
         settled: false,
         last_issued_on: None,
+        stood: crate::undo_checkout::Stood::default(),
         hold: hold.map(|id| {
             Box::new(FilledHold {
                 id: HoldId(id),

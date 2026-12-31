@@ -15,8 +15,7 @@ use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use crate::due_notice::DueNotice;
 use crate::patron::PatronId;
 use crate::renewal::{
-    NoRenewalBeforePrecision, RenewalFacts, RenewalRefusal, RenewalSettings, limits,
-    renewals_allowed, soonest,
+    RenewalFacts, RenewalRefusal, RenewalSettings, limits, renewals_allowed, soonest,
 };
 
 /// Why the run does not renew a loan, with Koha's names.
@@ -29,6 +28,8 @@ pub enum AutoRenewalRefusal {
     LeftOut,
     /// The partner library the Item is of wants it back. Koha renews it.
     WantedBack,
+    /// Renewing gives no later due date (renewal.md, item 5a). Koha renews it, every night.
+    NoMoreTime,
     /// The patron's enrolment ended, and the library renews nothing for such a patron
     /// (Koha: `auto_account_expired`).
     Expired,
@@ -53,10 +54,11 @@ pub enum AutoRenewalRefusal {
 
 impl AutoRenewalRefusal {
     /// Every refusal.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::OnSite,
         Self::LeftOut,
         Self::WantedBack,
+        Self::NoMoreTime,
         Self::Expired,
         Self::TooLate,
         Self::DebtFirst,
@@ -75,6 +77,7 @@ impl AutoRenewalRefusal {
             Self::OnSite => "onsite_checkout",
             Self::LeftOut => "item_denied_renewal",
             Self::WantedBack => "partner_wants_back",
+            Self::NoMoreTime => "no_later_due_date",
             Self::Expired => "auto_account_expired",
             Self::TooLate => "auto_too_late",
             Self::TooSoon => "auto_too_soon",
@@ -153,6 +156,7 @@ impl AutoRenewal {
                         | AutoRenewalRefusal::OnHold
                         | AutoRenewalRefusal::LeftOut
                         | AutoRenewalRefusal::WantedBack
+                        | AutoRenewalRefusal::NoMoreTime
                         | AutoRenewalRefusal::Restricted
                         | AutoRenewalRefusal::Overdue
                         | AutoRenewalRefusal::TooLate
@@ -254,7 +258,8 @@ pub(crate) fn automatic_ends(
     ]
 }
 
-/// The soonest moment of an automatic renewal: by `noautorenewalbefore`, or the due date.
+/// The soonest moment of an automatic renewal: by `noautorenewalbefore`, or the day of the due
+/// date, so that the run of that day renews before the loan is late (DEV-0092).
 fn soonest_automatic(facts: &RenewalFacts<'_>, settings: RenewalSettings) -> Option<Zoned> {
     let before = effective_rule(facts.rules, RuleKind::Noautorenewalbefore, &facts.at)
         .map(|rule| rule.value.as_str());
@@ -263,7 +268,7 @@ fn soonest_automatic(facts: &RenewalFacts<'_>, settings: RenewalSettings) -> Opt
     }
     let days = effective_rule(facts.rules, RuleKind::Lengthunit, &facts.at)
         .is_none_or(|rule| rule.value != "hours");
-    if settings.precision == NoRenewalBeforePrecision::Date && days {
+    if days {
         return facts.due.start_of_day().ok();
     }
     Some(facts.due.clone())
@@ -478,14 +483,14 @@ mod tests {
     }
 
     #[test]
-    fn without_a_rule_before_it_waits_for_the_due_date() {
+    fn without_a_rule_before_it_waits_for_the_day_it_is_due() {
         let rules = base();
         assert_eq!(
-            decide(&rules, on(15, 12), |_| {}),
+            decide(&rules, on(14, 12), |_| {}),
             AutoRenewal::Refused(AutoRenewalRefusal::TooSoon)
         );
         assert_eq!(
-            decide(&rules, on(16, 1), |_| {}),
+            decide(&rules, on(15, 1), |_| {}),
             AutoRenewal::Renewed { last: false }
         );
     }

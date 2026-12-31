@@ -19,7 +19,7 @@ use crate::{ElzevirStore, StoreError};
 
 /// A stored moment as Koha writes it: `YYYY-MM-DD HH:MM:SS` in the library's zone.
 fn koha_datetime(stored: &str, zone: &TimeZone) -> rusqlite::Result<String> {
-    let at: Zoned = stored.parse().map_err(|_| {
+    let at: Zoned = elzevir_domain::moment::stored(stored).map_err(|_| {
         rusqlite::Error::FromSqlConversionFailure(
             0,
             Type::Text,

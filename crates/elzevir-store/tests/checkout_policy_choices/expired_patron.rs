@@ -105,7 +105,7 @@ fn an_expired_patron_renews_only_at_the_desk_where_the_library_chose_so() {
     ] {
         let dir = tempfile::tempdir().unwrap();
         let library = lending(&dir);
-        library.rules(&[("renewalsallowed", "5")]);
+        library.rules(&[("renewalsallowed", "5"), ("renewalperiod", "14")]);
         library
             .lend("0001", "2026-11-19T10:00:00-03:00", true)
             .unwrap();
@@ -135,6 +135,7 @@ fn an_expired_patron_s_loans_stop_renewing_themselves() {
         library.rules(&[
             ("auto_renew", "1"),
             ("renewalsallowed", "5"),
+            ("renewalperiod", "14"),
             ("noautorenewalbefore", "30"),
         ]);
         library
@@ -163,7 +164,7 @@ fn an_expired_patron_s_loans_stop_renewing_themselves() {
 fn an_unused_credit_lowers_the_renewal_debt_until_the_library_says_no() {
     let dir = tempfile::tempdir().unwrap();
     let library = owing(&dir);
-    library.rules(&[("renewalsallowed", "5")]);
+    library.rules(&[("renewalsallowed", "5"), ("renewalperiod", "14")]);
     for (choice, value) in [
         (
             ChoiceKey::CheckoutDebtLimit,
