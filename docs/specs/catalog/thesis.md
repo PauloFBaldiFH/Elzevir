@@ -21,6 +21,7 @@ A thesis, a dissertation or an undergraduate paper says which degree it was pres
 3. It goes back to `502` with the same subfields. One not changed keeps its field byte for byte. In UNIMARC it is `328` (`$a`, `$b`, `$e`, `$d`), and `$g` and `$o` do not go, which the export says ([what a MARC export leaves out](marc-left-out.md)).
 4. The ABNT reference is that of an academic work for a note in words and for one in parts ([catalog card](catalog-card.md), item 14a).
 5. The OPAC shows it under "More details" ([search and record](../opac/search-and-record.md), item 7b).
+6. It is found by its degree, institution and year ([search](search.md), item 2a).
 
 ## 2. Recorded on Koha
 
@@ -29,7 +30,6 @@ Recorded on 2026-12-31 on Koha 26.05.06 with `tools/marc-notes-recorder/record.p
 ## 3. Out of scope
 
 - Records imported before this version keep the note in the source record, from where the reference and the export read it, until they are read again (pull request 10 of the plan).
-- Finding a thesis by its institution or degree (pull request 11).
 
 ## 4. Tests
 
