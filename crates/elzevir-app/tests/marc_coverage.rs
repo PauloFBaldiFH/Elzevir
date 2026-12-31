@@ -392,12 +392,15 @@ fn an_ordinary_book_leaves_nothing_in_the_source() {
     assert!(left_in_source(&book).prices.is_empty());
 }
 
+/// A kind of material: its name, leader and fields, and the tags that stay in the source.
+type Kind = (&'static str, [u8; 24], Vec<Field>, &'static [&'static str]);
+
 #[test]
 fn each_kind_of_material_gives_its_exact_list() {
     let title = || field("245", *b"10", &[('a', "Título")]);
     let text = |tag: &str| field(tag, *b"  ", &[('a', "Texto")]);
     let coded = |codes: &str| control("008", &format!("250321s1995    bl {codes:<17}por d"));
-    let kinds: [(&str, [u8; 24], Vec<Field>, &[&str]); 8] = [
+    let kinds: [Kind; 8] = [
         ("thesis", BOOK, vec![title(), text("502")], &["502"]),
         (
             "music on disc",
