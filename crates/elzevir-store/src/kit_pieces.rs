@@ -7,11 +7,10 @@ use elzevir_app::kit_pieces::{
     CountPieces, CountPiecesRefusal, IncompleteKit, IncompleteKits, ItemPieces, KITS_PER_PAGE,
     KitsAsked,
 };
-use elzevir_app::loans::PartsTold;
 use elzevir_domain::catalog::ItemId;
 use elzevir_domain::item_note::ItemNotes;
 use elzevir_domain::pieces::{
-    MissingPiece, missing_after, missing_told, pieces_of, still_missing, told,
+    MissingPiece, PartsTold, missing_after, missing_told, pieces_of, still_missing, told,
 };
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -50,14 +49,6 @@ pub(crate) fn desk_parts(c: &Connection, item: ItemId) -> Result<Option<PartsTol
         parts: parts.join("; "),
         missing: missing_told(&missing),
     }))
-}
-
-/// The same for a checkout, whose facts have the two apart (item 9).
-pub(crate) fn told_apart(
-    c: &Connection,
-    item: ItemId,
-) -> Result<(Option<String>, Option<String>), StoreError> {
-    Ok(desk_parts(c, item)?.map_or((None, None), |told| (Some(told.parts), told.missing)))
 }
 
 /// What the last count of `item` missed.

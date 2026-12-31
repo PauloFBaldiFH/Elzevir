@@ -47,14 +47,18 @@ const EACH_LOOK: Duration = Duration::from_mins(1);
 /// How long the screen waits for the end of the run it asked for.
 const PATIENCE: Duration = Duration::from_secs(5);
 
-/// The tasks of the hourly round, in Koha's order of a night: the fines first, and the
-/// renewals before the notices.
+/// The tasks of the hourly round. As in Koha's night, the renewals come before the fines, so
+/// that the fine of one day does not stop the renewal that would have ended it where the
+/// library renews nothing for who owes, and both come before the notices. The holds go first: one
+/// that ended today stops no renewal.
+///
+/// Koha: `debian/koha-common.cron.daily`.
 const ROUND: [Task; 15] = [
-    Task::Fines,
     Task::ExpiredHolds,
     Task::SuspendedHolds,
     Task::AnyEditionRequests,
     Task::AutoRenewals,
+    Task::Fines,
     Task::OverdueNotices,
     Task::DueNotices,
     Task::ExpiryNotices,
@@ -510,5 +514,24 @@ impl TaskRunner for Runner {
             // The server is closing.
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => AskedRun::NotBegun,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// EMP-9 of the audit of 2026-12: the fine of a day came before the renewal it then stopped
+    /// (docs/specs/circulation/automatic-renewal.md, item 3).
+    #[test]
+    fn the_night_renews_before_it_charges_and_charges_before_it_tells() {
+        let order = [
+            Task::ExpiredHolds,
+            Task::AutoRenewals,
+            Task::Fines,
+            Task::OverdueNotices,
+        ];
+        let places = order.map(|task| ROUND.iter().position(|other| *other == task).unwrap());
+        assert!(places.is_sorted(), "{places:?}");
     }
 }

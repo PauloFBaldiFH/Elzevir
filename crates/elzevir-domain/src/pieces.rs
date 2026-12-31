@@ -48,6 +48,15 @@ pub struct CountedPiece {
     pub here: u32,
 }
 
+/// The parts of an Item, as a checkout and a return tell them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartsTold {
+    /// The pieces to count and the note of the parts.
+    pub parts: String,
+    /// What the last count of its pieces already missed (items 8 and 9).
+    pub missing: Option<String>,
+}
+
 /// Why a list of pieces cannot be written (item 1).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Serialize, Deserialize)]
 pub enum PiecesRefusal {

@@ -71,6 +71,7 @@ pub mod loan_counts;
 pub mod long_overdue;
 pub mod lost_item;
 pub mod mobile_number;
+pub mod moment;
 pub mod no_renewal;
 pub mod notice;
 pub mod notice_email;

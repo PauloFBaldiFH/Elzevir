@@ -116,3 +116,42 @@ fn who_changes_the_rules_simulates_a_category() {
     );
     assert!(!told.contains("name=\"leitor\""), "{told}");
 }
+
+/// checkout.md, item 34a: a hard due date that has passed is asked about, and both the
+/// simulator and the rules page say it beside the rule.
+#[test]
+fn a_hard_due_date_that_has_passed_is_said_and_asked() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = lending(data.path(), ("14", "days"), "5");
+    let store = open(data.path());
+    submit(
+        &store,
+        WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey::default(),
+            values: [("hardduedate".to_owned(), Some("2026-06-30".to_owned()))].into(),
+        })),
+    );
+    store.shutdown().unwrap();
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO staff_permissions (staff_id, permission)
+             SELECT id, 'circulation_policy' FROM staff_accounts WHERE login = 'cir'",
+            [],
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let staff = sign_in(address, "cir");
+    let get = |path: &str| request(address, "GET", path, &staff, "");
+    let said = "every loan these rules shorten to it starts overdue";
+    let page = format!("/equipe/leitores/{ana}/simular?codigo=0001&data=");
+    let after = get(&format!("{page}2026-07-01"));
+    for text in ["before today, so it starts overdue", "hard due date", said] {
+        assert!(after.contains(text), "{text}: {after}");
+    }
+    let before = get(&format!("{page}2026-06-10"));
+    assert!(!before.contains(said), "{before}");
+    let rules = get("/equipe/admin/regras");
+    assert!(rules.contains(said), "{rules}");
+    assert_eq!(loans(data.path()), 0);
+}

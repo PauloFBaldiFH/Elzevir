@@ -20,6 +20,7 @@ mod authorized_exceptions;
 mod auto_return;
 mod automatic_by_hand;
 mod barcode_filter;
+mod changed_zone;
 mod checkin_blocks;
 mod checkin_told;
 mod chosen_due;
@@ -47,10 +48,12 @@ mod hold_override;
 mod hold_subjects;
 mod holds;
 mod kit_pieces;
+mod late_renewal;
 mod level_exceptions;
 mod library_profiles;
 mod loan_simulator;
 mod lost_items;
+mod no_more_time;
 mod no_renewal;
 mod on_site;
 mod on_site_use;
@@ -63,6 +66,7 @@ mod patron_blocks;
 mod previous_loan;
 mod read_back;
 mod renew_when_paid;
+mod renewal_dates_oracle;
 mod renewal_exceptions;
 mod renewal_fines;
 mod renewal_rehearsal;
@@ -209,10 +213,22 @@ fn return_before_expiry_saved_decides_the_next_checkout_and_renewal() {
         "2027-01-10"
     );
     // A renewal is a due date too (Koha: `AddRenewal` calls `CalcDateDue`).
+    library
+        .lend("0003", "2026-12-05T10:00:00-03:00", false)
+        .unwrap();
     let renewed = library
-        .renew("0001", "2026-12-21T10:00:00-03:00", false)
+        .renew("0003", "2026-12-21T10:00:00-03:00", false)
         .unwrap();
     assert_eq!(renewed.due.date(), date(2026, 12, 31));
+    // It never takes days from a loan that has more (renewal.md, item 5a).
+    let shorter = library.renew("0001", "2026-12-21T10:00:00-03:00", false);
+    assert!(
+        matches!(
+            shorter,
+            Err(RenewRefusal::Refused(RenewalRefusal::NoMoreTime { .. }))
+        ),
+        "{shorter:?}"
+    );
 }
 
 #[test]

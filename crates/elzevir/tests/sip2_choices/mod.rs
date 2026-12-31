@@ -227,6 +227,13 @@ fn a_terminal_follows_what_the_library_chose_as_koha_does() {
                 left(&database, &barcode, patron),
             );
             let koha = (exchange.answer.clone(), exchange.left.to_owned());
+            // The renewal would keep the due date the loan has: Koha spends it, and here it is
+            // refused (DEV-0090).
+            if *name == "lent_mine" && ours.0.contains("AFRenewal gives no later due date|") {
+                assert!(koha.0.contains("renewing item"), "{koha:?}");
+                assert_eq!(ours.1, koha.1);
+                continue;
+            }
             if ours != koha {
                 differences.push(format!("{name}\n  koha: {koha:?}\n  ours: {ours:?}"));
             }

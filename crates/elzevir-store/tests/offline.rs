@@ -188,6 +188,7 @@ fn library(dir: &tempfile::TempDir) -> Library {
         ("issuelength", "14"),
         ("lengthunit", "days"),
         ("renewalsallowed", "5"),
+        ("renewalperiod", "7"),
         ("maxissueqty", "50"),
         ("reservesallowed", "5"),
         ("holds_per_record", "5"),

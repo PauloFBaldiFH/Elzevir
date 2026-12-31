@@ -6,6 +6,7 @@ use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
 use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::checkout::{Alert, Confirm, Impossible};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::pieces::PartsTold;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::rental_fee::RentalFees;
 use jiff::Zoned;
@@ -293,16 +294,6 @@ pub struct CheckedIn {
     pub patron_has: PatronHas,
     /// The parts the Item comes with, for the desk to look at (item 34).
     pub parts: Option<Box<PartsTold>>,
-}
-
-/// The parts of an Item, as its return tells them.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PartsTold {
-    /// The pieces to count and the note of the parts.
-    pub parts: String,
-    /// What the last count of its pieces already missed (docs/specs/circulation/kits.md,
-    /// item 8).
-    pub missing: Option<String>,
 }
 
 impl CheckedIn {
@@ -600,6 +591,7 @@ impl RenewRefusal {
             Self::Refused(RenewalRefusal::OnSite) => "renew-error-on-site",
             Self::Refused(RenewalRefusal::LeftOut { .. }) => "renew-error-left-out",
             Self::Refused(RenewalRefusal::WantedBack { .. }) => "renew-error-wanted-back",
+            Self::Refused(RenewalRefusal::NoMoreTime { .. }) => "renew-error-no-more-time",
             Self::Refused(RenewalRefusal::TooMany { .. }) => "renew-error-too-many",
             Self::Refused(RenewalRefusal::Restricted { .. }) => "renew-error-suspended",
             Self::Refused(RenewalRefusal::Overdue { .. }) => "renew-error-overdue",

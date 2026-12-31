@@ -57,6 +57,9 @@ pub enum CirculationCommand {
     },
     /// Changes one branch's calendar (docs/specs/circulation/calendar.md).
     ChangeCalendar(CalendarChange),
+    /// Postpones the loans due on days the branch closed after lending
+    /// (docs/specs/circulation/calendar.md, items 21 to 24).
+    PostponeDues(crate::calendar::PostponeDues),
     /// Lends an Item to a patron (docs/specs/circulation/checkout.md).
     Checkout(CheckoutRequest),
     /// The same checkout asked by a self-service terminal, whose own choices say what happens
@@ -411,6 +414,7 @@ impl CirculationCommand {
             Self::SetRules(_) => "circ.set_rules",
             Self::SetStartingRules { .. } => "circ.set_starting_rules",
             Self::ChangeCalendar(_) => "circ.change_calendar",
+            Self::PostponeDues(_) => "circ.postpone_dues",
             Self::Checkout(_) | Self::CheckoutAtTerminal(_) => "circ.checkout",
             Self::UndoCheckout(_) => "circ.undo_checkout",
             Self::Checkin(_) => "circ.checkin",
@@ -694,6 +698,8 @@ pub enum CirculationOutput {
         /// Entries stored, replaced or removed.
         entries: usize,
     },
+    /// The Items whose loans were postponed.
+    DuesPostponed(Vec<elzevir_domain::catalog::ItemId>),
     /// An Item was lent.
     CheckedOut(CheckedOut),
     /// A checkout was undone.

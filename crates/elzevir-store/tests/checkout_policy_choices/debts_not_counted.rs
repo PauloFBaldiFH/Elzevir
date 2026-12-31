@@ -94,7 +94,7 @@ fn a_line_from_koha_says_itself_whether_it_counts() {
 fn a_kind_left_out_does_not_stop_the_renewal_that_counts_debts_alone() {
     let dir = tempfile::tempdir().unwrap();
     let library = owing(&dir);
-    library.rules(&[("renewalsallowed", "5")]);
+    library.rules(&[("renewalsallowed", "5"), ("renewalperiod", "7")]);
     let no_limit = ChoiceValue::MoneyLimit(MoneyLimit::NoLimit);
     let checkout = Choice(ChoiceKey::CheckoutDebtLimit);
     save_money(&library, checkout, no_limit, Some("to test renewals")).unwrap();

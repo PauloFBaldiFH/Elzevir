@@ -2021,7 +2021,7 @@ pub(crate) fn due_day(
 ) -> Result<Option<jiff::civil::Date>, rusqlite::Error> {
     row.get::<_, Option<String>>(at)?
         .map(|due| {
-            due.parse::<jiff::Zoned>()
+            elzevir_domain::moment::stored(&due)
                 .map(|due| due.date())
                 .map_err(|error| {
                     rusqlite::Error::FromSqlConversionFailure(

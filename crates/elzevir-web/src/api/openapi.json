@@ -2748,6 +2748,8 @@
               "no_loan",
               "on_site",
               "left_out",
+              "wanted_back",
+              "no_more_time",
               "too_many",
               "overdue",
               "owing",

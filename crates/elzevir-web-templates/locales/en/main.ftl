@@ -3209,6 +3209,7 @@ rules-origin-here = this scope
 rules-origin-none = no rule
 rules-origin-none-on-shelf = no rule: 0 applies, “If any unavailable”, so only items already out can be held
 rules-origin-none-opac-item = no rule: the patron may choose the item, as with “Y”
+rules-hard-due-date-past = This day has passed: every loan these rules shorten to it starts overdue, and the desk is asked before lending. Write the date of the new term, or leave it blank.
 rules-hourly-never-suspends = These loans are by the hour, and a loan by the hour never suspends the patron. This rule has no effect here.
 rules-longest-suspension-zero = The longest suspension is zero days here, so nobody is suspended. Leave “Longest suspension (days)” empty for no limit.
 rules-fine-without-interval = This fine charges nobody: the interval is missing. Fill in “Fine charging interval”: 1 charges for each day late, 7 for each week.
@@ -4490,8 +4491,8 @@ choice-preview-patrons-without-address = { $patrons ->
 choice-overdue-restriction-end = When does the suspension an overdue notice made end by itself?
 choice-overdue-restriction-end-search = suspended, suspension, overdue, late, notice, restriction, return, lift, end, AutoRemoveOverduesRestrictions
 choice-overdue-restriction-end-no = It does not: the staff end it
-choice-overdue-restriction-end-when_no_overdue = When an item comes back and the patron has nothing else overdue
-choice-overdue-restriction-end-when_no_overdue_causing_debarment = When an item comes back and nothing left is late enough for a notice that suspends
+choice-overdue-restriction-end-when_no_overdue = When an item comes back or is renewed and the patron has nothing else overdue
+choice-overdue-restriction-end-when_no_overdue_causing_debarment = When an item comes back or is renewed and nothing left is late enough for a notice that suspends
 choice-group-closed-days = Closed days
 choice-fines-calendar = Do the days the library is closed count toward an overdue fine?
 choice-fines-calendar-search = closed, holiday, calendar, fine, overdue, days, finesCalendar
@@ -6308,6 +6309,8 @@ renew-error-not-on-loan = This item is not on loan.
 renew-error-on-site = A loan inside the library is not renewed.
 renew-error-left-out = The library does not renew Items like this one.
 renew-error-wanted-back = The partner library that lent this book wants it back by the day it is due.
+renew-error-no-more-time = Renewing gives no later due date than the one the loan has.
+renew-why-no-more-time = The rules give this loan no day after { $date }, so renewing it would change nothing and spend a renewal.
 renew-why-wanted-back = The partner library that lent this book wants it back by { $date }, so renewing it gives no more days.
 renew-error-too-many = This loan has no renewals left.
 renew-error-suspended = The patron is suspended, and the library doesn't renew for a suspended patron.
@@ -6346,6 +6349,18 @@ calendar-previous = Previous month
 calendar-next = Next month
 calendar-closed = closed
 calendar-exception = open by exception
+calendar-dues =
+    { $count ->
+        [one] One loan is due on a day this branch is closed, { $date }.
+       *[other] { $count } loans are due on days this branch is closed, the first on { $date }.
+    }
+calendar-dues-postpone = Postpone to the next open day
+calendar-dues-postponed =
+    { $count ->
+        [0] No due date had to be postponed.
+        [one] One due date postponed to the next open day.
+       *[other] { $count } due dates postponed to the next open day.
+    }
 calendar-add = Add a closing
 calendar-first = From
 calendar-last = to
@@ -7219,6 +7234,7 @@ checkout-confirm-high-holds = { $holds ->
    *[other] { $days } days
   }, until { $date }.
 checkout-confirm-due-past = The date chosen, { $chosen }, is before today, so the loan starts overdue.
+checkout-confirm-rules-due-past = The circulation rules make this loan due { $due }, before today, so it starts overdue.
 checkout-confirm-due-beyond = The date chosen, { $chosen }, is after the loan period, which ends { $period }.
 # Where the value of a refused checkout or renewal comes from, and what resolves it
 # (docs/specs/circulation/checkout.md, items 24 to 29).
@@ -7239,11 +7255,13 @@ loan-source-item = Source: the item's status in the catalog.
 loan-source-loan = Source: the item's current loan.
 loan-source-partner = Source: the request between libraries the item went for.
 loan-source-chosen-date = It comes from the date in “Return by another date”.
+loan-source-hard-due-date = Source: the hard due date of the circulation rules or, where the library asks for the return before the enrolment ends, the end of the enrolment.
 loan-source-loan-period = It comes from the loan period and the calendar of this policy.
 loan-source-hold = Source: the hold queue.
 loan-source-see-limit = Source: the loan limit on the next line.
 loan-source-on-site = Source: an on-site loan is due at the end of the day it was lent.
 loan-source-left-out = Source: the list of what is not renewed, on the Item status page, has: { $items }.
+loan-source-no-more-time = Source: the renewal period and the hard due date of the circulation rules or, where the library asks for the return before the enrolment ends, the end of the enrolment.
 loan-source-wanted-back = Source: the day written on the request between libraries.
 loan-next-lift-or-wait = Next: lift it on the patron's record, or wait until it ends on { $date }.
 loan-next-lift = Next: lift it on the patron's record.
@@ -7269,6 +7287,7 @@ loan-next-ask-exception-or-sooner = An account with the Desk exceptions permissi
 loan-next-confirm = Next: confirm to lend anyway.
 loan-next-open-exception-or-status = Next: open a desk exception with its reason to lend anyway, or change the item's status in the catalog.
 loan-next-ask-exception-or-status = Next: change the item's status in the catalog, or ask someone with the Desk exceptions permission to open an exception.
+loan-next-confirm-rules-due-past = Next: have the hard due date changed before lending, or confirm to lend it overdue.
 loan-next-confirm-past-date = Next: confirm to lend until that date, such as for a loan written on paper before, or choose another date.
 loan-next-confirm-found = Next: confirm to lend it; the loan marks it found.
 loan-next-confirm-shortened = Next: confirm to lend for the shorter period, or tick “Keep the loan period” before confirming.
@@ -9254,6 +9273,7 @@ trail-catalog-change-registry-no-hold-pickup = Branch no longer takes holds for 
 trail-circ-set-rules = Circulation rules changed
 trail-circ-set-starting-rules = Starting rule of the new library written by the installation
 trail-circ-change-calendar = Calendar changed
+trail-circ-postpone-dues = Due dates on closed days postponed
 trail-circ-shipment = A shipment between branches was formed, undone or received
 trail-circ-change-branch-group = Group of branches changed
 trail-circ-set-pull-order = Order of the branches that pull changed
@@ -9737,6 +9757,7 @@ notice-renewal-refused = - { $title } ({ $barcode }), due { $date }, not renewed
 notice-renewal-on-site = it is an on-site loan.
 notice-renewal-left-out = the library does not renew items like this one.
 notice-renewal-wanted-back = the library that lent us this book wants it back.
+notice-renewal-no-more-time = this is already the latest day the library allows for it.
 notice-renewal-too-late = it is past the time allowed for automatic renewal.
 notice-renewal-too-soon = it is too soon to renew it.
 notice-renewal-too-many = you have reached the maximum number of renewals.
@@ -10732,6 +10753,7 @@ opac-renew-at-desk = While a restriction holds, loans are renewed at the library
 opac-renew-no-loan = This loan was not found on your account.
 opac-renew-on-site = A loan inside the library is not renewed.
 opac-renew-left-out = The library does not renew items like this one.
+opac-renew-no-more-time = This loan already has the latest due date the library allows, so renewing would not change it.
 opac-renew-wanted-back = This book came from another library, which wants it back by the due date.
 opac-renew-too-many = This loan has no renewals left.
 opac-renew-overdue = Overdue loans block renewals; please return them.

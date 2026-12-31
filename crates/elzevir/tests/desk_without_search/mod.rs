@@ -57,7 +57,10 @@ fn the_desk_lends_renews_and_returns_with_the_index_deleted() {
         &store,
         WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
             scope: RuleScopeKey::default(),
-            values: vec![("renewalsallowed".to_owned(), Some("3".to_owned()))],
+            values: vec![
+                ("renewalsallowed".to_owned(), Some("3".to_owned())),
+                ("renewalperiod".to_owned(), Some("7".to_owned())),
+            ],
         })),
     );
     store.shutdown().unwrap();

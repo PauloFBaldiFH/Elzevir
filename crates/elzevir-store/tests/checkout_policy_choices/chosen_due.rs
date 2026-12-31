@@ -280,3 +280,64 @@ fn a_past_day_is_confirmed_and_an_on_site_loan_ignores_the_choice() {
     let lent = lend_until(&library, None, ("0002", AT), on_site).unwrap();
     assert_eq!(lent.due.date(), date(2026, 11, 11));
 }
+
+/// EMP-2 of the audit of 2026-12 (item 34a): a hard due date nobody changed after the term
+/// lent the Item already overdue, without a word. The desk is asked now, whatever the
+/// comparison, unless the date is a floor.
+#[test]
+fn a_hard_due_date_that_has_passed_asks_before_lending_overdue() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = lending(&dir);
+    let rule = |name: &str, value: Option<&str>| {
+        submit(
+            &library.store,
+            WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+                scope: RuleScopeKey::default(),
+                values: vec![(name.to_owned(), value.map(str::to_owned))],
+            })),
+        )
+        .unwrap();
+    };
+    let term = date(2026, 6, 30);
+    rule("hardduedate", Some("2026-06-30"));
+    for compare in [None, Some("0"), Some("-1")] {
+        rule("hardduedatecompare", compare);
+        let asks = lend_until(&library, None, ("0001", AT), Asked::default());
+        let Err(CheckoutRefusal::NeedsConfirmation(confirms)) = asks else {
+            panic!("{compare:?}: {asks:?}");
+        };
+        assert!(
+            matches!(confirms.as_slice(), [Confirm::RulesDuePast(due)] if due.date() == term),
+            "{compare:?}: {confirms:?}"
+        );
+    }
+    assert_eq!(library.read::<i64>("SELECT COUNT(*) FROM loans"), 0);
+    // Another date chosen does not start overdue: it only asks for the exception of a date after
+    // the period. Nor does a loan that ends today.
+    let chosen = lend_until(&library, None, ("0002", AT), until(date(2026, 11, 20)));
+    assert!(
+        matches!(&chosen, Err(CheckoutRefusal::NeedsConfirmation(asked))
+            if matches!(asked.as_slice(), [Confirm::DueBeyond { .. }])),
+        "{chosen:?}"
+    );
+    let on_site = Asked {
+        on_site: true,
+        ..Asked::default()
+    };
+    lend_until(&library, None, ("0003", AT), on_site).unwrap();
+    // As a floor the date changes nothing.
+    rule("hardduedatecompare", Some("1"));
+    let floor = lend_until(&library, None, ("0001", AT), Asked::default()).unwrap();
+    assert_eq!(floor.due.date(), date(2026, 12, 2));
+    // Whoever confirms lends it overdue, as in Koha.
+    library
+        .give_back("0001", library.annex, "2026-11-11T11:00:00-03:00")
+        .unwrap();
+    rule("hardduedatecompare", Some("0"));
+    let confirmed = Asked {
+        confirmed: true,
+        ..Asked::default()
+    };
+    let past = lend_until(&library, None, ("0001", AT), confirmed).unwrap();
+    assert_eq!(past.due.date(), term);
+}

@@ -7,6 +7,7 @@ use elzevir_app::circulation_settings::{
 };
 
 use elzevir_app::no_renewal::{NoRenewal, NoRenewalChange};
+use jiff::{ToSpan, Zoned};
 
 use super::*;
 use crate::store_access::lend_first_item;
@@ -17,6 +18,8 @@ fn the_patron_renews_a_loan_on_the_opac_while_renewals_are_left() {
     let ana = library(data.path());
     stock(data.path());
     let store = open(data.path());
+    // Lent today, so the seven days of the renewal go after the seven days of the loan.
+    let lent = Zoned::now();
     submit(
         &store,
         WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
@@ -40,9 +43,7 @@ fn the_patron_renews_a_loan_on_the_opac_while_renewals_are_left() {
             later_in_list: false,
             chosen_due: None,
             automatic_renewal: false,
-            at: "2026-11-19T10:00:00-03:00[America/Sao_Paulo]"
-                .parse()
-                .unwrap(),
+            at: lent.clone(),
         })),
     );
     store.shutdown().unwrap();
@@ -69,8 +70,9 @@ fn the_patron_renews_a_loan_on_the_opac_while_renewals_are_left() {
         "{renewed}"
     );
     let page = request(address, "GET", "/conta?renovado=0001", &patron, "");
+    let due = lent.date() + 14.days();
     assert!(
-        page.contains("Renewed “Dom Casmurro”; it is now due 2026-12-03."),
+        page.contains(&format!("Renewed “Dom Casmurro”; it is now due {due}.")),
         "{page}"
     );
     assert!(page.contains("No renewals left"));
@@ -109,6 +111,7 @@ fn expired(data: &Path, actions: &str) -> i64 {
             scope: RuleScopeKey::default(),
             values: vec![
                 ("renewalsallowed".to_owned(), Some("5".to_owned())),
+                ("renewalperiod".to_owned(), Some("7".to_owned())),
                 ("reservesallowed".to_owned(), Some("3".to_owned())),
             ],
         })),
@@ -209,7 +212,10 @@ fn an_item_left_out_of_renewals_is_not_renewed_by_the_patron() {
     for command in [
         CirculationCommand::SetRules(RuleChange {
             scope: RuleScopeKey::default(),
-            values: vec![("renewalsallowed".to_owned(), Some("5".to_owned()))],
+            values: vec![
+                ("renewalsallowed".to_owned(), Some("5".to_owned())),
+                ("renewalperiod".to_owned(), Some("7".to_owned())),
+            ],
         }),
         CirculationCommand::ChangeNoRenewal(NoRenewalChange {
             items: NoRenewal::Collection(None),

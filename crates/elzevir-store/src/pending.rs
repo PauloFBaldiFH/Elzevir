@@ -103,13 +103,14 @@ impl Overdue {
         let mut near = Vec::new();
         while let Some(row) = rows.next()? {
             let due: String = row.get(0)?;
-            let due: Zoned = due.parse().map_err(|error: jiff::Error| {
-                rusqlite::Error::FromSqlConversionFailure(
-                    0,
-                    rusqlite::types::Type::Text,
-                    error.into(),
-                )
-            })?;
+            let due: Zoned =
+                elzevir_domain::moment::stored(&due).map_err(|error: jiff::Error| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        0,
+                        rusqlite::types::Type::Text,
+                        error.into(),
+                    )
+                })?;
             if due.timestamp() < now {
                 near.push(row.get(1)?);
             }

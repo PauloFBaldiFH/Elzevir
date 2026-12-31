@@ -143,6 +143,7 @@ fn library() -> Library {
                 ("maxissueqty".to_owned(), Some("9".to_owned())),
                 ("issuelength".to_owned(), Some("14".to_owned())),
                 ("renewalsallowed".to_owned(), Some("3".to_owned())),
+                ("renewalperiod".to_owned(), Some("7".to_owned())),
             ],
         })),
     )

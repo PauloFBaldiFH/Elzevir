@@ -40,9 +40,10 @@ which line applies, what the calendar does to the date, and what the patron's si
 6. When the days the branch is closed move the date, the page also says which date it would be
    without them.
 7. **The rules that apply** are listed with their value, the scope they come from, and the rule
-   that lost to them, as the rules page explains them: loan period and unit, limits of loans,
+   that lost to them, as the rules page explains them: loan period and unit, hard due date, limits of loans,
    renewals, fine and its period, suspension, and holds. Where the loan is by the hour, the
-   suspension says that it has no effect ([suspension.md](suspension.md), item 2a).
+   suspension says that it has no effect ([suspension.md](suspension.md), item 2a), and a hard due
+   date before the day simulated says that the loan starts overdue ([checkout.md](checkout.md), item 34a).
 8. Nothing of the loan is written: no loan, no charge, no notice, and no line in the History but
    the opening of the record (item 3).
 

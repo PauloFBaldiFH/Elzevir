@@ -6,7 +6,6 @@ use elzevir_domain::account::CreditType;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy};
 use elzevir_domain::receipt_number::{ReceiptNumbering, ReceiptSeries, branch_prefix};
-use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -51,8 +50,7 @@ pub(crate) fn give(connection: &Connection, line: i64) -> rusqlite::Result<()> {
     if !numbered {
         return Ok(());
     }
-    let day = at
-        .parse::<Zoned>()
+    let day = elzevir_domain::moment::stored(&at)
         .map_err(|error| rusqlite::Error::FromSqlConversionFailure(2, Type::Text, error.into()))?
         .date();
     let prefix = match branch {

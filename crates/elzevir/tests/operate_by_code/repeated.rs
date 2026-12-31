@@ -77,7 +77,10 @@ fn one_renewal(data: &Path) {
         &store,
         WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
             scope: RuleScopeKey::default(),
-            values: vec![("renewalsallowed".to_owned(), Some("1".to_owned()))],
+            values: vec![
+                ("renewalsallowed".to_owned(), Some("1".to_owned())),
+                ("renewalperiod".to_owned(), Some("7".to_owned())),
+            ],
         })),
     );
     store.shutdown().unwrap();

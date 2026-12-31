@@ -555,9 +555,14 @@ fn open_loans(connection: &Connection, at: jiff::Timestamp) -> rusqlite::Result<
     })?;
     rows.map(|row| {
         let (patron, due) = row?;
-        let due: jiff::Zoned = due.parse().map_err(|error: jiff::Error| {
-            rusqlite::Error::FromSqlConversionFailure(1, rusqlite::types::Type::Text, error.into())
-        })?;
+        let due: jiff::Zoned =
+            elzevir_domain::moment::stored(&due).map_err(|error: jiff::Error| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    1,
+                    rusqlite::types::Type::Text,
+                    error.into(),
+                )
+            })?;
         Ok((patron, due.timestamp() < at))
     })
     .collect()

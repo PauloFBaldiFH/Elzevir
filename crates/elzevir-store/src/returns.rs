@@ -7,7 +7,7 @@ use elzevir_app::desk_statuses::{DeskMoment, StatusMove};
 use elzevir_app::holds::{CheckinHold, HoldAside, SetAside};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{
-    CheckedIn, CheckinRefusal, CheckinRequest, NoSuspensionDay, PartsTold, PatronHas, ReturnDate,
+    CheckedIn, CheckinRefusal, CheckinRequest, NoSuspensionDay, PatronHas, ReturnDate,
     checked_barcode,
 };
 use elzevir_app::shelf_rules::ShelfMove;
@@ -152,10 +152,7 @@ fn find_loan(connection: &Connection, item: i64) -> rusqlite::Result<Option<Loan
 }
 
 pub(crate) fn moment(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Zoned> {
-    let text: String = row.get(column)?;
-    text.parse().map_err(|error: jiff::Error| {
-        rusqlite::Error::FromSqlConversionFailure(column, rusqlite::types::Type::Text, error.into())
-    })
+    crate::renewals::zoned(&row.get::<_, String>(column)?, column)
 }
 
 /// When the Item had come back to `request`'s desk, when this reading of an Item not on
@@ -659,7 +656,7 @@ fn parts_seen(
     item: ItemId,
     request: &CheckinRequest,
     circulation: &CirculationPolicy,
-) -> Result<Option<PartsTold>, CommandFailed<WriteRefusal>> {
+) -> Result<Option<elzevir_domain::pieces::PartsTold>, CommandFailed<WriteRefusal>> {
     let parts = crate::kit_pieces::desk_parts(connection, item)?;
     match &parts {
         Some(told) if circulation.confirm_parts().value && !request.parts_checked => {

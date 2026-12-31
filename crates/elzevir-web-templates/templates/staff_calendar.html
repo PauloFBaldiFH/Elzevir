@@ -25,7 +25,14 @@
 <p class="form-hint">{{ t.get("calendar-intro") }}</p>
 {% if let Some(fines) = fines %}<p class="form-hint calendar-fines">{{ fines }} <a href="{{ fines_choice }}">{{ t.get("calendar-fines-choice") }}</a></p>{% endif %}
 {% if saved %}<p class="codes-alert codes-saved" role="status">{{ t.get("rules-saved") }}</p>{% endif %}
+{% if let Some(told) = postponed %}<p class="codes-alert codes-saved" role="status">{{ told }}</p>{% endif %}
 {% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
+{# What was lent before the branch closed these days (calendar.md, item 21). #}
+{% if let Some(told) = dues %}<form method="post" action="/equipe/admin/calendario" class="codes-alert calendar-dues">
+  {% call hidden() %}{% endcall %}
+  <p>{{ told }}</p>
+  <button type="submit" name="action" value="postpone">{{ t.get("calendar-dues-postpone") }}</button>
+</form>{% endif %}
 {% if branches.is_empty() %}<p class="form-hint">{{ t.get("calendar-no-branch") }}</p>{% else %}
 <form method="get" action="/equipe/admin/calendario" class="rules-chooser">
   <label>{{ t.get("rules-branch") }} <select name="branch">{% for choice in branches %}<option value="{{ choice.id }}"{% if choice.chosen %} selected{% endif %}>{{ choice.name }}</option>{% endfor %}</select></label>

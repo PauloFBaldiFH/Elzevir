@@ -91,7 +91,6 @@ fn check(fields: &[&str]) -> CheckoutCheck {
         younger_than: None,
         previous_loan: None,
         parts: None,
-        pieces_missing: None,
         apart: None,
     };
     check_checkout(&facts, &policy.checkout())
