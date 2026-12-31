@@ -1,0 +1,136 @@
+{# One repository to harvest (docs/specs/catalog/oai-harvesting.md, section 3). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="currencies vendors servers">
+<p class="vendors-back"><a class="currency-link" href="/equipe/acervo/importar/repositorios">{{ t.get("repositories-back") }}</a></p>
+<h1>{{ heading }}</h1>
+{% if let Some(text) = notice %}<p class="codes-alert" role="status" tabindex="-1" autofocus>{{ text }}</p>{% endif %}
+{% if let Some((text, _)) = refused %}<p class="codes-alert codes-refused" role="alert" id="repository-refused" tabindex="-1"{% if self.refusal_focused() %} autofocus{% endif %}>{{ text }}{% if conflict %} <a href="{{ action }}">{{ t.get("sources-conflict-theirs") }}</a>{% endif %}</p>{% endif %}
+{% if let Some(view) = view %}
+<dl>
+  <dt>{{ t.get("repositories-address") }}</dt><dd><code>{{ view.address }}</code></dd>
+  <dt>{{ t.get("repositories-format") }}</dt><dd><code>{{ view.format }}</code></dd>
+  <dt>{{ t.get("repositories-set") }}</dt><dd>{% if let Some(set) = view.set %}<code>{{ set }}</code>{% else %}{{ t.get("repositories-whole") }}{% endif %}</dd>
+</dl>
+<div id="repository-state"{% if view.going_on.is_some() %} hx-get="{{ action }}" hx-select="#repository-state" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+<section aria-labelledby="harvest-now">
+  <h2 id="harvest-now">{{ t.get("repositories-harvest") }}</h2>
+  {% if let Some(text) = view.going_on %}
+  <p role="status">{{ text }}</p>
+  <form method="post" action="{{ action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" id="harvest-stop" name="acao" value="parar">{{ t.get("repositories-stop") }}</button>
+  </form>
+  {% else if view.paused %}
+  <p>{{ t.get("repositories-paused-now") }}</p>
+  {% else %}
+  <form class="vendor-form" method="post" action="{{ action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="currency-field"><span>{{ t.get("repositories-from") }}</span><input type="date" name="desde" value="{{ view.proposed }}" aria-describedby="harvest-from-hint"></label>
+    <p class="form-hint" id="harvest-from-hint">{{ t.get("repositories-from-hint") }}</p>
+    <label><input type="checkbox" name="tudo" value="sim"> {{ t.get("repositories-again") }}</label>
+    <div class="currency-buttons"><button type="submit" name="acao" value="coletar">{{ t.get("repositories-start") }}</button></div>
+  </form>
+  {% endif %}
+</section>
+{% if !view.deleted.is_empty() %}
+<section aria-labelledby="harvest-deleted">
+  <h2 id="harvest-deleted">{{ t.get("repositories-deleted") }}</h2>
+  <p class="form-hint">{{ t.get("repositories-deleted-hint") }}</p>
+  <p class="vendors-count">{{ view.deleted_total }}</p>
+  <div class="servers-scroll">
+  <table class="currency-table servers-table">
+    <thead><tr>
+      <th scope="col">{{ t.get("repositories-deleted-title") }}</th>
+      <th scope="col">{{ t.get("repositories-deleted-copies") }}</th>
+      <th scope="col">{{ t.get("repositories-deleted-since") }}</th>
+      <th scope="col">{{ t.get("repositories-deleted-choice") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for row in view.deleted %}
+    <tr>
+      <th scope="row"><a class="currency-link" href="{{ row.url }}">{{ row.title }}</a></th>
+      <td>{{ row.copies }}</td>
+      <td>{{ row.since }}</td>
+      <td><form method="post" action="{{ action }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="registro" value="{{ row.identifier }}">
+        <button type="submit" class="tool-btn" name="acao" value="manter" aria-label="{{ t.get_with("repositories-keep-one", "title", row.title) }}">{{ t.get("repositories-keep") }}</button>
+      </form></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+<section aria-labelledby="harvest-runs">
+  <h2 id="harvest-runs">{{ t.get("repositories-runs") }}</h2>
+  {% if view.runs.is_empty() %}<p>{{ t.get("repositories-never") }}</p>{% else %}
+  <div class="servers-scroll">
+  <table class="currency-table servers-table">
+    <thead><tr>
+      <th scope="col">{{ t.get("repositories-run-when") }}</th>
+      <th scope="col">{{ t.get("repositories-run-who") }}</th>
+      <th scope="col">{{ t.get("repositories-run-from") }}</th>
+      <th scope="col">{{ t.get("repositories-run-result") }}</th>
+      <th scope="col">{{ t.get("repositories-run-batch") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for run in view.runs %}
+    <tr>
+      <th scope="row">{{ run.asked }}</th>
+      <td>{{ run.operator }}</td>
+      <td>{{ run.from }}</td>
+      <td>{{ run.state }}{% if !run.counts.is_empty() %}<ul>{% for count in run.counts %}<li>{{ count }}</li>{% endfor %}</ul>{% endif %}
+        {% if !run.refused.is_empty() %}<details><summary>{{ t.get("repositories-refused") }}</summary>
+        <ul>{% for (identifier, reason) in run.refused %}<li><code>{{ identifier }}</code>: {{ reason }}</li>{% endfor %}</ul>{% if let Some(more) = run.refused_more %}<p>{{ more }}</p>{% endif %}</details>{% endif %}</td>
+      <td>{% if let Some(url) = run.batch %}<a class="currency-link" href="{{ url }}">{{ t.get("repositories-review") }}</a>{% else if run.batch_of_another %}{{ t.get("repositories-batch-another") }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>{% endif %}
+</section>
+</div>
+{% endif %}
+{% if let Some(form) = form %}
+<details class="content-remove"{% if self.form_open() %} open{% endif %}>
+  <summary>{% if view.is_some() %}{{ t.get("repositories-edit") }}{% else %}{{ t.get("repositories-data") }}{% endif %}</summary>
+<form class="vendor-form" method="post" action="{{ action }}" data-unsaved="{{ form.unsaved }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(row_version) = form.row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
+  <section class="currency-form">
+    <label class="currency-field vendor-name-field"><span>{{ t.get("repositories-name") }}</span><input type="text" name="nome" value="{{ form.name }}" maxlength="200" required autocomplete="off"{% if self.wrong_name() %} aria-invalid="true" aria-describedby="repository-refused"{% endif %}{% if self.starts_at_name() %} autofocus{% endif %}></label>
+    <label class="currency-field vendor-name-field"><span>{{ t.get("repositories-address") }}</span><input type="url" name="endereco" value="{{ form.address }}" maxlength="2000" required autocomplete="off" spellcheck="false" aria-describedby="repository-address-hint{% if self.wrong_address() %} repository-refused{% endif %}"{% if self.wrong_address() %} aria-invalid="true" autofocus{% endif %}></label>
+    <p class="form-hint" id="repository-address-hint">{{ t.get("repositories-address-hint") }}</p>
+    <div class="currency-fields">
+      <label class="currency-field"><span>{{ t.get("repositories-format") }}</span><input type="text" name="formato" value="{{ form.format }}" maxlength="200" required autocomplete="off" autocapitalize="none" spellcheck="false" list="repository-formats" aria-describedby="repository-format-hint{% if self.wrong_format() %} repository-refused{% endif %}"{% if self.wrong_format() %} aria-invalid="true" autofocus{% endif %}></label>
+      <datalist id="repository-formats"><option value="marcxml"></option><option value="marc21"></option><option value="marc-xml"></option><option value="oai_dc"></option></datalist>
+      <label class="currency-field"><span>{{ t.get("repositories-set-optional") }}</span><input type="text" name="conjunto" value="{{ form.set }}" maxlength="400" autocomplete="off" autocapitalize="none" spellcheck="false"{% if self.wrong_set() %} aria-invalid="true" aria-describedby="repository-refused" autofocus{% endif %}></label>
+    </div>
+    <p class="form-hint" id="repository-format-hint">{{ t.get("repositories-format-hint") }}</p>
+    <label><input type="checkbox" name="rede" value="sim"{% if form.own_network %} checked{% endif %}> {{ t.get("repositories-own-network") }}</label>
+    <label><input type="checkbox" name="pausado" value="sim"{% if form.paused %} checked{% endif %}> {{ t.get("repositories-pause") }}</label>
+  </section>
+  <div class="currency-buttons">
+    <button type="submit" name="acao" value="salvar">{{ t.get("registries-save") }}</button>
+    <a class="currency-link" href="/equipe/acervo/importar/repositorios">{{ t.get("vendor-cancel") }}</a>
+  </div>
+</form>
+</details>
+{% if let Some(row_version) = form.row_version %}
+<details class="content-remove vendor-remove">
+  <summary>{{ t.get("repositories-delete") }}</summary>
+  <form method="post" action="{{ action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    <p>{{ t.get("repositories-delete-warning") }}</p>
+    <button type="submit" class="danger" name="acao" value="apagar">{{ t.get("repositories-delete-confirm") }}</button>
+  </form>
+</details>
+{% endif %}{% endif %}
+</div>
+{% endblock %}

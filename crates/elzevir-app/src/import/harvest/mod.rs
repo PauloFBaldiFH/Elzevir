@@ -13,7 +13,9 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use elzevir_domain::catalog::MatchRule;
-use elzevir_marc::{Field, MARCXML_COLLECTION_FOOTER, MARCXML_COLLECTION_HEADER, Record, Tag};
+use elzevir_marc::{
+    Field, Limits, MARCXML_COLLECTION_FOOTER, MARCXML_COLLECTION_HEADER, Record, RecordRef, Tag,
+};
 use jiff::civil::Date;
 
 use super::edits::Recipe;
@@ -158,7 +160,8 @@ pub struct Page {
 }
 
 /// Why a page did not come.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum PageError {
     /// The repository refused the request, with its code and words.
     #[error("the repository answered {code}: {message}")]
@@ -190,7 +193,8 @@ pub trait Repository {
 }
 
 /// A limit of one harvest (item 7).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Limit {
     /// [`MAX_RECORDS`].
     Records,
@@ -201,7 +205,8 @@ pub enum Limit {
 }
 
 /// Why a harvest stopped. It keeps nothing (item 8).
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum HarvestError {
     /// A page did not come.
     #[error("page {page} did not come: {source}")]
@@ -222,10 +227,40 @@ pub enum HarvestError {
         "the harvest is larger than one import takes ({0:?}); ask for one set, or for a later first day"
     )]
     TooLarge(Limit),
+    /// Whoever follows it said to stop.
+    #[error("the harvest was stopped")]
+    Stopped,
+}
+
+/// Who follows a harvest while it goes on.
+pub trait Follower {
+    /// Hears that `pages` came, with `records` in them, and waits before the next is asked
+    /// for. `false` stops the harvest.
+    fn next(&mut self, pages: usize, records: usize) -> bool;
+
+    /// Whether the catalog has `record` as it came, so that it does not come again
+    /// (item 16).
+    fn has(&mut self, record: &Record) -> bool;
+}
+
+/// Follows a harvest that takes every record, calling the function between two pages.
+#[derive(Debug)]
+pub struct Every<F>(pub F);
+
+impl<F: FnMut()> Follower for Every<F> {
+    fn next(&mut self, _: usize, _: usize) -> bool {
+        (self.0)();
+        true
+    }
+
+    fn has(&mut self, _: &Record) -> bool {
+        false
+    }
 }
 
 /// Why a record did not enter.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum LeftOut {
     /// The repository deleted it.
     Deleted,
@@ -268,9 +303,25 @@ pub struct Harvested {
     pub repeated: usize,
     /// How many pages came.
     pub pages: usize,
+    /// Records the follower had already.
+    pub unchanged: usize,
+    /// The number of each record that came, new or not: its identifier, its `001` and its
+    /// `003`.
+    pub numbers: Vec<Numbered>,
 }
 
-/// Asks `repository` for everything `request` names, calling `pause` between two pages.
+/// The number of a record that came.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Numbered {
+    /// Its identifier in the repository.
+    pub identifier: String,
+    /// Its `001`.
+    pub number: String,
+    /// Its `003`.
+    pub agency: String,
+}
+
+/// Asks `repository` for everything `request` names, telling `follower` of each page.
 ///
 /// Koha: `Koha::OAI::Client::Harvester::start`.
 ///
@@ -280,7 +331,7 @@ pub struct Harvested {
 pub fn harvest<R: Repository + ?Sized>(
     repository: &R,
     request: &HarvestRequest,
-    mut pause: impl FnMut(),
+    follower: &mut impl Follower,
 ) -> Result<Harvested, HarvestError> {
     let mut gathering = Gathering::new(request.host());
     let mut asked: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -291,7 +342,7 @@ pub fn harvest<R: Repository + ?Sized>(
             .map_err(|source| HarvestError::Page { page, source })?;
         gathering.pages = page;
         for sent in answer.records {
-            gathering.take(sent)?;
+            gathering.take(sent, follower)?;
         }
         let Some(next) = answer.token else {
             return Ok(gathering.finish());
@@ -300,16 +351,37 @@ pub fn harvest<R: Repository + ?Sized>(
             return Err(HarvestError::Loop { page });
         }
         token = Some(next);
-        pause();
+        if !follower.next(page, gathering.kept.len()) {
+            return Err(HarvestError::Stopped);
+        }
     }
     Err(HarvestError::TooLarge(Limit::Pages))
+}
+
+/// What came of one record.
+enum Came {
+    /// The record, for the batch.
+    New(String, Option<Numbered>),
+    /// One the catalog has as it came.
+    Known(Option<Numbered>),
+    /// None.
+    Out(LeftOut),
+}
+
+impl Came {
+    fn len(&self) -> usize {
+        match self {
+            Self::New(record, _) => record.len(),
+            Self::Known(_) | Self::Out(_) => 0,
+        }
+    }
 }
 
 /// The records as they come, the last of each identifier.
 struct Gathering {
     host: String,
     /// In the order they first came.
-    kept: Vec<(String, Result<String, LeftOut>)>,
+    kept: Vec<(String, Came)>,
     places: HashMap<String, usize>,
     bytes: usize,
     unidentified: usize,
@@ -330,7 +402,7 @@ impl Gathering {
         }
     }
 
-    fn take(&mut self, sent: Sent) -> Result<(), HarvestError> {
+    fn take(&mut self, sent: Sent, follower: &mut impl Follower) -> Result<(), HarvestError> {
         let identifier = sent
             .identifier
             .as_deref()
@@ -341,18 +413,19 @@ impl Gathering {
             return Ok(());
         }
         let outcome = if sent.deleted {
-            Err(LeftOut::Deleted)
+            Came::Out(LeftOut::Deleted)
         } else {
-            self.written(sent.content, identifier)
+            self.read(sent.content, identifier, follower)
+                .unwrap_or_else(Came::Out)
         };
-        self.bytes += outcome.as_ref().map_or(0, String::len);
+        self.bytes += outcome.len();
         if let Some((_, earlier)) = self
             .places
             .get(identifier)
             .and_then(|place| self.kept.get_mut(*place))
         {
             self.repeated += 1;
-            self.bytes -= earlier.as_ref().map_or(0, String::len);
+            self.bytes -= earlier.len();
             *earlier = outcome;
         } else {
             self.places.insert(identifier.to_owned(), self.kept.len());
@@ -367,8 +440,13 @@ impl Gathering {
         Ok(())
     }
 
-    /// The record as one `<record>` of the collection.
-    fn written(&self, content: Content, identifier: &str) -> Result<String, LeftOut> {
+    /// The record as one `<record>` of the collection, unless `follower` has it.
+    fn read(
+        &self,
+        content: Content,
+        identifier: &str,
+        follower: &mut impl Follower,
+    ) -> Result<Came, LeftOut> {
         let mut record = match content {
             Content::Marc(record) => record,
             Content::DublinCore(elements) => {
@@ -378,6 +456,10 @@ impl Gathering {
         };
         let unimarc = crate::unimarc::recognizes(&record);
         self.identify(&mut record, identifier, unimarc);
+        let numbered = numbered(&record, identifier);
+        if follower.has(&record) {
+            return Ok(Came::Known(numbered));
+        }
         let mut xml = String::new();
         let written = if unimarc {
             // XML is always text, whatever set the record was made in.
@@ -388,7 +470,7 @@ impl Gathering {
             record.write_marcxml_collection_record(&mut xml)
         };
         written.map_err(|_| LeftOut::NotText)?;
-        Ok(xml)
+        Ok(Came::New(xml, numbered))
     }
 
     /// Gives a record without a number the one of the repository, and a number without an
@@ -418,11 +500,16 @@ impl Gathering {
         let mut xml = String::new();
         for (identifier, outcome) in self.kept {
             match outcome {
-                Ok(record) => {
+                Came::New(record, numbered) => {
                     harvested.brought += 1;
                     xml.push_str(&record);
+                    harvested.numbers.extend(numbered);
                 }
-                Err(reason) => harvested.left_out.push((identifier, reason)),
+                Came::Known(numbered) => {
+                    harvested.unchanged += 1;
+                    harvested.numbers.extend(numbered);
+                }
+                Came::Out(reason) => harvested.left_out.push((identifier, reason)),
             }
         }
         if harvested.brought > 0 {
@@ -431,6 +518,43 @@ impl Gathering {
         }
         harvested
     }
+}
+
+/// The number of `record` and whose it is; none when it does not say one of them.
+#[must_use]
+pub fn numbered(record: &Record, identifier: &str) -> Option<Numbered> {
+    let said = |tag: &[u8; 3]| {
+        record.fields.iter().find_map(|field| match field {
+            Field::Control { tag: of, value } if of.as_bytes() == tag => {
+                let value = String::from_utf8_lossy(value).trim().to_owned();
+                (!value.is_empty()).then_some(value)
+            }
+            _ => None,
+        })
+    };
+    Some(Numbered {
+        identifier: identifier.to_owned(),
+        number: said(b"001")?,
+        agency: said(b"003")?,
+    })
+}
+
+/// Whether `stored`, a record of the catalog as it came, in ISO 2709, says what `record`
+/// says.
+#[must_use]
+pub fn same(stored: &[u8], record: &Record) -> bool {
+    let Ok(stored) = RecordRef::parse(stored, &Limits::default()) else {
+        return false;
+    };
+    let stored = Record::from_ref(&stored);
+    // The writer fills in the lengths and the constants, and everything stored is UTF-8.
+    let said = |leader: &[u8; 24]| {
+        (
+            leader.get(5..9).map(<[u8]>::to_vec),
+            leader.get(17..20).map(<[u8]>::to_vec),
+        )
+    };
+    said(&stored.leader) == said(&record.leader) && stored.fields == record.fields
 }
 
 /// Puts `value` in the control field `tag` of a record that has none, or a blank one, and

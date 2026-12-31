@@ -78,6 +78,7 @@ pub use sketched_cover::sketched_cover;
 mod due_notices;
 mod full_text;
 mod harvest_sets;
+mod harvest_sources;
 mod home_carousel;
 mod loan_notes;
 mod marc_left_out;
@@ -89,6 +90,10 @@ mod self_check_terminals;
 pub use harvest_sets::{
     HarvestItemsView, HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage,
     HarvestSource, HarvestSources,
+};
+pub use harvest_sources::{
+    DeletedThereRow, HarvestLine, RepositoriesPage, RepositoryField, RepositoryForm,
+    RepositoryPage, RepositoryRow, RepositoryView,
 };
 pub use home_carousel::{CarouselCover, HomeCarouselView};
 pub use self_check_bins::{
