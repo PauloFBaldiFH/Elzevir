@@ -68,7 +68,7 @@ A field that is not in the template is hidden.
 
 ## 2. Storage
 
-Migration 498 adds four empty tables: `form_templates`, `form_template_uses`, `form_template_sections` and `form_template_fields`. It changes no table that exists. A field is kept by its entity and the name of its property, never by a MARC tag. Everything is written by the writer thread (`form_template.add`, `.save`, `.move_up`, `.move_down`, `.turn_on`, `.turn_off`, `.delete`).
+Migration 500 adds four empty tables: `form_templates`, `form_template_uses`, `form_template_sections` and `form_template_fields`. It changes no table that exists. A field is kept by its entity and the name of its property, never by a MARC tag. Everything is written by the writer thread (`form_template.add`, `.save`, `.move_up`, `.move_down`, `.turn_on`, `.turn_off`, `.delete`).
 
 What comes later has a migration of its own, with the pull request that uses it: the starting value (18), the source of the value (19), and the template each Instance remembers, which is in no export (16).
 
@@ -82,7 +82,7 @@ What comes later has a migration of its own, with the pull request that uses it:
 
 | # | What | Waits for |
 |---|---|---|
-| 15 | The tables and the page, that the form does not read yet (migration 498): done | this document |
+| 15 | The tables and the page, that the form does not read yet (migration 500): done | this document |
 | 16 | The form drawn by the template, "Show all fields", the notice of item 6 and the template each Instance remembers (migration) | 15 |
 | 17 | Required and recommended, checked on the server (migration) | 16 |
 | 18 | Name and help on the form, and the starting value (migration) | 16 |

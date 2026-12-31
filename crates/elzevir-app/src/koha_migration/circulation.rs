@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use super::differences::OnlyItems;
 use super::dump::{Row, Table};
-use super::{KohaClaim, KohaPlan, KohaTransfer, TransferLeftover, date, number, text};
+use super::{KohaClaim, KohaPlan, KohaRecall, KohaTransfer, TransferLeftover, date, number, text};
 use crate::holds::Suspension;
 
 /// Most loans or holds in one write command.
@@ -144,6 +144,9 @@ pub struct KohaCirculationBatch {
     /// Groups of holds to join, after every hold they name.
     #[serde(default)]
     pub groups: Vec<KohaHoldGroup>,
+    /// Open recalls to add as holds, after every hold and open transfer (item 25).
+    #[serde(default)]
+    pub recalls: Vec<KohaRecall>,
 }
 
 /// Why a loan or a hold does not come.
@@ -198,6 +201,16 @@ pub struct KohaCirculationMigrated {
     pub partial_groups: Vec<u64>,
     /// Groups with fewer than two members here, by `hold_group_id`.
     pub unformed_groups: Vec<u64>,
+    /// Open recalls added as holds in a queue, with the place each got (item 27).
+    pub recalls_queued: Vec<(u64, i64)>,
+    /// Those of them for which nothing is on loan, so the hold only waits (item 26).
+    pub recalls_without_loan: Vec<u64>,
+    /// Open recalls added as holds set aside or on their way.
+    pub recalls_set_aside: usize,
+    /// Open recalls a former run already added.
+    pub recalls_existing: usize,
+    /// Open recalls left out, by `recall_id`.
+    pub recalls_left: Vec<(u64, CirculationLeftover)>,
 }
 
 impl KohaCirculationMigrated {
@@ -217,6 +230,11 @@ impl KohaCirculationMigrated {
         self.claims += other.claims;
         self.claims_existing += other.claims_existing;
         self.claims_left.extend(other.claims_left);
+        self.recalls_queued.extend(other.recalls_queued);
+        self.recalls_without_loan.extend(other.recalls_without_loan);
+        self.recalls_set_aside += other.recalls_set_aside;
+        self.recalls_existing += other.recalls_existing;
+        self.recalls_left.extend(other.recalls_left);
     }
 }
 
@@ -491,8 +509,7 @@ impl KohaPlan {
                 loans: loans.next().map(<[_]>::to_vec).unwrap_or_default(),
                 holds: holds.next().map(<[_]>::to_vec).unwrap_or_default(),
                 transfers: transfers.next().map(<[_]>::to_vec).unwrap_or_default(),
-                claims: Vec::new(),
-                groups: Vec::new(),
+                ..KohaCirculationBatch::default()
             };
             if batch.loans.is_empty() && batch.holds.is_empty() && batch.transfers.is_empty() {
                 break;
@@ -510,6 +527,12 @@ impl KohaPlan {
         let groups = self.hold_groups.chunks(CIRCULATION_PER_COMMAND);
         batches.extend(groups.map(|groups| KohaCirculationBatch {
             groups: groups.to_vec(),
+            ..KohaCirculationBatch::default()
+        }));
+        // A recall takes its place in the queue that came, and asks for a loan that did.
+        let recalls = self.recalls.open.chunks(CIRCULATION_PER_COMMAND);
+        batches.extend(recalls.map(|recalls| KohaCirculationBatch {
+            recalls: recalls.to_vec(),
             ..KohaCirculationBatch::default()
         }));
         batches

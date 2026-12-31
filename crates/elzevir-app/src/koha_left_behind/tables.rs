@@ -131,8 +131,6 @@ topics! {
     NotInVersion {
         /// Interlibrary loan requests.
         InterlibraryLoans,
-        /// Recalls of checked out Items.
-        Recalls,
         /// Items booked for a date.
         Bookings,
         /// Requests for a copy of an article.
@@ -365,6 +363,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "illcomments"
         | "illrequestattributes"
         | "illrequests"
+        | "recalls"
         | "course_items"
         | "course_reserves"
         | "courses"
@@ -557,7 +556,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "sip_accounts" => counted(Topic::SipAccounts),
 
         "iso18626_requests" => counted(Topic::InterlibraryLoans),
-        "recalls" => counted(Topic::Recalls),
         "bookings" => counted(Topic::Bookings),
         "article_requests" => counted(Topic::ArticleRequests),
         "clubs" => counted(Topic::Clubs),

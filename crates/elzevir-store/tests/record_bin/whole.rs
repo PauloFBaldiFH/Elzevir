@@ -363,6 +363,10 @@ const FATES: &[(&str, Fate)] = &[
         Computed("SELECT * FROM quality_misses WHERE instance_id = {instance}"),
     ),
     (
+        "online_open_instances",
+        Elsewhere("what the search was told can be read online, told again within the hour"),
+    ),
+    (
         "instances_to_catalog",
         Elsewhere("the cataloger's list, which a record back from the bin does not enter"),
     ),

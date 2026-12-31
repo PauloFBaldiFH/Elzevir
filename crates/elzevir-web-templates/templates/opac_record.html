@@ -84,37 +84,8 @@
   {% endfor %}
   <p class="record-subscriptions-more"><a href="/record/{{ id }}/issues">{{ t.get("opac-subscriptions-more") }}</a></p>
 </section>{% endif %}
-{% if let Some(url) = deposit_url %}<section class="record-items record-files">
-  <div class="record-items-head">
-  <h2>{{ t.get("opac-record-files") }}</h2>
-  <a href="{{ url }}">{{ t.get("opac-record-files-link") }}</a>
-  </div>
-  {% if files.is_empty() %}
-  <p class="muted">{{ t.get("opac-record-no-files") }}</p>
-  {% else %}
-  <table class="items">
-    <thead><tr>
-      <th>{{ t.get("opac-record-file-label") }}</th>
-      <th>{{ t.get("opac-record-file-role") }}</th>
-      <th>{{ t.get("opac-record-file-format") }}</th>
-      <th>{{ t.get("opac-record-file-size") }}</th>
-      <th><span class="visually-hidden">{{ t.get("opac-record-file-actions") }}</span></th>
-    </tr></thead>
-    <tbody>
-      {% for file in files %}
-      <tr>
-        <td>{{ file.label }}</td>
-        <td>{{ t.get(file.role_key) }}</td>
-        <td><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ file.format.icon }}"></use></svg>{{ t.get(file.format.label_key) }}</td>
-        <td>{{ file.size }}</td>
-        <td class="file-actions">{% if let Some(url) = file.view_url %}<a href="{{ url }}" target="_blank" rel="noopener" data-viewer="{{ file.viewer }}" data-label="{{ file.label }}" data-download="{{ file.download_url }}">{{ t.get("opac-record-file-view") }}</a>{% endif %}<a href="{{ file.download_url }}" download>{{ t.get("opac-record-file-download") }}</a></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% endif %}
-</section>
-{# "View" opens the file over the record; without scripts the link opens it in a new tab (deposit.md, stage 5, item 13). #}
+{% if deposit_url.is_some() || !access.is_empty() %}{% include "opac_online.html" %}{% endif %}
+{% if deposit_url.is_some() %}{# "View" opens the file over the record; without scripts the link opens it in a new tab (deposit.md, stage 5, item 13). #}
 <dialog class="file-viewer" id="file-viewer" aria-labelledby="file-viewer-title">
   <div class="file-viewer-head">
     <h2 id="file-viewer-title"></h2>

@@ -622,6 +622,12 @@ opac-record-online-only = Available online: see “Online access” in the recor
 opac-record-online = Online access
 opac-record-related = Related resources
 opac-record-by-subscription = (by the institution's subscription)
+opac-record-by-library-subscription = (by the library's subscription)
+opac-record-online-whom = Only for
+opac-record-online-whom-category = { $name }
+opac-record-online-whom-branch = patrons of { $name }
+opac-record-online-whom-in-library = whoever is at a computer of the library
+opac-record-online-sign-in = Sign in to see whether you may open it
 opac-full-text = Find the full text
 opac-record-files = Digital files
 opac-record-files-link = Permanent link
@@ -3729,6 +3735,7 @@ rules-hard-due-date-past = This day has passed: every loan these rules shorten t
 rules-hourly-never-suspends = These loans are by the hour, and a loan by the hour never suspends the patron. This rule has no effect here.
 rules-longest-suspension-zero = The longest suspension is zero days here, so nobody is suspended. Leave “Longest suspension (days)” empty for no limit.
 rules-fine-without-interval = This fine charges nobody: the interval is missing. Fill in “Fine charging interval”: 1 charges for each day late, 7 for each week.
+rules-recall-fine-missing = A late loan that somebody asked back is charged nothing: this fine takes the place of the usual one and has no value. Enter the amount for each interval.
 rules-origin-from = from { $branch } · { $category } · { $policy }
 rules-why = Why this rule?
 rules-priority-branch = A rule for one branch takes priority over a rule for all branches.
@@ -3815,6 +3822,7 @@ koha-switch-step-notice-languages = Read by the switch for the language of the n
 koha-switch-step-cash-registers = Read by the switch to turn on the module Cash register.
 koha-switch-step-interlibrary = Read by the switch to bring the partner libraries and the requests, and to turn on the module Interlibrary loan.
 koha-switch-step-course-reserves = Read by the switch to turn on the module Course reserves.
+koha-switch-step-recalls = Read by the switch to turn on the module Books asked back, and to write how many days a book waits as a circulation rule.
 koha-switch-step-new-items = Read by the switch for the location where the new items of each branch start.
 koha-switch-step-fine-values = Read by the switch: fine values come only when Koha charges fines (production).
 koha-switch-step-general-rule = Read by the switch: it became the circulation rule for any branch, category and circulation policy, where no rule had a value.
@@ -4167,7 +4175,6 @@ koha-left-topic-item-types-checkin-message = circulation policies with a message
 koha-left-topic-item-types-returned-alone = circulation policies whose items Koha returned by itself at the end of the loan; here the staff return them
 koha-left-topic-branches-reply-to = branches with their own address for replies to e-mail; here replies go to the branch's e-mail
 koha-left-topic-interlibrary-loans = messages other library systems sent about interlibrary loans
-koha-left-topic-recalls = recalls
 koha-left-topic-bookings = item bookings
 koha-left-topic-article-requests = article requests
 koha-left-topic-clubs = patron clubs
@@ -5817,6 +5824,7 @@ notices-text-membership-expiry = Notice that an enrolment is about to end
 notices-text-membership-renewed = Confirmation to who renewed their own enrolment
 notices-text-checkout = Checkout notice
 notices-text-renewed = Renewal notice
+notices-text-return-recalled-item = A loan was asked back and is due sooner
 notices-text-checkin = Return notice
 notices-text-checkout-note = Note about a loan, to the library
 notices-text-ill-pickup-ready = Book from another library arrived
@@ -6714,6 +6722,8 @@ task-name-serials-batches = Subscription batches left for a day
 task-about-serials-batches = Changes or renews, on the day chosen, the subscriptions of the batches left for it.
 task-name-unused-images = Unused images
 task-about-unused-images = Removes the images that no news or page of the portal uses.
+task-name-online-access = Access to electronic resources
+task-about-online-access = Tells the search which subscribed titles began or stopped being open to read.
 task-name-bin-purge = Bin
 task-about-bin-purge = Deletes for good what is past the period of the bin.
 task-name-import-batches = Import batches
@@ -8089,13 +8099,14 @@ recall-passes = { $count ->
     [one] This hold passes { $count } other and becomes the first of the queue.
    *[other] This hold passes { $count } others and becomes the first of the queue.
 }
-recall-hint = From then on the loan is not renewed. Whoever has the book is not told who asked. Tell them of the new date: no message goes out by itself.
+recall-hint = From then on the loan is not renewed. Whoever has the book is not told who asked. They get a message with the date, if they accept messages.
 recall-ask = Ask for the book back
 recall-open = Asked back on { $day }: Item { $barcode }, due on { $date }.
 recall-was-due = It was due on { $date }.
 recall-withdraw-hint = If the request is withdrawn, the loan may be renewed again and keeps the due date it has now.
 recall-withdraw = Withdraw the request
-recall-asked = The book was asked back.
+recall-asked = The book was asked back. No message goes to whoever has it: tell them of the date.
+recall-asked-told = The book was asked back. Whoever has it gets a message with the date.
 recall-withdrawn = The request was withdrawn. The due date of the loan stays as it is.
 recall-ask-link = Ask for the book back
 recall-asked-link = Asked back, due on { $date }
@@ -8125,6 +8136,22 @@ loan-source-recall = Source: the request on the hold queue of the title.
 loan-next-recalled = Next: return the item by the due date, or withdraw the request in “Books asked back”.
 notice-renewal-recalled = the library needs the book back for another patron.
 opac-renew-recalled = The library needs this book back by the due date, so it cannot be renewed.
+opac-loan-asked-back = Someone is waiting for this book: please return it by the due date. It cannot be renewed.
+opac-recall-ask = Ask for the book to be returned sooner
+opac-recall-out = The book is on loan until { $date }.
+opac-recall-sooner = If you ask, whoever has it must return it by { $date }.
+opac-recall-same-date = It is already due by the date your request would set, so the date does not change. Your request only keeps the loan from being renewed.
+opac-recall-hint = Whoever has the book is not told who asked. The hold queue still decides who gets the book.
+opac-recall-asked = Asked back: it is due on { $date }.
+opac-recall-withdraw = Withdraw the request
+opac-recall-withdraw-hint = Withdrawing the request does not cancel your hold. Whoever has the book may renew it again.
+opac-recall-done = Request made: the book was asked back. The library tells you when it is ready for you.
+opac-recall-withdrawn = Request withdrawn. Your hold is still in the queue.
+opac-recall-changed = The loan changed since the page was opened, so nothing was asked. Open the request again and check the dates.
+opac-recall-none = There was no request to withdraw: the book came back, or the request had already ended.
+opac-recall-on-shelf = A copy is on the shelf, so there is no need to ask for the one on loan. Ask at the library desk.
+opac-recall-limit = You have reached the number of books you may ask back at one time. Withdraw a request you no longer need, or wait for a book to be returned.
+opac-recall-not-now = The library’s rules do not let this hold ask for the book back now. Ask at the library desk.
 trail-recalls-ask = The book was asked back for this hold, sooner than it was due
 trail-recalls-ask-other = Another hold of the title asked for the book back and passed this one
 trail-recalls-withdraw = The request for the book to come back sooner was withdrawn
@@ -10393,6 +10420,17 @@ notice-renewed-body =
     { $items }
 
     { $library }
+notice-asked-back-subject = Please return sooner: { $library }
+notice-asked-back-body =
+    Dear { $name },
+
+    The library needs these items back. This is the due date they have now:
+
+    { $items }
+
+    They cannot be renewed. Please return them by that date.
+
+    { $library }
 notice-checkout-subject = Items checked out at { $library }
 notice-checkout-body =
     Dear { $name },
@@ -10444,6 +10482,7 @@ notice-mobile-due = { $library }: due today: { $items }.
 notice-mobile-renewal = { $library }: automatic renewal: { $items }.
 notice-mobile-checkout = { $library }: you borrowed { $items }. Thank you for your visit!
 notice-mobile-renewed = { $library }: renewed { $items }.
+notice-mobile-asked-back = { $library } needs back { $items }. It cannot be renewed; please return it by then.
 notice-mobile-checkin = { $library }: you returned { $items }. Thank you!
 notice-mobile-item-due = { $title } (due { $date })
 notice-mobile-not-renewed = { $title } (not renewed)
@@ -10614,6 +10653,7 @@ due-notices-serial = E-mail when a new issue arrives of a periodical with an ale
 due-notices-expiry = E-mail when the enrolment is about to end
 due-notices-hold-reminder = E-mail to remind of a hold not picked up yet
 due-notices-request = E-mail with what becomes of each request to another library
+due-notices-recall = E-mail when a book on loan is asked back and is due sooner
 due-notices-mobile = Message to the phone
 auto-renew-patron = Renew this patron's loans automatically
 auto-renew-own = Renew my loans automatically
@@ -20021,6 +20061,17 @@ online-relation-inverse-replaces = Replaced by { $name }
 online-relation-inverse-access-after = Access after its end is given by { $name }
 online-relation-inverse-on-demand-of = Its purchases on demand are followed by { $name }
 online-relation-inverse-backfiles-of = Its older issues are in { $name }
+online-audience = Who may open it
+online-audience-hint = Who may not sees in the catalog that the title exists and whom it is for, without the address.
+online-audience-for = This package is
+online-audience-for-everybody = for everybody
+online-audience-for-some = only for those ticked below
+online-audience-in-library = Whoever is at a computer of the library
+online-audience-in-library-hint = The computers of the networks named in Administration, under restricted pages.
+online-audience-category = Category { $name }
+online-audience-branch = Patrons of the branch { $name }
+online-refused-for-nobody = This package is only for those ticked, and nobody is ticked. Tick at least one group, or choose “for everybody”.
+online-refused-audience-unknown = A ticked category or branch is not there any more. Check the ticks and save again.
 online-platform = Platform
 online-platforms = Platforms
 online-platforms-hint = Where the titles are read, such as the site of a publisher.
@@ -20193,6 +20244,14 @@ online-vendor-number = Number at the vendor
 online-title-said = What the vendor says
 online-title-left = It left the package on { $day }. Patrons no longer see this title from here.
 online-title-candidates = Records with the same number:
+online-title-today = On the OPAC today
+online-today-everybody = Anybody can open it.
+online-today-some = It opens only for those the package is for.
+online-today-covers = Issues: { $covers }.
+online-today-out-of-use = It does not open: the package is out of use. Mark the package as in use if the library still has it.
+online-today-left = It does not open: the title left the package on { $day }.
+online-today-no-agreement = It does not open: no active agreement of the package has a period with today in it. Check the agreements of the package.
+online-today-no-issues = It does not open: today no issue is free to read, because of the moving wall or of what was paid for.
 online-title-tie-to = Link to "{ $name }" (record { $number })
 online-title-record = Number of the record in the catalog
 online-title-record-hint = The number of the edition, as its page shows it.

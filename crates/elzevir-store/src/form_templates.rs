@@ -366,20 +366,21 @@ fn effect(connection: &Connection, template: &FormTemplate) -> Result<TemplateEf
     if template.uses.is_empty() {
         return Ok(TemplateEffect::default());
     }
-    let named = |pick: &dyn Fn(&TemplateUse) -> Option<&String>| -> Result<String, StoreError> {
-        let codes: Vec<_> = template.uses.iter().filter_map(pick).collect();
-        Ok(serde_json::to_string(&codes)?)
-    };
+    let uses_as_json =
+        |pick: &dyn Fn(&TemplateUse) -> Option<&String>| -> Result<String, StoreError> {
+            let codes: Vec<_> = template.uses.iter().filter_map(pick).collect();
+            Ok(serde_json::to_string(&codes)?)
+        };
     let mut values = vec![
-        named(&|kind| match kind {
+        uses_as_json(&|kind| match kind {
             TemplateUse::Class(name) => Some(name),
             _ => None,
         })?,
-        named(&|kind| match kind {
+        uses_as_json(&|kind| match kind {
             TemplateUse::Content(code) => Some(code),
             _ => None,
         })?,
-        named(&|kind| match kind {
+        uses_as_json(&|kind| match kind {
             TemplateUse::Issuance(code) => Some(code),
             _ => None,
         })?,

@@ -257,9 +257,11 @@ mod opac_lists;
 mod opac_loan_note;
 mod opac_maintenance;
 mod opac_on_order;
+mod opac_online;
 mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;
+mod opac_recalls;
 mod opac_rules;
 mod opac_search_suggestions;
 mod opac_self_renewal;
@@ -1543,19 +1545,6 @@ impl AppState {
         self
     }
 
-    /// Connects the library's appearance (docs/specs/interface/appearance.md) and shows it
-    /// on every page from now on. Without it the pages show Elzevir's brand and the
-    /// appearance page answers 404.
-    #[must_use]
-    pub fn with_appearance(
-        mut self,
-        appearance: Arc<dyn elzevir_app::appearance::AppearanceSettings>,
-    ) -> Self {
-        appearance::refresh(&self, &*appearance);
-        self.appearance = Some(appearance);
-        self
-    }
-
     /// Connects the list of possible duplicates (docs/specs/catalog/record-merge.md, section
     /// 11). Without it nobody is offered the page.
     #[must_use]
@@ -2246,6 +2235,7 @@ fn patron_routes() -> Router<AppState> {
         .merge(opac_holds::routes())
         .merge(opac_any_edition::routes())
         .merge(opac_hold_pickup::routes())
+        .merge(opac_recalls::routes())
         .merge(opac_loan_note::routes())
         .merge(loan_notes::routes())
         .merge(return_claims::routes())

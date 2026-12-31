@@ -661,7 +661,8 @@ fn goes_to_guarantors(kind: &str) -> bool {
 }
 
 /// SQL that says whether the notice `n` is still worth sending: a loan it lists is open with
-/// the same due date, the hold still waits, and its day has not passed. Every other notice
+/// the same due date, a loan asked back still is, the hold still waits, and its day has not
+/// passed. Every other notice
 /// tells what already happened, which stays so (docs/specs/circulation/notices.md, item 21a).
 ///
 /// The day is the one of the latest run of the notices of the due date, which goes first
@@ -677,6 +678,10 @@ pub(crate) static STILL_TRUE: LazyLock<String> = LazyLock::new(|| {
             WHEN n.kind IN ('OVERDUE', 'ADVANCE', 'DUE') THEN EXISTS (
                 SELECT 1 FROM notice_items x WHERE x.notice_id = n.id AND {LOAN_STILL_OUT}
                    AND (n.kind <> 'ADVANCE' OR substr(x.due, 1, 10) > {today}))
+            WHEN n.kind = 'RETURN_RECALLED_ITEM' THEN EXISTS (
+                SELECT 1 FROM notice_items x JOIN loans l ON l.item_id = x.item_id
+                 WHERE x.notice_id = n.id AND l.patron_id = n.patron_id AND l.due = x.due
+                   AND {})
             WHEN n.kind = 'HOLD' THEN coalesce(n.hold_until, '9999') >= {today} AND EXISTS (
                 SELECT 1 FROM notice_items x JOIN holds h ON h.item_id = x.item_id
                  WHERE x.notice_id = n.id AND h.found = 'W' AND h.patron_id = n.patron_id
@@ -685,7 +690,8 @@ pub(crate) static STILL_TRUE: LazyLock<String> = LazyLock::new(|| {
                 SELECT 1 FROM notice_items x JOIN holds h ON {STILL_WAITS}
                  WHERE x.notice_id = n.id)
             ELSE 1
-         END)"
+         END)",
+        crate::recalls::ASKED_BACK
     )
 });
 
@@ -1036,6 +1042,7 @@ fn about(
         }
         Some(NoticeTextKind::Request(_)) => return kept.request.map(NoticeAbout::Request),
         Some(NoticeTextKind::Renewed) => return Some(NoticeAbout::Renewed),
+        Some(NoticeTextKind::AskedBack) => return Some(NoticeAbout::AskedBack),
         Some(NoticeTextKind::Welcome) => return Some(NoticeAbout::Welcome(kept.card)),
         Some(NoticeTextKind::PasswordChange) => return Some(NoticeAbout::PasswordChange),
         Some(NoticeTextKind::Payment | NoticeTextKind::Writeoff) => {

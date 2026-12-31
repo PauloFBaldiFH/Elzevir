@@ -1865,7 +1865,11 @@ const MIGRATIONS: &[&str] = &[
     // 497: the daily harvest and the repositories of authorities (oai-harvesting.md, sections
     // 4 and 5); columns added in code when missing.
     "",
-    // 498: the record templates (record-templates.md, section 2), none at first.
+    // 498: whom a package is for, and what the search was told can be read.
+    include_str!("online_access.sql"),
+    // 499: everyone starts with the message of a loan asked back (recall.md, item 29).
+    include_str!("recall_notices.sql"),
+    // 500: the record templates (record-templates.md, section 2), none at first.
     include_str!("form_templates.sql"),
 ];
 

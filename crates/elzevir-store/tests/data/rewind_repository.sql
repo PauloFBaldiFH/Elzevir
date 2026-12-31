@@ -1,8 +1,15 @@
--- Undo migration 498 (the record templates).
+-- Undo migration 500 (the record templates).
 DROP TABLE form_template_fields;
 DROP TABLE form_template_sections;
 DROP TABLE form_template_uses;
 DROP TABLE form_templates;
+-- Undo migration 499 (the message of a loan asked back).
+DELETE FROM due_notice_preferences WHERE kind = 'RECALL';
+-- Undo migration 498 (who reads the online collection).
+DROP TABLE online_open_instances;
+DROP TABLE online_package_branches;
+DROP TABLE online_package_categories;
+DROP TABLE online_package_audiences;
 -- Undo migration 496 (the lists of titles of the online collection).
 DROP TABLE online_title_rows;
 DROP TABLE online_title_lists;

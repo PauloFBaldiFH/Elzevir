@@ -80,7 +80,7 @@ impl Desk {
         assert!(has_status(&answer, 303), "{answer}");
         let to = answer
             .lines()
-            .find_map(|line| line.to_lowercase().starts_with("location:").then_some(line))
+            .find(|line| line.to_lowercase().starts_with("location:"))
             .and_then(|line| line.split_once(": "))
             .unwrap_or_else(|| panic!("{answer}"));
         self.get(to.1.trim())

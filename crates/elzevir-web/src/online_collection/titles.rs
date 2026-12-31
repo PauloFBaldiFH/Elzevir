@@ -669,9 +669,14 @@ async fn title_page(
         let page = title.instance.as_ref().and_then(|(instance, _)| {
             crate::relation_map::instance_page(cords.as_ref(), *instance)
         });
-        Ok(Some((title, candidates, page)))
+        let held = match &title.instance {
+            Some((instance, _)) => port.held_titles(*instance)?,
+            None => Vec::new(),
+        };
+        let held = held.into_iter().find(|one| one.id == id);
+        Ok(Some((title, candidates, page, held)))
     });
-    let (title, candidates, page) = match found(read.await) {
+    let (title, candidates, page, held) = match found(read.await) {
         Ok(read) => read,
         Err(response) => return *response,
     };
@@ -694,6 +699,7 @@ async fn title_page(
             href: page,
             text: name,
         }),
+        today: held.map(|held| super::title_words::today(t, &held, now(state).0)),
         candidates: candidates
             .into_iter()
             .map(|(instance, name)| {

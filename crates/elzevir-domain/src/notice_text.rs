@@ -96,13 +96,18 @@ pub enum NoticeTextKind {
     /// A partner library is asked for a book or a copy (Koha: `ILL_PARTNER_REQ` of the `ill`
     /// module; interlibrary-loan.md, item 71).
     PartnerRequest,
+    /// A loan was asked back and is due sooner, to whoever has it (Koha:
+    /// `RETURN_RECALLED_ITEM` of the `circulation` module; docs/specs/circulation/recall.md,
+    /// item 28).
+    AskedBack,
 }
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 35] = [
+    pub const ALL: [Self; 36] = [
         Self::Checkout,
         Self::Renewed,
+        Self::AskedBack,
         Self::LoanNote,
         Self::Checkin,
         Self::Advance,
@@ -168,6 +173,7 @@ impl NoticeTextKind {
             Self::Payment => "payment",
             Self::Writeoff => "write-off",
             Self::Renewed => "renewal",
+            Self::AskedBack => "asked-back",
             Self::HoldPlaced => "hold-placed",
             Self::HoldPlacedToLibrary => "hold-placed-library",
             Self::LoanNote => "loan-note",
@@ -210,6 +216,7 @@ impl NoticeTextKind {
             Self::Payment => "ACCOUNT_PAYMENT",
             Self::Writeoff => "ACCOUNT_WRITEOFF",
             Self::Renewed => "RENEWED",
+            Self::AskedBack => "RETURN_RECALLED_ITEM",
             Self::HoldPlaced => "HOLDPLACED_PATRON",
             Self::HoldPlacedToLibrary => "HOLDPLACED",
             Self::LoanNote => "CHECKOUT_NOTE",
@@ -257,6 +264,7 @@ impl NoticeTextKind {
             Self::Request(RequestNotice::GivenUp) => 33,
             Self::Request(RequestNotice::NoteChanged) => 34,
             Self::PartnerRequest => 35,
+            Self::AskedBack => 36,
         }
     }
 
@@ -287,6 +295,7 @@ impl NoticeTextKind {
             | Self::AutoRenewal
             | Self::Checkout
             | Self::Renewed
+            | Self::AskedBack
             | Self::Checkin => &[
                 "name", "library", "address", "phone", "email", "site", "items",
             ],
@@ -419,6 +428,7 @@ impl NoticeTextKind {
             | Self::Checkout
             | Self::Checkin
             | Self::Renewed
+            | Self::AskedBack
             | Self::HoldPlaced
             | Self::HoldPlacedToLibrary
             | Self::LoanNote

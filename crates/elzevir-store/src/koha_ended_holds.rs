@@ -38,7 +38,11 @@ pub(crate) fn add_ended_holds(
     done: &mut KohaHistoryMigrated,
 ) -> Result<(), StoreError> {
     for hold in holds {
-        let number = hold.reserve_id.to_string();
+        let number = if hold.recall {
+            crate::koha_recalls::number(hold.reserve_id)
+        } else {
+            hold.reserve_id.to_string()
+        };
         if key(connection, Keyed::EndedHold, &number)?.is_some() {
             done.ended_already_migrated += 1;
             continue;

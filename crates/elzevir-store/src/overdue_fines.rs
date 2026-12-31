@@ -151,7 +151,7 @@ pub(crate) fn overdue_fine(
             include_grace: settings.include_grace,
             replacement_price: late.replacement_price.map(Money),
             default_replacement_cost,
-            overdue_recall: false,
+            overdue_recall: crate::recalls::asked_back(connection, late.loan)?,
         },
     );
     Ok(Some(computed.amount))

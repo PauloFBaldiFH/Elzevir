@@ -1682,8 +1682,8 @@ pub(super) static NOTICE: Entity = Entity {
                  'SUGGESTION_AVAILABLE' THEN 24 WHEN 'SERIAL_ALERT' THEN 26 WHEN \
                  'MEMBERSHIP_RENEWED' THEN 29 WHEN 'ILL_PICKUP_READY' THEN 30 WHEN \
                  'ILL_REQUEST_UNAVAIL' THEN 31 WHEN 'ILL_REQUEST_UPDATE' THEN 32 WHEN \
-                 'ILL_REQUEST_CANCEL' THEN 33 WHEN 'ILL_REQUEST_MODIFIED' THEN 34 END \
-                 AS INTEGER)",
+                 'ILL_REQUEST_CANCEL' THEN 33 WHEN 'ILL_REQUEST_MODIFIED' THEN 34 WHEN \
+                 'RETURN_RECALLED_ITEM' THEN 36 END AS INTEGER)",
             ),
             (
                 "channel",
