@@ -133,9 +133,9 @@ fn xlsx_parts(sheet: &[u8], strings: &[u8]) -> Vec<u8> {
     )
 }
 
-/// The cells of the first row of a sheet whose styles 1 to 4 are a date, a date with the time,
+/// The rows of a sheet of one row, `cells`, whose styles 1 to 4 are a date, a date with the time,
 /// a time of day and a duration.
-fn formatted(cells: &str, workbook: &str) -> Vec<String> {
+fn formatted(cells: &str, workbook: &str) -> Result<Vec<Vec<String>>, Error> {
     let types = br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>"#;
     let book = format!(
         r#"<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">{workbook}<sheets><sheet name="Livros" sheetId="1" r:id="rId1"/></sheets></workbook>"#
@@ -157,17 +157,15 @@ fn formatted(cells: &str, workbook: &str) -> Vec<String> {
         ],
         zip::CompressionMethod::Stored,
     );
-    let mut rows = saved_rows(&package);
-    assert_eq!(rows.len(), 1);
-    rows.remove(0)
+    saved_rows(&package)
 }
 
-fn saved_rows(package: &[u8]) -> Vec<Vec<String>> {
-    inspect(package).unwrap();
-    let Selected::Workbook(rows) = select(package, &choice(&[], Some("Livros"))).unwrap() else {
-        panic!("workbook cells");
-    };
-    rows.into_iter().map(|row| row.cells).collect()
+fn saved_rows(package: &[u8]) -> Result<Vec<Vec<String>>, Error> {
+    inspect(package)?;
+    match select(package, &choice(&[], Some("Livros")))? {
+        Selected::Workbook(rows) => Ok(rows.into_iter().map(|row| row.cells).collect()),
+        Selected::File(..) => Err(Error::Workbook),
+    }
 }
 
 /// B5 of the code audit: 31 December 2027 went into the catalog as `46752`.
@@ -176,10 +174,11 @@ fn a_date_cell_of_excel_is_read_as_the_day_it_shows() {
     let read = formatted(
         r#"<c r="A1" s="1"><v>46752</v></c><c r="B1" s="2"><v>46386.416666666664</v></c><c r="C1" s="2"><v>46386.999999</v></c><c r="D1" s="3"><v>0.4375</v></c><c r="E1" s="4"><v>1.2604166666666667</v></c><c r="F1"><v>46752</v></c><c r="G1" s="1"><v>7891234567012</v></c><c r="H1" s="1"><v>1</v></c><c r="I1" s="1"><v>60</v></c>"#,
         "",
-    );
+    )
+    .unwrap();
     assert_eq!(
         read,
-        [
+        [[
             "2027-12-31",
             "2026-12-30T10:00:00",
             // The last tenth of a second of a day is the next one.
@@ -191,14 +190,41 @@ fn a_date_cell_of_excel_is_read_as_the_day_it_shows() {
             "7891234567012",
             "1900-01-01",
             "60",
-        ]
+        ]]
     );
     // A workbook of an old Mac counts the days from 1904.
     let read = formatted(
         r#"<c r="A1" s="1"><v>45290</v></c>"#,
         r#"<workbookPr date1904="1"/>"#,
+    )
+    .unwrap();
+    assert_eq!(read, [["2027-12-31"]]);
+}
+
+const TITLES: &str = r#"<table:table-row><table:table-cell office:value-type="string"><text:p>Title</text:p></table:table-cell><table:table-cell table:style-name="ce1" office:value-type="date" office:date-value="2027-12-31"><text:p>31/12/2027</text:p></table:table-cell><table:table-cell table:number-columns-repeated="16382"/></table:table-row>"#;
+
+/// B25 of the code audit: `LibreOffice` writes the rest of a sheet as one empty row or cell
+/// repeated to the end, and that alone refused the file.
+#[test]
+fn the_empty_end_of_a_libreoffice_sheet_takes_no_room() {
+    let empty_end = r#"<table:table-row table:style-name="ro1" table:number-rows-repeated="9999"><table:table-cell/><table:table-cell table:content-validation-name="val1"/><table:covered-table-cell table:number-columns-repeated="2"/></table:table-row><table:table-row table:number-rows-repeated="1048575"><table:table-cell table:number-columns-repeated="16384"/></table:table-row>"#;
+    assert_eq!(
+        saved_rows(&ods(&format!("{TITLES}{empty_end}"))).unwrap(),
+        [["Title", "2027-12-31"]]
     );
-    assert_eq!(read, ["2027-12-31"]);
+    // A sheet with nothing in it, as an Excel file has two of.
+    assert_eq!(saved_rows(&ods(empty_end)).unwrap(), [[""; 0]; 0]);
+    // What is empty between two saved cells keeps its place.
+    let gap = r#"<table:table-row table:number-rows-repeated="2"><table:table-cell table:number-columns-repeated="16384"/></table:table-row>"#;
+    assert_eq!(
+        saved_rows(&ods(&format!("{TITLES}{gap}{TITLES}{empty_end}"))).unwrap(),
+        [
+            ["Title", "2027-12-31"],
+            ["", ""],
+            ["", ""],
+            ["Title", "2027-12-31"]
+        ]
+    );
 }
 
 fn ods(table: &str) -> Vec<u8> {
@@ -255,13 +281,39 @@ fn refuses_coordinate_and_repeat_amplification_and_dtd_before_decoding() {
         inspect(&sheet),
         Err(Error::Limit("worksheet dimensions"))
     ));
-    let repeat = ods(
-        r#"<table:table-row table:number-rows-repeated="999999"><table:table-cell table:number-columns-repeated="100"/></table:table-row>"#,
+    // The same repetition with a value, and empty with a value after it, to its last row or
+    // its last column: each one expands.
+    for repeat in [
+        r#"<table:table-row table:number-rows-repeated="999999"><table:table-cell table:number-columns-repeated="100" office:value-type="string"><text:p>x</text:p></table:table-cell></table:table-row>"#.to_owned(),
+        format!(
+            r#"<table:table-row table:number-rows-repeated="999999"><table:table-cell table:number-columns-repeated="100"/></table:table-row>{TITLES}"#
+        ),
+        format!(
+            r#"{TITLES}<table:table-row table:number-rows-repeated="1048575"><table:table-cell/></table:table-row>{TITLES}"#
+        ),
+    ] {
+        assert!(
+            matches!(
+                inspect(&ods(&repeat)),
+                Err(Error::Limit("worksheet dimensions"))
+            ),
+            "{repeat}"
+        );
+    }
+    let wide = ods(
+        r#"<table:table-row><table:table-cell table:number-columns-repeated="16383"/><table:table-cell office:value-type="string"><text:p>x</text:p></table:table-cell></table:table-row>"#,
     );
-    assert!(matches!(
-        inspect(&repeat),
-        Err(Error::Limit("worksheet dimensions"))
-    ));
+    assert!(matches!(inspect(&wide), Err(Error::Limit("worksheet row"))));
+    // More rows or columns than a sheet has is no sheet of LibreOffice.
+    for past in [
+        r#"<table:table-row table:number-rows-repeated="1048577"><table:table-cell/></table:table-row>"#,
+        r#"<table:table-row><table:table-cell table:number-columns-repeated="16385"/></table:table-row>"#,
+    ] {
+        assert!(matches!(
+            inspect(&ods(past)),
+            Err(Error::Limit("worksheet repetition"))
+        ));
+    }
     let spaces = ods(
         r#"<table:table-row><table:table-cell office:value-type="string"><text:p><text:s text:c="9999999999"/></text:p></table:table-cell></table:table-row>"#,
     );

@@ -48,7 +48,9 @@ duplicates a loan or a payment, and every conflict is shown to the staff.**
    content) or a text table with commas, semicolons, or tabs, in UTF-8 or
    Latin-1. Its first line names four columns, in any order: **time**, **act**,
    **card**, and **barcode or amount**. Other columns are ignored. A column
-   missing, or named twice, refuses the file and says which.
+   missing, or named twice, refuses the file and says which. Rows and columns left
+   empty at the end of a sheet do not count, which LibreOffice writes to the last one;
+   a workbook larger than what is read says so, and what to do.
 10. **Words.** The names of the columns and of the acts are those of the interface
     in each of its languages, or another common word for the same, without regard to
     case, accents, or signs.

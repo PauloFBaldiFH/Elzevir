@@ -613,7 +613,12 @@ does not write files to the supplied paths.
 XLSX and ODS are recognized by internal parts and read using `calamine`.
 Package XML must be UTF-8. ODS requires a package manifest. Limits on
 dimensions, cells, repetitions, and content prevent amplification by
-spreadsheet coordinates and metadata before reading. Macros, formulas, and
+spreadsheet coordinates and metadata before reading. LibreOffice writes the
+rest of a formatted sheet as one empty row or cell repeated to the end of
+the sheet. What is empty after the last saved value of a row, or after the
+last saved row, takes no room and does not count toward the limits; what is
+empty before one does. A file over a limit is refused in words that say to
+split it or to delete the columns and rows not needed. Macros, formulas, and
 external references are inert data. Preview uses saved values and shows the
 selected sheet. Confirmation revalidates the original and binds member, sheet,
 and recipe to the revision. Tabular records go through the same validators

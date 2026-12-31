@@ -126,7 +126,7 @@ fn ods(book: &mut Ods<Cursor<&[u8]>>, name: &str) -> Result<Vec<TableRow>, Error
 }
 
 /// A cell formatted as a date or a time, which Excel keeps as a number of days, as text: the
-/// day as an OpenDocument sheet already gives it, with the time of day when there is one, or the
+/// day as an `OpenDocument` sheet already gives it, with the time of day when there is one, or the
 /// time alone. Rounded to the second, which the fraction of a day does not hold exactly.
 ///
 /// `None` for a number no calendar has, which Excel shows as `#####`, and for the 29 February
@@ -134,7 +134,8 @@ fn ods(book: &mut Ods<Cursor<&[u8]>>, name: &str) -> Result<Vec<TableRow>, Error
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "the range below bounds the days from zero to three million"
+    clippy::float_arithmetic,
+    reason = "a workbook keeps the days as a decimal, and the range below bounds them from zero to three million"
 )]
 fn saved_moment(saved: &ExcelDateTime) -> Option<String> {
     const DAY: u64 = 86_400;
@@ -449,9 +450,19 @@ fn number(value: &[u8]) -> Option<u64> {
     std::str::from_utf8(value).ok()?.parse().ok()
 }
 
+/// The most rows and columns a sheet of `LibreOffice` or Excel has. Both write the rest of a
+/// formatted sheet as one empty row or cell repeated up to here.
+const SHEET_ROWS: u64 = 1_048_576;
+const SHEET_COLUMNS: u64 = 16_384;
+
+/// What an `OpenDocument` sheet expands to.
+///
+/// An empty row or cell only takes room when something is saved after it, so it waits in
+/// `empty` and counts from then on. The end of a sheet, empty to the last row and column, never
+/// counts: the workbook reader does not expand it either.
 #[derive(Default)]
 struct OdsBounds {
-    grid: Option<(usize, usize)>,
+    grid: Option<OdsGrid>,
     row: Option<OdsRow>,
     cell: Option<OdsCell>,
     sheets: usize,
@@ -459,9 +470,17 @@ struct OdsBounds {
     bytes: u64,
 }
 
+#[derive(Default)]
+struct OdsGrid {
+    height: usize,
+    width: usize,
+    empty: usize,
+}
+
 struct OdsRow {
     repeat: usize,
     columns: usize,
+    empty: usize,
     bytes: u64,
 }
 
@@ -469,10 +488,14 @@ struct OdsCell {
     repeat: usize,
     start: u64,
     spaces: u64,
+    empty: bool,
 }
 
 impl OdsBounds {
     fn open(&mut self, element: &BytesStart<'_>, start: u64) -> Result<(), Error> {
+        if let Some(cell) = &mut self.cell {
+            cell.empty = false;
+        }
         match element.name().as_ref() {
             b"table:table" if self.grid.is_none() => {
                 checked_sheet_name(element, b"table:name")?;
@@ -480,12 +503,13 @@ impl OdsBounds {
                 if self.sheets > MAX_WORKBOOK_SHEETS {
                     return Err(Error::Limit("sheet count"));
                 }
-                self.grid = Some((0, 0));
+                self.grid = Some(OdsGrid::default());
             }
             b"table:table-row" if self.grid.is_some() && self.row.is_none() => {
                 self.row = Some(OdsRow {
-                    repeat: repetitions(element, b"table:number-rows-repeated", MAX_TABLE_ROWS)?,
+                    repeat: repetitions(element, b"table:number-rows-repeated", SHEET_ROWS)?,
                     columns: 0,
+                    empty: 0,
                     bytes: 0,
                 });
             }
@@ -493,13 +517,10 @@ impl OdsBounds {
                 if self.row.is_some() && self.cell.is_none() =>
             {
                 self.cell = Some(OdsCell {
-                    repeat: repetitions(
-                        element,
-                        b"table:number-columns-repeated",
-                        MAX_TABLE_COLUMNS as u64,
-                    )?,
+                    repeat: repetitions(element, b"table:number-columns-repeated", SHEET_COLUMNS)?,
                     start,
                     spaces: 0,
+                    empty: !holds_value(element)?,
                 });
             }
             b"table:table"
@@ -527,11 +548,15 @@ impl OdsBounds {
             b"table:table-cell" | b"table:covered-table-cell" => {
                 let cell = self.cell.take().ok_or(Error::Workbook)?;
                 let row = self.row.as_mut().ok_or(Error::Workbook)?;
+                if cell.empty {
+                    row.empty += cell.repeat;
+                    return Ok(());
+                }
                 let bytes = end - cell.start + cell.spaces;
                 if bytes > (4 * MAX_TABLE_CELL_BYTES) as u64 {
                     return Err(Error::Limit("cell bytes"));
                 }
-                row.columns += cell.repeat;
+                row.columns += std::mem::take(&mut row.empty) + cell.repeat;
                 row.bytes += bytes * cell.repeat as u64;
                 if row.columns > MAX_TABLE_COLUMNS || row.bytes > MAX_TABLE_ROW_BYTES as u64 {
                     return Err(Error::Limit("worksheet row"));
@@ -539,18 +564,22 @@ impl OdsBounds {
             }
             b"table:table-row" => {
                 let row = self.row.take().ok_or(Error::Workbook)?;
-                let (height, width) = self.grid.as_mut().ok_or(Error::Workbook)?;
-                *height += row.repeat;
-                *width = (*width).max(row.columns);
-                grid(*height, *width)?;
+                let sheet = self.grid.as_mut().ok_or(Error::Workbook)?;
+                if row.columns == 0 {
+                    sheet.empty += row.repeat;
+                    return Ok(());
+                }
+                sheet.height += std::mem::take(&mut sheet.empty) + row.repeat;
+                sheet.width = sheet.width.max(row.columns);
+                grid(sheet.height, sheet.width)?;
                 self.bytes += row.bytes * row.repeat as u64;
                 if self.bytes > MAX_ARCHIVE_EXPANDED_BYTES {
                     return Err(Error::Limit("worksheet value bytes"));
                 }
             }
             b"table:table" => {
-                let (height, width) = self.grid.take().ok_or(Error::Workbook)?;
-                self.cells += grid(height, width)?;
+                let sheet = self.grid.take().ok_or(Error::Workbook)?;
+                self.cells += grid(sheet.height, sheet.width)?;
                 if self.cells > MAX_WORKBOOK_CELLS {
                     return Err(Error::Limit("worksheet cells"));
                 }
@@ -559,6 +588,22 @@ impl OdsBounds {
         }
         Ok(())
     }
+}
+
+/// Whether the attributes of a cell give it a value or a formula. A format, a validation rule
+/// or a span leave it empty.
+fn holds_value(element: &BytesStart<'_>) -> Result<bool, Error> {
+    for attr in element.attributes() {
+        let key = attr.map_err(|_| Error::Workbook)?.key;
+        if key.as_ref() == b"table:formula"
+            || key
+                .prefix()
+                .is_some_and(|prefix| matches!(prefix.as_ref(), b"office" | b"calcext"))
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn repetitions(element: &BytesStart<'_>, key: &[u8], max: u64) -> Result<usize, Error> {

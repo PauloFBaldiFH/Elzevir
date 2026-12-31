@@ -44,7 +44,7 @@ use elzevir_app::koha_types::TypeTranslationSource;
 use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
 use elzevir_store::{ElzevirStore, Standing};
 
-use crate::import_batches::{Batch, Batches, is_delimited};
+use crate::import_batches::{Batch, Batches, SourceFailure, is_delimited};
 
 pub(crate) struct WebImports {
     pub(crate) data_dir: PathBuf,
@@ -497,9 +497,7 @@ fn stage(
     selected: Option<ImportFormat>,
     mixed_access: bool,
 ) -> Result<BatchReply, BatchError> {
-    let batch = batches
-        .stage(input, selected, mixed_access)
-        .map_err(BatchError::Invalid)?;
+    let batch = batches.stage(input, selected, mixed_access)?;
     Ok(view(batches, batch, None))
 }
 
@@ -637,7 +635,7 @@ fn edit(
         FormatChoice::Detect => batches.choose_format(&mut batch, None, mixed_access),
         FormatChoice::Use(format) => batches.choose_format(&mut batch, Some(format), mixed_access),
     };
-    selection.map_err(BatchError::Invalid)?;
+    selection?;
     if batch.archive.is_none()
         && (recipe.archive.is_some()
             || (batch.is_table() && (!recipe.edits.is_empty() || recipe.biblivre.is_some()))
@@ -872,8 +870,7 @@ fn prepare_archive(
         .as_ref()
         .ok_or(BatchError::Refused(BatchRefusal::ChooseMember))?;
     let source = batches.archive_source(batch).map_err(BatchError::Invalid)?;
-    let selected = containers::select(&source, selection)
-        .map_err(|error| BatchError::Invalid(error.to_string()))?;
+    let selected = containers::select(&source, selection).map_err(SourceFailure::from)?;
     drop(source);
     match selected {
         Selected::Workbook(rows) => {
