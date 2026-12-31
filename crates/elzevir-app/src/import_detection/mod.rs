@@ -3,6 +3,8 @@
 
 pub(crate) mod sql;
 
+use crate::import::biblioteca_facil;
+
 /// Maximum prefix inspected; the CLI keeps these bytes in its import buffer.
 pub const MAX_DETECTION_BYTES: usize = 8 * 1024;
 
@@ -52,6 +54,8 @@ pub enum Evidence {
     GzipSignature,
     /// A `pg_dump` custom or directory archive signature; nothing was read.
     PostgresArchive,
+    /// The signature of a Biblioteca Fácil backup; nothing was decompressed.
+    BibliotecaFacilBackup,
     /// Saved worksheet values from a validated XLSX or ODS package.
     WorkbookSheet,
     /// The prefix does not establish a supported family.
@@ -124,6 +128,9 @@ pub fn detect_format(prefix: &[u8]) -> Detection {
     }
     if prefix.starts_with(b"PGDMP") {
         return found(ImportFormat::Unknown, Evidence::PostgresArchive);
+    }
+    if biblioteca_facil::is_backup(prefix) {
+        return found(ImportFormat::Unknown, Evidence::BibliotecaFacilBackup);
     }
     let input = prefix
         .strip_prefix(b"\xef\xbb\xbf")

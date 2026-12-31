@@ -911,7 +911,7 @@
         <thead><tr><th scope="col">{{ t.get("import-pg-table") }}</th><th scope="col">{{ t.get("import-pg-rows") }}</th><th scope="col">{{ t.get("import-dump-leave-out") }}</th></tr></thead>
         <tbody>{% for table in dump.tables %}<tr>
           <th scope="row">{% if table.unnamed %}{{ table.name }}{% else %}<label><input type="checkbox" name="table" value="{{ table.name }}"{% if table.chosen %} checked{% endif %}> {{ table.name }}</label>{% endif %}</th>
-          <td>{{ table.rows }}</td>
+          <td>{{ table.rows }}{% if table.deleted > 0 %} <small>{{ t.get_with("import-dump-deleted", "count", &table.deleted.to_string()) }}</small>{% endif %}</td>
           <td>{% if table.unnamed %}{{ t.get("import-dump-unnamed") }}{% else %}<details{% if table.left_out > 0 %} open{% endif %}><summary>{{ t.get_with("import-dump-columns", "count", &table.columns.len().to_string()) }}<span class="visually-hidden"> · {{ table.name }}</span></summary>
             <ul>{% for column in table.columns %}<li><label><input type="checkbox" name="{{ table.field }}" value="{{ column.name }}"{% if column.left_out %} checked{% endif %}> {{ column.name }}{% if column.partial %} · {{ t.get("import-dump-partial") }}{% endif %}</label></li>{% endfor %}</ul></details>{% endif %}</td></tr>{% endfor %}</tbody>
       </table>

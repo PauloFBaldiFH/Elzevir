@@ -270,3 +270,43 @@ INSERT INTO `copias` VALUES (7,1),(8,1);
         json!([{"columns": [2], "member": 1, "key": [1]}])
     );
 }
+
+#[test]
+fn a_biblioteca_facil_backup_becomes_a_set_with_its_keys() {
+    let root = tempfile::tempdir().unwrap();
+    let data = root.path().join("data");
+    fs::create_dir_all(&data).unwrap();
+    accounts(&data);
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../samples-import-tool/biblioteca fácil backup.bkp");
+    let sample = sample.to_str().unwrap();
+    let origin = ["--origin", "library", sample];
+    let (backup, _) = staged(&run(&data, "7", "stage-set", &origin));
+    let listed = success(&run(&data, "7", "tables", &[&backup, "1"]));
+    let report = &listed["report"];
+    assert_eq!(report["reader"], "biblioteca-facil");
+    assert_eq!(report["tables"].as_array().unwrap().len(), 15);
+    assert_eq!(report["tables"][8]["name"], "T09_ACER");
+    assert_eq!(report["tables"][8]["rows"], 3);
+    assert_eq!(report["tables"][14]["rows"], 0);
+    assert_eq!(report["tables"][14]["deleted"], 6);
+    assert!(!listed.to_string().contains("MONTEIRO"));
+
+    let tables = [&backup, "1", "T09_ACER", "T10_AUAC", "T05_AUTO"];
+    let (batch, manifest) = staged(&run(&data, "7", "table-set", &tables));
+    let junction = &manifest["members"][1]["extraction"];
+    assert_eq!(junction["reader"], "biblioteca-facil");
+    assert_eq!(junction["primary_key"], json!([1]));
+    assert_eq!(
+        junction["foreign_keys"],
+        json!([
+            {"columns": [2], "member": 1, "key": [1]},
+            {"columns": [3], "member": 3, "key": [1]}
+        ])
+    );
+    let subject = ["--subject", "1", &batch, "1"];
+    let proposed = success(&run(&data, "7", "propose", &subject));
+    let members = &proposed["report"]["proposal"]["recipe"]["source"]["members"];
+    assert_eq!(members[0]["columns"][1]["header"], "T09_TITULO");
+    assert_eq!(members[1]["foreign_keys"], junction["foreign_keys"]);
+}
