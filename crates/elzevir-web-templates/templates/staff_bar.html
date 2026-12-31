@@ -78,7 +78,7 @@
     <ol class="strip-lines" role="log" aria-live="polite"></ol>
     <p class="strip-count"><span></span> <small>{{ t.get("bar-strip-clear") }}</small></p>
   </section>{% endif %}
-  {% if let Some((why, page)) = clock %}<p class="bar-warning" role="alert">{{ why }} {{ t.get("clock-waits") }} {% if let Some(page) = page %}<a href="{{ page }}">{{ t.get("clock-look") }}</a>{% else %}{{ t.get("clock-tell") }}{% endif %}</p>{% endif %}
+  {%- if let Some((why, page)) = clock %}<p class="bar-warning" role="alert">{{ why }} {{ t.get("clock-waits") }} {% if let Some(page) = page %}<a href="{{ page }}">{{ t.get("clock-look") }}</a>{% else %}{{ t.get("clock-tell") }}{% endif %}</p>{% endif %}
   <dialog id="staff-keys" class="card-dialog" aria-labelledby="staff-keys-title">
     <div class="card-dialog-head">
       <h2 id="staff-keys-title">{{ t.get("keys-title") }}</h2>
