@@ -721,10 +721,17 @@ fn source_header(form: &crate::Form, messages: &Messages, header: &mut Vec<Line<
         "restore-select-source"
     } else if form.field_count() == 1 {
         "restore-check-first"
+    } else if form.restores_protected() {
+        "restore-password-help"
     } else {
         "restore-keys"
     })));
-    for (i, check) in form.checks.iter().take(form.field_count()).enumerate() {
+    let paths = if form.restores_protected() {
+        1
+    } else {
+        form.field_count()
+    };
+    for (i, check) in form.checks.iter().take(paths).enumerate() {
         if let (Some(value), Some(label)) = (form.values.get(i), form.labels.get(i)) {
             header.push(row(
                 messages,
@@ -776,6 +783,16 @@ fn form_header(
     }
     if matches!(form.operation, crate::Operation::Restore { .. }) {
         source_header(form, messages, &mut header);
+    }
+    if let crate::Operation::ExportCopy { .. } = &form.operation {
+        header.push(Line::from(messages.get("copy-password-help")));
+        header.push(Line::from(messages.get("copy-password-lost")));
+        if let Some(notice) = form.notice {
+            header.push(Line::styled(
+                messages.get(notice),
+                Style::new().fg(theme::WARNING),
+            ));
+        }
     }
     if let crate::Operation::ApplyRestore(review) = &form.operation {
         header.extend(review_lines(panel, form, review, messages, width));
@@ -933,7 +950,9 @@ pub(crate) fn fields(
                 Variant::Secondary,
             )
             .draw(frame, Rect::new(input.right(), y + 1, width, 1), scene);
-        } else if matches!(form.operation, crate::Operation::Restore { .. }) {
+        } else if matches!(form.operation, crate::Operation::Restore { .. })
+            && (index == 0 || !form.restores_protected())
+        {
             let width = 19.min(input.width);
             input.width -= width;
             Button::new(
@@ -1042,6 +1061,9 @@ fn field_value(key: &str, value: &str, width: u16) -> String {
             | "cloud-secret-answer"
             | "dav-password"
             | "s3-secret"
+            | crate::operations::COPY_PASSWORD
+            | crate::operations::COPY_PASSWORD_AGAIN
+            | crate::operations::RESTORE_PASSWORD
             | crate::cloud::GOOGLE_SECRET
             | crate::publication::CODE
     ) {

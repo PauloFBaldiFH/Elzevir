@@ -172,6 +172,8 @@ pub(crate) fn restore_notice(error: &crate::backup_archive::ReadError) -> &'stat
         ReadError::Space => "restore-temp-full",
         ReadError::Newer => "restore-newer",
         ReadError::Checksum(_) => "restore-checksum",
+        ReadError::Protected => "restore-password-needed",
+        ReadError::WrongPassword => "restore-password-wrong",
         ReadError::Other(detail) => match detail.as_str() {
             crate::backup_archive::INVALID_KEY => "restore-invalid-key",
             crate::backup_archive::PRIVATE_KEY_REQUIRED => "restore-private-key",
@@ -648,7 +650,7 @@ impl Collector {
         } else {
             Path::new(output).to_owned()
         };
-        crate::backup_cli::export_managed(&self.directory, id, &target)
+        crate::backup_cli::export_managed(&self.directory, id, &target, None)
     }
     fn backup_now(
         &mut self,
@@ -662,7 +664,11 @@ impl Collector {
             self.manual_export_refused = std::path::absolute(folder).ok().is_none_or(|folder| {
                 crate::host_jobs::launch(
                     &self.directory,
-                    crate::host_jobs::Task::ExportBackup { id: job.id, folder },
+                    crate::host_jobs::Task::ExportBackup {
+                        id: job.id,
+                        folder,
+                        password: None,
+                    },
                 )
                 .is_err()
             });
@@ -809,11 +815,7 @@ impl Collector {
         let selected = Path::new(input);
         let input = crate::installation::absolute(selected)
             .map_err(crate::backup_archive::ReadError::Source)?;
-        let key = if key.is_empty() {
-            PathBuf::new()
-        } else {
-            crate::installation::absolute(Path::new(key))?
-        };
+        let key = crate::protected_copy::Unlock::typed(&input, key)?;
         let extracted = crate::backup_archive::extract(&input, &key)?;
         let format = if extracted.unencrypted {
             elzevir_panel::BackupFormat::Zstandard
@@ -1100,7 +1102,9 @@ impl Collector {
             | Operation::InstallRclone => {
                 return Err("invalid host operation dispatch".to_owned());
             }
-            Operation::ExportKey { .. } | Operation::ExportArtifact { .. } => {
+            Operation::ExportKey { .. }
+            | Operation::ExportArtifact { .. }
+            | Operation::ExportCopy { .. } => {
                 return Err("invalid export dispatch".to_owned());
             }
         }
@@ -1168,7 +1172,12 @@ impl Collector {
         })
     }
 
-    fn export_task(&self, id: &str, folder: &Path) -> Result<crate::host_jobs::Task, String> {
+    fn export_task(
+        &self,
+        id: &str,
+        folder: &Path,
+        password: &str,
+    ) -> Result<crate::host_jobs::Task, String> {
         if !crate::local_artifacts::ids(&self.directory)?
             .iter()
             .any(|entry| entry == id)
@@ -1181,6 +1190,7 @@ impl Collector {
         Ok(crate::host_jobs::Task::ExportBackup {
             id: id.to_owned(),
             folder: folder.to_owned(),
+            password: (!password.is_empty()).then(|| password.to_owned().into()),
         })
     }
 
@@ -1191,8 +1201,13 @@ impl Collector {
         use elzevir_panel::Operation;
         Ok(match operation {
             Operation::ExportArtifact { id, folder } => {
-                Some(self.export_task(id, Path::new(folder))?)
+                Some(self.export_task(id, Path::new(folder), "")?)
             }
+            Operation::ExportCopy {
+                id,
+                folder,
+                password,
+            } => Some(self.export_task(id, Path::new(folder), password)?),
             Operation::InstallRclone => Some(crate::host_jobs::Task::InstallTool {
                 tool: crate::managed_tools::Tool::Rclone,
             }),
