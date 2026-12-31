@@ -174,6 +174,7 @@ mod opac_branches;
 pub use opac_branches::{BranchLine, OpacBranch, OpacBranches};
 mod opac_discharges;
 mod opac_interlibrary;
+mod opac_online;
 mod page_problems;
 mod patron_sections;
 mod record_reports;
@@ -314,6 +315,7 @@ pub use opac_lists::{
     OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, PickedTitles,
     RemovableTitle, SharedWith,
 };
+pub use opac_online::{OnlineAccess, OnlineAddress, SubscribedLine};
 pub use opac_own_searches::{AccountSearch, OnAccount, OpacOwnSearches, SearchKeeping};
 pub use opac_popular::OpacPopular;
 pub use opac_reading_lists::{
@@ -2053,9 +2055,6 @@ pub struct OpacRecordBody<'a> {
     pub contents: Vec<&'a str>,
     /// What the record says besides, under "More details" (item 7b).
     pub details: Vec<RecordDetail>,
-    /// Its electronic locations that are the resource itself
-    /// (search-and-record.md, item 22).
-    pub online: Vec<OnlineLink<'a>>,
     /// Its related resources, each with its notes (item 22).
     pub related: Vec<OnlineLink<'a>>,
 }
@@ -2131,6 +2130,9 @@ pub struct OpacRecord<'a> {
     pub items: Vec<ItemLine>,
     /// Whether the record can be opened online (search-and-record.md, item 24).
     pub online: bool,
+    /// What can be read online, read for each request: it depends on the day and on who
+    /// reads (docs/specs/acquisitions/electronic-resources.md, section 8).
+    pub access: OnlineAccess,
     /// Where a patron places a hold on the record, when holds are open on the OPAC.
     pub hold_url: Option<String>,
     /// Where a reader saves the record to one of their lists, while patron lists are kept

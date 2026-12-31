@@ -254,6 +254,7 @@ mod opac_lists;
 mod opac_loan_note;
 mod opac_maintenance;
 mod opac_on_order;
+mod opac_online;
 mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;

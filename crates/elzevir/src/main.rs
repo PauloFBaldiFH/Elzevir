@@ -115,6 +115,7 @@ mod notice_queue;
 mod notice_telegram;
 mod oai_config;
 mod object_storage;
+mod online_access_run;
 mod opac_config;
 mod operations;
 mod operations_cli;

@@ -25,7 +25,7 @@ const CANDIDATES: i64 = 20;
 const TWO: i64 = 2;
 
 /// The value kept as JSON in the column `at`.
-fn json<T: DeserializeOwned>(row: &Row<'_>, at: usize) -> rusqlite::Result<T> {
+pub(super) fn json<T: DeserializeOwned>(row: &Row<'_>, at: usize) -> rusqlite::Result<T> {
     let stored: String = row.get(at)?;
     serde_json::from_str(&stored)
         .map_err(|error| rusqlite::Error::FromSqlConversionFailure(at, Type::Text, error.into()))
