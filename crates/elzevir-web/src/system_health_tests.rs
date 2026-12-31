@@ -199,7 +199,7 @@ fn a_search_made_again_is_told_and_asks_for_nothing() {
         (IndexName::Records, Remade::Damaged),
         (IndexName::Pages, Remade::Ahead),
     ];
-    assert_eq!(troubled(Some(&tasks()), &server), (8, Vec::new()));
+    assert_eq!(troubled(Some(&tasks()), &server), (9, Vec::new()));
     let said = indexes(&t, &server).now.join("\n");
     assert!(
         said.contains("Records: the files of this search were damaged"),
