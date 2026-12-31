@@ -102,7 +102,11 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         // 46).
         CatalogOutput::Purged(purged) => with_records(&purged.blocks, &purged.records),
         // Every block that went back, and the records of the Items (undo.md, item 23).
-        CatalogOutput::Undone(undone) => with_records(&undone.blocks, &undone.records),
+        CatalogOutput::Undone(undone) => {
+            let mut entities = with_records(&undone.blocks, &undone.records);
+            entities.extend(undone.hubs.iter().map(|hub| one(EntityKind::Hub, hub.0)));
+            entities
+        }
         // Both records, the Work the absorbed one was of, and each entity that names the
         // other of the two now (record-merge.md, item 19).
         CatalogOutput::Merged(merged) => merged.entities(),
@@ -132,6 +136,21 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
             ..
         } => {
             vec![instance(i.0), work(from.0), work(to.0)]
+        }
+        CatalogOutput::WorkMoved {
+            work: moved,
+            from,
+            to,
+            ..
+        } => {
+            let mut entities = vec![work(moved.0)];
+            entities.extend(
+                [from, to]
+                    .into_iter()
+                    .flatten()
+                    .map(|hub| one(EntityKind::Hub, hub.0)),
+            );
+            entities
         }
         CatalogOutput::AuthorityUnlinked { works }
         | CatalogOutput::AuthoritiesMerged { works, .. }
@@ -376,6 +395,8 @@ pub enum Change {
     ItemMoved,
     /// It moved an Instance from one Work to another (docs/specs/catalog/moving.md, §4).
     InstanceMoved,
+    /// It moved a Work to another Hub or out of one (docs/specs/catalog/moving.md, §5b).
+    WorkMoved,
     /// It said the title, received on an order, is cataloged
     /// (docs/specs/catalog/quality-rules.md, item 26).
     CatalogingFinished,
@@ -551,6 +572,7 @@ fn change_of(command: &WriteCommand) -> Change {
             Change::DeskRecordReviewed { shown: review.show }
         }
         CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
+        CatalogCommand::MoveWork(_) => Change::WorkMoved,
         _ => Change::Other,
     }
 }

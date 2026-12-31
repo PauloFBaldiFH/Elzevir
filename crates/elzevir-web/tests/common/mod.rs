@@ -223,6 +223,26 @@ impl CatalogReader for Catalog {
         }))
     }
 
+    /// Work 202 is one of two in Hub 16, Work 204 the last one; any other is in none.
+    fn moving_work(
+        &self,
+        id: WorkId,
+    ) -> Result<Option<elzevir_app::work_move::MovingWork>, CatalogReadError> {
+        use elzevir_app::work_move::{LeftHub, MovingWork};
+        Ok((id.0 != 99).then(|| MovingWork {
+            work: id,
+            version: 1,
+            title: "Dom Casmurro".to_owned(),
+            agent: None,
+            from: [202, 204].contains(&id.0).then(|| LeftHub {
+                hub: elzevir_domain::catalog::HubId(16),
+                title: "Diary of a wimpy kid".to_owned(),
+                last: id.0 == 204,
+                kept_by: None,
+            }),
+        }))
+    }
+
     fn move_work(
         &self,
         id: WorkId,
@@ -598,6 +618,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             Edit::Items(update) => update.row_version,
             Edit::MoveItem(movement) => movement.version,
             Edit::MoveInstance(movement) => movement.version,
+            Edit::MoveWork(movement) => movement.version,
             Edit::Unlink(unlink) => unlink_read(unlink)?,
             Edit::NameInWork(change) => name_read(change)?,
             // Version 9 of the kept authority stands for one with its own record too.
@@ -2013,6 +2034,12 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::HubToSeries(change) => CatalogOutput::HubTurnedSeries {
             hub: change.hub,
             works: change.volumes.iter().map(|volume| volume.work).collect(),
+        },
+        Edit::MoveWork(movement) => CatalogOutput::WorkMoved {
+            work: movement.work,
+            from: Some(elzevir_domain::catalog::HubId(16)),
+            to: movement.to,
+            removed: movement.emptied == elzevir_app::work_move::EmptiedHub::Remove,
         },
         Edit::MoveInstance(movement) => CatalogOutput::InstanceMoved {
             instance: movement.instance,

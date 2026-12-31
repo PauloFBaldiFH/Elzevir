@@ -17,7 +17,8 @@ use elzevir_app::loans::{
     CheckedIn, CheckinRequest, CheckoutRefusal, CheckoutRequest, RenewRefusal, RenewRequest,
 };
 use elzevir_app::record_merge::{InstanceMerge, MergeRefusal, Read, WorkMerge};
-use elzevir_domain::catalog::{InstanceId, ItemId, WorkId};
+use elzevir_app::work_move::{EmptiedHub, WorkMove};
+use elzevir_domain::catalog::{HubId, InstanceId, ItemId, WorkId};
 use elzevir_domain::checkout::{Confirm, Impossible};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::renewal::RenewalRefusal;
@@ -392,6 +393,7 @@ fn what_is_not_ours_is_not_mixed_with_what_is() {
     let raw = rusqlite::Connection::open(library.dir.path().join("elzevir.db")).unwrap();
     raw.execute_batch(
         "INSERT INTO works (id, title) VALUES (900, 'Nosso');
+         INSERT INTO hubs (id, title) VALUES (900, 'Nosso');
          INSERT INTO instances (id, work_id, title) VALUES (900, 900, 'Nosso');
          INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id)
              SELECT 900, 900, 'NOSSO-1', home_branch, holding_branch, policy_id FROM items;",
@@ -439,6 +441,12 @@ fn what_is_not_ours_is_not_mixed_with_what_is() {
             emptied: EmptiedWork::Remove,
         })
     };
+    let into_hub = CatalogCommand::MoveWork(WorkMove {
+        work,
+        version: work_version(work),
+        to: Some(HubId(900)),
+        emptied: EmptiedHub::Keep,
+    });
     for (command, refusal) in [
         (merging(ours, instance), merged.clone()),
         (merging(instance, ours), merged.clone()),
@@ -458,6 +466,7 @@ fn what_is_not_ours_is_not_mixed_with_what_is() {
             CatalogRefusal::OfPartner,
         ),
         (move_record(ours, work), CatalogRefusal::OfPartner),
+        (into_hub, CatalogRefusal::OfPartner),
     ] {
         let answer = library.store.submit(WriteCommand::Catalog(command));
         let Err(CommandFailed::Rejected(WriteRefusal::Catalog(found))) = answer.unwrap().wait()

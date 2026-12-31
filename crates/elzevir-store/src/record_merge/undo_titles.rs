@@ -13,12 +13,13 @@ use elzevir_domain::catalog::{HubId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, params};
 
-use super::titles::{hub, relate, set_hub, show_hub, work, write_hub};
+use super::titles::{hub, relate, show_hub, work, write_hub};
 use super::undo::{Merge, above, add, close, free, name_absorbed, renamed_since, whereabouts};
 use super::{Checked, each, standing};
 use crate::cached::CachedStatements;
 use crate::record_bin::{bring_back, entity, hub_now, work_now, write_work};
 use crate::statements::{changed, current_version};
+use crate::work_move::set_hub;
 use crate::{StoreError, WriteTx};
 
 /// The undoing of a merge of Works.

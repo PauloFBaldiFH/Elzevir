@@ -15178,6 +15178,21 @@ move-instance-failed = The Instance could not be moved. Try again.
 history-instance-moved = Instance moved to another Work
 staff-work-empty = No Instance yet. Drop an Instance here or add one.
 move-placeholder = Title or author
+
+## Moving a Work to another Hub or out of one (docs/specs/catalog/moving.md, §5b)
+work-move-label = Move this Work to another Hub, or out of its Hub
+work-move-title = Move Work
+work-move-in-none = In no Hub
+work-move-choose = Take it out of the Hub, find another Hub below, or drop the Work on a Hub.
+work-move-out = Take it out of the Hub
+work-move-destination = Find the Hub by the title, author, ISBN or barcode of one of its Works
+work-move-not-found = Nothing matches. Try other words from the title or the author.
+work-move-no-hub = The Works found are in no other Hub. Try the words of a Work that is in the Hub you want.
+work-move-already-there = The Work is already there.
+work-move-hub-named = Another block links to the Hub, so it stays. Answer that the Hub stays.
+work-move-stale = Someone else changed this Work. Reload the page and try again.
+work-move-failed = The Work could not be moved. Try again.
+history-work-moved = Work moved to another Hub or out of one
 move-choices = Found
 move-choose = Choose one of those found below.
 

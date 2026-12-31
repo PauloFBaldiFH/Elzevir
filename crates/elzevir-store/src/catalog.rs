@@ -110,6 +110,7 @@ fn written(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::MoveInstance(movement) => {
             crate::instance_move::move_instance(tx, movement)?
         }
+        CatalogCommand::MoveWork(movement) => crate::work_move::move_work(tx, movement)?,
         CatalogCommand::ChangeItems(change) => crate::batch::change_items(tx, change)?,
         CatalogCommand::ChangeItemList(change) => crate::item_list::change_item_list(tx, change)?,
         CatalogCommand::DeleteItems(deletion) => crate::item_deletion::delete_items(tx, deletion)?,
@@ -1792,6 +1793,15 @@ impl CatalogReader for ElzevirStore {
     ) -> Result<Option<elzevir_app::hub_series::SeriesHub>, CatalogReadError> {
         self.readers()
             .read(|c| crate::hub_series::series_hub(c, id))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn moving_work(
+        &self,
+        id: WorkId,
+    ) -> Result<Option<elzevir_app::work_move::MovingWork>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::work_move::moving_work(c, id))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 

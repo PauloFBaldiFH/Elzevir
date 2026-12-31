@@ -1,0 +1,30 @@
+<form method="dialog" class="move-form move-work-form" data-endpoint="/equipe/acervo/obra/{{ work }}/mover" data-version="{{ version }}"{% if let Some(to) = self.to_hub() %} data-to="{{ to }}"{% endif %}{% if let Some(family) = family %} data-family="{{ family }}"{% endif %}{% if self.ready() %} data-ready="1"{% endif %} data-stale="{{ t.get("work-move-stale") }}" data-failed="{{ t.get("work-move-failed") }}">
+  <h2 id="move-title">{{ t.get("work-move-title") }}</h2>
+  <p class="move-item"><span class="move-title">{{ title }}</span>{% if let Some(agent) = agent %} <span class="muted">{{ agent }}</span>{% endif %} <span class="muted">· {{ self.work_text() }}</span></p>
+  <dl class="move-records">
+    <dt>{{ t.get("move-from") }}</dt>
+    <dd>{% if let Some(from) = from %}<span class="move-title">{{ from.title }}</span> <span class="muted">· {{ from.number }}</span>{% else %}<span class="muted">{{ t.get("work-move-in-none") }}</span>{% endif %}</dd>
+    <dt>{{ t.get("move-to") }}</dt>
+    <dd>{% if let Some(MoveHubTo::Hub(to)) = to %}<span class="move-title">{{ to.title }}</span> <span class="muted">· {{ to.number }}</span>{% else if to.is_some() %}<span class="move-title">{{ t.get("work-move-in-none") }}</span>{% else if !choices.is_empty() %}<span class="muted">{{ t.get("move-choose") }}</span>{% else %}<span class="muted">{{ t.get("work-move-choose") }}</span>{% endif %}</dd>
+  </dl>
+  {% if self.can_leave() %}<p><button type="button" class="move-choice" data-choose="bf:Hub/none">{{ t.get("work-move-out") }}</button></p>{% endif %}
+  <div class="move-find">
+    <label for="move-query">{{ t.get("work-move-destination") }}</label>
+    <input id="move-query" type="text" name="para" value="{{ query }}" maxlength="64" autocomplete="off" spellcheck="false" placeholder="{{ t.get("move-placeholder") }}"{% if to.is_none() %} autofocus{% endif %}>
+    <button type="button" class="move-search">{{ t.get("move-find") }}</button>
+  </div>
+  {% include "staff_move_choices.html" %}
+  <p class="move-problem" role="alert">{% if let Some(problem) = problem %}{{ problem }}{% endif %}</p>
+  {% if let Some(emptied) = emptied %}
+  <fieldset class="move-emptied">
+    <legend>{{ emptied.question }}</legend>
+    <label><input type="radio" name="emptied" value="Keep"> {{ t.get("delete-block-hub-stays") }}</label>
+    <label><input type="radio" name="emptied" value="Remove"{% if emptied.kept.is_some() %} disabled{% endif %}> {{ t.get("delete-block-hub-goes") }}</label>
+    {% if let Some(kept) = emptied.kept %}<p class="muted">{{ kept }}</p>{% endif %}
+  </fieldset>
+  {% endif %}
+  <div class="move-actions">
+    <button type="submit" class="quiet" value="cancel" formnovalidate>{{ t.get("move-cancel") }}</button>
+    <button type="button" class="move-confirm"{% if !self.ready() || emptied.is_some() %} disabled{% else %} autofocus{% endif %}>{{ t.get("move-confirm") }}</button>
+  </div>
+</form>

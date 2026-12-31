@@ -235,6 +235,17 @@ struct MovedInstance {
     removed: bool,
 }
 
+/// The answer to a moved Work (docs/specs/catalog/moving.md, item 42).
+#[derive(Serialize)]
+struct MovedWork {
+    /// The Hub it left.
+    from: Option<i64>,
+    /// The Hub it is in now.
+    to: Option<i64>,
+    /// Whether the emptied Hub was removed.
+    removed: bool,
+}
+
 /// The answer to an unlinked authority (docs/specs/catalog/authorities.md, item 24).
 #[derive(Serialize)]
 struct UnlinkedAuthority {
@@ -659,6 +670,14 @@ fn accepted(output: CatalogOutput, new_family: bool) -> Response {
             removed: removed != Removed::Nothing,
         })
         .into_response(),
+        CatalogOutput::WorkMoved {
+            from, to, removed, ..
+        } => Json(MovedWork {
+            from: from.map(|hub| hub.0),
+            to: to.map(|hub| hub.0),
+            removed,
+        })
+        .into_response(),
         CatalogOutput::AuthorityUnlinked { works } => {
             Json(UnlinkedAuthority { works: works.len() }).into_response()
         }
@@ -881,6 +900,8 @@ pub(crate) const fn field_refusal(
         CatalogRefusal::NotAWordOfTheTitle(_) => ("title-order", "edit-error-title-order"),
         CatalogRefusal::ItemAlreadyThere(_) => ("to", "move-already-there"),
         CatalogRefusal::InstanceAlreadyThere(_) => ("to", "move-instance-already-there"),
+        CatalogRefusal::WorkAlreadyThere => ("to", "work-move-already-there"),
+        CatalogRefusal::HubStillNamed(_) => ("emptied", "work-move-hub-named"),
         CatalogRefusal::OfPartner => ("to", "move-of-partner"),
         CatalogRefusal::WorkStillRelated(_) => ("emptied", "move-work-related"),
         CatalogRefusal::NotLinked(_) => ("works", "unlink-error-not-linked"),

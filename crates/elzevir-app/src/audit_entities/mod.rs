@@ -693,6 +693,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::ConfirmIdentifier(_)
         | CatalogCommand::ConfirmIdentifiers(_)
         | CatalogCommand::MoveInstance(_)
+        | CatalogCommand::MoveWork(_)
         | CatalogCommand::SetStatements(_)
         | CatalogCommand::EditStatements(_)
         | CatalogCommand::MergeWorks(_)

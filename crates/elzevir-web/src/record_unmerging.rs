@@ -179,6 +179,7 @@ const fn work_part(part: WorkPart) -> &'static str {
         WorkPart::Contributions => "staff-fields-contributions",
         WorkPart::Subjects => "staff-fields-subjects",
         WorkPart::Relations => "undo-merge-part-relations",
+        WorkPart::Hub => "staff-badge-hub",
         WorkPart::Description => "undo-merge-part-description",
     }
 }

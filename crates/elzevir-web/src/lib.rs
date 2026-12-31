@@ -424,6 +424,7 @@ mod visitor_suggestions;
 mod waiting_holds;
 mod waiting_registrations;
 mod what_changed;
+mod work_move;
 
 use elzevir_domain::call_number::AuthorTable;
 use std::sync::{Arc, OnceLock};
@@ -2838,6 +2839,7 @@ fn block_routes() -> Router<AppState> {
     Router::new()
         .merge(block_deletion::routes())
         .merge(record_merging::routes())
+        .merge(work_move::routes())
         .merge(record_batches::routes())
         .merge(record_batches_done::routes())
         .merge(past_imports::routes())

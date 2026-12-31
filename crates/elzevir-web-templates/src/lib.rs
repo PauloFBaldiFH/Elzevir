@@ -261,6 +261,7 @@ mod staff_undo;
 mod staff_vendors;
 mod staff_waiting_holds;
 mod staff_what_changed;
+mod staff_work_move;
 mod subscription_batches;
 
 pub use advanced_panel::{
@@ -725,6 +726,7 @@ pub use staff_waiting_holds::{
     WaitingRowView,
 };
 pub use staff_what_changed::{ChangeRow, ChangesNotice, StaffWhatChanged};
+pub use staff_work_move::{MoveEmptiedHub, MoveHubTo, MoveHubView, WorkMoveDialog};
 pub use subscription_batches::{
     StaffSubscriptionBatch, StaffSubscriptionBatchNew, StaffSubscriptionBatches,
     SubscriptionBatchForm, SubscriptionBatchLine, SubscriptionBatchPreview, SubscriptionBatchValue,
