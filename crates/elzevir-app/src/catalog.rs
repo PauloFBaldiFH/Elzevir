@@ -101,6 +101,9 @@ pub enum CatalogCommand {
     /// Moves an Instance, with its Items, to another Work, removing the emptied Work if
     /// asked (docs/specs/catalog/moving.md, §4).
     MoveInstance(crate::instance_move::InstanceMove),
+    /// Moves a Work to another Hub or out of its own, removing the emptied Hub if asked
+    /// (docs/specs/catalog/moving.md, §5b).
+    MoveWork(crate::work_move::WorkMove),
     /// Changes every Item of some Instances, all or nothing (docs/specs/catalog/batch.md,
     /// part b).
     ChangeItems(Box<crate::batch::ItemsChange>),
@@ -1232,6 +1235,17 @@ pub enum CatalogOutput {
         /// What the move deleted with it.
         removed: crate::instance_move::Removed,
     },
+    /// A Work moved to another Hub, or out of its own.
+    WorkMoved {
+        /// The Work.
+        work: WorkId,
+        /// The Hub it left.
+        from: Option<HubId>,
+        /// The Hub it joined.
+        to: Option<HubId>,
+        /// Whether the Hub it left was deleted with the move.
+        removed: bool,
+    },
     /// An authority was unlinked from these Works, which have new versions.
     AuthorityUnlinked {
         /// The Works, in the order of the command.
@@ -1595,6 +1609,12 @@ pub enum CatalogRefusal {
     /// The Instance already belongs to this Work.
     #[error("the instance already belongs to work {}", .0.0)]
     InstanceAlreadyThere(WorkId),
+    /// The Work is already in this Hub, or in none.
+    #[error("the work is already there")]
+    WorkAlreadyThere,
+    /// Another block links to this Hub, so it cannot be removed.
+    #[error("another block links to hub {}", .0.0)]
+    HubStillNamed(HubId),
     /// One of the two has a book of a partner library, which is not mixed with ours
     /// (docs/specs/circulation/interlibrary-loan.md, item 33).
     #[error("the book of a partner library stays in its own record")]
@@ -2273,6 +2293,17 @@ pub trait CatalogReader: Send + Sync {
         &self,
         id: InstanceId,
     ) -> Result<Option<crate::instance_move::MovingInstance>, CatalogReadError>;
+
+    /// A Work as the dialog that moves it shows it (docs/specs/catalog/moving.md, item 42).
+    /// `None` when there is no such Work.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn moving_work(
+        &self,
+        id: WorkId,
+    ) -> Result<Option<crate::work_move::MovingWork>, CatalogReadError>;
 
     /// What deleting a Hub, a Work or an Instance would take, and what stands in the way
     /// (docs/specs/catalog/record-bin.md, items 24 to 28). `None` when it is not in the

@@ -15235,6 +15235,21 @@ move-instance-failed = Não foi possível mover a instância. Tente de novo.
 history-instance-moved = Instância movida para outra obra
 staff-work-empty = Nenhuma instância ainda. Solte uma instância aqui ou adicione uma.
 move-placeholder = Título ou autor
+
+## Mover uma obra para outro hub ou tirá-la de um (docs/specs/catalog/moving.md, §5b)
+work-move-label = Mover esta obra para outro hub, ou tirá-la do hub
+work-move-title = Mover obra
+work-move-in-none = Em nenhum hub
+work-move-choose = Tire a obra do hub, busque outro hub abaixo ou solte a obra sobre um hub.
+work-move-out = Tirar do hub
+work-move-destination = Busque o hub pelo título, autor, ISBN ou código de barras de uma das obras dele
+work-move-not-found = Nada encontrado. Tente outras palavras do título ou do autor.
+work-move-no-hub = As obras encontradas não estão em outro hub. Tente as palavras de uma obra que esteja no hub desejado.
+work-move-already-there = A obra já está aí.
+work-move-hub-named = Outro bloco aponta para o hub, então ele fica. Responda que o hub fica.
+work-move-stale = Outra pessoa alterou esta obra. Recarregue a página e tente de novo.
+work-move-failed = Não foi possível mover a obra. Tente de novo.
+history-work-moved = Obra movida para outro hub ou tirada de um
 move-choices = Encontrados
 move-choose = Escolha um dos encontrados abaixo.
 

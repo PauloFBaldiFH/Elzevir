@@ -1617,6 +1617,13 @@ mod tests {
             Ok(None)
         }
 
+        fn moving_work(
+            &self,
+            _: WorkId,
+        ) -> Result<Option<crate::work_move::MovingWork>, CatalogReadError> {
+            Ok(None)
+        }
+
         fn move_work(
             &self,
             _: WorkId,

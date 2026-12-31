@@ -63,7 +63,7 @@ Deferred: suggesting "Group into a Hub" for Works that already exist (§20 item 
     - The new Work and its Instance are stored as in `catalog.add_record`, with the Hub (`bf:expressionOf`, stored as the Work's Hub). A translation also stores `bf:translationOf` to the stored Work.
     A related Work goes through `catalog.add_related_work` (`CatalogCommand::AddRelatedWork`), with the relation and no Hub. An unknown stored Work is refused with nothing written.
 27. Successful creation responds with 201, the new Instance, and the listing page that starts with the family: the Hub's family for an expression, whose place follows the Hub's title, or the new Work's family for a related Work (item 20).
-28. Out of scope: moving a Work into or out of a Hub after creation (part 6 of the catalog review, with the drag commands), joining two Works that already exist under a new Hub, and renaming the Hub, which its own block edits.
+28. A Work changes Hub after creation with [moving](moving.md), section 5b. Out of scope: joining two Works that already exist under a new Hub, and renaming the Hub, which its own block edits.
 
 ### Possible duplicates (catalog review, part 7)
 

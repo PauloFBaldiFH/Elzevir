@@ -223,6 +223,26 @@ impl CatalogReader for Catalog {
         }))
     }
 
+    /// Work 202 is one of two in Hub 16, Work 204 the last one; any other is in none.
+    fn moving_work(
+        &self,
+        id: WorkId,
+    ) -> Result<Option<elzevir_app::work_move::MovingWork>, CatalogReadError> {
+        use elzevir_app::work_move::{LeftHub, MovingWork};
+        Ok((id.0 != 99).then(|| MovingWork {
+            work: id,
+            version: 1,
+            title: "Dom Casmurro".to_owned(),
+            agent: None,
+            from: [202, 204].contains(&id.0).then(|| LeftHub {
+                hub: elzevir_domain::catalog::HubId(16),
+                title: "Diary of a wimpy kid".to_owned(),
+                last: id.0 == 204,
+                kept_by: None,
+            }),
+        }))
+    }
+
     fn move_work(
         &self,
         id: WorkId,
@@ -598,6 +618,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             Edit::Items(update) => update.row_version,
             Edit::MoveItem(movement) => movement.version,
             Edit::MoveInstance(movement) => movement.version,
+            Edit::MoveWork(movement) => movement.version,
             Edit::Unlink(unlink) => unlink_read(unlink)?,
             Edit::NameInWork(change) => name_read(change)?,
             // Version 9 of the kept authority stands for one with its own record too.
@@ -1972,6 +1993,28 @@ fn expression_added(of: WorkId) -> elzevir_app::catalog::CatalogOutput {
     }
 }
 
+/// A Work moved out of the Hub it has in the fictional catalog.
+fn work_moved(movement: &elzevir_app::work_move::WorkMove) -> elzevir_app::catalog::CatalogOutput {
+    elzevir_app::catalog::CatalogOutput::WorkMoved {
+        work: movement.work,
+        from: Some(elzevir_domain::catalog::HubId(16)),
+        to: movement.to,
+        removed: movement.emptied == elzevir_app::work_move::EmptiedHub::Remove,
+    }
+}
+
+/// An Instance moved out of the Work it has in the fictional catalog.
+fn instance_moved(
+    movement: &elzevir_app::instance_move::InstanceMove,
+) -> elzevir_app::catalog::CatalogOutput {
+    elzevir_app::catalog::CatalogOutput::InstanceMoved {
+        instance: movement.instance,
+        from: WorkId(2),
+        to: movement.to,
+        removed: removed_by(movement.emptied),
+    }
+}
+
 fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::CatalogOutput {
     use elzevir_app::catalog::CatalogOutput;
     use elzevir_app::editing::Edit;
@@ -2010,15 +2053,11 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             to: movement.to,
             holds: 1,
         },
+        Edit::MoveInstance(movement) => instance_moved(movement),
+        Edit::MoveWork(movement) => work_moved(movement),
         Edit::HubToSeries(change) => CatalogOutput::HubTurnedSeries {
             hub: change.hub,
             works: change.volumes.iter().map(|volume| volume.work).collect(),
-        },
-        Edit::MoveInstance(movement) => CatalogOutput::InstanceMoved {
-            instance: movement.instance,
-            from: WorkId(2),
-            to: movement.to,
-            removed: removed_by(movement.emptied),
         },
         Edit::Unlink(unlink) => CatalogOutput::AuthorityUnlinked {
             works: unlink.works.iter().map(|w| w.work).collect(),

@@ -81,8 +81,37 @@ The catalog's search has one document per Instance, so a Work with none is not i
 31. **Creating and copying.** The warning of [record creation](record-creation.md), item 31, and the suggestions of [copy cataloging](copy-cataloging.md), item 26a, read them too: a Work with no Instance and the same title and main contributor is offered to receive the new Instance.
 32. The OPAC does not show them: there is nothing to borrow or to read yet.
 
+## 5b. Moving a Work into or out of a Hub
+
+A Hub gathers the Works that are versions of one work: a translation, an edition with another text. An import or a merge of Hubs can put together Works that are not, and a merge of Hubs is undone whole or not at all. Here one Work leaves its Hub, or goes to another one, and nothing else moves. No Work changes Hub by itself.
+
+### Command
+
+33. `catalog.move_work` (`CatalogCommand::MoveWork`) takes the Work, its `row_version` as the screen read it, the destination, which is an existing Hub or none, and what to do with the Hub it leaves if the move empties it (`Keep` or `Remove`). In one transaction it sets the Work's Hub. The Work keeps its number, its description, its relations to other Works, its Instances with their Items and holds, and its place in reading lists.
+34. **The Hub emptied.** When the Work was the Hub's last one, `Keep` leaves the Hub without Works and `Remove` sends it to [the bin](record-bin.md) in the same transaction. When the Hub still has other Works, `Remove` is ignored.
+35. **Saved lists** name families: a Hub, or a Work in none. A Work that enters a Hub leaves its own places to it. A Hub that is removed leaves its places to the family where the Work is now. A Hub that keeps other Works keeps its places, and nothing is added for the Work that left.
+36. The Work, both Hubs and the other Works of both get a new `row_version`, and their Instances are reindexed, because their pages show the other versions of the work.
+37. The history of the Work and of both Hubs shows "Work moved to another Hub or out of one".
+38. **Undoing.** The move is a save of the Work block ([undo](undo.md), item 2), so it is undone from the notice, with `Ctrl+Z`, or from the History, until the next save of that Work. The Work goes back to the Hub it had, which comes back from the bin if the move sent it there, or to none, with the places in lists it had. A Hub that was merged since is the one that stayed. One that was deleted for good is said in the answer, and the Work is left in none. A list that the destination Hub entered with the Work keeps it.
+
+### Refusals (nothing is written)
+
+39. Unknown Work or Hub: `UnknownWork`, `UnknownHub`. The Work is already where it would go: `WorkAlreadyThere`. The Work changed after the screen read it: `Stale`. The Work has the book of a partner library: `OfPartner`. `Remove` for a Hub that another block links to: `HubStillNamed`.
+
+### MARC
+
+40. The Hub is the uniform title (`130`/`240`) of the export, so the records of a Work that changed Hub export the title of the new one, or none. The rest of the record does not change.
+
+### Screen
+
+41. Each Work block has "Move to…" for cataloguers, with or without a Hub, and can be dragged by its top bar onto a Hub block. Dropping it, or `M` and the arrows, opens the dialog with that Hub chosen.
+42. **The dialog** shows the Work, the Hub it is in and where it goes. "Take it out of the Hub" chooses none, when it is in one. The field finds a Hub by its number (`bf:Hub/{id}`) or by one of its Works, as item 24 finds a Work: at most eight, each once. When the words find Works but none of them is in a Hub, the dialog says so. When the Work is the last one of its Hub, the dialog asks what happens to the Hub, with no answer chosen, and "Move" waits for it. When another block links to the Hub, it can only stay, and the dialog says which block. After the move the page opens the family where the Work is.
+43. A refusal is shown in the dialog in words. Readers without the cataloguing permission see no button and no drag handle, and the addresses answer 403.
+
+Tests: `crates/elzevir-store/tests/record_bin/work_moves.rs`, `crates/elzevir-web/tests/staff_catalog/moving.rs`, `e2e/catalog-undo.mjs`.
+
 ## 6. Out of scope (6b)
 
 - Moving several Instances at once.
 - Merging two Works (§7.3 of the interaction spec): a later item.
-- Moving a Work into or out of a Hub.
+- Moving several Works at once, and creating a Hub for two Works that are in none.
