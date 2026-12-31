@@ -1456,22 +1456,25 @@ fn item_notes(
     Ok(notes)
 }
 
+/// The content warnings of one Instance, its Work's first. The Work and the Instance are
+/// looked up apart: with both in one condition, SQLite walked every note of the catalog.
+const CONTENT_WARNINGS: &str = "WITH described (kind, id) AS (
+         SELECT 2, work_id FROM instances WHERE id = ?1 UNION ALL SELECT 3, ?1)
+     SELECT note.label FROM described
+     CROSS JOIN statements note ON note.subject_kind = described.kind
+      AND note.subject_id = described.id AND note.parent IS NULL AND note.label IS NOT NULL
+     JOIN ontology_names p ON p.id = note.property AND p.name = 'note'
+     JOIN statements kind ON kind.parent = note.id
+     JOIN ontology_names k ON k.id = kind.property AND k.name = 'noteType'
+     WHERE lower(trim(kind.literal)) = ?2
+     ORDER BY note.subject_kind, note.position";
+
 /// The content warnings of `instances`, their Works' first (editing.md, item 69).
 fn content_warnings(
     c: &Connection,
     instances: &[InstanceId],
 ) -> Result<BTreeMap<InstanceId, Vec<String>>, StoreError> {
-    let mut of_one = c.prepare_cached(
-        "SELECT note.label FROM instances i
-         JOIN statements note ON note.parent IS NULL AND note.label IS NOT NULL
-          AND ((note.subject_kind = 2 AND note.subject_id = i.work_id)
-            OR (note.subject_kind = 3 AND note.subject_id = i.id))
-         JOIN ontology_names p ON p.id = note.property AND p.name = 'note'
-         JOIN statements kind ON kind.parent = note.id
-         JOIN ontology_names k ON k.id = kind.property AND k.name = 'noteType'
-         WHERE i.id = ?1 AND lower(trim(kind.literal)) = ?2
-         ORDER BY note.subject_kind, note.position",
-    )?;
+    let mut of_one = c.prepare_cached(CONTENT_WARNINGS)?;
     let mut warnings = BTreeMap::new();
     for instance in instances {
         let found = of_one
@@ -2409,4 +2412,63 @@ fn coded_list<T>(
                 .ok_or(ReadFailure::UnknownCode { what, code })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod content_warning_tests {
+    use super::*;
+    use crate::{ElzevirHandler, StoreConfig};
+
+    #[test]
+    fn warnings_come_from_the_index_of_the_record_the_work_first() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("warnings.db");
+        ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler)
+            .unwrap()
+            .shutdown()
+            .unwrap();
+        let c = Connection::open(&path).unwrap();
+        // Two Works, each with its Instance: the second has no warning. The notes of the
+        // first: a warning on the Instance, two on the Work, and one of another type.
+        c.execute_batch(
+            "INSERT INTO works (id, title) VALUES (1, 'O farol'), (2, 'A ponte');
+             INSERT INTO instances (id, work_id, title) VALUES (7, 1, 'O farol'), (8, 2, 'A ponte');
+             INSERT OR IGNORE INTO ontology_names (name) VALUES ('note'), ('noteType'), ('Note');
+             CREATE TEMP TABLE of AS SELECT
+                 (SELECT id FROM ontology_names WHERE name = 'note') AS note,
+                 (SELECT id FROM ontology_names WHERE name = 'noteType') AS type,
+                 (SELECT id FROM ontology_names WHERE name = 'Note') AS class;
+             INSERT INTO statements (id, subject_kind, subject_id, position, property, class, label)
+             SELECT v.column1, v.column2, v.column3, v.column4, note, class, v.column5 FROM of,
+                 (VALUES (1, 3, 7, 0, 'of the Instance'), (2, 2, 1, 1, 'second of the Work'),
+                         (3, 2, 1, 0, 'first of the Work'), (4, 2, 1, 2, 'a summary'),
+                         (5, 2, 7, 0, 'of another Work'), (6, 2, 2, 0, 'no type')) v;
+             INSERT INTO statements (parent, position, property, literal)
+             SELECT v.column1, 0, type, v.column2 FROM of,
+                 (VALUES (1, 'content warning'), (2, ' Content Warning '), (3, 'content warning'),
+                         (4, 'summary'), (5, 'content warning')) v;",
+        )
+        .unwrap();
+        let found = content_warnings(&c, &[InstanceId(7), InstanceId(8)]).unwrap();
+        let of_the_first = ["first of the Work", "second of the Work", "of the Instance"];
+        assert_eq!(
+            found,
+            [(InstanceId(7), of_the_first.map(str::to_owned).to_vec())].into()
+        );
+
+        // Read for each line of the results, so it never walks the notes of the whole catalog.
+        let steps: Vec<String> = c
+            .prepare(&format!("EXPLAIN QUERY PLAN {CONTENT_WARNINGS}"))
+            .unwrap()
+            .query_map(params![7, CONTENT_WARNING], |row| row.get(3))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert!(
+            steps
+                .iter()
+                .any(|step| step.contains("SEARCH note USING INDEX statements_of_subject")),
+            "{steps:?}"
+        );
+    }
 }
