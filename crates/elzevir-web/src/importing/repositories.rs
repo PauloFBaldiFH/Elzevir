@@ -9,19 +9,25 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::{Form, Router};
+use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::harvest_sources::{
-    DELETED_SHOWN, DeletedThere, HarvestCounts, HarvestProblem, HarvestRun, HarvestSource,
-    HarvestSourceCommand, HarvestSourceError, HarvestSourceFields, HarvestSourceId,
-    HarvestSourceRefusal, HarvestSources, HarvestState, MAX_SOURCE_NAME, MAX_SOURCES,
+    AuthorityThere, DELETED_SHOWN, DeletedThere, HarvestCounts, HarvestMail, HarvestProblem,
+    HarvestRun, HarvestSource, HarvestSourceCommand, HarvestSourceError, HarvestSourceFields,
+    HarvestSourceId, HarvestSourceRefusal, HarvestSources, HarvestState, Holds, MAX_SOURCE_NAME,
+    MAX_SOURCES,
 };
+use elzevir_app::import::batches::{BatchCommand, BatchReply, BatchState};
 use elzevir_app::import::harvest::{HarvestError, LeftOut, Limit, PageError, RequestProblem};
+use elzevir_app::import::independent::Class;
+use elzevir_app::reports::delivery::ReportMessage;
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{
-    DeletedThereRow, HarvestLine, I18n, RepositoriesPage, RepositoryField, RepositoryForm,
-    RepositoryPage, RepositoryRow, RepositoryView,
+    AuthorityThereRow, DeletedThereRow, HarvestLine, I18n, PendingChip, RepositoriesPage,
+    RepositoryField, RepositoryForm, RepositoryPage, RepositoryRow, RepositoryView,
 };
 use jiff::Timestamp;
 use jiff::civil::Date;
+use jiff::tz::TimeZone;
 use serde::Deserialize;
 
 use crate::patrons::{moment_text, shown};
@@ -122,6 +128,7 @@ fn problem_text(t: &I18n, problem: &HarvestProblem) -> String {
         HarvestProblem::Harvest(error) => error,
         HarvestProblem::Request => return t.get("repositories-problem-request"),
         HarvestProblem::Batch => return t.get("repositories-problem-batch"),
+        HarvestProblem::Operator => return t.get("repositories-problem-operator"),
     };
     match error {
         HarvestError::Page { page, source } => {
@@ -150,10 +157,15 @@ fn problem_text(t: &I18n, problem: &HarvestProblem) -> String {
 }
 
 /// The numbers of a harvest that ended well, without the ones that are zero.
-fn counts_text(t: &I18n, counts: &HarvestCounts) -> Vec<String> {
-    let brought = Some(counted(t, "repositories-count-brought", counts.brought));
+fn counts_text(t: &I18n, holds: Holds, counts: &HarvestCounts) -> Vec<String> {
+    let brought = match holds {
+        Holds::Records => "repositories-count-brought",
+        Holds::Authorities => "repositories-count-brought-authorities",
+    };
+    let brought = Some(counted(t, brought, counts.brought));
     let others = [
         ("repositories-count-unchanged", counts.unchanged),
+        ("repositories-count-changed", counts.changed),
         ("repositories-count-deleted", counts.deleted),
         ("repositories-count-refused", counts.refused),
         ("repositories-count-repeated", counts.repeated),
@@ -169,12 +181,115 @@ fn counts_text(t: &I18n, counts: &HarvestCounts) -> Vec<String> {
         .collect()
 }
 
+/// The message that says how a daily harvest of `source` went (item 20): its numbers, never
+/// a title, and what to do.
+#[must_use]
+pub fn harvest_message(
+    (t, zone): (&I18n, &TimeZone),
+    source: &HarvestSource,
+    run: &HarvestRun,
+    to: &str,
+) -> ReportMessage {
+    let name = &source.fields.name;
+    let asked = moment_text(t, run.asked.to_zoned(zone.clone()).datetime());
+    let done = run.state == HarvestState::Done;
+    let mut lines = vec![
+        t.get_texts(
+            "repositories-mail-about",
+            &[("name", name), ("when", &asked)],
+        ),
+        state_text(t, run),
+    ];
+    if done {
+        lines.extend(
+            counts_text(t, run.holds, &run.counts)
+                .into_iter()
+                .map(|count| format!("- {count}")),
+        );
+    }
+    let next = match (&run.batch, &run.login) {
+        (Some(_), Some(login)) => Some(t.get_with("repositories-mail-review", "login", login)),
+        (Some(_), None) => Some(t.get("repositories-mail-review-gone")),
+        (None, _) if done => None,
+        (None, _) => Some(t.get("repositories-mail-look")),
+    };
+    lines.extend(next);
+    let subject = if done {
+        "repositories-mail-done"
+    } else {
+        "repositories-mail-failed"
+    };
+    ReportMessage {
+        to: to.to_owned(),
+        subject: t.get_with(subject, "name", name),
+        body: lines.join("\n"),
+        file: None,
+    }
+}
+
+/// What the daily harvests left for the operator, on the Catalog card of the staff home
+/// (item 19): the batches that wait for them, and the repositories whose last harvest failed.
+pub(crate) async fn home_chips(state: &AppState, session: &ActiveSession) -> Vec<PendingChip> {
+    if !offered(state, session) {
+        return Vec::new();
+    }
+    let (Some(port), operator) = (state.protocols.sources.clone(), session.identity.id) else {
+        return Vec::new();
+    };
+    let read = tokio::task::spawn_blocking(move || port.daily_results(operator)).await;
+    let Ok(Ok(left)) = read else {
+        return Vec::new();
+    };
+    let waiting = open_batches(state, session, BatchCommand::List, &left.batches).await
+        + open_batches(
+            state,
+            session,
+            BatchCommand::ClassList(Class::Authorities),
+            &left.authorities,
+        )
+        .await;
+    [
+        ("home-pending-harvests", waiting),
+        ("home-pending-harvests-failed", left.failed),
+    ]
+    .into_iter()
+    .filter(|(_, count)| *count > 0)
+    .map(|(key, count)| PendingChip {
+        module: "hub-catalog",
+        text: counted(&state.inner.i18n, key, count),
+        href: Some(LIST.to_owned()),
+    })
+    .collect()
+}
+
+/// How many of the batches `asked` for are still open in the ones `command` lists.
+async fn open_batches(
+    state: &AppState,
+    session: &ActiveSession,
+    command: BatchCommand,
+    asked: &[String],
+) -> usize {
+    if asked.is_empty() {
+        return 0;
+    }
+    match super::batch_reply(state, session, command).await {
+        Some(BatchReply::List(batches)) => batches
+            .iter()
+            .filter(|batch| batch.state != BatchState::Closed && asked.contains(&batch.id))
+            .count(),
+        _ => 0,
+    }
+}
+
 const fn reason_key(reason: LeftOut) -> &'static str {
     match reason {
         LeftOut::Deleted => "repositories-reason-deleted",
         LeftOut::Unknown => "repositories-reason-unknown",
         LeftOut::NoTitle => "repositories-reason-title",
         LeftOut::NotText => "repositories-reason-text",
+        LeftOut::NotAuthority => "repositories-reason-authority",
+        LeftOut::SameNumber => "repositories-reason-number",
+        LeftOut::Unresolved => "repositories-reason-unresolved",
     }
 }
 
@@ -190,15 +305,18 @@ fn line(state: &AppState, session: &ActiveSession, run: HarvestRun) -> HarvestLi
         ),
         state: state_text(t, &run),
         counts: if run.state == HarvestState::Done {
-            counts_text(t, &run.counts)
+            counts_text(t, run.holds, &run.counts)
         } else {
             Vec::new()
         },
         batch_of_another: run.batch.is_some() && !own,
-        batch: run
-            .batch
-            .filter(|_| own)
-            .map(|batch| format!("{}/{batch}", super::ROOT)),
+        batch: run.batch.filter(|_| own).map(|batch| {
+            let root = match run.holds {
+                Holds::Records => super::ROOT,
+                Holds::Authorities => super::scoped::root(Class::Authorities),
+            };
+            format!("{root}/{batch}")
+        }),
         refused: run
             .refused
             .into_iter()
@@ -213,7 +331,12 @@ fn line(state: &AppState, session: &ActiveSession, run: HarvestRun) -> HarvestLi
                 ],
             )
         }),
-        operator: run.login.unwrap_or_else(|| t.get("import-library-gone")),
+        operator: if run.automatic {
+            t.get("repositories-run-daily")
+        } else {
+            run.login.unwrap_or_else(|| t.get("import-library-gone"))
+        },
+        not_told: run.mail == Some(HarvestMail::NotSent),
     }
 }
 
@@ -257,6 +380,8 @@ async fn list(
             set: source.fields.set,
             state: t.get(if source.fields.paused {
                 "repositories-state-paused"
+            } else if source.fields.daily {
+                "repositories-state-daily"
             } else {
                 "repositories-state-used"
             }),
@@ -299,20 +424,46 @@ fn form_of(kept: Option<&HarvestSource>, typed: Option<HarvestSourceFields>) -> 
     let fields = fields.unwrap_or_else(|| HarvestSourceFields {
         name: String::new(),
         address: String::new(),
+        holds: Holds::Records,
         format: "marcxml".to_owned(),
         set: None,
         own_network: false,
         paused: false,
+        daily: false,
+        report_to: None,
     });
     RepositoryForm {
         row_version: kept.map(|kept| kept.row_version),
         name: fields.name,
         address: fields.address,
+        authorities: fields.holds == Holds::Authorities,
         format: fields.format,
         set: fields.set.unwrap_or_default(),
         own_network: fields.own_network,
         paused: fields.paused,
+        daily: fields.daily,
+        report_to: fields.report_to.unwrap_or_default(),
         unsaved,
+    }
+}
+
+fn authority_row(state: &AppState, authority: AuthorityThere) -> AuthorityThereRow {
+    let t = &state.inner.i18n;
+    let zone = state.inner.config.time_zone.clone();
+    let class = if authority.agent {
+        AuthorityClass::Agent
+    } else {
+        AuthorityClass::Subject
+    };
+    AuthorityThereRow {
+        url: crate::authority_list::address(&authority.heading, class, 1),
+        heading: authority.heading,
+        there: authority
+            .there
+            .unwrap_or_else(|| t.get("repositories-authority-deleted")),
+        works: counted(t, "authority-list-works", authority.works),
+        since: shown(t, authority.since.to_zoned(zone).date()),
+        identifier: authority.identifier,
     }
 }
 
@@ -325,6 +476,19 @@ fn deleted_row(state: &AppState, record: DeletedThere) -> DeletedThereRow {
         copies: counted(t, "repositories-copies", record.copies),
         since: shown(t, record.since.to_zoned(zone).date()),
         identifier: record.identifier,
+    }
+}
+
+/// How many lines there are, saying it when the page shows only the first ones. The texts
+/// are `{texts}-total` and `{texts}-first`.
+fn listed(t: &I18n, texts: &str, shown: usize, total: usize) -> String {
+    if total > DELETED_SHOWN {
+        t.get_numbers(
+            &format!("{texts}-first"),
+            &[("shown", number(shown)), ("total", number(total))],
+        )
+    } else {
+        counted(t, &format!("{texts}-total"), total)
     }
 }
 
@@ -341,8 +505,12 @@ async fn page(
         None => None,
         Some(kept) => {
             let id = kept.id;
+            // One kept from before a rule changed may not be asked; then nothing came of it.
+            let origin = kept.fields.request(None).map(|request| request.host());
             let read = tokio::task::spawn_blocking(move || {
-                Ok::<_, HarvestSourceError>((port.harvest_runs(id)?, port.deleted_there(id)?))
+                let authorities = port.authorities_there(id, &origin.unwrap_or_default())?;
+                let deleted = port.deleted_there(id)?;
+                Ok::<_, HarvestSourceError>((port.harvest_runs(id)?, deleted, authorities))
             });
             let Ok(Ok(read)) = read.await else {
                 return unavailable();
@@ -350,49 +518,59 @@ async fn page(
             Some(read)
         }
     };
-    let view = kept
-        .as_ref()
-        .zip(read)
-        .map(|(kept, (runs, (deleted, total)))| RepositoryView {
-            name: kept.fields.name.clone(),
-            address: kept.fields.address.clone(),
-            format: kept.fields.format.clone(),
-            set: kept.fields.set.clone(),
-            paused: kept.fields.paused,
-            going_on: runs
-                .iter()
-                .find(|run| run.state.is_open())
-                .map(|run| match run.state {
-                    HarvestState::Running if run.counts.pages > 0 => t.get_numbers(
-                        "repositories-going-on",
-                        &[
-                            ("pages", number(run.counts.pages)),
-                            ("records", number(run.counts.brought)),
-                        ],
+    let view =
+        kept.as_ref()
+            .zip(read)
+            .map(
+                |(kept, (runs, (deleted, total), (authorities, all)))| RepositoryView {
+                    authorities: kept.fields.holds == Holds::Authorities,
+                    authorities_total: listed(
+                        t,
+                        "repositories-authorities",
+                        authorities.len(),
+                        all,
                     ),
-                    _ => state_text(t, run),
-                }),
-            proposed: kept
-                .proposed_day()
-                .map(|day| day.to_string())
-                .unwrap_or_default(),
-            runs: runs
-                .into_iter()
-                .map(|run| line(state, session, run))
-                .collect(),
-            deleted_total: if total > DELETED_SHOWN {
-                t.get_numbers(
-                    "repositories-deleted-first",
-                    &[("shown", number(deleted.len())), ("total", number(total))],
-                )
-            } else {
-                counted(t, "repositories-deleted-total", total)
-            },
-            deleted: deleted
-                .into_iter()
-                .map(|record| deleted_row(state, record))
-                .collect(),
-        });
+                    authorities_there: authorities
+                        .into_iter()
+                        .map(|authority| authority_row(state, authority))
+                        .collect(),
+                    name: kept.fields.name.clone(),
+                    address: kept.fields.address.clone(),
+                    format: kept.fields.format.clone(),
+                    set: kept.fields.set.clone(),
+                    paused: kept.fields.paused,
+                    daily: kept.daily_by.as_ref().map(|by| match &by.login {
+                        Some(login) => t.get_with("repositories-daily-by", "login", login),
+                        None => t.get("repositories-daily-gone"),
+                    }),
+                    report_to: kept.fields.report_to.clone(),
+                    going_on: runs.iter().find(|run| run.state.is_open()).map(|run| {
+                        match run.state {
+                            HarvestState::Running if run.counts.pages > 0 => t.get_numbers(
+                                "repositories-going-on",
+                                &[
+                                    ("pages", number(run.counts.pages)),
+                                    ("records", number(run.counts.brought)),
+                                ],
+                            ),
+                            _ => state_text(t, run),
+                        }
+                    }),
+                    proposed: kept
+                        .proposed_day()
+                        .map(|day| day.to_string())
+                        .unwrap_or_default(),
+                    runs: runs
+                        .into_iter()
+                        .map(|run| line(state, session, run))
+                        .collect(),
+                    deleted_total: listed(t, "repositories-deleted", deleted.len(), total),
+                    deleted: deleted
+                        .into_iter()
+                        .map(|record| deleted_row(state, record))
+                        .collect(),
+                },
+            );
     let status = if said.refused.is_some() {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
@@ -492,6 +670,8 @@ struct Posted {
     #[serde(default)]
     endereco: String,
     #[serde(default)]
+    guarda: String,
+    #[serde(default)]
     formato: String,
     #[serde(default)]
     conjunto: String,
@@ -499,6 +679,10 @@ struct Posted {
     rede: String,
     #[serde(default)]
     pausado: String,
+    #[serde(default)]
+    diaria: String,
+    #[serde(default)]
+    aviso: String,
     #[serde(default)]
     desde: String,
     #[serde(default)]
@@ -510,13 +694,17 @@ struct Posted {
 impl Posted {
     fn fields(&self) -> HarvestSourceFields {
         let set = self.conjunto.trim();
+        let aviso = self.aviso.trim();
         HarvestSourceFields {
             name: self.nome.trim().to_owned(),
             address: self.endereco.trim().to_owned(),
+            holds: Holds::from_name(&self.guarda),
             format: self.formato.trim().to_owned(),
             set: (!set.is_empty()).then(|| set.to_owned()),
             own_network: self.rede == "sim",
             paused: self.pausado == "sim",
+            daily: self.diaria == "sim",
+            report_to: (!aviso.is_empty()).then(|| aviso.to_owned()),
         }
     }
 }
@@ -670,6 +858,14 @@ fn refused_text(t: &I18n, refusal: HarvestSourceRefusal) -> (String, Option<Repo
         HarvestSourceRefusal::BadName => (
             limited("repositories-error-name", MAX_SOURCE_NAME),
             Some(RepositoryField::Name),
+        ),
+        HarvestSourceRefusal::BadMail => (
+            t.get("repositories-error-mail"),
+            Some(RepositoryField::Mail),
+        ),
+        HarvestSourceRefusal::NoAuthorities => (
+            t.get("repositories-error-authorities"),
+            Some(RepositoryField::Format),
         ),
         HarvestSourceRefusal::NameTaken => (
             t.get("repositories-error-taken"),

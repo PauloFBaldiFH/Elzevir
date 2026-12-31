@@ -160,6 +160,7 @@ pub use staff_profiles::Standing;
 mod error;
 mod export;
 mod expression;
+mod harvest_authorities;
 mod harvest_items;
 mod harvest_sources;
 mod history;
@@ -426,12 +427,13 @@ mod write_refusals;
 mod writer;
 
 pub use backup::{
-    SnapshotInfo, inspect_snapshot, inspect_snapshot_controlled, snapshot_offline,
+    SnapshotInfo, inspect_snapshot, inspect_snapshot_controlled, last_recorded, snapshot_offline,
     supported_schema_version,
 };
 pub use config::StoreConfig;
 pub use elzevir::{ElzevirHandler, ElzevirStore, inspect_offline_administrator};
 pub use error::{CommandFailed, HasCause, StoreError, SubmitError};
+pub use harvest_authorities::AuthoritiesKept;
 pub use import::{NumberedImport, PendingAdd};
 pub use preview::{preview_import, preview_sheet, preview_table_source};
 pub use readers::ReadPool;

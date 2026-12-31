@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Class-specific mapping bound to an immutable complete original.
-use super::{MAX_BYTES, Prepared, Transport};
+use super::{MAX_BYTES, Prepared, Transport, Unit};
 pub use crate::import::independent::source_digest as digest;
 use crate::import::table::{Delimiter, Encoding};
 use serde::{Deserialize, Serialize};
@@ -216,6 +216,21 @@ pub fn document_from_reader(input: impl std::io::Read, plan: Plan) -> Result<Doc
     document(bytes, plan)
 }
 
+/// Reads one MARC21 record, in MARCXML, as an authority source would: what refuses it here
+/// refuses the whole source there.
+///
+/// # Errors
+/// Not one usable authority record.
+pub fn single(marcxml: &[u8]) -> Result<Unit, String> {
+    let prepared = super::read(marcxml, Transport::Xml)?;
+    let [unit] = <[Unit; 1]>::try_from(prepared.units)
+        .map_err(|_| "expected one authority record".to_owned())?;
+    if !forms_valid(&unit) {
+        return Err("invalid native authority form or identifier".into());
+    }
+    Ok(unit)
+}
+
 fn maria_document(
     input: impl std::io::Read,
     binding: &crate::import::inspection::MariaDbColumn,
@@ -267,7 +282,7 @@ fn finish(bytes: Vec<u8>, prepared: Prepared, plan: Plan) -> Result<Document, St
 /// Whether every form of `unit` has a usable heading and identifiers: not empty, within
 /// [`crate::authorities::MAX_HEADING`], without control characters, and a real-world
 /// object link that is an IRI.
-pub(super) fn forms_valid(unit: &super::Unit) -> bool {
+pub(super) fn forms_valid(unit: &Unit) -> bool {
     let forms = std::iter::once(&unit.authorized)
         .chain(&unit.variants)
         .chain(unit.relations.iter().filter_map(|r| r.form.as_ref()));

@@ -54,6 +54,7 @@ mod recipes;
 mod registration;
 mod relations;
 pub(crate) mod repositories;
+pub use repositories::harvest_message;
 mod scoped;
 mod source_sets;
 

@@ -546,6 +546,7 @@ fn off_text(t: &I18n, task: Task) -> String {
         Task::ReturnClaims => "task-off-return-claims",
         Task::BinPurge => "task-off-bin-purge",
         Task::Covers => "task-off-covers",
+        Task::Harvests => "task-off-harvests",
         Task::Backup => "task-off-backup",
         Task::RemoteCopy => "task-off-remote-copy",
         Task::RestoreRehearsal => "task-off-restore-rehearsal",

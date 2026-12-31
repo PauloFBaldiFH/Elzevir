@@ -220,6 +220,7 @@ mod loan_ports;
 mod loan_refusals;
 mod loan_simulator;
 mod lone_works;
+mod mail_lane;
 mod manual_entry;
 mod marc_left_out;
 mod missed_days;
@@ -442,6 +443,7 @@ pub use access::{
     AccessError, AccessPolicy, encrypted_access, normalize_hostname, restrict_access,
 };
 pub use catalog::StaffPorts;
+pub use importing::harvest_message;
 pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
 pub use page_problems::problems_text;
@@ -782,6 +784,8 @@ struct Shared {
     patron_addresses: patron_login::Addresses,
     /// Codes of discharges not confirmed, by the visitor's address.
     discharge_checks: patron_login::Attempts,
+    /// The way out of the mails a visitor asks for.
+    mail_lane: mail_lane::MailLane,
     /// Wrong numbers of requests, by the address they came from.
     partner_numbers: patron_login::Attempts,
     /// Whether accounts that chose nothing hear the sounds of the desk.
@@ -863,6 +867,7 @@ impl Shared {
             attempts: patron_login::Attempts::default(),
             patron_addresses: patron_login::Addresses::default(),
             discharge_checks: patron_login::Attempts::of(discharge_check::MOST_WRONG),
+            mail_lane: mail_lane::MailLane::default(),
             partner_numbers: patron_login::Attempts::of(
                 elzevir_app::interlibrary::partner_answers::MOST_WRONG,
             ),

@@ -11,6 +11,8 @@ use crate::server_config::{ServeArgs, Settings};
 /// How long a starting server may take before the panel reports it.
 const STARTUP: Duration = Duration::from_mins(1);
 const POLL: Duration = Duration::from_millis(250);
+/// How long another version has to start the server and say so, a little over its own wait.
+const RESTART: Duration = Duration::from_secs(75);
 
 /// Name of the allocator's setting for how long freed memory waits before it goes back
 /// to the operating system, in milliseconds.
@@ -139,13 +141,28 @@ pub(crate) fn restart(executable: &Path, directory: &Path, config: &Path) -> Res
     } else {
         command.arg("--data-dir").arg(directory);
     }
-    let status = command
+    let mut starting = command
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
-        .status()
+        .spawn()
         .map_err(|_| "cannot start the updated server")?;
-    if status.success() && running(directory) {
+    let deadline = Instant::now() + RESTART;
+    let started = loop {
+        match starting.try_wait() {
+            Ok(Some(status)) => break status.success(),
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(POLL),
+            // A version that never answers is a version that does not start.
+            _ => {
+                starting
+                    .kill()
+                    .and_then(|()| starting.wait().map(drop))
+                    .map_err(|_| "the version that does not answer could not be stopped")?;
+                break false;
+            }
+        }
+    };
+    if started && running(directory) {
         Ok(())
     } else {
         Err("the server did not start; see the logs in the data directory".into())
