@@ -5,10 +5,11 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use axum::Form;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use axum::routing::{get, post};
+use axum::{Form, Router};
 use elzevir_app::staff::{Permission, StaffId, hash_password};
 use elzevir_app::staff_profiles::{
     ProfileCommand, ProfileError, ProfileId, ProfileName, ProfileRefusal, StaffMember,
@@ -24,9 +25,27 @@ use crate::circulation::{ok, refused};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
-use crate::{AppState, render};
+use crate::{AppState, render, staff_account};
 
 const PATH: &str = "/equipe/admin/perfis";
+
+/// The addresses of the profiles and of the page of each account.
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/equipe/admin/perfis", get(profiles).post(change))
+        .route(
+            "/equipe/admin/perfis/contas/{id}",
+            get(staff_account::page).post(staff_account::change),
+        )
+        .route(
+            "/equipe/admin/perfis/contas/{id}/alcance",
+            post(staff_account::change_reach),
+        )
+        .route(
+            "/equipe/admin/perfis/contas/{id}/emergencia",
+            post(staff_account::change_emergency),
+        )
+}
 
 /// Query string of the page: what the last change did.
 #[derive(Deserialize)]
@@ -99,6 +118,7 @@ fn member_view(state: &AppState, profiles: &[StaffProfile], member: StaffMember)
             .collect(),
         permissions: shown(state, &member.permissions),
         active: member.active,
+        emergency: member.emergency,
         login: member.login,
     }
 }

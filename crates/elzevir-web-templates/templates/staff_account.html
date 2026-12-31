@@ -21,6 +21,13 @@
 {% endfor %}</fieldset>
 <button type="submit">{{ t.get("staff-reach-save") }}</button>
 </form>{% endif %}{% endif %}
+<h2 id="emergency">{{ t.get("staff-emergency") }}</h2>
+<p>{% if way_in %}{{ t.get("staff-emergency-marked") }}{% else if emergency %}{{ t.get("staff-emergency-idle") }}{% else %}{{ t.get("staff-emergency-unmarked") }}{% endif %}</p>
+<p class="form-hint">{{ t.get("staff-emergency-hint") }}</p>
+<form method="post" action="/equipe/admin/perfis/contas/{{ id }}/emergencia" class="checkout-box" aria-labelledby="emergency">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% if emergency %}<button type="submit" name="action" value="unmark">{{ t.get("staff-emergency-unmark") }}</button>{% else %}<button type="submit" name="action" value="mark">{{ t.get("staff-emergency-mark") }}</button>{% endif %}
+</form>
 <h2 id="report-branches">{{ t.get("staff-report-branches") }}</h2>
 <p class="form-hint">{{ scope }}</p>
 {% if let Some(text) = without_circulation %}<p class="form-hint">{{ text }}</p>{% endif %}

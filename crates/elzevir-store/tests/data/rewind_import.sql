@@ -1,3 +1,5 @@
+-- Undo migration 490 (the emergency access).
+DROP TABLE emergency_staff;
 -- Undo migration 489 (the hosts linked again): nothing to undo.
 -- Undo migration 488 (the debts that do not count to the limit of loans).
 ALTER TABLE account_lines DROP COLUMN counts_to_loans;
