@@ -185,6 +185,9 @@ pub struct SearchDocument {
     pub summary: Option<String>,
     /// The notes: general, contents and local, then the typed notes, in order.
     pub notes: Vec<String>,
+    /// What the OPAC shows under "More details", as words: it weighs less than the rest
+    /// (docs/specs/catalog/search.md, item 2a).
+    pub details: Vec<String>,
     /// Date of publication, as written.
     pub date: Option<String>,
     /// The content and carrier its description gives.
@@ -417,6 +420,10 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
             .chain(instance.typed_notes.iter().map(|note| note.text.clone()))
             .chain(instance.content_warnings.iter().cloned())
             .chain(instance.other_summaries.iter().cloned())
+            .collect(),
+        details: (instance.edition.iter().chain(&instance.physical))
+            .filter_map(|text| crate::description::descriptive_words(text))
+            .chain(crate::description::detail_texts(&instance.details))
             .collect(),
         date: instance.date.clone(),
         material: instance.material,

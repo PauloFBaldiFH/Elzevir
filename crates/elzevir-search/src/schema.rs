@@ -53,6 +53,7 @@ pub(crate) struct Fields {
     pub(crate) place: tantivy::schema::Field,
     pub(crate) summary: tantivy::schema::Field,
     pub(crate) note: tantivy::schema::Field,
+    pub(crate) detail: tantivy::schema::Field,
     pub(crate) date: tantivy::schema::Field,
     pub(crate) content: tantivy::schema::Field,
     pub(crate) carrier: tantivy::schema::Field,
@@ -215,6 +216,9 @@ pub(crate) fn build() -> (Schema, Fields) {
         summary: builder.add_text_field("summary", words.clone()),
         // Opening an index that predates note visibility must discard its private terms.
         note: builder.add_text_field("public_note", words),
+        // What the OPAC shows under "More details" (search.md, item 2a). An index without it
+        // has another schema, so it is dropped and filled again when it is opened.
+        detail: builder.add_text_field("detail", indexed_words.clone()),
         date: builder.add_text_field("date", STORED),
         content: builder.add_text_field("content", code.clone() | FAST),
         carrier: builder.add_text_field("carrier", code.clone() | FAST),
@@ -278,7 +282,7 @@ pub(crate) fn build() -> (Schema, Fields) {
     // No document has it: its name says how the values are written, so that an index with
     // them written another way has another schema and is built again when it opens. Two: the
     // ISBN and the ISSN lost every sign, not only the hyphen (BIB-9). Three: accents apart
-    // from their letters are joined (item 2a).
+    // from their letters are joined (item 2b).
     builder.add_text_field("written_3", TextOptions::default());
     (builder.build(), fields)
 }

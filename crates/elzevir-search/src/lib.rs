@@ -308,6 +308,7 @@ impl TantivyIndex {
             (f.subject, &source.subjects),
             (f.subject, &source.subject_variants),
             (f.note, &source.notes),
+            (f.detail, &source.details),
             (f.identifier, &source.identifiers),
             (f.cancelled_number, &source.cancelled_numbers),
             (f.barcode, &source.barcodes),
@@ -443,6 +444,7 @@ impl TantivyIndex {
             f.place,
             f.summary,
             f.note,
+            f.detail,
             f.host_item,
         ];
         // A repository search also finds the names of digital collections (stage 4b).
@@ -457,6 +459,7 @@ impl TantivyIndex {
         parser.set_field_boost(f.title, 2.0);
         parser.set_field_boost(f.work_title, 2.0);
         parser.set_field_boost(f.other_title, 2.0);
+        parser.set_field_boost(f.detail, 0.5);
         // User input is never an error: whatever the grammar cannot read is dropped.
         let (mut words, _ignored) = parser.parse_query_lenient(text);
         // Koha completes every word but those of a phrase in quotes. The completed words
@@ -1109,6 +1112,7 @@ mod tests {
             place: None,
             summary: None,
             notes: Vec::new(),
+            details: Vec::new(),
             date: Some("c1998".to_owned()),
             material: Material::default(),
             classification: None,

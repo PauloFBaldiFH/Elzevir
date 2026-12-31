@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! How every index of the search splits text into words
-//! (docs/specs/catalog/search.md, item 2a).
+//! (docs/specs/catalog/search.md, item 2b).
 
 use std::borrow::Cow;
 

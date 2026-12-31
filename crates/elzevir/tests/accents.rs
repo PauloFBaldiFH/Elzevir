@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! One name is one name, whether its accents came in one character with their letters or
-//! apart (docs/specs/marc/character-conversion.md, item 16; search.md, item 2a).
+//! apart (docs/specs/marc/character-conversion.md, item 16; search.md, item 2b).
 #![expect(
     clippy::unwrap_used,
     reason = "integration helpers fail the test on error"
