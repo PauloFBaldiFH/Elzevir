@@ -69,6 +69,7 @@ use elzevir_domain::symbology::CardCode;
 use elzevir_domain::technical_policy::{
     OrderColumns, TechnicalFile, TechnicalPolicy, TechnicalRow,
 };
+use elzevir_domain::uncounted_debts::UncountedDebts;
 use elzevir_domain::withdrawal::WithdrawalBlocks;
 use rusqlite::{Connection, OptionalExtension, Row};
 use std::borrow::Cow;
@@ -509,7 +510,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     send_when_cancelled,
                     allow_renewal_limit_override, allow_renewal_debt_override,
                     allow_renewal_on_hold_override, renewal_exception_passes_rest,
-                    copy_to_guarantors, tell_waiting_holds_at_checkin, tell_debt_at_checkin, confirm_parts
+                    copy_to_guarantors, tell_waiting_holds_at_checkin, tell_debt_at_checkin, confirm_parts,
+                    debts_not_counted
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -716,6 +718,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     tell_waiting_holds_at_checkin: flag(row, 179)?,
                     tell_debt_at_checkin: flag(row, 180)?,
                     confirm_parts: flag(row, 181)?,
+                    debts_not_counted: text(row, 182)?.as_deref().map(UncountedDebts::from_text),
                 })
             },
         )

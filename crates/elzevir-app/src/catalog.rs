@@ -1957,6 +1957,8 @@ pub struct CodeLists {
     pub read_here: Vec<i64>,
     /// The branches the public does not see (docs/specs/opac/branches.md, item 11).
     pub not_public: BTreeSet<BranchId>,
+    /// The branches where no hold is picked up (docs/specs/circulation/holds.md, item 5b).
+    pub without_pickup: BTreeSet<BranchId>,
     /// The groups of branches, by name (docs/specs/operations/branch-groups.md).
     pub groups: Vec<crate::branch_groups::StoredGroup>,
     /// Circulation policies.
@@ -2009,6 +2011,13 @@ impl CodeLists {
         self.branches
             .iter()
             .filter(|branch| !self.not_public.contains(&branch.id))
+    }
+
+    /// The branches where holds are picked up, in name order.
+    pub fn pickup_branches(&self) -> impl Iterator<Item = &Named<BranchId>> {
+        self.branches
+            .iter()
+            .filter(|branch| !self.without_pickup.contains(&branch.id))
     }
 
     /// The name of a circulation policy.

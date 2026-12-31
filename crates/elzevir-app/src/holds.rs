@@ -440,6 +440,10 @@ pub enum HoldRefused {
     /// The pickup branch does not exist.
     #[error("no such branch")]
     UnknownBranch,
+    /// The library picks up no hold at this branch (Koha: `libraryNotPickupLocation`;
+    /// holds.md, item 5b).
+    #[error("the branch takes no hold for pickup")]
+    NoPickupThere,
     /// The days asked for are not taken (holds.md, items 3b and 9a).
     #[error(transparent)]
     Days(HoldDaysRefusal),
@@ -536,6 +540,7 @@ impl HoldRefused {
                 HoldNoteRefusal::TooLong(_) => "hold-error-note-too-long",
             },
             Self::UnknownBranch => "hold-error-unknown-branch",
+            Self::NoPickupThere => "hold-error-no-pickup-there",
             Self::UnknownHold => "hold-error-unknown-hold",
             Self::UnknownReason => "hold-reason-error-unknown",
             Self::WrongItem => "hold-error-wrong-item",

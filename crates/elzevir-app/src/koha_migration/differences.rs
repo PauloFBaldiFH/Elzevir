@@ -37,13 +37,6 @@ pub struct Differences {
     pub holds_of_type: usize,
     /// Holds Koha always keeps last (`lowestPriority`).
     pub holds_always_last: usize,
-    /// The names of the kinds of debt that do not count to the limit
-    /// (`account_debit_types.restricts_checkouts`).
-    pub debts_not_counted: Vec<String>,
-    /// The patrons who owe something of those kinds.
-    pub patrons_debts_not_counted: usize,
-    /// The names of the branches where no hold is picked up (`pickup_location`).
-    pub branches_without_pickup: Vec<String>,
 }
 
 /// The rules that count loans (`C4::Circulation::TooMany`).
@@ -72,19 +65,10 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, today: Date, plan: &mut K
         plan,
         &mut found,
     );
-    debts_not_counted(
-        (rows(Table::DebitTypes), rows(Table::AccountLines)),
-        &mut found,
-    );
     found.holds_always_last = rows(Table::Reserves)
         .iter()
         .filter(|row| is_on(row, "lowestpriority"))
         .count();
-    found.branches_without_pickup = rows(Table::Branches)
-        .iter()
-        .filter(|row| text(row, "pickup_location").as_deref() == Some("0"))
-        .filter_map(|row| named(row, "branchname", "branchcode"))
-        .collect();
     plan.differences = found;
 }
 
@@ -154,29 +138,6 @@ fn summed_types((types, items): (&[Row], &[Row]), plan: &KohaPlan, found: &mut D
         .collect();
 }
 
-/// Koha: `Koha::Account::non_issues_charges`
-fn debts_not_counted((types, lines): (&[Row], &[Row]), found: &mut Differences) {
-    let spared: BTreeMap<String, String> = types
-        .iter()
-        .filter(|row| text(row, "restricts_checkouts").as_deref() == Some("0"))
-        .filter_map(|row| Some((text(row, "code")?, named(row, "description", "code")?)))
-        .collect();
-    let mut used = BTreeSet::new();
-    let mut patrons = BTreeSet::new();
-    for row in lines {
-        let owed = super::accounts::cents(text(row, "amountoutstanding").as_deref())
-            .is_some_and(|(amount, _)| amount.0 > 0);
-        if let Some(name) = text(row, "debit_type_code").and_then(|code| spared.get(&code))
-            && owed
-        {
-            used.insert(name.clone());
-            patrons.extend(number(text(row, "borrowernumber").as_deref()));
-        }
-    }
-    found.debts_not_counted = used.into_iter().collect();
-    found.patrons_debts_not_counted = patrons.len();
-}
-
 /// The only Item of each type each record has: the one a hold for that type can take.
 pub(super) struct OnlyItems(BTreeMap<(u64, String), Option<u64>>);
 
@@ -221,6 +182,7 @@ impl OnlyItems {
 
 #[cfg(test)]
 mod tests {
+    use elzevir_domain::account::DebitType;
     use jiff::tz::TimeZone;
 
     use super::*;
@@ -261,7 +223,10 @@ mod tests {
         ));
         assert_eq!(plan.differences.lifted_by_payment, ["Dívida"]);
         assert_eq!(plan.differences.patrons_lifted_by_payment, 1);
-        assert_eq!(plan.differences.branches_without_pickup, ["Depósito"]);
+        let pickup: Vec<_> = (plan.branches.iter())
+            .map(|branch| (branch.name.as_str(), branch.pickup))
+            .collect();
+        assert_eq!(pickup, [("Central", Some(true)), ("Depósito", Some(false))]);
     }
 
     #[test]
@@ -299,12 +264,12 @@ mod tests {
     }
 
     #[test]
-    fn a_debt_that_does_not_count_to_the_limit_is_told_only_when_owed() {
+    fn a_debt_that_does_not_count_to_the_limit_comes_with_its_mark() {
         let plan = read(&format!(
             "{BRANCHES}CREATE TABLE `account_debit_types` (`code` varchar(80), `description` text, \
              `restricts_checkouts` tinyint);\n\
              INSERT INTO `account_debit_types` VALUES ('COP','Cópias',0),('OVERDUE','Multa',1),\
-             ('BRI','Brinde',0);\n\
+             ('BRI','Brinde',1),('RENT','Aluguel',0),('PAYOUT','Devolvido',0);\n\
              CREATE TABLE `accountlines` (`accountlines_id` int, `borrowernumber` int, \
              `date` timestamp, `amount` decimal(28,6), `debit_type_code` varchar(80), \
              `amountoutstanding` decimal(28,6), `timestamp` timestamp);\n\
@@ -313,8 +278,16 @@ mod tests {
              (2,2,'2026-12-01 10:00:00',5.000000,'BRI',0.000000,'2026-12-01 10:00:00'),\
              (3,2,'2026-12-01 10:00:00',5.000000,'OVERDUE',5.000000,'2026-12-01 10:00:00');\n"
         ));
-        assert_eq!(plan.differences.debts_not_counted, ["Cópias"]);
-        assert_eq!(plan.differences.patrons_debts_not_counted, 1);
+        assert_eq!(
+            plan.debts_not_counted,
+            [DebitType::Payout, DebitType::Rent],
+            "the kinds known here are said once"
+        );
+        let marks: Vec<_> = (plan.accounts.iter())
+            .flat_map(|account| &account.lines)
+            .map(|line| (line.accountlines_id, line.counts_to_loans))
+            .collect();
+        assert_eq!(marks, [(1, Some(false)), (2, Some(true)), (3, None)]);
     }
 
     #[test]

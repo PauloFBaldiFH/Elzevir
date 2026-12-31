@@ -12,8 +12,10 @@ use elzevir_domain::guarantor::{
     check_guarantors, read_relationships,
 };
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
+use elzevir_domain::uncounted_debts::UncountedDebts;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::accounts::counts_to_loans;
 use crate::patrons::refused;
 use crate::{CommandFailed, StoreError};
 
@@ -340,23 +342,32 @@ pub(crate) fn set_view(connection: &Connection, patron: PatronId, view: Guaranto
     Ok(PatronOutput::GuarantorViewSet(patron))
 }
 
-/// What the patron's guarantees owe.
-const GUARANTEES_OWE: &str = "SELECT coalesce(sum(outstanding), 0) FROM account_lines
-     WHERE debit_type IS NOT NULL
-       AND patron_id IN (SELECT guarantee_id FROM patron_guarantors WHERE guarantor_id = ?1)";
+/// What the patron's guarantees owe that counts to the limit of loans.
+const GUARANTEES_OWE: &str = concat!(
+    "SELECT coalesce(sum(outstanding), 0) FROM account_lines
+     WHERE patron_id IN (SELECT guarantee_id FROM patron_guarantors WHERE guarantor_id = ?1)
+       AND ",
+    counts_to_loans!()
+);
 
 /// What the patron's guarantees owe together, whether the category limits it or not
 /// (docs/specs/circulation/discharge.md, item 5).
 pub(crate) fn guarantees_owe(connection: &Connection, patron: PatronId) -> rusqlite::Result<Money> {
     connection
-        .prepare_cached(GUARANTEES_OWE)?
+        .prepare_cached(
+            "SELECT coalesce(sum(outstanding), 0) FROM account_lines
+             WHERE debit_type IS NOT NULL AND patron_id IN (
+                 SELECT guarantee_id FROM patron_guarantors WHERE guarantor_id = ?1)",
+        )?
         .query_row([patron.0], |row| row.get(0))
         .map(Money)
 }
 
 /// What the family owes: the patron's guarantors, or for a patron without any the
-/// guarantors of their guarantees, and all those guarantors' guarantees, each once.
-const FAMILY_OWES: &str = "WITH mine AS (
+/// guarantors of their guarantees, and all those guarantors' guarantees, each once. Only what
+/// counts to the limit of loans.
+const FAMILY_OWES: &str = concat!(
+    "WITH mine AS (
          SELECT guarantor_id AS id FROM patron_guarantors
          WHERE guarantee_id = ?1 AND guarantor_id IS NOT NULL),
      guarantors AS (
@@ -370,15 +381,19 @@ const FAMILY_OWES: &str = "WITH mine AS (
          UNION SELECT guarantee_id FROM patron_guarantors
          WHERE guarantor_id IN (SELECT id FROM guarantors))
      SELECT coalesce(sum(outstanding), 0) FROM account_lines
-     WHERE debit_type IS NOT NULL AND patron_id IN (SELECT id FROM family)";
+     WHERE patron_id IN (SELECT id FROM family) AND ",
+    counts_to_loans!()
+);
 
-/// What the patron's family owes, for each limit the patron's category sets (item 10).
+/// What the patron's family owes, for each limit the patron's category sets (item 10), but the
+/// debts of the kinds `spared`.
 ///
 /// Koha: `Koha::Patron::is_patron_inside_charge_limits` and `relationships_debt`, with
 /// the guarantors and this patron included.
 pub(crate) fn family_debt(
     connection: &Connection,
     patron: PatronId,
+    spared: UncountedDebts,
 ) -> rusqlite::Result<FamilyDebt> {
     let limits: Option<(Option<i64>, Option<i64>)> = connection
         .query_row(
@@ -394,7 +409,10 @@ pub(crate) fn family_debt(
         let Some(limit) = limit.filter(|limit| *limit != 0) else {
             return Ok(None);
         };
-        let owed = connection.query_row(sql, [patron.0], |row| row.get(0))?;
+        let owed =
+            connection.query_row(sql, params![patron.0, spared.between_commas()], |row| {
+                row.get(0)
+            })?;
         Ok(Some(LimitedDebt {
             owed: Money(owed),
             limit: Money(limit),

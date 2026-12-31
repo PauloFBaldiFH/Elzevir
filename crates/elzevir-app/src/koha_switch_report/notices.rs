@@ -113,14 +113,16 @@ pub enum SwitchNotice {
         /// The holds.
         holds: u64,
     },
-    /// Kinds of debt that did not count to the limit, and count here.
+    /// Kinds of debt that did not count to the limit, and counted here. Only the reports kept
+    /// before migration 488 say it: the switch brings the mark of each kind since.
     DebtsNotCounted {
         /// The names of the kinds.
         kinds: Vec<String>,
         /// The patrons who owe something of them.
         patrons: u64,
     },
-    /// Branches where no hold was picked up, which offer it here.
+    /// Branches where no hold was picked up, which offered it here. Only the reports kept
+    /// before migration 487 say it: the switch brings the mark of each branch since.
     BranchesWithoutPickup {
         /// The names of the branches.
         branches: Vec<String>,
@@ -273,12 +275,6 @@ fn differences(found: &Differences, notices: &mut Vec<SwitchNotice>) {
             patrons: count(found.patrons_lifted_by_payment),
         });
     }
-    if found.patrons_debts_not_counted > 0 {
-        notices.push(SwitchNotice::DebtsNotCounted {
-            kinds: found.debts_not_counted.clone(),
-            patrons: count(found.patrons_debts_not_counted),
-        });
-    }
     notices.extend(
         found
             .summed_types
@@ -297,11 +293,6 @@ fn differences(found: &Differences, notices: &mut Vec<SwitchNotice>) {
     if found.holds_always_last > 0 {
         notices.push(SwitchNotice::HoldsAlwaysLast {
             holds: count(found.holds_always_last),
-        });
-    }
-    if !found.branches_without_pickup.is_empty() {
-        notices.push(SwitchNotice::BranchesWithoutPickup {
-            branches: found.branches_without_pickup.clone(),
         });
     }
 }

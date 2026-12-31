@@ -351,6 +351,28 @@ pub(crate) async fn desks(
         .collect())
 }
 
+/// The branches where a hold may be picked up, with `at` chosen when it is one of them
+/// (docs/specs/circulation/holds.md, item 5b).
+///
+/// Koha: `reserve/request.pl`, which lists the libraries with `pickup_location` on.
+pub(crate) async fn pickups(
+    state: &AppState,
+    at: Option<BranchId>,
+) -> Result<Vec<DeskOption>, Response> {
+    let catalog = Arc::clone(&state.inner.opac.catalog);
+    let Ok(Ok(codes)) = tokio::task::spawn_blocking(move || catalog.codes()).await else {
+        return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
+    };
+    Ok(codes
+        .pickup_branches()
+        .map(|branch| DeskOption {
+            id: branch.id.0,
+            selected: Some(branch.id) == at,
+            name: branch.name.clone(),
+        })
+        .collect())
+}
+
 /// Where a desk form starts: the branch the last action named, and otherwise the session's
 /// active branch (docs/specs/operations/staff-profiles.md, item 54).
 pub(crate) async fn desk_at(
@@ -996,6 +1018,7 @@ struct Beside {
     hold_form: HoldForm,
     set_renewal: bool,
     desks: Vec<DeskOption>,
+    pickups: Vec<DeskOption>,
     messages: Option<MessagesPanel>,
     loans: Vec<elzevir_web_templates::LoanLine>,
     claims: elzevir_web_templates::PatronClaims,
@@ -1038,7 +1061,9 @@ async fn beside(
         })
         .map_err(IntoResponse::into_response)?;
     // The patron's own branch stands in only without branches to read.
-    let desks = desks(state, at.or(Some(patron.fields.branch))).await?;
+    let at = at.or(Some(patron.fields.branch));
+    let desks = desks(state, at).await?;
+    let pickups = pickups(state, at).await?;
     let messages = crate::patron_messages::panel(state, patron, messages).await?;
     let (serial_alerts, routing_lists) = crate::serials::patron_rows(state, session, id).await;
     let (loans, claims) = crate::return_claims::on_record(state, id, loans).await;
@@ -1052,6 +1077,7 @@ async fn beside(
         hold_form,
         set_renewal,
         desks,
+        pickups,
         messages,
         loans,
         claims,
@@ -1154,6 +1180,7 @@ pub(crate) async fn page(
         loans: beside.loans,
         claims: beside.claims,
         desks: beside.desks,
+        pickups: beside.pickups,
         due_preview,
         due_awaiting,
         chosen_due: crate::chosen_due::field(state, session, headers, (id, outcome.chosen_due)),

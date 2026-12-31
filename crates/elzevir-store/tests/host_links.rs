@@ -660,3 +660,106 @@ fn the_screens_read_each_instance_s_hosts_and_a_host_s_parts_by_title() {
     // (item 26).
     assert_eq!((parts.total, parts.hidden, parts.public_total()), (3, 1, 2));
 }
+
+/// A database as it was before the last migration, which links the hosts again, with `links`
+/// changed by hand to what an older version left.
+fn before_the_links_were_made_again(path: &Path, links: &str) {
+    rusqlite::Connection::open(path.join("elzevir.db"))
+        .unwrap()
+        .execute_batch(&format!("{links}; PRAGMA user_version = 488;"))
+        .unwrap();
+}
+
+/// Migration 489: the links made before the title had a say are made again by the rules of
+/// today, with nothing else touched (item 8; audit of rules, BIB-3).
+#[test]
+fn the_links_an_older_version_made_are_made_again_and_the_right_ones_stay() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    let entry = |w: &str, title: &str| data(*b"773", *b"0 ", &[(b't', title), (b'w', w)]);
+    let journal = "Revista de história";
+    let records = [
+        record("345", "BR-X", "Culinária paranaense", Vec::new()),
+        record("346", "BR-X", journal, Vec::new()),
+        record("1", "", "De fora", vec![entry("(BR-OUTRA)345", journal)]),
+        record("2", "", "Outro título", vec![entry("345", journal)]),
+        record("3", "", "Certo", vec![entry("346", journal)]),
+        record("4", "", "Sem ligação", vec![entry("(BR-X)346", journal)]),
+    ];
+    import(&store, &records);
+    drop(store);
+    let right = [link("Certo", 0, journal), link("Sem ligação", 0, journal)];
+    assert_eq!(links(dir.path()), right);
+    let wrong = |part: &str| {
+        format!(
+            "INSERT INTO instance_hosts (part_id, entry, host_id)
+             SELECT p.id, 0, h.id FROM instances p, instances h
+             WHERE p.title = '{part}' AND h.title = 'Culinária paranaense'"
+        )
+    };
+    before_the_links_were_made_again(
+        dir.path(),
+        &format!(
+            "{}; {}; DELETE FROM instance_hosts
+             WHERE part_id = (SELECT id FROM instances WHERE title = 'Sem ligação')",
+            wrong("De fora"),
+            wrong("Outro título")
+        ),
+    );
+    assert_eq!(links(dir.path()).len(), 3);
+    let versions = || {
+        let of = |title| version(dir.path(), title);
+        [
+            "De fora",
+            "Outro título",
+            "Sem ligação",
+            "Certo",
+            journal,
+            "Culinária paranaense",
+        ]
+        .map(of)
+    };
+    let (before, mark) = (versions(), last_effect(dir.path()));
+    let store = open(dir.path());
+    let mut out = Vec::new();
+    export_marc21(&store, &mut out, &ExportOptions::default()).unwrap();
+    assert_eq!(out, file(&records), "no record changes");
+    drop(store);
+    assert_eq!(links(dir.path()), right);
+    let [one, two, three, others @ ..] = before;
+    let after = versions();
+    assert_eq!(after[..3], [one + 1, two + 1, three + 1]);
+    assert_eq!(after[3..], others);
+    assert_eq!(
+        reindexed_since(dir.path(), mark),
+        ["De fora", "Outro título", "Sem ligação"]
+    );
+    // Run again, it finds nothing to do.
+    let mark = last_effect(dir.path());
+    before_the_links_were_made_again(dir.path(), "");
+    drop(open(dir.path()));
+    assert_eq!((links(dir.path()), versions()), (right.to_vec(), after));
+    assert!(reindexed_since(dir.path(), mark).is_empty());
+}
+
+/// A wrong link that closed a circle kept a right one out: both are put right in one run,
+/// whichever comes first.
+#[test]
+fn a_wrong_link_that_closed_a_circle_gives_way_to_the_right_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    let entry = |w: &str, title: &str| data(*b"773", *b"0 ", &[(b't', title), (b'w', w)]);
+    let part = record("50", "", "Artigo", vec![entry("60", "Revista")]);
+    let host = record("60", "", "Revista", vec![entry("50", "Outra coisa")]);
+    import(&store, &[part, host]);
+    drop(store);
+    let right = [link("Artigo", 0, "Revista")];
+    assert_eq!(links(dir.path()), right);
+    before_the_links_were_made_again(
+        dir.path(),
+        "UPDATE instance_hosts SET part_id = host_id, host_id = part_id",
+    );
+    assert_eq!(links(dir.path()), [link("Revista", 0, "Artigo")]);
+    drop(open(dir.path()));
+    assert_eq!(links(dir.path()), right);
+}

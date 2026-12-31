@@ -1839,7 +1839,15 @@ const MIGRATIONS: &[&str] = &[
     include_str!("interlibrary_messages.sql"),
     // 486: the number of each active hold from Koha (koha-circulation.md, item 5).
     include_str!("koha_active_hold_keys.sql"),
-    // 487: what the last count of a kit missed of its pieces (kits.md, item 6).
+    // 487: the branches where no hold is picked up (docs/specs/circulation/holds.md, item 5b),
+    // none at first.
+    include_str!("hold_pickup_mark.sql"),
+    // 488: the kinds of debt that do not count to the limit of loans (docs/specs/circulation/
+    // account.md, item 8a); columns added in code when missing.
+    "",
+    // 489: the hosts and parts linked again by the rules of today, `host_links`.
+    "",
+    // 490: what the last count of a kit missed of its pieces (kits.md, item 6).
     include_str!("missing_pieces.sql"),
 ];
 
@@ -2183,6 +2191,10 @@ const CHECKIN_TOLD_VERSION: i64 = 473;
 const REGISTRATION_MAILS_VERSION: i64 = 474;
 /// The migration of the parts of an Item.
 const ITEM_PARTS_VERSION: i64 = 475;
+/// The migration of the kinds of debt that do not count to the limit of loans.
+const DEBTS_NOT_COUNTED_VERSION: i64 = 488;
+/// The migration that links the hosts and parts again by the rules of today.
+const HOSTS_AGAIN_VERSION: i64 = 489;
 /// The migration of the notes and the records the public does not see.
 const HIDDEN_FROM_PUBLIC_VERSION: i64 = 476;
 /// The migration of what the library asks of who catalogs.
@@ -2930,6 +2942,10 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         }
         CATALOG_FORM_VERSION => {
             crate::catalog_columns::add_catalog_form_columns(connection)?;
+        }
+        HOSTS_AGAIN_VERSION => crate::host_links::link_all_again(connection)?,
+        DEBTS_NOT_COUNTED_VERSION => {
+            crate::circulation_columns::add_debts_not_counted_columns(connection)?;
         }
         SUBSCRIPTION_COPY_VERSION => {
             crate::circulation_columns::add_subscription_copy_column(connection)?;
