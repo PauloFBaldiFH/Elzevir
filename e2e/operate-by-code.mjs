@@ -69,7 +69,8 @@ function library() {
     INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitor', 12);
     INSERT INTO circulation_policies (id, name) VALUES (1, 'Livro');
     INSERT INTO circulation_rules (kind, value) VALUES
-      ('issuelength', '14'), ('lengthunit', 'days'), ('maxissueqty', '2'), ('renewalsallowed', '5');
+      ('issuelength', '14'), ('lengthunit', 'days'), ('maxissueqty', '2'), ('renewalsallowed', '5'),
+      ('renewalperiod', '14');
   `);
   const item = db.prepare(
     "INSERT INTO items (instance_id, barcode, home_branch, holding_branch, policy_id) SELECT id, ?, 1, 1, 1 FROM instances LIMIT 1",
