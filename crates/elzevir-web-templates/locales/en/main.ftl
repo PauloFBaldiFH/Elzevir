@@ -3067,6 +3067,12 @@ patron-field-error-printed-on-cards = Card designs print this field: { $designs 
 patron-field-error-unknown = That field or option no longer exists.
 patron-group-extra = Additional fields
 patron-extra-only-for = only for
+patron-extra-other-category = { $count ->
+    [one] This patron has 1 field of another category.
+   *[other] This patron has { $count } fields of another category.
+}
+patron-extra-kept = Saving keeps what is there, even if you empty the box. Only “Erase” takes it away.
+patron-extra-erase = Erase what is in “{ $field }”
 patron-extra-error-missing = A required field (marked below) has no value.
 patron-extra-error-invalid = A field (marked below) has a value that is not valid: a date that is not one, a text longer than 255 characters, or an option that no longer exists.
 patron-extra-error-repeated = A field (marked below) takes one value, or at most 20.
@@ -8838,6 +8844,7 @@ trail-change = { $part }: { $was } → { $became }
 trail-change-unshown = { $part } changed
 trail-category-notices = Notices, taken from the new category
 trail-additional-fields = Additional fields
+trail-additional-field = Additional field “{ $name }”
 trail-patron-gone = This patron's History is not shown.
 trail-patron-gone-value = Patron number { $patron } was anonymized or does not exist.
 trail-patron-gone-source = An anonymized patron's History would be a reading history without consent, so no screen shows it (data protection).

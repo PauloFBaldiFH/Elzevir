@@ -48,6 +48,7 @@ fn update(fields: PatronFields) -> WriteCommand {
         row_version: 1,
         category_notices: false,
         checked_on: None,
+        erase: Vec::new(),
         fields,
     })))
 }

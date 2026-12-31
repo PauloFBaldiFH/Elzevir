@@ -2421,6 +2421,7 @@ fn circulation_keeps_the_category_at_return_after_patron_changes() {
         row_version: stored.row_version,
         category_notices: false,
         checked_on: None,
+        erase: Vec::new(),
         fields: PatronFields {
             category: new_category,
             reading_history: ReadingHistory::Kept,

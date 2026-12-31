@@ -59,6 +59,7 @@ fn changed(data: &Path, ana: i64) {
             row_version: patron.row_version,
             category_notices: false,
             checked_on: None,
+            erase: Vec::new(),
             fields,
         }))),
     );

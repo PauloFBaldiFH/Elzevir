@@ -159,6 +159,7 @@ impl Library {
                 row_version: stored.row_version,
                 category_notices: false,
                 checked_on: Some(day),
+                erase: Vec::new(),
                 fields,
             })),
         )

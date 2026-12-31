@@ -520,6 +520,77 @@ fn additional_values_are_typed_on_the_form_shown_on_the_record_and_searched() {
     assert!(record.contains("<dt>School</dt><dd>Escola Fictícia</dd>"));
 }
 
+/// Finding LEIT-1 of the cataloguing study, inverted: a new category, and then a new phone,
+/// leave the course where it was, the screens say so, and only "Erase" takes it away.
+#[test]
+fn a_value_of_another_category_stays_until_it_is_erased() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let lei = sign_in(address, "lei");
+    let cir = sign_in(address, "cir");
+    let get = |path: &str| request(address, "GET", path, &lei, "");
+    // Who lends opens the record and its History.
+    let at_the_desk = |path: &str| request(address, "GET", path, &cir, "");
+    let token = csrf(&get("/equipe/leitores/campos")).to_owned();
+    let form = format!("{lei}Content-Type: application/x-www-form-urlencoded\r\n");
+    let post = |path: &str, body: &str| {
+        let body = format!("csrf={token}&{body}");
+        request(address, "POST", path, &form, &body)
+    };
+    let category = post(
+        "/equipe/leitores/categorias",
+        "action=create&name=Community&months=12",
+    );
+    assert_status(&category, 303);
+    let field = post(
+        "/equipe/leitores/campos",
+        "action=create&name=Course&kind=text&category=1",
+    );
+    assert_status(&field, 303);
+    let person = "cardnumber=000300&surname=Souza&branch=1&expires=2030-01-01";
+    let added = post(
+        "/equipe/leitores/novo",
+        &format!("{person}&category=1&extra.1.0=Letters"),
+    );
+    assert_status(&added, 303);
+    let id = added
+        .lines()
+        .find_map(|line| line.strip_prefix("location: /equipe/leitores/"))
+        .and_then(|rest| rest.split('/').next())
+        .unwrap();
+    let record = format!("/equipe/leitores/{id}");
+    let edit = format!("{record}/editar");
+    let save = |body: &str| {
+        let page = get(&edit);
+        let version = page.split("name=\"row_version\" value=\"").nth(1).unwrap();
+        let version = version.split('"').next().unwrap();
+        let body = format!("{person}&row_version={version}&{body}");
+        let saved = post(&edit, &body);
+        assert_status(&saved, 303);
+    };
+    assert!(!get(&edit).contains("of another category"));
+
+    save("category=2&moved_to=2&extra.1.0=Letters");
+    save("category=2&phone=4433221100&extra.1.0=");
+    let page = get(&edit);
+    assert!(page.contains("This patron has 1 field of another category."));
+    assert!(page.contains("name=\"extra.1.0\" value=\"Letters\""));
+    assert!(page.contains("name=\"erase_extra\" value=\"1\""));
+    let page = at_the_desk(&record);
+    assert!(page.contains("This patron has 1 field of another category."));
+    assert!(page.contains("<dd>Letters</dd>") && page.contains("(only for Estudante)"));
+    // Keeping it is not a change, so the History names the field only once it is erased.
+    let named = "Additional field “Course”";
+    assert!(!at_the_desk(&format!("{record}/historico")).contains(named));
+
+    save("category=2&phone=4433221100&extra.1.0=Letters&erase_extra=1");
+    assert!(!at_the_desk(&record).contains("Letters"));
+    let history = at_the_desk(&format!("{record}/historico"));
+    assert!(history.contains(named), "{history}");
+    assert!(!history.contains("Letters"));
+}
+
 #[test]
 fn a_patron_is_enrolled_and_edited_on_the_form() {
     let data = tempfile::tempdir().unwrap();

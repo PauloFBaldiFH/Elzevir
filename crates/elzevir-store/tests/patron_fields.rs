@@ -391,6 +391,7 @@ fn save(
             row_version: stored.row_version,
             category_notices: false,
             checked_on: None,
+            erase: Vec::new(),
             fields: PatronFields {
                 extra,
                 ..stored.fields
@@ -533,9 +534,8 @@ fn a_required_field_of_the_category_asks_for_a_value() {
     .unwrap();
 }
 
-#[test]
-fn values_of_a_field_of_another_category_are_dropped() {
-    let library = library();
+/// Another category, "Visitor".
+fn visitors(library: &Library) -> PatronCategoryId {
     let Ok(PatronOutput::CategoryChanged(Some(visitor))) = submit(
         &library.store,
         PatronCommand::ChangeCategory(CategoryChange::Create {
@@ -545,19 +545,194 @@ fn values_of_a_field_of_another_category_are_dropped() {
     ) else {
         panic!("no category");
     };
+    visitor
+}
+
+/// A patron who holds "Letters" in "Course", a text field that is then limited to visitors.
+fn of_another_category(library: &Library) -> (PatronId, PatronFieldId, PatronCategoryId) {
+    let course = create(library, spec("Course", FieldKind::Text));
+    let patron = library.patrons[0];
+    save(library, patron, vec![text(course, "Letters")]).unwrap();
+    let visitor = visitors(library);
+    let limited = PatronFieldSpec {
+        category: Some(visitor),
+        ..spec("Course", FieldKind::Text)
+    };
+    update(library, course, limited).unwrap();
+    (patron, course, visitor)
+}
+
+/// The values the record shows, each with the category it is for when that is another.
+fn shown(library: &Library, patron: PatronId) -> Vec<(String, Option<String>)> {
+    let lines = library.store.patron(patron).unwrap().unwrap().extra_lines;
+    lines
+        .into_iter()
+        .map(|line| (line.value, line.other_category))
+        .collect()
+}
+
+fn kept(value: &str) -> Vec<(String, Option<String>)> {
+    vec![(value.to_owned(), Some("Visitor".to_owned()))]
+}
+
+#[test]
+fn a_patron_does_not_get_a_field_of_another_category() {
+    let library = library();
+    let visitor = visitors(&library);
     let mut limited = spec("Grade", FieldKind::Text);
     limited.category = Some(visitor);
     let grade = create(&library, limited);
     save(&library, library.patrons[0], vec![text(grade, "5")]).unwrap();
-    assert!(
-        library
-            .store
-            .patron(library.patrons[0])
-            .unwrap()
-            .unwrap()
-            .extra_lines
-            .is_empty()
+    assert!(shown(&library, library.patrons[0]).is_empty());
+}
+
+#[test]
+fn an_edit_keeps_the_value_of_a_field_of_another_category() {
+    // Finding LEIT-1 of the cataloguing study, inverted: only the phone changes.
+    let library = library();
+    let (patron, course, visitor) = of_another_category(&library);
+    let locker = create(&library, spec("Locker", FieldKind::Text));
+    save(&library, patron, vec![text(locker, "7")]).unwrap();
+    assert_eq!(
+        shown(&library, patron),
+        [kept("Letters"), vec![("7".to_owned(), None)]].concat()
     );
+    // A field that applies is still emptied, and the kept one stays.
+    save(&library, patron, Vec::new()).unwrap();
+    assert_eq!(shown(&library, patron), kept("Letters"));
+    // Who holds a value may have it corrected, under the rules of the field.
+    save(&library, patron, vec![text(course, "History")]).unwrap();
+    assert_eq!(shown(&library, patron), kept("History"));
+    let long = "x".repeat(256);
+    assert_eq!(
+        save(&library, patron, vec![text(course, &long)]),
+        Err(PatronRefusal::BadExtra(course, ExtraProblem::Invalid))
+    );
+    // The category the field is for makes it count again.
+    let stored = library.store.patron(patron).unwrap().unwrap();
+    submit(
+        &library.store,
+        PatronCommand::Update(Box::new(PatronUpdate {
+            patron,
+            row_version: stored.row_version,
+            category_notices: false,
+            checked_on: None,
+            erase: Vec::new(),
+            fields: PatronFields {
+                category: visitor,
+                ..stored.fields
+            },
+        })),
+    )
+    .unwrap();
+    assert_eq!(shown(&library, patron), [("History".to_owned(), None)]);
+}
+
+/// What Koha did on the oracle with each case (`tools/koha-parity/other_category_fields.pl`).
+const KOHA: &str = include_str!("data/koha-other-category-fields-oracle.tsv");
+
+/// The values Koha was left with in `case`, as `FIELD=value` in the order of the names.
+fn in_koha(case: &str) -> &'static str {
+    let mut lines = KOHA.lines().filter_map(|line| line.split_once('\t'));
+    lines.find(|(name, _)| *name == case).unwrap().1
+}
+
+#[test]
+fn values_of_another_category_follow_koha() {
+    let library = library();
+    let visitor = visitors(&library);
+    let mut limited = spec("FICTCOURSE", FieldKind::Text);
+    limited.category = Some(library.category);
+    let course = create(&library, limited.clone());
+    let locker = create(&library, spec("FICTLOCKER", FieldKind::Text));
+    let [patron, other] = library.patrons;
+    let both = || vec![text(course, "Letras"), text(locker, "7")];
+    let saved = |patron: PatronId, category, phone: Option<&str>, extra| {
+        let stored = library.store.patron(patron).unwrap().unwrap();
+        let fields = PatronFields {
+            category,
+            phone: phone.map(str::to_owned),
+            extra,
+            ..stored.fields
+        };
+        let update = PatronUpdate {
+            patron,
+            row_version: stored.row_version,
+            category_notices: false,
+            checked_on: None,
+            erase: Vec::new(),
+            fields,
+        };
+        submit(&library.store, PatronCommand::Update(Box::new(update))).unwrap();
+        let lines = library.store.patron(patron).unwrap().unwrap().extra_lines;
+        let lines = lines
+            .iter()
+            .map(|line| format!("{}={}", line.name, line.value));
+        lines.collect::<Vec<_>>().join(", ")
+    };
+    let pupil = library.category;
+    let phone = Some("4433221100");
+    for (case, category, phone) in [
+        ("enrolled in the category", pupil, None),
+        ("moved to another category", visitor, None),
+        ("then only the phone changed", visitor, phone),
+        ("then back to the category", pupil, phone),
+    ] {
+        assert_eq!(
+            saved(patron, category, phone, both()),
+            in_koha(case),
+            "{case}"
+        );
+    }
+    limited.required = true;
+    update(&library, course, limited).unwrap();
+    let case = "mandatory in the other category only";
+    let only_locker = || vec![text(locker, "7")];
+    assert_eq!(saved(other, visitor, phone, only_locker()), in_koha(case));
+
+    // Two differences: Koha deletes what a caller leaves out, and gives the field to whoever
+    // asks. Its form does neither, since it posts the hidden fields as they are.
+    let case = "the value left out of what is posted";
+    assert_eq!(in_koha(case), "FICTLOCKER=7");
+    let kept = saved(patron, visitor, phone, only_locker());
+    assert_eq!(kept, "FICTCOURSE=Letras, FICTLOCKER=7");
+    let case = "a patron of another category who had none";
+    assert_eq!(in_koha(case), "FICTCOURSE=Letras");
+    assert_eq!(saved(other, visitor, phone, both()), "FICTLOCKER=7");
+}
+
+#[test]
+fn only_erasing_takes_the_value_of_another_category_away() {
+    let library = library();
+    let (patron, course, _) = of_another_category(&library);
+    let stored = library.store.patron(patron).unwrap().unwrap();
+    submit(
+        &library.store,
+        PatronCommand::Update(Box::new(PatronUpdate {
+            patron,
+            row_version: stored.row_version,
+            category_notices: false,
+            checked_on: None,
+            erase: vec![course],
+            fields: stored.fields,
+        })),
+    )
+    .unwrap();
+    assert!(shown(&library, patron).is_empty());
+}
+
+#[test]
+fn a_kept_value_leaves_with_the_patron_and_in_their_copy() {
+    let library = library();
+    let (patron, _, _) = of_another_category(&library);
+    save(&library, patron, Vec::new()).unwrap();
+    let export = library.store.export(patron).unwrap().unwrap();
+    assert_eq!(
+        export["additional_fields"],
+        serde_json::json!([{"field": "Course", "value": "Letters"}])
+    );
+    submit(&library.store, PatronCommand::Anonymize(patron)).unwrap();
+    assert_eq!(library.store.fields().unwrap()[0].patrons, 0);
 }
 
 #[test]
@@ -625,6 +800,7 @@ fn a_second_save_from_an_old_form_is_stale() {
             row_version: read.row_version,
             category_notices: false,
             checked_on: None,
+            erase: Vec::new(),
             fields: PatronFields {
                 extra: vec![text(locker, "13")],
                 ..read.fields

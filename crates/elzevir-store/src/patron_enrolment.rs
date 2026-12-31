@@ -88,6 +88,7 @@ fn accept_registration(
         row_version,
         category_notices: false,
         checked_on: None,
+        erase: Vec::new(),
         fields: PatronFields {
             category,
             // The category's period, counted from the day they registered.
