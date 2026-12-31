@@ -33,10 +33,10 @@ use elzevir_domain::language::Language;
 use elzevir_domain::opac_policy::ItemPlace;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
-    ActiveFilter, AdvancedPanel, CoverLink, DigitalFile, FacetLink, FamilyLine, HeadingsView, I18n,
-    IconText, ItemLine, OnlineLink, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody,
-    OpacResults, OpacWithdrawn, PatronPanel, PickedTitles, PlaceLine, RecentCard, ResultLine,
-    ResultsPanel, SearchKeeping, url_encode, with_words,
+    ActiveFilter, AdvancedPanel, ContributorText, CoverLink, DigitalFile, FacetLink, FamilyLine,
+    HeadingsView, I18n, IconText, ItemLine, OnlineLink, OpacHome, OpacNotFound, OpacRecord,
+    OpacRecordBody, OpacResults, OpacWithdrawn, PatronPanel, PickedTitles, PlaceLine, RecentCard,
+    ResultLine, ResultsPanel, SearchKeeping, url_encode, with_words,
 };
 
 use crate::catalog::family_line;
@@ -1383,9 +1383,14 @@ fn record_body<'a>(state: &'a AppState, page: &'a RecordPage) -> OpacRecordBody<
         contributors: instance
             .contributors
             .iter()
-            .map(|(kind, name)| IconText {
-                icon: agent_icon(*kind),
-                text: name,
+            .map(|contributor| ContributorText {
+                icon: agent_icon(contributor.kind),
+                name: &contributor.name,
+                role: crate::concepts::role_of(
+                    &state.inner.i18n,
+                    contributor.role.as_deref(),
+                    contributor.role_term.as_deref(),
+                ),
             })
             .collect(),
         genres: instance.genres.iter().map(String::as_str).collect(),

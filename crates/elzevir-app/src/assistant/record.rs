@@ -128,7 +128,7 @@ pub(super) fn line(view: &InstanceView, items: &[ItemView]) -> RecordLine {
     RecordLine {
         instance: view.id,
         title: view.title.clone(),
-        contributor: view.contributors.first().map(|(_, name)| name.clone()),
+        contributor: view.contributors.first().map(|main| main.name.clone()),
         date: view.date.clone(),
         items: items.len(),
         available: lendable(items),
@@ -232,7 +232,7 @@ fn content(
         "record": references.of(instance),
         "title": cut(&view.title, 300),
         "work_title": (view.work_title != view.title).then(|| cut(&view.work_title, 300)),
-        "contributors": list(view.contributors.iter().map(|(_, name)| name.as_str())),
+        "contributors": list(view.contributors.iter().map(|other| other.name.as_str())),
         "subjects": list(view.subjects.iter().map(|(_, name)| name.as_str())),
         "genres": list(view.genres.iter().map(String::as_str)),
         "languages": list(view.languages.iter().map(String::as_str)),

@@ -48,7 +48,7 @@ pub fn prefill(instance: &InstanceView) -> SuggestionFields {
         author: instance
             .contributors
             .first()
-            .map(|(_, name)| bounded(name, MAX_TEXT_CHARS)),
+            .map(|main| bounded(&main.name, MAX_TEXT_CHARS)),
         publisher: text(&instance.publisher),
         place: text(&instance.place),
         series: text(&instance.series),
@@ -112,7 +112,7 @@ fn same_title(fields: &SuggestionFields, instance: &InstanceView) -> bool {
         instance
             .contributors
             .iter()
-            .any(|(_, heading)| same_author(author, heading))
+            .any(|contributor| same_author(author, &contributor.name))
     })
 }
 

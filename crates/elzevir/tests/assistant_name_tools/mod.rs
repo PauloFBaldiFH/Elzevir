@@ -28,7 +28,7 @@ impl Library {
 
     fn author(&self) -> String {
         let view = self.store.instance(InstanceId(1)).unwrap().unwrap();
-        view.contributors[0].1.clone()
+        view.contributors[0].name.clone()
     }
 }
 

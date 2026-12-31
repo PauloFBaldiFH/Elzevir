@@ -327,7 +327,7 @@ impl CatalogReader for Catalog {
             .map(|(_, view, items)| RecentInstance {
                 id: view.id,
                 title: view.title.clone(),
-                contributor: view.contributors.first().map(|(_, name)| name.clone()),
+                contributor: view.contributors.first().map(|main| main.name.clone()),
                 date: view.date.clone(),
                 call_number: items.iter().find_map(|item| item.call_number.clone()),
             })

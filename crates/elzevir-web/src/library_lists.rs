@@ -361,7 +361,7 @@ async fn entry_rows(state: &AppState, entries: Vec<ListEntry>) -> Vec<LibraryLis
                     let byline = instance
                         .contributors
                         .first()
-                        .map(|(_, name)| name.as_str())
+                        .map(|main| main.name.as_str())
                         .into_iter()
                         .chain(instance.date.as_deref())
                         .collect::<Vec<_>>()
