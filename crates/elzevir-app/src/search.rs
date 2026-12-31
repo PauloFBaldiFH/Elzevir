@@ -640,6 +640,8 @@ pub struct IndexBatch {
     pub removals: Vec<InstanceId>,
     /// The last outbox id this batch covers; saved with the commit.
     pub cursor: i64,
+    /// The Instances whose last change could not be read; saved with the commit.
+    pub unread: Vec<InstanceId>,
 }
 
 /// A way to narrow the listing (docs/specs/catalog/facets.md, item 1).
@@ -1089,6 +1091,13 @@ pub trait SearchIndex: Send + Sync {
     /// When the index cannot be read.
     fn cursor(&self) -> Result<i64, SearchError>;
 
+    /// The Instances whose last change could not be read, as the last batch said
+    /// (docs/specs/catalog/search.md, item 11c). The index answers for them with what it
+    /// had before, or not at all.
+    fn unread(&self) -> Vec<InstanceId> {
+        Vec::new()
+    }
+
     /// Applies `batch` and commits it with its cursor, atomically: after a crash the index
     /// holds either the whole batch and its cursor, or neither.
     ///
@@ -1256,7 +1265,14 @@ pub enum IndexError {
     Index(#[from] SearchError),
 }
 
+/// How many Instances may be left behind because they cannot be read. More than these is not
+/// a damaged record but a database this version does not understand, and the run stops.
+pub const MOST_UNREAD: usize = 100;
+
 /// Brings the index up to the end of the outbox.
+///
+/// An Instance that cannot be read does not hold the others: it is left behind, by number,
+/// and tried again with every later batch (docs/specs/catalog/search.md, item 11c).
 ///
 /// Effects are read in outbox order, from the cursor saved in the index. Each batch reads
 /// its Instances (in parallel when `options` say so), builds their documents and commits
@@ -1321,6 +1337,7 @@ where
                 | Effect::ReindexPages
                 | Effect::Other => None,
             })
+            .chain(index.unread())
             .filter(|instance| seen.insert(*instance))
             .collect();
         let mut deposits = catalog.published_deposits(&instances)?;
@@ -1333,10 +1350,14 @@ where
             upserts: Vec::new(),
             removals: Vec::new(),
             cursor: last,
+            unread: Vec::new(),
         };
         for (instance, document) in built {
-            match document? {
-                Some(mut documents) => {
+            // Once more, alone, before giving it up: what failed may have been the moment.
+            match document.or_else(|_| build(catalog, instance).1) {
+                Err(cause) if batch.unread.len() == MOST_UNREAD => return Err(cause.into()),
+                Err(_) => batch.unread.push(instance),
+                Ok(Some(mut documents)) => {
                     let deposit = states.remove(&instance);
                     let repository = deposits.remove(&instance).filter(|_| {
                         documents
@@ -1351,7 +1372,7 @@ where
                     report.indexed = report.indexed.saturating_add(1);
                     batch.upserts.append(&mut documents);
                 }
-                None => batch.removals.push(instance),
+                Ok(None) => batch.removals.push(instance),
             }
         }
         report.removed = report.removed.saturating_add(len(batch.removals.len()));
@@ -1516,6 +1537,8 @@ mod tests {
         effects: Vec<LoggedEffect>,
         existing: Vec<InstanceId>,
         batches: Mutex<Vec<IndexBatch>>,
+        /// The Instances the catalog fails to read.
+        damaged: Mutex<Vec<InstanceId>>,
     }
 
     impl EffectLog for Fake {
@@ -1556,6 +1579,9 @@ mod tests {
     }
     impl CatalogReader for Fake {
         fn instance(&self, id: InstanceId) -> Result<Option<InstanceView>, CatalogReadError> {
+            if self.damaged.lock().unwrap().contains(&id) {
+                return Err(CatalogReadError("invalid text".to_owned()));
+            }
             Ok(self.existing.contains(&id).then(|| InstanceView {
                 id,
                 work: WorkId(id.0),
@@ -1698,6 +1724,13 @@ mod tests {
                 .map_or(0, |batch| batch.cursor))
         }
 
+        fn unread(&self) -> Vec<InstanceId> {
+            let batches = self.batches.lock().unwrap();
+            batches
+                .last()
+                .map_or_else(Vec::new, |batch| batch.unread.clone())
+        }
+
         fn apply(&self, batch: IndexBatch) -> Result<(), SearchError> {
             self.batches
                 .lock()
@@ -1745,6 +1778,62 @@ mod tests {
         }
     }
 
+    /// docs/specs/catalog/search.md, item 11c.
+    #[test]
+    fn a_record_that_cannot_be_read_does_not_hold_the_others() {
+        let mut fake = Fake {
+            effects: vec![reindex(1, 1), reindex(2, 2), reindex(3, 3)],
+            existing: vec![InstanceId(1), InstanceId(2), InstanceId(3)],
+            batches: Mutex::new(Vec::new()),
+            damaged: Mutex::new(vec![InstanceId(2)]),
+        };
+        let options = IndexOptions {
+            parallelism: Parallelism::Serial,
+            batch: NonZeroUsize::new(100).unwrap(),
+        };
+        let last = |fake: &Fake| {
+            let batches = fake.batches.lock().unwrap();
+            let batch = batches.last().unwrap().clone();
+            let indexed: Vec<i64> = batch.upserts.iter().map(|d| d.instance.0).collect();
+            (batch.cursor, indexed, batch.removals, batch.unread)
+        };
+        let report = index_pending(&fake, &fake, &fake, &options).unwrap();
+        assert_eq!((report.effects, report.indexed, report.removed), (3, 2, 0));
+        // What the index had of the second stays: it is neither replaced nor removed.
+        let left = vec![InstanceId(2)];
+        assert_eq!(last(&fake), (3, vec![1, 3], Vec::new(), left.clone()));
+
+        // Another change goes in, and the second is tried again with it.
+        fake.effects.push(reindex(4, 1));
+        index_pending(&fake, &fake, &fake, &options).unwrap();
+        assert_eq!(last(&fake), (4, vec![1], Vec::new(), left));
+
+        // It can be read again: the next change brings it, though nobody touched it.
+        fake.damaged.lock().unwrap().clear();
+        fake.effects.push(reindex(5, 3));
+        index_pending(&fake, &fake, &fake, &options).unwrap();
+        assert_eq!(last(&fake), (5, vec![3, 2], Vec::new(), Vec::new()));
+    }
+
+    #[test]
+    fn too_many_records_that_cannot_be_read_stop_the_run() {
+        let numbers = 1..=i64::try_from(MOST_UNREAD).unwrap() + 1;
+        let all: Vec<InstanceId> = numbers.clone().map(InstanceId).collect();
+        let fake = Fake {
+            effects: numbers.map(|n| reindex(n, n)).collect(),
+            existing: all.clone(),
+            batches: Mutex::new(Vec::new()),
+            damaged: Mutex::new(all),
+        };
+        let options = IndexOptions {
+            parallelism: Parallelism::Serial,
+            batch: NonZeroUsize::new(1000).unwrap(),
+        };
+        let stopped = index_pending(&fake, &fake, &fake, &options);
+        assert!(matches!(stopped, Err(IndexError::Catalog(_))));
+        assert_eq!(fake.cursor().unwrap(), 0);
+    }
+
     #[test]
     fn names_and_series_reach_their_own_fields() {
         use elzevir_domain::catalog::SubjectKind;
@@ -1752,6 +1841,7 @@ mod tests {
             effects: Vec::new(),
             existing: vec![InstanceId(1)],
             batches: Mutex::new(Vec::new()),
+            damaged: Mutex::default(),
         };
         let mut view = fake.instance(InstanceId(1)).unwrap().unwrap();
         let agent = |kind: AgentKind, heading: &str| {
@@ -1804,6 +1894,7 @@ mod tests {
             effects: Vec::new(),
             existing: vec![InstanceId(1)],
             batches: Mutex::new(Vec::new()),
+            damaged: Mutex::default(),
         };
         let view = fake.instance(InstanceId(1)).unwrap().unwrap();
         let at = |address: &str, kind| ElectronicLocation {
@@ -1841,6 +1932,7 @@ mod tests {
             effects: Vec::new(),
             existing: vec![InstanceId(1)],
             batches: Mutex::new(Vec::new()),
+            damaged: Mutex::default(),
         };
         let view = fake.instance(InstanceId(1)).unwrap().unwrap();
         let shelved = ItemView {
@@ -1954,6 +2046,7 @@ mod tests {
             ],
             existing: vec![InstanceId(10), InstanceId(12)],
             batches: Mutex::new(Vec::new()),
+            damaged: Mutex::default(),
         };
         let options = IndexOptions {
             parallelism: Parallelism::Serial,
@@ -2020,6 +2113,7 @@ mod tests {
             effects: Vec::new(),
             existing: vec![InstanceId(10), InstanceId(11), InstanceId(12)],
             batches: Mutex::new(Vec::new()),
+            damaged: Mutex::default(),
         };
         let log = Growing {
             stages: vec![

@@ -12,6 +12,7 @@
     - Of the edition statement and the physical description, only the words of three letters or more, without digits, are searched ("comemorativa", not "2. ed." nor "23 cm"). Otherwise a search for volume 2 of a work would bring every second edition.
     - A term of an official list (colour content, illustrations, form of notation) is not found by its name, which depends on the language of the page.
     - The field changes the schema of the index, so an index of an earlier version is dropped and filled again when it is opened, and again on the way back.
+2b. **Accents apart from their letters.** In Unicode an `ã` is one character, or an `a` followed by a tilde. Both look the same, and MARC-8, ISO 5426 and some files in UTF-8 bring the second. Text is joined (NFC) before it is split into words, in every index and in what is typed; an accent that no single character has with its letter is dropped, as every accent is. Records also enter the catalog joined ([character conversion](../marc/character-conversion.md), item 16), so this is for what was recorded before that.
 3. Code fields matched in full: identifiers (ISBN and ISSN without hyphens or spaces, uppercase `X`), barcode, accession number, call number (case-insensitive), classification, location, and language.
 3a. Facet fields, counted using Tantivy columns ([facets](facets.md), task 2.10): the family (Hub, otherwise Work), the home branch of each item, the branch where it is now ([the branches in the OPAC](../opac/branches.md), item 2), content, carrier, genre, audience, language, full heading of each subject, and year.
 4. Stored fields for building the list without accessing SQLite (B.5): Instance, Work, Hub, title, main author (first contributor), date, category (Instance, otherwise Work), classification, and call numbers. Availability stays out of the index. It comes from SQLite in one query per page (task 1.9).
@@ -29,9 +30,13 @@
 
 7. `index_pending` reads `effect_outbox` in order from the **cursor** saved in the index, in batches (8,192 effects by default: each batch is one Tantivy commit, so fewer batches make a bulk run faster; task 9.9). Each `catalog.reindex_instance` rebuilds the document for that Instance. An Instance repeated in the batch is read once. The document for an Instance that no longer exists is removed. Other effects are skipped.
 8. Each batch is committed in Tantivy **together with the cursor** (commit payload). After a crash, the index has both the batch and the cursor, or neither. Running again does not redo anything.
+8a. **A write that fails changes nothing.** With the disk full, for example, the batch is not committed and is tried again at the next run. The writer that failed is let go of, and the next batch starts another: Tantivy's writer does not survive a failure, and would go on removing the documents it is given to replace without adding the new ones. This holds for the six indexes. The log says which index failed and why (`disk_full`, `database`, or `search`).
 9. The index has one writer (`IndexWriter` behind a `Mutex`) and one shared reader (`IndexReader`), reloaded after each commit.
 10. **`ELZEVIR_SERIAL=index`**: the batch documents are built on one thread, and the Tantivy writer uses one indexing thread (up to 8 without the switch).
 11. An on-disk index created with a different schema (different fields) is deleted and recreated on open. With no cursor, the indexer rereads the whole outbox. The index is derived from the database, so nothing is lost.
+11a. **A damaged index is made again when the server starts.** Opening an index reads each of its files once and compares it with its checksum. When a file is missing, cut short, or not what was written, or the cursor is not a number, its files go to `index/damaged/<name>`, in place of the ones of an earlier time, and a new index is filled from the outbox. The server starts either way. The log (`index.remade`) and [the health of the system](../operations/system-health.md), item 9a, say which index and why. A folder in use by another process, or that the system refuses, is not damage: opening it fails as before. The commands that index (import, switch from Koha, restore) do the same.
+11b. **An index ahead of the database is made again when the server starts.** After a power cut the database may lose its last moments, which the index already had. New changes would take the numbers of the lost ones, and the index would pass them over. So a cursor beyond the last effect of the database empties the index.
+11c. **A record that cannot be read does not hold the others.** It is tried once more, and then left behind: the index keeps what it had of it, and its number goes in the commit with the cursor. It is tried again with every later batch, until it is read. The log (`indexer.record_unread`) and the health of the system give the number. More than 100 of them is not a damaged record but a database this version does not understand, and the run stops with an error.
 12. `stored_documents()` returns all stored documents as ordered JSON. Two databases indexed from the same effects have the same list, whether serial or parallel.
 
 ## 2. Origin in Koha
@@ -49,6 +54,9 @@ Koha indexes from MARC with Zebra or Elasticsearch (`Koha::SearchEngine::Elastic
   - barcode, call number, classification, and ISBN with or without hyphens come first;
   - `310*` returns only classifications starting with `310`;
   - disk index: documents and cursor survive close and reopen.
+- `elzevir-search` (unit, `storage_tests.rs`): each of the six indexes with a disk that fills up and empties again, and nine ways of damaging an index.
+- `crates/elzevir/tests/index_repair.rs`, with the server running: the six indexes damaged at once, an index ahead of the database, and a record that cannot be read.
+- `crates/elzevir/tests/accents.rs`: one record in MARC-8, in UTF-8 with the accents joined, and in UTF-8 with them apart, found by the same words and with one author.
 - `elzevir-app::search` (unit): batches follow the outbox, a duplicate Instance becomes one document, and a deleted Instance becomes a removal.
 
 ## 4. Reference queries (part 2)
@@ -71,7 +79,7 @@ Without the stemmer and without the summary there were 6 differences. Stemming a
 
 1. Empty query or invalid syntax only: no results (or only exact codes), no error.
 2. New index: cursor 0.
-3. Saved cursor that is nonnumeric (corrupt index): error instead of silently resetting to 0.
+3. Saved cursor that is nonnumeric (corrupt index): the index is made again from 0, and says so in the log and in the health of the system (item 11a). Before, the server did not start.
 4. Two indexers in one directory: the second cannot open (Tantivy lock).
 5. Index created before a new field, or before a value was written another way (its schema says which): rebuilt from scratch on open.
 

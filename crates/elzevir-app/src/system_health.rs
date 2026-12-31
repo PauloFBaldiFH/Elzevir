@@ -5,6 +5,7 @@
 //! Nothing here is measured for the page: the server and the store say what they already
 //! record. No reading names a folder, an address, a patron or a record.
 
+use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::notice::Transport;
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
@@ -38,6 +39,19 @@ impl IndexName {
         Self::Acquisitions,
         Self::Pages,
     ];
+
+    /// Its name in the server's log and in the folders of the indexes.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Records => "records",
+            Self::LoneWorks => "lone_works",
+            Self::Authorities => "authorities",
+            Self::Subscriptions => "subscriptions",
+            Self::Acquisitions => "acquisitions",
+            Self::Pages => "pages",
+        }
+    }
 }
 
 /// Port: what an index says of itself. Each index implements it.
@@ -55,6 +69,22 @@ pub trait IndexedDocuments: Send + Sync {
     ///
     /// When the index cannot be read.
     fn documents(&self) -> Result<u64, SearchError>;
+
+    /// The Instances whose last change it could not read (item 8a). Only the index of the
+    /// records has any.
+    fn unread(&self) -> Vec<InstanceId> {
+        Vec::new()
+    }
+}
+
+/// Why an index was made again when the server started (item 9a).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Remade {
+    /// Its files were damaged.
+    Damaged,
+    /// It had changes the database does not have: the computer stopped before the database
+    /// was on the disk.
+    Ahead,
 }
 
 /// What one index holds against the database.
@@ -66,6 +96,8 @@ pub struct IndexCount {
     pub documents: Option<u64>,
     /// What the database has for it; `None` when it could not be read.
     pub rows: Option<u64>,
+    /// How many of those the index left behind because they cannot be read (item 8a).
+    pub unread: u64,
 }
 
 /// The changes the search does not have yet (item 8).
@@ -254,6 +286,10 @@ pub struct ServerHealth {
     pub search: Option<SearchHealth>,
     /// Each index against the database.
     pub indexes: Vec<IndexCount>,
+    /// The indexes made again when this server started (item 9a).
+    pub remade: Vec<(IndexName, Remade)>,
+    /// The Instances the search could not read (item 8a).
+    pub unread: Vec<InstanceId>,
     /// The notices by channel, and whether the channel can send.
     pub notices: Option<Vec<(ChannelNotices, ChannelSetUp)>>,
     /// The write queue.
@@ -313,6 +349,8 @@ pub enum IndexMatch {
     Complete,
     /// It differs while changes are on their way.
     Updating,
+    /// It lacks only what could not be read, which the row of the changes says (item 8a).
+    LeftBehind,
     /// It differs with nothing on its way.
     Differs,
     /// One of the two could not be read.
@@ -326,6 +364,11 @@ impl IndexCount {
         match (self.documents, self.rows) {
             (Some(documents), Some(rows)) if documents == rows => IndexMatch::Complete,
             (Some(_), Some(_)) if waiting > 0 => IndexMatch::Updating,
+            (Some(documents), Some(rows))
+                if documents < rows && rows <= documents.saturating_add(self.unread) =>
+            {
+                IndexMatch::LeftBehind
+            }
             (Some(_), Some(_)) => IndexMatch::Differs,
             _ => IndexMatch::Unread,
         }
@@ -455,6 +498,7 @@ mod tests {
             index: IndexName::Records,
             documents,
             rows,
+            unread: 0,
         };
         assert_eq!(count(Some(3), Some(3)).matches(0), IndexMatch::Complete);
         assert_eq!(count(Some(2), Some(3)).matches(1), IndexMatch::Updating);
@@ -542,6 +586,8 @@ mod tests {
             has_file: true,
             search: None,
             indexes: Vec::new(),
+            remade: Vec::new(),
+            unread: Vec::new(),
             notices: None,
             queue: None,
             disk: None,

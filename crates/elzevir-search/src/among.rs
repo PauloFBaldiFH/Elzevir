@@ -179,6 +179,7 @@ mod tests {
                 upserts: vec![undated, fifties],
                 removals: Vec::new(),
                 cursor: 2,
+                unread: Vec::new(),
             })
             .unwrap();
         let dated = index

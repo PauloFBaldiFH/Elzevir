@@ -600,7 +600,7 @@ fn marc8_conversion_retains_the_original_record_and_its_declaration() {
         ("MARC-8", "Marc8")
     );
     assert_eq!(original.bytes, raw);
-    assert_eq!(stored.instance.title, "Cafe\u{301}");
+    assert_eq!(stored.instance.title, "Café");
 }
 
 #[test]

@@ -6,24 +6,21 @@
 //! outbox cursor it reaches as its payload.
 
 use std::path::Path;
-use std::sync::{Mutex, PoisonError};
 
 use elzevir_app::contents::ContentId;
 use elzevir_app::page_search::{MAX_FOUND, PageBatch, PageIndex, PageSearchDocument};
 use elzevir_app::search::SearchError;
 use elzevir_app::system_health::IndexedDocuments;
 use tantivy::collector::TopDocs;
-use tantivy::directory::MmapDirectory;
 use tantivy::query::{BooleanQuery, BoostQuery, Occur, Query, TermQuery};
 use tantivy::schema::{
     Field, INDEXED, IndexRecordOption, STORED, Schema, TextFieldIndexing, TextOptions, Value,
 };
 use tantivy::tokenizer::TokenStream;
-use tantivy::{
-    Index, IndexReader, IndexSettings, IndexWriter, ReloadPolicy, TantivyDocument, Term,
-};
+use tantivy::{Index, IndexReader, TantivyDocument, Term};
 
 use crate::schema::{FOLDED, register_tokenizers};
+use crate::storage::{self, OpenError, Writer};
 
 /// Writer memory: one thread, the least Tantivy takes with room to spare.
 const WRITER_MEMORY: usize = 32 * 1024 * 1024;
@@ -32,7 +29,7 @@ const WRITER_MEMORY: usize = 32 * 1024 * 1024;
 const TITLE_BOOST: f32 = 2.0;
 
 /// The fields of the pages' schema.
-struct Fields {
+pub(crate) struct Fields {
     /// The page's id.
     id: Field,
     /// Its title, as words.
@@ -41,7 +38,7 @@ struct Fields {
     text: Field,
 }
 
-fn schema() -> (Schema, Fields) {
+pub(crate) fn schema() -> (Schema, Fields) {
     let mut builder = Schema::builder();
     let words = TextOptions::default().set_indexing_options(
         TextFieldIndexing::default()
@@ -53,6 +50,7 @@ fn schema() -> (Schema, Fields) {
         title: builder.add_text_field("title", words.clone()),
         text: builder.add_text_field("text", words),
     };
+    storage::mark_written(&mut builder);
     (builder.build(), fields)
 }
 
@@ -60,7 +58,7 @@ fn schema() -> (Schema, Fields) {
 pub struct PagesIndex {
     index: Index,
     fields: Fields,
-    writer: Mutex<IndexWriter>,
+    writer: Writer,
     reader: IndexReader,
 }
 
@@ -70,24 +68,10 @@ impl PagesIndex {
     ///
     /// # Errors
     ///
-    /// When the directory cannot be opened or emptied, or is locked by another writer.
-    pub fn open(directory: &Path) -> Result<Self, SearchError> {
+    /// When the index is damaged, or the directory cannot be used or is locked by another writer.
+    pub fn open(directory: &Path) -> Result<Self, OpenError> {
         let (schema, fields) = schema();
-        let opened = MmapDirectory::open(directory).map_err(error)?;
-        if Index::exists(&opened).map_err(error)?
-            && Index::open(opened.clone()).map_err(error)?.schema() != schema
-        {
-            drop(opened);
-            std::fs::remove_dir_all(directory).map_err(error)?;
-            std::fs::create_dir_all(directory).map_err(error)?;
-            let fresh = MmapDirectory::open(directory).map_err(error)?;
-            let index = Index::create(fresh, schema, IndexSettings::default()).map_err(error)?;
-            return Self::start(index, fields);
-        }
-        Self::start(
-            Index::open_or_create(opened, schema).map_err(error)?,
-            fields,
-        )
+        Ok(Self::start(storage::opened(directory, schema)?, fields)?)
     }
 
     /// A new index in memory, for tests and tools.
@@ -97,23 +81,20 @@ impl PagesIndex {
     /// When the writer or the reader cannot start.
     pub fn in_memory() -> Result<Self, SearchError> {
         let (schema, fields) = schema();
-        Self::start(Index::create_in_ram(schema), fields)
+        Self::start(Index::create_in_ram(schema), fields).map_err(error)
     }
 
-    fn start(index: Index, fields: Fields) -> Result<Self, SearchError> {
+    pub(crate) fn start(index: Index, fields: Fields) -> tantivy::Result<Self> {
         register_tokenizers(&index);
-        let writer = index
-            .writer_with_num_threads(1, WRITER_MEMORY)
-            .map_err(error)?;
-        let reader = index
-            .reader_builder()
-            .reload_policy(ReloadPolicy::Manual)
-            .try_into()
-            .map_err(error)?;
+        let reader = storage::reader(&index)?;
+        let written = index.clone();
+        let writer = Writer::new(reader.clone(), move || {
+            written.writer_with_num_threads(1, WRITER_MEMORY)
+        })?;
         Ok(Self {
             index,
             fields,
-            writer: Mutex::new(writer),
+            writer,
             reader,
         })
     }
@@ -195,20 +176,15 @@ impl PageIndex for PagesIndex {
     }
 
     fn apply(&self, batch: PageBatch) -> Result<(), SearchError> {
-        // A poisoned lock means an earlier apply panicked; Tantivy discards uncommitted
-        // work on the next commit, so the writer is still usable.
-        let mut writer = self.writer.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(pages) = &batch.pages {
-            writer.delete_all_documents().map_err(error)?;
-            for page in pages {
-                writer.add_document(self.document(page)).map_err(error)?;
+        self.writer.write(&batch.cursor.to_string(), |writer| {
+            if let Some(pages) = &batch.pages {
+                writer.delete_all_documents()?;
+                for page in pages {
+                    writer.add_document(self.document(page))?;
+                }
             }
-        }
-        let mut commit = writer.prepare_commit().map_err(error)?;
-        commit.set_payload(&batch.cursor.to_string());
-        commit.commit().map_err(error)?;
-        drop(writer);
-        self.reader.reload().map_err(error)
+            Ok(())
+        })
     }
 
     fn find_pages(&self, text: &str) -> Result<Vec<ContentId>, SearchError> {
