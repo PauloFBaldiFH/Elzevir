@@ -20,6 +20,8 @@ pub enum Module {
     InterlibraryLoan,
     /// `electronic_resources`.
     ElectronicResources,
+    /// `recalls`.
+    Recalls,
 }
 
 impl Module {
@@ -177,6 +179,19 @@ impl Module {
                     "online_packages",
                 ],
             },
+            Self::Recalls => &ModuleInfo {
+                module: Self::Recalls,
+                key: "recalls",
+                starts_on: false,
+                hub: None,
+                routes: &[
+                    "/equipe/circulacao/pedidos-de-devolucao",
+                    "/equipe/circulacao/pedidos-de-devolucao/{hold}",
+                ],
+                commands: &["recalls."],
+                choices: &["circulation.recalls."],
+                permissions: &["manage_recalls"],
+            },
         }
     }
 }
@@ -189,4 +204,5 @@ pub static MODULES: &[ModuleInfo] = &[
     *Module::CourseReserves.info(),
     *Module::InterlibraryLoan.info(),
     *Module::ElectronicResources.info(),
+    *Module::Recalls.info(),
 ];

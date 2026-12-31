@@ -163,6 +163,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             waiting_holds::act(connection, change, &policy)
         }
         CirculationCommand::MoveHold(change) => crate::hold_queue::move_hold(connection, change),
+        CirculationCommand::Recall(command) => crate::recalls::apply(connection, command, &policy),
         CirculationCommand::CollectWaitingHold(read) => {
             waiting_holds::collect(connection, read, &policy)
         }

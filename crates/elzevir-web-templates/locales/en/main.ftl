@@ -3708,7 +3708,7 @@ rules-group-fees = Fees
 rules-group-holds = Holds
 rules-group-returns = Returns
 rules-group-interlibrary = Books from other libraries
-rules-group-recalls = Recalls
+rules-group-recalls = Books asked back
 rules-group-bookings = Bookings
 rules-group-articles = Article requests
 rules-error-unknown-rule = There is no rule named { $rule }.
@@ -3795,7 +3795,7 @@ koha-switch-summed-types = Kept, no effect: in Koha this limit counted the types
 koha-switch-pending-hold-rules = Kept, no effect yet: these hold rules are applied in a later version.
 koha-switch-pending-waiting-cancellation = Kept, no effect yet: cancelling a hold waiting for pickup is applied in a later version.
 koha-switch-pending-fees = Kept, no effect yet: hold and rental fees are applied in a later version.
-koha-switch-hidden-recalls = Kept and hidden: recalls are a module this version does not have.
+koha-switch-hidden-recalls = Kept and hidden: this part of the books asked back is not in this version yet.
 koha-switch-hidden-bookings = Kept and hidden: bookings are a module this version does not have.
 koha-switch-hidden-article-requests = Kept and hidden: article requests are a module this version does not have.
 koha-switch-hidden-unseen-renewals = Kept and hidden: this version does not count unseen renewals.
@@ -8014,6 +8014,82 @@ checkin-patron-holds-waiting = { $holds ->
 checkin-patron-owes = The patron who returned it owes { $amount } in all.
 checkin-parts = It comes with: { $parts }.
 checkin-missing = Already missing before this return: { $pieces }.
+recalls-title = Books asked back
+recalls-hint = Loans that must be returned sooner, because someone with a hold waits for the book. The request is made on the hold queue of the title.
+recalls-total = { $count ->
+    [0] No book was asked back.
+    [one] { $count } book asked back
+   *[other] { $count } books asked back
+}
+recalls-range = { $first } to { $last } of { $total }
+recalls-order = The first due come first
+recalls-column-due = Due
+recalls-column-before = Was due
+recalls-column-asked = Asked on
+recall-title = Ask for the book back
+recall-queue = Hold queue of the title
+recall-item = Item { $barcode }, on loan until { $date }.
+recall-sooner = It will be due on { $date }.
+recall-same-date = It is already due soon enough, so its date does not change.
+recall-passes = { $count ->
+    [one] This hold passes { $count } other and becomes the first of the queue.
+   *[other] This hold passes { $count } others and becomes the first of the queue.
+}
+recall-hint = From then on the loan is not renewed. Whoever has the book is not told who asked. Tell them of the new date: no message goes out by itself.
+recall-ask = Ask for the book back
+recall-open = Asked back on { $day }: Item { $barcode }, due on { $date }.
+recall-was-due = It was due on { $date }.
+recall-withdraw-hint = If the request is withdrawn, the loan may be renewed again and keeps the due date it has now.
+recall-withdraw = Withdraw the request
+recall-asked = The book was asked back.
+recall-withdrawn = The request was withdrawn. The due date of the loan stays as it is.
+recall-ask-link = Ask for the book back
+recall-asked-link = Asked back, due on { $date }
+loan-recalled = Asked back: was due on { $date }
+recall-error-changed = The loan changed since this page was opened, so nothing was done. Next: check the dates below and confirm again.
+recall-error-none = This hold has no request open, so nothing changed: the book came back, or the request was withdrawn in the meantime.
+recall-error-not-in-queue = This hold is no longer in the queue: it was set aside, picked up or cancelled. Next: open the hold queue of the title.
+recall-error-not-now = This hold is suspended or begins on a later day, so its patron does not want the book now. Next: resume the hold on the patron’s record.
+recall-error-not-allowed = The rules do not let this patron ask for a book back.
+recall-error-too-many = The patron already asked for { $count } back, the most the rules allow.
+recall-error-too-many-title = { $count ->
+    [0] The rules do not let this patron ask for a book back by title.
+   *[other] The patron already asked for { $count } of this title back, the most the rules allow.
+}
+recall-error-on-shelf = A copy is on the shelf, and the rules ask for a book back only when every copy is on loan.
+recall-error-nothing-out = No copy this hold could take is on loan to somebody else. Next: look for the copies on the hold queue of the title.
+recall-error-already = This hold already asked for this loan back. Next: wait for the return.
+recall-error-not-first = { $count ->
+    [one] { $count } hold comes first in the queue, and only the first one asks for a book back.
+   *[other] { $count } holds come first in the queue, and only the first one asks for a book back.
+} Source: the policy choice about who goes first when a book is asked back. Next: move this hold to the first position, with a reason, or wait its turn.
+recall-next-wait = Next: wait for the return, or lend another title.
+recall-next-withdraw = Next: withdraw a request that is no longer needed.
+recall-next-pull = Next: pull the copy from the shelf for this hold.
+renew-error-recalled = Someone with a hold asked for this book back; it cannot be renewed.
+loan-source-recall = Source: the request on the hold queue of the title.
+loan-next-recalled = Next: return the item by the due date, or withdraw the request in “Books asked back”.
+notice-renewal-recalled = the library needs the book back for another patron.
+opac-renew-recalled = The library needs this book back by the due date, so it cannot be renewed.
+trail-recalls-ask = The book was asked back for this hold, sooner than it was due
+trail-recalls-ask-other = Another hold of the title asked for the book back and passed this one
+trail-recalls-withdraw = The request for the book to come back sooner was withdrawn
+staff-permission-manage_recalls = Ask for a book on loan back
+staff-permission-about-manage_recalls = On the hold queue of a title, asks for a loan to be returned sooner, and takes the request back. Risk: the due date of someone else’s loan changes, and they may no longer renew. Goes with Holds for patrons, which opens the queue.
+module-recalls = Books asked back
+module-recalls-about = Lets a hold ask for a book on a long loan to be returned sooner: the loan gets an earlier due date and is not renewed.
+module-recalls-on = The hold queue of each title gains “Ask for the book back”, and Circulation gains the list of the books asked back, with a permission, a policy choice and a group of circulation rules. Nothing changes for any loan until a rule allows it and somebody asks.
+module-recalls-off = The button on the hold queues, the list, the permission, the policy choice and the group of circulation rules leave the pages. The rules stay stored.
+module-recalls-open = { $open ->
+    [one] It cannot be switched off yet: { $open } book is asked back. Wait for its return, or withdraw the request.
+   *[other] It cannot be switched off yet: { $open } books are asked back. Wait for their return, or withdraw the requests.
+}
+module-recalls-way = See the books asked back
+choice-group-recalls = Books asked back
+choice-recall-goes-first = Does a hold that asks for the book back go to the front of the queue?
+choice-recall-goes-first-search = recall, asked back, sooner, hold, queue, first, priority, position
+choice-recall-goes-first-no-origin = Koha has no preference for this: there, whoever asks for the book back always goes before the holds.
+
 pieces-title = Pieces of a kit
 pieces-count-link = Count the pieces
 pieces-none = This item has no list of pieces to count.
@@ -13007,6 +13083,7 @@ studio-field-item-level = For one item
 studio-field-suspended-until = Suspended until
 studio-field-waiting-since = Waiting since
 studio-field-waits-at-desk = Desk where it waits
+studio-field-asked-back-on = Book asked back on
 studio-field-pickup-by = Pickup by
 studio-field-hold-starts-on = First day it is wanted
 studio-field-hold-wanted-until = Last day it is still wanted

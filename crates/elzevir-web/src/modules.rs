@@ -131,6 +131,11 @@ impl Modules {
         self.switches.is_on(Module::InterlibraryLoan)
     }
 
+    /// Whether a hold may ask for a loan to be returned sooner.
+    pub(crate) fn has_recalls(&self) -> bool {
+        self.switches.is_on(Module::Recalls)
+    }
+
     /// Whether the bar still has to learn if a reading list is open on `today`, which it
     /// is told once a day and after each change of the courses.
     fn bar_waits(&self, today: Date) -> bool {

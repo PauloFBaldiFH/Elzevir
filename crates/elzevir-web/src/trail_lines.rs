@@ -337,7 +337,8 @@ impl<'a> Words<'a> {
             | What::ActiveBranch { .. }
             | What::HoldPickup { .. }
             | What::Reach { .. }
-            | What::MovedInQueue { .. }) => (self.of_place(&what), Vec::new()),
+            | What::MovedInQueue { .. }
+            | What::Recalled { .. }) => (self.of_place(&what), Vec::new()),
             what @ (What::Chose { .. } | What::Excepted { .. }) => {
                 (self.of_choice(&what, said), Vec::new())
             }
@@ -478,6 +479,11 @@ impl<'a> Words<'a> {
                 "branch",
                 &self.branch(*branch),
             ),
+            What::Recalled { hold } => t.get(if self.hold.is_some_and(|shown| shown != *hold) {
+                "trail-recalls-ask-other"
+            } else {
+                "trail-recalls-ask"
+            }),
             What::MovedInQueue {
                 hold,
                 from,

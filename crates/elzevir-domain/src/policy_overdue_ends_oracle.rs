@@ -153,6 +153,7 @@ fn the_automatic_renewal_refuses_a_debt_where_koha_refuses_it() {
             other_overdue: false,
             balance: Money(debt.parse::<i64>().unwrap() * 100),
             on_hold: false,
+            recalled: false,
             left_out: None,
             wanted_back: None,
             now: now.clone(),

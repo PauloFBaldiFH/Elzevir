@@ -435,7 +435,7 @@ fn each_permission_explains_itself_and_the_page_asks_for_a_choice() {
          -- The permission of a module shows only while the module is on.
          INSERT INTO module_settings VALUES ('offline', 1, 1), ('cash', 1, 1),
              ('course_reserves', 1, 1), ('interlibrary_loan', 1, 1),
-             ('electronic_resources', 1, 1);",
+             ('electronic_resources', 1, 1), ('recalls', 1, 1);",
     )
     .unwrap();
     drop(db);

@@ -228,6 +228,8 @@
 /equipe/leitores/categorias/{id}/idades	yes	yes	yes	n/a	n/a:the limits of one category	yes	yes	yes	yes	yes
 /equipe/leitores/categorias/{id}/renovacao	yes	yes	yes	n/a	n/a:the enrolment of one category	yes	yes	yes	yes	yes
 /equipe/leitores/categorias	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
+/equipe/circulacao/pedidos-de-devolucao	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/circulacao/pedidos-de-devolucao/{hold}	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/pecas	yes	yes	yes	yes	yes	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/exemplar	yes	yes	yes	yes	n/a	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/exemplar/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes

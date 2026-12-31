@@ -1,0 +1,70 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/recalls.pl
+# due	interval of the rule	due before	collected at	interval at the other branch	due after	renewals
+due	-	12 23:59	home	-	5 23:59	0
+due	0	12 23:59	home	-	5 23:59	0
+due	3	12 23:59	home	-	3 23:59	0
+due	3	12 14:30	home	-	3 14:30	0
+due	3	3 23:59	home	-	3 23:59	0
+due	3	2 23:59	home	-	2 23:59	0
+due	3	3 00:01	home	-	3 00:01	0
+due	20	12 23:59	home	-	12 23:59	0
+due	3	-2 23:59	home	-	-2 23:59	0
+due	3	12 23:59	other	6	6 23:59	0
+due of two copies, any copy	recalls 1	12 23:59	3 23:59
+due of two copies, any copy	recalls 2	12 23:59	3 23:59
+# allowed	case	this Item	any of the record
+allowed	on loan	yes	yes
+allowed	on the shelf	no	no
+allowed	no rule of recalls	no	no
+allowed	recalls allowed 0	no	no
+allowed	no rule per record	no	no
+allowed	another copy on the shelf, any	yes	yes
+allowed	another copy on the shelf, all	no	no
+allowed	every copy out, all	yes	yes
+allowed	own loan	no	no
+allowed	already recalled by the same patron	no	no
+allowed	already recalled by another patron	yes	yes
+allowed	already held by the same patron	no	no
+allowed	limit of the patron reached	no	no
+allowed	lost	no	no
+allowed	not for loan	no	no
+# queue	recall is of	hold set aside	recall found for	hold found for	next hold
+queue	item	returned	recall	hold	hold
+queue	record	returned	recall	hold	hold
+# renewal	case	answer	reason
+renewal	before the recall	yes	-
+renewal	the Item is recalled	no	recalled
+renewal	another copy is recalled	yes	-
+renewal	the recall was cancelled	yes	-
+# cancelled	due with the recall	due once cancelled
+cancelled	5 23:59	5 23:59
+renewal	the record is recalled, first copy	no	recalled
+renewal	the record is recalled, second copy	no	recalled
+renewal	the record is recalled and another copy waits	yes	-
+# checkout	state	who	refused	asks	tells
+checkout	requested	who recalled	-	-	RECALLED
+checkout	requested	another patron	-	RECALLED	-
+checkout	waiting	who recalled	-	-	RECALLED
+checkout	waiting	another patron	-	RECALLED	-
+checkout	in transit	who recalled	RECALLED_INTRANSIT	-	-
+checkout	in transit	another patron	RECALLED_INTRANSIT	-	-
+checkout	after the loan	state of the recall	fulfilled
+# overdue	due	late
+overdue	0 00:01	yes
+overdue	0 23:59	no
+overdue	-1 23:59	yes
+# fine	state of the recall	recall is of	loan	fine of the recall	cap	amount
+fine	none	item	recalled	3.00	-	4.00
+fine	requested	item	recalled	3.00	-	4.00
+fine	overdue	item	recalled	3.00	-	12.00
+fine	overdue	item	recalled	-	-	0.00
+fine	overdue	item	recalled	0.50	-	2.00
+fine	overdue	item	recalled	3.00	5.00	5.00
+fine	overdue	item	sibling	3.00	-	12.00
+fine	overdue	record	recalled	3.00	-	12.00
+fine	cancelled	item	recalled	3.00	-	4.00
+fine	waiting	item	recalled	3.00	-	4.00
+# shelf	shelf time of the rule	last day
+shelf	-	7
+shelf	0	0
+shelf	3	3

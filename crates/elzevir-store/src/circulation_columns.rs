@@ -1937,6 +1937,19 @@ pub(crate) fn add_offline_columns(connection: &Connection) -> rusqlite::Result<(
     add_missing(connection, &OFFLINE_COLUMNS)
 }
 
+/// Whether a recall goes before the holds (migration 495; docs/specs/circulation/recall.md,
+/// item 9), empty at first.
+const RECALL_COLUMNS: [(&str, &str); 1] = [(
+    "recall_goes_first",
+    "ALTER TABLE circulation_settings ADD COLUMN recall_goes_first INTEGER
+         CHECK (recall_goes_first IN (0, 1))",
+)];
+
+/// Migration 495: adds the column of the choice above.
+pub(crate) fn add_recall_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &RECALL_COLUMNS)
+}
+
 /// The choices about the fees of loans (migration 389; policy-choices.md, item 79), empty at
 /// first.
 const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [

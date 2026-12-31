@@ -9,7 +9,8 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::staff::Permission;
 use elzevir_app::undo_checkout::{
-    BeforeCheckout, CheckoutUndone, FilledHold, HappenedSince, UndoCheckout, UndoRefusal,
+    BeforeCheckout, CheckoutUndone, FilledHold, FilledRecall, HappenedSince, UndoCheckout,
+    UndoRefusal,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::HoldId;
@@ -67,7 +68,8 @@ pub(crate) fn whole_hold(connection: &Connection, hold: HoldId) -> rusqlite::Res
     connection.query_row(
         "SELECT instance_id, item_id, pickup_id, priority, placed_on, created_at, item_level,
                 found, waiting_since, expires_on, suspended, suspended_until,
-                channel, starts_on, wanted_until, note, passed_on, branch_desk_id
+                channel, starts_on, wanted_until, note, passed_on, branch_desk_id,
+                recall_loan_id, recall_asked_at, recall_due_before
          FROM holds WHERE id = ?1",
         [hold.0],
         |row| {
@@ -92,6 +94,14 @@ pub(crate) fn whole_hold(connection: &Connection, hold: HoldId) -> rusqlite::Res
                 note: row.get(15)?,
                 passed_on: row.get(16)?,
                 branch_desk: row.get(17)?,
+                recall: match (row.get(18)?, row.get(19)?, row.get(20)?) {
+                    (Some(loan), Some(asked_at), Some(due_before)) => Some(FilledRecall {
+                        loan,
+                        asked_at,
+                        due_before,
+                    }),
+                    _ => None,
+                },
                 request: None,
             })
         },
@@ -354,10 +364,11 @@ fn give_back(
         "INSERT INTO holds (id, patron_id, instance_id, item_id, pickup_id, priority, placed_on,
                             created_at, item_level, found, waiting_since, expires_on, suspended,
                             suspended_until, channel, starts_on, wanted_until, note, passed_on,
-                            branch_desk_id)
+                            branch_desk_id, recall_loan_id, recall_asked_at, recall_due_before)
          VALUES (CASE WHEN NOT EXISTS (SELECT 1 FROM holds WHERE id = ?1) THEN ?1 END,
                  ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
-                 ?18, ?19, (SELECT id FROM branch_desks WHERE id = ?20))",
+                 ?18, ?19, (SELECT id FROM branch_desks WHERE id = ?20),
+                 ?21, ?22, ?23)",
         params![
             hold.id.0,
             patron.0,
@@ -379,6 +390,9 @@ fn give_back(
             hold.note,
             hold.passed_on,
             hold.branch_desk,
+            hold.recall.as_ref().map(|recall| recall.loan),
+            hold.recall.as_ref().map(|recall| &recall.asked_at),
+            hold.recall.as_ref().map(|recall| &recall.due_before),
         ],
     )?;
     let id = HoldId(connection.last_insert_rowid());

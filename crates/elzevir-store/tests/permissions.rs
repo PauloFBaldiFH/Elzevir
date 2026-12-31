@@ -485,6 +485,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::OfflineOperations
         // Their modules are off here, and the tests of each module ask for them.
         | Permission::CashSessions
+        | Permission::ManageRecalls
         | Permission::CloseCashOfOthers
         | Permission::CashRegisters
         | Permission::CourseReserves

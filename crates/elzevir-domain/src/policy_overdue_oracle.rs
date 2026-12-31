@@ -54,6 +54,7 @@ fn the_overdue_row_renews_where_koha_renews() {
             other_overdue: other_overdue == "1",
             balance: Money(0),
             on_hold: false,
+            recalled: false,
             left_out: None,
             wanted_back: None,
             now: now.clone(),

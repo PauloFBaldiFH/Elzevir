@@ -135,6 +135,7 @@ mod tests {
             renewals_left: 0,
             renewable_from: None,
             on_site: false,
+            recalled_from: None,
             auto_renewal: None,
         }
     }

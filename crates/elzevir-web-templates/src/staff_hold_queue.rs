@@ -169,6 +169,9 @@ pub struct QueueRowView {
     pub state: String,
     /// The Item it asks for, or the one set aside for it.
     pub barcode: Option<String>,
+    /// The way to its recall and what it says, for who may ask for a loan to be returned
+    /// sooner (docs/specs/circulation/recall.md, items 19 and 20).
+    pub recall: Option<(String, String)>,
     /// The History of the hold.
     pub history_url: Option<String>,
 }

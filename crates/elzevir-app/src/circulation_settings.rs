@@ -1596,6 +1596,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::CourseEndNoticeDays => whole(policy.course_end_notice_days()),
         ChoiceKey::OfflineOldestDays => whole(policy.offline_oldest_days()),
         ChoiceKey::OfflinePayments => boolean(policy.offline_payments()),
+        ChoiceKey::RecallGoesFirst => boolean(policy.recall_goes_first()),
         ChoiceKey::DifferenceClosedAlone => money(policy.difference_closed_alone()),
         ChoiceKey::RequireCashSession => boolean(policy.require_cash_session()),
         ChoiceKey::ReceiptNumbering => {

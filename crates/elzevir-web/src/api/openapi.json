@@ -2765,6 +2765,7 @@
               "too_many",
               "overdue",
               "owing",
+              "recalled",
               "on_hold",
               "too_soon",
               "too_late",
