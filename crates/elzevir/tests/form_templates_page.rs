@@ -113,6 +113,12 @@ fn order(page: &str) -> Vec<&str> {
 const FORM: &str = "nome=Tese&descricao=&uso=conteudo%3Atxt&secao=Primeiros&campo=obra%3Atitle\
     &campo=instancia%3Atitle&secao=Pessoas&campo=obra%3Acontribution&exigencia=required&rotulo=Autoria";
 
+/// The button of the page that takes the focus. The dialogs of the shell have their own.
+fn focused(page: &str) -> &str {
+    let mut buttons = page.lines().filter(|line| line.contains("name=\"acao\""));
+    buttons.find(|line| line.contains("autofocus")).unwrap()
+}
+
 #[test]
 fn a_template_is_prepared_saved_and_told_in_the_history() {
     let data = tempfile::tempdir().unwrap();
@@ -159,8 +165,7 @@ fn a_template_is_prepared_saved_and_told_in_the_history() {
     );
     assert!(moved.contains("data-unsaved=\"true\""));
     assert!(moved.contains("Autoria"));
-    let focused = moved.lines().find(|line| line.contains("autofocus"));
-    assert!(focused.unwrap().contains("campo-sobe/obra:contribution"));
+    assert!(focused(&moved).contains("campo-sobe/obra:contribution"));
     assert_eq!(order(&desk.get(&page)).len(), 4);
 
     let preview = desk.post(&page, &format!("row_version=1&{FORM}&acao=previa"));
@@ -213,8 +218,7 @@ fn a_copy_is_another_template_and_a_clash_is_told() {
     assert!(!list.contains("More than one template is on"));
 
     let up = desk.follow(PAGE, "modelo=3&row_version=1&acao=sobe");
-    let focused = up.lines().find(|line| line.contains("autofocus")).unwrap();
-    assert!(focused.contains("Move “Copy of Livro (2)” up"), "{focused}");
+    assert!(focused(&up).contains("Move “Copy of Livro (2)” up"));
 
     desk.follow(PAGE, "modelo=1&row_version=2&acao=liga");
     let both = desk.follow(PAGE, "modelo=2&row_version=1&acao=liga");
