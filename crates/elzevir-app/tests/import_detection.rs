@@ -14,6 +14,11 @@ fn every_format_has_content_evidence() {
         (b"INSERT INTO items (itemnumber) VALUES (1);", ImportFormat::KohaSqlDump, Evidence::KohaCatalogTables),
         (b"CREATE TABLE biblio_metadata (metadata text); CREATE TABLE items (id int); CREATE TABLE borrowers (id int); CREATE TABLE issues (id int); CREATE TABLE systempreferences (name text);", ImportFormat::KohaFullBackup, Evidence::KohaSchemaTables),
         (b"PGDMP\x01\x10\x00\x04\x08\x01", ImportFormat::Unknown, Evidence::PostgresArchive),
+        (
+            b"\x8a\xbe\x8e\x59\x23\x64\xcb\x40\x3d\x71\xd2\xe3\xbc\x64\xd0\x01",
+            ImportFormat::Unknown,
+            Evidence::BibliotecaFacilBackup,
+        ),
         (b"unrecognized synthetic content", ImportFormat::Unknown, Evidence::Inconclusive),
     ];
     for &(bytes, format, evidence) in examples {
