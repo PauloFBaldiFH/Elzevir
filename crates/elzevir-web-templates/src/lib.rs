@@ -193,6 +193,7 @@ mod staff_discharge_requests;
 mod staff_discharges;
 mod staff_enrolments_ending;
 mod staff_expiry_worklist;
+mod staff_form_templates;
 mod staff_health;
 mod staff_hold_queue;
 mod staff_hold_slip;
@@ -483,6 +484,10 @@ pub use staff_donors::{DonorFields, DonorPatron, DonorRow, DonorState, StaffDono
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
+pub use staff_form_templates::{
+    FormTemplatePage, FormTemplateRow, FormTemplatesPage, TemplateChoice, TemplateChoices,
+    TemplateFieldRow, TemplateSectionRow,
+};
 pub use staff_gifts::{
     GiftAccept, GiftAcceptForm, GiftDonorChoice, GiftEntryFields, GiftEntryRow, GiftPapers,
     GiftRecord, GiftSearch, GiftTitleFields, GiftTitleRow, GiftTitleState, GiftTitles, GiftView,

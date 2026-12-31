@@ -3397,6 +3397,20 @@ main:has(.staff-welcome) { max-width: 31rem; padding-top: clamp(20px, 5vh, 56px)
 .rule-group > summary { cursor: pointer; font-weight: 700; }
 .rule-group ul { list-style: none; margin: 6px 0 0; padding: 0 0 0 18px; columns: 22rem; }
 .rule-group li { break-inside: avoid; margin: 0 0 4px; }
+/* Record templates (docs/specs/catalog/record-templates.md, item 13). */
+.form-template-list, .form-template-fields { margin: 0; padding: 0 0 0 1.6rem; }
+.form-template-list > li { padding: 10px 0; border-bottom: 1px solid var(--elzevir-color-border); }
+.form-template-list form { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; }
+.form-template-list p { margin: 4px 0 0; }
+.form-template-name { font-weight: 700; }
+.form-template-state { margin-left: 8px; }
+.form-template-section { margin: 0 0 16px; padding: 10px 14px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; min-width: 0; }
+.form-template-section > legend { font-weight: 700; padding: 0 4px; }
+.form-template-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0; }
+.form-template-fields > li { padding: 6px 0; border-top: 1px solid var(--elzevir-color-border); }
+.form-template-field { flex: 1 1 14rem; overflow-wrap: anywhere; }
+.form-templates button.quiet { min-height: 32px; padding: 4px 12px; border-radius: 9px; font: inherit; cursor: pointer; }
+.form-templates :is(input, select, button):focus { scroll-margin-top: 120px; }
 @media (max-width: 40rem) {
   .serial-table td.serial-actions { text-align: left; padding-top: 6px; }
 }

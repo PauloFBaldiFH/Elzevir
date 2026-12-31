@@ -1865,6 +1865,8 @@ const MIGRATIONS: &[&str] = &[
     // 497: the daily harvest and the repositories of authorities (oai-harvesting.md, sections
     // 4 and 5); columns added in code when missing.
     "",
+    // 498: the record templates (record-templates.md, section 2), none at first.
+    include_str!("form_templates.sql"),
 ];
 
 /// The migration that creates `match_keys`.

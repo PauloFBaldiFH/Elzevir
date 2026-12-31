@@ -17743,6 +17743,116 @@ trail-defaults-kept = guardou os valores padrão de { $content }
 trail-defaults-removed = retirou os valores padrão de { $content }
 edit-default = valor padrão
 
+## Modelos de cadastro (docs/specs/catalog/record-templates.md).
+form-templates-title = Modelos de cadastro
+form-templates-intro = Um modelo de cadastro diz o que o formulário de catalogação mostra para uma tese, um livro ou um disco: quais campos, em que seções e ordem, e quais são obrigatórios. Ele muda o que o formulário mostra, nunca o que o registro guarda.
+form-templates-not-yet = O formulário de catalogação ainda não usa os modelos: ele continua abrindo com todos os campos. Você já pode prepará-los aqui, e nenhum registro muda.
+form-templates-back = Voltar aos modelos de cadastro
+form-templates-item = Exemplar
+form-templates-total = { $count ->
+        [0] Ainda não há modelos: o formulário abre com todos os campos.
+        [one] { $count } modelo.
+       *[other] { $count } modelos.
+    }
+form-templates-on = Ligado
+form-templates-off = Desligado
+form-templates-for = Para: { $names }
+form-templates-by-hand = Só quando alguém o escolhe
+form-templates-clash = Há mais de um modelo ligado para “{ $kind }”: { $names }. Para esses registros, o formulário vai abrir com todos os campos. Para um deles abrir sozinho, desligue os outros ou mude os registros a que se destinam.
+form-templates-up = Subir
+form-templates-up-of = Subir “{ $name }”
+form-templates-down = Descer
+form-templates-down-of = Descer “{ $name }”
+form-templates-turn-on = Ligar
+form-templates-turn-on-of = Ligar “{ $name }”
+form-templates-turn-off = Desligar
+form-templates-turn-off-of = Desligar “{ $name }”
+form-templates-turned-on = O modelo está ligado.
+form-templates-turned-off = O modelo está desligado. Nenhum registro mudou.
+form-templates-copy = Copiar
+form-templates-copy-of = Copiar “{ $name }”
+form-templates-copy-name = Cópia de { $name }
+form-templates-copied = Esta é a cópia, desligada. O modelo de origem não mudou.
+form-templates-new = Modelo novo
+form-templates-name = Nome do modelo
+form-templates-start = Começar com
+form-templates-start-complete = Todos os campos do formulário, para tirar o que a biblioteca não usa
+form-templates-start-titles = Só os títulos, para pôr o que a biblioteca usa
+form-templates-create = Criar modelo
+form-templates-created = Modelo criado, desligado. Escolha os campos abaixo e salve.
+form-templates-saved = Modelo salvo.
+form-templates-description = Para que serve (opcional)
+form-templates-uses = Quando o formulário abre com ele
+form-templates-uses-hint = Marque os registros a que ele se destina. Sem nada marcado, ele só abre quando alguém o escolhe.
+form-templates-uses-content = Tipo de conteúdo
+form-templates-uses-class = Classe da Obra
+form-templates-uses-issuance = Modo de publicação
+form-templates-shown = O que o formulário mostra
+form-templates-counts = { $shown ->
+        [one] { $shown } campo à vista
+       *[other] { $shown } campos à vista
+    }, { $hidden } fora do modelo.
+form-templates-section-of = Seção “{ $name }”
+form-templates-section-name = Nome da seção
+form-templates-section-folded = Começa recolhida
+form-templates-section-empty = Ainda sem campos. Marque campos e leve-os para cá, ou ponha alguns da lista de baixo.
+form-templates-section-remove = Tirar seção
+form-templates-section-remove-of = Tirar do modelo a seção “{ $name }” e os seus campos
+form-templates-section-new-name = Nome da seção nova
+form-templates-section-new = Acrescentar seção
+form-templates-section-added = Seção acrescentada no fim. Ainda não está salva.
+form-templates-fixed = obrigatório em todo modelo
+form-templates-demand-of = Quanto se pede de “{ $name }”
+form-templates-required = Obrigatório
+form-templates-recommended = Recomendado
+form-templates-optional = Opcional
+form-templates-folded = Em “Mais campos”
+form-templates-more = Nome, ajuda e repetição
+form-templates-more-of = Nome, ajuda e repetição de “{ $name }”
+form-templates-single = Um valor só
+form-templates-label = Nome nesta biblioteca (vazio mantém o oficial)
+form-templates-help = Ajuda embaixo do campo
+form-templates-marked-to = Levar os campos marcados para
+form-templates-marked-move = Levar
+form-templates-marked-remove = Tirar os campos marcados
+form-templates-nothing-marked = Nada mudou: marque antes pelo menos um campo. Os títulos ficam em todo modelo.
+form-templates-moved = Os campos marcados estão no fim da seção escolhida. Ainda não está salvo.
+form-templates-removed = Fora do modelo; os valores continuam nos registros. Ainda não está salvo.
+form-templates-hidden = O que o formulário não mostra
+form-templates-hidden-hint = O registro que tem valor em um destes campos o mantém, e o formulário vai avisar.
+form-templates-include-in = Pôr os campos marcados em
+form-templates-include = Pôr
+form-templates-included = Campos postos no fim da seção escolhida. Ainda não está salvo.
+form-templates-unsaved = Há mudanças que ainda não foram salvas.
+form-templates-preview = Prévia, ainda sem salvar: este modelo se destina a { $records ->
+        [one] { $records } registro de hoje
+       *[other] { $records } registros de hoje
+    }. Com valor em campo que ele não mostra: { $hidden }. Esses valores continuam no registro. Sem um campo que ele obriga: { $missing }.
+form-templates-preview-none = Prévia, ainda sem salvar: hoje nenhum registro é dos tipos marcados.
+form-templates-preview-by-hand = Prévia, ainda sem salvar: sem nada marcado em “Quando o formulário abre com ele”, não há registros para contar.
+form-templates-delete = Apagar este modelo
+form-templates-delete-warning = Nenhum registro muda, mas o modelo não volta. Para deixar de usá-lo por um tempo, desligue-o na lista.
+form-templates-delete-confirm = Apagar de vez
+form-templates-deleted = Modelo apagado. Nenhum registro mudou.
+form-templates-stale = Nada foi salvo: alguém mudou ou apagou este modelo enquanto isso. Abra a lista de novo para ver como ele está agora e refaça a sua mudança.
+form-templates-taken = Nada foi salvo: já existe um modelo chamado “{ $name }”. Escolha outro nome.
+form-templates-full = Nada foi salvo: a biblioteca já tem { $limit } modelos, o máximo possível. Apague um que não seja usado.
+form-templates-unnamed = Nada foi salvo: o modelo está sem nome. Escreva um.
+form-templates-section-unnamed = Nada foi salvo: a seção { $number } está sem nome. Escreva um, ou tire a seção.
+form-templates-section-twice = Nada foi salvo: duas seções se chamam “{ $name }”. Mude o nome de uma delas.
+form-templates-field-twice = Nada foi salvo: o campo “{ $name }” está duas vezes no modelo. Tire um deles.
+form-templates-title-missing = Nada foi salvo: o campo “{ $name }” precisa estar em todo modelo, porque nenhum registro é criado sem ele. Ponha-o de volta.
+form-templates-too-long = Nada foi salvo: o texto que começa com “{ $text }” passa de { $limit } caracteres. Encurte-o.
+form-templates-too-many = Nada foi salvo: um modelo tem no máximo { $limit } seções e se destina a no máximo { $limit } tipos de registro. Tire alguns.
+form-templates-unknown-use = Nada foi salvo: “{ $name }” não é um tipo de registro. Abra a página de novo e marque outro.
+trail-form-template-add = Modelo “{ $name }” criado
+trail-form-template-save = Modelo “{ $name }” alterado
+trail-form-template-move-up = Modelo “{ $name }” subiu na lista
+trail-form-template-move-down = Modelo “{ $name }” desceu na lista
+trail-form-template-turn-on = Modelo “{ $name }” ligado
+trail-form-template-turn-off = Modelo “{ $name }” desligado
+trail-form-template-delete = Modelo “{ $name }” apagado
+
 ## O que a biblioteca espera de um registro (docs/specs/catalog/quality-rules.md).
 quality-rules-title = O que a biblioteca espera de um registro
 quality-rules-intro = Marque o que todo registro deveria ter. O registro sem uma das propriedades marcadas conta como incompleto. Isso não esconde nenhum campo, não impede ninguém de salvar e não muda nada para o público.

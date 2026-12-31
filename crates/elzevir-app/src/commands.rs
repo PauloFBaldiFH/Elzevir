@@ -27,6 +27,7 @@ use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
 use crate::discharge_classes::DischargeClassCommand;
 use crate::discharges::DischargeCommand;
+use crate::form_templates::{FormTemplateCommand, FormTemplateId, FormTemplateRefusal};
 use crate::harvest_sources::{HarvestSourceCommand, HarvestSourceId, HarvestSourceRefusal};
 use crate::invoices::InvoiceCommand;
 use crate::loan_notes::LoanNoteCommand;
@@ -254,6 +255,9 @@ pub enum WriteCommand {
     /// Changes the values a new record starts with (docs/specs/catalog/record-creation.md,
     /// items 38 to 45).
     RecordDefaults(RecordDefaultsCommand),
+    /// Changes the record templates (docs/specs/catalog/record-templates.md, items 13 to
+    /// 15).
+    FormTemplates(FormTemplateCommand),
     /// Internal version selection. Serialize only metadata and fingerprints for audit.
     #[serde(skip_deserializing)]
     AuthorTable(Box<crate::call_number::versions::Command>),
@@ -743,6 +747,8 @@ pub enum WriteOutput {
     QualityRules,
     /// The default values of a content type were kept or removed.
     RecordDefaults,
+    /// A record template changed.
+    FormTemplates(FormTemplateId),
     /// New section revision, including rollbacks.
     AuthorTable(i64),
     /// A circulation choices command succeeded.
@@ -950,6 +956,9 @@ pub enum WriteRefusal {
     /// A change to the default values of a new record was refused.
     #[error(transparent)]
     RecordDefaults(#[from] RecordDefaultsRefusal),
+    /// A change to the record templates was refused.
+    #[error(transparent)]
+    FormTemplates(#[from] FormTemplateRefusal),
     /// A section change failed validation or lost a race.
     #[error(transparent)]
     AuthorTable(#[from] crate::call_number::versions::Refusal),
@@ -1531,6 +1540,7 @@ impl WriteCommand {
             Self::Online(command) => command.kind(),
             Self::QualityRules(command) => command.kind(),
             Self::RecordDefaults(command) => command.kind(),
+            Self::FormTemplates(command) => command.kind(),
             Self::AuthorTable(command) => command.kind(),
             Self::CirculationSettings(command) => command.kind(),
             Self::Cover(command) => command.kind(),
@@ -1668,7 +1678,8 @@ impl WriteCommand {
             // Koha: `parameters.manage_oai_sets`.
             | Self::OaiSets(_)
             | Self::QualityRules(_)
-            | Self::RecordDefaults(_) => Permission::CatalogPolicy,
+            | Self::RecordDefaults(_)
+            | Self::FormTemplates(_) => Permission::CatalogPolicy,
             // Koha: `manage_sysprefs` for how the portal looks.
             Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
             Self::CirculationSettings(command) => command.permission(),

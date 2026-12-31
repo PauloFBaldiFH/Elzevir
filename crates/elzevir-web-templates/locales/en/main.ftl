@@ -17742,6 +17742,116 @@ trail-defaults-kept = kept the default values of { $content }
 trail-defaults-removed = removed the default values of { $content }
 edit-default = default value
 
+## Record templates (docs/specs/catalog/record-templates.md).
+form-templates-title = Record templates
+form-templates-intro = A record template says what the cataloging form shows for a thesis, a book or a record: which fields, in which sections and order, and which are required. It changes what the form shows, never what a record keeps.
+form-templates-not-yet = The cataloging form does not use the templates yet: it still opens with every field. You can prepare them here now, and no record changes.
+form-templates-back = Back to the record templates
+form-templates-item = Item
+form-templates-total = { $count ->
+        [0] There are no templates yet: the form opens with every field.
+        [one] { $count } template.
+       *[other] { $count } templates.
+    }
+form-templates-on = On
+form-templates-off = Off
+form-templates-for = For: { $names }
+form-templates-by-hand = Only when somebody picks it
+form-templates-clash = More than one template is on for “{ $kind }”: { $names }. For these records the form will open with every field. To have one of them open by itself, turn the others off or change the records they are for.
+form-templates-up = Up
+form-templates-up-of = Move “{ $name }” up
+form-templates-down = Down
+form-templates-down-of = Move “{ $name }” down
+form-templates-turn-on = Turn on
+form-templates-turn-on-of = Turn “{ $name }” on
+form-templates-turn-off = Turn off
+form-templates-turn-off-of = Turn “{ $name }” off
+form-templates-turned-on = The template is on.
+form-templates-turned-off = The template is off. No record changed.
+form-templates-copy = Copy
+form-templates-copy-of = Copy “{ $name }”
+form-templates-copy-name = Copy of { $name }
+form-templates-copied = This is the copy, turned off. The template it came from did not change.
+form-templates-new = New template
+form-templates-name = Name of the template
+form-templates-start = Start with
+form-templates-start-complete = Every field of the form, to take out what the library does not use
+form-templates-start-titles = Only the titles, to add what the library uses
+form-templates-create = Create template
+form-templates-created = Template created, turned off. Choose its fields below and save.
+form-templates-saved = Template saved.
+form-templates-description = What it is for (optional)
+form-templates-uses = When the form opens with it
+form-templates-uses-hint = Mark the records it is for. With nothing marked, it opens only when somebody picks it.
+form-templates-uses-content = Content type
+form-templates-uses-class = Class of the Work
+form-templates-uses-issuance = Mode of issuance
+form-templates-shown = What the form shows
+form-templates-counts = { $shown ->
+        [one] { $shown } field shown
+       *[other] { $shown } fields shown
+    }, { $hidden } not shown.
+form-templates-section-of = Section “{ $name }”
+form-templates-section-name = Name of the section
+form-templates-section-folded = Starts folded
+form-templates-section-empty = No fields yet. Mark fields and take them here, or add some from the list below.
+form-templates-section-remove = Remove section
+form-templates-section-remove-of = Remove the section “{ $name }” and its fields from the template
+form-templates-section-new-name = Name of the new section
+form-templates-section-new = Add section
+form-templates-section-added = Section added at the end. It is not saved yet.
+form-templates-fixed = required in every template
+form-templates-demand-of = How much “{ $name }” is asked for
+form-templates-required = Required
+form-templates-recommended = Recommended
+form-templates-optional = Optional
+form-templates-folded = Under “More fields”
+form-templates-more = Name, help and repetition
+form-templates-more-of = Name, help and repetition of “{ $name }”
+form-templates-single = One value only
+form-templates-label = Name in this library (empty keeps the official one)
+form-templates-help = Help under the field
+form-templates-marked-to = Take the marked fields to
+form-templates-marked-move = Take
+form-templates-marked-remove = Remove the marked fields
+form-templates-nothing-marked = Nothing changed: mark at least one field first. The titles stay in every template.
+form-templates-moved = The marked fields are at the end of the section chosen. This is not saved yet.
+form-templates-removed = Removed from the template; the values stay in the records. This is not saved yet.
+form-templates-hidden = What the form does not show
+form-templates-hidden-hint = A record with a value in one of these fields keeps it, and the form will say so.
+form-templates-include-in = Add the marked fields to
+form-templates-include = Add
+form-templates-included = Fields added at the end of the section chosen. This is not saved yet.
+form-templates-unsaved = There are changes that were not saved yet.
+form-templates-preview = Preview, not saved: this template is for { $records ->
+        [one] { $records } record of today
+       *[other] { $records } records of today
+    }. With a value in a field it does not show: { $hidden }. These values stay in the record. Without a field it requires: { $missing }.
+form-templates-preview-none = Preview, not saved: today no record is of the kinds marked.
+form-templates-preview-by-hand = Preview, not saved: with nothing marked in “When the form opens with it”, there are no records to count.
+form-templates-delete = Delete this template
+form-templates-delete-warning = No record changes, but the template cannot be brought back. To stop using it for a while, turn it off in the list.
+form-templates-delete-confirm = Delete for good
+form-templates-deleted = Template deleted. No record changed.
+form-templates-stale = Nothing was saved: somebody changed or deleted this template meanwhile. Open the list again to see how it is now, and make your change over it.
+form-templates-taken = Nothing was saved: there is another template called “{ $name }”. Choose another name.
+form-templates-full = Nothing was saved: the library already has { $limit } templates, the most it may have. Delete one that is not used.
+form-templates-unnamed = Nothing was saved: the template has no name. Write one.
+form-templates-section-unnamed = Nothing was saved: section { $number } has no name. Write one, or remove the section.
+form-templates-section-twice = Nothing was saved: two sections are called “{ $name }”. Change the name of one of them.
+form-templates-field-twice = Nothing was saved: the field “{ $name }” is in the template twice. Remove one of them.
+form-templates-title-missing = Nothing was saved: the field “{ $name }” must be in every template, because no record is created without it. Put it back.
+form-templates-too-long = Nothing was saved: the text that starts with “{ $text }” is longer than { $limit } characters. Shorten it.
+form-templates-too-many = Nothing was saved: a template has at most { $limit } sections and is for at most { $limit } kinds of record. Remove some.
+form-templates-unknown-use = Nothing was saved: “{ $name }” is not a kind of record. Open the page again and mark another.
+trail-form-template-add = Template “{ $name }” created
+trail-form-template-save = Template “{ $name }” changed
+trail-form-template-move-up = Template “{ $name }” moved up
+trail-form-template-move-down = Template “{ $name }” moved down
+trail-form-template-turn-on = Template “{ $name }” turned on
+trail-form-template-turn-off = Template “{ $name }” turned off
+trail-form-template-delete = Template “{ $name }” deleted
+
 ## What the library expects of a record (docs/specs/catalog/quality-rules.md).
 quality-rules-title = What the library expects of a record
 quality-rules-intro = Mark what every record should have. A record without one of the marked properties counts as incomplete. This hides no field, stops nobody from saving a record and changes nothing for the public.

@@ -1,3 +1,8 @@
+-- Undo migration 498 (the record templates).
+DROP TABLE form_template_fields;
+DROP TABLE form_template_sections;
+DROP TABLE form_template_uses;
+DROP TABLE form_templates;
 -- Undo migration 496 (the lists of titles of the online collection).
 DROP TABLE online_title_rows;
 DROP TABLE online_title_lists;
