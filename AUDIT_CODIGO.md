@@ -548,7 +548,7 @@ Fechei e enviei a minha lista antes de abrir as outras. Depois comparei com quat
 |---|---|---|
 | B2, fila de avisos travada | operação, E-2 | **Lá**, no PR 6, que mexe também no telefone |
 | B19, preço que some no MARC | catalogação, EXEM-4 | **Lá**, nos PRs 3 e 37. Aqui sobra o K2 |
-| B3, falha sem rastro | operação, O-10; segurança, D8 | **Aqui**, a base (PR 3). Depois, o PR 8 da operação e o PR 14 da segurança usam a mesma lista de causas |
+| B3, falha sem rastro | operação, O-10; segurança, D8 | **Aqui**, a base (PR 3). Depois, o PR 8 da operação e o PR 16 da segurança usam a mesma lista de causas |
 | C2, uma linha ruim para todos | operação, B-9 e I-1 | **Aqui**, as rodadas da circulação. Lá, a busca e a importação |
 | B18, horário de verão | regras, EMP-1 | Já corrigido |
 | B1, segundo bipe na renovação | regras, AUT-9 (só o terminal) | **Aqui**, o balcão. O terminal já está corrigido |
@@ -680,7 +680,7 @@ São a única exceção à ordem "bugs antes", e só com o seu sim (pergunta P8)
 
 **PR 3. Falha interna deixa rastro** (B3, K5)
 - **Muda:** cada falha ganha uma linha no registro, com a tela, a resposta e a família da causa: disco cheio, banco ocupado, regra do banco, busca ou outra. A página mostra um código curto. As tarefas que hoje falham caladas também registram.
-- **Depende de:** nada. Convém vir antes do PR 8 da operação e do PR 14 da segurança, que usam a mesma lista de causas.
+- **Depende de:** nada. Convém vir antes do PR 8 da operação e do PR 16 da segurança, que usam a mesma lista de causas.
 - **Testes:** T3 ao contrário; nenhum nome, cartão ou texto digitado na linha.
 - **Risco:** baixo. O cuidado é não gravar dado pessoal. **Custo:** médio. **Desfazer:** reverter o PR.
 
