@@ -6,6 +6,7 @@ use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
+use super::access::Audience;
 use super::agreements::{AgreementId, has_words, named};
 use super::platforms::PlatformId;
 use super::{BadText, MAX_NAME_CHARS, MAX_TEXT_CHARS, PAGE_SIZE, TextField, text};
@@ -70,6 +71,9 @@ pub struct PackageDetails {
     pub note: String,
     /// Whether the library has it.
     pub in_use: bool,
+    /// Whom it is for (item 39).
+    #[serde(default)]
+    pub audience: Audience,
 }
 
 impl PackageDetails {
@@ -81,6 +85,9 @@ impl PackageDetails {
         let name = text(TextField::Name, MAX_NAME_CHARS, &self.name)?;
         if name.is_empty() {
             return Err(PackageRefusal::NoName);
+        }
+        if matches!(&self.audience, Audience::Some(list) if list.is_nobody()) {
+            return Err(PackageRefusal::ForNobody);
         }
         if let Some(agreements) = &self.agreements {
             let once: HashSet<&AgreementId> = agreements.iter().collect();
@@ -173,6 +180,12 @@ pub enum PackageRefusal {
     /// It names more agreements than [`MAX_AGREEMENTS`].
     #[error("a package is under at most {MAX_AGREEMENTS} agreements")]
     TooManyAgreements,
+    /// It is not for everybody, and nobody was named (item 39).
+    #[error("a package for some needs to say for whom")]
+    ForNobody,
+    /// A category or a branch it is for is not there.
+    #[error("no such category or branch")]
+    UnknownAudience,
     /// Who changes it may not say which agreements it is under (item 19).
     #[error("not permitted to say the agreements of a package")]
     AgreementsDenied,
@@ -256,6 +269,7 @@ pub fn page_of(mut packages: Vec<Package>, query: &PackageQuery) -> PackagePage 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::online_collection::access::AudienceList;
 
     fn package(id: i64, name: &str, details: PackageDetails) -> Package {
         Package {
@@ -287,6 +301,12 @@ mod tests {
             PackageDetails::default().checked(),
             Err(PackageRefusal::NoName)
         );
+        let for_nobody = PackageDetails {
+            name: "Pacote".to_owned(),
+            audience: Audience::Some(AudienceList::default()),
+            ..PackageDetails::default()
+        };
+        assert_eq!(for_nobody.checked(), Err(PackageRefusal::ForNobody));
     }
 
     #[test]

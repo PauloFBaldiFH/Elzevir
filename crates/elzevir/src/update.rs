@@ -13,13 +13,20 @@ use std::{
 
 /// The update did not work and nothing was lost.
 pub(crate) const UNDONE: &str = "update failed; the previous version and database were restored";
+/// The library could not be copied, so the update did not begin.
+pub(crate) const UNCOPIED: &str =
+    "the library could not be copied before the update, so nothing was changed";
 /// An earlier update stopped halfway.
 const UNFINISHED: &str = "recover the interrupted update before installing another version";
 
 /// The state of the receipt of an update that failed, for the panel to explain it.
 pub(crate) fn outcome(directory: &Path, error: &str, executable: &Path) -> &'static str {
-    if error == UNDONE {
+    if let Some(state) = crate::update_recovery::outcome(error) {
+        state
+    } else if error.starts_with(UNDONE) {
         "undone"
+    } else if error.starts_with(UNCOPIED) {
+        "uncopied"
     } else if crate::update_journal::pending(executable).unwrap_or(false)
         || crate::restore_journal::pending(directory)
     {
@@ -51,10 +58,15 @@ fn transaction(backend: &impl Backend) -> Result<(), String> {
     }
     let result = backend
         .step("final_backup")
-        .and_then(|()| backend.step("swap"))
-        .and_then(|()| backend.step("start"))
-        .and_then(|()| backend.step("health"));
-    if result.is_err() {
+        .map_err(|error| format!("{UNCOPIED}: {error}"))
+        .and_then(|()| {
+            backend
+                .step("swap")
+                .and_then(|()| backend.step("start"))
+                .and_then(|()| backend.step("health"))
+                .map_err(|error| format!("{UNDONE}: {error}"))
+        });
+    if let Err(error) = result {
         backend.step("stop").map_err(
             |_| "update failed and the replacement could not be stopped; recovery files retained",
         )?;
@@ -63,7 +75,7 @@ fn transaction(backend: &impl Backend) -> Result<(), String> {
         backend.step("start")?;
         backend.step("rollback_health")?;
         backend.step("finalize")?;
-        return Err(UNDONE.to_owned());
+        return Err(error);
     }
     backend.step("finalize")
 }
@@ -208,7 +220,8 @@ struct Context {
     package: Option<PathBuf>,
     checksums: Option<PathBuf>,
     executable: PathBuf,
-    was_running: std::cell::Cell<bool>,
+    /// Whether the server was running before the update, known at the first stop.
+    was_running: std::cell::Cell<Option<bool>>,
     prepared: RefCell<Prepared>,
 }
 
@@ -256,7 +269,7 @@ pub(crate) fn execute(directory: &Path, update: Update) -> Result<(), String> {
         package: update.package,
         checksums: update.checksums,
         executable: update.executable,
-        was_running: std::cell::Cell::new(true),
+        was_running: std::cell::Cell::new(None),
         prepared: RefCell::new(Prepared {
             scratch,
             staged: None,
@@ -383,16 +396,14 @@ impl Context {
             return crate::service::native_action("stop", name);
         }
         let running = crate::background::stop(&self.directory)?;
-        let prepared = self.prepared.borrow();
-        let journal = prepared.journal.as_ref().ok_or("update journal absent")?;
-        // The second stop, of a version that failed, says nothing about before.
-        if journal.phase == Phase::Prepared {
-            self.was_running.set(running);
+        // A second stop, after a step that failed, says nothing about before.
+        if self.was_running.get().is_none() {
+            self.was_running.set(Some(running));
         }
         Ok(())
     }
     fn finalize(&self) -> Result<(), String> {
-        if self.service.is_none() && !self.was_running.get() {
+        if self.service.is_none() && self.was_running.get() == Some(false) {
             // It only ran to prove that it works.
             crate::background::stop(&self.directory)?;
         }
@@ -731,6 +742,22 @@ mod tests {
                 "finalize"
             ]
         );
+    }
+    #[test]
+    fn a_failure_says_what_failed_and_whether_anything_was_changed() {
+        for (fail, said, state) in [
+            ("final_backup", UNCOPIED, "uncopied"),
+            ("swap", UNDONE, "undone"),
+            ("health", UNDONE, "undone"),
+        ] {
+            let fake = Fake {
+                calls: RefCell::new(vec![]),
+                fail,
+            };
+            let error = transaction(&fake).unwrap_err();
+            assert_eq!(error, format!("{said}: forced failure"));
+            assert_eq!(outcome(Path::new("."), &error, Path::new("elzevir")), state);
+        }
     }
     #[test]
     fn failed_health_restores_both_database_and_binary_before_starting_the_old_version() {

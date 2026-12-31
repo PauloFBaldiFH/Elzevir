@@ -206,8 +206,9 @@ versions, audit, backup and the publication rules do not change.
 8. **Old address.** `GET /repository?q=&collection=` answers 308 with
    `/search?escopo=repositorios&q=…&f=digital_collection:…`. An invalid
    collection ID is dropped from the redirect. `page` is kept.
-9. **Record page.** `/record/{id}` gains a "Digital files" block after the
-   family canvas. It lists the current public files of a published deposit:
+9. **Record page.** `/record/{id}` gains "Digital files" after the
+   family canvas, the first part of its "Online access" block
+   ([electronic resources](../acquisitions/electronic-resources.md), item 35). It lists the current public files of a published deposit:
    label, role (primary first, then supplements in their order), format, size,
    and the actions "View" (item 13) and "Download". Labels and administrative
    files never appear. Like the copies, the block is read on each request

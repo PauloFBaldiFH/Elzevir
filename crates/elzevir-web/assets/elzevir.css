@@ -3315,6 +3315,10 @@ main:has(.content-reading) { max-width: 46rem; }
   .card-dialog { inset: auto auto 12px 12px; margin: 0; width: calc(100vw - 24px); max-height: calc(100dvh - 24px); padding: 16px; }
   .catalog-card { --card-margin: 3.2rem; --card-indent: 0.9rem; font-size: 0.85rem; padding: 0.7rem; }
 }
+.record-online .online-access { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.record-online h3 { margin: 0 0 8px; font-size: 1rem; }
+.online-subscribed { display: grid; gap: 2px; justify-items: start; }
+.online-covers, .online-whom { color: var(--text-muted); font-size: 0.9rem; }
 /* The "Digital files" block of an OPAC record (deposit.md, stage 5, item 9): on a phone
    each file is a card-like row, so the download link never leaves the screen. */
 .record-files td:nth-child(3), .record-files td:nth-child(4) { white-space: nowrap; }

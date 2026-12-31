@@ -175,6 +175,8 @@ pub(super) fn said_of_package(t: &I18n, refusal: &PackageRefusal) -> String {
             let most = MAX_AGREEMENTS.to_string();
             t.get_with("online-refused-many-agreements", "most", &most)
         }
+        PackageRefusal::ForNobody => t.get("online-refused-for-nobody"),
+        PackageRefusal::UnknownAudience => t.get("online-refused-audience-unknown"),
         PackageRefusal::AgreementsDenied => t.get("online-refused-agreements-denied"),
     }
 }
@@ -259,6 +261,8 @@ pub(super) fn logged(t: &I18n, command: &OnlineCommand) -> String {
         OnlineCommand::Agreement(AgreementCommand::Delete { .. })
         | OnlineCommand::Platform(PlatformCommand::Delete { .. })
         | OnlineCommand::Package(PackageCommand::Delete { .. }) => t.get("trail-online-deleted"),
+        // It shows in no History.
+        OnlineCommand::Refresh { .. } => String::new(),
     }
 }
 

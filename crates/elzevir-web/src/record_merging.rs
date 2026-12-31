@@ -397,7 +397,7 @@ fn read(
 
 /// The block of the level `kind` that `query` names exactly: by its number, or by an ISBN,
 /// a barcode or an accession number.
-fn chosen(
+pub(crate) fn chosen(
     state: &AppState,
     kind: EntityKind,
     query: &str,
@@ -421,7 +421,10 @@ fn chosen(
     hub_of(state, work)
 }
 
-fn hub_of(state: &AppState, work: WorkId) -> Result<Option<EntityRef>, CatalogReadError> {
+pub(crate) fn hub_of(
+    state: &AppState,
+    work: WorkId,
+) -> Result<Option<EntityRef>, CatalogReadError> {
     let found = state.inner.opac.catalog.move_work(work)?;
     Ok(found.and_then(|work| match work.family {
         FamilyHead::Hub(hub) => Some(block(EntityKind::Hub, hub.0)),
@@ -431,7 +434,7 @@ fn hub_of(state: &AppState, work: WorkId) -> Result<Option<EntityRef>, CatalogRe
 
 /// Up to [`MAX_CHOICES`] blocks of the level of `absorbed` that the search finds, each once,
 /// in the order of their best Instance.
-fn choices(
+pub(crate) fn choices(
     state: &AppState,
     absorbed: EntityRef,
     query: &str,

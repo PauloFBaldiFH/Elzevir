@@ -1,0 +1,38 @@
+{# The one block of what can be read online (electronic-resources.md, item 35): the library's own files, the addresses of the record, and what it subscribes to. #}
+<section class="record-items record-online" id="acesso-online" aria-labelledby="record-online-title">
+  <div class="record-items-head"><h2 id="record-online-title">{{ t.get("opac-record-online") }}</h2></div>
+  {% if let Some(url) = deposit_url %}<div class="record-files">
+    <h3>{{ t.get("opac-record-files") }}</h3>
+    {% if files.is_empty() %}
+    <p class="muted">{{ t.get("opac-record-no-files") }}</p>
+    {% else %}
+    <table class="items">
+      <thead><tr>
+        <th>{{ t.get("opac-record-file-label") }}</th>
+        <th>{{ t.get("opac-record-file-role") }}</th>
+        <th>{{ t.get("opac-record-file-format") }}</th>
+        <th>{{ t.get("opac-record-file-size") }}</th>
+        <th><span class="visually-hidden">{{ t.get("opac-record-file-actions") }}</span></th>
+      </tr></thead>
+      <tbody>
+        {% for file in files %}
+        <tr>
+          <td>{{ file.label }}</td>
+          <td>{{ t.get(file.role_key) }}</td>
+          <td><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ file.format.icon }}"></use></svg>{{ t.get(file.format.label_key) }}</td>
+          <td>{{ file.size }}</td>
+          <td class="file-actions">{% if let Some(url) = file.view_url %}<a href="{{ url }}" target="_blank" rel="noopener" data-viewer="{{ file.viewer }}" data-label="{{ file.label }}" data-download="{{ file.download_url }}">{{ t.get("opac-record-file-view") }}</a>{% endif %}<a href="{{ file.download_url }}" download>{{ t.get("opac-record-file-download") }}</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+    <p><a href="{{ url }}">{{ t.get("opac-record-files-link") }}</a></p>
+  </div>{% endif %}
+  {% if !access.is_empty() %}<ul class="online-access">
+    {% for one in access.addresses %}<li>{% if one.link %}<a class="online-link" href="{% if let Some(through) = one.through %}{{ through }}{% else %}{{ one.address }}{% endif %}" rel="noopener noreferrer">{{ one.address }}</a>{% if one.through.is_some() %} <span class="muted">{{ t.get("opac-record-by-subscription") }}</span>{% endif %}{% else %}{{ one.address }}{% endif %}</li>
+    {% endfor %}{% for line in access.subscribed %}<li class="online-subscribed">{% if let Some(way) = line.way %}<a class="online-link" href="{{ way }}" rel="noopener noreferrer">{{ line.name }}</a> <span class="muted">{{ t.get("opac-record-by-library-subscription") }}</span>{% else %}<strong>{{ line.name }}</strong>{% endif %}{% for stretch in line.covers %}<span class="online-covers">{{ stretch }}</span>{% endfor %}{% if !line.whom.is_empty() %}<span class="online-whom">{{ t.get("opac-record-online-whom") }} {% for whom in line.whom %}{{ whom }}{% if !loop.last %}; {% endif %}{% endfor %}.</span>{% endif %}</li>
+    {% endfor %}
+  </ul>{% endif %}
+  {% if let Some(address) = access.sign_in %}<p><a href="{{ address }}" rel="nofollow">{{ t.get("opac-record-online-sign-in") }}</a></p>{% endif %}
+</section>

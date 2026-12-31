@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 
 use elzevir_app::authority_duplicates::folded;
+use elzevir_app::online_collection::access::Audience;
 use elzevir_app::online_collection::agreements::AgreementId;
 use elzevir_app::online_collection::packages::{
     Package, PackageChoice, PackageCommand, PackageContent, PackageDetails, PackageId,
@@ -15,7 +16,7 @@ use elzevir_app::staff::Permission;
 use elzevir_app::vendors::VendorId;
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 
-use super::{Failed, count, has_vendor, platforms, refused, storage, word};
+use super::{Failed, access, count, has_vendor, platforms, refused, storage, word};
 use crate::WriteTx;
 use crate::cached::CachedStatements as _;
 
@@ -38,6 +39,7 @@ fn package_row(row: &Row<'_>) -> rusqlite::Result<Package> {
             choice: word(row, 7, PackageChoice::named)?,
             note: row.get(8)?,
             in_use: row.get(9)?,
+            audience: Audience::Everybody,
         },
         platform_name: row.get(3)?,
         vendor_name: row.get(5)?,
@@ -62,6 +64,7 @@ pub(super) fn all(connection: &Connection) -> rusqlite::Result<Vec<Package>> {
         .map(|package| {
             let mut package = package?;
             package.details.agreements = Some(under.remove(&package.id.0).unwrap_or_default());
+            package.details.audience = access::audience(connection, package.id)?;
             Ok(package)
         })
         .collect()
@@ -83,6 +86,7 @@ pub(super) fn one(connection: &Connection, id: PackageId) -> rusqlite::Result<Op
         .query_map([id.0], |row| Ok(AgreementId(row.get(0)?)))?
         .collect::<rusqlite::Result<_>>()?;
     found.details.agreements = Some(agreements);
+    found.details.audience = access::audience(connection, id)?;
     Ok(Some(found))
 }
 
@@ -183,6 +187,18 @@ fn taken(
             return Err(refused(PackageRefusal::UnknownAgreement));
         }
     }
+    if let Audience::Some(list) = &details.audience {
+        let categories = list.categories.iter().map(|one| one.0);
+        let branches = list.branches.iter().map(|one| one.0);
+        let named = categories
+            .map(|id| ("SELECT count(*) FROM patron_categories WHERE id = ?1", id))
+            .chain(branches.map(|id| ("SELECT count(*) FROM branches WHERE id = ?1", id)));
+        for (sql, id) in named {
+            if count(connection, sql, id).map_err(storage)? == 0 {
+                return Err(refused(PackageRefusal::UnknownAudience));
+            }
+        }
+    }
     let name = folded(&details.name);
     let other = all(connection).map_err(storage)?.into_iter().find(|one| {
         Some(one.id) != own.map(|own| own.id)
@@ -215,6 +231,7 @@ fn add(connection: &Connection, details: &PackageDetails) -> Result<PackageId, F
         .map_err(storage)?;
     let id = PackageId(connection.last_insert_rowid());
     say_agreements(connection, id, details.agreements.as_deref()).map_err(storage)?;
+    access::say_audience(connection, id, &details.audience).map_err(storage)?;
     Ok(id)
 }
 
@@ -244,6 +261,7 @@ fn change(
         )
         .map_err(storage)?;
     say_agreements(connection, kept.id, details.agreements.as_deref()).map_err(storage)?;
+    access::say_audience(connection, kept.id, &details.audience).map_err(storage)?;
     Ok(kept.id)
 }
 

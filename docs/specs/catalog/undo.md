@@ -14,10 +14,10 @@
 
 ## 2. What is kept
 
-2. **A save** is one of these commands: `catalog.update_work`, `catalog.update_instance`, `catalog.set_statements`, `catalog.edit_statements`, `catalog.link_authority`, `catalog.unlink_authority`, `catalog.name_in_work`, `catalog.confirm_identifier`, `catalog.confirm_identifiers`, `catalog.save_items`, and the undoing itself. Its **blocks** are the Hubs, Works, Instances and Items it writes.
+2. **A save** is one of these commands: `catalog.update_work`, `catalog.update_instance`, `catalog.set_statements`, `catalog.edit_statements`, `catalog.link_authority`, `catalog.unlink_authority`, `catalog.name_in_work`, `catalog.confirm_identifier`, `catalog.confirm_identifiers`, `catalog.save_items`, `catalog.move_work`, and the undoing itself. Its **blocks** are the Hubs, Works, Instances and Items it writes.
 3. For each block a save really changed, the store keeps in `last_saves` its image before and after the save, with the `audit_log` number of the save. There is one row for each block: the next save replaces it. A save that changed nothing in a block leaves the row as it was. Both images have the format of the bin: there is no second format.
 4. Deleting a block removes its row. A block that comes back from the bin comes back without a change to undo: what the bin gives back is already the state to keep.
-5. A batch over a list, a move, a merge of authorities, an import and a replacement by import are not saves of a block. They keep nothing here and belong to level 3 or have a way back of their own ([moving](moving.md)). When one of them touches what a save wrote, the save can no longer be undone (item 9).
+5. A batch over a list, a move of an Item or an Instance, a merge of authorities, an import and a replacement by import are not saves of a block. They keep nothing here and belong to level 3 or have a way back of their own ([moving](moving.md)). When one of them touches what a save wrote, the save can no longer be undone (item 9).
 6. The rows, and those of section 4, are in the database, so they are in the backup. They hold no patron data ([record-bin.md](record-bin.md), item 4). The digest leaves them out, as it leaves the bin.
 
 ## 3. Undoing
@@ -28,7 +28,7 @@
     | Block | Parts |
     |---|---|
     | Hub | Classes and statements |
-    | Work | Title, with the word it starts at in order, which its Hub and its Instances of the same title follow; classification; summary; audience; languages; contributions; subjects; relations to other Works; classes and statements |
+    | Work | Title, with the word it starts at in order, which its Hub and its Instances of the same title follow; classification; summary; audience; languages; contributions; subjects; relations to other Works; its Hub ([moving](moving.md), item 38); classes and statements |
     | Instance | Title, with the word it starts at; edition; place; publisher; date; extent; series; the OPAC flag; identifiers; notes; classes and statements |
     | Item | Barcode; accession number; home branch with shelving place and collection; holding branch; policy; call number; copy number; price; replacement price; classes and statements |
 

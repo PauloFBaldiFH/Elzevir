@@ -180,6 +180,14 @@ fn a_record_that_cannot_be_read_is_named_and_the_others_go_in() {
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path();
     library(data, &["Livro casmurro", "Livro iracema"]);
+    // The number is in the index, and on the page, a moment before its line is in the log.
+    let named = |times: usize| {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while logged(data, "indexer.record_unread").len() < times {
+            assert!(Instant::now() < deadline, "{times}");
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    };
     {
         let (_server, address) = start(data);
         health(address, "Records: 2, all of them.");
@@ -200,18 +208,12 @@ fn a_record_that_cannot_be_read_is_named_and_the_others_go_in() {
             .unwrap();
         health_of(address, &session, "Numbers: 1.");
         comes_up(address, "sertanejo");
+        named(1);
         assert_eq!(logged(data, "indexer.record_unread").len(), 1);
         assert!(logged(data, "indexer.failed").is_empty());
     }
     // Known after a new start too: the index keeps the number with its position. The
     // sign-in of these tests goes through the first page of the staff, so this reads the log.
-    let named = |times: usize| {
-        let deadline = Instant::now() + Duration::from_secs(20);
-        while logged(data, "indexer.record_unread").len() < times {
-            assert!(Instant::now() < deadline, "{times}");
-            std::thread::sleep(Duration::from_millis(100));
-        }
-    };
     {
         let (_server, address) = start(data);
         named(2);

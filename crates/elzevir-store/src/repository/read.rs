@@ -310,6 +310,15 @@ impl r::DiscoveryReader for crate::ElzevirStore {
         })
     }
 
+    fn read_online(
+        &self,
+        instances: &[r::InstanceId],
+    ) -> r::Result<std::collections::BTreeSet<r::InstanceId>> {
+        self.readers()
+            .read(|connection| crate::online_collection::open_among(connection, instances))
+            .map_err(db)
+    }
+
     fn deposit_states(
         &self,
         instances: &[r::InstanceId],

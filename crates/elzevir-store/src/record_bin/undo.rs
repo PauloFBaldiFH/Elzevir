@@ -9,6 +9,7 @@ use elzevir_app::catalog::{
 };
 use elzevir_app::commands::{WriteCommand, WriteRefusal};
 use elzevir_app::entity_image::{EntityImage, InstanceImage, ItemImage, WorkImage};
+use elzevir_app::listing::FamilyHead;
 use elzevir_app::record_bin::Unfit;
 use elzevir_app::undo::{
     InstancePart, ItemPart, Left, LeftWhy, Parts, UndoRefusal, UndoSave, Undone, WorkPart, parts,
@@ -19,7 +20,9 @@ use elzevir_domain::statement::{Description, EntityKind, EntityRef};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::fitting::{self, Unfits};
-use super::restore::{Checked, Places, name_contributors, name_subjects, places};
+use super::restore::{
+    Checked, Places, hub_again, name_contributors, name_subjects, places, rejoin_saved_lists,
+};
 use super::{entity, image, renaming, unread};
 use crate::cached::CachedStatements;
 use crate::catalog::{record_changed, refused};
@@ -293,6 +296,7 @@ pub(crate) fn undo_save(tx: &WriteTx<'_>, command: UndoSave) -> Checked<CatalogO
     // The records to raise and reindex, each once.
     let mut records = BTreeSet::new();
     let mut titled = Vec::new();
+    let mut moved = Vec::new();
     for Back { now, before, parts } in back {
         let block = now.entity();
         match (before, parts) {
@@ -307,6 +311,13 @@ pub(crate) fn undo_save(tx: &WriteTx<'_>, command: UndoSave) -> Checked<CatalogO
             }
             (EntityImage::Work(before), Parts::Work(parts)) => {
                 undo_work(connection, &before, &parts, save, &mut unfits)?;
+                if let EntityImage::Work(now) = &now
+                    && parts.contains(&WorkPart::Hub)
+                {
+                    moved.push((before.id, now.hub));
+                    done.push(block);
+                    continue;
+                }
                 bump(
                     connection,
                     "UPDATE works SET row_version = row_version + 1 WHERE id = ?1
@@ -352,6 +363,10 @@ pub(crate) fn undo_save(tx: &WriteTx<'_>, command: UndoSave) -> Checked<CatalogO
     for record in records {
         record_changed(tx, record)?;
     }
+    let mut hubs = Vec::new();
+    for (work, left) in moved {
+        hubs.extend(crate::work_move::show_moved(tx, work, left)?);
+    }
     for instance in titled {
         // A part's document holds its host's title (parts-and-host.md, item 25).
         crate::host_links::reindex_parts(tx, instance)?;
@@ -363,6 +378,7 @@ pub(crate) fn undo_save(tx: &WriteTx<'_>, command: UndoSave) -> Checked<CatalogO
         blocks: done,
         authority: None,
         records: of_items,
+        hubs,
         left,
         created: created(connection, save, &known)?,
         unfit: unfits.into_vec(),
@@ -454,12 +470,50 @@ fn undo_work(
                 describe(connection, block, &before.description, unfits)?;
                 continue;
             }
+            WorkPart::Hub => {
+                back_to_hub(connection, before, unfits)?;
+                continue;
+            }
         };
         apply_work_change(connection, id, &change)?;
         if *part == WorkPart::Title {
             // Writing a title forgets its initial article (title-order.md).
             title_order::count_work(connection, id, before.nonsort)?;
         }
+    }
+    Ok(())
+}
+
+/// Puts a Work back in the Hub it had, which comes back from the bin with it, or in none, with
+/// its own places in saved lists (moving.md, item 38).
+fn back_to_hub(connection: &Connection, before: &WorkImage, unfits: &mut Unfits) -> Checked<()> {
+    let hub = match before.hub {
+        Some(hub) => hub_again(connection, hub, unfits)?,
+        None => None,
+    };
+    crate::work_move::set_hub(connection, before.id, hub)?;
+    let head = FamilyHead::Work(before.id).name();
+    if let Some(hub) = hub {
+        // The lists it was in by itself keep it; the ones it entered since are of its Hub now.
+        let mut own = Vec::new();
+        for place in &before.saved_lists {
+            let taken = connection
+                .execute_cached(
+                    "DELETE FROM saved_list_families
+                     WHERE head = ?1 AND list_id IN (SELECT id FROM saved_lists WHERE name = ?2)",
+                    params![head, place.list],
+                )
+                .map_err(storage)?;
+            own.extend((taken > 0).then(|| place.clone()));
+        }
+        crate::work_move::leave_places(
+            connection,
+            FamilyHead::Work(before.id),
+            FamilyHead::Hub(hub),
+        )?;
+        rejoin_saved_lists(connection, &head, &own, unfits)?;
+    } else if before.hub.is_none() {
+        rejoin_saved_lists(connection, &head, &before.saved_lists, unfits)?;
     }
     Ok(())
 }
