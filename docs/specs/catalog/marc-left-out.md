@@ -13,6 +13,8 @@ The record form has every property of the ontology, and MARC has a place for par
 5. **Not in the report:** what the record itself does not say, as the details of an Item beyond Koha's `952` and the statements of a Hub, which has no record in MARC. The BIBFRAME export has both.
 6. The BIBFRAME export (Turtle and RDF/XML) has everything, and is the format that the report names.
 
+   What stays out is a known deviation from Koha (DEV-0096), as are the series in `440` (DEV-0097) and the ISBD punctuation (DEV-0098).
+
 ## 2. Where it shows
 
 7. **Export menu of an edition.** When the menu opens, a note says for MARC21 and for UNIMARC either that everything goes or what does not, with up to three field names, and a link to the page of item 9. It replaces the fixed sentence about UNIMARC, which ended with "to keep everything, use MARC21" (UNIMARC, item 16).

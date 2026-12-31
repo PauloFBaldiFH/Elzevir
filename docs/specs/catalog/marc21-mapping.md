@@ -98,7 +98,7 @@ An unambiguous link between the barcode in `876$p` and an `863` via `$8` provide
    - New item: new `952` after the others.
 5. Category: leader positions 06 and 07 through the reverse §1.1 table (book `am`, serial `as`, map `em`, score `cm`, sound recording `jm`, video `gm`, digital `mm`, visual `km`, mixed `pc`). A digital Instance without `007` gains `007` = `cr`.
 6. Languages: the first goes to `008/35-37`. `041 $a` is written only with multiple languages or when the field has other subfields (the original language, `$h`), as in the LC round trip (`02-010-048.xml`). A single language is already present in `008`.
-7. Generated text is exported without ISBD punctuation. The new record is valid, but does not reproduce the punctuation a cataloger would type.
+7. Of a record created here, the title and the publication are written with ISBD punctuation; the physical description, the series and the printer's statement go as typed, although the leader says that the record has it. This is a known deviation (DEV-0098) until the punctuation is completed.
 
 ### 1.6 Content warnings (W3-09)
 
