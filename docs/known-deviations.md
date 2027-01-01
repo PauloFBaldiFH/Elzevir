@@ -1373,3 +1373,16 @@ date: 2026-12-31
 ```
 
 In Koha, while a recall of a title is late, every late copy of the title pays the fine of the recalls (`recall_overdue_fine`), also the copies nobody asked for, whose borrowers were told nothing. In Elzevir the loan that was asked back alone pays it, as it alone stops being renewed (DEV-0099), and the others pay the usual fine ([recall](specs/circulation/recall.md), item 17c).
+
+## DEV-0104: A value that the record template does not show is kept and told
+
+```deviation
+id: DEV-0104
+area: catalogacao
+koha: cataloguing/addbiblio.pl build_tabs, C4::Biblio::TransformHtmlToMarc
+scenarios: crates/elzevir/tests/data/koha-frameworks-oracle.tsv, crates/elzevir/tests/form_templates_page.rs
+decided_by: Paulo
+date: 2026-12-31
+```
+
+In Koha, a field that the record has and its framework does not is out of the form, and the next save erases it with no warning; changing the framework of a record does the same. Only a field the framework has and hides is shown again when it has a value. In Elzevir, every field out of the template keeps its value through any save and any change of template, and the form names it above its buttons ([record templates](specs/catalog/record-templates.md), items 1e, 6 and 7).
