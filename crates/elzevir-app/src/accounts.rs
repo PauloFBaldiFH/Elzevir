@@ -55,6 +55,13 @@ impl SendId {
         Self(format!("{:x}", hash.finalize()))
     }
 
+    /// The name of one of the things this sending asks for, from the `parts` that tell it from
+    /// the others. A page sent again with something else typed asks for something else.
+    #[must_use]
+    pub fn of_part(&self, parts: &[&str]) -> Self {
+        Self::of_terminal(&[&[self.as_str()], parts].concat())
+    }
+
     /// The name as text.
     #[must_use]
     pub fn as_str(&self) -> &str {

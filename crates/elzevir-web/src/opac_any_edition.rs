@@ -34,7 +34,7 @@ use crate::opac_holds::{
 use crate::opac_rules::{Viewer, viewer};
 use crate::patron_login::{current_patron, no_store};
 use crate::patrons::shown;
-use crate::security::tokens_match;
+use crate::security::{sending, tokens_match};
 use crate::session::Live;
 use crate::{AppState, render};
 
@@ -238,6 +238,7 @@ fn page(
 ) -> Response {
     let t = &state.inner.i18n;
     let note = asked.notes.then(|| typed.note.clone());
+    let send = sending(&typed.send);
     let (first_day, last_day) = typed.fields(asked.days);
     let line = |edition: &EditionOffered| {
         t.get_numbers_and_texts(
@@ -295,6 +296,7 @@ fn page(
     let mut response = no_store(render(&OpacAnyEditionForm {
         t,
         csrf: &session.csrf,
+        send,
         action: format!("/conta/reservar/{}/qualquer-edicao", asked.id.0),
         back: format!("/conta/reservar/{}", asked.id.0),
         title: asked.title,
@@ -353,7 +355,8 @@ struct Written {
 /// Reads the page's form; `None` when a field is unknown or no number.
 fn fields(form: Vec<(String, String)>) -> Option<Fields> {
     let mut read = Fields::default();
-    let (mut first, mut last, mut note) = (String::new(), String::new(), String::new());
+    let (mut first, mut last) = (String::new(), String::new());
+    let (mut note, mut send) = (String::new(), String::new());
     let mut unwanted = Vec::new();
     let mut wanted = Vec::new();
     for (name, value) in form {
@@ -365,12 +368,13 @@ fn fields(form: Vec<(String, String)>) -> Option<Fields> {
             "first_day" => first = value,
             "last_day" => last = value,
             "note" => note = value,
+            "send" => send = value,
             _ => return None,
         }
     }
     unwanted.retain(|offered| !wanted.contains(offered));
     read.written = Written {
-        typed: Typed::new(&first, &last, note),
+        typed: Typed::new(&first, &last, (note, send)),
         unwanted,
     };
     Some(read)
@@ -415,19 +419,27 @@ async fn place(
         Err(AnyEditionRefusal::Off) => return StatusCode::NOT_FOUND.into_response(),
         Err(_) => return page(&state, &session, asked, None, written),
     };
-    let command = CirculationCommand::HoldAnyEdition(AnyEditionHold {
-        patron: session.identity.id,
-        work,
-        pickup,
-        from,
-        until,
-        note: Some(written.typed.note.clone()),
-        at: now(&state),
-        by_patron: true,
-        without: written.unwanted.clone(),
-    });
+    let command = CirculationCommand::HoldAnyEdition(
+        AnyEditionHold {
+            patron: session.identity.id,
+            work,
+            pickup,
+            from,
+            until,
+            note: Some(written.typed.note.clone()),
+            at: now(&state),
+            by_patron: true,
+            without: written.unwanted.clone(),
+            send: None,
+        }
+        .sent_by(written.typed.sending().as_ref()),
+    );
     match tokio::task::spawn_blocking(move || desk.patron_hold(command)).await {
-        Ok(Ok(_)) => Redirect::to("/conta?aviso=pedido#holds-title").into_response(),
+        // The same form sent twice: the request is already there.
+        Ok(
+            Ok(_)
+            | Err(CirculationDeskError::Refused(CirculationRefusal::Hold(HoldRefused::AlreadySent))),
+        ) => Redirect::to("/conta?aviso=pedido#holds-title").into_response(),
         Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Hold(refusal)))) => {
             page(&state, &session, asked, Some(&refusal), written)
         }

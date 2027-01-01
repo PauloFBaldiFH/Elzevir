@@ -74,6 +74,7 @@ fn hold(patron: PatronId, pickup: BranchId, at: Zoned) -> WriteCommand {
         level: HoldLevel::Record,
         pickup,
         at,
+        send: None,
         by_patron: false,
         from: None,
         until: None,

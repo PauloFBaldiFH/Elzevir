@@ -70,15 +70,15 @@ fn count(data: &Path, query: &str) -> i64 {
     db.query_row(query, [], |row| row.get(0)).unwrap()
 }
 
-/// Lets every loan be renewed once.
-fn one_renewal(data: &Path) {
+/// Lets every loan be renewed `allowed` times.
+fn renewals(data: &Path, allowed: &str) {
     let store = open(data);
     store_access::submit(
         &store,
         WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
             scope: RuleScopeKey::default(),
             values: vec![
-                ("renewalsallowed".to_owned(), Some("1".to_owned())),
+                ("renewalsallowed".to_owned(), Some(allowed.to_owned())),
                 ("renewalperiod".to_owned(), Some("7".to_owned())),
             ],
         })),
@@ -101,7 +101,7 @@ fn reloading_after_an_operation_on_the_record_never_repeats_it() {
     let data = tempfile::tempdir().unwrap();
     let ana = library(data.path());
     stock(data.path());
-    one_renewal(data.path());
+    renewals(data.path(), "1");
     let (server, address) = start(data.path());
     let record = format!("/equipe/leitores/{ana}");
     let desk = Desk::at(address, &record);
@@ -159,7 +159,7 @@ fn reloading_the_desks_never_repeats_the_reading() {
     let data = tempfile::tempdir().unwrap();
     let ana = library(data.path());
     stock(data.path());
-    one_renewal(data.path());
+    renewals(data.path(), "1");
     let store = open(data.path());
     store_access::lend_first_item(&store, ana, &before(60));
     store.shutdown().unwrap();
@@ -180,6 +180,31 @@ fn reloading_the_desks_never_repeats_the_reading() {
         assert!(!shown.contains(said), "{shown}");
     }
     assert!(desk.get(checkin).contains(said));
+    drop(server);
+}
+
+#[test]
+fn an_item_read_twice_in_renewal_is_renewed_once() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    stock(data.path());
+    renewals(data.path(), "5");
+    let store = open(data.path());
+    store_access::lend_first_item(&store, ana, &before(60));
+    store.shutdown().unwrap();
+    let (server, address) = start(data.path());
+    let renewal = "/equipe/circulacao/renovacao";
+    let desk = Desk::at(address, "/equipe/circulacao/devolucao");
+    let already = "0001 had already been renewed at ";
+
+    desk.done(renewal, "barcode=0001", renewal, "Renewed: 0001");
+    desk.done(renewal, "barcode=0001", renewal, already);
+    assert_eq!(count(data.path(), "SELECT renewals FROM loans"), 1);
+    // The button of the loan on the record still gives it more time.
+    let record = format!("/equipe/leitores/{ana}");
+    let action = format!("{record}/circulacao");
+    assert_status(&desk.sent(&action, "op=renew%3A0001&barcode="), 303);
+    assert_eq!(count(data.path(), "SELECT renewals FROM loans"), 2);
     drop(server);
 }
 

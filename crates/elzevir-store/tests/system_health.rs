@@ -96,6 +96,19 @@ fn an_empty_library_has_nothing_waiting_and_a_database_of_some_size() {
     assert!(store.database_size().unwrap() > 0);
 }
 
+/// The false alarm of a library whose records came with uncontrolled terms (MARC 653): the
+/// search leaves them out of the authorities on purpose.
+#[test]
+fn an_uncontrolled_term_is_not_counted_among_the_authorities() {
+    let library = Library::new();
+    library.write(
+        "INSERT INTO agents (kind, heading) VALUES (1, 'Autoria inventada');
+         INSERT INTO subjects (kind, heading, uncontrolled) VALUES (1, 'Assunto', 0);
+         INSERT INTO subjects (kind, heading, uncontrolled) VALUES (1, 'palavra solta', 1);",
+    );
+    assert_eq!(library.store.rows_of(IndexName::Authorities).unwrap(), 2);
+}
+
 #[test]
 fn the_changes_after_the_last_one_the_search_has_are_counted_from_the_oldest() {
     let library = Library::new();

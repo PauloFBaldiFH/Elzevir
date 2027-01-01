@@ -320,6 +320,7 @@ impl Library {
                 by_patron: None,
                 as_shown: None,
                 self_check: false,
+                at_desk: false,
                 through_api: false,
                 chosen_due: None,
             })),
@@ -398,6 +399,7 @@ impl Library {
                 until,
                 note: None,
                 at,
+                send: None,
                 by_patron,
             })),
         ) {
@@ -2223,6 +2225,7 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
                 by_patron: None,
                 as_shown: None,
                 self_check: false,
+                at_desk: false,
                 through_api: false,
                 chosen_due: None,
             },

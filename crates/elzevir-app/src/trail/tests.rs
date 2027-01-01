@@ -107,6 +107,7 @@ fn circulation_names_the_item_and_choices_say_on_or_off() {
         by_patron: None,
         as_shown: None,
         self_check: false,
+        at_desk: false,
         through_api: false,
         chosen_due: None,
     }));
@@ -222,6 +223,7 @@ fn the_desk_is_the_one_the_command_holds() {
             by_patron: None,
             as_shown: None,
             self_check: false,
+            at_desk: false,
             through_api: false,
             chosen_due: None,
         })

@@ -179,6 +179,7 @@ impl Library {
             by_patron: None,
             as_shown: None,
             self_check: false,
+            at_desk: false,
             through_api: false,
             chosen_due: None,
         };
@@ -577,6 +578,7 @@ fn a_hold_does_not_keep_the_book_and_one_with_nobody_goes_back() {
         until: None,
         note: None,
         at: at(0),
+        send: None,
         by_patron: false,
     };
     let command = WriteCommand::Circulation(CirculationCommand::PlaceHold(hold));

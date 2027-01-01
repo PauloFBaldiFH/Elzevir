@@ -259,6 +259,7 @@ fn without_the_choice_or_a_volume_there_is_nothing_to_hold() {
                 until: None,
                 note: None,
                 at: AT.parse().unwrap(),
+                send: None,
                 by_patron: true,
             })),
         )

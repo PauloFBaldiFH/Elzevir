@@ -1893,7 +1893,7 @@
 159. **Holds for an Item in a kit, in the group "Holds"** (evolution roadmap item
     `W7-13`). Migration 517 adds `circulation.holds.hold_item_in_kit`, off,
     empty at first. It has no Koha preference: Koha always accepts such a hold
-    (DEV-0107). It has no key in the file. Its effect is in
+    (DEV-0108). It has no key in the file. Its effect is in
     [kits](../circulation/kits.md), item 17a.
 
 ## 2. Koha origins

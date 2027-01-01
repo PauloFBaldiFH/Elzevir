@@ -250,6 +250,7 @@ impl Library {
                 until: None,
                 note: None,
                 at: AT.parse().unwrap(),
+                send: None,
                 by_patron: false,
             })),
         )

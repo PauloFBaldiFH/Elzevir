@@ -199,6 +199,7 @@ fn a_hold_cancelled_since_calls_nobody_to_the_library() {
             until: None,
             note: None,
             at: at("2026-11-10"),
+            send: None,
             by_patron: false,
         })),
     ) else {

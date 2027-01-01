@@ -53,6 +53,8 @@ pub struct StaffTitleHolds<'a> {
     pub t: &'a I18n,
     /// The session's CSRF token.
     pub csrf: &'a str,
+    /// Names this sending of the form, so that one sent twice is done once.
+    pub send: String,
     /// The Items of the only title, to hold some of them instead of the next available
     /// (item 67); empty with several titles.
     pub items: Vec<HoldItemChoice>,

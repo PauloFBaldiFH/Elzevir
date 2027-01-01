@@ -59,7 +59,7 @@ There is no switch for the kits: they are data of the Item, like its notes. A li
 
 ## 5. Deviations
 
-The pieces without a barcode are not in Koha. Of the Items kept in a kit: a missing one is recorded and nobody is charged by themselves (item 19), an unexpected one is left where it is (item 18), and a hold for an Item in a kit is not taken unless the library chooses so (item 17a, DEV-0107).
+The pieces without a barcode are not in Koha. Of the Items kept in a kit: a missing one is recorded and nobody is charged by themselves (item 19), an unexpected one is left where it is (item 18), and a hold for an Item in a kit is not taken unless the library chooses so (item 17a, DEV-0108).
 
 ## 6. Out of scope
 

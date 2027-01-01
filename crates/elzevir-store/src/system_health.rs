@@ -28,7 +28,10 @@ const fn rows_of(index: IndexName) -> &'static str {
              WHERE NOT EXISTS (SELECT 1 FROM instances WHERE work_id = works.id)"
         }
         IndexName::Authorities => {
-            "SELECT (SELECT count(*) FROM agents) + (SELECT count(*) FROM subjects)"
+            // An uncontrolled term is no heading to choose, so the search leaves it out
+            // (local-subjects.md, item 13).
+            "SELECT (SELECT count(*) FROM agents)
+                  + (SELECT count(*) FROM subjects WHERE uncontrolled = 0)"
         }
         IndexName::Subscriptions => "SELECT count(*) FROM subscriptions",
         IndexName::Acquisitions => {
