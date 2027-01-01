@@ -18,11 +18,12 @@ mod other_system;
 mod running_server;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput};
-use elzevir_app::patron_fields::{FieldChange, FieldKind, PatronFieldSpec, TextFormat};
+use elzevir_app::patron_fields::{FieldChange, FieldKind, PatronFieldSpec};
 use elzevir_app::patron_template::PatronTemplateChange;
 use elzevir_app::patrons::{CategoryChange, PatronCommand, PatronOutput};
 use elzevir_app::staff::Permission;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId};
+use elzevir_domain::patron_field_format::TextFormat;
 use elzevir_domain::patron_form::{FieldDemand, FormField};
 use elzevir_domain::patron_template::{PatronTemplate, TemplateEntry, TemplatePart, TemplateRow};
 use elzevir_store::ElzevirStore;
