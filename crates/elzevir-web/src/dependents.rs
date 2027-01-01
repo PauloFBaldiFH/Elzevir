@@ -10,7 +10,6 @@ use elzevir_app::patrons::{Patron, PatronDesk, PatronDeskError};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::guarantor::{GuarantorRefusal, SharedField, SharedFields};
 use elzevir_domain::patron::PatronId;
-use elzevir_domain::patron_form::{FormField, PatronForm};
 use elzevir_web_templates::{DependentView, PatronFormValues};
 
 use crate::AppState;
@@ -42,7 +41,7 @@ pub(crate) async fn start(
     guarantor: PatronId,
 ) -> Result<Start, Response> {
     let patron = crate::patron_form::viewed(desk, session, guarantor).await?;
-    let (form, copied) = crate::patron_form_rules::of_dependents(state).await;
+    let copied = crate::patron_form_rules::of_dependents(state).await;
     let guarantors = &patron.guarantors;
     let refusal = if guarantors.may_have_dependents {
         None
@@ -56,31 +55,26 @@ pub(crate) async fn start(
             guarantor,
             relationship: String::new(),
         },
-        values: shared(&patron, form, copied),
+        values: shared(&patron, copied),
         refused: refusal.map(message_key),
     })
 }
 
-/// The new patron's form with the guarantor's `copied` fields; one the form does not show
-/// is not copied.
-fn shared(patron: &Patron, form: PatronForm, copied: SharedFields) -> PatronFormValues {
+/// The new patron's form with the guarantor's `copied` fields; one that the form of the
+/// category leaves out is not drawn, and so not saved.
+fn shared(patron: &Patron, copied: SharedFields) -> PatronFormValues {
     let mut values = PatronFormValues::default();
     let fields = &patron.fields;
-    let text = |field: FormField, value: &Option<String>| {
-        value
-            .clone()
-            .filter(|_| form.shows(field))
-            .unwrap_or_default()
-    };
+    let text = |value: &Option<String>| value.clone().unwrap_or_default();
     for field in copied.iter() {
         match field {
             SharedField::Surname => values.surname.clone_from(&fields.surname),
             SharedField::Email => {
-                values.email = text(FormField::Email, &fields.email);
-                values.second_email = text(FormField::SecondEmail, &fields.second_email);
+                values.email = text(&fields.email);
+                values.second_email = text(&fields.second_email);
             }
-            SharedField::Phone => values.phone = text(FormField::Phone, &fields.phone),
-            SharedField::Address => values.address = text(FormField::Address, &fields.address),
+            SharedField::Phone => values.phone = text(&fields.phone),
+            SharedField::Address => values.address = text(&fields.address),
         }
     }
     values

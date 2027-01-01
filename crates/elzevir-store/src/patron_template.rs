@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The Standard template of the desk form of a patron
-//! (docs/specs/circulation/patron-form.md, items 15 to 24).
+//! The templates of the desk form of a patron: the Standard one, and those of the
+//! categories that have their own (docs/specs/circulation/patron-form.md, items 15 to 30).
 
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::patron_template::{
     KeptPatronTemplate, PatronTemplateChange, checked_template, extras,
 };
 use elzevir_app::patrons::{PatronOutput, PatronRefusal};
-use elzevir_domain::patron::PatronFieldId;
+use elzevir_domain::patron::{PatronCategoryId, PatronFieldId};
+use elzevir_domain::patron_form::{FieldDemand, FormField, PatronForm};
 use elzevir_domain::patron_template::{
     PatronStart, PatronTemplate, TemplateEntry, TemplatePart, TemplateRow,
 };
@@ -35,26 +36,87 @@ pub(crate) fn migrate(connection: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// The template's id and version; none before the first change.
-fn stored(connection: &Connection) -> rusqlite::Result<Option<(i64, i64)>> {
+/// The id and version of the template of `category`, or of the Standard one; none before
+/// the first change.
+fn stored(
+    connection: &Connection,
+    category: Option<PatronCategoryId>,
+) -> rusqlite::Result<Option<(i64, i64)>> {
     connection
         .query_row(
-            "SELECT id, row_version FROM patron_templates WHERE category_id IS NULL",
-            [],
+            "SELECT id, row_version FROM patron_templates WHERE category_id IS ?1",
+            [category.map(|category| category.0)],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()
 }
 
-/// The template in force, with every field of the form (item 19).
-pub(crate) fn kept(connection: &Connection) -> Result<KeptPatronTemplate, StoreError> {
-    let fields = extras(&crate::patron_fields::fields(connection)?);
-    let Some((id, row_version)) = stored(connection)? else {
-        return Ok(KeptPatronTemplate {
-            template: PatronTemplate::original(&fields),
-            row_version: 0,
-        });
+/// The categories with a template of their own; one that went back to the Standard keeps
+/// only its version.
+pub(crate) fn categories(connection: &Connection) -> Result<Vec<PatronCategoryId>, StoreError> {
+    let mut statement = connection.prepare_cached(
+        "SELECT category_id FROM patron_templates template
+         WHERE category_id IS NOT NULL
+           AND EXISTS (SELECT 1 FROM patron_template_sections WHERE template_id = template.id)
+         ORDER BY category_id",
+    )?;
+    let ids = statement.query_map([], |row| row.get(0).map(PatronCategoryId))?;
+    Ok(ids.collect::<rusqlite::Result<_>>()?)
+}
+
+/// The form of the patrons of `category`: what its template asks over the library's choices
+/// (item 26).
+pub(crate) fn form_of(
+    connection: &Connection,
+    category: PatronCategoryId,
+) -> Result<PatronForm, StoreError> {
+    let mut statement = connection.prepare_cached(
+        "SELECT field, demand FROM patron_template_fields
+         WHERE template_id = (SELECT id FROM patron_templates WHERE category_id = ?1)
+           AND field IS NOT NULL AND demand IS NOT NULL",
+    )?;
+    let asked = statement
+        .query_map([category.0], |row| Ok((row.get(0)?, demand_of(row.get(1)?))))?
+        .collect::<rusqlite::Result<Vec<(String, Option<FieldDemand>)>>>()?;
+    let of = |field: FormField| {
+        let (_, demand) = asked.iter().find(|(name, _)| name == field.name())?;
+        *demand
     };
+    Ok(crate::policy::patron_form(connection)?.with(of))
+}
+
+/// A demand read back; the column's CHECK keeps its names.
+fn demand_of(name: Option<String>) -> Option<FieldDemand> {
+    FieldDemand::from_name(&name?)
+}
+
+/// The template in force for `category`, with every field of its form (items 19 and 25).
+pub(crate) fn kept(
+    connection: &Connection,
+    category: Option<PatronCategoryId>,
+) -> Result<KeptPatronTemplate, StoreError> {
+    let fields = extras(&crate::patron_fields::fields(connection)?, category);
+    let now = stored(connection, category)?;
+    let row_version = now.map_or(0, |(_, version)| version);
+    let mut template = now.map_or(Ok(PatronTemplate::default()), |(id, _)| {
+        written(connection, id)
+    })?;
+    let own = !template.sections.is_empty();
+    if !own
+        && category.is_some()
+        && let Some((standard, _)) = stored(connection, None)?
+    {
+        template = written(connection, standard)?;
+    }
+    Ok(KeptPatronTemplate {
+        template: template.completed(&fields),
+        row_version,
+        own,
+    })
+}
+
+/// The template `id` as it was saved; without a section after going back.
+fn written(connection: &Connection, id: i64) -> rusqlite::Result<PatronTemplate> {
     let mut sections = connection.prepare_cached(
         "SELECT position, name FROM patron_template_sections WHERE template_id = ?1
          ORDER BY position",
@@ -69,10 +131,7 @@ pub(crate) fn kept(connection: &Connection) -> Result<KeptPatronTemplate, StoreE
             rows: rows(connection, id, position)?,
         });
     }
-    Ok(KeptPatronTemplate {
-        template: template.completed(&fields),
-        row_version,
-    })
+    Ok(template)
 }
 
 /// The fields of a section, in order.
@@ -82,7 +141,7 @@ fn rows(
     section: i64,
 ) -> rusqlite::Result<Vec<TemplateRow>> {
     let mut statement = connection.prepare_cached(
-        "SELECT field, extra_id, label, help, starting FROM patron_template_fields
+        "SELECT field, extra_id, label, help, starting, demand FROM patron_template_fields
          WHERE template_id = ?1 AND section = ?2 ORDER BY position",
     )?;
     let rows = statement.query_map([template, section], |row| {
@@ -99,6 +158,7 @@ fn rows(
             label: row.get(2)?,
             help: row.get(3)?,
             starting: row.get::<_, Option<String>>(4)?.map(starting_of),
+            demand: demand_of(row.get(5)?),
         }))
     })?;
     rows.filter_map(Result::transpose).collect()
@@ -125,29 +185,42 @@ pub(crate) fn change(
     connection: &Connection,
     change: &PatronTemplateChange,
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
-    let (PatronTemplateChange::Save { row_version, .. }
-    | PatronTemplateChange::Reset { row_version }) = change;
-    let now = stored(connection).map_err(StoreError::from)?;
-    if now.map_or(0, |(_, version)| version) != *row_version {
+    let category = change.category();
+    if let Some(category) = category
+        && !exists(connection, category).map_err(StoreError::from)?
+    {
+        return Err(refused(PatronRefusal::UnknownCategory));
+    }
+    let now = stored(connection, category).map_err(StoreError::from)?;
+    if now.map_or(0, |(_, version)| version) != change.row_version() {
         return Err(refused(PatronRefusal::FormStale));
     }
     let template = match change {
         PatronTemplateChange::Save { template, .. } => {
             let fields = crate::patron_fields::fields(connection)?;
-            let template = checked_template(template.clone(), &fields)
+            let template = checked_template(template.clone(), category, &fields)
                 .map_err(|problem| refused(PatronRefusal::Template(problem)))?;
             Some(template)
         }
         PatronTemplateChange::Reset { .. } => None,
     };
-    write(connection, now, template.as_ref()).map_err(StoreError::from)?;
+    write(connection, category, now, template.as_ref()).map_err(StoreError::from)?;
     Ok(PatronOutput::TemplateChanged)
+}
+
+fn exists(connection: &Connection, category: PatronCategoryId) -> rusqlite::Result<bool> {
+    connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM patron_categories WHERE id = ?1)",
+        [category.0],
+        |row| row.get(0),
+    )
 }
 
 /// Writes `template` in place of the one kept, or only takes that one away. The version
 /// goes on either way, so a page opened before never matches it again.
 fn write(
     connection: &Connection,
+    category: Option<PatronCategoryId>,
     now: Option<(i64, i64)>,
     template: Option<&PatronTemplate>,
 ) -> rusqlite::Result<()> {
@@ -163,8 +236,8 @@ fn write(
         id
     } else {
         connection.execute(
-            "INSERT INTO patron_templates (category_id) VALUES (NULL)",
-            [],
+            "INSERT INTO patron_templates (category_id) VALUES (?1)",
+            [category.map(|category| category.0)],
         )?;
         connection.last_insert_rowid()
     };
@@ -182,8 +255,8 @@ fn write(
             };
             connection.execute(
                 "INSERT INTO patron_template_fields (template_id, section, position, field,
-                     extra_id, label, help, starting)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                     extra_id, label, help, starting, demand)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
                 params![
                     id,
                     place,
@@ -192,7 +265,8 @@ fn write(
                     extra,
                     row.label,
                     row.help,
-                    row.starting.as_ref().map(starting_code)
+                    row.starting.as_ref().map(starting_code),
+                    row.demand.map(FieldDemand::name)
                 ],
             )?;
         }

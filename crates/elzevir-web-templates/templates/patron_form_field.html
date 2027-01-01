@@ -19,9 +19,10 @@
 {% when "branch" %}<label>{{ field.label }} <select name="branch"{{ field.state()|safe }}>
     {% for (id, name) in branches %}<option value="{{ id }}"{% if *id == values.branch %} selected{% endif %}>{{ name }}</option>{% endfor %}
   </select></label>
-{% when "category" %}<label>{{ field.label }} <select name="category"{{ field.state()|safe }}>
+{% when "category" %}<label>{{ field.label }} <select name="category"{% if category_first %} data-category-form{% endif %}{{ field.state()|safe }}>
     {% for (id, name) in categories %}<option value="{{ id }}"{% if *id == values.category %} selected{% endif %}>{{ name }}</option>{% endfor %}
   </select></label>
+  {% if category_first %}<button type="submit" class="quiet" name="op" value="choose-category" formnovalidate>{{ t.get("patron-form-of-category") }}</button>{% endif %}
   {% if let Some(first) = first_category %}<fieldset class="patron-first-category">
     <legend>{{ t.get("patron-first-category") }}</legend>
     <p class="form-hint">{{ t.get("patron-first-category-hint") }}</p>

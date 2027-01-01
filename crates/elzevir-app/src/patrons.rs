@@ -780,25 +780,44 @@ pub fn check_form(
     form: PatronForm,
     asked: &[FormField],
 ) -> Result<(), PatronRefusal> {
-    let text = |value: Option<&str>| value.is_some_and(|value| !value.trim().is_empty());
-    let filled = |field| {
-        !asked.contains(&field)
-            || match field {
-                FormField::FirstName => text(fields.first_name.as_deref()),
-                FormField::PreferredName => text(fields.preferred_name.as_deref()),
-                FormField::Cpf => fields.cpf.is_some(),
-                FormField::ExternalId => text(fields.external_id.as_deref()),
-                FormField::DateOfBirth => fields.date_of_birth.is_some(),
-                FormField::Email => text(fields.email.as_deref()),
-                FormField::SecondEmail => text(fields.second_email.as_deref()),
-                FormField::Phone => text(fields.phone.as_deref()),
-                FormField::Address => text(fields.address.as_deref()),
-                FormField::StaffNote => text(fields.staff_note.as_deref()),
-            }
-    };
+    let filled = |field| !asked.contains(&field) || holds(fields, field);
     match form.missing(filled) {
         Some(field) => Err(PatronRefusal::RequiredField(PatronField::of_form(field))),
         None => Ok(()),
+    }
+}
+
+/// Whether the record has something in `field`.
+#[must_use]
+pub fn holds(fields: &PatronFields, field: FormField) -> bool {
+    let text = |value: Option<&str>| value.is_some_and(|value| !value.trim().is_empty());
+    match field {
+        FormField::FirstName => text(fields.first_name.as_deref()),
+        FormField::PreferredName => text(fields.preferred_name.as_deref()),
+        FormField::Cpf => fields.cpf.is_some(),
+        FormField::ExternalId => text(fields.external_id.as_deref()),
+        FormField::DateOfBirth => fields.date_of_birth.is_some(),
+        FormField::Email => text(fields.email.as_deref()),
+        FormField::SecondEmail => text(fields.second_email.as_deref()),
+        FormField::Phone => text(fields.phone.as_deref()),
+        FormField::Address => text(fields.address.as_deref()),
+        FormField::StaffNote => text(fields.staff_note.as_deref()),
+    }
+}
+
+/// Empties `field` of the record (docs/specs/circulation/patron-form.md, item 29).
+pub fn erase(fields: &mut PatronFields, field: FormField) {
+    match field {
+        FormField::FirstName => fields.first_name = None,
+        FormField::PreferredName => fields.preferred_name = None,
+        FormField::Cpf => fields.cpf = None,
+        FormField::ExternalId => fields.external_id = None,
+        FormField::DateOfBirth => fields.date_of_birth = None,
+        FormField::Email => fields.email = None,
+        FormField::SecondEmail => fields.second_email = None,
+        FormField::Phone => fields.phone = None,
+        FormField::Address => fields.address = None,
+        FormField::StaffNote => fields.staff_note = None,
     }
 }
 
@@ -813,6 +832,7 @@ const fn template_key(
         P::Label(_) => "patron-template-error-label",
         P::Help(_) => "patron-template-error-help",
         P::Starting(_) => "patron-template-error-starting",
+        P::Demand(_) => "patron-template-error-demand",
         P::Twice(_) => "patron-template-error-twice",
     }
 }
@@ -1661,13 +1681,24 @@ pub trait PatronDesk: Send + Sync {
     /// When storage fails.
     fn fields(&self) -> Result<Vec<crate::patron_fields::PatronFieldLine>, PatronDeskError>;
 
-    /// The template of the desk form, with every field
-    /// (docs/specs/circulation/patron-form.md, items 15 to 24).
+    /// The template of the desk form of `category`, its own or the Standard one, with every
+    /// field; the Standard one without a category
+    /// (docs/specs/circulation/patron-form.md, items 15 to 30).
     ///
     /// # Errors
     ///
     /// When storage fails.
-    fn form_template(&self) -> Result<crate::patron_template::KeptPatronTemplate, PatronDeskError>;
+    fn form_template(
+        &self,
+        category: Option<PatronCategoryId>,
+    ) -> Result<crate::patron_template::KeptPatronTemplate, PatronDeskError>;
+
+    /// The categories that have a template of their own (item 25).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn categories_with_template(&self) -> Result<Vec<PatronCategoryId>, PatronDeskError>;
 
     /// The patron's guarantors and guarantees
     /// (docs/specs/circulation/guarantors.md, item 6).

@@ -1,15 +1,18 @@
-{# The library's template of the patron form (docs/specs/circulation/patron-form.md, items 15 to 24). #}
+{# The library's template of the patron form (docs/specs/circulation/patron-form.md, items 15 to 30). #}
 {% extends "staff_base.html" %}
 {% block scope %}leitores{% endblock %}
-{% block title %}{{ t.get("patron-template-title") }}{% endblock %}
+{% block title %}{{ t.get("patron-template-title") }}{% if let Some((_, name)) = category %}: {{ name }}{% endif %}{% endblock %}
 {% block content %}
 <div class="content-form form-templates">
 <p><a href="/equipe/leitores/campos">{{ t.get("patron-fields-title") }}</a> · <a href="/equipe/leitores/categorias">{{ t.get("patron-categories-title") }}</a></p>
-<h1>{{ t.get("patron-template-title") }}</h1>
-<p class="form-hint">{{ t.get("patron-template-intro") }}</p>
+<h1>{{ t.get("patron-template-title") }}{% if let Some((_, name)) = category %}: {{ name }}{% endif %}</h1>
+{% if let Some((_, name)) = category %}<p class="form-hint">{{ self.named("patron-template-category-intro", name) }}</p>
+<p>{% if kept %}{{ t.get("patron-template-category-own") }}{% else %}{{ t.get("patron-template-category-standard") }}{% endif %} <a href="/equipe/leitores/modelo">{{ t.get("patron-template-to-standard") }}</a></p>
+{% else %}<p class="form-hint">{{ t.get("patron-template-intro") }}</p>{% endif %}
 {% if let Some((text, refused)) = notice %}<p class="codes-alert rules-answer{% if refused %} codes-refused{% else %} codes-saved{% endif %}" role="{% if refused %}alert{% else %}status{% endif %}" id="patron-template-said" tabindex="-1" autofocus>{{ text }}</p>{% endif %}
-<form method="post" action="/equipe/leitores/modelo" class="form-template-edit" data-unsaved="{{ unsaved }}">
+<form method="post" action="{{ address }}" class="form-template-edit" data-unsaved="{{ unsaved }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some((id, _)) = category %}<input type="hidden" name="categoria" value="{{ id }}">{% endif %}
   <input type="hidden" name="row_version" value="{{ row_version }}">
   <input type="hidden" name="escolhas" value="{{ choices_version }}">
   {# Enter in a field presses the first button of the form: it writes nothing. #}
@@ -67,13 +70,19 @@
   </div>
 </form>
 {% if kept %}<details class="content-remove">
-  <summary>{{ t.get("patron-template-reset") }}</summary>
-  <form method="post" action="/equipe/leitores/modelo">
+  <summary>{% if category.is_some() %}{{ t.get("patron-template-to-use-standard") }}{% else %}{{ t.get("patron-template-reset") }}{% endif %}</summary>
+  <form method="post" action="{{ address }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if let Some((id, _)) = category %}<input type="hidden" name="categoria" value="{{ id }}">{% endif %}
     <input type="hidden" name="row_version" value="{{ row_version }}">
-    <p>{{ t.get("patron-template-reset-warning") }}</p>
-    <button type="submit" class="danger" name="acao" value="original">{{ t.get("patron-template-reset-confirm") }}</button>
+    <p>{% if category.is_some() %}{{ t.get("patron-template-use-standard-warning") }}{% else %}{{ t.get("patron-template-reset-warning") }}{% endif %}</p>
+    <button type="submit" class="danger" name="acao" value="original">{% if category.is_some() %}{{ t.get("patron-template-use-standard") }}{% else %}{{ t.get("patron-template-reset-confirm") }}{% endif %}</button>
   </form>
 </details>{% endif %}
+{% if !categories.is_empty() %}<section aria-labelledby="patron-template-categories">
+  <h2 id="patron-template-categories">{% if category.is_some() %}{{ t.get("patron-template-other-categories") }}{% else %}{{ t.get("patron-template-categories") }}{% endif %}</h2>
+  <p class="form-hint">{{ t.get("patron-template-categories-hint") }}</p>
+  <ul data-listed="{{ t.get("list-order-name") }}">{% for row in categories %}<li><a href="{{ row.url }}">{{ row.name }}</a> <span class="muted">{% if row.own %}{{ t.get("patron-template-has-own") }}{% else %}{{ t.get("patron-template-has-standard") }}{% endif %}</span></li>{% endfor %}</ul>
+</section>{% endif %}
 </div>
 {% endblock %}

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The page of the library's template of the patron form
-//! (docs/specs/circulation/patron-form.md, items 15 to 24).
+//! The page of the library's templates of the patron form, the Standard one and those of the
+//! categories (docs/specs/circulation/patron-form.md, items 15 to 30).
 
 mod draft;
 mod drawn;
@@ -17,21 +17,25 @@ use elzevir_app::circulation_settings::{
 };
 use elzevir_app::patron_fields::{FieldKind, PatronFieldLine};
 use elzevir_app::patron_template::{KeptPatronTemplate, PatronTemplateChange, extras, may_start};
-use elzevir_app::patrons::{PatronCommand, PatronDesk, PatronDeskError, PatronRefusal};
+use elzevir_app::patrons::{PatronCategory, PatronCommand, PatronDesk, PatronDeskError, PatronRefusal};
 use elzevir_app::staff::Permission;
-use elzevir_domain::patron_form::{FormField, FormFields, PatronForm};
+use elzevir_domain::patron::PatronCategoryId;
+use elzevir_domain::patron_form::{FieldDemand, FormField, FormFields, PatronForm};
 use elzevir_domain::patron_template::{
     PatronStart, PatronTemplate, PatronTemplateProblem, TemplateEntry, TemplateRow,
 };
 use elzevir_web_templates::{
-    I18n, PatronRowStart, PatronTemplatePage, PatronTemplateRow, PatronTemplateSection,
+    CategoryTemplateRow, I18n, PatronRowStart, PatronTemplatePage, PatronTemplateRow, PatronTemplateSection,
     TemplateChoice,
 };
 use serde::Deserialize;
 
-use self::draft::{Action, Demand, Draft};
+use self::draft::{Action, Draft, STANDARD, demand_key};
 use self::drawn::label_key;
-pub(crate) use self::drawn::{Drawn, Layout, folded_filled, in_force, started, texts};
+pub(crate) use self::drawn::{
+    CategoryPlace, Drawn, Layout, carried, chosen_again, folded_filled, in_force, of_category,
+    own_label, started, value_of,
+};
 use crate::patron_form::manages;
 use crate::patrons::{failed, open};
 use crate::security::tokens_match;
@@ -45,16 +49,54 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new().route(PAGE, get(show).post(change))
 }
 
+/// The address of the page of the template of `category`, or of the Standard one.
+fn address(category: Option<PatronCategoryId>) -> String {
+    category.map_or_else(
+        || PAGE.to_owned(),
+        |category| format!("{PAGE}?categoria={}", category.0),
+    )
+}
+
+/// The address after the template changed, which says so.
+fn done(category: Option<PatronCategoryId>, what: &str) -> Response {
+    let joined = if category.is_some() { '&' } else { '?' };
+    Redirect::to(&format!("{}{joined}feito={what}", address(category))).into_response()
+}
+
 /// What is in force: the template, the additional fields, and the library's choices with
 /// their version.
 struct Now {
+    /// The category the template is for, none for the Standard one.
+    category: Option<PatronCategory>,
+    categories: Vec<PatronCategory>,
+    /// The categories with a template of their own.
+    with_own: Vec<PatronCategoryId>,
     kept: KeptPatronTemplate,
     fields: Vec<PatronFieldLine>,
     form: PatronForm,
     choices_version: i64,
 }
 
-async fn now(state: &AppState, desk: &Arc<dyn PatronDesk>) -> Result<Now, Response> {
+impl Now {
+    fn id(&self) -> Option<PatronCategoryId> {
+        self.category.as_ref().map(|category| category.id)
+    }
+
+    fn extras(&self) -> Vec<elzevir_domain::patron::PatronFieldId> {
+        extras(&self.fields, self.id())
+    }
+
+    /// The template in force as this page edits it: one of a category has only its fields.
+    fn template(&self) -> PatronTemplate {
+        self.kept.template.clone().completed(&self.extras())
+    }
+}
+
+async fn now(
+    state: &AppState,
+    desk: &Arc<dyn PatronDesk>,
+    category: Option<PatronCategoryId>,
+) -> Result<Now, Response> {
     let (desk, settings) = (Arc::clone(desk), state.circulation_settings.clone());
     let read = tokio::task::spawn_blocking(move || {
         let (form, choices_version) = match settings {
@@ -68,14 +110,20 @@ async fn now(state: &AppState, desk: &Arc<dyn PatronDesk>) -> Result<Now, Respon
             }
             None => (PatronForm::default(), 0),
         };
+        let categories = desk.categories()?;
+        let chosen = categories.iter().find(|known| Some(known.id) == category);
         Ok(Now {
-            kept: desk.form_template()?,
+            category: chosen.cloned(),
+            categories,
+            with_own: desk.categories_with_template()?,
+            kept: desk.form_template(category)?,
             fields: desk.fields()?,
             form,
             choices_version,
         })
     });
     match read.await {
+        Ok(Ok(now)) if now.id() != category => Err(StatusCode::NOT_FOUND.into_response()),
         Ok(Ok(now)) => Ok(now),
         Ok(Err(error)) => Err(failed(&error)),
         Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
@@ -156,32 +204,41 @@ fn page(state: &AppState, session: &ActiveSession, now: &Now, answer: Answer) ->
     let refused = answer.notice.as_ref().is_some_and(|(_, refused)| *refused);
     let draft = answer.draft.unwrap_or_else(|| {
         Draft::of(
-            now.kept.template.clone(),
+            now.template(),
             now.kept.row_version,
             now.choices_version,
         )
     });
-    let extras = extras(&now.fields);
+    let extras = now.extras();
     let template = draft.template.clone().completed(&extras);
+    let of_category = now.category.is_some();
     let row = |row: &TemplateRow| {
         let demand = match row.entry {
-            TemplateEntry::Own(field) => draft.demand(now.form, field).key(),
+            TemplateEntry::Own(field) if of_category => {
+                demand_key(row.demand.unwrap_or_else(|| now.form.demand(field)))
+            }
+            TemplateEntry::Own(field) => demand_key(draft.demand(now.form, field)),
             TemplateEntry::Extra(id) => {
                 let line = now.fields.iter().find(|line| line.id == id);
                 if line.is_some_and(|line| line.spec.required) {
-                    Demand::Required.key()
+                    demand_key(FieldDemand::Required)
                 } else {
-                    Demand::Optional.key()
+                    demand_key(FieldDemand::Optional)
                 }
             }
-            TemplateEntry::Expires => Demand::Optional.key(),
+            TemplateEntry::Expires => demand_key(FieldDemand::Optional),
             _ => "patron-template-always",
         };
         PatronTemplateRow {
             value: row.entry.name(),
             name: field_name(t, row.entry, &now.fields),
             demands: match row.entry {
-                TemplateEntry::Own(field) if chooses => demands(t, &draft, now.form, field),
+                TemplateEntry::Own(field) if chooses && of_category => {
+                    demands(t, field, row.demand, Some(now.form.demand(field)))
+                }
+                TemplateEntry::Own(field) if chooses => {
+                    demands(t, field, Some(draft.demand(now.form, field)), None)
+                }
                 _ => Vec::new(),
             },
             demand: t.get(demand),
@@ -194,6 +251,12 @@ fn page(state: &AppState, session: &ActiveSession, now: &Now, answer: Answer) ->
     let body = render(&PatronTemplatePage {
         t,
         csrf: &session.csrf,
+        category: now
+            .category
+            .as_ref()
+            .map(|category| (category.id.0, category.name.as_str())),
+        categories: categories_of(now),
+        address: address(now.id()),
         row_version: draft.row_version,
         choices_version: draft.choices_version,
         chooses,
@@ -209,8 +272,13 @@ fn page(state: &AppState, session: &ActiveSession, now: &Now, answer: Answer) ->
             })
             .collect(),
         count: u64::try_from(template.rows().count()).unwrap_or(u64::MAX),
-        kept: now.kept.template != PatronTemplate::original(&extras),
-        unsaved: template != now.kept.template || draft.asked(now.form) != now.form,
+        kept: if of_category {
+            now.kept.own
+        } else {
+            now.kept.template != PatronTemplate::original(&extras)
+        },
+        unsaved: template != now.template()
+            || (!of_category && draft.asked(now.form) != now.form),
         notice: answer.notice,
         focus: answer.focus,
     });
@@ -222,23 +290,52 @@ fn page(state: &AppState, session: &ActiveSession, now: &Now, answer: Answer) ->
     (status, body).into_response()
 }
 
-/// How much the library may ask for `field`, with what the form says now.
-fn demands(t: &I18n, draft: &Draft, form: PatronForm, field: FormField) -> Vec<TemplateChoice> {
-    let now = draft.demand(form, field);
-    Demand::ALL
+/// The other categories at the foot of the page, and whether each has its own template.
+fn categories_of(now: &Now) -> Vec<CategoryTemplateRow<'_>> {
+    now.categories
+        .iter()
+        .filter(|category| Some(category.id) != now.id())
+        .map(|category| CategoryTemplateRow {
+            url: address(Some(category.id)),
+            name: &category.name,
+            own: now.with_own.contains(&category.id),
+        })
+        .collect()
+}
+
+/// How much the library may ask for `field`, with what the form says `now`. A category may
+/// also ask as the `standard` one does.
+fn demands(
+    t: &I18n,
+    field: FormField,
+    now: Option<FieldDemand>,
+    standard: Option<FieldDemand>,
+) -> Vec<TemplateChoice> {
+    let as_standard = standard.map(|demand| TemplateChoice {
+        value: STANDARD.to_owned(),
+        label: t.get_with(
+            "patron-template-as-standard",
+            "demand",
+            &t.get(demand_key(demand)),
+        ),
+        chosen: now.is_none(),
+    });
+    let own = FieldDemand::ALL
         .into_iter()
         .filter(|demand| demand.fits(field))
         .map(|demand| TemplateChoice {
-            value: demand.code().to_owned(),
-            label: t.get(demand.key()),
-            chosen: demand == now,
-        })
-        .collect()
+            value: demand.name().to_owned(),
+            label: t.get(demand_key(demand)),
+            chosen: Some(demand) == now,
+        });
+    as_standard.into_iter().chain(own).collect()
 }
 
 /// Query string of the page.
 #[derive(Deserialize)]
 struct PageParams {
+    /// The category whose template it is; the Standard one without it.
+    categoria: Option<i64>,
     /// What the form did: `salvo` or `original`.
     feito: Option<String>,
 }
@@ -255,6 +352,7 @@ async fn show(
     };
     let done = match params.feito.as_deref() {
         Some("salvo") => Some("patron-template-saved"),
+        Some("original") if params.categoria.is_some() => Some("patron-template-was-standard"),
         Some("original") => Some("patron-template-was-reset"),
         _ => None,
     };
@@ -262,7 +360,7 @@ async fn show(
         notice: done.map(|key| (state.inner.i18n.get(key), false)),
         ..Answer::default()
     };
-    match now(&state, &desk).await {
+    match now(&state, &desk, params.categoria.map(PatronCategoryId)).await {
         Ok(now) => page(&state, &session, &now, answer),
         Err(response) => response,
     }
@@ -279,29 +377,34 @@ async fn change(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let Some(draft) = Draft::read(posted) else {
+    let Some(mut draft) = Draft::read(posted) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
     if !tokens_match(&session.csrf, &draft.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let mut read = match now(&state, &desk).await {
+    let category = draft.category;
+    let mut read = match now(&state, &desk, category).await {
         Ok(now) => now,
         Err(response) => return response,
     };
+    if category.is_some() {
+        draft.settle_demands(&read.kept.template);
+    }
     let answer = match draft.action {
         Action::Save => match save(&state, &session, &desk, &mut read, draft).await {
-            Ok(None) => return Redirect::to(&format!("{PAGE}?feito=salvo")).into_response(),
+            Ok(None) => return done(category, "salvo"),
             Ok(Some(answer)) => answer,
             Err(response) => return response,
         },
         Action::Reset => {
             let row_version = draft.row_version;
-            let reset = PatronTemplateChange::Reset { row_version };
+            let reset = PatronTemplateChange::Reset {
+                category,
+                row_version,
+            };
             match send(&desk, &session, reset).await {
-                Ok(None) => {
-                    return Redirect::to(&format!("{PAGE}?feito=original")).into_response();
-                }
+                Ok(None) => return done(category, "original"),
                 Ok(Some(refusal)) => Answer {
                     notice: Some((refused(&state.inner.i18n, refusal, &read.fields), true)),
                     ..Answer::default()
@@ -342,11 +445,21 @@ async fn save(
     mut draft: Draft,
 ) -> Result<Option<Answer>, Response> {
     let t = &state.inner.i18n;
-    let extras = extras(&read.fields);
-    let wanted = draft.template.clone().completed(&extras);
-    let arranged = wanted != read.kept.template;
+    let (category, before) = (read.id(), read.template());
+    let wanted = draft.template.clone().completed(&read.extras());
+    let demand = |row: &TemplateRow| row.demand;
+    // How much the category asks is for who changes the library's choices (item 26).
+    if TemplateEntry::PROGRAM.iter().any(|entry| {
+        wanted.row(*entry).and_then(demand) != before.row(*entry).and_then(demand)
+    }) && !chooses(state, session)
+    {
+        return Err(crate::refusal::lacks(&[Permission::CirculationPolicy]));
+    }
+    // A category gets its own by saving, also when it is still like the Standard one.
+    let arranged = wanted != before || (category.is_some() && !read.kept.own);
     if arranged {
         let change = PatronTemplateChange::Save {
+            category,
             template: wanted,
             row_version: draft.row_version,
         };
@@ -359,7 +472,7 @@ async fn save(
         }
     }
     let asked = draft.asked(read.form);
-    if asked == read.form {
+    if category.is_some() || asked == read.form {
         return Ok(None);
     }
     if !chooses(state, session) {
@@ -375,7 +488,7 @@ async fn save(
     } else {
         "patron-template-demand-refused"
     };
-    *read = now(state, desk).await?;
+    *read = now(state, desk, category).await?;
     draft.row_version = read.kept.row_version;
     draft.choices_version = version;
     Ok(Some(Answer {
@@ -441,6 +554,7 @@ fn refused(t: &I18n, refusal: PatronRefusal, fields: &[PatronFieldLine]) -> Stri
             PatronTemplateProblem::Label(entry)
             | PatronTemplateProblem::Help(entry)
             | PatronTemplateProblem::Starting(entry)
+            | PatronTemplateProblem::Demand(entry)
             | PatronTemplateProblem::Twice(entry) => {
                 t.get_with(refusal.message_key(), "name", &field_name(t, entry, fields))
             }

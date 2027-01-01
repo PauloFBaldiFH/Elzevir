@@ -648,9 +648,16 @@ impl PatronDesk for ElzevirStore {
 
     fn form_template(
         &self,
+        category: Option<PatronCategoryId>,
     ) -> Result<elzevir_app::patron_template::KeptPatronTemplate, PatronDeskError> {
         self.readers()
-            .read(crate::patron_template::kept)
+            .read(|connection| crate::patron_template::kept(connection, category))
+            .map_err(unavailable)
+    }
+
+    fn categories_with_template(&self) -> Result<Vec<PatronCategoryId>, PatronDeskError> {
+        self.readers()
+            .read(crate::patron_template::categories)
             .map_err(unavailable)
     }
 }
