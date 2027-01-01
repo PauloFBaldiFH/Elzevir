@@ -306,6 +306,31 @@ fn observe(
     })
 }
 
+/// Whether a page starts at the cursor and its rows are in it, in order. The
+/// page may have more rows than it writes: the ones the recipe leaves out.
+fn verify_window(
+    c: &Connection,
+    checkpoint: &Checkpoint,
+    rows: &[ProjectedRow],
+) -> Result<(), String> {
+    let page = checkpoint.page;
+    let mut next = page.committed;
+    let within = rows.iter().all(|row| {
+        // Data row 0 is logical row 2.
+        let at = usize::try_from(row.row)
+            .ok()
+            .and_then(|at| at.checked_sub(2));
+        let inside = at.is_some_and(|at| (next..page.end).contains(&at));
+        next = at.map_or(next, |at| at.saturating_add(1));
+        inside
+    });
+    if within && page.end > page.committed {
+        crate::joint_catalog::verify_window(c, Some(checkpoint), page.end - page.committed)
+    } else {
+        Err("catalog page changed".into())
+    }
+}
+
 /// The review of the decided rows of one page.
 fn review_of(plan: Plan<'_>, rows: &[ProjectedRow], observed: &Observed, page: Window) -> Review {
     let mut review = Review {
@@ -314,6 +339,7 @@ fn review_of(plan: Plan<'_>, rows: &[ProjectedRow], observed: &Observed, page: W
         counts: Counts::default(),
         differs: Vec::new(),
         refused: Vec::new(),
+        untitled: Vec::new(),
         sample: Vec::new(),
         preserved: Vec::new(),
         items: plan.items.map(|_| ItemReview::default()),
@@ -390,7 +416,7 @@ impl RecipeReviewer {
                 return Err("inaccessible batch".into());
             }
             if first {
-                crate::joint_catalog::verify_window(&tx, Some(checkpoint), rows.len())?;
+                verify_window(&tx, checkpoint, rows)?;
             }
             let observed = observe(&tx, plan, rows, checkpoint, before)?;
             Ok(Decided {
@@ -423,7 +449,7 @@ pub fn review_recipe_page(
             if !crate::elzevir::mixed_permissions(&tx, actor).map_err(|_| UNAVAILABLE)? {
                 return Err("inaccessible batch".into());
             }
-            crate::joint_catalog::verify_window(&tx, Some(&checkpoint), rows.len())?;
+            verify_window(&tx, &checkpoint, &rows)?;
             let plan = Plan {
                 origin,
                 choice,
@@ -459,8 +485,7 @@ fn changed() -> CommandFailed<WriteRefusal> {
 
 /// What a page's rows and copies are now.
 fn observed_now(c: &Connection, page: &Page) -> Result<Observed, CommandFailed<WriteRefusal>> {
-    crate::joint_catalog::verify_window(c, Some(&page.checkpoint), page.rows.len())
-        .map_err(|_| changed())?;
+    verify_window(c, &page.checkpoint, &page.rows).map_err(|_| changed())?;
     observe(
         c,
         Plan::of(page),
@@ -530,7 +555,8 @@ pub(crate) fn write(
         Some(actor) => crate::elzevir::mixed_permissions(c, actor)?,
         None => false,
     };
-    if !allowed || page.rows.is_empty() {
+    // A page whose rows the recipe leaves out moves the cursor alone.
+    if !allowed {
         return Err(CommandFailed::Rejected(WriteRefusal::AuthorityImport));
     }
     let Turn::Write(observed, changed) = turn(tx, page)? else {

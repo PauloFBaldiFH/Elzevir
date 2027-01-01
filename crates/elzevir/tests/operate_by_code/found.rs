@@ -72,6 +72,7 @@ fn seed(data: &Path, ana: i64) {
             at: "2026-03-06T10:00:00-03:00[America/Sao_Paulo]"
                 .parse()
                 .unwrap(),
+            price: None,
         })),
     );
     // Operates the desk and nothing more: the back office sets Items aside.

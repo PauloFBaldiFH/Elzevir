@@ -2,7 +2,7 @@
 //! Undoing a save of the Item grid (docs/specs/catalog/undo.md, items 8 to 12).
 
 use elzevir_app::catalog::CatalogCommand;
-use elzevir_app::items::{ItemFields, ItemRow, ItemsUpdate};
+use elzevir_app::items::{ItemFields, ItemRow, ItemsUpdate, ReplacementPrice};
 use elzevir_app::record_bin::MissingPlace;
 use elzevir_app::undo::{Left, LeftWhy, UndoRefusal, parts};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
@@ -55,6 +55,7 @@ impl Library {
                 .map(|(id, fields)| ItemRow {
                     id: id.map(ItemId),
                     fields,
+                    replacement_price: ReplacementPrice::Kept,
                 })
                 .collect(),
             automatic: None,
@@ -250,4 +251,36 @@ fn an_item_saved_again_stays_and_the_row_the_grid_did_not_change_is_not_a_save()
     );
     assert_eq!(library.fields(full.item), called(&one, "1"));
     assert_eq!(library.fields(full.plain), two);
+}
+
+/// lost-items.md, item 4: the replacement price is a column of the grid and is undone alone.
+#[test]
+fn the_replacement_price_is_saved_and_goes_back() {
+    let library = Library::new();
+    let item = library.full.item;
+    let instance = library.full.instance;
+    let price = || {
+        library.number_of(&format!(
+            "SELECT coalesce(replacement_price_cents, -1) FROM items WHERE id = {item}"
+        ))
+    };
+    let before = price();
+    library
+        .run(CatalogCommand::SaveItems(Box::new(ItemsUpdate {
+            instance: InstanceId(instance),
+            row_version: library.number_of(&format!(
+                "SELECT row_version FROM instances WHERE id = {instance}"
+            )),
+            rows: vec![ItemRow {
+                id: Some(ItemId(item)),
+                fields: library.fields(item),
+                replacement_price: ReplacementPrice::Is(Some(Money(7700))),
+            }],
+            automatic: None,
+        })))
+        .unwrap();
+    assert_eq!(price(), 7700);
+    let save = library.last();
+    assert_eq!(library.undo(save).left, []);
+    assert_eq!(price(), before);
 }

@@ -63,6 +63,8 @@ rpassword = "7.5"
 tempfile.workspace = true
 thiserror.workspace = true
 mimalloc.workspace = true
+# The signature of a version, with the key of the desktop window, which verifies with it too.
+minisign-verify = "0.3"
 rustls.workspace = true
 rustls-native-certs.workspace = true
 ureq.workspace = true

@@ -10201,6 +10201,13 @@ item-status-since = desde { $date }
 item-status-not-found = Nenhum exemplar tem o código { $barcode }.
 item-status-saved = Salvo.
 item-status-charged = O leitor foi cobrado em { $amount }.
+item-status-worth = Cobrar do leitor
+item-status-worth-bought = Só vale ao marcar como perdido. Este exemplar não tem preço de reposição, e a política dele não tem um padrão. O valor sugerido é o que ele custou: confira antes de salvar. Vazio, a reposição não é cobrada.
+item-status-worth-unknown = Só vale ao marcar como perdido. Este exemplar não tem preço, e a política dele não tem um padrão. Digite quanto o leitor deve por ele. Vazio, a reposição não é cobrada.
+item-status-not-charged = A reposição não foi cobrada: este exemplar não tem preço de reposição, e a política dele não tem um padrão. Para cobrar, lance uma cobrança manual na conta do leitor.
+item-status-not-charged-bought = A reposição não foi cobrada: este exemplar não tem preço de reposição, e a política dele não tem um padrão. Ele custou { $amount }. Para cobrar, lance uma cobrança manual na conta do leitor.
+item-status-not-charged-by-choice = Nada foi cobrado, porque a biblioteca escolheu não cobrar o exemplar perdido (Administração, Escolhas da política).
+item-status-charged-before = A reposição não foi cobrada de novo: este empréstimo já tinha essa cobrança.
 item-status-forgiven = A multa por atraso ainda devida foi perdoada: { $amount }.
 item-status-loan-ended = O empréstimo foi encerrado.
 item-status-transfer-cancelled = A transferência dele foi cancelada.
@@ -10485,6 +10492,7 @@ return-claim-error-settled = Esta alegação já foi encerrada enquanto isso. Ab
 item-status-error-unknown = Exemplar inexistente.
 item-status-error-stale = Alguém mudou esta situação enquanto isso; confira e tente de novo.
 item-status-error-number = Escolha uma situação da lista.
+item-status-error-price = Digite o valor a cobrar como em 45,00, ou deixe vazio para não cobrar a reposição.
 item-status-error-other-branch = Este exemplar é de uma unidade em que esta conta não trabalha, e a biblioteca deixa os exemplares de cada unidade só para quem trabalha nela (Escolhas da política, Equipe e acesso, ou Grupos de unidades). Próximo passo: peça a mudança a alguém dessa unidade.
 item-status-error-label = Um nome tem de 1 a 80 caracteres.
 item-status-error-taken = Outro número desta situação já tem este nome.
@@ -10692,6 +10700,19 @@ import-recipe-invalid = Linhas inválidas
 import-recipe-blank = Linhas vazias
 import-recipe-left-out = Linhas deixadas de fora pela receita
 import-recipe-first-invalid = Primeira linha inválida
+import-recipe-untitled = Linhas sem título aproveitável
+import-recipe-untitled-help = Um registro precisa de título. Enquanto houver uma dessas linhas, nada é importado. Você pode corrigir o arquivo ou deixar essas linhas de fora: as outras entram, e a revisão lista cada uma que ficou de fora, com o motivo.
+import-recipe-untitled-choice = O que fazer com elas
+import-recipe-untitled-stop = Parar a importação até terem título
+import-recipe-untitled-leave-out = Deixar de fora e listar
+import-recipe-untitled-first = Primeira dessas linhas
+import-recipe-untitled-blank = Sem título
+import-recipe-untitled-refused = Texto que não serve de título
+import-recipe-untitled-rows = Linhas deixadas de fora por não terem título aproveitável
+import-recipe-untitled-done = { $count ->
+    [one] 1 linha ficou de fora desta importação por não ter título aproveitável.
+   *[other] { $count } linhas ficaram de fora desta importação por não terem título aproveitável.
+  }
 import-recipe-keys = Chaves primárias
 import-recipe-blank-keys = Chaves vazias
 import-recipe-duplicate-keys = Chaves repetidas
@@ -14353,6 +14374,7 @@ items-column-collection = Coleção
 items-column-policy = Política de circulação
 items-column-copy = Exemplar
 items-column-price = Preço
+items-column-replacement-price = Preço de reposição
 
 ## Os exemplares de uma busca em lista (docs/specs/catalog/items-as-a-list.md)
 items-found = Exemplares em lista

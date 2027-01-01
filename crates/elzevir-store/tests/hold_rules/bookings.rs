@@ -247,6 +247,7 @@ impl Bookings {
             from,
             to,
             desk: None,
+            price: None,
             at: moment(0),
         }))
         .unwrap();

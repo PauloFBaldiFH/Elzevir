@@ -577,6 +577,7 @@ fn the_home_branch_does_not_change_while_a_course_keeps_the_item_on_a_shelf_of_i
             .map(|item| ItemRow {
                 id: Some(item.id),
                 fields: item.fields,
+                replacement_price: elzevir_app::items::ReplacementPrice::Kept,
             })
             .collect();
         for row in rows.iter_mut().filter(|row| row.id == Some(ours)) {

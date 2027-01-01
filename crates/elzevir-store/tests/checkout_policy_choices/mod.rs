@@ -52,6 +52,7 @@ mod late_renewal;
 mod level_exceptions;
 mod library_profiles;
 mod loan_simulator;
+mod loss_worth;
 mod lost_items;
 mod no_more_time;
 mod no_renewal;

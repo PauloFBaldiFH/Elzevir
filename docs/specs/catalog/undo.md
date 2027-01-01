@@ -30,7 +30,7 @@
     | Hub | Classes and statements |
     | Work | Title, with the word it starts at in order, which its Hub and its Instances of the same title follow; classification; summary; audience; languages; contributions; subjects; relations to other Works; its Hub ([moving](moving.md), item 38); classes and statements |
     | Instance | Title, with the word it starts at; edition; place; publisher; date; extent; series; the OPAC flag; identifiers; notes; classes and statements |
-    | Item | Barcode; accession number; home branch with shelving place and collection; holding branch; policy; call number; copy number; price; classes and statements |
+    | Item | Barcode; accession number; home branch with shelving place and collection; holding branch; policy; call number; copy number; price; replacement price; classes and statements |
 
     A part the save left alone is not written, so what circulation did meanwhile stays: a loan, a status, the date the Item was last seen. The holding branch goes back only if the Item is still where the save put it; if the desk has moved it since, it stays where it is.
 9. **What changed since.** A part the save wrote must still be as the save left it. If another command changed it, or a later save replaced the row, the block is left as it is and the answer names the command that did it, from which the screen says who and when. An authority renamed since is the same authority: it does not count as a change of the Works that name it.

@@ -209,6 +209,7 @@ impl Network {
             to: 1,
             desk: None,
             at: day(4),
+            price: None,
         }));
         let CirculationOutput::ItemStatusChanged(changed) = output else {
             panic!("{output:?}");

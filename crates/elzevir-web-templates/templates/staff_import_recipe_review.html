@@ -13,6 +13,7 @@
 {% if !write.refused.is_empty() %}<table><caption>{% if write.whole() %}{{ t.get("import-recipe-whole-refused-rows") }}{% else %}{{ t.get("import-recipe-refused-rows") }}{% endif %}</caption>
 <thead><tr><th scope="col">{{ t.get("import-recipe-row") }}</th><th scope="col">{{ t.get("import-recipe-items-reason") }}</th></tr></thead>
 <tbody>{% for (row, reason, link) in write.refused %}<tr><th scope="row">{{ row }}</th><td>{% if let Some(reason) = reason %}{{ t.get(reason) }}{% endif %}{% if let Some((member, link_row, link_reason)) = link %} · {{ t.get("import-recipe-link-row") }} {{ member }}.{{ link_row }}: {{ t.get(link_reason) }}{% endif %}</td></tr>{% endfor %}</tbody></table>{% endif %}
+{% if !write.untitled.is_empty() %}{% let untitled = &write.untitled %}{% include "staff_import_recipe_untitled.html" %}{% endif %}
 {% if let Some(items) = write.items %}<section class="import-recipe-items"><h3>{{ t.get("import-recipe-items") }}</h3>
 {% if let Some((created, bound)) = items.written %}<dl><dt>{{ t.get("import-recipe-items-created") }}</dt><dd>{{ created }}</dd><dt>{{ t.get("import-recipe-items-bound") }}</dt><dd>{{ bound }}</dd></dl>{% endif %}
 <dl>{% for (key, count) in items.counts %}<dt>{{ t.get(key) }}</dt><dd>{{ count }}</dd>{% endfor %}</dl>
