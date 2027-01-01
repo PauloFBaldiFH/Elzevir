@@ -1,3 +1,9 @@
+-- Undo migration 523 (the format of an additional patron field).
+ALTER TABLE patron_fields DROP COLUMN latest;
+ALTER TABLE patron_fields DROP COLUMN earliest;
+ALTER TABLE patron_fields DROP COLUMN longest;
+ALTER TABLE patron_fields DROP COLUMN shortest;
+ALTER TABLE patron_fields DROP COLUMN format;
 -- Undo migration 522 (the accounts of other systems).
 DROP TABLE system_call_patrons;
 DROP TABLE system_calls;

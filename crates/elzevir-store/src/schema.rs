@@ -1926,6 +1926,9 @@ const MIGRATIONS: &[&str] = &[
     // 522: the accounts of other systems, their keys and their calls (staff-api.md), and a
     // column added by `system_accounts::add_columns`.
     include_str!("system_accounts.sql"),
+    // 523: the format of the values of an additional patron field, columns added by
+    // `patron_fields::add_format_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1937,6 +1940,8 @@ const FORM_DEMANDS_VERSION: i64 = 510;
 const FORM_SOURCES_VERSION: i64 = 518;
 /// The migration of the template of the patron form.
 const PATRON_TEMPLATE_VERSION: i64 = 521;
+/// The migration of the format of an additional patron field.
+const FIELD_FORMATS_VERSION: i64 = 523;
 
 /// The migration that creates `instance_notes`.
 const NOTES_VERSION: i64 = 6;

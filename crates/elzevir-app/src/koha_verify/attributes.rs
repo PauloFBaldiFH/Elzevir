@@ -16,10 +16,10 @@ fn fits(field_type: &KohaFieldType, value: &str) -> bool {
             .option_codes
             .iter()
             .any(|(option, _)| option == value),
-        FieldKind::Date => value
+        FieldKind::Date(_) => value
             .get(..10)
             .is_some_and(|day| day.parse::<jiff::civil::Date>().is_ok()),
-        FieldKind::Text => value.chars().count() <= MAX_TEXT_VALUE,
+        FieldKind::Text(_) => value.chars().count() <= MAX_TEXT_VALUE,
     }
 }
 

@@ -12,12 +12,14 @@ use std::collections::BTreeMap;
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::plan;
+use elzevir_app::patron_fields::{FieldChange, FieldKind};
 use elzevir_app::patron_sheet::{
     ExpiryUpdate, GuarantorLeft, LineOutcome, LineRefusal, Matchpoint, SheetImport, SheetOptions,
     SheetReport, read,
 };
-use elzevir_app::patrons::{PatronCommand, PatronField, PatronOutput};
+use elzevir_app::patrons::{PatronCommand, PatronDesk, PatronField, PatronOutput};
 use elzevir_domain::mobile_number::NumberDefaults;
+use elzevir_domain::patron_field_format::{TextFormat, TextLength};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 use jiff::tz::TimeZone;
@@ -357,6 +359,39 @@ fn overwriting_keeps_the_value_of_a_field_of_another_category() {
     let report = import(&store, sheet, overwrite, true);
     assert_eq!(report.lines, [(2, LineOutcome::Overwritten)]);
     assert_eq!(held(), "Escola=Escola A, Turno=Noite");
+}
+
+/// Item 5: only the line with a value outside the format of its field is refused
+/// ([patron attributes](patron-attributes.md), item 22).
+#[test]
+fn a_value_outside_the_format_refuses_only_its_line() {
+    let (_dir, store) = migrated();
+    let mut line = store
+        .fields()
+        .unwrap()
+        .into_iter()
+        .find(|line| line.spec.name == "Escola")
+        .unwrap();
+    line.spec.kind = FieldKind::Text(TextFormat::Digits(TextLength::ANY));
+    line.spec.categories = Vec::new();
+    run(
+        &store,
+        PatronCommand::ChangeField(Box::new(FieldChange::Update {
+            field: line.id,
+            spec: line.spec,
+        })),
+    );
+    let sheet = "cardnumber,surname,branchcode,categorycode,patron_attributes\n\
+                 N1,Lima,CTR,ADU,ESCOLA:B2\n\
+                 N2,Melo,CTR,ADU,ESCOLA:12\n";
+    let report = import(&store, sheet, options(), true);
+    assert_eq!(
+        report.lines,
+        [
+            (2, LineOutcome::Refused(LineRefusal::AttributeValue)),
+            (3, LineOutcome::Imported)
+        ]
+    );
 }
 
 #[test]

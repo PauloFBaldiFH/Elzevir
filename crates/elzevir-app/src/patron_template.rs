@@ -105,22 +105,27 @@ pub fn starting_text(row: &TemplateRow, fields: &[PatronFieldLine], today: Date)
     };
     let kind = match row.entry {
         TemplateEntry::Extra(id) => &fields.iter().find(|line| line.id == id)?.spec.kind,
-        _ => &FieldKind::Text,
+        _ => &FieldKind::TEXT,
     };
     match (kind, starting) {
-        (FieldKind::Text, PatronStart::Text(text)) => {
-            (text.chars().count() <= most).then(|| text.clone())
+        (FieldKind::Text(format), PatronStart::Text(text)) => {
+            let fits =
+                !matches!(row.entry, TemplateEntry::Extra(_)) || format.written(text).is_some();
+            (fits && text.chars().count() <= most).then(|| text.clone())
         }
-        (FieldKind::Date, PatronStart::Today) => Some(today.to_string()),
-        (FieldKind::Date, PatronStart::Text(day)) => {
-            day.parse::<Date>().ok().map(|day| day.to_string())
+        (FieldKind::Date(range), starting) => {
+            let day = match starting {
+                PatronStart::Today => today,
+                PatronStart::Text(day) => day.parse().ok()?,
+            };
+            range.takes(day).then(|| day.to_string())
         }
         (FieldKind::List(options), PatronStart::Text(number)) => options
             .iter()
             .filter_map(|option| option.id)
             .any(|id| id.0.to_string() == *number)
             .then(|| number.clone()),
-        (FieldKind::Text | FieldKind::List(_), PatronStart::Today) => None,
+        (FieldKind::Text(_) | FieldKind::List(_), PatronStart::Today) => None,
     }
 }
 
@@ -184,10 +189,10 @@ mod tests {
             label: "Morning".to_owned(),
         };
         vec![
-            line(1, FieldKind::Text, false),
-            line(2, FieldKind::Date, false),
+            line(1, FieldKind::TEXT, false),
+            line(2, FieldKind::DATE, false),
             line(3, FieldKind::List(vec![option]), false),
-            line(5, FieldKind::Text, true),
+            line(5, FieldKind::TEXT, true),
         ]
     }
 

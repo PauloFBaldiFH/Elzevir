@@ -283,7 +283,7 @@ fn grow(data: &Path) {
     });
     for command in [
         field("Turma", FieldKind::List(options.to_vec()), false),
-        field("Matrícula", FieldKind::Text, true),
+        field("Matrícula", FieldKind::TEXT, true),
     ] {
         submit(&store, WriteCommand::Patrons(command));
     }

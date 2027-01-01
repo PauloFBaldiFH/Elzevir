@@ -88,6 +88,7 @@ pub mod overlay;
 pub mod part_order;
 pub mod patron;
 pub mod patron_activity;
+pub mod patron_field_format;
 pub mod patron_form;
 pub mod patron_template;
 pub mod pieces;

@@ -21,6 +21,7 @@ use elzevir_app::patrons::{
 use elzevir_domain::patron::{
     Enrolment, PatronCategoryId, PatronFieldId, PatronFieldOptionId, PatronId,
 };
+use elzevir_domain::patron_field_format::{DateRange, TextFormat, TextLength};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 
@@ -229,16 +230,16 @@ fn a_list_field_keeps_its_options_in_order_and_renames_them_in_place() {
 #[test]
 fn names_are_unique_and_the_category_must_exist() {
     let library = library();
-    create(&library, spec("School", FieldKind::Text));
+    create(&library, spec("School", FieldKind::TEXT));
     let taken = submit(
         &library.store,
         PatronCommand::ChangeField(Box::new(FieldChange::Create(spec(
             "School",
-            FieldKind::Date,
+            FieldKind::DATE,
         )))),
     );
     assert_eq!(taken, Err(PatronRefusal::FieldNameTaken));
-    let mut lost = spec("Grade", FieldKind::Text);
+    let mut lost = spec("Grade", FieldKind::TEXT);
     lost.categories = vec![PatronCategoryId(999)];
     let refused = submit(
         &library.store,
@@ -259,7 +260,7 @@ fn held_values_guard_the_kind_the_options_and_the_delete() {
             &library,
             field,
             PatronFieldSpec {
-                kind: FieldKind::Text,
+                kind: FieldKind::TEXT,
                 ..created.clone()
             }
         ),
@@ -304,7 +305,7 @@ fn held_values_guard_the_kind_the_options_and_the_delete() {
 #[test]
 fn repeatable_and_unique_follow_the_values_held() {
     let library = library();
-    let field = create(&library, spec("Locker", FieldKind::Text));
+    let field = create(&library, spec("Locker", FieldKind::TEXT));
     let created = stored(&library, field);
     hold(&library, library.patrons[0], field, None, Some("12"));
     hold(&library, library.patrons[0], field, None, Some("13"));
@@ -332,7 +333,7 @@ fn repeatable_and_unique_follow_the_values_held() {
         Err(PatronRefusal::FieldHasShared)
     );
     // The same patron holding a value twice is not a shared value.
-    let other = create(&library, spec("Shelf", FieldKind::Text));
+    let other = create(&library, spec("Shelf", FieldKind::TEXT));
     hold(&library, library.patrons[0], other, None, Some("A"));
     update(
         &library,
@@ -357,7 +358,7 @@ fn a_field_keeps_its_category_from_being_deleted() {
     ) else {
         panic!("no category");
     };
-    let mut limited = spec("Grade", FieldKind::Text);
+    let mut limited = spec("Grade", FieldKind::TEXT);
     limited.categories = vec![empty];
     let field = create(&library, limited);
     assert_eq!(stored(&library, field).categories, [empty]);
@@ -413,7 +414,7 @@ fn values_are_saved_with_the_patron_and_shown_by_label() {
     let library = library();
     let shift = create(&library, spec("Shift", labels(&["Morning", "Evening"])));
     let evening = option_ids(&stored(&library, shift))[1];
-    let born = create(&library, spec("Graduated", FieldKind::Date));
+    let born = create(&library, spec("Graduated", FieldKind::DATE));
     let patron = library.patrons[0];
     save(
         &library,
@@ -449,7 +450,7 @@ fn values_are_saved_with_the_patron_and_shown_by_label() {
 #[test]
 fn each_rule_of_the_values_is_refused_by_field() {
     let library = library();
-    let mut single = spec("Locker", FieldKind::Text);
+    let mut single = spec("Locker", FieldKind::TEXT);
     single.repeatable = false;
     single.unique = true;
     let locker = create(&library, single);
@@ -510,7 +511,7 @@ fn shift_text(library: &Library) -> PatronFieldId {
         .into_iter()
         .find(|line| line.spec.name == "Notes");
     found.map_or_else(
-        || create(library, spec("Notes", FieldKind::Text)),
+        || create(library, spec("Notes", FieldKind::TEXT)),
         |line| line.id,
     )
 }
@@ -518,7 +519,7 @@ fn shift_text(library: &Library) -> PatronFieldId {
 #[test]
 fn a_required_field_of_the_category_asks_for_a_value() {
     let library = library();
-    let mut required = spec("School", FieldKind::Text);
+    let mut required = spec("School", FieldKind::TEXT);
     required.required = true;
     required.categories = vec![library.category];
     let school = create(&library, required);
@@ -550,13 +551,13 @@ fn visitors(library: &Library) -> PatronCategoryId {
 
 /// A patron who holds "Letters" in "Course", a text field that is then limited to visitors.
 fn of_another_category(library: &Library) -> (PatronId, PatronFieldId, PatronCategoryId) {
-    let course = create(library, spec("Course", FieldKind::Text));
+    let course = create(library, spec("Course", FieldKind::TEXT));
     let patron = library.patrons[0];
     save(library, patron, vec![text(course, "Letters")]).unwrap();
     let visitor = visitors(library);
     let limited = PatronFieldSpec {
         categories: vec![visitor],
-        ..spec("Course", FieldKind::Text)
+        ..spec("Course", FieldKind::TEXT)
     };
     update(library, course, limited).unwrap();
     (patron, course, visitor)
@@ -579,7 +580,7 @@ fn kept(value: &str) -> Vec<(String, Option<String>)> {
 fn a_patron_does_not_get_a_field_of_another_category() {
     let library = library();
     let visitor = visitors(&library);
-    let mut limited = spec("Grade", FieldKind::Text);
+    let mut limited = spec("Grade", FieldKind::TEXT);
     limited.categories = vec![visitor];
     let grade = create(&library, limited);
     save(&library, library.patrons[0], vec![text(grade, "5")]).unwrap();
@@ -591,7 +592,7 @@ fn an_edit_keeps_the_value_of_a_field_of_another_category() {
     // Finding LEIT-1 of the cataloguing study, inverted: only the phone changes.
     let library = library();
     let (patron, course, visitor) = of_another_category(&library);
-    let locker = create(&library, spec("Locker", FieldKind::Text));
+    let locker = create(&library, spec("Locker", FieldKind::TEXT));
     save(&library, patron, vec![text(locker, "7")]).unwrap();
     assert_eq!(
         shown(&library, patron),
@@ -641,10 +642,10 @@ fn in_koha(case: &str) -> &'static str {
 fn values_of_another_category_follow_koha() {
     let library = library();
     let visitor = visitors(&library);
-    let mut limited = spec("FICTCOURSE", FieldKind::Text);
+    let mut limited = spec("FICTCOURSE", FieldKind::TEXT);
     limited.categories = vec![library.category];
     let course = create(&library, limited.clone());
-    let locker = create(&library, spec("FICTLOCKER", FieldKind::Text));
+    let locker = create(&library, spec("FICTLOCKER", FieldKind::TEXT));
     let [patron, other] = library.patrons;
     let both = || vec![text(course, "Letras"), text(locker, "7")];
     let saved = |patron: PatronId, category, phone: Option<&str>, extra| {
@@ -740,10 +741,10 @@ fn the_search_finds_searchable_values_only() {
     let library = library();
     let shift = create(&library, spec("Shift", labels(&["Evening"])));
     let evening = option_ids(&stored(&library, shift))[0];
-    let mut hidden = spec("Secret", FieldKind::Text);
+    let mut hidden = spec("Secret", FieldKind::TEXT);
     hidden.searchable = false;
     let secret = create(&library, hidden);
-    let locker = create(&library, spec("Locker", FieldKind::Text));
+    let locker = create(&library, spec("Locker", FieldKind::TEXT));
     save(
         &library,
         library.patrons[0],
@@ -774,7 +775,7 @@ fn the_search_finds_searchable_values_only() {
 #[test]
 fn the_export_carries_the_values_and_anonymizing_deletes_them() {
     let library = library();
-    let locker = create(&library, spec("Locker", FieldKind::Text));
+    let locker = create(&library, spec("Locker", FieldKind::TEXT));
     let patron = library.patrons[0];
     save(&library, patron, vec![text(locker, "12")]).unwrap();
     let export = library.store.export(patron).unwrap().unwrap();
@@ -789,7 +790,7 @@ fn the_export_carries_the_values_and_anonymizing_deletes_them() {
 #[test]
 fn a_second_save_from_an_old_form_is_stale() {
     let library = library();
-    let locker = create(&library, spec("Locker", FieldKind::Text));
+    let locker = create(&library, spec("Locker", FieldKind::TEXT));
     let patron = library.patrons[0];
     let read = library.store.patron(patron).unwrap().unwrap();
     save(&library, patron, vec![text(locker, "12")]).unwrap();
@@ -816,10 +817,10 @@ fn a_second_save_from_an_old_form_is_stale() {
 fn the_opac_account_shows_only_the_fields_marked_for_it() {
     use elzevir_app::patron_account::PatronAccounts;
     let library = library();
-    let mut shown = spec("Shift", FieldKind::Text);
+    let mut shown = spec("Shift", FieldKind::TEXT);
     shown.opac_shown = true;
     let shift = create(&library, shown);
-    let note = create(&library, spec("Staff only", FieldKind::Text));
+    let note = create(&library, spec("Staff only", FieldKind::TEXT));
     let patron = library.patrons[0];
     save(
         &library,
@@ -839,16 +840,16 @@ fn the_opac_account_shows_only_the_fields_marked_for_it() {
 #[test]
 fn printed_on_cards_is_kept_and_starts_off() {
     let library = library();
-    let field = create(&library, spec("Turma", FieldKind::Text));
+    let field = create(&library, spec("Turma", FieldKind::TEXT));
     assert!(!stored(&library, field).printed_on_cards);
     let printed = PatronFieldSpec {
         printed_on_cards: true,
-        ..spec("Turma", FieldKind::Text)
+        ..spec("Turma", FieldKind::TEXT)
     };
     update(&library, field, printed).unwrap();
     assert!(stored(&library, field).printed_on_cards);
     // With no design printing it, it may be turned off and the field deleted.
-    update(&library, field, spec("Turma", FieldKind::Text)).unwrap();
+    update(&library, field, spec("Turma", FieldKind::TEXT)).unwrap();
     assert!(!stored(&library, field).printed_on_cards);
     submit(
         &library.store,
@@ -873,7 +874,7 @@ fn a_field_for_two_categories_is_asked_of_both() {
         Ok(PatronOutput::CategoryChanged(Some(category))) => category,
         other => panic!("unexpected {other:?}"),
     };
-    let mut department = spec("Department", FieldKind::Text);
+    let mut department = spec("Department", FieldKind::TEXT);
     department.required = true;
     department.categories = vec![staff, library.category, staff];
     let field = create(&library, department);
@@ -905,4 +906,97 @@ fn a_field_for_two_categories_is_asked_of_both() {
         assert_eq!(moved(category), Err(missing));
     }
     moved(visitors).unwrap();
+}
+
+/// A single text of `format`, unique.
+fn formatted(name: &str, format: TextFormat) -> PatronFieldSpec {
+    PatronFieldSpec {
+        repeatable: false,
+        unique: true,
+        ..spec(name, FieldKind::Text(format))
+    }
+}
+
+/// The values of `patron`, as the record shows them.
+fn held(library: &Library, patron: PatronId) -> Vec<String> {
+    let read = library.store.patron(patron).unwrap().unwrap();
+    read.extra_lines
+        .into_iter()
+        .map(|line| line.value)
+        .collect()
+}
+
+#[test]
+fn a_new_value_has_to_fit_and_an_old_one_stays() {
+    let library = library();
+    let [ana, bia] = library.patrons;
+    let badge = create(&library, formatted("Badge", TextFormat::default()));
+    let until = create(&library, spec("Until", FieldKind::DATE));
+    let old = || {
+        vec![
+            text(badge, "A-7"),
+            value(until, ExtraValue::Date(date(2019, 5, 1))),
+        ]
+    };
+    save(&library, ana, old()).unwrap();
+    assert!(library.store.values_outside_format().unwrap().is_empty());
+
+    // The format changes no record, and the registry says who is outside.
+    let digits = TextFormat::Digits(TextLength::new(3, 5).unwrap());
+    let since = DateRange::new(Some(date(2026, 1, 1)), None).unwrap();
+    update(&library, badge, formatted("Badge", digits)).unwrap();
+    update(&library, until, spec("Until", FieldKind::Date(since))).unwrap();
+    assert_eq!(
+        stored(&library, badge).kind,
+        FieldKind::Text(digits),
+        "the store keeps the format"
+    );
+    assert_eq!(stored(&library, until).kind, FieldKind::Date(since));
+    assert_eq!(held(&library, ana), ["A-7", "2019-05-01"]);
+    let mut outside = library.store.values_outside_format().unwrap();
+    outside.sort_by_key(|(field, _)| field.0);
+    assert_eq!(outside, [(badge, 1), (until, 1)]);
+
+    // Untouched, they stop nobody; changed, or new to another patron, they have to fit.
+    save(&library, ana, old()).unwrap();
+    assert_eq!(held(&library, ana), ["A-7", "2019-05-01"]);
+    let refused = |field| Err(PatronRefusal::BadExtra(field, ExtraProblem::Format));
+    assert_eq!(
+        save(&library, ana, vec![text(badge, "A-8")]),
+        refused(badge)
+    );
+    assert_eq!(save(&library, bia, vec![text(badge, "12")]), refused(badge));
+    let day = |day| vec![value(until, ExtraValue::Date(day))];
+    assert_eq!(save(&library, bia, day(date(2019, 5, 1))), refused(until));
+    assert_eq!(held(&library, ana), ["A-7", "2019-05-01"]);
+    save(&library, bia, day(date(2026, 1, 1))).unwrap();
+
+    save(&library, ana, vec![text(badge, " 00123 ")]).unwrap();
+    assert_eq!(held(&library, ana), ["00123"]);
+    assert!(library.store.values_outside_format().unwrap().is_empty());
+}
+
+#[test]
+fn a_cpf_typed_in_two_ways_is_one_value() {
+    let library = library();
+    let [ana, bia] = library.patrons;
+    let cpf = create(
+        &library,
+        formatted("ID number of the guardian", TextFormat::Cpf),
+    );
+    save(&library, ana, vec![text(cpf, "52998224725")]).unwrap();
+    let kept = library.store.patron(ana).unwrap().unwrap().fields.extra;
+    assert_eq!(kept, [text(cpf, "529.982.247-25")]);
+    for typed in ["529.982.247-25", "52998224725"] {
+        assert_eq!(
+            save(&library, bia, vec![text(cpf, typed)]),
+            Err(PatronRefusal::BadExtra(cpf, ExtraProblem::Taken)),
+            "{typed}"
+        );
+    }
+    assert_eq!(
+        save(&library, bia, vec![text(cpf, "52998224724")]),
+        Err(PatronRefusal::BadExtra(cpf, ExtraProblem::Format)),
+        "the check digits"
+    );
 }

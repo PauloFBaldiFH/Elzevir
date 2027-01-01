@@ -1,6 +1,6 @@
-# Additional patron fields (v1)
+# Additional patron fields (v2)
 
-> Status: v1 (a field for several categories, finding LEIT-6, 2027-01-01). v0: task 7.1 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 7, approved by Paulo on 2026-11-27). Base: [patrons](patrons.md), [LGPD](lgpd.md), [patron migration](../migration/koha-patrons.md), gap G1 of the [switch gaps](../migration/gaps.md). Part a: the fields and their registry. Part b: the values on the patron. Part c: the Koha migration, the check and the SIP2 currency (G9). Criterion: **the fields and the values of the library's Koha arrive in the switch, and the desk uses them as in Koha**.
+> Status: v2 (the format of a value, items 21 to 26, finding LEIT-4 of the cataloging study, approved by Paulo on 2027-01-01). v1 (a field for several categories, finding LEIT-6, 2027-01-01). v0: task 7.1 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 7, approved by Paulo on 2026-11-27). Base: [patrons](patrons.md), [LGPD](lgpd.md), [patron migration](../migration/koha-patrons.md), gap G1 of the [switch gaps](../migration/gaps.md). Part a: the fields and their registry. Part b: the values on the patron. Part c: the Koha migration, the check and the SIP2 currency (G9). Criterion: **the fields and the values of the library's Koha arrive in the switch, and the desk uses them as in Koha**.
 
 Koha lets a library define its own patron fields (`borrower_attribute_types`), and each patron holds values for them (`borrower_attributes`). The library's copy has 4 such fields: all choose from a list, 2 are unique, 2 apply to one category only, 3 are shown at checkout and 1 on the OPAC. The Elzevir calls them **additional patron fields**. Like categories, they are a generic registry the library creates; none comes with the Elzevir.
 
@@ -57,6 +57,15 @@ Koha lets a library define its own patron fields (`borrower_attribute_types`), a
 19. `verify-koha` checks that each type of the dump became a field, by its code, and compares the number of values each field holds with the number the dump gives after the rules of item 17, applied in the dump's order; the values those rules leave out count as a known difference, by reason. A field with another number of values, a type that did not arrive, and a field from Koha that is not in the dump are differences without a cause.
 20. The switch reads the active currency (`currency` with `active = 1`), cut to three characters as Koha's SIP2 server sends it in `BH` (gap G9), and writes it to the configuration it writes as a commented `[sip2]` block with `currency`: the `[sip2]` section needs a `listen` address, and the SIP2 server only starts when the library chooses one. The report names the currency. Without an active currency, nothing is written and the report says so.
 
+### The format of a value
+
+21. **A field may say what it accepts**, from a closed list, with no expression to write. A text is any text, only digits, only letters and digits, an e-mail address, a CPF with its check digits, a CEP (8 digits) or a telephone number (8 to 15 digits with the marks people write). The first three also take a fewest and a most number of characters, from 1 to 255. A date has a first and a last day, either one or none. A list has its options. A limit that no value fits is refused (422), and nothing is saved.
+22. **A new value has to fit**, at the desk, in the spreadsheet and in a change of many patrons. The refusal says that nothing was saved and marks the field, and the sheet refuses only that line. A CPF and a CEP are kept written one way, `529.982.247-25` and `45000-000`, so a unique field finds the same number typed in two ways; every other text is kept as typed, without the blanks around it.
+23. **A value from before is never lost and never in the way.** Giving a field a format changes no record. The value that does not fit stays as it is, and saving the patron with it untouched is accepted; changing it asks for one that fits. The registry says how many patrons have a value outside the format. Merging two records, undoing a batch and the Koha migration keep values as they came, and do not ask.
+24. **The form says what it takes** under the field, before anybody is refused, and a screen reader reads it with the field.
+25. A CPF in an additional field shows on the record masked, as the patron's own does. The form, which is where it is changed, and the patron's export show it whole.
+26. A starting value of the [form's template](patron-form.md) that no longer fits is not put in the form.
+
 ## 2. Edge cases
 
 1. A list field limited to some categories, with a unique option: two patrons cannot both hold it, a value kept by a patron of another category included; a patron of another category who does not hold it cannot get it.
@@ -64,6 +73,8 @@ Koha lets a library define its own patron fields (`borrower_attribute_types`), a
 3. A field turned unique while two patrons share a value is refused, and the page counts the values shared.
 4. A Koha type whose `authorised_value_category` has no values becomes a list field with no option, which item 2 forbids: it becomes a text field instead, and the report counts it.
 5. A Koha value of a type limited to another category than the patron's is migrated anyway (Koha keeps it), and the patron's edits keep it (item 11).
+6. A unique CPF or CEP that was typed another way before the field had the format: the two writings are two values until the older one is typed the new way.
+7. A date field whose first and last day are the same takes that day only.
 
 ## 3. Origin in Koha
 
@@ -80,8 +91,10 @@ Koha lets a library define its own patron fields (`borrower_attribute_types`), a
 - Koha lets the kind of a field change while patrons hold values; the Elzevir refuses (item 4).
 - A value of a field of another category goes only with "Erase" (item 11a). In Koha it also goes when an import or a tool saves the patron without it: a spreadsheet that names another field and does not preserve the rest deletes it, as recorded. Koha also takes the field for a patron of another category who never had it, when a tool sends it; its form hides it, and the Elzevir leaves it out (item 11).
 - Koha's branch limits, `class`, OPAC editing and `keep_for_pseudonymization` are not kept. OPAC editing is part of A14 (Phase 8); the others are counted by the migration (item 18).
+- Koha has no format for a patron attribute: any text of 255 characters is accepted.
 
 ## 6. Out of this version
 
+- A pattern or an expression written by the library, which is code with another name.
 - The patron editing their own fields on the OPAC (`opac_editable`, `opac_mandatory`): Phase 8, with self-registration.
 - Additional fields in the patron spreadsheet import (A12, Phase 8).

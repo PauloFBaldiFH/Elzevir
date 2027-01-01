@@ -31,7 +31,7 @@
     <button type="submit" name="op" value="category" formnovalidate>{{ t.get("patron-first-category-create") }}</button>
   </fieldset>{% endif %}
 {% when _ %}{% if let Some(extra) = &field.extra %}
-  <fieldset class="patron-extra"{% if extra.invalid %} aria-invalid="true"{% endif %}{% if field.hint().is_some() %} aria-describedby="{{ field.hint_id() }}"{% endif %}>
+  <fieldset class="patron-extra"{% if extra.invalid %} aria-invalid="true"{% endif %}{% if let Some(described) = field.described() %} aria-describedby="{{ described }}"{% endif %}>
     <legend>{{ extra.name }}{% if extra.required %} *{% endif %}{% if let Some(category) = &extra.only_for %} <span class="form-hint">({{ t.get("patron-extra-only-for") }} {{ category }})</span>{% endif %}</legend>
     {% if extra.kind == "list" %}
       {% if extra.several %}
@@ -45,6 +45,7 @@
     {% else %}
       {% for value in extra.boxes %}<input type="{{ extra.kind }}" name="extra.{{ extra.id }}.{{ loop.index0 }}" value="{{ value }}"{% if extra.kind == "text" %} maxlength="255"{% endif %} aria-label="{{ extra.name }}"{% if field.focused && loop.first %} autofocus{% endif %}>{% endfor %}
     {% endif %}
+    {% if let Some(format) = &extra.format %}<small id="extra-{{ extra.id }}-format">{{ format }}</small>{% endif %}
     {% if extra.erasing != Erasing::NotOffered %}<label><input type="checkbox" name="erase_extra" value="{{ extra.id }}"{% if extra.erasing == Erasing::Marked %} checked{% endif %}> {{ t.get_with("patron-extra-erase", "field", extra.name) }}</label>{% endif %}
     {% if let Some(hint) = field.hint() %}<p class="form-hint" id="{{ field.hint_id() }}">{{ hint }}</p>{% endif %}
   </fieldset>{% endif %}

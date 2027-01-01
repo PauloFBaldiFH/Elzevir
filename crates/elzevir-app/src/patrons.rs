@@ -893,6 +893,10 @@ pub enum PatronRefusal {
     /// Another patron has this external identifier (docs/specs/circulation/patrons.md, item 47).
     #[error("another patron has this external identifier")]
     ExternalIdTaken,
+    /// The lengths or the days of a field's format leave no value
+    /// (docs/specs/circulation/patron-attributes.md, item 21).
+    #[error("the format of the field takes no value")]
+    BadFieldFormat,
     /// No such category.
     #[error("no such patron category")]
     UnknownCategory,
@@ -1099,6 +1103,7 @@ impl PatronRefusal {
             Self::HasMovement(_) => "patron-error-has-movement",
             Self::BadFieldName => "patron-field-error-name",
             Self::FieldNameTaken => "patron-field-error-name-taken",
+            Self::BadFieldFormat => "patron-field-error-format",
             Self::BadFieldOptions => "patron-field-error-options",
             Self::FieldKindInUse => "patron-field-error-kind-in-use",
             Self::FieldHasRepeats => "patron-field-error-repeats",
@@ -1688,6 +1693,16 @@ pub trait PatronDesk: Send + Sync {
     ///
     /// When storage fails.
     fn fields(&self) -> Result<Vec<crate::patron_fields::PatronFieldLine>, PatronDeskError>;
+
+    /// How many patrons hold a value outside the format of each additional field; only the
+    /// fields with any (docs/specs/circulation/patron-attributes.md, item 23).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn values_outside_format(
+        &self,
+    ) -> Result<Vec<(elzevir_domain::patron::PatronFieldId, u64)>, PatronDeskError>;
 
     /// The template of the desk form of `category`, its own or the Standard one, with every
     /// field; the Standard one without a category

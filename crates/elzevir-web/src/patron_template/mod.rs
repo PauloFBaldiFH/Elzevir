@@ -171,11 +171,11 @@ fn start_row(row: &TemplateRow, fields: &[PatronFieldLine]) -> Option<PatronRowS
     };
     let kind = match row.entry {
         TemplateEntry::Extra(id) => &fields.iter().find(|line| line.id == id)?.spec.kind,
-        _ => &FieldKind::Text,
+        _ => &FieldKind::TEXT,
     };
     Some(match kind {
-        FieldKind::Text => PatronRowStart::Text(text),
-        FieldKind::Date => PatronRowStart::Date(row.starting == Some(PatronStart::Today), text),
+        FieldKind::Text(_) => PatronRowStart::Text(text),
+        FieldKind::Date(_) => PatronRowStart::Date(row.starting == Some(PatronStart::Today), text),
         FieldKind::List(options) => PatronRowStart::List(
             options
                 .iter()
