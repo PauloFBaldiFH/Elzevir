@@ -32,8 +32,8 @@ use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_domain::written_forms::AmountForm;
 use elzevir_web_templates::{
     AsideForm, AutomaticRenewalBox, CodeList, DeskOption, ExceptionFields, HoldExceptionForm, I18n,
-    MessagesPanel, Notice, NoticeRow, PartsForm, PatronAlertRow, PatronRoutingRow, PatronSection,
-    ReadingLine, ReturnWhen, SendForm, StaffCheckin, StaffPatron,
+    MessagesPanel, Notice, NoticeRow, PartsForm, PatronAlertRow, PatronBookingRow,
+    PatronRoutingRow, PatronSection, ReadingLine, ReturnWhen, SendForm, StaffCheckin, StaffPatron,
 };
 use jiff::Zoned;
 use serde::Deserialize;
@@ -67,6 +67,8 @@ pub(crate) struct Outcome {
     /// The confirmation may keep the loan period although many patrons wait
     /// (high-holds.md, item 13).
     pub(crate) keep_offer: bool,
+    /// Whether that was chosen already.
+    pub(crate) keeps_period: bool,
     /// The fields of the exception form, when the operation needs a desk exception
     /// (desk-exceptions.md, items 10 and 39).
     pub(crate) exception: Option<ExceptionFields>,
@@ -504,6 +506,7 @@ fn hold_routes() -> axum::Router<AppState> {
         .merge(crate::hold_queue::routes())
         .merge(crate::title_holds::routes())
         .merge(crate::recalls::routes())
+        .merge(crate::bookings::routes())
 }
 
 /// The statuses of an Item, their names and what the desk changes by itself, and its pieces.
@@ -1012,6 +1015,8 @@ struct HoldForm {
     later: bool,
     /// Whether it takes a request for any edition (any-edition.md, item 22).
     any_edition: bool,
+    /// Whether it asks for any Item of one volume (volume-holds.md, item 4).
+    volumes: bool,
 }
 
 /// What the record shows beside the operations: whether an Item may be used in the library
@@ -1033,6 +1038,8 @@ struct Beside {
     sent_notices: Vec<NoticeRow>,
     serial_alerts: Vec<PatronAlertRow>,
     routing_lists: Vec<PatronRoutingRow>,
+    /// The Items kept for them between two days (bookings.md, item 20).
+    bookings: Vec<PatronBookingRow>,
 }
 
 impl Beside {
@@ -1063,6 +1070,7 @@ async fn beside(
                     pickup: policy.default_pickup().value,
                     later: policy.holds_for_later_day().value,
                     any_edition: policy.any_edition().value,
+                    volumes: policy.hold_by_volume().value,
                 },
                 policy.staff_set_automatic_renewal().value,
             )
@@ -1092,6 +1100,7 @@ async fn beside(
         sent_notices: crate::notice_center::patron_rows(state, session.identity.id, id).await,
         serial_alerts,
         routing_lists,
+        bookings: crate::bookings::patron_rows(state, session, id).await?,
     })
 }
 
@@ -1151,7 +1160,7 @@ pub(crate) async fn page(
     let (zoom, sections, section) =
         sections(headers, session, outcome.section, |kind| match kind {
             PatronSection::Loans => !current.is_empty(),
-            PatronSection::Holds => may_hold || !holds.is_empty(),
+            PatronSection::Holds => may_hold || !holds.is_empty() || !beside.bookings.is_empty(),
             PatronSection::Notices => beside.told(),
             PatronSection::Account | PatronSection::History | PatronSection::Registration => true,
         });
@@ -1201,6 +1210,7 @@ pub(crate) async fn page(
         send: beside.send,
         confirm: outcome.confirm,
         keep_offer: outcome.keep_offer,
+        keeps_period: outcome.keeps_period,
         asked: outcome.asked,
         exception: outcome.exception,
         exception_op: outcome.exception_op,
@@ -1225,6 +1235,7 @@ pub(crate) async fn page(
         holds: crate::patron_holds::hold_rows(t, &holds),
         held: crate::patron_holds::counted(&holds),
         takes_any_edition: beside.hold_form.any_edition,
+        takes_volumes: beside.hold_form.volumes,
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,
         hold_note: outcome.hold_note,
@@ -1239,6 +1250,7 @@ pub(crate) async fn page(
         may_restrict: session.identity.can(Permission::ManageRestrictions),
         may_discharge: beside.may_discharge,
         serial_alerts: beside.serial_alerts,
+        bookings: beside.bookings,
         routing_lists: beside.routing_lists,
     });
     answered(response, status, reveal)
@@ -1550,6 +1562,10 @@ pub(crate) fn alert_notice(t: &I18n, alert: &Alert) -> Notice {
         Alert::ReturnedFromPartner => t.get("checkout-alert-returned-from-partner"),
         Alert::SwitchedFromOnSite => t.get("checkout-alert-switched-from-on-site"),
         Alert::OnSiteAnyway(reason) => crate::loan_refusals::on_site_anyway(t, reason),
+        Alert::LoanBeforeBooking(from) => {
+            t.get_with("checkout-alert-before-booking", "date", &shown(t, *from))
+        }
+        Alert::BookingCollected => t.get("checkout-alert-booking-collected"),
         // The library chose to warn only below the limit (desk-exceptions.md, item 9).
         Alert::Debt(owed) => t.get_with("checkout-alert-debt", "amount", &money(t, owed.owed)),
     })
@@ -1598,7 +1614,7 @@ async fn exception_given(
     Err(Ok(Outcome {
         notices: vec![refused(message)],
         barcode: form.code().trim().to_owned(),
-        exception: Some(posted.fields(session, reasons)),
+        exception: Some(posted.fields(state, session, reasons)),
         exception_op: op,
         exception_focus: true,
         ..Outcome::default()
@@ -1888,12 +1904,15 @@ pub(crate) enum Pending {
 }
 
 /// Whether the refused checkout asks to confirm a shorter loan, so the confirmation may
-/// keep the loan period instead (high-holds.md, item 13).
+/// keep the loan period instead (high-holds.md, item 13; bookings.md, item 11).
 fn asks_shorter_loan(refusal: &CirculationRefusal) -> bool {
     matches!(
         refusal,
         CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(confirms))
-            if confirms.iter().any(|reason| matches!(reason, Confirm::HighHolds { .. }))
+            if confirms.iter().any(|reason| matches!(
+                reason,
+                Confirm::HighHolds { .. } | Confirm::Booked { until: Some(_), .. }
+            ))
     )
 }
 
@@ -1999,7 +2018,9 @@ async fn refused_checkout(
     outcome.barcode = code;
     outcome.on_site = on_site;
     outcome.automatic_renewal = form.automatic_renewal.is_some();
-    outcome.keep_offer = asks_shorter_loan(refusal);
+    // Keeping the period over a booking asks for an exception, which carries the choice on.
+    outcome.keeps_period = form.keep_loan_period.is_some();
+    outcome.keep_offer = outcome.keeps_period || asks_shorter_loan(refusal);
     // A refused reason asks again for the exception the page already explained.
     outcome.asked = marks(refusal).or_else(|| form.asked.clone());
     // A shorter loan says its own dates, a chosen date is in its field, and an on-site loan
@@ -2012,7 +2033,7 @@ async fn refused_checkout(
             outcome.exception_op = op;
             outcome.exception_focus = asks_for_the_reason(refusal);
             let typed = form.exception().unwrap_or_default();
-            outcome.exception = Some(typed.fields(session, offered_reasons(state).await?));
+            outcome.exception = Some(typed.fields(state, session, offered_reasons(state).await?));
         }
     }
     Ok(outcome)

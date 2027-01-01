@@ -113,8 +113,9 @@ ever a matching rule.
 
 The fields of the publication are targets too ("Fields of the
 publication"). `mapping.fixed` gives an Item field the same value in every
-copy, and `mapping.leave_out` names the columns that leave a row out ("Values
-for every copy and rows left out"). Both are optional, stand after
+copy, `mapping.leave_out` names the columns that leave a row out, and
+`mapping.untitled` leaves out the rows without a title ("Values for every copy
+and rows left out"). All are optional, stand after
 `mapping.columns`, and are left out of the canonical form when empty.
 
 Version 2 (step 4n) adds Items. A version 2 recipe is a version 1 recipe
@@ -250,6 +251,9 @@ the member and logical row.
   choose from (see "Choosing among alternatives"). An inventory from
   another key discovery version is refused. A set captured for patrons gets
   a patron draft instead ("Writing patrons", point 13).
+- **One table.** A set with one table has nothing to compare, so key
+  discovery does not run on it and the draft comes from its header and from
+  what the source declares.
 - **Editing.** The Staff review edits the mapping and the optional source
   fields and shows the canonical recipe with its digest. Its first form
   takes the recipe text on the source set page, needs the source inventory
@@ -648,10 +652,11 @@ catalog.
    and links; the preserved columns with their cells, and the members that
    are not kept; the first records; and ten more, `spread`, the first new
    record after the middle of each tenth of the rows.
-3. **Lists.** The titles and the copies that differ or are refused, all of
+3. **Lists.** The titles and the copies that differ or are refused, and the
+   rows left out because they have no usable title, all of
    them, by number and reason and never with cells. An answer shows 100 of
    each list. `listed_from` says how many come before those shown.
-4. **What is kept.** The sum and the four lists stay beside the batch, so
+4. **What is kept.** The sum and the lists stay beside the batch, so
    further rows are shown without reading the source again. They name the
    question: person, batch and revision, recipe, member, matching choice,
    the choice for Items without a barcode, and first row. Another question,
@@ -700,7 +705,9 @@ items 5 to 12, on the command line, and delivery 4, the same in Staff.
    lineage and cursor, and it also carries how far the confirmation went.
    The next part is sent only after the answer to the one before, so the
    desk is served between two of them. The whole has one import number and
-   one activity.
+   one activity. A part also goes past the rows the recipe leaves out
+   around its titles, so the cursor counts every data row; a page whose rows
+   are all left out moves the cursor alone.
 3. **Each row is judged again** in the transaction that writes it, against
    what the review said of it:
 
@@ -908,6 +915,43 @@ version of the header thesaurus.
    it still count in the rehearsal. The title and the key cannot be listed,
    nor can a recipe with an item member use it, since the copies of such a
    title would disappear without a word.
+3. **`mapping.untitled`** takes only `"leave_out"`: a row without a usable
+   title is not written. Old catalogs have a few of them: of the 11,754
+   records of a real CDS/ISIS catalog, 81 have a blank title or an error
+   message of the program in its place. One of them made the whole recipe not
+   offerable, and the only way on was to edit the file.
+   - **Which rows.** Not wholly blank, without a value in a `leave_out`
+     column, and whose title cell, cleaned and read as the recipe says, is
+     blank (`blank`) or is refused by the title when looked at alone
+     (`refused`). A row with a usable title and another value that is refused
+     is still an invalid row: that is repaired in the recipe, by a cleaning
+     step or another destination.
+   - **A choice, never a default.** Without the field such a row is invalid
+     and the recipe is not offerable, as before. This keeps point 3 of
+     [ADR 0048](../../adr/0048-confirming-a-whole-recipe-import.md): nothing
+     is skipped by itself, and "a row left out has to be a choice made in the
+     recipe, as with orphan references".
+   - **The rehearsal** reports `untitled` with the `blank` and `refused` rows
+     and the `first` one, whether or not the choice was made; it is absent
+     when there is none. With the choice the rows count in `left_out` and not
+     in `invalid`. Their keys are still checked.
+   - **The list.** Each page, and the review of everything, lists every such
+     row in `untitled` by number and reason, never with cells, and counts
+     them in `counts.untitled`, which is part of `counts.left_out`. The review
+     of everything keeps the list like its other four, 100 to an answer. The
+     page of a confirmed import shows the same list.
+   - **No share limit.** Orphan references stop at 5% because past it the
+     reference is probably wrong. Here a wrong title column is seen in the
+     titles the review shows, and in a small library one record in ten may
+     lack its title. The count stands beside the choice and in the review.
+   - **Staff.** The recipe review offers the choice when there is such a row,
+     or when the recipe has made it: "Stop the import until they have a
+     title", or "Leave them out and list them".
+   - **Limits.** Refused in a recipe with an item member, for the reason of
+     point 2. A copy described on the row itself is not written either, and a
+     link of a junction table that points to the row still counts in the
+     rehearsal. At its default the field is left out of the canonical form,
+     so a recipe without it keeps its bytes and its `recipe_sha256`.
 
 ## Tables Elzevir knows
 
@@ -1114,7 +1158,8 @@ N:N shapes are read from the link index of point 7.
    titles carry for it; a refused title adds none, and the list is left out
    when the recipe has no links. Staff adds a "Links" part to the recipe page, listing each
    mapping with its role, shape, member and columns, and the decision
-   `link` for subject columns; mappings are added and changed in the
+   `link` for subject columns; mappings on the title's own row can be
+   chosen there (point 11), and the others are added and changed in the
    recipe text. The write step shows the link counts and the titles that
    `differs` or are refused for a link, with the reason.
 10. **Search and export.** Written contributions and subjects are indexed
@@ -1122,6 +1167,37 @@ N:N shapes are read from the link index of point 7.
     subject it got from a recipe, and MARC export writes them as 1XX, 7XX
     and 6XX, and the place in `$a` of the publication field (`260` or
     `264`).
+11. **Choosing a link on the screen.** In a catalog of one table, such as
+    one that comes from CDS/ISIS, the authors and the subjects are columns of
+    the title's own row. The destination of such a column is chosen in the
+    recipe review with every other destination, by a name:
+
+    | Name | What the column gives |
+    | --- | --- |
+    | `link.main.K` | contributions of agent kind `K`, the first one the main entry |
+    | `link.contribution.K` | contributions of agent kind `K` |
+    | `link.subject.K.L` | subjects of kind `K` from list `L`: a thesaurus code such as `local`, or `uncontrolled` |
+    | `link.subject.K` | the same with the list still to be decided: the recipe stays a draft |
+    | `link.place`, `link.publisher`, `link.note` | the place, the publisher or a staff note |
+
+    - The names are a way to write a link mapping, not a part of the format:
+      the recipe keeps the mapping and the decision `link`. Choosing one
+      makes the mapping, and the recipe takes the version that holds it;
+      another destination takes the mapping away.
+    - A mapping that says more than a name can (a relator, an identifier
+      column, a column of kinds, a label) is shown as `link`, and `link` sent
+      back keeps it as it is. Another destination in its place replaces it,
+      and the other columns it read become `pending`, never dropped silently.
+    - There is no default: the list of a subject is always the person's
+      choice, and nothing proposes that a column is an author.
+    - **Separator.** Beside the destination, each subject column has the
+      character that separates several values in a cell (`separator`). Empty
+      is one value. It is the recipe's own field and its rules are the same.
+    - **Key.** In a recipe with one table, whose key no other table refers to,
+      the review also offers the column that identifies each row. None is
+      preselected unless the source declares it; the rehearsal counts blank
+      and repeated keys, as always. A key of several columns is shown and
+      stays as it is until another is chosen.
 
 ## References with orphans
 

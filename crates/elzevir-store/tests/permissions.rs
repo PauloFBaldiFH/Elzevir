@@ -14,6 +14,7 @@ use std::collections::BTreeSet;
 use elzevir_app::accounts::{
     AccountLineId, ManualEntry, PaymentRequest, ReduceCharge, SendId, VoidRequest,
 };
+use elzevir_app::appearance::AppearanceCommand;
 use elzevir_app::assistant::audit::{TurnEvent, TurnOutcome};
 use elzevir_app::basket_groups::{GroupCommand, GroupId};
 use elzevir_app::baskets::{BasketCommand, BasketDeletion, BasketId};
@@ -29,6 +30,7 @@ use elzevir_app::currencies::CurrencyCommand;
 use elzevir_app::holds::HoldCancellation;
 use elzevir_app::invoices::{InvoiceCommand, InvoiceId};
 use elzevir_app::item_deletion::ItemDeletion;
+use elzevir_app::library_style::StyleCommand;
 use elzevir_app::loans::CheckinRequest;
 use elzevir_app::patrons::PatronCommand;
 use elzevir_app::print_settings::{AdjustmentId, PrintSettingsCommand};
@@ -279,6 +281,11 @@ fn desk_record_command(on: jiff::civil::Date) -> WriteCommand {
     )))
 }
 
+fn style_command() -> WriteCommand {
+    let take_off = StyleCommand::TakeOff { row_version: 1 };
+    WriteCommand::Appearance(AppearanceCommand::Style(take_off))
+}
+
 /// Refused as an end without its beginning, once the permission is there.
 fn assistant_command() -> WriteCommand {
     let end = TurnEvent::Finished {
@@ -339,6 +346,7 @@ fn profile_command(author: StaffId) -> WriteCommand {
         profile: None,
         name: ProfileName::new(&format!("Perfil {}", author.0)).unwrap(),
         permissions: BTreeSet::new(),
+        read: None,
     }))
 }
 
@@ -357,6 +365,7 @@ fn notice_text_command() -> WriteCommand {
         branch: None,
         language: None,
         text: None,
+        read: None,
     })
 }
 
@@ -388,6 +397,13 @@ fn catalog_policy_command() -> WriteCommand {
     })
 }
 
+fn list_command(at: jiff::Timestamp) -> WriteCommand {
+    WriteCommand::LibraryLists(LibraryListCommand {
+        change: LibraryListChange::Delete { list: ListId(1) },
+        at,
+    })
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at = morning();
@@ -395,6 +411,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::StaffInterface => note(Audience::Staff, author),
         Permission::Assistant => assistant_command(),
         Permission::OpacAppearance => note(Audience::Public, author),
+        Permission::OpacStyle => style_command(),
         Permission::CatalogPolicy => catalog_policy_command(),
         Permission::CatalogServers => servers_command(),
         Permission::SelfCheckTerminals => terminals_command(),
@@ -407,10 +424,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::StaffAccounts => profile_command(author),
         Permission::Cataloguing => branch_command(author),
         Permission::FastCataloging => desk_record_command(at.date()),
-        Permission::PublicLists => WriteCommand::LibraryLists(LibraryListCommand {
-            change: LibraryListChange::Delete { list: ListId(1) },
-            at: at.timestamp(),
-        }),
+        Permission::PublicLists => list_command(at.timestamp()),
         Permission::LabelsAndCards => labels_command(),
         Permission::OperateDesk
         | Permission::CirculationBackOffice
@@ -486,6 +500,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         // Their modules are off here, and the tests of each module ask for them.
         | Permission::CashSessions
         | Permission::ManageRecalls
+        | Permission::ManageBookings
         | Permission::CloseCashOfOthers
         | Permission::CashRegisters
         | Permission::CourseReserves
@@ -744,6 +759,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::CatalogServers,
         Permission::SelfCheckTerminals,
         Permission::OpacAppearance,
+        Permission::OpacStyle,
         Permission::StaffAccounts,
         Permission::Cataloguing,
         Permission::OperateDesk,

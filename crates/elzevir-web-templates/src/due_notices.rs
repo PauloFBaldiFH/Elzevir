@@ -98,6 +98,8 @@ pub struct DueNoticesSection {
     pub action: String,
     /// The fields.
     pub form: DueNoticesForm,
+    /// The mark of what the fields showed, which the form sends back.
+    pub read: String,
     /// Whether the patron has no e-mail address, so no notice goes out.
     pub no_email: bool,
     /// The patron has an e-mail address, but not the one the library sends notices to.

@@ -4,15 +4,19 @@
 //! library subscribes to leaves the server only for who may open it.
 
 use axum::http::HeaderMap;
+use elzevir_app::authority_duplicates::folded;
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::description::ElectronicLocation;
 use elzevir_app::full_text::Proxy;
 use elzevir_app::online_collection::access::{
     AccessLine, Audience, AudienceList, HeldTitle, Reader, Way, lines,
 };
+use elzevir_app::online_collection::title_search::MAX_SHOWN;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::patron::PatronId;
-use elzevir_web_templates::{I18n, OnlineAccess, OnlineAddress, SubscribedLine};
+use elzevir_web_templates::{
+    I18n, LooseTitles, OnlineAccess, OnlineAddress, SubscribedLine, SubscribedTitle,
+};
 
 use crate::AppState;
 use crate::online_collection::title_words::stretch;
@@ -54,6 +58,7 @@ pub(crate) fn of(
 ) -> Access {
     let full_text = state.full_text();
     let proxy = full_text.proxy.as_ref();
+    let sites = &state.technical().player_sites().value.clone();
     let mut access = Access {
         block: OnlineAccess {
             addresses: addresses
@@ -62,6 +67,7 @@ pub(crate) fn of(
                     address: location.address.clone(),
                     link: location.is_link(),
                     through: proxy.and_then(|proxy| proxy.through(&location.address)),
+                    view: crate::player::of_site(sites, &location.address),
                 })
                 .collect(),
             ..OnlineAccess::default()
@@ -74,11 +80,7 @@ pub(crate) fn of(
     }
     access.depends_on_reader = held.iter().any(|one| one.audience != Audience::Everybody);
     let today = crate::circulation::now(state).date();
-    let reader = Reader {
-        patron: asks.patron.and_then(|patron| place_of(state, patron)),
-        in_library: asks.in_library,
-    };
-    let lines = lines(&held, reader, today);
+    let lines = lines(&held, reader(state, asks), today);
     let signing_in_helps = |line: &AccessLine| {
         matches!(&line.way, Way::For(list)
             if !list.categories.is_empty() || !list.branches.is_empty())
@@ -91,6 +93,79 @@ pub(crate) fn of(
         .map(|line| said(&state.inner.i18n, &names, proxy, line))
         .collect();
     access
+}
+
+/// The titles of packages with `words` that have no record and that somebody can read today
+/// (docs/specs/acquisitions/electronic-resources.md, item 73), and whether another reader
+/// would get other lines. Blocking. None for a search that shows no such block, while the
+/// module is off, or when they cannot be
+/// read, as the results stay readable.
+pub(crate) fn loose(state: &AppState, words: &str, asks: Option<Asks>) -> (LooseTitles, bool) {
+    let Some(asks) = asks else {
+        return (LooseTitles::default(), false);
+    };
+    let found = state
+        .modules
+        .online_collection()
+        .zip(state.modules.loose_titles())
+        .and_then(|(port, index)| {
+            let ids = index.find_titles(words).ok()?;
+            port.loose_titles(&ids).ok()
+        })
+        .unwrap_or_default();
+    if found.is_empty() {
+        return (LooseTitles::default(), false);
+    }
+    let (reader, today) = (reader(state, asks), crate::circulation::now(state).date());
+    let (names, full_text) = (Names::read(state), state.full_text());
+    let mut depends = false;
+    let mut shown = LooseTitles::default();
+    for held in one_of_each(found) {
+        let lines = lines(&held, reader, today);
+        let Some(first) = held.first().filter(|_| !lines.is_empty()) else {
+            continue;
+        };
+        if shown.titles.len() == MAX_SHOWN {
+            shown.has_more = true;
+            break;
+        }
+        depends |= held.iter().any(|one| one.audience != Audience::Everybody);
+        shown.titles.push(SubscribedTitle {
+            name: first.title.title.clone(),
+            author: first.title.author.clone(),
+            lines: (lines.into_iter())
+                .map(|line| said(&state.inner.i18n, &names, full_text.proxy.as_ref(), line))
+                .collect(),
+        });
+    }
+    (shown, depends)
+}
+
+/// Those with the same name and number together, as they are one title in many packages.
+fn one_of_each(found: Vec<HeldTitle>) -> Vec<Vec<HeldTitle>> {
+    let key = |one: &HeldTitle| {
+        let title = &one.title;
+        let number = [&title.online_number, &title.print_number]
+            .into_iter()
+            .find(|number| !number.is_empty());
+        (folded(&title.title), number.cloned())
+    };
+    let mut kept: Vec<Vec<HeldTitle>> = Vec::new();
+    for one in found {
+        let same = |others: &&mut Vec<HeldTitle>| others.first().map(key) == Some(key(&one));
+        match kept.iter_mut().find(same) {
+            Some(others) => others.push(one),
+            None => kept.push(vec![one]),
+        }
+    }
+    kept
+}
+
+fn reader(state: &AppState, asks: Asks) -> Reader {
+    Reader {
+        patron: asks.patron.and_then(|patron| place_of(state, patron)),
+        in_library: asks.in_library,
+    }
 }
 
 /// The titles of packages tied to the record; none while the module is off.

@@ -46,7 +46,7 @@ const BACKUP: i64 = 16;
 const COVERS: i64 = 17;
 const REMOTE_COPY: i64 = 18;
 const RESTORE_REHEARSAL: i64 = 21;
-const DATABASE_CHECK: i64 = 27;
+const DATABASE_CHECK: i64 = 28;
 
 fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
     store.submit(command).unwrap().wait().unwrap()
@@ -137,6 +137,7 @@ fn rules(store: &ElzevirStore, category: PatronCategoryId) {
                     },
                     restrict: false,
                 }],
+                read: None,
             },
         )),
     );
@@ -451,7 +452,7 @@ fn a_failed_task_is_pending_until_it_runs_well() {
     let pending = "1 automatic task needs attention";
     says(&ana.get("/equipe/admin"), &[pending, PAGE]);
     let page = ana.get(PAGE);
-    says(&page, &["28 tasks.", "1 needs attention."]);
+    says(&page, &["29 tasks.", "1 needs attention."]);
     says(
         row(&page, IMPORT_BATCHES),
         &["The last try failed.", "Run now"],

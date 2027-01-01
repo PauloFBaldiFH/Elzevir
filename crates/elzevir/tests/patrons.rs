@@ -69,6 +69,7 @@ mod online_pages;
 mod opac_item_holds;
 mod operate_by_code;
 mod overdue_list;
+mod own_bookings;
 mod part_history;
 mod partners_pages;
 mod patron_deletion;
@@ -91,6 +92,7 @@ mod shelf_sessions;
 mod staff_title_holds;
 mod store_access;
 mod title_history;
+mod volume_holds;
 
 struct Server(Child);
 
@@ -1160,6 +1162,7 @@ fn restricted_for_overdues(data: &Path, ana: i64) {
                     },
                     restrict: true,
                 }],
+                read: None,
             },
         )),
     );

@@ -293,6 +293,7 @@ impl Library {
                     renewal: Some(DueNotice::email(digest)),
                     ..DueNotices::default()
                 },
+                read: None,
             }),
         )
         .unwrap();

@@ -1,0 +1,12 @@
+  <div class="currency-fields">
+    <label class="currency-field"><span>{{ t.get("booking-first-day") }}</span><input type="date" name="first-day" min="{{ form.today }}" value="{{ form.first }}" required></label>
+    <label class="currency-field"><span>{{ t.get("booking-last-day") }}</span><input type="date" name="last-day" min="{{ form.today }}" value="{{ form.last }}" required></label>
+    <label class="currency-field"><span>{{ t.get("booking-pickup") }}</span>
+      <select name="pickup">{% for desk in form.pickups %}<option value="{{ desk.id }}"{% if desk.selected %} selected{% endif %}>{{ desk.name }}</option>{% endfor %}</select></label>
+  </div>
+  <fieldset>
+    <legend>{{ t.get("booking-copy") }}</legend>
+    <label><input type="radio" name="exemplar" value=""{% if form.any_copy() %} checked{% endif %}> {{ t.get("booking-any-copy") }}</label>
+    {% for copy in form.copies %}{% if copy.bookable || copy.chosen %}<label><input type="radio" name="exemplar" value="{{ copy.item }}"{% if copy.chosen %} checked{% endif %}> {{ copy.barcode }} · {{ copy.branch }} <span class="muted">{{ copy.state }}</span></label>
+    {% endif %}{% endfor %}
+  </fieldset>

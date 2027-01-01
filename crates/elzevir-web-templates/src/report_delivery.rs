@@ -85,6 +85,8 @@ pub struct DestinationForm {
     pub personal: bool,
     /// Whether what the fields hold was typed and refused.
     pub unsaved: bool,
+    /// The mark of the destination as read, which its form sends back; empty for a new one.
+    pub read: String,
 }
 
 /// Who a schedule can send its results to.

@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 
 use elzevir_app::accounts::{AccountLine, AccountLineId, CreditReceipt};
+use elzevir_app::bookings::BookingCommand;
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
@@ -25,6 +26,7 @@ use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::due_date::return_box_day;
 use elzevir_domain::hold::HoldChoices;
 use elzevir_domain::hold_fee::HoldFees;
+use elzevir_domain::hold_volume::HoldVolume;
 use elzevir_domain::loan_counts::{LoanCounts, count_loans};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::renewal::{renewable_from, renewals_allowed};
@@ -361,6 +363,19 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn hold_volumes(
+        &self,
+        instance: InstanceId,
+        patron: Option<(PatronId, Date)>,
+    ) -> Result<Vec<HoldVolume>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::hold_volumes::offered(c, instance, patron, &policy)
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
     fn hold_choices(
         &self,
         patron: PatronId,
@@ -588,6 +603,34 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn bookings(
+        &self,
+        filter: &elzevir_app::bookings::BookingFilter,
+    ) -> Result<Vec<elzevir_app::bookings::BookingLine>, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::bookings::lists::open(c, filter))
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn title_bookings(
+        &self,
+        instance: InstanceId,
+        now: &Zoned,
+    ) -> Result<Option<elzevir_app::bookings::TitleBookings>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::bookings::lists::of_title(c, instance, (now, &policy))
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn bookable(&self) -> Result<elzevir_app::bookings::Bookable, CirculationDeskError> {
+        self.readers()
+            .read(crate::bookings::lists::bookable)
+            .map_err(|error| unavailable(&error))
+    }
+
     fn hold_slip(
         &self,
         hold: elzevir_app::holds::HoldId,
@@ -781,7 +824,10 @@ impl LoanDesk for ElzevirStore {
             | CirculationCommand::CancelHold(_)
             | CirculationCommand::RequestHoldCancellation(_)
             | CirculationCommand::SuspendHold(_)
-            | CirculationCommand::ChangeHoldPickup(_) => self.patron_command(command),
+            | CirculationCommand::ChangeHoldPickup(_)
+            | CirculationCommand::Booking(BookingCommand::OwnCancel {
+                patron: Some(_), ..
+            }) => self.patron_command(command),
             CirculationCommand::Recall(ref recall) if recall.by_patron().is_some() => {
                 self.patron_command(command)
             }

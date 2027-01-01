@@ -73,6 +73,19 @@ pub(super) fn receipt(c: &Connection, v: r::VersionRef) -> r::Result<r::UploadRe
     .map_err(db)?
     .ok_or(r::RepositoryError::NotVisible)
 }
+/// The recording a file is the text of, from the last two columns of [`snapshot`]'s files.
+fn text_of(row: &Row<'_>) -> rusqlite::Result<Option<r::TextOf>> {
+    let (Some(recording), Some(kind)) = (
+        row.get::<_, Option<[u8; 16]>>(7)?,
+        row.get::<_, Option<String>>(8)?,
+    ) else {
+        return Ok(None);
+    };
+    Ok(r::TextKind::from_code(&kind).map(|kind| r::TextOf {
+        recording: r::FileId(u128::from_be_bytes(recording)),
+        kind,
+    }))
+}
 pub(super) fn snapshot(c: &Connection, deposit: r::DepositId) -> r::Result<(r::Deposit, bool)> {
     let key = deposit.0.to_be_bytes();
     let (instance, state, hidden): (i64, String, bool) = c
@@ -97,8 +110,9 @@ pub(super) fn snapshot(c: &Connection, deposit: r::DepositId) -> r::Result<(r::D
     let mut files = c
         .prepare(
             "SELECT id,label,role,access,current_seq,
-        coalesce((SELECT max(seq) FROM repo_versions WHERE file_id=f.id),0),position
-        FROM repo_files f WHERE deposit_id=?1",
+        coalesce((SELECT max(seq) FROM repo_versions WHERE file_id=f.id),0),position,
+        t.recording_id,t.kind
+        FROM repo_files f LEFT JOIN repo_file_texts t ON t.file_id=f.id WHERE deposit_id=?1",
         )
         .map_err(db)?;
     let mut rows = files.query([key]).map_err(db)?;
@@ -137,6 +151,7 @@ pub(super) fn snapshot(c: &Connection, deposit: r::DepositId) -> r::Result<(r::D
                     .transpose()?,
                 position: u32::try_from(row.get::<_, i64>(6).map_err(db)?)
                     .map_err(|_| r::RepositoryError::Unavailable)?,
+                text_of: text_of(row).map_err(db)?,
             },
         );
     }

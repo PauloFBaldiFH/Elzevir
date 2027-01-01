@@ -78,6 +78,7 @@ impl Library {
                 profile,
                 name,
                 permissions,
+                read: None,
             },
         )
     }
@@ -207,6 +208,7 @@ fn a_sign_in_of_an_emergency_account_is_recorded_whatever_the_library_chose() {
             .accepted(SignedIn {
                 staff,
                 origin: None,
+                provider: None,
             })
             .unwrap();
     };

@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{CashChoice, I18n, PatronSection};
+use crate::{CashChoice, I18n, PatronBookingRow, PatronSection};
 
 /// The patron search.
 #[derive(Template)]
@@ -167,10 +167,15 @@ pub struct StaffPatron<'a> {
     pub may_charge: bool,
     /// The patron's holds, oldest first.
     pub holds: Vec<HoldRow>,
+    /// The Items kept for them between two days, by the first day
+    /// (docs/specs/circulation/bookings.md, item 20).
+    pub bookings: Vec<PatronBookingRow>,
     /// How many they count as: the holds of a request for any edition are one.
     pub held: u64,
     /// Whether the library takes holds on any edition of a Work.
     pub takes_any_edition: bool,
+    /// Whether a hold may ask for any Item of one volume.
+    pub takes_volumes: bool,
     /// The reasons a cancellation may give, by id and name (holds.md, item 21).
     pub cancel_reasons: Vec<(i64, String)>,
     /// Whether the staff member may place and cancel holds (the holds permission).
@@ -244,6 +249,8 @@ pub struct StaffPatron<'a> {
     /// Whether that confirmation may keep the loan period although many patrons wait
     /// (docs/specs/circulation/high-holds.md, item 13).
     pub keep_offer: bool,
+    /// Whether that was chosen already.
+    pub keeps_period: bool,
     /// The marks of what the page asks to confirm, sent back with the answer (checkout.md,
     /// item 24a).
     pub asked: Option<String>,
@@ -387,6 +394,11 @@ pub struct ExceptionFields {
     /// The login of who authorizes it, asked with their password when the account that
     /// operates may not open an exception.
     pub authorizer: Option<String>,
+    /// The institution's sign-ins where that person proves who they are instead: the name, and
+    /// where each begins (docs/specs/operations/institutional-login.md, item 38).
+    pub authorizer_ways: Vec<(String, String)>,
+    /// The login of who already did, for the next exception.
+    pub authorized: Option<String>,
 }
 
 /// The list of codes of the patron's record (docs/specs/catalog/barcode-scan.md, items 21
@@ -709,6 +721,8 @@ pub struct RestrictionTyped {
     pub until: String,
     /// The text for the patron.
     pub patron_text: String,
+    /// The form's sending, so that the same one sent twice restricts once.
+    pub send: String,
 }
 
 /// The request to another library a charge is about
@@ -1055,6 +1069,8 @@ pub struct CategoryLine {
     pub fee: Option<String>,
     /// The address of its circulation rules, for who may change them.
     pub rules: Option<String>,
+    /// The mark of the category as read, which the form sends back.
+    pub read: String,
 }
 
 /// The additional patron fields (docs/specs/circulation/patron-attributes.md, item 3).
@@ -1309,6 +1325,11 @@ pub struct DuplicateRow {
 /// The OPAC password part of the patron form (docs/specs/opac/patron-account.md, item 2).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PasswordSection {
+    /// The patron.
+    pub patron: i64,
+    /// The institution's sign-ins they enter by, besides
+    /// (docs/specs/operations/institutional-login.md, item 30).
+    pub ways: Vec<crate::PatronWay>,
     /// Where its form posts.
     pub action: String,
     /// Whether the patron has a password.
@@ -1660,6 +1681,10 @@ pub struct StaffPatronGuarantors<'a> {
     pub refused: Option<&'static str>,
     /// What the patron lets their guarantors see on the OPAC (item 13).
     pub view: crate::OpacGuarantorView,
+    /// The mark of the guarantors as read, which their form sends back.
+    pub read: String,
+    /// The mark of `view` as read, which its form sends back.
+    pub view_read: String,
 }
 
 /// The import of patrons from a Koha spreadsheet

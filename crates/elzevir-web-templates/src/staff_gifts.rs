@@ -164,6 +164,9 @@ pub struct StaffGiftEntry<'a> {
     pub action: String,
     /// The version read, for an entry that exists.
     pub row_version: Option<i64>,
+    /// The sending of a new entry's form, so that the same one sent twice opens one entry; empty
+    /// for an entry that exists.
+    pub send: String,
     /// The donor's page, when the entry names one.
     pub donor_url: Option<String>,
     /// The fields.

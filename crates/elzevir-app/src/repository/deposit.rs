@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use super::{
     DepositId, DepositState, DigitalCollectionId, FileAccess, FileId, FileRole, InstanceId,
-    ObjectInfo, Operator, RepositoryError, Result, Upload, UploadReceipt, VersionRef,
+    ObjectInfo, Operator, RepositoryError, Result, Showing, TextKind, TextOf, Upload,
+    UploadReceipt, VersionRef, shown_inline,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -29,6 +30,8 @@ pub struct FileHead {
     /// Its place among the deposit's files of the same role, from 0; files added before
     /// positions could be edited share 0 and fall back to their labels.
     pub position: u32,
+    /// The recording it is the captions or the transcript of.
+    pub text_of: Option<TextOf>,
 }
 
 impl FileHead {
@@ -92,6 +95,8 @@ pub enum Edit {
     Retire(VersionRef, bool),
     /// Move a file one place among the files of its role (stage 5, item 19).
     Move(FileId, Step),
+    /// Say that a file is the text of a recording, or no longer is.
+    Accompany(FileId, Option<TextOf>),
 }
 
 impl Deposit {
@@ -151,6 +156,7 @@ impl Deposit {
                         last_seq: 0,
                         current: None,
                         position,
+                        text_of: None,
                     },
                 );
                 Ok(false)
@@ -158,6 +164,11 @@ impl Deposit {
             Edit::Move(file, step) => {
                 self.move_file(*file, *step)?;
                 // Neither the index nor any cached page holds the order of the files.
+                Ok(false)
+            }
+            Edit::Accompany(file, text) => {
+                self.accompany(*file, *text)?;
+                // The index does not hold which file is the text of which.
                 Ok(false)
             }
             Edit::Publish(expected) => {
@@ -202,6 +213,39 @@ impl Deposit {
                 Ok(*withdraw || current && public && file.description.access == FileAccess::Public)
             }
         }
+    }
+
+    /// Ties a text to its recording. Only a supplement is a text, a text has no text of its
+    /// own, and captions are of the one format every browser reads.
+    fn accompany(&mut self, file: FileId, text: Option<TextOf>) -> Result<()> {
+        if let Some(TextOf { recording, kind }) = text {
+            let of = self
+                .files
+                .get(&recording)
+                .ok_or(RepositoryError::NotVisible)?;
+            let has_texts = self
+                .files
+                .values()
+                .any(|head| head.text_of.is_some_and(|text| text.recording == file));
+            if recording == file || of.text_of.is_some() || has_texts {
+                return Err(RepositoryError::InvalidState);
+            }
+            let head = self.files.get(&file).ok_or(RepositoryError::NotVisible)?;
+            if head.description.role != FileRole::Supplement {
+                return Err(RepositoryError::InvalidState);
+            }
+            if kind == TextKind::Captions
+                && (head.current.as_ref()).is_some_and(|sent| !are_captions(&sent.upload))
+            {
+                return Err(RepositoryError::NotCaptions);
+            }
+        }
+        let head = self
+            .files
+            .get_mut(&file)
+            .ok_or(RepositoryError::NotVisible)?;
+        head.text_of = text;
+        Ok(())
     }
 
     /// The position a new file of `role` takes: after the last file of that role.
@@ -283,6 +327,13 @@ impl Deposit {
         if file.current.as_ref().map(|r| r.version.seq) != upload.expected_current_seq {
             return Err(RepositoryError::VersionConflict);
         }
+        if file
+            .text_of
+            .is_some_and(|text| text.kind == TextKind::Captions)
+            && !are_captions(&upload)
+        {
+            return Err(RepositoryError::NotCaptions);
+        }
         let seq = file
             .last_seq
             .checked_add(1)
@@ -303,4 +354,10 @@ impl Deposit {
         file.current = Some(receipt.clone());
         Ok(receipt)
     }
+}
+
+/// Whether a version is captions a player reads.
+fn are_captions(upload: &Upload) -> bool {
+    shown_inline(&upload.media_type, &upload.display_name)
+        .is_some_and(|(_, showing)| showing == Showing::Captions)
 }

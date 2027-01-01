@@ -1,0 +1,6 @@
+<table class="codes-table">
+<thead><tr><th scope="col">{{ t.get("booking-first-day") }}</th><th scope="col">{{ t.get("booking-last-day") }}</th><th scope="col">{{ t.get("not-found-column-title") }}</th><th scope="col">{{ t.get("pull-barcode") }}</th><th scope="col">{{ t.get("bookings-column-patron") }}</th><th scope="col">{{ t.get("booking-pickup") }}</th></tr></thead>
+<tbody>
+{% for row in rows %}<tr><td>{{ row.first }}</td><td>{{ row.last }}</td><th scope="row"><a href="{{ row.url }}">{{ row.title }}</a></th><td>{% if let Some(barcode) = row.barcode %}{{ barcode }}{% else %}{{ t.get("booking-without-copy") }}{% endif %}</td><td>{% if let Some(url) = row.patron_url %}<a href="{{ url }}">{{ row.patron }}</a>{% else %}{{ row.patron }}{% endif %}</td><td>{{ row.pickup }}</td></tr>
+{% endfor %}</tbody>
+</table>

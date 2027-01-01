@@ -70,7 +70,7 @@ pub(crate) fn whole_hold(connection: &Connection, hold: HoldId) -> rusqlite::Res
         "SELECT instance_id, item_id, pickup_id, priority, placed_on, created_at, item_level,
                 found, waiting_since, expires_on, suspended, suspended_until,
                 channel, starts_on, wanted_until, note, passed_on, branch_desk_id,
-                recall_loan_id, recall_asked_at, recall_due_before
+                recall_loan_id, recall_asked_at, recall_due_before, volume
          FROM holds WHERE id = ?1",
         [hold.0],
         |row| {
@@ -103,6 +103,7 @@ pub(crate) fn whole_hold(connection: &Connection, hold: HoldId) -> rusqlite::Res
                     }),
                     _ => None,
                 },
+                volume: row.get(21)?,
                 request: None,
             })
         },
@@ -245,6 +246,7 @@ fn take_back(
     let before = &request.before;
     crate::desk_exceptions::take_back(connection, request.loan.0)?;
     connection.execute("DELETE FROM loans WHERE id = ?1", [request.loan.0])?;
+    crate::bookings::uncollect(connection, request.loan.0)?;
     connection.execute(
         "UPDATE items SET holding_branch = ?2, lost = ?3, lost_on = ?4,
                           row_version = row_version + 1
@@ -367,13 +369,14 @@ fn give_back(
             "INSERT INTO holds (id, patron_id, instance_id, item_id, pickup_id, priority, placed_on,
                                 created_at, item_level, found, waiting_since, expires_on, suspended,
                                 suspended_until, channel, starts_on, wanted_until, note, passed_on,
-                                branch_desk_id, recall_loan_id, recall_asked_at, recall_due_before)
+                                branch_desk_id, recall_loan_id, recall_asked_at,
+                                 recall_due_before, volume)
              VALUES (CASE WHEN NOT EXISTS (SELECT 1 FROM holds WHERE id = ?1) THEN ?1 ELSE ",
             next_id!(holds),
             " END,
                  ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
                  ?18, ?19, (SELECT id FROM branch_desks WHERE id = ?20),
-                 ?21, ?22, ?23)"
+                 ?21, ?22, ?23, ?24)"
         ),
         params![
             hold.id.0,
@@ -399,6 +402,7 @@ fn give_back(
             hold.recall.as_ref().map(|recall| recall.loan),
             hold.recall.as_ref().map(|recall| &recall.asked_at),
             hold.recall.as_ref().map(|recall| &recall.due_before),
+            hold.volume,
         ],
     )?;
     let id = HoldId(connection.last_insert_rowid());

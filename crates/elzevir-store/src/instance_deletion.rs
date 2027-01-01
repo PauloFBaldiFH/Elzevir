@@ -207,6 +207,7 @@ pub(crate) fn take_instance(
         .map_err(StoreError::from)?;
     // An Instance heads no family in saved lists: only its Work does.
     forget_description(connection, EntityKind::Instance, instance.0)?;
+    crate::online_collection::announce_deletion(tx, instance)?;
     connection
         .execute("DELETE FROM instances WHERE id = ?1", params![instance.0])
         .map_err(StoreError::from)?;

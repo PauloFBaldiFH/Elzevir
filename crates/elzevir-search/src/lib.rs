@@ -18,6 +18,7 @@ mod facets;
 mod fields;
 mod held;
 mod lone_works;
+mod loose_titles;
 mod merge;
 mod pages;
 mod reached;
@@ -26,11 +27,13 @@ mod spelling;
 mod storage;
 mod subscriptions;
 mod visibility;
+mod whole;
 mod words;
 
 pub use acquisitions::AcquisitionsIndex;
 pub use authorities::TantivyAuthorities;
 pub use lone_works::TantivyLoneWorks;
+pub use loose_titles::LooseTitlesIndex;
 pub use pages::PagesIndex;
 pub use storage::{OpenError, emptied, set_aside};
 
@@ -66,6 +69,7 @@ use tantivy::{
 pub use crate::subscriptions::TantivySubscriptions;
 
 use crate::facets::FacetCollector;
+use crate::fields::classification_prefix;
 use crate::reached::Reached;
 use crate::schema::{
     ACQUIRED_FIRST, ACQUIRED_LAST, AUTHOR_SORT, Fields, HUB_FAMILY, SHELF_SORT, TITLE_SORT,
@@ -1033,13 +1037,6 @@ const fn deposit_state(state: DepositState) -> &'static str {
     }
 }
 
-/// `82*` or `869.3*` (digits and dots before a final `*`) asks for a classification prefix.
-fn classification_prefix(typed: &str) -> Option<String> {
-    let prefix = typed.strip_suffix('*')?;
-    (!prefix.is_empty() && prefix.bytes().all(|b| b.is_ascii_digit() || b == b'.'))
-        .then(|| prefix.replace('.', "\\."))
-}
-
 /// Ids are positive SQLite rowids; a negative one would be a bug upstream, stored as 0.
 fn id(value: i64) -> u64 {
     u64::try_from(value).unwrap_or(0)
@@ -1067,15 +1064,6 @@ mod tests {
 
     mod isbn_field;
     mod staff_fields;
-
-    #[test]
-    fn classification_prefixes_are_digits_and_dots() {
-        assert_eq!(classification_prefix("82*").as_deref(), Some("82"));
-        assert_eq!(classification_prefix("869.3*").as_deref(), Some("869\\.3"));
-        assert_eq!(classification_prefix("82"), None);
-        assert_eq!(classification_prefix("*"), None);
-        assert_eq!(classification_prefix("dom*"), None);
-    }
 
     /// An Instance of `work` (in `hub`) in `languages`, with Items at `branches`.
     pub(crate) fn document(

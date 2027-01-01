@@ -191,7 +191,8 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
         migrate_circulation(store, &read.plan).map_err(|e| format!("circulation: {e}"))?;
     report.push(step("circulation", started.elapsed()));
     let recalls = crate::koha_recalls_cli::run(store, &read.plan, &circulation)?;
-    report.push(circulation_report(&read.plan, &circulation) + &recalls);
+    let bookings = crate::koha_bookings_cli::run(store, &read.plan, &circulation)?;
+    report.push(circulation_report(&read.plan, &circulation) + &recalls + &bookings);
     report.push(accounts_report(&read.plan, &accounts));
     report.push(history_report(&read.plan, &history));
     // Again, now with what the writer left out (item 11c).
@@ -307,6 +308,7 @@ fn outcome(
         holds: whys(&plan.holds_left, &circulation.holds_left)
             .into_iter()
             .chain(whys(&plan.recalls.left, &circulation.recalls_left))
+            .chain(whys(&plan.bookings.left, &circulation.bookings_left))
             .collect(),
         partial_groups: circulation.partial_groups.len(),
         unformed_groups: circulation.unformed_groups.len(),

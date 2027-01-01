@@ -616,6 +616,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             patron: Some(library.patron),
             loan: LoanOutcome::Ended { overdue: false },
             returned: None,
+            booked: None,
             lost: LostOutcome::NotLost,
             destination: Destination::Sent {
                 to: library.central,
@@ -2124,6 +2125,7 @@ fn a_hold_starting_to_wait_queues_its_notice_once_by_the_patron_preference() {
                 }),
                 ..Default::default()
             },
+            read: None,
         }),
     )
     .unwrap();

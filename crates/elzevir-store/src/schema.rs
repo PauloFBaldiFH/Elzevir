@@ -1884,10 +1884,37 @@ const MIGRATIONS: &[&str] = &[
     include_str!("online_costs.sql"),
     // 506: what was chosen for the form of a record (record-templates.md, item 1c).
     include_str!("form_choices.sql"),
+    // 507: the bookings and what may be booked (bookings.md).
+    include_str!("bookings.sql"),
+    // 508: the staff by the institution's sign-in (institutional-login.md, section 4).
+    include_str!("staff_links.sql"),
+    // 509: the packages whose titles without a record show in the public search.
+    include_str!("online_shown.sql"),
+    // 510: what a field starts with, and which rules only templates ask for
+    // (record-templates.md, items 9a and 18), added by `form_templates::add_columns`.
+    "",
+    // 511: the captions and transcripts of the recordings of a deposit.
+    include_str!("repo_file_texts.sql"),
+    // 512: the patrons by it (the same, section 5).
+    include_str!("patron_links.sql"),
+    // 513: the volume of each Item (volume-holds.md, item 1); the volume of a hold and the choice
+    // of taking them are columns added in code when missing.
+    include_str!("volume_holds.sql"),
+    // 514: the library's own style for the public pages.
+    include_str!("library_style.sql"),
+    // 515: whether it is the only one accepted, for the staff and the patrons apart (the same,
+    // item 33), columns added by `circulation_columns::add_institution_only_columns`.
+    "",
+    // 516: what the messages about a booking say (bookings.md, item 27), and the numbers of
+    // those that came from Koha.
+    include_str!("booking_notices.sql"),
 ];
 
 /// The migration that creates `match_keys`.
 const MATCH_KEYS_VERSION: i64 = 5;
+
+/// The migration that adds what a record template demands and starts with.
+const FORM_DEMANDS_VERSION: i64 = 510;
 
 /// The migration that creates `instance_notes`.
 const NOTES_VERSION: i64 = 6;
@@ -2236,6 +2263,8 @@ const RECALLS_VERSION: i64 = 495;
 const HARVEST_COLUMNS_VERSION: i64 = 497;
 /// Migration that adds the choice of how a loan by the hour meets the closing time.
 const OPENING_HOURS_VERSION: i64 = 501;
+/// The migration of the holds that ask for one volume.
+const VOLUME_HOLDS_VERSION: i64 = 513;
 /// The migration that links the hosts and parts again by the rules of today.
 const HOSTS_AGAIN_VERSION: i64 = 489;
 /// The migration of the notes and the records the public does not see.
@@ -2254,6 +2283,8 @@ const AUTHORITY_RECORD_VERSION: i64 = 481;
 const GOING_BACK_VERSION: i64 = 482;
 /// The migration of the fields an import treats apart.
 const OVERLAY_VERSION: i64 = 483;
+/// The migration of entering by the institution's sign-in alone.
+const INSTITUTION_ONLY_VERSION: i64 = 515;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2365,6 +2396,20 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 /// Where a connection keeps what lasts only for one question.
 pub(crate) const TEMPORARY: &str = "PRAGMA temp_store = MEMORY;";
 
+/// Creates the file of a new database, which only this account of the computer reads. The
+/// files that `SQLite` keeps beside it get the same access.
+#[cfg(unix)]
+fn create_private(path: &Path) {
+    use std::os::unix::fs::OpenOptionsExt as _;
+    let created = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path);
+    // One that exists keeps its access, and `SQLite` says why another cannot be created.
+    drop(created);
+}
+
 /// Opens the writable connection, sets the PRAGMAs and applies pending migrations.
 pub(crate) fn open_writer(path: &Path) -> Result<Connection, StoreError> {
     #[cfg(any(test, feature = "ready-database"))]
@@ -2374,6 +2419,8 @@ pub(crate) fn open_writer(path: &Path) -> Result<Connection, StoreError> {
 
 /// [`open_writer`], always from what is at `path`: a new database runs every migration.
 pub(crate) fn open_and_migrate(path: &Path) -> Result<Connection, StoreError> {
+    #[cfg(unix)]
+    create_private(path);
     let mut connection = Connection::open(path)?;
     connection.busy_timeout(BUSY_TIMEOUT)?;
     stable_plans(&connection)?;
@@ -2888,11 +2935,13 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     if version == HARVEST_COLUMNS_VERSION {
         crate::harvest_sources::add_columns(connection)?;
     }
+    crate::repository::add_columns(connection, version)?;
     loan_columns::add(connection, version)
 }
 
 #[path = "schema_backfills.rs"]
 mod backfills;
+
 #[path = "schema_loan_columns.rs"]
 mod loan_columns;
 

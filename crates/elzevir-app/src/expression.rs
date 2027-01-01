@@ -72,18 +72,23 @@ impl NewWorkKind {
         matches!(self, Self::Expression | Self::Translation)
     }
 
+    /// How the new Work relates to the stored one, besides the Hub they may share.
+    #[must_use]
+    pub const fn relation(self) -> Option<WorkRelationKind> {
+        match self {
+            Self::Expression => None,
+            Self::Translation => Some(WorkRelationKind::TranslationOf),
+            Self::Related(kind) => Some(kind),
+        }
+    }
+
     /// The edit that adds `record` as this kind of Work beside `of`: in the Hub for an
     /// expression, with a translation also `bf:translationOf` the stored Work; with only
     /// the relation for a related Work.
     #[must_use]
     pub fn edit(self, of: WorkId, mut record: NewRecord) -> Edit {
         record.hub = None;
-        let relation = match self {
-            Self::Expression => None,
-            Self::Translation => Some(WorkRelationKind::TranslationOf),
-            Self::Related(kind) => Some(kind),
-        };
-        if let Some(kind) = relation {
+        if let Some(kind) = self.relation() {
             record.relations.push(NewWorkRelation { kind, work: of });
         }
         let new = Box::new(NewWorkBeside { of, record });

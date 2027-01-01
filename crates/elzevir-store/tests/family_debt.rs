@@ -193,8 +193,12 @@ impl Library {
                 relationship: String::new(),
             })
             .collect();
-        self.patrons(PatronCommand::SetGuarantors { patron, guarantors })
-            .unwrap();
+        self.patrons(PatronCommand::SetGuarantors {
+            patron,
+            guarantors,
+            read: None,
+        })
+        .unwrap();
     }
 
     /// A debit of `cents`, written as an account line by a second connection, as a

@@ -1861,12 +1861,35 @@
     at first. It has no Koha preference: Koha always looks at a recall before
     the holds. Its effect is in [recall](../circulation/recall.md), item 9.
 155. **Loans by the hour and the opening hours, in the group "Loans and due
-    dates"** (evolution roadmap item `U-03`). Migration 500 adds
+    dates"** (evolution roadmap item `U-03`). Migration 501 adds
     `circulation.due_date.opening_hours` (Koha:
     `ConsiderLibraryHoursInCirculation`, `close`), empty at first. Its fourth
     value, `next_opening`, is of Elzevir. It has no key in the file, and the
     switch from Koha saves it. Its effect is in
     [due dates](../circulation/due-date.md), items 5 to 7a.
+156. **Which sites of the library have recordings that play, in the group
+    "Cataloging"** (evolution roadmap item `W7-16`), of the domain `technical`.
+    The choice `technical.cataloging.player_sites` is a column of
+    `technical_settings`, empty at first: up to five names of servers, a text of
+    the format `sites`. Koha plays any address that ends in an extension of
+    `HTML5MediaExtensions` where `HTML5MediaEnabled` says, so no preference
+    names the sites, and the switch leaves the choice to the library. It has no
+    key in the file. Its effect is in [deposits](../repository/deposit.md),
+    "Audio and video on the record", item 6.
+157. **Holds by volume, in the group "Holds"** (evolution roadmap item `W7-14`).
+    Migration 513 adds `circulation.holds.hold_by_volume` (Koha:
+    `EnableItemGroupHolds`, `0`), empty at first. It has no key in the file.
+    Its effect is in [holding one volume](../circulation/volume-holds.md),
+    item 2.
+158. **Only the institution's login** (card `U-01`), two choices, both off at
+    first and both needing the system permission. Migration 515 adds
+    `staff.accounts.staff_by_institution_only` (Koha: `staffShibOnly`) to
+    `staff_settings`, in the group of the staff's access, and
+    `opac.account.patrons_by_institution_only` (Koha: `OPACShibOnly`) to
+    `opac_account_settings`, in the group of the patron's account. The first is
+    refused while no account counts as an emergency access. The preview of each
+    says how many passwords stop opening. Neither has a key in the file. Their
+    effect is in [institution's login](institutional-login.md), items 33 to 35.
 
 ## 2. Koha origins
 

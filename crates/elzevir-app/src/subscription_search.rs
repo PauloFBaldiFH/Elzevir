@@ -251,6 +251,7 @@ where
                 | Effect::ReindexAuthority(_)
                 | Effect::ReindexLoneWork(_)
                 | Effect::ReindexPages
+                | Effect::ReindexLooseTitles
                 | Effect::Other => {}
             }
         }

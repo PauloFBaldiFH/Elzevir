@@ -546,8 +546,7 @@ async fn form(
     form.missing = crate::incomplete::mark(t, &own, entity);
     form.borrowed = crate::interlibrary::lender(state, instance).await;
     let kinds = RecordKinds::of(&record.work_description, &record.instance.description);
-    let remember = format!("/equipe/acervo/instancia/{}/modelo", instance.0);
-    form.lens = lenses.bar(t, &kinds, count(&form.sections), Some(remember));
+    form.lens = lenses.bar(t, &kinds, count(&form.sections), Some(instance));
     form.sections = lenses.arrange(entity, form.sections, &kinds);
     render(&form)
 }

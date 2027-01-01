@@ -12,6 +12,7 @@
     <option value="archive" selected>{{ t.get("import-archive") }}</option>{% endif %}
   </select>
 {% endmacro %}
+{% macro own_link(link) %}{% for word in link.words %}{% if !loop.first %} · {% endif %}{{ t.get(word) }}{% endfor %}{% if let Some(list) = link.list %} · {{ list }}{% endif %}{% endmacro %}
 {% macro patron_choice(choice) %}{% match choice %}{% when PatronChoiceView::Pending %}{{ t.get("import-recipe-patrons-pending") }}{% when PatronChoiceView::Fixed(id) %}{{ t.get("import-recipe-patrons-fixed") }} {{ id }}{% when PatronChoiceView::Mapped(column, values) %}{{ t.get("import-recipe-patrons-mapped") }} {{ column }} · {{ values }} {{ t.get("import-recipe-patrons-values") }}{% endmatch %}{% endmacro %}
 {% macro patron_summary(part) %}<dl><dt>{{ t.get("import-source-position") }}</dt><dd>{{ part.member }}</dd>
       <dt>{{ t.get("import-recipe-patrons-agency") }}</dt><dd>{% if let Some(agency) = part.agency %}{{ agency }}{% else %}{{ t.get("import-recipe-patrons-pending") }}{% endif %}</dd>
@@ -291,11 +292,17 @@
         <option value="pending">{{ t.get("import-fields-wait") }}</option><option value="preserve">{{ t.get("import-fields-keep") }}</option><option value="ignore">{{ t.get("import-recipe-ignore") }}</option>
         {% if !recipe.links.is_empty() %}<option value="link">{{ t.get("import-recipe-link-decision") }}</option>{% endif %}
         {% for target in recipe.targets %}<option value="{{ target }}"></option>{% endfor %}
+        {% for link in recipe.own_links %}<option value="{{ link.name }}">{% call own_link(link) %}{% endcall %}</option>{% endfor %}
       </datalist>
-      <table><thead><tr><th scope="col">#</th><th scope="col">{{ t.get("import-recipe-header") }}</th><th scope="col">{{ t.get("import-columns-target") }}</th></tr></thead>
-        <tbody>{% for (position, header, target) in recipe.columns %}
-          <tr><th scope="row"><label for="recipe-target-{{ position }}">{{ position }}</label></th><td>{{ header }}</td>
-            <td><input id="recipe-target-{{ position }}" name="target-{{ position }}" list="recipe-targets" value="{{ target }}" required></td></tr>
+      {% if let Some(keys) = recipe.key %}<label for="recipe-key">{{ t.get("import-recipe-own-key") }}</label>
+      <select id="recipe-key" name="key" aria-describedby="recipe-key-help"><option value="">{{ t.get("import-recipe-own-key-none") }}</option>{% for key in keys %}<option value="{{ key.value }}"{% if key.chosen %} selected{% endif %}>{{ key.headers }}</option>{% endfor %}</select>
+      <p class="form-hint" id="recipe-key-help">{{ t.get("import-recipe-own-key-help") }}</p>{% endif %}
+      <p id="recipe-own-help">{{ t.get("import-recipe-own-help") }}</p>
+      <table aria-describedby="recipe-own-help"><thead><tr><th scope="col">#</th><th scope="col">{{ t.get("import-recipe-header") }}</th><th scope="col">{{ t.get("import-columns-target") }}</th><th scope="col">{{ t.get("import-recipe-own-separator") }}</th></tr></thead>
+        <tbody>{% for column in recipe.columns %}
+          <tr><th scope="row"><label for="recipe-target-{{ column.position }}">{{ column.position }}</label></th><td>{{ column.header }}</td>
+            <td><input id="recipe-target-{{ column.position }}" name="target-{{ column.position }}" list="recipe-targets" value="{{ column.target }}" required>{% if let Some(link) = column.link %} <span>{% call own_link(link) %}{% endcall %}</span>{% endif %}</td>
+            <td><input name="separator-{{ column.position }}" value="{{ column.separator }}" maxlength="1" size="2" aria-label="{{ t.get("import-recipe-own-separator") }}: {{ column.header }}"></td></tr>
         {% endfor %}</tbody>
       </table>
       {% if let Some(items) = recipe.items %}<section class="import-recipe-items"><h2>{{ t.get("import-recipe-items") }}</h2>
@@ -322,6 +329,14 @@
       {% call patron_summary(part) %}{% endcall %}
       {% call patron_decisions(part, "patron-target") %}{% endcall %}</section>{% endif %}
       {% call column_diagnosis(recipe.diagnosis) %}{% endcall %}
+      {% if let Some(untitled) = recipe.untitled %}<section class="import-recipe-untitled"><h2>{{ t.get("import-recipe-untitled") }}</h2>
+      <p id="recipe-untitled-help">{{ t.get("import-recipe-untitled-help") }}</p>
+      <dl>{% for (key, count) in untitled.counts %}<dt>{{ t.get(key) }}</dt><dd>{{ count }}</dd>{% endfor %}
+      {% if let Some(row) = untitled.first %}<dt>{{ t.get("import-recipe-untitled-first") }}</dt><dd>{{ row }}</dd>{% endif %}</dl>
+      <label for="recipe-untitled">{{ t.get("import-recipe-untitled-choice") }}</label>
+      <select id="recipe-untitled" name="untitled" aria-describedby="recipe-untitled-help">
+        <option value="stop">{{ t.get("import-recipe-untitled-stop") }}</option><option value="leave_out"{% if untitled.left_out %} selected{% endif %}>{{ t.get("import-recipe-untitled-leave-out") }}</option>
+      </select></section>{% endif %}
       <button type="submit">{{ t.get("import-recipe-apply") }}</button>
     </form>
     {% if recipe.offerable %}<form method="post" action="/equipe/acervo/importar/{{ recipe.batch }}/receita/gravar">
@@ -407,13 +422,15 @@
       {% if confirmed.goes_on %}<input type="hidden" name="approval" value="{{ again.stamp }}">
       <button type="submit">{{ t.get("import-recipe-whole-go-on") }}</button>{% else %}<button type="submit">{{ t.get("import-recipe-whole-review") }}</button>{% endif %}
     </form>{% endif %}
-    {% if let Some(changed) = confirmed.changed %}<p>{{ changed }}</p>
     {% if let Some(shown) = confirmed.shown %}<p>{{ shown }}</p>{% endif %}
+    {% if let Some(left_out) = confirmed.left_out %}<p>{{ left_out }}</p>{% endif %}
+    {% if !confirmed.untitled.is_empty() %}{% let untitled = &confirmed.untitled %}{% include "staff_import_recipe_untitled.html" %}{% endif %}
+    {% if let Some(changed) = confirmed.changed %}<p>{{ changed }}</p>
     <table><caption>{{ t.get("import-recipe-whole-changes") }}</caption>
     <thead><tr><th scope="col">{{ t.get("import-recipe-row") }}</th><th scope="col">{{ t.get("import-recipe-whole-item-row") }}</th><th scope="col">{{ t.get("import-recipe-whole-said") }}</th><th scope="col">{{ t.get("import-recipe-whole-was") }}</th></tr></thead>
-    <tbody>{% for (row, item, said, was) in confirmed.changes %}<tr><th scope="row">{{ row }}</th><td>{% if let Some(item) = item %}{{ item }}{% endif %}</td><td>{{ t.get(said) }}</td><td>{{ t.get(was) }}</td></tr>{% endfor %}</tbody></table>
+    <tbody>{% for (row, item, said, was) in confirmed.changes %}<tr><th scope="row">{{ row }}</th><td>{% if let Some(item) = item %}{{ item }}{% endif %}</td><td>{{ t.get(said) }}</td><td>{{ t.get(was) }}</td></tr>{% endfor %}</tbody></table>{% endif %}
     {% let previous_url = &confirmed.previous_url %}{% let next_url = &confirmed.next_url %}
-    {% include "patron_batch_pages.html" %}{% endif %}
+    {% include "patron_batch_pages.html" %}
     {% when RecipeWholeState::Stale %}
     <p class="form-alert" role="alert">{{ t.get("import-recipe-whole-stale") }}</p>
     {% when RecipeWholeState::Ended with (ended) %}

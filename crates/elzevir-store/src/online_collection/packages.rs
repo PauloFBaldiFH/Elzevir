@@ -16,7 +16,7 @@ use elzevir_app::staff::Permission;
 use elzevir_app::vendors::VendorId;
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 
-use super::{Failed, access, count, has_vendor, platforms, refused, storage, word};
+use super::{Failed, access, count, has_vendor, loose, platforms, refused, storage, word};
 use crate::WriteTx;
 use crate::cached::CachedStatements as _;
 
@@ -40,6 +40,7 @@ fn package_row(row: &Row<'_>) -> rusqlite::Result<Package> {
             note: row.get(8)?,
             in_use: row.get(9)?,
             audience: Audience::Everybody,
+            shows_loose: false,
         },
         platform_name: row.get(3)?,
         vendor_name: row.get(5)?,
@@ -65,6 +66,7 @@ pub(super) fn all(connection: &Connection) -> rusqlite::Result<Vec<Package>> {
             let mut package = package?;
             package.details.agreements = Some(under.remove(&package.id.0).unwrap_or_default());
             package.details.audience = access::audience(connection, package.id)?;
+            package.details.shows_loose = loose::is_shown(connection, package.id)?;
             Ok(package)
         })
         .collect()
@@ -87,6 +89,7 @@ pub(super) fn one(connection: &Connection, id: PackageId) -> rusqlite::Result<Op
         .collect::<rusqlite::Result<_>>()?;
     found.details.agreements = Some(agreements);
     found.details.audience = access::audience(connection, id)?;
+    found.details.shows_loose = loose::is_shown(connection, id)?;
     Ok(Some(found))
 }
 
@@ -241,6 +244,7 @@ pub(super) fn write(
     let id = PackageId(connection.last_insert_rowid());
     say_agreements(connection, id, details.agreements.as_deref()).map_err(storage)?;
     access::say_audience(connection, id, &details.audience).map_err(storage)?;
+    loose::say_shown(connection, id, details.shows_loose).map_err(storage)?;
     Ok(id)
 }
 
@@ -271,6 +275,7 @@ fn change(
         .map_err(storage)?;
     say_agreements(connection, kept.id, details.agreements.as_deref()).map_err(storage)?;
     access::say_audience(connection, kept.id, &details.audience).map_err(storage)?;
+    loose::say_shown(connection, kept.id, details.shows_loose).map_err(storage)?;
     Ok(kept.id)
 }
 

@@ -26,7 +26,7 @@ pub(crate) fn open(
     login: &str,
     password_hash: &str,
     profile: ProfileId,
-) -> Result<(), Failed> {
+) -> Result<StaffId, Failed> {
     if !profile_exists(connection, profile)? {
         return Err(refused(ProfileRefusal::UnknownProfile));
     }
@@ -49,7 +49,8 @@ pub(crate) fn open(
             params![staff, profile.0],
         )
         .map_err(StoreError::from)?;
-    follow(connection, staff, profile.0)
+    follow(connection, staff, profile.0)?;
+    Ok(StaffId(staff))
 }
 
 /// Replaces the password of `staff` (item 15).
@@ -107,7 +108,12 @@ pub(crate) fn is_way_in(
     connection: &Connection,
     staff: Option<StaffId>,
 ) -> Result<bool, StoreError> {
-    Ok(connection.query_row(
+    Ok(a_way_in(connection, staff)?)
+}
+
+/// The same, for a reader.
+pub(crate) fn a_way_in(connection: &Connection, staff: Option<StaffId>) -> rusqlite::Result<bool> {
+    connection.query_row(
         "SELECT EXISTS(
              SELECT 1 FROM emergency_staff e
              JOIN staff_accounts a ON a.id = e.staff_id AND a.password_hash <> ''
@@ -121,7 +127,7 @@ pub(crate) fn is_way_in(
             Permission::StaffAccounts.as_str(),
         ],
         |row| row.get(0),
-    )?)
+    )
 }
 
 /// Disables or enables `staff` (item 14).
@@ -147,5 +153,9 @@ pub(crate) fn set_active(
     connection
         .execute(sql, params![staff.0])
         .map_err(StoreError::from)?;
+    if !active {
+        // An account enabled again later is invited again, by whoever decides it then.
+        crate::staff_links::take_invitation_back(connection, staff)?;
+    }
     Ok(())
 }

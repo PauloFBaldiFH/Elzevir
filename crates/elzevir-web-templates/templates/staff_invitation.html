@@ -1,0 +1,22 @@
+{# An invitation to link a staff account (docs/specs/operations/institutional-login.md, item 18). #}
+{% extends "base.html" %}
+{% block accent %}{% endblock %}
+{% block backdrop %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block title %}{{ t.get("staff-invitation-title") }}{% endblock %}
+{% block header %}{% include "staff_sign_in_bar.html" %}{% endblock %}
+{% block content %}
+<section class="staff-welcome" aria-labelledby="invitation-title">
+  <h1 id="invitation-title">{{ t.get("staff-invitation-title") }}</h1>
+{% if let Some(text) = refused %}<p class="error" role="alert">{{ text }}</p>{% endif %}
+{% if let Some(login) = login %}
+  <p class="welcome-lead">{{ t.get_with("staff-invitation-for", "login", login) }}</p>
+  {% if ways.is_empty() %}<p>{{ t.get("staff-invitation-no-way") }}</p>{% else %}<div class="login sign-in-ways">
+  {% for (name, url) in ways %}<a class="tool-btn" href="{{ url }}">{{ t.get_with("staff-by-provider", "provider", name) }}</a>{% endfor %}
+  </div>{% endif %}
+{% else %}
+  <p class="error" role="alert">{{ t.get("staff-link-invitation-ended") }}</p>
+  <p><a href="/equipe/login">{{ t.get("staff-login-title") }}</a></p>
+{% endif %}
+</section>
+{% endblock %}

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Authenticated review of an import recipe against one private source set.
-use super::recipe_columns;
 use super::recipe_links::{link_roles, links_view, page_links, refused_title};
 use super::recipe_patrons::part;
 use super::{AppState, ImportSession, tokens_match};
+use super::{recipe_columns, recipe_own};
 use axum::extract::{Form, Path, State};
 use axum::http::StatusCode;
 use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
@@ -15,11 +15,14 @@ use elzevir_app::import::recipe::item_write::ItemRefusal;
 use elzevir_app::import::recipe::links::LinkRole;
 use elzevir_app::import::recipe::rehearse::ItemCount;
 use elzevir_app::import::recipe::write::{Change, Matching, OnMatch, PageReview, WriteRequest};
-use elzevir_app::import::recipe::{Recipe, Status, item_targets};
+use elzevir_app::import::recipe::{
+    NoTitle, Recipe, Status, Untitled, UntitledCount, UntitledRow, item_targets,
+};
 use elzevir_app::import::sheet;
 use elzevir_domain::catalog::MatchRule;
 use elzevir_web_templates::{
-    ImportView, RecipeItemsView, RecipeView, RecipeWriteItems, RecipeWriteView, ReviewExtent,
+    ImportView, RecipeItemsView, RecipeUntitledView, RecipeView, RecipeWriteItems, RecipeWriteView,
+    ReviewExtent,
 };
 use std::collections::BTreeMap;
 
@@ -48,11 +51,7 @@ fn submission(form: Vec<(String, String)>) -> Result<Review, String> {
     let text = fields.remove("recipe").ok_or(invalid)?;
     // The parse error names the rule that failed and never echoes the text.
     let mut recipe = Recipe::parse(text.as_bytes()).map_err(|error| error.to_string())?;
-    for decision in &mut recipe.mapping.columns {
-        if let Some(target) = fields.remove(&format!("target-{}", decision.position)) {
-            target.trim().clone_into(&mut decision.target);
-        }
-    }
+    recipe_own::choose(&mut recipe, &mut fields)?;
     if let Some(items) = &mut recipe.mapping.items {
         for decision in &mut items.columns {
             if let Some(target) = fields.remove(&format!("item-target-{}", decision.position)) {
@@ -67,6 +66,13 @@ fn submission(form: Vec<(String, String)>) -> Result<Review, String> {
             }
         }
     }
+    recipe.mapping.untitled = match fields.remove("untitled").as_deref() {
+        // The form shows the choice only when there is such a row.
+        None => recipe.mapping.untitled,
+        Some("stop") => None,
+        Some("leave_out") => Some(Untitled::LeaveOut),
+        Some(_) => return Err(invalid.into()),
+    };
     recipe_columns::declare(&mut recipe.source, &mut fields)?;
     if !fields.is_empty() {
         return Err(invalid.into());
@@ -306,6 +312,7 @@ pub(super) fn present_page(
             })
             .collect(),
         refused: review.refused.iter().map(refused_title).collect(),
+        untitled: untitled_rows(&review.untitled),
         preserved: review
             .preserved
             .iter()
@@ -355,6 +362,42 @@ pub(super) fn present_page(
         patrons: false,
         extent: ReviewExtent::Page,
     }
+}
+
+/// The rows left out for having no usable title, with their reasons.
+pub(super) fn untitled_rows(rows: &[UntitledRow]) -> Vec<(u64, &'static str)> {
+    rows.iter()
+        .map(|one| {
+            let reason = match one.reason {
+                NoTitle::Blank => "import-recipe-untitled-blank",
+                NoTitle::Refused => "import-recipe-untitled-refused",
+            };
+            (one.row, reason)
+        })
+        .collect()
+}
+
+/// The rows without a usable title, when the recipe may choose what becomes
+/// of them: one whose copies come from another member may not.
+fn untitled_view(recipe: &Recipe, found: Option<UntitledCount>) -> Option<RecipeUntitledView> {
+    let left_out = recipe.mapping.untitled.is_some();
+    if recipe.mapping.items.is_some() || (found.is_none() && !left_out) {
+        return None;
+    }
+    Some(RecipeUntitledView {
+        counts: vec![
+            (
+                "import-recipe-untitled-blank",
+                found.map_or(0, |found| found.blank),
+            ),
+            (
+                "import-recipe-untitled-refused",
+                found.map_or(0, |found| found.refused),
+            ),
+        ],
+        first: found.map(|found| found.first),
+        left_out,
+    })
 }
 
 /// The operator's matching pick as the forms send it.
@@ -429,19 +472,8 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
         .and_then(|index| recipe.source.members.get(index))
         .map(|member| member.columns.as_slice())
         .unwrap_or_default();
-    let columns = recipe
-        .mapping
-        .columns
-        .iter()
-        .map(|decision| {
-            let header = headers
-                .iter()
-                .find(|column| column.position == decision.position)
-                .map(|column| column.header.clone())
-                .unwrap_or_default();
-            (decision.position, header, decision.target.clone())
-        })
-        .collect();
+    let columns = recipe_own::columns(recipe, headers);
+    let key = recipe_own::keys(recipe);
     let items = items_view(recipe, review.report.rehearsal.items.as_ref());
     let links = links_view(recipe, &review.report.rehearsal.links);
     // Taking sources needs the patrons permission, so whoever sees this
@@ -454,6 +486,7 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
     let member = recipe.mapping.patrons.as_ref().map(|part| part.member);
     let diagnosis = recipe_columns::view(&recipe.source, member, &review.report.rehearsal.columns);
     let rehearsal = review.report.rehearsal;
+    let untitled = untitled_view(recipe, rehearsal.untitled);
     Ok(RecipeView {
         batch: review.batch,
         revision: review.revision,
@@ -466,6 +499,7 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
             ("import-recipe-left-out", rehearsal.left_out),
         ],
         first_invalid: rehearsal.first_invalid,
+        untitled,
         keys: rehearsal
             .keys
             .iter()
@@ -492,6 +526,8 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
         offerable: review.report.offerable,
         canonical,
         columns,
+        own_links: recipe_own::offered(),
+        key,
         targets: sheet::description_targets(),
         items,
         item_targets: item_targets(),

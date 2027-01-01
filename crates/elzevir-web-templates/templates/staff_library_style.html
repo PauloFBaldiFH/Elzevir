@@ -1,0 +1,61 @@
+{# The library's own style for the public pages (docs/specs/interface/library-style.md, items 11 to 15). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("style-title") }}{% endblock %}
+{% block content %}
+<div class="content-form library-style">
+<h1>{{ t.get("style-title") }}</h1>
+<p class="muted">{{ t.get("style-intro") }}</p>
+{% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
+<p>{% if shown %}{{ t.get("style-shown") }}{% else %}{{ t.get("style-not-shown") }}{% endif %}</p>
+<form method="post" action="/equipe/admin/estilo" data-warn-unsaved="typed">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  <label for="style-source">{{ t.get("style-source") }}</label>
+  <textarea id="style-source" class="style-source" name="source" rows="16" maxlength="65536" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="style-hint" autofocus>
+{{ source }}</textarea>
+  <p class="form-hint" id="style-hint">{{ t.get("style-hint") }}</p>
+  <div class="form-actions">
+    <button class="tool-btn" name="action" value="preview">{{ t.get("style-preview") }}</button>
+    <button class="tool-btn primary" name="action" value="publish">{{ t.get("style-publish") }}</button>
+    {% if shown %}<button class="tool-btn" name="action" value="take-off">{{ t.get("style-take-off") }}</button>{% endif %}
+  </div>
+</form>
+{% if !left_out.is_empty() %}<section class="style-left-out" aria-labelledby="style-left-out-title">
+  <h2 id="style-left-out-title">{{ t.get("style-left-out") }}</h2>
+  <p class="muted">{{ t.get("style-left-out-about") }}</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th scope="col">{{ t.get("style-line") }}</th><th scope="col">{{ t.get("style-written") }}</th><th scope="col">{{ t.get("style-why") }}</th></tr></thead>
+    <tbody>{% for one in left_out %}<tr><td>{{ one.line }}</td><td><code>{{ one.piece }}</code></td><td>{{ one.why }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if let Some(more) = more_left_out %}<p>{{ more }}</p>{% endif %}
+</section>{% endif %}
+{% if !faint.is_empty() %}<section class="style-faint" aria-labelledby="style-faint-title">
+  <h2 id="style-faint-title">{{ t.get("style-faint") }}</h2>
+  <p class="muted">{{ t.get("style-faint-about") }}</p>
+  <ul>{% for one in faint %}<li>{{ one }}</li>{% endfor %}</ul>
+</section>{% endif %}
+<section aria-labelledby="style-sample-title">
+  <h2 id="style-sample-title">{{ t.get("style-sample") }}</h2>
+  <p>{{ t.get("style-sample-about") }}</p>
+  <p class="form-actions"><a class="tool-btn" href="{{ sample }}&amp;tema=light" target="style-sample">{{ t.get("style-sample-light") }}</a> <a class="tool-btn" href="{{ sample }}&amp;tema=dark" target="style-sample">{{ t.get("style-sample-dark") }}</a></p>
+  <iframe class="style-sample" name="style-sample" src="{{ sample }}&amp;tema=light" title="{{ t.get("style-sample") }}"></iframe>
+</section>
+<details class="style-parts">
+  <summary>{{ t.get("style-parts") }}</summary>
+  <p>{{ t.get("style-parts-about") }}</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th scope="col">{{ t.get("style-part") }}</th><th scope="col">{{ t.get("style-part-is") }}</th><th scope="col">{{ t.get("style-part-takes") }}</th></tr></thead>
+    <tbody>{% for part in parts %}<tr><td><code>{{ part.name }}</code></td><td>{{ part.is }}</td><td>{{ part.takes }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <dl>{% for (kind, properties) in properties %}<dt>{{ kind }}</dt><dd><code>{{ properties }}</code></dd>{% endfor %}</dl>
+  <pre><code>{{ t.get("style-example") }}</code></pre>
+</details>
+{% if !former.is_empty() %}<section aria-labelledby="style-former-title">
+  <h2 id="style-former-title">{{ t.get("style-former") }}</h2>
+  <p class="muted">{{ t.get("style-former-about") }}</p>
+  <ul>{% for one in former %}<li>{{ one.said }} <a href="{{ one.address }}">{{ t.get("style-former-open") }}</a></li>{% endfor %}</ul>
+</section>{% endif %}
+</div>
+{% endblock %}

@@ -23,8 +23,8 @@ use elzevir_app::source_servers::ServerRecords;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{AgentId, InstanceId, SubjectId, WorkId};
 use elzevir_web_templates::{
-    AuthorityNote, AuthorityStation, FormField, FormInput, FormPart, FormSection, IdentifierChip,
-    NewRecordForm, RecordForm, RelativesLine,
+    AuthorityNote, AuthorityStation, FieldAsked, FormField, FormInput, FormPart, FormSection,
+    IdentifierChip, NewRecordForm, RecordForm, RelativesLine,
 };
 use serde::Deserialize;
 
@@ -195,6 +195,7 @@ fn block_fields(
         inherited: None,
         expected: false,
         tucked: false,
+        asked: FieldAsked::default(),
     };
     let mut fields = vec![
         field(

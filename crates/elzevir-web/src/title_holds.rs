@@ -18,6 +18,7 @@ use elzevir_app::patrons::{PatronDesk, PatronDeskError, PatronQuery};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
 use elzevir_domain::hold_fee::HoldFeeDue;
+use elzevir_domain::hold_volume::HoldVolume;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_web_templates::{
@@ -27,6 +28,7 @@ use jiff::civil::Date;
 
 use crate::circulation::{desk_at, now, ok, open, pickups, refusal_notices, refused};
 use crate::hold_fee_texts::{self, Reader};
+use crate::hold_volume_form::{self, VolumeAsked};
 use crate::opac_holds::item_label;
 use crate::own_list_adding::{Records, records};
 use crate::patron_holds::{Pickup, pickup_of_item};
@@ -63,23 +65,25 @@ pub(crate) async fn offered(state: &AppState, session: &ActiveSession) -> TitleH
 
 /// What the page asks for, as typed, kept when something was refused.
 #[derive(Default)]
-struct Typed {
+pub(crate) struct Typed {
     /// The card number, the CPF or the name.
-    patron: String,
+    pub(crate) patron: String,
     /// The patron picked among the ones found.
-    picked: Option<PatronId>,
+    pub(crate) picked: Option<PatronId>,
     /// The Items chosen, once each and in order; none for the next one available.
-    items: Vec<ItemId>,
+    pub(crate) items: Vec<ItemId>,
+    /// The volume chosen; a value no page sends is none.
+    pub(crate) volume: Option<VolumeAsked>,
     /// The words the patrons on the page were found by.
-    found_by: String,
-    pickup: String,
-    first: String,
-    last: String,
-    note: String,
+    pub(crate) found_by: String,
+    pub(crate) pickup: String,
+    pub(crate) first: String,
+    pub(crate) last: String,
+    pub(crate) note: String,
 }
 
 impl Typed {
-    fn read(pairs: &[(String, String)]) -> Self {
+    pub(crate) fn read(pairs: &[(String, String)]) -> Self {
         let field = |wanted: &str| {
             pairs
                 .iter()
@@ -97,6 +101,7 @@ impl Typed {
         }
         Self {
             items,
+            volume: VolumeAsked::read(pairs),
             patron: field("leitor"),
             picked: field("escolhido").parse().ok().map(PatronId),
             found_by: field("buscado"),
@@ -108,7 +113,7 @@ impl Typed {
     }
 
     /// Both days, each empty for none; `None` when one is no date.
-    fn days(&self) -> Option<(Option<Date>, Option<Date>)> {
+    pub(crate) fn days(&self) -> Option<(Option<Date>, Option<Date>)> {
         let day = |typed: &str| match typed {
             "" => Some(None),
             typed => typed.parse::<Date>().ok().map(Some),
@@ -125,6 +130,8 @@ struct AskedTitle {
     fee: Option<String>,
     /// The Items with a barcode.
     items: Vec<Copy>,
+    /// The volumes a hold may ask for; none for a title without any.
+    volumes: Vec<HoldVolume>,
 }
 
 /// An Item that may be held.
@@ -136,6 +143,19 @@ struct Copy {
 }
 
 impl AskedTitle {
+    /// The barcode the hold is placed through, and what it asks for: the volume chosen, or any
+    /// Item.
+    fn through(&self, volume: Option<VolumeAsked>) -> (Option<String>, HoldLevel) {
+        let barcode = |item: Option<&Copy>| item.map(|item| item.barcode.clone());
+        match volume {
+            Some(VolumeAsked::OfItem(wanted)) => (
+                barcode(self.items.iter().find(|item| item.id == wanted)),
+                HoldLevel::Volume,
+            ),
+            _ => (barcode(self.items.first()), HoldLevel::Record),
+        }
+    }
+
     fn shown(self, why: Option<String>) -> HoldTitle {
         HoldTitle {
             instance: self.instance.0,
@@ -191,9 +211,16 @@ async fn titles(state: &AppState, asked: Vec<InstanceId>) -> Result<Vec<AskedTit
                 continue;
             };
             let items = catalog.items(instance)?;
+            // The hold itself is refused, with why, when its rules cannot be read.
+            let volumes = worker
+                .loans
+                .as_ref()
+                .and_then(|desk| desk.hold_volumes(instance, None).ok())
+                .unwrap_or_default();
             titles.push(AskedTitle {
                 instance,
                 title: view.title,
+                volumes,
                 fee: None,
                 items: items
                     .into_iter()
@@ -217,7 +244,7 @@ async fn titles(state: &AppState, asked: Vec<InstanceId>) -> Result<Vec<AskedTit
 }
 
 /// Who the holds are for.
-enum For {
+pub(crate) enum For {
     /// This patron.
     One(PatronId),
     /// Nobody yet: the operator picks one of these.
@@ -231,7 +258,7 @@ enum For {
 /// itself, even when it finds one patron only. A patron `actor` does not see is answered as
 /// nobody, also when a page kept from before names them
 /// (docs/specs/operations/staff-profiles.md, item 42b).
-fn patron_of(
+pub(crate) fn patron_of(
     patrons: &dyn PatronDesk,
     actor: StaffId,
     typed: &Typed,
@@ -270,7 +297,10 @@ fn patron_of(
 
 /// The patron being served at this session, to be picked without typing, while the account
 /// sees them.
-async fn served(session: &ActiveSession, patrons: Arc<dyn PatronDesk>) -> Vec<PatronPick> {
+pub(crate) async fn served(
+    session: &ActiveSession,
+    patrons: Arc<dyn PatronDesk>,
+) -> Vec<PatronPick> {
     let Some(serving) = session.serving else {
         return Vec::new();
     };
@@ -298,6 +328,8 @@ struct Shown {
     picks: Vec<PatronPick>,
     /// The Items of the only title, when it has more than one.
     items: Vec<HoldItemChoice>,
+    /// Its volumes, when it has some.
+    volumes: Vec<HoldVolume>,
     /// The patron whose holds were placed.
     held_for: Option<PatronId>,
 }
@@ -338,6 +370,9 @@ async fn page(
         Ok(pickups) => pickups,
         Err(response) => return response,
     };
+    let others = (true, !shown.items.is_empty());
+    let asked = typed.volume.unwrap_or(VolumeAsked::Nothing);
+    let volumes = hold_volume_form::choices(t, &shown.volumes, others, asked);
     crate::patron_login::no_store(render(&StaffTitleHolds {
         t,
         csrf: &session.csrf,
@@ -350,6 +385,7 @@ async fn page(
         patron: typed.patron,
         picks: shown.picks,
         items: shown.items,
+        volumes,
         several_items: policy.several_items().value,
         pickup_of_item: of_item.map(|(value, name)| (value, t.get(name))),
         from_item: named.is_none() && of_item.is_some(),
@@ -375,6 +411,14 @@ fn choosable(titles: &[AskedTitle], chosen: &[ItemId]) -> Vec<HoldItemChoice> {
         why: None,
     };
     title.items.iter().map(choice).collect()
+}
+
+/// The volumes of the only title of `titles`.
+fn volumes_of(titles: &[AskedTitle]) -> Vec<HoldVolume> {
+    match titles {
+        [title] => title.volumes.clone(),
+        _ => Vec::new(),
+    }
 }
 
 /// Why the library takes no hold on so many titles at once, when it does not.
@@ -496,6 +540,7 @@ async fn choose(
             tell_fees(state, loans, PatronId(patron.id), &mut titles).await;
         }
         shown.items = choosable(&titles, &[]);
+        shown.volumes = volumes_of(&titles);
     }
     let titles = titles.into_iter().map(|title| title.shown(None)).collect();
     let mut answer = page(state, &session, &policy, (titles, shown), Typed::default()).await;
@@ -520,6 +565,23 @@ async fn one_patron(
         Err(_) => return Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response())),
     };
     Ok((shown.held_by(t, found), typed))
+}
+
+/// Why the form of one title in volumes is refused, when it says no volume; the Items chosen
+/// count only when the form says so (docs/specs/circulation/volume-holds.md, item 4).
+fn volume_missing(titles: &[AskedTitle], typed: &mut Typed) -> Option<&'static str> {
+    let [title] = titles else { return None };
+    match typed.volume {
+        None | Some(VolumeAsked::Nothing) if !title.volumes.is_empty() => {
+            return Some("hold-volume-choose");
+        }
+        Some(VolumeAsked::Items) if typed.items.is_empty() => {
+            return Some("opac-hold-items-choose");
+        }
+        Some(VolumeAsked::Any | VolumeAsked::OfItem(_)) => typed.items.clear(),
+        _ => {}
+    }
+    None
 }
 
 /// `POST /equipe/circulacao/reservar`: one record-level hold on each title for the patron,
@@ -563,6 +625,11 @@ async fn place(
     shown
         .notices
         .extend(too_many(&state, &policy, titles.len()));
+    let mut typed = typed;
+    if let Some(why) = volume_missing(&titles, &mut typed) {
+        shown.notices.push(refused(t.get(why)));
+    }
+    shown.volumes = volumes_of(&titles);
     let by = (patrons, session.identity.id);
     let (patron, typed) = match one_patron(t, by, typed, &mut shown).await {
         Ok(read) => read,
@@ -588,6 +655,7 @@ async fn place(
         desk,
     };
     let by = (&session, &loans);
+    let several = titles.len() > 1;
     let (mut left, mut done) = (Vec::new(), Done::NONE);
     for title in titles {
         if on_items {
@@ -597,19 +665,18 @@ async fn place(
             }
             continue;
         }
-        let through = title.items.first().map(|item| item.barcode.clone());
-        match placed(&state, by, &wanted, (through, HoldLevel::Record)).await {
+        if several && !title.volumes.is_empty() {
+            left.push(title.shown(Some(t.get("hold-volume-one-by-one"))));
+            continue;
+        }
+        let (through, level) = title.through(typed.volume);
+        match placed(&state, by, &wanted, (through, level)).await {
             Ok(fee) => done = done.and(fee),
             Err(why) => left.push(title.shown(Some(why))),
         }
     }
     if left.is_empty() {
-        let (holds, charged) = (done.holds, done.charged.0);
-        let address = format!(
-            "{HOLDING}?feitas={holds}&tarifa={charged}&leitor={}",
-            patron.0
-        );
-        return Redirect::to(&address).into_response();
+        return all_placed(&done, patron);
     }
     let numbers = [("count", u64::try_from(done.holds).unwrap_or(u64::MAX))];
     let said = if on_items {
@@ -625,6 +692,16 @@ async fn place(
     }
     shown.held_for = Some(patron);
     unplaced(&state, &session, &policy, (left, shown), typed).await
+}
+
+/// The page of the choice again, which says what was placed for `patron`.
+fn all_placed(done: &Done, patron: PatronId) -> Response {
+    let (holds, charged) = (done.holds, done.charged.0);
+    let address = format!(
+        "{HOLDING}?feitas={holds}&tarifa={charged}&leitor={}",
+        patron.0
+    );
+    Redirect::to(&address).into_response()
 }
 
 /// The page again, with what was typed, after a refusal.

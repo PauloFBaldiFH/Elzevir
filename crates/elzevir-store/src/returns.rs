@@ -239,13 +239,13 @@ pub(crate) fn open_transfer(
         .optional()
 }
 
-/// The hold the Item answers once it is at `at`, of those that start by `until`; none when it
-/// is withdrawn.
+/// The hold the Item answers once it is at `at`: `days` are today and the last first day of the
+/// holds that count. None when it is withdrawn.
 pub(crate) fn hold_answered(
     connection: &Connection,
     rules: &[CirculationRule],
     item: &Item,
-    (at, until, policy): (BranchId, Date, &CirculationPolicy),
+    (at, days, policy): (BranchId, (Date, Date), &CirculationPolicy),
 ) -> rusqlite::Result<Option<CheckinHold>> {
     // The book of a partner goes back to it, whoever waits (interlibrary-loan.md, item 38).
     if item.withdrawn != 0 || crate::interlibrary::lent(connection, ItemId(item.id))?.is_some() {
@@ -260,7 +260,7 @@ pub(crate) fn hold_answered(
         },
         instance: item.instance,
     };
-    hold_at_checkin(connection, rules, &there, (until, policy))
+    hold_at_checkin(connection, rules, &there, (days, policy))
 }
 
 /// The hold an Item nobody read answers at the branch where it is; none when it is lent, lost
@@ -269,7 +269,7 @@ pub(crate) fn hold_answered_unread(
     connection: &Connection,
     rules: &[CirculationRule],
     item: ItemId,
-    there: (BranchId, Date, &CirculationPolicy),
+    there: (BranchId, (Date, Date), &CirculationPolicy),
 ) -> rusqlite::Result<Option<CheckinHold>> {
     let item = connection
         .query_row(
@@ -284,7 +284,7 @@ pub(crate) fn hold_answered_unread(
         .optional()?;
     match item {
         Some(item) => {
-            let item = lent_today(connection, item, there.1)?;
+            let item = lent_today(connection, item, there.1.0)?;
             hold_answered(connection, rules, &item, there)
         }
         None => Ok(None),
@@ -563,12 +563,11 @@ pub(crate) fn checkin_with(
     let cancelled_on_request =
         crate::hold_cancellation_requests::cancel_at_checkin(connection, item.id, &request.at)
             .map_err(storage)?;
-    seen_since_passed_on(connection, item.id).map_err(storage)?;
-    crate::items_not_found::read_again(connection, item.id).map_err(storage)?;
     let (place, status) = pass_the_desk(connection, item.id, request.at.date()).map_err(storage)?;
     // Koha looks for the hold once the Item is at the desk's branch.
-    let until = circulation.holds_counted_until(request.at.date());
-    let there = (request.desk, until, circulation);
+    let today = request.at.date();
+    let days = (today, circulation.holds_counted_until(today));
+    let there = (request.desk, days, circulation);
     let hold = hold_answered(connection, &rules, &item, there).map_err(storage)?;
     let rules_of = circulation.return_rules_of().value;
     let groups = crate::branch_groups::groups(connection).map_err(storage)?;
@@ -619,8 +618,8 @@ pub(crate) fn checkin_with(
         .map_err(storage)?;
     let patron_has = told_of(connection, patron, request, circulation).map_err(storage)?;
     let set_aside = fill_hold(connection, hold.as_ref(), request, circulation)?;
-    let course = course_place(connection, item.id, request).map_err(storage)?;
-    let partner_book = crate::interlibrary::at_the_desk(connection, ItemId(item.id));
+    let (course, partner_book, booked) =
+        wanted_elsewhere(connection, item.id, request).map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(
         CheckedIn {
             patron,
@@ -645,13 +644,35 @@ pub(crate) fn checkin_with(
             status,
             place,
             course: course.map(Box::new),
-            partner_book: partner_book.map_err(storage)?.map(Box::new),
+            partner_book: partner_book.map(Box::new),
             from_partner: from_partner.map(Box::new),
             patron_has,
             parts: parts.map(Box::new),
+            booked,
         },
     )))
 }
+
+/// Where else the Item is wanted: the reading list of a course, the partner it came from, and
+/// the booking to set it aside for.
+fn wanted_elsewhere(
+    connection: &Connection,
+    item: i64,
+    request: &CheckinRequest,
+) -> rusqlite::Result<WantedElsewhere> {
+    Ok((
+        course_place(connection, item, request)?,
+        crate::interlibrary::at_the_desk(connection, ItemId(item))?,
+        crate::bookings::set_aside_for(connection, ItemId(item), request.at.date())?,
+    ))
+}
+
+/// What [`wanted_elsewhere`] answers.
+type WantedElsewhere = (
+    Option<elzevir_app::courses::CourseReturn>,
+    Option<elzevir_app::interlibrary::requests::PartnerBook>,
+    Option<(Date, BranchId)>,
+);
 
 /// The parts of `item`, once the desk has looked at them where the library asks for it.
 ///
@@ -742,13 +763,16 @@ fn seen_since_passed_on(connection: &Connection, item: i64) -> rusqlite::Result<
     Ok(())
 }
 
-/// The location and the status the rules of the desk give the Item. Koha changes the status
+/// The Item was seen, so nobody looks for it any more, and the location and the status the
+/// rules of the desk give it. Koha changes the status
 /// before it looks for the hold, which the Item may now fill.
 fn pass_the_desk(
     connection: &Connection,
     item: i64,
     today: Date,
 ) -> rusqlite::Result<(Option<ShelfMove>, Option<StatusMove>)> {
+    seen_since_passed_on(connection, item)?;
+    crate::items_not_found::read_again(connection, item)?;
     let place = crate::shelf_rules::pass(connection, DeskMoment::CheckIn, item)?;
     let status = crate::desk_statuses::pass(connection, DeskMoment::CheckIn, (item, today))?;
     Ok((place, status))

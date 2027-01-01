@@ -82,6 +82,11 @@ pub enum Permission {
     ///
     /// Koha: the `parameters.manage_sysprefs` permission.
     OpacAppearance,
+    /// Writes the library's own style and HTML for the public pages
+    /// (docs/specs/interface/library-style.md, item 12).
+    ///
+    /// Koha: `parameters.manage_sysprefs` (`OPACUserCSS`).
+    OpacStyle,
     /// May add and edit records and Items.
     ///
     /// Koha: the `editcatalogue` permission.
@@ -126,6 +131,11 @@ pub enum Permission {
     ///
     /// Koha: the `recalls.manage_recalls` permission.
     ManageRecalls,
+    /// May keep Items for patrons between two days, change and cancel the bookings
+    /// (docs/specs/circulation/bookings.md, item 21).
+    ///
+    /// Koha: the `circulate.manage_bookings` permission.
+    ManageBookings,
     /// May lend with a due date other than the loan period's
     /// (docs/specs/circulation/checkout.md, item 36); past the loan period it also needs
     /// [`Self::DeskException`].
@@ -434,7 +444,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 87] = [
+    pub const ALL: [Self; 89] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -447,6 +457,7 @@ impl Permission {
         Self::CatalogServers,
         Self::SelfCheckTerminals,
         Self::OpacAppearance,
+        Self::OpacStyle,
         Self::StaffAccounts,
         Self::NewsAndPages,
         Self::PurchaseSuggestions,
@@ -479,6 +490,7 @@ impl Permission {
         Self::DeskException,
         Self::OfflineOperations,
         Self::ManageRecalls,
+        Self::ManageBookings,
         Self::ChooseDueDate,
         Self::ManageRestrictions,
         Self::CirculationBackOffice,
@@ -550,6 +562,7 @@ impl Permission {
             Self::CatalogServers => "catalog_servers",
             Self::SelfCheckTerminals => "self_check_terminals",
             Self::OpacAppearance => "opac_appearance",
+            Self::OpacStyle => "opac_style",
             Self::Cataloguing => "cataloguing",
             Self::FastCataloging => "fast_cataloging",
             Self::OperateDesk => "operate_desk",
@@ -558,6 +571,7 @@ impl Permission {
             Self::DeskException => "desk_exception",
             Self::OfflineOperations => "offline_operations",
             Self::ManageRecalls => "manage_recalls",
+            Self::ManageBookings => "manage_bookings",
             Self::ChooseDueDate => "choose_due_date",
             Self::SeePatrons => "see_patrons",
             Self::SeeOtherBranchPatrons => "see_other_branch_patrons",
@@ -644,6 +658,7 @@ impl Permission {
             "catalog_servers" => Some(Self::CatalogServers),
             "self_check_terminals" => Some(Self::SelfCheckTerminals),
             "opac_appearance" => Some(Self::OpacAppearance),
+            "opac_style" => Some(Self::OpacStyle),
             "cataloguing" => Some(Self::Cataloguing),
             "fast_cataloging" => Some(Self::FastCataloging),
             "operate_desk" => Some(Self::OperateDesk),
@@ -652,6 +667,7 @@ impl Permission {
             "desk_exception" => Some(Self::DeskException),
             "offline_operations" => Some(Self::OfflineOperations),
             "manage_recalls" => Some(Self::ManageRecalls),
+            "manage_bookings" => Some(Self::ManageBookings),
             "choose_due_date" => Some(Self::ChooseDueDate),
             "see_patrons" => Some(Self::SeePatrons),
             "see_other_branch_patrons" => Some(Self::SeeOtherBranchPatrons),
@@ -750,6 +766,7 @@ impl Permission {
                 Self::DeskException,
                 Self::OfflineOperations,
                 Self::ManageRecalls,
+                Self::ManageBookings,
                 Self::ChooseDueDate,
                 Self::ManageRestrictions,
                 Self::CirculationBackOffice,
@@ -788,6 +805,7 @@ impl Permission {
                 Self::CatalogServers,
                 Self::SelfCheckTerminals,
                 Self::OpacAppearance,
+                Self::OpacStyle,
                 Self::StaffAccounts,
                 Self::NewsAndPages,
                 Self::SerialSettings,
@@ -916,12 +934,16 @@ pub struct SignInRefused {
 
 /// A staff sign-in that worked, as the audit log keeps it when the library chose to record
 /// them (docs/specs/operations/staff-profiles.md, item 25a).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SignedIn {
     /// The account.
     pub staff: StaffId,
     /// The address the connection came from, when the listener knows it.
     pub origin: Option<std::net::IpAddr>,
+    /// The name of the institution's sign-in that proved the person; `None` for the password
+    /// kept here (docs/specs/operations/institutional-login.md, item 23).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
 }
 
 /// Port: where staff sign-ins are recorded.

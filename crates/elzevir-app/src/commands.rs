@@ -44,7 +44,10 @@ use crate::record_defaults::{RecordDefaultsCommand, RecordDefaultsRefusal};
 use crate::record_reports::{RecordReportCommand, ReportRefusal};
 use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
 use crate::serials::{SerialCommand, SerialOutput, SerialRefusal};
-use crate::sign_in_providers::{ProviderCommand, ProviderOutput, ProviderRefusal};
+use crate::sign_in_providers::{
+    LinkCommand, LinkRefusal, PatronLinkCommand, PatronLinkRefusal, ProviderCommand,
+    ProviderOutput, ProviderRefusal,
+};
 use crate::sip_terminals::{TerminalCommand, TerminalOutput, TerminalRefusal};
 use crate::source_servers::ServerCommand;
 use crate::staff::{Permission, StaffId};
@@ -375,6 +378,9 @@ pub enum StaffCommand {
     /// Records a sign-in that worked; it changes nothing else
     /// (docs/specs/operations/staff-profiles.md, item 25a).
     SignedIn(crate::staff::SignedIn),
+    /// Links an account to a person of the institution's sign-in, or undoes it
+    /// (docs/specs/operations/institutional-login.md, section 4).
+    Link(LinkCommand),
     /// Records a change of a session's active branch; it changes nothing else
     /// (docs/specs/operations/staff-profiles.md, item 52).
     ActiveBranch(crate::staff::ActiveBranchChanged),
@@ -541,6 +547,12 @@ enum AuditPayload<'a> {
     PasswordRecovery {
         patron: Option<PatronId>,
     },
+    /// Never the number of the person there (institutional-login.md, item 31).
+    PatronSignIn {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        patron: Option<PatronId>,
+        provider: &'a str,
+    },
     Details {
         patron: PatronId,
         fields: Vec<&'a str>,
@@ -595,6 +607,10 @@ enum AuditPayload<'a> {
     /// than the day, and a term marked as noise may be a name (searches-without-result.md,
     /// items 10 and 18).
     MissedSearches {},
+    /// Its length alone: the text of each published style is kept with the styles.
+    LibraryStyle {
+        bytes: usize,
+    },
     /// Who suggested and from which record, never what was typed: the note is the
     /// reader's own words (suggestions.md, item 3).
     Suggestion {
@@ -742,6 +758,8 @@ pub enum WriteOutput {
     SipTerminals(TerminalOutput),
     /// The providers of the institution's sign-in changed.
     SignInProviders(ProviderOutput),
+    /// The links of the staff to them changed.
+    StaffLinks,
     /// A module was switched on or off.
     Modules,
     /// A file or a line of an offline desk was dealt with.
@@ -943,6 +961,12 @@ pub enum WriteRefusal {
     /// A change to the providers of the institution's sign-in was refused.
     #[error("{0}")]
     SignInProviders(#[from] ProviderRefusal),
+    /// A change to the links of the staff to them was refused.
+    #[error("{0}")]
+    StaffLinks(#[from] LinkRefusal),
+    /// A patron was not linked at the institution's sign-in, or not unlinked.
+    #[error(transparent)]
+    PatronLinks(#[from] PatronLinkRefusal),
     /// A module was not switched.
     #[error(transparent)]
     Modules(#[from] ModuleRefusal),
@@ -1132,6 +1156,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::MigrateKohaGuarantors(_) => "patrons.migrate_koha_guarantors",
         PatronCommand::ImportSheet(_) => "patrons.import_sheet",
         PatronCommand::Recovery(command) => command.kind(),
+        PatronCommand::SignInLink(command) => command.kind(),
         PatronCommand::SelfRegister(_) => "patrons.self_register",
         PatronCommand::RegistrationRequest(request) => request.kind(),
         PatronCommand::RegistrationsTold { .. } => "patrons.registrations_told",
@@ -1229,6 +1254,7 @@ const fn staff_kind(command: &StaffCommand) -> &'static str {
         StaffCommand::ListView(_) => "staff.list_view",
         StaffCommand::SearchCombination(_) => "staff.search_combination",
         StaffCommand::Profile(command) => command.kind(),
+        StaffCommand::Link(command) => command.kind(),
     }
 }
 
@@ -1284,6 +1310,7 @@ impl WriteCommand {
             // Requests name patrons: only their count is written.
             Self::BringKohaInterlibrary(batch) => Some(batch.len()),
             Self::BringKohaOnline(batch) => Some(batch.len()),
+            Self::ImportPatrons(command) => Some(command.rows.len()),
             Self::BringKohaCourse(course) => Some(course.entries.len() + course.items.len()),
             // Card batches name patrons: only their count is written (patron-cards.md,
             // item 44).
@@ -1405,9 +1432,6 @@ impl WriteCommand {
                 rows: page.rows.len(),
             },
             Self::CancelImportBatch(removed) => AuditPayload::ImportBatch(removed),
-            Self::ImportPatrons(cmd) => AuditPayload::Registration {
-                rows: cmd.rows.len(),
-            },
             Self::CaptureUsage(_, event) => AuditPayload::CaptureUsage(event),
             Self::AssistantTurn(_, event) => AuditPayload::AssistantTurn(event),
             Self::HarvestSources(command) if let Some(step) = command.step() => harvest_audit(step),
@@ -1440,6 +1464,9 @@ impl WriteCommand {
                 instance: *instance,
                 sha256: cover.sha256(),
                 bytes: cover.image().bytes.len(),
+            },
+            Self::Appearance(AppearanceCommand::Style(command)) => AuditPayload::LibraryStyle {
+                bytes: command.bytes(),
             },
             Self::Appearance(command) if let Some(image) = command.image() => AuditPayload::Image {
                 sha256: image.sha256(),
@@ -1632,10 +1659,7 @@ impl WriteCommand {
             // opens their records, so operating the desk passes too, as `allowed` says
             // (patron-cards.md, item 37; staff-profiles.md, item 43b).
             Self::CardBatches(_) => Permission::SeePatrons,
-            // Koha: `tools.edit_additional_contents` for all news; here the staff notes are
-            // the whole team's, as in the draft, and only what the public sees needs the
-            // portal's permission (docs/specs/interface/noticeboard.md, item 3).
-            Self::Board(command) if !command.is_public() => Permission::StaffInterface,
+            Self::Board(command) => command.permission(),
             Self::RecordReportRun(_, _)
             | Self::KeepReportResult(..)
             | Self::DeleteReportResult(..)
@@ -1701,8 +1725,7 @@ impl WriteCommand {
             | Self::QualityRules(_)
             | Self::RecordDefaults(_) => Permission::CatalogPolicy,
             Self::FormTemplates(command) => command.permission(),
-            // Koha: `manage_sysprefs` for how the portal looks.
-            Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
+            Self::Appearance(command) => command.permission(),
             Self::CirculationSettings(command) => command.permission(),
             Self::AssistantTurn(_, _) => Permission::Assistant,
             // Koha: `circulate_remaining_permissions` (offline.md, item 28).
@@ -1983,6 +2006,13 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
                 _ => None,
             },
         },
+        PatronCommand::SignInLink(command) => AuditPayload::PatronSignIn {
+            patron: match command {
+                PatronLinkCommand::Unlink { patron, .. } => Some(*patron),
+                PatronLinkCommand::Link(_) => None,
+            },
+            provider: &command.provider().name,
+        },
         // Neither the person's data nor the password hash (patron-account.md, item 38), nor
         // whoever signed in (lgpd.md, item 33b).
         PatronCommand::SelfRegister(_)
@@ -2023,7 +2053,9 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
                 AuditPayload::KeepsSearches { patron, keeps }
             }),
         // Without names: an outside guarantor is personal data (guarantors.md, item 8).
-        PatronCommand::SetGuarantors { patron, guarantors } => AuditPayload::Guarantors {
+        PatronCommand::SetGuarantors {
+            patron, guarantors, ..
+        } => AuditPayload::Guarantors {
             guarantee: *patron,
             guarantors: guarantors.len(),
         },
@@ -2149,7 +2181,11 @@ const fn staff_permission(command: &StaffCommand) -> Permission {
         | StaffCommand::Preferences(_)
         | StaffCommand::ChangesSeen(_)
         | StaffCommand::ListView(_)
-        | StaffCommand::SearchCombination(_) => Permission::StaffInterface,
+        | StaffCommand::SearchCombination(_)
+        // Its own links too; the writer checks that it is its own.
+        | StaffCommand::Link(LinkCommand::Link { .. } | LinkCommand::UnlinkOwn { .. }) => {
+            Permission::StaffInterface
+        }
         // Koha: `permissions` and `staffaccess`.
         _ => Permission::StaffAccounts,
     }
@@ -2223,6 +2259,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         CirculationCommand::MoveHold(_) => Permission::ReorderHolds,
         // Koha: `recalls.manage_recalls`.
         CirculationCommand::Recall(_) => Permission::ManageRecalls,
+        CirculationCommand::Booking(booking) => booking.permission(),
         // Koha: `updatecharges.writeoff` to write off, and to void a credit, which takes
         // back what was received.
         CirculationCommand::Pay(PaymentRequest {

@@ -1,5 +1,6 @@
 {# docs/specs/opac/next-shelf.md, items 2 to 7. #}
 {% extends "base.html" %}
+{% block library_style %}{% include "library_style.html" %}{% endblock %}
 {% block title %}{{ t.get_with("next-shelf-page-title", "title", title) }}{% endblock %}
 {% block head %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}

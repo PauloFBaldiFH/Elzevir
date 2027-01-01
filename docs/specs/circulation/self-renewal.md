@@ -19,7 +19,7 @@ When the enrolment is about to end, the patron renews it from their account, wit
    | Questions | `self_renewal_information_message` | no question |
    | What to say to who answers no | `self_renewal_failure_message` | "This renewal has to be made at the library" |
 
-2. **Limits.** At most 32,767 days (Koha: `smallint`), a debt from zero on, up to 10 questions, one per line, and 500 characters for each text. A value over its limit is refused beside the form, which keeps what was typed.
+2. **Limits.** At most 32,767 days (Koha: `smallint`), a debt from zero on, up to 10 questions, one per line, and 500 characters for each text. A value over its limit is refused beside the form, which keeps what was typed. A renewal someone else changed while the page was open is not saved over ([interaction patterns](../interface/interaction-patterns.md), 1.10, item 7).
 3. **History.** The change shows in the History of the category.
 
 ### When the patron may

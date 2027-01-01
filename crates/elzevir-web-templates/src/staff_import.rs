@@ -314,6 +314,8 @@ pub struct RecipeView {
     pub counts: Vec<(&'static str, u64)>,
     /// First failing logical row, counting the header as 1.
     pub first_invalid: Option<u64>,
+    /// Rows without a usable title, and what the recipe does with them.
+    pub untitled: Option<RecipeUntitledView>,
     /// Member position, blank keys and duplicate keys per declared primary key.
     pub keys: Vec<(usize, u64, u64)>,
     /// Member position, reference number, blank and unresolved references,
@@ -325,8 +327,12 @@ pub struct RecipeView {
     pub offerable: bool,
     /// Canonical recipe, editable and sent back for a new rehearsal.
     pub canonical: String,
-    /// Position, header and chosen target of each subject column.
-    pub columns: Vec<(usize, String, String)>,
+    /// The choices of each subject column.
+    pub columns: Vec<RecipeSubjectColumn>,
+    /// The links a subject column can give, by name.
+    pub own_links: Vec<OwnLinkView>,
+    /// What identifies each row, when it can be chosen here.
+    pub key: Option<Vec<RecipeKeyOption>>,
     /// Native targets a column can take besides `pending` and `preserve`.
     pub targets: Vec<String>,
     /// What the recipe says about Items, when it maps them.
@@ -339,6 +345,52 @@ pub struct RecipeView {
     pub patrons: Option<PatronPartView>,
     /// What keeps the values of each column from their destination.
     pub diagnosis: Vec<RecipeColumnView>,
+}
+
+/// A column of the titles' table, with what a person chooses for it.
+pub struct RecipeSubjectColumn {
+    /// 1-based column.
+    pub position: usize,
+    /// Its header.
+    pub header: String,
+    /// The chosen target, a link by its name.
+    pub target: String,
+    /// The link it gives, in words.
+    pub link: Option<OwnLinkView>,
+    /// What separates several values in a cell; empty for one value.
+    pub separator: String,
+}
+
+/// A link a column can give (spec `import-recipe.md`, "Writing links",
+/// point 11).
+pub struct OwnLinkView {
+    /// The name the form sends.
+    pub name: String,
+    /// The translated keys that say it.
+    pub words: Vec<&'static str>,
+    /// The code of a list of subjects that has no words of its own.
+    pub list: Option<String>,
+}
+
+/// A column, or the recipe's own group of columns, that can identify a row.
+pub struct RecipeKeyOption {
+    /// What the form sends: the positions, joined with `+`.
+    pub value: String,
+    /// The headers.
+    pub headers: String,
+    /// Whether the recipe has it.
+    pub chosen: bool,
+}
+
+/// The rows without a usable title (spec `import-recipe.md`, "Values for every
+/// copy and rows left out", point 3).
+pub struct RecipeUntitledView {
+    /// Translated reason keys and row counts.
+    pub counts: Vec<(&'static str, u64)>,
+    /// The first of them, counting the header as 1.
+    pub first: Option<u64>,
+    /// Whether the recipe leaves them out.
+    pub left_out: bool,
 }
 
 /// Something counted in a column: its Fluent key, how often it was seen and
@@ -452,6 +504,9 @@ pub struct RecipeWriteView {
     pub differs: Vec<(u64, String, Option<&'static str>)>,
     /// Titles that cannot be written, with their reasons.
     pub refused: Vec<RefusedTitle>,
+    /// Rows left out for having no usable title, with the translated keys of
+    /// the reasons.
+    pub untitled: Vec<(u64, &'static str)>,
     /// Headers of the `preserve` columns with the cells this page keeps.
     pub preserved: Vec<(String, u64)>,
     /// Work titles of the first records the page creates.
@@ -566,6 +621,10 @@ pub struct WholeConfirmed {
     /// Those rows: of the title, of the copy, and the translated keys of what
     /// the review said and of what each one was.
     pub changes: Vec<(u64, Option<u64>, &'static str, &'static str)>,
+    /// How many rows were left out for having no usable title, in words.
+    pub left_out: Option<String>,
+    /// Those rows, with the translated keys of the reasons.
+    pub untitled: Vec<(u64, &'static str)>,
     /// What the forms send.
     pub again: RecipeAgain,
     /// Which rows are shown, when there are more.

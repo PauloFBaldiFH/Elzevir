@@ -298,6 +298,9 @@ pub struct CheckedIn {
     pub patron_has: PatronHas,
     /// The parts the Item comes with, for the desk to look at (item 34).
     pub parts: Option<Box<PartsTold>>,
+    /// The first day and the pickup branch of the booking the Item is to be set aside for
+    /// (docs/specs/circulation/bookings.md, item 17).
+    pub booked: Option<(Date, BranchId)>,
 }
 
 impl CheckedIn {
@@ -602,6 +605,7 @@ impl RenewRefusal {
             Self::Refused(RenewalRefusal::TooSoon { .. }) => "renew-error-too-soon",
             Self::Refused(RenewalRefusal::TooMuchOwing { .. }) => "renew-error-too-much-owing",
             Self::Refused(RenewalRefusal::Recalled) => "renew-error-recalled",
+            Self::Refused(RenewalRefusal::Booked { .. }) => "renew-error-booked",
             Self::Refused(RenewalRefusal::OnHold) => "renew-error-on-hold",
             Self::Refused(RenewalRefusal::AutomaticExpired { .. }) => {
                 "renew-error-automatic-expired"
@@ -986,6 +990,19 @@ pub trait LoanDesk: Send + Sync {
         today: Date,
     ) -> Result<Option<elzevir_domain::hold::HoldChoices>, CirculationDeskError>;
 
+    /// The volumes of `instance` a hold may ask for, those the patron may hold on that day when
+    /// one is given; none where the library takes no hold by volume or the title has nothing to
+    /// choose (docs/specs/circulation/volume-holds.md, items 2 and 4).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn hold_volumes(
+        &self,
+        instance: InstanceId,
+        patron: Option<(PatronId, Date)>,
+    ) -> Result<Vec<elzevir_domain::hold_volume::HoldVolume>, CirculationDeskError>;
+
     /// What a hold of the patron on the title would cost; `None` when nothing is charged,
     /// or when the patron or the record is unknown (hold-fees.md, item 5).
     ///
@@ -1258,6 +1275,35 @@ pub trait LoanDesk: Send + Sync {
     ///
     /// When storage fails.
     fn open_recalls(&self) -> Result<Vec<crate::recalls::OpenRecall>, CirculationDeskError>;
+
+    /// The open bookings the filter leaves (docs/specs/circulation/bookings.md, item 18).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn bookings(
+        &self,
+        filter: &crate::bookings::BookingFilter,
+    ) -> Result<Vec<crate::bookings::BookingLine>, CirculationDeskError>;
+
+    /// The copies of a title and its open bookings; `None` when there is no such title
+    /// (docs/specs/circulation/bookings.md, item 19).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn title_bookings(
+        &self,
+        instance: InstanceId,
+        now: &Zoned,
+    ) -> Result<Option<crate::bookings::TitleBookings>, CirculationDeskError>;
+
+    /// What may be booked (docs/specs/circulation/bookings.md, item 2).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn bookable(&self) -> Result<crate::bookings::Bookable, CirculationDeskError>;
 
     /// What the slip of a hold set aside says; `None` when the hold is not set aside
     /// (docs/specs/circulation/holds.md, items 47 to 49).

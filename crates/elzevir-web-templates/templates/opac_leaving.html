@@ -1,0 +1,13 @@
+{# The end of a patron's session, which goes on to the provider (docs/specs/operations/institutional-login.md, item 29). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-leaving") }}{% endblock %}
+{% block content %}
+<div class="opac-narrow">
+<section class="panel" aria-labelledby="leaving-title">
+<h1 id="leaving-title">{{ t.get("opac-leaving") }}</h1>
+<p role="status">{{ t.get("opac-leaving-also") }}</p>
+<p><a class="button-link" href="{{ address }}" rel="noreferrer">{{ t.get("opac-leaving-go") }}</a></p>
+<p><a href="/">{{ t.get("opac-leaving-stay") }}</a></p>
+</section>
+</div>
+{% endblock %}

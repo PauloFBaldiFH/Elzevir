@@ -58,6 +58,12 @@
           <label><input type="checkbox" name="unico" value="sim"{% if field.single %} checked{% endif %}> {{ t.get("form-templates-single") }}</label>
           <label>{{ t.get("form-templates-label") }} <input type="text" name="rotulo" value="{{ field.label }}" maxlength="80" autocomplete="off"></label>
           <label>{{ t.get("form-templates-help") }} <input type="text" name="ajuda" value="{{ field.help }}" maxlength="500" autocomplete="off"></label>
+          {% if let Some(start) = &field.start %}{% if start.ways.is_empty() %}
+          <label>{{ t.get("form-templates-starting") }} <select name="inicio_valor"><option value=""></option>{% for option in start.options %}<option value="{{ option.value }}"{% if option.chosen %} selected{% endif %}>{{ option.label }}</option>{% endfor %}</select></label>
+          {% else %}
+          <label>{{ t.get("form-templates-starting") }} <select name="inicio">{% for way in start.ways %}<option value="{{ way.value }}"{% if way.chosen %} selected{% endif %}>{{ way.label }}</option>{% endfor %}</select></label>
+          <label>{{ t.get("form-templates-start-text") }} <input type="text" name="inicio_valor" value="{{ start.text }}" maxlength="500" autocomplete="off"></label>
+          {% endif %}{% endif %}
         </details>
       </li>
     {% endfor %}

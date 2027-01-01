@@ -2,6 +2,8 @@
 //! The entries without a purchase on SQLite (docs/specs/acquisitions/gifts.md, items 17
 //! to 26).
 
+use elzevir_app::accounts::SendId;
+use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::catalog::CatalogRefusal;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::donors::{DonorId, DonorName};
@@ -36,11 +38,32 @@ fn storage(error: rusqlite::Error) -> Failed {
     StoreError::from(error).into()
 }
 
+/// Refuses an entry already sent, naming the one it opened, while that one is there
+/// (orders.md, item 29).
+fn opened_before(tx: &WriteTx<'_>, kind: &str, send: Option<&SendId>) -> Result<(), Failed> {
+    let at = (kind, "$.Gifts.Create.send");
+    let Some(earlier) = crate::sent_once::earlier(tx, at, send).map_err(storage)? else {
+        return Ok(());
+    };
+    let made = crate::sent_once::touched(tx, earlier, AuditEntity::GiftEntry).map_err(storage)?;
+    let there: Option<i64> = tx
+        .connection()
+        .query_row("SELECT id FROM gift_entries WHERE id = ?1", [made], |row| {
+            row.get(0)
+        })
+        .optional()
+        .map_err(storage)?;
+    there.map_or(Ok(()), |id| {
+        Err(refused(GiftChangeRefusal::AlreadyOpened(GiftEntryId(id))))
+    })
+}
+
 /// Applies a command of the entries.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &GiftCommand) -> Result<WriteOutput, Failed> {
     let connection = tx.connection();
     let output = match command {
-        GiftCommand::Create { entry, today } => {
+        GiftCommand::Create { entry, today, send } => {
+            opened_before(tx, command.kind(), send.as_ref())?;
             let note = checked(connection, entry, *today, None)?;
             connection
                 .execute(

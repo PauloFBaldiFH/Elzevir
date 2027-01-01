@@ -14,16 +14,18 @@ use axum::routing::{get, post};
 use axum::{Form, Router};
 use elzevir_app::own_data::{KeptSection, MonthOpenings, kept, openings};
 use elzevir_app::own_password::confirms;
-use elzevir_app::patron_account::PatronAccountError;
+use elzevir_app::patron_account::{PatronAccountError, PatronIdentity};
 use elzevir_app::patron_erasure::{ErasureCommand, ErasureState, OwnErasure};
 use elzevir_app::patrons::HistoryPart;
 use elzevir_domain::patron::PatronId;
-use elzevir_web_templates::{I18n, OpacPrivacy, PrivacyErasure, PrivacyMonth};
+use elzevir_web_templates::{I18n, OpacPrivacy, PrivacyErasure, PrivacyMonth, PrivacyProof};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::patron_login::{current_patron, no_store};
+use crate::institutional_login::{Act, NotTheirs, refuses_patron_password, ways_to_confirm};
+use crate::patron_login::{Place, current_patron, no_store};
 use crate::security::tokens_match;
+use crate::session::{Live, ProvedAgain};
 use crate::{AppState, WebConfig, render};
 
 /// The routes of the page.
@@ -166,8 +168,60 @@ struct Said {
     erased: Option<&'static str>,
 }
 
+/// How the patron proves again who they are, for the acts that ask for it (item 68).
+#[derive(Default)]
+struct Proof {
+    /// The password kept here does it.
+    password: bool,
+    /// The institution's sign-ins that do it for the download, and for the erasure.
+    download: Vec<(String, String)>,
+    erasure: Vec<(String, String)>,
+    /// What was proved there and waits for its act.
+    proved: Option<ProvedAgain>,
+}
+
+impl Proof {
+    /// The ways of `session`. The password is not one of them while the library accepts only
+    /// the institution's sign-in from this patron, nor when they have none
+    /// (docs/specs/operations/institutional-login.md, item 36).
+    async fn of(state: &AppState, session: &Live<PatronIdentity>) -> Self {
+        let patron = session.identity.id;
+        let download = ways_to_confirm(state, patron, Act::Baixar).await;
+        let erasure = ways_to_confirm(state, patron, Act::Apagar).await;
+        let password = download.is_empty() || {
+            let refused = refuses_patron_password(state, patron).await;
+            refused == Some(false) && has_password(state, patron).await
+        };
+        let sessions = &state.inner.patron_sessions;
+        Self {
+            password,
+            download,
+            erasure,
+            proved: sessions.proved_again(&session.csrf, Instant::now()),
+        }
+    }
+
+    fn part(&self, ways: &[(String, String)], act: &ProvedAgain) -> PrivacyProof {
+        PrivacyProof {
+            password: self.password,
+            ways: ways.to_vec(),
+            proved: self.proved.as_ref() == Some(act),
+        }
+    }
+}
+
+async fn has_password(state: &AppState, patron: PatronId) -> bool {
+    let Some(passwords) = state.own_passwords.clone() else {
+        return false;
+    };
+    let own = tokio::task::spawn_blocking(move || passwords.own_password(patron)).await;
+    matches!(own, Ok(Ok(Some(own))) if own.password_hash.is_some())
+}
+
 /// What the page shows of the patron.
 struct Own {
+    /// How they prove again who they are.
+    proof: Proof,
     /// The staff export's document.
     document: Value,
     /// The request to erase the data, while the library answers such requests.
@@ -255,6 +309,8 @@ fn view(state: &AppState, csrf: &str, own: &Own, said: Said, status: StatusCode)
             .collect(),
         corrects: own.corrects,
         erasure: own.erasure.as_ref().map(|own| erasure(state, own, &said)),
+        prove_download: own.proof.part(&own.proof.download, &ProvedAgain::Download),
+        prove_erasure: own.proof.part(&own.proof.erasure, &ProvedAgain::Erasure),
         error: said.download,
         forget_error: said.forget,
         forgotten: said.forgotten,
@@ -265,7 +321,8 @@ fn view(state: &AppState, csrf: &str, own: &Own, said: Said, status: StatusCode)
 
 /// The patron's export and request to erase, or the answer when there is no such patron
 /// (item 70).
-async fn own_data(state: &AppState, patron: PatronId) -> Result<Own, Response> {
+async fn own_data(state: &AppState, session: &Live<PatronIdentity>) -> Result<Own, Response> {
+    let patron = session.identity.id;
     let Some(accounts) = state.accounts.clone() else {
         return Err(StatusCode::NOT_FOUND.into_response());
     };
@@ -296,6 +353,7 @@ async fn own_data(state: &AppState, patron: PatronId) -> Result<Own, Response> {
     };
     match tokio::task::spawn_blocking(read).await {
         Ok(Ok(Some((document, erasure)))) => Ok(Own {
+            proof: Proof::of(state, session).await,
             document,
             erasure,
             policy: crate::policy_consent::on_account(state, patron).await.link,
@@ -314,6 +372,10 @@ async fn own_data(state: &AppState, patron: PatronId) -> Result<Own, Response> {
 pub(crate) struct PageParams {
     /// What was done: `enviado` or `retirado`.
     pedido: Option<String>,
+    /// The act that the patron went to the institution's sign-in for.
+    confirma: Option<Act>,
+    /// Why it was not confirmed there.
+    nao: Option<NotTheirs>,
 }
 
 /// `GET /conta/privacidade` (items 64 to 67). Reading it is not logged.
@@ -328,9 +390,13 @@ async fn page(
     let Some(session) = current_patron(&state, &headers) else {
         return Redirect::to("/conta/entrar").into_response();
     };
-    match own_data(&state, session.identity.id).await {
+    match own_data(&state, &session).await {
         Ok(own) => {
+            let not_confirmed = params.nao.map(NotTheirs::message_key);
+            let of = |act| not_confirmed.filter(|_| params.confirma == Some(act));
             let said = Said {
+                download: of(Act::Baixar),
+                erase: of(Act::Apagar),
                 erased: match params.pedido.as_deref() {
                     Some("enviado") => Some("opac-privacy-erase-asked"),
                     Some("retirado") => Some("opac-privacy-erase-withdrawn"),
@@ -341,6 +407,31 @@ async fn page(
             view(&state, &session.csrf, &own, said, StatusCode::OK)
         }
         Err(response) => response,
+    }
+}
+
+/// Whether the patron proved again who they are, for `act`: at the institution's sign-in, once,
+/// or by the password `typed` (item 68).
+async fn proved(
+    state: &AppState,
+    session: &Live<PatronIdentity>,
+    act: &ProvedAgain,
+    typed: String,
+) -> Result<Result<(), (&'static str, StatusCode)>, Response> {
+    let sessions = &state.inner.patron_sessions;
+    let there = sessions.take_proved_again(&session.csrf, Instant::now(), |what| {
+        (what == act).then_some(())
+    });
+    if there.is_some() {
+        return Ok(Ok(()));
+    }
+    match refuses_patron_password(state, session.identity.id).await {
+        Some(false) => checked_password(state, session.identity.id, typed).await,
+        Some(true) => Ok(Err((
+            "opac-confirm-needed",
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ))),
+        None => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
     }
 }
 
@@ -361,7 +452,7 @@ async fn checked_password(
     };
     let attempts = &state.inner.attempts;
     // Counted as a sign-in, so an open session cannot be used to guess (item 68).
-    if !attempts.begin(&own.cardnumber, Instant::now()) {
+    if !attempts.begin_from(&own.cardnumber, Place::Session, Instant::now()) {
         return Ok(Err(("opac-login-locked", StatusCode::TOO_MANY_REQUESTS)));
     }
     let card = own.cardnumber.clone();
@@ -369,7 +460,7 @@ async fn checked_password(
     let confirmed = tokio::task::spawn_blocking(move || confirms(&own, &typed))
         .await
         .map_err(|_| {
-            attempts.unjudged(&card);
+            attempts.unjudged_from(&card, Place::Session);
             StatusCode::SERVICE_UNAVAILABLE.into_response()
         })?;
     if !confirmed {
@@ -378,7 +469,7 @@ async fn checked_password(
             StatusCode::UNPROCESSABLE_ENTITY,
         )));
     }
-    attempts.succeeded(&card);
+    attempts.succeeded_from(&card, Place::Session);
     Ok(Ok(()))
 }
 
@@ -386,6 +477,7 @@ async fn checked_password(
 #[derive(Deserialize)]
 pub(crate) struct DownloadFields {
     csrf: String,
+    #[serde(default)]
     senha: String,
 }
 
@@ -405,12 +497,11 @@ async fn download(
     if !tokens_match(&session.csrf, &fields.csrf) {
         return (StatusCode::FORBIDDEN, "invalid form token").into_response();
     }
-    let patron = session.identity.id;
-    let password = match checked_password(&state, patron, fields.senha).await {
+    let password = match proved(&state, &session, &ProvedAgain::Download, fields.senha).await {
         Ok(password) => password,
         Err(response) => return response,
     };
-    let own = match own_data(&state, patron).await {
+    let own = match own_data(&state, &session).await {
         Ok(own) => own,
         Err(response) => return response,
     };
@@ -501,7 +592,7 @@ async fn forget(
         (said, StatusCode::UNPROCESSABLE_ENTITY)
     };
     // Read after the change, so the counts of "What we keep" already follow it.
-    match own_data(&state, patron).await {
+    match own_data(&state, &session).await {
         Ok(own) => view(&state, &session.csrf, &own, said, status),
         Err(response) => response,
     }
@@ -511,6 +602,7 @@ async fn forget(
 #[derive(Deserialize)]
 pub(crate) struct EraseFields {
     csrf: String,
+    #[serde(default)]
     senha: String,
     /// The box that says it cannot be undone, ticked.
     confirmo: Option<String>,
@@ -533,9 +625,21 @@ async fn ask_erasure(
         return (StatusCode::FORBIDDEN, "invalid form token").into_response();
     }
     let patron = session.identity.id;
-    let password = match checked_password(&state, patron, fields.senha).await {
-        Ok(password) => password,
-        Err(response) => return response,
+    let act = ProvedAgain::Erasure;
+    let sessions = &state.inner.patron_sessions;
+    // What was proved at the institution counts once, so it is not spent on an empty box.
+    let waits = fields.confirmo.is_none()
+        && sessions
+            .proved_again(&session.csrf, Instant::now())
+            .as_ref()
+            == Some(&act);
+    let password = if waits {
+        Ok(())
+    } else {
+        match proved(&state, &session, &act, fields.senha).await {
+            Ok(password) => password,
+            Err(response) => return response,
+        }
     };
     let refusal = match password {
         Err(refusal) => refusal,
@@ -552,7 +656,7 @@ async fn ask_erasure(
             }
         }
     };
-    erase_refused(&state, &session.csrf, patron, refusal).await
+    erase_refused(&state, &session, refusal).await
 }
 
 /// Fields of taking the request back.
@@ -581,7 +685,7 @@ async fn withdraw_erasure(
         Ok(None) => done("retirado"),
         Ok(Some(key)) => {
             let refusal = (key, StatusCode::UNPROCESSABLE_ENTITY);
-            erase_refused(&state, &session.csrf, patron, refusal).await
+            erase_refused(&state, &session, refusal).await
         }
         Err(response) => response,
     }
@@ -612,17 +716,16 @@ fn done(what: &str) -> Response {
 /// The page with why the request was refused.
 async fn erase_refused(
     state: &AppState,
-    csrf: &str,
-    patron: PatronId,
+    session: &Live<PatronIdentity>,
     (key, status): (&'static str, StatusCode),
 ) -> Response {
-    match own_data(state, patron).await {
+    match own_data(state, session).await {
         Ok(own) => {
             let said = Said {
                 erase: Some(key),
                 ..Said::default()
             };
-            view(state, csrf, &own, said, status)
+            view(state, &session.csrf, &own, said, status)
         }
         Err(response) => response,
     }

@@ -183,7 +183,7 @@ fn a_template_is_prepared_saved_and_told_in_the_history() {
     let empty = desk.get(PAGE);
     assert!(has_status(&empty, 200), "{empty}");
     assert!(empty.contains("There are no templates yet"), "{empty}");
-    assert!(empty.contains("opens with the templates that are on"));
+    assert!(empty.contains("follows the templates that are on"));
 
     let created = desk.follow(PAGE, "nome=Tese&base=titulos&acao=novo");
     assert!(
@@ -453,4 +453,176 @@ fn a_save_changes_nothing_that_the_template_hides() {
     }
     let instance = desk.get("/equipe/acervo/instancia/1/campos?level=instance");
     assert!(instance.contains("value=\"Cais\""), "{instance}");
+}
+
+/// A template for texts that requires the date and the summary and recommends the languages,
+/// with names, a help and starting values.
+const ASKS: &str = "nome=Tese&descricao=&uso=conteudo%3Atxt&secao=Tudo&campo=obra%3Atitle\
+    &campo=instancia%3Atitle&campo=obra%3Asummary&exigencia=required&rotulo=Resumo+da+tese\
+    &ajuda=At%C3%A9+300+palavras.&inicio=texto&inicio_valor=\
+    &campo=obra%3Alanguage&exigencia=recommended&inicio_valor=por\
+    &campo=instancia%3AprovisionActivity.date&exigencia=required&inicio=ano&inicio_valor=";
+
+/// The catalog with [`thesis`], and the template [`ASKS`] on.
+fn library_that_asks(data: &Path) -> (running_server::Server, Desk) {
+    library_with_a_thesis(data);
+    let (server, address) = start(data);
+    let chief = Desk::new(address, "chefe");
+    chief.follow(PAGE, "nome=Tese&base=titulos&acao=novo");
+    let page = format!("{PAGE}/1");
+    let saved = chief.follow(&page, &format!("row_version=1&{ASKS}&acao=salvar"));
+    assert!(saved.contains("Template saved."), "{saved}");
+    chief.follow(PAGE, "modelo=1&row_version=2&acao=liga");
+    (server, Desk::new(address, "catalogo"))
+}
+
+/// The field of a form whose markup has `named`, up to the next one.
+fn field<'a>(form: &'a str, named: &str) -> &'a str {
+    let mut fields = form.split("<div class=\"form-field\"").skip(1);
+    fields
+        .find(|field| field.split('>').next().unwrap().contains(named))
+        .unwrap_or_else(|| panic!("{named}: {form}"))
+}
+
+/// Items 8 and 8a: the record is refused on the server, which Koha does not do
+/// (`koha-frameworks-oracle.tsv`, the lines `required`; DEV-0106).
+#[test]
+fn a_record_without_a_required_field_is_refused_with_the_field_and_the_template() {
+    let data = tempfile::tempdir().unwrap();
+    let (_server, desk) = library_that_asks(data.path());
+    let text = r#"{"Statements": {"property": "content", "statements": [{"property": "content", "value":
+        {"Concept": {"scheme": "contentTypes", "code": "txt"}}}]}}"#;
+    let new = |more: &str, instance: &str, choice: &str| {
+        let body = format!(
+            "{{\"work\":[{{\"Title\":\"Cartas do cais\"}},{{\"Classes\":[{{\"class\":\"Text\"}}]}},{text}{more}],\
+             \"instance\":[{{\"Title\":\"Cartas do cais\"}}{instance}],\"confirmed\":true{choice}}}"
+        );
+        desk.send("/equipe/acervo/nova", &body)
+    };
+    let summary = ",{\"Summary\":\"Cartas de um porto.\"}";
+    let published = ",{\"Date\":\"1998\"}";
+    let refused = new("", "", "");
+    assert!(has_status(&refused, 422), "{refused}");
+    for told in [
+        "The record template “Tese” requires “Resumo da tese”.",
+        "The record template “Tese” requires “Date of publication”.",
+        "\"part\":\"Work\"",
+        "\"part\":\"Instance\"",
+    ] {
+        assert!(refused.contains(told), "{told}: {refused}");
+    }
+    // Only recommended.
+    assert!(!refused.contains("Language"), "{refused}");
+    // "Complete" shows every field and asks for the same ones.
+    let complete = new(summary, "", ",\"template\":\"completo\"");
+    assert!(has_status(&complete, 422), "{complete}");
+    assert!(!complete.contains("Resumo"), "{complete}");
+    let created = new(summary, published, "");
+    assert!(has_status(&created, 201), "{created}");
+
+    // Another Instance of the Work is asked only for what is of an Instance.
+    let instance = |more: &str| {
+        let body = format!("{{\"changes\":[{{\"Title\":\"O farol\"}}{more}],\"confirmed\":true}}");
+        desk.send("/equipe/acervo/obra/1/instancias", &body)
+    };
+    let refused = instance("");
+    assert!(has_status(&refused, 422), "{refused}");
+    assert!(refused.contains("“Date of publication”") && !refused.contains("Resumo"));
+    assert!(has_status(&instance(published), 201));
+}
+
+/// Item 8: what a record lacked already is marked and never stops another change of it.
+#[test]
+fn an_edit_is_refused_only_when_it_empties_a_required_field() {
+    let data = tempfile::tempdir().unwrap();
+    let (_server, desk) = library_that_asks(data.path());
+    let (work, instance) = ("/equipe/acervo/obra/1", "/equipe/acervo/instancia/1");
+    let save = |path: &str, version: u32, change: &str| {
+        let body = format!("{{\"version\":{version},\"instance\":1,\"changes\":[{change}]}}");
+        desk.send(path, &body)
+    };
+    // The record has no date, and the form says so.
+    let form = desk.get(&format!("{instance}/campos?level=instance"));
+    let asked = field(&form, "data-change=\"Date\"");
+    assert!(asked.contains("data-expected") && asked.contains("form-demand\">required"));
+    let publisher = save(instance, 1, "{\"Publisher\":\"Barra\"}");
+    assert!(has_status(&publisher, 200), "{publisher}");
+
+    let emptied = save(work, 1, "{\"Summary\":null}");
+    assert!(has_status(&emptied, 422), "{emptied}");
+    assert!(
+        emptied
+            .contains("The record template “Tese” requires “Resumo da tese”, and it had a value."),
+        "{emptied}"
+    );
+    assert!(desk.get(FIELDS).contains("Um farol que ninguém vê."));
+    assert!(has_status(&save(work, 1, "{\"Languages\":[]}"), 200));
+    assert!(has_status(&save(work, 2, "{\"Summary\":\"Outro.\"}"), 200));
+    // With the template off, nothing is asked.
+    let chief = Desk::new(desk.address, "chefe");
+    chief.follow(PAGE, "modelo=1&row_version=3&acao=desliga");
+    assert!(has_status(&save(work, 3, "{\"Summary\":null}"), 200));
+}
+
+/// Items 9b and 18 to 18c, and the lines `default` of the recording.
+#[test]
+fn the_form_says_the_names_and_helps_and_starts_with_the_values() {
+    let data = tempfile::tempdir().unwrap();
+    let (_server, desk) = library_that_asks(data.path());
+    let new = desk.get("/equipe/acervo/nova");
+    let summary = field(&new, "data-change=\"Summary\"");
+    assert!(summary.contains("data-name=\"Resumo da tese\" data-official=\"Summary\""));
+    assert!(summary.contains("<p class=\"form-help\">Até 300 palavras.</p>"));
+    assert!(summary.contains("<small class=\"form-demand\">required</small>"));
+    let languages = field(&new, "data-change=\"Languages\"");
+    assert!(languages.contains("recommended</small>") && languages.contains("data-started"));
+    assert!(languages.contains("value=\"por\" selected"), "{languages}");
+    assert!(languages.contains("default value"), "{languages}");
+    let published = field(&new, "data-change=\"Date\"");
+    let year = published.split("value=\"").nth(1).unwrap();
+    let year: i16 = year.split('"').next().unwrap().parse().unwrap();
+    assert!(year > 2025, "{year}");
+
+    // A record that exists and a copy get none, and "Complete" keeps what is asked alone.
+    for address in [
+        "/equipe/acervo/instancia/1/campos?level=instance",
+        "/equipe/acervo/instancia/1/nova?copiar=1",
+    ] {
+        let form = desk.get(address);
+        assert!(!form.contains("data-started"), "{address}");
+        assert!(field(&form, "data-change=\"Date\"").contains("value=\"\""));
+    }
+    let complete = desk.get("/equipe/acervo/nova?modelo=completo");
+    let summary = field(&complete, "data-change=\"Summary\"");
+    assert!(summary.contains("data-name=\"Summary\"") && summary.contains("required</small>"));
+    assert!(!complete.contains("data-started"));
+}
+
+#[test]
+fn a_starting_value_that_is_not_of_the_list_is_not_saved() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Desk::new(address, "chefe");
+    desk.follow(PAGE, "nome=Tese&base=titulos&acao=novo");
+    let page = format!("{PAGE}/1");
+    let wrong = ASKS.replace("inicio_valor=por", "inicio_valor=zzz");
+    let refused = desk.post(&page, &format!("row_version=1&{wrong}&acao=salvar"));
+    assert!(has_status(&refused, 422), "{refused}");
+    assert!(
+        refused.contains("“Language information · Work” cannot start with this value."),
+        "{refused}"
+    );
+    let saved = desk.follow(&page, &format!("row_version=1&{ASKS}&acao=salvar"));
+    assert!(
+        saved.contains("<option value=\"ano\" selected>The current year"),
+        "{saved}"
+    );
+    assert!(saved.contains("<option value=\"por\" selected>"), "{saved}");
+    // What only a template asks for is not on the page of the library's own rules.
+    desk.follow(PAGE, "modelo=1&row_version=2&acao=liga");
+    let rules = desk.get("/equipe/admin/qualidade");
+    let mut boxes = rules.split("name=\"regra\"").skip(1);
+    assert!(rules.contains("name=\"regra\""));
+    assert!(!boxes.any(|one| one.split('>').next().unwrap().contains(" checked")));
 }

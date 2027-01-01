@@ -1,5 +1,6 @@
 {# The reading lists of the courses (docs/specs/circulation/course-reserves.md, item 26a). #}
 {% extends "base.html" %}
+{% block library_style %}{% include "library_style.html" %}{% endblock %}
 {% block title %}{{ t.get("opac-reading-lists") }}{% endblock %}
 {% block content %}
 <div class="content-reading opac-lists">

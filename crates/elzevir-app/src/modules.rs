@@ -135,6 +135,10 @@ pub enum ModuleRefusal {
     /// (docs/specs/circulation/recall.md, item 1).
     #[error("{0} loans were asked to be returned sooner")]
     OpenRecalls(u64),
+    /// Items are kept for patrons, and nobody would see the bookings
+    /// (docs/specs/circulation/bookings.md, item 1).
+    #[error("{0} bookings are open")]
+    OpenBookings(u64),
 }
 
 /// A module could not be read or switched.
@@ -180,6 +184,8 @@ pub enum ModuleUse {
     Interlibrary(InterlibraryUse),
     /// The recalls that are open.
     Recalls(u64),
+    /// The bookings that are open.
+    Bookings(u64),
     /// The electronic resources.
     ElectronicResources(ElectronicResourcesUse),
 }

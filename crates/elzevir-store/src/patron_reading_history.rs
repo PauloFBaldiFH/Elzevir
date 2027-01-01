@@ -157,6 +157,9 @@ pub(crate) fn forget(
         holds: unlink(
             "UPDATE ended_holds SET patron_id = NULL WHERE patron_id = ?1",
             part.holds(),
+        )? + unlink(
+            "UPDATE ended_bookings SET patron_id = NULL WHERE patron_id = ?1",
+            part.holds(),
         )?,
     })
 }

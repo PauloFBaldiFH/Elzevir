@@ -8,12 +8,17 @@ use std::{fs::File, path::Path, sync::Arc};
 pub(crate) struct Public {
     store: Arc<ElzevirStore>,
     scope: Dir,
+    checked: crate::repository_fs::Checked,
 }
 impl Public {
     pub(crate) fn new(store: Arc<ElzevirStore>, data: &Path) -> Result<Self, String> {
         let scope =
             Dir::open_ambient_dir(data, cap_std::ambient_authority()).map_err(|e| e.to_string())?;
-        Ok(Self { store, scope })
+        Ok(Self {
+            store,
+            scope,
+            checked: crate::repository_fs::Checked::default(),
+        })
     }
     fn verified(&self, object: r::ObjectInfo) -> r::Result<File> {
         let file = crate::repository_fs::object_source(&self.scope, object)
@@ -39,6 +44,17 @@ impl PublicRepository for Public {
         let (deposit, visible) = self.store.readers().repository_snapshot(version.deposit)?;
         deposit.public_download(visible, version.file, Some(version.seq), |obj| {
             Ok(Box::new(self.verified(obj)?))
+        })
+    }
+    fn play(&self, version: r::VersionRef) -> r::Result<r::Playing> {
+        let (deposit, visible) = self.store.readers().repository_snapshot(version.deposit)?;
+        deposit.public_playing(visible, version, |object| {
+            let file = crate::repository_fs::object_source(&self.scope, object)
+                .map_err(|_| r::RepositoryError::ObjectUnavailable)?;
+            self.checked.open(file, object).map_or_else(
+                |_| Err(r::RepositoryError::ObjectUnavailable),
+                |file| Ok(Box::new(file) as Box<dyn r::Seekable>),
+            )
         })
     }
 }

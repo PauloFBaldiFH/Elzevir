@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::registries::{
     BranchContact, RegistryChange, RegistryEntry, RegistryList, RegistryRefusal, checked,
 };
@@ -163,8 +164,22 @@ pub(crate) fn change_registry(tx: &WriteTx<'_>, change: &RegistryChange) -> Chan
             }
             None
         }
-        RegistryChange::Contact { branch, contact } => {
+        RegistryChange::Contact {
+            branch,
+            contact,
+            read,
+        } => {
             exists(connection, &BRANCHES, branch.0)?;
+            crate::read_marks::unchanged(
+                read.as_ref(),
+                || {
+                    let stored = contacts(connection)?;
+                    let of = stored.into_iter().find(|(id, _)| *id == branch);
+                    let contact = of.map(|(_, contact)| contact).unwrap_or_default();
+                    Ok::<_, rusqlite::Error>(Some(ReadMark::of(&contact)))
+                },
+                CatalogRefusal::Registry(RegistryRefusal::Stale),
+            )?;
             set_contact(connection, branch, &contact)?;
             Some(RegistryEntry::Branch(branch))
         }

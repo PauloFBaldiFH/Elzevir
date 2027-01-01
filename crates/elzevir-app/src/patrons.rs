@@ -14,6 +14,7 @@ use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::read_mark::ReadMark;
 use crate::staff::StaffId;
 
 /// Longest category name, surname or first name.
@@ -152,6 +153,9 @@ pub enum PatronCommand {
         patron: PatronId,
         /// The preferences; none is no notice.
         notices: elzevir_domain::due_notice::DueNotices,
+        /// What the form had read, so that someone else's change is not undone.
+        #[serde(default)]
+        read: Option<ReadMark>,
     },
     /// Turns the automatic renewal of the patron's loans on or off
     /// (docs/specs/circulation/automatic-renewal.md, items 15 and 16; Koha:
@@ -177,6 +181,9 @@ pub enum PatronCommand {
         patron: PatronId,
         /// Every guarantor, as it should be.
         guarantors: Vec<elzevir_domain::guarantor::Guarantor>,
+        /// What the form had read, so that someone else's change is not undone.
+        #[serde(default)]
+        read: Option<ReadMark>,
     },
     /// Replaces the library's list of relationships (guarantors.md, item 1).
     SetRelationships(Vec<String>),
@@ -187,6 +194,9 @@ pub enum PatronCommand {
         patron: PatronId,
         /// What their guarantors see.
         view: elzevir_domain::guarantor::GuarantorView,
+        /// What the form had read, so that someone else's change is not undone.
+        #[serde(default)]
+        read: Option<ReadMark>,
     },
     /// Anonymizes the patron for good: personal data leaves the record, the reading
     /// history and the audit log; what was lent and owed stays, without a name
@@ -238,6 +248,9 @@ pub enum PatronCommand {
     /// A patron's link to choose a new password, from the OPAC
     /// (docs/specs/opac/patron-account.md, items 28 to 34).
     Recovery(crate::password_recovery::RecoveryCommand),
+    /// Which person of the institution's sign-in is which patron
+    /// (docs/specs/operations/institutional-login.md, section 5).
+    SignInLink(crate::sign_in_providers::PatronLinkCommand),
     /// A person enrols themselves from the OPAC (docs/specs/opac/patron-account.md,
     /// items 35 to 40).
     SelfRegister(Box<crate::self_registration::SelfRegistration>),
@@ -294,6 +307,9 @@ pub enum CategoryChange {
         name: String,
         /// Its new period.
         enrolment: Enrolment,
+        /// What the form had read, so that someone else's change is not undone.
+        #[serde(default)]
+        read: Option<ReadMark>,
     },
     /// Deletes a category no patron uses.
     Delete(PatronCategoryId),
@@ -357,6 +373,9 @@ pub enum CategoryChange {
         category: PatronCategoryId,
         /// The rule.
         rule: SelfRenewal,
+        /// What the form had read, so that someone else's change is not undone.
+        #[serde(default)]
+        read: Option<ReadMark>,
     },
     /// The ages of the category and where who grows past them goes
     /// (docs/specs/circulation/category-ages.md, items 1 to 3).
@@ -365,6 +384,9 @@ pub enum CategoryChange {
         category: PatronCategoryId,
         /// The ages.
         ages: CategoryAges,
+        /// What the form had read, so that someone else's change is not undone.
+        #[serde(default)]
+        read: Option<ReadMark>,
     },
 }
 
@@ -649,6 +671,8 @@ pub enum PatronOutput {
     SheetImported(crate::patron_sheet::SheetReport),
     /// What a password recovery write did.
     Recovery(crate::password_recovery::RecoveryOutput),
+    /// The patron who was linked at the institution's sign-in, or unlinked.
+    SignInLink(PatronId),
     /// The patron who enrolled themselves.
     SelfRegistered(crate::self_registration::Registered),
     /// A registration request was kept or taken back.
@@ -837,6 +861,10 @@ pub enum PatronRefusal {
     /// The patron changed since the form was read.
     #[error("the patron changed since it was read")]
     Stale,
+    /// Someone else changed the part a form edits since the form was opened: a category, or
+    /// the notices or guarantors of a patron.
+    #[error("someone else changed it since it was read")]
+    FormStale,
     /// The patron still has Items on loan (Koha: `anonymize` refuses with issues).
     #[error("the patron still has Items on loan")]
     HasLoans,
@@ -1012,6 +1040,7 @@ impl PatronRefusal {
             Self::UnknownPatron => "patron-error-unknown",
             Self::OtherBranch(_) => "patron-error-other-branch",
             Self::Stale => "patron-error-stale",
+            Self::FormStale => "form-stale",
             Self::HasLoans => "patron-error-has-loans",
             Self::HasHolds => "patron-error-has-holds",
             Self::HasMovement(_) => "patron-error-has-movement",
@@ -1079,12 +1108,14 @@ pub fn checked_category(change: CategoryChange) -> Result<CategoryChange, Patron
             category,
             name,
             enrolment,
+            read,
         } => {
             let (name, enrolment) = valid(name, enrolment)?;
             CategoryChange::Update {
                 category,
                 name,
                 enrolment,
+                read,
             }
         }
         CategoryChange::Delete(category) => CategoryChange::Delete(category),
@@ -1093,15 +1124,25 @@ pub fn checked_category(change: CategoryChange) -> Result<CategoryChange, Patron
         | CategoryChange::SetShelfPickup { .. }
         | CategoryChange::SetWaiting { .. }
         | CategoryChange::SetSuggests { .. }) => change,
-        CategoryChange::SetSelfRenewal { category, rule } => CategoryChange::SetSelfRenewal {
+        CategoryChange::SetSelfRenewal {
+            category,
+            rule,
+            read,
+        } => CategoryChange::SetSelfRenewal {
             category,
             rule: rule.checked().map_err(PatronRefusal::BadSelfRenewal)?,
+            read,
         },
-        CategoryChange::SetAges { category, ages } => CategoryChange::SetAges {
+        CategoryChange::SetAges {
+            category,
+            ages,
+            read,
+        } => CategoryChange::SetAges {
             category,
             ages: ages
                 .checked(category)
                 .map_err(PatronRefusal::BadCategoryAges)?,
+            read,
         },
         CategoryChange::SetGuarantee {
             category,
@@ -1248,6 +1289,16 @@ pub struct Patron {
     pub last_active: Option<Date>,
 }
 
+/// The mark of what the form of a patron's notices shows
+/// (docs/specs/circulation/due-notices.md).
+#[must_use]
+pub fn notices_mark(
+    notices: &elzevir_domain::due_notice::DueNotices,
+    language: Option<Language>,
+) -> ReadMark {
+    ReadMark::of(&(notices, language))
+}
+
 /// Shortest OPAC password (docs/specs/opac/patron-account.md, item 3).
 pub const MIN_PASSWORD_CHARS: usize = 8;
 
@@ -1384,6 +1435,21 @@ pub struct PatronCategory {
     /// library marked nothing and the server's file decides
     /// (docs/specs/acquisitions/suggestions.md, item 5).
     pub may_suggest: Option<bool>,
+}
+
+impl PatronCategory {
+    /// The mark of what the form of the list of categories shows. The ages and the renewal
+    /// have a form and a mark of their own, and the fee is set elsewhere.
+    #[must_use]
+    pub fn mark(&self) -> ReadMark {
+        ReadMark::of(&(
+            (&self.name, self.enrolment),
+            (self.guarantee, self.may_guarantee, self.limits),
+            (self.expiry_notice, self.long_overdue_spared),
+            (self.shelf_pickup_allowed, self.registration_waits),
+            self.may_suggest,
+        ))
+    }
 }
 
 /// What a patron search looks for: a card number, a CPF or an external identifier exactly,

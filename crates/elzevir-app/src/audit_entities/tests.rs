@@ -146,6 +146,7 @@ fn before(hold: Option<i64>) -> BeforeCheckout {
                 ended: 1,
                 instance: 2,
                 item: None,
+                volume: None,
                 pickup: BranchId(1),
                 priority: 1,
                 placed_on: "2026-12-19".to_owned(),
@@ -238,6 +239,7 @@ fn a_rule_change_is_in_the_rules_and_its_scope() {
     let category = WriteCommand::Circulation(CirculationCommand::SetDueNotices {
         category: PatronCategoryId(6),
         notices: elzevir_domain::due_notice::DueNotices::default(),
+        read: None,
     });
     assert_eq!(
         touched(
@@ -347,6 +349,7 @@ fn a_registry_change_touches_its_branch_or_policy() {
             &change(RegistryChange::Contact {
                 branch: BranchId(3),
                 contact: BranchContact::default(),
+                read: None
             }),
             &done(None)
         ),

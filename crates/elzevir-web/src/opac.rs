@@ -21,9 +21,7 @@ use elzevir_app::opac::{
     self, CollectionValue, OpacScope, OpacSearch, RecordPage, Refined, ResultRow, ResultsPage,
 };
 use elzevir_app::opac_rules::OpacSight;
-use elzevir_app::repository::{
-    DepositPage, DigitalCollectionId, DiscoveryReader, FileRole, viewable_inline,
-};
+use elzevir_app::repository::{DepositPage, DigitalCollectionId, DiscoveryReader, FileRole};
 use elzevir_app::search::{
     Facet, FacetCounts, Filter, SearchError, SearchIndex, SearchQuery, SearchScope, Sort,
     YearRange, file_format,
@@ -158,7 +156,7 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
     };
     let shown = crate::contents_shown::opac_home(&state, &headers).await;
     let notes = crate::board::opac_cards(&state, shown.news.len()).await;
-    let (mut panel, csrf) = crate::patron_login::panel(&state, &headers);
+    let (mut panel, csrf) = crate::patron_login::panel(&state, &headers).await;
     if let (PatronPanel::SignedIn { savings, .. }, Some(session)) = (
         &mut panel,
         crate::patron_login::current_patron(&state, &headers),
@@ -604,6 +602,7 @@ pub(crate) async fn search(
     let library_pages = pages_asked
         .then(|| crate::contents_shown::library_pages_lookup(&state, &headers, &params.q))
         .flatten();
+    let asks = pages_asked.then(|| crate::opac_online::Asks::of(&state, &headers, viewer.patron));
     // An HTMX request swaps only the result list.
     let list_only = headers.contains_key("hx-request");
     let slot = state.search_slot().await;
@@ -616,16 +615,7 @@ pub(crate) async fn search(
         let reader = repository
             .as_deref()
             .map(|port| port as &dyn DiscoveryReader);
-        let headings = params
-            .browse
-            .as_ref()
-            .map(|(field, from)| {
-                ports
-                    .index
-                    .browse(*field, from, sight.scope())
-                    .map(|page| crate::browse_view::view(&page, *field, params.asked()))
-            })
-            .transpose()?;
+        let headings = browsed(&ports, &params, sight)?;
         let asked = OpacSearch {
             text: if headings.is_some() { "" } else { &params.q },
             scope: params.scope,
@@ -671,7 +661,9 @@ pub(crate) async fn search(
                 crate::see_references::above(&worker_state, &*lookup, &*ports.index, &params.rows)
             })
             .unwrap_or_default();
-        let shown = (headings, suggestion, library_pages, seen);
+        let asks = asks.filter(|_| params.only_words());
+        let loose = crate::opac_online::loose(&worker_state, &params.q, asks);
+        let shown = (headings, suggestion, library_pages, seen, loose);
         let read = (results, beside, (counts, codes), params, (shown, sight));
         Ok::<_, opac::OpacError>(Found::Results(Box::new(read)))
     })
@@ -681,7 +673,7 @@ pub(crate) async fn search(
         Ok(Ok(Found::Record(record))) => return to_record(record, list_only),
         _ => return unavailable(),
     };
-    let (headings, suggestion, library_pages, seen) = shown;
+    let (headings, suggestion, library_pages, seen, (loose, depends_on_reader)) = shown;
     if results.total == 0 {
         params.count_missed(&state);
     }
@@ -691,10 +683,26 @@ pub(crate) async fn search(
     let mut page = results_page(&state, &results, &beside, refined, (headings, holding));
     page.suggestion = suggestion;
     page.library_pages = library_pages;
+    page.loose = loose;
     page.see = crate::see_references::lines(&state.inner.i18n, &params.rows.first.text, &seen);
     page.keeping = crate::opac_rules::own_searches::keeping(&state, &headers).await;
     page.place = params.looking_in(&state.inner.i18n, codes);
-    results_answer(&page, list_only, sight, params.own_branch.is_some())
+    let by_patron = params.own_branch.is_some() || depends_on_reader;
+    results_answer(&page, list_only, sight, by_patron)
+}
+
+/// The headings a search looks through, when it does.
+fn browsed(
+    ports: &OpacPorts,
+    params: &SearchParams,
+    sight: OpacSight,
+) -> Result<Option<HeadingsView>, opac::OpacError> {
+    let Some((field, from)) = &params.browse else {
+        return Ok(None);
+    };
+    let page = ports.index.browse(*field, from, sight.scope())?;
+    let asked = params.asked();
+    Ok(Some(crate::browse_view::view(&page, *field, asked)))
 }
 
 /// The page of the results, or their list alone, kept by no cache when it is not the
@@ -1039,6 +1047,7 @@ fn results_page<'a>(
             }) => ResultsPanel::Shown(Box::new(panel)),
         },
         library_pages: Vec::new(),
+        loose: elzevir_web_templates::LooseTitles::default(),
         headings,
         suggestion: None,
         no_results: if browsing {
@@ -1150,6 +1159,7 @@ pub(crate) async fn record_page(
             let online = record.online || !access.block.subscribed.is_empty();
             let t = &state.inner.i18n;
             let origin = crate::catalog::request_origin(&state, headers);
+            let policy = crate::player::policy_of(&state, &access.block);
             let page = render(&OpacRecord {
                 t,
                 resolver: state.resolver_link(t, &record.told),
@@ -1164,7 +1174,7 @@ pub(crate) async fn record_page(
                     .as_ref()
                     .map(|page| format!("/repository/{:032x}", page.id.0)),
                 files: deposit
-                    .map(|page| digital_files(t, page))
+                    .map(|page| digital_files(t, &page))
                     .unwrap_or_default(),
                 // The same link for everyone: the hold page asks who is signed in.
                 hold_url: (state.takes_holds() && !items.is_empty())
@@ -1192,6 +1202,7 @@ pub(crate) async fn record_page(
                 subscriptions,
                 on_the_way,
             });
+            let page = crate::player::under(policy, page);
             // A patron's own alert buttons are never kept by a cache, nor is what depends on
             // who reads.
             kept_for(page, sight, signed_in || access.depends_on_reader)
@@ -1257,35 +1268,44 @@ fn published_page(state: &AppState, id: InstanceId) -> Option<DepositPage> {
 
 /// The rows of the "Digital files" block: the current public files of `page`, already in
 /// order (stage 5, item 9).
-fn digital_files(t: &I18n, page: DepositPage) -> Vec<DigitalFile> {
-    page.files
-        .into_iter()
-        .filter_map(|(file, current)| {
-            let current = current?;
+fn digital_files(t: &I18n, page: &DepositPage) -> Vec<DigitalFile> {
+    let current = || {
+        page.files
+            .iter()
+            .filter_map(|(file, current)| Some((file, current.as_ref()?)))
+    };
+    let shelved: Vec<_> = current()
+        .map(|(file, current)| {
             let version = current.version;
-            let shown = viewable_inline(&current.media_type);
-            let url = format!(
+            let download = format!(
                 "/repository/{:032x}/files/{:032x}/versions/{}",
                 version.deposit.0, version.file.0, version.seq
             );
-            Some(DigitalFile {
-                label: file.label,
-                role_key: match file.role {
-                    FileRole::Primary => "desk-primary",
-                    FileRole::Supplement => "desk-supplement",
-                    FileRole::Administrative => "desk-administrative",
-                    FileRole::Label => "desk-label",
-                },
-                format: file_format_badge(file_format(&current.media_type)),
-                size: size_text(t, current.bytes),
-                view_url: shown.map(|_| format!("{url}?view=1")),
-                viewer: if shown.is_some_and(|media_type| media_type.starts_with("image/")) {
-                    "image"
-                } else {
-                    "document"
-                },
-                download_url: url,
-            })
+            crate::player::Shelved {
+                id: file.id,
+                label: &file.label,
+                name: &current.name,
+                media_type: &current.media_type,
+                view: format!("{download}?view=1"),
+                download,
+            }
+        })
+        .collect();
+    let mut views = crate::player::views(&shelved, &page.texts);
+    current()
+        .zip(&shelved)
+        .map(|((file, current), shelved)| DigitalFile {
+            label: file.label.clone(),
+            role_key: match file.role {
+                FileRole::Primary => "desk-primary",
+                FileRole::Supplement => "desk-supplement",
+                FileRole::Administrative => "desk-administrative",
+                FileRole::Label => "desk-label",
+            },
+            format: file_format_badge(file_format(&current.media_type)),
+            size: size_text(t, current.bytes),
+            view: views.remove(&file.id),
+            download_url: shelved.download.clone(),
         })
         .collect()
 }

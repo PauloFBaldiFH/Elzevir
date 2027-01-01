@@ -594,6 +594,29 @@ pub(crate) fn typed_body(fields: &ContentFields) -> Result<ContentBody, Typed> {
     }
 }
 
+/// Refuses HTML that is new or changed when the operator may not write it (page-builder.md,
+/// item 38); `kept` is what the content already says.
+pub(crate) fn may_write(
+    session: &ActiveSession,
+    typed: &ContentBody,
+    kept: &[&ContentBody],
+) -> Result<(), Typed> {
+    let ContentBody::Blocks(document) = typed else {
+        return Ok(());
+    };
+    if session.identity.can(Permission::OpacStyle) {
+        return Ok(());
+    }
+    let kept: Vec<&PageDocument> = kept
+        .iter()
+        .filter_map(|body| match body {
+            ContentBody::Blocks(document) => Some(document),
+            ContentBody::Markdown(_) => None,
+        })
+        .collect();
+    document.without_new_html(&kept).map_err(Typed::Document)
+}
+
 /// The draft the fields describe for a content of `kind`; a page takes `state`.
 fn draft(
     kind: ContentKind,
@@ -1381,13 +1404,13 @@ async fn save(
         return StatusCode::FORBIDDEN.into_response();
     }
     // A stored content keeps its kind, whatever the form says.
-    let subject = match id {
+    let (subject, before) = match id {
         Some(id) => match stored(&contents, id).await {
-            Ok(content) => Subject::of(&content),
+            Ok(content) => (Subject::of(&content), Some(content.draft.body)),
             Err(response) => return *response,
         },
         None => match ContentKind::from_name(&fields.kind) {
-            Some(kind) => Subject::new(kind),
+            Some(kind) => (Subject::new(kind), None),
             None => return (StatusCode::BAD_REQUEST, "unknown kind").into_response(),
         },
     };
@@ -1405,9 +1428,11 @@ async fn save(
         subject.state
     };
     let t = &state.inner.i18n;
-    let draft = match draft(kind, page_state, &fields)
-        .and_then(|draft| Ok((draft, typed_slug(kind, &fields)?)))
-    {
+    let draft = match draft(kind, page_state, &fields).and_then(|draft| {
+        let kept: Vec<&ContentBody> = before.iter().collect();
+        may_write(&session, &draft.body, &kept)?;
+        Ok((draft, typed_slug(kind, &fields)?))
+    }) {
         Ok(draft) => draft,
         Err(typed) => {
             let fields = fields.opening(typed_block(&typed));
@@ -1751,7 +1776,8 @@ pub(crate) async fn preview(
 
 /// The page policy of the live preview's frame and of the slip of a hold: the server's own
 /// pages may frame them and nothing else may (page-builder.md, item 24; holds.md, item 50a).
-const FRAME_POLICY: &str = "default-src 'self'; frame-ancestors 'self'; form-action 'self'";
+const FRAME_POLICY: &str =
+    "default-src 'self'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'";
 
 /// `GET /equipe/conteudo/previa/quadro`: the empty page of the live preview, with the
 /// reader's styles and the library's accent, which the editor's script fills from

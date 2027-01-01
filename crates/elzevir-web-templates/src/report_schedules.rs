@@ -76,4 +76,6 @@ pub struct ScheduleForm {
     pub sends: ScheduleSends,
     /// Whether what the fields hold was typed and refused.
     pub unsaved: bool,
+    /// The mark of the schedule as the form showed it; empty for a new one.
+    pub read: String,
 }

@@ -1,5 +1,6 @@
 {# docs/specs/opac/branches.md, item 12. #}
 {% extends "base.html" %}
+{% block library_style %}{% include "library_style.html" %}{% endblock %}
 {% block title %}{{ branch.name }}{% endblock %}
 {% block content %}
 <div class="content-reading">

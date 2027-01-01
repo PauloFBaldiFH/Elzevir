@@ -25,7 +25,7 @@ use crate::{AppState, render};
 /// answer from `covers.openlibrary.org` and move to the Archive's servers, whose pictures
 /// are on `archive.org` and its `*.us.archive.org` hosts (item 33).
 const CHOICES_POLICY: &str = "default-src 'self'; img-src 'self' https://covers.openlibrary.org \
-     https://archive.org https://*.us.archive.org; frame-ancestors 'none'; form-action 'self'";
+     https://archive.org https://*.us.archive.org; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
 
 /// A choice's line on the page.
 fn row(t: &I18n, choice: &CoverChoice) -> ChoiceRow {

@@ -214,7 +214,8 @@ fn decide(
         return Ok(Err(RecallRefusal::NotInQueue));
     };
     let rules = read_rules(connection)?;
-    let items = instance_items(connection, instance.0, (today, policy))?;
+    let mut items = instance_items(connection, instance.0, (today, policy))?;
+    crate::hold_volumes::keep_answering(connection, hold, &mut items)?;
     let (on_shelf, loans) = takes(connection, &rules, (waiting, patron), &items, today)?;
     let loan = first_due(connection, loans)?;
     let (open, open_on_record) = open_of(connection, patron, instance)?;

@@ -484,6 +484,7 @@ mod tests {
     fn hold(id: i64, request: Option<i64>, date: &str) -> PatronHold {
         PatronHold {
             comes_from: None,
+            volume: None,
             id: HoldId(id),
             instance: InstanceId(id),
             title: "Dom Casmurro".to_owned(),

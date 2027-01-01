@@ -70,6 +70,7 @@ const fn name_key(module: Module) -> &'static str {
         Module::InterlibraryLoan => "module-interlibrary-loan",
         Module::ElectronicResources => "module-electronic-resources",
         Module::Recalls => "module-recalls",
+        Module::Bookings => "module-bookings",
     }
 }
 
@@ -83,6 +84,7 @@ const fn about_key(module: Module) -> &'static str {
         Module::InterlibraryLoan => "module-interlibrary-loan-about",
         Module::ElectronicResources => "module-electronic-resources-about",
         Module::Recalls => "module-recalls-about",
+        Module::Bookings => "module-bookings-about",
     }
 }
 
@@ -101,6 +103,7 @@ fn changes(t: &I18n, kept: &ModuleUse, on: bool) -> Vec<String> {
         ModuleUse::Interlibrary(kept) => return interlibrary_changes(t, kept, on),
         ModuleUse::ElectronicResources(kept) => return online_changes(t, kept, on),
         ModuleUse::Recalls(open) => return recall_changes(t, open, on),
+        ModuleUse::Bookings(open) => return booking_changes(t, open, on),
     };
     let either = |if_on, if_off| if on { if_on } else { if_off };
     let mut lines = vec![t.get_numbers(
@@ -218,6 +221,20 @@ fn open_recalls(t: &I18n, open: u64) -> Option<String> {
     (open > 0).then(|| t.get_numbers("module-recalls-open", &[("open", open)]))
 }
 
+fn booking_changes(t: &I18n, open: u64, on: bool) -> Vec<String> {
+    if on {
+        return vec![t.get("module-bookings-on")];
+    }
+    let mut lines = vec![t.get("module-bookings-off")];
+    lines.extend(open_bookings(t, open));
+    lines
+}
+
+/// The bookings that keep the module from being switched off; `None` when there is none.
+fn open_bookings(t: &I18n, open: u64) -> Option<String> {
+    (open > 0).then(|| t.get_numbers("module-bookings-open", &[("open", open)]))
+}
+
 /// The page where what keeps a module from being switched off is settled.
 fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
     match kept {
@@ -237,7 +254,11 @@ fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
         ModuleUse::Recalls(open) if *open > 0 => {
             Some((crate::recalls::PATH, t.get("module-recalls-way")))
         }
+        ModuleUse::Bookings(open) if *open > 0 => {
+            Some((crate::bookings::PATH, t.get("module-bookings-way")))
+        }
         ModuleUse::Offline(_)
+        | ModuleUse::Bookings(_)
         | ModuleUse::Repository(_)
         | ModuleUse::Cash(_)
         | ModuleUse::Courses(_)
@@ -398,6 +419,7 @@ async fn change(
                     open_sessions(t, open, waiting).unwrap_or_default()
                 }
                 ModuleRefusal::OpenRecalls(open) => open_recalls(t, open).unwrap_or_default(),
+                ModuleRefusal::OpenBookings(open) => open_bookings(t, open).unwrap_or_default(),
                 ModuleRefusal::OpenRequests(open) => open_requests(t, open).unwrap_or_default(),
                 ModuleRefusal::CourseRules(items) => rules_in_force(t, items).unwrap_or_default(),
             };

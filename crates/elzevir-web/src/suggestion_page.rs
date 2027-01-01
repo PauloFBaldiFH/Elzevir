@@ -12,6 +12,7 @@ use elzevir_app::purchase_suggestions::{
     MAX_NOTE_CHARS, PurchaseSuggestions, SuggestionFields, SuggestionForm as ShownFields,
     SuggestionId, SuggestionRefusal,
 };
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::staff::StaffId;
 use elzevir_app::suggestion_record::{
     ManagerChoice, StaffMark, SuggestionRecord, SuggestionUpdate,
@@ -37,6 +38,8 @@ struct Typed {
     staff_note: Option<String>,
     manager: Option<StaffId>,
     cost: TypedCost,
+    /// The mark of the suggestion as the form showed it.
+    read: String,
 }
 
 /// The stored suggestion and the managers, or the answer that ends the request.
@@ -100,6 +103,7 @@ async fn page(
         staff_note: record.staff_note.clone(),
         manager: record.manager,
         cost: TypedCost::stored(t, &record.cost.cost),
+        read: record.mark().as_str().to_owned(),
     });
     let staff = session.identity.id;
     let kept = record.cost.cost;
@@ -125,6 +129,7 @@ async fn page(
         csrf: &session.csrf,
         notice,
         id: suggestion.id.0,
+        read: typed.read,
         heading: suggestion.fields.title.clone(),
         status: (
             t.get(&format!("worklist-set-{}", suggestion.status.as_str())),
@@ -190,6 +195,8 @@ pub(crate) struct EditForm {
     nota_equipe: Option<String>,
     #[serde(flatten)]
     cost: TypedCost,
+    #[serde(default)]
+    read: String,
 }
 
 /// `POST /equipe/aquisicao/sugestoes/{id}` (items 18 and 19).
@@ -221,6 +228,7 @@ pub(crate) async fn save(
         staff_note: form.nota_equipe.clone(),
         manager,
         cost: form.cost.clone(),
+        read: form.read.clone(),
     };
     let refused_page = |refusal: SuggestionRefusal| Some(refused(refusal_text(t, refusal)));
     let checked = unreadable.map_or_else(
@@ -238,7 +246,7 @@ pub(crate) async fn save(
         Err,
     );
     let update = match checked {
-        Ok(update) => update,
+        Ok(update) => update.reading(ReadMark::sent(&form.read)),
         Err(refusal) => {
             let notice = refused_page(refusal);
             return page(&state, &session, port, read, Some(typed), notice).await;

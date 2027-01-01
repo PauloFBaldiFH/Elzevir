@@ -318,6 +318,7 @@ fn staff(
         StaffCommand::SignInRefused(_) | StaffCommand::SignedIn(_) => {
             Ok(WriteOutput::SignInRecorded)
         }
+        StaffCommand::Link(command) => crate::staff_links::apply(tx, command),
         StaffCommand::ActiveBranch(change) => active_branch(tx, change.to),
         StaffCommand::Navigation(saved) => crate::staff_navigation::save(tx, saved),
         StaffCommand::Preferences(saved) => crate::staff_preferences::save(tx, saved),
@@ -360,6 +361,11 @@ fn set_report_branch(
             elzevir_app::staff_profiles::ProfileRefusal::OwnReportBranch,
         )));
     }
+    crate::staff_delegation::guard_report_branch(
+        tx,
+        StaffId(staff),
+        elzevir_domain::catalog::BranchId(branch),
+    )?;
     let sql = if grant {
         "INSERT INTO report_branch_grants(staff_id,branch_id) VALUES(?1,?2) ON CONFLICT DO NOTHING"
     } else {

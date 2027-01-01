@@ -190,8 +190,20 @@ pub struct TitleHold {
     pub suspended: Option<Suspension>,
     /// Whether it asks for one Item, and not for any of the title.
     pub one_item: bool,
+    /// The volume it asks for (docs/specs/circulation/volume-holds.md, item 15).
+    pub volume: Option<VolumeWanted>,
     /// The barcode of the Item it asks for or that is set aside for it.
     pub barcode: Option<String>,
+}
+
+/// The volume a hold asks for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VolumeWanted {
+    /// As the Items say it.
+    pub volume: String,
+    /// Whether no Item of the title is of it any more: any Item answers the hold, and somebody
+    /// should ask the patron (docs/specs/circulation/volume-holds.md, item 11).
+    pub gone: bool,
 }
 
 /// The holds of a title: the queue, and the ones already set aside.
@@ -383,6 +395,7 @@ mod tests {
             found: None,
             suspended: None,
             one_item: false,
+            volume: None,
             barcode: None,
         }
     }

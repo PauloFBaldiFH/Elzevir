@@ -74,6 +74,7 @@ pub(crate) fn built_in_short_text(t: &I18n, kind: NoticeTextKind) -> String {
         | NoticeTextKind::HoldPlacedToLibrary
         | NoticeTextKind::LoanNote
         | NoticeTextKind::Request(RequestNotice::GivenUp | RequestNotice::NoteChanged)
+        | NoticeTextKind::Booking(_)
         | NoticeTextKind::Welcome
         | NoticeTextKind::PasswordChange
         | NoticeTextKind::Payment

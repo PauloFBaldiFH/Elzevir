@@ -1,0 +1,10 @@
+{# The titles of packages without a record that the search found (electronic-resources.md, item 73): no records, so apart from the results and with no number of theirs. #}
+{% if !loose.titles.is_empty() %}<aside class="library-pages loose-titles" aria-labelledby="loose-titles-title">
+    <h2 class="eyebrow" id="loose-titles-title">{{ t.get("opac-loose-titles") }}</h2>
+    <p class="muted">{{ t.get("opac-loose-titles-about") }}</p>
+    <ul class="library-pages-list">{% for title in loose.titles %}
+      <li><span class="library-page-title">{{ title.name }}</span>{% if !title.author.is_empty() %} <span class="muted">{{ title.author }}</span>{% endif %}
+        <ul class="online-access">{% for line in title.lines %}{% include "opac_online_line.html" %}{% endfor %}</ul></li>{% endfor %}
+    </ul>
+    {% if loose.has_more %}<p class="muted">{{ t.get("opac-loose-titles-more") }}</p>{% endif %}
+  </aside>{% endif %}

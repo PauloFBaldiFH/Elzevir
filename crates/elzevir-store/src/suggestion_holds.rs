@@ -93,6 +93,7 @@ pub(crate) fn settle(
         patron: PatronId(patron),
         instance: InstanceId(instance),
         target: HoldTarget::Record,
+        volume: None,
         pickup: BranchId(pickup),
         placer,
         days: None,

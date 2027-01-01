@@ -8,23 +8,27 @@ use std::{
     process::{Command, Stdio},
 };
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// A task and, for some, a password, so it has no debug output.
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum Task {
     ExportBackup {
         id: String,
         folder: PathBuf,
+        /// The password of the copy, which only this private ticket carries.
+        #[serde(default)]
+        password: Option<zeroize::Zeroizing<String>>,
     },
     Restore {
         reviewed: String,
         input: PathBuf,
-        key: PathBuf,
+        key: crate::protected_copy::Unlock,
         config: Option<PathBuf>,
     },
     PersonalRestore {
         reviewed: String,
         input: PathBuf,
-        key: PathBuf,
+        key: crate::protected_copy::Unlock,
         config: PathBuf,
     },
     Restart {
@@ -448,18 +452,21 @@ fn await_publication(directory: &Path, id: &str) -> Result<(), String> {
 
 fn execute(directory: &Path, task: Task) -> Result<(), String> {
     match task {
-        Task::ExportBackup { id, folder } => {
+        Task::ExportBackup {
+            id,
+            folder,
+            password,
+        } => {
             await_publication(directory, &id)?;
             std::fs::create_dir_all(&folder).map_err(|_| "cannot create export folder")?;
-            crate::backup_cli::export_managed(
-                directory,
-                &id,
-                &folder.join(
-                    crate::backup_cli::artifact(directory, &id)?
-                        .file_name()
-                        .ok_or("missing backup filename")?,
-                ),
-            )
+            let mut name = crate::backup_cli::artifact(directory, &id)?
+                .file_name()
+                .ok_or("missing backup filename")?
+                .to_owned();
+            if password.is_some() {
+                name.push(crate::protected_copy::SUFFIX);
+            }
+            crate::backup_cli::export_managed(directory, &id, &folder.join(name), password.as_ref())
         }
         Task::Restore {
             input,

@@ -148,6 +148,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::OfflineOldestDays => "offline_oldest_days",
         ChoiceKey::OfflinePayments => "offline_payments",
         ChoiceKey::OpeningHours => "opening_hours",
+        ChoiceKey::HoldByVolume => "hold_by_volume",
         ChoiceKey::RecallGoesFirst => "recall_goes_first",
         ChoiceKey::DifferenceClosedAlone => "difference_closed_alone",
         ChoiceKey::RequireCashSession => "require_cash_session",
@@ -207,6 +208,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RelatedTermsInSearch => "related_terms_in_search",
         ChoiceKey::ContentWarningField => "content_warning_field",
         ChoiceKey::FieldHelpAddress => "field_help_address",
+        ChoiceKey::PlayerSites => "player_sites",
         ChoiceKey::ImportProtected => "import_protected",
         ChoiceKey::ImportFills => "import_fills",
         ChoiceKey::ImportJoins => "import_joins",
@@ -263,6 +265,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ProtectSystemAccounts => "protect_system_accounts",
         ChoiceKey::RecordSignIns => "record_sign_ins",
         ChoiceKey::WrongPasswordsBeforeWait => "wrong_passwords_before_wait",
+        ChoiceKey::StaffByInstitutionOnly => "staff_by_institution_only",
+        ChoiceKey::PatronsByInstitutionOnly => "patrons_by_institution_only",
         ChoiceKey::SessionMinutes => "session_minutes",
         ChoiceKey::AskBranch => "ask_branch",
         ChoiceKey::BranchByNetwork => "branch_by_network",
@@ -439,6 +443,12 @@ pub(crate) fn apply(
             row_version,
             ..
         } => {
+            if choice.0 == ChoiceKey::StaffByInstitutionOnly
+                && *value == ChoiceValue::Boolean(true)
+                && !crate::staff_accounts::is_way_in(connection, None)?
+            {
+                return Err(refused(CirculationSettingsRefusal::NoEmergencyAccess));
+            }
             if !write(connection, *choice, Some(value.clone()), Some(*row_version))? {
                 return Err(refused(CirculationSettingsRefusal::Stale));
             }
@@ -917,6 +927,12 @@ impl ElzevirStore {
                 Ok(Some(Impact::SuggestedTitles {
                     titles: titles.unsigned_abs(),
                 }))
+            }
+            (ChoiceKey::StaffByInstitutionOnly, ChoiceValue::Boolean(true)) => {
+                crate::staff_links::passwords_that_end(connection).map(Some)
+            }
+            (ChoiceKey::PatronsByInstitutionOnly, ChoiceValue::Boolean(true)) => {
+                crate::patron_links::passwords_that_end(connection).map(Some)
             }
             (ChoiceKey::SignInWith, ChoiceValue::Option(name)) => {
                 let with = SignInWith::from_name(name.0).unwrap_or_default();

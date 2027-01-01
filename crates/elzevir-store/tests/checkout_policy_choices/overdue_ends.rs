@@ -52,6 +52,7 @@ fn suspended(dir: &tempfile::TempDir) -> Library {
                     },
                     restrict: true,
                 }],
+                read: None,
             },
         )),
     )

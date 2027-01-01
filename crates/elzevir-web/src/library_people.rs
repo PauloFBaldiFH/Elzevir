@@ -319,6 +319,7 @@ fn write(ports: &Ports, t: &I18n, actor: StaffId, starter: Starter) -> Result<()
                 profile: None,
                 name,
                 permissions: permissions(staff),
+                read: None,
             };
             match ports.profiles.change(actor, command) {
                 Ok(_) => Ok(()),

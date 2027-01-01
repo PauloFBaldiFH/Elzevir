@@ -35,6 +35,8 @@ pub struct StaffSelfRenewal<'a> {
     pub id: i64,
     /// Its name.
     pub name: String,
+    /// The mark of the rule as read, which the form sends back.
+    pub read: String,
     /// The fields.
     pub form: SelfRenewalForm,
     /// Most days a field takes.

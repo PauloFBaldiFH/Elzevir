@@ -59,6 +59,7 @@ fn changed(data: &Path) -> Ids {
             profile: None,
             name: ProfileName::new("Balcão").unwrap(),
             permissions: [Permission::StaffInterface, Permission::OperateDesk].into(),
+            read: None,
         })),
     ) else {
         panic!("no profile");

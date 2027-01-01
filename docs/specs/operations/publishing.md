@@ -38,7 +38,11 @@ rules are in [panel-screens.md](panel-screens.md).
 7. The listener speaks TLS 1.2 and 1.3 and HTTP/1.1 only. A request for a name that
    is not the published one gets no certificate; one that names another host inside
    the connection gets 421. Cookies leave with `Secure` even when the local address
-   uses plain HTTP, and links the server writes use `https`.
+   uses plain HTTP, and links the server writes use `https`. Every answer asks the
+   browser to open this name by HTTPS alone for the next 30 days
+   (`Strict-Transport-Security`), so a visit typed without `https://` does not
+   leave unencrypted. The local address and the tunnel do not send it: the first
+   has no HTTPS, and in the second the edge decides.
 8. **Limits of the listener.** 512 connections at a time, 128 from one address (one
    `/64` in IPv6), 10 seconds to complete the TLS handshake and 180 seconds without
    traffic in either direction. The limits of sign-in attempts are the same as on

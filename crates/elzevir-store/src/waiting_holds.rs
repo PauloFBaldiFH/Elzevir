@@ -409,7 +409,7 @@ fn send_on(
     (at, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<CollectedDestination> {
     let rules = read_rules(connection)?;
-    let there = (item.holding, at.date(), policy);
+    let there = (item.holding, (at.date(), at.date()), policy);
     let next = hold_answered(connection, &rules, item, there)?;
     let destination = CollectedDestination::of(
         next.map(|next| next.pickup),

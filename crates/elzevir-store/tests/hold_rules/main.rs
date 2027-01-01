@@ -34,6 +34,7 @@ use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 
 mod any_edition;
+mod bookings;
 mod branch_desks;
 mod cancellation_notice;
 mod cancellation_requests;
@@ -47,6 +48,7 @@ mod pickup_change;
 mod recalls;
 mod sent_when_cancelled;
 mod suggester_hold;
+mod volumes;
 
 const AT: &str = "2026-11-20T10:00:00-03:00[America/Sao_Paulo]";
 

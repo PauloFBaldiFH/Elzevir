@@ -386,9 +386,14 @@ becomes data.
     permission and one of another branch each say that nothing was done and
     what comes next, and the form comes back with the reason, the note and the
     username. The password never comes back.
+    Whoever enters only by the institution's login has no password here that
+    opens, and authorizes there instead ([institution's
+    login](../operations/institutional-login.md), item 38).
 41. **One operation only.** The username and the password travel with the
     operation they authorize and are kept nowhere: no token, no session and
-    nothing for the next reading. A second exception asks again. The command
+    nothing for the next reading. An authorization given at the
+    institution's login waits in the memory of the session of the desk, for one
+    exception and at most 5 minutes. A second exception asks again. The command
     carries who authorized, never the password, and the store reads that
     account's permission and reach again before writing (item 11).
 42. **History.** The exception in the audit entry keeps the id and the

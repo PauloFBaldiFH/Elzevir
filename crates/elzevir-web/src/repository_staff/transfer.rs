@@ -215,6 +215,22 @@ pub(super) async fn download(
         file: r::FileId(id(&file)?),
         seq: revision.seq,
     };
+    let range = headers.get(axum::http::header::RANGE);
+    if let Some(range) = crate::delivery::player_range(delivery, range) {
+        let (desk, asked) = (desk.clone(), method.clone());
+        let starts = range.trim().starts_with("bytes=0-");
+        let answer = work(move || match desk.port.play(actor, version, starts) {
+            Ok(playing) => crate::delivery::play(playing, &desk.plays, &asked, &range)
+                .map(Some)
+                .map_err(|_| r::RepositoryError::Unavailable),
+            // Not a recording, or not there: the download below says which.
+            Err(r::RepositoryError::NotVisible) => Ok(None),
+            Err(refused) => Err(refused),
+        });
+        if let Some(answer) = answer.await? {
+            return Ok(answer);
+        }
+    }
     let permit = desk
         .reads
         .try_acquire_owned()
@@ -222,10 +238,6 @@ pub(super) async fn download(
     let (download, permit) =
         work(move || desk.port.download(actor, version).map(|d| (d, permit))).await?;
     Ok(crate::delivery::respond(
-        download,
-        permit,
-        &method,
-        delivery,
-        headers.get(axum::http::header::RANGE),
+        download, permit, &method, delivery, range,
     ))
 }

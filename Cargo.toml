@@ -17,6 +17,7 @@ elzevir-ai = { path = "crates/elzevir-ai" }
 elzevir-app = { path = "crates/elzevir-app" }
 elzevir-data = { path = "crates/elzevir-data" }
 elzevir-domain = { path = "crates/elzevir-domain" }
+elzevir-edifact = { path = "crates/elzevir-edifact" }
 elzevir-marc = { path = "crates/elzevir-marc" }
 elzevir-panel = { path = "crates/elzevir-panel" }
 elzevir-identity = { path = "crates/elzevir-identity" }

@@ -26,6 +26,8 @@ pub struct StaffCategoryAges<'a> {
     pub id: i64,
     /// Its name.
     pub name: String,
+    /// The mark of the rule as read, which the form sends back.
+    pub read: String,
     /// The fields.
     pub form: CategoryAgesForm,
     /// The greatest age a field takes.

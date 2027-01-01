@@ -1150,12 +1150,24 @@ export function filled(scope) {
   return list;
 }
 
+// The record templates demand by the record, not by the block (record-templates.md, item 8a):
+// a new one says the choice of its form, and a stored one which Instance its form is of.
+function templateOf(form) {
+  const template = form.querySelector(".form-lens-choice")?.value;
+  return template ? { template } : {};
+}
+
+function editedFrom(form) {
+  const instance = form.querySelector(".form-lens")?.dataset.instance;
+  return instance ? { instance: Number(instance) } : {};
+}
+
 function createBody(form) {
   // The server keeps the draft's MARC; the page only names it (estacao-de-captura.md, item 14).
   const draft = form.querySelector(".draft-note")?.dataset.draft;
-  if (form.dataset.create !== "family") return { changes: filled(form), ...(draft && { draft }) };
+  if (form.dataset.create !== "family") return { changes: filled(form), ...(draft && { draft }), ...templateOf(form) };
   const part = (name) => form.querySelector(`[data-part="${name}"]`);
-  const body = { work: filled(part("work")), instance: filled(part("instance")) };
+  const body = { work: filled(part("work")), instance: filled(part("instance")), ...templateOf(form) };
   // "+ Work" names how the new Work stands to the stored one (criacao.md, item 24).
   const relation = form.querySelector('input[name="relation"]:checked');
   if (relation) body.relation = relation.value;
@@ -1253,7 +1265,7 @@ async function submitForm(form) {
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": token },
       // An authority's edit also says how many Works the form told (autoridades.md, item 47).
-      body: JSON.stringify({ version: Number(form.dataset.version), changes: list, ...(form.dataset.works && { works: Number(form.dataset.works) }) }),
+      body: JSON.stringify({ version: Number(form.dataset.version), changes: list, ...(form.dataset.works && { works: Number(form.dataset.works) }), ...editedFrom(form) }),
     });
   } catch {
     showAlert(form, form.dataset.failed);
@@ -5191,8 +5203,8 @@ document.addEventListener("input", (event) => {
 });
 
 // The viewer inside a "Digital files" card (deposit.md, stage 5, item 16): "View" shows a
-// PDF in a frame for the browser's own viewer, or an image, in the card itself, which grows
-// like the item grid. Esc closes it before anything else. Without this script the link
+// PDF in a frame for the browser's own viewer, an image, or a recording in the browser's own
+// player, in the card itself, which grows like the item grid. Esc closes it before anything else. Without this script the link
 // opens the file in a new tab.
 let cardViewerLink = null;
 function closeCardViewer() {
@@ -5225,13 +5237,18 @@ document.addEventListener("click", (event) => {
   event.preventDefault();
   closeCardViewer();
   const label = link.dataset.label ?? "";
-  const shown = document.createElement(link.dataset.cardViewer === "image" ? "img" : "iframe");
-  shown.setAttribute("src", link.getAttribute("href") ?? link.href);
-  if (shown instanceof HTMLImageElement) shown.alt = label;
-  else shown.title = label;
   const title = viewer.querySelector(".digital-viewer-title");
   if (title) title.textContent = label;
-  body.replaceChildren(shown);
+  const parts = link.parentElement?.querySelector("template.player-parts");
+  if (link.dataset.cardViewer === "player" && parts instanceof HTMLTemplateElement) {
+    body.replaceChildren(document.importNode(parts.content, true));
+  } else {
+    const shown = document.createElement(link.dataset.cardViewer === "image" ? "img" : "iframe");
+    shown.setAttribute("src", link.getAttribute("href") ?? link.href);
+    if (shown instanceof HTMLImageElement) shown.alt = label;
+    else shown.title = label;
+    body.replaceChildren(shown);
+  }
   viewer.hidden = false;
   card.classList.add("viewing");
   cardViewerLink = link;

@@ -7,6 +7,7 @@ use std::collections::BTreeSet;
 use elzevir_domain::catalog::BranchId;
 use serde::{Deserialize, Serialize};
 
+use crate::read_mark::ReadMark;
 use crate::staff::{Permission, StaffId};
 
 /// Internal identifier of a staff profile.
@@ -79,6 +80,14 @@ pub struct StaffProfile {
     pub permissions: BTreeSet<Permission>,
     /// How many accounts follow it.
     pub accounts: u32,
+}
+
+impl StaffProfile {
+    /// The mark of what its form shows, without the accounts that follow it.
+    #[must_use]
+    pub fn mark(&self) -> ReadMark {
+        ReadMark::of(&(&self.name, &self.permissions))
+    }
 }
 
 /// Where the permissions of a staff account hold (docs/specs/operations/staff-profiles.md,
@@ -183,6 +192,9 @@ pub enum ProfileCommand {
         name: ProfileName,
         /// Its permissions.
         permissions: BTreeSet<Permission>,
+        /// What the form had read, so that someone else's change is not undone.
+        #[serde(default)]
+        read: Option<ReadMark>,
     },
     /// Removes a profile no account follows.
     Remove(ProfileId),
@@ -270,6 +282,9 @@ pub enum ProfileRefusal {
     /// Accounts follow the profile.
     #[error("{0} accounts follow this profile")]
     InUse(u32),
+    /// Someone else changed it since the form was opened.
+    #[error("someone else changed it since it was read")]
+    Stale,
     /// The profile does not exist.
     #[error("unknown profile")]
     UnknownProfile,
@@ -306,6 +321,14 @@ pub enum ProfileRefusal {
     /// profiles that have it, or gives it (item 48a).
     #[error("only an account with the system permission changes one that has it")]
     SystemProtected,
+    /// The account that asks works at some branches only, and the account or the profile
+    /// reaches others (item 48b).
+    #[error("the account or the profile reaches branches where the one that asks does not work")]
+    BeyondReach,
+    /// The account that asks works at some branches only, and does not have this permission of
+    /// the account or the profile (item 48b).
+    #[error("an account limited to branches gives and changes only the permissions it has")]
+    BeyondOwn(Permission),
 }
 
 impl ProfileRefusal {
@@ -316,6 +339,7 @@ impl ProfileRefusal {
             Self::NameTaken(_) => "staff-profile-name-taken",
             Self::TooMany => "staff-profile-too-many",
             Self::InUse(_) => "staff-profile-in-use",
+            Self::Stale => "form-stale",
             Self::UnknownProfile | Self::UnknownAccount => "staff-profile-gone",
             Self::LoginTaken(_) => "staff-account-login-taken",
             Self::LastAdministrator => "staff-profile-last-administrator",
@@ -326,6 +350,8 @@ impl ProfileRefusal {
             Self::EmptyReach => "staff-reach-empty",
             Self::UnknownBranch => "staff-report-branch-gone",
             Self::SystemProtected => "staff-system-protected",
+            Self::BeyondReach => "staff-beyond-reach",
+            Self::BeyondOwn(_) => "staff-beyond-own",
         }
     }
 }

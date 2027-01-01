@@ -47,6 +47,7 @@ mod library;
 mod mixed;
 mod recipe_columns;
 mod recipe_links;
+mod recipe_own;
 mod recipe_patrons;
 mod recipe_propose;
 mod recipe_whole;

@@ -1,5 +1,6 @@
 {# The patron's Privacy page (docs/specs/opac/patron-account.md, items 64 to 82). #}
 {% extends "base.html" %}
+{% import "prove_again.html" as proving %}
 {% block title %}{{ t.get("opac-privacy") }}{% endblock %}
 {% block content %}
 <div class="opac-narrow">
@@ -53,14 +54,13 @@
   </form>
 </section>
 <section class="panel patron-login" aria-labelledby="privacy-download-title">
-  <h2 id="privacy-download-title">{{ t.get("opac-privacy-download-title") }}</h2>
+  <h2 id="privacy-download-title" tabindex="-1">{{ t.get("opac-privacy-download-title") }}</h2>
   <p class="muted" id="privacy-download-hint">{{ t.get("opac-privacy-download-hint") }}</p>
   {% if let Some(key) = error %}<p class="login-error" role="alert">{{ t.get(key) }}</p>{% endif %}
   <form class="patron-login-form" method="post" action="/conta/privacidade/exportar">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label>{{ t.get("opac-privacy-password") }}
-      <input type="password" name="senha" required maxlength="128" autocomplete="current-password" aria-describedby="privacy-download-hint"{% if error.is_some() %} autofocus{% endif %}></label>
-    <button type="submit">{{ t.get("opac-privacy-download") }}</button>
+    {% call proving::prove_again(prove_download, "privacy-download-hint", error.is_some()) %}{% endcall %}
+    {% if prove_download.password || prove_download.proved %}<button type="submit">{{ t.get("opac-privacy-download") }}</button>{% endif %}
   </form>
 </section>
 <section class="panel" aria-labelledby="privacy-correct-title">
@@ -84,10 +84,9 @@
   </form>{% else %}<form class="patron-login-form" method="post" action="/conta/privacidade/apagar">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <p class="muted" id="privacy-erase-hint">{{ t.get("opac-privacy-erase-password-hint") }}</p>
-    <label>{{ t.get("opac-privacy-password") }}
-      <input type="password" name="senha" required maxlength="128" autocomplete="current-password" aria-describedby="privacy-erase-hint"{% if erasure.error.is_some() %} autofocus{% endif %}></label>
-    <label class="privacy-confirm"><input type="checkbox" name="confirmo" value="1"> {{ t.get("opac-privacy-forget-confirm") }}</label>
-    <button type="submit">{{ t.get("opac-privacy-erase") }}</button>
+    {% call proving::prove_again(prove_erasure, "privacy-erase-hint", erasure.error.is_some()) %}{% endcall %}
+    {% if prove_erasure.password || prove_erasure.proved %}<label class="privacy-confirm"><input type="checkbox" name="confirmo" value="1"> {{ t.get("opac-privacy-forget-confirm") }}</label>
+    <button type="submit">{{ t.get("opac-privacy-erase") }}</button>{% endif %}
   </form>{% endif %}
 </section>{% endif %}
 {# The program's own policy, apart from the library's data above (docs/specs/operations/privacy-policy.md, item 3). #}

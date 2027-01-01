@@ -201,6 +201,7 @@ pub(crate) fn standing(connection: &Connection, actor: i64) -> Result<Standing, 
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteOutput, Failed> {
     let connection = tx.connection();
     guard_system(tx, command)?;
+    crate::staff_delegation::guard(tx, command)?;
     let before = account_permissions(connection, false)?;
     let had_administrator = keeps_an_administrator(account_permissions(connection, true)?.values());
     let had_way_in = crate::staff_accounts::is_way_in(connection, None)?;
@@ -211,7 +212,17 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteO
             profile,
             name,
             permissions,
+            read,
         } => {
+            crate::read_marks::unchanged(
+                read.as_ref(),
+                || {
+                    let profiles = read_profiles(connection)?;
+                    let stored = profiles.iter().find(|stored| Some(stored.id) == *profile);
+                    Ok::<_, rusqlite::Error>(stored.map(StaffProfile::mark))
+                },
+                ProfileRefusal::Stale,
+            )?;
             let id = save(connection, *profile, name, permissions)?;
             created = profile.is_none().then_some(id);
         }
@@ -221,7 +232,13 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteO
             login,
             password_hash,
             profile,
-        } => crate::staff_accounts::open(connection, login, password_hash, *profile)?,
+        } => {
+            let staff = crate::staff_accounts::open(connection, login, password_hash, *profile)?;
+            let reach = crate::staff_delegation::of_a_new_account(tx)?;
+            if reach != Reach::Everywhere {
+                set_reach(connection, staff, &reach)?;
+            }
+        }
         ProfileCommand::SetPassword {
             staff,
             password_hash,
@@ -288,13 +305,6 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteO
 /// change the password of such an account would hold its permissions all the same.
 fn guard_system(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<(), Failed> {
     let connection = tx.connection();
-    let Some(actor) = tx.actor() else {
-        return Ok(());
-    };
-    match standing(connection, actor)? {
-        Standing::Active(granted) if !granted.contains(&Permission::System) => {}
-        Standing::Active(_) | Standing::NoAccount | Standing::Disabled => return Ok(()),
-    }
     let held = |sql: &str, id: i64| {
         connection
             .query_row_cached(sql, params![id, Permission::System.as_str()], |_| Ok(()))
@@ -331,11 +341,37 @@ fn guard_system(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<(), Failed
         | ProfileCommand::SetReach { staff, .. }
         | ProfileCommand::SetEmergency { staff, .. } => by_account(*staff)?,
     };
-    let row = crate::policy::staff_row(connection).map_err(StoreError::from)?;
-    if reached && StaffPolicy::resolve(&row).protect_system_accounts().value {
+    if reached && is_guarded(tx)? {
         return Err(refused(ProfileRefusal::SystemProtected));
     }
     Ok(())
+}
+
+/// Whether what holds the system permission is closed to whoever sends this command: the
+/// library chose to protect it, and the account does not hold it (item 48a).
+fn is_guarded(tx: &WriteTx<'_>) -> Result<bool, Failed> {
+    let Some(actor) = tx.actor() else {
+        return Ok(false);
+    };
+    match standing(tx.connection(), actor)? {
+        Standing::Active(granted) if !granted.contains(&Permission::System) => {}
+        Standing::Active(_) | Standing::NoAccount | Standing::Disabled => return Ok(false),
+    }
+    let row = crate::policy::staff_row(tx.connection()).map_err(StoreError::from)?;
+    Ok(StaffPolicy::resolve(&row).protect_system_accounts().value)
+}
+
+/// Whether `staff` holds the system permission and is closed to whoever sends this command.
+pub(crate) fn guards_account(tx: &WriteTx<'_>, staff: StaffId) -> Result<bool, Failed> {
+    let held: bool = tx
+        .connection()
+        .query_row_cached(
+            "SELECT EXISTS(SELECT 1 FROM staff_permissions WHERE staff_id = ?1 AND permission = ?2)",
+            params![staff.0, Permission::System.as_str()],
+            |row| row.get(0),
+        )
+        .map_err(StoreError::from)?;
+    Ok(held && is_guarded(tx)?)
 }
 
 fn save(
@@ -497,7 +533,7 @@ pub(crate) fn follow(connection: &Connection, staff: i64, profile: i64) -> Resul
     Ok(())
 }
 
-fn permission(name: &str) -> Result<Permission, rusqlite::Error> {
+pub(crate) fn permission(name: &str) -> Result<Permission, rusqlite::Error> {
     Permission::from_name(name).ok_or_else(|| {
         rusqlite::Error::FromSqlConversionFailure(
             1,

@@ -16,56 +16,80 @@ use elzevir_domain::acquisitions::agreement::AgreementState;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::patron::PatronCategoryId;
 use jiff::civil::Date;
-use rusqlite::{Connection, OptionalExtension as _, params};
+use rusqlite::{Connection, OptionalExtension as _, Row, params};
 
 use super::{Failed, day, refused, storage, titles, word};
 use crate::cached::CachedStatements as _;
+
+const HELD: &str = "SELECT k.id, k.name, k.in_use, p.id,
+        CASE WHEN p.public_name = '' THEN p.name ELSE p.public_name END,
+        p.address, p.needs_proxy, t.listed, t.left_on, t.id
+    FROM online_titles t
+    JOIN online_packages k ON k.id = t.package_id
+    LEFT JOIN online_platforms p ON p.id = k.platform_id";
 
 /// Every title of a package tied to the Instance, those that left too.
 pub(super) fn held(
     connection: &Connection,
     instance: InstanceId,
 ) -> rusqlite::Result<Vec<HeldTitle>> {
+    all_held(
+        connection,
+        &format!("{HELD} WHERE t.instance_id = ?1 ORDER BY k.id, t.id"),
+        instance.0,
+    )
+}
+
+/// The title, when it has no record and its package shows those (item 71).
+pub(super) fn held_loose(
+    connection: &Connection,
+    title: TitleId,
+) -> rusqlite::Result<Vec<HeldTitle>> {
+    all_held(
+        connection,
+        &format!(
+            "{HELD} JOIN online_shown_packages s ON s.package_id = k.id
+             WHERE t.id = ?1 AND t.instance_id IS NULL"
+        ),
+        title.0,
+    )
+}
+
+fn all_held(connection: &Connection, sql: &str, id: i64) -> rusqlite::Result<Vec<HeldTitle>> {
     let mut held = connection
-        .prepare_cached(
-            "SELECT k.id, k.name, k.in_use, p.id,
-                    CASE WHEN p.public_name = '' THEN p.name ELSE p.public_name END,
-                    p.address, p.needs_proxy, t.listed, t.left_on, t.id
-             FROM online_titles t
-             JOIN online_packages k ON k.id = t.package_id
-             LEFT JOIN online_platforms p ON p.id = k.platform_id
-             WHERE t.instance_id = ?1
-             ORDER BY k.id, t.id",
-        )?
-        .query_map([instance.0], |row| {
-            let platform: Option<i64> = row.get(3)?;
-            Ok(HeldTitle {
-                id: TitleId(row.get(9)?),
-                package: PackageId(row.get(0)?),
-                package_name: row.get(1)?,
-                is_in_use: row.get(2)?,
-                audience: Audience::Everybody,
-                platform: platform
-                    .map(|id| {
-                        Ok::<_, rusqlite::Error>(HeldPlatform {
-                            id: PlatformId(id),
-                            name: row.get(4)?,
-                            address: row.get(5)?,
-                            needs_proxy: row.get(6)?,
-                        })
-                    })
-                    .transpose()?,
-                grants: Vec::new(),
-                title: titles::json(row, 7)?,
-                left_on: day(row, 8)?,
-            })
-        })?
+        .prepare_cached(sql)?
+        .query_map([id], held_row)?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     for one in &mut held {
         one.audience = audience(connection, one.package)?;
         one.grants = grants(connection, one.package)?;
     }
     Ok(held)
+}
+
+/// A title, with whom it is for and what its agreements give still to be read.
+fn held_row(row: &Row<'_>) -> rusqlite::Result<HeldTitle> {
+    let platform: Option<i64> = row.get(3)?;
+    Ok(HeldTitle {
+        id: TitleId(row.get(9)?),
+        package: PackageId(row.get(0)?),
+        package_name: row.get(1)?,
+        is_in_use: row.get(2)?,
+        audience: Audience::Everybody,
+        platform: platform
+            .map(|id| {
+                Ok::<_, rusqlite::Error>(HeldPlatform {
+                    id: PlatformId(id),
+                    name: row.get(4)?,
+                    address: row.get(5)?,
+                    needs_proxy: row.get(6)?,
+                })
+            })
+            .transpose()?,
+        grants: Vec::new(),
+        title: titles::json(row, 7)?,
+        left_on: day(row, 8)?,
+    })
 }
 
 /// Whom the package is for.

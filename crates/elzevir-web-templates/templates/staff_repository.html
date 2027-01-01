@@ -78,6 +78,12 @@
   </table>
   </div>
   {% endif %}
+  {% if let Some(text) = f.text %}<form class="desk-fields desk-text" method="post" action="/equipe/repositorio/{{ key }}">
+    {% call token() %}{% endcall %}<input type="hidden" name="file" value="{{ f.id }}">
+    <label>{{ t.get("desk-text-of") }} <select name="recording"><option value="">{{ t.get("desk-text-none") }}</option>{% for (id, label, chosen) in text.recordings %}<option value="{{ id }}"{% if *chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label>{{ t.get("desk-text-kind") }} <select name="kind"><option value="captions">{{ t.get("desk-text-captions") }}</option><option value="transcript"{% if text.transcript %} selected{% endif %}>{{ t.get("desk-text-transcript") }}</option></select></label>
+    <button class="tool-btn" name="action" value="text">{{ t.get("desk-text-save") }}</button>
+  </form>{% endif %}
   <form class="desk-upload" method="post" enctype="multipart/form-data" action="/equipe/repositorio/{{ key }}/files/{{ f.id }}/upload">
     {% call token() %}{% endcall %}
     <input type="hidden" name="operation" value="{{ f.operation }}">

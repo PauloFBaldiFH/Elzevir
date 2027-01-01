@@ -592,6 +592,9 @@ pub enum SuggestionOutput {
 /// Why a suggestion write was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum SuggestionRefusal {
+    /// Someone else changed it since the form was opened.
+    #[error("someone else changed it since it was read")]
+    Stale,
     /// A field breaks its rule (item 1).
     #[error("the field `{}` is not valid", .0.name())]
     BadField(SuggestionField),
@@ -680,6 +683,7 @@ impl SuggestionRefusal {
     #[must_use]
     pub const fn message_key(self) -> &'static str {
         match self {
+            Self::Stale => "form-stale",
             Self::BadField(_) => "suggestion-error-field",
             Self::Missing(_) => "suggestion-error-missing",
             Self::Limit(LimitRefusal::TooManyInPeriod { .. }) => "suggestion-error-period",

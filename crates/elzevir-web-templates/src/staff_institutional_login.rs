@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::I18n;
+use crate::{BarBranch, I18n, Notice};
 
 /// A provider in the list.
 pub struct ProviderRow {
@@ -126,4 +126,204 @@ pub struct ProviderPage<'a> {
     pub no_flow: bool,
     /// Where the removal is sent, when it is registered.
     pub remove: Option<String>,
+    /// The offer to the staff, when it is registered.
+    pub offer: Option<ProviderOffer>,
+    /// Whether the offer was just changed.
+    pub offered: bool,
+    /// The offer to the patrons, when it is registered.
+    pub patrons: Option<PatronOfferPart>,
+    /// Whether that offer was just changed.
+    pub offered_to_patrons: bool,
+    /// How many accounts are linked there, in words; `None` when none is.
+    pub linked: Option<String>,
+}
+
+/// Whether the staff enter by a provider.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says one thing about the page"
+)]
+pub struct ProviderOffer {
+    /// Where the change is sent.
+    pub action: String,
+    /// Whether the library offers it.
+    pub offered: bool,
+    /// Whether they enter by it now.
+    pub in_force: bool,
+    /// Whether what is written passed its test.
+    pub tested: bool,
+    /// Whether the password kept here no longer opens for who is linked.
+    pub only: bool,
+}
+
+/// How the patrons enter by a provider.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says one thing about the page"
+)]
+pub struct PatronOfferPart {
+    /// Whether the password kept here no longer opens for who is linked.
+    pub only: bool,
+    /// Where the change is sent.
+    pub action: String,
+    /// Whether the library offers it.
+    pub offered: bool,
+    /// Whether they enter by it now.
+    pub in_force: bool,
+    /// Whether what is written passed its test.
+    pub tested: bool,
+    /// The address to register at the provider for them; `None` while the server does not
+    /// know the address of the public site.
+    pub return_address: Option<String>,
+    /// What the first sign-in may find the record by.
+    pub choices: Vec<FindByChoice>,
+    /// The field of the provider with the number.
+    pub field: String,
+    /// Whether that field was refused.
+    pub wrong_field: bool,
+    /// How many patrons are linked there, in words; `None` when none is.
+    pub linked: Option<String>,
+}
+
+/// What the first sign-in of a patron may find the record by.
+pub struct FindByChoice {
+    /// Its value in the form.
+    pub value: &'static str,
+    /// What it is called.
+    pub name: String,
+    /// How many patrons have it, in words.
+    pub found: String,
+    /// Whether it is the one chosen.
+    pub chosen: bool,
+}
+
+/// A sign-in of the institution that a patron enters by.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PatronWay {
+    /// The number of the provider.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// Since when, in words.
+    pub since: String,
+}
+
+/// The end of a patron's session, which goes on to end the one of the provider.
+#[derive(Template)]
+#[template(path = "opac_leaving.html")]
+pub struct OpacLeaving<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Where the provider ends its session.
+    pub address: &'a str,
+}
+
+/// What became of authorizing a desk exception at the institution's sign-in.
+#[derive(Template)]
+#[template(path = "staff_exception_authorized.html")]
+pub struct ExceptionAuthorized<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The login of who authorized it.
+    pub login: Option<&'a str>,
+    /// Why nobody did.
+    pub refused: Option<String>,
+    /// Where the provider ends the session of who was proved.
+    pub leaves_at: Option<&'a str>,
+}
+
+/// The branch, asked of whoever the institution proved.
+#[derive(Template)]
+#[template(path = "staff_sign_in_branch.html")]
+pub struct BranchAtSignIn<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of this step.
+    pub csrf: &'a str,
+    /// The name of the provider.
+    pub provider: &'a str,
+    /// Where it is sent.
+    pub action: String,
+    /// The branches; the chosen is marked.
+    pub branches: &'a [BarBranch],
+    /// The key of why the last choice did not serve.
+    pub error: Option<&'static str>,
+}
+
+/// A provider as an account sees it.
+pub struct LinkedRow {
+    /// Its number.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// Whether the staff enter by it now.
+    pub offered: bool,
+    /// Since when the account is linked there, in words.
+    pub since: Option<String>,
+}
+
+/// One's own ways to enter by the institution's sign-in.
+#[derive(Template)]
+#[template(path = "staff_own_sign_in.html")]
+pub struct OwnSignIn<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The login of the account.
+    pub login: &'a str,
+    /// The address of the page.
+    pub page: &'static str,
+    /// The providers.
+    pub rows: Vec<LinkedRow>,
+    /// What was just done.
+    pub notice: Option<Notice>,
+}
+
+/// An invitation to link an account.
+#[derive(Template)]
+#[template(path = "staff_invitation.html")]
+pub struct InvitationPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The login of the account; `None` when the invitation is not valid.
+    pub login: Option<String>,
+    /// The providers, each with where it begins.
+    pub ways: Vec<(String, String)>,
+    /// Why the last attempt linked nothing.
+    pub refused: Option<String>,
+}
+
+/// Who came from the provider, before the account is linked to them.
+#[derive(Template)]
+#[template(path = "staff_link_confirmation.html")]
+pub struct LinkConfirmation<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of this step.
+    pub csrf: &'a str,
+    /// Where it is sent.
+    pub action: String,
+    /// The login of the account.
+    pub login: &'a str,
+    /// The name of the provider.
+    pub provider: &'a str,
+    /// What the provider says of the person, each with its name.
+    pub who: Vec<(String, String)>,
+    /// Whether it asks for the password of here.
+    pub asks_password: bool,
+    /// Why the last confirmation linked nothing.
+    pub refused: Option<&'a str>,
+}
+
+/// The part of an account's page about the institution's sign-in.
+pub struct AccountSignIn {
+    /// The providers.
+    pub rows: Vec<LinkedRow>,
+    /// Until when its invitation is valid, in words.
+    pub invited: Option<String>,
+    /// The address of an invitation just made, told once.
+    pub made: Option<String>,
+    /// Whether an invitation can be made: a provider is offered.
+    pub can_invite: bool,
 }

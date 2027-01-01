@@ -20,6 +20,7 @@ use super::{Server, assert_status, library, sign_in, start, value_of};
 use crate::store_access::{open, submit};
 
 mod access;
+mod loose;
 
 const HOME: &str = "/equipe/acervo-online";
 const AGREEMENTS: &str = "/equipe/acervo-online/acordos";

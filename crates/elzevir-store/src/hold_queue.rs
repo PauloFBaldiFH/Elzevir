@@ -8,7 +8,7 @@ use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::circulation_settings::Impact;
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::hold_queue::{
-    CopiesAt, HoldMove, HoldMoved, QueuedTitle, QueuedTitles, TitleHold, TitleQueue,
+    CopiesAt, HoldMove, HoldMoved, QueuedTitle, QueuedTitles, TitleHold, TitleQueue, VolumeWanted,
 };
 use elzevir_app::holds::HoldRefused;
 use elzevir_domain::catalog::{BranchId, InstanceId};
@@ -125,7 +125,10 @@ fn holds(connection: &Connection, instance: InstanceId) -> rusqlite::Result<Vec<
     connection
         .prepare_cached(
             "SELECT h.id, h.patron_id, p.surname, coalesce(p.preferred_name, p.first_name), h.placed_on, h.pickup_id, b.name,
-                    h.priority, h.found, h.suspended, h.suspended_until, h.item_level, i.barcode
+                    h.priority, h.found, h.suspended, h.suspended_until, h.item_level, i.barcode,
+                    h.volume, NOT EXISTS (SELECT 1 FROM item_volumes v
+                                          WHERE v.instance_id = h.instance_id
+                                            AND v.key = lower(replace(h.volume, ' ', '')))
              FROM holds h
              JOIN patrons p ON p.id = h.patron_id
              JOIN branches b ON b.id = h.pickup_id
@@ -148,6 +151,13 @@ fn holds(connection: &Connection, instance: InstanceId) -> rusqlite::Result<Vec<
                 found: found.as_deref().and_then(Found::from_code),
                 suspended: suspension(row.get(9)?, row.get(10)?, 10)?,
                 one_item: row.get(11)?,
+                volume: match row.get(13)? {
+                    Some(volume) => Some(VolumeWanted {
+                        volume,
+                        gone: row.get(14)?,
+                    }),
+                    None => None,
+                },
                 barcode: row
                     .get::<_, Option<String>>(12)?
                     .filter(|barcode| !barcode.is_empty()),

@@ -1,0 +1,133 @@
+# Koha 26.05.06, tools/koha-parity/edifact_read.pl
+file	message	line	what	value
+quote.edi	0	0	interchange_control_reference	Q0000001
+quote.edi	0	0	application_reference	QUOTES
+quote.edi	1	0	type	QUOTES
+quote.edi	1	0	code	31C
+quote.edi	1	0	number	COT 27/1
+quote.edi	1	0	date	20270104
+quote.edi	1	0	expires	20270204
+quote.edi	1	0	buyer	7890000000024
+quote.edi	1	0	supplier	7890000000017
+quote.edi	1	0	order	Compra de janeiro
+quote.edi	1	1	line	1
+quote.edi	1	1	product	9780000000019
+quote.edi	1	1	also	0000000019
+quote.edi	1	1	about.010	Fictícia
+quote.edi	1	1	about.011	Autora
+quote.edi	1	1	about.050	O livro que ninguém escreveu, ou a história de um título muito comprido que não cabe: parte 2
+quote.edi	1	1	about.110	Cidade Fictícia
+quote.edi	1	1	about.120	Editora d'Água + Cia
+quote.edi	1	1	about.170	2026
+quote.edi	1	1	about.180	304 p.
+quote.edi	1	1	about.190	Coleção Inventada
+quote.edi	1	1	about.230	869.93
+quote.edi	1	1	about.240	B869.3
+quote.edi	1	1	quantity	2
+quote.edi	1	1	copy.0.copy	001
+quote.edi	1	1	copy.0.branch	CENTRAL
+quote.edi	1	1	copy.0.fund_allocation	COMPRAS
+quote.edi	1	1	copy.0.sequence_code	ADULTO
+quote.edi	1	1	copy.0.stock_category	LIVRO
+quote.edi	1	1	copy.0.shelfmark	869.93 F447l
+quote.edi	1	1	copy.0.copy_value	39.90
+quote.edi	1	1	copy.0.library_rotation_plan	RODA1
+quote.edi	1	1	copy.1.copy	002
+quote.edi	1	1	copy.1.branch	BAIRRO
+quote.edi	1	1	copy.1.fund_allocation	COMPRAS
+quote.edi	1	1	copy.1.sequence_code	INFANTIL
+quote.edi	1	1	copy.1.stock_category	LIVRO
+quote.edi	1	1	note	Chega em duas semanas
+quote.edi	1	1	internal	Nota da casa
+quote.edi	1	1	information	39.90
+quote.edi	1	1	quote	COT271-0001
+quote.edi	1	2	line	2
+quote.edi	1	2	product	9780000000026
+quote.edi	1	2	about.009	Outra, Pessoa
+quote.edi	1	2	about.050	Título curto
+quote.edi	1	2	quantity	1
+quote.edi	1	2	copy.0.copy	001
+quote.edi	1	2	copy.0.branch	CENTRAL
+quote.edi	1	2	copy.0.stock_category	DVD
+quote.edi	1	2	information	120
+quote.edi	1	2	quote	COT271-0002
+response.edi	0	0	interchange_control_reference	R0000001
+response.edi	0	0	application_reference	ORDRSP
+response.edi	1	0	type	ORDRSP
+response.edi	1	0	code	231
+response.edi	1	0	number	RESP1
+response.edi	1	0	date	20270105
+response.edi	1	0	buyer	7890000000024
+response.edi	1	0	supplier	7890000000017
+response.edi	1	0	order	00000000012
+response.edi	1	1	line	1
+response.edi	1	1	action	24
+response.edi	1	1	also	0000000019
+response.edi	1	1	quantity	2
+response.edi	1	1	available	20270120
+response.edi	1	1	line_code	NP
+response.edi	1	1	line_list	8B
+response.edi	1	1	information	41.50
+response.edi	1	1	order_line	1201
+response.edi	1	2	line	2
+response.edi	1	2	action	2
+response.edi	1	2	also	0000000027
+response.edi	1	2	quantity	1
+response.edi	1	2	line_text	Esgotado na editora
+response.edi	1	2	line_code	OP
+response.edi	1	2	line_list	8B
+response.edi	1	2	order_line	1202
+response.edi	1	3	line	3
+response.edi	1	3	action	5
+response.edi	1	3	also	9780000000033 9780000000040
+response.edi	1	3	quantity	1
+response.edi	1	3	line_code	100
+response.edi	1	3	line_list	12B
+response.edi	1	3	information	25
+response.edi	1	3	order_line	1203
+response.edi	1	3	supplier_line	V-9
+invoice.edi	0	0	interchange_control_reference	I0000001
+invoice.edi	0	0	application_reference	INVOIC
+invoice.edi	1	0	type	INVOIC
+invoice.edi	1	0	code	380
+invoice.edi	1	0	number	NF 1001
+invoice.edi	1	0	date	20270109
+invoice.edi	1	0	tax_date	20270110
+invoice.edi	1	0	buyer	7890000000024
+invoice.edi	1	0	supplier	7890000000017
+invoice.edi	1	0	delivery	12.5
+invoice.edi	1	1	line	1
+invoice.edi	1	1	product	9780000000019
+invoice.edi	1	1	about.009	Fictícia, Autora
+invoice.edi	1	1	about.050	O livro que ninguém escreveu
+invoice.edi	1	1	quantity	2
+invoice.edi	1	1	invoiced	2
+invoice.edi	1	1	copy.0.copy	001
+invoice.edi	1	1	copy.0.barcode	900001
+invoice.edi	1	1	copy.0.branch	CENTRAL
+invoice.edi	1	1	copy.0.sequence_code	ADULTO
+invoice.edi	1	1	copy.1.copy	002
+invoice.edi	1	1	copy.1.barcode	900002
+invoice.edi	1	1	copy.1.branch	BAIRRO
+invoice.edi	1	1	copy.1.sequence_code	INFANTIL
+invoice.edi	1	1	net	33.01
+invoice.edi	1	1	gross	41.50
+invoice.edi	1	1	amount	66.02
+invoice.edi	1	1	discount	16.98
+invoice.edi	1	1	tax	1.35
+invoice.edi	1	1	order_line	1201
+invoice.edi	2	0	type	INVOIC
+invoice.edi	2	0	code	380
+invoice.edi	2	0	number	NF 1002
+invoice.edi	2	0	date	20270110
+invoice.edi	2	0	tax_date	20270110
+invoice.edi	2	0	buyer	7890000000024
+invoice.edi	2	0	supplier	7890000000017
+invoice.edi	2	0	delivery	0
+invoice.edi	2	1	line	1
+invoice.edi	2	1	product	9780000000033
+invoice.edi	2	1	quantity	1
+invoice.edi	2	1	invoiced	1
+invoice.edi	2	1	net	25
+invoice.edi	2	1	amount	25
+invoice.edi	2	1	order_line	1203

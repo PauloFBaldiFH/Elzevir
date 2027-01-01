@@ -443,7 +443,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
                     E::ReportDestination,
                     as_variant!(output, WriteOutput::ReportDestinationMade).copied(),
                 ),
-                C::Set(id, _) | C::Delete(id, _) => touched.id(E::ReportDestination, id.0),
+                C::Set(id, _, _) | C::Delete(id, _) => touched.id(E::ReportDestination, id.0),
             }
             .or(Untouched::Bulk)
         }
@@ -617,6 +617,7 @@ fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
             .maybe(E::StaffAccount, refused.staff.map(|staff| staff.0))
             .or(Untouched::Run),
         StaffCommand::SignedIn(signed_in) => one(E::StaffAccount, signed_in.staff.0),
+        StaffCommand::Link(command) => one(E::StaffAccount, command.staff().0),
         // The account's own change, kept on the account and on the branch it went to.
         StaffCommand::ActiveBranch(change) => Touches::default()
             .id(E::StaffAccount, change.staff.0)
@@ -857,6 +858,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         PatronCommand::SetGuarantors {
             patron: id,
             guarantors,
+            ..
         } => Touches::default()
             .id(E::Patron, id.0)
             .ids(E::Patron, guarantors.iter().filter_map(guarantor_patron))
@@ -876,6 +878,8 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         | PatronCommand::MigrateKohaGuarantors(_)
         | PatronCommand::ImportSheet(_) => Touched::Nothing(Untouched::Bulk),
         PatronCommand::Recovery(command) => families::recovery(command, output),
+        PatronCommand::SignInLink(_) => as_variant!(output, PatronOutput::SignInLink)
+            .map_or(Touched::Nothing(Untouched::Run), |id| patron(id.0)),
         // A kept or withdrawn request is not a patron yet.
         PatronCommand::SelfRegister(_) | PatronCommand::RegistrationRequest(_) => {
             as_variant!(output, PatronOutput::SelfRegistered)
@@ -1178,6 +1182,43 @@ fn moved(change: &crate::hold_queue::HoldMove, output: &CirculationOutput) -> To
         .or(Untouched::Run)
 }
 
+/// The titles, the Items and the patrons of the bookings a write touched, and what it says of
+/// booking (bookings.md, item 22).
+fn booked(command: &crate::bookings::BookingCommand, output: &CirculationOutput) -> Touched {
+    use crate::bookings::{BookingCommand, BookingOutput};
+    let done: Vec<_> = as_variant!(output, CirculationOutput::Booking)
+        .into_iter()
+        .flat_map(BookingOutput::touched)
+        .collect();
+    let (policies, item) = match command {
+        BookingCommand::SetPolicies { policies, .. } => (policies.as_slice(), None),
+        BookingCommand::SetItem { item, .. } => (&[][..], Some(item.0)),
+        BookingCommand::Make { .. }
+        | BookingCommand::Change { .. }
+        | BookingCommand::Cancel { .. }
+        | BookingCommand::OwnCancel { .. }
+        | BookingCommand::Close { .. } => (&[][..], None),
+    };
+    Touches::default()
+        .ids(AuditEntity::Patron, done.iter().map(|done| done.patron.0))
+        .ids(
+            AuditEntity::Instance,
+            done.iter().map(|done| done.instance.0),
+        )
+        .ids(
+            AuditEntity::Item,
+            (done.iter().flat_map(|done| [done.item, done.had]))
+                .flatten()
+                .map(|item| item.0)
+                .chain(item),
+        )
+        .ids(
+            AuditEntity::CirculationPolicy,
+            policies.iter().map(|policy| policy.0),
+        )
+        .or(Untouched::Run)
+}
+
 /// The hold of a recall and those it passed, both patrons and the Item (recall.md, item 25).
 fn recalled(command: &crate::recalls::RecallCommand, output: &CirculationOutput) -> Touched {
     let done = as_variant!(output, CirculationOutput::Recalled);
@@ -1365,6 +1406,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::CollectWaitingHold(collect) => collected(collect, output),
         CirculationCommand::MoveHold(change) => moved(change, output),
         CirculationCommand::Recall(command) => recalled(command, output),
+        CirculationCommand::Booking(command) => booked(command, output),
         CirculationCommand::SetHoldAside(aside) => Touches::default()
             .id(E::Hold, aside.hold.0)
             .barcode(&aside.barcode)

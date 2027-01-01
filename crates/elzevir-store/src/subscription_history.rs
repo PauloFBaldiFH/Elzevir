@@ -3,8 +3,9 @@
 //! (docs/specs/serials/history-and-alerts.md, items 1 to 4 and 7).
 
 use elzevir_app::commands::WriteRefusal;
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::subscriptions::{
-    HistorySettings, SubscriptionId, SubscriptionOutput, SubscriptionRefusal,
+    HistorySettings, SubscriptionId, SubscriptionOutput, SubscriptionRefusal, history_mark,
 };
 use elzevir_domain::serial::history::{History, HistoryForm};
 use elzevir_domain::serial::receiving::{HistoryLists, IssueState, still_held};
@@ -92,6 +93,7 @@ pub(crate) fn edit_history(
     connection: &Connection,
     id: SubscriptionId,
     form: &HistoryForm,
+    read: Option<&ReadMark>,
 ) -> Result<SubscriptionOutput, Failed> {
     let exists = connection
         .query_row("SELECT 1 FROM subscriptions WHERE id = ?1", [id.0], |_| {
@@ -103,6 +105,11 @@ pub(crate) fn edit_history(
     if !exists {
         return Err(refused(SubscriptionRefusal::Unknown));
     }
+    crate::read_marks::unchanged(
+        read,
+        || read_history(connection, id).map(|stored| stored.as_ref().map(history_mark)),
+        SubscriptionRefusal::HistoryStale,
+    )?;
     // The form may come from anywhere that serializes one: its rules hold here too.
     let history = form.clone().checked().map_err(|refusals| {
         let first = refusals.first().copied();

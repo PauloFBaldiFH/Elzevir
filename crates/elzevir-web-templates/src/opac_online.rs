@@ -21,6 +21,27 @@ impl OnlineAccess {
     }
 }
 
+/// The titles of packages without a record that a search found
+/// (docs/specs/acquisitions/electronic-resources.md, item 73).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LooseTitles {
+    /// Those shown.
+    pub titles: Vec<SubscribedTitle>,
+    /// Whether there are others.
+    pub has_more: bool,
+}
+
+/// A title the library subscribes to and has no record of.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscribedTitle {
+    /// Its name.
+    pub name: String,
+    /// The first author of a book; empty when the vendor says none.
+    pub author: String,
+    /// Where it is read.
+    pub lines: Vec<SubscribedLine>,
+}
+
 /// An address of the record.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OnlineAddress {
@@ -30,6 +51,8 @@ pub struct OnlineAddress {
     pub link: bool,
     /// The way through the institution's proxy (docs/specs/opac/full-text.md, item 2).
     pub through: Option<String>,
+    /// The player, for a recording kept in a site of the library.
+    pub view: Option<crate::FileView>,
 }
 
 /// What the library subscribes to on one platform.

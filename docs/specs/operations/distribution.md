@@ -22,6 +22,13 @@ Recovery before switching the executable restarts the previous version without r
 
 Additional instances (`--id`/`-Id` other than `library`) use executable in their own program directory. The first installation refuses to overwrite an existing executable without corresponding configuration. A rerun with valid database and configuration, but still missing service, records and starts the service before going through the update stream; it does not recreate database or administrator.
 
+## The signature of a version
+
+1. The publishing job signs `SHA256SUMS` with the updater key of the desktop window and attaches `SHA256SUMS.sig`. The signature names the version. Without the key the release stops before it is published, because no installed program could update to it.
+2. `elzevir update` and the panel's Updates section download the signature before the package. Checksums the project did not sign, a signature of another version, or none, are refused, and nothing is installed. The sums alone only show that a download is whole: they come from the same page as the packages.
+3. The program carries the public key; a test compares it with the one in `desktop/tauri.conf.json`. Losing the private key ends updates for every installed program, so whoever keeps the project keeps a copy of it outside GitHub.
+4. A program from before this rule updates as it did. The first installation, by the scripts or by hand, and a package given with `--package` are not checked: they rest on HTTPS and on the page of the project.
+
 ## Test builds
 
 The `Dev build` workflow has a button (Actions, "Run workflow", on any branch) that compiles `elzevir` from that branch's commit for Windows x86_64 and ARM64 (MSVC, static runtime) and Linux x86_64 and AArch64 (static musl), runs the same packaged-binary check as a release, and publishes the packages under one pre-release with the fixed tag `dev-build`. Each run moves the tag to the new commit and replaces the files, so the download addresses never change: `releases/download/dev-build/elzevir-<system>-<arch>` with `windows-x86_64.zip`, `windows-arm64.zip`, `linux-x86_64.tar.gz` and `linux-arm64.tar.gz`, plus `SHA256SUMS`. The Windows packages also carry `elzevir-tray.exe`. The release notes name the branch, the commit and the version the program reports, which is the workspace version: a test build is not a release and never marks itself as the latest. `dev-build` is not SemVer, so the installers' `latest`, `elzevir update` and the desktop window never offer it. Only people with write access to the repository can run the workflow.

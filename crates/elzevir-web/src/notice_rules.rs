@@ -14,6 +14,7 @@ use elzevir_app::circulation_rules::{
     RuleBook,
 };
 use elzevir_app::notices::{PhoneChannel, PhoneTestError};
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::due_notice::DueNotices;
@@ -25,8 +26,8 @@ use elzevir_domain::notice_text::{
 };
 use elzevir_domain::patron::PatronCategoryId;
 use elzevir_web_templates::{
-    I18n, NoticeLevelRow, NoticePreview, NoticeRuleLine, NoticeTextBranch, NoticeTextForm,
-    NoticeTextLanguage, NoticeTextState, StaffNoticeRules,
+    DueNoticesForm, I18n, NoticeLevelRow, NoticePreview, NoticeRuleLine, NoticeTextBranch,
+    NoticeTextForm, NoticeTextLanguage, NoticeTextState, StaffNoticeRules,
 };
 use serde::Deserialize;
 
@@ -80,6 +81,9 @@ struct Shown {
     branch: Option<BranchId>,
     category: Option<PatronCategoryId>,
     typed: Option<[LevelFields; 3]>,
+    /// The message preferences of each category as typed, after a refusal, with the mark each
+    /// was read with.
+    typed_due: Option<Vec<(PatronCategoryId, DueNotices, String)>>,
     /// A notice text as typed, after a refusal.
     typed_text: Option<(NoticeTextKind, NoticeText)>,
     saved: bool,
@@ -92,6 +96,8 @@ struct Shown {
     preview: Option<(NoticeTextKind, Previewed)>,
     /// Whose texts are shown, and in which language.
     scope: Scope,
+    /// The mark the form of what was typed was read with.
+    read: String,
 }
 
 /// Query string of the page.
@@ -253,12 +259,20 @@ pub(crate) async fn notices(
     }
 }
 
+/// An overdue rule as posted.
+struct PostedRule {
+    csrf: String,
+    branch: Option<BranchId>,
+    category: PatronCategoryId,
+    levels: [LevelFields; 3],
+    /// The mark of the rule as the form showed it; empty when it sent none.
+    read: String,
+}
+
 /// The posted overdue rule: the scope, then `d1`..`d3` (days) and `e`, `p`, `r` with the
 /// level's number for e-mail, print and restriction.
-fn read_rule(
-    fields: &[(String, String)],
-) -> Option<(String, Option<BranchId>, PatronCategoryId, [LevelFields; 3])> {
-    let mut csrf = String::new();
+fn read_rule(fields: &[(String, String)]) -> Option<PostedRule> {
+    let (mut csrf, mut read) = (String::new(), String::new());
     let mut branch = None;
     let mut category = None;
     let mut levels: [LevelFields; 3] = Default::default();
@@ -271,6 +285,7 @@ fn read_rule(
             .and_then(|number| levels.get_mut(number.checked_sub(1)?));
         match (name.as_str(), field, level) {
             ("csrf", ..) => csrf.clone_from(value),
+            ("read", ..) => read.clone_from(value),
             ("branch", ..) => branch = chosen(Some(id()?)).map(BranchId),
             ("category", ..) => category = chosen(Some(id()?)).map(PatronCategoryId),
             (_, "d", Some(level)) => value.trim().clone_into(&mut level.delay),
@@ -280,7 +295,13 @@ fn read_rule(
             _ => return None,
         }
     }
-    Some((csrf, branch, category?, levels))
+    Some(PostedRule {
+        csrf,
+        branch,
+        category: category?,
+        levels,
+        read,
+    })
 }
 
 /// The levels with days; `None` when some days are not a whole number above zero.
@@ -311,7 +332,14 @@ pub(crate) async fn set_overdue_rule(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let Some((csrf, branch, category, typed)) = read_rule(&fields) else {
+    let Some(PostedRule {
+        csrf,
+        branch,
+        category,
+        levels: typed,
+        read,
+    }) = read_rule(&fields)
+    else {
         return (StatusCode::BAD_REQUEST, "unknown field").into_response();
     };
     if !tokens_match(&session.csrf, &csrf) {
@@ -324,6 +352,7 @@ pub(crate) async fn set_overdue_rule(
                 branch,
                 category,
                 levels,
+                read: ReadMark::sent(&read),
             });
             match apply(&book, &session, change).await {
                 Ok(()) => None,
@@ -347,6 +376,7 @@ pub(crate) async fn set_overdue_rule(
         typed_text: None,
         saved: false,
         refused: refusal,
+        read,
         ..Shown::default()
     };
     page(
@@ -371,18 +401,10 @@ async fn apply(
         .map_err(|error| CirculationDeskError::Unavailable(error.to_string()))?
 }
 
-fn due_notices_of(stored: &NoticeRules, category: PatronCategoryId) -> DueNotices {
-    stored
-        .due
-        .iter()
-        .find(|(id, _)| *id == category)
-        .map(|(_, notices)| *notices)
-        .unwrap_or_default()
-}
-
 /// `POST /equipe/admin/avisos/vencimento`: the notices before and on the due date of each
-/// category, in fields ending with `.<category>`; only the categories that changed are
-/// sent (docs/specs/circulation/due-notices.md, item 2).
+/// category, in fields ending with `.<category>`; only the categories whose fields changed
+/// since the page was opened are sent, and all of them are refused when someone else changed
+/// one of those (docs/specs/circulation/due-notices.md, item 2).
 pub(crate) async fn set_due_notices(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -404,13 +426,12 @@ pub(crate) async fn set_due_notices(
     };
     let boxes = crate::due_notices::Boxes::of(&state).await;
     let mut changes = Vec::new();
+    let mut typed = Vec::new();
+    let mut changed_meanwhile = false;
     for (category, _) in &names.categories {
-        let Some(wanted) = crate::due_notices::read_fields(
-            &fields,
-            &format!(".{}", category.0),
-            due_notices_of(&stored, *category),
-            boxes,
-        ) else {
+        let kept = stored.due_of(*category);
+        let suffix = format!(".{}", category.0);
+        let Some(wanted) = crate::due_notices::read_fields(&fields, &suffix, kept, boxes) else {
             let shown = Shown {
                 branch: None,
                 category: None,
@@ -429,17 +450,41 @@ pub(crate) async fn set_due_notices(
             )
             .await;
         };
-        if wanted != due_notices_of(&stored, *category) {
-            changes.push(NoticeChange::Due {
-                category: *category,
-                notices: wanted,
-            });
+        let name = format!("lido{suffix}");
+        let sent = (fields.iter().find(|(field, _)| *field == name))
+            .map_or_else(String::new, |(_, mark)| mark.clone());
+        let read = ReadMark::sent(&sent);
+        typed.push((*category, wanted, sent));
+        // A category left as it was read keeps what someone else gave it meanwhile.
+        if wanted == kept || read == Some(ReadMark::of(&wanted)) {
+            continue;
+        }
+        changed_meanwhile |= (read.as_ref()).is_some_and(|read| *read != ReadMark::of(&kept));
+        changes.push(NoticeChange::Due {
+            category: *category,
+            notices: wanted,
+            read,
+        });
+    }
+    if !changed_meanwhile {
+        for change in changes {
+            match apply(&book, &session, change).await {
+                Ok(()) => {}
+                Err(CirculationDeskError::Refused(CirculationRefusal::Stale)) => {
+                    changed_meanwhile = true;
+                }
+                Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+            }
         }
     }
-    for change in changes {
-        if apply(&book, &session, change).await.is_err() {
-            return StatusCode::SERVICE_UNAVAILABLE.into_response();
-        }
+    if changed_meanwhile {
+        let shown = Shown {
+            typed_due: Some(typed),
+            refused: Some(refusal_text(&state.inner.i18n, &CirculationRefusal::Stale)),
+            ..Shown::default()
+        };
+        let status = StatusCode::UNPROCESSABLE_ENTITY;
+        return page(&state, &session, book, shown, status).await;
     }
     Redirect::to(&format!("{PATH}?saved=1#notice-due")).into_response()
 }
@@ -470,14 +515,12 @@ async fn page(
     let category = shown
         .category
         .or_else(|| names.categories.first().map(|(id, _)| *id));
-    let typed = shown.typed.unwrap_or_else(|| {
-        let levels = stored
-            .overdue
-            .iter()
-            .find(|rule| rule.branch == shown.branch && Some(rule.category) == category)
-            .map_or(&[][..], |rule| rule.levels.as_slice());
-        fields_of(levels)
-    });
+    let (typed, levels_read) = if let Some(typed) = shown.typed {
+        (typed, shown.read.clone())
+    } else {
+        let levels = category.map_or(&[][..], |id| stored.levels_at(shown.branch, id));
+        (fields_of(levels), ReadMark::of(&levels).as_str().to_owned())
+    };
     let boxes = crate::due_notices::Boxes::of(state).await;
     let mut response = render(&StaffNoticeRules {
         t,
@@ -518,30 +561,25 @@ async fn page(
                 restrict: fields.restrict,
             })
             .collect(),
-        due: names
-            .categories
-            .iter()
-            .map(|(id, name)| {
-                let notices = due_notices_of(&stored, *id);
-                (
-                    name.clone(),
-                    crate::due_notices::form_of(notices, format!(".{}", id.0), boxes),
-                )
-            })
-            .collect(),
+        levels_read,
+        due: due_rows(&names, &stored, shown.typed_due.as_deref(), boxes),
         texts: NoticeTextKind::ALL
             .iter()
             .filter(|kind| offered(state, **kind))
             .filter(|kind| shown.scope.language.is_none() || kind.to_patron())
             .filter(|kind| shown.scope.branch.is_none() || kind.of_a_branch())
             .map(|kind| {
-                let typed = (shown.typed_text.as_ref(), shown.typed_short.as_ref());
+                let typed = Typed {
+                    text: shown.typed_text.as_ref(),
+                    short: shown.typed_short.as_ref(),
+                    read: &shown.read,
+                };
                 NoticeTextForm {
                     preview: preview
                         .as_ref()
                         .filter(|(previewed, _)| previewed == kind)
                         .map(|(_, preview)| preview.clone()),
-                    ..text_form(state, &in_force(state, &stored, shown.scope), typed, *kind)
+                    ..text_form(state, &in_force(state, &stored, shown.scope), &typed, *kind)
                 }
             })
             .collect(),
@@ -554,6 +592,28 @@ async fn page(
     });
     *response.status_mut() = status;
     response
+}
+
+/// The notices of each category, as stored or as they were typed, with the mark of what the
+/// person read.
+fn due_rows(
+    names: &Names,
+    stored: &NoticeRules,
+    typed: Option<&[(PatronCategoryId, DueNotices, String)]>,
+    boxes: crate::due_notices::Boxes,
+) -> Vec<(String, DueNoticesForm, String)> {
+    let row = |(id, name): &(PatronCategoryId, String)| {
+        let mut typed = typed.into_iter().flatten();
+        let (notices, read) = if let Some((_, notices, read)) = typed.find(|(of, ..)| of == id) {
+            (*notices, read.clone())
+        } else {
+            let notices = stored.due_of(*id);
+            (notices, ReadMark::of(&notices).as_str().to_owned())
+        };
+        let form = crate::due_notices::form_of(notices, format!(".{}", id.0), boxes);
+        (name.clone(), form, read)
+    };
+    names.categories.iter().map(row).collect()
 }
 
 /// `text` filled in for a fictional reader of the branch whose text it is, or of the first one
@@ -599,6 +659,7 @@ fn offered(state: &AppState, kind: NoticeTextKind) -> bool {
         NoticeTextKind::Order | NoticeTextKind::OrderClaim => state.order_mail.is_some(),
         NoticeTextKind::SerialAlert => state.serial_alerts.is_some(),
         NoticeTextKind::Request(_) => state.modules.requests().is_some(),
+        NoticeTextKind::Booking(_) => state.modules.has_bookings(),
         NoticeTextKind::AskedBack => state.modules.has_recalls(),
         NoticeTextKind::PartnerRequest => {
             state.ask_mail.is_some() && state.modules.requests().is_some()
@@ -617,11 +678,13 @@ fn refusal_text(t: &I18n, refusal: &CirculationRefusal) -> String {
     }
 }
 
-/// A notice's texts as typed, after a refusal: the e-mail text and the short one.
-type Typed<'a> = (
-    Option<&'a (NoticeTextKind, NoticeText)>,
-    Option<&'a (NoticeTextKind, String)>,
-);
+/// A notice's text as typed, after a refusal or for its preview: the e-mail text or the short
+/// one, and the mark it was read with.
+struct Typed<'a> {
+    text: Option<&'a (NoticeTextKind, NoticeText)>,
+    short: Option<&'a (NoticeTextKind, String)>,
+    read: &'a str,
+}
 
 /// The texts of one scope, and what goes out where it has none.
 struct InForce<'a> {
@@ -643,40 +706,12 @@ fn in_force<'a>(state: &'a AppState, stored: &'a NoticeRules, scope: Scope) -> I
 impl InForce<'_> {
     /// The text `kind` has at `scope`, in the list of what is stored.
     fn at(&self, scope: Scope, kind: NoticeTextKind) -> Option<&NoticeText> {
-        let stored = self.stored;
-        match (scope.branch, scope.language) {
-            (None, None) => find(stored.texts.iter().map(|(of, text)| (*of, text)), kind),
-            (None, Some(language)) => {
-                let texts = stored.other_texts.iter();
-                let texts = texts.filter(|(of, ..)| *of == language);
-                find(texts.map(|(_, of, text)| (*of, text)), kind)
-            }
-            (Some(branch), language) => {
-                let texts = stored.branch_texts.iter();
-                let texts = texts.filter(|(at, of, ..)| *at == branch && *of == language);
-                find(texts.map(|(.., of, text)| (*of, text)), kind)
-            }
-        }
+        self.stored.text_at(scope.branch, scope.language, kind)
     }
 
     fn at_short(&self, scope: Scope, kind: NoticeTextKind) -> Option<&String> {
-        let stored = self.stored;
-        match (scope.branch, scope.language) {
-            (None, None) => find(
-                stored.short_texts.iter().map(|(of, text)| (*of, text)),
-                kind,
-            ),
-            (None, Some(language)) => {
-                let texts = stored.other_short_texts.iter();
-                let texts = texts.filter(|(of, ..)| *of == language);
-                find(texts.map(|(_, of, text)| (*of, text)), kind)
-            }
-            (Some(branch), language) => {
-                let texts = stored.branch_short_texts.iter();
-                let texts = texts.filter(|(at, of, ..)| *at == branch && *of == language);
-                find(texts.map(|(.., of, text)| (*of, text)), kind)
-            }
-        }
+        self.stored
+            .short_text_at(scope.branch, scope.language, kind)
     }
 
     /// Where a text is looked for when this scope has none, in order: the library's in the
@@ -720,18 +755,11 @@ impl InForce<'_> {
     }
 }
 
-fn find<'a, T>(
-    mut texts: impl Iterator<Item = (NoticeTextKind, &'a T)>,
-    kind: NoticeTextKind,
-) -> Option<&'a T> {
-    texts.find(|(of, _)| *of == kind).map(|(_, text)| text)
-}
-
 /// The form of one notice's text: as typed, the library's, or what goes out without it.
 fn text_form(
     state: &AppState,
     texts: &InForce<'_>,
-    (typed, typed_short): Typed<'_>,
+    typed: &Typed<'_>,
     kind: NoticeTextKind,
 ) -> NoticeTextForm {
     let t = &state.inner.i18n;
@@ -739,14 +767,20 @@ fn text_form(
     let saved_short = short_own
         .cloned()
         .unwrap_or_else(|| texts.without_own_short(kind));
-    let short = typed_short
-        .filter(|(typed, _)| *typed == kind)
-        .map_or_else(|| saved_short.clone(), |(_, text)| text.clone());
+    let typed_short = typed.short.filter(|(typed, _)| *typed == kind);
+    let short = typed_short.map_or_else(|| saved_short.clone(), |(_, text)| text.clone());
     let own = texts.at(texts.scope, kind);
     let saved = own.cloned().unwrap_or_else(|| texts.without_own(kind));
-    let text = typed
-        .filter(|(typed, _)| *typed == kind)
-        .map_or_else(|| saved.clone(), |(_, text)| text.clone());
+    let typed_text = typed.text.filter(|(typed, _)| *typed == kind);
+    let text = typed_text.map_or_else(|| saved.clone(), |(_, text)| text.clone());
+    let read = |as_typed: bool, stored: ReadMark| {
+        let mark = if as_typed {
+            typed.read
+        } else {
+            stored.as_str()
+        };
+        mark.to_owned()
+    };
     let placeholders = kind
         .placeholders()
         .iter()
@@ -754,6 +788,8 @@ fn text_form(
         .collect::<Vec<_>>()
         .join(" ");
     NoticeTextForm {
+        read: read(typed_text.is_some(), ReadMark::of(&own)),
+        short_read: read(typed_short.is_some(), ReadMark::of(&short_own)),
         state: NoticeTextState {
             own: own.is_some(),
             main: own.is_none() && texts.fallback(kind).is_some(),
@@ -791,6 +827,9 @@ pub(crate) struct TextFields {
     idioma: Option<String>,
     /// The branch it is of, when it is not the library's.
     unidade: Option<i64>,
+    /// The mark of the text as the form showed it.
+    #[serde(default)]
+    read: String,
 }
 
 /// `POST /equipe/admin/avisos/textos`: the library's text of a notice; the built-in text,
@@ -834,6 +873,7 @@ pub(crate) async fn set_text(
         branch: scope.branch,
         language: scope.language,
         text,
+        read: ReadMark::sent(&fields.read),
     };
     let refused = match apply(&book, &session, change).await {
         Ok(()) => return Redirect::to(&texts_url(scope, true)).into_response(),
@@ -850,6 +890,7 @@ pub(crate) async fn set_text(
         saved: false,
         refused: Some(refused),
         scope,
+        read: fields.read,
         ..Shown::default()
     };
     page(
@@ -874,6 +915,9 @@ pub(crate) struct ShortTextFields {
     idioma: Option<String>,
     /// The branch it is of, when it is not the library's.
     unidade: Option<i64>,
+    /// The mark of the text as the form showed it.
+    #[serde(default)]
+    read: String,
 }
 
 /// `POST /equipe/admin/avisos/textos-curtos`: the library's short text of a notice for the
@@ -911,6 +955,7 @@ pub(crate) async fn set_short_text(
         branch: scope.branch,
         language: scope.language,
         text,
+        read: ReadMark::sent(&fields.read),
     };
     let refused = match apply(&book, &session, change).await {
         Ok(()) => return Redirect::to(&texts_url(scope, true)).into_response(),
@@ -923,6 +968,7 @@ pub(crate) async fn set_short_text(
         typed_short: Some((kind, fields.text)),
         refused: Some(refused),
         scope,
+        read: fields.read,
         ..Shown::default()
     };
     page(
@@ -958,6 +1004,7 @@ pub(crate) async fn preview_text(
     let shown = Shown {
         typed_text: Some((kind, typed)),
         scope,
+        read: fields.read,
         ..Shown::default()
     };
     previewed(&state, &headers, &fields.csrf, (kind, text), shown).await
@@ -983,6 +1030,7 @@ pub(crate) async fn preview_short_text(
     let shown = Shown {
         typed_short: Some((kind, fields.text)),
         scope,
+        read: fields.read,
         ..Shown::default()
     };
     previewed(&state, &headers, &fields.csrf, (kind, text), shown).await
@@ -1132,8 +1180,9 @@ mod tests {
 
     #[test]
     fn the_form_reads_its_scope_and_levels() {
-        let (csrf, branch, category, levels) = read_rule(&fields(&[
+        let posted = read_rule(&fields(&[
             ("csrf", "t"),
+            ("read", "seen"),
             ("branch", "0"),
             ("category", "4"),
             ("d1", " 3 "),
@@ -1145,10 +1194,11 @@ mod tests {
         ]))
         .unwrap();
         assert_eq!(
-            (csrf.as_str(), branch, category),
+            (posted.csrf.as_str(), posted.branch, posted.category),
             ("t", None, PatronCategoryId(4))
         );
-        let levels = levels_of(&levels).unwrap();
+        assert_eq!(posted.read, "seen");
+        let levels = levels_of(&posted.levels).unwrap();
         assert_eq!(
             levels
                 .iter()

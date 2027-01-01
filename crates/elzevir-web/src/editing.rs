@@ -32,6 +32,7 @@ use elzevir_domain::statement::{EntityKind, EntityRef, Statement};
 use serde::{Deserialize, Serialize};
 
 use crate::AppState;
+use crate::form_templates::demands::{refused_instance, refused_work};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -45,6 +46,10 @@ pub(crate) const CSRF_HEADER: &str = "x-elzevir-csrf";
 pub(crate) struct EditBody<C> {
     pub(crate) version: i64,
     pub(crate) changes: Vec<C>,
+    /// The Instance whose form edits its Work, which says by which record template
+    /// (docs/specs/catalog/record-templates.md, item 8a).
+    #[serde(default)]
+    pub(crate) instance: Option<i64>,
 }
 
 /// One change as the screen sends it: the rows of a BIBFRAME property, or a change in
@@ -397,6 +402,11 @@ pub(crate) async fn edit_work(
             }],
         );
     }
+    if let Some(instance) = body.instance.map(InstanceId)
+        && let Some(refused) = refused_work(&state, WorkId(id), instance, &changes).await
+    {
+        return refused;
+    }
     let edit = Edit::Work(WorkUpdate {
         work: WorkId(id),
         row_version: body.version,
@@ -422,6 +432,9 @@ pub(crate) async fn edit_instance(
     };
     if let Err(errors) = validate_instance_changes(&mut changes) {
         return invalid(&state, &errors);
+    }
+    if let Some(refused) = refused_instance(&state, InstanceId(id), &changes).await {
+        return refused;
     }
     let edit = Edit::Instance(InstanceUpdate {
         instance: InstanceId(id),
@@ -537,6 +550,31 @@ pub(crate) fn invalid<E: Copy + Into<RowRefused>>(state: &AppState, errors: &[E]
         .collect();
     let invalid = Invalid {
         errors,
+        merge: None,
+    };
+    (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
+}
+
+/// A field that the record template requires and a form left empty.
+pub(crate) struct Demanded {
+    pub(crate) field: &'static str,
+    pub(crate) part: EntityKind,
+    pub(crate) key: &'static str,
+    pub(crate) message: String,
+}
+
+/// 422 with the fields a record template requires, each beside its own on the form
+/// (docs/specs/catalog/record-templates.md, item 8).
+pub(crate) fn invalid_demands(demanded: Vec<Demanded>) -> Response {
+    let errors = demanded.into_iter().map(|one| FieldMessage {
+        field: one.field,
+        key: one.key,
+        message: one.message,
+        row: None,
+        part: Some(one.part),
+    });
+    let invalid = Invalid {
+        errors: errors.collect(),
         merge: None,
     };
     (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()

@@ -76,6 +76,9 @@ pub(crate) enum Event {
     /// The holds that joined and left the requests for any edition, or `None` when the run
     /// failed (docs/specs/circulation/any-edition.md, item 10).
     HoldRequestsFollowed(Option<(u64, u64)>),
+    /// The bookings nobody collected and those whose copy changed, or `None` when the run failed
+    /// (docs/specs/circulation/bookings.md, items 5 and 9).
+    BookingsClosed(Option<(u64, u64)>),
     OverdueNoticesQueued {
         queued: u64,
     },
@@ -642,6 +645,18 @@ fn hold_requests(instance: &str, followed: Option<(u64, u64)>) {
     }
 }
 
+/// The bookings that ended without a loan and those whose copy changed; `None` when the run failed.
+fn bookings(instance: &str, done: Option<(u64, u64)>) {
+    match done {
+        Some((ended, moved)) => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "bookings.closed", ended, moved, "bookings nobody collected ended, and copies changed");
+        }
+        None => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "bookings.close_failed", "bookings not looked at; retried next hour");
+        }
+    }
+}
+
 /// The suspended holds whose day came and were resumed; `None` when the run failed.
 fn suspended_holds(instance: &str, resumed: Option<u64>) {
     if let Some(resumed) = resumed {
@@ -680,6 +695,10 @@ fn subscription_batch_failed(instance: &str, batch: Option<i64>) {
     tracing::warn!(target: TARGET, institution = "local", instance, event = "serials.batch_failed", batch, "batch of subscriptions not made on its day; retried next hour");
 }
 
+fn capture_unavailable(instance: &str) {
+    tracing::warn!(target: TARGET, institution = "local", instance, event = "catalog.capture_unavailable", "staff photo capture unavailable at startup");
+}
+
 fn admin_handler_failed(instance: &str) {
     tracing::warn!(target: TARGET, institution = "local", instance, event = "admin.handler_failed", "administrative handler failed");
 }
@@ -694,9 +713,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         | Event::PublicationStopped
         | Event::CertificateObtained
         | Event::CertificateFailed => publication(instance, &event),
-        Event::CaptureUnavailable => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "catalog.capture_unavailable", "staff photo capture unavailable at startup");
-        }
+        Event::CaptureUnavailable => capture_unavailable(instance),
         Event::IndexerCommitted { .. }
         | Event::IndexerFailed { .. }
         | Event::IndexRemade { .. }
@@ -723,6 +740,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::SuspendedHoldsResumed { resumed } => suspended_holds(instance, Some(resumed)),
         Event::SuspendedHoldsFailed => suspended_holds(instance, None),
         Event::HoldRequestsFollowed(done) => hold_requests(instance, done),
+        Event::BookingsClosed(done) => bookings(instance, done),
         Event::OverdueNoticesQueued { queued } => overdue_notices(instance, Some(queued)),
         Event::OverdueNoticesFailed => overdue_notices(instance, None),
         Event::DueNoticesQueued { queued } => due_notices(instance, Some(queued)),

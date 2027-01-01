@@ -8,6 +8,7 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::loan_simulator::{NothingToSimulate, Simulated, SimulatedLoan};
 use elzevir_app::loss_charges::{LossCharge, LossChargeChange};
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{BranchId, PolicyId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
@@ -70,9 +71,18 @@ fn set_rules_by_staff(connection: &Connection, change: &RuleChange) -> Applied {
     )
 }
 
-/// Applies one circulation command inside the writer's transaction.
-#[expect(clippy::too_many_lines, reason = "one arm for each command")]
+/// Applies one circulation command inside the writer's transaction, and sees to the bookings of
+/// the Item it lent, took back or changed (docs/specs/circulation/bookings.md, item 9).
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
+    let done = decide(tx, command)?;
+    crate::bookings::after(tx.connection(), command, &tx.circulation_policy()?)
+        .map_err(StoreError::from)?;
+    Ok(done)
+}
+
+/// Applies the command itself.
+#[expect(clippy::too_many_lines, reason = "one arm for each command")]
+fn decide(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
     let (connection, policy) = (tx.connection(), tx.circulation_policy()?);
     match command {
         CirculationCommand::SetRules(change) => set_rules_by_staff(connection, change),
@@ -164,6 +174,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::MoveHold(change) => crate::hold_queue::move_hold(connection, change),
         CirculationCommand::Recall(command) => crate::recalls::apply(connection, command, &policy),
+        CirculationCommand::Booking(command) => {
+            crate::bookings::apply(connection, command, &policy)
+        }
         CirculationCommand::CollectWaitingHold(read) => {
             waiting_holds::collect(connection, read, &policy)
         }
@@ -196,17 +209,25 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::MarkLongOverdue { at, settings } => {
             crate::long_overdue::mark_long_overdue(connection, at, settings, &policy)
         }
-        CirculationCommand::SetOverdueNoticeRule(rule) => notices::set_rule(connection, rule),
+        CirculationCommand::SetOverdueNoticeRule(rule) => {
+            notices_unchanged(connection, rule.read.as_ref(), |stored| {
+                ReadMark::of(&stored.levels_at(rule.branch, rule.category))
+            })?;
+            notices::set_rule(connection, rule)
+        }
         CirculationCommand::SetNoticeText {
             kind,
             branch,
             language,
             text,
-        } => crate::branch_notice_texts::set_text(
-            connection,
-            (*kind, *branch, *language),
-            text.as_ref(),
-        ),
+            read,
+        } => {
+            notices_unchanged(connection, read.as_ref(), |stored| {
+                ReadMark::of(&stored.text_at(*branch, *language, *kind))
+            })?;
+            let scope = (*kind, *branch, *language);
+            crate::branch_notice_texts::set_text(connection, scope, text.as_ref())
+        }
         CirculationCommand::MigrateKohaNoticeTexts(texts) => migrate_koha_texts(connection, texts),
         CirculationCommand::ReadTelegram {
             changes,
@@ -218,11 +239,14 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             branch,
             language,
             text,
-        } => crate::branch_notice_texts::set_short_text(
-            connection,
-            (*kind, *branch, *language),
-            text.as_deref(),
-        ),
+            read,
+        } => {
+            notices_unchanged(connection, read.as_ref(), |stored| {
+                ReadMark::of(&stored.short_text_at(*branch, *language, *kind))
+            })?;
+            let scope = (*kind, *branch, *language);
+            crate::branch_notice_texts::set_short_text(connection, scope, text.as_deref())
+        }
         CirculationCommand::MarkNotice {
             notice,
             outcome,
@@ -232,13 +256,15 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::LiftRestriction { patron, kind } => {
             lift_restriction(connection, *patron, *kind)
         }
-        CirculationCommand::StaffRestriction(command) => restrict(connection, command, tx.actor()),
+        CirculationCommand::StaffRestriction(command) => restrict(tx, command),
         CirculationCommand::QueueOverdueNotices { at } => {
             notices::queue_overdue_notices(connection, at, &policy)
         }
-        CirculationCommand::SetDueNotices { category, notices } => {
-            due_notices::set_category(connection, *category, *notices)
-        }
+        CirculationCommand::SetDueNotices {
+            category,
+            notices,
+            read,
+        } => due_notices::set_category(connection, *category, *notices, read.as_ref()),
         CirculationCommand::QueueDueNotices { at } => due_notices::queue(connection, at),
         CirculationCommand::QueueExpiryNotices { at, phone } => {
             crate::expiry_notices::queue_expiry_notices(connection, at, (&policy, *phone))
@@ -259,6 +285,20 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::AutoRenew { at } => renewals::auto_renew(connection, at, &policy),
     }
+}
+
+/// Refuses a change of the notices when what its form had `read`, by its `mark`, is another
+/// now.
+fn notices_unchanged(
+    connection: &Connection,
+    read: Option<&ReadMark>,
+    mark: impl FnOnce(&NoticeRules) -> ReadMark,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    crate::read_marks::unchanged(
+        read,
+        || notices::notice_rules(connection).map(|stored| Some(mark(&stored))),
+        CirculationRefusal::Stale,
+    )
 }
 
 /// Confirms that every id of the scope exists.

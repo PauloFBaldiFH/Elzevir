@@ -91,10 +91,10 @@ fn end_text(t: &I18n, end: &HoldEnd) -> String {
 
 fn line(t: &I18n, hold: &EndedHold) -> HistoryLoan {
     HistoryLoan {
-        title: hold
-            .title
-            .clone()
-            .unwrap_or_else(|| t.get("opac-history-untitled")),
+        title: hold.title.as_deref().map_or_else(
+            || t.get("opac-history-untitled"),
+            |title| crate::hold_volume_form::titled(title, hold.volume.as_deref()),
+        ),
         author: hold.author.clone(),
         url: hold.record.map(|record| format!("/record/{}", record.0)),
         dates: t.get_texts(

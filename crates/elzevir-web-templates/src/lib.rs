@@ -41,8 +41,8 @@ pub use staff_invoices::{
     StaffInvoice, StaffInvoiceMerge, StaffInvoices, StaffReceipt, StaffReceiving, StaffShipments,
 };
 pub use staff_repository::{
-    DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
-    StaffDeposit, StaffDepositCard, StaffDepositFile,
+    DepositCardFile, DepositCardVersion, DeskFileFormat, DeskText, DeskVersionRow, FileView,
+    Player, StaffDeposit, StaffDepositCard, StaffDepositFile,
 };
 pub use staff_return_claims::{
     ClaimActions, ClaimTyped, ClaimableRow, ReturnClaimRow, StaffReturnClaims,
@@ -68,6 +68,7 @@ mod covers;
 mod photo_subjects;
 pub use covers::{ChoiceRow, CoverRow, LinkRow, StaffCoverChoices, StaffCovers};
 pub use photo_subjects::{PhotoSubject, StaffPhotoSubjects};
+mod library_style;
 mod link_lines;
 mod list_choices;
 pub use link_lines::{LinkLines, TitleLine};
@@ -133,6 +134,7 @@ mod staff_baskets;
 mod staff_bin;
 mod staff_bin_period;
 mod staff_block_deletion;
+mod staff_bookings;
 mod staff_budget_copy;
 mod staff_budget_funds;
 mod staff_budget_move;
@@ -298,18 +300,22 @@ pub use contents::{
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, NoticeLanguageChoice};
 pub use found_by::{DiscoveryGroup, OpenSearch, SiteMap, SiteMapIndex, SiteMapRecord};
 pub use full_text::{ElsewhereLink, FullTextGroup, FullTextKind, ResolverLink};
+pub use library_style::{
+    LibraryStyleSample, StaffLibraryStyle, StyleFormer, StyleLeftOut, StylePart,
+};
 pub use list_choices::{ListChoices, ListColumn};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use marc_left_out::{MarcLeftOutNote, MarcLeftOutPage, MarcLeftOutRecord, MarcLeftOutRow};
 pub use markdown::{markdown_excerpt, markdown_html, with_words};
 pub use next_shelf::{NextShelfView, OpacShelf, ShelfStand};
 pub use opac_account::{
-    CardImage, HoldDayField, HoldGivingUp, HoldItemChoice, HoldTitle, NewPasswordStep, OpacAccount,
-    OpacAnyEditionForm, OpacAnyEditionLink, OpacEditionChoice, OpacGuarantorView, OpacHoldForm,
-    OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice, OpacPasswordAsk,
-    OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy, OpacRecall, OpacRecallLink,
-    OpacRecallView, OpacRegistration, OpacRelative, OpacRequestEdition, OpacSeveralHolds,
-    OpacVirtualCard, OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth,
+    CardImage, HoldDayField, HoldGivingUp, HoldItemChoice, HoldTitle, HoldVolumeChoice,
+    NewPasswordStep, OpacAccount, OpacAnyEditionForm, OpacAnyEditionLink, OpacBookingRow,
+    OpacBookings, OpacEditionChoice, OpacGuarantorView, OpacHoldForm, OpacHoldPickup, OpacHoldRow,
+    OpacLoan, OpacLogin, OpacNote, OpacNotice, OpacPasswordAsk, OpacPasswordChange,
+    OpacPasswordNew, OpacPolicy, OpacPrivacy, OpacRecall, OpacRecallLink, OpacRecallView,
+    OpacRegistration, OpacRelative, OpacRequestEdition, OpacSeveralHolds, OpacVirtualCard,
+    OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth, PrivacyProof,
     RegistrationStep, RegistrationValues,
 };
 pub use opac_authors::{AuthorBlock, AuthorFactLine};
@@ -319,7 +325,7 @@ pub use opac_lists::{
     OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, PickedTitles,
     RemovableTitle, SharedWith,
 };
-pub use opac_online::{OnlineAccess, OnlineAddress, SubscribedLine};
+pub use opac_online::{LooseTitles, OnlineAccess, OnlineAddress, SubscribedLine, SubscribedTitle};
 pub use opac_own_searches::{AccountSearch, OnAccount, OpacOwnSearches, SearchKeeping};
 pub use opac_popular::OpacPopular;
 pub use opac_reading_lists::{
@@ -416,6 +422,11 @@ pub use staff_block_deletion::{
     FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine, RecordDeletionPage,
     RecordsDeletedPage,
 };
+pub use staff_bookings::{
+    BookableItemRow, BookablePolicyRow, BookingCalendar, BookingCalendarRow, BookingCopyRow,
+    BookingForm, BookingRow, BookingView, PatronBookingRow, StaffBookable, StaffBooking,
+    StaffBookingTitle, StaffBookings,
+};
 pub use staff_branch_desks::{BranchDeskForm, StaffBranchDesks};
 pub use staff_branch_shipments::{
     ShipmentItemView, ShipmentLineView, ShipmentView, ShipmentsTo, StaffBranchShipment,
@@ -490,7 +501,7 @@ pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
 pub use staff_form_templates::{
     FormTemplatePage, FormTemplateRow, FormTemplatesPage, TemplateChoice, TemplateChoices,
-    TemplateFieldRow, TemplateSectionRow,
+    TemplateFieldRow, TemplateSectionRow, TemplateStart,
 };
 pub use staff_gifts::{
     GiftAccept, GiftAcceptForm, GiftDonorChoice, GiftEntryFields, GiftEntryRow, GiftPapers,
@@ -512,9 +523,10 @@ pub use staff_import::{
     ImportChoice, ImportColumn, ImportColumns, ImportDetail, ImportDraft, ImportLeft,
     ImportLeftField, ImportLeftGroup, ImportMatch, ImportMatching, ImportPage, ImportPreview,
     ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView, JunctionMapping,
-    KnownTablesView, LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView,
-    PatronRecipeView, PatronWriteView, PostgresTable, ProposalView, RecipeAgain, RecipeColumnView,
-    RecipeFinding, RecipeItemsView, RecipeLinkView, RecipeStepView, RecipeView, RecipeWholeEnded,
+    KnownTablesView, LibraryBatchRow, OwnLinkView, PatronChoiceView, PatronPartView,
+    PatronProposalView, PatronRecipeView, PatronWriteView, PostgresTable, ProposalView,
+    RecipeAgain, RecipeColumnView, RecipeFinding, RecipeItemsView, RecipeKeyOption, RecipeLinkView,
+    RecipeStepView, RecipeSubjectColumn, RecipeUntitledView, RecipeView, RecipeWholeEnded,
     RecipeWholeState, RecipeWholeView, RecipeWriteItems, RecipeWriteView, RecordBlocks,
     RefusedLinkRow, RefusedTitle, RelationView, RelationsView, ReviewExtent, SourceMemberRow,
     UnfinishedImport, WholeConfirmed, WholeWriting,
@@ -523,7 +535,9 @@ pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
 pub use staff_instance_subscriptions::{InstanceSubscriptionView, InstanceSubscriptionsDialog};
 pub use staff_institutional_login::{
-    ProviderForm, ProviderPage, ProviderRow, ProviderTested, ProvidersPage,
+    AccountSignIn, BranchAtSignIn, ExceptionAuthorized, FindByChoice, InvitationPage,
+    LinkConfirmation, LinkedRow, OpacLeaving, OwnSignIn, PatronOfferPart, PatronWay, ProviderForm,
+    ProviderOffer, ProviderPage, ProviderRow, ProviderTested, ProvidersPage,
 };
 pub use staff_interlibrary::{
     IllArrival, IllAsk, IllAsks, IllBatchPage, IllBatchRow, IllBatchesPage, IllChoice, IllComment,
@@ -673,9 +687,9 @@ pub use staff_record_duplicates::{
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, BesideRow, ColumnKind, ComparedBlock,
-    DraftAnswer, DraftComparison, DraftLine, DraftNote, DraftOutcome, DraftStation, FormCell,
-    FormColumn, FormField, FormInput, FormLensBar, FormOption, FormPart, FormSection, History,
-    HistoryLine, IdentifierChip, ImpactLine, ImpactNote, ImportOriginPanel, JoinedLine,
+    DraftAnswer, DraftComparison, DraftLine, DraftNote, DraftOutcome, DraftStation, FieldAsked,
+    FormCell, FormColumn, FormField, FormInput, FormLensBar, FormOption, FormPart, FormSection,
+    History, HistoryLine, IdentifierChip, ImpactLine, ImpactNote, ImportOriginPanel, JoinedLine,
     JoinedLines, JoinedRecord, LibraryNote, LibraryOffer, NewRecordForm, OriginLine, RecordForm,
     RelationChoice, RelationOption, RelativesLine, RelatorList, StartOption,
 };
@@ -943,6 +957,9 @@ struct Site {
     // The address of the help for the fields of the catalog's forms, empty for the
     // ontology's own pages (docs/specs/catalog/editing.md, item 70).
     field_help: RwLock<String>,
+    // The address of the library's own style, for the public pages that take one
+    // (docs/specs/interface/library-style.md, item 1).
+    library_style: RwLock<Option<String>>,
 }
 
 impl Site {
@@ -966,6 +983,7 @@ impl Site {
             own_searches: AtomicBool::default(),
             page_problems: AtomicBool::default(),
             field_help: RwLock::default(),
+            library_style: RwLock::default(),
         }
     }
 }
@@ -1174,6 +1192,25 @@ impl I18n {
             .brand
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = brand;
+    }
+
+    /// The address of the library's own style, when it has one.
+    #[must_use]
+    pub fn library_style(&self) -> Option<String> {
+        self.site
+            .library_style
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Gives the public pages the style at `address` from now on, or none.
+    pub fn set_library_style(&self, address: Option<String>) {
+        *self
+            .site
+            .library_style
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = address;
     }
 
     /// The blocks every reader sees, as the pages show them now.
@@ -1880,6 +1917,8 @@ pub struct OpacResults<'a> {
     /// The library's pages with the search's words, above the results
     /// (docs/specs/interface/page-builder.md, item 34).
     pub library_pages: Vec<FoundPage>,
+    /// The titles of packages with the search's words and no record, below the results.
+    pub loose: LooseTitles,
     /// What the page does with the rows selected.
     pub picked: PickedTitles,
     /// Where this search is kept (docs/specs/opac/own-searches.md, items 2 and 10).
@@ -2274,11 +2313,9 @@ pub struct DigitalFile {
     pub size: String,
     /// Where its current version is downloaded.
     pub download_url: String,
-    /// Where it is shown in the browser, for PDF and images only
+    /// How the record's panel shows it, when a browser can
     /// (docs/specs/repository/deposit.md, stage 5, item 13).
-    pub view_url: Option<String>,
-    /// How the record's panel shows it: `document` in a frame or `image`.
-    pub viewer: &'static str,
+    pub view: Option<FileView>,
 }
 
 /// The page for a record that does not exist.
@@ -2329,11 +2366,12 @@ pub struct StaffLogin<'a> {
     pub login: &'a str,
     /// The branches to choose from, where the library asks for one; the chosen is marked.
     pub branches: &'a [BarBranch],
-    /// Message key of the error to show, if any.
-    pub error: Option<&'static str>,
-    /// How long to wait before the next attempt, already in words, after `error`
+    /// The institution's sign-ins offered, each with its name and where it begins
+    /// (docs/specs/operations/institutional-login.md, item 15).
+    pub providers: &'a [(String, String)],
+    /// Why the last attempt opened nothing, in words, with how long to wait before the next
     /// (docs/specs/operations/staff-profiles.md, item 24).
-    pub wait: Option<&'a str>,
+    pub error: Option<&'a str>,
 }
 
 /// Staff home page: the notice board and the main modules (interface §22 item 11).
@@ -2580,8 +2618,8 @@ mod tests {
             csrf: "token",
             login: "<script>",
             branches: &[],
-            error: Some("staff-login-invalid"),
-            wait: None,
+            providers: &[],
+            error: Some("Invalid username or password."),
         }
         .render()
         .unwrap();

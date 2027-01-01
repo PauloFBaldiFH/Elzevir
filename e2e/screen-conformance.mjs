@@ -17,6 +17,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import * as playwright from "playwright";
 import { lengthen } from "./long-library.mjs";
+import { lostUpdates } from "./lost-updates.mjs";
 import { FILLINGS } from "./screen-fillings.mjs";
 
 const [binary, option] = process.argv.slice(2);
@@ -259,7 +260,7 @@ function look() {
     posts: posts.length,
     sent: filled.filter((fields) => fields.length > 0).length,
     asks: filled.filter((fields) => fields.length > 1).map(asks),
-    versions: all("form input[type=hidden]").some((field) => /vers|revision/.test(field.name)),
+    versions: all("form input[type=hidden]").some((field) => /vers|revision|^read$|^lido/.test(field.name)),
     // Where codes are read one after another; a code that is one more field of a form to fill
     // in is no desk. One that says neither is left without an answer.
     codes: all("input").some((field) => editable(field) && field.matches("[data-scan], [data-scan-own], [data-scan-look]")),
@@ -284,7 +285,7 @@ function wholeList(seen) {
 }
 
 /** The ten answers for a screen that opened. */
-function answers(screen, seen, { reached, refused, read, sent = [], saved = [], wrote = [] }) {
+function answers(screen, seen, { reached, refused, read, sent = [], saved = [], wrote = [], over = [] }) {
   const hub = registry.hubs.find((one) => one.key === screen.hub)?.route ?? "/equipe";
   // The name of a parameter is each screen's own: `{id}` and `{number}` are the same part.
   const shape = (route) => route.replace(/\{[^}]+\}/g, "{}");
@@ -310,7 +311,7 @@ function answers(screen, seen, { reached, refused, read, sent = [], saved = [], 
     lists,
     wrong.length > 0 ? answer(wrong.every((one) => one.framed && one.explained)) : own || seen.posts === 0 ? "n/a" : "?",
     refused,
-    typed.includes(false) ? "no" : seen.versions ? together(screen, saved) : seen.posts > 0 ? "yes" : "n/a",
+    typed.includes(false) || over.some(({ said }) => said === "lost") ? "no" : seen.versions ? together(screen, saved) : seen.posts > 0 ? "yes" : "n/a",
     seen.posts === 0 ? "n/a" : rows.length > 0 ? answer(rows.every(({ shown }) => shown)) : own ? "n/a" : "?",
     answer(!seen.raw),
   ];
@@ -507,7 +508,7 @@ async function sending(page, act) {
 }
 
 /** The name of the hidden field that says at which version a form was read. */
-const VERSIONED = "vers|revision";
+const VERSIONED = "vers|revision|^read$|^lido";
 
 /** The commands that tell of a page opened, and not of what a form saved. */
 const OPENING = /\.(view|consult|end_service|active_branch|count_sign_in|sign)/;
@@ -531,14 +532,14 @@ const READING = /^(inventory\.read|offline\.receive)$/;
 
 /**
  * A work done in pieces, so that the desk does not wait for it: the History has one line for the
- * whole of it, and each kind here is told by the line of the kind it names.
+ * whole of it, and each kind here is told by the line of one of the kinds it names.
  */
 const PIECES = new Map([
-  ["online.read_titles", "online.begin_titles"],
-  ["online.apply_titles", "online.apply_titles"],
-  ["online.look_again", "online.look_again"],
-  ["online.read_usage", "online.begin_usage"],
-  ["online.clean_usage", "online.use_usage"],
+  ["online.read_titles", ["online.begin_titles"]],
+  ["online.apply_titles", ["online.apply_titles"]],
+  ["online.look_again", ["online.look_again"]],
+  ["online.read_usage", ["online.begin_usage"]],
+  ["online.clean_usage", ["online.use_usage", "online.discard_usage"]],
 ]);
 
 /** The types of field a person writes in. */
@@ -904,7 +905,7 @@ async function writeAll(browser, base, db, screens, addressOf, seen) {
       await visit(page, base + link);
       row.shown = await page.evaluate((who) => [...document.querySelectorAll("main .history-who")].some((part) => part.textContent === who), login);
     }
-    for (const row of rows) row.shown ||= rows.some(({ kind, shown }) => shown && kind === PIECES.get(row.kind));
+    for (const row of rows) row.shown ||= rows.some(({ kind, shown }) => shown && PIECES.get(row.kind)?.includes(kind));
     commands.get(screen.route).push({ at, status, ...stands, rows, own: left.some(({ kind }) => OWN.test(kind)) });
   };
   await all(async (own, screen) => {
@@ -975,12 +976,17 @@ async function walk(browser, base) {
   const together = registry.screens.filter(({ route }) => seen.get(route)?.versions);
   const changing = apart(browser, (base, addressOf) => changeTogether(browser, base, together, addressOf));
   const saving = saveAll(browser, posts, seen);
+  const writing = apart(browser, async (base, addressOf) => {
+    const context = await signIn(browser, base, "everything");
+    return lostUpdates(context, base, posts, addressOf, FILLINGS).finally(() => context.close());
+  });
   // A failure is told where it is awaited, and does not hide one of the others.
-  for (const work of [changing, saving]) work.catch(() => {});
+  for (const work of [changing, saving, writing]) work.catch(() => {});
   const codes = await readTwo(context, base, registry.screens.filter(({ route }) => seen.get(route)?.codes), addressOf);
   const saved = await changing;
   const sent = await sendAll(browser, base, posts, addressOf);
   const wrote = await saving;
+  const over = await writing;
   const lines = new Map();
   for (const screen of registry.screens) {
     const page = seen.get(screen.route);
@@ -995,13 +1001,14 @@ async function walk(browser, base) {
             sent: sent.get(screen.route),
             saved: saved.get(screen.route),
             wrote: wrote.get(screen.route),
+            over: over.get(screen.route),
           })
         : ["?", reached ? "yes" : "?", "?", "?", "?", "?", refused.get(screen.route), "?", "?", "?"],
     );
   }
   await context.close();
   await newcomer.close();
-  return { lines, status, seen, sent, saved, wrote, codes };
+  return { lines, status, seen, sent, saved, wrote, over, codes };
 }
 
 /**
@@ -1070,9 +1077,9 @@ const dir = library();
 const { server, base } = await serve(dir);
 const browser = await playwright.chromium.launch();
 try {
-  const { lines, status, seen, sent, saved, wrote, codes } = await walk(browser, base);
+  const { lines, status, seen, sent, saved, wrote, over, codes } = await walk(browser, base);
   if (process.env.SCREENS_DEBUG) {
-    const all = [...lines].map(([route, line]) => ({ route, line, status: status.get(route), answers: sent.get(route), saved: saved.get(route), wrote: wrote.get(route), codes2: codes.get(route), ...seen.get(route) }));
+    const all = [...lines].map(([route, line]) => ({ route, line, status: status.get(route), answers: sent.get(route), saved: saved.get(route), wrote: wrote.get(route), over: over.get(route), codes2: codes.get(route), ...seen.get(route) }));
     writeFileSync(process.env.SCREENS_DEBUG, JSON.stringify(all));
   }
   const long = await longLists(browser, registry.screens.filter(({ route }) => lines.get(route)[4] === "?"));

@@ -306,6 +306,7 @@ pub(crate) async fn account(
             .iter()
             .map(|relative| relative_line(t, relative, &moment))
             .collect(),
+        ways: crate::institutional_login::ways_of(&state, patron).await,
         details: (state.details.is_some() && offers.patron_details().value)
             .then_some("/conta/dados"),
         password: (state.own_passwords.is_some() && offers.password_change().value)
@@ -318,6 +319,7 @@ pub(crate) async fn account(
         suggestions: crate::opac_suggestions::offers(&state, standing)
             .then_some("/conta/sugestoes"),
         interlibrary: crate::interlibrary::portal::link(&state, patron).await,
+        bookings: crate::bookings::own::link(&state),
         discharges: crate::opac_discharges::link(&state, patron, &policy).await,
         lists: state.patron_lists.is_some().then_some("/conta/listas"),
         serial_alerts: serial_alerts_link(&state),
@@ -577,6 +579,8 @@ fn done_key(code: &str) -> Option<(bool, &'static str)> {
         "devolucao_nao" => (true, "opac-recall-not-now"),
         "nota" => (false, "opac-loan-note-saved"),
         "politica" => (false, "opac-policy-saved"),
+        "entrada_desfeita" => (false, "opac-way-undone"),
+        "entrada_unica" => (true, "opac-way-only"),
         "nota_tirada" => (false, "opac-loan-note-removed"),
         "nota_desligada" => (true, "loan-note-error-off"),
         "suspensao_separada" => (true, "opac-hold-suspend-set-aside"),
@@ -608,6 +612,7 @@ pub(crate) const fn refusal_code(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::Refused(RenewalRefusal::AutomaticTooLate { .. }) => "too_late",
         RenewRefusal::Refused(RenewalRefusal::Recalled) => "recalled",
         RenewRefusal::Refused(RenewalRefusal::OnHold) => "on_hold",
+        RenewRefusal::Refused(RenewalRefusal::Booked { .. }) => "booked",
         RenewRefusal::Refused(RenewalRefusal::TooSoon { .. }) => "too_soon",
         RenewRefusal::NoDueDate => "no_due_date",
         RenewRefusal::Expired { .. }
@@ -636,6 +641,7 @@ fn refusal_key(code: &str) -> Option<&'static str> {
         "owing" => "opac-renew-owing",
         "recalled" => "opac-renew-recalled",
         "on_hold" => "opac-renew-on-hold",
+        "booked" => "opac-renew-booked",
         "too_soon" => "opac-renew-too-soon",
         "too_late" => "opac-renew-too-late",
         "no_due_date" => "opac-renew-no-due-date",

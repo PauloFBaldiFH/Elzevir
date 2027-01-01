@@ -4,8 +4,9 @@
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::sign_in_providers::{
-    ClientSecret, MAX_PROVIDERS, ProviderCommand, ProviderEntry, ProviderError, ProviderId,
-    ProviderOutput, ProviderRefusal, SecretState, SignInProvider, SignInProviders,
+    ClientSecret, FindBy, MAX_PROVIDERS, PatronOffer, ProviderCommand, ProviderEntry,
+    ProviderError, ProviderId, ProviderOutput, ProviderRefusal, SecretState, SignInProvider,
+    SignInProviders,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use jiff::Timestamp;
@@ -14,6 +15,12 @@ use rusqlite::{Connection, OptionalExtension, Row, named_params, params, types::
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
 type Failed = CommandFailed<WriteRefusal>;
+
+/// All that is kept of a provider.
+const EVERYTHING: &str = "SELECT p.*, EXISTS(
+        SELECT 1 FROM staff_sign_in_providers s WHERE s.provider_id = p.id) AS for_staff,
+        o.find_by, o.field
+    FROM sign_in_providers p LEFT JOIN patron_sign_in_providers o ON o.provider_id = p.id";
 
 fn storage(error: rusqlite::Error) -> Failed {
     StoreError::from(error).into()
@@ -51,7 +58,16 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProviderCommand) -> Result<Write
             entry,
         } => {
             let before = at_version(db, *id, *row_version)?;
-            edit(db, &before, &checked(db, entry, Some(*id))?)?
+            let entry = checked(db, entry, Some(*id))?;
+            if before.entry.secret_address() != entry.secret_address() {
+                // At another address, or for another client, the same number may be of
+                // somebody else (item 20).
+                match crate::staff_links::count(db, *id)? + crate::patron_links::count(db, *id)? {
+                    0 => {}
+                    linked => return Err(refused(ProviderRefusal::Linked(linked))),
+                }
+            }
+            edit(db, &before, &entry)?
         }
         ProviderCommand::Remove { id, row_version } => {
             at_version(db, *id, *row_version)?;
@@ -77,17 +93,36 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProviderCommand) -> Result<Write
                 row_version: *row_version,
             }
         }
+        ProviderCommand::OfferToStaff {
+            id,
+            row_version,
+            offered,
+        } => {
+            let before = at_version(db, *id, *row_version)?;
+            if *offered && before.tested_at.is_none() {
+                return Err(refused(ProviderRefusal::NotTested));
+            }
+            offer_to_staff(db, *id, *offered)?
+        }
+        ProviderCommand::OfferToPatrons {
+            id,
+            row_version,
+            offer,
+        } => {
+            let before = at_version(db, *id, *row_version)?;
+            if offer.is_some() && before.tested_at.is_none() {
+                return Err(refused(ProviderRefusal::NotTested));
+            }
+            crate::patron_links::offer(db, *id, offer.as_ref())?;
+            next_version(db, *id)?
+        }
     };
     Ok(WriteOutput::SignInProviders(output))
 }
 
 fn at_version(db: &Connection, id: ProviderId, expected: i64) -> Result<SignInProvider, Failed> {
     let found = db
-        .query_row(
-            "SELECT * FROM sign_in_providers WHERE id = ?1",
-            [id.0],
-            provider,
-        )
+        .query_row(&format!("{EVERYTHING} WHERE p.id = ?1"), [id.0], provider)
         .optional()
         .map_err(storage)?
         .ok_or_else(|| refused(ProviderRefusal::Gone))?;
@@ -197,6 +232,33 @@ fn edit(
     })
 }
 
+fn offer_to_staff(
+    db: &Connection,
+    id: ProviderId,
+    offered: bool,
+) -> Result<ProviderOutput, Failed> {
+    let sql = if offered {
+        "INSERT OR IGNORE INTO staff_sign_in_providers (provider_id) VALUES (?1)"
+    } else {
+        "DELETE FROM staff_sign_in_providers WHERE provider_id = ?1"
+    };
+    db.execute(sql, [id.0]).map_err(storage)?;
+    next_version(db, id)
+}
+
+/// Counts a change of whom the provider is offered to.
+fn next_version(db: &Connection, id: ProviderId) -> Result<ProviderOutput, Failed> {
+    let row_version = db
+        .query_row(
+            "UPDATE sign_in_providers SET row_version = row_version + 1
+             WHERE id = ?1 RETURNING row_version",
+            [id.0],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    Ok(ProviderOutput::Saved { id, row_version })
+}
+
 fn provider(row: &Row<'_>) -> rusqlite::Result<SignInProvider> {
     let domains: String = row.get("domains")?;
     let tested_at: Option<String> = row.get("tested_at")?;
@@ -218,6 +280,16 @@ fn provider(row: &Row<'_>) -> rusqlite::Result<SignInProvider> {
                 .map_or(SecretState::Needed, SecretState::Kept),
         },
         tested_at,
+        for_staff: row.get("for_staff")?,
+        for_patrons: row
+            .get::<_, Option<String>>("find_by")?
+            .as_deref()
+            .and_then(FindBy::parse)
+            .map(|find_by| {
+                let field = row.get("field")?;
+                Ok::<_, rusqlite::Error>(PatronOffer { find_by, field })
+            })
+            .transpose()?,
     })
 }
 
@@ -226,7 +298,7 @@ impl SignInProviders for ElzevirStore {
     fn providers(&self) -> Result<Vec<SignInProvider>, ProviderError> {
         self.readers()
             .read(|db| {
-                db.prepare_cached("SELECT * FROM sign_in_providers ORDER BY name, id")?
+                db.prepare_cached(&format!("{EVERYTHING} ORDER BY p.name, p.id"))?
                     .query_map([], provider)?
                     .collect()
             })

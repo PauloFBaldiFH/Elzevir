@@ -220,6 +220,7 @@ fn restrict(setup: &Setup, database: &rusqlite::Connection, patron: PatronId, st
                 patron_text: comment,
                 until,
                 at: now.checked_sub(20.days()).unwrap(),
+                send: None,
             })),
         );
         return;

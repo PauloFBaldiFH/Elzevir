@@ -594,8 +594,6 @@ fn files_are_viewed_inline_by_type_and_sent_in_one_range() {
         |id: &str, seq: u32| format!("{host}/repository/{deposit}/files/{id}/versions/{seq}");
     let view = |url: String| {
         let mut response = agent.get(format!("{url}?view=1")).call().unwrap();
-        // The server sends at most two files at a time and answers 503 past that, so each
-        // file is read to its end before the next one is asked for.
         response.body_mut().read_to_vec().unwrap();
         let header = |name: &str| {
             response
@@ -766,23 +764,24 @@ fn opac_conceals_drafts_then_distinguishes_unavailable_bytes_and_withdrawal() {
 
 #[test]
 fn long_downloads_hold_only_transfer_slots_and_never_block_pages() {
-    // deposit.md, stage 5, item 12: two transfers fill the institution's slots, and
-    // search, the record page and the deposit page still answer.
+    // deposit.md, stage 5, item 12: a visitor has six transfers, the others still have
+    // theirs, and search, the record page and the deposit page still answer.
     let fixture = institution();
     let d = fixture.path();
     let deposit = run(d, &["draft", "1"]);
     let file = run(d, &["add-file", &deposit, "Scan", "primary", "public"]);
     // Larger than loopback socket buffers, so an unread body keeps its slot.
-    upload(d, &deposit, &file, 1, None, &vec![7; 32 << 20]);
+    upload(d, &deposit, &file, 1, None, &vec![7; 16 << 20]);
     run(d, &["publish", &deposit]);
     let (_server, host, agent) = start_http(d);
     let version = format!("{host}/repository/{deposit}/files/{file}/versions/1");
-    let first = agent.get(&version).call().unwrap();
-    let second = agent.get(&version).call().unwrap();
-    assert_eq!(
-        (first.status().as_u16(), second.status().as_u16()),
-        (200, 200)
-    );
+    // A tunnel of the library says who visits.
+    let from = |visitor: &str| {
+        let request = agent.get(&version).header("x-forwarded-for", visitor);
+        request.call().unwrap()
+    };
+    let slow: Vec<_> = (0..6).map(|_| from("192.0.2.1")).collect();
+    assert!(slow.iter().all(|answer| answer.status() == 200));
     for path in [
         format!("/repository/{deposit}"),
         "/search?escopo=repositorios&q=thesis".to_owned(),
@@ -791,11 +790,12 @@ fn long_downloads_hold_only_transfer_slots_and_never_block_pages() {
         let status = agent.get(format!("{host}{path}")).call().unwrap().status();
         assert_eq!(status, 200, "{path}");
     }
-    assert_eq!(agent.get(&version).call().unwrap().status(), 503);
-    drop((first, second));
-    // The server notices the closed sockets on its next write and frees both slots.
+    assert_eq!(from("192.0.2.1").status(), 503);
+    assert_eq!(from("192.0.2.2").status(), 200);
+    drop(slow);
+    // The server notices the closed sockets on its next write and frees their slots.
     let deadline = Instant::now() + Duration::from_secs(30);
-    while agent.head(&version).call().unwrap().status() != 200 {
+    while from("192.0.2.1").status() != 200 {
         assert!(
             Instant::now() < deadline,
             "the transfer slots were not freed"
@@ -1190,6 +1190,8 @@ fn staff_repository_requires_an_authenticated_cataloguer() {
     assert_eq!(response.status(), 401);
 }
 
+#[path = "repository_media/mod.rs"]
+mod media;
 #[path = "repository_staff/mod.rs"]
 mod staff;
 

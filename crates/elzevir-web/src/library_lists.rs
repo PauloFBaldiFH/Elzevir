@@ -11,9 +11,10 @@ use axum::routing::{get, post};
 use axum::{Form, Router};
 use elzevir_app::catalog::CatalogReader;
 use elzevir_app::listing::{CatalogListing, ScanCode};
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::record_lists::{
     LibraryList, LibraryListChange, LibraryListCommand, LibraryListOutput, LibraryLists,
-    LibraryListsError, ListEntry, ListId,
+    LibraryListsError, ListEntry, ListId, list_mark,
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::InstanceId;
@@ -315,11 +316,7 @@ pub(crate) async fn show(
         .salvo
         .map(|_| vec![ok(t.get("library-list-saved"))])
         .unwrap_or_default();
-    let form = ListForm {
-        name: list.name.clone(),
-        sort: list.sort,
-        barcodes: String::new(),
-    };
+    let form = ListForm::of(&list);
     list_page(
         &state,
         &session,
@@ -335,7 +332,20 @@ pub(crate) async fn show(
 struct ListForm {
     name: String,
     sort: ListSort,
+    /// The mark of the name and the sort as read.
+    read: String,
     barcodes: String,
+}
+
+impl ListForm {
+    fn of(list: &LibraryList) -> Self {
+        Self {
+            name: list.name.clone(),
+            sort: list.sort,
+            read: list_mark(&list.name, list.sort).as_str().to_owned(),
+            barcodes: String::new(),
+        }
+    }
 }
 
 /// The rows of `entries`, read from the catalog; a record that cannot be read shows its
@@ -414,6 +424,7 @@ async fn list_page(
         notices,
         name: form.name,
         sorts: sort_choices(t, form.sort),
+        read: form.read,
         published: list.published,
         opac_href: format!("/listas/{}", list.id.0),
         barcodes: form.barcodes,
@@ -453,7 +464,12 @@ async fn scanned(
 /// What a posted form of a list's page asks, once read.
 enum Asked {
     /// Name and sort, each sent only when it changed.
-    Details { name: String, sort: ListSort },
+    Details {
+        name: String,
+        sort: ListSort,
+        /// The mark of what the form showed; empty when it sent none.
+        read: String,
+    },
     /// Publish or withdraw.
     Publish(bool),
     /// Add the Items' Instances by barcode.
@@ -474,6 +490,7 @@ fn asked(pairs: &[(String, String)]) -> Option<Asked> {
         "dados" => Some(Asked::Details {
             name: value("name")?.to_owned(),
             sort: ListSort::from_code(value("sort")?)?,
+            read: value("read").unwrap_or_default().to_owned(),
         }),
         "publicar" => match value("published")? {
             "1" => Some(Asked::Publish(true)),
@@ -503,13 +520,21 @@ async fn planned(
     let t = &state.inner.i18n;
     let mut changes = Vec::new();
     match asked {
-        Asked::Details { name, sort } => {
+        Asked::Details { name, sort, read } => {
+            // The second change is made over the first, so it reads what the first left.
+            let mut seen = ReadMark::sent(&read);
+            form.read = read;
             if name.trim() != list.name {
                 match ListName::parse(&name) {
-                    Ok(name) => changes.push(LibraryListChange::Rename {
-                        list: list.id,
-                        name,
-                    }),
+                    Ok(name) => {
+                        let read = seen.take();
+                        seen = (read.is_some()).then(|| list_mark(name.as_str(), list.sort));
+                        changes.push(LibraryListChange::Rename {
+                            list: list.id,
+                            name,
+                            read,
+                        });
+                    }
                     Err(refusal) => notices.push(refused(t.get(refusal.message_key()))),
                 }
             }
@@ -517,6 +542,7 @@ async fn planned(
                 changes.push(LibraryListChange::SetSort {
                     list: list.id,
                     sort,
+                    read: seen,
                 });
             }
             form.name = name;
@@ -588,11 +614,7 @@ pub(crate) async fn change(
         Err(response) => return *response,
     };
     let t = &state.inner.i18n;
-    let mut form = ListForm {
-        name: list.name.clone(),
-        sort: list.sort,
-        barcodes: String::new(),
-    };
+    let mut form = ListForm::of(&list);
     let mut notices = Vec::new();
     let Some(changes) = planned(&state, &list, asked, &mut form, &mut notices).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();

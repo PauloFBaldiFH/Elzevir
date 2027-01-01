@@ -198,6 +198,7 @@ pub(super) fn why(t: &I18n, refusal: &ReportRefusal) -> String {
             t.get_texts("report-all-behind", &[("who", by), ("when", at)])
         }
         ReportRefusal::Taken => t.get("report-all-taken"),
+        ReportRefusal::Stale => t.get("form-stale"),
         ReportRefusal::ManyKept { most } => {
             t.get_with("report-kept-many", "most", &most.to_string())
         }

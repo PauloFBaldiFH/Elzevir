@@ -10,6 +10,7 @@ use sha2::{Digest as _, Sha256};
 use super::confirm::ConfirmedReport;
 use super::item_write::{ItemListed, ItemOutcome};
 use super::project::ProjectedRow;
+use super::untitled::UntitledRow;
 use super::write::{Listed, Outcome, Review, SAMPLE, WriteRequest};
 use crate::catalog::NewRecord;
 
@@ -37,7 +38,7 @@ pub struct Spread {
     pub record: NewRecord,
 }
 
-/// The four lists of a review.
+/// The lists of a review.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum List {
@@ -45,6 +46,8 @@ pub enum List {
     Differs,
     /// Titles that cannot be written.
     Refused,
+    /// Rows left out for having no usable title.
+    Untitled,
     /// Copies already imported whose values differ.
     ItemDiffers,
     /// Copies that cannot be written.
@@ -53,9 +56,10 @@ pub enum List {
 
 impl List {
     /// Every list.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::Differs,
         Self::Refused,
+        Self::Untitled,
         Self::ItemDiffers,
         Self::ItemRefused,
     ];
@@ -66,6 +70,7 @@ impl List {
         match self {
             Self::Differs => "differs",
             Self::Refused => "refused",
+            Self::Untitled => "untitled",
             Self::ItemDiffers => "item-differs",
             Self::ItemRefused => "item-refused",
         }
@@ -148,6 +153,8 @@ pub struct Lists {
     pub differs: Vec<Listed>,
     /// See [`List::Refused`].
     pub refused: Vec<Listed>,
+    /// See [`List::Untitled`].
+    pub untitled: Vec<UntitledRow>,
     /// See [`List::ItemDiffers`].
     pub item_differs: Vec<ItemListed>,
     /// See [`List::ItemRefused`].
@@ -186,6 +193,7 @@ impl Gather {
         let mut lists = Lists {
             differs: std::mem::take(&mut review.differs),
             refused: std::mem::take(&mut review.refused),
+            untitled: std::mem::take(&mut review.untitled),
             ..Lists::default()
         };
         if let Some(items) = review.items.as_mut() {
@@ -206,6 +214,7 @@ impl Gather {
         let shown = &mut whole.review;
         keep_first(&mut shown.differs, &lists.differs);
         keep_first(&mut shown.refused, &lists.refused);
+        keep_first(&mut shown.untitled, &lists.untitled);
         if let Some(items) = shown.items.as_mut() {
             keep_first(&mut items.differs, &lists.item_differs);
             keep_first(&mut items.refused, &lists.item_refused);

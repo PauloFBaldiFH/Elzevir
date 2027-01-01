@@ -1796,6 +1796,8 @@ a.card-works { text-decoration: none; }
 .missing-text { font-size: 0.72rem; font-style: italic; color: var(--text-muted); }
 .items-missing { list-style: none; }
 .glance .missing-mark, .rail .missing-mark { display: none; }
+.form-demand { font-weight: 600; color: var(--pill-text); letter-spacing: 0; text-transform: none; font-size: 0.68rem; }
+.form-help { margin: 2px 0 0; font-size: 0.78rem; color: var(--text-muted); overflow-wrap: anywhere; }
 .expected-mark { margin: 0 0 2px; font-size: 0.75rem; font-weight: 600; color: var(--pill-text); }
 .form-field[data-expected] { border-inline-start: 3px solid var(--pill-text); padding-inline-start: 8px; }
 
@@ -3054,6 +3056,16 @@ main:has(.content-form) { max-width: 52rem; }
 .pb-cell-image { margin: 0; }
 .pb-cell-image img { display: block; width: 100%; height: auto; border-radius: 12px; }
 .pb-cell-image figcaption { margin-top: 6px; color: var(--elzevir-color-muted); font-size: 0.9rem; }
+/* A piece of HTML of the library (page-builder.md, item 38): whatever it has stays inside. */
+.pb-html { min-width: 0; overflow-x: auto; overflow-wrap: anywhere; }
+.pb-html > :first-child { margin-top: 0; }
+.pb-html img { max-width: 100%; height: auto; }
+.pb-html figure { margin: 0 0 12px; }
+.pb-html :is(td, th) { padding: 6px 10px; border: 1px solid var(--elzevir-color-border); text-align: start; vertical-align: top; }
+.pb-html table { border-collapse: collapse; }
+.pb-html-source { font-family: ui-monospace, monospace; font-size: 0.92rem; }
+.pb-html-left { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); font-size: 0.88rem; }
+.pb-html-left ul { margin: 4px 0 0; padding-inline-start: 18px; }
 .pb-cards-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: clamp(11px, 1vw, 18px); margin: 0; padding: 0; list-style: none; }
 .pb-card { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; border: 1.5px solid var(--elzevir-tone-catalog-border); border-radius: 14px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); }
 .pb-card-icon { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--elzevir-tone-catalog-border); border-radius: 12px; background: var(--elzevir-tone-catalog-soft); color: var(--elzevir-tone-catalog); }
@@ -3349,6 +3361,10 @@ main:has(.content-reading) { max-width: 46rem; }
 .file-viewer-body { flex: 1; min-height: 0; display: grid; place-items: center; background: var(--elzevir-color-soft); }
 .file-viewer-body iframe { width: 100%; height: 100%; border: 0; }
 .file-viewer-body img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.file-viewer-body video, .digital-viewer-body video { width: 100%; max-height: 100%; min-height: 12rem; background: #000; }
+.file-viewer-body audio, .digital-viewer-body audio { width: min(40rem, calc(100% - 2rem)); }
+.player-transcripts { margin: 0; padding: 8px 14px; }
+.file-viewer:has(.file-viewer-body > :is(audio, video)) { height: auto; }
 @media (max-width: 40rem) { .file-viewer { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; } }
 
 /* Covers (docs/specs/catalog/covers.md, items 9 to 11). */
@@ -3396,6 +3412,9 @@ main:has(.staff-welcome) { max-width: 31rem; padding-top: clamp(20px, 5vh, 56px)
 .staff-welcome .sign-in-block { margin: 0 0 14px; }
 .staff-welcome .login input { min-height: 42px; border-color: var(--elzevir-color-border-strong); border-radius: 9px; }
 .staff-welcome .login button { width: 100%; min-height: 44px; margin-top: 6px; border-radius: 9px; font-weight: 700; }
+/* The institution's sign-in, below the password (institutional-login.md, item 15). */
+.staff-welcome .sign-in-ways { display: grid; gap: 8px; margin-top: 12px; }
+.staff-welcome .sign-in-ways .tool-btn { justify-content: center; height: auto; min-height: 44px; border-radius: 9px; text-align: center; overflow-wrap: anywhere; }
 /* Serial frequencies (docs/specs/serials/frequencies-and-patterns.md, items 16 and 17). */
 .serial-table td.serial-actions { text-align: right; white-space: nowrap; }
 .serial-actions form { display: inline-flex; align-items: center; gap: 6px; }
@@ -3467,7 +3486,7 @@ main:has(.staff-welcome) { max-width: 31rem; padding-top: clamp(20px, 5vh, 56px)
 .digital-viewer-body iframe { width: 100%; height: 100%; border: 0; }
 .digital-viewer-body img { max-width: 100%; max-height: calc(100dvh - 14rem); object-fit: contain; }
 /* A picture takes its own height; a PDF frame takes the window's. */
-.digital-viewer-body:has(> img) { height: auto; }
+.digital-viewer-body:has(> :is(img, audio, video)) { height: auto; }
 .digital-card.viewing .digital-files { display: none; }
 .digital-manage { align-self: flex-start; margin-left: 0; }
 .digital-offer { display: contents; }
@@ -4395,3 +4414,9 @@ html[data-sheet] body::after, .backdrop-sample::after { filter: hue-rotate(var(-
 .icon-btn[data-own-searches][hidden] { display: none; }
 .own-searches > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
 .own-searches a { overflow-wrap: anywhere; }
+
+/* The page of the library's own style (docs/specs/interface/library-style.md). */
+.style-source { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.86rem; line-height: 1.5; tab-size: 2; }
+.style-sample { width: 100%; height: 34rem; border: 1px solid var(--elzevir-color-border); border-radius: 8px; background: var(--elzevir-color-page); }
+.style-parts pre { overflow-x: auto; padding: 10px 12px; border-radius: 6px; background: var(--elzevir-color-soft); }
+.footer-style { margin: 8px 0 0; font-size: 0.82rem; }

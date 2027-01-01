@@ -21,6 +21,9 @@ pub enum PatronPanel {
         card: String,
         /// Fluent key of the refusal shown.
         error: Option<&'static str>,
+        /// The institution's sign-ins offered: the name of each, and where it begins
+        /// (docs/specs/operations/institutional-login.md, item 28).
+        ways: Vec<(String, String)>,
         /// The page of the account the sign-in leads back to
         /// (docs/specs/opac/lists.md, item 19).
         back: Option<String>,
@@ -171,6 +174,22 @@ pub struct OpacPrivacy<'a> {
     pub forget_error: Option<&'static str>,
     /// What forgetting the history did, after it was sent (item 73).
     pub forgotten: Option<String>,
+    /// How the patron proves who they are for the download.
+    pub prove_download: PrivacyProof,
+    /// The same, for the request to erase the data.
+    pub prove_erasure: PrivacyProof,
+}
+
+/// How a patron proves again who they are, for one act (docs/specs/opac/patron-account.md, item
+/// 68; docs/specs/operations/institutional-login.md, item 36).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PrivacyProof {
+    /// The field of the password kept here.
+    pub password: bool,
+    /// The institution's sign-ins that do it: the name, and where each begins.
+    pub ways: Vec<(String, String)>,
+    /// It was proved there, and the act is waited for.
+    pub proved: bool,
 }
 
 /// What a person typed on the self-registration form, shown again with a refusal; the
@@ -347,6 +366,9 @@ pub struct OpacAccount<'a> {
     pub guarantor_view: Option<OpacGuarantorView>,
     /// The guarantees who let the patron see their loans or fines (item 14).
     pub relatives: Vec<OpacRelative>,
+    /// The institution's sign-ins the patron enters by
+    /// (docs/specs/operations/institutional-login.md, item 30).
+    pub ways: Vec<crate::PatronWay>,
     /// The page where the patron asks to change their details, when they may
     /// (docs/specs/opac/patron-account.md, item 48).
     pub details: Option<&'static str>,
@@ -365,6 +387,9 @@ pub struct OpacAccount<'a> {
     pub suggestions: Option<&'static str>,
     /// The page of what they asked of other libraries.
     pub interlibrary: Option<&'static str>,
+    /// The page of their bookings, while the library takes them
+    /// (docs/specs/circulation/bookings.md, item 28).
+    pub bookings: Option<&'static str>,
     /// Where the patron's lists are, while the library keeps lists (lists.md, item 15).
     pub lists: Option<&'static str>,
     /// Where the patron's new-issue alerts are, while the library keeps subscriptions
@@ -378,6 +403,33 @@ pub struct OpacAccount<'a> {
     pub policy: Option<&'static str>,
     /// The same address, when the patron is asked and has not accepted (item 5).
     pub policy_reminder: Option<&'static str>,
+}
+
+/// A booking on the patron's page of them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpacBookingRow {
+    /// The booking.
+    pub booking: i64,
+    /// The title.
+    pub title: String,
+    /// The first and the last day.
+    pub days: String,
+    /// Where it is picked up.
+    pub pickup: String,
+}
+
+/// `GET /conta/agendamentos` (docs/specs/circulation/bookings.md, item 28).
+#[derive(Template)]
+#[template(path = "opac_bookings.html")]
+pub struct OpacBookings<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the patron session.
+    pub csrf: &'a str,
+    /// The open bookings, by the day they begin.
+    pub bookings: Vec<OpacBookingRow>,
+    /// What came of the cancellation, by message key, and whether it was refused.
+    pub notice: Option<(bool, &'static str)>,
 }
 
 /// A loan on the patron's account page.
@@ -526,6 +578,18 @@ pub struct HoldItemChoice {
     pub why: Option<String>,
 }
 
+/// A volume the hold may ask for, any of them, or the Items listed below
+/// (docs/specs/circulation/volume-holds.md, item 4).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HoldVolumeChoice {
+    /// The value the form sends.
+    pub value: String,
+    /// What it says.
+    pub label: String,
+    /// Whether it is already chosen.
+    pub chosen: bool,
+}
+
 /// What the account says of asking for the book of a hold back
 /// (docs/specs/circulation/recall.md, item 32).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -615,6 +679,8 @@ pub struct OpacHoldForm<'a> {
     /// Whether "the next item available" is offered; when not, the patron must choose an
     /// Item.
     pub any_item: bool,
+    /// The volumes the patron may ask for; empty for a title without any.
+    pub volumes: Vec<HoldVolumeChoice>,
     /// The Items the patron may choose; empty when the hold is a record hold only.
     pub items: Vec<HoldItemChoice>,
     /// Whether they may choose several, each held by itself

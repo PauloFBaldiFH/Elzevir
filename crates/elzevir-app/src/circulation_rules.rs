@@ -37,6 +37,7 @@ use crate::loans::{
     RenewRefusal, RenewRequest, Renewed,
 };
 use crate::notices::{NoticeId, NoticeOutcome};
+use crate::read_mark::ReadMark;
 use crate::staff::{Permission, StaffId};
 use crate::undo_checkout::{CheckoutUndone, UndoCheckout, UndoRefusal};
 
@@ -161,6 +162,8 @@ pub enum CirculationCommand {
     /// Asks for a loan to be returned sooner for a hold, or takes the request back
     /// (docs/specs/circulation/recall.md).
     Recall(crate::recalls::RecallCommand),
+    /// Keeps an Item for a patron between two days (docs/specs/circulation/bookings.md).
+    Booking(crate::bookings::BookingCommand),
     /// Suspends or resumes a hold (docs/specs/circulation/holds.md, item 19).
     SuspendHold(HoldSuspensionRequest),
     /// Moves a patron's own hold to another pickup branch
@@ -257,6 +260,9 @@ pub enum CirculationCommand {
         language: Option<Language>,
         /// The text; `None` is the built-in one.
         text: Option<NoticeText>,
+        /// What the form had read, so that someone else's change is not undone.
+        #[serde(default)]
+        read: Option<ReadMark>,
     },
     /// Sets, from Koha's letters, the library's text of each notice that has none yet
     /// (docs/specs/migration/koha-cutover.md, item 9d).
@@ -275,6 +281,9 @@ pub enum CirculationCommand {
         language: Option<Language>,
         /// The text; `None` is the built-in one.
         text: Option<String>,
+        /// What the form had read, so that someone else's change is not undone.
+        #[serde(default)]
+        read: Option<ReadMark>,
     },
     /// Applies what the Telegram bot read: chats linked to the patrons with a number, or
     /// unlinked, and the next message to read
@@ -315,6 +324,9 @@ pub enum CirculationCommand {
         category: PatronCategoryId,
         /// The preferences; none is no notice.
         notices: DueNotices,
+        /// What the form had read, so that someone else's change is not undone.
+        #[serde(default)]
+        read: Option<ReadMark>,
     },
     /// Queues the notices before and on the due date: the daily run
     /// (docs/specs/circulation/due-notices.md).
@@ -470,6 +482,7 @@ impl CirculationCommand {
             Self::ForgetReturnClaims { .. } => "circ.forget_return_claims",
             Self::MoveHold(_) => "circ.move_hold",
             Self::Recall(command) => command.kind(),
+            Self::Booking(command) => command.kind(),
             Self::SuspendHold(_) => "circ.suspend_hold",
             Self::ChangeHoldPickup(_) => "circ.change_hold_pickup",
             Self::LoanNote(command) => command.kind(),
@@ -521,6 +534,9 @@ pub struct OverdueNoticeRule {
     pub category: PatronCategoryId,
     /// The levels; none removes the rule.
     pub levels: Vec<OverdueLevel>,
+    /// What the form had read, so that someone else's change is not undone.
+    #[serde(default)]
+    pub read: Option<ReadMark>,
 }
 
 /// The overdue notice rules, texts and message preferences, for the notices screen.
@@ -547,6 +563,72 @@ pub struct NoticeRules {
 }
 
 impl NoticeRules {
+    /// The text of `kind` written for every branch (`None`) or for one, in the library's
+    /// language (`None`) or in another; `None` while there is none there.
+    #[must_use]
+    pub fn text_at(
+        &self,
+        branch: Option<BranchId>,
+        language: Option<Language>,
+        kind: NoticeTextKind,
+    ) -> Option<&NoticeText> {
+        match (branch, language) {
+            (None, None) => written(&self.texts, |(of, text)| (*of == kind).then_some(text)),
+            (None, Some(language)) => written(&self.other_texts, |(tongue, of, text)| {
+                (*tongue == language && *of == kind).then_some(text)
+            }),
+            (Some(branch), language) => written(&self.branch_texts, |(at, tongue, of, text)| {
+                (*at == branch && *tongue == language && *of == kind).then_some(text)
+            }),
+        }
+    }
+
+    /// The short text of `kind` for the phone, as [`Self::text_at`].
+    #[must_use]
+    pub fn short_text_at(
+        &self,
+        branch: Option<BranchId>,
+        language: Option<Language>,
+        kind: NoticeTextKind,
+    ) -> Option<&String> {
+        match (branch, language) {
+            (None, None) => written(&self.short_texts, |(of, text)| {
+                (*of == kind).then_some(text)
+            }),
+            (None, Some(language)) => written(&self.other_short_texts, |(tongue, of, text)| {
+                (*tongue == language && *of == kind).then_some(text)
+            }),
+            (Some(branch), language) => {
+                written(&self.branch_short_texts, |(at, tongue, of, text)| {
+                    (*at == branch && *tongue == language && *of == kind).then_some(text)
+                })
+            }
+        }
+    }
+
+    /// The levels of the rule of `branch` for `category`; none without a rule there.
+    #[must_use]
+    pub fn levels_at(
+        &self,
+        branch: Option<BranchId>,
+        category: PatronCategoryId,
+    ) -> &[OverdueLevel] {
+        self.overdue
+            .iter()
+            .find(|rule| rule.branch == branch && rule.category == category)
+            .map_or(&[], |rule| rule.levels.as_slice())
+    }
+
+    /// The message preferences of `category`.
+    #[must_use]
+    pub fn due_of(&self, category: PatronCategoryId) -> DueNotices {
+        self.due
+            .iter()
+            .find(|(id, _)| *id == category)
+            .map(|(_, notices)| *notices)
+            .unwrap_or_default()
+    }
+
     /// For each branch with a gap, the categories with no delivery method at any level
     /// of the saved rules (notices.md, items 7, 12 and 28a).
     #[must_use]
@@ -601,6 +683,8 @@ pub enum NoticeChange {
         category: PatronCategoryId,
         /// The preferences its new patrons start from.
         notices: DueNotices,
+        /// What the form had read, so that someone else's change is not undone.
+        read: Option<ReadMark>,
     },
     /// `circ.set_notice_text`.
     Text {
@@ -612,6 +696,8 @@ pub enum NoticeChange {
         language: Option<Language>,
         /// The text; `None` is the built-in one.
         text: Option<NoticeText>,
+        /// What the form had read, so that someone else's change is not undone.
+        read: Option<ReadMark>,
     },
     /// `circ.set_short_notice_text`.
     ShortText {
@@ -623,6 +709,8 @@ pub enum NoticeChange {
         language: Option<Language>,
         /// The text; `None` is the built-in one.
         text: Option<String>,
+        /// What the form had read, so that someone else's change is not undone.
+        read: Option<ReadMark>,
     },
 }
 
@@ -637,28 +725,43 @@ impl NoticeChange {
                 branch,
                 language,
                 text,
+                read,
             } => CirculationCommand::SetNoticeText {
                 kind,
                 branch,
                 language,
                 text,
+                read,
             },
             Self::ShortText {
                 kind,
                 branch,
                 language,
                 text,
+                read,
             } => CirculationCommand::SetShortNoticeText {
                 kind,
                 branch,
                 language,
                 text,
+                read,
             },
-            Self::Due { category, notices } => {
-                CirculationCommand::SetDueNotices { category, notices }
-            }
+            Self::Due {
+                category,
+                notices,
+                read,
+            } => CirculationCommand::SetDueNotices {
+                category,
+                notices,
+                read,
+            },
         }
     }
+}
+
+/// The first of `stored` that `at` finds.
+fn written<'a, S, T>(stored: &'a [S], at: impl FnMut(&'a S) -> Option<&'a T>) -> Option<&'a T> {
+    stored.iter().find_map(at)
 }
 
 /// New values for some rules at one scope.
@@ -764,6 +867,8 @@ pub enum CirculationOutput {
     HoldMoved(crate::hold_queue::HoldMoved),
     /// A loan was asked to be returned sooner, or the request was taken back.
     Recalled(Box<crate::recalls::RecallDone>),
+    /// A booking was made, changed or ended, or what may be booked changed.
+    Booking(crate::bookings::BookingOutput),
     /// A cancellation reason was added, renamed or removed.
     CancellationReasonChanged,
     /// The staff restricted a patron.
@@ -948,6 +1053,9 @@ pub struct OverduesCharged {
 /// Why a circulation command was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CirculationRefusal {
+    /// Someone else changed it since the form was opened.
+    #[error("someone else changed it since it was read")]
+    Stale,
     /// No rule has this name.
     #[error("no rule is named `{0}`")]
     UnknownRule(String),
@@ -1080,6 +1188,9 @@ pub enum CirculationRefusal {
     /// A recall was refused.
     #[error(transparent)]
     Recall(#[from] crate::recalls::RecallRefused),
+    /// A write about bookings was refused.
+    #[error(transparent)]
+    Booking(#[from] crate::bookings::BookingRefused),
     /// The levels of an overdue notice rule do not fit together.
     #[error(transparent)]
     NoticeLevels(#[from] LevelsError),
@@ -1102,6 +1213,7 @@ impl CirculationRefusal {
     #[must_use]
     pub const fn message_key(&self) -> &'static str {
         match self {
+            Self::Stale => "form-stale",
             Self::UnknownRule(_) => "rules-error-unknown-rule",
             Self::BadValue { error, .. } => match error {
                 RuleValueError::OutOfScope(_) => "rules-error-out-of-scope",
@@ -1161,6 +1273,7 @@ impl CirculationRefusal {
             Self::BranchGroup(refusal) => refusal.message_key(),
             Self::BranchDesk(refusal) => refusal.message_key(),
             Self::Recall(refusal) => refusal.message_key(),
+            Self::Booking(refusal) => refusal.message_key(),
             Self::Shipment(refusal) => refusal.message_key(),
             Self::Resend(refusal) => refusal.message_key(),
             Self::LoanNote(refusal) => refusal.message_key(),

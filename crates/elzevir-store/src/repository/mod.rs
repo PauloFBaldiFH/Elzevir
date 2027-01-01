@@ -11,6 +11,26 @@ use rusqlite::{Connection, params};
 use std::path::Path;
 use std::sync::Arc;
 
+/// The migration of the texts of recordings.
+const TEXTS_VERSION: i64 = 511;
+
+/// Migration 511: adds the library's own sites whose recordings play on the record
+/// (docs/specs/repository/deposit.md, "Audio and video on the record", item 6).
+pub(crate) fn add_columns(connection: &Connection, version: i64) -> rusqlite::Result<()> {
+    if version != TEXTS_VERSION {
+        return Ok(());
+    }
+    crate::circulation_columns::add_missing_to(
+        connection,
+        "technical_settings",
+        &[(
+            "player_sites",
+            "ALTER TABLE technical_settings ADD COLUMN player_sites TEXT
+               CHECK (length(player_sites) <= 1500)",
+        )],
+    )
+}
+
 fn integer(v: u64) -> r::Result<i64> {
     i64::try_from(v).map_err(|_| r::RepositoryError::InvalidState)
 }
@@ -348,6 +368,7 @@ fn persist_edit(c: &Connection, id: r::DepositId, edit: &r::Edit, at: i64) -> r:
         r::Edit::Withdraw => withdraw(c, key, at)?,
         // The positions are written from the deposit the edit numbered.
         r::Edit::Move(..) => {}
+        r::Edit::Accompany(file, text) => persist_text(c, *file, *text)?,
         r::Edit::Retire(v, also_withdraw) => {
             let file = v.file.0.to_be_bytes();
             c.execute(
@@ -363,6 +384,21 @@ fn persist_edit(c: &Connection, id: r::DepositId, edit: &r::Edit, at: i64) -> r:
             }
         }
     }
+    Ok(())
+}
+/// Writes which recording a file is the text of, already accepted by the deposit.
+fn persist_text(c: &Connection, file: r::FileId, text: Option<r::TextOf>) -> r::Result<()> {
+    let key = file.0.to_be_bytes();
+    match text {
+        Some(text) => c.execute(
+            "INSERT INTO repo_file_texts(file_id,recording_id,kind) VALUES(?1,?2,?3)
+             ON CONFLICT(file_id) DO UPDATE SET recording_id=excluded.recording_id,
+             kind=excluded.kind",
+            params![key, text.recording.0.to_be_bytes(), text.kind.code()],
+        ),
+        None => c.execute("DELETE FROM repo_file_texts WHERE file_id=?1", [key]),
+    }
+    .map_err(db)?;
     Ok(())
 }
 /// Writes the positions of the files that share the moved file's role, as the deposit

@@ -136,6 +136,9 @@ pub enum ReportRefusal {
     /// A destination has this name.
     #[error("another destination has this name")]
     TakenDestination,
+    /// Someone else changed it since the form was opened.
+    #[error("someone else changed it since it was read")]
+    Stale,
     /// The institution has as many destinations as it can.
     #[error("there are already {most} destinations")]
     ManyDestinations {

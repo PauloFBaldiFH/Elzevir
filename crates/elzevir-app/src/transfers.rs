@@ -2,12 +2,15 @@
 //! Transfers between branches sent by hand, the list of transfers to receive, and their
 //! cancelling (docs/specs/circulation/transfers.md).
 
+use std::collections::BTreeSet;
+
 use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
 use serde::{Deserialize, Serialize};
 
 use crate::holds::CheckinHold;
+use crate::read_mark::ReadMark;
 
 /// An open transfer, by its number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -214,6 +217,15 @@ pub struct TransferLimitsChange {
     pub policy: PolicyId,
     /// The pairs of branches, from and to, between which its Items may not travel.
     pub blocked: Vec<(BranchId, BranchId)>,
+    /// What the form had read, so that someone else's change is not undone.
+    #[serde(default)]
+    pub read: Option<ReadMark>,
+}
+
+/// The mark of the limits of a policy, in whatever order they come.
+#[must_use]
+pub fn limits_mark(blocked: &[(BranchId, BranchId)]) -> ReadMark {
+    ReadMark::of(&blocked.iter().collect::<BTreeSet<_>>())
 }
 
 /// Most pairs in one change: every pair of 100 branches.

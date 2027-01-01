@@ -340,7 +340,9 @@ impl Batches {
                 table_rows(directory, sources, table.position, table.delimiter)
             };
             let mut inventories = Vec::with_capacity(tables.len());
-            for child in 1..=tables.len() {
+            // One table has no other to be compared with.
+            let compared = if tables.len() > 1 { tables.len() } else { 0 };
+            for child in 1..=compared {
                 let mut scratch = scratch::KeyScratch::create(directory)?;
                 let inventory = pass::analyze(child, tables.len(), rows, &mut scratch, limit)
                     .map_err(|error| error.to_string())?;
@@ -450,7 +452,7 @@ impl Batches {
                 }
                 next = window.end;
                 let page = decide(&window)?;
-                kept.say(&page)?;
+                kept.say(&window.rows, &page)?;
                 let lists = gather
                     .add(&window.rows, page)
                     .map_err(|error| error.to_string())?;
@@ -475,10 +477,14 @@ impl Batches {
         let limit = self.spill_limit()?;
         let set_sha256 = batch.sha256.clone();
         self.review_unread(batch, |directory, sources| {
-            let skipped = committed
-                .checked_sub(first)
-                .ok_or("the import began after this row")?;
-            let mut said = whole_review::said(directory, asked, skipped)?;
+            if committed < first {
+                return Err("the import began after this row".into());
+            }
+            // Data row 0 is logical row 2.
+            let from = u64::try_from(committed)
+                .unwrap_or(u64::MAX)
+                .saturating_add(2);
+            let mut said = whole_review::said(directory, asked, from)?;
             let pages = RecipePages::open(
                 (directory, sources, &set_sha256),
                 (projector, &request.recipe),
@@ -488,26 +494,32 @@ impl Batches {
             let mut next = committed;
             while next < pages.index.rows {
                 let mut window = pages.window(next)?;
-                while !window.rows.is_empty() {
+                // A window whose rows are all left out is a part without any.
+                while next < window.end {
                     let size = window.rows.len().min(PART_ROWS);
                     let rows: Vec<_> = window.rows.drain(..size).collect();
-                    let said = said.by_ref().take(size).collect::<Result<Vec<_>, _>>()?;
-                    if said.len() != size {
-                        return Err("the review of everything has fewer rows".into());
-                    }
+                    let said = said_of(&rows, &mut said)?;
+                    // It goes up to the next row that writes something, so
+                    // the rows left out between them are gone through.
+                    let end = window
+                        .rows
+                        .first()
+                        .and_then(|row| usize::try_from(row.row).ok()?.checked_sub(2))
+                        .unwrap_or(window.end);
                     let part = Part {
                         committed: next,
+                        end,
                         total: pages.index.rows,
                         rows,
                         said,
                     };
-                    next += size;
+                    if end <= next {
+                        return Err("a part of the import has no row".into());
+                    }
+                    next = end;
                     if !write(part)? {
                         return Ok(());
                     }
-                }
-                if next != window.end {
-                    return Err("a page of the recipe has a row without cells".into());
                 }
             }
             Ok(())
@@ -598,7 +610,10 @@ impl Batches {
                     }
                     Document::Catalog(recipe) => {
                         let rehearsal = rehearse_members(recipe, directory, sources)?;
-                        let rows = rehearsal.valid + rehearsal.invalid + rehearsal.blank;
+                        let rows = rehearsal.valid
+                            + rehearsal.invalid
+                            + rehearsal.blank
+                            + rehearsal.left_out;
                         (rehearsal.offerable(), usize::try_from(rows).ok())
                     }
                 };
@@ -1060,14 +1075,29 @@ impl<'a> RecipeRows<'a> {
 
 /// Some rows of a confirmed import, with what the person was shown of them.
 pub(crate) struct Part {
-    /// Data rows before the first of them.
+    /// Data rows before the part.
     pub(crate) committed: usize,
+    /// Data rows gone through with it, the ones left out included.
+    pub(crate) end: usize,
     /// Data rows of the source.
     pub(crate) total: usize,
     /// The rows.
     pub(crate) rows: Vec<ProjectedRow>,
     /// What the review said of each one.
     pub(crate) said: Vec<SaidRow>,
+}
+
+/// What the review said of each of `rows`, the next ones it speaks of.
+fn said_of(
+    rows: &[ProjectedRow],
+    said: &mut impl Iterator<Item = Result<(u64, SaidRow), String>>,
+) -> Result<Vec<SaidRow>, String> {
+    rows.iter()
+        .map(|row| match said.next().transpose()? {
+            Some((number, said)) if number == row.row => Ok(said),
+            _ => Err("the review of everything has other rows".into()),
+        })
+        .collect()
 }
 
 /// Bytes the indexes of a batch take.

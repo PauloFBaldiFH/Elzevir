@@ -14,6 +14,7 @@ use elzevir_app::notices::{
 };
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
+use elzevir_domain::booking_notices::BookingNotice;
 use elzevir_domain::interlibrary_notices::RequestNotice;
 use elzevir_domain::notice::NoticeLevel;
 use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, fill};
@@ -66,6 +67,7 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         | NoticeAbout::HoldPlaced(_)
         | NoticeAbout::LoanNote(_)
         | NoticeAbout::Request(_)
+        | NoticeAbout::Booking(_)
         | NoticeAbout::Welcome(_)
         | NoticeAbout::PasswordChange
         | NoticeAbout::Payment(_) => "notice-overdue-item",
@@ -159,6 +161,7 @@ pub(crate) const fn notice_kind(about: &NoticeAbout) -> NoticeTextKind {
         NoticeAbout::AskedBack => NoticeTextKind::AskedBack,
         NoticeAbout::LoanNote(_) => NoticeTextKind::LoanNote,
         NoticeAbout::Request(about) => NoticeTextKind::Request(about.notice),
+        NoticeAbout::Booking(about) => NoticeTextKind::Booking(about.notice),
         NoticeAbout::HoldPlaced(about) => {
             if about.to_library {
                 NoticeTextKind::HoldPlacedToLibrary
@@ -257,6 +260,16 @@ pub(crate) fn values_of(
             values.push(("note", about.note.clone()));
         }
         NoticeAbout::Request(about) => values.extend(request_values(t, about)),
+        NoticeAbout::Booking(about) => {
+            values.push(("title", about.title.clone()));
+            values.push(("first", shown(t, about.period.from.date())));
+            values.push(("last", shown(t, about.period.to.date())));
+            let reason = about.reason.clone();
+            values.push((
+                "reason",
+                reason.unwrap_or_else(|| t.get("notice-suggestion-no-reason")),
+            ));
+        }
         NoticeAbout::Welcome(card) => values.push(("card", card.clone())),
         NoticeAbout::Payment(about) => {
             values.push(("amount", money(t, about.amount)));
@@ -319,6 +332,7 @@ const fn reason_key(why: AutoRenewalRefusal) -> &'static str {
         Why::TooMuchOwing | Why::DebtFirst => "notice-renewal-owing",
         Why::Recalled => "notice-renewal-recalled",
         Why::OnHold => "notice-renewal-on-hold",
+        Why::Booked => "notice-renewal-booked",
     }
 }
 
@@ -368,6 +382,17 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
         ),
         NoticeTextKind::LoanNote => ("notice-loan-note-subject", "notice-loan-note-body"),
         NoticeTextKind::Request(notice) => request_keys(notice),
+        NoticeTextKind::Booking(notice) => match notice {
+            BookingNotice::Made => ("notice-booking-made-subject", "notice-booking-made-body"),
+            BookingNotice::Changed => (
+                "notice-booking-changed-subject",
+                "notice-booking-changed-body",
+            ),
+            BookingNotice::Cancelled => (
+                "notice-booking-cancelled-subject",
+                "notice-booking-cancelled-body",
+            ),
+        },
         NoticeTextKind::PartnerRequest => {
             return crate::interlibrary::partner_mail::built_in_text(t);
         }
@@ -391,7 +416,7 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
     };
     let placeholders = [
         "name", "library", "items", "date", "card", "amount", "lines", "title", "pickup",
-        "barcode", "note", "number", "reason", "message",
+        "barcode", "note", "number", "reason", "message", "first", "last",
     ]
     .map(|name| (name, format!("{{{name}}}")));
     let values: Vec<(&str, &str)> = placeholders

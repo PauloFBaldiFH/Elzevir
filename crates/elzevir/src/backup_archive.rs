@@ -2,6 +2,7 @@
 //! Streaming authenticated backups; no live database, key or index is copied blindly.
 
 use crate::cancellation::{Control, Reader as Controlled, check};
+use crate::protected_copy::Unlock;
 use age::secrecy::ExposeSecret as _;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -341,7 +342,7 @@ pub(crate) fn create_selected(
         Some(pool) => pool.snapshot_controlled(&image, std::sync::Arc::clone(control)),
         None => elzevir_store::snapshot_offline(&directory.join("elzevir.db"), &image),
     }
-    .map_err(|_| "database snapshot failed")?;
+    .map_err(|error| format!("database snapshot failed: {error}"))?;
     if database.bytes > MAX_DB {
         return Err("database exceeds backup limit".to_owned());
     }
@@ -399,7 +400,7 @@ pub(crate) fn create_selected(
     phase(Phase::Verify)?;
     let verified = read_archive(
         file.path(),
-        &directory.join("backup.key"),
+        &Unlock::Key(directory.join("backup.key")),
         std::sync::Arc::clone(control),
         Some(directory),
         ObjectOutput::Verify,
@@ -721,7 +722,7 @@ impl Extracted {
 }
 
 /// Extracts only declared regular entries, with byte limits and full authentication.
-pub(crate) fn extract_full(input: &Path, key_file: &Path) -> Result<Extracted, String> {
+pub(crate) fn extract_full(input: &Path, key_file: impl Into<Unlock>) -> Result<Extracted, String> {
     let extracted = extract(input, key_file)?;
     if extracted.manifest.scope != elzevir_panel::BackupScope::Full {
         return Err("full restore requires a full institution backup".into());
@@ -741,6 +742,10 @@ pub(crate) enum ReadError {
     Newer,
     #[error("backup checksum mismatch for {0}")]
     Checksum(String),
+    #[error("this copy of the backup has a password: give it to open the copy")]
+    Protected,
+    #[error("the password does not open this copy of the backup")]
+    WrongPassword,
     #[error("{0}")]
     Other(String),
 }
@@ -782,10 +787,10 @@ fn check_scratch_space(available: std::io::Result<u64>, bytes: u64) -> Result<()
     Ok(())
 }
 
-pub(crate) fn extract(input: &Path, key_file: &Path) -> Result<Extracted, ReadError> {
+pub(crate) fn extract(input: &Path, unlock: impl Into<Unlock>) -> Result<Extracted, ReadError> {
     read_archive(
         input,
-        key_file,
+        &unlock.into(),
         std::sync::Arc::new(|| false),
         None,
         ObjectOutput::Extract,
@@ -797,16 +802,23 @@ enum ObjectOutput {
     Verify,
 }
 
-pub(crate) fn verify(input: &Path, key_file: &Path) -> Result<Manifest, String> {
-    verify_controlled(input, key_file, std::sync::Arc::new(|| false), None)
+pub(crate) fn verify(input: &Path, unlock: impl Into<Unlock>) -> Result<Manifest, String> {
+    verify_controlled(input, unlock, std::sync::Arc::new(|| false), None)
 }
 pub(crate) fn verify_controlled(
     input: &Path,
-    key_file: &Path,
+    unlock: impl Into<Unlock>,
     control: Control,
     scratch: Option<&Path>,
 ) -> Result<Manifest, String> {
-    Ok(read_archive(input, key_file, control, scratch, ObjectOutput::Verify)?.manifest)
+    Ok(read_archive(
+        input,
+        &unlock.into(),
+        control,
+        scratch,
+        ObjectOutput::Verify,
+    )?
+    .manifest)
 }
 
 /// Checks a backup of the installation in `directory` whole and extracts it beside its data,
@@ -818,7 +830,7 @@ pub(crate) fn rehearse(
 ) -> Result<Extracted, ReadError> {
     read_archive(
         input,
-        &directory.join("backup.key"),
+        &Unlock::Key(directory.join("backup.key")),
         std::sync::Arc::clone(control),
         Some(directory),
         ObjectOutput::Verify,
@@ -840,7 +852,7 @@ pub(crate) fn verify_staged(
     let checked = read_open_archive(
         copy,
         format,
-        &directory.join("backup.key"),
+        &Unlock::Key(directory.join("backup.key")),
         control,
         Some(directory),
         ObjectOutput::Verify,
@@ -853,15 +865,15 @@ pub(crate) fn verify_staged(
 fn archive_reader(
     file: std::fs::File,
     unencrypted: bool,
-    key_file: &Path,
+    unlock: &Unlock,
     control: &Control,
-) -> Result<Box<dyn Read>, ReadError> {
+) -> Result<(Box<dyn Read>, bool), ReadError> {
     let source = Controlled {
         source: file,
         control: std::sync::Arc::clone(control),
     };
     let mut source = BufReader::new(source);
-    let reader: Box<dyn Read> = if unencrypted {
+    if unencrypted {
         if !source
             .fill_buf()
             .map_err(|_| ReadError::Source("backup unavailable".into()))?
@@ -869,28 +881,42 @@ fn archive_reader(
         {
             return Err("invalid Zstandard frame".into());
         }
-        Box::new(source)
-    } else {
-        let identity = key(key_file, false)?;
-        let header = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
-        let source = HeaderLimit {
-            source,
-            remaining: 65_536,
-            active: std::sync::Arc::clone(&header),
-        };
-        let decryptor = age::Decryptor::new(source).map_err(|_| "invalid encrypted backup")?;
-        header.store(false, std::sync::atomic::Ordering::Relaxed);
-        Box::new(
-            decryptor
-                .decrypt(std::iter::once(&identity as &dyn age::Identity))
-                .map_err(|_| KEY_REFUSED)?,
-        )
+        return Ok((Box::new(source), true));
+    }
+    let protected = source
+        .fill_buf()
+        .map_err(|_| ReadError::Source("backup unavailable".into()))?
+        .starts_with(crate::protected_copy::HEADER);
+    let identity: Box<dyn age::Identity> = match unlock {
+        Unlock::Password(password) if protected => {
+            Box::new(crate::protected_copy::identity(password))
+        }
+        _ if protected => return Err(ReadError::Protected),
+        Unlock::Password(_) => return Err(KEY_REFUSED.into()),
+        Unlock::Key(path) => Box::new(key(path, false)?),
     };
-    Ok(reader)
+    let header = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let source = HeaderLimit {
+        source,
+        remaining: 65_536,
+        active: std::sync::Arc::clone(&header),
+    };
+    let decryptor = age::Decryptor::new(source).map_err(|_| "invalid encrypted backup")?;
+    header.store(false, std::sync::atomic::Ordering::Relaxed);
+    let reader = decryptor
+        .decrypt(std::iter::once(&*identity))
+        .map_err(|_| {
+            if protected {
+                ReadError::WrongPassword
+            } else {
+                KEY_REFUSED.into()
+            }
+        })?;
+    Ok((Box::new(reader), protected))
 }
 fn read_archive(
     input: &Path,
-    key_file: &Path,
+    unlock: &Unlock,
     control: Control,
     scratch: Option<&Path>,
     object_output: ObjectOutput,
@@ -904,7 +930,7 @@ fn read_archive(
     read_open_archive(
         file,
         elzevir_panel::BackupFormat::from_path(input),
-        key_file,
+        unlock,
         control,
         scratch,
         object_output,
@@ -914,14 +940,19 @@ fn read_archive(
 fn read_open_archive(
     file: std::fs::File,
     format: elzevir_panel::BackupFormat,
-    key_file: &Path,
+    unlock: &Unlock,
     control: Control,
     scratch: Option<&Path>,
     object_output: ObjectOutput,
 ) -> Result<Extracted, ReadError> {
     check(&control)?;
-    let unencrypted = format == elzevir_panel::BackupFormat::Zstandard;
-    let reader = archive_reader(file, unencrypted, key_file, &control)?;
+    // A copy with a password holds an ordinary backup, so the same rules apply to it.
+    let (reader, unencrypted) = archive_reader(
+        file,
+        format == elzevir_panel::BackupFormat::Zstandard,
+        unlock,
+        &control,
+    )?;
     let mut reader = BufReader::new(reader);
     let decoder = decompress(&mut reader)?;
     let mut archive = tar::Archive::new(decoder);
@@ -1616,10 +1647,10 @@ mod format_tests {
                 .any(|entry| entry.name == "secrets/credential")
         );
         let control: Control = std::sync::Arc::new(|| false);
-        let mut compressed = archive_reader(
+        let (mut compressed, _) = archive_reader(
             std::fs::File::open(&legacy).unwrap(),
             false,
-            &key_file,
+            &Unlock::Key(key_file.clone()),
             &control,
         )
         .unwrap();

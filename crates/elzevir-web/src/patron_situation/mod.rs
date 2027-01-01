@@ -221,6 +221,9 @@ pub(crate) fn rows(
                         Alert::SwitchedFromOnSite => {
                             item_alert(t, t.get("checkout-alert-switched-from-on-site"))
                         }
+                        Alert::LoanBeforeBooking(_) | Alert::BookingCollected => {
+                            item_alert(t, crate::circulation::alert_notice(t, alert).text)
+                        }
                         Alert::OnSiteAnyway(reason) => {
                             item_alert(t, crate::loan_refusals::on_site_anyway(t, reason))
                         }

@@ -8,12 +8,15 @@ mod desk;
 pub use desk::{DeskEdit, DeskInstance, DeskVersion, DeskView, RepositoryDesk};
 mod discovery;
 pub use discovery::{DiscoveryReader, PublishedDeposit};
+mod playing;
+pub use playing::{Playing, Seekable, Showing, TextKind, TextOf, plays_by_name, shown_inline};
 mod public;
-pub use public::{PublicRepository, viewable_inline};
+pub use public::PublicRepository;
 mod types;
 
 pub use deposit::*;
 pub use elzevir_domain::catalog::InstanceId;
+use std::collections::BTreeMap;
 use std::io::Read;
 pub use types::*;
 
@@ -105,6 +108,12 @@ pub trait ObjectStore {
     /// # Errors
     /// Missing or damaged bytes; a successful reader pins the object until dropped.
     fn open(&self, object: ObjectInfo) -> Result<Box<dyn Read + Send>>;
+    /// Open an object whose pieces are read in any order. Its hash is checked on the first
+    /// opening, and again when the stored file changes, not on every piece.
+    ///
+    /// # Errors
+    /// Missing or damaged object.
+    fn open_to_play(&self, object: ObjectInfo) -> Result<Box<dyn Seekable>>;
 }
 /// Public or staff page projection. Internal upload parameters are never rendered.
 #[derive(Debug)]
@@ -120,12 +129,16 @@ pub struct DepositPage {
     /// Authorized file descriptions with current version, when present: the primary file
     /// first, then supplements, then the rest, each group by label (stage 5, item 9).
     pub files: Vec<(FileDescription, Option<CurrentVersion>)>,
+    /// Which of the files are captions or transcripts, and of which recording.
+    pub texts: BTreeMap<FileId, TextOf>,
 }
 /// What a page shows of a file's current version; never the storage path or uploader.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CurrentVersion {
     /// The exact version.
     pub version: VersionRef,
+    /// The name it was uploaded with.
+    pub name: String,
     /// Its validated media type.
     pub media_type: String,
     /// Its size in bytes.
@@ -185,6 +198,22 @@ impl<M: RepositoryRead + RepositoryWrite, O: ObjectStore, C: Clock> Repository<M
     ) -> Result<()> {
         self.metadata
             .edit(actor, self.clock.now(), id, Edit::Move(file, step))
+    }
+    /// Says that a file is the captions or the transcript of a recording of the deposit, or
+    /// no longer is.
+    ///
+    /// # Errors
+    /// Unknown files, a file that cannot be the text of the other, or captions that no
+    /// player reads.
+    pub fn accompany(
+        &self,
+        actor: Operator,
+        id: DepositId,
+        file: FileId,
+        text: Option<TextOf>,
+    ) -> Result<()> {
+        self.metadata
+            .edit(actor, self.clock.now(), id, Edit::Accompany(file, text))
     }
     /// # Errors
     /// Duplicate primary or invalid access policy.
@@ -282,6 +311,20 @@ impl<M: RepositoryRead + RepositoryWrite, O: ObjectStore, C: Clock> Repository<M
         self.metadata
             .audit_download(actor, self.clock.now(), receipt.version)?;
         Ok(Download::from_receipt(&receipt, reader))
+    }
+    /// Open a recording for the operator to play. A player asks for one recording many times,
+    /// so only the request that `starts` it is audited.
+    ///
+    /// # Errors
+    /// Unknown version, a file no browser plays, unavailable bytes or a failed audit.
+    pub fn play(&self, actor: Operator, version: VersionRef, starts: bool) -> Result<Playing> {
+        let receipt = self.metadata.receipt(version)?;
+        let playing = Playing::from_receipt(&receipt, |info| self.objects.open_to_play(info))?;
+        if starts {
+            self.metadata
+                .audit_download(actor, self.clock.now(), receipt.version)?;
+        }
+        Ok(playing)
     }
     /// Inspect health and all affected links with staff authorization.
     ///

@@ -6,6 +6,7 @@
   {% if section.other_email %}<p class="form-hint">{{ t.get("due-notices-other-email") }}</p>{% else if section.no_email %}<p class="form-hint">{{ t.get("due-notices-no-email") }}</p>{% endif %}
   <form method="post" action="{{ section.action }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="read" value="{{ section.read }}">
     {% let due = section.form.clone() %}{% include "due_notices_fields.html" %}
     <button type="submit">{{ t.get("registries-save") }}</button>
   </form>

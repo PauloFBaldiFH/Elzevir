@@ -29,6 +29,7 @@ use crate::patrons::{
 mod accounts;
 mod attributes;
 mod baskets;
+mod bookings;
 mod branch_groups;
 mod budgets;
 mod calendar;
@@ -142,6 +143,7 @@ pub use circulation::{
     KohaHold, KohaHoldGroup, KohaHoldState, KohaItem, KohaLoan,
 };
 
+pub use bookings::{KohaBooking, KohaBookingEnd, KohaBookings};
 pub use branch_groups::KohaBranchGroup;
 pub use card_batches::{
     CardBatchesRead, KohaCardBatch, KohaCardBatchOutcome, KohaCardBatchWritten,
@@ -736,6 +738,8 @@ pub struct KohaPlan {
     pub ended_holds_left: Vec<(u64, CirculationLeftover)>,
     /// The recalls (koha-circulation.md, items 24 to 29).
     pub recalls: KohaRecalls,
+    /// The bookings and what may be booked (items 30 to 34).
+    pub bookings: KohaBookings,
     /// The names of the `HOLD_CANCELLATION` values (item 20).
     pub cancellation_reasons: Vec<String>,
     /// `HOLD_CANCELLATION` values left out: a name repeated or too long.
@@ -1090,7 +1094,7 @@ pub fn plan_with(
     circulation::read(&tables.rows, zone, &mut plan);
     accounts::read(&tables.rows, zone, &mut plan);
     history::read(&tables.rows, zone, &mut plan);
-    ended_holds_and_recalls(&tables.rows, zone, &mut plan);
+    ended_holds_and_recalls(&tables.rows, (today, zone), &mut plan);
     local_uses::read(&tables.rows, zone, &mut plan);
     circulation_rules(&tables.rows, &mut plan);
     differences::read(&tables.rows, today, &mut plan);
@@ -1125,14 +1129,16 @@ pub fn plan_with(
     Ok(plan)
 }
 
-/// The holds that ended and, after them, the recalls: one that ended is one more hold.
+/// The holds that ended and, after them, the recalls: one that ended is one more hold. Then
+/// the bookings.
 fn ended_holds_and_recalls(
     tables: &BTreeMap<Table, Vec<Row>>,
-    zone: &TimeZone,
+    (today, zone): (Date, &TimeZone),
     plan: &mut KohaPlan,
 ) {
     ended_holds::read(tables, zone, plan);
     recalls::read(tables, zone, plan);
+    bookings::read(tables, (today, zone), plan);
 }
 
 /// The patron's password hash that still works, or the old one Koha would renew.

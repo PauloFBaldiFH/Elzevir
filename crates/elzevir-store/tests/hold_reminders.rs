@@ -189,7 +189,11 @@ impl Library {
         };
         submit(
             &self.store,
-            WriteCommand::Patrons(PatronCommand::SetDueNotices { patron, notices }),
+            WriteCommand::Patrons(PatronCommand::SetDueNotices {
+                patron,
+                notices,
+                read: None,
+            }),
         )
         .unwrap();
         patron

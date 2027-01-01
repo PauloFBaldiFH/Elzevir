@@ -52,6 +52,7 @@
 /equipe/admin/escolhas/historico: system circulation_policy money_policy privacy_policy catalog_policy
 /equipe/admin/escolhas/matriz: system circulation_policy money_policy privacy_policy catalog_policy
 /equipe/admin/escolhas/motivos: money_policy
+/equipe/admin/estilo: opac_style
 /equipe/admin/grupos-de-unidades: circulation_policy
 /equipe/admin/ia: system
 /equipe/admin/ia/historico: system
@@ -109,6 +110,8 @@
 /equipe/aquisicao/pendencias: budgets funds all_funds orders all_orders
 /equipe/aquisicao/sugestoes: purchase_suggestions
 /equipe/aquisicao/sugestoes/nova: purchase_suggestions
+/equipe/circulacao/agendamentos: none
+/equipe/circulacao/agendamentos/materiais: circulation_policy
 /equipe/circulacao/aguardando: holds
 /equipe/circulacao/alegacoes: operate_desk
 /equipe/circulacao/atrasados: operate_desk
@@ -179,14 +182,15 @@
 /equipe/leitores/vencimentos: edit_patrons
 /equipe/listas: public_lists
 /equipe/mapa: everyone
+/equipe/minha-entrada: everyone
 /equipe/minha-senha: everyone
 /equipe/modulo/aquisicoes: purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive basket_groups gifts online_collection_view online_agreements online_packages
 /equipe/modulo/autoridades: everyone
 /equipe/modulo/catalogo: everyone
-/equipe/modulo/circulacao: cataloguing fast_cataloging operate_desk offline_operations circulation_back_office holds cash_sessions course_reserves course_items_add course_items_remove interlibrary_partners interlibrary_view interlibrary_requests
+/equipe/modulo/circulacao: circulation_policy cataloguing fast_cataloging operate_desk offline_operations circulation_back_office holds cash_sessions course_reserves course_items_add course_items_remove interlibrary_partners interlibrary_view interlibrary_requests
 /equipe/modulo/leitores: operate_desk see_patrons edit_patrons anonymize_patrons
 /equipe/modulo/periodicos: create_subscriptions edit_subscriptions delete_subscriptions receive_issues claim_issues renew_subscriptions check_expiry routing_lists
-/equipe/modulo/portal: opac_appearance news_and_pages
+/equipe/modulo/portal: opac_appearance opac_style news_and_pages
 /equipe/modulo/relatorios: everyone
 /equipe/modulo/repositorio: cataloguing
 /equipe/mural/nova: everyone

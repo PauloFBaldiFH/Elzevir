@@ -335,6 +335,8 @@ pub struct BlockForm {
     pub cells: Vec<CellForm>,
     /// The sources a Showcase offers, its own chosen (page-builder.md, item 33).
     pub sources: Vec<ContentChoice>,
+    /// What a page does not show of an HTML block and why (page-builder.md, item 38).
+    pub left_out: Vec<String>,
     /// The count of titles of a Showcase, as typed.
     pub count: String,
 }
@@ -573,6 +575,15 @@ pub enum DrawnBlock {
         see_all: Option<(String, String)>,
         /// The texts of its buttons and role.
         texts: ShowcaseTexts,
+    },
+    /// A piece of HTML of the library (page-builder.md, item 38).
+    Html {
+        /// What of it is shown, cleaned.
+        html: String,
+        /// What is not shown and why, in the preview.
+        left_out: Vec<String>,
+        /// The heading of what is not shown.
+        left_out_title: String,
     },
     /// A banner (page-builder.md, item 15).
     Hero {

@@ -1113,9 +1113,8 @@
       "nota": "They belong to editors of raw MARC, and Elzevir has none: a record is described in BIBFRAME and MARC exists at the boundary (ADR 0003)."
     },
     "EnableBooking": {
-      "destino": "planejada",
-      "item": "H-01",
-      "nota": "Booking an Item between two dates is a module of its own, off by default (ADR 0042)."
+      "destino": "interface",
+      "nota": "The module of the bookings is turned on under Administration > Modules (docs/specs/circulation/bookings.md, item 1). The switch reads the preference, brings the bookings and what may be booked, and turns the module on when Koha had something to book: Koha ships with the preference on and nothing to book (koha-circulation.md, items 30 to 34)."
     },
     "EnableBorrowerFiles": {
       "destino": "fora-v1",
@@ -1127,14 +1126,12 @@
       "nota": "Passwords do not expire. Forcing people to change them from time to time leads to weaker ones, and current guidance on passwords advises against it."
     },
     "EnableItemGroupHolds": {
-      "destino": "planejada",
-      "item": "W7-14",
-      "nota": "A hold may ask for a volume, told by the enumeration of the Items, with no third entity."
+      "destino": "escolha",
+      "nota": "`circulation.holds.hold_by_volume` of data/elzevir/policy-choices.json (docs/specs/circulation/volume-holds.md, item 2), set under Administration: the volume is what the Items say, with no group made by hand."
     },
     "EnableItemGroups": {
-      "destino": "planejada",
-      "item": "W7-14",
-      "nota": "A hold may ask for a volume, told by the enumeration of the Items, with no third entity."
+      "destino": "escolha",
+      "nota": "`circulation.holds.hold_by_volume` of data/elzevir/policy-choices.json (docs/specs/circulation/volume-holds.md, item 2), set under Administration: the volume is what the Items say, with no group made by hand."
     },
     "EnableOpacSearchHistory": {
       "destino": "escolha",
@@ -1443,14 +1440,12 @@
       "nota": "Home delivery comes with its own permission and with care for data that may reveal a health condition."
     },
     "HTML5MediaEnabled": {
-      "destino": "planejada",
-      "item": "W7-16",
-      "nota": "Audio and video of the library play on the record, in the browser's own player."
+      "destino": "fixo",
+      "nota": "A recording of the library plays on the record for anyone who sees it: a file of the repository, and an address of the sites named in `technical.cataloging.player_sites`, in the group \"Cataloging\" (docs/specs/repository/deposit.md, \"Audio and video on the record\"). Any other address stays a link."
     },
     "HTML5MediaExtensions": {
-      "destino": "planejada",
-      "item": "W7-16",
-      "nota": "Audio and video of the library play on the record, in the browser's own player."
+      "destino": "fixo",
+      "nota": "A closed list of the formats browsers play, wider than Koha's own (docs/specs/repository/deposit.md, \"Audio and video on the record\", item 2)."
     },
     "HTML5MediaYouTube": {
       "destino": "fixo",
@@ -2058,9 +2053,8 @@
       "nota": "`catalog.portal.opac_on_order` of data/elzevir/policy-choices.json (docs/specs/acquisitions/orders.md, item 24a), set under Administration > What the public does not see; the switch saves the value Koha had."
     },
     "OpacAdditionalStylesheet": {
-      "destino": "planejada",
-      "item": "W7-18",
-      "nota": "A style of the library for the public pages of the OPAC, checked by the server, with preview and a way back (ADR 0046). The text of a Koha is shown for review and never applied by itself."
+      "destino": "interface",
+      "nota": "No page loads a style from another address. The library writes its own style for the public pages, checked by the server (docs/specs/interface/library-style.md); the text of a Koha is never applied by itself."
     },
     "OpacAddMastheadLibraryPulldown": {
       "destino": "interface",
@@ -2430,9 +2424,8 @@
       "nota": "`catalog.portal.next_shelf` of data/elzevir/policy-choices.json (docs/specs/opac/next-shelf.md, item 1), set under Administration > What the public does not see."
     },
     "OPACShibOnly": {
-      "destino": "planejada",
-      "item": "U-01",
-      "nota": "The card brings the entry through the identity provider of the institution, and with it whether the local password remains."
+      "destino": "escolha",
+      "nota": "`opac.account.patrons_by_institution_only` of data/elzevir/policy-choices.json (docs/specs/operations/institutional-login.md, item 33), set under Administration > Policy choices; the switch saves the value Koha had. It holds for the patrons already linked to a person of the institution, and only while its sign-in is offered to them."
     },
     "OPACShowCheckoutName": {
       "destino": "fixo",
@@ -2523,9 +2516,8 @@
       "nota": "A link opens in the same tab (search-and-record.md, item 23). The reader can always ask the browser for another one, and a new window opened alone takes away the way back, above all from who uses a screen reader."
     },
     "OPACUserCSS": {
-      "destino": "planejada",
-      "item": "W7-18",
-      "nota": "A style of the library for the public pages of the OPAC, checked by the server, with preview and a way back (ADR 0046). The text of a Koha is shown for review and never applied by itself."
+      "destino": "interface",
+      "nota": "The library writes its own style for the public pages of the OPAC, checked by the server, with a preview and a way back (docs/specs/interface/library-style.md). The text of a Koha names the parts of Koha's pages, so the switch names it for review and never applies it."
     },
     "OPACUserJS": {
       "destino": "interface",
@@ -3336,9 +3328,8 @@
       "nota": "How many latest issues the staff record shows (history-and-alerts.md, item 5)."
     },
     "staffShibOnly": {
-      "destino": "planejada",
-      "item": "U-01",
-      "nota": "The card brings the entry through the institution. The local administration account stays for the day the provider does not answer."
+      "destino": "escolha",
+      "nota": "`staff.accounts.staff_by_institution_only` of data/elzevir/policy-choices.json (docs/specs/operations/institutional-login.md, items 33 and 34), set under Administration > Policy choices; the switch saves the value Koha had. It holds for the accounts linked to a person of the institution, never for an emergency account, and only while there is one and the sign-in is offered to the staff."
     },
     "StaticHoldsQueueWeight": {
       "destino": "regra",

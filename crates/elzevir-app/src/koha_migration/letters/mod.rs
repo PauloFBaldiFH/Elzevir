@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 
+use elzevir_domain::booking_notices::BookingNotice;
 use elzevir_domain::interlibrary_notices::RequestNotice;
 use elzevir_domain::language::Language;
 use elzevir_domain::notice_text::{NoticeText, NoticeTextError, NoticeTextKind, checked_text};
@@ -132,6 +133,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
 pub fn notice_of(module: &str, code: &str) -> Option<NoticeTextKind> {
     let decision = |decision| Some(NoticeTextKind::Suggestion(decision));
     let request = |notice| Some(NoticeTextKind::Request(notice));
+    let booking = |notice| Some(NoticeTextKind::Booking(notice));
     match (module, code) {
         ("suggestions", "ACCEPTED") => decision(SuggestionDecision::Accepted),
         ("suggestions", "REJECTED") => decision(SuggestionDecision::Rejected),
@@ -140,6 +142,9 @@ pub fn notice_of(module: &str, code: &str) -> Option<NoticeTextKind> {
         ("orderacquisition", "ACQORDER") => Some(NoticeTextKind::Order),
         ("claimacquisition", "ACQCLAIM") => Some(NoticeTextKind::OrderClaim),
         ("reserves", "HOLD_CANCELLATION") => Some(NoticeTextKind::HoldCancelled),
+        ("bookings", "BOOKING_CONFIRMATION") => booking(BookingNotice::Made),
+        ("bookings", "BOOKING_MODIFICATION") => booking(BookingNotice::Changed),
+        ("bookings", "BOOKING_CANCELLATION") => booking(BookingNotice::Cancelled),
         ("ill", "ILL_PICKUP_READY") => request(RequestNotice::Arrived),
         ("ill", "ILL_REQUEST_UNAVAIL") => request(RequestNotice::Unavailable),
         ("ill", "ILL_REQUEST_UPDATE") => request(RequestNotice::News),
@@ -308,6 +313,9 @@ fn counterpart(kind: NoticeTextKind, syntax: Syntax, name: &str) -> Option<&'sta
     ) {
         return of_a_request(syntax, name).filter(|ours| kind.placeholders().contains(ours));
     }
+    if matches!(kind, NoticeTextKind::Booking(_)) {
+        return of_a_booking(syntax, name).filter(|ours| kind.placeholders().contains(ours));
+    }
     let suggestion = matches!(kind, NoticeTextKind::Suggestion(_));
     let cancelled = matches!(kind, NoticeTextKind::HoldCancelled);
     let order = matches!(kind, NoticeTextKind::Order);
@@ -403,10 +411,32 @@ fn of_a_request(syntax: Syntax, name: &str) -> Option<&'static str> {
     })
 }
 
+/// The counterpart in the messages about a booking.
+///
+/// Koha: `Koha::Booking::_send_notice`, which gives the letter the booking alone.
+fn of_a_booking(syntax: Syntax, name: &str) -> Option<&'static str> {
+    if syntax != Syntax::Template {
+        return None;
+    }
+    Some(match name {
+        "booking.pickup_library.branchname" => "library",
+        "booking.pickup_library.branchphone" => "phone",
+        "booking.pickup_library.branchemail" => "email",
+        "booking.pickup_library.branchurl" => "site",
+        "booking.biblio.title" => "title",
+        "booking.start_date | $KohaDates" => "first",
+        "booking.end_date | $KohaDates" => "last",
+        "booking.cancellation_reason" => "reason",
+        _ => return None,
+    })
+}
+
 /// Whether the notice names its patron.
 fn names_the_patron(kind: NoticeTextKind) -> bool {
     match kind {
-        NoticeTextKind::Suggestion(_) | NoticeTextKind::HoldCancelled => true,
+        NoticeTextKind::Suggestion(_)
+        | NoticeTextKind::HoldCancelled
+        | NoticeTextKind::Booking(_) => true,
         NoticeTextKind::Request(_) => kind.placeholders().contains(&"name"),
         _ => false,
     }

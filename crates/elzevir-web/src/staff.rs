@@ -11,7 +11,10 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::identity::{IdentityProvider, Proof};
 use elzevir_app::sign_in_guard::Origin;
-use elzevir_app::staff::{LoginRefused, Permission, SignInRefused, SignedIn, StaffIdentity};
+use elzevir_app::sign_in_providers::{NamedProvider, ProviderId};
+use elzevir_app::staff::{
+    LoginRefused, Permission, SignInRefused, SignedIn, StaffId, StaffIdentity,
+};
 use elzevir_app::staff_preferences::Preferences;
 use elzevir_web_templates::{BarBranch, PendingChip, StaffHome, StaffLogin};
 use serde::Deserialize;
@@ -144,8 +147,29 @@ pub(crate) async fn memory(State(state): State<AppState>, headers: HeaderMap) ->
 
 /// `GET /equipe/login`: the sign-in form with a fresh anti-forgery token.
 pub(crate) async fn login_form(State(state): State<AppState>) -> Response {
-    let asked = crate::active_branch::asked(&state).await;
-    login_page(&state, ("", &asked), None, StatusCode::OK)
+    login_page(&state, &Door::read(&state).await, None, StatusCode::OK)
+}
+
+/// What the sign-in page offers.
+#[derive(Default)]
+pub(crate) struct Door {
+    /// The login typed.
+    login: String,
+    /// The branches, where the library asks for one (staff-profiles.md, item 59).
+    branches: Vec<BarBranch>,
+    /// The institution's sign-ins, each with its name and where it begins
+    /// (institutional-login.md, item 15).
+    providers: Vec<(String, String)>,
+}
+
+impl Door {
+    pub(crate) async fn read(state: &AppState) -> Self {
+        Self {
+            login: String::new(),
+            branches: crate::active_branch::asked(state).await,
+            providers: crate::institutional_login::ways(state).await,
+        }
+    }
 }
 
 /// The address of the computer that made the request. No forwarding header is trusted: it is
@@ -179,63 +203,89 @@ pub(crate) async fn log_in(
     if expected.is_empty() || !tokens_match(&expected, &form.csrf) {
         return (StatusCode::FORBIDDEN, "invalid form token").into_response();
     }
-    let mut asked = crate::active_branch::asked(&state).await;
-    for branch in &mut asked {
+    let t = &state.inner.i18n;
+    let mut door = Door::read(&state).await;
+    for branch in &mut door.branches {
         branch.selected = branch.id.to_string() == form.unidade;
     }
-    let chosen = asked.iter().find(|branch| branch.selected).map(|b| b.id);
-    let fields = (form.login.as_str(), asked.as_slice());
-    if chosen.is_none() && !asked.is_empty() {
-        let error = Some(("staff-login-branch-needed", None));
-        return login_page(&state, fields, error, StatusCode::UNPROCESSABLE_ENTITY);
+    let chosen = door.branches.iter().find(|one| one.selected).map(|b| b.id);
+    door.login = form.login;
+    if chosen.is_none() && !door.branches.is_empty() {
+        let error = t.get("staff-login-branch-needed");
+        let status = StatusCode::UNPROCESSABLE_ENTITY;
+        return login_page(&state, &door, Some(&error), status);
     }
     let origin = origin(&parts);
-    let refused = match check_password(&state, (&form.login, form.password), origin).await {
-        Ok(identity) => return signed_in(&state, identity, (chosen, fields), origin).await,
+    let refused = match check_password(&state, (&door.login, form.password), origin).await {
+        Ok(identity) => {
+            return match start_at(&state, identity.id, chosen, origin).await {
+                Ok(branch) => opened(&state, identity, branch, (origin, By::Password)).await,
+                Err(key) => login_page(&state, &door, Some(&t.get(key)), StatusCode::FORBIDDEN),
+            };
+        }
         Err(refused) => refused,
     };
     let (key, wait) = match refused {
-        PasswordRefused::Waiting(left) => return wait_page(&state, fields, left),
+        PasswordRefused::Waiting(left) => return wait_page(&state, &door, left),
         PasswordRefused::Wrong(wait) => ("staff-login-invalid", wait),
         PasswordRefused::NotStaff => ("staff-login-not-staff", None),
         PasswordRefused::Disabled => ("staff-login-disabled", None),
+        PasswordRefused::ByInstitution => ("staff-login-by-institution", None),
         PasswordRefused::Unavailable => ("staff-login-unavailable", None),
     };
-    let wait = wait.map(|wait| wait_text(&state, wait));
-    login_page(
-        &state,
-        fields,
-        Some((key, wait.as_deref())),
-        StatusCode::UNAUTHORIZED,
-    )
+    let error = match wait {
+        Some(wait) => format!("{} {}", t.get(key), wait_text(&state, wait)),
+        None => t.get(key),
+    };
+    login_page(&state, &door, Some(&error), StatusCode::UNAUTHORIZED)
 }
 
-/// Starts the session of an account whose password was accepted, at the branch `chosen` in
-/// the form, or says why it does not start there (item 58).
-async fn signed_in(
+/// What proved who opens a session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum By {
+    /// The password kept here.
+    Password,
+    /// The institution's sign-in (institutional-login.md, section 4).
+    Provider(NamedProvider),
+}
+
+/// The branch where a session of `staff` starts, `chosen` at the sign-in or not; otherwise
+/// the words of why it does not start (item 58).
+pub(crate) async fn start_at(
     state: &AppState,
-    identity: StaffIdentity,
-    (chosen, fields): (Option<i64>, (&str, &[BarBranch])),
+    staff: StaffId,
+    chosen: Option<i64>,
     origin: Origin,
-) -> Response {
+) -> Result<Option<i64>, &'static str> {
     // Brings what another process saved, such as the switch from Koha.
     crate::access_limits::refresh(state).await;
+    match crate::active_branch::starting(state, staff, chosen, origin).await {
+        Start::At(branch) => Ok(branch),
+        Start::BeyondReach => Err("staff-login-branch-beyond"),
+        Start::OtherNetwork => Err("staff-login-other-network"),
+    }
+}
+
+/// Starts the session of an account that was proved, at `branch`.
+pub(crate) async fn opened(
+    state: &AppState,
+    identity: StaffIdentity,
+    branch: Option<i64>,
+    (origin, by): (Origin, By),
+) -> Response {
     let staff = identity.id;
-    let start = crate::active_branch::starting(state, staff, chosen, origin).await;
-    let branch = match start {
-        Start::At(branch) => branch,
-        Start::BeyondReach => {
-            let error = Some(("staff-login-branch-beyond", None));
-            return login_page(state, fields, error, StatusCode::FORBIDDEN);
-        }
-        Start::OtherNetwork => {
-            let error = Some(("staff-login-other-network", None));
-            return login_page(state, fields, error, StatusCode::FORBIDDEN);
-        }
+    let (provider, name) = match by {
+        By::Password => (None, None),
+        By::Provider(NamedProvider { id, name }) => (Some(id), Some(name)),
     };
-    record_accepted(state, SignedIn { staff, origin }).await;
+    let signed_in = SignedIn {
+        staff,
+        origin,
+        provider: name,
+    };
+    record_accepted(state, signed_in).await;
     let preferences = crate::staff_preferences::starting(state, staff).await;
-    let response = start_session(state, identity, branch, &preferences);
+    let response = start_session(state, identity, (branch, provider), &preferences);
     crate::list_views::load(state, staff).await;
     response
 }
@@ -251,6 +301,9 @@ pub(crate) enum PasswordRefused {
     NotStaff,
     /// The account is disabled.
     Disabled,
+    /// It is right, and the library accepts only the institution's sign-in from this account
+    /// (docs/specs/operations/institutional-login.md, item 33).
+    ByInstitution,
     /// The accounts could not be read.
     Unavailable,
 }
@@ -293,7 +346,12 @@ pub(crate) async fn check_password(
     let refused = match checked {
         Ok((Ok(identity), _)) => {
             guard.signed_in(login, origin, Instant::now());
-            return Ok(identity);
+            // Told only to who has the password, so nobody learns of an account by it.
+            return match crate::institutional_login::refuses_password_of(state, identity.id).await {
+                Some(false) => Ok(identity),
+                Some(true) => Err(PasswordRefused::ByInstitution),
+                None => Err(PasswordRefused::Unavailable),
+            };
         }
         Ok((Err(LoginRefused::InvalidCredentials), staff)) => {
             let refusal = SignInRefused {
@@ -363,14 +421,11 @@ fn wait_seconds(wait: Duration) -> u64 {
 }
 
 /// The answer to an attempt refused without checking the password (spec, item 22).
-fn wait_page(state: &AppState, fields: (&str, &[BarBranch]), left: Duration) -> Response {
-    let wait = wait_text(state, left);
-    let mut response = login_page(
-        state,
-        fields,
-        Some(("staff-login-waiting", Some(&wait))),
-        StatusCode::TOO_MANY_REQUESTS,
-    );
+fn wait_page(state: &AppState, door: &Door, left: Duration) -> Response {
+    let waiting = state.inner.i18n.get("staff-login-waiting");
+    let error = format!("{waiting} {}", wait_text(state, left));
+    let status = StatusCode::TOO_MANY_REQUESTS;
+    let mut response = login_page(state, door, Some(&error), status);
     if let Ok(seconds) = HeaderValue::from_str(&wait_seconds(left).to_string()) {
         response.headers_mut().insert(header::RETRY_AFTER, seconds);
     }
@@ -407,11 +462,16 @@ pub(crate) async fn log_out(
 fn start_session(
     state: &AppState,
     identity: StaffIdentity,
-    branch: Option<i64>,
+    (branch, provider): (Option<i64>, Option<ProviderId>),
     preferences: &Preferences,
 ) -> Response {
     let staff = identity.id;
-    let Ok(id) = state.inner.sessions.start_at(identity, branch) else {
+    // The desk is asked for the password at every sign-in, and does not leave the provider.
+    let provider = provider.map(|provider| crate::session::OpenedBy {
+        provider,
+        leaves_at: None,
+    });
+    let Ok(id) = state.inner.sessions.start_by(identity, branch, provider) else {
         return (StatusCode::INTERNAL_SERVER_ERROR, "internal error").into_response();
     };
     state.inner.sessions.prefer(staff, preferences);
@@ -435,11 +495,11 @@ fn start_session(
     response
 }
 
-/// The sign-in page with the login typed and, where the library asks, the branches.
-fn login_page(
+/// The sign-in page, with what it offers and why the last attempt opened nothing.
+pub(crate) fn login_page(
     state: &AppState,
-    (login, branches): (&str, &[BarBranch]),
-    error: Option<(&'static str, Option<&str>)>,
+    door: &Door,
+    error: Option<&str>,
     status: StatusCode,
 ) -> Response {
     let Ok(csrf) = random_token() else {
@@ -448,10 +508,10 @@ fn login_page(
     let mut response = render(&StaffLogin {
         t: &state.inner.i18n,
         csrf: &csrf,
-        login,
-        branches,
-        error: error.map(|(key, _)| key),
-        wait: error.and_then(|(_, wait)| wait),
+        login: &door.login,
+        branches: &door.branches,
+        providers: &door.providers,
+        error,
     });
     *response.status_mut() = status;
     set_cookie(

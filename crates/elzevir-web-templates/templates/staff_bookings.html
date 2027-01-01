@@ -1,0 +1,21 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("bookings-title") }}{% endblock %}
+{% block content %}
+<div class="registries">
+<h1>{{ t.get("bookings-title") }}</h1>
+<p>{{ t.get("bookings-hint") }}{% if let Some(url) = bookable_url %} <a href="{{ url }}">{{ t.get("bookable-title") }}</a>{% endif %}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<form method="get" action="/equipe/circulacao/agendamentos" class="pull-filter">
+  <label>{{ t.get("bookings-begin") }} <select name="dias" autofocus>{% for span in spans %}<option value="{{ span.0 }}"{% if span.2 %} selected{% endif %}>{{ span.1 }}</option>{% endfor %}</select></label>
+  <label>{{ t.get("booking-pickup") }} <select name="unidade"><option value="todas"{% if every_branch %} selected{% endif %}>{{ t.get("pull-every-branch") }}</option>{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected && !every_branch %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
+  <label><input type="checkbox" name="sem" value="sim"{% if without_copy %} checked{% endif %}> {{ t.get("bookings-only-without-copy") }}</label>
+  <button type="submit">{{ t.get("pull-show") }}</button>
+</form>
+<p role="status">{{ total }}{% if !rows.is_empty() %} · <span data-order>{{ t.get("bookings-order") }}</span>{% endif %}</p>
+{% if !rows.is_empty() %}{% include "booking_rows.html" %}{% endif %}
+{% if previous_url.is_some() || next_url.is_some() %}<nav class="patron-pages" aria-label="{{ t.get("waiting-pages") }}">
+  {% if let Some(url) = previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("waiting-previous") }}</a>{% endif %}
+  {% if let Some(url) = next_url %}<a href="{{ url }}" rel="next">{{ t.get("waiting-next") }}</a>{% endif %}
+</nav>{% endif %}
+</div>
+{% endblock %}

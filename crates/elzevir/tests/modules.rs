@@ -107,6 +107,13 @@ impl r::PublicRepository for Public {
             Ok(Box::new(BYTES))
         })
     }
+
+    fn play(&self, version: r::VersionRef) -> r::Result<r::Playing> {
+        let (deposit, visible) = self.0.readers().repository_snapshot(version.deposit)?;
+        deposit.public_playing(visible, version, |_| {
+            Ok(Box::new(std::io::Cursor::new(BYTES)))
+        })
+    }
 }
 
 struct Site {
@@ -411,6 +418,9 @@ impl Site {
         }
         if route.starts_with("/equipe/circulacao/caixa") {
             return route.replace("{register}", "1").replace("{session}", "1");
+        }
+        if route.starts_with("/equipe/circulacao/agendamentos") {
+            return (route.replace("{booking}", "1")).replace("{instance}", "1");
         }
         if route.starts_with("/equipe/circulacao/pedidos-de-devolucao") {
             return route.replace("{hold}", "1");

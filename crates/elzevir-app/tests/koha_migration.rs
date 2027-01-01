@@ -356,7 +356,7 @@ fn loans_carry_koha_numbers_and_the_library_zone() {
         )
     );
     assert!(plan.loans[1].on_site);
-    // Marked for automatic renewal; Koha's `booked` has no Elzevir result.
+    // Marked for automatic renewal; Koha's `booked` comes by its own name.
     assert_eq!(
         (first.auto_renew, first.auto_renew_result.as_deref()),
         (true, Some("on_reserve"))
@@ -366,10 +366,10 @@ fn loans_carry_koha_numbers_and_the_library_zone() {
             plan.loans[1].auto_renew,
             plan.loans[1].auto_renew_result.as_deref()
         ),
-        (true, None)
+        (true, Some("booked"))
     );
     assert!(!plan.loans[2].auto_renew);
-    assert_eq!(plan.auto_renew_results_left, 1);
+    assert_eq!(plan.auto_renew_results_left, 0);
     // An Item Koha does not list keeps its number, without a barcode.
     assert_eq!(plan.loans[3].item.barcode, None);
     assert_eq!(plan.loans_left, [(6, CirculationLeftover::Incomplete)]);

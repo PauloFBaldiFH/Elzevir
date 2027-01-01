@@ -10,6 +10,7 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::form_demands::in_force;
 use elzevir_app::form_templates::{
     FormChoice, FormLens, FormTemplateCommand, FormTemplateError, FormTemplateId, KeptTemplate,
     lens, lens_by_kind,
@@ -19,9 +20,10 @@ use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::form_template::{Demand, FieldName, FormTemplate, RecordKinds};
 use elzevir_domain::statement::{Description, EntityKind};
 use elzevir_web_templates::{FormField, FormLensBar, FormPart, FormSection, I18n, TemplateChoice};
+use jiff::civil::Date;
 use serde::Deserialize;
 
-use super::{numbered, send};
+use super::{numbered, send, starting};
 use crate::AppState;
 use crate::editing::CSRF_HEADER;
 use crate::security::tokens_match;
@@ -31,6 +33,8 @@ use crate::staff::current_session;
 const BY_KIND: &str = "tipo";
 /// The value of the choice "Complete".
 const COMPLETE: &str = "completo";
+/// What a required field says beside its name.
+const REQUIRED: &str = "form-demand-required";
 
 /// The choice a value names; `None` for a value the form does not have.
 #[expect(
@@ -61,6 +65,8 @@ fn written(choice: Option<FormChoice>) -> String {
 pub(crate) struct Lenses {
     templates: Vec<KeptTemplate>,
     choice: Option<FormChoice>,
+    /// The library's day, for a new record that gets the starting values (item 18).
+    fresh: Option<Date>,
 }
 
 impl Lenses {
@@ -82,7 +88,30 @@ impl Lenses {
         }
         let remembered = || instance.and_then(|id| store.form_choice(id).ok().flatten());
         let choice = asked.and_then(read_choice).unwrap_or_else(remembered);
-        Self { templates, choice }
+        Self {
+            templates,
+            choice,
+            fresh: None,
+        }
+    }
+
+    /// The same for a new record that comes from no draft, no copy and no import: its empty
+    /// fields get the starting values of the template.
+    pub(crate) fn fresh(self, state: &AppState) -> Self {
+        Self {
+            fresh: Some(crate::patrons::today(state)),
+            ..self
+        }
+    }
+
+    /// The template whose demands hold for a record of `kinds` (item 8a).
+    pub(super) fn in_force(&self, kinds: &RecordKinds) -> Option<&KeptTemplate> {
+        in_force(&self.templates, self.choice, kinds)
+    }
+
+    /// Whether no template is on.
+    pub(super) fn is_empty(&self) -> bool {
+        self.templates.is_empty()
     }
 
     /// [`Lenses::read`] outside the threads that answer requests.
@@ -105,20 +134,26 @@ impl Lenses {
         sections: Vec<FormSection>,
         kinds: &RecordKinds,
     ) -> Vec<FormSection> {
-        match lens(&self.templates, self.choice, kinds) {
+        let mut drawn = match lens(&self.templates, self.choice, kinds) {
             FormLens::Template(kept) => arranged(entity, sections, &kept.template),
             FormLens::Complete | FormLens::Tied(_) => sections,
+        };
+        // "Complete" shows every field and asks for the same ones (item 8a).
+        if let Some(kept) = self.in_force(kinds) {
+            mark_demands(entity, &mut drawn, &kept.template);
         }
+        drawn
     }
 
     /// The choice above the fields, for a form of `fields` fields; none while the library
-    /// has no template on. `remember` is where the choice is kept, for a stored record.
+    /// has no template on. `stored` is the record, when
+    /// it is one, that keeps the choice.
     pub(crate) fn bar(
         &self,
         t: &I18n,
         kinds: &RecordKinds,
         fields: usize,
-        remember: Option<String>,
+        stored: Option<InstanceId>,
     ) -> Option<FormLensBar> {
         if self.templates.is_empty() {
             return None;
@@ -165,7 +200,8 @@ impl Lenses {
         };
         Some(FormLensBar {
             choices,
-            remember,
+            remember: stored.map(|id| format!("/equipe/acervo/instancia/{}/modelo", id.0)),
+            instance: stored.map(|id| id.0),
             tied,
             show_all: matches!(drawn, FormLens::Template(_))
                 .then(|| t.get_numbers("form-lens-show-all", &[("count", numbered(fields))])),
@@ -188,6 +224,11 @@ impl Lenses {
                 EntityKind::Instance
             };
             part.sections = self.arrange(entity, std::mem::take(&mut part.sections), &kinds);
+            if let (Some(today), FormLens::Template(kept)) =
+                (self.fresh, lens(&self.templates, self.choice, &kinds))
+            {
+                starting::fill(t, entity, &mut part.sections, &kept.template, today);
+            }
         }
         let fields = parts.iter().map(|part| count(&part.sections)).sum();
         self.bar(t, &kinds, fields, None)
@@ -199,9 +240,30 @@ pub(crate) fn count(sections: &[FormSection]) -> usize {
     sections.iter().map(|section| section.fields.len()).sum()
 }
 
+/// Marks the fields of `entity` that `template` requires or recommends. One that stands for
+/// several is asked for as the most wanted of them (item 9b).
+fn mark_demands(entity: EntityKind, sections: &mut [FormSection], template: &FormTemplate) {
+    for kept in template
+        .fields()
+        .filter(|kept| kept.field.entity() == entity && !kept.field.is_fixed())
+    {
+        let key = match kept.demand {
+            Demand::Required => REQUIRED,
+            Demand::Recommended => "form-demand-recommended",
+            Demand::Optional | Demand::Folded => continue,
+        };
+        let mut fields = sections.iter_mut().flat_map(|section| &mut section.fields);
+        if let Some(field) = fields.find(|field| is_of(entity, field, kept.field))
+            && field.asked.demand != Some(REQUIRED)
+        {
+            field.asked.demand = Some(key);
+        }
+    }
+}
+
 /// Whether `field`, in the form of `entity`, is one of those the template calls `named`
 /// (item 3d).
-fn is_of(entity: EntityKind, field: &FormField, named: FieldName) -> bool {
+pub(super) fn is_of(entity: EntityKind, field: &FormField, named: FieldName) -> bool {
     match (entity, field.change) {
         // One field holds the five relations between Works.
         (EntityKind::Work, "Relations") => matches!(
@@ -245,14 +307,16 @@ fn arranged(
             .iter()
             .filter(|kept| kept.field.entity() == entity)
         {
-            fields.extend(
-                take(&|field| is_of(entity, field, kept.field))
-                    .into_iter()
-                    .map(|mut field| {
-                        field.tucked = kept.demand == Demand::Folded;
-                        field
-                    }),
-            );
+            let mut taken = take(&|field| is_of(entity, field, kept.field));
+            for field in &mut taken {
+                field.tucked = kept.demand == Demand::Folded;
+            }
+            // The library's words are of the first field the name brings (item 18c).
+            if let Some(first) = taken.first_mut() {
+                first.asked.name.clone_from(&kept.label);
+                first.asked.help.clone_from(&kept.help);
+            }
+            fields.extend(taken);
         }
         if !fields.is_empty() {
             drawn.push(FormSection {

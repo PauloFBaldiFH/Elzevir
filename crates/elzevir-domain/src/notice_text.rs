@@ -5,6 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::booking_notices::BookingNotice;
 use crate::interlibrary_notices::RequestNotice;
 use crate::notice::NoticeLevel;
 use crate::suggestion::SuggestionDecision;
@@ -100,11 +101,14 @@ pub enum NoticeTextKind {
     /// `RETURN_RECALLED_ITEM` of the `circulation` module; docs/specs/circulation/recall.md,
     /// item 28).
     AskedBack,
+    /// A message about a booking (Koha: the `bookings` module;
+    /// docs/specs/circulation/bookings.md, section 6).
+    Booking(BookingNotice),
 }
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 36] = [
+    pub const ALL: [Self; 39] = [
         Self::Checkout,
         Self::Renewed,
         Self::AskedBack,
@@ -121,6 +125,9 @@ impl NoticeTextKind {
         Self::HoldPlacedToLibrary,
         Self::HoldCancelled,
         Self::HoldReminder,
+        Self::Booking(BookingNotice::Made),
+        Self::Booking(BookingNotice::Changed),
+        Self::Booking(BookingNotice::Cancelled),
         Self::EnrolmentEnding,
         Self::EnrolmentRenewed,
         Self::Welcome,
@@ -174,6 +181,9 @@ impl NoticeTextKind {
             Self::Writeoff => "write-off",
             Self::Renewed => "renewal",
             Self::AskedBack => "asked-back",
+            Self::Booking(BookingNotice::Made) => "booking-made",
+            Self::Booking(BookingNotice::Changed) => "booking-changed",
+            Self::Booking(BookingNotice::Cancelled) => "booking-cancelled",
             Self::HoldPlaced => "hold-placed",
             Self::HoldPlacedToLibrary => "hold-placed-library",
             Self::LoanNote => "loan-note",
@@ -221,6 +231,7 @@ impl NoticeTextKind {
             Self::HoldPlacedToLibrary => "HOLDPLACED",
             Self::LoanNote => "CHECKOUT_NOTE",
             Self::Request(notice) => notice.as_str(),
+            Self::Booking(notice) => notice.as_str(),
             Self::PartnerRequest => "ILL_PARTNER_REQ",
         }
     }
@@ -265,6 +276,9 @@ impl NoticeTextKind {
             Self::Request(RequestNotice::NoteChanged) => 34,
             Self::PartnerRequest => 35,
             Self::AskedBack => 36,
+            Self::Booking(BookingNotice::Made) => 37,
+            Self::Booking(BookingNotice::Changed) => 38,
+            Self::Booking(BookingNotice::Cancelled) => 39,
         }
     }
 
@@ -329,6 +343,13 @@ impl NoticeTextKind {
             ],
             Self::HoldCancelled => &[
                 "name", "library", "address", "phone", "email", "site", "title", "reason",
+            ],
+            Self::Booking(BookingNotice::Made | BookingNotice::Changed) => &[
+                "name", "library", "address", "phone", "email", "site", "title", "first", "last",
+            ],
+            Self::Booking(BookingNotice::Cancelled) => &[
+                "name", "library", "address", "phone", "email", "site", "title", "first", "last",
+                "reason",
             ],
             Self::Welcome => &[
                 "name", "library", "address", "phone", "email", "site", "card",
@@ -413,6 +434,7 @@ impl NoticeTextKind {
             Self::Request(_) => &["author"],
             Self::Claim | Self::Order | Self::OrderClaim => &["contact"],
             Self::PartnerRequest => &["date"],
+            Self::Booking(BookingNotice::Cancelled) => &["reason"],
             Self::Overdue(_)
             | Self::Hold
             | Self::HoldReminder
@@ -432,7 +454,8 @@ impl NoticeTextKind {
             | Self::HoldPlaced
             | Self::HoldPlacedToLibrary
             | Self::LoanNote
-            | Self::HoldCancelled => &[],
+            | Self::HoldCancelled
+            | Self::Booking(BookingNotice::Made | BookingNotice::Changed) => &[],
         }
     }
 
@@ -472,6 +495,7 @@ impl NoticeTextKind {
                 | Self::LoanNote
                 | Self::Request(RequestNotice::GivenUp | RequestNotice::NoteChanged)
                 | Self::HoldCancelled
+                | Self::Booking(_)
         )
     }
 

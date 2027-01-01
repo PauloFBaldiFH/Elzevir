@@ -10,6 +10,7 @@
 {% if let Some(key) = refused %}<p class="codes-alert codes-refused" role="alert">{{ t.get(key) }}</p>{% endif %}
 <form method="post" action="/equipe/leitores/categorias/{{ id }}/idades" class="registry-form">
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="read" value="{{ read }}">
   <p><label>{{ t.get("category-ages-field-from") }} <input type="number" name="de" value="{{ form.from }}" min="0" max="{{ max_age }}" autofocus aria-describedby="ages-hint"></label>
   <label>{{ t.get("category-ages-field-to") }} <input type="number" name="ate" value="{{ form.to }}" min="0" max="{{ max_age }}" aria-describedby="ages-hint"></label>
   <span class="form-hint" id="ages-hint">{{ t.get("category-ages-hint") }}</span></p>

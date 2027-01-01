@@ -12,12 +12,22 @@ use crate::staff::StaffId;
 
 mod flow;
 mod issuer;
+mod links;
+mod patrons;
 
 pub use flow::{
-    ATTEMPT_LASTS, Answer, Attempt, Begun, Email, FlowFailure, Person, ProviderFlow,
+    ATTEMPT_LASTS, Answer, Attempt, Begun, Email, FlowFailure, NotConfirmed, Person, ProviderFlow,
     ProviderOffers, Returned, Unfit,
 };
 pub use issuer::{Family, IssuerProblem};
+pub use links::{
+    AccountLinks, AccountProvider, INVITATION_LASTS, InvitationDigest, LinkCommand, LinkError,
+    LinkRefusal, LinkedBy, NamedProvider, SESSION_AT_MOST, StaffLinks,
+};
+pub use patrons::{
+    Arrival, FindBy, PatronLink, PatronLinkCommand, PatronLinkError, PatronLinkRefusal,
+    PatronLinks, PatronOffer,
+};
 
 /// Most providers a library has (item 1).
 pub const MAX_PROVIDERS: usize = 5;
@@ -85,6 +95,9 @@ pub enum ProviderProblem {
     /// A domain is not one, or there are too many.
     #[error("a domain is not valid")]
     Domain,
+    /// The field of the provider with the number of the patron has no name (item 26).
+    #[error("the field with the number of the patron is not named")]
+    PatronField,
 }
 
 impl ProviderEntry {
@@ -164,6 +177,38 @@ pub struct SignInProvider {
     pub entry: ProviderEntry,
     /// When a test of what is written passed last, and never when it changed after.
     pub tested_at: Option<Timestamp>,
+    /// Whether the library offers it to the staff (item 15).
+    pub for_staff: bool,
+    /// How it signs the patrons in, when the library offers it to them (item 26).
+    pub for_patrons: Option<PatronOffer>,
+}
+
+impl SignInProvider {
+    /// Whether the staff enter by it now: it is offered, and what is written passed its test.
+    #[must_use]
+    pub fn signs_staff_in(&self) -> bool {
+        self.for_staff && self.works()
+    }
+
+    /// Whether the patrons enter by it now, by the same rule.
+    #[must_use]
+    pub fn signs_patrons_in(&self) -> bool {
+        self.for_patrons.is_some() && self.works()
+    }
+
+    /// Whether what is written passed its test and has its secret.
+    fn works(&self) -> bool {
+        self.tested_at.is_some() && self.entry.secret != SecretState::Needed
+    }
+
+    /// It, as a link names it.
+    #[must_use]
+    pub fn named(&self) -> NamedProvider {
+        NamedProvider {
+            id: self.id,
+            name: self.entry.name.clone(),
+        }
+    }
 }
 
 /// A change of the providers.
@@ -196,6 +241,24 @@ pub enum ProviderCommand {
         /// When.
         at: Timestamp,
     },
+    /// Offers one to the staff, or takes it back (item 15).
+    OfferToStaff {
+        /// Which one.
+        id: ProviderId,
+        /// The version the change was made over.
+        row_version: i64,
+        /// Whether it is offered.
+        offered: bool,
+    },
+    /// Offers one to the patrons in this way, or takes it back (item 26).
+    OfferToPatrons {
+        /// Which one.
+        id: ProviderId,
+        /// The version the change was made over.
+        row_version: i64,
+        /// How it signs them in; `None` takes it back.
+        offer: Option<PatronOffer>,
+    },
 }
 
 impl ProviderCommand {
@@ -207,6 +270,8 @@ impl ProviderCommand {
             Self::Edit { .. } => "sign_in.edit_provider",
             Self::Remove { .. } => "sign_in.remove_provider",
             Self::Tested { .. } => "sign_in.provider_tested",
+            Self::OfferToStaff { .. } => "sign_in.offer_to_staff",
+            Self::OfferToPatrons { .. } => "sign_in.offer_to_patrons",
         }
     }
 }
@@ -237,6 +302,13 @@ pub enum ProviderRefusal {
     /// The same client of the same issuer is registered already.
     #[error("this client of this issuer is registered already")]
     ClientTaken,
+    /// What is written did not pass a test, so it is offered to nobody (item 15).
+    #[error("the provider was not tested")]
+    NotTested,
+    /// People are linked there, and at another address or client their numbers may be of
+    /// somebody else (item 20).
+    #[error("{0} accounts are linked at this address")]
+    Linked(u32),
     /// There are [`MAX_PROVIDERS`] already.
     #[error("there are as many providers as there may be")]
     Full,

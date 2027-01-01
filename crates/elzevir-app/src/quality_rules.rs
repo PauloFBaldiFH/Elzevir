@@ -17,6 +17,9 @@ use crate::staff::StaffId;
 pub struct RuleInForce {
     /// The rule.
     pub rule: QualityRule,
+    /// Whether it is for every record; if not, only record templates ask for it, of the
+    /// records they are for (record-templates.md, item 9a).
+    pub for_all: bool,
     /// How many records miss it, of the ones read so far.
     pub missing: u64,
     /// Whether every record was read for it (item 8).

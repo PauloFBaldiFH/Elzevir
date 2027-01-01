@@ -4,7 +4,11 @@
 {% block content %}
 <h1>{{ t.get("staff-busy-title") }}</h1>
 <p class="codes-alert codes-refused" role="alert">{{ fact }}</p>
+{% if disk_full %}
+<p>{{ t.get("staff-busy-disk-next") }} {{ code }}</p>
+{% else %}
 <p>{{ t.get("staff-busy-check") }}</p>
 <p>{{ t.get("staff-busy-next") }} {{ code }}</p>
+{% endif %}
 <p><a href="/equipe" autofocus>{{ t.get("staff-page-home") }}</a></p>
 {% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-bookings-title") }}{% endblock %}
+{% block content %}
+<div class="opac-narrow">
+<section class="panel" aria-labelledby="bookings-title">
+  <h1 id="bookings-title">{{ t.get("opac-bookings-title") }}</h1>
+  {% if let Some((refused, key)) = notice %}<p class="codes-alert {% if *refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if *refused %}alert{% else %}status{% endif %}">{{ t.get(key) }}</p>{% endif %}
+  {% if bookings.is_empty() %}
+  <p class="muted">{{ t.get("opac-bookings-none") }}</p>
+  {% else %}
+  <p class="muted">{{ t.get("opac-bookings-hint") }}</p>
+  <ul class="opac-loans">
+  {% for row in bookings %}
+    <li>
+      <p><strong>{{ row.title }}</strong><br>{{ row.days }}<br>{{ t.get("booking-pickup") }}: {{ row.pickup }}</p>
+      <form method="post" action="/conta/agendamentos">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="agendamento" value="{{ row.booking }}">
+        <button type="submit" class="secondary" aria-label="{{ t.get_with("opac-booking-cancel-named", "title", &row.title) }}">{{ t.get("booking-cancel") }}</button>
+      </form>
+    </li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+  <p><a href="/conta">{{ t.get("opac-hold-pickup-back") }}</a></p>
+</section>
+</div>
+{% endblock %}

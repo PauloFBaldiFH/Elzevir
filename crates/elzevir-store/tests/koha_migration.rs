@@ -513,6 +513,7 @@ fn due_notices_by_koha_numbers(store: &ElzevirStore) {
         PatronCommand::SetDueNotices {
             patron: PatronId(id),
             notices,
+            read: None,
         },
     );
     let zone = TimeZone::get("America/Sao_Paulo").unwrap();
@@ -551,6 +552,7 @@ fn auto_renewals_by_koha_numbers(store: &ElzevirStore) {
                 renewal: Some(DueNotice::email(true)),
                 ..DueNotices::default()
             },
+            read: None,
         },
     );
     let at = date(2026, 12, 11)
@@ -671,11 +673,7 @@ fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
             claims: 2,
             claims_existing: 0,
             claims_left: vec![(3, CirculationLeftover::Patron)],
-            recalls_queued: Vec::new(),
-            recalls_without_loan: Vec::new(),
-            recalls_set_aside: 0,
-            recalls_existing: 0,
-            recalls_left: Vec::new(),
+            ..KohaCirculationMigrated::default()
         }
     );
     assert_eq!(
@@ -691,8 +689,7 @@ fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
             // Marked for automatic renewal, with Koha's last result.
             "B100|A0001|2026-12-10T23:59:00-03:00[America/Sao_Paulo]|1|0|1|on_reserve",
             // Found by its barcode, lent on site at the other branch.
-            // A result the Elzevir does not have comes without one.
-            "B120|A0006|2026-11-27T18:00:00-03:00[America/Sao_Paulo]|0|1|1|-",
+            "B120|A0006|2026-11-27T18:00:00-03:00[America/Sao_Paulo]|0|1|1|booked",
         ]
     );
     // `autorenew_checkouts` 0 turns the patron's automatic renewal off.

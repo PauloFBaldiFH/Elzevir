@@ -44,6 +44,7 @@ use elzevir_domain::part_order::PartOrder;
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron_activity::Activity;
 use elzevir_domain::patron_form::{FormField, FormFields};
+use elzevir_domain::player_sites::PlayerSites;
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, CirculationRow, Resolved, Source};
 pub use elzevir_domain::policy::{LevelValue, PolicyLevel};
@@ -124,6 +125,7 @@ pub fn text_value(format: TextFormat, text: &str) -> Option<String> {
         TextFormat::Lines => answers(text),
         TextFormat::MarcField => marc_field(text),
         TextFormat::TermPage => term_page(text),
+        TextFormat::Sites => PlayerSites::parse(text).map(|sites| sites.to_string()),
     }
 }
 
@@ -790,6 +792,10 @@ pub enum CirculationSettingsRefusal {
     /// A value of the profile the rules do not take.
     #[error("the rule {} was refused", .0.koha_name())]
     ProfileRule(elzevir_data::RuleKind),
+    /// Entering by the institution's sign-in alone, with no account marked as emergency access
+    /// that lets the library back in (docs/specs/operations/institutional-login.md, item 34).
+    #[error("no account is an emergency access")]
+    NoEmergencyAccess,
     /// A change to the register of desk exception reasons was refused.
     #[error(transparent)]
     ExceptionReason(crate::desk_exceptions::ExceptionReasonRefusal),
@@ -871,6 +877,13 @@ pub enum Impact {
         now: u64,
         /// Of those, over with the value previewed.
         over: u64,
+    },
+    /// Entering by the institution's sign-in alone: how many of those linked to a person there
+    /// have a password kept here, which stops opening
+    /// (docs/specs/operations/institutional-login.md, item 33).
+    PasswordsNoLongerOpen {
+        /// How many accounts or patrons.
+        passwords: u64,
     },
     /// `ReturnBeforeExpiry` turned on: the open loans due after their patron's enrolment
     /// ends, whose next renewal will stop at that end.
@@ -1327,6 +1340,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::RelatedTermsInSearch => boolean(policies.technical.related_terms_in_search()),
         ChoiceKey::ContentWarningField => written(policies.technical.content_warning_field()),
         ChoiceKey::FieldHelpAddress => written(policies.technical.field_help_address()),
+        ChoiceKey::PlayerSites => sites(policies.technical.player_sites()),
         ChoiceKey::ImportProtected
         | ChoiceKey::ImportFills
         | ChoiceKey::ImportJoins
@@ -1446,6 +1460,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::ProtectSystemAccounts => boolean(policies.staff.protect_system_accounts()),
         ChoiceKey::RecordSignIns => boolean(policies.staff.record_sign_ins()),
         ChoiceKey::WrongPasswordsBeforeWait => whole(policies.staff.wrong_passwords_before_wait()),
+        ChoiceKey::StaffByInstitutionOnly => boolean(policies.staff.staff_by_institution_only()),
+        ChoiceKey::PatronsByInstitutionOnly => boolean(policies.opac.patrons_by_institution_only()),
         ChoiceKey::SessionMinutes => whole(policies.staff.session_minutes()),
         ChoiceKey::AskBranch => boolean(policies.staff.ask_branch()),
         ChoiceKey::BranchByNetwork => boolean(policies.staff.branch_by_network()),
@@ -1600,6 +1616,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::OpeningHours => {
             named_by(policy.opening_hours(), ConsiderLibraryHours::koha_name)
         }
+        ChoiceKey::HoldByVolume => boolean(policy.hold_by_volume()),
         ChoiceKey::RecallGoesFirst => boolean(policy.recall_goes_first()),
         ChoiceKey::DifferenceClosedAlone => money(policy.difference_closed_alone()),
         ChoiceKey::RequireCashSession => boolean(policy.require_cash_session()),
@@ -1791,6 +1808,14 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             ignored_statuses(policy.decrease_loan_high_holds_ignore_statuses())
         }
+    }
+}
+
+/// The value of a choice that names sites of the library.
+fn sites(resolved: &Resolved<PlayerSites>) -> Resolved<ChoiceValue> {
+    Resolved {
+        value: ChoiceValue::Text(resolved.value.to_string()),
+        source: resolved.source,
     }
 }
 
@@ -2203,6 +2228,7 @@ mod tests {
                         | TextFormat::Lines => "BR-FiC",
                         TextFormat::MarcField => "590",
                         TextFormat::TermPage => "https://help.example/{TERM}",
+                        TextFormat::Sites => "media.example",
                     }
                     .to_owned(),
                 ),

@@ -9,10 +9,11 @@ use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::staff::Permission;
 use elzevir_app::subscriptions::{
     Subscription, SubscriptionCommand, SubscriptionId, SubscriptionOutput, SubscriptionRefusal,
-    Subscriptions, SubscriptionsError,
+    Subscriptions, SubscriptionsError, history_mark,
 };
 use elzevir_domain::serial::history::{History, HistoryForm, HistoryRefusal};
 use elzevir_web_templates::{I18n, StaffSubscriptionHistory, SubscriptionFact};
@@ -109,6 +110,9 @@ pub(crate) struct Fields {
     staff_note: String,
     #[serde(default)]
     public_note: String,
+    /// The mark of the history as the form showed it.
+    #[serde(default)]
+    read: String,
 }
 
 impl Fields {
@@ -122,6 +126,7 @@ impl Fields {
             missing: history.lists.missing.clone(),
             staff_note: history.staff_note.clone().unwrap_or_default(),
             public_note: history.public_note.clone().unwrap_or_default(),
+            read: history_mark(history).as_str().to_owned(),
         }
     }
 
@@ -214,6 +219,7 @@ fn form_page(
         }),
         refused,
         errors,
+        read: fields.read.clone(),
         start: fields.start.clone(),
         end: fields.end.clone(),
         received: fields.received.clone(),
@@ -290,6 +296,7 @@ pub(crate) async fn save(
     let command = SubscriptionCommand::EditHistory {
         id: subscription.id,
         form: Box::new(form),
+        read: ReadMark::sent(&fields.read),
     };
     let writer = Arc::clone(&subscriptions);
     let actor = session.identity.id;

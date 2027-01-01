@@ -122,6 +122,7 @@ fn the_letters_that_translate_become_texts_and_the_library_s_own_stay() {
                 branch: None,
                 language: None,
                 text: Some(own.clone()),
+                read: None,
             },
         ))
         .unwrap()
@@ -216,6 +217,7 @@ fn an_order_letter_brings_its_lines_block_when_the_library_has_no_text() {
                 branch: None,
                 language: None,
                 text: None,
+                read: None,
             },
         ))
         .unwrap()
@@ -230,6 +232,7 @@ fn an_order_letter_brings_its_lines_block_when_the_library_has_no_text() {
                     branch: None,
                     language: None,
                     text: Some(text("Escrito depois", "Pelo pessoal.")),
+                    read: None,
                 },
             ))
             .unwrap()

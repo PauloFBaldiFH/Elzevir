@@ -1,0 +1,4 @@
+{# The rows a recipe leaves out because they have no usable title. #}
+<table><caption>{{ t.get("import-recipe-untitled-rows") }}</caption>
+<thead><tr><th scope="col">{{ t.get("import-recipe-row") }}</th><th scope="col">{{ t.get("import-recipe-items-reason") }}</th></tr></thead>
+<tbody>{% for (row, reason) in untitled %}<tr><th scope="row">{{ row }}</th><td>{{ t.get(reason) }}</td></tr>{% endfor %}</tbody></table>

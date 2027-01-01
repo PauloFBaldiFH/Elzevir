@@ -76,6 +76,19 @@ pub(super) struct Checked {
     raw: String,
     candidates: Vec<String>,
     choice: Option<usize>,
+    /// The file is a copy that a password opens.
+    protected: bool,
+}
+
+/// How the file of a copy that a password opens begins.
+const PROTECTED: &[u8] = b"age-encryption.org/v1\n-> scrypt ";
+
+fn protected(path: &str) -> bool {
+    use std::io::Read as _;
+    let mut start = [0; PROTECTED.len()];
+    std::fs::File::open(path)
+        .and_then(|mut file| file.read_exact(&mut start))
+        .is_ok_and(|()| start == *PROTECTED)
 }
 
 impl Checked {
@@ -109,10 +122,12 @@ impl Checked {
             }
         }
         let choice = (candidates.len() == 1).then_some(0);
+        let protected = candidates.first().is_some_and(|path| protected(path));
         Self {
             raw,
             candidates,
             choice,
+            protected,
         }
     }
     pub(super) fn choose(&mut self, decoded: bool) {
@@ -125,6 +140,10 @@ impl Checked {
             return None;
         }
         self.candidates.get(self.choice?).cloned()
+    }
+    /// Whether the file now typed is a copy that a password opens.
+    pub(super) fn protected(&self, current: &str) -> bool {
+        self.protected && self.raw == current
     }
     pub(super) fn status(&self, current: &str) -> &'static str {
         if current.is_empty() {
@@ -170,6 +189,7 @@ impl Probe {
                 Err(mpsc::TryRecvError::Disconnected) => {}
             }
             self.pending = None;
+            form.follow_protection();
             if form.values.first() == Some(&form.checks[0].raw)
                 && std::mem::take(&mut form.check_when_readable)
             {
@@ -220,6 +240,55 @@ mod tests {
             let shown = label(&path, width);
             assert!(Line::from(shown.as_str()).width() <= usize::from(width));
             assert!(!shown.contains("...\u{301}"));
+        }
+    }
+
+    #[test]
+    fn a_protected_copy_asks_for_its_password_and_another_file_for_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |name: &str, bytes: &[u8]| {
+            let path = dir.path().join(name);
+            std::fs::write(&path, bytes).unwrap();
+            path.to_str().unwrap().to_owned()
+        };
+        // The content says it, so a renamed copy asks too.
+        let renamed = write("copy.zst", b"age-encryption.org/v1\n-> scrypt c2FsdA 17\n");
+        let plain = write("plain.zst", &[0x28, 0xb5, 0x2f, 0xfd]);
+        let old = write("old.age", b"age-encryption.org/v1\n-> X25519 c2FsdA\n");
+        let mut form = crate::Form::new(crate::Operation::Restore {
+            input: String::new(),
+            key: String::new(),
+        });
+        let mut probe = Probe::default();
+        for (path, fields, label) in [
+            (&renamed, 2, "restore-password"),
+            (&plain, 1, "op-key"),
+            (&old, 2, "op-key"),
+            (&renamed, 2, "restore-password"),
+        ] {
+            form.values[0].clone_from(path);
+            let limit = Instant::now() + Duration::from_secs(20);
+            while form.checks[0].raw != *path || form.checks[1].raw != form.values[1] {
+                assert!(Instant::now() < limit);
+                probe.poll(Some(&mut form));
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            assert_eq!(
+                (form.field_count(), form.labels[1]),
+                (fields, label),
+                "{path}"
+            );
+            assert_eq!(form.restore_files().is_some(), *path == plain, "{path}");
+            form.values[1] = "fictional phrase".into();
+            assert_eq!(
+                form.restore_files().map(|(_, key)| key).as_deref(),
+                match label {
+                    "restore-password" => Some("fictional phrase"),
+                    _ if *path == plain => Some(""),
+                    _ => None,
+                },
+                "{path}"
+            );
         }
     }
 

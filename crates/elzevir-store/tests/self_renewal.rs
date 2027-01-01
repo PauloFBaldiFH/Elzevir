@@ -110,7 +110,11 @@ impl Library {
     }
 
     fn set(&self, category: PatronCategoryId, rule: SelfRenewal) -> Result<(), PatronRefusal> {
-        let change = CategoryChange::SetSelfRenewal { category, rule };
+        let change = CategoryChange::SetSelfRenewal {
+            category,
+            rule,
+            read: None,
+        };
         match submit(
             &self.store,
             WriteCommand::Patrons(PatronCommand::ChangeCategory(change)),
@@ -347,6 +351,7 @@ fn restrictions_and_debts_stop_it() {
                 patron_text: None,
                 until: None,
                 at: at(TODAY),
+                send: None,
             }),
         )),
     )
@@ -383,6 +388,7 @@ fn what_the_guarantees_owe_stops_it() {
             patron: mother,
             relationship: "mother".to_owned(),
         }],
+        read: None,
     });
     assert_eq!(library.block(mother, TODAY), None);
     library.charge(child, 600, 'a');
