@@ -1686,7 +1686,9 @@ pub(super) static NOTICE: Entity = Entity {
                  'MEMBERSHIP_RENEWED' THEN 29 WHEN 'ILL_PICKUP_READY' THEN 30 WHEN \
                  'ILL_REQUEST_UNAVAIL' THEN 31 WHEN 'ILL_REQUEST_UPDATE' THEN 32 WHEN \
                  'ILL_REQUEST_CANCEL' THEN 33 WHEN 'ILL_REQUEST_MODIFIED' THEN 34 WHEN \
-                 'RETURN_RECALLED_ITEM' THEN 36 END AS INTEGER)",
+                 'RETURN_RECALLED_ITEM' THEN 36 WHEN 'BOOKING_CONFIRMATION' THEN 37 WHEN \
+                 'BOOKING_MODIFICATION' THEN 38 WHEN 'BOOKING_CANCELLATION' THEN 39 END \
+                 AS INTEGER)",
             ),
             (
                 "channel",

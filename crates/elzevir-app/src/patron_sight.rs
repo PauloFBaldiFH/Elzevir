@@ -232,8 +232,8 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
         CirculationCommand::Recall(command) => {
             command.by_patron().map_or_else(Named::default, one)
         }
-        CirculationCommand::Booking(crate::bookings::BookingCommand::Make { patron, .. }) => {
-            one(*patron)
+        CirculationCommand::Booking(command) => {
+            command.patron().map_or_else(Named::default, one)
         }
         CirculationCommand::LoanNote(command) => command
             .audited()
@@ -267,7 +267,6 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
         | CirculationCommand::ActOnWaitingHolds(_)
         | CirculationCommand::CollectWaitingHold(_)
         | CirculationCommand::MoveHold(_)
-        | CirculationCommand::Booking(_)
         // Settings of the institution, and what the server or the Koha switch does.
         | CirculationCommand::SetRules(_)
         | CirculationCommand::SetStartingRules { .. }

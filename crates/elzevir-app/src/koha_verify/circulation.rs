@@ -170,6 +170,21 @@ fn hold_cause(plan_hold: &crate::koha_migration::KohaHold, found: &Footprint) ->
     }
 }
 
+/// Why a booking that the dump brings is not in the Elzevir.
+fn booking_cause(booking: &crate::koha_migration::KohaBooking, found: &Footprint) -> Option<Cause> {
+    if !patron_in(found, booking.borrowernumber) {
+        Some(Cause::PatronLeftOut)
+    } else if !record_in(found, &booking.biblionumber.to_string()) {
+        Some(Cause::RecordLeftOut)
+    } else if !item_in(found, booking.item.itemnumber) {
+        Some(Cause::ItemLeftOut)
+    } else if !found.branches.contains_key(&booking.pickup) {
+        Some(Cause::UnknownBranch(booking.pickup.clone()))
+    } else {
+        None
+    }
+}
+
 pub(super) fn holds(plan: &KohaPlan, found: &Footprint) -> TableCheck {
     let mut check = TableCheck::new(Table::Holds);
     for (number, why) in &plan.holds_left {
@@ -288,6 +303,46 @@ pub(super) fn recalls(plan: &KohaPlan, found: &Footprint) -> TableCheck {
         .filter_map(|one| one.recall_id);
     for number in known.filter(|number| !seen.contains(number)) {
         check.differ(&number.to_string(), Unexplained::Extra);
+    }
+    sorted(check)
+}
+
+/// A booking that came from Koha.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FoundBooking {
+    /// Its first and last day; `None` once it ended here.
+    pub days: Option<(String, String)>,
+    /// The patron's `borrowernumber`.
+    pub borrowernumber: Option<String>,
+}
+
+/// The open bookings (koha-circulation.md, item 31). One the library ended since then is there
+/// by its number.
+pub(super) fn bookings(plan: &KohaPlan, found: &Footprint) -> TableCheck {
+    let mut check = TableCheck::new(Table::Bookings);
+    for (number, why) in &plan.bookings.left {
+        check.in_dump += 1;
+        check.explain(Cause::Circulation(*why), &number.to_string());
+    }
+    for booking in plan.bookings.rows.iter().filter(|one| one.end.is_none()) {
+        check.in_dump += 1;
+        let number = booking.booking_id.to_string();
+        let Some(stored) = found.bookings.get(&booking.booking_id) else {
+            match booking_cause(booking, found) {
+                Some(cause) => check.explain(cause, &number),
+                None => check.differ(&number, Unexplained::Missing),
+            }
+            continue;
+        };
+        check.arrived += 1;
+        let Some(days) = &stored.days else {
+            continue;
+        };
+        if stored.borrowernumber.as_deref() != Some(booking.borrowernumber.to_string().as_str()) {
+            check.differ(&number, Unexplained::Field("patron_id"));
+        } else if *days != (booking.first.to_string(), booking.last.to_string()) {
+            check.differ(&number, Unexplained::Field("start_date"));
+        }
     }
     sorted(check)
 }

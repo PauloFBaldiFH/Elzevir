@@ -69,6 +69,7 @@ mod online_pages;
 mod opac_item_holds;
 mod operate_by_code;
 mod overdue_list;
+mod own_bookings;
 mod part_history;
 mod partners_pages;
 mod patron_deletion;

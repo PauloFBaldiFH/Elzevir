@@ -40,6 +40,7 @@ impl crate::ElzevirStore {
                 items: items(connection)?,
                 loans: loans(connection)?,
                 holds: holds(connection)?,
+                bookings: crate::koha_bookings::found(connection)?,
                 accounts: accounts(connection)?,
                 returned: returned(connection)?,
                 item_types: item_types(connection)?,

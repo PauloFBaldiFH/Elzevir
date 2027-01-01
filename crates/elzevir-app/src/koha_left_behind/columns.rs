@@ -339,7 +339,6 @@ pub(super) const COLUMNS: &[(&str, Fate, &[&str])] = &[
         "items",
         StaysThere,
         &[
-            "bookable",
             "booksellerid",
             "replacementpricedate",
             "datelastborrowed",
@@ -365,7 +364,6 @@ pub(super) const COLUMNS: &[(&str, Fate, &[&str])] = &[
             "hideinopac",
             "searchcategory",
             "automatic_checkin",
-            "bookable",
             "checkprevcheckout",
         ],
     ),

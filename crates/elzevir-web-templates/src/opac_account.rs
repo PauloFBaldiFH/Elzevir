@@ -387,6 +387,9 @@ pub struct OpacAccount<'a> {
     pub suggestions: Option<&'static str>,
     /// The page of what they asked of other libraries.
     pub interlibrary: Option<&'static str>,
+    /// The page of their bookings, while the library takes them
+    /// (docs/specs/circulation/bookings.md, item 28).
+    pub bookings: Option<&'static str>,
     /// Where the patron's lists are, while the library keeps lists (lists.md, item 15).
     pub lists: Option<&'static str>,
     /// Where the patron's new-issue alerts are, while the library keeps subscriptions
@@ -400,6 +403,33 @@ pub struct OpacAccount<'a> {
     pub policy: Option<&'static str>,
     /// The same address, when the patron is asked and has not accepted (item 5).
     pub policy_reminder: Option<&'static str>,
+}
+
+/// A booking on the patron's page of them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpacBookingRow {
+    /// The booking.
+    pub booking: i64,
+    /// The title.
+    pub title: String,
+    /// The first and the last day.
+    pub days: String,
+    /// Where it is picked up.
+    pub pickup: String,
+}
+
+/// `GET /conta/agendamentos` (docs/specs/circulation/bookings.md, item 28).
+#[derive(Template)]
+#[template(path = "opac_bookings.html")]
+pub struct OpacBookings<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the patron session.
+    pub csrf: &'a str,
+    /// The open bookings, by the day they begin.
+    pub bookings: Vec<OpacBookingRow>,
+    /// What came of the cancellation, by message key, and whether it was refused.
+    pub notice: Option<(bool, &'static str)>,
 }
 
 /// A loan on the patron's account page.

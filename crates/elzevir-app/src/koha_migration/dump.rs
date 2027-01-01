@@ -96,6 +96,21 @@ const RECALLS: &[&str] = &[
     "item_level",
 ];
 
+/// The columns kept of `bookings`.
+const BOOKINGS: &[&str] = &[
+    "booking_id",
+    "patron_id",
+    "biblio_id",
+    "item_id",
+    "pickup_library_id",
+    "start_date",
+    "end_date",
+    "creation_date",
+    "modification_date",
+    "status",
+    "cancellation_reason",
+];
+
 /// The columns kept of `accountlines`.
 const ACCOUNT_LINES: &[&str] = &[
     "accountlines_id",
@@ -448,6 +463,8 @@ pub(super) enum Table {
     OldReserves,
     /// `recalls` (koha-circulation.md, item 24).
     Recalls,
+    /// `bookings` (koha-circulation.md, item 30).
+    Bookings,
     /// `statistics`, only its `localuse` rows (koha-circulation.md, item 22).
     Statistics,
     /// `circulation_rules` (troca-do-koha.md, item 7a).
@@ -984,6 +1001,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "UseCashRegisters",
     "UseCourseReserves",
     "UseRecalls",
+    "EnableBooking",
     "RecallsMaxPickUpDelay",
     "ERMModule",
     "ILLModule",
@@ -1075,6 +1093,7 @@ impl Table {
                 "permanent_location",
                 "itype",
                 "ccode",
+                "bookable",
             ],
             Self::Issues => &[
                 "issue_id",
@@ -1226,6 +1245,7 @@ impl Table {
             Self::OldIssues => OLD_ISSUES,
             Self::OldReserves => OLD_RESERVES,
             Self::Recalls => RECALLS,
+            Self::Bookings => BOOKINGS,
             Self::Statistics => &["datetime", "branch", "type", "itemnumber"],
             Self::Rules => &[
                 "id",
@@ -1271,6 +1291,7 @@ impl Table {
                 "rentalcharge_daily_calendar",
                 "rentalcharge_hourly",
                 "rentalcharge_hourly_calendar",
+                "bookable",
             ],
             Self::OverdueRules => &[
                 "overduerules_id",
@@ -1535,6 +1556,7 @@ impl Table {
             Self::Reserves | Self::OldReserves => "reserve_id",
             Self::HoldCancellationRequests => "hold_id",
             Self::Recalls => "recall_id",
+            Self::Bookings => "booking_id",
             Self::Statistics => "type",
             Self::TransferLimits => "limitid",
             Self::ItemTypes => "itemtype",
@@ -1827,6 +1849,7 @@ fn module_table(name: &str) -> Option<Table> {
         "illbatches" => Some(Table::RequestBatches),
         "illbatch_statuses" => Some(Table::RequestBatchStatuses),
         "recalls" => Some(Table::Recalls),
+        "bookings" => Some(Table::Bookings),
         "courses" => Some(Table::Courses),
         "course_instructors" => Some(Table::CourseInstructors),
         "course_items" => Some(Table::CourseItems),

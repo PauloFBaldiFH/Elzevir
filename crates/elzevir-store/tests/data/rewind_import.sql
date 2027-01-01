@@ -1,3 +1,6 @@
+-- Undo migration 516 (the messages about a booking).
+DROP TABLE koha_booking_keys;
+DROP TABLE notice_bookings;
 -- Undo migration 515 (the institution's sign-in alone).
 ALTER TABLE staff_settings DROP COLUMN staff_by_institution_only;
 ALTER TABLE opac_account_settings DROP COLUMN patrons_by_institution_only;

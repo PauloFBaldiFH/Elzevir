@@ -4,6 +4,8 @@
 
 use elzevir_app::registries::BranchContact;
 use elzevir_domain::account::PaymentKind;
+use elzevir_domain::booking::BookedPeriod;
+use elzevir_domain::booking_notices::BookingNotice;
 use elzevir_domain::policy::CirculationPolicy;
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap};
@@ -16,9 +18,10 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::holds::PatronTold;
 use elzevir_app::notice_center::{DailyRun, NoticeAsk, NoticesPage};
 use elzevir_app::notices::{
-    CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem, NoticeOutcome,
-    NoticeQueue, NoticeQueueError, OverdueReport, PassedOnReport, PendingNotice, PlacedHoldAbout,
-    PostponedNotice, RequestAbout, SerialIssueAbout, SuggestionAbout, SuggestionHold,
+    BookingAbout, CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem,
+    NoticeOutcome, NoticeQueue, NoticeQueueError, OverdueReport, PassedOnReport, PendingNotice,
+    PlacedHoldAbout, PostponedNotice, RequestAbout, SerialIssueAbout, SuggestionAbout,
+    SuggestionHold,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::tasks::Task;
@@ -726,7 +729,8 @@ fn pending_sql() -> String {
                 coalesce(nullif(trim(p.email), ''), p.second_email), g.hold,
                 p.notice_language, coalesce(bv.subject, v.subject, ''),
                 coalesce(bv.body, v.body, bw.body, w.body), b.address, b.phone, b.url,
-                u.request_id, u.title, u.author, u.said, n.patron_id
+                u.request_id, u.title, u.author, u.said, n.patron_id,
+                k.title, k.starts, k.ends, k.reason
          FROM notices n
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
@@ -736,6 +740,7 @@ fn pending_sql() -> String {
          LEFT JOIN notice_placed_holds q ON q.notice_id = n.id
          LEFT JOIN notice_loan_notes o ON o.notice_id = n.id
          LEFT JOIN notice_requests u ON u.notice_id = n.id
+         LEFT JOIN notice_bookings k ON k.notice_id = n.id
          LEFT JOIN notice_texts t
              ON n.transport <> 'mobile'
             AND t.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
@@ -898,6 +903,7 @@ struct Kept {
     placed: (Option<String>, Option<String>),
     loan_note: (Option<String>, Option<String>, Option<String>),
     request: Option<RequestAbout>,
+    booking: Option<BookingAbout>,
     card: String,
     payment: Option<PaymentAbout>,
 }
@@ -918,6 +924,10 @@ fn kept(connection: &Connection, row: &Row<'_>, kind: &str) -> rusqlite::Result<
         loan_note: (row.get(27)?, row.get(28)?, row.get(29)?),
         request: match NoticeTextKind::from_name(kind) {
             Some(NoticeTextKind::Request(notice)) => request(row, notice)?,
+            _ => None,
+        },
+        booking: match NoticeTextKind::from_name(kind) {
+            Some(NoticeTextKind::Booking(notice)) => booking(row, notice)?,
             _ => None,
         },
         payment: match NoticeTextKind::from_name(kind) {
@@ -944,6 +954,29 @@ fn request(row: &Row<'_>, notice: RequestNotice) -> rusqlite::Result<Option<Requ
         author: row.get(40)?,
         said: row.get(41)?,
         card: row.get(24)?,
+    }))
+}
+
+/// The booking the message of `row` is about.
+fn booking(row: &Row<'_>, notice: BookingNotice) -> rusqlite::Result<Option<BookingAbout>> {
+    let Some(title) = row.get(43)? else {
+        return Ok(None);
+    };
+    let moment = |at: usize| {
+        row.get::<_, String>(at)?
+            .parse()
+            .map_err(|error: jiff::Error| {
+                rusqlite::Error::FromSqlConversionFailure(at, Type::Text, error.into())
+            })
+    };
+    Ok(Some(BookingAbout {
+        notice,
+        title,
+        period: BookedPeriod {
+            from: moment(44)?,
+            to: moment(45)?,
+        },
+        reason: row.get(46)?,
     }))
 }
 
@@ -1042,6 +1075,7 @@ fn about(
             }));
         }
         Some(NoticeTextKind::Request(_)) => return kept.request.map(NoticeAbout::Request),
+        Some(NoticeTextKind::Booking(_)) => return kept.booking.map(NoticeAbout::Booking),
         Some(NoticeTextKind::Renewed) => return Some(NoticeAbout::Renewed),
         Some(NoticeTextKind::AskedBack) => return Some(NoticeAbout::AskedBack),
         Some(NoticeTextKind::Welcome) => return Some(NoticeAbout::Welcome(kept.card)),

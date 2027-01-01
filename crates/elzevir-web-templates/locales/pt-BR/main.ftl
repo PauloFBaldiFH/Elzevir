@@ -1880,6 +1880,7 @@ koha-switch-step-notice-languages = Lida pela troca para o idioma dos avisos de 
 koha-switch-step-cash-registers = Lida pela troca para ligar o módulo Caixa.
 koha-switch-step-interlibrary = Lida na troca para trazer as bibliotecas parceiras e os pedidos, e ligar o módulo Empréstimo entre bibliotecas.
 koha-switch-step-course-reserves = Lida pela troca para ligar o módulo Reserva de curso.
+koha-switch-step-bookings = Lida pela troca para ligar o módulo Agendamentos, quando o Koha tinha o que agendar.
 koha-switch-step-recalls = Lida pela troca para ligar o módulo Livros pedidos de volta e para gravar por quantos dias o livro aguarda como regra de circulação.
 koha-switch-step-new-items = Lida pela troca para a localização inicial dos exemplares novos de cada unidade.
 koha-switch-step-fine-values = Lida pela troca: os valores de multa só vêm quando o Koha cobra multas (production).
@@ -2233,7 +2234,6 @@ koha-left-topic-item-types-checkin-message = políticas de circulação com um r
 koha-left-topic-item-types-returned-alone = políticas de circulação com exemplares que o Koha devolvia sozinho no fim do prazo; aqui a equipe devolve
 koha-left-topic-branches-reply-to = unidades com endereço próprio para as respostas dos e-mails; aqui as respostas vão para o e-mail da unidade
 koha-left-topic-interlibrary-loans = mensagens que outros sistemas mandaram sobre empréstimos entre bibliotecas
-koha-left-topic-bookings = agendamentos de exemplares
 koha-left-topic-article-requests = pedidos de artigos
 koha-left-topic-clubs = clubes de leitores
 koha-left-topic-curbside-pickups = retiradas na calçada
@@ -3904,6 +3904,9 @@ notices-text-hold = Aviso de reserva disponível
 notices-text-holdplaced-patron = Confirmação de reserva nova
 notices-text-holdplaced = Reserva nova, para a biblioteca
 notices-text-hold-cancellation = Reserva cancelada pela biblioteca
+notices-text-booking-confirmation = Agendamento feito
+notices-text-booking-modification = Agendamento alterado
+notices-text-booking-cancellation = Agendamento cancelado
 notices-text-hold-reminder = Lembrete de reserva que ainda espera
 notices-text-welcome = Boas-vindas ao leitor novo
 notices-text-password-change = Aviso de que a senha mudou
@@ -6324,6 +6327,14 @@ booking-make = Agendar
 booking-nothing-to-book = Nenhum exemplar deste título pode ser agendado agora. Quem cuida da política de circulação escolhe o que pode, em “O que pode ser agendado”.
 booking-open-ones = Agendamentos abertos
 booking-none = Nenhum agendamento aberto para este título.
+booking-calendar = Calendário
+booking-calendar-hint = Como cada exemplar está em cada dia. Os dias de preparo entre dois agendamentos não aparecem aqui, mas o agendamento os conta.
+booking-calendar-free = Livre
+booking-calendar-booked = Agendado
+booking-calendar-out = Emprestado
+booking-calendar-not = Não se agenda
+booking-calendar-previous = Dias anteriores
+booking-calendar-next = Dias seguintes
 booking-copies = Exemplares
 booking-copy-state = Pode ser agendado
 booking-copy-yes = Sim
@@ -6341,6 +6352,12 @@ booking-no-reason = Sem motivo
 booking-made = O agendamento foi feito.
 booking-changed = O agendamento foi alterado.
 booking-cancelled = O agendamento foi cancelado.
+opac-bookings-title = Meus agendamentos
+opac-bookings-none = Você não tem agendamento. Para agendar um título em dias certos, fale com a biblioteca.
+opac-bookings-hint = O que a biblioteca guarda para você, e em quais dias. Quem cancela libera os dias para outra pessoa.
+opac-booking-cancel-named = Cancelar o agendamento de { $title }
+opac-booking-cancelled = O agendamento foi cancelado.
+opac-booking-not-open = Este agendamento não está mais aberto: foi retirado, cancelado ou o último dia passou.
 booking-of-patron = Agendamentos
 bookable-title = O que pode ser agendado
 bookable-hint = Marque as políticas de circulação cujos exemplares podem ser agendados. Um exemplar pode dizer o contrário por si. Um exemplar perdido, baixado, não emprestável ou danificado não é agendado enquanto estiver assim.
@@ -8696,6 +8713,33 @@ notice-asked-back-body =
     Eles não podem ser renovados. Devolva até essa data, por favor.
 
     { $library }
+notice-booking-made-subject = Agendamento feito: { $title }
+notice-booking-made-body =
+    Olá, { $name }.
+
+    “{ $title }” está agendado para você de { $first } a { $last }.
+
+    Retire em { $library }.
+
+    { $library }
+notice-booking-changed-subject = Seu agendamento mudou: { $title }
+notice-booking-changed-body =
+    Olá, { $name }.
+
+    Seu agendamento de “{ $title }” mudou. Agora ele é de { $first } a { $last }.
+
+    Retire em { $library }.
+
+    { $library }
+notice-booking-cancelled-subject = Agendamento cancelado: { $title }
+notice-booking-cancelled-body =
+    Olá, { $name }.
+
+    Seu agendamento de “{ $title }”, de { $first } a { $last }, foi cancelado.
+
+    Motivo: { $reason }
+
+    { $library }
 notice-checkout-subject = Exemplares emprestados na { $library }
 notice-checkout-body =
     Olá, { $name }.
@@ -9073,6 +9117,7 @@ opac-privacy-kept-notice-serial-issues = Fascículos novos citados nos seus aler
 opac-privacy-kept-notice-cancelled-holds = Reservas canceladas citadas nos seus avisos
 opac-privacy-kept-notice-placed-holds = Reservas novas citadas nos seus avisos
 opac-privacy-kept-notice-requests = Seus pedidos a outras bibliotecas nas mensagens sobre eles
+opac-privacy-kept-notice-bookings = Seus agendamentos nas mensagens sobre eles
 opac-privacy-kept-notice-payments = Pagamentos citados nos seus recibos por e-mail
 opac-privacy-kept-notice-payment-lines = Valores listados nos seus recibos por e-mail
 opac-privacy-kept-message-preferences = Suas escolhas de mensagens

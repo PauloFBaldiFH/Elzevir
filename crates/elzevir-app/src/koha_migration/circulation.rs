@@ -12,7 +12,10 @@ use serde::{Deserialize, Serialize};
 
 use super::differences::OnlyItems;
 use super::dump::{Row, Table};
-use super::{KohaClaim, KohaPlan, KohaRecall, KohaTransfer, TransferLeftover, date, number, text};
+use super::{
+    KohaBooking, KohaClaim, KohaPlan, KohaRecall, KohaTransfer, TransferLeftover, date, number,
+    text,
+};
 use crate::holds::Suspension;
 
 /// Most loans or holds in one write command.
@@ -147,6 +150,15 @@ pub struct KohaCirculationBatch {
     /// Open recalls to add as holds, after every hold and open transfer (item 25).
     #[serde(default)]
     pub recalls: Vec<KohaRecall>,
+    /// Bookings to add, open or ended (item 31).
+    #[serde(default)]
+    pub bookings: Vec<KohaBooking>,
+    /// Item types whose Items are for booking (item 33).
+    #[serde(default)]
+    pub bookable_types: Vec<String>,
+    /// Items that say so for themselves.
+    #[serde(default)]
+    pub bookable_items: Vec<(KohaItem, bool)>,
 }
 
 /// Why a loan or a hold does not come.
@@ -211,6 +223,16 @@ pub struct KohaCirculationMigrated {
     pub recalls_existing: usize,
     /// Open recalls left out, by `recall_id`.
     pub recalls_left: Vec<(u64, CirculationLeftover)>,
+    /// Open bookings added.
+    pub bookings: usize,
+    /// Bookings added among those that ended.
+    pub bookings_ended: usize,
+    /// Bookings a former run already added.
+    pub bookings_existing: usize,
+    /// Bookings left out, by `booking_id`.
+    pub bookings_left: Vec<(u64, CirculationLeftover)>,
+    /// Item types and Items said to be for booking, or not.
+    pub bookable: usize,
 }
 
 impl KohaCirculationMigrated {
@@ -235,6 +257,11 @@ impl KohaCirculationMigrated {
         self.recalls_set_aside += other.recalls_set_aside;
         self.recalls_existing += other.recalls_existing;
         self.recalls_left.extend(other.recalls_left);
+        self.bookings += other.bookings;
+        self.bookings_ended += other.bookings_ended;
+        self.bookings_existing += other.bookings_existing;
+        self.bookings_left.extend(other.bookings_left);
+        self.bookable += other.bookable;
     }
 }
 
@@ -533,6 +560,23 @@ impl KohaPlan {
         let recalls = self.recalls.open.chunks(CIRCULATION_PER_COMMAND);
         batches.extend(recalls.map(|recalls| KohaCirculationBatch {
             recalls: recalls.to_vec(),
+            ..KohaCirculationBatch::default()
+        }));
+        let bookings = &self.bookings;
+        if !bookings.item_types.is_empty() {
+            batches.push(KohaCirculationBatch {
+                bookable_types: bookings.item_types.clone(),
+                ..KohaCirculationBatch::default()
+            });
+        }
+        let items = bookings.items.chunks(CIRCULATION_PER_COMMAND);
+        batches.extend(items.map(|items| KohaCirculationBatch {
+            bookable_items: items.to_vec(),
+            ..KohaCirculationBatch::default()
+        }));
+        let rows = bookings.rows.chunks(CIRCULATION_PER_COMMAND);
+        batches.extend(rows.map(|rows| KohaCirculationBatch {
+            bookings: rows.to_vec(),
             ..KohaCirculationBatch::default()
         }));
         batches

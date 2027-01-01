@@ -1,6 +1,6 @@
 # Booking an item for given days
 
-> Status: evolution card `H-01b`, under [ADR 0042](../../adr/0042-recall-and-booking-beside-the-hold-queue.md). Pull request 1: the recorded scenarios, the rules, the booking, and what it does to loans, renewals and holds. Pull request 2: the calendar and the messages, the OPAC and the API. Pull request 3: the switch from Koha. Based on Koha 26.05.06.
+> Status: evolution card `H-01b`, under [ADR 0042](../../adr/0042-recall-and-booking-beside-the-hold-queue.md), in two pull requests: the recorded scenarios, the rules, the booking, and what it does to loans, renewals and holds; then the calendar, the messages, the OPAC, the API and the switch from Koha. Based on Koha 26.05.06.
 
 A class needs the projector on the 15th, a patron wants the travel guide for the week of the trip. A hold does not serve them: it has a place in a queue and no date. A booking keeps a copy for a patron between two days.
 
@@ -34,7 +34,7 @@ A class needs the projector on the 15th, a patron wants the travel guide for the
 ## 4. The desk
 
 18. **Bookings** (`/equipe/circulacao/agendamentos`), under Circulation: those that begin in the next seven days at the branch, first the ones without a copy; filters by days, branch and state. Koha's list is `circ/pendingbookings.pl`.
-19. **From the title**: who may manage bookings has "Book" on the record of a title with something for booking, and the list of its open bookings by copy.
+19. **From the title**: who may manage bookings has "Book" on the record of a title with something for booking, and the list of its open bookings by copy. A **calendar** shows each copy, fourteen days at a time from today: free, booked, on loan or not for booking. The days of preparation are not drawn, since they depend on where the copy is picked up; the booking counts them.
 20. **From the patron**: their open bookings, with the holds.
 21. **Permission** `manage_bookings` (Koha: `circulate.manage_bookings`). The migration to this version gives it to nobody: the module is off. The switch from Koha reads Koha's own permission.
 22. **History.** `bookings.make`, `bookings.change`, `bookings.cancel` and `bookings.close` show in the History of the title, the Item and the patron.
@@ -44,15 +44,28 @@ A class needs the projector on the 15th, a patron wants the travel guide for the
 23. The calendar and the refusals say that days are taken, never by whom, unless the operator may see patrons.
 24. A booking that ended follows the retention of returned loans ([LGPD](lgpd.md)): it loses its patron when a loan of that day would. The lines of the log lose them too, once they have no open booking of the title. A closed account has its bookings cancelled.
 
-## 6. Proof
+## 6. Messages
+
+25. The patron is told by e-mail when a booking is **made**, when its days or its pickup branch **change**, and when it is **cancelled**, with the title, the days, the branch and, when one was given, the reason. These are Koha's letters `BOOKING_CONFIRMATION`, `BOOKING_MODIFICATION` and `BOOKING_CANCELLATION`. Changing only the copy tells nobody: Koha would write, but nothing the patron needs to know changed. A patron who cancels their own booking also gets the message, as proof.
+26. It goes from the pickup branch, in the patron's language, and its text is changed with the others in [notices](notices.md), where it is offered while the module is on. A patron without an address has it kept as not sent, so that the library sees it. The switch from Koha brings the texts the library changed.
+27. A message names no other patron. What it says is kept with it (`notice_bookings`) and leaves with it.
+
+## 7. The patron, in the OPAC and the API
+
+28. `/conta/agendamentos`, from the account, while the module is on: their open bookings, by the first day, each with a button that cancels it. Koha's OPAC shows no booking and lets nobody make one; here the patron sees and cancels, and booking stays at the desk.
+29. `GET /api/v1/patron/bookings` and `DELETE /api/v1/patron/bookings/{id}` ([api.md](../opac/api.md), item 16e) do the same. A booking of somebody else answers as one that does not exist.
+
+The switch from Koha is in [koha-circulation.md](../migration/koha-circulation.md), items 30 to 34.
+
+## 8. Proof
 
 `crates/elzevir-domain/tests/data/koha-bookings-oracle.tsv`, recorded on the oracle (Koha 26.05.06, 2026-12-31) by `tools/koha-parity/bookings.pl` inside a transaction it undoes: whether two bookings, or a booking and a loan, may stand together; which copy "any copy" takes; what a checkout asks or refuses; what becomes of the booking after it; and the renewal.
 
-## 7. Out of scope
+## 9. Out of scope
 
-- Booking by the hour. Koha books whole days.
+- Booking by the hour, which comes in a later part of `H-01b`: Koha books whole days.
 - A booking that repeats every week. Koha has none.
 
-## 8. Origin in Koha
+## 10. Origin in Koha
 
 `Koha/Booking.pm`, `Koha/Bookings.pm`, `Koha/Item.pm` (`check_booking`, `find_booking`), `Koha/Biblio.pm` (`check_booking`, `bookable_items`), `C4/Circulation.pm` (`CanBookBeIssued`, `AddIssue`, `CanBookBeRenewed`), `circ/pendingbookings.pl`, `place_booking.js`, `t/db_dependent/Koha/Booking.t`, `t/db_dependent/Koha/Bookings.t`.

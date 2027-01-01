@@ -1196,6 +1196,7 @@ fn booked(command: &crate::bookings::BookingCommand, output: &CirculationOutput)
         BookingCommand::Make { .. }
         | BookingCommand::Change { .. }
         | BookingCommand::Cancel { .. }
+        | BookingCommand::OwnCancel { .. }
         | BookingCommand::Close { .. } => (&[][..], None),
     };
     Touches::default()

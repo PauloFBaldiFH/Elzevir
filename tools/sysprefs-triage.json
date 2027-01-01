@@ -1113,9 +1113,8 @@
       "nota": "They belong to editors of raw MARC, and Elzevir has none: a record is described in BIBFRAME and MARC exists at the boundary (ADR 0003)."
     },
     "EnableBooking": {
-      "destino": "planejada",
-      "item": "H-01",
-      "nota": "Booking an Item between two dates is a module of its own, off by default (ADR 0042)."
+      "destino": "interface",
+      "nota": "The module of the bookings is turned on under Administration > Modules (docs/specs/circulation/bookings.md, item 1). The switch reads the preference, brings the bookings and what may be booked, and turns the module on when Koha had something to book: Koha ships with the preference on and nothing to book (koha-circulation.md, items 30 to 34)."
     },
     "EnableBorrowerFiles": {
       "destino": "fora-v1",
