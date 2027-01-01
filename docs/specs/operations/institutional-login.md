@@ -53,7 +53,7 @@ The protocol is OpenID Connect, by the authorization code flow. "Provider" here 
 6. The provider changed its keys since they were read: they are read again, at most once a minute.
 7. The file of the secret disappears between the two halves of the test: the result is not kept.
 8. This server has no system certificates: the page works, and says why nothing can be tested.
-9. The staff open Elzevir at a listener of its own: nothing tells its address, so `server.staff_address` has to be written.
+9. The staff open Elzevir at a listener of its own, or at the protected address of the library's network ([access-addresses.md](access-addresses.md), §8): nothing tells its address, so `server.staff_address` has to be written.
 
 ## 5. Origin in Koha
 

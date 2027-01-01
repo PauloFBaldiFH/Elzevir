@@ -252,7 +252,7 @@ async fn connect(
         Err(response) => return *response,
     };
     let key = Some(form.key).filter(|key| !key.trim().is_empty());
-    if key.is_some() && !private(&state, peer.as_deref()) {
+    if key.is_some() && !private(&state, &headers, peer.as_deref()) {
         let message = state.inner.i18n.get("ai-refused-open-connection");
         let page = show(&state, &opened, None, Some((message, None))).await;
         return (StatusCode::FORBIDDEN, page).into_response();

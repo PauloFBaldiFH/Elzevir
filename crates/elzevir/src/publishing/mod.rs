@@ -593,7 +593,9 @@ fn policy(settings: &Settings, staff: &StaffMode) -> elzevir_web::AccessPolicy {
     let public = SocketAddr::from(([0, 0, 0, 0], 443));
     let chosen = match staff {
         _ if !settings.staff => None,
-        StaffMode::SameAddress {} => Some(elzevir_web::AccessPolicy::default()),
+        StaffMode::SameAddress {} | StaffMode::EncryptedNetwork { .. } => {
+            Some(elzevir_web::AccessPolicy::default())
+        }
         StaffMode::Hostname {
             catalog_host,
             staff_host,
@@ -606,7 +608,7 @@ fn policy(settings: &Settings, staff: &StaffMode) -> elzevir_web::AccessPolicy {
 }
 
 /// Gives the application the visitor's address in the form of the other listeners.
-async fn known_peer(mut request: axum::extract::Request) -> axum::extract::Request {
+pub(crate) async fn known_peer(mut request: axum::extract::Request) -> axum::extract::Request {
     use axum::extract::ConnectInfo;
     if let Some(ConnectInfo(listener::Peer(address))) = request
         .extensions_mut()

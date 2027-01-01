@@ -29,6 +29,7 @@ pub(crate) fn run(args: AddressArgs) -> Result<(), String> {
         .map_err(|error| error.to_string())?;
     let status = crate::status::inspect(&settings.data_dir);
     let book = Context::default().observe(
+        &settings.data_dir,
         &status,
         if args.test {
             &ObservationRequest::TestAddresses
@@ -40,6 +41,7 @@ pub(crate) fn run(args: AddressArgs) -> Result<(), String> {
         StaffMode::SameAddress {} => "same_address",
         StaffMode::Hostname { .. } => "hostname",
         StaffMode::SeparateListener { .. } => "separate_listener",
+        StaffMode::EncryptedNetwork { .. } => "encrypted_network",
     });
     println!(
         "{}",
@@ -66,6 +68,7 @@ pub(crate) struct Context {
 impl Context {
     pub(crate) fn observe(
         &mut self,
+        data: &std::path::Path,
         status: &crate::status::Status,
         request: &ObservationRequest,
     ) -> AddressBook {
@@ -89,7 +92,12 @@ impl Context {
             let (catalog, staff, catalog_host, staff_host) =
                 test_targets(status.listen, status.staff.as_ref());
             book.catalog_test = probe(catalog, catalog_host, "/", &ips);
-            book.staff_test = probe(staff, staff_host, "/equipe/login", &ips);
+            book.staff_test = match &status.staff {
+                Some(StaffMode::EncryptedNetwork { listen }) => {
+                    probe_protected(data, *listen, "/equipe/login", &ips)
+                }
+                _ => probe(staff, staff_host, "/equipe/login", &ips),
+            };
         }
         self.identity = identity;
         self.book = book.clone();
@@ -115,6 +123,7 @@ pub(crate) fn presentation(mode: &StaffMode) -> StaffAccess {
             listen: *listen,
             allow_ips: allow_ips.clone(),
         },
+        StaffMode::EncryptedNetwork { listen } => StaffAccess::EncryptedNetwork { listen: *listen },
     }
 }
 
@@ -124,7 +133,7 @@ pub(crate) fn local_urls(status: &crate::status::Status) -> (Option<String>, Opt
     (book.catalog, book.staff)
 }
 
-fn local_ips() -> Vec<IpAddr> {
+pub(crate) fn local_ips() -> Vec<IpAddr> {
     // Interface enumeration is optional evidence, not proof that other computers can connect.
     sysinfo::Networks::new_with_refreshed_list().map_or_else(
         |_| Vec::new(),
@@ -182,7 +191,18 @@ fn common(ip: IpAddr) -> u8 {
 }
 
 fn lan(address: SocketAddr, host: Option<&str>, path: &str, ips: &[IpAddr]) -> Vec<String> {
-    if address.ip().is_loopback() || host.is_some() {
+    if host.is_some() {
+        return Vec::new();
+    }
+    lan_addresses(address, ips)
+        .into_iter()
+        .map(|address| url(address, None, path))
+        .collect()
+}
+
+/// Where the other computers of the network find `address`, the likeliest first.
+fn lan_addresses(address: SocketAddr, ips: &[IpAddr]) -> Vec<SocketAddr> {
+    if address.ip().is_loopback() {
         return Vec::new();
     }
     let mut ips = ips
@@ -198,7 +218,7 @@ fn lan(address: SocketAddr, host: Option<&str>, path: &str, ips: &[IpAddr]) -> V
     ips.dedup();
     ips.into_iter()
         .take(8)
-        .map(|ip| url(SocketAddr::new(ip, address.port()), None, path))
+        .map(|ip| SocketAddr::new(ip, address.port()))
         .collect()
 }
 
@@ -212,7 +232,10 @@ fn test_targets(
     Option<&str>,
 ) {
     match mode {
-        Some(StaffMode::SameAddress {}) => (catalog, catalog, None, None),
+        // On this computer the main address keeps the staff area.
+        Some(StaffMode::SameAddress {} | StaffMode::EncryptedNetwork { .. }) => {
+            (catalog, catalog, None, None)
+        }
         Some(StaffMode::Hostname {
             catalog_host,
             staff_host,
@@ -224,12 +247,19 @@ fn test_targets(
 
 fn build(catalog: Option<SocketAddr>, mode: Option<&StaffMode>, ips: &[IpAddr]) -> AddressBook {
     let (_, staff, catalog_host, staff_host) = test_targets(catalog, mode);
+    let protected = |address: &SocketAddr| format!("https://{address}/equipe");
+    let staff_lan = match mode {
+        Some(StaffMode::EncryptedNetwork { listen }) => {
+            lan_addresses(*listen, ips).iter().map(protected).collect()
+        }
+        _ => staff.map_or_else(Vec::new, |a| lan(a, staff_host, "/equipe", ips)),
+    };
     AddressBook {
         observed_mode: mode.map(presentation),
         catalog: catalog.map(|a| url(a, catalog_host, "/")),
         staff: staff.map(|a| url(a, staff_host, "/equipe")),
         catalog_lan: catalog.map_or_else(Vec::new, |a| lan(a, catalog_host, "/", ips)),
-        staff_lan: staff.map_or_else(Vec::new, |a| lan(a, staff_host, "/equipe", ips)),
+        staff_lan,
         ..AddressBook::default()
     }
 }
@@ -246,19 +276,24 @@ fn probe(
     if !address.ip().is_loopback() && !ips.contains(&address.ip()) {
         return CheckResult::Unknown;
     }
-    let agent = ureq::Agent::new_with_config(
-        ureq::Agent::config_builder()
-            .proxy(None)
-            .http_status_as_error(false)
-            .max_redirects(0)
-            .max_response_header_size(4096)
-            .timeout_global(Some(Duration::from_millis(500)))
-            .build(),
-    );
+    let agent = ureq::Agent::new_with_config(probing().build());
     let mut request = agent.get(format!("http://{address}{path}"));
     if let Some(host) = host {
         request = request.header("Host", format!("{host}:{}", address.port()));
     }
+    answered(request)
+}
+
+fn probing() -> ureq::config::ConfigBuilder<ureq::typestate::AgentScope> {
+    ureq::Agent::config_builder()
+        .proxy(None)
+        .http_status_as_error(false)
+        .max_redirects(0)
+        .max_response_header_size(4096)
+        .timeout_global(Some(Duration::from_millis(500)))
+}
+
+fn answered(request: ureq::RequestBuilder<ureq::typestate::WithoutBody>) -> CheckResult {
     if request
         .call()
         .is_ok_and(|response| response.status() == 200)
@@ -267,6 +302,32 @@ fn probe(
     } else {
         CheckResult::Failed
     }
+}
+
+/// Opens the protected address as another desk does, trusting the authority of this library
+/// alone. The certificate names the numbers of the network and not this computer's loopback,
+/// so without a network there is nothing to test.
+fn probe_protected(
+    data: &std::path::Path,
+    listen: SocketAddr,
+    path: &str,
+    ips: &[IpAddr],
+) -> CheckResult {
+    use ureq::tls::{Certificate, RootCerts, TlsConfig};
+    let Some(address) = lan_addresses(listen, ips).into_iter().next() else {
+        return CheckResult::Unknown;
+    };
+    let Some(authority) = crate::local_https::kept_authority(data) else {
+        return CheckResult::Failed;
+    };
+    let roots = [Certificate::from_der(authority.as_ref()).to_owned()];
+    let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
+    let tls = TlsConfig::builder()
+        .root_certs(RootCerts::new_with_certs(&roots))
+        .unversioned_rustls_crypto_provider(provider)
+        .build();
+    let agent = ureq::Agent::new_with_config(probing().tls_config(tls).build());
+    answered(agent.get(format!("https://{address}{path}")))
 }
 
 #[cfg(test)]
@@ -289,19 +350,19 @@ mod tests {
             indexer: crate::health::Check::Ok,
         });
         let mut context = Context::default();
-        context.observe(&status, &ObservationRequest::Poll);
+        context.observe(root.path(), &status, &ObservationRequest::Poll);
         context.book.catalog_test = CheckResult::Ok;
         context.book.tested_at = Some("2026-11-16T12:00:00Z".to_owned());
         assert_eq!(
             context
-                .observe(&status, &ObservationRequest::Poll)
+                .observe(root.path(), &status, &ObservationRequest::Poll)
                 .catalog_test,
             CheckResult::Ok
         );
         status.listen = Some("127.0.0.1:8081".parse().unwrap());
         assert!(
             context
-                .observe(&status, &ObservationRequest::Poll)
+                .observe(root.path(), &status, &ObservationRequest::Poll)
                 .tested_at
                 .is_none()
         );
@@ -312,13 +373,13 @@ mod tests {
         });
         assert_eq!(
             context
-                .observe(&status, &ObservationRequest::Poll)
+                .observe(root.path(), &status, &ObservationRequest::Poll)
                 .catalog_test,
             CheckResult::NotRun
         );
         context.book.catalog_test = CheckResult::Ok;
         status.health = None;
-        let unavailable = context.observe(&status, &ObservationRequest::Poll);
+        let unavailable = context.observe(root.path(), &status, &ObservationRequest::Poll);
         assert!(unavailable.catalog.is_none() && unavailable.staff.is_none());
         assert_eq!(unavailable.catalog_test, CheckResult::NotRun);
     }

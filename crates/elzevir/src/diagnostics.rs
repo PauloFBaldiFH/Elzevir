@@ -77,7 +77,7 @@ impl Context {
             CheckResult::Unknown
         };
         self.values.directory_access = access(directory);
-        let addresses = self.addresses.observe(status, request);
+        let addresses = self.addresses.observe(directory, status, request);
         if matches!(
             request,
             ObservationRequest::Verify | ObservationRequest::Export

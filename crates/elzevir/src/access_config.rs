@@ -18,6 +18,10 @@ pub(crate) enum StaffMode {
         #[serde(default)]
         allow_ips: Vec<String>,
     },
+    /// Beside the main address, an HTTPS one for the other computers of the network.
+    EncryptedNetwork {
+        listen: SocketAddr,
+    },
 }
 
 impl Default for StaffMode {
@@ -29,7 +33,6 @@ impl Default for StaffMode {
 impl StaffMode {
     pub(crate) fn validate(&mut self, catalog: Option<SocketAddr>) -> Result<(), AccessError> {
         match self {
-            Self::SameAddress {} => Ok(()),
             Self::Hostname {
                 catalog_host,
                 staff_host,
@@ -44,6 +47,10 @@ impl StaffMode {
                 }
                 AccessPolicy::staff_only(allow_ips).map(drop)
             }
+            Self::EncryptedNetwork { listen } if listen.port() != 0 && catalog == Some(*listen) => {
+                Err(AccessError)
+            }
+            Self::SameAddress {} | Self::EncryptedNetwork { .. } => Ok(()),
         }
     }
 
@@ -55,15 +62,34 @@ impl StaffMode {
                 staff_host,
             } => AccessPolicy::hostnames(catalog_host, staff_host),
             Self::SeparateListener { .. } => Ok(AccessPolicy::catalog_only()),
+            Self::EncryptedNetwork { .. } => Ok(AccessPolicy::staff_here_only()),
         }
     }
 
+    /// The address of its own that the staff area has, and who enters by it. The policy of
+    /// the protected address is its own ([`crate::local_https`]).
     pub(crate) fn staff_policy(&self) -> Result<Option<(SocketAddr, AccessPolicy)>, AccessError> {
         match self {
             Self::SeparateListener { listen, allow_ips } => {
                 Ok(Some((*listen, AccessPolicy::staff_only(allow_ips)?)))
             }
-            _ => Ok(None),
+            Self::EncryptedNetwork { listen } => Ok(Some((*listen, AccessPolicy::default()))),
+            Self::SameAddress {} | Self::Hostname { .. } => Ok(None),
+        }
+    }
+
+    /// Whether the other computers of the network bring the staff in by HTTPS alone.
+    pub(crate) const fn is_protected(&self) -> bool {
+        matches!(self, Self::EncryptedNetwork { .. })
+    }
+
+    /// The address of the listener beside the main one, when there is one.
+    pub(crate) const fn second_listener(&self) -> Option<SocketAddr> {
+        match self {
+            Self::SeparateListener { listen, .. } | Self::EncryptedNetwork { listen } => {
+                Some(*listen)
+            }
+            Self::SameAddress {} | Self::Hostname { .. } => None,
         }
     }
 
@@ -73,6 +99,7 @@ impl StaffMode {
                 listen,
                 allow_ips: allow_ips.clone(),
             },
+            (Self::EncryptedNetwork { .. }, Some(listen)) => Self::EncryptedNetwork { listen },
             _ => self.clone(),
         }
     }

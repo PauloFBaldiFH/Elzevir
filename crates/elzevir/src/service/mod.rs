@@ -175,8 +175,7 @@ fn plan(args: &Install) -> Result<Plan, String> {
         account
     };
     let low = |a: std::net::SocketAddr| a.port() != 0 && a.port() < 1024;
-    let privileged_port = low(settings.listen)
-        || matches!(settings.staff,crate::access_config::StaffMode::SeparateListener {listen,..} if low(listen));
+    let privileged_port = low(settings.listen) || settings.staff.second_listener().is_some_and(low);
     let plan = Plan {
         role: Role::Server,
         schema: 1,

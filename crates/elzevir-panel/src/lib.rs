@@ -526,6 +526,7 @@ impl Panel {
         match key {
             'z' => zone_view::operation(self),
             'r' => network_view::operation(self),
+            'c' if self.section == Section::Addresses => network_view::certificate(self),
             _ => self.settings(),
         }
     }
@@ -792,7 +793,7 @@ impl Panel {
             }
             (Section::Restart | Section::Settings, 'c')
             | (Section::Settings, 'z')
-            | (Section::Addresses, 'r') => match self.library_setting(key) {
+            | (Section::Addresses, 'r' | 'c') => match self.library_setting(key) {
                 Some(operation) => operation,
                 None => return false,
             },
@@ -1044,13 +1045,13 @@ impl Panel {
         }
         if let Some(choices) = operations::choices(label) {
             // A choice field changes with the arrows; typing never edits it.
-            if let (KeyCode::Left | KeyCode::Right, Some(value)) =
+            if let (KeyCode::Left | KeyCode::Up | KeyCode::Right | KeyCode::Down, Some(value)) =
                 (key.code, form.values.get_mut(form.field))
                 && label != operations::DAYS
             {
                 let current = choices.iter().position(|(choice, _)| choice == value);
                 let next = match (key.code, current) {
-                    (KeyCode::Left, Some(index)) => {
+                    (KeyCode::Left | KeyCode::Up, Some(index)) => {
                         index.checked_sub(1).unwrap_or(choices.len() - 1)
                     }
                     (_, Some(index)) => (index + 1) % choices.len(),
