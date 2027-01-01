@@ -153,6 +153,7 @@ fn make_shared(
             }),
         }
     }
+    check_number(connection, copies, needed)?;
     let mut items = Vec::with_capacity(usize::from(needed));
     for run in runs {
         let mut there = in_branch(connection, copies, run.branch).map_err(storage)?;
@@ -266,6 +267,7 @@ pub(crate) fn make_copies(
     if let Some(problem) = problems.first() {
         return Err(refused(ItemsRefusal::Copies(*problem)));
     }
+    check_number(connection, copies, needed)?;
     let mut items = Vec::with_capacity(usize::from(needed));
     for barcode in barcodes(connection, copies, needed, &rule)? {
         if let Some(code) = barcode.as_deref()
@@ -276,6 +278,21 @@ pub(crate) fn make_copies(
         items.push(make_copy(connection, instance, copies, barcode, status)?);
     }
     Ok(items)
+}
+
+/// Refuses `needed` copies whose inventory number another Item has, or that would share it
+/// (quality-rules.md, item 35).
+fn check_number(connection: &Connection, copies: &LineCopies, needed: u16) -> Checked<()> {
+    let number = copies.fields.inventory_number.as_deref();
+    match crate::cataloging_rules::new_copies_number(connection, number, usize::from(needed))
+        .map_err(storage)?
+    {
+        Some((column, problem)) => Err(refused(ItemsRefusal::Copies(ItemsProblem::Place {
+            column,
+            problem,
+        }))),
+        None => Ok(()),
+    }
 }
 
 /// Links Item `item` to line `line`, and says that it was bought (gifts.md, item 24).
@@ -496,7 +513,10 @@ pub(crate) fn copy_unnumbered(
         .collect::<Result<Vec<_>, _>>()
         .map_err(storage)?;
     let mut copied: u16 = 0;
-    for (places, copy) in sources {
+    for (places, mut copy) in sources {
+        copy.inventory_number =
+            crate::cataloging_rules::copied_number(connection, copy.inventory_number)
+                .map_err(storage)?;
         let places = with_first_place(connection, places).map_err(storage)?;
         let item = insert_item(connection, instance, &item_data(copy), &places)?;
         link(connection, item, to)?;

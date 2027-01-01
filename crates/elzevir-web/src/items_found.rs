@@ -197,7 +197,12 @@ fn file(t: &I18n, codes: &CodeLists, found: &ItemsFound) -> Response {
             ]
         })
         .collect();
-    crate::inventory::csv_file("exemplares.csv", &FILE_COLUMNS.map(|key| t.get(key)), &rows)
+    crate::csv_file::csv_file(
+        t,
+        "exemplares.csv",
+        &FILE_COLUMNS.map(|key| t.get(key)),
+        &rows,
+    )
 }
 
 /// The Items an address of the item batches names, as the text of its box: the ones

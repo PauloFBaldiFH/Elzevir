@@ -331,4 +331,12 @@ fn the_csv_quotes_what_needs_it_and_guards_formulas() {
         csv(&header, &rows),
         "\u{feff}Title,Barcode\r\n'=SUM(A1),'-12\r\n\"Pão, \"\"Doce\"\"\",'@x\r\n'+1,\r\n"
     );
+    // Nor does a space or a tab before the sign make it one.
+    assert_eq!(
+        csv(
+            &["Title".to_owned()],
+            &[vec![" =1+1".to_owned()], vec!["\t@x".to_owned()]]
+        ),
+        "\u{feff}Title\r\n' =1+1\r\n'\t@x\r\n"
+    );
 }

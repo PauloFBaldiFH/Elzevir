@@ -497,7 +497,7 @@ fn the_ticked_lines_export_as_csv() {
     assert_eq!(rows.len(), 4, "{rows:?}");
     assert_eq!(
         rows[0],
-        "Order date,Estimated delivery date,Vendor,Information,Total cost,Basket,\
+        "\u{feff}Order date,Estimated delivery date,Vendor,Information,Total cost,Basket,\
          Claims count,Claimed date,Internal note,Vendor note,ISBN"
     );
     let beta = id_of(data.path(), "Livraria Beta");

@@ -156,8 +156,8 @@ fn a_charge_and_a_credit_are_posted_with_a_reason_and_settled() {
     // The History of the patron tells the three (rule b).
     let history = get(&format!("{record}/historico"));
     for line in [
-        "Manual charge posted",
-        "Manual credit posted",
+        "Manual charge posted (5.00). Reason: ",
+        "Manual credit posted (8.00). Reason: ",
         "Credits used to pay debts",
     ] {
         assert!(history.contains(line), "{line}: {history}");

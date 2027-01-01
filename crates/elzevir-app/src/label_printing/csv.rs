@@ -5,8 +5,7 @@
 
 use elzevir_domain::label_design::{Arrangement, Design, LabelValues, Part, element_text};
 
-/// What starts a cell a spreadsheet would read as a formula.
-const FORMULA_STARTS: [char; 4] = ['=', '+', '-', '@'];
+use crate::reports::file::reads_as_formula;
 
 /// Whether `design` prints a barcode, so the CSV ends with its column.
 #[must_use]
@@ -39,7 +38,7 @@ pub fn csv_row(design: &Design, values: &LabelValues) -> Vec<String> {
 /// One cell: a text a spreadsheet would read as a formula is written after a single
 /// quote; a cell with a comma, a quote or a line break is quoted, its quotes doubled.
 fn cell(text: &str) -> String {
-    let text = if text.starts_with(FORMULA_STARTS) {
+    let text = if reads_as_formula(text) {
         format!("'{text}")
     } else {
         text.to_owned()

@@ -6,9 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use axum::Form;
-use axum::body::Body;
 use axum::extract::State;
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal, CodeLists, Place};
 use elzevir_app::editing::{Edit, EditFailed};
@@ -28,6 +27,7 @@ use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::circulation::now;
+use crate::csv_file::csv_file;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -395,21 +395,6 @@ fn view(t: &I18n, report: &InventoryReport, left_out: BarcodesRead) -> Inventory
     }
 }
 
-/// One CSV cell: quoted when it holds a separator, a quote or a line break, and with a
-/// leading `'` when a spreadsheet would read it as a formula.
-pub(crate) fn cell(value: &str) -> String {
-    let value = if value.starts_with(['=', '+', '-', '@']) {
-        format!("'{value}")
-    } else {
-        value.to_owned()
-    };
-    if value.contains([',', '"', '\n', '\r']) {
-        format!("\"{}\"", value.replace('"', "\"\""))
-    } else {
-        value
-    }
-}
-
 /// The columns every list of the inventory has.
 pub(crate) const LIST_COLUMNS: [&str; 4] = [
     "inventory-barcode",
@@ -425,38 +410,11 @@ fn csv(t: &I18n, report: &InventoryReport) -> Response {
         .map(|row| vec![row.barcode, row.title, row.call_number, row.problems])
         .collect();
     csv_file(
+        t,
         "inventario.csv",
         &LIST_COLUMNS.map(|key| t.get(key)),
         &lines,
     )
-}
-
-/// A file with `header_row` and `rows`, every cell safe for a spreadsheet (item 12).
-pub(crate) fn csv_file(name: &str, header_row: &[String], rows: &[Vec<String>]) -> Response {
-    let body = csv_line(header_row) + &rows.iter().map(|row| csv_line(row)).collect::<String>();
-    csv_response(name, body.into())
-}
-
-/// One line of a file.
-pub(crate) fn csv_line(row: &[String]) -> String {
-    let line: Vec<String> = row.iter().map(|value| cell(value)).collect();
-    line.join(",") + "\r\n"
-}
-
-/// The lines of `body` as a file called `name`.
-pub(crate) fn csv_response(name: &str, body: Body) -> Response {
-    (
-        [
-            (header::CONTENT_TYPE, "text/csv; charset=utf-8".to_owned()),
-            (
-                header::CONTENT_DISPOSITION,
-                format!("attachment; filename=\"{name}\""),
-            ),
-            (header::CACHE_CONTROL, "no-store".to_owned()),
-        ],
-        body,
-    )
-        .into_response()
 }
 
 fn choices<Id: Copy>(
@@ -596,17 +554,4 @@ async fn page(
     });
     *response.status_mut() = status;
     response
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn csv_cells_are_quoted_and_never_formulas() {
-        assert_eq!(cell("Dom Casmurro"), "Dom Casmurro");
-        assert_eq!(cell("Assis, Machado"), "\"Assis, Machado\"");
-        assert_eq!(cell("O \"alienista\""), "\"O \"\"alienista\"\"\"");
-        assert_eq!(cell("=HYPERLINK(1)"), "'=HYPERLINK(1)");
-    }
 }

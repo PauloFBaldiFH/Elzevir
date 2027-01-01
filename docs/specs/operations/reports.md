@@ -46,7 +46,7 @@
 
 10. **Reports** at `/equipe/relatorios` are available to any signed-in staff member, except the payments (item 9d) and the uses of the cash registers (item 9j), and contain only counts, without patron data. The link is in the Reports module in the navigation bar.
 11. The page has a form for each report. Circulation asks for a period (the first day of the month through today by default). Collection asks for nothing. Patrons asks for the start date (one year before today by default). Payments, uses of the cash registers and entries without a purchase ask for a period, as circulation does. The requested report appears in a table below the forms.
-12. Each table has a "Download CSV" link for the same report: `relatorio-circulacao.csv`, `relatorio-acervo.csv`, `relatorio-leitores.csv`, `relatorio-recebido.csv`, `relatorio-caixas.csv`, or `relatorio-entradas.csv`. It includes headers and text in the page language, the total row, and the inventory CSV cell rules (quoting and an `'` before values a spreadsheet would read as formulas).
+12. Each table has a "Download CSV" link for the same report: `relatorio-circulacao.csv`, `relatorio-acervo.csv`, `relatorio-leitores.csv`, `relatorio-recebido.csv`, `relatorio-caixas.csv`, or `relatorio-entradas.csv`. It includes headers and text in the page language, the total row, and is written as every CSV file of a list is ([inventory](../catalog/inventory.md), item 12).
 13. An invalid date, reversed period, or unknown report returns to the page with a message (422).
 
 ### Institutional scope
