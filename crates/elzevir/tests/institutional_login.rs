@@ -12,6 +12,7 @@
 // and its like obey.
 #![cfg(target_os = "linux")]
 
+mod institution_only;
 mod running_server;
 
 use std::io::{BufRead, BufReader, Read, Write};
@@ -290,7 +291,12 @@ impl Browser {
     /// Goes to the provider by the link at `way`, where the person of `subject` signs in, and
     /// comes back: the answer.
     fn enters(&mut self, provider: &Provider, way: &str, subject: &str) -> String {
-        self.comes_by(provider, way, "/equipe/entrar/1", &[("sub", subject)])
+        self.comes_by(
+            provider,
+            way,
+            "/equipe/entrar/1",
+            &[("sub", json!(subject))],
+        )
     }
 
     /// The same, back to the address `door`, with what the provider says of the person.
@@ -299,7 +305,7 @@ impl Browser {
         provider: &Provider,
         way: &str,
         door: &str,
-        says: &[(&str, &str)],
+        says: &[(&str, Value)],
     ) -> String {
         let (cookie, state, nonce) = went(&self.get(way));
         let session = std::mem::replace(&mut self.cookies, cookie);
@@ -309,7 +315,7 @@ impl Browser {
         provider.someone_signs_in(&nonce, "library");
         let mut claims = provider.claims.lock().unwrap();
         for (name, value) in says {
-            claims[*name] = json!(value);
+            claims[*name] = value.clone();
         }
         drop(claims);
         let back = format!("{door}?code=fictional-code&state={state}");
@@ -321,6 +327,9 @@ impl Browser {
                 || given.starts_with("elzevir_patron=")
             {
                 given
+            } else if given.ends_with('=') {
+                // An empty one is forgotten, as a browser does.
+                session
             } else {
                 format!("{session}; {given}")
             };
@@ -338,6 +347,11 @@ fn status(answer: &str, expected: u16) {
 /// A library whose staff open it at [`STAFF`], with somebody who may keep the logins and two
 /// people who have only one of the two permissions.
 fn library(data: &Path) -> (Server, SocketAddr) {
+    library_with(data, |_| {})
+}
+
+/// The same, with `more` in it before it opens.
+fn library_with(data: &Path, more: impl FnOnce(&ElzevirStore)) -> (Server, SocketAddr) {
     let store = ElzevirStore::open(
         &data.join("elzevir.db"),
         &StoreConfig::default(),
@@ -361,6 +375,7 @@ fn library(data: &Path) -> (Server, SocketAddr) {
         sent.unwrap().wait().unwrap();
     }
     patrons(&store);
+    more(&store);
     store.shutdown().unwrap();
     let config = data.join("server.toml");
     std::fs::write(
@@ -889,7 +904,7 @@ fn the_patrons_enter_by_it_once_it_is_offered_to_them() {
         &provider,
         way,
         door,
-        &[("sub", "c9"), ("matricula", "2026999")],
+        &[("sub", json!("c9")), ("matricula", json!("2026999"))],
     );
     status(&nobody, 401);
     assert!(nobody.contains("did not find your record"), "{nobody}");
@@ -906,7 +921,7 @@ fn the_patrons_enter_by_it_once_it_is_offered_to_them() {
     );
     // The answer was used, and another person with the number of Bia is not Bia.
     status(
-        &Browser::new(address).comes_by(&provider, way, door, &[("sub", "other")]),
+        &Browser::new(address).comes_by(&provider, way, door, &[("sub", json!("other"))]),
         401,
     );
     // The session of a patron opens nothing of the staff's.

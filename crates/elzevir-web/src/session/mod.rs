@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use std::collections::BTreeSet;
 
+use elzevir_app::desk_exceptions::Authorizer;
 use elzevir_app::sign_in_providers::{ProviderId, SESSION_AT_MOST};
 use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
 use elzevir_app::staff_preferences::{ListView, ListViews, Preferences};
@@ -20,7 +21,7 @@ use jiff::civil::Date;
 
 use crate::after_post::Kept;
 use crate::assistant::Talk;
-use crate::security::random_token;
+use crate::security::{random_token, tokens_match};
 use crate::undo_checkout::LentNow;
 
 /// Active sessions of one kind, keyed by an unguessable id stored in a cookie.
@@ -71,6 +72,21 @@ pub(crate) struct OpenedBy {
     pub(crate) leaves_at: Option<String>,
 }
 
+/// What the person of a session, or somebody beside them, proved again at the institution's
+/// sign-in, for one act (docs/specs/operations/institutional-login.md, items 36 to 38).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum ProvedAgain {
+    /// The patron, to download their data.
+    Download,
+    /// The patron, to ask for the erasure of their data.
+    Erasure,
+    /// Who authorizes the next desk exception of the session.
+    Exception(Authorizer),
+}
+
+/// How long it waits for the act.
+pub(crate) const PROVED_AGAIN_LASTS: Duration = Duration::from_mins(5);
+
 struct Session<T> {
     identity: T,
     csrf: String,
@@ -78,6 +94,10 @@ struct Session<T> {
     branch: Option<i64>,
     /// The provider of the institution's sign-in that opened it; `None` for a password.
     provider: Option<OpenedBy>,
+    /// The provider the person signed in to for an act, in a session of a password.
+    also_signed_in: Option<OpenedBy>,
+    /// What was proved again and waits for its act, once, until this moment.
+    proved_again: Option<(ProvedAgain, Instant)>,
     /// How the staff account likes its interface; the standard for patron sessions.
     preferences: Preferences,
     /// How it sees each list it changed (account-preferences.md, item 20).
@@ -231,6 +251,8 @@ impl<T: Clone> SessionStore<T> {
                 csrf,
                 branch,
                 provider,
+                also_signed_in: None,
+                proved_again: None,
                 preferences: Preferences::default(),
                 lists: ListViews::new(),
                 serving: None,
@@ -285,6 +307,61 @@ impl<T: Clone> SessionStore<T> {
             .is_some_and(|session| session.provider.is_some())
     }
 
+    /// Keeps `what` for the next act of the open session with the token `csrf`; `false` when
+    /// it has ended. Leaving a session opened by a password then leaves the provider `at` which
+    /// it was proved, too.
+    pub(crate) fn prove_again(
+        &self,
+        csrf: &str,
+        what: ProvedAgain,
+        (at, now): (Option<OpenedBy>, Instant),
+    ) -> bool {
+        self.with_token(csrf, now, |session| {
+            session.proved_again = Some((what, now + PROVED_AGAIN_LASTS));
+            if session.also_signed_in.is_none() {
+                session.also_signed_in = at;
+            }
+        })
+        .is_some()
+    }
+
+    /// What was proved again and still waits, in the open session with the token `csrf`.
+    pub(crate) fn proved_again(&self, csrf: &str, now: Instant) -> Option<ProvedAgain> {
+        self.with_token(csrf, now, |session| {
+            session.proved_again.take_if(|(_, until)| *until <= now);
+            session.proved_again.as_ref().map(|(what, _)| what.clone())
+        })?
+    }
+
+    /// Takes what was proved again, when `of` accepts it: it counts for one act.
+    pub(crate) fn take_proved_again<R>(
+        &self,
+        csrf: &str,
+        now: Instant,
+        of: impl FnOnce(&ProvedAgain) -> Option<R>,
+    ) -> Option<R> {
+        self.with_token(csrf, now, |session| {
+            let (what, until) = session.proved_again.as_ref()?;
+            let given = if now < *until { Some(of(what)?) } else { None };
+            session.proved_again = None;
+            given
+        })?
+    }
+
+    /// Runs `change` on the open session with the token `csrf`, which is of one session alone.
+    fn with_token<R>(
+        &self,
+        csrf: &str,
+        now: Instant,
+        change: impl FnOnce(&mut Session<T>) -> R,
+    ) -> Option<R> {
+        let mut active = self.lock();
+        let session = active
+            .values_mut()
+            .find(|session| tokens_match(&session.csrf, csrf))?;
+        self.stands(session, now).then(|| change(session))
+    }
+
     /// Who the open session `id` belongs to, without refreshing its idle timer.
     pub(crate) fn peek(&self, id: &str) -> Option<T> {
         self.lock()
@@ -301,7 +378,9 @@ impl<T: Clone> SessionStore<T> {
     /// Ends a session, and tells where its person leaves the provider that opened it, when
     /// that one ends its own.
     pub(crate) fn leave(&self, id: &str) -> Option<String> {
-        self.lock().remove(id)?.provider?.leaves_at
+        let session = self.lock().remove(id)?;
+        let opened_by = session.provider.and_then(|one| one.leaves_at);
+        opened_by.or_else(|| session.also_signed_in?.leaves_at)
     }
 
     /// Ends every session that `provider` opened (institutional-login.md, items 20 and 30).
@@ -724,6 +803,35 @@ mod operational_tests {
     }
 
     #[test]
+    fn what_was_proved_again_waits_five_minutes_for_one_act_of_one_session() {
+        let sessions = SessionStore::new(Duration::from_mins(30));
+        let (here, there) = (
+            sessions.start(patron(1)).unwrap(),
+            sessions.start(patron(1)).unwrap(),
+        );
+        let token = |id: &str| sessions.touch(id).unwrap().csrf;
+        let (here, there) = (token(&here), token(&there));
+        let now = Instant::now();
+        let download = |waits: &ProvedAgain| (*waits == ProvedAgain::Download).then_some(());
+        let erasure = |waits: &ProvedAgain| (*waits == ProvedAgain::Erasure).then_some(());
+
+        assert!(sessions.prove_again(&here, ProvedAgain::Download, (None, now)));
+        assert_eq!(sessions.proved_again(&there, now), None);
+        assert_eq!(sessions.take_proved_again(&there, now, download), None);
+        // Asked for by another act, it goes on waiting for its own, which spends it.
+        assert_eq!(sessions.take_proved_again(&here, now, erasure), None);
+        assert_eq!(sessions.take_proved_again(&here, now, download), Some(()));
+        assert_eq!(sessions.take_proved_again(&here, now, download), None);
+
+        assert!(sessions.prove_again(&here, ProvedAgain::Erasure, (None, now)));
+        let late = now + PROVED_AGAIN_LASTS;
+        assert_eq!(sessions.take_proved_again(&here, late, erasure), None);
+        assert_eq!(sessions.proved_again(&here, late), None);
+        // A session that ended keeps nothing.
+        assert!(!sessions.prove_again("ended", ProvedAgain::Erasure, (None, now)));
+    }
+
+    #[test]
     fn operational_count_does_not_extend_session_idle_time() {
         let sessions = Sessions::new(Duration::from_mins(1));
         let now = Instant::now();
@@ -738,6 +846,8 @@ mod operational_tests {
                 csrf: "fictional-csrf".to_owned(),
                 branch: None,
                 provider: None,
+                also_signed_in: None,
+                proved_again: None,
                 preferences: Preferences::default(),
                 lists: ListViews::new(),
                 serving: None,

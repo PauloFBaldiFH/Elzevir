@@ -683,7 +683,7 @@ async fn exception_form(
     let posted = posted.unwrap_or_default();
     Ok(HoldExceptionForm {
         kept,
-        fields: posted.fields(session, offered_reasons(state).await?),
+        fields: posted.fields(state, session, offered_reasons(state).await?),
     })
 }
 

@@ -4565,6 +4565,28 @@ const PATRON_DETAILS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `opac.account.patrons_by_institution_only`.
+const PATRONS_BY_INSTITUTION_ONLY: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.patrons_by_institution_only",
+    domain: ChoiceDomain::Opac,
+    column: "patrons_by_institution_only",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACShibOnly"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-patrons-by-institution-only",
+    search_words: "choice-patrons-by-institution-only-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `opac.account.registration_mail`.
 const REGISTRATION_MAIL: ChoiceInfo = ChoiceInfo {
     key: "opac.account.registration_mail",
@@ -6200,6 +6222,28 @@ const SESSION_MINUTES: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `staff.accounts.staff_by_institution_only`.
+const STAFF_BY_INSTITUTION_ONLY: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.staff_by_institution_only",
+    domain: ChoiceDomain::Staff,
+    column: "staff_by_institution_only",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["staffShibOnly"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-staff-by-institution-only",
+    search_words: "choice-staff-by-institution-only-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `staff.accounts.transfers_need_every_branch`.
 const TRANSFERS_NEED_EVERY_BRANCH: ChoiceInfo = ChoiceInfo {
     key: "staff.accounts.transfers_need_every_branch",
@@ -7672,6 +7716,8 @@ pub enum ChoiceKey {
     PasswordReset,
     /// `opac.account.patron_details`.
     PatronDetails,
+    /// `opac.account.patrons_by_institution_only`.
+    PatronsByInstitutionOnly,
     /// `opac.account.registration_mail`.
     RegistrationMail,
     /// `opac.account.registration_mail_address`.
@@ -7808,6 +7854,8 @@ pub enum ChoiceKey {
     RequestsOfOwnBranches,
     /// `staff.accounts.session_minutes`.
     SessionMinutes,
+    /// `staff.accounts.staff_by_institution_only`.
+    StaffByInstitutionOnly,
     /// `staff.accounts.transfers_need_every_branch`.
     TransfersNeedEveryBranch,
     /// `staff.accounts.wrong_passwords_before_wait`.
@@ -7900,7 +7948,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 303] = [
+    pub const ALL: [Self; 305] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -8092,6 +8140,7 @@ impl ChoiceKey {
         Self::PasswordChange,
         Self::PasswordReset,
         Self::PatronDetails,
+        Self::PatronsByInstitutionOnly,
         Self::RegistrationMail,
         Self::RegistrationMailAddress,
         Self::Renewals,
@@ -8160,6 +8209,7 @@ impl ChoiceKey {
         Self::RecordSignIns,
         Self::RequestsOfOwnBranches,
         Self::SessionMinutes,
+        Self::StaffByInstitutionOnly,
         Self::TransfersNeedEveryBranch,
         Self::WrongPasswordsBeforeWait,
         Self::OrganizationCode,
@@ -8404,6 +8454,7 @@ impl ChoiceKey {
             Self::PasswordChange => &PASSWORD_CHANGE,
             Self::PasswordReset => &PASSWORD_RESET,
             Self::PatronDetails => &PATRON_DETAILS,
+            Self::PatronsByInstitutionOnly => &PATRONS_BY_INSTITUTION_ONLY,
             Self::RegistrationMail => &REGISTRATION_MAIL,
             Self::RegistrationMailAddress => &REGISTRATION_MAIL_ADDRESS,
             Self::Renewals => &RENEWALS,
@@ -8472,6 +8523,7 @@ impl ChoiceKey {
             Self::RecordSignIns => &RECORD_SIGN_INS,
             Self::RequestsOfOwnBranches => &REQUESTS_OF_OWN_BRANCHES,
             Self::SessionMinutes => &SESSION_MINUTES,
+            Self::StaffByInstitutionOnly => &STAFF_BY_INSTITUTION_ONLY,
             Self::TransfersNeedEveryBranch => &TRANSFERS_NEED_EVERY_BRANCH,
             Self::WrongPasswordsBeforeWait => &WRONG_PASSWORDS_BEFORE_WAIT,
             Self::OrganizationCode => &ORGANIZATION_CODE,

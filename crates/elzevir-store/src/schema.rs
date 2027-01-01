@@ -1902,6 +1902,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("volume_holds.sql"),
     // 514: the library's own style for the public pages.
     include_str!("library_style.sql"),
+    // 515: whether it is the only one accepted, for the staff and the patrons apart (the same,
+    // item 33), columns added by `circulation_columns::add_institution_only_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2277,6 +2280,8 @@ const AUTHORITY_RECORD_VERSION: i64 = 481;
 const GOING_BACK_VERSION: i64 = 482;
 /// The migration of the fields an import treats apart.
 const OVERLAY_VERSION: i64 = 483;
+/// The migration of entering by the institution's sign-in alone.
+const INSTITUTION_ONLY_VERSION: i64 = 515;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2933,6 +2938,7 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
 
 #[path = "schema_backfills.rs"]
 mod backfills;
+
 #[path = "schema_loan_columns.rs"]
 mod loan_columns;
 

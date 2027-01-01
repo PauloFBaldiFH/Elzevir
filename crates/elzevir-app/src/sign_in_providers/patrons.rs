@@ -160,6 +160,9 @@ pub enum PatronLinkRefusal {
     /// The provider is gone, was renamed, or does not sign the patrons in, or not as before.
     #[error("the provider changed")]
     ProviderChanged,
+    /// It is the only way the patron enters by, so it is undone at the desk (item 35).
+    #[error("the patron enters by nothing else")]
+    OnlyWay,
 }
 
 /// Why a person did not enter.
@@ -200,6 +203,26 @@ pub trait PatronLinks: Send + Sync {
     ///
     /// [`ProviderError::Unavailable`].
     fn of_patron(&self, patron: PatronId) -> Result<Vec<PatronLink>, ProviderError>;
+
+    /// The patron linked to `subject` of `provider`, linking nobody.
+    ///
+    /// # Errors
+    ///
+    /// [`ProviderError::Unavailable`].
+    fn known(
+        &self,
+        provider: ProviderId,
+        subject: &str,
+    ) -> Result<Option<PatronIdentity>, ProviderError>;
+
+    /// The providers that `patron` enters by instead of the password kept here: those offered
+    /// to the patrons where they are linked, while the library accepts nothing else (item
+    /// 33). None when the password opens.
+    ///
+    /// # Errors
+    ///
+    /// [`ProviderError::Unavailable`].
+    fn instead_of_password(&self, patron: PatronId) -> Result<Vec<ProviderId>, ProviderError>;
 
     /// How many patrons are linked at `provider`.
     ///

@@ -579,6 +579,7 @@ fn done_key(code: &str) -> Option<(bool, &'static str)> {
         "nota" => (false, "opac-loan-note-saved"),
         "politica" => (false, "opac-policy-saved"),
         "entrada_desfeita" => (false, "opac-way-undone"),
+        "entrada_unica" => (true, "opac-way-only"),
         "nota_tirada" => (false, "opac-loan-note-removed"),
         "nota_desligada" => (true, "loan-note-error-off"),
         "suspensao_separada" => (true, "opac-hold-suspend-set-aside"),

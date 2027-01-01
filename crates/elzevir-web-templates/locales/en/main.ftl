@@ -4482,6 +4482,8 @@ choice-sign-in-with-cardnumber = The card number
 choice-sign-in-with-cardnumber_or_email = The card number or the e-mail
 choice-sign-in-with-cardnumber_or_id_number = The card number or the ID number
 choice-sign-in-with-any = The card number, the e-mail or the ID number
+choice-patrons-by-institution-only = Do the patrons linked to the institution’s login enter only by it?
+choice-patrons-by-institution-only-search = opac, account, password, login, sign-in, institution, google, microsoft, university, only, patron, OPACShibOnly
 choice-opac-renewals = Do patrons renew their loans in the OPAC?
 choice-opac-renewals-search = opac, account, renew, renewal, loan, online, desk, OpacRenewalAllowed
 choice-opac-holds = Do patrons place holds in the OPAC?
@@ -4870,6 +4872,8 @@ choice-wrong-passwords-before-wait = After how many wrong passwords in a row mus
 choice-wrong-passwords-before-wait-search = password, wrong, attempts, sign-in, login, wait, lock, staff, patron, FailedLoginAttempts
 choice-session-minutes = After how many minutes without use does a staff session end? Zero is ten.
 choice-session-minutes-search = session, minutes, time, idle, sign-in, staff, desk, timeout
+choice-staff-by-institution-only = Do the staff linked to the institution’s login enter only by it?
+choice-staff-by-institution-only-search = password, login, sign-in, institution, google, microsoft, university, only, emergency, staff, staffShibOnly
 choice-ask-branch = Must each person choose the branch where they will work when signing in?
 choice-ask-branch-search = branch, library, choose, ask, sign-in, login, session, staff, ForceLibrarySelection
 choice-branch-by-network = Does a staff session start at the branch whose network the computer is on? The network of each branch is in Branches and policies.
@@ -5424,6 +5428,16 @@ choice-preview-accounts-end = { $patrons ->
     [one] One patron has a password and could no longer sign in to the OPAC to see loans, renew or place holds.
    *[other] { $patrons } patrons have a password and could no longer sign in to the OPAC to see loans, renew or place holds.
 } The passwords are kept. If the catalog is only for who signs in, only the staff gets in.
+choice-preview-staff-passwords-end = { $passwords ->
+    [0] No account is linked to the institution’s login yet, so every password goes on opening. Whoever is linked later enters only by that login.
+    [one] The password of one account, linked to the institution’s login, stops opening. The emergency accounts keep theirs, and so does whoever is not linked.
+   *[other] The passwords of { $passwords } accounts, linked to the institution’s login, stop opening. The emergency accounts keep theirs, and so does whoever is not linked.
+}
+choice-preview-patron-passwords-end = { $passwords ->
+    [0] No patron with a password is linked to the institution’s login yet, so every password goes on opening. Whoever is linked later enters only by that login.
+    [one] The password of one patron, linked to the institution’s login, stops opening on the public site. Whoever is not linked keeps theirs.
+   *[other] The passwords of { $passwords } patrons, linked to the institution’s login, stop opening on the public site. Whoever is not linked keeps theirs.
+}
 choice-patron-hidden-fields = Which fields does the library leave out of the patron form? What is already on file stays, and a field left out is never required.
 choice-patron-hidden-fields-search = patron form, registration, fields, hidden, leave out, unwanted, BorrowerUnwantedField
 choice-patron-hidden-fields-first_name = First name
@@ -5747,6 +5761,7 @@ choices-error-marc-field = "{ $choice }": type the three digits of a field from 
 choices-error-term-page = "{ $choice }": type an address that starts with https:// or http://, of up to 500 characters, with only TERM and LANG in braces, or leave it empty.
 choices-error-sites = "{ $choice }": type up to 5 names of sites, such as audio.library.example, with no port and nothing after the name, or leave it empty.
 choices-error-reason = "{ $choice }" moves money or blocks patrons: say why in "Reason for the change" (at most 500 characters) and save again.
+choices-error-no-emergency = Nothing was changed: no account is marked as an emergency access, so the library would have no way in if the institution’s login failed. Mark one under Staff profiles and accounts, and save again.
 choices-exception-reasons-link = Reasons for a desk exception
 exception-reasons-title = Reasons for a desk exception
 exception-reasons-back = Back to the policy choices
@@ -7788,6 +7803,9 @@ desk-exception-authorize-login = Username of who authorizes
 desk-exception-authorize-missing = Nothing was done: the username and the password of who authorizes the exception are missing.
 desk-exception-authorize-lacks = Nothing was done: { $login } does not have the Desk exceptions permission. Next: ask someone who has it.
 desk-exception-authorize-beyond = Nothing was done: the permissions of { $login } do not hold at this branch. Next: ask someone who may open an exception here.
+desk-exception-authorize-there = Whoever enters by the institution’s login authorizes there: the page opens beside this one. Then come back here and send this form again without the username and the password.
+desk-exception-authorize-by = Authorize by { $provider }
+desk-exception-authorized-by = { $login } authorized the next exception. Send this form without the username and the password.
 desk-exception-error-reason = Choose one of the library's reasons for the exception.
 desk-exception-error-unknown = That reason is no longer offered; choose one from the list again.
 desk-exception-error-note = Write the reason for the exception.
@@ -11093,6 +11111,13 @@ opac-privacy-download-hint = A file with everything the library keeps about you,
 opac-privacy-password = Password
 opac-privacy-download = Download my data
 opac-privacy-wrong-password = The password is not right.
+opac-confirm-by = Confirm that it is you, by { $provider }
+opac-confirm-done = The institution confirmed that it is you. This is good for 5 minutes and for one time.
+opac-confirm-needed = Confirm at the institution’s login that it is you, by the button below. The password kept here no longer opens your account.
+opac-confirm-failed = The institution’s login did not confirm that it is you. Try again, or ask at the desk.
+opac-confirm-other = The person who signed in at the institution is not the one of this account. Try again with your own.
+opac-confirm-unsaid = The institution’s login does not say when the password was typed, so it cannot confirm this. Ask at the desk.
+opac-confirm-before = The institution’s login did not ask for your password again. Sign out there and try again.
 opac-privacy-correct-title = Correct my data
 opac-privacy-correct = Ask to change my details
 opac-privacy-correct-desk = If something on your record is wrong, ask the library to correct it at the desk.
@@ -15260,6 +15285,7 @@ staff-account-create = Create account
 staff-account-opened = Account created.
 own-password-title = My password
 own-password-intro = Password of the account { $login }. No one else sees what you type here.
+own-password-elsewhere = The account { $login } enters only by the institution’s login, so its password is changed there and not here.
 own-password-now = Current password
 own-password-new = New password
 own-password-hint = At least 8 characters. A few words together are easier to remember and harder to guess.
@@ -16548,7 +16574,10 @@ signin-staff = For the staff
 signin-staff-on = The staff can enter Elzevir by this login.
 signin-staff-off = The staff do not enter by this login.
 signin-staff-waits = It is offered to the staff, but it was changed after the last test. Nobody enters by it until a test works again.
-signin-staff-hint = Each account has to be linked to its person before: on the page of the account, or by each person, in “My sign-in”. The password kept here goes on working.
+signin-staff-hint = Each account has to be linked to its person before: on the page of the account, or by each person, in “My sign-in”.
+signin-staff-beside = The password kept here goes on working beside it, so whoever leaves the institution goes on entering by that password until the account is disabled.
+signin-staff-only = Whoever is linked enters only by it. The emergency accounts keep the password kept here.
+signin-only-change = Change it in the library’s choices
 signin-staff-needs-test = To offer it to the staff, test it first.
 signin-staff-offer = Offer to the staff
 signin-staff-take-back = Stop offering to the staff
@@ -16568,6 +16597,8 @@ signin-patrons = For the patrons
 signin-patrons-on = The patrons can enter the public site by this login.
 signin-patrons-off = The patrons do not enter by this login.
 signin-patrons-waits = It is offered to the patrons, but it was changed after the last test. Nobody enters by it until a test works again.
+signin-patrons-beside = The password kept here goes on working beside it, so whoever leaves the institution goes on entering by that password.
+signin-patrons-only = Whoever is linked enters the public site only by it.
 signin-patrons-linked = { $count ->
     [one] { $count } patron already entered by it.
    *[other] { $count } patrons already entered by it.
@@ -16600,10 +16631,12 @@ opac-by-provider-other-institution = The account you used is not of the institut
 opac-by-provider-unfit = The answer of the institution’s login was not accepted. Try again. If it goes on, tell the library.
 opac-by-provider-gone = This way in changed or is no longer offered. Use one of those below.
 opac-by-provider-lost = The sign-in was not completed: it took more than 10 minutes, was already used, or came back in another browser. Try again.
+opac-login-by-institution = Your account now opens only by the institution’s login. Use the link below. If it does not answer, ask at the desk.
 opac-ways = Institution’s login
 opac-way-undo-label = Undo the link to { $provider }
 opac-way-undo-hint = If you undo it, whoever is in by it is signed out. The next time you use it, the library looks for your record again.
 opac-way-undone = The link to the institution’s login was undone.
+opac-way-only = Nothing was undone: this is the only way into your account. The desk can undo it.
 opac-leaving = You signed out of the library
 opac-leaving-also = Now the institution’s page opens, to end your session there too. On a shared computer, wait until it says that you left.
 opac-leaving-go = Sign out of the institution too
@@ -16621,6 +16654,16 @@ staff-by-provider-other-institution = The account used at { $provider } is not o
 staff-by-provider-unfit = The answer of { $provider } was not accepted, so nobody was signed in. Try again. If it goes on, tell whoever administers the system.
 staff-by-provider-gone = This way in changed or is no longer offered. Use one of those below.
 staff-by-provider-lost = The sign-in was not completed: it took more than 10 minutes, was already used, or came back in another browser. Try again.
+staff-login-by-institution = This account enters only by the institution’s login. If it does not answer, ask whoever has the emergency account.
+authorize-by-provider-title = Authorize an exception
+authorize-by-provider-done = { $login } authorized the next exception at this desk. It is good for 5 minutes and for one operation.
+authorize-by-provider-back = Close this page, go back to the one of the patron, and send the form there again.
+authorize-by-provider-leaving = In a moment this page goes on to sign you out of the institution on this computer.
+authorize-by-provider-leave = Sign out of the institution now
+authorize-by-provider-stays = You are still signed in at the institution on this computer, because its login offers no way out from here. Sign out there before you leave.
+authorize-by-provider-unsaid = Nothing was authorized: { $provider } does not say when the password was typed. Use the username and the password of an account that has them.
+authorize-by-provider-before = Nothing was authorized: { $provider } did not ask for the password again. Sign out there and try again.
+authorize-by-provider-session = Nothing was authorized: the session of this desk ended, or another account entered. Sign in and try again.
 staff-own-sign-in = My sign-in
 staff-own-sign-in-hint = Besides the password of here, the account { $login } can enter by the institution’s login, once it is linked.
 staff-own-sign-in-none = The library offers no institution’s login to the staff.
@@ -16645,6 +16688,7 @@ staff-link-provider-changed = Nothing was changed: this login changed or is no l
 staff-link-invitation-ended = This invitation is no longer valid: it was already used, took more than 7 days, or was replaced by another. Ask whoever manages staff accounts for a new one.
 staff-link-person-taken = Nothing was linked: this person of the institution is already linked to another account of the library. Ask whoever manages staff accounts.
 staff-link-account-taken = Nothing was linked: this account is already linked to another person at this login. Undo that link first.
+staff-link-only-way = Nothing was undone: this is the only way your account enters by. Ask whoever manages staff accounts to undo it.
 staff-invitation-title = Invitation to link an account
 staff-invitation-for = This invitation is for the account { $login }. Sign in at the institution’s login to link yours to it.
 staff-invitation-no-way = The library offers no institution’s login to the staff now. Ask whoever manages staff accounts.

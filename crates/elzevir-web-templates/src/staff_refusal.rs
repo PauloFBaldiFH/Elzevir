@@ -44,6 +44,8 @@ pub struct StaffOwnPassword<'a> {
     pub changed: bool,
     /// Why it was not changed.
     pub refused: Option<String>,
+    /// Whether the account enters by the institution's login alone, where its password is.
+    pub elsewhere: bool,
 }
 
 /// The system did not finish what a staff member asked

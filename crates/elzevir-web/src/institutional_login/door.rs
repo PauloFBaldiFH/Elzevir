@@ -22,7 +22,7 @@ use serde::Deserialize;
 
 use super::attempts::{Going, Of, Proved, Purpose};
 use super::testing::{self, return_address};
-use super::{InstitutionalLogin, find, linking, read};
+use super::{InstitutionalLogin, authorizing, find, linking, read};
 use crate::security::{random_token, tokens_match};
 use crate::staff::{
     By, Door, cookie, current_session, expired_cookie, login_page, opened, origin, session_cookie,
@@ -48,7 +48,8 @@ pub(super) async fn providers(state: &AppState) -> Vec<SignInProvider> {
     };
     let mut providers = read(login).await.unwrap_or_default();
     providers.retain(SignInProvider::signs_staff_in);
-    state.institution.keep_offered(!providers.is_empty());
+    let named = providers.iter().map(SignInProvider::named).collect();
+    state.institution.keep_offered(named);
     providers
 }
 
@@ -62,7 +63,7 @@ pub(crate) async fn ways(state: &AppState) -> Vec<(String, String)> {
 }
 
 /// What begins with the address the provider sends the browser back to.
-fn page_of(id: ProviderId) -> String {
+pub(super) fn page_of(id: ProviderId) -> String {
     format!("/equipe/entrar/{id}")
 }
 
@@ -273,6 +274,9 @@ async fn arrive(
     if let Purpose::Test(staff) = going.purpose {
         return testing::arrive(state, headers, (going.attempt, staff), back, now).await;
     }
+    if let Purpose::Authorize(operator) = going.purpose {
+        return authorizing::arrive(state, headers, (going.attempt, operator), back, now).await;
+    }
     let before = going.attempt.provider.clone();
     let provider = before.named();
     let refused = |key| refused(state, key, Some(&provider.name));
@@ -298,7 +302,9 @@ async fn arrive(
                 (origin, now),
             )
         }
-        Purpose::SignIn | Purpose::Test(_) => enter(state, (provider, person), origin, now).await,
+        Purpose::SignIn | Purpose::Test(_) | Purpose::Authorize(_) => {
+            enter(state, (provider, person), origin, now).await
+        }
     }
 }
 
@@ -389,7 +395,7 @@ pub(super) async fn end(
 
 /// The account linked to `person`, when the library lets it in; otherwise the words of the
 /// refusal (items 16 and 21).
-async fn admitted(
+pub(super) async fn admitted(
     state: &AppState,
     provider: &NamedProvider,
     person: &Person,

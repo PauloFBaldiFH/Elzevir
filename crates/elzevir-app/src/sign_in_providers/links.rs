@@ -169,6 +169,10 @@ pub enum LinkRefusal {
     /// The same, and the account has this permission, which who changes it lacks.
     #[error("the account has the permission {0:?}, and who changes it does not")]
     BeyondOwn(Permission),
+    /// It is the only way the account enters by, so it is undone by whoever keeps the accounts
+    /// (item 35).
+    #[error("the account enters by nothing else")]
+    OnlyWay,
 }
 
 impl LinkRefusal {
@@ -184,6 +188,7 @@ impl LinkRefusal {
             Self::SystemProtected => "staff-system-protected",
             Self::BeyondReach => "staff-beyond-reach",
             Self::BeyondOwn(_) => "staff-beyond-own",
+            Self::OnlyWay => "staff-link-only-way",
         }
     }
 }
@@ -259,6 +264,15 @@ pub trait StaffLinks: Send + Sync {
     ///
     /// [`ProviderError::Unavailable`].
     fn linked_at(&self, provider: ProviderId) -> Result<u32, ProviderError>;
+
+    /// The providers that `staff` enters by instead of the password kept here: those offered
+    /// to the staff where the account is linked, while the library accepts nothing else
+    /// (item 33). None when its password opens.
+    ///
+    /// # Errors
+    ///
+    /// [`ProviderError::Unavailable`].
+    fn instead_of_password(&self, staff: StaffId) -> Result<Vec<ProviderId>, ProviderError>;
 
     /// Runs `command` for `staff`.
     ///

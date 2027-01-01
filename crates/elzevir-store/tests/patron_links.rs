@@ -8,6 +8,7 @@
 )]
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
+use elzevir_app::circulation_settings::{Choice, ChoiceValue, CirculationSettingsCommand};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
@@ -18,6 +19,7 @@ use elzevir_app::sign_in_providers::{
     SignInProvider, SignInProviders,
 };
 use elzevir_app::staff::{Permission, StaffId};
+use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -383,4 +385,42 @@ fn the_links_follow_the_record_and_the_provider() {
         })
         .unwrap();
     assert_eq!(library.links_of(ana), [""; 0]);
+}
+
+#[test]
+fn a_linked_patron_enters_only_by_it_when_the_library_says_so() {
+    let library = Library::new();
+    let ana = library.patron("1", Some("2026001"), [None, None]);
+    let rui = library.patron("2", Some("2026002"), [None, None]);
+    let provider = library.offers("University", FindBy::ExternalId);
+    library.enters(&provider, "a", number("2026001")).unwrap();
+    let instead = |patron| library.store.instead_of_password(patron).unwrap();
+    assert_eq!(instead(ana), []);
+    // To the patrons it needs no emergency account: the desk serves who cannot enter.
+    let values = vec![(
+        Choice(ChoiceKey::PatronsByInstitutionOnly),
+        ChoiceValue::Boolean(true),
+    )];
+    let command =
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::MigrateKoha { values });
+    library.store.submit(command).unwrap().wait().unwrap();
+    assert_eq!(instead(ana), [provider.id]);
+    assert_eq!(instead(rui), []);
+    // Asking who somebody is links nobody.
+    let known = |subject| library.store.known(provider.id, subject).unwrap();
+    assert_eq!(known("a").map(|patron| patron.id), Some(ana));
+    assert_eq!(known("b"), None);
+
+    let only_way = Err(PatronLinkRefusal::OnlyWay.into());
+    assert_eq!(library.store.unlink(None, ana, provider.named()), only_way);
+    let edits = account(
+        &library.store,
+        "edits",
+        &[Permission::StaffInterface, Permission::EditPatrons],
+    );
+    library
+        .store
+        .unlink(Some(edits), ana, provider.named())
+        .unwrap();
+    assert_eq!(instead(ana), []);
 }

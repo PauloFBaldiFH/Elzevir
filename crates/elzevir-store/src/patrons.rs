@@ -162,7 +162,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         }
         PatronCommand::ImportSheet(import) => crate::patron_sheet::apply(tx, import)?,
         PatronCommand::Recovery(command) => crate::password_recovery::apply(connection, command)?,
-        PatronCommand::SignInLink(command) => crate::patron_links::apply(connection, command)?,
+        PatronCommand::SignInLink(command) => crate::patron_links::apply(tx, command)?,
         PatronCommand::SelfRegister(registration) => {
             crate::self_registration::check_form(connection, registration)?;
             crate::self_registration::apply(tx, registration)?

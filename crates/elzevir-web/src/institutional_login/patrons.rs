@@ -21,6 +21,7 @@ use jiff::Timestamp;
 use serde::Deserialize;
 
 use super::attempts::Of;
+use super::confirming::{self, Act};
 use super::door::{self, Back, NotProved, NotSent};
 use super::form::Typed;
 use super::{InstitutionalLogin, Said, change, find, gone, open, page, page_of, read};
@@ -38,8 +39,16 @@ const COOKIE: &str = "elzevir_conta_entrar";
 #[derive(Clone)]
 pub(crate) struct PatronGoing {
     attempt: Attempt,
-    /// The page to come back to.
-    back: Option<String>,
+    purpose: Going,
+}
+
+/// What a patron goes to the provider for.
+#[derive(Clone)]
+pub(super) enum Going {
+    /// Entering, to come back to this page.
+    In(Option<String>),
+    /// Proving again who they are, for an act of the account.
+    Confirming(PatronId, Act),
 }
 
 /// The connection, when a patron can be sent to a provider and come back.
@@ -51,7 +60,7 @@ fn ready(state: &AppState) -> Option<(&InstitutionalLogin, &str)> {
 
 /// The providers the patrons enter by now. None when they cannot be read: the password kept
 /// here goes on working.
-async fn providers(state: &AppState) -> Vec<SignInProvider> {
+pub(super) async fn providers(state: &AppState) -> Vec<SignInProvider> {
     let Some((login, _)) = ready(state) else {
         return Vec::new();
     };
@@ -60,7 +69,7 @@ async fn providers(state: &AppState) -> Vec<SignInProvider> {
     providers
 }
 
-async fn offered(state: &AppState, id: i64) -> Option<SignInProvider> {
+pub(super) async fn offered(state: &AppState, id: i64) -> Option<SignInProvider> {
     let mut providers = providers(state).await.into_iter();
     providers.find(|provider| provider.id.0 == id)
 }
@@ -110,24 +119,41 @@ pub(super) async fn enter_by(
     if current_patron(&state, &parts.headers).is_some() {
         return Redirect::to(back.as_deref().unwrap_or("/conta")).into_response();
     }
-    let Some((login, address)) = ready(&state) else {
-        return refused(&state, "opac-by-provider-gone", back).await;
-    };
-    // The provider sends the browser back to the public address. One that came by another
-    // would come back without its cookie, so it goes there first, once.
-    if asked.daqui.is_empty() && !door::is_at(&parts.headers, address) {
+    if let Some(address) = elsewhere(&state, &parts, &asked.daqui) {
         let way = way_of(ProviderId(id), back.as_deref(), &[("daqui", "1")]);
         return Redirect::to(&format!("{address}{way}")).into_response();
     }
-    let Some(provider) = offered(&state, id).await else {
-        return refused(&state, "opac-by-provider-gone", back).await;
-    };
+    match go(&state, ProviderId(id), Going::In(back.clone()), &parts).await {
+        Ok(response) => response,
+        Err(key) => refused(&state, key, back).await,
+    }
+}
+
+/// The public address, when the browser is at another. The provider sends the browser back to
+/// that one, where it would come without its cookie, so it goes there first, once: `sent` is
+/// set when it did.
+pub(super) fn elsewhere<'a>(state: &'a AppState, parts: &Parts, sent: &str) -> Option<&'a str> {
+    let (_, address) = ready(state)?;
+    (sent.is_empty() && !door::is_at(&parts.headers, address)).then_some(address)
+}
+
+/// Sends the browser to provider `id`, for `purpose`; otherwise the words of why not.
+pub(super) async fn go(
+    state: &AppState,
+    id: ProviderId,
+    purpose: Going,
+    parts: &Parts,
+) -> Result<Response, &'static str> {
+    let gone = "opac-by-provider-gone";
+    let (login, address) = ready(state).ok_or(gone)?;
+    let provider = offered(state, id.0).await.ok_or(gone)?;
     let returns_to = return_address(address, provider.id);
-    let (begun, browser, now) = match door::begun(login, provider, returns_to, false).await {
-        Ok(begun) => begun,
-        Err(NotSent::Failed(failure)) => return refused(&state, words(&failure), back).await,
-        Err(NotSent::Broken) => return refused(&state, "opac-login-unavailable", back).await,
-    };
+    let (begun, browser, now) = door::begun(login, provider, returns_to, false)
+        .await
+        .map_err(|why| match why {
+            NotSent::Failed(failure) => words(&failure),
+            NotSent::Broken => "opac-login-unavailable",
+        })?;
     let key = begun.attempt.state.clone();
     let of = Of {
         key: &key,
@@ -136,14 +162,14 @@ pub(super) async fn enter_by(
     let until = begun.attempt.until;
     let going = PatronGoing {
         attempt: begun.attempt,
-        back,
+        purpose,
     };
     let attempts = &state.institution.patron_attempts;
-    attempts.keep(of, going, visitor(&parts), (now, until));
+    attempts.keep(of, going, visitor(parts), (now, until));
     let mut response = Redirect::to(&begun.address).into_response();
     let secure = state.inner.config.secure_cookies;
     set_cookie(&mut response, &session_cookie(COOKIE, &browser, secure));
-    response
+    Ok(response)
 }
 
 /// The sign-in page of the public site, saying why the institution's sign-in opened nothing.
@@ -187,13 +213,18 @@ pub(super) async fn back(
     let going = state.institution.patron_attempts.take(of, now);
     let mut response = match going {
         Some(going) if going.attempt.provider.id.0 == id => {
-            let PatronGoing {
-                attempt,
-                back: page,
-            } = going;
-            match arrive(&state, attempt, back, now).await {
-                Ok((identity, by)) => entered(&state, identity, Some(by), page.as_deref()).await,
-                Err(key) => refused(&state, key, page).await,
+            let PatronGoing { attempt, purpose } = going;
+            match purpose {
+                Going::In(page) => match arrive(&state, attempt, back, now).await {
+                    Ok((identity, by)) => {
+                        entered(&state, identity, Some(by), page.as_deref()).await
+                    }
+                    Err(key) => refused(&state, key, page).await,
+                },
+                Going::Confirming(patron, act) => {
+                    let came = (back, now);
+                    confirming::arrive(&state, headers, attempt, (patron, act), came).await
+                }
             }
         }
         // It took too long, was used, or is of another browser.
@@ -246,7 +277,9 @@ async fn arrive(
         Ok(Err(PatronLinkError::Refused(PatronLinkRefusal::NotFound))) => {
             Err("opac-by-provider-nobody")
         }
-        Ok(Err(PatronLinkError::Refused(PatronLinkRefusal::ProviderChanged))) => Err(gone),
+        Ok(Err(PatronLinkError::Refused(
+            PatronLinkRefusal::ProviderChanged | PatronLinkRefusal::OnlyWay,
+        ))) => Err(gone),
         Ok(Err(PatronLinkError::Denied | PatronLinkError::Unavailable)) | Err(_) => {
             Err(unavailable)
         }
@@ -256,7 +289,7 @@ async fn arrive(
 /// Where the patron also leaves the provider (RP-Initiated Logout 1.0, section 2). No address
 /// to come back to goes with it: a provider where that one is not registered would refuse the
 /// whole request, and leave the session open.
-fn leave_address(answer: &Answer, provider: &SignInProvider) -> Option<String> {
+pub(super) fn leave_address(answer: &Answer, provider: &SignInProvider) -> Option<String> {
     let address = answer.offers.leaves_at.as_deref()?;
     let client = [("client_id", provider.entry.client_id.as_str())];
     let query = serde_urlencoded::to_string(client).ok()?;
@@ -392,6 +425,9 @@ async fn undo(
         Ok(Err(PatronLinkError::Denied)) => {
             Err(Box::new(crate::refusal::lacks(&[Permission::EditPatrons])))
         }
+        Ok(Err(PatronLinkError::Refused(PatronLinkRefusal::OnlyWay))) => Err(Box::new(
+            Redirect::to("/conta?aviso=entrada_unica").into_response(),
+        )),
         // Renamed at this very moment: asking again does it.
         Ok(Err(PatronLinkError::Refused(_))) => Err(Box::new(StatusCode::CONFLICT.into_response())),
         Ok(Err(PatronLinkError::Unavailable)) | Err(_) => {
@@ -418,7 +454,11 @@ pub(super) async fn part_of(
     let refused = typed.is_some();
     let typed = typed.unwrap_or_else(|| OfferTyped::of(provider.for_patrons.as_ref()));
     let address = state.inner.config.public_address.as_deref();
+    let only = crate::policy_in_force::read_opac(state)
+        .await
+        .is_ok_and(|policy| policy.patrons_by_institution_only().value);
     PatronOfferPart {
+        only,
         action: format!("{}/leitores", page_of(id)),
         offered: provider.for_patrons.is_some(),
         in_force: provider.signs_patrons_in() && address.is_some(),

@@ -61,6 +61,7 @@
   {% if offered %}<p class="codes-alert" role="status" tabindex="-1" autofocus>{{ t.get("signin-staff-saved") }}</p>{% endif %}
   <p>{% if offer.in_force %}{{ t.get("signin-staff-on") }}{% else if offer.offered %}{{ t.get("signin-staff-waits") }}{% else %}{{ t.get("signin-staff-off") }}{% endif %}{% if let Some(text) = linked %} {{ text }}{% endif %}</p>
   <p class="form-hint">{{ t.get("signin-staff-hint") }}</p>
+  <p class="form-hint">{% if offer.only %}{{ t.get("signin-staff-only") }}{% else %}{{ t.get("signin-staff-beside") }}{% endif %} <a href="/equipe/admin/escolhas">{{ t.get("signin-only-change") }}</a></p>
   {% if offer.offered || offer.tested %}<form method="post" action="{{ offer.action }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if let Some(row_version) = form.row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
@@ -73,6 +74,7 @@
   <h2 id="signin-patrons-title">{{ t.get("signin-patrons") }}</h2>
   {% if offered_to_patrons %}<p class="codes-alert" role="status" tabindex="-1" autofocus>{{ t.get("signin-staff-saved") }}</p>{% endif %}
   <p>{% if offer.in_force %}{{ t.get("signin-patrons-on") }}{% else if offer.offered && offer.return_address.is_some() %}{{ t.get("signin-patrons-waits") }}{% else %}{{ t.get("signin-patrons-off") }}{% endif %}{% if let Some(text) = offer.linked %} {{ text }}{% endif %}</p>
+  <p class="form-hint">{% if offer.only %}{{ t.get("signin-patrons-only") }}{% else %}{{ t.get("signin-patrons-beside") }}{% endif %} <a href="/equipe/admin/escolhas">{{ t.get("signin-only-change") }}</a></p>
   {% if let Some(address) = offer.return_address %}<p>{{ t.get("signin-patrons-return-address") }} <code>{{ address }}</code></p>{% else %}<p class="codes-alert servers-warning">{{ t.get("signin-patrons-no-address") }}</p>{% endif %}
   {% if offer.offered || (offer.tested && offer.return_address.is_some()) %}<form class="vendor-form" method="post" action="{{ offer.action }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">

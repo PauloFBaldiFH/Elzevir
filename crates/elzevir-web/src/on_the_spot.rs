@@ -3,14 +3,16 @@
 //! password and for that operation alone (docs/specs/circulation/desk-exceptions.md, items
 //! 39 to 43).
 
+use std::time::Instant;
+
 use elzevir_app::desk_exceptions::{Authorizer, DeskException, ExceptionReasonId, GivenReason};
 use elzevir_app::sign_in_guard::Origin;
-use elzevir_app::staff::Permission;
+use elzevir_app::staff::{Permission, StaffIdentity};
 use elzevir_domain::catalog::BranchId;
 
-use crate::AppState;
-use crate::session::ActiveSession;
+use crate::session::{ActiveSession, ProvedAgain};
 use crate::staff::{PasswordRefused, check_password, wait_text};
+use crate::{AppState, institutional_login};
 
 /// What a form of an exception sends.
 #[derive(Default)]
@@ -51,11 +53,17 @@ impl PostedException {
     /// The login has a field only for an account without the permission.
     pub(crate) fn fields(
         &self,
+        state: &AppState,
         session: &ActiveSession,
         reasons: Vec<(i64, String)>,
     ) -> elzevir_web_templates::ExceptionFields {
+        if opens(session) {
+            return self.why(reasons);
+        }
         elzevir_web_templates::ExceptionFields {
-            authorizer: (!opens(session)).then(|| self.login.trim().to_owned()),
+            authorizer: Some(self.login.trim().to_owned()),
+            authorizer_ways: institutional_login::ways_to_authorize(state),
+            authorized: waiting(state, session).map(|authorizer| authorizer.login),
             ..self.why(reasons)
         }
     }
@@ -73,7 +81,7 @@ impl PostedException {
                 .unwrap_or(0),
             reasons,
             note: self.note.clone(),
-            authorizer: None,
+            ..elzevir_web_templates::ExceptionFields::default()
         }
     }
 }
@@ -81,6 +89,25 @@ impl PostedException {
 /// Whether the account opens an exception by itself.
 fn opens(session: &ActiveSession) -> bool {
     session.identity.can(Permission::DeskException)
+}
+
+/// Who authorized the next exception of this session at the institution's sign-in, still in
+/// time (docs/specs/operations/institutional-login.md, item 38).
+fn waiting(state: &AppState, session: &ActiveSession) -> Option<Authorizer> {
+    let sessions = &state.inner.sessions;
+    match sessions.proved_again(&session.csrf, Instant::now())? {
+        ProvedAgain::Exception(authorizer) => Some(authorizer),
+        ProvedAgain::Download | ProvedAgain::Erasure => None,
+    }
+}
+
+/// The same, once.
+fn taken(state: &AppState, session: &ActiveSession) -> Option<Authorizer> {
+    let sessions = &state.inner.sessions;
+    sessions.take_proved_again(&session.csrf, Instant::now(), |what| match what {
+        ProvedAgain::Exception(authorizer) => Some(authorizer.clone()),
+        ProvedAgain::Download | ProvedAgain::Erasure => None,
+    })
 }
 
 /// The exception as posted. When the account that operates may not open one, it names who
@@ -100,26 +127,45 @@ pub(crate) async fn given(
     }
     let t = &state.inner.i18n;
     let login = posted.login.trim();
-    if login.is_empty() || posted.password.is_empty() {
-        return Err(t.get("desk-exception-authorize-missing"));
+    let typed = !login.is_empty() || !posted.password.is_empty();
+    // What was typed counts before what waits: it says who is at the desk now.
+    let authorizer = match (typed, posted.password.is_empty()) {
+        (false, _) => taken(state, session),
+        (true, true) => None,
+        (true, false) if login.is_empty() => None,
+        (true, false) => {
+            let password = posted.password.clone();
+            let identity = check_password(state, (login, password), origin)
+                .await
+                .map_err(|refused| refusal(state, refused))?;
+            Some(authorizer(state, identity)?)
+        }
+    };
+    let authorizer = authorizer.ok_or_else(|| t.get("desk-exception-authorize-missing"))?;
+    if let Some(desk) = desk
+        && !crate::active_branch::covers(state, authorizer.id, desk).await
+    {
+        return Err(t.get_with(
+            "desk-exception-authorize-beyond",
+            "login",
+            &authorizer.login,
+        ));
     }
-    let password = posted.password.clone();
-    let identity = check_password(state, (login, password), origin)
-        .await
-        .map_err(|refused| refusal(state, refused))?;
+    exception.authorized_by = Some(authorizer);
+    Ok(exception)
+}
+
+/// The account proved, when it may authorize an exception; otherwise the words of the refusal.
+/// The store reads the permission again before writing.
+pub(crate) fn authorizer(state: &AppState, identity: StaffIdentity) -> Result<Authorizer, String> {
     if !identity.can(Permission::DeskException) {
+        let t = &state.inner.i18n;
         return Err(t.get_with("desk-exception-authorize-lacks", "login", &identity.login));
     }
-    if let Some(desk) = desk
-        && !crate::active_branch::covers(state, identity.id, desk).await
-    {
-        return Err(t.get_with("desk-exception-authorize-beyond", "login", &identity.login));
-    }
-    exception.authorized_by = Some(Authorizer {
+    Ok(Authorizer {
         id: identity.id,
         login: identity.login,
-    });
-    Ok(exception)
+    })
 }
 
 /// The words of a refused password, those of the sign-in page.
@@ -130,6 +176,7 @@ pub(crate) fn refusal(state: &AppState, refused: PasswordRefused) -> String {
         PasswordRefused::Wrong(wait) => ("staff-login-invalid", wait),
         PasswordRefused::NotStaff => ("staff-login-not-staff", None),
         PasswordRefused::Disabled => ("staff-login-disabled", None),
+        PasswordRefused::ByInstitution => ("staff-login-by-institution", None),
         PasswordRefused::Unavailable => ("staff-login-unavailable", None),
     };
     match wait {

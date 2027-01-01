@@ -1,0 +1,19 @@
+{# Whoever authorizes a desk exception came back from the institution's sign-in, in a page of its own beside the desk's (docs/specs/operations/institutional-login.md, item 38). #}
+{% extends "base.html" %}
+{% block accent %}{% endblock %}
+{% block backdrop %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block title %}{{ t.get("authorize-by-provider-title") }}{% endblock %}
+{% block header %}{% include "staff_sign_in_bar.html" %}{% endblock %}
+{% block content %}
+<section class="staff-welcome" aria-labelledby="authorized-title">
+  <h1 id="authorized-title">{{ t.get("authorize-by-provider-title") }}</h1>
+{% if let Some(text) = refused %}<p class="error" role="alert">{{ text }}</p>{% endif %}
+{% if let Some(login) = login %}<p class="welcome-lead" role="status">{{ t.get_with("authorize-by-provider-done", "login", login) }}</p>{% endif %}
+  <p>{{ t.get("authorize-by-provider-back") }}</p>
+{% if let Some(address) = leaves_at %}  <p class="muted">{{ t.get("authorize-by-provider-leaving") }}</p>
+  <p><a class="tool-btn" href="{{ address }}" rel="noreferrer">{{ t.get("authorize-by-provider-leave") }}</a></p>
+{% else if login.is_some() %}  <p class="muted">{{ t.get("authorize-by-provider-stays") }}</p>
+{% endif %}
+</section>
+{% endblock %}

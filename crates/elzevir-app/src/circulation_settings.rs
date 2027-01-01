@@ -792,6 +792,10 @@ pub enum CirculationSettingsRefusal {
     /// A value of the profile the rules do not take.
     #[error("the rule {} was refused", .0.koha_name())]
     ProfileRule(elzevir_data::RuleKind),
+    /// Entering by the institution's sign-in alone, with no account marked as emergency access
+    /// that lets the library back in (docs/specs/operations/institutional-login.md, item 34).
+    #[error("no account is an emergency access")]
+    NoEmergencyAccess,
     /// A change to the register of desk exception reasons was refused.
     #[error(transparent)]
     ExceptionReason(crate::desk_exceptions::ExceptionReasonRefusal),
@@ -873,6 +877,13 @@ pub enum Impact {
         now: u64,
         /// Of those, over with the value previewed.
         over: u64,
+    },
+    /// Entering by the institution's sign-in alone: how many of those linked to a person there
+    /// have a password kept here, which stops opening
+    /// (docs/specs/operations/institutional-login.md, item 33).
+    PasswordsNoLongerOpen {
+        /// How many accounts or patrons.
+        passwords: u64,
     },
     /// `ReturnBeforeExpiry` turned on: the open loans due after their patron's enrolment
     /// ends, whose next renewal will stop at that end.
@@ -1449,6 +1460,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::ProtectSystemAccounts => boolean(policies.staff.protect_system_accounts()),
         ChoiceKey::RecordSignIns => boolean(policies.staff.record_sign_ins()),
         ChoiceKey::WrongPasswordsBeforeWait => whole(policies.staff.wrong_passwords_before_wait()),
+        ChoiceKey::StaffByInstitutionOnly => boolean(policies.staff.staff_by_institution_only()),
+        ChoiceKey::PatronsByInstitutionOnly => boolean(policies.opac.patrons_by_institution_only()),
         ChoiceKey::SessionMinutes => whole(policies.staff.session_minutes()),
         ChoiceKey::AskBranch => boolean(policies.staff.ask_branch()),
         ChoiceKey::BranchByNetwork => boolean(policies.staff.branch_by_network()),

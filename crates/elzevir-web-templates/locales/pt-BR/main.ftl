@@ -2520,6 +2520,8 @@ choice-sign-in-with-cardnumber = O número da carteirinha
 choice-sign-in-with-cardnumber_or_email = O número da carteirinha ou o e-mail
 choice-sign-in-with-cardnumber_or_id_number = O número da carteirinha ou o CPF
 choice-sign-in-with-any = O número da carteirinha, o e-mail ou o CPF
+choice-patrons-by-institution-only = O leitor ligado ao login da instituição entra só por ele?
+choice-patrons-by-institution-only-search = opac, portal, conta, senha, login, entrar, instituição, google, microsoft, universidade, só, leitor, OPACShibOnly
 choice-opac-renewals = Os leitores renovam os empréstimos pelo OPAC?
 choice-opac-renewals-search = opac, portal, conta, renovar, renovação, empréstimo, pela internet, balcão, OpacRenewalAllowed
 choice-opac-holds = Os leitores fazem reservas pelo OPAC?
@@ -2908,6 +2910,8 @@ choice-wrong-passwords-before-wait = Depois de quantas senhas erradas seguidas a
 choice-wrong-passwords-before-wait-search = senha, errada, tentativas, entrada, login, espera, bloqueio, equipe, leitor, FailedLoginAttempts
 choice-session-minutes = Depois de quantos minutos sem uso a sessão da equipe termina? Zero vale dez.
 choice-session-minutes-search = sessão, minutos, tempo, parada, entrada, equipe, balcão, timeout
+choice-staff-by-institution-only = A equipe ligada ao login da instituição entra só por ele?
+choice-staff-by-institution-only-search = senha, login, entrada, entrar, instituição, google, microsoft, universidade, só, emergência, equipe, staffShibOnly
 choice-ask-branch = Cada pessoa precisa escolher, ao entrar, a unidade em que vai trabalhar?
 choice-ask-branch-search = unidade, biblioteca, escolher, perguntar, entrada, login, sessão, equipe, ForceLibrarySelection
 choice-branch-by-network = A sessão da equipe começa na unidade da rede em que o computador está? A rede de cada unidade fica em Unidades e políticas.
@@ -3464,6 +3468,16 @@ choice-preview-accounts-end = { $patrons ->
     [one] Um leitor tem senha e não poderia mais entrar no OPAC para ver empréstimos, renovar ou reservar.
    *[other] { $patrons } leitores têm senha e não poderiam mais entrar no OPAC para ver empréstimos, renovar ou reservar.
 } As senhas ficam guardadas. Se o catálogo for só para quem entra com uma conta, só a equipe entra.
+choice-preview-staff-passwords-end = { $passwords ->
+    [0] Nenhuma conta está ligada ao login da instituição ainda, então todas as senhas continuam valendo. Quem for ligado depois entra só por aquele login.
+    [one] A senha de uma conta, ligada ao login da instituição, deixa de abrir. As contas de emergência continuam com a delas, e quem não está ligado também.
+   *[other] As senhas de { $passwords } contas, ligadas ao login da instituição, deixam de abrir. As contas de emergência continuam com a delas, e quem não está ligado também.
+}
+choice-preview-patron-passwords-end = { $passwords ->
+    [0] Nenhum leitor com senha está ligado ao login da instituição ainda, então todas as senhas continuam valendo. Quem for ligado depois entra só por aquele login.
+    [one] A senha de um leitor, ligado ao login da instituição, deixa de abrir no site público. Quem não está ligado continua com a sua.
+   *[other] As senhas de { $passwords } leitores, ligados ao login da instituição, deixam de abrir no site público. Quem não está ligado continua com a sua.
+}
 choice-patron-hidden-fields = Quais campos a biblioteca deixa fora do formulário de leitor? O que já está no cadastro fica, e um campo deixado de fora nunca é obrigatório.
 choice-patron-hidden-fields-search = formulário de leitor, cadastro, campos, esconder, oculto, deixar de fora, BorrowerUnwantedField
 choice-patron-hidden-fields-first_name = Nome
@@ -3787,6 +3801,7 @@ choices-error-marc-field = "{ $choice }": digite os três algarismos de um campo
 choices-error-term-page = "{ $choice }": digite um endereço que comece com https:// ou http://, de até 500 caracteres, só com TERM e LANG entre chaves, ou deixe vazio.
 choices-error-sites = "{ $choice }": digite até 5 nomes de sites, como audio.biblioteca.example, sem porta e sem nada depois do nome, ou deixe vazio.
 choices-error-reason = "{ $choice }" mexe com dinheiro ou impede leitores: diga o motivo em "Justificativa da mudança" (até 500 caracteres) e salve de novo.
+choices-error-no-emergency = Nada foi mudado: nenhuma conta está marcada como acesso de emergência, e a biblioteca ficaria sem entrada se o login da instituição falhasse. Marque uma em Perfis e contas da equipe e salve de novo.
 choices-exception-reasons-link = Motivos de exceção no balcão
 exception-reasons-title = Motivos de exceção no balcão
 exception-reasons-back = Voltar às escolhas de política
@@ -5833,6 +5848,9 @@ desk-exception-authorize-login = Conta de quem autoriza
 desk-exception-authorize-missing = Nada foi feito: faltam a conta e a senha de quem autoriza a exceção.
 desk-exception-authorize-lacks = Nada foi feito: { $login } não tem a permissão Exceções no balcão. Próximo passo: pedir a quem tem.
 desk-exception-authorize-beyond = Nada foi feito: as permissões de { $login } não valem nesta unidade. Próximo passo: pedir a quem pode abrir uma exceção aqui.
+desk-exception-authorize-there = Quem entra pelo login da instituição autoriza por lá: a página abre ao lado desta. Depois volte aqui e envie este formulário de novo, sem a conta e a senha.
+desk-exception-authorize-by = Autorizar por { $provider }
+desk-exception-authorized-by = { $login } autorizou a próxima exceção. Envie este formulário sem a conta e a senha.
 desk-exception-error-reason = Escolha um dos motivos da biblioteca para a exceção.
 desk-exception-error-unknown = Esse motivo não é mais oferecido; escolha de novo na lista.
 desk-exception-error-note = Escreva o motivo da exceção.
@@ -9140,6 +9158,13 @@ opac-privacy-download-hint = Um arquivo com tudo o que a biblioteca guarda sobre
 opac-privacy-password = Senha
 opac-privacy-download = Baixar meus dados
 opac-privacy-wrong-password = A senha não está certa.
+opac-confirm-by = Confirmar que é você, por { $provider }
+opac-confirm-done = A instituição confirmou que é você. Vale por 5 minutos e para uma vez só.
+opac-confirm-needed = Confirme no login da instituição que é você, pelo botão abaixo. A senha guardada aqui não abre mais a sua conta.
+opac-confirm-failed = O login da instituição não confirmou que é você. Tente de novo ou peça ajuda no balcão.
+opac-confirm-other = Quem entrou na instituição não é a pessoa desta conta. Tente de novo com o seu login.
+opac-confirm-unsaid = O login da instituição não diz quando a senha foi digitada, e por isso não serve para confirmar. Peça no balcão.
+opac-confirm-before = O login da instituição não pediu a sua senha de novo. Saia de lá e tente outra vez.
 opac-privacy-correct-title = Corrigir meus dados
 opac-privacy-correct = Pedir a alteração dos meus dados
 opac-privacy-correct-desk = Se algo no seu cadastro está errado, peça à biblioteca que corrija no balcão.
@@ -15254,6 +15279,7 @@ staff-account-create = Criar conta
 staff-account-opened = Conta criada.
 own-password-title = Minha senha
 own-password-intro = Senha da conta { $login }. Ninguém mais vê o que você digita aqui.
+own-password-elsewhere = A conta { $login } entra só pelo login da instituição; por isso a senha dela é trocada lá, e não aqui.
 own-password-now = Senha atual
 own-password-new = Senha nova
 own-password-hint = Pelo menos 8 caracteres. Algumas palavras juntas são mais fáceis de lembrar e mais difíceis de adivinhar.
@@ -16542,7 +16568,10 @@ signin-staff = Para a equipe
 signin-staff-on = A equipe pode entrar no Elzevir por este login.
 signin-staff-off = A equipe não entra por este login.
 signin-staff-waits = Ele está oferecido à equipe, mas foi mudado depois do último teste. Ninguém entra por ele até um teste funcionar de novo.
-signin-staff-hint = Antes, cada conta precisa ser ligada à sua pessoa: na página da conta ou por cada um, em “Minha entrada”. A senha guardada aqui continua valendo.
+signin-staff-hint = Antes, cada conta precisa ser ligada à sua pessoa: na página da conta ou por cada um, em “Minha entrada”.
+signin-staff-beside = A senha guardada aqui continua valendo ao lado dele. Por isso, quem sai da instituição continua entrando por essa senha até a conta ser desativada.
+signin-staff-only = Quem está ligado entra só por ele. As contas de emergência continuam com a senha guardada aqui.
+signin-only-change = Mudar nas escolhas da biblioteca
 signin-staff-needs-test = Para oferecer à equipe, faça o teste antes.
 signin-staff-offer = Oferecer à equipe
 signin-staff-take-back = Parar de oferecer à equipe
@@ -16562,6 +16591,8 @@ signin-patrons = Para os leitores
 signin-patrons-on = Os leitores podem entrar no site público por este login.
 signin-patrons-off = Os leitores não entram por este login.
 signin-patrons-waits = Ele está oferecido aos leitores, mas foi mudado depois do último teste. Ninguém entra por ele até um teste funcionar de novo.
+signin-patrons-beside = A senha guardada aqui continua valendo ao lado dele. Por isso, quem sai da instituição continua entrando por essa senha.
+signin-patrons-only = Quem está ligado entra no site público só por ele.
 signin-patrons-linked = { $count ->
     [one] { $count } leitor já entrou por ele.
    *[other] { $count } leitores já entraram por ele.
@@ -16594,10 +16625,12 @@ opac-by-provider-other-institution = A conta que você usou não é da institui�
 opac-by-provider-unfit = A resposta do login da instituição não foi aceita. Tente de novo. Se continuar, avise a biblioteca.
 opac-by-provider-gone = Este caminho mudou ou não é mais oferecido. Use um dos que estão abaixo.
 opac-by-provider-lost = A entrada não foi concluída: demorou mais de 10 minutos, já tinha sido usada ou voltou em outro navegador. Tente de novo.
+opac-login-by-institution = Sua conta agora abre só pelo login da instituição. Use o link abaixo. Se ele não responder, procure o balcão.
 opac-ways = Login da instituição
 opac-way-undo-label = Desfazer a ligação com { $provider }
 opac-way-undo-hint = Se você desfizer, quem estiver dentro por ele sai. Na próxima vez, a biblioteca procura o seu cadastro de novo.
 opac-way-undone = A ligação com o login da instituição foi desfeita.
+opac-way-only = Nada foi desfeito: esta é a única entrada da sua conta. O balcão pode desfazer.
 opac-leaving = Você saiu da biblioteca
 opac-leaving-also = Agora abre a página da instituição, para encerrar a sua entrada lá também. Em computador compartilhado, espere até ela dizer que você saiu.
 opac-leaving-go = Sair também da instituição
@@ -16615,6 +16648,16 @@ staff-by-provider-other-institution = A conta usada em { $provider } não é da 
 staff-by-provider-unfit = A resposta de { $provider } não foi aceita, por isso ninguém entrou. Tente de novo. Se continuar, avise quem administra o sistema.
 staff-by-provider-gone = Este caminho mudou ou não é mais oferecido. Use um dos que estão abaixo.
 staff-by-provider-lost = A entrada não foi concluída: demorou mais de 10 minutos, já tinha sido usada ou voltou em outro navegador. Tente de novo.
+staff-login-by-institution = Esta conta entra só pelo login da instituição. Se ele não responder, procure quem tem a conta de emergência.
+authorize-by-provider-title = Autorizar uma exceção
+authorize-by-provider-done = { $login } autorizou a próxima exceção deste balcão. Vale por 5 minutos e para uma operação só.
+authorize-by-provider-back = Feche esta página, volte à do leitor e envie o formulário de lá de novo.
+authorize-by-provider-leaving = Em instantes esta página segue adiante para tirar você do login da instituição neste computador.
+authorize-by-provider-leave = Sair da instituição agora
+authorize-by-provider-stays = Você continua dentro do login da instituição neste computador, porque ele não oferece saída por aqui. Saia por lá antes de ir embora.
+authorize-by-provider-unsaid = Nada foi autorizado: { $provider } não diz quando a senha foi digitada. Use a conta e a senha de quem as tem.
+authorize-by-provider-before = Nada foi autorizado: { $provider } não pediu a senha de novo. Saia de lá e tente outra vez.
+authorize-by-provider-session = Nada foi autorizado: a sessão deste balcão terminou ou outra conta entrou. Entre e tente de novo.
 staff-own-sign-in = Minha entrada
 staff-own-sign-in-hint = Além da senha daqui, a conta { $login } pode entrar pelo login da instituição, depois de ligada.
 staff-own-sign-in-none = A biblioteca não oferece login da instituição à equipe.
@@ -16639,6 +16682,7 @@ staff-link-provider-changed = Nada foi mudado: este login mudou ou não é mais 
 staff-link-invitation-ended = Este convite não vale mais: já foi usado, passou dos 7 dias ou foi trocado por outro. Peça um novo a quem cuida das contas da equipe.
 staff-link-person-taken = Nada foi ligado: esta pessoa da instituição já está ligada a outra conta da biblioteca. Fale com quem cuida das contas da equipe.
 staff-link-account-taken = Nada foi ligado: esta conta já está ligada a outra pessoa neste login. Desfaça aquela ligação antes.
+staff-link-only-way = Nada foi desfeito: esta é a única entrada da sua conta. Peça a quem cuida das contas da equipe para desfazer.
 staff-invitation-title = Convite para ligar uma conta
 staff-invitation-for = Este convite é para a conta { $login }. Entre no login da instituição para ligar o seu a ela.
 staff-invitation-no-way = A biblioteca não oferece login da instituição à equipe agora. Fale com quem cuida das contas da equipe.
