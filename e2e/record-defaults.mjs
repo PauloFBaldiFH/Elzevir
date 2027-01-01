@@ -338,7 +338,8 @@ async function sources(page, name, base) {
   const typed = publisher.locator("input");
   assert.equal(await typed.inputValue(), "Farol");
   assert.equal(await people.locator(".form-rows .cell-heading").inputValue(), "Lima, Ana");
-  await typed.fill("Outra", { force: true }).catch(() => typed.evaluate((one) => { one.value = "Outra"; }));
+  await form.locator(".form-show-all").press("Enter");
+  await typed.fill("Outra");
   await choose(`Tese ${name}`);
   assert.equal(await publisher.locator("select").inputValue(), "Outra");
   assert.equal((await labels()).at(-1), "Outra (fora da lista)");
