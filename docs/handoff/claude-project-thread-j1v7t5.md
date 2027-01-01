@@ -4,7 +4,7 @@
 
 **Done.** The eight fixes, each in its own commit with its specification and tests (`git log --oneline origin/main..`).
 
-**Next.** The whole suite, then the explanation for Paulo. At the merge, renumber DEV-0110 after the last deviation of `main`.
+**Next.** Paulo's approval, then the pull request. At the merge, renumber DEV-0110 if `main` has it by then. This file goes in the last commit.
 
 **Decisions.**
 
