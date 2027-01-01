@@ -83,7 +83,9 @@ fn check_free(
     if has("SELECT 1 FROM loans WHERE patron_id = ?1")? {
         return Err(refused(PatronRefusal::HasLoans));
     }
-    if has("SELECT 1 FROM holds WHERE patron_id = ?1")? {
+    if has("SELECT 1 FROM holds WHERE patron_id = ?1
+            UNION ALL SELECT 1 FROM bookings WHERE patron_id = ?1")?
+    {
         return Err(refused(PatronRefusal::HasHolds));
     }
     Ok(())

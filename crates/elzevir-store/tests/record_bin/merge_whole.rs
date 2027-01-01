@@ -33,6 +33,7 @@ const FATES: &[(&str, Merging)] = &[
     ("note_visibility", Union),
     ("items", Moves),
     ("holds", Moves),
+    ("bookings", Moves),
     ("subscriptions", Moves),
     ("order_lines", Moves),
     ("suggestions", Moves),
@@ -85,6 +86,7 @@ const FATES: &[(&str, Merging)] = &[
         Keeps("the book of a partner, whose record is never merged"),
     ),
     ("ended_holds", Keeps(HISTORY)),
+    ("ended_bookings", Keeps(HISTORY)),
     (
         "hold_request_exclusions",
         Keeps("the edition the patron does not want, if the merge is undone"),
@@ -194,6 +196,9 @@ pub(crate) fn surrounded() -> Library {
          INSERT INTO holds (id, patron_id, instance_id, pickup_id, priority, placed_on, created_at)
              SELECT 501, 51, {instance}, home_branch, 1, '2026-12-01', '2026-12-01'
              FROM items WHERE id = {item};
+         INSERT INTO bookings (id, patron_id, instance_id, item_id, pickup_id, starts, ends, made_at)
+             SELECT 601, 51, {instance}, id, home_branch, '2027-01-04', '2027-01-08', '2026-12-01'
+             FROM items WHERE id = {item};
          UPDATE subscriptions SET instance_id = {instance};
          UPDATE order_lines SET status = 'ordered';
          INSERT INTO record_reports (id, instance_id, note, patron_id, reported_at)
@@ -231,6 +236,7 @@ pub(crate) fn both(library: &mut Library) -> [BTreeMap<&'static str, Rows>; 3] {
     let connection = library.connection();
     let whole = [
         "holds",
+        "bookings",
         "loans",
         "subscriptions",
         "order_lines",
@@ -321,6 +327,7 @@ fn a_merge_leaves_no_reference_and_its_undoing_leaves_everything_as_it_was() {
         for (table, rows) in [
             ("items", 3),
             ("holds", 1),
+            ("bookings", 1),
             ("subscriptions", 1),
             ("order_lines", 1),
             ("suggestions", 1),

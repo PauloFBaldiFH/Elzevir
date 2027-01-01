@@ -219,6 +219,27 @@
       "permissions": [
         "manage_recalls"
       ]
+    },
+    {
+      "key": "bookings",
+      "starts_on": false,
+      "hub": null,
+      "sources": [
+        "bookings/"
+      ],
+      "routes": [
+        "/equipe/circulacao/agendamentos",
+        "/equipe/circulacao/agendamentos/{booking}",
+        "/equipe/circulacao/agendamentos/titulo/{instance}",
+        "/equipe/circulacao/agendamentos/materiais"
+      ],
+      "commands": [
+        "bookings."
+      ],
+      "choices": [],
+      "permissions": [
+        "manage_bookings"
+      ]
     }
   ]
 }

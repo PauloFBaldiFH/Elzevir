@@ -162,6 +162,8 @@ pub enum CirculationCommand {
     /// Asks for a loan to be returned sooner for a hold, or takes the request back
     /// (docs/specs/circulation/recall.md).
     Recall(crate::recalls::RecallCommand),
+    /// Keeps an Item for a patron between two days (docs/specs/circulation/bookings.md).
+    Booking(crate::bookings::BookingCommand),
     /// Suspends or resumes a hold (docs/specs/circulation/holds.md, item 19).
     SuspendHold(HoldSuspensionRequest),
     /// Moves a patron's own hold to another pickup branch
@@ -480,6 +482,7 @@ impl CirculationCommand {
             Self::ForgetReturnClaims { .. } => "circ.forget_return_claims",
             Self::MoveHold(_) => "circ.move_hold",
             Self::Recall(command) => command.kind(),
+            Self::Booking(command) => command.kind(),
             Self::SuspendHold(_) => "circ.suspend_hold",
             Self::ChangeHoldPickup(_) => "circ.change_hold_pickup",
             Self::LoanNote(command) => command.kind(),
@@ -864,6 +867,8 @@ pub enum CirculationOutput {
     HoldMoved(crate::hold_queue::HoldMoved),
     /// A loan was asked to be returned sooner, or the request was taken back.
     Recalled(Box<crate::recalls::RecallDone>),
+    /// A booking was made, changed or ended, or what may be booked changed.
+    Booking(crate::bookings::BookingOutput),
     /// A cancellation reason was added, renamed or removed.
     CancellationReasonChanged,
     /// The staff restricted a patron.
@@ -1183,6 +1188,9 @@ pub enum CirculationRefusal {
     /// A recall was refused.
     #[error(transparent)]
     Recall(#[from] crate::recalls::RecallRefused),
+    /// A write about bookings was refused.
+    #[error(transparent)]
+    Booking(#[from] crate::bookings::BookingRefused),
     /// The levels of an overdue notice rule do not fit together.
     #[error(transparent)]
     NoticeLevels(#[from] LevelsError),
@@ -1265,6 +1273,7 @@ impl CirculationRefusal {
             Self::BranchGroup(refusal) => refusal.message_key(),
             Self::BranchDesk(refusal) => refusal.message_key(),
             Self::Recall(refusal) => refusal.message_key(),
+            Self::Booking(refusal) => refusal.message_key(),
             Self::Shipment(refusal) => refusal.message_key(),
             Self::Resend(refusal) => refusal.message_key(),
             Self::LoanNote(refusal) => refusal.message_key(),

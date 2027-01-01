@@ -1884,6 +1884,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("online_costs.sql"),
     // 506: what was chosen for the form of a record (record-templates.md, item 1c).
     include_str!("form_choices.sql"),
+    // 507: the bookings and what may be booked (bookings.md).
+    include_str!("bookings.sql"),
 ];
 
 /// The migration that creates `match_keys`.

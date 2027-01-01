@@ -82,6 +82,7 @@ mod batch;
 mod biblivre;
 mod block_deletion;
 mod board;
+mod bookings;
 mod branch_desks;
 mod branch_groups;
 mod branch_notice_texts;

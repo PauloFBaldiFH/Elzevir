@@ -122,6 +122,8 @@ pub const fn renewal_answer(check: Result<(), &RenewalRefusal>) -> &'static str 
         Err(RenewalRefusal::Overdue { .. }) => "overdue",
         Err(RenewalRefusal::TooMuchOwing { .. }) => "too_much_owing",
         Err(RenewalRefusal::Recalled) => "recalled",
+        // Nor this one: the check gives it with the new due date (bookings.md, item 15).
+        Err(RenewalRefusal::Booked { .. }) => "booked",
         Err(RenewalRefusal::OnHold) => "on_reserve",
         Err(RenewalRefusal::AutomaticExpired { .. }) => "auto_account_expired",
         Err(RenewalRefusal::AutomaticTooLate { .. }) => "auto_too_late",

@@ -215,9 +215,9 @@ const fn why(refusal: &RenewRefusal) -> &'static str {
                 "Scheduled for automatic renewal and cannot yet be any more"
             }
             RenewalRefusal::AutomaticDebt { .. } => "Scheduled for automatic renewal",
-            RenewalRefusal::Overdue { .. } | RenewalRefusal::TooMuchOwing { .. } => {
-                "Renewal not allowed"
-            }
+            RenewalRefusal::Booked { .. }
+            | RenewalRefusal::Overdue { .. }
+            | RenewalRefusal::TooMuchOwing { .. } => "Renewal not allowed",
         },
         _ => "Renewal not allowed",
     }

@@ -75,6 +75,21 @@ const LISTS: &[(&str, &str)] = &[
          WHERE t.patron_id = ?1 ORDER BY t.id",
     ),
     (
+        "bookings",
+        "SELECT t.*, i.barcode AS item_barcode, n.title AS title FROM bookings t
+         LEFT JOIN items i ON i.id = t.item_id LEFT JOIN instances n ON n.id = t.instance_id
+         WHERE t.patron_id = ?1 ORDER BY t.id",
+    ),
+    (
+        "ended_bookings",
+        "SELECT t.*, coalesce(i.barcode, di.barcode) AS item_barcode,
+                coalesce(n.title, dn.title) AS title FROM ended_bookings t
+         LEFT JOIN items i ON i.id = t.item_id LEFT JOIN instances n ON n.id = t.instance_id
+         LEFT JOIN deleted_items di ON di.id = t.item_id
+         LEFT JOIN deleted_instances dn ON dn.id = t.instance_id
+         WHERE t.patron_id = ?1 ORDER BY t.id",
+    ),
+    (
         "account_lines",
         "SELECT t.*, i.barcode AS item_barcode FROM account_lines t
          LEFT JOIN items i ON i.id = t.item_id

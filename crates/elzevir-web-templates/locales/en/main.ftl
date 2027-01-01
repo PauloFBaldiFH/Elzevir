@@ -8209,6 +8209,124 @@ module-recalls-open = { $open ->
    *[other] It cannot be switched off yet: { $open } books are asked back. Wait for their return, or withdraw the requests.
 }
 module-recalls-way = See the books asked back
+bookings-title = Bookings
+bookings-hint = Items kept for a patron between two days. A booking is made on the page of the title.
+bookings-begin = Begin
+bookings-begin-today = by today
+bookings-begin-week = in the next 7 days
+bookings-begin-month = in the next 30 days
+bookings-begin-any = on any day
+bookings-only-without-copy = Only those without a copy
+bookings-total = { $count ->
+    [0] No open booking here
+    [one] { $count } open booking
+   *[other] { $count } open bookings
+}
+bookings-order = Those without a copy come first, then the ones that begin first
+bookings-column-patron = Patron
+booking-title = Booking
+booking-of-title = Bookings of the title
+booking-record = Open the record
+booking-new = Book a copy
+booking-first-day = First day
+booking-last-day = Last day
+booking-pickup = Pickup
+booking-copy = Copy
+booking-any-copy = Any copy
+booking-for = Who the booking is for
+booking-make = Book
+booking-nothing-to-book = No copy of this title may be booked now. Who sets the circulation policy chooses what may be booked, in “What may be booked”.
+booking-open-ones = Open bookings
+booking-none = No open booking for this title.
+booking-copies = Copies
+booking-copy-state = May be booked
+booking-copy-yes = Yes
+booking-copy-no = No
+booking-copy-out = on loan until { $date }
+booking-without-copy = without a copy
+booking-without-copy-hint = No copy is free for these days any more. Change the days, or choose another copy.
+booking-has-copy = Copy: { $barcode }
+booking-days = From { $first } to { $last }
+booking-change = Change the booking
+booking-save = Save the change
+booking-cancel = Cancel the booking
+booking-reason = Reason
+booking-no-reason = No reason
+booking-made = The booking was made.
+booking-changed = The booking was changed.
+booking-cancelled = The booking was cancelled.
+booking-of-patron = Bookings
+bookable-title = What may be booked
+bookable-hint = Mark the circulation policies whose items may be booked. An item may say otherwise for itself. An item that is lost, withdrawn, not for loan or damaged cannot be booked while it is so.
+bookable-policies = Circulation policies
+bookable-save = Save the policies
+bookable-item = Items that say otherwise
+bookable-says = May be booked
+bookable-yes = Yes
+bookable-no = No
+bookable-as-policy = As its policy says
+bookable-save-item = Save the item
+bookable-saved = Saved.
+bookable-no-item = No item has this barcode. Check the number and try again.
+bookable-left-without = { $count ->
+    [one] { $count } open booking has no copy left. See it first in the list of bookings.
+   *[other] { $count } open bookings have no copy left. See them first in the list of bookings.
+}
+booking-error-turned-around = The last day comes before the first. Correct the days.
+booking-error-past = The first day is over. Choose today or a later day.
+booking-error-not-for-booking = No copy of this title may be booked, or the copy chosen may not. Choose another copy, or ask who sets the circulation policy.
+booking-error-taken = No copy is free for all these days: they are on loan or booked. Choose fewer days or other ones.
+booking-error-taken-until = No copy is free for all these days: they are on loan or booked. As many days are free from { $date }.
+booking-error-no-patron = This patron is no longer registered.
+booking-error-no-item = This copy is no longer of this title. Open the page again and choose another.
+booking-error-no-pickup = Nothing is picked up at this branch. Choose another.
+booking-error-not-open = This booking is no longer open: it was collected, cancelled, or its last day passed.
+booking-error-changed = Someone changed this booking after you opened it, and nothing was saved. See it as it is now, and change it again.
+booking-error-no-reason = This reason is no longer in the list. Choose another.
+booking-error-days-missing = The first day, the last day and the pickup branch are needed.
+checkout-confirm-booked = Someone booked this item from { $date }.
+checkout-confirm-booked-until = Someone booked this item from { $from }. It can be lent until { $until }.
+checkout-confirm-own-booking = This patron booked the item only from { $date }.
+checkout-alert-before-booking = The loan is shorter because someone booked the item from { $date }.
+checkout-alert-booking-collected = The patron’s booking was collected with this loan.
+checkin-booked = This item is booked from { $date }, for pickup at { $branch }.
+checkin-next-booked = Set it aside for the booking.
+loan-source-booking = Source: the bookings of the title.
+loan-next-confirm-own-booking = Next: confirm to hand it over now, or leave it for the first day of the booking.
+loan-next-open-exception-booked = Next: open a desk exception, with its reason, to lend it anyway, or offer another copy.
+loan-next-ask-exception-booked = Next: offer another copy, or ask someone with the Desk exceptions permission to open an exception.
+renew-error-booked = Someone booked this item for those days; it cannot be renewed.
+renew-why-booked = Someone booked this item from { $date }; it cannot be renewed.
+opac-renew-booked = Someone else booked this item for the next days, so it cannot be renewed.
+notice-renewal-booked = another patron booked it for the next days.
+offline-passed-booked = Someone had booked the item for these days
+task-name-bookings = Bookings
+task-about-bookings = Ends the bookings nobody collected by their last day, and gives another copy to those whose copy was lost, withdrawn or is late.
+past-import-why-item-booked = An item is booked
+item-batches-refusal-booked = Someone booked this Item
+item-batches-refusals-booked = { $count ->
+    [0] 0 booked
+    [one] 1 that someone booked
+   *[other] { $count } that someone booked
+}
+delete-block-open-bookings = See the bookings
+trail-bookings-make = Booked
+trail-bookings-change = Booking changed
+trail-bookings-cancel = Booking cancelled
+trail-bookings-close = Booking ended, or its copy changed, by the daily task
+trail-bookings-set-policies = Which circulation policies may be booked changed
+trail-bookings-set-item = Whether the item may be booked changed
+staff-permission-manage_bookings = Keep items for patrons between two days
+staff-permission-about-manage_bookings = Books, changes and cancels bookings, and sees the list with who booked. Goes with the checkout desk. Risk: a booked item cannot be lent or renewed for others on those days.
+module-bookings = Bookings
+module-bookings-about = Keeps an item for a patron between two days, such as a projector for a class. Others borrow it only until the day before.
+module-bookings-on = Circulation gains the list of bookings, each title gains “Bookings of the title”, and there is a permission and a group of circulation rules. Nothing may be booked until somebody chooses what.
+module-bookings-off = The list, the button on the titles, the permission and the group of circulation rules leave the pages. What may be booked stays stored.
+module-bookings-open = { $open ->
+    [one] It cannot be switched off yet: { $open } booking is open. Wait for it to be collected, or cancel it.
+   *[other] It cannot be switched off yet: { $open } bookings are open. Wait for them to be collected, or cancel them.
+}
+module-bookings-way = See the bookings
 choice-group-recalls = Books asked back
 choice-recall-goes-first = Does a hold that asks for the book back go to the front of the queue?
 choice-recall-goes-first-search = recall, asked back, sooner, hold, queue, first, priority, position
@@ -10837,6 +10955,8 @@ opac-privacy-kept-returned-loans = Returned loans linked to you
 opac-privacy-kept-last-borrower-of = Items on which you are noted as one of the last to return them
 opac-privacy-kept-holds = Holds now open
 opac-privacy-kept-ended-holds = Ended holds linked to you
+opac-privacy-kept-bookings = Bookings you made, which still stand
+opac-privacy-kept-ended-bookings = Bookings that ended, linked to you
 opac-privacy-kept-account-lines = Debts and payments
 opac-privacy-kept-account-offsets = Payments applied to debts
 opac-privacy-kept-return-claims = Books you said you had already returned
@@ -18887,6 +19007,7 @@ subscription-issues-done-items-deleted = { $count ->
 subscription-issues-done-kept = Item { $barcode } was kept, without its issue: { $reason ->
     [on-loan] it is on loan.
     [fills-hold] it is set aside for a hold.
+    [booked] somebody booked it.
     [has-holds] a hold asks for it.
     [linked] another record links to it.
     [last-item-for-hold] it is the last Item of a record with holds.

@@ -50,13 +50,15 @@ pub enum AutoRenewalRefusal {
     TooMuchOwing,
     /// Somebody asked for this loan to be returned sooner (Koha: `recalled`).
     Recalled,
+    /// Somebody booked the Item for days the renewed loan would reach (Koha: `booked`).
+    Booked,
     /// Someone else waits for the Item (Koha: `on_reserve`).
     OnHold,
 }
 
 impl AutoRenewalRefusal {
     /// Every refusal.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::OnSite,
         Self::LeftOut,
         Self::WantedBack,
@@ -70,6 +72,7 @@ impl AutoRenewalRefusal {
         Self::Overdue,
         Self::TooMuchOwing,
         Self::Recalled,
+        Self::Booked,
         Self::OnHold,
     ];
 
@@ -90,6 +93,7 @@ impl AutoRenewalRefusal {
             Self::DebtFirst => "auto_too_much_owing",
             Self::TooMuchOwing => "too_much_owing",
             Self::Recalled => "recalled",
+            Self::Booked => "booked",
             Self::OnHold => "on_reserve",
         }
     }
@@ -159,6 +163,7 @@ impl AutoRenewal {
                     AutoRenewalRefusal::TooMany
                         | AutoRenewalRefusal::OnHold
                         | AutoRenewalRefusal::Recalled
+                        | AutoRenewalRefusal::Booked
                         | AutoRenewalRefusal::LeftOut
                         | AutoRenewalRefusal::WantedBack
                         | AutoRenewalRefusal::NoMoreTime
