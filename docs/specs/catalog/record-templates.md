@@ -111,12 +111,14 @@ The numbers are those of the plan of the study.
 
 ## 5. Koha
 
-`koha-tmpl/.../cataloguing/addbiblio.tt`, `C4::Biblio::TransformHtmlToMarc` and `Koha::UI::Form::Builder::Biblio`. We keep one good habit of Koha: a hidden subfield that has a value shows anyway. We do not keep the other: a subfield the framework does not describe leaves the record on saving. This is what its source says; the scenarios of pull requests 16 to 18 record it on the oracle before the deviation is registered.
+`koha-tmpl/.../cataloguing/addbiblio.tt`, `C4::Biblio::TransformHtmlToMarc` and `Koha::UI::Form::Builder::Biblio`. We keep one good habit of Koha: a hidden subfield that has a value shows anyway. We do not keep the other: a subfield the framework does not describe leaves the record on saving. Recorded on the oracle on 2026-12-31 (`crates/elzevir/tests/data/koha-frameworks-oracle.tsv`), with what it does of required fields and default values, for pull requests 17 and 18. The difference is [DEV-0104](../../known-deviations.md).
 
 ## 6. Tests
 
 Of the page: the pure rules (`crates/elzevir-domain/src/form_template_tests.rs`), the buttons of the form (`crates/elzevir-web/src/form_templates/draft.rs`), the tables, the order, the concurrent edit and the counts of the preview (`crates/elzevir-store/tests/form_templates.rs`), and the page through the running server (`crates/elzevir/tests/form_templates_page.rs`).
 
+Of the form: which template opens and the boundary of item 12 (`crates/elzevir-app/src/form_templates_tests.rs`), the sections and what is out of sight (`crates/elzevir-web/src/form_templates/lens_tests.rs`), the choice kept (`crates/elzevir-store/tests/form_templates.rs`), and, through the running server, that with fields hidden and filled saving another changes none of them, nor does the template change an export (`crates/elzevir/tests/form_templates_page.rs`). By keyboard in a browser: `e2e/record-defaults.mjs`.
+
 ### To come
 
-The main one is of pull request 16: with three fields hidden and filled, saving another changes none of them. Then: changing the template does not change an export; without templates the form is the one of today; creating without a required field, emptying one, and saving an old record without it; an import and a batch pass; everything by keyboard.
+Creating without a required field, emptying one, and saving an old record without it; an import and a batch pass; everything by keyboard.

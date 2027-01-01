@@ -113,7 +113,6 @@ async function redraw(form) {
   if (focused) select.focus();
   select.dataset.drawn = select.value;
   showAll(form, false);
-  tellOutside(form);
   mark(form);
   if (bar.dataset.remember && !(await remember(bar.dataset.remember, select.value))) showAlert(form, bar.dataset.failed);
 }
@@ -150,6 +149,8 @@ export function startLens(form) {
 document.addEventListener("change", (event) => {
   if (event.target instanceof Element && event.target.matches(".form-lens-choice")) redraw(event.target.closest(".record-form"));
 });
+
+document.addEventListener("elzevir-shown", (event) => tellOutside(event.target));
 
 document.addEventListener("input", (event) => {
   const form = event.target instanceof Element ? event.target.closest(".record-form") : null;

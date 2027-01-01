@@ -45,7 +45,7 @@ fn outside<'a>(t: &I18n, sections: impl IntoIterator<Item = &'a FormSection>) ->
         .into_iter()
         .filter(|section| section.out)
         .flat_map(|section| &section.fields)
-        .filter(|field| field.input.filled())
+        .filter(|field| field.filled())
         .map(|field| field.label(t))
         .collect()
 }
@@ -287,11 +287,23 @@ impl FormSection {
     /// (docs/specs/catalog/editing.md, item 65).
     #[must_use]
     pub fn filled(&self) -> bool {
-        self.fields.iter().any(|field| field.input.filled())
+        self.fields.iter().any(FormField::filled)
     }
 }
 
 impl FormField {
+    /// Whether it has a value. A Work without a classification shows one row to fill, with
+    /// its scheme chosen.
+    fn filled(&self) -> bool {
+        match &self.input {
+            FormInput::Rows { rows, .. } if self.change == "Classifications" => rows
+                .iter()
+                .flatten()
+                .any(|cell| cell.column.name != "scheme" && !cell.value.is_empty()),
+            input => input.filled(),
+        }
+    }
+
     /// The label shown: the ontology's for a property, the interface's for a typed part.
     #[must_use]
     pub fn label(&self, t: &I18n) -> String {

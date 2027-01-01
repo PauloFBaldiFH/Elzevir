@@ -55,13 +55,23 @@ fn thesis() -> NewRecord {
     }
 }
 
+fn open(data: &Path) -> ElzevirStore {
+    let (file, config) = (data.join("elzevir.db"), StoreConfig::default());
+    ElzevirStore::open(&file, &config, ElzevirHandler).unwrap()
+}
+
+/// The library with [`thesis`] in its catalog.
+fn library_with_a_thesis(data: &Path) {
+    library(data);
+    let store = open(data);
+    let record = CatalogCommand::AddRecord(Box::new(thesis()));
+    let added = store.submit(WriteCommand::Catalog(record)).unwrap().wait();
+    added.unwrap();
+    store.shutdown().unwrap();
+}
+
 fn library(data: &Path) {
-    let store = ElzevirStore::open(
-        &data.join("elzevir.db"),
-        &StoreConfig::default(),
-        ElzevirHandler,
-    )
-    .unwrap();
+    let store = open(data);
     for (login, permission) in [
         ("chefe", Permission::CatalogPolicy),
         ("catalogo", Permission::Cataloguing),
@@ -77,9 +87,6 @@ fn library(data: &Path) {
             .wait()
             .unwrap();
     }
-    let record = CatalogCommand::AddRecord(Box::new(thesis()));
-    let added = store.submit(WriteCommand::Catalog(record)).unwrap().wait();
-    added.unwrap();
     store.shutdown().unwrap();
 }
 
@@ -337,7 +344,7 @@ fn chosen(form: &str) -> &str {
 #[test]
 fn the_form_of_a_record_is_drawn_by_the_template() {
     let data = tempfile::tempdir().unwrap();
-    library(data.path());
+    library_with_a_thesis(data.path());
     let (_server, address) = start(data.path());
     let chief = Desk::new(address, "chefe");
     let desk = Desk::new(address, "catalogo");
@@ -420,7 +427,7 @@ fn the_form_of_a_record_is_drawn_by_the_template() {
 #[test]
 fn a_save_changes_nothing_that_the_template_hides() {
     let data = tempfile::tempdir().unwrap();
-    library(data.path());
+    library_with_a_thesis(data.path());
     let (_server, address) = start(data.path());
     let chief = Desk::new(address, "chefe");
     let desk = Desk::new(address, "catalogo");

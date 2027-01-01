@@ -33,7 +33,7 @@ const BY_KIND: &str = "tipo";
 const COMPLETE: &str = "completo";
 
 /// The choice a value names; `None` for a value the form does not have.
-#[allow(
+#[expect(
     clippy::option_option,
     reason = "none is a choice too: to go by the kind of record"
 )]

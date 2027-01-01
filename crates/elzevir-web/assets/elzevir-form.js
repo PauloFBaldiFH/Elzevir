@@ -18,7 +18,10 @@ const entries = (form) => [...form.querySelectorAll(".form-index-group")];
 
 /** Whether a field holds a value: a row, a filled text or a marked box. */
 export function filled(field) {
-  if (field.querySelector(".form-rows > .form-row")) return true;
+  const rows = [...field.querySelectorAll(".form-rows > .form-row")];
+  // A Work without a classification shows one row to fill, with its scheme chosen.
+  if (field.dataset.change === "Classifications") return rows.some((row) => [...row.querySelectorAll("[data-name]:not([data-name=scheme])")].some((cell) => cell.value?.trim()));
+  if (rows.length) return true;
   return [...field.querySelectorAll("input, textarea, select")].some((input) => {
     if (input.closest(".form-rows")) return false;
     return input.type === "checkbox" ? input.checked : input.value.trim() !== "";
@@ -63,6 +66,7 @@ export function showAll(form, on) {
     const entry = buttons[at]?.closest("li");
     if (entry) entry.hidden = !on;
   });
+  form.dispatchEvent(new CustomEvent("elzevir-shown", { bubbles: true }));
 }
 
 /** Makes `place`, a field or a group, show: out of the template or folded. */

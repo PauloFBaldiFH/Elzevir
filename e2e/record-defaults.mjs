@@ -162,8 +162,8 @@ async function drawn(page, name, base) {
   const card = page.locator('.family-focus[open] .card[data-level="work"]').first();
   await card.waitFor();
   const edit = card.locator("form.record-form");
-  if (!(await edit.count())) await card.focus();
-  if (!(await edit.count())) await card.press("Enter");
+  await card.focus();
+  await page.keyboard.press("F2");
   await edit.waitFor();
   assert.equal(await edit.locator(".form-lens-choice option:checked").textContent(), `Tese ${name}`);
   assert.ok(!(await field(edit, "Summary").isVisible()));

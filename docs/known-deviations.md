@@ -1378,7 +1378,7 @@ In Koha, while a recall of a title is late, every late copy of the title pays th
 
 ```deviation
 id: DEV-0104
-area: catalogacao
+area: marc
 koha: cataloguing/addbiblio.pl build_tabs, C4::Biblio::TransformHtmlToMarc
 scenarios: crates/elzevir/tests/data/koha-frameworks-oracle.tsv, crates/elzevir/tests/form_templates_page.rs
 decided_by: Paulo
