@@ -666,12 +666,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             if entry.kind == "offline.returned_at_checkout" {
                 return done(Some(&line.barcode));
             }
-            What::Offline {
-                act: line.act,
-                barcode: line.barcode.clone(),
-                amount: line.amount,
-                moment: line.moment.clone(),
-            }
+            offline_line(line)
         }
         WriteCommand::Patrons(PatronCommand::SetReadingHistory {
             reading_history, ..
@@ -747,6 +742,16 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::Online(command) => What::Online(command.clone()),
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         command => catalog_choice(command).unwrap_or_else(|| done(None)),
+    }
+}
+
+/// The line of what was done with no connection and sent afterwards.
+fn offline_line(line: &crate::offline::ApplyLine) -> What {
+    What::Offline {
+        act: line.act,
+        barcode: line.barcode.clone(),
+        amount: line.amount,
+        moment: line.moment.clone(),
     }
 }
 
