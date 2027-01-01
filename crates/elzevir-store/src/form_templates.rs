@@ -548,10 +548,7 @@ fn of_record(entity: EntityKind, condition: &str) -> String {
 fn always_there(field: FieldName) -> bool {
     field.is_fixed()
         || (field.entity() == EntityKind::Item
-            && matches!(
-                field.property(),
-                "heldBy" | "status" | "usageAndAccessPolicy"
-            ))
+            && elzevir_app::form_items::always_there(field.property()))
 }
 
 /// What `template` would find in the records of its kinds (item 14). Every text of the

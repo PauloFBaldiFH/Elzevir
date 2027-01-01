@@ -6,15 +6,17 @@ use std::sync::Arc;
 
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use elzevir_app::catalog::{InstanceChange, WorkChange};
+use elzevir_app::catalog::{CatalogReadError, InstanceChange, PropertyStatements, WorkChange};
 use elzevir_app::creating::{with_instance_changes, with_work_changes};
 use elzevir_app::form_demands::{Left, emptied, missing_in_new};
+use elzevir_app::form_items::CopyLeft;
 use elzevir_app::form_sources::{Strayed, strayed};
 use elzevir_app::form_templates::KeptTemplate;
-use elzevir_domain::catalog::{InstanceId, WorkId};
+use elzevir_domain::catalog::{InstanceId, ItemId, WorkId};
 use elzevir_domain::form_template::{RecordKinds, TemplateField};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 
+use super::copies::Copies;
 use super::lens::Lenses;
 use super::starting::Blank;
 use crate::AppState;
@@ -142,6 +144,52 @@ pub(crate) async fn refused_instance(
     let (template, entity) = (&kept.template, EntityKind::Instance);
     let emptied = emptied(template, entity, stored, left);
     let strayed = strayed(template, entity, lenses.lists(), Some(stored), left);
+    refusal(state, kept, emptied, "form-demand-emptied", strayed)
+}
+
+/// The same for an edit of the statements of the copy `item`, in its own form (item 31).
+pub(crate) async fn refused_item(
+    state: &AppState,
+    item: ItemId,
+    changes: &[PropertyStatements],
+) -> Option<Response> {
+    let unavailable = || Some(StatusCode::SERVICE_UNAVAILABLE.into_response());
+    let (asking, sent) = (state.clone(), changes.to_vec());
+    let read = tokio::task::spawn_blocking(move || {
+        let Some(copy) = Copies::of_item(&asking, item)? else {
+            return Ok(None);
+        };
+        let ports = &asking.inner.staff_ports;
+        let rows = ports.items.grid_items(copy.instance)?;
+        let Some(row) = rows.into_iter().find(|row| row.id == item) else {
+            return Ok(None);
+        };
+        let before = ports.statements.statements(EntityRef {
+            entity: EntityKind::Item,
+            id: item.0,
+        })?;
+        let mut after = before.clone();
+        for change in sent {
+            after.retain(|statement| statement.property != change.property);
+            after.extend(change.statements);
+        }
+        Ok::<_, CatalogReadError>(Some((copy, row.fields, before, after)))
+    });
+    let (copy, fields, before, after) = match read.await {
+        Ok(Ok(Some(read))) => read,
+        // The save says that the copy is gone.
+        Ok(Ok(None)) => return None,
+        Ok(Err(_)) | Err(_) => return unavailable(),
+    };
+    let kept = copy.lenses.in_force(&copy.kinds)?;
+    let left = |statements| CopyLeft {
+        fields: &fields,
+        statements,
+    };
+    let (before, after) = (left(before.as_slice()), left(after.as_slice()));
+    let (template, entity) = (&kept.template, EntityKind::Item);
+    let emptied = emptied(template, entity, before, after);
+    let strayed = strayed(template, entity, copy.lenses.lists(), Some(before), after);
     refusal(state, kept, emptied, "form-demand-emptied", strayed)
 }
 

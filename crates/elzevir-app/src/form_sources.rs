@@ -5,10 +5,10 @@
 
 use elzevir_domain::catalog::{AgentKind, SubjectKind};
 use elzevir_domain::form_template::{FieldName, FormTemplate, TemplateField, ValueSource};
-use elzevir_domain::statement::{EntityKind, Value};
+use elzevir_domain::statement::{EntityKind, Statement, Value};
 
 use crate::catalog::NewRecord;
-use crate::form_demands::{Left, stated, values};
+use crate::form_demands::{Holds, Left, stated, values};
 use crate::form_templates::KeptList;
 
 /// Why a field was refused.
@@ -29,12 +29,12 @@ pub enum Strayed {
 /// What `before` had, the stored record or the draft it comes from, is not refused
 /// (item 24).
 #[must_use]
-pub fn strayed<'a>(
+pub fn strayed<'a, 'l, H: Holds<'l>>(
     template: &'a FormTemplate,
     entity: EntityKind,
     lists: &[KeptList],
-    before: Option<Left<'_>>,
-    after: Left<'_>,
+    before: Option<H>,
+    after: H,
 ) -> Vec<(&'a TemplateField, Strayed)> {
     template
         .fields()
@@ -43,11 +43,11 @@ pub fn strayed<'a>(
         .collect()
 }
 
-fn strays(
+fn strays<'l, H: Holds<'l>>(
     kept: &TemplateField,
     lists: &[KeptList],
-    before: Option<Left<'_>>,
-    after: Left<'_>,
+    before: Option<H>,
+    after: H,
 ) -> Option<Strayed> {
     let field = kept.field;
     let outside = match kept.source.as_ref() {
@@ -55,22 +55,25 @@ fn strays(
         Some(ValueSource::List(id)) => {
             // A list that could not be read says nothing of the values.
             let list = &lists.iter().find(|kept| kept.id == *id)?.list;
-            let had = before.map_or_else(Vec::new, |before| texts(before.record, field));
-            texts(after.record, field)
+            let had = before.map_or_else(Vec::new, |before| before.texts(field));
+            after
+                .texts(field)
                 .into_iter()
                 .find(|text| !list.has(text) && !had.contains(text))
                 .map(|text| Strayed::NotListed(text.to_owned()))
         }
         Some(ValueSource::Official) => {
-            let had = before.map_or_else(Vec::new, |before| unlisted(before.record, field));
-            unlisted(after.record, field)
+            let had = before.map_or_else(Vec::new, |before| before.unlisted(field));
+            after
+                .unlisted(field)
                 .into_iter()
                 .any(|value| !had.contains(&value))
                 .then_some(Strayed::NotOfficial)
         }
         Some(ValueSource::Authorities(kinds)) => {
-            let had = before.map_or_else(Vec::new, |before| headings(before.record, field));
-            headings(after.record, field)
+            let had = before.map_or_else(Vec::new, |before| before.headings(field));
+            after
+                .headings(field)
                 .into_iter()
                 .filter(|heading| !had.contains(heading))
                 .find(|(_, kind, free)| *free || !kinds.contains(kind))
@@ -78,19 +81,40 @@ fn strays(
         }
     };
     let several = || {
-        let had = before.map_or(0, |before| values(before, field));
-        (kept.single && values(after, field) > had.max(1)).then_some(Strayed::Several)
+        let had = before.map_or(0, |before| before.values(field));
+        (kept.single && after.values(field) > had.max(1)).then_some(Strayed::Several)
     };
     outside.or_else(several)
 }
 
-/// The statements of `field`.
-fn said(record: &NewRecord, field: FieldName) -> impl Iterator<Item = &Value> {
-    let description = match field.entity() {
-        EntityKind::Work => &record.work_description,
-        _ => &record.instance.description,
-    };
-    stated(description, field.property())
+impl<'a> Holds<'a> for Left<'a> {
+    /// Of a copy the record says nothing, so nothing of it is missing here.
+    fn values(self, field: FieldName) -> usize {
+        match field.entity() {
+            EntityKind::Item => 1,
+            _ => values(self, field),
+        }
+    }
+
+    fn texts(self, field: FieldName) -> Vec<&'a str> {
+        texts(self.record, field)
+    }
+
+    fn unlisted(self, field: FieldName) -> Vec<&'a Value> {
+        unlisted(statements(self.record, field), field)
+    }
+
+    fn headings(self, field: FieldName) -> Vec<(&'a str, SubjectKind, bool)> {
+        headings(self.record, field)
+    }
+}
+
+/// The statements of the entity `field` is of.
+fn statements(record: &NewRecord, field: FieldName) -> &[Statement] {
+    match field.entity() {
+        EntityKind::Work => &record.work_description.statements,
+        _ => &record.instance.description.statements,
+    }
 }
 
 /// The texts `record` has in `field`.
@@ -106,18 +130,29 @@ fn texts(record: &NewRecord, field: FieldName) -> Vec<&str> {
         (EntityKind::Instance, "seriesStatement") => &instance.series,
         _ => &None,
     };
-    let stated = said(record, field).filter_map(|value| match value {
-        Value::Literal { text, .. } => Some(text.as_str()),
-        Value::Resource(resource) => resource.label.as_deref(),
-        _ => None,
-    });
-    let texts = own.as_deref().into_iter().chain(stated).map(str::trim);
+    let stated = stated_texts(statements(record, field), field);
+    let texts = own.as_deref().into_iter().map(str::trim).chain(stated);
     texts.filter(|text| !text.is_empty()).collect()
 }
 
-/// The values of `field` that are of no official list.
-fn unlisted(record: &NewRecord, field: FieldName) -> Vec<&Value> {
-    said(record, field)
+/// The texts that the `statements` of `field` say.
+pub(crate) fn stated_texts(
+    statements: &[Statement],
+    field: FieldName,
+) -> impl Iterator<Item = &str> {
+    stated(statements, field.property())
+        .filter_map(|value| match value {
+            Value::Literal { text, .. } => Some(text.as_str()),
+            Value::Resource(resource) => resource.label.as_deref(),
+            _ => None,
+        })
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+}
+
+/// The values of `field` among `statements` that are of no official list.
+pub(crate) fn unlisted(statements: &[Statement], field: FieldName) -> Vec<&Value> {
+    stated(statements, field.property())
         .filter(|value| !matches!(value, Value::Concept { .. }))
         .collect()
 }

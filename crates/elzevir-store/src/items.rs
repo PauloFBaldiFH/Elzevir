@@ -547,6 +547,19 @@ impl ItemGridSource for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn instance_of(&self, item: ItemId) -> Result<Option<InstanceId>, CatalogReadError> {
+        self.readers()
+            .read(|c| {
+                c.query_row(
+                    "SELECT instance_id FROM items WHERE id = ?1",
+                    params![item.0],
+                    |row| row.get(0).map(InstanceId),
+                )
+                .optional()
+            })
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn grid_items(&self, instance: InstanceId) -> Result<Vec<GridItem>, CatalogReadError> {
         self.readers()
             .read(|c| {

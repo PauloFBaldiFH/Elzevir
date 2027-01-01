@@ -457,6 +457,13 @@ pub trait ItemGridSource: Send + Sync {
     /// When storage fails.
     fn grid_items(&self, instance: InstanceId) -> Result<Vec<GridItem>, CatalogReadError>;
 
+    /// The Instance of `item`, or `None` when no Item has this id.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn instance_of(&self, item: ItemId) -> Result<Option<InstanceId>, CatalogReadError>;
+
     /// The volume and the chronology saved with the Items of `instance` that have any
     /// (call-number.md, sections 31 and 32).
     ///
