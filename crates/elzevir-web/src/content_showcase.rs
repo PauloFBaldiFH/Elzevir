@@ -47,7 +47,7 @@ pub(crate) async fn offered(
                 name: line.name,
             })
             .collect();
-        public.sort_by_cached_key(|offer| offer.name.to_lowercase());
+        public.sort_by_cached_key(|offer| elzevir_domain::names::plain(&offer.name));
         let collections = repository
             .and_then(|port| port.collections().ok())
             .unwrap_or_default()

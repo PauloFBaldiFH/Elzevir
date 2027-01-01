@@ -283,13 +283,14 @@ fn current(
 
 /// Refuses a name that a repository other than `except` has.
 fn free(connection: &Connection, name: &str, except: Option<HarvestSourceId>) -> Applied<()> {
-    let taken: bool = connection
-        .query_row(
-            "SELECT EXISTS (SELECT 1 FROM harvest_sources WHERE name = ?1 AND id IS NOT ?2)",
-            params![name, except.map(|source| source.0)],
-            |row| row.get(0),
-        )
-        .map_err(StoreError::from)?;
+    let taken = crate::names::taken(
+        connection,
+        "SELECT id, name FROM harvest_sources",
+        [],
+        name,
+        except.map(|source| source.0),
+    )
+    .map_err(StoreError::from)?;
     if taken {
         return Err(refused(HarvestSourceRefusal::NameTaken));
     }
@@ -590,7 +591,7 @@ fn deleted(
         .prepare_cached(&format!(
             "SELECT h.identifier, i.id, i.title, h.deleted_at,
                     (SELECT count(*) FROM items WHERE instance_id = i.id)
-             {DELETED} ORDER BY i.title, i.id LIMIT ?2"
+             {DELETED} ORDER BY i.title COLLATE NAMES, i.id LIMIT ?2"
         ))?
         .query_map(params![source.0, limit(DELETED_SHOWN)], |row| {
             Ok(DeletedThere {
@@ -630,7 +631,7 @@ fn authorities_there(
                          SELECT work_id FROM contributions WHERE agent_id = n.agent_id
                          UNION SELECT work_id FROM work_subjects WHERE subject_id = n.subject_id)),
                     coalesce(h.deleted_at, h.changed_at)
-             {AUTHORITIES} ORDER BY s.heading, n.id LIMIT ?3"
+             {AUTHORITIES} ORDER BY s.heading COLLATE NAMES, n.id LIMIT ?3"
         ))?
         .query_map(params![source.0, origin, limit(DELETED_SHOWN)], |row| {
             Ok(AuthorityThere {
@@ -695,7 +696,7 @@ impl HarvestSources for ElzevirStore {
                             (SELECT asked_at FROM harvest_runs
                              WHERE source_id = s.id AND state = 'done' AND id > s.counted_after
                              ORDER BY id DESC LIMIT 1)
-                     FROM harvest_sources s ORDER BY name"
+                     FROM harvest_sources s ORDER BY name COLLATE NAMES, s.id"
                 ))?
                 .query_map([], source_of)?
                 .collect::<rusqlite::Result<_>>()

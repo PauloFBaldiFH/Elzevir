@@ -72,7 +72,7 @@ fn wal_schema_retention_and_memberships() {
             &c,
             "SELECT count(*) FROM pragma_table_list WHERE name GLOB 'repo_*' AND strict=1"
         ),
-        7
+        8
     );
     store.ensure_deletable(I).unwrap();
     assert_eq!(

@@ -68,7 +68,7 @@ fn by_category(
              LEFT JOIN patron_categories n ON n.id = c.next_category_id
              WHERE (c.age_from IS NOT NULL OR c.age_to IS NOT NULL)
                AND (:waiting IS NULL OR c.id <> :waiting)
-             ORDER BY c.name, c.id"
+             ORDER BY c.name COLLATE NAMES, c.id"
         ))?
         .query_map(
             named_params! {

@@ -55,15 +55,11 @@ pub(crate) fn change(
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     let change = change.clone().checked().map_err(refused)?;
     let taken = |name: &str, but: Option<i64>| -> Result<(), CommandFailed<WriteRefusal>> {
-        connection
-            .query_row(
-                "SELECT 1 FROM patron_payment_methods WHERE name = ?1 AND id IS NOT ?2",
-                params![name, but],
-                |_| Ok(()),
-            )
-            .optional()
-            .map_err(storage)?
-            .map_or(Ok(()), |()| Err(refused(PaymentMethodRefusal::Taken)))
+        let register = "SELECT id, name FROM patron_payment_methods";
+        if crate::names::taken(connection, register, [], name, but).map_err(storage)? {
+            return Err(refused(PaymentMethodRefusal::Taken));
+        }
+        Ok(())
     };
     let changed = match &change {
         PaymentMethodChange::Add { name } => {
@@ -100,7 +96,7 @@ pub(crate) fn change(
 /// Every method, by name.
 pub(crate) fn methods(connection: &Connection) -> rusqlite::Result<Vec<PaymentMethod>> {
     let mut statement = connection.prepare_cached(
-        "SELECT id, name, is_cash FROM patron_payment_methods ORDER BY name COLLATE NOCASE, id",
+        "SELECT id, name, is_cash FROM patron_payment_methods ORDER BY name COLLATE NAMES, id",
     )?;
     statement
         .query_map([], |row| {

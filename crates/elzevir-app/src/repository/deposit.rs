@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use super::{
-    DepositId, DepositState, DigitalCollectionId, FileAccess, FileId, FileRole, InstanceId,
-    ObjectInfo, Operator, RepositoryError, Result, Showing, TextKind, TextOf, Upload,
-    UploadReceipt, VersionRef, shown_inline,
+    DepositId, DepositState, DigitalCollectionId, Embargo, EmbargoWords, FileAccess, FileId,
+    FileRole, InstanceId, Licence, ObjectInfo, Operator, RepositoryError, Result, Showing,
+    TermsMark, TextKind, TextOf, Upload, UploadReceipt, VersionRef, shown_inline,
 };
+use jiff::civil::Date;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Editorial file description. Access applies to the logical link, even after deduplication.
@@ -75,6 +76,10 @@ pub struct Deposit {
     pub instance: InstanceId,
     /// Publication state.
     pub state: DepositState,
+    /// Until when it does not reach the public.
+    pub embargo: Option<Embargo>,
+    /// What the author lets others do with it.
+    pub licence: Option<Licence>,
     /// Collection memberships.
     pub collections: BTreeSet<DigitalCollectionId>,
     /// Logical files.
@@ -97,6 +102,20 @@ pub enum Edit {
     Move(FileId, Step),
     /// Say that a file is the text of a recording, or no longer is.
     Accompany(FileId, Option<TextOf>),
+    /// Set or change the embargo (academic-output.md, section 2), when it is still the one that
+    /// was read; `None` for who decides over whatever there is.
+    SetEmbargo(Embargo, Option<TermsMark>),
+    /// Lift the embargo before its day, and why. The deposit stays as it is.
+    LiftEmbargo(EmbargoWords, TermsMark),
+    /// End the embargo of `last_day`, which is past.
+    EndEmbargo {
+        /// The last day that was read, against a change meanwhile.
+        last_day: Date,
+        /// The main file to publish it with, already verified; `None` when there is none.
+        primary: Option<VersionRef>,
+    },
+    /// Set the licence, or take it away, when it is still the one that was read.
+    Licence(Option<Licence>, TermsMark),
 }
 
 impl Deposit {
@@ -107,9 +126,23 @@ impl Deposit {
             id,
             instance,
             state: DepositState::Draft,
+            embargo: None,
+            licence: None,
             collections: BTreeSet::new(),
             files: BTreeMap::new(),
         }
+    }
+
+    /// What a form that read the embargo sends back, to change that one and no other.
+    #[must_use]
+    pub fn embargo_mark(&self) -> TermsMark {
+        TermsMark::of_embargo(self.embargo.as_ref())
+    }
+
+    /// What a form that read the licence sends back.
+    #[must_use]
+    pub fn licence_mark(&self) -> TermsMark {
+        TermsMark::from(self.licence.map_or("", Licence::code).to_owned())
     }
 
     /// # Errors
@@ -172,6 +205,9 @@ impl Deposit {
                 Ok(false)
             }
             Edit::Publish(expected) => {
+                if self.embargo.is_some() {
+                    return Err(RepositoryError::Embargoed);
+                }
                 if !opac_visible || self.state == DepositState::Published {
                     return Err(RepositoryError::InvalidState);
                 }
@@ -180,6 +216,25 @@ impl Deposit {
                 }
                 self.state = DepositState::Published;
                 Ok(true)
+            }
+            Edit::SetEmbargo(embargo, read) => {
+                self.set_embargo(embargo, read.as_ref())?;
+                Ok(true)
+            }
+            Edit::LiftEmbargo(_, read) => {
+                self.lift_embargo(read)?;
+                Ok(true)
+            }
+            Edit::EndEmbargo { last_day, primary } => {
+                self.end_embargo(*last_day, *primary, opac_visible)?;
+                Ok(true)
+            }
+            Edit::Licence(licence, read) => {
+                if *read != self.licence_mark() {
+                    return Err(RepositoryError::TermsConflict);
+                }
+                self.licence = *licence;
+                Ok(public)
             }
             Edit::Withdraw => {
                 if self.state != DepositState::Published {
@@ -245,6 +300,49 @@ impl Deposit {
             .get_mut(&file)
             .ok_or(RepositoryError::NotVisible)?;
         head.text_of = text;
+        Ok(())
+    }
+
+    /// Puts the deposit under `embargo`, when the one there is is still the one `read`.
+    fn set_embargo(&mut self, embargo: &Embargo, read: Option<&TermsMark>) -> Result<()> {
+        if self.state == DepositState::Published {
+            return Err(RepositoryError::EmbargoOnPublished);
+        }
+        if read.is_some_and(|read| *read != self.embargo_mark()) {
+            return Err(RepositoryError::TermsConflict);
+        }
+        self.embargo = Some(embargo.clone());
+        Ok(())
+    }
+
+    /// Takes the embargo away, when it is still the one `read`.
+    fn lift_embargo(&mut self, read: &TermsMark) -> Result<()> {
+        if self.embargo.is_none() {
+            return Err(RepositoryError::InvalidState);
+        }
+        if *read != self.embargo_mark() {
+            return Err(RepositoryError::TermsConflict);
+        }
+        self.embargo = None;
+        Ok(())
+    }
+
+    /// Ends the embargo whose last day was `last_day`, and publishes the deposit when `primary`
+    /// is still its main file.
+    fn end_embargo(
+        &mut self,
+        last_day: Date,
+        primary: Option<VersionRef>,
+        opac_visible: bool,
+    ) -> Result<()> {
+        let embargo = self.embargo.take().ok_or(RepositoryError::InvalidState)?;
+        if embargo.last_day != last_day {
+            return Err(RepositoryError::Embargoed);
+        }
+        let current = self.primary().ok().map(|file| file.version);
+        if opac_visible && primary.is_some() && primary == current {
+            self.state = DepositState::Published;
+        }
         Ok(())
     }
 

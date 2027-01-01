@@ -61,6 +61,7 @@ pub(super) fn order(
         input,
         mut preview,
         stamp,
+        ..
     } = prepare(data_dir, live, batches, batch, None)?;
     if batch.preview_sha256.as_deref() != Some(stamp.as_str()) {
         return Err(BatchError::Conflict(

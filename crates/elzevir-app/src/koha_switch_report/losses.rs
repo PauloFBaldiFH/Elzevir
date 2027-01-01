@@ -68,6 +68,7 @@ impl CirculationLeft {
                 CirculationLeftover::Incomplete
                 | CirculationLeftover::ItemOnLoan
                 | CirculationLeftover::UnnumberedHold
+                | CirculationLeftover::UnknownState
                 | CirculationLeftover::LoanEnded => &mut found.incomplete,
             } += 1;
         }
@@ -204,6 +205,7 @@ pub(super) fn notices(
         });
     }
     notices.extend(categories_separated(plan));
+    notices.extend(account_lines_left(plan));
     notices.extend(charges_as_manual(plan));
     notices.extend(fines_off(plan));
     if !plan.overdue_read.by_phone.is_empty() {
@@ -245,6 +247,14 @@ fn categories_separated(plan: &KohaPlan) -> Option<SwitchNotice> {
         .map(|(name, _)| name.to_owned())
         .collect();
     (!names.is_empty()).then_some(SwitchNotice::CategoriesSeparated { names })
+}
+
+fn account_lines_left(plan: &KohaPlan) -> Option<SwitchNotice> {
+    let read = &plan.accounts_read;
+    (!read.lines_left.is_empty()).then(|| SwitchNotice::AccountLinesLeft {
+        unreadable: count(read.lines_left.len().saturating_sub(read.lines_of_nobody)),
+        of_nobody: count(read.lines_of_nobody),
+    })
 }
 
 fn charges_as_manual(plan: &KohaPlan) -> Option<SwitchNotice> {

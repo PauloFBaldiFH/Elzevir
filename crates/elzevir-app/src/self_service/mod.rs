@@ -83,7 +83,7 @@ impl std::fmt::Debug for StationSecret {
     reason = "independent choices of the library for one station"
 )]
 pub struct StationEntry {
-    /// Its name among the stations, whatever the case of the letters A to Z.
+    /// Its name among the stations (names.md, item 3).
     pub name: String,
     /// Its branch.
     pub branch: BranchId,

@@ -14,6 +14,7 @@ use elzevir_app::catalog::{CatalogCommand, CatalogOutput, CatalogReader};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::export::{Addressed, ExportOptions, export_marc21, item_codes};
 use elzevir_app::import::left::LeftInSource;
+use elzevir_app::import::past::SameFile;
 use elzevir_app::import::register::{ImportSource, ImportWay};
 use elzevir_app::import::{ImportOptions, ImportReport, Parallelism, import_marc21};
 use elzevir_app::import_detection::{Evidence, ImportFormat, MAX_DETECTION_BYTES, detect_format};
@@ -26,6 +27,7 @@ use elzevir_domain::catalog::MatchRule;
 use elzevir_marc::Limits;
 use elzevir_store::ElzevirStore;
 use elzevir_web::import_left::left_text;
+use sha2::{Digest, Sha256};
 
 use crate::export_output::{ending, write_to};
 use crate::open_store;
@@ -208,10 +210,15 @@ pub(crate) fn import(args: &ImportArgs) -> Result<(), String> {
         batch: crate::INDEX_BATCH,
     };
     let name = args.file.file_name().and_then(std::ffi::OsStr::to_str);
+    let sha256 = digest(&args.file)?;
+    let again = data.store.import_of_file(&sha256);
+    if let Some(import) = again.map_err(|e| e.to_string())? {
+        print_same_file(&import);
+    }
     let source = ImportSource::new(ImportWay::File, name, args.origin.as_deref());
-    let numbered = data
-        .store
-        .open_import(operator, source, jiff::Timestamp::now())?;
+    let numbered =
+        data.store
+            .open_import(operator, source.with_digest(sha256), jiff::Timestamp::now())?;
     let number = numbered.batch();
     let (report, indexed) = std::thread::scope(|scope| {
         let (writing, done) = mpsc::channel::<()>();
@@ -262,11 +269,34 @@ fn preview(args: &ImportArgs, input: BufReader<File>) -> Result<(), String> {
     let report = elzevir_store::preview_import(&args.data_dir.join("elzevir.db"), input, options)
         .map_err(|error| error.to_string())?;
     print_preview(&report);
+    let again =
+        elzevir_store::cli_import_of_file(&args.data_dir.join("elzevir.db"), &digest(&args.file)?)
+            .map_err(|error| error.to_string())?;
+    if let Some(import) = &again {
+        print_same_file(import);
+    }
     if report.issues.is_empty() {
         Ok(())
     } else {
         Err("preview requires review".into())
     }
+}
+
+/// SHA-256 of the file at `path`.
+fn digest(path: &Path) -> Result<String, String> {
+    let mut hash = Sha256::new();
+    std::io::copy(&mut open_input(path)?, &mut hash)
+        .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    Ok(format!("{:x}", hash.finalize()))
+}
+
+/// Says that the file came in before (docs/specs/catalog/import.md, item 16).
+pub(crate) fn print_same_file(import: &SameFile) {
+    println!(
+        "elzevir: this same file came in on {} as import {}, which wrote {} records; \
+         importing it again may repeat them",
+        import.started, import.batch.0, import.changed
+    );
 }
 
 pub(crate) fn print_preview(report: &elzevir_app::import::preview::PreviewReport) {

@@ -119,7 +119,20 @@ pub fn dublin_core(record: &Record) -> Vec<(DcElement, String)> {
     });
     out.each(&[b"506"], DcElement::Rights, |field| first(field, b'a'));
     out.each(&[b"540"], DcElement::Rights, |field| first(field, b'a'));
+    // Beyond the crosswalk of the Library of Congress: the address of a licence, and the day a
+    // work under embargo opens, as the repositories write them
+    // (docs/specs/repository/academic-output.md, items 3 and 11).
+    out.each(&[b"540"], DcElement::Rights, |field| first(field, b'u'));
+    out.each(&[b"506"], DcElement::Date, |field| {
+        opening(&first(field, b'g')).unwrap_or_default()
+    });
     out.elements
+}
+
+/// `day`, written `YYYYMMDD` as `506 $g` has it, as the end of an embargo.
+fn opening(day: &str) -> Option<String> {
+    let day = jiff::civil::Date::strptime("%Y%m%d", day.trim()).ok()?;
+    Some(format!("info:eu-repo/date/embargoEnd/{day}"))
 }
 
 struct Crosswalk<'a> {

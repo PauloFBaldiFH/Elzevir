@@ -145,7 +145,7 @@ fn overdue_page(
     let overdue = Overdue::read(connection, now, branch)?;
     let sorted = match order {
         OverdueOrder::Due => "l.due, l.id",
-        OverdueOrder::Title => "n.title COLLATE NOCASE, l.due, l.id",
+        OverdueOrder::Title => "n.title COLLATE NAMES, l.due, l.id",
     };
     let near = overdue.near.iter().map(i64::to_string).collect::<Vec<_>>();
     let mut statement = connection.prepare_cached(&format!(
@@ -343,6 +343,7 @@ mod tests {
     #[test]
     fn the_bounds_count_what_reading_every_loan_counts() {
         let connection = Connection::open_in_memory().unwrap();
+        crate::names::teach_order(&connection).unwrap();
         connection
             .execute_batch(
                 "CREATE TABLE instances (id INTEGER PRIMARY KEY, title TEXT NOT NULL);

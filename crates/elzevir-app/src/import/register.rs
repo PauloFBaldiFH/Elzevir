@@ -63,6 +63,11 @@ pub struct ImportSource {
     /// The installation the records came from, when it was said.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<String>,
+    /// SHA-256 of what was imported, which tells the same file when it comes again; `None`
+    /// where the import itself knows the records it brought, and in the imports made before.
+    /// The register keeps it; the audit log, which is for what was done, does not repeat it.
+    #[serde(skip)]
+    pub sha256: Option<String>,
 }
 
 impl ImportSource {
@@ -75,6 +80,16 @@ impl ImportSource {
                 .map(|name| name.trim().chars().take(MAX_NAME).collect::<String>())
                 .filter(|name| !name.is_empty()),
             origin: origin.map(str::to_owned),
+            sha256: None,
+        }
+    }
+
+    /// The same, of a file whose content has this SHA-256.
+    #[must_use]
+    pub fn with_digest(self, sha256: String) -> Self {
+        Self {
+            sha256: Some(sha256),
+            ..self
         }
     }
 }

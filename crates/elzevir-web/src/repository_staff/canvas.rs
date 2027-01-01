@@ -70,6 +70,7 @@ pub(super) async fn show(
         files: vec![],
         collections: vec![],
         filter: String::new(),
+        terms: None,
     }))
 }
 

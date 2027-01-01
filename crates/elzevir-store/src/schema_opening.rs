@@ -48,6 +48,7 @@ pub(crate) fn open_and_migrate(path: &Path) -> Result<Connection, StoreError> {
     let mut connection = Connection::open(path)?;
     connection.busy_timeout(BUSY_TIMEOUT)?;
     stable_plans(&connection)?;
+    crate::names::teach_order(&connection)?;
     // A commit is on the disk before anyone is told it is done, so a power cut loses nothing
     // already confirmed (docs/specs/operations/store-shutdown.md). `fullfsync` is for macOS.
     connection.execute_batch(
@@ -87,6 +88,7 @@ pub(crate) fn open_reader(path: &Path) -> Result<Connection, StoreError> {
     )?;
     connection.busy_timeout(BUSY_TIMEOUT)?;
     stable_plans(&connection)?;
+    crate::names::teach_order(&connection)?;
     connection.execute_batch("PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY;")?;
     Ok(connection)
 }

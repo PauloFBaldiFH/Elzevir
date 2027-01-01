@@ -108,7 +108,7 @@ impl Default for TerminalWays {
 /// What the library says of a terminal.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TerminalEntry {
-    /// Its name among the terminals, whatever the case of the letters A to Z.
+    /// Its name among the terminals, unique (names.md, item 3).
     pub name: String,
     /// The staff account it signs in with, of no other terminal.
     pub staff: StaffId,

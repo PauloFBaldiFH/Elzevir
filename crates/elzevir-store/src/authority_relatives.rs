@@ -70,7 +70,7 @@ fn leads(
     let sql = format!(
         "SELECT n.id, n.agent_id, n.subject_id, s.heading FROM authority_nodes n
          JOIN subjects s ON s.id = n.subject_id
-         WHERE n.id IN ({sql}) AND n.id <> ?1 ORDER BY s.heading, n.id LIMIT ?2"
+         WHERE n.id IN ({sql}) AND n.id <> ?1 ORDER BY s.heading COLLATE NAMES, n.id LIMIT ?2"
     );
     let limit = i64::try_from(MAX_RELATIVES + 1).unwrap_or(i64::MAX);
     connection

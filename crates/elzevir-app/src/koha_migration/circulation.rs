@@ -183,6 +183,8 @@ pub enum CirculationLeftover {
     LoanEnded,
     /// A hold imported before active numbers were saved cannot be identified safely.
     UnnumberedHold,
+    /// A hold with a `found` this version does not know.
+    UnknownState,
 }
 
 /// What a write of loans and holds did.
@@ -295,6 +297,13 @@ pub(super) fn zoned_from_utc(value: Option<&str>, zone: &TimeZone) -> Option<Str
     )
 }
 
+/// The day of a Koha `TIMESTAMP`, in the library's zone.
+fn day_from_utc(value: Option<&str>, zone: &TimeZone) -> Option<Date> {
+    let at: DateTime = value?.parse().ok()?;
+    let at = at.to_zoned(TimeZone::UTC).ok()?;
+    Some(at.with_time_zone(zone.clone()).date())
+}
+
 /// Each Item's barcode, by `itemnumber`.
 pub(super) fn barcodes(tables: &BTreeMap<Table, Vec<Row>>) -> BTreeMap<u64, String> {
     tables
@@ -373,8 +382,12 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
                 .or_default()
                 .push(reserve_id);
         }
-        match hold(row, reserve_id, item(row), zone, plan) {
-            Some(mut hold) => {
+        match hold(row, reserve_id, item(row), zone) {
+            Ok(mut hold) => {
+                plan.holds_with_end += usize::from(
+                    matches!(hold.state, KohaHoldState::Queued(_)) && hold.ends_on.is_some(),
+                );
+                plan.suspended_holds += usize::from(hold.suspended.is_some());
                 if let Some(kind) = text(row, "itemtype") {
                     let one = only.of(hold.biblionumber, &kind);
                     of_one_type(&mut hold, one, &barcodes, plan);
@@ -389,9 +402,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
                     ..hold
                 });
             }
-            None => plan
-                .holds_left
-                .push((reserve_id, CirculationLeftover::Incomplete)),
+            Err(why) => plan.holds_left.push((reserve_id, why)),
         }
     }
     // Keep even a singleton for the report. A repeated row is still only one member.
@@ -463,36 +474,45 @@ fn loan(row: &Row, issue_id: u64, item: Option<KohaItem>, zone: &TimeZone) -> Op
     })
 }
 
+/// A current hold, or why it stays in Koha.
 fn hold(
     row: &Row,
     reserve_id: u64,
     item: Option<KohaItem>,
     zone: &TimeZone,
-    plan: &mut KohaPlan,
-) -> Option<KohaHold> {
-    if reserve_id == 0 {
-        return None;
+) -> Result<KohaHold, CirculationLeftover> {
+    let found = text(row, "found");
+    if !matches!(found.as_deref(), None | Some("T" | "P" | "W")) {
+        return Err(CirculationLeftover::UnknownState);
     }
+    known_hold(row, reserve_id, item, found.as_deref(), zone).ok_or(CirculationLeftover::Incomplete)
+}
+
+fn known_hold(
+    row: &Row,
+    reserve_id: u64,
+    item: Option<KohaItem>,
+    found: Option<&str>,
+    zone: &TimeZone,
+) -> Option<KohaHold> {
     let first_day = date(text(row, "reservedate").as_deref())?;
     // Koha keeps only the first day. A hold last changed before it was asked for that later
     // day, and the change is the nearest there is to the day it was placed.
-    let changed_on = date(text(row, "timestamp").as_deref()).filter(|day| *day < first_day);
+    let changed_on =
+        day_from_utc(text(row, "timestamp").as_deref(), zone).filter(|day| *day < first_day);
     let placed_on = changed_on.unwrap_or(first_day);
     let starts_on = changed_on.map(|_| first_day);
     let ends_on = date(text(row, "expirationdate").as_deref());
-    let state = match text(row, "found").as_deref() {
-        None => {
-            plan.holds_with_end += usize::from(ends_on.is_some());
-            KohaHoldState::Queued(
-                text(row, "priority")
-                    .and_then(|place| place.parse().ok())
-                    .unwrap_or(u32::MAX),
-            )
-        }
+    let state = match found {
+        None => KohaHoldState::Queued(
+            text(row, "priority")
+                .and_then(|place| place.parse().ok())
+                .unwrap_or(u32::MAX),
+        ),
         Some("T") => KohaHoldState::InTransit,
         // `P` is a hold set aside and being processed at the desk: it waits there.
         Some(_) => KohaHoldState::Waiting {
-            since: date(text(row, "waitingdate").as_deref()).unwrap_or(placed_on),
+            since: date(text(row, "waitingdate").as_deref()).unwrap_or(first_day),
             until: ends_on,
         },
     };
@@ -508,7 +528,6 @@ fn hold(
             None => Suspension::Indefinite,
         }
     });
-    plan.suspended_holds += usize::from(suspended.is_some());
     Some(KohaHold {
         reserve_id: (reserve_id > 0).then_some(reserve_id)?,
         borrowernumber: number(text(row, "borrowernumber").as_deref())?,

@@ -37,7 +37,7 @@ fn near_limit(
     let mut statement = connection.prepare(
         "SELECT f.id, f.code, f.name, b.id, b.description
          FROM funds f JOIN budgets b ON b.id = f.budget_id
-         WHERE b.active = 1 ORDER BY b.description, b.id, f.code_key",
+         WHERE b.active = 1 ORDER BY b.description COLLATE NAMES, b.id, f.code_key",
     )?;
     let funds = statement.query_map([], |row| {
         Ok((

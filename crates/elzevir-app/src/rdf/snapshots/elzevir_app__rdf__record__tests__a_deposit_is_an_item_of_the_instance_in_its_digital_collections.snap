@@ -137,7 +137,8 @@ expression: write_turtle(&graph)
     bf:usageAndAccessPolicy [
         a bf:AccessPolicy ;
         rdfs:label "open access"
-    ] .
+    ] ;
+    bf:usageAndAccessPolicy <https://creativecommons.org/licenses/by/4.0/> .
 
 <https://biblioteca.example/bf/digital-collections/00000000000000000000000000000007>
     a bf:Collection ;
@@ -172,3 +173,7 @@ expression: write_turtle(&graph)
     a bf:SupplementaryContent ;
     rdfs:label "Data tables" ;
     bf:electronicLocator <https://biblioteca.example/repository/000000000000000000000000000000ab/files/00000000000000000000000000000002/versions/1> .
+
+<https://creativecommons.org/licenses/by/4.0/>
+    a bf:UsePolicy ;
+    rdfs:label "CC BY 4.0" .

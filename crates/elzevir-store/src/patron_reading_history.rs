@@ -31,11 +31,11 @@ const fn order_by(order: HistoryOrder) -> &'static str {
     match order {
         HistoryOrder::Returned => "t.returned_at DESC, t.id DESC",
         HistoryOrder::Title => {
-            "w.sort_key IS NULL, w.sort_key, read_title COLLATE NOCASE, t.returned_at DESC,
+            "w.sort_key IS NULL, w.sort_key, read_title COLLATE NAMES, t.returned_at DESC,
              t.id DESC"
         }
         HistoryOrder::Author => {
-            "read_author IS NULL, read_author COLLATE NOCASE, w.sort_key, t.returned_at DESC,
+            "read_author IS NULL, read_author COLLATE NAMES, w.sort_key, t.returned_at DESC,
              t.id DESC"
         }
     }

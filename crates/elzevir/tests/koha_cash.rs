@@ -101,6 +101,12 @@ fn the_switch_brings_the_registers_the_cash_ups_and_the_session_of_each_payment(
             "{line}\n{report}"
         );
     }
+    assert!(
+        report.contains(
+            "Lines of the accounts that stay in Koha: 0 without an amount, a type or a date that can be read, and 1 without a patron"
+        ),
+        "{report}"
+    );
     assert!(!report.contains("Fict"), "a name in the report");
 
     assert_eq!(

@@ -28,7 +28,7 @@ pub(super) fn assigned_to(db: &Connection, operator: StaffId) -> Result<Vec<(Bra
     let mut query = db.prepare_cached(
         "SELECT b.id,b.name FROM report_branch_grants g
          JOIN branches b ON b.id=g.branch_id WHERE g.staff_id=?1
-         ORDER BY b.name,b.id",
+         ORDER BY b.name COLLATE NAMES,b.id",
     )?;
     query
         .query_map([operator.0], |r| Ok((BranchId(r.get(0)?), r.get(1)?)))?
@@ -152,6 +152,7 @@ mod tests {
 
     fn fixture() -> Connection {
         let db = Connection::open_in_memory().unwrap();
+        crate::names::teach_order(&db).unwrap();
         db.execute_batch(
             "CREATE TABLE branches(id INTEGER PRIMARY KEY,name);
              CREATE TABLE staff_permissions(staff_id,permission);

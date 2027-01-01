@@ -154,11 +154,12 @@ fn at_version(db: &Connection, id: ServerId, expected: i64) -> Result<(), Failed
 
 /// Whether a server other than `id` has the protocol and name of `entry` (item 2).
 fn taken(db: &Connection, entry: &ServerEntry, id: Option<ServerId>) -> rusqlite::Result<bool> {
-    db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM source_servers
-                       WHERE kind = ?1 AND name = ?2 AND id IS NOT ?3)",
-        params![entry.access.kind(), entry.name, id.map(|id| id.0)],
-        |row| row.get(0),
+    crate::names::taken(
+        db,
+        "SELECT id, name FROM source_servers WHERE kind = ?1",
+        [entry.access.kind()],
+        &entry.name,
+        id.map(|id| id.0),
     )
 }
 

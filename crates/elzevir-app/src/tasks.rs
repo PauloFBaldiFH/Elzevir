@@ -72,6 +72,8 @@ pub enum Task {
     UnusedImages,
     /// What is past the period of the bin.
     BinPurge,
+    /// The deposits whose embargo is over (docs/specs/repository/academic-output.md, item 4).
+    Embargoes,
     /// The staged import batches past their retention.
     ImportBatches,
     /// The covers looked up in the outside sources.
@@ -114,6 +116,7 @@ impl Task {
         Self::AccountClosing,
         Self::AgeMoves,
         Self::Retention,
+        Self::Embargoes,
         Self::BinPurge,
         Self::ImportBatches,
         Self::Harvests,
@@ -150,6 +153,7 @@ impl Task {
             Self::LateIssues => "serials.late",
             Self::UnusedImages => "unused_images",
             Self::BinPurge => "bin_purge",
+            Self::Embargoes => "embargoes",
             Self::ImportBatches => "import_batches",
             Self::Covers => "covers",
             Self::Backup => "backup",
@@ -201,6 +205,7 @@ impl Task {
             Self::OnlineAccess => 26,
             Self::Bookings => 27,
             Self::DatabaseCheck => 28,
+            Self::Embargoes => 29,
         }
     }
 
@@ -228,6 +233,7 @@ impl Task {
             | Self::AccountClosing
             | Self::AgeMoves
             | Self::UnusedImages
+            | Self::Embargoes
             | Self::SubscriptionBatches
             | Self::OnlineAccess
             | Self::Covers => Cadence::Hourly,

@@ -73,11 +73,13 @@ fn checked(
     if own.is_none() && names.len() >= MAX_LISTS {
         return Err(refused(FormTemplateRefusal::ListsFull));
     }
-    // Compared here: SQLite's `lower` leaves accented letters as they are.
-    let name = list.name.to_lowercase();
-    let taken = names
-        .iter()
-        .any(|(id, other)| own != Some(*id) && other.to_lowercase() == name);
+    let stored = names.iter().find(|(id, _)| own == Some(*id));
+    let others = names.iter().filter(|(id, _)| own != Some(*id));
+    let taken = elzevir_domain::names::taken(
+        &list.name,
+        stored.map(|(_, name)| name.as_str()),
+        others.map(|(_, name)| name),
+    );
     if taken {
         return Err(refused(FormTemplateRefusal::ListNameTaken(list.name)));
     }

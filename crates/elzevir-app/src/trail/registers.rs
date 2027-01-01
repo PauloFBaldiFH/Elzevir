@@ -239,6 +239,10 @@ pub const REGISTERS: &[Register] = &[
             "repository.retire",
             "repository.move",
             "repository.text",
+            "repository.embargo",
+            "repository.lift_embargo",
+            "repository.end_embargo",
+            "repository.licence",
         ],
     ),
 ];

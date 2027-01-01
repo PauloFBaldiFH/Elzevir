@@ -320,7 +320,7 @@ pub(super) fn preview(
 }
 
 fn by_name(patron: &ClassPatron) -> (String, PatronId) {
-    (patron.name.to_lowercase(), patron.patron)
+    (elzevir_domain::names::plain(&patron.name), patron.patron)
 }
 
 fn class_row(row: &Row<'_>) -> rusqlite::Result<ClassRow> {
@@ -415,7 +415,7 @@ pub(super) fn class(
                     p.cardnumber, d.id, d.reversed_at IS NOT NULL
              FROM patron_discharges d JOIN patrons p ON p.id = d.patron_id
              WHERE d.batch_id = ?1
-             ORDER BY lower(coalesce(first || ' ', '') || p.surname), d.id
+             ORDER BY (coalesce(first || ' ', '') || p.surname) COLLATE NAMES, d.id
              LIMIT ?2 OFFSET ?3",
         )?
         .query_map([id.0, limit, offset], |row| {

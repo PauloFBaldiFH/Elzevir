@@ -27,6 +27,71 @@ pub struct StaffDeposit<'a> {
     pub collections: Vec<(String, String, bool)>,
     /// Current collection name filter.
     pub filter: String,
+    /// The embargo and the licence, of an open deposit.
+    pub terms: Option<DepositTerms>,
+}
+
+/// Until when a deposit does not reach the public, and what others may do with it
+/// (docs/specs/repository/academic-output.md, sections 2 and 3).
+pub struct DepositTerms {
+    /// The embargo, while there is one.
+    pub embargo: Option<EmbargoView>,
+    /// What the form of the embargo has: the one there is, or what was typed and refused.
+    pub form: EmbargoForm,
+    /// Why the last form sent was refused, with its action.
+    pub refused: Option<(String, String)>,
+    /// What the embargo and the licence were when this page read them.
+    pub embargo_read: String,
+    /// The same of the licence.
+    pub licence_read: String,
+    /// Every reason: its code, its name and whether the form has it.
+    pub reasons: Vec<(&'static str, String, bool)>,
+    /// Today, the earliest last day.
+    pub today: String,
+    /// Every licence.
+    pub licences: Vec<LicenceChoice>,
+    /// Whether the deposit is public now, which takes no embargo.
+    pub published: bool,
+}
+
+/// The embargo of a deposit.
+pub struct EmbargoView {
+    /// Its last day, as people read it.
+    pub until: String,
+    /// Whether the record shows meanwhile.
+    pub shows_record: bool,
+}
+
+/// The fields of the form of an embargo.
+#[derive(Default)]
+pub struct EmbargoForm {
+    /// Its last day.
+    pub last_day: String,
+    /// What is written beside the reason.
+    pub words: String,
+    /// Whether the record shows meanwhile.
+    pub shows_record: bool,
+    /// Why it is lifted, as typed.
+    pub lift_words: String,
+}
+
+/// A licence of the list.
+pub struct LicenceChoice {
+    /// Its code.
+    pub code: &'static str,
+    /// Its name.
+    pub name: String,
+    /// Whether the form has it.
+    pub chosen: bool,
+}
+
+impl DepositTerms {
+    /// Why the form `action` was refused.
+    #[must_use]
+    pub fn refusal(&self, action: &str) -> Option<&str> {
+        let (refused, why) = self.refused.as_ref()?;
+        (refused == action).then_some(why.as_str())
+    }
 }
 
 /// One logical file of the deposit screen, as a card (docs/specs/repository/deposit.md,

@@ -29,6 +29,11 @@
 13. **A confirmation that stopped midway says how far it went**: how many records entered, of how many, and under which import number. The batch notes how many it will send before it sends the first. One that began in an earlier version has no such note, and keeps the earlier message.
 14. **The way out of it is to undo and confirm again.** The page of the batch leads to the import to undo ([undoing an import](undoing-an-import.md), item 5); once it is undone, or when nothing had entered, the batch goes back to the review (`import reopen` on the command line) and is confirmed as a whole. Until then that is refused, so that nothing enters twice. It does not go on from where it stopped: what the catalog had when the review was made may have changed since.
 15. **The direct import on the command line may say its author** (`--operator`), who needs an account that may catalog or none. Without it the import still works, and says that it has no author.
+16. **The preview says when the same file came in before**: on what day, in which import, and how many records that one wrote, with a link to it. It is a notice and stops nothing, because a file can be imported again on purpose.
+    - The file is known by its content (SHA-256), not by its name. One taken out of an archive is the same as the one in it; of a workbook, the archive, the workbook and the sheet count. A file with any difference, even of one byte, is another.
+    - The last import that was not undone is the one told. After an import is undone the file is as new.
+    - The register of the import keeps the SHA-256 with what it already keeps of the source, so imports made before this item are not recognized.
+    - It holds for the files prepared on the Import page or by `elzevir import stage`, and for the direct import and its `--preview` on the command line. Recipes and mixed imports do not need it: they know each record they brought by the key of its source.
 
 ## 2. Origin in Koha
 

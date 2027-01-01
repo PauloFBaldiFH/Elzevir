@@ -31,6 +31,9 @@ impl PublicRepository for Public {
     fn for_instance(&self, instance: r::InstanceId) -> r::Result<Option<r::DepositId>> {
         self.store.readers().published_deposit(instance)
     }
+    fn opens_on(&self, instance: r::InstanceId) -> r::Result<Option<jiff::civil::Date>> {
+        self.store.readers().embargoed_until(instance)
+    }
     fn page(&self, id: r::DepositId) -> r::Result<r::DepositPage> {
         let (deposit, visible) = self.store.readers().repository_snapshot(id)?;
         // A listing checks presence and size only. Hashing every file on each page view would

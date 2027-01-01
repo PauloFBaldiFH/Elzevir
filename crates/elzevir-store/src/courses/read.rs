@@ -154,7 +154,7 @@ pub(super) fn aside(
              FROM course_item_rules r JOIN items i ON i.id = r.item_id
              JOIN instances n ON n.id = i.instance_id
              WHERE r.offering_id = ?1
-             ORDER BY n.title COLLATE NOCASE, i.barcode, i.id LIMIT ?2 OFFSET ?3",
+             ORDER BY n.title COLLATE NAMES, i.barcode, i.id LIMIT ?2 OFFSET ?3",
         )?
         .query_map(
             params![offering.0, sql_number(ITEMS_PAGE_SIZE), sql_number(offset)],
@@ -197,7 +197,7 @@ pub(super) fn words(connection: &Connection) -> rusqlite::Result<CourseWords> {
     Ok(CourseWords {
         departments: list(
             "SELECT DISTINCT department FROM courses WHERE department IS NOT NULL
-             ORDER BY department COLLATE NOCASE LIMIT 200",
+             ORDER BY department COLLATE NAMES, department LIMIT 200",
         )?,
         terms: list(
             "SELECT term FROM course_offerings WHERE term <> ''

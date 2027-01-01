@@ -6,7 +6,7 @@
 
 ### Patron categories
 
-1. A category is a generic registry entry created by the library, like branches and circulation policies: a readable name (1 to 256 characters, unique) and an enrollment period. There are no built-in categories or abbreviations.
+1. A category is a generic registry entry created by the library, like branches and circulation policies: a readable name (1 to 256 characters, unique, [names](../interface/names.md), item 3) and an enrollment period. There are no built-in categories or abbreviations.
 2. Enrollment period is **one** of two: a number of months (1 to 999) or a fixed expiry date.
 3. Renaming a category or changing its period does not change expiry for already enrolled patrons. Deleting a category in use by a patron is rejected.
 

@@ -187,7 +187,7 @@ fn kind_of(code: &str) -> Option<SheetKind> {
     }
 }
 
-/// Refuses a name another sheet of `kind` has, ignoring case.
+/// Refuses a name another sheet of `kind` has (names.md, item 3).
 fn sheet_name_free(
     connection: &Connection,
     kind: SheetKind,
@@ -195,14 +195,14 @@ fn sheet_name_free(
     except: Option<SheetId>,
 ) -> Checked<()> {
     let Some(name) = name else { return Ok(()) };
-    let taken: bool = connection
-        .query_row(
-            "SELECT EXISTS (SELECT 1 FROM print_sheets
-                 WHERE kind = ?1 AND name = ?2 AND id IS NOT ?3)",
-            params![kind_code(kind), name, except.map(|id| id.0)],
-            |row| row.get(0),
-        )
-        .map_err(storage)?;
+    let taken = crate::names::taken(
+        connection,
+        "SELECT id, name FROM print_sheets WHERE kind = ?1 AND name IS NOT NULL",
+        [kind_code(kind)],
+        name,
+        except.map(|id| id.0),
+    )
+    .map_err(storage)?;
     if taken {
         Err(refused(PrintSettingsRefusal::NameTaken))
     } else {
@@ -325,19 +325,20 @@ fn edit_sheet(
     })
 }
 
-/// Refuses a name another adjustment has, ignoring case.
+/// Refuses a name another adjustment has (names.md, item 3).
 fn adjustment_name_free(
     connection: &Connection,
     name: &str,
     except: Option<AdjustmentId>,
 ) -> Checked<()> {
-    let taken: bool = connection
-        .query_row(
-            "SELECT EXISTS (SELECT 1 FROM printer_adjustments WHERE name = ?1 AND id IS NOT ?2)",
-            params![name, except.map(|id| id.0)],
-            |row| row.get(0),
-        )
-        .map_err(storage)?;
+    let taken = crate::names::taken(
+        connection,
+        "SELECT id, name FROM printer_adjustments",
+        [],
+        name,
+        except.map(|id| id.0),
+    )
+    .map_err(storage)?;
     if taken {
         Err(refused(PrintSettingsRefusal::NameTaken))
     } else {
@@ -505,7 +506,7 @@ fn sheet_row(row: &Row<'_>) -> Result<StoredSheet, rusqlite::Error> {
 fn read_sheets(connection: &Connection) -> Result<Vec<StoredSheet>, rusqlite::Error> {
     let mut statement = connection.prepare(&format!(
         "SELECT {SHEET_COLUMNS} FROM print_sheets
-         ORDER BY kind = 'cards', coalesce(name, factory) COLLATE NOCASE, id"
+         ORDER BY kind = 'cards', coalesce(name, factory) COLLATE NAMES, id"
     ))?;
     statement.query_map([], sheet_row)?.collect()
 }
@@ -547,7 +548,7 @@ fn adjustment_row(row: &Row<'_>) -> Result<StoredAdjustment, rusqlite::Error> {
 
 fn read_adjustments(connection: &Connection) -> Result<Vec<StoredAdjustment>, rusqlite::Error> {
     let mut statement = connection.prepare(&format!(
-        "SELECT {ADJUSTMENT_COLUMNS} FROM printer_adjustments a ORDER BY a.name, a.id"
+        "SELECT {ADJUSTMENT_COLUMNS} FROM printer_adjustments a ORDER BY a.name COLLATE NAMES, a.id"
     ))?;
     statement.query_map([], adjustment_row)?.collect()
 }

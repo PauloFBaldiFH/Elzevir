@@ -9,7 +9,7 @@ use elzevir_app::description::whole_title;
 use elzevir_app::import::batches::MatchedRecord;
 use elzevir_app::import::past::{
     IMPORT_PAGE, ImportLine, ImportView, ImportedLeft, LEFT_PAGE, LeftRecords, PastImportReader,
-    UnfinishedImport, WouldUndo,
+    SameFile, UnfinishedImport, WouldUndo,
 };
 use elzevir_app::import::register::{ImportSource, ImportWay};
 use elzevir_app::import::undoing::ImportObstacle;
@@ -161,7 +161,53 @@ impl ElzevirStore {
     }
 }
 
+fn import_of_file(c: &Connection, sha256: &str) -> Result<Option<SameFile>, StoreError> {
+    let found: Option<(i64, i64, u32)> = c
+        .query_row_cached(
+            "SELECT b.id, b.started_at, b.changed
+             FROM import_batches i JOIN operation_batches b ON b.id = i.batch_id
+             WHERE b.undone_at IS NULL AND json_extract(b.change, '$.sha256') = ?1
+             ORDER BY b.id DESC LIMIT 1",
+            [sha256],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .optional()?;
+    let Some((batch, started, changed)) = found else {
+        return Ok(None);
+    };
+    Ok(Some(SameFile {
+        batch: BatchId(batch),
+        started: moment(started)?,
+        changed: count(changed),
+    }))
+}
+
+/// [`ElzevirStore::import_of_file`] for the command line, which opens no store to ask it.
+///
+/// # Errors
+///
+/// Storage failures.
+pub fn cli_import_of_file(
+    path: &std::path::Path,
+    sha256: &str,
+) -> Result<Option<SameFile>, StoreError> {
+    if !path.exists() {
+        return Ok(None);
+    }
+    import_of_file(&crate::schema::open_reader(path)?, sha256)
+}
+
 impl ElzevirStore {
+    /// The last import of the file with this SHA-256 that was not undone. One made before
+    /// imports noted what they took is not found (docs/specs/catalog/import.md, item 16).
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn import_of_file(&self, sha256: &str) -> Result<Option<SameFile>, StoreError> {
+        self.readers().read(|c| import_of_file(c, sha256))
+    }
+
     /// The stored records `instances` as the review of an import names them
     /// (docs/specs/catalog/record-matching.md, item 8a).
     ///
@@ -271,6 +317,7 @@ fn line(row: Stored) -> Result<ImportLine, StoreError> {
             way,
             name: row.name,
             origin: row.origin,
+            sha256: None,
         },
         author: row.author,
         started: moment(row.started)?,

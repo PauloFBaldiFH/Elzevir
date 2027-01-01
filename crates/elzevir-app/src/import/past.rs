@@ -42,6 +42,17 @@ pub struct ImportLine {
     pub unfinished: Option<UnfinishedImport>,
 }
 
+/// The import that took a file before (docs/specs/catalog/import.md, item 16).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SameFile {
+    /// Its number.
+    pub batch: BatchId,
+    /// When it began.
+    pub started: Timestamp,
+    /// How many records entered or changed the catalog.
+    pub changed: usize,
+}
+
 /// An import confirmed to be written at once that has more to write: it stopped, or goes on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnfinishedImport {

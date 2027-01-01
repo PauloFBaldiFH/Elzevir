@@ -97,7 +97,7 @@ fn listed(
          LEFT JOIN report_groups g ON g.id=d.group_id
          LEFT JOIN report_groups p ON p.id=g.parent
          WHERE d.owner IS ?3 AND (?2 OR r.mode='blocks')
-         ORDER BY d.name, d.id LIMIT ?4",
+         ORDER BY d.name COLLATE NAMES, d.id LIMIT ?4",
     )?;
     let owner = owner.map(|owner| owner.0);
     let most = i64::try_from(most).unwrap_or(i64::MAX);

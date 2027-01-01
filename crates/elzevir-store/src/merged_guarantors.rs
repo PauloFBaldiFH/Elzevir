@@ -59,7 +59,7 @@ fn guarantees(
         connection,
         "SELECT g.id, p.id, NULL, coalesce(p.preferred_name, p.first_name), p.surname
          FROM patron_guarantors g JOIN patrons p ON p.id = g.guarantee_id
-         WHERE g.guarantor_id = ?1 ORDER BY p.surname, p.first_name, p.id",
+         WHERE g.guarantor_id = ?1 ORDER BY p.surname COLLATE NAMES, p.first_name COLLATE NAMES, p.id",
         merged,
     )?;
     let may: bool = connection.query_row(
@@ -91,7 +91,7 @@ fn guarantors(
         "SELECT g.id, p.id, g.name, coalesce(p.preferred_name, p.first_name), p.surname
          FROM patron_guarantors g LEFT JOIN patrons p ON p.id = g.guarantor_id
          WHERE g.guarantee_id = ?1
-         ORDER BY g.guarantor_id IS NULL, p.surname, p.first_name, g.id",
+         ORDER BY g.guarantor_id IS NULL, p.surname COLLATE NAMES, p.first_name COLLATE NAMES, g.id",
         merged,
     )?;
     let (may, mut has, mut outside): (bool, i64, bool) = connection.query_row(

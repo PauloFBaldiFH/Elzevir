@@ -31,7 +31,7 @@ pub(crate) fn read(connection: &Connection, line: LineId) -> rusqlite::Result<Ve
         .prepare_cached(
             "SELECT d.branch_id, d.copies FROM order_line_branches d
              JOIN branches b ON b.id = d.branch_id
-             WHERE d.line_id = ?1 ORDER BY b.name, b.id",
+             WHERE d.line_id = ?1 ORDER BY b.name COLLATE NAMES, b.id",
         )?
         .query_map([line.0], |row| {
             Ok(BranchCopies {

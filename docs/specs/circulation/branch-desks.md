@@ -10,7 +10,7 @@ In this document a **desk** is one counter inside a branch. Elsewhere in the spe
 
 ### The desks
 
-1. **A desk has a name and a branch.** The name has 1 to 100 characters, and no other desk of the same branch has it, whatever the case of the letters. Two branches may each have a "Ground floor".
+1. **A desk has a name and a branch.** The name has 1 to 100 characters, and no other desk of the same branch has it, whatever the case of the letters and the accents ([names](../interface/names.md), item 3). Two branches may each have a "Ground floor".
 2. **They are kept** at `/equipe/admin/balcoes`, under Administration, with the permission for the circulation rules, as the groups of branches are. A desk is created and renamed there. It does not move to another branch: what waits on its shelf would move with it only on paper.
 3. **Deleting a desk** leaves the holds that wait there waiting, at the branch, without a desk (Koha: `ON DELETE SET NULL`). The page says how many wait there before it is asked, and the change says so after.
 4. **History.** Each change is `circ.change_branch_desk` in the audit log, and shows in the History of the branch.

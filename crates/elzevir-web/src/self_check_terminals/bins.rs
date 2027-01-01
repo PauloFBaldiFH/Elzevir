@@ -190,7 +190,8 @@ pub(super) async fn list(
     }
     // Those of the branches first, each by name.
     groups.sort_by(|(_, one), (_, other)| {
-        (one.own, one.heading.to_lowercase()).cmp(&(other.own, other.heading.to_lowercase()))
+        (one.own.cmp(&other.own))
+            .then_with(|| elzevir_domain::names::compare(&one.heading, &other.heading))
     });
     let count = u64::try_from(read.rules.len()).unwrap_or(u64::MAX);
     render(&TerminalBinsPage {

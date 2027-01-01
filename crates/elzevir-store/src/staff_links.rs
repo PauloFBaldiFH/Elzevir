@@ -298,7 +298,7 @@ fn read_links(db: &Connection, staff: StaffId, now: Timestamp) -> rusqlite::Resu
              FROM sign_in_providers p
              LEFT JOIN staff_sign_in_providers s ON s.provider_id = p.id
              LEFT JOIN staff_sign_in_links l ON l.provider_id = p.id AND l.staff_id = ?1
-             ORDER BY p.name, p.id",
+             ORDER BY p.name COLLATE NAMES, p.id",
         )?
         .query_map([staff.0], |row| {
             Ok(AccountProvider {

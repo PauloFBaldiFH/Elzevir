@@ -205,7 +205,7 @@ async fn picker(
                 )
             })
             .collect();
-        named.sort_by_key(|(_, label)| label.to_lowercase());
+        named.sort_by_cached_key(|(_, label)| elzevir_domain::names::plain(label));
         named
     };
     let page = DetailPicker {

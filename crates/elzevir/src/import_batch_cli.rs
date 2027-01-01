@@ -905,6 +905,9 @@ fn print_preview(
         }
     }
     crate::catalog_cli::print_preview(report);
+    if let Some(import) = &preview.already {
+        crate::catalog_cli::print_same_file(import);
+    }
     if report.issues.is_empty() {
         Ok(())
     } else {

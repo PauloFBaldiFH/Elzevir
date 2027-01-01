@@ -1,3 +1,9 @@
+-- Undo migration 526 (the embargo and the licence of a deposit).
+DROP TRIGGER repo_embargo_stays_hidden;
+DROP TRIGGER repo_embargo_goes_along;
+DROP TRIGGER repo_embargo_not_published;
+DROP TABLE repo_embargoes;
+ALTER TABLE repo_deposits DROP COLUMN licence;
 -- Undo migration 525 (the format of an additional patron field).
 ALTER TABLE patron_fields DROP COLUMN latest;
 ALTER TABLE patron_fields DROP COLUMN earliest;

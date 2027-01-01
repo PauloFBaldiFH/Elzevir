@@ -521,6 +521,11 @@ impl Batches {
         Ok((output.input, report, stamp))
     }
 
+    /// SHA-256 of what was sent, by which the same file is known again.
+    pub(crate) fn sent_sha256(batch: &Batch) -> String {
+        batch.sha256.clone()
+    }
+
     pub(crate) fn archive_source(&self, batch: &Batch) -> Result<Vec<u8>, String> {
         self.with_source(batch, |input| read_archive(input))
     }

@@ -46,7 +46,7 @@ pub(crate) fn read(connection: &Connection) -> rusqlite::Result<Vec<ShelfRule>> 
              FROM shelf_rules r
              JOIN branches b ON b.id = r.branch_id
              LEFT JOIN sublocations s ON s.id = r.from_sublocation
-             ORDER BY b.name, r.branch_id, r.at_check_in DESC, r.reads, s.name",
+             ORDER BY b.name COLLATE NAMES, r.branch_id, r.at_check_in DESC, r.reads, s.name COLLATE NAMES",
         )?
         .query_map([], |row| {
             let from = row.get::<_, Option<i64>>(3)?.map(SublocationId);

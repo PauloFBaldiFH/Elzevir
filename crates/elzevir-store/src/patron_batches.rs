@@ -714,7 +714,7 @@ fn filtered(
     let asked = Asked::of(change);
     connection
         .prepare(&format!(
-            "{}{matches} ORDER BY p.surname, coalesce(p.preferred_name, p.first_name), p.id",
+            "{}{matches} ORDER BY p.surname COLLATE NAMES, coalesce(p.preferred_name, p.first_name) COLLATE NAMES, p.id",
             candidates()
         ))?
         .query_map(asked.deciding(&values).as_slice(), |row| {
@@ -913,7 +913,7 @@ fn one_batch(
                     r.before, r.after, {CURRENT}, r.state, {PAID}
              FROM patron_batch_rows r JOIN patrons p ON p.id = r.patron_id
              WHERE r.batch_id = :batch
-             ORDER BY p.surname, coalesce(p.preferred_name, p.first_name), p.id
+             ORDER BY p.surname COLLATE NAMES, coalesce(p.preferred_name, p.first_name) COLLATE NAMES, p.id
              LIMIT :limit OFFSET :offset"
         ))?
         .query_map(named.as_slice(), |row| {
