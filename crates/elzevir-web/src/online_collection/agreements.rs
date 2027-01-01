@@ -16,6 +16,7 @@ use elzevir_app::online_collection::{
     MAX_ADDRESS_CHARS, MAX_NAME_CHARS, MAX_NOTE_CHARS, MAX_TEXT_CHARS, OnlineCommand, OnlineError,
     OnlineOutput, OnlineRefusal,
 };
+use elzevir_app::purchase_files::FileOwner;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::vendors::{ContractId, StoredContract, VendorId};
 use elzevir_domain::acquisitions::agreement::{
@@ -414,6 +415,20 @@ async fn page(
             .map(|warning| super::words::warning(t, warning))
             .collect()
     });
+    let ways = match id {
+        Some(id) => crate::purchase_files::link(state, FileOwner::Agreement(id)).await,
+        None => Ok(None),
+    };
+    let ways = match ways {
+        Ok(way) => way
+            .map(|way| OnlineSaid {
+                href: Some(way.href),
+                text: way.text,
+            })
+            .into_iter()
+            .collect(),
+        Err(response) => return *response,
+    };
     let page = OnlineFormPage {
         t,
         csrf: &session.csrf,
@@ -428,7 +443,7 @@ async fn page(
         ),
         is_kept: kept.is_some(),
         row_version: kept.as_ref().map_or(0, |kept| kept.row_version),
-        ways: Vec::new(),
+        ways,
         warnings,
         sections: sections(t, &mut form, kept.is_none(), &offered),
         said: vec![

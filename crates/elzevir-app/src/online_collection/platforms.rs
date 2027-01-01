@@ -121,6 +121,9 @@ pub enum PlatformRefusal {
     /// Packages are on it.
     #[error("{0} packages are on it")]
     HasPackages(u64),
+    /// Its usage is kept (item 52).
+    #[error("the usage of {0} months is kept")]
+    HasUsage(u64),
 }
 
 /// A platform as the pages show it.

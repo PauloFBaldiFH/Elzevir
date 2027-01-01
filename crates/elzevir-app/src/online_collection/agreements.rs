@@ -438,6 +438,9 @@ pub enum AgreementRefusal {
     /// Packages are under it.
     #[error("{0} packages are under it")]
     HasPackages(u64),
+    /// It has this many documents, which are deleted first (item 12).
+    #[error("the agreement has {0} documents")]
+    HasDocuments(u64),
 }
 
 /// An agreement as the pages show it.

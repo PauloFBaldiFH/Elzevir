@@ -107,6 +107,24 @@ specified: no totals printed by Biblioteca Fácil, and no row of a patron or a
 loan in the sample. The version is accepted by the signature of its tables, as
 for `PGDMP`, and anything the sample does not show is refused by name.
 
+## Amendment of 2026-12-31: 5e, ISIS
+
+Two small public bases exist, in the Perl module Biblio::Isis 0.24: one of
+WinISIS and one of IsisMarc. Paulo authorized on 2027-01-01 keeping their five
+files in the tests and comparing with that module. It reads every field as the
+[separate reader](../evidence/import-v4/isis/README.md) does, and Elzevir
+gives the same tables. ISIS is read as
+[the specification](../specs/catalog/universal-import-v4.md#isis-databases-5e)
+says, by the same rule as 5d: another layout is refused by name.
+
+What the condition asked for and is still missing: totals printed by ISIS
+itself, and a base of a real library.
+
+PHL stays blocked. A
+[report of its migration](https://ridi.ibict.br/bitstream/123456789/1153/1/SCHIESSL_etal_Migra%c3%a7%c3%a3odedadosentresistemasgerenciadoresdebiblioteca_2018.pdf)
+says it exports records in the "CISIS standard", which suggests that its files
+are ISIS bases. No copy of PHL has been read to confirm it.
+
 ## Out of scope
 
 - Any change to key discovery, its weights or ADR 0022's bands. The 4p

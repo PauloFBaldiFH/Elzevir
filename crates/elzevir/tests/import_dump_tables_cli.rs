@@ -17,6 +17,8 @@ use elzevir_app::import::recipe::Engine;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use serde_json::{Value, json};
 
+mod isis_base;
+
 const DUMP: &str = "-- MySQL dump 10.13
 CREATE TABLE `leitores` (`id` int NOT NULL, `nome` text, `senha` text);
 INSERT INTO `leitores` VALUES (1,'Lima Ficticia','hash-da-senha');
@@ -430,4 +432,112 @@ fn a_biblioteca_facil_backup_reaches_the_catalog_with_its_ready_recipe() {
     assert_eq!(count("SELECT count(*) FROM work_subjects"), 10);
     // Three names of other tables for each title, and the remarks.
     assert_eq!(count("SELECT count(*) FROM instance_notes"), 12);
+}
+
+#[test]
+fn a_base_of_isis_becomes_a_set_with_its_lists_and_the_table_of_its_copies() {
+    let root = tempfile::tempdir().unwrap();
+    let data = root.path().join("data");
+    fs::create_dir_all(&data).unwrap();
+    accounts(&data);
+    // Fields as in LILACS: 18 is the title, 10 the authors and 88 the subjects.
+    let (mst, xrf) = isis_base::base(&[
+        &[
+            (10, b"Lima, Ana^1Escola Fict\xa1cia"),
+            (10, b"Souza, Rui"),
+            (18, b"Educa\x87\xc6o no campo"),
+            (4, b"^aT1^bEstante 1"),
+            (4, b"^aT2"),
+        ],
+        &[(18, b"Horta escolar"), (4, b"^aT3")],
+    ]);
+    let file = |name: &str, bytes: &[u8]| {
+        let path = root.path().join(name);
+        fs::write(&path, bytes).unwrap();
+        path.to_str().unwrap().to_owned()
+    };
+    let (mst, xrf) = (file("ACERVO.MST", &mst), file("acervo.xrf", &xrf));
+    let stage = |files: &[&str]| {
+        let rest = [&["--origin", "library"], files].concat();
+        staged(&run(&data, "7", "stage-set", &rest)).0
+    };
+    let alone = stage(&[&mst]);
+    refusal(
+        &run(&data, "7", "tables", &[&alone, "1"]),
+        "the file ACERVO.xrf is not in this set",
+    );
+
+    let base = stage(&[&mst, &xrf]);
+    let listed = success(&run(&data, "7", "tables", &["--member", "1", &base, "1"]));
+    let report = &listed["report"];
+    assert_eq!(report["reader"], "isis");
+    assert_eq!(report["text"], json!({"code": "cp850", "separator": "|"}));
+    assert_eq!(
+        report["tables"][0],
+        json!({"name": "ACERVO", "rows": 2, "lists": ["10", "10^1", "4^a", "4^b"],
+               "columns": ["mfn", "4^a", "4^b", "10", "10^1", "18"], "primary_key": ["mfn"]})
+    );
+    assert_eq!(report["tables"][1]["name"], "ACERVO.4");
+    assert!(!listed.to_string().contains("Lima"));
+
+    let set = |extra: &[&str]| {
+        let rest = [&["--member", "1", &base, "1"], extra].concat();
+        run(&data, "7", "table-set", &rest)
+    };
+    // The field of the copies is in a table whose name has a dot.
+    let chosen = [
+        "ACERVO",
+        "ACERVO.4",
+        "--leave-out",
+        "ACERVO.10^1",
+        "--leave-out",
+        "ACERVO.4.4^b",
+    ];
+    let (batch, manifest) = staged(&set(&chosen));
+    let written = &manifest["members"][0]["extraction"];
+    assert_eq!(written["left_out"], json!(["10^1"]));
+    assert_eq!(written["lists"], json!([2, 3, 4]));
+    assert_eq!(written["companions"].as_array().unwrap().len(), 1);
+    assert_eq!(manifest["members"][1]["name"], "ACERVO.4.csv");
+    refusal(
+        &set(&["ACERVO", "--text", "utf8"]),
+        "table ACERVO, column 10^1, row 1: the text is not UTF-8",
+    );
+
+    let subject = ["--subject", "1", &batch, "1"];
+    let proposed = success(&run(&data, "7", "propose", &subject));
+    let members = &proposed["report"]["proposal"]["recipe"]["source"]["members"];
+    assert_eq!(members[0]["columns"][3]["separator"], "|");
+    assert!(members[0]["columns"][4].get("separator").is_none());
+    assert_eq!(members[1]["primary_key"], json!([1, 2]));
+    assert_eq!(
+        members[1]["foreign_keys"],
+        json!([{"columns": [1], "member": 1, "key": [1]}])
+    );
+
+    // And the records reach the catalog, each author of the list by itself.
+    let mut recipe = proposed["report"]["proposal"]["recipe"].clone();
+    recipe["version"] = json!(3);
+    recipe["mapping"] = json!({"subject": 1, "columns": [
+        {"position": 1, "target": "preserve"}, {"position": 2, "target": "preserve"},
+        {"position": 3, "target": "preserve"}, {"position": 4, "target": "link"},
+        {"position": 5, "target": "Work.title"}
+    ], "links": [{"role": "contribution", "member": 1, "heading": 4, "kind": "person",
+                  "primary": true}]});
+    recipe["source"]["members"].as_array_mut().unwrap().pop();
+    let path = file("recipe.json", recipe.to_string().as_bytes());
+    let write = |extra: &[&str]| {
+        let rest = [&["--write"], extra, &[batch.as_str(), "1", &path]].concat();
+        success(&run(&data, "7", "recipe", &rest))
+    };
+    let review = write(&[]);
+    write(&["--approve", review["stamp"].as_str().unwrap()]);
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    let count = |sql: &str| db.query_row(sql, [], |row| row.get::<_, i64>(0)).unwrap();
+    assert_eq!(count("SELECT count(*) FROM works"), 2);
+    assert_eq!(
+        count("SELECT count(*) FROM works WHERE title = 'Educação no campo'"),
+        1
+    );
+    assert_eq!(count("SELECT count(*) FROM contributions"), 2);
 }

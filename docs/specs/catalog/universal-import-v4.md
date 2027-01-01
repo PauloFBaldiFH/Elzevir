@@ -328,6 +328,82 @@ loans are empty there: their columns are read, but no row of theirs has been
 seen. A real backup can show a type or a file that is refused today. Exit
 class N2.
 
+## ISIS databases (5e)
+
+Delivery 5e of [ADR 0036](../../adr/0036-import-step-5-review-and-binary-sources.md)
+for ISIS, second part of `X-04`. CDS/ISIS, WinISIS and the programs built on
+them keep one database, a *base*, in a group of files with one name:
+`BIBL.MST` has the records and `BIBL.XRF` says where the current version of
+each one is. Elzevir reads the two together as a dump: the tables are listed,
+chosen and written as in "Tables of a dump as members", on the screen and on
+the command line.
+
+1. **The files.** The operator brings the `.mst` and the `.xrf` of the base in
+   one source set. The `.fdt`, when it is there, gives the names of the
+   fields. The files are matched by name, whatever the case of the letters.
+   The index files (`.cnt`, `.n01`, `.l01`, `.ifp` and the rest) hold only the
+   search index, so they are not needed and are not read. A set without the
+   `.xrf` is refused and says which file is missing: ISIS writes a shorter
+   version of a record over the longer one and leaves the rest of the old
+   bytes behind, so the `.mst` alone does not say where each record starts.
+2. **A record** has a number, the MFN, and fields. A field has a tag, a number
+   from 1 up, can come several times, and can have subfields, each after `^`
+   and one letter or digit. ISIS takes `^A` and `^a` for the same subfield, and so
+   does Elzevir. Text before the first subfield, such as MARC
+   indicators, is a value of the field itself. A `^` before anything else is
+   text.
+3. **The main table** has the name of the base and one row for each record,
+   in the order they are in the file. Its columns are `mfn` and one for each
+   tag and subfield that some record has: `200` for the field itself and
+   `200^a` for a subfield, followed by the name the `.fdt` gives to the field.
+   When a field comes more than once in a record, its values are in one cell,
+   in order, with a separator between them. Each subfield of that field then
+   has one part for each time the field comes, blank where it lacks it, so
+   that the parts stay side by side.
+4. **The separator** is `|`, or the first of `~`, `\` and `` ` `` when `|` is
+   in some value of the base. A base that uses all four is refused. The new
+   set keeps which columns are lists, and the proposal writes the separator in
+   the draft of the recipe.
+5. **One table for each repeated field**, named `BIBL.990`, has the same
+   values with one row for each time the field comes: `mfn`, `occurrence` and
+   the columns of that field. It is there for copies, which a recipe reads
+   from a table of their own. Its declared primary key is `mfn` with
+   `occurrence`, and `mfn` is a declared foreign key to the main table.
+6. **Deleted records.** ISIS keeps the bytes of a record it deleted, and
+   later only its number. Neither is data. They are counted apart
+   (`deleted`), and rows and deleted records together are always the highest
+   MFN the base gave. Older versions of a record are not counted.
+7. **Characters.** The files do not say how text is written. WinISIS and
+   CDS/ISIS for DOS use a DOS code page, and other programs use Windows-1252
+   or UTF-8. Elzevir proposes UTF-8 when all the text reads as UTF-8, and
+   otherwise the one of code page 850 and Windows-1252 that makes more of the
+   bytes a letter of Portuguese, Spanish, French or Italian. The page and the listing say
+   which one was proposed and the operator can choose another (`--text`),
+   code page 852 of Central Europe included. A value with a byte the chosen
+   one does not define is refused by table, column and row. The names of the
+   `.fdt` only label columns and always take the proposed one.
+8. **Nothing disappears in silence.** The whole base is refused, naming the
+   record, when the `.xrf` has fewer or more records than the `.mst` says,
+   when it points outside the file or into another record, when the record
+   there has another number, or when the sizes in the record do not add up.
+9. **What is refused.** A `.mst` of another layout: the variants some programs
+   write for Linux or for bases over 500 MB. No sample has shown one, so none
+   is guessed.
+10. **Limits.** 512 MiB for the `.mst`, 64 MiB for the `.xrf`, 1 MiB for the
+    `.fdt`, and 1,023 columns besides `mfn`.
+11. **What it is not.** A base whose tags are MARC21 or UNIMARC is read here
+    as tables too. ISIS itself can export such a base as ISO 2709, which the
+    ordinary import reads as records.
+
+**Evidence.** Two small public bases, one written by WinISIS and one by IsisMarc,
+with five records each. Every field of theirs is read the same by the Perl
+module they come with and by a
+[separate reader](../../evidence/import-v4/isis/README.md), whose tables
+Elzevir gives cell by cell. They showed what the manual of UNESCO does not say:
+lengths written negative, and the bytes that a shorter version leaves behind.
+They have no patron. No base of a real library has been read, and the proposal
+of characters was tried only on invented Portuguese text. Exit class N2.
+
 ## Tables of a dump as members (6a)
 
 [ADR 0047](../../adr/0047-tables-of-a-dump-as-recipe-members.md) (Paulo,
@@ -339,7 +415,8 @@ text of a current `pg_dump`, and 6a.4 the keys the dump declares.
 
 1. **Which dumps.** The PostgreSQL archive of 5c, the text COPY subset the
    inventory accepts, and the SQL VALUES files the structural inventory
-   accepts (`mysqldump`), and the backup of Biblioteca Fácil (5d). The text of a current `pg_dump` is one of the COPY
+   accepts (`mysqldump`), the backup of Biblioteca Fácil (5d), and the base of
+   ISIS (5e), known by its first bytes or by the name `.mst`. The text of a current `pg_dump` is one of the COPY
    dumps since 6a.3. The archive and the backup are known by their first bytes; a text
    dump is read as COPY when its first 64 KiB have a line that starts with
    `COPY ` or name a PostgreSQL dump, and as SQL VALUES otherwise. The
@@ -350,7 +427,7 @@ text of a current `pg_dump`, and 6a.4 the keys the dump declares.
    No value is printed. `--member` can be left out when the set has one
    member.
 3. **Extracting.** `elzevir import table-set --data-dir DIR --operator ID
-   BATCH REVISION [--member N] [--leave-out TABLE.COLUMN]... TABLE...`
+   BATCH REVISION [--member N] [--leave-out TABLE.COLUMN]... [--text CODE] TABLE...`
    creates another set with 1 to 64 tables, in the order given. Table names
    are the ones the listing prints. An unknown table or column, a repeated
    table, or a table with every column left out refuses the whole request

@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::baskets::BasketId;
 use crate::invoices::InvoiceId;
+use crate::online_collection::agreements::AgreementId;
 use crate::repository::{InstalledObject, ObjectInfo, ObjectStore, RepositoryError};
 use crate::staff::{Permission, StaffId};
 
@@ -32,13 +33,34 @@ pub const MAX_DOCUMENT_TEXT: usize = 255;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct PurchaseFileId(pub i64);
 
-/// What a document is attached to (item 1).
+/// A purchase: what has documents (item 1) and the library's own fields.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PurchaseOwner {
     /// A basket of orders.
     Basket(BasketId),
     /// A vendor's invoice.
     Invoice(InvoiceId),
+}
+
+/// What a document is attached to: a purchase, or an agreement about electronic resources
+/// (electronic-resources.md, item 12).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FileOwner {
+    /// A basket of orders.
+    Basket(BasketId),
+    /// A vendor's invoice.
+    Invoice(InvoiceId),
+    /// An agreement about electronic resources.
+    Agreement(AgreementId),
+}
+
+impl From<PurchaseOwner> for FileOwner {
+    fn from(owner: PurchaseOwner) -> Self {
+        match owner {
+            PurchaseOwner::Basket(id) => Self::Basket(id),
+            PurchaseOwner::Invoice(id) => Self::Invoice(id),
+        }
+    }
 }
 
 /// A type of file a document may be (item 3). The name says which, and the first bytes
@@ -196,23 +218,23 @@ pub enum PurchaseFileCommand {
     /// `Koha::Misc::Files::addFile`).
     Attach {
         /// The basket or invoice.
-        owner: PurchaseOwner,
+        owner: FileOwner,
         /// The document.
         file: NewPurchaseFile,
     },
     /// Takes a document out (item 6; Koha: `Koha::Misc::Files::delFile`).
     Detach {
         /// The basket or invoice it is attached to.
-        owner: PurchaseOwner,
+        owner: FileOwner,
         /// The document.
         id: PurchaseFileId,
     },
 }
 
 impl PurchaseFileCommand {
-    /// The basket or invoice changed.
+    /// What the document is attached to.
     #[must_use]
-    pub const fn owner(&self) -> PurchaseOwner {
+    pub const fn owner(&self) -> FileOwner {
         match self {
             Self::Attach { owner, .. } | Self::Detach { owner, .. } => *owner,
         }
@@ -223,8 +245,9 @@ impl PurchaseFileCommand {
     #[must_use]
     pub const fn permission(&self) -> Permission {
         match self.owner() {
-            PurchaseOwner::Basket(_) => Permission::Orders,
-            PurchaseOwner::Invoice(_) => Permission::Invoices,
+            FileOwner::Basket(_) => Permission::Orders,
+            FileOwner::Invoice(_) => Permission::Invoices,
+            FileOwner::Agreement(_) => Permission::OnlineAgreements,
         }
     }
 
@@ -346,7 +369,7 @@ pub trait PurchaseFileRegister {
     ///
     /// # Errors
     /// [`PurchaseFilesError::Unavailable`] when storage fails.
-    fn files_of(&self, owner: PurchaseOwner) -> Result<Vec<PurchaseFile>, PurchaseFilesError>;
+    fn files_of(&self, owner: FileOwner) -> Result<Vec<PurchaseFile>, PurchaseFilesError>;
 
     /// Applies `command` as `actor`, waiting for the writer; the switch from Koha has none.
     ///
@@ -376,7 +399,7 @@ pub trait PurchaseFiles: Send + Sync {
     ///
     /// # Errors
     /// [`PurchaseFilesError::Unavailable`] when storage fails.
-    fn files(&self, owner: PurchaseOwner) -> Result<Vec<PurchaseFile>, PurchaseFilesError>;
+    fn files(&self, owner: FileOwner) -> Result<Vec<PurchaseFile>, PurchaseFilesError>;
 
     /// Attaches `document` to `owner` (items 2 to 4), at `now` in seconds.
     ///
@@ -385,7 +408,7 @@ pub trait PurchaseFiles: Send + Sync {
     fn attach(
         &self,
         actor: StaffId,
-        owner: PurchaseOwner,
+        owner: FileOwner,
         document: SentDocument,
         now: i64,
     ) -> Result<(), PurchaseFilesError>;
@@ -397,7 +420,7 @@ pub trait PurchaseFiles: Send + Sync {
     fn detach(
         &self,
         actor: StaffId,
-        owner: PurchaseOwner,
+        owner: FileOwner,
         id: PurchaseFileId,
     ) -> Result<(), PurchaseFilesError>;
 
@@ -408,7 +431,7 @@ pub trait PurchaseFiles: Send + Sync {
     /// [`PurchaseFilesError::Damaged`] when its bytes are missing or changed.
     fn open(
         &self,
-        owner: PurchaseOwner,
+        owner: FileOwner,
         id: PurchaseFileId,
     ) -> Result<(PurchaseFile, Vec<u8>), PurchaseFilesError>;
 }
@@ -439,7 +462,7 @@ impl<R: PurchaseFileRegister, O: ObjectStore> KeptPurchaseFiles<R, O> {
     /// [`PurchaseFilesError`] when it is refused, there is no room or storage fails.
     pub fn bring(
         &self,
-        owner: PurchaseOwner,
+        owner: FileOwner,
         document: SentDocument,
         at: i64,
     ) -> Result<(), PurchaseFilesError> {
@@ -452,7 +475,7 @@ impl<R: PurchaseFileRegister, O: ObjectStore> KeptPurchaseFiles<R, O> {
     fn keep(
         &self,
         actor: Option<StaffId>,
-        owner: PurchaseOwner,
+        owner: FileOwner,
         document: SentDocument,
         (name, media_type): (String, &str),
         at: i64,
@@ -508,14 +531,14 @@ where
     R: PurchaseFileRegister + Send + Sync,
     O: ObjectStore + Send + Sync,
 {
-    fn files(&self, owner: PurchaseOwner) -> Result<Vec<PurchaseFile>, PurchaseFilesError> {
+    fn files(&self, owner: FileOwner) -> Result<Vec<PurchaseFile>, PurchaseFilesError> {
         self.register.files_of(owner)
     }
 
     fn attach(
         &self,
         actor: StaffId,
-        owner: PurchaseOwner,
+        owner: FileOwner,
         document: SentDocument,
         now: i64,
     ) -> Result<(), PurchaseFilesError> {
@@ -529,7 +552,7 @@ where
     fn detach(
         &self,
         actor: StaffId,
-        owner: PurchaseOwner,
+        owner: FileOwner,
         id: PurchaseFileId,
     ) -> Result<(), PurchaseFilesError> {
         self.register
@@ -538,7 +561,7 @@ where
 
     fn open(
         &self,
-        owner: PurchaseOwner,
+        owner: FileOwner,
         id: PurchaseFileId,
     ) -> Result<(PurchaseFile, Vec<u8>), PurchaseFilesError> {
         let file = self

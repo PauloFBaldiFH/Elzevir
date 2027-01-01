@@ -48,6 +48,7 @@ export const FILLINGS = {
   "/equipe/aquisicao/doadores/novo": { name: "Fictional giver" },
   "/equipe/aquisicao/fornecedores/novo": { name: "Fictional seller" },
   "/equipe/aquisicao/fornecedores/{id}/grupos/novo": { name: "Fictional basket group", "cestas=2": true },
+  "/equipe/acervo-online/acordos/{agreement}/documentos": { file: file("licence.txt", "Fictional document") },
   "/equipe/aquisicao/cestas/{id}/documentos": { file: file("order.txt", "Fictional document") },
   "/equipe/aquisicao/notas-fiscais/{id}/documentos": { file: file("invoice.txt", "Fictional document") },
   "/equipe/aquisicao/modelos-de-planilha/novo": { name: "Fictional columns" },
