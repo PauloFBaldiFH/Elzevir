@@ -1043,12 +1043,14 @@ Koha sends and prints every pending message, whatever happened since it was writ
 id: DEV-0076
 area: circulacao
 koha: Koha::Patron::has_restricting_overdues
-scenarios: crates/elzevir-store/tests/notices_missed_days/mod.rs
+scenarios: crates/elzevir-store/tests/notices_missed_days/mod.rs, crates/elzevir-store/tests/data/koha-audit-code-cases.tsv, crates/elzevir-store/tests/checkout_policy_choices/overdue_ends.rs
 decided_by: Paulo
 date: 2026-12-29
 ```
 
 When a library lets a return end the restriction of an overdue notice, Koha compares the patron's other loans with the notice rules of the branch of the loan that just ended. In a network whose branches have rules of their own, a book returned where the restriction comes at 30 days frees a patron who still has, from another branch, one that restricts at 10. Elzevir looks at each loan with the rules and the calendar of the branch it was made at, which are those that put the restriction ([notices](specs/circulation/notices.md), item 17a). A library of one branch sees no difference.
+
+For the same reason two loans that no notice restricts do not hold the patron (recorded cases `restriction`). Koha counts a lost Item that is still on loan, which its notices pass over, so a patron who brings everything else back stays blocked by a book already declared lost. And for a branch with rules only for another category it applies the general rule, where its notices, and ours, apply none.
 
 ## DEV-0077: Messages to the phone go out only from 8:00 to 20:00
 
