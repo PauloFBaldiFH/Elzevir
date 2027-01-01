@@ -490,6 +490,8 @@ impl NewForm {
             notices: questions
                 .notices
                 .map(|proposed| answered.map_or(proposed, |taken| taken.notices)),
+            // A change of many patrons erases nothing.
+            left: None,
         };
         // The questions stay on the page after their answer, so it can change.
         let questions = match library.moves.decide(ends.is_none(), None) {

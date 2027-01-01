@@ -306,6 +306,7 @@ fn move_field(sections: &mut [TemplatePart], entry: TemplateEntry, up: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use elzevir_domain::patron_form::FormFields;
 
     /// Two sections, with `more` posted after them.
     fn draft(more: &[(&str, &str)]) -> Option<Draft> {
@@ -348,7 +349,10 @@ mod tests {
         assert_eq!(rows[2].help.as_deref(), Some("With the area code"));
         assert_eq!(rows[2].starting, Some(PatronStart::Text("(77) ".into())));
         assert_eq!(rows[3].starting, Some(PatronStart::Today));
-        assert_eq!(draft.demands.get("phone"), Some(&Demand::Required));
+        assert_eq!(
+            draft.demands.get("phone"),
+            Some(&Some(FieldDemand::Required))
+        );
     }
 
     #[test]

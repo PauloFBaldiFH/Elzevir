@@ -8,6 +8,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::account_messages::AccountMessage;
+use elzevir_app::patron_enrolment::LinksLeft;
 use elzevir_app::patron_fields::{
     ExtraProblem, ExtraValue, FieldKind, PatronExtra, PatronFieldLine,
 };
@@ -15,12 +16,13 @@ use elzevir_app::patrons::{
     NewDependent, Patron, PatronCommand, PatronDesk, PatronDeskError, PatronField, PatronFields,
     PatronOutput, PatronRefusal, PatronUpdate, ReadingHistory,
 };
-use elzevir_app::staff::Permission;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::guarantor::GuaranteeRule;
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
 use elzevir_domain::patron::{Cpf, PatronCategoryId, PatronFieldId, PatronFieldOptionId, PatronId};
 use elzevir_domain::patron_form::FormField;
+use elzevir_domain::patron_template::PatronTemplate;
 use elzevir_web_templates::{
     AnonymizeSection, DueNoticesSection, Erasing, ExtraInput, FirstCategoryView, PasswordSection,
     PatronFormValues, StaffPatronForm,
@@ -462,7 +464,7 @@ async fn offered(
 /// to 20); `focus` opens the page in the first one.
 async fn laid_out(
     state: &AppState,
-    template: &elzevir_domain::patron_template::PatronTemplate,
+    template: &PatronTemplate,
     form: elzevir_domain::patron_form::PatronForm,
     extras: Vec<ExtraInput>,
     (focus, category): (bool, CategoryPlace),
@@ -479,6 +481,67 @@ async fn laid_out(
         category,
     }
     .drawn()
+}
+
+/// What the form page reads before it is drawn.
+struct FormLists {
+    branches: Vec<elzevir_app::catalog::Named<BranchId>>,
+    categories: Vec<elzevir_app::patrons::PatronCategory>,
+    fields: Vec<PatronFieldLine>,
+    kept: elzevir_app::patron_template::KeptPatronTemplate,
+    /// Whether the form begins with the category.
+    first: bool,
+    /// What stops the deletion of a record made by mistake (lgpd.md, item 46).
+    movement: Vec<&'static str>,
+    guarantees: Option<LinksLeft>,
+    /// The guarantor of a new dependent, `None` when there is none to see.
+    known: Option<crate::dependents::Known>,
+}
+
+impl FormLists {
+    fn read(
+        desk: &dyn PatronDesk,
+        catalog: &dyn elzevir_app::catalog::CatalogReader,
+        actor: StaffId,
+        (category, on_file): (PatronCategoryId, bool),
+        (deletion, guarantor): (Option<PatronId>, Option<PatronId>),
+    ) -> Result<Self, PatronDeskError> {
+        let codes = catalog
+            .codes()
+            .map_err(|error| PatronDeskError::Unavailable(error.to_string()))?;
+        let movement = deletion.map_or(Ok(Vec::new()), |id| desk.movement(id))?;
+        let fields = desk.fields()?;
+        Ok(Self {
+            branches: codes.branches,
+            categories: desk.categories()?,
+            kept: crate::patron_template::in_force(desk, &fields, category),
+            fields,
+            // Once a category has its own form, a new patron's begins with the category.
+            first: !on_file && !desk.categories_with_template()?.is_empty(),
+            movement: movement
+                .into_iter()
+                .map(crate::patron_privacy::movement_key)
+                .collect(),
+            guarantees: deletion
+                .map(|id| crate::patron_privacy::guarantees(desk, actor, id))
+                .transpose()?,
+            known: guarantor
+                .map(|guarantor| crate::dependents::Known::read(desk, actor, guarantor))
+                .transpose()?
+                .flatten(),
+        })
+    }
+
+    /// Says in `section` what stops the deletion and whose guarantor the patron is.
+    fn fill(&mut self, t: &elzevir_web_templates::I18n, section: &mut AnonymizeSection) {
+        section.guarantees = self
+            .guarantees
+            .take()
+            .and_then(|links| crate::patron_privacy::guarantees_text(t, &links));
+        if let Some(delete) = &mut section.delete {
+            delete.movement = std::mem::take(&mut self.movement);
+        }
+    }
 }
 
 /// The form with what registration at the desk adds (patrons.md, items 18b and 18c).
@@ -500,41 +563,27 @@ pub(crate) async fn form_page_with(
     let link = extras.dependent.as_ref().map(|link| link.guarantor);
     let actor = session.identity.id;
     let lists = tokio::task::spawn_blocking(move || {
-        let codes = catalog
-            .codes()
-            .map_err(|error| PatronDeskError::Unavailable(error.to_string()))?;
-        // What stops the deletion of a record made by mistake (lgpd.md, item 46).
-        let movement = deletion.map_or(Ok(Vec::new()), |id| desk.movement(id))?;
-        let guarantees = deletion
-            .map(|id| crate::patron_privacy::guarantees(desk.as_ref(), actor, id))
-            .transpose()?;
-        let known = link
-            .map(|guarantor| crate::dependents::Known::read(desk.as_ref(), actor, guarantor))
-            .transpose()?;
-        let categories = desk.categories()?;
-        let fields = desk.fields()?;
-        let template = crate::patron_template::in_force(desk.as_ref(), &fields, category);
-        // Once a category has its own form, a new patron's begins with the category.
-        let first = !on_file && !desk.categories_with_template()?.is_empty();
-        let lists = (codes.branches, categories, fields, (template, first));
-        Ok::<_, PatronDeskError>((lists, movement, guarantees, known))
+        let of = (category, on_file);
+        FormLists::read(desk.as_ref(), catalog.as_ref(), actor, of, (deletion, link))
     })
     .await;
-    let ((branches, categories, fields, (kept, first)), movement, guarantees, known) = match lists {
+    let mut lists = match lists {
         Ok(Ok(lists)) => lists,
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
     if let Some(section) = &mut privacy {
-        section.guarantees = guarantees
-            .and_then(|links| crate::patron_privacy::guarantees_text(&state.inner.i18n, &links));
+        lists.fill(&state.inner.i18n, section);
     }
-    if let Some(delete) = privacy.as_mut().and_then(|section| section.delete.as_mut()) {
-        delete.movement = movement
-            .into_iter()
-            .map(crate::patron_privacy::movement_key)
-            .collect();
-    }
+    let FormLists {
+        branches,
+        categories,
+        fields,
+        kept,
+        first,
+        known,
+        ..
+    } = lists;
     let refused = match (page.refused, categories.is_empty()) {
         (None, true) => Some("patron-error-no-category"),
         (refused, _) => refused,
@@ -546,18 +595,10 @@ pub(crate) async fn form_page_with(
     let mut extra_fields = extra_inputs(fields, &categories, &page.values, on_file);
     let mut template = kept.template;
     if kept.own || first {
-        // Only the fields of the category, and the others that the patron on file holds.
-        extra_fields.retain(|extra| {
-            applying.contains(&PatronFieldId(extra.id)) || extra.erasing != Erasing::NotOffered
-        });
-        let ids: Vec<_> = extra_fields
-            .iter()
-            .map(|extra| PatronFieldId(extra.id))
-            .collect();
-        template = template.completed(&ids);
+        template = only_of_category(template, &mut extra_fields, &applying);
     }
     let dependent = match (extras.dependent, known) {
-        (Some(link), Some(Some(known))) => Some(known.view(state, session, link)),
+        (Some(link), Some(known)) => Some(known.view(state, session, link)),
         (Some(_), _) => return StatusCode::NOT_FOUND.into_response(),
         (None, _) => None,
     };
@@ -604,19 +645,24 @@ pub(crate) async fn form_page_with(
         duplicates: extras.duplicates,
         dependent,
         category_move: extras.category_move,
-        due_notices: page.due_notices.map(|mut section| {
-            section.form.mobile = boxes.mobile;
-            section.form.suggestions = boxes.suggestion;
-            section.form.serials = boxes.serial;
-            section.form.expiries = boxes.expiry;
-            section.form.hold_reminders = boxes.hold_reminder;
-            section.form.renewals = boxes.renewal;
-            section.form.requests = boxes.request;
-            section
-        }),
+        due_notices: page.due_notices.map(|section| boxes.on(section)),
     });
     *response.status_mut() = page.status;
     response
+}
+
+/// Leaves in `extras` only the fields of the category, `applying`, and the others that the
+/// patron on file holds, and gives the template with those.
+fn only_of_category(
+    template: PatronTemplate,
+    extras: &mut Vec<ExtraInput>,
+    applying: &[PatronFieldId],
+) -> PatronTemplate {
+    extras.retain(|extra| {
+        applying.contains(&PatronFieldId(extra.id)) || extra.erasing != Erasing::NotOffered
+    });
+    let ids: Vec<_> = extras.iter().map(|extra| PatronFieldId(extra.id)).collect();
+    template.completed(&ids)
 }
 
 /// The additional fields as the form shows them, filled with `values`. A patron `on_file`

@@ -78,6 +78,18 @@ impl Boxes {
             recall: state.modules.has_recalls(),
         }
     }
+
+    /// `section` of the patron form with these boxes.
+    pub(crate) fn on(self, mut section: DueNoticesSection) -> DueNoticesSection {
+        section.form.mobile = self.mobile;
+        section.form.suggestions = self.suggestion;
+        section.form.serials = self.serial;
+        section.form.expiries = self.expiry;
+        section.form.hold_reminders = self.hold_reminder;
+        section.form.renewals = self.renewal;
+        section.form.requests = self.request;
+        section
+    }
 }
 
 /// Whether the library tells patrons that their enrolment is about to end, whether it

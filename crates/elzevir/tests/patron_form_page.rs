@@ -1074,6 +1074,10 @@ fn category(data: &Path, name: &str) -> i64 {
 
 /// Items 25 to 30: a category with its own form, chosen first, with what was typed kept.
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one category with its form, and every form that follows it"
+)]
 fn the_desk_form_follows_the_template_of_the_category() {
     let data = tempfile::tempdir().unwrap();
     let library = library(data.path());

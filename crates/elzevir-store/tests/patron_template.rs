@@ -236,7 +236,7 @@ fn category(library: &Library, name: &str) -> PatronCategoryId {
         enrolment: Enrolment::Months(12),
     });
     match library.submit(created) {
-        Ok(PatronOutput::CategoryChanged(Some(id))) => PatronCategoryId(id),
+        Ok(PatronOutput::CategoryChanged(Some(id))) => id,
         other => panic!("unexpected {other:?}"),
     }
 }
