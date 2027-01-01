@@ -332,6 +332,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
     ),
     (
         "account_lines",
+        "sale_id",
+        "the sale it was made in, which has a page of its own",
+    ),
+    (
+        "account_lines",
         "send_id",
         "keeps one form from being recorded twice",
     ),

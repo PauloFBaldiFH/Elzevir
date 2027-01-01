@@ -2025,6 +2025,7 @@ koha-switch-step-appearance = Lida pela troca para a página Aparência.
 koha-switch-step-languages = Lida pela troca para os idiomas do portal e o jeito de escrever datas, horas e valores.
 koha-switch-step-notice-languages = Lida pela troca para o idioma dos avisos de cada leitor.
 koha-switch-step-cash-registers = Lida pela troca para ligar o módulo Caixa.
+koha-switch-step-sales = Lida pela troca para ligar o módulo Ponto de venda, quando o Koha também usava os caixas.
 koha-switch-step-interlibrary = Lida na troca para trazer as bibliotecas parceiras e os pedidos, e ligar o módulo Empréstimo entre bibliotecas.
 koha-switch-step-course-reserves = Lida pela troca para ligar o módulo Reserva de curso.
 koha-switch-step-bookings = Lida pela troca para ligar o módulo Agendamentos, quando o Koha tinha o que agendar.
@@ -2382,6 +2383,7 @@ koha-left-topic-categories-passwords = categorias de leitores com regras própri
 koha-left-topic-item-types-previous-loan = políticas de circulação com regra própria para avisar de título já emprestado; aqui vale a regra da biblioteca
 koha-left-topic-item-types-checkin-message = políticas de circulação com um recado na devolução; aqui o recado não aparece
 koha-left-topic-item-types-returned-alone = políticas de circulação com exemplares que o Koha devolvia sozinho no fim do prazo; aqui a equipe devolve
+koha-left-topic-account-notes = linhas da conta de leitores cuja nota, ou o nome de quem registrou, fica no Koha
 koha-left-topic-branches-reply-to = unidades com endereço próprio para as respostas dos e-mails; aqui as respostas vão para o e-mail da unidade
 koha-left-topic-interlibrary-loans = mensagens que outros sistemas mandaram sobre empréstimos entre bibliotecas
 koha-left-topic-article-requests = pedidos de artigos
@@ -6924,6 +6926,7 @@ account-lost-found = Reembolso de exemplar perdido encontrado
 account-overpayment = Reembolso de pagamento a mais
 account-processing-found = Reembolso da tarifa de processamento
 account-purchase = Compra
+account-sale = Venda de artigo
 account-compensation = Quitado por compensação
 account-refund = Reembolso
 account-replacement = Quitado por reposição
@@ -8245,6 +8248,13 @@ trail-cash-moved-in = { $amount } postos na gaveta: { $reason }
 trail-cash-moved-out = { $amount } retirados da gaveta: { $reason }
 trail-cash-counted = Contados { $amount }
 trail-cash-explained = Fechado com a diferença: { $reason }
+trail-article-about = Artigo { $name }
+trail-article-back = Voltar ao artigo
+trail-article-added = Cadastrado como { $name }. Preço: { $price }
+trail-article-changed = Agora { $name }. Preço: { $price }
+trail-sale-back = Voltar à venda
+trail-sale-made = Vendido por { $amount }
+trail-sale-refunded = { $amount } devolvidos: { $reason }
 trail-partner-about = Biblioteca parceira { $name }
 trail-partner-gone = Biblioteca parceira de número { $number }, que não existe mais
 trail-partner-added = Cadastrada como { $name }
@@ -8763,6 +8773,77 @@ item-status-on-loan = Emprestado, devolução em { $date }
 item-status-in-transit = Em trânsito
 opac-copy-branches = { $now } (é de { $home })
 item-status-on-hold = Reservado para um leitor
+
+# Vendas no balcão (docs/specs/circulation/sales.md)
+sales-title = Vender
+sales-list = Vendas feitas
+sales-sale = Venda
+sales-numbered = Venda { $number }
+sales-count = { $count ->
+    [0] Nenhuma venda.
+    [one] Uma venda, da mais recente para a mais antiga.
+   *[other] { $count } vendas, da mais recente para a mais antiga.
+}
+sales-pages = Páginas das vendas
+sales-day = Dia
+sales-nothing = Esta unidade ainda não tem artigo para vender. Os artigos são cadastrados na Administração, em Artigos à venda.
+sales-hint = Escreva quantos de cada artigo. O que ficar vazio não é vendido.
+sales-article = Artigo
+sales-articles = Artigos
+sales-unit = Preço
+sales-unit-of = Preço de { $name }
+sales-quantity = Quantos
+sales-quantity-of = Quantos de { $name }
+sales-card = Carteirinha de quem compra
+sales-card-hint = Opcional. Com a carteirinha, a venda aparece na conta do leitor. Sem ela, não se pergunta quem compra.
+sales-handed = Dinheiro entregue
+sales-handed-hint = Opcional. Serve só para calcular o troco: não fica guardado.
+sales-total-is = Total: { $total }.
+sales-change = Troco: { $amount }.
+sales-handed-short = Faltam { $amount } no dinheiro entregue.
+sales-sell = Vender
+sales-sum = Calcular o total
+sales-sold = Venda feita.
+sales-another = Fazer outra venda
+sales-buyer = Conta de quem comprou
+sales-seller = Vendido por
+sales-not-fiscal = Comprovante de pagamento. Este não é um documento fiscal.
+sales-give-back = Devolver dinheiro
+sales-give-back-of = De qual artigo
+sales-give-back-most = até { $most }
+sales-given-back = { $amount } devolvidos.
+sales-refused-bad-name = Nada foi salvo. O artigo precisa de um nome de até 100 caracteres.
+sales-refused-name-taken = Nada foi salvo. Outro artigo em uso tem este nome. Escreva outro nome ou altere aquele artigo.
+sales-refused-bad-price = O preço é alto demais. Escreva um menor.
+sales-refused-too-many-articles = Nada foi salvo. A biblioteca já tem o máximo de artigos. Altere um que esteja arquivado.
+sales-refused-unknown-article = O artigo não foi encontrado. Carregue a página de novo.
+sales-refused-stale = Nada foi salvo. Alguém alterou este artigo enquanto você estava aqui. Carregue a página de novo e faça a sua alteração sobre a da outra pessoa.
+sales-refused-nothing = Nada foi vendido. Escreva quantos de pelo menos um artigo.
+sales-refused-too-many-lines = Nada foi vendido. Uma venda tem no máximo 50 artigos diferentes. Faça outra venda com o restante.
+sales-refused-quantity = Nada foi vendido. Escreva quantos em número inteiro, de 1 a 999.
+sales-refused-no-price = Nada foi vendido. Escreva o preço de { $name }.
+sales-refused-not-here = Nada foi vendido. Esta unidade não vende mais { $name }. Carregue a página de novo.
+sales-refused-price-changed = Nada foi vendido. O preço de { $name } mudou enquanto a página estava aberta: { $price }. Ele já está no formulário. Confira e venda de novo.
+sales-refused-unknown-method = Nada foi feito. A forma de pagamento não existe mais. Escolha outra.
+sales-refused-method-missing = Nada foi feito. A biblioteca pede a forma de todo pagamento. Escolha uma.
+sales-refused-unknown-patron = Nada foi vendido. Nenhum leitor tem esta carteirinha. Corrija o número ou deixe o campo vazio.
+sales-refused-unknown-sale = Nada foi devolvido. Esta venda não tem esse artigo.
+sales-refused-more-than-paid = Nada foi devolvido. Deste artigo, ainda podem ser devolvidos no máximo { $most }.
+articles-title = Artigos à venda
+articles-hint = O que a biblioteca vende no balcão, como uma sacola ou um livro usado.
+articles-new = Cadastrar artigo
+articles-count = { $count ->
+    [0] Nenhum artigo ainda.
+    [one] Um artigo.
+   *[other] { $count } artigos.
+}
+articles-branches = Unidades que vendem
+articles-branches-hint = Sem nenhuma marcada, todas as unidades vendem.
+articles-everywhere = Todas as unidades
+articles-in-use = Em uso
+articles-price-asked = Perguntado a cada venda
+articles-price-hint = Deixe vazio para o preço ser perguntado a cada venda.
+articles-saved = Artigo salvo.
 
 ## Avisos de atraso por e-mail (docs/specs/circulacao/avisos.md)
 
@@ -15476,6 +15557,8 @@ staff-permission-manual_charges = Cobranças e créditos manuais: lançar na con
 staff-permission-discount = Desconto: tirar parte ou toda uma cobrança, com um motivo
 staff-permission-refund = Reembolso: devolver o que foi pago de uma cobrança, com um motivo
 staff-permission-cash_sessions = Caixa: abrir, pôr e retirar dinheiro e contar
+staff-permission-sale_articles = Artigos à venda: cadastrar, alterar e arquivar
+staff-permission-refund_sales = Devolver o dinheiro de uma venda
 staff-permission-close_cash_of_others = Fechar o caixa de outra pessoa: contar o que outra pessoa abriu e dar o motivo de uma diferença grande
 staff-permission-cash_registers = Cuidar da lista de caixas
 staff-permission-course_reserves = Reserva de curso: cuidar dos cursos e períodos
@@ -15564,6 +15647,8 @@ staff-permission-about-manual_charges = No cadastro do leitor, lança na conta u
 staff-permission-about-discount = No cadastro do leitor, diminui uma cobrança que ainda deve. Anda junto com o balcão.
 staff-permission-about-refund = No cadastro do leitor, devolve o que foi pago, na mão do leitor ou como crédito. Anda junto com o balcão.
 staff-permission-about-cash_sessions = Abre Caixa, na Circulação. Receber pagamentos é outra permissão.
+staff-permission-about-sale_articles = Abre Artigos à venda, na Administração. Vender fica com a permissão do caixa.
+staff-permission-about-refund_sales = Mostra "Devolver dinheiro" na página de uma venda. O dinheiro sai de um caixa aberto.
 staff-permission-about-close_cash_of_others = Anda junto com o caixa. Para quem responde pelo dinheiro do balcão.
 staff-permission-about-cash_registers = Abre Caixas, na Administração: nomes, troco de costume, o padrão de cada unidade e o arquivamento.
 staff-permission-about-course_reserves = Abre Cursos, na Circulação: nomes, dias, professores e desligar um período.
@@ -18344,6 +18429,8 @@ modules-switched-on = O módulo “{ $module }” está ligado.
 modules-error-stale = Alguém ligou ou desligou este módulo depois que você abriu a página. Veja como ele está agora e decida de novo.
 modules-error-already-on = Este módulo já estava ligado.
 modules-error-already-off = Este módulo já estava desligado.
+modules-error-sales-need-cash = Nada mudou. O ponto de venda precisa do caixa, que está desligado. Ligue o caixa antes.
+modules-error-cash-holds-sales = Nada mudou. O ponto de venda precisa do caixa. Desligue o ponto de venda antes.
 trail-modules-off = Módulo “{ $module }” desligado
 trail-modules-on = Módulo “{ $module }” ligado
 module-repository = Repositório digital
@@ -18393,6 +18480,14 @@ module-cash-off = { $registers ->
     }
 module-cash-open = Ainda não dá para desligar. Caixas abertos: { $open }. Contagens que esperam um motivo: { $waiting }. Feche cada um antes.
 module-cash-way = Ver os caixas
+module-sales = Ponto de venda
+module-sales-about = Vende artigos no balcão, como uma sacola ou um livro usado. O dinheiro entra no mesmo caixa das multas, e quem compra não precisa ser leitor.
+module-sales-on = A Circulação ganha a página de vender, e a Administração, a lista dos artigos. Vêm junto duas permissões. Ele começa sem nenhum artigo: cadastre os primeiros.
+module-sales-off = { $articles ->
+    [0] A página de vender e a lista de artigos saem. Nenhum artigo está em uso.
+    [one] A página de vender e a lista de artigos saem. Um artigo em uso fica guardado, com todas as vendas, e volta com o módulo.
+   *[other] A página de vender e a lista de artigos saem. Os { $articles } artigos em uso ficam guardados, com todas as vendas, e voltam com o módulo.
+}
 module-interlibrary-loan = Empréstimo entre bibliotecas
 module-interlibrary-loan-about = Guarda os pedidos de livros e cópias entre esta biblioteca e outras de fora, e as bibliotecas com que se fazem as trocas. As unidades da sua própria biblioteca não precisam dele.
 module-interlibrary-loan-on = A Circulação ganha as páginas dos pedidos entre bibliotecas e das bibliotecas parceiras, com três permissões. Nada muda para os leitores nem em nenhum livro.

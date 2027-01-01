@@ -4016,6 +4016,7 @@ koha-switch-step-appearance = Read by the switch for the Appearance page.
 koha-switch-step-languages = Read by the switch for the languages of the OPAC and the way dates, times and amounts are written.
 koha-switch-step-notice-languages = Read by the switch for the language of the notices of each patron.
 koha-switch-step-cash-registers = Read by the switch to turn on the module Cash register.
+koha-switch-step-sales = Read by the switch to turn on the module Point of sale, when Koha used the cash registers too.
 koha-switch-step-interlibrary = Read by the switch to bring the partner libraries and the requests, and to turn on the module Interlibrary loan.
 koha-switch-step-course-reserves = Read by the switch to turn on the module Course reserves.
 koha-switch-step-bookings = Read by the switch to turn on the module Bookings, when Koha had something to book.
@@ -4373,6 +4374,7 @@ koha-left-topic-categories-passwords = patron categories with their own password
 koha-left-topic-item-types-previous-loan = circulation policies with their own rule to warn of a title borrowed before; here the library's rule holds
 koha-left-topic-item-types-checkin-message = circulation policies with a message on return; here the message does not show
 koha-left-topic-item-types-returned-alone = circulation policies whose items Koha returned by itself at the end of the loan; here the staff return them
+koha-left-topic-account-notes = lines of the accounts of patrons whose note, or who wrote them, stays in Koha
 koha-left-topic-branches-reply-to = branches with their own address for replies to e-mail; here replies go to the branch's e-mail
 koha-left-topic-interlibrary-loans = messages other library systems sent about interlibrary loans
 koha-left-topic-article-requests = article requests
@@ -8908,6 +8910,7 @@ account-lost-found = Lost item found refund
 account-overpayment = Overpayment refund
 account-processing-found = Processing fee refund
 account-purchase = Purchase
+account-sale = Sale of an article
 account-compensation = Settled by compensation
 account-refund = Refund
 account-replacement = Settled by replacement
@@ -10231,6 +10234,13 @@ trail-cash-moved-in = { $amount } put in: { $reason }
 trail-cash-moved-out = { $amount } taken out: { $reason }
 trail-cash-counted = Counted { $amount }
 trail-cash-explained = Closed with the difference: { $reason }
+trail-article-about = Article { $name }
+trail-article-back = Back to the article
+trail-article-added = Added as { $name }. Price: { $price }
+trail-article-changed = Now { $name }. Price: { $price }
+trail-sale-back = Back to the sale
+trail-sale-made = Sold for { $amount }
+trail-sale-refunded = { $amount } given back: { $reason }
 trail-partner-about = Partner library { $name }
 trail-partner-gone = Partner library number { $number }, which no longer exists
 trail-partner-added = Added as { $name }
@@ -10745,6 +10755,77 @@ hold-error-item-choice-not-allowed = The rule “Item-level holds in the OPAC”
 hold-error-item-choice-required = The rule “Item-level holds in the OPAC” here is “F”: the patron must choose the item. Hold one item, or change the rule under Administration, Circulation rules.
 hold-error-set-aside = The item is set aside for the patron; only the desk can cancel it now.
 hold-error-not-set-aside = The hold is in the queue, not waiting for pickup, so it can be cancelled at once.
+
+# Sales at the desk (docs/specs/circulation/sales.md)
+sales-title = Sell
+sales-list = Sales made
+sales-sale = Sale
+sales-numbered = Sale { $number }
+sales-count = { $count ->
+    [0] No sales.
+    [one] One sale, the latest first.
+   *[other] { $count } sales, the latest first.
+}
+sales-pages = Pages of the sales
+sales-day = Day
+sales-nothing = This branch has no article to sell yet. Articles are added under Administration, in Articles for sale.
+sales-hint = Write how many of each article. What is left empty is not sold.
+sales-article = Article
+sales-articles = Articles
+sales-unit = Price
+sales-unit-of = Price of { $name }
+sales-quantity = How many
+sales-quantity-of = How many of { $name }
+sales-card = Card of the buyer
+sales-card-hint = Optional. With a card, the sale shows in the account of the patron. Without one, nobody is asked who buys.
+sales-handed = Money handed
+sales-handed-hint = Optional. Only to work out the change: it is not stored.
+sales-total-is = Total: { $total }.
+sales-change = Change to give back: { $amount }.
+sales-handed-short = { $amount } are missing from the money handed.
+sales-sell = Sell
+sales-sum = Work out the total
+sales-sold = Sold.
+sales-another = Sell something else
+sales-buyer = Account of the buyer
+sales-seller = Sold by
+sales-not-fiscal = Receipt of payment. This is not a fiscal document.
+sales-give-back = Give money back
+sales-give-back-of = Of which article
+sales-give-back-most = up to { $most }
+sales-given-back = { $amount } given back.
+sales-refused-bad-name = Nothing was saved. The article needs a name of up to 100 characters.
+sales-refused-name-taken = Nothing was saved. Another article in use has this name. Write another name, or change that article.
+sales-refused-bad-price = The price is too high. Write a smaller one.
+sales-refused-too-many-articles = Nothing was saved. The library has as many articles as it may. Change one that is archived.
+sales-refused-unknown-article = The article was not found. Load the page again.
+sales-refused-stale = Nothing was saved. Somebody changed this article while you were here. Load the page again and make your change over theirs.
+sales-refused-nothing = Nothing was sold. Write how many of at least one article.
+sales-refused-too-many-lines = Nothing was sold. A sale has at most 50 different articles. Make another sale with the rest.
+sales-refused-quantity = Nothing was sold. Write how many as a whole number from 1 to 999.
+sales-refused-no-price = Nothing was sold. Write the price of { $name }.
+sales-refused-not-here = Nothing was sold. This branch no longer sells { $name }. Load the page again.
+sales-refused-price-changed = Nothing was sold. The price of { $name } changed while the page was open: { $price }. It is already in the form. Check it and sell again.
+sales-refused-unknown-method = Nothing was done. The payment method no longer exists. Choose another.
+sales-refused-method-missing = Nothing was done. The library asks for the method of every payment. Choose it.
+sales-refused-unknown-patron = Nothing was sold. No patron has this card. Correct the number, or leave it empty.
+sales-refused-unknown-sale = Nothing was given back. This sale does not have that article.
+sales-refused-more-than-paid = Nothing was given back. For this article, at most { $most } may still be given back.
+articles-title = Articles for sale
+articles-hint = What the library sells at the desk, such as a bag or a used book.
+articles-new = Add an article
+articles-count = { $count ->
+    [0] No articles yet.
+    [one] One article.
+   *[other] { $count } articles.
+}
+articles-branches = Branches that sell it
+articles-branches-hint = With none chosen, every branch sells it.
+articles-everywhere = Every branch
+articles-in-use = In use
+articles-price-asked = Asked at each sale
+articles-price-hint = Leave it empty to have the price asked at each sale.
+articles-saved = Article saved.
 
 ## Overdue notices by e-mail (docs/specs/circulation/notices.md)
 
@@ -15482,6 +15563,8 @@ staff-permission-manual_charges = Manual charges and credits: post one on a patr
 staff-permission-discount = Discount: take part or all of a charge off it, with a reason
 staff-permission-refund = Refund: give back what was paid of a charge, with a reason
 staff-permission-cash_sessions = Cash register: open it, put money in, take it out, and count it
+staff-permission-sale_articles = Articles for sale: add, change, and archive
+staff-permission-refund_sales = Give back the money of a sale
 staff-permission-close_cash_of_others = Close the cash register of others: count what somebody else opened, and give the reason of a large difference
 staff-permission-cash_registers = Keep the list of cash registers
 staff-permission-course_reserves = Course reserves: keep courses and periods
@@ -15570,6 +15653,8 @@ staff-permission-about-manual_charges = On the patron's record, puts a debt or a
 staff-permission-about-discount = On the patron's record, lowers a charge that still owes. Goes together with the desk.
 staff-permission-about-refund = On the patron's record, gives back what was paid, in the patron's hand or as credit. Goes together with the desk.
 staff-permission-about-cash_sessions = Opens Cash register, in Circulation. Receiving payments is another permission.
+staff-permission-about-sale_articles = Opens Articles for sale, in Administration. Selling is with the permission of the cash register.
+staff-permission-about-refund_sales = Shows "Give money back" on the page of a sale. The money leaves an open register.
 staff-permission-about-close_cash_of_others = Goes together with the cash register. For whoever answers for the money of the desk.
 staff-permission-about-cash_registers = Opens Cash registers, in Administration: names, usual change, the default of each branch, and archiving.
 staff-permission-about-course_reserves = Opens Courses, in Circulation: names, days, teachers, and switching a period off.
@@ -18343,6 +18428,8 @@ modules-switched-on = The module “{ $module }” is on.
 modules-error-stale = Someone switched this module after you opened the page. Read how it is now and decide again.
 modules-error-already-on = This module was already on.
 modules-error-already-off = This module was already off.
+modules-error-sales-need-cash = Nothing changed. The point of sale needs the cash register, which is off. Switch the cash register on first.
+modules-error-cash-holds-sales = Nothing changed. The point of sale needs the cash register. Switch the point of sale off first.
 trail-modules-off = Module “{ $module }” switched off
 trail-modules-on = Module “{ $module }” switched on
 module-repository = Digital repository
@@ -18392,6 +18479,14 @@ module-cash-off = { $registers ->
     }
 module-cash-open = It cannot be switched off yet. Registers open: { $open }. Counts that wait for a reason: { $waiting }. Close each of them first.
 module-cash-way = See the cash registers
+module-sales = Point of sale
+module-sales-about = Sells articles at the desk, such as a bag or a used book. The money enters the same register as the fines, and the buyer does not have to be a patron.
+module-sales-on = The Circulation hub gains the page that sells, and Administration the list of the articles. Two permissions come with it. It starts with no article: add the first ones.
+module-sales-off = { $articles ->
+    [0] The page that sells and the list of articles leave. No article is in use.
+    [one] The page that sells and the list of articles leave. One article in use is kept, with every sale, and comes back with the module.
+   *[other] The page that sells and the list of articles leave. The { $articles } articles in use are kept, with every sale, and come back with the module.
+}
 module-interlibrary-loan = Interlibrary loan
 module-interlibrary-loan-about = Keeps the requests for books and copies between this library and others outside it, and the libraries they are exchanged with. The branches of your own library do not need it.
 module-interlibrary-loan-on = Circulation gains the pages of the requests between libraries and of the partner libraries, with three permissions. Nothing changes for patrons or for any book.

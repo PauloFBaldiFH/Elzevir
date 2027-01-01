@@ -63,6 +63,8 @@ pub enum SwitchStep {
     NoticeLanguages,
     /// The module of the cash registers (cash-register.md, item 45).
     CashRegisters,
+    /// The point of sale and its module (sales.md, item 25).
+    Sales,
     /// The interlibrary loans and their module (interlibrary-loan.md, item 92).
     InterlibraryLoan,
     /// The recalls and the days a recalled book waits (koha-circulation.md, items 24 to 29).
@@ -127,6 +129,7 @@ const READ_BY_THE_SWITCH: &[(&str, SwitchStep)] = &[
     ("CurrencyFormat", SwitchStep::Languages),
     ("TranslateNotices", SwitchStep::NoticeLanguages),
     ("UseCashRegisters", SwitchStep::CashRegisters),
+    ("EnablePointOfSale", SwitchStep::Sales),
     ("UseCourseReserves", SwitchStep::CourseReserves),
     ("UseRecalls", SwitchStep::Recalls),
     ("EnableBooking", SwitchStep::Bookings),

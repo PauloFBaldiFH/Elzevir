@@ -260,6 +260,8 @@ impl TrailReader for ElzevirStore {
             AuditEntity::Report => "SELECT name FROM report_definitions WHERE id = ?1",
             AuditEntity::ReportDestination => "SELECT name FROM report_destinations WHERE id = ?1",
             AuditEntity::CashRegister => "SELECT name FROM cash_registers WHERE id = ?1",
+            AuditEntity::SaleArticle => "SELECT name FROM sale_articles WHERE id = ?1",
+            AuditEntity::Sale => "SELECT CAST(id AS TEXT) FROM sales WHERE id = ?1",
             AuditEntity::Course => "SELECT name FROM courses WHERE id = ?1",
             AuditEntity::PartnerLibrary => "SELECT name FROM partner_libraries WHERE id = ?1",
             AuditEntity::InterlibraryBatch => "SELECT name FROM interlibrary_batches WHERE id = ?1",

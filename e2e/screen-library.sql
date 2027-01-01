@@ -50,6 +50,13 @@ INSERT INTO cash_sessions (id, register_id, float, opened_by, opened_at)
   VALUES (1, 1, 5000, 1, '2026-12-20T08:00:00-03:00[America/Sao_Paulo]');
 INSERT INTO cash_sessions (id, register_id, state, float, opened_by, opened_at, expected, closed_by, closed_at)
   VALUES (900, 1, 'closed', 5000, 1, '2026-12-19T08:00:00-03:00[America/Sao_Paulo]', 5000, 1, '2026-12-19T18:00:00-03:00[America/Sao_Paulo]');
+-- An article, and a sale of it to nobody.
+INSERT INTO sale_articles (id, name, price) VALUES (1, 'Fictional bag', 1250);
+INSERT INTO sales (id, branch_id, sold_at) VALUES (1, 1, '2026-12-20T10:00:00-03:00[America/Sao_Paulo]');
+INSERT INTO account_lines (id, sale_id, debit_type, credit_type, amount, outstanding, branch_id, created_at, updated_at)
+  VALUES (900, 1, 'SALE', NULL, 1250, 0, 1, '2026-12-20T10:00:00-03:00[America/Sao_Paulo]', '2026-12-20T10:00:00-03:00[America/Sao_Paulo]'),
+         (901, 1, NULL, 'PURCHASE', -1250, 0, 1, '2026-12-20T10:00:00-03:00[America/Sao_Paulo]', '2026-12-20T10:00:00-03:00[America/Sao_Paulo]');
+INSERT INTO sale_lines (line_id, article_id, name, quantity, unit) VALUES (900, 1, 'Fictional bag', 1, 1250);
 INSERT INTO courses (id, department, number, name) SELECT i, 'Letters', 'L' || i, 'Fictional course ' || i FROM n WHERE i <= 60;
 INSERT INTO course_offerings (id, course_id, first_day, last_day, term) SELECT i, i, '2026-08-01', '2099-12-20', 'Second term' FROM n WHERE i <= 60;
 INSERT INTO course_entries (id, offering_id, position, instance_id, title, had_record) VALUES (1, 1, 1, 1, 'Fictional reading', 1);

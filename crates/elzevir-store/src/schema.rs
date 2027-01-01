@@ -1940,6 +1940,8 @@ const MIGRATIONS: &[&str] = &[
     // 527: what an additional patron field of sensitive data is needed for, a column added by
     // `patron_fields::add_purpose_column`.
     "",
+    // 528: what the library sells, and account lines with no patron (sales.md, items 2 to 21).
+    include_str!("sales.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2310,6 +2312,8 @@ const KIT_ITEMS_VERSION: i64 = 519;
 /// The migration of the self-service stations, and of the choice of who borrows on a device of
 /// their own.
 const SELF_SERVICE_VERSION: i64 = 524;
+/// The migration of the sales, which makes the patron of an account line optional.
+const SALES_VERSION: i64 = 528;
 /// The migration that links the hosts and parts again by the rules of today.
 const HOSTS_AGAIN_VERSION: i64 = 489;
 /// The migration of the notes and the records the public does not see.
@@ -2487,7 +2491,7 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 /// the alerts of new serial issues, for the end of an enrolment and for its renewal by the
 /// patron. The last two rebuild the register of batches, which the merges of records and the
 /// batches of patrons and of records point at, and the definitions of the reports.
-const NOTICE_REBUILDS: [i64; 9] = [
+const NOTICE_REBUILDS: [i64; 10] = [
     132,
     177,
     ENROLMENT_NOTICE_VERSION,
@@ -2497,6 +2501,7 @@ const NOTICE_REBUILDS: [i64; 9] = [
     SUBSCRIPTION_BATCHES_VERSION,
     INSTITUTION_REPORTS_VERSION,
     REQUEST_NOTICES_VERSION,
+    SALES_VERSION,
 ];
 
 fn migrate_range(

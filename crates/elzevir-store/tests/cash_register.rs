@@ -42,6 +42,9 @@ use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Zoned;
 use jiff::civil::date;
 
+#[path = "cash_register/sales.rs"]
+mod sales;
+
 type Refused = CommandFailed<WriteRefusal>;
 
 fn submit(store: &ElzevirStore, command: WriteCommand) -> Result<WriteOutput, Refused> {

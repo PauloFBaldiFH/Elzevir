@@ -304,6 +304,32 @@
         "circulation.self_service."
       ],
       "permissions": []
+    },
+    {
+      "key": "sales",
+      "starts_on": false,
+      "hub": null,
+      "sources": [
+        "sales/"
+      ],
+      "routes": [
+        "/equipe/circulacao/vendas",
+        "/equipe/circulacao/vendas/lista",
+        "/equipe/circulacao/vendas/{sale}",
+        "/equipe/circulacao/vendas/{sale}/historico",
+        "/equipe/admin/artigos",
+        "/equipe/admin/artigos/novo",
+        "/equipe/admin/artigos/{article}",
+        "/equipe/admin/artigos/{article}/historico"
+      ],
+      "commands": [
+        "sales."
+      ],
+      "choices": [],
+      "permissions": [
+        "sale_articles",
+        "refund_sales"
+      ]
     }
   ]
 }
