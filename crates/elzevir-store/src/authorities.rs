@@ -16,7 +16,7 @@ use elzevir_domain::catalog::{
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::authority_impact::{AGENT_WORKS, SUBJECT_WORKS};
+use crate::authority_impact::{AGENT_OWN_WORKS, AGENT_RECORDS, SUBJECT_OWN_WORKS, SUBJECT_RECORDS};
 use crate::authority_own_identifiers as own_identifiers;
 use crate::authority_search_terms as search_terms;
 use crate::catalog::{
@@ -108,7 +108,7 @@ pub(crate) fn update_agent(
         "UPDATE agents SET row_version = row_version + 1 WHERE id = ?1 RETURNING row_version",
         agent.0,
     )?;
-    records_changed(tx, AGENT_WORKS, agent.0)?;
+    records_changed(tx, (AGENT_OWN_WORKS, AGENT_RECORDS), agent.0)?;
     crate::authority_relatives::heading_changed(tx, LinkedAuthority::Agent(agent))?;
     Ok(CatalogOutput::AgentUpdated { agent, row_version })
 }
@@ -212,7 +212,7 @@ pub(crate) fn update_subject(
         "UPDATE subjects SET row_version = row_version + 1 WHERE id = ?1 RETURNING row_version",
         subject.0,
     )?;
-    records_changed(tx, SUBJECT_WORKS, subject.0)?;
+    records_changed(tx, (SUBJECT_OWN_WORKS, SUBJECT_RECORDS), subject.0)?;
     crate::authority_relatives::heading_changed(tx, LinkedAuthority::Subject(subject))?;
     Ok(CatalogOutput::SubjectUpdated {
         subject,
@@ -334,21 +334,25 @@ pub(crate) fn renamed(
     authority: LinkedAuthority,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     match authority {
-        LinkedAuthority::Agent(agent) => records_changed(tx, AGENT_WORKS, agent.0),
-        LinkedAuthority::Subject(subject) => records_changed(tx, SUBJECT_WORKS, subject.0),
+        LinkedAuthority::Agent(agent) => {
+            records_changed(tx, (AGENT_OWN_WORKS, AGENT_RECORDS), agent.0)
+        }
+        LinkedAuthority::Subject(subject) => {
+            records_changed(tx, (SUBJECT_OWN_WORKS, SUBJECT_RECORDS), subject.0)
+        }
     }
 }
 
-/// Every Work `works` (a constant selecting Work ids by `?1`) names and every Instance of
-/// them get a new version, and the Instances are reindexed: open forms are refused
+/// Every Work `works` and every Instance `records` (constants selecting ids by `?1`) name get
+/// a new version, and the Instances are reindexed: open forms are refused
 /// instead of writing the old heading back, and the OPAC cache by version renders again.
 fn records_changed(
     tx: &WriteTx<'_>,
-    works: &'static str,
+    (works, records): (&'static str, &'static str),
     id: i64,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     let connection = tx.connection();
-    // `works` is one of the constants above, never input.
+    // Both are constants of `authority_impact`, never input.
     connection
         .execute(
             &format!("UPDATE works SET row_version = row_version + 1 WHERE id IN ({works})"),
@@ -357,9 +361,7 @@ fn records_changed(
         .map_err(StoreError::from)?;
     let instances: Vec<i64> = {
         let mut statement = connection
-            .prepare_cached(&format!(
-                "SELECT id FROM instances WHERE work_id IN ({works}) ORDER BY id"
-            ))
+            .prepare_cached(&format!("SELECT id FROM ({records}) ORDER BY id"))
             .map_err(StoreError::from)?;
         statement
             .query_map(params![id], |row| row.get(0))
@@ -455,6 +457,30 @@ pub(crate) fn link_authority(
             )?;
             check(tx, Some(work.0), &[], std::slice::from_ref(&subject))?;
             link_subjects_at(connection, work.0, next, &[subject])?;
+        }
+        AuthorityRole::EditionContribution {
+            instance,
+            kind,
+            heading,
+            relator,
+            identifier,
+        } => {
+            let contribution = NewContribution {
+                kind: *kind,
+                heading: heading.clone(),
+                role: relator.clone(),
+                role_term: None,
+                primary: false,
+                name_parts: Vec::new(),
+                identifiers: authority_record(identifier.as_deref()),
+                authority: None,
+            };
+            let row_version =
+                crate::edition_contributions::link(tx, work, *instance, &contribution)?;
+            return Ok(CatalogOutput::InstanceUpdated {
+                instance: *instance,
+                row_version,
+            });
         }
         AuthorityRole::PublicationPlace { instance, heading } => {
             return publication_place(tx, link.work, *instance, heading);
@@ -603,10 +629,12 @@ impl AuthorityReader for ElzevirStore {
             .read(|c| {
                 c.query_row(
                     "SELECT kind, heading, row_version,
-                            (SELECT count(DISTINCT work_id) FROM contributions
+                            (SELECT count(DISTINCT work_id) FROM authority_uses
                              WHERE agent_id = agents.id),
-                            (SELECT count(*) FROM instances WHERE work_id IN
-                                (SELECT work_id FROM contributions WHERE agent_id = agents.id))
+                            (SELECT count(DISTINCT i.id) FROM authority_uses u
+                             JOIN instances i ON i.work_id = u.work_id
+                                             AND coalesce(u.instance_id, i.id) = i.id
+                             WHERE u.agent_id = agents.id)
                      FROM agents WHERE id = ?1",
                     params![id.0],
                     |row| {
@@ -642,6 +670,10 @@ impl AuthorityReader for ElzevirStore {
                         "SELECT DISTINCT i.kind, i.value FROM contribution_identifiers i
                          JOIN contributions c ON c.work_id = i.work_id
                                              AND c.position = i.contribution
+                         WHERE c.agent_id = ?1
+                         UNION SELECT i.kind, i.value FROM instance_contribution_identifiers i
+                         JOIN instance_contributions c ON c.instance_id = i.instance_id
+                                                      AND c.position = i.contribution
                          WHERE c.agent_id = ?1 UNION SELECT i.kind,i.value FROM authority_identifiers i
                          JOIN authority_nodes n ON n.id=i.node_id WHERE n.agent_id=?1
                          UNION SELECT kind, value FROM agent_own_identifiers WHERE agent_id = ?1

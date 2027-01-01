@@ -11,7 +11,7 @@ use rusqlite::{Connection, params};
 const COUNT: &str = "SELECT
     (SELECT count(*) FROM authority_nodes),
     (SELECT count(*) FROM agents a
-     WHERE EXISTS (SELECT 1 FROM contributions c WHERE c.agent_id = a.id)
+     WHERE EXISTS (SELECT 1 FROM authority_uses c WHERE c.agent_id = a.id)
        AND NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.agent_id = a.id))
     + (SELECT count(*) FROM subjects s
        WHERE s.uncontrolled = 0
@@ -22,7 +22,7 @@ const COUNT: &str = "SELECT
 /// first, since recording one of them settles the most records.
 const PAGE: &str =
     "SELECT 0 AS class, a.id, a.kind, a.heading, NULL, count(DISTINCT c.work_id) AS works
-     FROM contributions c JOIN agents a ON a.id = c.agent_id
+     FROM authority_uses c JOIN agents a ON a.id = c.agent_id
      WHERE NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.agent_id = a.id)
      GROUP BY a.id
      UNION ALL

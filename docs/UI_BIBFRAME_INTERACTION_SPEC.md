@@ -276,7 +276,7 @@ The sketch shows things the current schema (migration 4) does not yet store. Eac
 
 | Gap | Proposal | MARC |
 |---|---|---|
-| Edition contributors (illustrator, translator) | `instance_contributions` (like `contributions`, linked to the Instance) | 700/710 with `$4`, separated from Work contributions by role rule in 1.6 |
+| Edition contributors (illustrator, translator) | **done**, but for MARC ([authorities](specs/catalog/authorities.md), items 90 to 97): `instance_contributions` (like `contributions`, linked to the Instance) | 700/710 with `$4`, separated from Work contributions by role rule in 1.6 |
 | Tags ("adult," "fiction") | `Tag` vocabulary in `terms` + `work_tags` | local 690 or Elzevir only (decide with Paulo) |
 | Audience | **done** (task 2.1): `works.audience`, in the OPAC | 521 |
 | Notes | **done** (task 2.1): `instance_notes` (general, contents, local), in the index and OPAC | 500, 505, 590 |

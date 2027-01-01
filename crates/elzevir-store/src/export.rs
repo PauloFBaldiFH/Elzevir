@@ -563,6 +563,10 @@ fn stored(c: &Connection, head: Head) -> Result<StoredRecord, ReadFailure> {
         instance: InstanceId(head.instance),
         work: WorkId(head.work),
         record,
+        edition_contributions: crate::edition_contributions::exported(
+            c,
+            InstanceId(head.instance),
+        )?,
     })
 }
 

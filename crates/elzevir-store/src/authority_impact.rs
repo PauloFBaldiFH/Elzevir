@@ -12,50 +12,92 @@ use elzevir_app::listing::sort_key;
 use elzevir_domain::catalog::WorkId;
 use rusqlite::{Connection, OptionalExtension, params};
 
-/// `?1` an agent: the Works a new heading of it changes, as a contributor and, when a
-/// record joins it to a subject, as that subject.
-pub(crate) const AGENT_WORKS: &str = "SELECT work_id FROM contributions WHERE agent_id = ?1
+/// `?1` an agent: the Works a new heading of it changes, as a contributor, of the Work or of
+/// one of its editions, and, when a record joins it to a subject, as that subject.
+const AGENT_WORKS: &str = "SELECT work_id FROM authority_uses WHERE agent_id = ?1
      UNION SELECT w.work_id FROM work_subjects w
            JOIN authority_nodes n ON n.subject_id = w.subject_id WHERE n.agent_id = ?1";
-
 /// `?1` a subject: the same the other way round.
-pub(crate) const SUBJECT_WORKS: &str = "SELECT work_id FROM work_subjects WHERE subject_id = ?1
+const SUBJECT_WORKS: &str = "SELECT work_id FROM work_subjects WHERE subject_id = ?1
+     UNION SELECT u.work_id FROM authority_uses u
+           JOIN authority_nodes n ON n.agent_id = u.agent_id WHERE n.subject_id = ?1";
+
+/// `?1` an agent: the records of [`AGENT_WORKS`] that name it: every one of a Work that does,
+/// and only the editions that do of another (authorities.md, item 94).
+pub(crate) const AGENT_RECORDS: &str = "SELECT i.id FROM authority_uses u
+           JOIN instances i ON i.work_id = u.work_id AND coalesce(u.instance_id, i.id) = i.id
+           WHERE u.agent_id = ?1
+     UNION SELECT i.id FROM work_subjects w
+           JOIN authority_nodes n ON n.subject_id = w.subject_id
+           JOIN instances i ON i.work_id = w.work_id WHERE n.agent_id = ?1";
+/// `?1` a subject: the same the other way round.
+pub(crate) const SUBJECT_RECORDS: &str = "SELECT i.id FROM work_subjects w
+           JOIN instances i ON i.work_id = w.work_id WHERE w.subject_id = ?1
+     UNION SELECT i.id FROM authority_uses u
+           JOIN authority_nodes n ON n.agent_id = u.agent_id
+           JOIN instances i ON i.work_id = u.work_id AND coalesce(u.instance_id, i.id) = i.id
+           WHERE n.subject_id = ?1";
+
+/// `?1` an agent: the Works of [`AGENT_WORKS`] that name it themselves, whose forms hold its
+/// heading.
+pub(crate) const AGENT_OWN_WORKS: &str = "SELECT work_id FROM contributions WHERE agent_id = ?1
+     UNION SELECT w.work_id FROM work_subjects w
+           JOIN authority_nodes n ON n.subject_id = w.subject_id WHERE n.agent_id = ?1";
+/// `?1` a subject: the same the other way round.
+pub(crate) const SUBJECT_OWN_WORKS: &str = "SELECT work_id FROM work_subjects WHERE subject_id = ?1
      UNION SELECT c.work_id FROM contributions c
            JOIN authority_nodes n ON n.agent_id = c.agent_id WHERE n.subject_id = ?1";
+
+/// Each Work that names an agent, itself or in one of its editions, with the role (`NULL`
+/// without one), for the agents `$join` and `$filter` say.
+macro_rules! contributor_roles {
+    ($join:literal, $filter:literal) => {
+        concat!(
+            "SELECT c.work_id, ",
+            role_said!("c", "t"),
+            ", 0 FROM contributions c LEFT JOIN terms t ON t.id = c.role ",
+            $join,
+            " WHERE ",
+            $filter,
+            " UNION SELECT i.work_id, ",
+            role_said!("c", "t"),
+            ", 0 FROM instance_contributions c JOIN instances i ON i.id = c.instance_id
+              LEFT JOIN terms t ON t.id = c.role ",
+            $join,
+            " WHERE ",
+            $filter
+        )
+    };
+}
 
 /// `?1` an agent: each Work that names it, with the role (`NULL` without one) and whether
 /// it is a subject.
 const AGENT_ROLES: &str = concat!(
-    "SELECT c.work_id, ",
-    role_said!("c", "t"),
-    ", 0
-     FROM contributions c LEFT JOIN terms t ON t.id = c.role WHERE c.agent_id = ?1
-     UNION SELECT w.work_id, NULL, 1 FROM work_subjects w
+    contributor_roles!("", "c.agent_id = ?1"),
+    " UNION SELECT w.work_id, NULL, 1 FROM work_subjects w
            JOIN authority_nodes n ON n.subject_id = w.subject_id WHERE n.agent_id = ?1"
 );
-
 /// `?1` a subject: the same the other way round.
 const SUBJECT_ROLES: &str = concat!(
-    "SELECT work_id, NULL, 1 FROM work_subjects WHERE subject_id = ?1
-     UNION SELECT c.work_id, ",
-    role_said!("c", "t"),
-    ", 0 FROM contributions c
-           JOIN authority_nodes n ON n.agent_id = c.agent_id
-           LEFT JOIN terms t ON t.id = c.role WHERE n.subject_id = ?1"
+    "SELECT work_id, NULL, 1 FROM work_subjects WHERE subject_id = ?1 UNION ",
+    contributor_roles!(
+        "JOIN authority_nodes n ON n.agent_id = c.agent_id",
+        "n.subject_id = ?1"
+    )
 );
 
 /// The same with only the agent's own links, and only the subject's: those a merge moves.
 const OWN_AGENT: Statements = Statements {
-    works: "SELECT work_id FROM contributions WHERE agent_id = ?1",
-    roles: concat!(
-        "SELECT c.work_id, ",
-        role_said!("c", "t"),
-        ", 0
-            FROM contributions c LEFT JOIN terms t ON t.id = c.role WHERE c.agent_id = ?1"
-    ),
+    works: "SELECT work_id FROM authority_uses WHERE agent_id = ?1",
+    records: "SELECT i.id FROM authority_uses u
+              JOIN instances i ON i.work_id = u.work_id AND coalesce(u.instance_id, i.id) = i.id
+              WHERE u.agent_id = ?1",
+    roles: contributor_roles!("", "c.agent_id = ?1"),
 };
 const OWN_SUBJECT: Statements = Statements {
     works: "SELECT work_id FROM work_subjects WHERE subject_id = ?1",
+    records: "SELECT i.id FROM work_subjects w JOIN instances i ON i.work_id = w.work_id
+              WHERE w.subject_id = ?1",
     roles: "SELECT work_id, NULL, 1 FROM work_subjects WHERE subject_id = ?1",
 };
 
@@ -63,6 +105,8 @@ const OWN_SUBJECT: Statements = Statements {
 struct Statements {
     /// `?1` the authority: the Works.
     works: &'static str,
+    /// `?1` the authority: the records of those Works that name it.
+    records: &'static str,
     /// `?1` the authority: each Work with each way it names it.
     roles: &'static str,
 }
@@ -78,6 +122,7 @@ const fn statements(authority: LinkedAuthority, scope: ImpactScope) -> (Statemen
         (LinkedAuthority::Agent(id), ImpactScope::Correction) => (
             Statements {
                 works: AGENT_WORKS,
+                records: AGENT_RECORDS,
                 roles: AGENT_ROLES,
             },
             id.0,
@@ -85,6 +130,7 @@ const fn statements(authority: LinkedAuthority, scope: ImpactScope) -> (Statemen
         (LinkedAuthority::Subject(id), ImpactScope::Correction) => (
             Statements {
                 works: SUBJECT_WORKS,
+                records: SUBJECT_RECORDS,
                 roles: SUBJECT_ROLES,
             },
             id.0,
@@ -111,15 +157,21 @@ pub(crate) fn impact(
         LinkedAuthority::Agent(_) => "SELECT 1 FROM agents WHERE id = ?1",
         LinkedAuthority::Subject(_) => "SELECT 1 FROM subjects WHERE id = ?1",
     };
-    let (Statements { works, roles }, id) = statements(authority, scope);
+    let (
+        Statements {
+            works,
+            records,
+            roles,
+        },
+        id,
+    ) = statements(authority, scope);
     if c.query_row(known, params![id], |_| Ok(()))
         .optional()?
         .is_none()
     {
         return Ok(None);
     }
-    // `works` is one of the constants above, never input.
-    let records = format!("SELECT id FROM instances WHERE work_id IN ({works})");
+    // `works` and `records` are among the constants above, never input.
     let by_work = roles_by_work(c, roles, id)?;
     Ok(Some(AuthorityImpact {
         works: by_work.len(),

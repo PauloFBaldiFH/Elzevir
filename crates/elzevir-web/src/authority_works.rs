@@ -14,7 +14,7 @@ use elzevir_app::listing::FamilyHead;
 use elzevir_domain::catalog::{AgentId, SubjectId};
 use elzevir_web_templates::{AuthorityWorkView, AuthorityWorksDialog};
 
-use crate::authority_unlink::how;
+use crate::authority_unlink::{edition, how};
 use crate::editing::family_page;
 use crate::icons::{agent_icon, subject_icon};
 use crate::staff::current_session;
@@ -87,7 +87,13 @@ fn view(t: &I18n, subject: bool, work: AuthorityWork) -> AuthorityWorkView {
             .map_or(FamilyHead::Work(work.work.work), FamilyHead::Hub),
     );
     AuthorityWorkView {
-        how: how(t, subject, &work.work),
+        how: (subject || work.work.named).then(|| how(t, subject, &work.work)),
+        editions: work
+            .work
+            .editions
+            .into_iter()
+            .map(|it| edition(t, it))
+            .collect(),
         family,
         date: work.date,
         instances: u64::try_from(work.work.instances).unwrap_or(u64::MAX),

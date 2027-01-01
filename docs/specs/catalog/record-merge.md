@@ -10,6 +10,7 @@
     | Part | What it becomes |
     |---|---|
     | Title, edition, place, publisher, date, extent, series; whether the OPAC hides it | One value. Only one of the two has it: that one. Both have it, and equal: it. Both have it, and different: the person decides (item 3) |
+    | Contributors of the edition alone | As the contributions of a Work, above ([authorities](authorities.md), item 96) |
     | Identifiers, notes, classes, statements | The kept one's, in their order, then those of the absorbed one that it does not have yet |
 
     The administrative metadata (`bf:adminMetadata`) is of the record, not of the resource, so the kept one keeps its own and takes none: with two, its control number would be ambiguous. The kept one also keeps its source record and its original record. Those of the absorbed one wait in the bin with it.

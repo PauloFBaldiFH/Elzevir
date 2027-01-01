@@ -154,8 +154,12 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         CatalogOutput::ItemMoved { .. }
         | CatalogOutput::InstanceMoved { .. }
         | CatalogOutput::WorkMoved { .. } => moved(output),
-        CatalogOutput::AuthorityUnlinked { works }
-        | CatalogOutput::AuthoritiesMerged { works, .. }
+        CatalogOutput::AuthorityUnlinked { works, editions } => works
+            .iter()
+            .map(|w| work(w.0))
+            .chain(editions.iter().map(|edition| instance(edition.0)))
+            .collect(),
+        CatalogOutput::AuthoritiesMerged { works, .. }
         | CatalogOutput::HeadingsLinked { works, .. } => works.iter().map(|w| work(w.0)).collect(),
         CatalogOutput::AuthoritiesApart(apart) => apart.works.iter().map(|w| work(w.0)).collect(),
         CatalogOutput::HubTurnedSeries { hub, works } => {
@@ -521,7 +525,9 @@ fn change_of(command: &WriteCommand) -> Change {
         CatalogCommand::SetStatements(_) => Change::Edited(Vec::new()),
         CatalogCommand::LinkAuthority(link) => Change::Edited(vec![Part::Field(
             match link.role {
-                AuthorityRole::Contribution { .. } => "Contributions",
+                AuthorityRole::Contribution { .. } | AuthorityRole::EditionContribution { .. } => {
+                    "Contributions"
+                }
                 AuthorityRole::Subject { .. } => "Subjects",
                 AuthorityRole::PublicationPlace { .. } => "Place",
             }

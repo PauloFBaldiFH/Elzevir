@@ -1940,6 +1940,8 @@ const MIGRATIONS: &[&str] = &[
     // 527: what an additional patron field of sensitive data is needed for, a column added by
     // `patron_fields::add_purpose_column`.
     "",
+    // 528: the contributors of one edition (authorities.md, items 90 to 97).
+    include_str!("instance_contributions.sql"),
 ];
 
 /// The migration that creates `match_keys`.

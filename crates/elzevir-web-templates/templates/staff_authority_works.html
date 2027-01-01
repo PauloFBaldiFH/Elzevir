@@ -6,7 +6,7 @@
   {% else %}
   <ul class="authority-works">
     {% for work in works %}
-    <li><a href="{{ work.family }}" class="move-title">{{ work.title }}</a> <span class="muted">{% if let Some(date) = work.date %}· {{ date }} {% endif %}· {{ work.how }} · {{ self.records_text(work) }}</span></li>
+    <li><a href="{{ work.family }}" class="move-title">{{ work.title }}</a> <span class="muted">{% if let Some(date) = work.date %}· {{ date }} {% endif %}{% if let Some(how) = work.how %}· {{ how }} {% endif %}· {{ self.records_text(work) }}</span>{% for edition in work.editions %}<br><span class="muted">{{ t.get("unlink-only-edition") }} {{ edition.name }} · {{ edition.how }}</span>{% endfor %}</li>
     {% endfor %}
   </ul>
   {% endif %}

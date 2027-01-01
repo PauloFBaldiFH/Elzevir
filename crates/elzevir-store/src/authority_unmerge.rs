@@ -11,11 +11,12 @@ use elzevir_app::authority_unmerge::{
 };
 use elzevir_app::catalog::{AuthorityLink, CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
-use elzevir_domain::catalog::{AgentId, BatchId, SubjectId, WorkId};
+use elzevir_domain::catalog::{AgentId, BatchId, InstanceId, SubjectId, WorkId};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::cached::CachedStatements;
 use crate::catalog::refused;
+use crate::edition_contributions;
 use crate::{
     CommandFailed, StoreError, WriteTx, authority_own_identifiers, authority_search_terms,
 };
@@ -50,18 +51,73 @@ struct Class {
     /// `?1` the record, `?2` the authority that has it, `?3` the one that gets it back,
     /// `?4` its version.
     move_record: &'static str,
-    /// `?1` a Work: position, authority, relator, relator term, main-entry mark.
+    /// The links of a Work to authorities of the class.
+    of_work: Links,
+}
+
+/// The statements of the links of one kind of owner, a Work or an Instance: constants, never
+/// built from input.
+struct Links {
+    /// `?1` the owner: position, authority, relator, relator term, main-entry mark.
     links: &'static str,
-    /// `?1` a Work: link, kind and value of the identifiers of its links, in order.
+    /// `?1` the owner: link, kind and value of the identifiers of its links, in order.
     identifiers: &'static str,
-    /// `?1` a Work; the identifiers go by `ON DELETE CASCADE`.
+    /// `?1` the owner; the identifiers go by `ON DELETE CASCADE`.
     forget_links: &'static str,
-    /// `?1` a Work, `?2` position, `?3` authority, `?4` relator, `?5` relator term, `?6`
+    /// `?1` the owner, `?2` position, `?3` authority, `?4` relator, `?5` relator term, `?6`
     /// main-entry mark.
     add_link: &'static str,
-    /// `?1` a Work, `?2` link, `?3` position, `?4` kind, `?5` value.
+    /// `?1` the owner, `?2` link, `?3` position, `?4` kind, `?5` value.
     add_identifier: &'static str,
+    /// `?1` a merge, `?2` the owner, `?3` its links before, `?4` after.
+    keep: &'static str,
+    /// `?1` a merge: each owner, with its links before and after.
+    kept: &'static str,
 }
+
+/// Where the links of the Works a merge changed are.
+macro_rules! kept_links {
+    ($table:literal, $owner:literal) => {
+        [
+            concat!(
+                "INSERT INTO ",
+                $table,
+                " (merge_id, ",
+                $owner,
+                ", before, after) VALUES (?1, ?2, ?3, ?4)"
+            ),
+            concat!(
+                "SELECT ",
+                $owner,
+                ", before, after FROM ",
+                $table,
+                " WHERE merge_id = ?1 ORDER BY ",
+                $owner
+            ),
+            concat!("DELETE FROM ", $table, " WHERE merge_id = ?1"),
+        ]
+    };
+}
+
+const WORKS_KEPT: [&str; 3] = kept_links!("authority_merge_works", "work_id");
+const EDITIONS_KEPT: [&str; 3] = kept_links!("authority_merge_instances", "instance_id");
+
+/// The links of an Instance to agents; none is a main entry (authorities.md, item 91).
+const OF_EDITION: Links = Links {
+    links: "SELECT position, agent_id, role, role_term, 0 FROM instance_contributions
+            WHERE instance_id = ?1 ORDER BY position",
+    identifiers: "SELECT contribution, kind, value FROM instance_contribution_identifiers
+                  WHERE instance_id = ?1 ORDER BY contribution, position",
+    forget_links: "DELETE FROM instance_contributions WHERE instance_id = ?1",
+    add_link:
+        "INSERT INTO instance_contributions (instance_id, position, agent_id, role, role_term)
+               SELECT ?1, ?2, ?3, ?4, ?5 WHERE ?6 = 0",
+    add_identifier: "INSERT INTO instance_contribution_identifiers
+                         (instance_id, contribution, position, kind, value)
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+    keep: EDITIONS_KEPT[0],
+    kept: EDITIONS_KEPT[1],
+};
 
 const AGENT: Class = Class {
     name: "agent",
@@ -81,16 +137,21 @@ const AGENT: Class = Class {
     record: "SELECT id FROM authority_nodes WHERE agent_id = ?1",
     move_record: "UPDATE authority_nodes SET agent_id = ?3, agent_version = ?4
                   WHERE id = ?1 AND agent_id = ?2",
-    links: "SELECT position, agent_id, role, role_term, is_primary FROM contributions
-            WHERE work_id = ?1 ORDER BY position",
-    identifiers: "SELECT contribution, kind, value FROM contribution_identifiers
-                  WHERE work_id = ?1 ORDER BY contribution, position",
-    forget_links: "DELETE FROM contributions WHERE work_id = ?1",
-    add_link: "INSERT INTO contributions (work_id, position, agent_id, role, role_term, is_primary)
-               VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-    add_identifier: "INSERT INTO contribution_identifiers
-                         (work_id, contribution, position, kind, value)
-                     VALUES (?1, ?2, ?3, ?4, ?5)",
+    of_work: Links {
+        links: "SELECT position, agent_id, role, role_term, is_primary FROM contributions
+                WHERE work_id = ?1 ORDER BY position",
+        identifiers: "SELECT contribution, kind, value FROM contribution_identifiers
+                      WHERE work_id = ?1 ORDER BY contribution, position",
+        forget_links: "DELETE FROM contributions WHERE work_id = ?1",
+        add_link:
+            "INSERT INTO contributions (work_id, position, agent_id, role, role_term, is_primary)
+                   VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        add_identifier: "INSERT INTO contribution_identifiers
+                             (work_id, contribution, position, kind, value)
+                         VALUES (?1, ?2, ?3, ?4, ?5)",
+        keep: WORKS_KEPT[0],
+        kept: WORKS_KEPT[1],
+    },
 };
 
 const SUBJECT: Class = Class {
@@ -115,15 +176,19 @@ const SUBJECT: Class = Class {
     record: "SELECT id FROM authority_nodes WHERE subject_id = ?1",
     move_record: "UPDATE authority_nodes SET subject_id = ?3, subject_version = ?4
                   WHERE id = ?1 AND subject_id = ?2",
-    links: "SELECT position, subject_id, NULL, NULL, 0 FROM work_subjects
-            WHERE work_id = ?1 ORDER BY position",
-    identifiers: "SELECT subject, kind, value FROM subject_identifiers
-                  WHERE work_id = ?1 ORDER BY subject, position",
-    forget_links: "DELETE FROM work_subjects WHERE work_id = ?1",
-    add_link: "INSERT INTO work_subjects (work_id, position, subject_id)
-               SELECT ?1, ?2, ?3 WHERE ?4 IS NULL AND ?5 IS NULL AND ?6 = 0",
-    add_identifier: "INSERT INTO subject_identifiers (work_id, subject, position, kind, value)
-                     VALUES (?1, ?2, ?3, ?4, ?5)",
+    of_work: Links {
+        links: "SELECT position, subject_id, NULL, NULL, 0 FROM work_subjects
+                WHERE work_id = ?1 ORDER BY position",
+        identifiers: "SELECT subject, kind, value FROM subject_identifiers
+                      WHERE work_id = ?1 ORDER BY subject, position",
+        forget_links: "DELETE FROM work_subjects WHERE work_id = ?1",
+        add_link: "INSERT INTO work_subjects (work_id, position, subject_id)
+                   SELECT ?1, ?2, ?3 WHERE ?4 IS NULL AND ?5 IS NULL AND ?6 = 0",
+        add_identifier: "INSERT INTO subject_identifiers (work_id, subject, position, kind, value)
+                         VALUES (?1, ?2, ?3, ?4, ?5)",
+        keep: WORKS_KEPT[0],
+        kept: WORKS_KEPT[1],
+    },
 };
 
 const fn class_of(authority: LinkedAuthority) -> (&'static Class, i64) {
@@ -234,7 +299,26 @@ impl Keeping {
         connection: &Connection,
         work: WorkId,
     ) -> Result<Vec<WorkLink>, StoreError> {
-        links(connection, self.class, work, self.removed, self.kept)
+        links(
+            connection,
+            &self.class.of_work,
+            work.0,
+            (self.removed, self.kept),
+        )
+    }
+
+    /// The links of the edition `edition` now.
+    pub(crate) fn edition_links(
+        &self,
+        connection: &Connection,
+        edition: InstanceId,
+    ) -> Result<Vec<WorkLink>, StoreError> {
+        links(
+            connection,
+            &OF_EDITION,
+            edition.0,
+            (self.removed, self.kept),
+        )
     }
 
     /// Keeps the links `work` had `before`, and those the merge left it.
@@ -245,14 +329,34 @@ impl Keeping {
         before: &[WorkLink],
     ) -> Result<(), StoreError> {
         let after = self.links(connection, work)?;
+        self.keep(connection, &self.class.of_work, work.0, [before, &after])
+    }
+
+    /// The same for the edition `edition`.
+    pub(crate) fn edition(
+        &self,
+        connection: &Connection,
+        edition: InstanceId,
+        before: &[WorkLink],
+    ) -> Result<(), StoreError> {
+        let after = self.edition_links(connection, edition)?;
+        self.keep(connection, &OF_EDITION, edition.0, [before, &after])
+    }
+
+    fn keep(
+        &self,
+        connection: &Connection,
+        sql: &Links,
+        owner: i64,
+        [before, after]: [&[WorkLink]; 2],
+    ) -> Result<(), StoreError> {
         connection.execute_cached(
-            "INSERT INTO authority_merge_works (merge_id, work_id, before, after)
-             VALUES (?1, ?2, ?3, ?4)",
+            sql.keep,
             params![
                 self.merge,
-                work.0,
+                owner,
                 serde_json::to_string(before)?,
-                serde_json::to_string(&after)?
+                serde_json::to_string(after)?
             ],
         )?;
         Ok(())
@@ -323,14 +427,13 @@ fn variants(connection: &Connection, class: &Class, id: i64) -> Result<Vec<Strin
 
 fn links(
     connection: &Connection,
-    class: &Class,
-    work: WorkId,
-    removed: i64,
-    kept: i64,
+    sql: &Links,
+    owner: i64,
+    (removed, kept): (i64, i64),
 ) -> Result<Vec<WorkLink>, StoreError> {
     let mut links: Vec<WorkLink> = connection
-        .prepare_cached(class.links)?
-        .query_map(params![work.0], |row| {
+        .prepare_cached(sql.links)?
+        .query_map(params![owner], |row| {
             let authority: i64 = row.get(1)?;
             Ok(WorkLink {
                 position: row.get(0)?,
@@ -348,8 +451,8 @@ fn links(
             })
         })?
         .collect::<Result<_, _>>()?;
-    let mut statement = connection.prepare_cached(class.identifiers)?;
-    let identifiers = statement.query_map(params![work.0], |row| {
+    let mut statement = connection.prepare_cached(sql.identifiers)?;
+    let identifiers = statement.query_map(params![owner], |row| {
         Ok((row.get::<_, i64>(0)?, (row.get(1)?, row.get(2)?)))
     })?;
     for identifier in identifiers {
@@ -363,12 +466,12 @@ fn links(
 
 fn write_links(
     connection: &Connection,
-    class: &Class,
-    work: WorkId,
+    sql: &Links,
+    owner: i64,
     links: &[WorkLink],
     (removed, kept): (i64, i64),
 ) -> Result<(), StoreError> {
-    connection.execute_cached(class.forget_links, params![work.0])?;
+    connection.execute_cached(sql.forget_links, params![owner])?;
     for link in links {
         let authority = match link.names {
             Names::Removed => removed,
@@ -376,9 +479,9 @@ fn write_links(
             Names::Other(other) => other,
         };
         connection.execute_cached(
-            class.add_link,
+            sql.add_link,
             params![
-                work.0,
+                owner,
                 link.position,
                 authority,
                 link.role,
@@ -388,8 +491,8 @@ fn write_links(
         )?;
         for ((kind, value), position) in link.identifiers.iter().zip(0_i64..) {
             connection.execute_cached(
-                class.add_identifier,
-                params![work.0, link.position, position, kind, value],
+                sql.add_identifier,
+                params![owner, link.position, position, kind, value],
             )?;
         }
     }
@@ -458,7 +561,10 @@ pub(crate) fn undo(tx: &WriteTx<'_>, command: UndoAuthorityMerge) -> Checked<Cat
     let now = Lists::of(connection, class, merge.kept)?;
     let back = bring_back(connection, class, removed, &merge)?;
     give_back_lists(connection, class, back, &merge, &now)?;
-    let (works, left) = give_back_links(connection, class, back, &merge)?;
+    let (works, mut left) = give_back_links(connection, &class.of_work, back, &merge)?;
+    let mut works: Vec<WorkId> = works.into_iter().map(WorkId).collect();
+    let (editions, editions_left) = give_back_links(connection, &OF_EDITION, back, &merge)?;
+    left += editions_left;
     lead_back(connection, class, removed, back, &merge)?;
     close(tx, back, &merge)?;
 
@@ -467,6 +573,18 @@ pub(crate) fn undo(tx: &WriteTx<'_>, command: UndoAuthorityMerge) -> Checked<Cat
     touched.sort_by_key(|work| work.0);
     touched.dedup();
     crate::authority_merge::works_changed(tx, &touched)?;
+    let mut named = edition_contributions::naming(connection, (class.linked)(back))?;
+    named.extend(edition_contributions::naming(
+        connection,
+        (class.linked)(merge.kept),
+    )?);
+    edition_contributions::changed(tx, named.iter(), &touched)?;
+    for edition in editions {
+        let work = edition_contributions::work_of(connection, InstanceId(edition))?;
+        if !works.contains(&work) {
+            works.push(work);
+        }
+    }
     Ok(CatalogOutput::AuthoritiesApart(AuthoritiesApart {
         back: (class.linked)(back),
         kept: (class.linked)(merge.kept),
@@ -500,12 +618,19 @@ fn in_the_way(
             "SELECT later.manifest ->> '$.removed.heading' FROM authority_merge_undo later
              WHERE later.class = ?1 AND later.kept = ?2 AND later.id > ?3
                AND later.manifest IS NOT NULL
-               AND EXISTS (SELECT 1 FROM authority_merge_works mine
-                           JOIN authority_merge_works theirs ON theirs.merge_id = later.id
-                                                            AND theirs.work_id = mine.work_id
-                           WHERE mine.merge_id = ?3
-                             AND json_array_length(theirs.after)
-                                 < json_array_length(theirs.before))
+               AND (EXISTS (SELECT 1 FROM authority_merge_works mine
+                            JOIN authority_merge_works theirs ON theirs.merge_id = later.id
+                                                             AND theirs.work_id = mine.work_id
+                            WHERE mine.merge_id = ?3
+                              AND json_array_length(theirs.after)
+                                  < json_array_length(theirs.before))
+                    OR EXISTS (SELECT 1 FROM authority_merge_instances mine
+                               JOIN authority_merge_instances theirs
+                                 ON theirs.merge_id = later.id
+                                AND theirs.instance_id = mine.instance_id
+                               WHERE mine.merge_id = ?3
+                                 AND json_array_length(theirs.after)
+                                     < json_array_length(theirs.before)))
              ORDER BY later.id DESC LIMIT 1",
             params![class.name, merge.kept, merge.id],
             |row| row.get(0),
@@ -695,34 +820,31 @@ fn give_back_lists(
     Ok(())
 }
 
-/// Each Work names again the one that came back (item 58): the Works that do, and how many
-/// stay.
+/// Each Work and each edition names again the one that came back (item 58): those that do,
+/// and how many stay.
 fn give_back_links(
     connection: &Connection,
-    class: &Class,
+    sql: &Links,
     back: i64,
     merge: &Merge,
-) -> Result<(Vec<WorkId>, usize), StoreError> {
-    let mut statement = connection.prepare_cached(
-        "SELECT work_id, before, after FROM authority_merge_works WHERE merge_id = ?1
-         ORDER BY work_id",
-    )?;
+) -> Result<(Vec<i64>, usize), StoreError> {
+    let mut statement = connection.prepare_cached(sql.kept)?;
     let mut rows = statement.query(params![merge.id])?;
-    let mut works = Vec::new();
+    let mut owners = Vec::new();
     let mut left = 0;
     while let Some(row) = rows.next()? {
-        let work = WorkId(row.get(0)?);
+        let owner: i64 = row.get(0)?;
         let before: Vec<WorkLink> = serde_json::from_str(&row.get::<_, String>(1)?)?;
         let after: Vec<WorkLink> = serde_json::from_str(&row.get::<_, String>(2)?)?;
-        let now = links(connection, class, work, back, merge.kept)?;
+        let now = links(connection, sql, owner, (back, merge.kept))?;
         if let Some(links) = links_apart(&before, &after, &now) {
-            write_links(connection, class, work, &links, (back, merge.kept))?;
-            works.push(work);
+            write_links(connection, sql, owner, &links, (back, merge.kept))?;
+            owners.push(owner);
         } else {
             left += 1;
         }
     }
-    Ok((works, left))
+    Ok((owners, left))
 }
 
 /// The addresses, the marks and the earlier merges that led to the authority do again.
@@ -775,10 +897,9 @@ fn close(tx: &WriteTx<'_>, back: i64, merge: &Merge) -> Result<(), StoreError> {
         "UPDATE authority_merge_undo SET manifest = NULL, returned_as = ?2 WHERE id = ?1",
         params![merge.id, back],
     )?;
-    connection.execute_cached(
-        "DELETE FROM authority_merge_works WHERE merge_id = ?1",
-        params![merge.id],
-    )?;
+    for forget_kept in [WORKS_KEPT[2], EDITIONS_KEPT[2]] {
+        connection.execute_cached(forget_kept, params![merge.id])?;
+    }
     connection.execute_cached(
         "UPDATE operation_batches
          SET undone_at = unixepoch(), undone_by = (SELECT id FROM staff_accounts WHERE id = ?2)
@@ -820,10 +941,9 @@ pub(crate) fn forget(
             "UPDATE authority_merge_undo SET manifest = NULL WHERE id = ?1",
             params![merge],
         )?;
-        connection.execute_cached(
-            "DELETE FROM authority_merge_works WHERE merge_id = ?1",
-            params![merge],
-        )?;
+        for forget_kept in [WORKS_KEPT[2], EDITIONS_KEPT[2]] {
+            connection.execute_cached(forget_kept, params![merge])?;
+        }
     }
     Ok(())
 }
@@ -883,7 +1003,10 @@ fn described(
         let (kept, id): (i64, i64) = (row.get(4)?, row.get(6)?);
         let manifest = manifest_of(id, &row.get::<_, String>(5)?)?;
         let works: i64 = connection.query_row_cached(
-            "SELECT count(*) FROM authority_merge_works WHERE merge_id = ?1",
+            "SELECT count(*) FROM (
+                 SELECT work_id FROM authority_merge_works WHERE merge_id = ?1
+                 UNION SELECT i.work_id FROM authority_merge_instances m
+                       JOIN instances i ON i.id = m.instance_id WHERE m.merge_id = ?1)",
             params![id],
             |row| row.get(0),
         )?;

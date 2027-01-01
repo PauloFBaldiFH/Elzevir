@@ -151,6 +151,7 @@ fn rdf_marks_an_uncontrolled_term_and_names_the_local_source() {
         instance: InstanceId(1),
         work: WorkId(1),
         record: model(&record()),
+        edition_contributions: Vec::new(),
     };
     let turtle = write_turtle(&record_graph(
         &stored,

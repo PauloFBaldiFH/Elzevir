@@ -15,9 +15,9 @@ The cords of the canvas ([listing](listing.md), items 45j to 45l) say how the bl
 |---|---|
 | Work | its Hub ("expression of"); each contributor, the main entry first ("written by" for a main entry, "contribution" for the others); each subject ("about"); its Instances ("edition"); its relations to other Works, then those other Works have to it; its linking entries and those that name it ([linking entries](linking-entries.md), item 16); its series |
 | Hub | its Works ("work") |
-| Instance | its Work ("edition of"); its digital files; its hosts ("in", or the entry's own relationship text); its Items ("item"); its parts ("part"); its linking entries and those that name it |
+| Instance | its Work ("edition of"); who contributed to it alone ("contribution", [authorities](authorities.md), item 93); its digital files; its hosts ("in", or the entry's own relationship text); its Items ("item"); its parts ("part"); its linking entries and those that name it |
 | Item | its Instance ("item of") |
-| Agent | the Works that name it ("main entry of", "contributes to") |
+| Agent | the Works that name it ("main entry of", "contributes to"), then the Instances that do ("contributes to") |
 | Subject | the Works about it ("subject of") |
 
 3. **The role comes from the data.** A contribution's line shows the relator terms stored with it, in order, as the [Works dialog](authorities.md) shows them (item 29), and "main entry" when it is one. An agent with several contributions to one Work is one line with every role, as it is one block and one cord. A contribution without a relator term says "role not given": the list never supposes a role. A subject's line names its kind (topic, place, period, person…), from the subject's stored kind.
@@ -55,7 +55,8 @@ None. Koha's record page lists headings and linked records by MARC field, with n
 
 ## 4. Out of scope
 
-- The contributors of an Instance and its place of publication: neither has a block in the canvas (interaction specification, §10).
+- The place of publication of an Instance: it has no block in the canvas (interaction specification, §10).
+- Giving the role of a contributor of one edition from the list (items 17 to 19): the line says the role, and the link is made again with another.
 - Drawing a cord between two Works: roadmap item `W3-11`, with the relations it reads from `780` and `785`.
 - What other modules hold about a block (holds, orders, subscriptions): `W3-08`.
 - Blocks and cords on the pages of Serials and Acquisitions: [relation map](../interface/relation-map.md).

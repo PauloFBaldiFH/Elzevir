@@ -256,6 +256,8 @@ struct MovedWork {
 struct UnlinkedAuthority {
     /// How many Works no longer name it.
     works: usize,
+    /// How many Instances no longer name it themselves (item 95).
+    editions: usize,
 }
 
 /// The answer to a merge (docs/specs/catalog/authority-merge.md, item 16).
@@ -772,9 +774,11 @@ fn accepted(output: CatalogOutput, new_family: bool) -> Response {
         CatalogOutput::ItemMoved { .. }
         | CatalogOutput::InstanceMoved { .. }
         | CatalogOutput::WorkMoved { .. } => moved(&output),
-        CatalogOutput::AuthorityUnlinked { works } => {
-            Json(UnlinkedAuthority { works: works.len() }).into_response()
-        }
+        CatalogOutput::AuthorityUnlinked { works, editions } => Json(UnlinkedAuthority {
+            works: works.len(),
+            editions: editions.len(),
+        })
+        .into_response(),
         CatalogOutput::AuthoritiesMerged { kept, works, .. } => Json(MergedAuthorities {
             works: works.len(),
             kept: match kept {

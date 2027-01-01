@@ -492,6 +492,7 @@ fn canvas_instance(id: i64, title: &str, hidden: bool) -> FamilyInstance {
             ..item(id, ItemStatus::default())
         }],
         opac_hidden: hidden,
+        agents: Vec::new(),
         elsewhere: 0,
         hidden_by_rule: false,
     }

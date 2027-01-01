@@ -417,6 +417,8 @@ pub const MAX_IDENTIFIER: usize = 256;
 pub enum LinkRoleName {
     /// Contributor of the Work.
     Contribution,
+    /// Contributor of one of its Instances only.
+    EditionContribution,
     /// Subject of the Work.
     Subject,
     /// Place of publication of one of its Instances.
@@ -471,7 +473,22 @@ pub fn link_request(
             relator: code(request.relator),
             identifier,
         }),
-        (LinkRoleName::Contribution, None) => {
+        (LinkRoleName::EditionContribution, Some(kind)) => {
+            if instance.is_none() {
+                errors.push(FieldError {
+                    field: "link",
+                    message_key: "link-error-no-edition",
+                });
+            }
+            instance.map(|instance| AuthorityRole::EditionContribution {
+                instance,
+                kind,
+                heading,
+                relator: code(request.relator),
+                identifier,
+            })
+        }
+        (LinkRoleName::Contribution | LinkRoleName::EditionContribution, None) => {
             errors.push(FieldError {
                 field: "link",
                 message_key: "link-error-not-an-agent",

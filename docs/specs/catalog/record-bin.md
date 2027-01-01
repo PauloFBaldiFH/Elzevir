@@ -11,7 +11,7 @@
     |---|---|
     | Hub | Title, classes and statements, places in saved lists |
     | Work | Title, classification, summary, audience, languages, contributions (agent, role, links), subjects (with their links), relations to other Works, its Hub, classes and statements, places in saved lists |
-    | Instance | Its Work, title, edition, imprint, extent, series, the OPAC flag, identifiers, notes with who may see them, classes and statements, the keys that match it in an import, its origins and source rows (with the import they came from), the covers and the outside cover address, the source record and the original record, places in library and patron lists, the purchase suggestions it answers |
+    | Instance | Its Work, title, edition, imprint, extent, series, the OPAC flag, identifiers, its contributors (agent, role, links), notes with who may see them, classes and statements, the keys that match it in an import, its origins and source rows (with the import they came from), the covers and the outside cover address, the source record and the original record, places in library and patron lists, the purchase suggestions it answers |
     | Item | Its Instance, barcode, accession number, places (with its own, when it is only passing through another), policy, call number, copy number, statuses and their dates, prices, acquisition date, last seen, serial numbering, classes and statements, origins, the serial issue and the order line it came from, the label batches it is in |
 
     Every one also keeps its number and its version. What the store computes from these (the sorting key, the control number, the links between hosts and parts) is computed again on the way back.

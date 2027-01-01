@@ -132,6 +132,8 @@ async fn dialog(
         works: read
             .works
             .into_iter()
+            // An edition's own link is not one of the Work (item 94).
+            .filter(|work| work.named)
             .map(|work| view(t, subject, work))
             .collect(),
     })

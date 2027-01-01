@@ -1,3 +1,12 @@
+-- Undo migration 528 (the contributors of one edition).
+DROP TRIGGER authority_index_edition_moved;
+DROP TRIGGER authority_index_edition_contribution_removed;
+DROP TRIGGER authority_index_edition_contribution_changed;
+DROP TRIGGER authority_index_edition_contribution_added;
+DROP TABLE authority_merge_instances;
+DROP VIEW authority_uses;
+DROP TABLE instance_contribution_identifiers;
+DROP TABLE instance_contributions;
 -- Undo migration 527 (the mark of sensitive data of an additional patron field).
 ALTER TABLE patron_fields DROP COLUMN purpose;
 -- Undo migration 526 (the embargo and the licence of a deposit).

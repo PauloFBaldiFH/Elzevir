@@ -142,6 +142,10 @@ fn complete(
                 });
             }
         }
+        (Block::Instance(edition), Block::Agent(agent))
+        | (Block::Agent(agent), Block::Instance(edition)) => {
+            cord.roles = edition_roles(c, edition, agent)?;
+        }
         (Block::Instance(host), Block::Instance(part)) => {
             cord.place = crate::host_view::place_in(c, host, part)?;
         }
@@ -175,7 +179,7 @@ fn edges(c: &Connection, block: Block) -> Result<Vec<Edge>, ReadFailure> {
                  JOIN works w ON w.id = k.work_id
                  WHERE k.agent_id = ?1 GROUP BY w.id ORDER BY w.sort_key, w.id",
             )?;
-            let edges = statement
+            let mut edges: Vec<Edge> = statement
                 .query_map(params![agent.0], |row| {
                     let relation = if row.get(1)? {
                         Relation::MainEntryOf
@@ -185,6 +189,19 @@ fn edges(c: &Connection, block: Block) -> Result<Vec<Edge>, ReadFailure> {
                     Ok(Edge::To(relation, Block::Work(WorkId(row.get(0)?))))
                 })?
                 .collect::<Result<_, _>>()?;
+            // Then the editions that name it themselves (authorities.md, item 93).
+            edges.extend(to(
+                Relation::ContributesTo,
+                ids(
+                    c,
+                    "SELECT i.id FROM instances i JOIN works w ON w.id = i.work_id
+                     WHERE i.id IN (SELECT instance_id FROM instance_contributions
+                                    WHERE agent_id = ?1)
+                     ORDER BY w.sort_key, w.id, i.id",
+                    agent.0,
+                )?,
+                |id| Block::Instance(InstanceId(id)),
+            ));
             Ok(edges)
         }
         Block::Subject(subject) => Ok(to(
@@ -282,6 +299,16 @@ fn instance_edges(c: &Connection, instance: InstanceId) -> Result<Vec<Edge>, Rea
         ids(c, "SELECT work_id FROM instances WHERE id = ?1", instance.0)?,
         |id| Block::Work(WorkId(id)),
     );
+    edges.extend(to(
+        Relation::Contribution,
+        ids(
+            c,
+            "SELECT agent_id FROM instance_contributions WHERE instance_id = ?1
+             GROUP BY agent_id ORDER BY min(position)",
+            instance.0,
+        )?,
+        |id| Block::Agent(AgentId(id)),
+    ));
     for entry in crate::host_view::hosts(c, instance)?.entries {
         edges.push(host_edge(c, entry)?);
     }
@@ -424,13 +451,36 @@ fn roles(
         .query_map(params![work.0, agent.0], |row| row.get(0))?
         .collect::<Result<_, _>>()?;
     let contributions = rows.len();
+    Ok((each_once(rows), contributions))
+}
+
+/// The same of `agent` in the edition `edition`.
+fn edition_roles(
+    c: &Connection,
+    edition: InstanceId,
+    agent: AgentId,
+) -> Result<Vec<String>, ReadFailure> {
+    let rows = c
+        .prepare_cached(concat!(
+            "SELECT ",
+            role_said!("c", "t"),
+            "
+             FROM instance_contributions c LEFT JOIN terms t ON t.id = c.role
+             WHERE c.instance_id = ?1 AND c.agent_id = ?2 ORDER BY c.position"
+        ))?
+        .query_map(params![edition.0, agent.0], |row| row.get(0))?
+        .collect::<Result<_, _>>()?;
+    Ok(each_once(rows))
+}
+
+fn each_once(said: Vec<Option<String>>) -> Vec<String> {
     let mut roles: Vec<String> = Vec::new();
-    for role in rows.into_iter().flatten() {
+    for role in said.into_iter().flatten() {
         if !roles.contains(&role) {
             roles.push(role);
         }
     }
-    Ok((roles, contributions))
+    roles
 }
 
 /// The family that shows `block`: its Hub's, else its Work's. An authority has none.
