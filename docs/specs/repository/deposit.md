@@ -102,8 +102,7 @@ object returns 503.
 Delivery uses an attachment, checks size and SHA-256 before sending headers,
 and streams the entire file in chunks of up to 256 KiB. A request with
 `Range` also goes through authorization and receives the whole file
-(200). The server allows up to two concurrent deposit page or download
-requests per institution and returns 503 when both slots are occupied.
+(200). The slots of a download are those of stage 5, item 12.
 Responses ask clients and intermediaries to revalidate with the origin on
 each access. The CLI still handles deposits and publication.
 
@@ -234,9 +233,12 @@ versions, audit, backup and the publication rules do not change.
 ### Viewing and download
 
 12. **Slots.** Search, the record page and the deposit page no longer take a
-    repository slot. Only file transfers do, with two slots per institution as
-    in stage 4a. A busy transfer slot answers 503 to a download, never to a
-    page. Since pages are no longer bounded, a page lists a current public file
+    repository slot. Only file transfers do: 64 per institution, and 6 for one
+    visitor, by the network address, so that a few slow connections do not
+    keep the others from downloading. A visitor whose address is not known
+    counts only among the 64. With no slot left, a download answers 503, never
+    a page. Two files are read for their check at once; a download waits up to
+    20 seconds for its turn, and then answers 503. Since pages are no longer bounded, a page lists a current public file
     when its object is present with the recorded size, without reading its
     bytes. The download still checks size and SHA-256 before its headers
     (stage 4a), so a damaged file of the right size is listed and its download

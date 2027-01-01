@@ -2,13 +2,14 @@
 //! A patron choosing a new password from a link sent by e-mail
 //! (docs/specs/opac/patron-account.md, items 28 to 34).
 
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Instant;
 
-use axum::Form;
-use axum::extract::{Query, State};
+use axum::extract::{ConnectInfo, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use axum::{Extension, Form};
 use elzevir_app::account_messages::AccountMessage;
 use elzevir_app::notices::MailNow;
 use elzevir_app::password_recovery::{
@@ -22,7 +23,9 @@ use jiff::Timestamp;
 use serde::Deserialize;
 
 use crate::account_messages::tell;
-use crate::patron_login::{form_token, form_token_matches, password_replaced, with_panel_cookie};
+use crate::patron_login::{
+    Place, form_token, form_token_matches, password_replaced, with_panel_cookie,
+};
 use crate::patron_password::refusal_key;
 use crate::security::random_token;
 use crate::{AppState, render};
@@ -61,6 +64,10 @@ pub(crate) async fn ask_form(State(state): State<AppState>) -> Response {
     ask_page(&state, false)
 }
 
+/// The requests of one address, in 15 minutes, after which its next ones wait (item 30). The
+/// computers of a library reach the server by one address, so it is not a small number.
+pub(crate) const MOST_ASKED: u32 = 20;
+
 /// Fields of the request form.
 #[derive(Deserialize)]
 pub(crate) struct AskFields {
@@ -71,6 +78,7 @@ pub(crate) struct AskFields {
 /// `POST /conta/senha`: the same answer whatever the text matched (items 29 and 30).
 pub(crate) async fn ask(
     State(state): State<AppState>,
+    peer: Option<Extension<ConnectInfo<SocketAddr>>>,
     headers: HeaderMap,
     Form(form): Form<AskFields>,
 ) -> Response {
@@ -83,10 +91,16 @@ pub(crate) async fn ask(
     if let Some(key) = RecoveryKey::parse(&form.who) {
         let counted = key.counted().to_owned();
         let now = Instant::now();
-        if !state.inner.attempts.locked(&counted, now)
+        // Where the address is not known, everybody shares one count.
+        let from = peer.map_or_else(String::new, |peer| peer.0.0.ip().to_canonical().to_string());
+        let asked = &state.inner.recoveries_asked;
+        if asked.begin(&from, now)
+            && state
+                .inner
+                .attempts
+                .begin_from(&counted, Place::Recovery, now)
             && let Ok(secret) = random_token()
         {
-            state.inner.attempts.failed(&counted, now);
             let t = &state.inner.i18n;
             let link = format!("{}/conta/senha/nova?chave={secret}", recovery.address);
             let mail = Mail {
@@ -262,7 +276,10 @@ pub(crate) async fn choose(
         Ok(Some(RecoveryOutput::Finished(Some(patron)))) => {
             password_replaced(&state, Some(patron), None);
             tell(&state, patron, AccountMessage::PasswordChange).await;
-            state.inner.attempts.succeeded(&link.cardnumber);
+            state
+                .inner
+                .attempts
+                .succeeded_from(&link.cardnumber, Place::Recovery);
             new_page(&state, NewPasswordStep::Done, StatusCode::OK)
         }
         Ok(Some(_)) => new_page(&state, NewPasswordStep::Gone, StatusCode::GONE),

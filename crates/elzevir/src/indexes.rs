@@ -96,8 +96,7 @@ impl<'a> Opener<'a> {
             IndexName::Records => root.clone(),
             other => root.join(other.code()),
         };
-        std::fs::create_dir_all(&directory)
-            .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
+        crate::private_folder(&directory)?;
         let read = |index: T| match index.last_change() {
             Ok(reached) => Ok((index, reached)),
             Err(cause) => Err(OpenError::Damaged(cause.0)),

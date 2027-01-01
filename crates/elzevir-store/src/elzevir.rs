@@ -360,6 +360,11 @@ fn set_report_branch(
             elzevir_app::staff_profiles::ProfileRefusal::OwnReportBranch,
         )));
     }
+    crate::staff_delegation::guard_report_branch(
+        tx,
+        StaffId(staff),
+        elzevir_domain::catalog::BranchId(branch),
+    )?;
     let sql = if grant {
         "INSERT INTO report_branch_grants(staff_id,branch_id) VALUES(?1,?2) ON CONFLICT DO NOTHING"
     } else {

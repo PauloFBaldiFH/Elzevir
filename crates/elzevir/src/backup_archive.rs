@@ -336,7 +336,7 @@ pub(crate) fn create_selected(
         Some(pool) => pool.snapshot_controlled(&image, std::sync::Arc::clone(control)),
         None => elzevir_store::snapshot_offline(&directory.join("elzevir.db"), &image),
     }
-    .map_err(|_| "database snapshot failed")?;
+    .map_err(|error| format!("database snapshot failed: {error}"))?;
     if database.bytes > MAX_DB {
         return Err("database exceeds backup limit".to_owned());
     }

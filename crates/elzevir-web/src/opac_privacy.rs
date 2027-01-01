@@ -22,7 +22,7 @@ use elzevir_web_templates::{I18n, OpacPrivacy, PrivacyErasure, PrivacyMonth};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::patron_login::{current_patron, no_store};
+use crate::patron_login::{Place, current_patron, no_store};
 use crate::security::tokens_match;
 use crate::{AppState, WebConfig, render};
 
@@ -361,7 +361,7 @@ async fn checked_password(
     };
     let attempts = &state.inner.attempts;
     // Counted as a sign-in, so an open session cannot be used to guess (item 68).
-    if !attempts.begin(&own.cardnumber, Instant::now()) {
+    if !attempts.begin_from(&own.cardnumber, Place::Session, Instant::now()) {
         return Ok(Err(("opac-login-locked", StatusCode::TOO_MANY_REQUESTS)));
     }
     let card = own.cardnumber.clone();
@@ -369,7 +369,7 @@ async fn checked_password(
     let confirmed = tokio::task::spawn_blocking(move || confirms(&own, &typed))
         .await
         .map_err(|_| {
-            attempts.unjudged(&card);
+            attempts.unjudged_from(&card, Place::Session);
             StatusCode::SERVICE_UNAVAILABLE.into_response()
         })?;
     if !confirmed {
@@ -378,7 +378,7 @@ async fn checked_password(
             StatusCode::UNPROCESSABLE_ENTITY,
         )));
     }
-    attempts.succeeded(&card);
+    attempts.succeeded_from(&card, Place::Session);
     Ok(Ok(()))
 }
 

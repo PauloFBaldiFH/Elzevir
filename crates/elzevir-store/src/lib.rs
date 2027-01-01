@@ -401,6 +401,7 @@ mod shipments;
 mod situation;
 mod spine_labels;
 mod staff_accounts;
+mod staff_delegation;
 mod staff_navigation;
 mod staff_preferences;
 mod staff_profiles;

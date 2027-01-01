@@ -32,14 +32,15 @@ pub(crate) fn policy(image_hosts: &[&str]) -> HeaderValue {
         format!(" img-src 'self'{hosts};")
     };
     HeaderValue::from_str(&format!(
-        "default-src 'self';{images} frame-ancestors 'none'; form-action 'self'"
+        "default-src 'self';{images} base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
     ))
     // The text is made only of the checked characters above.
     .unwrap_or(HeaderValue::from_static(DEFAULT_POLICY))
 }
 
 /// The policy without outside images.
-const DEFAULT_POLICY: &str = "default-src 'self'; frame-ancestors 'none'; form-action 'self'";
+const DEFAULT_POLICY: &str =
+    "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
 
 /// [`headers`] with the server's own page policy, which lets in the images of the outside
 /// cover sources that are on.
@@ -254,8 +255,8 @@ mod tests {
                 "https://images-na.ssl-images-amazon.com"
             ]),
             "default-src 'self'; img-src 'self' https://books.google.com \
-             https://images-na.ssl-images-amazon.com; frame-ancestors 'none'; \
-             form-action 'self'"
+             https://images-na.ssl-images-amazon.com; base-uri 'self'; \
+             frame-ancestors 'none'; form-action 'self'"
         );
         // Anything else than a plain https origin is left out.
         assert_eq!(
