@@ -251,6 +251,9 @@ the member and logical row.
   choose from (see "Choosing among alternatives"). An inventory from
   another key discovery version is refused. A set captured for patrons gets
   a patron draft instead ("Writing patrons", point 13).
+- **One table.** A set with one table has nothing to compare, so key
+  discovery does not run on it and the draft comes from its header and from
+  what the source declares.
 - **Editing.** The Staff review edits the mapping and the optional source
   fields and shows the canonical recipe with its digest. Its first form
   takes the recipe text on the source set page, needs the source inventory
@@ -1155,7 +1158,8 @@ N:N shapes are read from the link index of point 7.
    titles carry for it; a refused title adds none, and the list is left out
    when the recipe has no links. Staff adds a "Links" part to the recipe page, listing each
    mapping with its role, shape, member and columns, and the decision
-   `link` for subject columns; mappings are added and changed in the
+   `link` for subject columns; mappings on the title's own row can be
+   chosen there (point 11), and the others are added and changed in the
    recipe text. The write step shows the link counts and the titles that
    `differs` or are refused for a link, with the reason.
 10. **Search and export.** Written contributions and subjects are indexed
@@ -1163,6 +1167,37 @@ N:N shapes are read from the link index of point 7.
     subject it got from a recipe, and MARC export writes them as 1XX, 7XX
     and 6XX, and the place in `$a` of the publication field (`260` or
     `264`).
+11. **Choosing a link on the screen.** In a catalog of one table, such as
+    one that comes from CDS/ISIS, the authors and the subjects are columns of
+    the title's own row. The destination of such a column is chosen in the
+    recipe review with every other destination, by a name:
+
+    | Name | What the column gives |
+    | --- | --- |
+    | `link.main.K` | contributions of agent kind `K`, the first one the main entry |
+    | `link.contribution.K` | contributions of agent kind `K` |
+    | `link.subject.K.L` | subjects of kind `K` from list `L`: a thesaurus code such as `local`, or `uncontrolled` |
+    | `link.subject.K` | the same with the list still to be decided: the recipe stays a draft |
+    | `link.place`, `link.publisher`, `link.note` | the place, the publisher or a staff note |
+
+    - The names are a way to write a link mapping, not a part of the format:
+      the recipe keeps the mapping and the decision `link`. Choosing one
+      makes the mapping, and the recipe takes the version that holds it;
+      another destination takes the mapping away.
+    - A mapping that says more than a name can (a relator, an identifier
+      column, a column of kinds, a label) is shown as `link`, and `link` sent
+      back keeps it as it is. Another destination in its place replaces it,
+      and the other columns it read become `pending`, never dropped silently.
+    - There is no default: the list of a subject is always the person's
+      choice, and nothing proposes that a column is an author.
+    - **Separator.** Beside the destination, each subject column has the
+      character that separates several values in a cell (`separator`). Empty
+      is one value. It is the recipe's own field and its rules are the same.
+    - **Key.** In a recipe with one table, whose key no other table refers to,
+      the review also offers the column that identifies each row. None is
+      preselected unless the source declares it; the rehearsal counts blank
+      and repeated keys, as always. A key of several columns is shown and
+      stays as it is until another is chosen.
 
 ## References with orphans
 

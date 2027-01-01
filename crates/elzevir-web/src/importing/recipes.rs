@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Authenticated review of an import recipe against one private source set.
-use super::recipe_columns;
 use super::recipe_links::{link_roles, links_view, page_links, refused_title};
 use super::recipe_patrons::part;
 use super::{AppState, ImportSession, tokens_match};
+use super::{recipe_columns, recipe_own};
 use axum::extract::{Form, Path, State};
 use axum::http::StatusCode;
 use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
@@ -51,11 +51,7 @@ fn submission(form: Vec<(String, String)>) -> Result<Review, String> {
     let text = fields.remove("recipe").ok_or(invalid)?;
     // The parse error names the rule that failed and never echoes the text.
     let mut recipe = Recipe::parse(text.as_bytes()).map_err(|error| error.to_string())?;
-    for decision in &mut recipe.mapping.columns {
-        if let Some(target) = fields.remove(&format!("target-{}", decision.position)) {
-            target.trim().clone_into(&mut decision.target);
-        }
-    }
+    recipe_own::choose(&mut recipe, &mut fields)?;
     if let Some(items) = &mut recipe.mapping.items {
         for decision in &mut items.columns {
             if let Some(target) = fields.remove(&format!("item-target-{}", decision.position)) {
@@ -476,19 +472,8 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
         .and_then(|index| recipe.source.members.get(index))
         .map(|member| member.columns.as_slice())
         .unwrap_or_default();
-    let columns = recipe
-        .mapping
-        .columns
-        .iter()
-        .map(|decision| {
-            let header = headers
-                .iter()
-                .find(|column| column.position == decision.position)
-                .map(|column| column.header.clone())
-                .unwrap_or_default();
-            (decision.position, header, decision.target.clone())
-        })
-        .collect();
+    let columns = recipe_own::columns(recipe, headers);
+    let key = recipe_own::keys(recipe);
     let items = items_view(recipe, review.report.rehearsal.items.as_ref());
     let links = links_view(recipe, &review.report.rehearsal.links);
     // Taking sources needs the patrons permission, so whoever sees this
@@ -541,6 +526,8 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
         offerable: review.report.offerable,
         canonical,
         columns,
+        own_links: recipe_own::offered(),
+        key,
         targets: sheet::description_targets(),
         items,
         item_targets: item_targets(),
