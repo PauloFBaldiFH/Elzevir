@@ -640,6 +640,7 @@ mod tests {
             job: format!("{:032x}", 7),
             archive: selected.clone(),
             state: "op-interrupted",
+            damaged: None,
         });
         let open = |panel: &mut Panel| {
             crate::backup_center::apply(

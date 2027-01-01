@@ -35,7 +35,7 @@ use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver
 use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
 
 use crate::config;
-use crate::http_client::agent;
+use crate::http_client::{agent, any_agent};
 use crate::logging::{self, Event};
 use crate::source_directory::{self, Directory};
 use crate::stoppable::{Connection, agent_until, remaining};
@@ -282,6 +282,11 @@ impl HttpTransport {
     /// The transport, or why TLS cannot be set up.
     pub(crate) fn new() -> Result<Self, String> {
         Ok(Self::of(agent(0, MAX_TIMEOUT, false)?.config()))
+    }
+
+    /// The transport of the screens, which are there also when TLS cannot be set up.
+    fn for_screens() -> Self {
+        Self::of(any_agent(0, MAX_TIMEOUT, false).config())
     }
 
     /// One that nothing stops, with agents of `config`.
@@ -706,28 +711,32 @@ pub(crate) fn connect(
     store: &Arc<ElzevirStore>,
     list: &Arc<Directory>,
     instance: &str,
-) -> Result<AppState, String> {
-    let sources = Arc::new(OperatorSources::new(Arc::clone(list), instance)?);
+) -> AppState {
+    let sources = Arc::new(OperatorSources::new(Arc::clone(list), instance));
     let of_authorities = Arc::clone(&sources);
-    Ok(state
+    let tester = Tester {
+        transport: HttpTransport::for_screens(),
+        folder: list.folder().to_owned(),
+    };
+    state
         .with_draft_sources_of(move |staff| sources.of(staff, ServerRecords::Bibliographic))
         .with_authority_sources_of(move |staff| of_authorities.of(staff, ServerRecords::Authority))
         .with_source_servers(Arc::clone(list) as _)
         .with_server_discovery(Arc::clone(store) as _)
-        .with_latest_servers(Arc::new(WebLatestList(HttpTransport::new()?)))
-        .with_server_tester(Arc::new(Tester::new(list.folder())?)))
+        .with_latest_servers(Arc::new(WebLatestList(HttpTransport::for_screens())))
+        .with_server_tester(Arc::new(tester))
 }
 
 impl OperatorSources {
     /// The servers of `list`, logged under the server's `instance`.
-    pub(crate) fn new(list: Arc<Directory>, instance: &str) -> Result<Self, String> {
-        Ok(Self {
+    pub(crate) fn new(list: Arc<Directory>, instance: &str) -> Self {
+        Self {
             list,
-            transport: Arc::new(HttpTransport::new()?),
+            transport: Arc::new(HttpTransport::for_screens()),
             pace: Arc::default(),
             kept: Arc::default(),
             instance: instance.into(),
-        })
+        }
     }
 
     /// The servers that answer with `records` and that `staff` asks.

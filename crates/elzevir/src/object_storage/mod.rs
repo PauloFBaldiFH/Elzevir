@@ -6,6 +6,7 @@ mod bucket;
 mod download;
 mod google;
 mod labels;
+mod paced;
 mod parts;
 use axum::http::{Request, Response, StatusCode};
 pub(crate) use bucket::Bucket;
@@ -17,6 +18,7 @@ pub(crate) use labels::NONE;
 use opendal::{
     Buffer, ErrorKind, HttpBody, HttpTransport, HttpTransporter, Operator, services::Webdav,
 };
+use paced::{Pace, Paced};
 use parts::put_file;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
@@ -569,8 +571,12 @@ fn secure_transport() -> Result<HttpTransporter, String> {
     Ok(HttpTransporter::new(WebdavTransport(secure_client()?)))
 }
 
-fn secure_client() -> Result<opendal_http_transport_reqwest::ReqwestTransport, String> {
-    https_client().map(opendal_http_transport_reqwest::ReqwestTransport::new)
+fn secure_client() -> Result<Paced, String> {
+    https_client().map(|client| {
+        Paced::new(opendal_http_transport_reqwest::ReqwestTransport::new(
+            client,
+        ))
+    })
 }
 
 fn https_client() -> Result<reqwest::Client, String> {
@@ -578,14 +584,22 @@ fn https_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .https_only(true)
         .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_mins(1))
+        .connect_timeout(Duration::from_secs(30))
+        // The most that any answer may take to come whole; each request has its own time.
+        .timeout(Pace::USUAL.allows(PART).saturating_add(Pace::USUAL.grace))
         .build()
-        .map_err(|_| "Cannot initialize secure storage.".to_owned())
+        .map_err(|_| {
+            if crate::http_client::has_certificates() {
+                "Cannot initialize secure storage.".to_owned()
+            } else {
+                crate::http_client::NO_CERTIFICATES.to_owned()
+            }
+        })
 }
 // OpenDAL WebDAV 0.59.5 classifies HTTP 401 as Unexpected. Preserve the
 // access refusal before the backend converts the response into a generic error.
 #[derive(Debug)]
-struct WebdavTransport(opendal_http_transport_reqwest::ReqwestTransport);
+struct WebdavTransport(Paced);
 
 impl HttpTransport for WebdavTransport {
     async fn fetch(&self, mut request: Request<Buffer>) -> opendal::Result<Response<HttpBody>> {
@@ -631,15 +645,19 @@ fn bounded(file: File) -> Result<Vec<u8>, String> {
     Ok(data)
 }
 fn failure(error: &opendal::Error) -> String {
-    // Only Google Drive says that the account is full; the kinds have no word for it.
-    if error.message() == FULL {
+    // The kinds have no word for an account that is full, nor for a line that is slow. An S3
+    // service may refuse the object with a code of its own.
+    if error.message() == FULL || error.message().contains("QuotaExceeded") {
         return FULL.into();
+    }
+    if error.message() == SLOW {
+        return SLOW.into();
     }
     match error.kind() {
         ErrorKind::PermissionDenied => DENIED,
         // S3 reports a missing bucket as a configuration error.
         ErrorKind::NotFound | ErrorKind::ConfigInvalid => MISSING,
-        _ => "Cannot confirm the remote copy. Check the connection and try the same file again.",
+        _ => UNCONFIRMED,
     }
     .into()
 }
@@ -660,9 +678,9 @@ async fn read_object(
     let mut buf = vec![0; 65536];
     let mut total = 0u64;
     loop {
-        let n = reader
-            .read(&mut buf)
+        let n = tokio::time::timeout(Pace::USUAL.grace, reader.read(&mut buf))
             .await
+            .map_err(|_| INTERRUPTED)?
             .map_err(|error| match error.kind() {
                 std::io::ErrorKind::NotFound => MISSING,
                 std::io::ErrorKind::PermissionDenied => DENIED,
@@ -691,8 +709,31 @@ fn check_hash(sum: Sha256, digest: &str) -> Result<(), String> {
 async fn put(op: &Operator, data: Vec<u8>, digest: &str) -> Result<(), String> {
     write_missing(op, digest, data).await?;
     let mut sum = Sha256::new();
-    read_object(op, digest, PART, std::io::sink(), &mut sum).await?;
-    check_hash(sum, digest)
+    read_back(op, digest, PART, &mut sum).await?;
+    check_hash(sum, digest).map_err(|_| damaged(digest))
+}
+
+/// Reads what was just sent, or was there already. Not there, it did not arrive: the folder
+/// is not what is missing. With more in it than was sent, it is not the same.
+async fn read_back(op: &Operator, key: &str, limit: u64, sum: &mut Sha256) -> Result<u64, String> {
+    read_object(op, key, limit, std::io::sink(), sum)
+        .await
+        .map_err(|error| match error.as_str() {
+            MISSING => UNCONFIRMED.to_owned(),
+            CORRUPT => damaged(key),
+            _ => error,
+        })
+}
+
+/// What to say of an object that is in the folder with other contents. Nothing is written
+/// over it, so a person deletes it, and has to know which one.
+fn damaged(key: &str) -> String {
+    format!("{DAMAGED}{key}")
+}
+
+/// The object that `error` says to delete.
+pub(crate) fn damaged_object(error: &str) -> Option<&str> {
+    error.strip_prefix(DAMAGED)
 }
 
 async fn write_missing(op: &Operator, key: &str, data: Vec<u8>) -> Result<(), String> {
@@ -705,10 +746,7 @@ async fn write_missing(op: &Operator, key: &str, data: Vec<u8>) -> Result<(), St
             // A lost acknowledgement or another writer winning the race
             // both require the caller's read-back check before confirmation.
             if let Err(error) = op.write(key, data).await
-                && !matches!(
-                    error.kind(),
-                    ErrorKind::Unexpected | ErrorKind::ConditionNotMatch
-                )
+                && !may_be_there(&error)
             {
                 return Err(failure(&error));
             }
@@ -717,6 +755,13 @@ async fn write_missing(op: &Operator, key: &str, data: Vec<u8>) -> Result<(), St
     }
     Ok(())
 }
+/// Whether an object may be in the folder although sending it failed: its answer was lost,
+/// or another writer sent it first. One that took too long is not sent a second time now.
+fn may_be_there(error: &opendal::Error) -> bool {
+    error.kind() == ErrorKind::ConditionNotMatch
+        || (error.kind() == ErrorKind::Unexpected && error.message() != SLOW)
+}
+
 pub(crate) const UPLOAD_LIMIT: &str = "The file exceeds the authorized size limit of the folder.";
 pub(crate) const OCCUPIED: &str =
     "A file or folder already uses this name. Choose another destination.";
@@ -730,6 +775,13 @@ pub(crate) const FOLDER_FULL: &str = "Not enough local space. Free space or choo
 pub(crate) const FOLDER_UNWRITABLE: &str =
     "Cannot save here. Check folder permissions and free space.";
 pub(crate) const MISSING: &str = "The object or folder was not found.";
+const UNCONFIRMED: &str =
+    "Cannot confirm the remote copy. Check the connection and try the same file again.";
+/// The line is slower than [`Pace::USUAL`] takes, or stopped.
+pub(crate) const SLOW: &str = "The connection is too slow or stopped. The parts already sent stay in the folder: send the same file again.";
+/// Goes before the name of the object.
+const DAMAGED: &str =
+    "A file in the remote folder is incomplete or damaged. Delete it there and send again: ";
 pub(crate) const INTERRUPTED: &str = "Reading the remote file was interrupted.";
 
 fn destination_error(error: &std::io::Error) -> &'static str {
@@ -1126,9 +1178,9 @@ mod tests {
         let server = tokio::spawn(async move { axum::serve(listener, service).await.unwrap() });
         drop(rustls::crypto::ring::default_provider().install_default());
         let client = reqwest::Client::builder().no_proxy().build().unwrap();
-        let transport = HttpTransporter::new(WebdavTransport(
+        let transport = HttpTransporter::new(WebdavTransport(Paced::new(
             opendal_http_transport_reqwest::ReqwestTransport::new(client),
-        ));
+        )));
         let folder = Webdav::default().endpoint(&endpoint);
         assert_eq!(check_folder(folder, transport).await.unwrap_err(), DENIED);
         server.abort();

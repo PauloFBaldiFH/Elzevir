@@ -340,6 +340,8 @@ pub struct WebdavAttempt {
     pub archive: String,
     /// Observed outcome, using a known translation key.
     pub state: &'static str,
+    /// The object of the remote folder to delete, when it is the one that is damaged.
+    pub damaged: Option<String>,
 }
 
 /// Last recovery requested by this panel for the current `WebDAV` destination.

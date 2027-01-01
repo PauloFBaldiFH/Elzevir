@@ -308,9 +308,10 @@ mod tests {
         drop(rustls::crypto::ring::default_provider().install_default());
         let client = reqwest::Client::builder().no_proxy().build().unwrap();
         let op = Operator::new(opendal::services::Webdav::default().endpoint(&endpoint)).unwrap();
-        let transport = opendal::HttpTransporter::new(super::super::WebdavTransport(
-            opendal_http_transport_reqwest::ReqwestTransport::new(client),
-        ));
+        let transport =
+            opendal::HttpTransporter::new(super::super::WebdavTransport(super::super::Paced::new(
+                opendal_http_transport_reqwest::ReqwestTransport::new(client),
+            )));
         let op = op
             .clone()
             .with_context(op.context().with_http_transport(transport));

@@ -268,6 +268,12 @@ pub(crate) fn leftovers_removed(removed: &crate::backup_leftovers::Removed) {
     }
 }
 
+/// Records that no secure site can be reached (docs/specs/operations/system-health.md, item
+/// 12c).
+pub(crate) fn no_certificates() {
+    tracing::warn!(target: TARGET, institution = "local", event = "connections.no_certificates", "the computer has no certificates to check secure sites with");
+}
+
 /// Records the rehearsal of a restore (docs/specs/operations/tasks.md, item 24): how many
 /// records the last backup has, or why it could not be restored.
 pub(crate) fn restore_rehearsed(instance: &str, rehearsed: &Result<u64, String>) {

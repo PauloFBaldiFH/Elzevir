@@ -161,6 +161,7 @@ impl HealthReader for Reader {
         ServerHealth {
             names_gone: self.store.names_gone(&self.filed).ok(),
             has_file: self.has_file,
+            has_certificates: crate::http_client::has_certificates(),
             indexes,
             remade: self.server.1.indexes_remade(),
             unread: self

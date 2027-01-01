@@ -185,7 +185,10 @@ async fn a_copy_stays_in_the_chosen_folder_and_is_never_replaced() {
         .objects
         .insert(object.clone(), other.clone());
     assert_eq!(bucket::write_new(&op, &digest, bytes.clone()).await, Ok(()));
-    assert_eq!(put(&op, bytes, &digest).await.unwrap_err(), CORRUPT);
+    assert_eq!(
+        put(&op, bytes, &digest).await.unwrap_err(),
+        damaged(&digest)
+    );
     assert_eq!(state.lock().unwrap().objects[&object], other);
 }
 
