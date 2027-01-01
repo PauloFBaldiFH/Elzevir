@@ -58,6 +58,7 @@ pub mod capture_selection;
 pub mod capture_usage;
 pub mod card_batches;
 pub mod card_printing;
+pub mod card_tries;
 pub mod carousel;
 pub mod cash;
 pub mod catalog;

@@ -14,7 +14,7 @@ use crate::AppState;
 pub(crate) fn set(state: &AppState, policy: &StaffPolicy) {
     let wrong = policy.wrong_passwords();
     state.sign_ins.wait_after(wrong);
-    state.inner.attempts.wait_after(wrong);
+    state.attempts.wait_after(wrong);
     state.second_factor.set(policy);
     state.inner.sessions.last_for(policy.session_length());
     let sounds = policy.desk_sounds().value;

@@ -743,6 +743,8 @@ pub struct AppState {
     /// Refused passwords of the staff and their waits (staff-profiles.md, items 21 to 26),
     /// counted with those of the self-check terminals.
     sign_ins: Arc<elzevir_app::sign_in_guard::SignInGuard>,
+    /// Those of the patrons by card, counted with the self-check terminals' too.
+    attempts: Arc<patron_login::Attempts>,
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
     messages: Option<Arc<dyn elzevir_app::patron_messages::PatronMessages>>,
     /// What patrons say about their loans.
@@ -809,8 +811,7 @@ struct Shared {
     public_report_slot: Arc<tokio::sync::Semaphore>,
     /// How many searches count their facets at once (see [`AppState::search_slot`]).
     search_slots: Arc<tokio::sync::Semaphore>,
-    attempts: patron_login::Attempts,
-    /// Their refused sign-ins by the address they come from.
+    /// Refused sign-ins of patrons by the address they come from.
     patron_addresses: patron_login::Addresses,
     /// Codes of discharges not confirmed, by the visitor's address.
     discharge_checks: patron_login::Attempts,
@@ -897,7 +898,6 @@ impl Shared {
             search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(
                 std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
             ))),
-            attempts: patron_login::Attempts::default(),
             patron_addresses: patron_login::Addresses::default(),
             discharge_checks: patron_login::Attempts::of(discharge_check::MOST_WRONG),
             mail_lane: mail_lane::MailLane::default(),
@@ -1067,6 +1067,7 @@ impl AppState {
             pending: None,
             accounts: None,
             sign_ins: Arc::default(),
+            attempts: Arc::default(),
             details: None,
             messages: None,
             erasures: None,

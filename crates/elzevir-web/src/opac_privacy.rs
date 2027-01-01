@@ -450,7 +450,7 @@ async fn checked_password(
         Ok(Ok(None)) => return Err(no_store(crate::opac::not_found(state))),
         Ok(Err(_)) | Err(_) => return Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
     };
-    let attempts = &state.inner.attempts;
+    let attempts = &state.attempts;
     // Counted as a sign-in, so an open session cannot be used to guess (item 68).
     if !attempts.begin_from(&own.cardnumber, Place::Session, Instant::now()) {
         return Ok(Err(("opac-login-locked", StatusCode::TOO_MANY_REQUESTS)));
