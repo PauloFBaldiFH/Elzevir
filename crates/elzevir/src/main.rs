@@ -162,6 +162,7 @@ mod sip2_server;
 mod sip2_tls;
 mod source_directory;
 mod sru_config;
+mod start_failure;
 mod starting_servers_cli;
 mod status;
 mod stoppable;
@@ -1715,7 +1716,29 @@ pub(crate) fn say_missing_secrets(loaded: &config::Loaded) {
     }
 }
 
+/// Serves the library until asked to stop. What kept the server from answering stays beside
+/// the library, for whoever started it as a service.
 fn serve_controlled(
+    settings: &server_config::Settings,
+    control: &shutdown::Control,
+    ready: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    let answered = std::cell::Cell::new(false);
+    let result = serve_library(settings, control, || {
+        ready()?;
+        answered.set(true);
+        start_failure::forget(&settings.data_dir);
+        Ok(())
+    });
+    if let Err(reason) = &result
+        && !answered.get()
+    {
+        start_failure::keep(&settings.data_dir, reason);
+    }
+    result
+}
+
+fn serve_library(
     settings: &server_config::Settings,
     control: &shutdown::Control,
     ready: impl FnOnce() -> Result<(), String>,

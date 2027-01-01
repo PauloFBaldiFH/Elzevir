@@ -531,7 +531,10 @@ pub(crate) fn wait_healthy(directory: &Path) -> Result<(), String> {
         }
         std::thread::sleep(std::time::Duration::from_secs(1));
     }
-    Err("service did not become healthy".to_owned())
+    Err(crate::start_failure::reason(directory).map_or_else(
+        || "service did not become healthy".to_owned(),
+        |reason| format!("service did not become healthy: {reason}"),
+    ))
 }
 
 fn reboot() -> Result<(), String> {

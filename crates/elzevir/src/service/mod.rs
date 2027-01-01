@@ -241,7 +241,7 @@ fn dispatch(backend: &(impl Backend + ?Sized), action: Action) -> Result<(), Str
             if !valid_name(&target.name) {
                 return Err("invalid managed service name".to_owned());
             }
-            println!("{}", backend.status(&target.name)?);
+            println!("{}", explained(backend.status(&target.name)?, &target.name));
         }
         Action::Run(entry) => {
             if !valid_name(&entry.name) {
@@ -292,16 +292,92 @@ fn control(backend: &(impl Backend + ?Sized), action: &str, target: &Target) -> 
             serde_json::json!({"schema":1,"platform":platform()?,"action":action,"name":target.target.name})
         );
     } else {
+        let starts = matches!(action, "start" | "restart");
+        // Another program than the service's own cannot tell which library it serves.
+        let library = if starts {
+            bound(&target.target.name).unwrap_or(None)
+        } else {
+            None
+        };
+        if let Some((directory, config)) = &library {
+            ready_to_start(directory, config)?;
+        }
         backend.action(action, &target.target.name)?;
+        if let Some((directory, _)) = &library {
+            wait_until_it_answers(directory, std::time::Duration::from_mins(1))?;
+        }
         if action == "uninstall" {
             crate::installation::release(
                 &std::env::current_exe().map_err(|_| "program unavailable")?,
                 &target.target.name,
             )?;
         }
-        println!("elzevir: service {action} completed");
+        if starts && library.is_none() {
+            println!(
+                "elzevir: service {action} asked; see whether it answers with `elzevir status`"
+            );
+        } else {
+            println!("elzevir: service {action} completed");
+        }
     }
     Ok(())
+}
+
+/// The data folder and the configuration of the library `name` serves, when this program is
+/// the one the service runs.
+fn bound(name: &str) -> Result<Option<(PathBuf, PathBuf)>, String> {
+    let program = std::env::current_exe().map_err(|_| "program unavailable")?;
+    crate::installation::bound(&program, name)
+}
+
+/// Refuses what would fail at once, before a server that answers is stopped for it, and
+/// takes away what an administrator's earlier command left in the service's way.
+fn ready_to_start(directory: &Path, config: &Path) -> Result<(), String> {
+    crate::server_config::ServeArgs::for_status(Some(config.to_owned()), None)
+        .resolve()
+        .map_err(|error| format!("the service was not started: {error}"))?;
+    crate::as_owner::give_back(directory)?;
+    crate::start_failure::forget(directory);
+    Ok(())
+}
+
+/// Waits until the server in `directory` answers, or says why it does not
+/// (docs/specs/operations/service.md, item 10).
+fn wait_until_it_answers(directory: &Path, limit: std::time::Duration) -> Result<(), String> {
+    let asked = std::time::Instant::now();
+    loop {
+        // The reason comes first: another program may be the one that answers.
+        if let Some(reason) = crate::start_failure::reason(directory) {
+            return Err(format!(
+                "the service did not start: {reason}. The system tries again every 5 seconds; \
+                 correct this, or stop the service"
+            ));
+        }
+        if crate::status::inspect(directory).state == "running" {
+            return Ok(());
+        }
+        if asked.elapsed() >= limit {
+            return Err(format!(
+                "the service was started and does not answer yet, after {} seconds; see it with \
+                 `elzevir status`, and the system's own log for the reason",
+                limit.as_secs()
+            ));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+}
+
+/// `status` with the reason the server last did not start, when it is not running.
+fn explained(mut status: serde_json::Value, name: &str) -> serde_json::Value {
+    let running = status.get("state").and_then(serde_json::Value::as_str) == Some("running");
+    if !running
+        && let Ok(Some((directory, _))) = bound(name)
+        && let Some(reason) = crate::start_failure::reason(&directory)
+        && let Some(fields) = status.as_object_mut()
+    {
+        fields.insert("reason".to_owned(), reason.into());
+    }
+    status
 }
 
 /// Composition entry for a separately confirmed host operation.
@@ -425,6 +501,30 @@ mod tests {
             privileged_port: false,
             unit: None,
         }
+    }
+
+    #[test]
+    fn a_service_that_fell_says_why_and_is_not_called_started() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::write(root.path().join("elzevir.lock"), "").unwrap();
+        let second = std::time::Duration::from_secs(1);
+        let silent = wait_until_it_answers(root.path(), second).unwrap_err();
+        assert!(silent.contains("does not answer yet"), "{silent}");
+        crate::start_failure::keep(root.path(), "cannot listen on 127.0.0.1:80");
+        let fell = wait_until_it_answers(root.path(), second).unwrap_err();
+        assert!(
+            fell.contains("did not start: cannot listen on 127.0.0.1:80"),
+            "{fell}"
+        );
+    }
+
+    #[test]
+    fn a_wrong_configuration_is_refused_before_the_service_is_touched() {
+        let root = tempfile::tempdir().unwrap();
+        let config = root.path().join("server.toml");
+        std::fs::write(&config, "listen = \"nowhere\"\n").unwrap();
+        let refused = ready_to_start(root.path(), &config).unwrap_err();
+        assert!(refused.contains("was not started"), "{refused}");
     }
 
     #[test]
