@@ -2460,10 +2460,10 @@ async fn a_place_of_publication_goes_to_the_instance_in_focus() {
     assert!(stated.contains("São Paulo ; Rio de Janeiro"), "{stated}");
 }
 
-/// Items 90 and 93: the panel gives the authority to the edition in focus, and the canvas
+/// Items 90 and 93: the panel gives the authority to the edition asked, and the canvas
 /// ties its block to that edition alone.
 #[tokio::test]
-async fn a_contributor_of_one_edition_goes_to_the_instance_in_focus() {
+async fn a_contributor_of_one_edition_goes_to_the_instance_asked() {
     let editor = Arc::new(common::Editor::default());
     let app = router(state(Arc::clone(&editor)));
     let ana = signed_in(&app).await;

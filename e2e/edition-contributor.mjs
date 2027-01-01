@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Who contributed to one edition alone (docs/specs/catalog/authorities.md, items 90 to 95):
-// with the edition in focus, "+ Authority" offers it first; the link goes to it and to no
+// "+ Authority" asks which edition; the link goes to it and to no
 // other, the canvas ties the authority to it with the role, and the unlink dialog lists the
 // edition and takes only its link away.
 //
@@ -75,21 +75,18 @@ async function check(name, browser, base, dir) {
   };
   await open();
   const second = page.locator('.card-instance[data-node="i902"]');
-  await second.focus();
-  await page.keyboard.press("Enter");
-  await page.locator('.card-instance.focused[data-node="i902"]').waitFor();
   await page.locator('[data-action="link-authority"]:visible').first().click();
   const form = page.locator("form.record-form[data-endpoint*='/autoridades']");
   await form.waitFor();
-  assert.match(await form.getAttribute("data-endpoint"), /instancia=902$/, `${name}: the edition in focus is offered first`);
-  assert.equal(await form.locator(".link-instance select").inputValue(), "902", `${name}: and chosen in the list`);
+  await form.locator(".link-instance select").selectOption("902");
+  assert.match(await form.getAttribute("data-endpoint"), /instancia=902$/, `${name}: the edition chosen gets it`);
   await form.locator("select:has(option[value=person])").selectOption("person");
   await form.locator("select:has(option[value=edition_contribution])").selectOption("edition_contribution");
   const typed = form.locator("input:visible");
   await typed.nth(0).fill("Ramos, Ana");
   await typed.nth(1).fill("ill");
   await Promise.all([page.waitForEvent("load"), page.keyboard.press("Control+Enter")]);
-  assert.deepEqual(named(), ["902 Ramos, Ana ill"], `${name}: only the edition in focus has it`);
+  assert.deepEqual(named(), ["902 Ramos, Ana ill"], `${name}: only the edition chosen has it`);
 
   await open();
   assert.match(await second.getAttribute("data-parent"), /^w900 a\d+$/, `${name}: its block is tied to the edition`);

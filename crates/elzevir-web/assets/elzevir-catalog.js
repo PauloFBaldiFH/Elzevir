@@ -1574,15 +1574,13 @@ async function completeBlock(button) {
 function linkAuthority(button) {
   const family = button.closest(".family-focus");
   const focusedCard = family?.querySelector(".card.focused");
-  const edition = focusedCard?.dataset.level === "instance" ? focusedCard : null;
-  const named = focusedCard?.dataset.level === "work" ? focusedCard : family?.querySelector(edition ? `[data-node="${edition.dataset.parent.split(" ")[0]}"]` : ".card-work");
-  const work = named ?? family?.querySelector(".card-work");
+  const work = focusedCard?.dataset.level === "work" ? focusedCard : family?.querySelector(".card-work");
   const id = work?.dataset.node?.slice(1);
   if (!id) return;
   // A place of publication and who contributed to one edition go to one Instance of the
-  // Work: the one in focus, the first, or the one chosen.
+  // Work: the first, or the one chosen.
   const instances = [...family.querySelectorAll(`.card-instance[data-parent~="w${id}"]`)];
-  const first = (edition ?? instances[0])?.dataset.node.slice(1);
+  const first = instances[0]?.dataset.node.slice(1);
   const query = first ? `?instancia=${encodeURIComponent(first)}` : "";
   openNew(`/equipe/acervo/obra/${encodeURIComponent(id)}/autoridade/nova${query}`, (panel) => {
     const heading = panel.querySelector(".new-record-heading");
@@ -1605,7 +1603,6 @@ function instanceChoice(form, instances, caption) {
   for (const card of instances) {
     const option = document.createElement("option");
     option.value = card.dataset.node.slice(1);
-    option.selected = form.dataset.endpoint.endsWith(`instancia=${option.value}`);
     option.textContent = [...card.querySelectorAll(".field-value")].slice(0, 3).map((value) => value.textContent.trim()).join(" · ");
     select.append(option);
   }
