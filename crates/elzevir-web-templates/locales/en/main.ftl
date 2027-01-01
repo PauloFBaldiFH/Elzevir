@@ -8550,6 +8550,7 @@ transfer-error-same-branch = The item is already at that branch.
 transfer-error-withdrawn = The item is withdrawn, so its loan cannot end.
 transfer-error-none = That transfer is no longer open.
 transfer-error-not-allowed = A transfer limit keeps items of this policy from going between these branches.
+transfer-error-kept-lost = The item is lost and on loan, and this library keeps the loan of a lost item that is read (Policy choices, Desk blocks and exceptions). On the item page, say that it is no longer lost, and send it again.
 transfer-error-only-every-branch = This library lets only an account that works at every branch send an Item to another branch (Policy choices, Staff and access). Record the return at this branch, or ask someone with such an account to send it.
 pull-order-title = Order of the branches that pull
 pull-order-hint = When one branch pulls for each hold, the pickup branch is asked first, and then one with an item of the pickup branch. The others follow this order: number 1 is asked first. A branch left without a number goes to the end.

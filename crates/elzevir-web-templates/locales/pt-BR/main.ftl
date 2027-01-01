@@ -6595,6 +6595,7 @@ transfer-error-same-branch = O exemplar já está nessa unidade.
 transfer-error-withdrawn = O exemplar está baixado, então o empréstimo não pode ser encerrado.
 transfer-error-none = Essa transferência não está mais aberta.
 transfer-error-not-allowed = Um limite de transferência impede que exemplares desta política circulem entre essas unidades.
+transfer-error-kept-lost = O exemplar está perdido e emprestado, e esta biblioteca mantém o empréstimo de um perdido que é lido (Escolhas da política, Impedimentos e exceções no balcão). Na página do exemplar, diga que ele não está mais perdido e envie de novo.
 transfer-error-only-every-branch = Esta biblioteca só deixa enviar exemplares a outra unidade quem tem uma conta que trabalha em todas as unidades (Escolhas da política, Equipe e acesso). Registre a devolução nesta unidade ou peça o envio a alguém com uma conta assim.
 pull-order-title = Ordem das unidades que separam
 pull-order-hint = Quando uma unidade separa cada reserva, a de retirada é a primeira, e depois aquela onde está um exemplar da unidade de retirada. As outras seguem esta ordem: a de número 1 vem primeiro. A unidade sem número vai para o fim.
