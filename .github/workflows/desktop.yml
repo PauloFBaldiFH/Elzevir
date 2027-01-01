@@ -5,7 +5,7 @@ name: Desktop
 on:
   push:
     branches: [main]
-    paths: ["desktop/**", ".github/workflows/desktop.yml", "rust-toolchain.toml"]
+    paths: ["desktop/**", ".github/workflows/desktop.yml", "rust-toolchain.toml", "tools/third-party-notices.py"]
   # Every pull request, without `paths`: the check `desktop window` below can be required,
   # and GitHub waits forever for a required check of a workflow that never started.
   pull_request:
@@ -41,7 +41,7 @@ jobs:
         run: |
           changed=true
           if [ "$EVENT" = pull_request ]; then
-            files=$(git diff --name-only HEAD^1 HEAD -- desktop .github/workflows/desktop.yml rust-toolchain.toml)
+            files=$(git diff --name-only HEAD^1 HEAD -- desktop .github/workflows/desktop.yml rust-toolchain.toml tools/third-party-notices.py)
             printf '%s\n' "$files"
             if [ -z "$files" ]; then changed=false; fi
           fi
@@ -77,6 +77,14 @@ jobs:
         run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
+      - name: Every library of the window has a notice on each system
+        # The packages stop without one, and they are built only after the merge.
+        if: runner.os == 'Linux'
+        run: |
+          for target in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc aarch64-apple-darwin; do
+            python3 ../tools/third-party-notices.py --target "$target" \
+              --package elzevir-desktop --manifest-path Cargo.toml > /dev/null
+          done
       - if: runner.os == 'Linux'
         uses: taiki-e/install-action@v2
         with:

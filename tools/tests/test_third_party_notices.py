@@ -65,6 +65,21 @@ class Notices(unittest.TestCase):
         self.assertIn("Copyright (c) Ana\n", written)
         self.assertNotIn("ana@example.org", written)
 
+    def test_a_crate_that_names_no_author_uses_those_of_its_repository(self):
+        place = "https://github.com/some/place"
+        crates = [
+            self.crate("core", authors=["Ana <ana@example.org>"], repository=place),
+            self.crate("part", repository=place + "/tree/x"),
+            self.crate("window", repository="https://github.com/wravery/webview2-rs"),
+        ]
+        written = tool.notices(crates, {})
+        self.assertIn("core 1.0.0, part 1.0.0", written)
+        self.assertIn("Copyright (c) Bill Avery\n", written)
+
+    def test_the_boost_license_asks_for_no_notice_in_a_program(self):
+        written = tool.notices([self.crate("clip", license="BSL-1.0")], {})
+        self.assertIn("BSL-1.0, which asks for no notice", written)
+
     def test_a_library_with_no_notice_stops_the_package(self):
         with self.assertRaisesRegex(SystemExit, "no notice for lost 1.0.0"):
             tool.notices([self.crate("lost")], {})
