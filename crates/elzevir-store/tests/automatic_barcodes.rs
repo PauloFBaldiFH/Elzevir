@@ -113,6 +113,7 @@ fn new_row(fields: &ItemFields, barcode: Option<&str>) -> ItemRow {
             barcode: barcode.map(str::to_owned),
             ..fields.clone()
         },
+        replacement_price: elzevir_app::items::ReplacementPrice::Kept,
     }
 }
 
@@ -195,6 +196,7 @@ fn new_rows_get_consecutive_barcodes_and_typed_ones_are_passed_over() {
                 barcode: None,
                 ..fields.clone()
             },
+            replacement_price: elzevir_app::items::ReplacementPrice::Kept,
         });
     }
     let given = save(&store, instance, rows, Some(AutoBarcode::Incremental)).unwrap();

@@ -124,7 +124,11 @@ fn saved(
     let update = ItemsUpdate {
         instance,
         row_version,
-        rows: vec![ItemRow { id: item, fields }],
+        rows: vec![ItemRow {
+            id: item,
+            fields,
+            replacement_price: elzevir_app::items::ReplacementPrice::Kept,
+        }],
         automatic: None,
     };
     let Ok(CatalogOutput::ItemsSaved { items, .. }) =

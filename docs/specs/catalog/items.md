@@ -13,8 +13,8 @@ Deferred: in-grid filtering and sorting, rendering only visible rows (item 27), 
 
 ### What the grid edits
 
-1. Each row is an item of the Instance. Editable columns are those in the item record: barcode, accession number, call number, home branch, current branch, location, collection, item type, item number, and price. Status (available, checked out, lost, and so on) appears as an indicator and **cannot** be edited in the grid. Circulation owns it (Phase 3).
-2. Replacement price, acquisition date, and status numbers for an existing item stay as they are. New items start with normal status (zeros) and without these fields.
+1. Each row is an item of the Instance. Editable columns are those in the item record: barcode, accession number, call number, home branch, current branch, location, collection, item type, item number, price, and replacement price (what a loss charges, [lost items](../circulation/lost-items.md), item 4). Status (available, checked out, lost, and so on) appears as an indicator and **cannot** be edited in the grid. Circulation owns it (Phase 3).
+2. Acquisition date and status numbers for an existing item stay as they are. New items start with normal status (zeros) and without these fields. A batch that does not say the replacement price, as one sent by an earlier screen or a recipe, keeps the one the Item has.
 
 ### Command
 
@@ -35,7 +35,7 @@ Deferred: in-grid filtering and sorting, rendering only visible rows (item 27), 
 10. A pure app-layer function (`items.rs`) checks and normalizes rows before the command. It also rejects per cell, all together:
     - trim spaces at the ends; empty text becomes an empty field;
     - home branch and item type are required; a blank current branch defaults to home;
-    - price accepts `12,50`, `12.50`, or `12` and becomes cents; other formats are rejected;
+    - price and replacement price accept `12,50`, `12.50`, or `12` and become cents; other formats are rejected;
     - a duplicate barcode within the batch is rejected on both rows.
 11. A batch has at most 500 rows (explicit input limit).
 

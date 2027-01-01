@@ -44,6 +44,18 @@ pub struct ItemFields {
     pub price: Option<Money>,
 }
 
+/// What a row says of the replacement price of its Item, which a loss charges
+/// (docs/specs/circulation/lost-items.md, item 4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReplacementPrice {
+    /// The row does not say it: the Item keeps the one it has (item 2).
+    #[default]
+    Kept,
+    /// As the grid has it; nothing in an empty cell.
+    Is(Option<Money>),
+}
+
 /// One row of the batch: an existing Item (`id`) or a new one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemRow {
@@ -51,6 +63,9 @@ pub struct ItemRow {
     pub id: Option<ItemId>,
     /// Its columns.
     pub fields: ItemFields,
+    /// Its replacement price. A batch saved before the grid had the column keeps it.
+    #[serde(default)]
+    pub replacement_price: ReplacementPrice,
 }
 
 /// The rows of one Instance's grid, read at `row_version` (items 3 and 4).
@@ -100,6 +115,8 @@ pub enum ItemColumn {
     Collection,
     /// Price.
     Price,
+    /// Replacement price.
+    ReplacementPrice,
 }
 
 /// Why one cell was refused.
@@ -153,6 +170,7 @@ impl ItemColumn {
             Self::Location => "location",
             Self::Collection => "collection",
             Self::Price => "price",
+            Self::ReplacementPrice => "replacement_price",
         }
     }
 }
@@ -227,6 +245,15 @@ pub struct TypedRow {
     /// Price as typed: `12,50`, `12.50` or `12`.
     #[serde(default)]
     pub price: String,
+    /// Replacement price, typed as the price; absent keeps the one the Item has.
+    #[serde(default)]
+    pub replacement_price: Option<String>,
+}
+
+/// An amount as people type it: `12,50`, `12.50` or `12` (item 10).
+#[must_use]
+pub fn typed_money(typed: &str) -> Option<Money> {
+    cents(typed)
 }
 
 /// Turns the typed rows into the batch's rows (item 10). Every refused cell is reported
@@ -268,14 +295,18 @@ pub fn item_rows(typed: Vec<TypedRow>) -> Result<Vec<ItemRow>, Vec<RowRefusal>> 
                 PolicyId(0)
             }
         };
-        let price = optional(&row.price);
-        let price = match price.as_deref().map(cents) {
+        let mut money = |typed: &str, column| match optional(typed).as_deref().map(cents) {
             None => None,
             Some(Some(money)) => Some(money),
             Some(None) => {
-                refuse(ItemColumn::Price, RowProblem::Price);
+                refuse(column, RowProblem::Price);
                 None
             }
+        };
+        let price = money(&row.price, ItemColumn::Price);
+        let replacement_price = match &row.replacement_price {
+            None => ReplacementPrice::Kept,
+            Some(typed) => ReplacementPrice::Is(money(typed, ItemColumn::ReplacementPrice)),
         };
         let holding_branch = id_of(&row.holding_branch).unwrap_or_else(|()| {
             refuse(ItemColumn::HoldingBranch, RowProblem::UnknownBranch);
@@ -303,6 +334,7 @@ pub fn item_rows(typed: Vec<TypedRow>) -> Result<Vec<ItemRow>, Vec<RowRefusal>> 
                 copy_number: optional(&row.copy_number),
                 price,
             },
+            replacement_price,
         });
     }
     refusals.extend(repeated_barcodes(&rows));
@@ -346,6 +378,8 @@ pub struct GridItem {
     pub id: ItemId,
     /// Its editable columns.
     pub fields: ItemFields,
+    /// What a loss charges for it, when it has a price of its own for that.
+    pub replacement_price: Option<Money>,
     /// Its circulation status, shown as a signal and not edited (item 1).
     pub status: ItemStatus,
     /// The offerings it is set aside for, the first to begin first (course-reserves.md, item
@@ -512,6 +546,25 @@ mod tests {
         assert_eq!(row.fields.holding_branch, BranchId(3));
         assert_eq!(row.fields.location, None);
         assert_eq!(row.fields.price, Some(Money(1250)));
+    }
+
+    /// Items 1 and 2: a batch that does not say the replacement price keeps it.
+    #[test]
+    fn a_replacement_price_is_kept_typed_or_emptied() {
+        let read = |replacement_price: Option<&str>| {
+            let row = TypedRow {
+                replacement_price: replacement_price.map(str::to_owned),
+                ..typed("0001")
+            };
+            item_rows(vec![row]).map(|rows| rows[0].replacement_price)
+        };
+        assert_eq!(read(None), Ok(ReplacementPrice::Kept));
+        assert_eq!(read(Some(" ")), Ok(ReplacementPrice::Is(None)));
+        let typed = ReplacementPrice::Is(Some(Money(8050)));
+        assert_eq!(read(Some("80,50")), Ok(typed));
+        let refused = read(Some("oitenta")).unwrap_err();
+        assert_eq!(refused[0].column, ItemColumn::ReplacementPrice);
+        assert_eq!(refused[0].problem, RowProblem::Price);
     }
 
     #[test]

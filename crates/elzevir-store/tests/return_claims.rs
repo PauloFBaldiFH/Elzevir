@@ -328,6 +328,7 @@ impl Library {
             from: self.lost(item),
             to,
             at: on(day),
+            price: None,
         }))
         .unwrap();
     }

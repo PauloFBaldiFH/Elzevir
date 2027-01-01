@@ -88,6 +88,7 @@ fn lent_and_damaged(data: &Path, ana: i64) -> i64 {
             from: 0,
             to: 1,
             at: at("2026-03-06T10:00:00"),
+            price: None,
         })),
     );
     store.shutdown().unwrap();

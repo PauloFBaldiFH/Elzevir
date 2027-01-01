@@ -1013,6 +1013,7 @@ pub(crate) fn resolve_item(
         collection: collection.map_or_else(String::new, |collection| collection.0.to_string()),
         copy_number: own("copy_number"),
         price: own("price"),
+        replacement_price: None,
     };
     // One row in gives one row or at least one refusal out; the first names the cause.
     let mut rows = item_rows(vec![typed]).map_err(|errors| {

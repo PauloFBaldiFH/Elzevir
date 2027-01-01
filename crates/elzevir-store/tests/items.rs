@@ -16,7 +16,8 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::export::{ExportOptions, export_marc21, item_codes};
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::items::{
-    ItemColumn, ItemFields, ItemGridSource, ItemRow, ItemsUpdate, RowProblem, RowRefusal,
+    ItemColumn, ItemFields, ItemGridSource, ItemRow, ItemsUpdate, ReplacementPrice, RowProblem,
+    RowRefusal,
 };
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
 use elzevir_marc::{Limits, MarcReader};
@@ -156,10 +157,12 @@ fn a_batch_edits_and_adds_items_and_the_export_follows() {
             ItemRow {
                 id: Some(first),
                 fields: changed,
+                replacement_price: ReplacementPrice::Kept,
             },
             ItemRow {
                 id: None,
                 fields: new,
+                replacement_price: ReplacementPrice::Kept,
             },
         ],
     )
@@ -226,10 +229,12 @@ fn a_batch_with_a_bad_cell_writes_nothing_and_names_every_cell() {
             ItemRow {
                 id: Some(items[0].0),
                 fields: wrong_branch,
+                replacement_price: ReplacementPrice::Kept,
             },
             ItemRow {
                 id: None,
                 fields: duplicate,
+                replacement_price: ReplacementPrice::Kept,
             },
             ItemRow {
                 id: Some(foreign),
@@ -237,6 +242,7 @@ fn a_batch_with_a_bad_cell_writes_nothing_and_names_every_cell() {
                     barcode: None,
                     ..items[1].1.clone()
                 },
+                replacement_price: ReplacementPrice::Kept,
             },
         ],
     );
@@ -277,10 +283,12 @@ fn two_items_of_a_batch_may_swap_barcodes() {
             ItemRow {
                 id: Some(a),
                 fields: fields_a.clone(),
+                replacement_price: ReplacementPrice::Kept,
             },
             ItemRow {
                 id: Some(b),
                 fields: fields_b.clone(),
+                replacement_price: ReplacementPrice::Kept,
             },
         ],
     )
@@ -300,6 +308,7 @@ fn a_batch_read_before_another_change_is_stale() {
     let row = ItemRow {
         id: Some(items[0].0),
         fields: items[0].1.clone(),
+        replacement_price: ReplacementPrice::Kept,
     };
     save(&store, instance, vec![row.clone()]).unwrap();
     let stale = run(
@@ -397,6 +406,7 @@ fn a_scanned_barcode_or_isbn_finds_its_instance() {
                     copy_number: None,
                     price: None,
                 },
+                replacement_price: ReplacementPrice::Kept,
             }],
             automatic: None,
         })),
@@ -432,10 +442,35 @@ fn the_grid_saves_the_barcode_the_filter_reads() {
         .map(|(id, fields)| ItemRow {
             id: Some(id),
             fields,
+            replacement_price: ReplacementPrice::Kept,
         })
         .collect();
     rows[0].fields.barcode = Some("26 00 23 15".to_owned());
     save(&store, instance, rows).unwrap();
     let barcode = existing(&store, instance)[0].1.barcode.clone();
     assert_eq!(barcode.as_deref(), Some("26002315"));
+}
+
+/// docs/specs/catalog/items.md, items 1 and 2: the grid writes the replacement price, and a
+/// batch that does not say it leaves the one the Item has.
+#[test]
+fn the_grid_writes_the_replacement_price_and_a_batch_without_it_keeps_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = imported(&dir);
+    let instance = instance_with_two_items(&store);
+    let read = || store.grid_items(instance).unwrap()[0].replacement_price;
+    let write = |replacement_price| {
+        let (id, fields) = existing(&store, instance)[0].clone();
+        let row = ItemRow {
+            id: Some(id),
+            fields,
+            replacement_price,
+        };
+        save(&store, instance, vec![row]).unwrap();
+        read()
+    };
+    let price = Some(Money(8050));
+    assert_eq!(write(ReplacementPrice::Is(price)), price);
+    assert_eq!(write(ReplacementPrice::Kept), price);
+    assert_eq!(write(ReplacementPrice::Is(None)), None);
 }

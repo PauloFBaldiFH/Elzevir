@@ -181,6 +181,7 @@ impl Network {
                 let mut row = ItemRow {
                     id: Some(item.id),
                     fields: item.fields,
+                    replacement_price: elzevir_app::items::ReplacementPrice::Kept,
                 };
                 change(&mut row);
                 row
@@ -207,6 +208,7 @@ impl Network {
                 from: 0,
                 to: 1,
                 at: now(),
+                price: None,
             }),
         ))
     }

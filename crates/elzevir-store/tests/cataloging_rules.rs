@@ -415,6 +415,7 @@ fn row(id: Option<ItemId>, number: Option<&str>) -> ItemRow {
             copy_number: None,
             price: None,
         },
+        replacement_price: elzevir_app::items::ReplacementPrice::Kept,
     }
 }
 

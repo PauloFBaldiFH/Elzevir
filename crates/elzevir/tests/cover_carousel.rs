@@ -202,6 +202,7 @@ fn a_cover_or_an_item_that_changes_moves_its_title_after_the_index_commits() {
         at: "2026-12-12T10:00:00-03:00[America/Sao_Paulo]"
             .parse()
             .unwrap(),
+        price: None,
     };
     submit(
         &store,
