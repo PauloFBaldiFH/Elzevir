@@ -1,0 +1,8 @@
+{# A screen of a self-service station (docs/specs/circulation/self-service.md, item 6): no bar, no search and no way to the rest of the site. #}
+{% extends "base.html" %}
+{% block search_engine %}{% endblock %}
+{% block shell_head %}{% endblock %}
+{% block head %}<script src="/static/elzevir-station.js" defer></script>{% block clears %}{% endblock %}{% endblock %}
+{% block header %}<header class="station-head"><p>{{ t.site_name() }}{% block station_name %}{% endblock %}</p></header>{% endblock %}
+{% block content %}<div class="station">{% block station %}{% endblock %}</div>{% endblock %}
+{% block footer %}{% endblock %}

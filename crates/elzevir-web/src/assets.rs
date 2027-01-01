@@ -497,6 +497,17 @@ pub(crate) async fn print_script() -> impl IntoResponse {
     )
 }
 
+/// A self-service station (docs/specs/circulation/self-service.md, items 13 and 14).
+pub(crate) async fn station_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-station.js"),
+    )
+}
+
 /// The label design editor's live preview and element moves (docs/specs/catalog/labels.md,
 /// item 49).
 pub(crate) async fn label_design_script() -> impl IntoResponse {
@@ -702,6 +713,7 @@ pub(crate) fn routes() -> Router<AppState> {
             get(library_lists_script),
         )
         .route("/static/elzevir-print.js", get(print_script))
+        .route("/static/elzevir-station.js", get(station_script))
         .route("/static/elzevir-label-design.js", get(label_design_script))
         .route("/static/elzevir-card-design.js", get(card_design_script))
         .route("/static/elzevir-icons.svg", get(icons))

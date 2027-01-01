@@ -277,6 +277,7 @@ fn preference_row(t: &I18n, line: &PreferenceLine) -> SwitchRow {
         PreferenceFate::NotInVersion => t.get("koha-switch-not-in-version"),
         PreferenceFate::Fixed => t.get("koha-switch-fixed"),
         PreferenceFate::Interface => t.get("koha-switch-interface"),
+        PreferenceFate::AddStation => t.get("koha-switch-add-station"),
         PreferenceFate::Platform => t.get("koha-switch-platform"),
     };
     SwitchRow {

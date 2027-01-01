@@ -787,6 +787,8 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PreviousLoanDays => row.previous_loan_days.is_some(),
         ChoiceKey::YoungerThanAudience => row.younger_than_audience.is_some(),
         ChoiceKey::TerminalLendsHeldItems => row.terminal_lends_held_items.is_some(),
+        ChoiceKey::OwnDeviceLoans => row.own_device_loans.is_some(),
+        ChoiceKey::OwnDeviceWithDebt => row.own_device_with_debt.is_some(),
         ChoiceKey::TerminalLendsLentItems => row.terminal_lends_lent_items.is_some(),
         ChoiceKey::TerminalAsksToCancel => row.terminal_asks_to_cancel.is_some(),
         ChoiceKey::TerminalTellsMessages => row.terminal_tells_messages.is_some(),

@@ -49,7 +49,7 @@ pub(crate) fn rehearse(
             through_api: false,
             chosen_due: None,
         };
-        loan.outcome = match renew(connection, (&request, None), policy) {
+        loan.outcome = match renew(connection, (&request, None), (policy, &policy.renewal())) {
             Ok(WriteOutput::Circulation(CirculationOutput::Renewed(renewed))) => Ok(ShownRenewal {
                 loan: loan.loan,
                 before: loan.before.clone(),

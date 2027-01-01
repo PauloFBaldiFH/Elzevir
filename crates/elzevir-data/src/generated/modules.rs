@@ -26,6 +26,8 @@ pub enum Module {
     Bookings,
     /// `staff_api`.
     StaffApi,
+    /// `self_service`.
+    SelfService,
 }
 
 impl Module {
@@ -250,6 +252,28 @@ impl Module {
                 choices: &["technical.staff_api."],
                 permissions: &[],
             },
+            Self::SelfService => &ModuleInfo {
+                module: Self::SelfService,
+                key: "self_service",
+                starts_on: false,
+                hub: None,
+                routes: &[
+                    "/equipe/admin/estacoes",
+                    "/equipe/admin/estacoes/historico",
+                    "/equipe/admin/estacoes/nova",
+                    "/equipe/admin/estacoes/{id}",
+                    "/autoatendimento",
+                    "/autoatendimento/autorizar",
+                    "/autoatendimento/entrar",
+                    "/autoatendimento/exemplar",
+                    "/autoatendimento/exemplares",
+                    "/autoatendimento/sair",
+                    "/conta/emprestar",
+                ],
+                commands: &["self_service."],
+                choices: &["circulation.self_service."],
+                permissions: &[],
+            },
         }
     }
 }
@@ -265,4 +289,5 @@ pub static MODULES: &[ModuleInfo] = &[
     *Module::Recalls.info(),
     *Module::Bookings.info(),
     *Module::StaffApi.info(),
+    *Module::SelfService.info(),
 ];

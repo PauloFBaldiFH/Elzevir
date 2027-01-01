@@ -393,6 +393,9 @@ pub struct OpacAccount<'a> {
     /// The page of their bookings, while the library takes them
     /// (docs/specs/circulation/bookings.md, item 28).
     pub bookings: Option<&'static str>,
+    /// Where the patron borrows on a device of their own
+    /// (docs/specs/circulation/self-service.md, item 18).
+    pub own_device: Option<&'static str>,
     /// Where the patron's lists are, while the library keeps lists (lists.md, item 15).
     pub lists: Option<&'static str>,
     /// Where the patron's new-issue alerts are, while the library keeps subscriptions

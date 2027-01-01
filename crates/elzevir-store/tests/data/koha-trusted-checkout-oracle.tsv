@@ -1,0 +1,30 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/trusted_checkout.pl
+# case	blockers	confirms	warnings	lent	with the token	loan of	loan at	days
+off	-	-	-	405	-	none	-	-
+ItemHomeLibrary, item of HOME at HOME	-	-	-	201	-	theirs	HOME	7
+ItemHomeLibrary, item of AWAY at AWAY	-	-	-	201	-	theirs	HOME	21
+ItemHomeLibrary, item of HOME at AWAY	-	-	-	201	-	theirs	HOME	7
+PatronLibrary, item of HOME at HOME	-	-	-	201	-	theirs	HOME	7
+PatronLibrary, item of AWAY at AWAY	-	-	-	201	-	theirs	HOME	7
+PatronLibrary, item of HOME at AWAY	-	-	-	201	-	theirs	HOME	7
+PickupLibrary, item of HOME at HOME	-	-	-	201	-	theirs	HOME	7
+PickupLibrary, item of AWAY at AWAY	-	-	-	201	-	theirs	HOME	7
+PickupLibrary, item of HOME at AWAY	-	-	-	201	-	theirs	HOME	7
+holds 0, another one in the queue	RESERVED	-	-	403	-	none	-	-
+holds 0, waiting for another	RESERVE_WAITING	-	-	403	-	none	-	-
+holds 1, another one in the queue	-	-	-	201	-	theirs	HOME	7
+holds 1, waiting for another	RESERVE_WAITING	-	-	403	-	none	-	-
+holds 2, another one in the queue	-	-	-	201	-	theirs	HOME	7
+holds 2, waiting for another	-	-	-	201	-	theirs	HOME	7
+waiting for the patron	-	-	-	201	-	theirs	HOME	7
+lent to another	ISSUED_TO_ANOTHER	-	-	403	-	other	-	-
+lent to the patron	-	RENEW_ISSUE	-	412	201	theirs	HOME	7
+not for loan	NOT_FOR_LOAN	-	-	403	-	none	-	-
+with a rental charge	-	-	-	201	-	theirs	HOME	7
+with parts	-	-	-	201	-	theirs	HOME	7
+enrolment over	EXPIRED	-	-	403	-	none	-	-
+owes more than the limit	-	DEBT	-	412	201	theirs	HOME	7
+owes less than the limit	-	-	-	201	-	theirs	HOME	7
+has a loan late	-	-	-	201	-	theirs	HOME	7
+had the title before	-	PREVISSUE	-	412	201	theirs	HOME	7
+as many loans as allowed	TOO_MANY	-	-	403	-	none	-	-

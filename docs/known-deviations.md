@@ -1519,3 +1519,16 @@ date: 2027-01-01
 ```
 
 In Koha, a note of more than 9,999 bytes makes an ISO 2709 record with a wrong directory, and the staff export, which reads each record again, leaves the whole record out of the file. In Elzevir the note goes as several notes of the same kind, broken at a space, and the record goes out with all its text ([MARC writing](specs/marc/writing.md), item 8). A record longer than 99,999 bytes, or with another field too long, stays out of that file in both, and goes whole in MARCXML.
+
+## DEV-0113: A patron who owes over the limit does not borrow on their own device by confirming
+
+```deviation
+id: DEV-0113
+area: circulacao
+koha: Koha::REST::V1::Checkouts::add, Koha::REST::V1::Checkouts::_check_availability
+scenarios: crates/elzevir-store/tests/data/koha-trusted-checkout-oracle.tsv, crates/elzevir/tests/self_service_page.rs
+decided_by: Paulo
+date: 2027-01-01
+```
+
+In Koha, a patron who owes more than `noissuescharge` and borrows by themselves in the OPAC is told of the debt and lends the book to themselves by pressing "Confirm". Here the loan is refused and the patron goes to the desk, as at a self-check terminal and at a station, where nobody confirms it either. The library may let them confirm, as in Koha, with the choice `circulation.self_service.own_device_with_debt`, off at first ([self-service](specs/circulation/self-service.md), item 20).

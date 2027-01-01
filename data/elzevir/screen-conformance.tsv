@@ -105,6 +105,7 @@
 /equipe/admin/qualidade/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/modulos/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/autoatendimento/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/admin/estacoes/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/coleta/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/visibilidade/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/tarefas/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
@@ -410,6 +411,9 @@
 /equipe/admin/autoatendimento/separacao/nova	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/admin/autoatendimento/separacao/{id}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/admin/autoatendimento/{id}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/admin/estacoes	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/admin/estacoes/nova	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/admin/estacoes/{id}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/admin/login-da-instituicao	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/admin/login-da-instituicao/novo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/admin/login-da-instituicao/{id}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes

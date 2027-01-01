@@ -335,6 +335,19 @@ const SELF_CHECK: Kept = Kept {
     back: "terminals-back",
 };
 
+/// The self-service stations (docs/specs/circulation/self-service.md, item 15), one entity.
+const SELF_SERVICE: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::self_service::stations::offered,
+    scope: "",
+    page: |_| crate::self_service::stations::LIST.to_owned(),
+    address: |_| format!("{}/historico", crate::self_service::stations::LIST),
+    about: "stations-title",
+    gone: "stations-title",
+    list: crate::self_service::stations::LIST,
+    back: "stations-back",
+};
+
 /// The servers records are copied from (docs/specs/catalog/copy-cataloging.md, item 4).
 const SOURCE_SERVER: Kept = Kept {
     entity: AuditEntity::SourceServer,
@@ -725,6 +738,11 @@ const RECENT: &[(&str, &Kept, Option<i64>)] = &[
     ),
     (
         "administration",
+        &SELF_SERVICE,
+        Some(elzevir_app::audit_entities::SELF_SERVICE),
+    ),
+    (
+        "administration",
         &APPEARANCE,
         Some(elzevir_app::audit_entities::APPEARANCE),
     ),
@@ -1042,6 +1060,12 @@ one!(
     self_check,
     SELF_CHECK,
     elzevir_app::audit_entities::SIP_TERMINALS
+);
+one!(
+    /// `GET /equipe/admin/estacoes/historico`: the self-service stations' History.
+    self_service,
+    SELF_SERVICE,
+    elzevir_app::audit_entities::SELF_SERVICE
 );
 one!(
     /// `GET /equipe/admin/escolhas/historico`: the policy choices' History.

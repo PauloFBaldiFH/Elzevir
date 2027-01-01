@@ -186,6 +186,8 @@ pub enum ModuleUse {
     Recalls(u64),
     /// The bookings that are open.
     Bookings(u64),
+    /// The stations where patrons serve themselves, on and with a browser authorized.
+    SelfService(u64),
     /// The electronic resources.
     ElectronicResources(ElectronicResourcesUse),
     /// The staff API.

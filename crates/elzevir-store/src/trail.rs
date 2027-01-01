@@ -12,7 +12,10 @@ use rusqlite::{OptionalExtension, Row, params};
 
 use crate::ElzevirStore;
 
-/// Reads the columns `l.seq, l.kind, l.at, s.login, l.command`, in that order.
+/// Reads the number, the kind, the moment, who did it, the command and whether it was done on
+/// the patron's own device, in that order. What a
+/// patron did at a self-service station says the name of the station
+/// (docs/specs/circulation/self-service.md, item 15).
 fn entry_of(row: &Row<'_>) -> rusqlite::Result<TrailEntry> {
     Ok(TrailEntry {
         seq: row.get(0)?,
@@ -20,6 +23,7 @@ fn entry_of(row: &Row<'_>) -> rusqlite::Result<TrailEntry> {
         at: row.get(2)?,
         actor: row.get(3)?,
         command: row.get(4)?,
+        own_device: row.get(5)?,
     })
 }
 
@@ -57,7 +61,12 @@ impl TrailReader for ElzevirStore {
                                           WHERE o.id = json_extract(l.command, '$.Offline.Apply.line')
                                             AND o.patron_id = ?2)
                                      THEN 'offline.returned_at_checkout' ELSE l.kind END,
-                                l.at, s.login, l.command
+                                l.at, coalesce(s.login,
+                                    (SELECT t.name FROM self_service_acts x
+                                     JOIN self_service_stations t ON t.id = x.station_id
+                                     WHERE x.audit_seq = l.seq)), l.command,
+                                EXISTS (SELECT 1 FROM self_service_acts x
+                                        WHERE x.audit_seq = l.seq AND x.station_id IS NULL)
                          FROM audit_entities e
                          JOIN audit_log l ON l.seq = e.audit_seq
                          LEFT JOIN staff_accounts s ON s.id = l.actor
@@ -101,7 +110,12 @@ impl TrailReader for ElzevirStore {
                     .query_row([&kinds], |row| row.get(0))?;
                 let entries = c
                     .prepare_cached(
-                        "SELECT l.seq, l.kind, l.at, s.login, l.command
+                        "SELECT l.seq, l.kind, l.at, coalesce(s.login,
+                                    (SELECT t.name FROM self_service_acts x
+                                     JOIN self_service_stations t ON t.id = x.station_id
+                                     WHERE x.audit_seq = l.seq)), l.command,
+                                EXISTS (SELECT 1 FROM self_service_acts x
+                                        WHERE x.audit_seq = l.seq AND x.station_id IS NULL)
                          FROM audit_log l LEFT JOIN staff_accounts s ON s.id = l.actor
                          WHERE l.kind IN (SELECT value FROM json_each(?1))
                          ORDER BY l.seq DESC LIMIT ?2 OFFSET ?3",
@@ -129,7 +143,12 @@ impl TrailReader for ElzevirStore {
         self.readers()
             .read(|c| {
                 let mut statement = c.prepare_cached(
-                    "SELECT l.seq, l.kind, l.at, s.login, l.command
+                    "SELECT l.seq, l.kind, l.at, coalesce(s.login,
+                                    (SELECT t.name FROM self_service_acts x
+                                     JOIN self_service_stations t ON t.id = x.station_id
+                                     WHERE x.audit_seq = l.seq)), l.command,
+                                EXISTS (SELECT 1 FROM self_service_acts x
+                                        WHERE x.audit_seq = l.seq AND x.station_id IS NULL)
                      FROM audit_entities e
                      JOIN audit_log l ON l.seq = e.audit_seq
                      LEFT JOIN staff_accounts s ON s.id = l.actor

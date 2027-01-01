@@ -275,6 +275,7 @@ pub mod second_factor;
 pub mod self_check;
 pub mod self_registration;
 pub mod self_renewal;
+pub mod self_service;
 pub mod serial_alerts;
 pub mod serial_claims;
 pub mod serial_issues;

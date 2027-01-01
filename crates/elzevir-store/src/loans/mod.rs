@@ -566,16 +566,29 @@ pub(crate) struct Confirmation<'a> {
     pub(crate) exception: Option<&'a DeskException>,
     pub(crate) desk: BranchId,
     pub(crate) actor: Option<i64>,
+    /// The patron said yes to what they owe, where the library lets them
+    /// (docs/specs/circulation/self-service.md, item 20), so it needs no desk exception.
+    pub(crate) own_debt: bool,
 }
 
 impl<'a> Confirmation<'a> {
-    const fn of(request: &'a CheckoutRequest, actor: Option<i64>) -> Self {
+    const fn of(request: &'a CheckoutRequest, actor: Option<i64>, own_debt: bool) -> Self {
         Self {
             confirmed: request.confirmed,
             exception: request.exception.as_ref(),
             desk: request.desk,
             actor,
+            own_debt,
         }
+    }
+
+    /// Whether `asked` needs a desk exception that nobody gave.
+    const fn needs_exception(&self, asked: &Confirm) -> bool {
+        let debt = matches!(
+            asked,
+            Confirm::Debt(_) | Confirm::GuaranteesDebt(_) | Confirm::FamilyDebt(_)
+        );
+        asked.needs_exception() && !(debt && self.own_debt)
     }
 }
 
@@ -737,7 +750,8 @@ fn confirmed(
     if !check.confirm.is_empty() && !agreed.confirmed {
         return Err(refused(CheckoutRefusal::NeedsConfirmation(check.confirm)));
     }
-    if check.confirm.iter().any(Confirm::needs_exception) || agreed.exception.is_some() {
+    let needs = |asked| agreed.needs_exception(asked);
+    if check.confirm.iter().any(needs) || agreed.exception.is_some() {
         check_exception(connection, agreed, &check.confirm)?;
     }
     Ok(check)
@@ -1053,7 +1067,7 @@ pub(crate) fn would_lend(
     asked: (&CheckoutRequest, Option<i64>),
     policy: &CirculationPolicy,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
-    checked(connection, asked, policy, None).map(|_| ())
+    checked(connection, asked, policy, Asked::AtDesk).map(|_| ())
 }
 
 /// The age the audience of the Instance's Work starts at, when the patron is younger on
@@ -1090,7 +1104,7 @@ pub(crate) fn would_be_due(
     asked: (&CheckoutRequest, Option<i64>),
     policy: &CirculationPolicy,
 ) -> Result<Zoned, CommandFailed<WriteRefusal>> {
-    let checked = checked(connection, asked, policy, None)?;
+    let checked = checked(connection, asked, policy, Asked::AtDesk)?;
     Ok(shorten(
         checked.due,
         checked.shortened,
@@ -1211,7 +1225,7 @@ fn borrower(
         .ok_or_else(|| refused(CheckoutRefusal::UnknownPatron))
 }
 
-/// The check of a checkout, which only reads. `past` is the one of [`lend`].
+/// The check of a checkout, which only reads. `asked` is the one of [`lend`].
 ///
 /// The rules that apply are those of the branch the network chose (`lending_branch`), the
 /// patron's category and the Item's policy; the calendar is that branch's.
@@ -1221,8 +1235,9 @@ fn checked(
     connection: &Connection,
     (request, actor): (&CheckoutRequest, Option<i64>),
     policy: &CirculationPolicy,
-    mut past: Option<&mut Vec<PassedRule>>,
+    asked: Asked<'_>,
 ) -> Result<Checked, CommandFailed<WriteRefusal>> {
+    let (own_debt, mut past) = asked.parts();
     let barcode = checked_barcode(&request.barcode)
         .ok_or_else(|| refused(CheckoutRefusal::UnknownBarcode))?;
     let mut item = find_item(connection, barcode, request.at.date())
@@ -1311,7 +1326,8 @@ fn checked(
     let until = booked.due.clone().or(until);
     let period = until.as_ref().map(|until| (&request.at, until));
     let rental = ask_rental_fee(&mut check, &lent, period, policy);
-    let check = confirmed(connection, Confirmation::of(request, actor), check)?;
+    let agreed = Confirmation::of(request, actor, own_debt);
+    let check = confirmed(connection, agreed, check)?;
     let due = due.map_err(|_| refused(CheckoutRefusal::NoDueDate))?;
     Ok(Checked {
         due: booked.due.or(chosen).unwrap_or(due),
@@ -1351,12 +1367,42 @@ pub(crate) fn checkout_at_terminal(
     lend(connection, (request, actor), &policy, Asked::AtTerminal)
 }
 
+/// Applies the checkout a patron asked for on their own device, with the choices of a terminal
+/// and, where the library lets them, past a debt they confirmed
+/// (docs/specs/circulation/self-service.md, items 18 to 20).
+///
+/// Koha: `Koha::REST::V1::Checkouts::add`, which lends once the patron confirms.
+pub(crate) fn checkout_on_own_device(
+    connection: &Connection,
+    (request, actor): (&CheckoutRequest, Option<i64>),
+    policy: &CirculationPolicy,
+) -> Applied {
+    let with_debt = policy.own_device_with_debt().value;
+    let asked = Asked::OnOwnDevice { with_debt };
+    lend(connection, (request, actor), &policy.at_terminal(), asked)
+}
+
 /// Where a checkout was asked for.
 pub(crate) enum Asked<'a> {
     AtDesk,
     AtTerminal,
+    /// On the patron's own device, and whether they may confirm a debt.
+    OnOwnDevice {
+        with_debt: bool,
+    },
     /// It already happened, and is only written down, with the rules it passed over.
     Past(&'a mut Vec<PassedRule>),
+}
+
+impl<'a> Asked<'a> {
+    /// Whether the patron may confirm a debt, and where the rules passed over go.
+    const fn parts(self) -> (bool, Option<&'a mut Vec<PassedRule>>) {
+        match self {
+            Self::AtDesk | Self::AtTerminal => (false, None),
+            Self::OnOwnDevice { with_debt } => (with_debt, None),
+            Self::Past(passed) => (false, Some(passed)),
+        }
+    }
 }
 
 /// [`checkout`], or the record of one that already happened.
@@ -1366,11 +1412,7 @@ pub(crate) fn lend(
     policy: &CirculationPolicy,
     asked: Asked<'_>,
 ) -> Applied {
-    let keeps_hold = matches!(asked, Asked::AtTerminal);
-    let past = match asked {
-        Asked::Past(passed) => Some(passed),
-        Asked::AtDesk | Asked::AtTerminal => None,
-    };
+    let keeps_hold = matches!(asked, Asked::AtTerminal | Asked::OnOwnDevice { .. });
     let Checked {
         rules,
         item,
@@ -1381,7 +1423,7 @@ pub(crate) fn lend(
         shortened,
         rental,
         booking,
-    } = checked(connection, (request, actor), policy, past)?;
+    } = checked(connection, (request, actor), policy, asked)?;
     let on_site = if item.facts.on_loan == Some(LoanHolder::ThisPatronOnSite) {
         let on_site =
             crate::undo_checkout::on_site(connection, item.id, request.patron, &request.at);

@@ -47,6 +47,7 @@ pub(crate) struct Modules {
     request_batches: Option<Arc<dyn Batches>>,
     own_requests: Option<Arc<dyn OwnRequests>>,
     online_collection: Option<Arc<dyn OnlineCollection>>,
+    self_service: Option<crate::SelfServiceDesk>,
     loose_titles: Option<Arc<dyn LooseTitleIndex>>,
     staff_api: Option<crate::staff_api::StaffApi>,
     /// The day the bar of the OPAC was last told whether a reading list is open.
@@ -130,6 +131,12 @@ impl Modules {
     pub(crate) fn online_collection(&self) -> Option<&Arc<dyn OnlineCollection>> {
         let on = self.switches.is_on(Module::ElectronicResources);
         self.online_collection.as_ref().filter(|_| on)
+    }
+
+    /// The stations where patrons serve themselves.
+    pub(crate) fn self_service(&self) -> Option<&crate::SelfServiceDesk> {
+        let on = self.switches.is_on(Module::SelfService);
+        self.self_service.as_ref().filter(|_| on)
     }
 
     /// The search of the titles of packages without a record.
@@ -277,6 +284,14 @@ impl AppState {
     #[must_use]
     pub fn with_partner_answers(mut self, door: Arc<dyn AnswerDoor>) -> Self {
         self.modules.answer_door = Some(door);
+        self
+    }
+
+    /// Opens the stations where patrons serve themselves
+    /// (docs/specs/circulation/self-service.md).
+    #[must_use]
+    pub fn with_self_service(mut self, desk: crate::SelfServiceDesk) -> Self {
+        self.modules.self_service = Some(desk);
         self
     }
 
