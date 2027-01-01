@@ -114,14 +114,14 @@ fn notices(store: &ElzevirStore) -> NoticeRules {
     store.notice_rules().unwrap()
 }
 
-fn by_email() -> Option<DueNotice> {
-    Some(DueNotice {
+fn by_email() -> DueNotice {
+    DueNotice {
         digest: false,
         by: due_notice::Transports {
             email: true,
             ..due_notice::Transports::default()
         },
-    })
+    }
 }
 
 #[test]
@@ -272,11 +272,11 @@ fn the_notices_of_a_patron_and_their_language() {
     };
     let none = DueNotices::default();
     let due = DueNotices {
-        due: by_email(),
+        due: Some(by_email()),
         ..none
     };
     let checkout = DueNotices {
-        checkout: by_email(),
+        checkout: Some(by_email()),
         ..none
     };
     library.keeps_the_first(
@@ -477,14 +477,14 @@ fn an_overdue_rule_and_the_messages_of_a_category() {
         [
             &|read| {
                 let due_day = DueNotices {
-                    due: by_email(),
+                    due: Some(by_email()),
                     ..none
                 };
                 due(due_day, read)
             },
             &|read| {
                 let checkin = DueNotices {
-                    checkin: by_email(),
+                    checkin: Some(by_email()),
                     ..none
                 };
                 due(checkin, read)

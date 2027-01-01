@@ -26,8 +26,8 @@ use elzevir_domain::notice_text::{
 };
 use elzevir_domain::patron::PatronCategoryId;
 use elzevir_web_templates::{
-    I18n, NoticeLevelRow, NoticePreview, NoticeRuleLine, NoticeTextBranch, NoticeTextForm,
-    NoticeTextLanguage, NoticeTextState, StaffNoticeRules,
+    DueNoticesForm, I18n, NoticeLevelRow, NoticePreview, NoticeRuleLine, NoticeTextBranch,
+    NoticeTextForm, NoticeTextLanguage, NoticeTextState, StaffNoticeRules,
 };
 use serde::Deserialize;
 
@@ -427,7 +427,7 @@ pub(crate) async fn set_due_notices(
     let boxes = crate::due_notices::Boxes::of(&state).await;
     let mut changes = Vec::new();
     let mut typed = Vec::new();
-    let mut stale = false;
+    let mut changed_meanwhile = false;
     for (category, _) in &names.categories {
         let kept = stored.due_of(*category);
         let suffix = format!(".{}", category.0);
@@ -459,23 +459,25 @@ pub(crate) async fn set_due_notices(
         if wanted == kept || read == Some(ReadMark::of(&wanted)) {
             continue;
         }
-        stale |= (read.as_ref()).is_some_and(|read| *read != ReadMark::of(&kept));
+        changed_meanwhile |= (read.as_ref()).is_some_and(|read| *read != ReadMark::of(&kept));
         changes.push(NoticeChange::Due {
             category: *category,
             notices: wanted,
             read,
         });
     }
-    if !stale {
+    if !changed_meanwhile {
         for change in changes {
             match apply(&book, &session, change).await {
                 Ok(()) => {}
-                Err(CirculationDeskError::Refused(CirculationRefusal::Stale)) => stale = true,
+                Err(CirculationDeskError::Refused(CirculationRefusal::Stale)) => {
+                    changed_meanwhile = true;
+                }
                 Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
             }
         }
     }
-    if stale {
+    if changed_meanwhile {
         let shown = Shown {
             typed_due: Some(typed),
             refused: Some(refusal_text(&state.inner.i18n, &CirculationRefusal::Stale)),
@@ -513,12 +515,11 @@ async fn page(
     let category = shown
         .category
         .or_else(|| names.categories.first().map(|(id, _)| *id));
-    let (typed, levels_read) = match shown.typed {
-        Some(typed) => (typed, shown.read.clone()),
-        None => {
-            let levels = category.map_or(&[][..], |id| stored.levels_at(shown.branch, id));
-            (fields_of(levels), ReadMark::of(&levels).as_str().to_owned())
-        }
+    let (typed, levels_read) = if let Some(typed) = shown.typed {
+        (typed, shown.read.clone())
+    } else {
+        let levels = category.map_or(&[][..], |id| stored.levels_at(shown.branch, id));
+        (fields_of(levels), ReadMark::of(&levels).as_str().to_owned())
     };
     let boxes = crate::due_notices::Boxes::of(state).await;
     let mut response = render(&StaffNoticeRules {
@@ -561,25 +562,7 @@ async fn page(
             })
             .collect(),
         levels_read,
-        due: names
-            .categories
-            .iter()
-            .map(|(id, name)| {
-                let mut typed = shown.typed_due.iter().flatten();
-                let (notices, read) = match typed.find(|(of, ..)| of == id) {
-                    Some((_, notices, read)) => (*notices, read.clone()),
-                    None => {
-                        let notices = stored.due_of(*id);
-                        (notices, ReadMark::of(&notices).as_str().to_owned())
-                    }
-                };
-                (
-                    name.clone(),
-                    crate::due_notices::form_of(notices, format!(".{}", id.0), boxes),
-                    read,
-                )
-            })
-            .collect(),
+        due: due_rows(&names, &stored, shown.typed_due.as_deref(), boxes),
         texts: NoticeTextKind::ALL
             .iter()
             .filter(|kind| offered(state, **kind))
@@ -609,6 +592,28 @@ async fn page(
     });
     *response.status_mut() = status;
     response
+}
+
+/// The notices of each category, as stored or as they were typed, with the mark of what the
+/// person read.
+fn due_rows(
+    names: &Names,
+    stored: &NoticeRules,
+    typed: Option<&[(PatronCategoryId, DueNotices, String)]>,
+    boxes: crate::due_notices::Boxes,
+) -> Vec<(String, DueNoticesForm, String)> {
+    let row = |(id, name): &(PatronCategoryId, String)| {
+        let mut typed = typed.into_iter().flatten();
+        let (notices, read) = if let Some((_, notices, read)) = typed.find(|(of, ..)| of == id) {
+            (*notices, read.clone())
+        } else {
+            let notices = stored.due_of(*id);
+            (notices, ReadMark::of(&notices).as_str().to_owned())
+        };
+        let form = crate::due_notices::form_of(notices, format!(".{}", id.0), boxes);
+        (name.clone(), form, read)
+    };
+    names.categories.iter().map(row).collect()
 }
 
 /// `text` filled in for a fictional reader of the branch whose text it is, or of the first one

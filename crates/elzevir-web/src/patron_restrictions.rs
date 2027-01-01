@@ -162,11 +162,13 @@ async fn send(
     })
     .await;
     match done {
-        Ok(Ok(_)) => Ok(Ok(())),
         // The same form sent twice: the restriction is already there.
-        Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Restriction(
-            RestrictionRefusal::AlreadySent,
-        )))) => Ok(Ok(())),
+        Ok(
+            Ok(_)
+            | Err(CirculationDeskError::Refused(CirculationRefusal::Restriction(
+                RestrictionRefusal::AlreadySent,
+            ))),
+        ) => Ok(Ok(())),
         Ok(Err(CirculationDeskError::Refused(refusal))) => Ok(Err(refusal_notices(t, &refusal))),
         Ok(Err(CirculationDeskError::Busy)) => Ok(Err(vec![refused(t.get("circulation-busy"))])),
         Ok(Err(CirculationDeskError::Unavailable(_))) | Err(_) => {

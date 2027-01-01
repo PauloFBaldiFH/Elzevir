@@ -3,6 +3,7 @@
 //! schedules, the claim of a day before its run, and how the run ended.
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::reports::ReportError;
 use elzevir_app::reports::delivery::{DestinationId, Recipients};
 use elzevir_app::reports::institution::ReportRefusal;
@@ -78,18 +79,7 @@ pub(crate) fn change(
             )
         }
         ScheduleChange::Set(id, plan, read) => {
-            crate::read_marks::unchanged(
-                read.as_ref(),
-                || {
-                    let sql = format!(
-                        "{LISTED} WHERE s.id = ?1 AND s.report_id = ?2 AND s.staff_id = ?3"
-                    );
-                    db.query_row(&sql, [id.0, *report, by.0], schedule)
-                        .optional()
-                        .map(|stored| stored.map(|stored| stored.plan.mark()))
-                },
-                ReportRefusal::Stale,
-            )?;
+            as_read(db, (*id, *report, by), read.as_ref())?;
             let (weekdays, month_day) = days(plan.when.days);
             db.execute(
                 "UPDATE report_schedules
@@ -143,6 +133,21 @@ pub(crate) fn change(
         return Err(refused());
     }
     Ok(WriteOutput::ReportLibraryChanged)
+}
+
+/// Refuses when a schedule of the account is another than what its form had read.
+fn as_read(
+    db: &Connection,
+    (id, report, by): (ScheduleId, i64, StaffId),
+    read: Option<&ReadMark>,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let now = || {
+        let sql = format!("{LISTED} WHERE s.id = ?1 AND s.report_id = ?2 AND s.staff_id = ?3");
+        db.query_row(&sql, [id.0, report, by.0], schedule)
+            .optional()
+            .map(|stored| stored.map(|stored| stored.plan.mark()))
+    };
+    crate::read_marks::unchanged(read, now, ReportRefusal::Stale)
 }
 
 /// Whether the account changes the reports of the institution and this is one of them, so that

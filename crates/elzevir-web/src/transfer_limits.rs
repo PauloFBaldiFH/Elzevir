@@ -116,12 +116,11 @@ async fn page(
     else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let (blocked, read) = match typed {
-        Some(typed) => (typed.blocked, typed.read),
-        None => {
-            let read = limits_mark(&blocked).as_str().to_owned();
-            (blocked, read)
-        }
+    let (blocked, read) = if let Some(typed) = typed {
+        (typed.blocked, typed.read)
+    } else {
+        let read = limits_mark(&blocked).as_str().to_owned();
+        (blocked, read)
     };
     let blocked: BTreeSet<_> = blocked.into_iter().collect();
     let refusal = notices.iter().any(|notice| notice.refused);
