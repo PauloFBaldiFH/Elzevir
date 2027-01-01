@@ -529,8 +529,9 @@ pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
 pub use staff_instance_subscriptions::{InstanceSubscriptionView, InstanceSubscriptionsDialog};
 pub use staff_institutional_login::{
-    AccountSignIn, BranchAtSignIn, InvitationPage, LinkConfirmation, LinkedRow, OwnSignIn,
-    ProviderForm, ProviderOffer, ProviderPage, ProviderRow, ProviderTested, ProvidersPage,
+    AccountSignIn, BranchAtSignIn, FindByChoice, InvitationPage, LinkConfirmation, LinkedRow,
+    OpacLeaving, OwnSignIn, PatronOfferPart, PatronWay, ProviderForm, ProviderOffer, ProviderPage,
+    ProviderRow, ProviderTested, ProvidersPage,
 };
 pub use staff_interlibrary::{
     IllArrival, IllAsk, IllAsks, IllBatchPage, IllBatchRow, IllBatchesPage, IllChoice, IllComment,

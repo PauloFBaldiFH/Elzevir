@@ -91,15 +91,18 @@ pub struct Person {
     pub email: Option<Email>,
     /// The name the person signs in with there.
     pub username: Option<String>,
+    /// What came in the field that the library reads the number of a patron from, when the
+    /// provider is offered to them (item 26).
+    pub number: Option<String>,
 }
 
 /// What a provider can do besides proving who somebody is (ADR 0049, items 15 and 16).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderOffers {
     /// It says when the person last typed the password.
     pub says_when: bool,
-    /// It ends its own session when asked.
-    pub signs_out: bool,
+    /// The address where it ends its own session, when it does that.
+    pub leaves_at: Option<String>,
 }
 
 /// A whole answer, checked.
@@ -111,6 +114,8 @@ pub struct Answer {
     pub proved_at: Option<Timestamp>,
     /// What this provider can do.
     pub offers: ProviderOffers,
+    /// The names of the fields that came, for whoever chooses one of them.
+    pub fields: Vec<String>,
 }
 
 /// What is wrong with an answer that came and was not accepted (item 9).

@@ -63,13 +63,21 @@ type PendingReview = Option<Box<HeldReview>>;
 /// and an answer whose page never came gives way to newer ones.
 const KEPT_ANSWERS: usize = 8;
 
+/// The institution's sign-in that opened a session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct OpenedBy {
+    pub(crate) provider: ProviderId,
+    /// Where the provider ends its own session, when leaving Elzevir is leaving it too.
+    pub(crate) leaves_at: Option<String>,
+}
+
 struct Session<T> {
     identity: T,
     csrf: String,
     /// The staff session's active branch, once chosen; patron sessions have none.
     branch: Option<i64>,
     /// The provider of the institution's sign-in that opened it; `None` for a password.
-    provider: Option<ProviderId>,
+    provider: Option<OpenedBy>,
     /// How the staff account likes its interface; the standard for patron sessions.
     preferences: Preferences,
     /// How it sees each list it changed (account-preferences.md, item 20).
@@ -98,6 +106,11 @@ struct Session<T> {
 }
 
 impl<T> Session<T> {
+    fn opened_by(&self, provider: ProviderId) -> bool {
+        let opened_by = self.provider.as_ref();
+        opened_by.is_some_and(|one| one.provider == provider)
+    }
+
     /// Whether `patron` is the one being served.
     fn serves(&self, patron: PatronId) -> bool {
         self.serving.is_some_and(|service| service.patron == patron)
@@ -168,7 +181,7 @@ impl<T: Clone> SessionStore<T> {
     /// Whether `session` still stands at `now`.
     fn stands(&self, session: &Session<T>, now: Instant) -> bool {
         // Whoever left the institution stops entering here (institutional-login.md, item 22).
-        let of_provider = session.provider.map(|_| SESSION_AT_MOST);
+        let of_provider = session.provider.as_ref().map(|_| SESSION_AT_MOST);
         let lasted = now.saturating_duration_since(session.started);
         now.saturating_duration_since(session.last_seen) < self.idle()
             && self.longest.is_none_or(|longest| lasted < longest)
@@ -204,7 +217,7 @@ impl<T: Clone> SessionStore<T> {
         &self,
         identity: T,
         branch: Option<i64>,
-        provider: Option<ProviderId>,
+        provider: Option<OpenedBy>,
     ) -> Result<String, getrandom::Error> {
         let id = random_token()?;
         let csrf = random_token()?;
@@ -265,6 +278,13 @@ impl<T: Clone> SessionStore<T> {
         })
     }
 
+    /// Whether the institution's sign-in opened the session `id`, and not a password kept here.
+    pub(crate) fn by_provider(&self, id: &str) -> bool {
+        self.lock()
+            .get(id)
+            .is_some_and(|session| session.provider.is_some())
+    }
+
     /// Who the open session `id` belongs to, without refreshing its idle timer.
     pub(crate) fn peek(&self, id: &str) -> Option<T> {
         self.lock()
@@ -276,6 +296,18 @@ impl<T: Clone> SessionStore<T> {
     /// Ends a session.
     pub(crate) fn end(&self, id: &str) {
         self.lock().remove(id);
+    }
+
+    /// Ends a session, and tells where its person leaves the provider that opened it, when
+    /// that one ends its own.
+    pub(crate) fn leave(&self, id: &str) -> Option<String> {
+        self.lock().remove(id)?.provider?.leaves_at
+    }
+
+    /// Ends every session that `provider` opened (institutional-login.md, items 20 and 30).
+    pub(crate) fn end_of_provider(&self, provider: ProviderId) {
+        self.lock()
+            .retain(|_, session| !session.opened_by(provider));
     }
 
     /// Counts unexpired sessions without returning identities or extending idle time.
@@ -304,6 +336,12 @@ impl SessionStore<elzevir_app::patron_account::PatronIdentity> {
         self.lock().retain(|id, session| {
             patron.is_some_and(|patron| session.identity.id != patron) || keep == Some(id)
         });
+    }
+
+    /// Ends the sessions of `patron` that `provider` opened (institutional-login.md, item 30).
+    pub(crate) fn end_linked(&self, patron: PatronId, provider: ProviderId) {
+        self.lock()
+            .retain(|_, session| session.identity.id != patron || !session.opened_by(provider));
     }
 }
 
@@ -591,12 +629,6 @@ impl Sessions {
             self.lock()
                 .retain(|_, session| !accounts.contains(&session.identity.id));
         }
-    }
-
-    /// Ends every session that `provider` opened (institutional-login.md, item 20).
-    pub(crate) fn end_of_provider(&self, provider: ProviderId) {
-        self.lock()
-            .retain(|_, session| session.provider != Some(provider));
     }
 
     /// Ends every open session of the account but the one with id `keep`, after it changed its

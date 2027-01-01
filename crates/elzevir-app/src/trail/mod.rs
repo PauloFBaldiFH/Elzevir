@@ -1023,6 +1023,9 @@ fn minute(at: &jiff::Zoned) -> i64 {
     at.timestamp().as_second().div_euclid(60)
 }
 
+/// The links of a patron at the institution's sign-in.
+const PATRON_SIGN_IN_KINDS: [&str; 2] = ["patrons.link_sign_in", "patrons.unlink_sign_in"];
+
 /// The line of a command this build cannot read: its kind, and the Item, the desk
 /// exception and the chosen due date of a circulation command, which stay when an ended
 /// loan or hold loses its patron (docs/specs/circulation/lgpd.md, item 36).
@@ -1036,6 +1039,16 @@ fn without_patron(entry: &TrailEntry) -> What {
         return What::Turned {
             kind: entry.kind.clone(),
             on,
+        };
+    }
+    // The log keeps the name of the provider, and nothing of the person there
+    // (institutional-login.md, item 31).
+    if PATRON_SIGN_IN_KINDS.contains(&entry.kind.as_str())
+        && let Some(name) = command.get("provider").and_then(Value::as_str)
+    {
+        return What::Named {
+            kind: entry.kind.clone(),
+            name: name.to_owned(),
         };
     }
     let request = command

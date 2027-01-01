@@ -271,6 +271,15 @@
       "anonymize": "delete"
     },
     {
+      "table": "patron_sign_in_links",
+      "links": ["patron_id"],
+      "personal": ["subject"],
+      "other": ["provider_id", "linked_at"],
+      "export": ["sign_in_links"],
+      "movement": {},
+      "anonymize": "delete"
+    },
+    {
       "table": "patron_former_cards",
       "links": ["patron_id"],
       "personal": ["cardnumber"],

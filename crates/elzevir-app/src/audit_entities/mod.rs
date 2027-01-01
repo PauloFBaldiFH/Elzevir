@@ -878,6 +878,8 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         | PatronCommand::MigrateKohaGuarantors(_)
         | PatronCommand::ImportSheet(_) => Touched::Nothing(Untouched::Bulk),
         PatronCommand::Recovery(command) => families::recovery(command, output),
+        PatronCommand::SignInLink(_) => as_variant!(output, PatronOutput::SignInLink)
+            .map_or(Touched::Nothing(Untouched::Run), |id| patron(id.0)),
         // A kept or withdrawn request is not a patron yet.
         PatronCommand::SelfRegister(_) | PatronCommand::RegistrationRequest(_) => {
             as_variant!(output, PatronOutput::SelfRegistered)

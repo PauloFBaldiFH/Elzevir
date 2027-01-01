@@ -22,6 +22,29 @@ use crate::patron_login::password_replaced;
 use crate::patrons::{failed, open};
 use crate::security::tokens_match;
 
+const REMOVED: &str = "patron-password-removed";
+
+/// The same part with the institution's sign-ins that the patron enters by. Taking the
+/// password away does not take these, and the page says so. `first_only` says whether the
+/// staff only set a first password.
+pub(crate) async fn with_ways(
+    state: &AppState,
+    section: Option<PasswordSection>,
+    first_only: bool,
+) -> Option<PasswordSection> {
+    let section = section?;
+    let ways = crate::institutional_login::ways_of(state, PatronId(section.patron)).await;
+    Some(PasswordSection {
+        notice: match section.notice {
+            Some(REMOVED) if !ways.is_empty() => Some("patron-password-removed-linked"),
+            notice => notice,
+        },
+        ways,
+        first_only,
+        ..section
+    })
+}
+
 /// The password part of the edit form of patron `id`.
 pub(crate) fn section(
     id: i64,
@@ -30,6 +53,8 @@ pub(crate) fn section(
     error: Option<&'static str>,
 ) -> PasswordSection {
     PasswordSection {
+        patron: id,
+        ways: Vec::new(),
         action: format!("/equipe/leitores/{id}/senha"),
         has_password,
         first_only: false,
@@ -42,7 +67,8 @@ pub(crate) fn section(
 pub(crate) fn notice(senha: Option<&str>) -> Option<&'static str> {
     match senha {
         Some("1") => Some("patron-password-saved"),
-        Some("0") => Some("patron-password-removed"),
+        Some("0") => Some(REMOVED),
+        Some("entrada") => Some("patron-way-undone"),
         _ => None,
     }
 }

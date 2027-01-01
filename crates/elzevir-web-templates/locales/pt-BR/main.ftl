@@ -7791,6 +7791,8 @@ trail-patrons-view-reading-history = Histórico de leitura aberto
 trail-patrons-anonymize = Anonimizado
 trail-patrons-delete = Cadastro apagado
 trail-patrons-export = Dados exportados
+trail-patrons-link-sign-in = Ligado ao login { $name }
+trail-patrons-unlink-sign-in = Ligação com o login { $name } desfeita
 trail-patrons-set-password = Senha alterada
 trail-patrons-change-own-password = Senha alterada pelo leitor
 trail-patrons-forget-own-history = Histórico de leitura esquecido pelo leitor
@@ -9042,6 +9044,7 @@ opac-privacy-kept-message-preferences = Suas escolhas de mensagens
 opac-privacy-kept-messages = Mensagens para você e sobre você
 opac-privacy-kept-batches = O que a biblioteca mudou no seu cadastro junto com o de outros leitores
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
+opac-privacy-kept-sign-in-links = Sua entrada com o login da instituição
 opac-privacy-kept-suggestions = Suas sugestões de compra
 opac-privacy-kept-interlibrary-requests = Livros e cópias que a biblioteca pede a outras bibliotecas para você
 opac-privacy-kept-record-reports = Erros que você apontou em registros do catálogo
@@ -9760,6 +9763,9 @@ patron-password-save = Definir senha
 patron-password-remove = Tirar o acesso ao OPAC
 patron-password-saved = A senha do OPAC foi salva.
 patron-password-removed = O leitor não entra mais no OPAC.
+patron-password-none-linked = Este leitor não tem senha da biblioteca, e entra no OPAC só pelo login da instituição, abaixo.
+patron-password-remove-linked = Tirar a senha do OPAC
+patron-password-removed-linked = A senha do OPAC foi tirada. O leitor ainda entra pelo login da instituição, abaixo.
 patron-password-short = A senha precisa de pelo menos 8 caracteres.
 patron-password-long = A senha pode ter no máximo 128 caracteres.
 patron-password-guessable = A senha não pode ser o número da carteirinha nem o CPF.
@@ -16476,6 +16482,7 @@ signin-test-email-verified = { $email } (conferido pela instituição)
 signin-test-email-unverified = { $email } (não conferido pela instituição)
 signin-test-username = Login
 signin-test-subject = Número da pessoa lá
+signin-test-fields = Campos que vieram
 signin-test-missing = não informado
 signin-test-says-when = Diz quando a senha foi digitada
 signin-test-signs-out = Também encerra a sessão de lá quando se pede
@@ -16514,9 +16521,56 @@ signin-remove-linked = Elas deixam de entrar por ele, e quem está dentro por el
 signin-refused-not-tested = Nada foi mudado: este login foi mudado depois do último teste. Faça o teste e depois ofereça à equipe.
 signin-not-offered = Nada foi mudado: alguém mudou este login depois que você abriu a página, que agora mostra como ele está. Tente de novo se ainda fizer sentido.
 signin-refused-linked = { $count ->
-    [one] O endereço e o identificador do cliente não mudam enquanto { $count } conta está ligada a este login, porque o mesmo número pode ser de outra pessoa lá. Cadastre o login novo ao lado deste, ligue a conta a ele e depois retire este.
-   *[other] O endereço e o identificador do cliente não mudam enquanto { $count } contas estão ligadas a este login, porque o mesmo número pode ser de outra pessoa lá. Cadastre o login novo ao lado deste, ligue as contas a ele e depois retire este.
+    [one] O endereço e o identificador do cliente não mudam enquanto { $count } pessoa está ligada a este login, porque o mesmo número pode ser de outra pessoa lá. Cadastre o login novo ao lado deste, ligue a pessoa a ele e depois retire este.
+   *[other] O endereço e o identificador do cliente não mudam enquanto { $count } pessoas estão ligadas a este login, porque o mesmo número pode ser de outra pessoa lá. Cadastre o login novo ao lado deste, ligue as pessoas a ele e depois retire este.
 }
+signin-patrons = Para os leitores
+signin-patrons-on = Os leitores podem entrar no site público por este login.
+signin-patrons-off = Os leitores não entram por este login.
+signin-patrons-waits = Ele está oferecido aos leitores, mas foi mudado depois do último teste. Ninguém entra por ele até um teste funcionar de novo.
+signin-patrons-linked = { $count ->
+    [one] { $count } leitor já entrou por ele.
+   *[other] { $count } leitores já entraram por ele.
+}
+signin-patrons-return-address = Para os leitores, a instituição cadastra também este endereço de retorno:
+signin-patrons-no-address = Os leitores ainda não podem entrar por ele, porque o servidor não sabe o endereço do site público. Próximo passo: peça a quem cuida do servidor que escreva server.public_address no arquivo de configuração do servidor.
+signin-patrons-needs-test = Para oferecer aos leitores, faça o teste antes.
+signin-patrons-find = Como achar o cadastro do leitor na primeira vez
+signin-patrons-find-hint = Da segunda vez em diante a pessoa entra direto, mesmo que este número mude. Quem não for achado recebe o aviso de procurar o balcão.
+signin-find-external-id = Pelo identificador externo (recomendado)
+signin-find-card-number = Pelo número da carteirinha
+signin-find-email = Pelo e-mail, quando a instituição diz que o conferiu. O endereço de quem sai pode ser dado a outra pessoa.
+signin-patrons-found = { $count ->
+    [0] Nenhum leitor tem isso preenchido.
+    [one] { $count } leitor tem isso preenchido.
+   *[other] { $count } leitores têm isso preenchido.
+}
+signin-patrons-field = Campo do login da instituição que traz esse número
+signin-patrons-field-hint = O teste, acima, mostra os nomes dos campos que vieram. Para o e-mail, deixe em branco.
+signin-patrons-offer = Oferecer aos leitores
+signin-patrons-save = Salvar como achar o cadastro
+signin-patrons-take-back = Parar de oferecer aos leitores
+signin-patrons-refused-not-tested = Nada foi mudado: este login foi mudado depois do último teste. Faça o teste e depois ofereça aos leitores.
+signin-refused-patron-field = Nada foi mudado: o nome do campo está em branco ou tem espaço no meio. Digite exatamente como o teste mostra.
+opac-by-provider = Entrar com { $provider }
+opac-by-provider-nobody = A instituição confirmou quem você é, mas a biblioteca não achou o seu cadastro por ela. Procure o balcão, ou entre com o número da carteirinha e a senha.
+opac-by-provider-down = O login da instituição não respondeu como devia. Tente mais tarde, ou entre com o número da carteirinha e a senha.
+opac-by-provider-denied = A entrada foi cancelada ou recusada na instituição. Tente de novo, ou entre com o número da carteirinha e a senha.
+opac-by-provider-other-institution = A conta que você usou não é da instituição. Tente de novo com a sua conta da instituição.
+opac-by-provider-unfit = A resposta do login da instituição não foi aceita. Tente de novo. Se continuar, avise a biblioteca.
+opac-by-provider-gone = Este caminho mudou ou não é mais oferecido. Use um dos que estão abaixo.
+opac-by-provider-lost = A entrada não foi concluída: demorou mais de 10 minutos, já tinha sido usada ou voltou em outro navegador. Tente de novo.
+opac-ways = Login da instituição
+opac-way-undo-label = Desfazer a ligação com { $provider }
+opac-way-undo-hint = Se você desfizer, quem estiver dentro por ele sai. Na próxima vez, a biblioteca procura o seu cadastro de novo.
+opac-way-undone = A ligação com o login da instituição foi desfeita.
+opac-leaving = Você saiu da biblioteca
+opac-leaving-also = Agora abre a página da instituição, para encerrar a sua entrada lá também. Em computador compartilhado, espere até ela dizer que você saiu.
+opac-leaving-go = Sair também da instituição
+opac-leaving-stay = Voltar ao catálogo
+patron-ways = Login da instituição
+patron-way-undo-hint = Desfaça quando a pessoa ligada for a errada. Quem estiver dentro por ele sai, e a próxima entrada procura o cadastro de novo.
+patron-way-undone = A ligação com o login da instituição foi desfeita.
 staff-by-provider = Entrar com { $provider }
 staff-by-provider-branch = Onde você vai trabalhar?
 staff-by-provider-proved = { $provider } confirmou quem você é. Escolha a unidade para entrar.
@@ -16572,6 +16626,12 @@ trail-sign-in-provider-tested = Teste que funcionou
 trail-sign-in-offer-to-staff = { $state ->
     [on] Oferecido à equipe
    *[off] Não é mais oferecido à equipe
+}
+trail-sign-in-offer-to-patrons = { $how ->
+    [off] Deixou de ser oferecido aos leitores
+    [email] Oferecido aos leitores, com o cadastro achado pelo e-mail
+    [card_number] Oferecido aos leitores, com o número da carteirinha vindo no campo { $field }
+   *[external_id] Oferecido aos leitores, com o identificador externo vindo no campo { $field }
 }
 trail-staff-invite-to-link = Convite para ligar a conta ao login da instituição
 trail-staff-take-invitation-back = Convite cancelado

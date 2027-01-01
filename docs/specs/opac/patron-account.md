@@ -6,7 +6,7 @@
 
 ### Patron password (part a)
 
-1. **No password, no account.** A patron can sign in to OPAC only after staff set a password. A new patron has no password.
+1. **No password, no account.** A patron can sign in to OPAC only after staff set a password, or by the institution's login when the library offers it ([institution's login](../operations/institutional-login.md), section 5). A new patron has no password.
 2. **Who sets it.** A user with patron permission sets the password while editing the patron, using `patrons.set_password`. A new password replaces the previous one. Removing the password is also possible and prevents the patron from signing in.
 3. **Password rule.** The password has 8 to 128 characters. It cannot equal the card number or CPF.
 4. **Storage.** The server stores only the Argon2id hash, never the password. The command logged in `audit_log` carries only the hash.
@@ -39,7 +39,7 @@
    - session expiration after 30 minutes of inactivity.
 
    A person can be signed in as staff and patron in the same browser without either session granting access to the other.
-10. **Sign out.** `POST /conta/sair` with the token ends the session and returns to the home page.
+10. **Sign out.** `POST /conta/sair` with the token ends the session and returns to the home page, or goes on to leave the institution's login that opened it ([institution's login](../operations/institutional-login.md), item 29).
 11. **Access boundary.** The record page is cached by version and never carries patron data. The OPAC home page shows only the signed-in patron's first name in the panel and is served with `Cache-Control: no-store`. So is the account page.
 
 ### Account page

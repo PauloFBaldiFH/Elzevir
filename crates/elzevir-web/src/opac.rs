@@ -156,7 +156,7 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
     };
     let shown = crate::contents_shown::opac_home(&state, &headers).await;
     let notes = crate::board::opac_cards(&state, shown.news.len()).await;
-    let (mut panel, csrf) = crate::patron_login::panel(&state, &headers);
+    let (mut panel, csrf) = crate::patron_login::panel(&state, &headers).await;
     if let (PatronPanel::SignedIn { savings, .. }, Some(session)) = (
         &mut panel,
         crate::patron_login::current_patron(&state, &headers),

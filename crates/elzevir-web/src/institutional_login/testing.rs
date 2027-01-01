@@ -200,13 +200,19 @@ fn lines(t: &I18n, answer: &Answer) -> Vec<(String, String)> {
         };
         t.get_with(key, "email", &email.address)
     });
+    // Whoever offers it to the patrons picks among these the one with their number.
+    let fields = (!answer.fields.is_empty()).then(|| answer.fields.join(", "));
     [
         ("signin-test-name", or_missing(&person.name)),
         ("signin-test-email", email),
         ("signin-test-username", or_missing(&person.username)),
         ("signin-test-subject", person.subject.clone()),
+        ("signin-test-fields", or_missing(&fields)),
         ("signin-test-says-when", yes_or_no(answer.offers.says_when)),
-        ("signin-test-signs-out", yes_or_no(answer.offers.signs_out)),
+        (
+            "signin-test-signs-out",
+            yes_or_no(answer.offers.leaves_at.is_some()),
+        ),
     ]
     .into_iter()
     .map(|(key, value)| (t.get(key), value))

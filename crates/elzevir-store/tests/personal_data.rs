@@ -86,6 +86,9 @@ fn library() -> (tempfile::TempDir, ElzevirStore, PatronId) {
             "UPDATE patrons SET mobile_number = '+5511999998888', password_hash = 'hash'
                  WHERE id = {id};
              INSERT INTO telegram_links VALUES ({id}, '+5511999998888', 77, '2026-12-01');
+             INSERT INTO sign_in_providers (name, issuer, client_id, domains, own_network)
+                 VALUES ('Fictícia', 'https://login.example.edu', 'library', '', 0);
+             INSERT INTO patron_sign_in_links VALUES (1, 'subject-of-ana', {id}, '2026-12-01');
              INSERT INTO patron_former_cards VALUES ('0041', {id}, '2026-11-01');
              INSERT INTO patron_detail_requests VALUES ({id}, '{{\"email\":\"z@example.org\"}}', 1);
              INSERT INTO patron_erasure_requests (patron_id, asked_at, answered_at, answer)
