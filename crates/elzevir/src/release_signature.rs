@@ -16,7 +16,7 @@ pub(crate) const FILE: &str = "SHA256SUMS.sig";
 pub(crate) const LIMIT: u64 = 4_096;
 
 /// The public key of the project, the same that the desktop window carries.
-const KEY: &str = "RWS0/nlGAG6RkigSltbMfGuwUHGNsnDJ45UFVnr0P7l20bMmVqlFGKVP";
+const KEY: &str = "RWSY1DG0qQ9hUdfTTMD1hQo8c2L/Yz7wrsNJdCP5mjqQ/a9kgl9rwevd";
 
 /// Checks that the project signed `sums` as the checksums of `version`, such as `v1.2.3`.
 pub(crate) fn check(sums: &[u8], signature: &[u8], version: &str) -> Result<(), String> {
