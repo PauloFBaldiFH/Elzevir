@@ -23,7 +23,7 @@ use elzevir_app::patron_template::PatronTemplateChange;
 use elzevir_app::patrons::{CategoryChange, PatronCommand, PatronOutput};
 use elzevir_app::staff::Permission;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId};
-use elzevir_domain::patron_field_format::TextFormat;
+use elzevir_domain::patron_field_format::{TextFormat, TextLength};
 use elzevir_domain::patron_form::{FieldDemand, FormField};
 use elzevir_domain::patron_template::{PatronTemplate, TemplateEntry, TemplatePart, TemplateRow};
 use elzevir_store::ElzevirStore;
@@ -321,7 +321,7 @@ fn a_value_outside_the_format_of_its_field_says_so() {
     library.while_stopped(|store| {
         let number = PatronFieldSpec {
             name: "Student number".to_owned(),
-            kind: FieldKind::Text(TextFormat::Digits),
+            kind: FieldKind::Text(TextFormat::Digits(TextLength::ANY)),
             repeatable: false,
             unique: false,
             required: false,
