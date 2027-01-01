@@ -398,6 +398,7 @@ pub(crate) const fn circulation_leftover(why: CirculationLeftover) -> &'static s
         CirculationLeftover::UnnumberedHold => {
             "a previous import has a hold without a reserve_id for this patron and record; review the original dump"
         }
+        CirculationLeftover::UnknownState => "a `found` other than W, P, T or empty",
         CirculationLeftover::LoanEnded => "its loan ended, or did not come",
     }
 }

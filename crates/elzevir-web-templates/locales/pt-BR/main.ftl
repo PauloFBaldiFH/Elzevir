@@ -2117,10 +2117,11 @@ koha-notice-loans-left = { $count ->
 koha-notice-holds-left = { $count ->
     [one] 1 reserva fica no Koha.
    *[other] { $count } reservas ficam no Koha.
- } O leitor não vem: { $patron }. A obra ou o exemplar não vem: { $item }. A unidade não existe: { $branch }. Incompleta ou repetida: { $other }.
+ } O leitor não vem: { $patron }. A obra ou o exemplar não vem: { $item }. A unidade não existe: { $branch }. Incompleta, repetida ou em situação que o Elzevir não conhece: { $other }.
 koha-notice-categories-separated = Categorias de leitor mantidas separadas apesar do nome em comum: { $names }.
 koha-notice-hold-groups = Grupos de reservas incompletos: { $partial }. Grupos que ficaram com menos de duas reservas e não formaram um pedido: { $unformed }.
 koha-notice-categories-joined = O Koha tinha mais de uma categoria de leitor com o mesmo nome, e aqui cada nome é uma categoria só: { $names }. Para continuarem separadas, mude o nome no Koha antes da troca.
+koha-notice-account-lines-left = Linhas das contas que ficam no Koha: { $unreadable } sem valor, tipo ou data que dê para ler, e { $nobody } sem leitor (venda avulsa ou leitor apagado no Koha). O relatório que a troca imprime traz o número (accountlines_id) de cada uma.
 koha-notice-charges-as-manual = Os tipos de cobrança e de crédito criados pela biblioteca não vêm: { $kinds }. { $count ->
     [one] 1 linha das contas dos leitores vem como cobrança ou crédito manual, com a descrição do Koha.
    *[other] { $count } linhas das contas dos leitores vêm como cobrança ou crédito manual, com a descrição do Koha.

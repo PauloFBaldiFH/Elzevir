@@ -5,7 +5,7 @@
 use crate::holds::Suspension;
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::koha_migration::{KohaHoldState, KohaPlan};
+use crate::koha_migration::{CirculationLeftover, KohaHoldState, KohaPlan};
 use crate::patrons::ReadingHistory;
 
 use super::{Cause, Footprint, Table, TableCheck, Unexplained, extras, sorted};
@@ -397,12 +397,12 @@ pub(super) fn accounts(plan: &KohaPlan, found: &Footprint) -> TableCheck {
                 check.explain(Cause::PatronLeftOut, number);
             }
             None => check.differ(number, Unexplained::Missing),
-            Some((stored, lines)) => {
+            Some(lines) => {
                 check.arrived += 1;
-                if *stored != balance {
+                if lines.iter().map(|(_, owed)| owed).sum::<i64>() != balance {
                     check.differ(number, Unexplained::Field("amountoutstanding"));
                 }
-                if *lines != account.lines.len() {
+                if lines.len() != account.lines.len() {
                     check.differ(number, Unexplained::Field("accountlines"));
                 }
             }
@@ -410,6 +410,79 @@ pub(super) fn accounts(plan: &KohaPlan, found: &Footprint) -> TableCheck {
     }
     extras(&mut check, found.accounts.iter(), &seen);
     sorted(check)
+}
+
+/// Each line of the accounts, by what it was worth and what it still owes. The Elzevir does not
+/// keep the number Koha gave a line, so each is looked for among those of its patron.
+pub(super) fn account_lines(plan: &KohaPlan, found: &Footprint) -> TableCheck {
+    let mut check = TableCheck::new(Table::AccountLines);
+    for number in &plan.accounts_read.lines_left {
+        check.in_dump += 1;
+        check.explain(
+            Cause::Circulation(CirculationLeftover::Incomplete),
+            &number.to_string(),
+        );
+    }
+    for account in &plan.accounts {
+        check.in_dump += account.lines.len();
+        let Some(stored) = found.accounts.get(&account.borrowernumber.to_string()) else {
+            let left_out = !patron_in(found, account.borrowernumber);
+            for line in &account.lines {
+                let number = line.accountlines_id.to_string();
+                if left_out {
+                    check.explain(Cause::PatronLeftOut, &number);
+                } else {
+                    check.differ(&number, Unexplained::Missing);
+                }
+            }
+            continue;
+        };
+        let mut stored_lines: BTreeMap<(i64, i64), usize> = BTreeMap::new();
+        for line in stored {
+            *stored_lines.entry(*line).or_default() += 1;
+        }
+        let mut unmatched = Vec::new();
+        for line in &account.lines {
+            if take(&mut stored_lines, (line.amount.0, line.outstanding.0)) {
+                check.arrived += 1;
+            } else {
+                unmatched.push(line);
+            }
+        }
+        for line in unmatched {
+            let (amount, owed) = (line.amount.0, line.outstanding.0);
+            let nearest = (stored_lines.keys().copied())
+                .find(|(other, _)| *other == amount)
+                .map(|pair| (pair, "amountoutstanding"))
+                .or_else(|| {
+                    (stored_lines.keys().copied())
+                        .find(|(_, other)| *other == owed)
+                        .map(|pair| (pair, "amount"))
+                });
+            let number = line.accountlines_id.to_string();
+            match nearest {
+                Some((pair, column)) => {
+                    take(&mut stored_lines, pair);
+                    check.arrived += 1;
+                    check.differ(&number, Unexplained::Field(column));
+                }
+                None => check.differ(&number, Unexplained::Missing),
+            }
+        }
+    }
+    sorted(check)
+}
+
+/// Takes one line with these amounts away, and says whether there was one.
+fn take(lines: &mut BTreeMap<(i64, i64), usize>, amounts: (i64, i64)) -> bool {
+    let Some(left) = lines.get_mut(&amounts) else {
+        return false;
+    };
+    *left -= 1;
+    if *left == 0 {
+        lines.remove(&amounts);
+    }
+    true
 }
 
 pub(super) fn returned(plan: &KohaPlan, found: &Footprint) -> TableCheck {

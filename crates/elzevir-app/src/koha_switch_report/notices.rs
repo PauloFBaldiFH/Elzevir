@@ -167,6 +167,13 @@ pub enum SwitchNotice {
         /// The lines.
         lines: u64,
     },
+    /// Lines of the accounts that stay in Koha (koha-circulation.md, item 9).
+    AccountLinesLeft {
+        /// Without an amount, a type or a date that can be read.
+        unreadable: u64,
+        /// Of no patron: a sale to nobody, or a patron Koha deleted.
+        of_nobody: u64,
+    },
     /// Koha charged no fines, so the values of its rules do not come (koha-cutover.md, item
     /// 7c).
     FinesOff {

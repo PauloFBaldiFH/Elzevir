@@ -807,3 +807,129 @@ fn the_groups_of_holds_are_read_with_their_members() {
     assert_eq!(plan.holds.len(), 6);
     assert!(read(DUMP).hold_groups.is_empty());
 }
+
+/// The dump with each text, which it has once, changed.
+fn edited(edits: &[(&str, &str)]) -> KohaPlan {
+    let mut dump = String::from_utf8(DUMP.to_vec()).unwrap();
+    for (old, new) in edits {
+        assert_eq!(dump.matches(old).count(), 1, "{old}");
+        dump = dump.replace(old, new);
+    }
+    read(dump.as_bytes())
+}
+
+/// What the owed amount of line 3, 2.00, is written as.
+const OWED: &str = "'RETURNED',NULL,'2.000000'";
+
+/// koha-circulation.md, item 9: what a line still owes is not guessed. Koha reads an empty one
+/// as nothing owed.
+#[test]
+fn a_line_whose_debt_cannot_be_read_stays_out_and_is_named() {
+    for (written, left, owed) in [
+        ("'2,00'", true, None),
+        ("'abc'", true, None),
+        ("'99999999999999999999.000000'", true, None),
+        ("NULL", false, Some(Money(0))),
+        ("''", false, Some(Money(0))),
+    ] {
+        let plan = edited(&[(OWED, &format!("'RETURNED',NULL,{written}"))]);
+        assert_eq!(
+            plan.accounts_read.lines_left.contains(&3),
+            left,
+            "{written}"
+        );
+        let line = (plan.accounts[0].lines.iter()).find(|line| line.accountlines_id == 3);
+        assert_eq!(line.map(|line| line.outstanding), owed, "{written}");
+    }
+}
+
+/// koha-circulation.md, item 4: the row's last change is in UTC, like every `TIMESTAMP`, and its
+/// day is the library's.
+#[test]
+fn a_hold_placed_at_night_for_a_later_day_counts_from_its_evening() {
+    let changed = "NULL,1,NULL,'2026-11-10 10:00:00'";
+    let placed = |zone: &str, at: &str| {
+        let dump = String::from_utf8(DUMP.to_vec()).unwrap();
+        assert_eq!(dump.matches(changed).count(), 1);
+        let dump = dump.replace(changed, &format!("NULL,1,NULL,'{at}'"));
+        let zone = TimeZone::get(zone).unwrap();
+        let plan = plan(dump.as_bytes(), date(2026, 11, 26), &zone).unwrap();
+        let hold = plan.holds.iter().find(|hold| hold.reserve_id == 1).unwrap();
+        (hold.placed_on, hold.starts_on)
+    };
+    let for_the_10th = Some(date(2026, 11, 10));
+    for (zone, at, expected) in [
+        // At 21:30 of the 9th and of the 8th, for the 10th.
+        (
+            "America/Sao_Paulo",
+            "2026-11-10 00:30:00",
+            (date(2026, 11, 9), for_the_10th),
+        ),
+        (
+            "America/Sao_Paulo",
+            "2026-11-09 00:30:00",
+            (date(2026, 11, 8), for_the_10th),
+        ),
+        // At 0:30 of the 10th, for the same day, east of London.
+        (
+            "Asia/Tokyo",
+            "2026-11-09 15:30:00",
+            (date(2026, 11, 10), None),
+        ),
+    ] {
+        assert_eq!(placed(zone, at), expected, "{zone} {at}");
+    }
+}
+
+/// koha-circulation.md, item 4: one set aside without its day waits from the day it was asked for.
+#[test]
+fn a_hold_waiting_without_its_day_waits_since_it_was_asked_for() {
+    let plan = edited(&[(
+        "'W','2026-11-24 10:00:00',110,'2026-11-24'",
+        "'W','2026-10-20 10:00:00',110,NULL",
+    )]);
+    let hold = plan.holds.iter().find(|hold| hold.reserve_id == 3).unwrap();
+    assert!(
+        matches!(hold.state, KohaHoldState::Waiting { since, .. } if since == date(2026, 11, 1)),
+        "{:?}",
+        hold.state
+    );
+}
+
+/// koha-circulation.md, item 4: a state no Koha of today writes is not taken for a copy waiting
+/// at the desk.
+#[test]
+fn a_hold_of_an_unknown_state_stays_out_and_is_named() {
+    let plan = edited(&[("0,'W','2026-11-24 10:00:00'", "0,'X','2026-11-24 10:00:00'")]);
+    assert!(plan.holds.iter().all(|hold| hold.reserve_id != 3));
+    assert!(
+        plan.holds_left
+            .contains(&(3, CirculationLeftover::UnknownState)),
+        "{:?}",
+        plan.holds_left
+    );
+}
+
+/// koha-circulation.md, items 6, 10 and 13: the report counts what came.
+#[test]
+fn what_stays_out_is_not_counted_as_having_come() {
+    let all = read(DUMP);
+    // Reserve 2 is suspended and has an end; line 4 is of a type of this Koha, rounded.
+    let plan = edited(&[
+        (
+            "(2,6,'2026-11-12',10,NULL,NULL,'NRT'",
+            "(2,6,'2026-11-12',10,NULL,NULL,''",
+        ),
+        (
+            "(4,NULL,NULL,6,NULL,NULL,'0.333333'",
+            "(0,NULL,NULL,6,NULL,NULL,'0.333333'",
+        ),
+    ]);
+    assert_eq!(
+        (plan.holds_with_end, plan.suspended_holds),
+        (all.holds_with_end - 1, all.suspended_holds - 1)
+    );
+    let kinds = |plan: &KohaPlan| plan.accounts_read.other_types.values().sum::<usize>();
+    assert_eq!(kinds(&plan), kinds(&all) - 1);
+    assert_eq!(plan.accounts_read.rounded, all.accounts_read.rounded - 1);
+}

@@ -124,6 +124,8 @@ impl KohaAccountsMigrated {
 pub struct AccountsRead {
     /// Lines the dump does not describe well enough, by `accountlines_id` (0 when none).
     pub lines_left: Vec<u64>,
+    /// How many of them name no patron: a sale to nobody, or a patron Koha deleted.
+    pub lines_of_nobody: usize,
     /// Offsets that name no line that comes, or lack a value.
     pub offsets_left: usize,
     /// Types this version does not know, with how many lines came as `MANUAL` or `CREDIT`.
@@ -165,23 +167,20 @@ pub(super) fn cents(value: Option<&str>) -> Option<(Money, bool)> {
     Some((Money(if negative { -amount } else { amount }), rounded))
 }
 
-/// The line's type: exactly one of the two codes.
-fn kind(row: &Row, other: &mut BTreeMap<String, usize>) -> Option<LineKind> {
+/// The line's type, from exactly one of the two codes, and the code when it is one of this Koha.
+fn kind(row: &Row) -> Option<(LineKind, Option<String>)> {
     match (text(row, "debit_type_code"), text(row, "credit_type_code")) {
-        (Some(code), None) => Some(LineKind::Debit(DebitType::from_code(&code).unwrap_or_else(
-            || {
-                *other.entry(code).or_default() += 1;
-                DebitType::Manual
-            },
-        ))),
-        (None, Some(code)) => Some(LineKind::Credit(
-            CreditType::from_code(&code)
-                .filter(|kind| kind.installed_by_koha())
-                .unwrap_or_else(|| {
-                    *other.entry(code).or_default() += 1;
-                    CreditType::Credit
-                }),
-        )),
+        (Some(code), None) => Some(match DebitType::from_code(&code) {
+            Some(kind) => (LineKind::Debit(kind), None),
+            None => (LineKind::Debit(DebitType::Manual), Some(code)),
+        }),
+        (None, Some(code)) => {
+            let known = CreditType::from_code(&code).filter(|kind| kind.installed_by_koha());
+            Some(match known {
+                Some(kind) => (LineKind::Credit(kind), None),
+                None => (LineKind::Credit(CreditType::Credit), Some(code)),
+            })
+        }
         _ => None,
     }
 }
@@ -271,6 +270,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
         let id = number(text(row, "accountlines_id").as_deref()).unwrap_or(0);
         let Some((borrowernumber, mut line)) = line(row, id, zone, &barcodes, &loans, read) else {
             read.lines_left.push(id);
+            read.lines_of_nobody += usize::from(text(row, "borrowernumber").is_none());
             continue;
         };
         line.counts_to_loans = text(row, "debit_type_code")
@@ -325,19 +325,26 @@ fn line(
     loans: &BTreeMap<u64, KohaItem>,
     read: &mut AccountsRead,
 ) -> Option<(u64, KohaAccountLine)> {
+    let accountlines_id = (id > 0).then_some(id)?;
     let borrowernumber = number(text(row, "borrowernumber").as_deref())?;
     let (amount, amount_rounded) = cents(text(row, "amount").as_deref())?;
-    let (outstanding, outstanding_rounded) =
-        cents(text(row, "amountoutstanding").as_deref()).unwrap_or((Money(0), false));
+    // Koha reads an empty one as nothing owed. One that is there and cannot be read is not.
+    let (outstanding, outstanding_rounded) = match text(row, "amountoutstanding") {
+        Some(written) => cents(Some(&written))?,
+        None => (Money(0), false),
+    };
     let updated_at = zoned_from_utc(text(row, "timestamp").as_deref(), zone);
     let created_at =
         zoned_from_utc(text(row, "date").as_deref(), zone).or_else(|| updated_at.clone())?;
-    let kind = kind(row, &mut read.other_types)?;
+    let (kind, local) = kind(row)?;
+    if let Some(code) = local {
+        *read.other_types.entry(code).or_default() += 1;
+    }
     read.rounded += usize::from(amount_rounded || outstanding_rounded);
     Some((
         borrowernumber,
         KohaAccountLine {
-            accountlines_id: (id > 0).then_some(id)?,
+            accountlines_id,
             kind,
             status: text(row, "status"),
             amount,

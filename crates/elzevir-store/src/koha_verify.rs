@@ -304,22 +304,19 @@ fn holds(connection: &Connection) -> Result<BTreeMap<String, Vec<FoundHold>>, St
     Ok(found)
 }
 
-fn accounts(connection: &Connection) -> Result<BTreeMap<String, (i64, usize)>, StoreError> {
+fn accounts(connection: &Connection) -> Result<BTreeMap<String, Vec<(i64, i64)>>, StoreError> {
     let mut statement = connection.prepare(
-        "SELECT k.koha_key, sum(a.outstanding), count(*)
+        "SELECT k.koha_key, a.amount, a.outstanding
          FROM account_lines a JOIN koha_keys k ON k.kind = ?1 AND k.local_id = a.patron_id
-         GROUP BY k.koha_key",
+         ORDER BY a.id",
     )?;
-    let rows = statement
-        .query_map(params![Keyed::Patron as i64], |row| {
-            let count: i64 = row.get(2)?;
-            Ok((
-                row.get(0)?,
-                (row.get(1)?, usize::try_from(count).unwrap_or(usize::MAX)),
-            ))
-        })?
-        .collect::<rusqlite::Result<_>>()?;
-    Ok(rows)
+    let mut rows = statement.query(params![Keyed::Patron as i64])?;
+    let mut found: BTreeMap<String, Vec<(i64, i64)>> = BTreeMap::new();
+    while let Some(row) = rows.next()? {
+        let line = (row.get(1)?, row.get(2)?);
+        found.entry(row.get(0)?).or_default().push(line);
+    }
+    Ok(found)
 }
 
 fn returned(connection: &Connection) -> Result<BTreeMap<String, bool>, StoreError> {

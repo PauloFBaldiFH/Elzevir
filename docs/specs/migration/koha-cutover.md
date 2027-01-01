@@ -116,7 +116,7 @@ Through Phase 5, switching from Koha required four commands and two files. The c
     - the restrictions that Koha lifts by itself when the debt is paid ([patrons](koha-patrons.md), item 15a);
     - the item types with a parent type, whose limits Koha counts together (item 7g), the holds for one item type and those always last in the queue ([circulation](koha-circulation.md), items 4a and 4b);
     - categories kept separate despite sharing a name, incomplete hold groups and groups that could not form a request,
-    - what stayed behind, by reason: records, Items, patrons, loans, holds, types of charge the library made, a fine that no longer grows, overdue notices by phone;
+    - what stayed behind, by reason: records, Items, patrons, loans, holds, lines of the accounts, types of charge the library made, a fine that no longer grows, overdue notices by phone;
     - what the library still has to do: staff accounts to give a password and profiles to confirm.
     The types of charge that Koha does not count against new loans ([account](../circulation/account.md), item 8a) and the branches it does not offer for pickup ([holds](../circulation/holds.md), item 5b) are no longer among them: both marks come, and the lines are only in the reports kept before migrations 487 and 488.
 11d. **The report is kept again after the last step.** The switch records the report before the first write, so that a stop leaves it, and again after the loans and holds came, when it knows what stayed behind. **Administration > Switch from Koha** shows the last one.

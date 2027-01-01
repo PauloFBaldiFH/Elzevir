@@ -431,6 +431,13 @@ fn notice_words(t: &I18n, notice: &SwitchNotice) -> String {
         SwitchNotice::CategoriesJoined { names } => {
             t.get_with("koha-notice-categories-joined", "names", &listed(names))
         }
+        SwitchNotice::AccountLinesLeft {
+            unreadable,
+            of_nobody,
+        } => t.get_numbers(
+            "koha-notice-account-lines-left",
+            &[("unreadable", *unreadable), ("nobody", *of_nobody)],
+        ),
         SwitchNotice::ChargesAsManual { kinds, lines } => t.get_count_and_texts(
             "koha-notice-charges-as-manual",
             ("count", *lines),
