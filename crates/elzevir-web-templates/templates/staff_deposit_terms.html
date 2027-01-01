@@ -1,6 +1,8 @@
 {# The embargo and the licence of a deposit (docs/specs/repository/academic-output.md). #}
 <h2>{{ t.get("terms-embargo") }}</h2>
 <section class="desk-card desk-terms" id="embargo">
+  {% if let Some(why) = terms.refusal("embargo") %}<p class="codes-alert codes-refused" role="alert" tabindex="-1" autofocus>{{ why }}</p>{% endif %}
+  {% if let Some(why) = terms.refusal("lift") %}<p class="codes-alert codes-refused" role="alert" tabindex="-1" autofocus>{{ why }}</p>{% endif %}
   {% if let Some(embargo) = terms.embargo %}
   <p><strong>{{ t.get_with("terms-embargo-until", "day", embargo.until) }}</strong>
     {% if embargo.shows_record %}{{ t.get("terms-embargo-shown") }}{% else %}{{ t.get("terms-embargo-hidden") }}{% endif %}</p>
@@ -9,19 +11,21 @@
   {% else %}
   <form method="post" action="/equipe/repositorio/{{ key }}" class="desk-fields">
     {% call token() %}{% endcall %}
-    <label>{{ t.get("terms-last-day") }} <input type="date" name="last_day" min="{{ terms.today }}" value="{% if let Some(embargo) = terms.embargo %}{{ embargo.last_day }}{% endif %}" required></label>
+    <input type="hidden" name="read" value="{{ terms.embargo_read }}">
+    <label>{{ t.get("terms-last-day") }} <input type="date" name="last_day" min="{{ terms.today }}" value="{{ terms.form.last_day }}" required></label>
     <label>{{ t.get("terms-reason") }} <select name="reason" required>
       {% for reason in terms.reasons %}<option value="{{ reason.0 }}"{% if reason.2 %} selected{% endif %}>{{ reason.1 }}</option>{% endfor %}
     </select></label>
-    <label>{{ t.get("terms-words") }} <input name="words" maxlength="200" value="{% if let Some(embargo) = terms.embargo %}{% if let Some(words) = embargo.words %}{{ words }}{% endif %}{% endif %}"></label>
-    <label class="check"><input type="checkbox" name="shows_record" value="yes"{% if let Some(embargo) = terms.embargo %}{% if embargo.shows_record %} checked{% endif %}{% endif %}> {{ t.get("terms-shows-record") }}</label>
+    <label>{{ t.get("terms-words") }} <input name="words" maxlength="200" value="{{ terms.form.words }}"></label>
+    <label class="check"><input type="checkbox" name="shows_record" value="yes"{% if terms.form.shows_record %} checked{% endif %}> {{ t.get("terms-shows-record") }}</label>
     <p class="form-hint">{{ t.get("terms-embargo-hint") }}{% if !opac_hidden %} {{ t.get("terms-embargo-was-public") }}{% endif %}</p>
     <button class="tool-btn" name="action" value="embargo">{{ t.get("terms-embargo-save") }}</button>
   </form>
   {% if terms.embargo.is_some() %}
   <form method="post" action="/equipe/repositorio/{{ key }}" class="desk-fields">
     {% call token() %}{% endcall %}
-    <label>{{ t.get("terms-lift-words") }} <input name="words" maxlength="200" required></label>
+    <input type="hidden" name="read" value="{{ terms.embargo_read }}">
+    <label>{{ t.get("terms-lift-words") }} <input name="words" maxlength="200" value="{{ terms.form.lift_words }}" required></label>
     <button class="tool-btn" name="action" value="lift">{{ t.get("terms-lift") }}</button>
   </form>
   {% endif %}
@@ -29,8 +33,10 @@
 </section>
 <h2>{{ t.get("terms-licence") }}</h2>
 <section class="desk-card desk-terms" id="licence">
+  {% if let Some(why) = terms.refusal("licence") %}<p class="codes-alert codes-refused" role="alert" tabindex="-1" autofocus>{{ why }}</p>{% endif %}
   <form method="post" action="/equipe/repositorio/{{ key }}" class="desk-fields">
     {% call token() %}{% endcall %}
+    <input type="hidden" name="read" value="{{ terms.licence_read }}">
     <label>{{ t.get("terms-licence") }} <select name="licence">
       <option value="">{{ t.get("terms-licence-none") }}</option>
       {% for licence in terms.licences %}<option value="{{ licence.code }}"{% if licence.chosen %} selected{% endif %}>{{ licence.name }}</option>{% endfor %}

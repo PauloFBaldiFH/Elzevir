@@ -2,8 +2,8 @@
 //! Staff operations. Filesystem handles and SQLite transactions stay behind this port.
 use super::{
     Deposit, DepositId, DigitalCollectionId, Download, Embargo, EmbargoWords, FileDescription,
-    FileId, InstanceId, Licence, Operator, Playing, Result, TextOf, Upload, UploadReceipt,
-    VersionRef,
+    FileId, InstanceId, Licence, Operator, Playing, Result, TermsMark, TextOf, Upload,
+    UploadReceipt, VersionRef,
 };
 use std::io::Read;
 
@@ -73,13 +73,13 @@ pub enum DeskEdit {
     Move(FileId, super::Step),
     /// Say that a file is the text of a recording, or no longer is.
     Text(FileId, Option<TextOf>),
-    /// Set or change the embargo, on this day of the library.
-    SetEmbargo(Embargo, jiff::civil::Date),
-    /// Lift the embargo before its day, and why.
-    LiftEmbargo(EmbargoWords),
-    /// Set the licence, or take it away; the second says that the operator read what it
+    /// Set or change the embargo that was read, on this day of the library.
+    SetEmbargo(Embargo, jiff::civil::Date, TermsMark),
+    /// Lift the embargo that was read before its day, and why.
+    LiftEmbargo(EmbargoWords, TermsMark),
+    /// Set the licence in place of the one read, or take it away; the second says that the operator read what it
     /// means for a published deposit.
-    Licence(Option<Licence>, bool),
+    Licence(Option<Licence>, bool, TermsMark),
 }
 
 /// Operations available to authenticated cataloguers.

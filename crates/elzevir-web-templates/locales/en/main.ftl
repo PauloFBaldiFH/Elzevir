@@ -12186,6 +12186,7 @@ desk-error-embargo_past = The last day of the embargo is before today. Choose to
 desk-error-embargo_on_published = This deposit is public. Withdraw it first, and then put it under embargo.
 desk-error-reason_missing = Say the reason: it stays in the History.
 desk-error-words_too_long = The reason has more than 200 characters. Shorten it.
+desk-error-terms_conflict = Nothing was saved: someone changed this meanwhile. What you typed is still here; check it and save again to keep yours.
 desk-error-licence_to_confirm = This deposit is public. Confirm that you know what changing its licence means.
 desk-hidden = This instance is hidden in the public catalog.
 terms-embargo = Embargo

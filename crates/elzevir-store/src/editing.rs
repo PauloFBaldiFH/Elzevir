@@ -11,6 +11,7 @@ use elzevir_app::catalog::{
 };
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::matching::identifier_key;
+use elzevir_app::name_correction::{moved_parts, share_a_word};
 use elzevir_domain::catalog::{InstanceId, MatchRule, Vocabulary, WorkId};
 use rusqlite::{Connection, OptionalExtension, ToSql, params};
 
@@ -294,7 +295,7 @@ fn keep_role_terms(
         .into_iter()
         .zip(identities)
         .collect();
-    Ok(contributions
+    let mut kept: Vec<_> = contributions
         .iter()
         .map(|contribution| {
             let mut contribution = contribution.clone();
@@ -308,7 +309,7 @@ fn keep_role_terms(
                     && present.heading == contribution.heading
                     && present.role == contribution.role
             });
-            if let Some(found) = found {
+            let found = found.map(|found| {
                 let (present, (key, _)) = current.remove(found);
                 identity = Some(key);
                 if contribution.name_parts.is_empty() {
@@ -320,10 +321,66 @@ fn keep_role_terms(
                 if contribution.identifiers.is_empty() {
                     contribution.identifiers = present.identifiers;
                 }
-            }
-            (contribution, identity)
+            });
+            (contribution, identity, found.is_some())
         })
+        .collect();
+    // After every contribution that stayed as it was, so that none takes what is of another.
+    for (contribution, identity, found) in &mut kept {
+        if !*found {
+            *identity = keep_of_the_changed(contribution, &mut current);
+        }
+    }
+    Ok(kept
+        .into_iter()
+        .map(|(contribution, identity, _)| (contribution, identity))
         .collect())
+}
+
+/// Gives a contribution that changed what the form does not show of the one it changes,
+/// which leaves `current`; the identity of the Agent, when it is the same.
+///
+/// - The same Agent in another role keeps the links and the parts of the name.
+/// - A corrected name in the same role keeps the relator term and the parts. It does not
+///   keep the links: they are of an authority, and the name may now be another person's.
+fn keep_of_the_changed(
+    contribution: &mut NewContribution,
+    current: &mut Vec<(NewContribution, (String, i64))>,
+) -> Option<String> {
+    let same_agent = current.iter().position(|(present, (_, id))| {
+        contribution.authority.is_none_or(|agent| agent.0 == *id)
+            && (contribution.identifiers.is_empty()
+                || present.identifiers == contribution.identifiers)
+            && present.kind == contribution.kind
+            && present.heading == contribution.heading
+    });
+    if let Some(found) = same_agent {
+        let (present, (key, _)) = current.remove(found);
+        if contribution.name_parts.is_empty() {
+            contribution.name_parts = present.name_parts;
+        }
+        if contribution.identifiers.is_empty() {
+            contribution.identifiers = present.identifiers;
+        }
+        return Some(key);
+    }
+    let corrected = current.iter().position(|(present, _)| {
+        contribution.authority.is_none()
+            && present.kind == contribution.kind
+            && present.role == contribution.role
+            && present.primary == contribution.primary
+            && share_a_word(&present.heading, &contribution.heading)
+    })?;
+    let (present, _) = current.remove(corrected);
+    // The text of a name tells its dates, and not the unit or the title it has.
+    let parts = moved_parts(&present.heading, &present.name_parts, &contribution.heading);
+    if parts.len() > contribution.name_parts.len() {
+        contribution.name_parts = parts;
+    }
+    if contribution.role_term.is_none() {
+        contribution.role_term = present.role_term;
+    }
+    None
 }
 
 /// `subjects` with what the Work's current subjects say beyond the heading: the form edits

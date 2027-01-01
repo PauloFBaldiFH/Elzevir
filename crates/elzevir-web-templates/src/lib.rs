@@ -43,7 +43,8 @@ pub use staff_invoices::{
 };
 pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositTerms, DeskFileFormat, DeskText, DeskVersionRow,
-    EmbargoView, FileView, LicenceChoice, Player, StaffDeposit, StaffDepositCard, StaffDepositFile,
+    EmbargoForm, EmbargoView, FileView, LicenceChoice, Player, StaffDeposit, StaffDepositCard,
+    StaffDepositFile,
 };
 pub use staff_return_claims::{
     ClaimActions, ClaimTyped, ClaimableRow, ReturnClaimRow, StaffReturnClaims,

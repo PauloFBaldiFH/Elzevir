@@ -176,6 +176,13 @@ impl Desk {
         request(self.address, "POST", &self.path, &head, &form)
     }
 
+    /// What the page has in the form of the embargo, to be sent back with a change of it.
+    fn read(&self) -> String {
+        let page = request(self.address, "GET", &self.path, &self.session, "");
+        let (_, after) = page.split_once("name=\"read\" value=\"").unwrap();
+        after.split('"').next().unwrap().to_owned()
+    }
+
     #[track_caller]
     fn does(&self, form: &str) {
         let answer = self.sends(form);
@@ -303,11 +310,50 @@ fn a_record_may_show_with_the_day_and_without_the_files() {
 
     // Lifting it says why, and leaves the deposit as a draft.
     desk.is_refused("action=lift&words=+", "Say the reason");
-    desk.does("action=lift&words=The+chapter+came+out");
-    desk.is_refused("action=lift&words=Again", "unavailable");
+    let read = desk.read();
+    desk.does(&format!(
+        "action=lift&words=The+chapter+came+out&read={read}"
+    ));
+    desk.is_refused(
+        &format!("action=lift&words=Again&read={read}"),
+        "unavailable",
+    );
     let answer = request(address, "GET", &file, "", "");
     assert!(answer.starts_with("HTTP/1.0 404 "), "{answer}");
     assert_eq!(header(&answer, "content-disposition"), None);
     desk.does("action=publish");
     assert!(request(address, "GET", &file, "", "").contains(BYTES));
+}
+
+#[test]
+fn the_second_of_two_people_is_told_and_keeps_what_was_typed() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    let (deposit, _) = library(data);
+    let (_server, address) = start(data);
+    let desk = Desk::new(address, &deposit);
+    let form = |day: &str, words: &str, read: &str| {
+        format!("action=embargo&last_day={day}&reason=author&words={words}&read={read}")
+    };
+    desk.does(&form("2099-12-30", "First", ""));
+    let read = desk.read();
+    desk.does(&form("2099-12-30", "Second", &read));
+    let late = form("2098-01-02", "Third", &read);
+    desk.is_refused(&late, "someone changed this meanwhile");
+    let page = desk.sends(&late);
+    assert!(page.starts_with("HTTP/1.0 409 "), "{page}");
+    for kept in ["value=\"2098-01-02\"", "value=\"Third\""] {
+        assert!(page.contains(kept), "{kept}: {page}");
+    }
+    let now = request(address, "GET", &desk.path, &desk.session, "");
+    assert!(now.contains("value=\"Second\""), "{now}");
+    // Sent again with what the refusal read, it is kept.
+    desk.does(&form("2098-01-02", "Third", &desk.read()));
+    desk.is_refused(
+        &format!("action=lift&words=Out&read={read}"),
+        "value=\"Out\"",
+    );
+    desk.does("action=licence&licence=CC0+1.0&read=");
+    let late = "action=licence&licence=CC+BY+4.0&read=";
+    desk.is_refused(late, "someone changed this meanwhile");
 }
