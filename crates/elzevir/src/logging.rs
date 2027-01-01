@@ -165,8 +165,11 @@ pub(crate) enum Event {
         sent: u64,
         failed: u64,
     },
+    /// None of the notices that wait went by this channel; `cause` is a family, as
+    /// `key_refused` or `no_connection` (docs/specs/operations/operational-logs.md, item 13).
     NoticesSendFailed {
         by: &'static str,
+        cause: &'static str,
     },
     /// Hidden copies of notices that did not reach the library's mailbox; never the address
     /// nor the patron (docs/specs/circulation/notices.md, item 18d).
@@ -322,26 +325,27 @@ fn server(instance: &str, event: Event) {
 }
 
 /// A message sent at once that did not go: a recovery link, a registration link or a
-/// claim to a vendor.
-fn mail_failed(instance: &str, event: Event) {
+/// claim to a vendor. `cause` is a family, never what the server said, which can repeat the
+/// address (docs/specs/operations/operational-logs.md, item 13).
+pub(crate) fn mail_failed(instance: &str, event: Event, cause: &'static str) {
     match event {
         Event::RegistrationMailFailed => {
-            tracing::error!(target: TARGET, institution = "local", instance, event = "patrons.registration_mail_failed", "self-registration mail not sent; the request was taken back");
+            tracing::error!(target: TARGET, institution = "local", instance, event = "patrons.registration_mail_failed", cause, "self-registration mail not sent; the request was taken back");
         }
         Event::ClaimMailFailed => {
-            tracing::error!(target: TARGET, institution = "local", instance, event = "serials.claim_mail_failed", "serial claim mail not sent; nothing was recorded");
+            tracing::error!(target: TARGET, institution = "local", instance, event = "serials.claim_mail_failed", cause, "serial claim mail not sent; nothing was recorded");
         }
         Event::OrderMailFailed => {
-            tracing::error!(target: TARGET, institution = "local", instance, event = "acquisitions.order_mail_failed", "basket order mail not sent; nothing was recorded");
+            tracing::error!(target: TARGET, institution = "local", instance, event = "acquisitions.order_mail_failed", cause, "basket order mail not sent; nothing was recorded");
         }
         Event::PartnerMailFailed => {
-            tracing::error!(target: TARGET, institution = "local", instance, event = "circulation.partner_mail_failed", "message to a partner library not sent; nothing was recorded");
+            tracing::error!(target: TARGET, institution = "local", instance, event = "circulation.partner_mail_failed", cause, "message to a partner library not sent; nothing was recorded");
         }
         Event::ReportMailFailed => {
-            tracing::error!(target: TARGET, institution = "local", instance, event = "reports.mail_failed", "report result not sent; tried again for a day");
+            tracing::error!(target: TARGET, institution = "local", instance, event = "reports.mail_failed", cause, "report result not sent; tried again for a day");
         }
         _ => {
-            tracing::error!(target: TARGET, institution = "local", instance, event = "patrons.recovery_mail_failed", "password recovery mail not sent; the link was taken back");
+            tracing::error!(target: TARGET, institution = "local", instance, event = "patrons.recovery_mail_failed", cause, "password recovery mail not sent; the link was taken back");
         }
     }
 }
@@ -577,8 +581,8 @@ fn notices_sent(instance: &str, by: &'static str, (sent, failed): (u64, u64)) {
     tracing::info!(target: TARGET, institution = "local", instance, event = "notices.sent", by, sent, failed, "notices sent");
 }
 
-fn notices_send_failed(instance: &str, by: &'static str) {
-    tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.send_failed", by, "notices not sent; tried again in 15 minutes");
+fn notices_send_failed(instance: &str, by: &'static str, cause: &'static str) {
+    tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.send_failed", by, cause, "notices not sent; tried again in 15 minutes");
 }
 
 /// How many loans the automatic renewals renewed and refused; `None` when the run failed.
@@ -767,7 +771,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::DraftSourceAnswered { .. } | Event::AuthoritySourceAnswered { .. } => {
             source_answered(instance, event);
         }
-        Event::NoticesSendFailed { by } => notices_send_failed(instance, by),
+        Event::NoticesSendFailed { by, cause } => notices_send_failed(instance, by, cause),
         Event::NoticeCopiesFailed { copies } => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.copies_failed", copies, "notices were sent, their copies to the library were not");
         }
@@ -777,7 +781,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         | Event::OrderMailFailed
         | Event::PartnerMailFailed
         | Event::ReportMailFailed => {
-            mail_failed(instance, event);
+            mail_failed(instance, event, "unknown");
         }
         Event::RuntimeCleanupFailed => runtime_cleanup_failed(instance),
     }

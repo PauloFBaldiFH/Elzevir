@@ -13,7 +13,7 @@
    stopped or failed, an index made again (`index.remade`) or a record it
    could not read (`indexer.record_unread`), what each task did or that it
    failed, the requests of the protocols, and what failed inside the system
-   (items 7 to 11).
+   (items 7 to 11), and what did not go out or was not copied (item 13).
    The context is `institution = local` (one institution per process)
    and the random run identity. Startup includes the PID. Commits include
    only the numeric effect count.
@@ -73,6 +73,28 @@
     has at most 60 lines a minute. The first line after the ones left out says
     how many they were, in `omitted`. A code that is not in the log was left
     out by this limit, and the lines of the same minute tell the same failure.
+
+12. **The file of a day has a ceiling.** Past 16 MB, the lines of the requests
+    of the protocols (`oai.`, `sru.` and `z3950.`) are left out, so that they
+    take no room from what failed. Past 64 MB, every line is. The first line
+    left out at each size is replaced by `log.full` (WARN), whose `lines` is
+    `requests` or `all`. The next day starts again, and a server that restarts
+    goes on from the size the file has. Seven days take less than 450 MB.
+13. **What did not go out, or was not copied, says why** in `cause`, from a
+    closed list. The words of a mail server or of a storage service never enter
+    the log, because they can repeat an address.
+    - `notices.send_failed`, and each mail that is sent at once (password
+      recovery, self-registration, claims, orders, partners and reports):
+      `key_refused` (the password or the key of the library), `no_connection`
+      (nobody answered, or the secure connection failed), `unavailable` (it
+      takes nothing now), `refused`, `not_written` (the message could not be
+      made), and `database`.
+    - `backup.failed`, and `copy.failed` for the other jobs of the copies, with
+      their `kind`: `disk_full`, `database`, `folder_unwritable`,
+      `copy_damaged`, `key_refused`, `key_expired`, `no_connection`,
+      `remote_full`, `remote_denied`, `remote_missing`, `name_taken`,
+      `upload_limit`, `folder_missing`, `publication_uncertain`, `no_copies`,
+      and `other`.
 
 Not in this list: the search index, whose failures keep the events of item 3,
 and what the panel and the support file show of these lines, which is decided

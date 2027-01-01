@@ -32,6 +32,7 @@ use jiff::tz::TimeZone;
 use lettre::address::Envelope;
 use lettre::message::header::ContentType;
 use lettre::message::{Mailbox, Mailboxes, MessageBuilder};
+use lettre::transport::smtp::Error as SmtpError;
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{Address, Message, SmtpTransport, Transport};
 use sha2::{Digest, Sha256};
@@ -39,7 +40,7 @@ use sha2::{Digest, Sha256};
 use crate::clock_watch::Clock;
 use crate::logging::{self, Event};
 use crate::notice_languages::NoticeLanguages;
-use crate::notice_queue::{self, Delivery, Done, RefusedKeys, failed};
+use crate::notice_queue::{self, Delivery, Done, RefusedKeys, Stopped, failed};
 
 /// How long between runs (Koha's crontab runs the queue every 15 minutes).
 const EVERY: Duration = Duration::from_mins(15);
@@ -114,16 +115,13 @@ impl std::fmt::Debug for MailSettings {
 }
 
 impl MailSettings {
-    pub(crate) fn transport(&self) -> Result<SmtpTransport, lettre::transport::smtp::Error> {
+    pub(crate) fn transport(&self) -> Result<SmtpTransport, SmtpError> {
         self.transport_within(None)
     }
 
     /// The connection, with how long the server may take in each step; without it, the minute
     /// of the library that speaks to it.
-    fn transport_within(
-        &self,
-        patience: Option<Duration>,
-    ) -> Result<SmtpTransport, lettre::transport::smtp::Error> {
+    fn transport_within(&self, patience: Option<Duration>) -> Result<SmtpTransport, SmtpError> {
         let builder = match self.security {
             Security::Tls => SmtpTransport::relay(&self.host)?,
             Security::StartTls => SmtpTransport::starttls_relay(&self.host)?,
@@ -151,7 +149,7 @@ impl MailSettings {
         &self,
         transport: &SmtpTransport,
         message: &Message,
-    ) -> Result<(), lettre::transport::smtp::Error> {
+    ) -> Result<(), SmtpError> {
         let envelope = self.return_path.clone().and_then(|path| {
             // Only a message to nobody has no envelope, and a message is built with `To`.
             Envelope::new(Some(path), message.envelope().to().to_vec()).ok()
@@ -198,6 +196,45 @@ fn notice_message_id(settings: &MailSettings, notice: &PendingNotice, times: u64
     message_id(first, &settings.from)
 }
 
+/// Why a message did not go: in words for the screen that asked, which may repeat the
+/// address, and the family of the cause for the log.
+pub(crate) struct Unsent {
+    reason: String,
+    cause: &'static str,
+}
+
+impl From<String> for Unsent {
+    /// The message could not be written.
+    fn from(reason: String) -> Self {
+        Self {
+            reason,
+            cause: "not_written",
+        }
+    }
+}
+
+impl From<SmtpError> for Unsent {
+    fn from(error: SmtpError) -> Self {
+        Self {
+            reason: error.to_string(),
+            cause: match answered(&error) {
+                Delivery::KeyRefused => "key_refused",
+                Delivery::NoAnswer => "no_connection",
+                Delivery::Stop | Delivery::Waits => "unavailable",
+                Delivery::Done(_) | Delivery::Postponed(_) => "refused",
+            },
+        }
+    }
+}
+
+impl Unsent {
+    /// Leaves the cause in the log as `failed`, and gives back the reason.
+    pub(crate) fn logged(self, instance: &str, failed: Event) -> MailNowError {
+        logging::mail_failed(instance, failed, self.cause);
+        MailNowError(self.reason)
+    }
+}
+
 /// The mail server for a message that cannot wait for the queue: the link of a password
 /// recovery (docs/specs/opac/patron-account.md, item 31).
 #[derive(Clone)]
@@ -221,18 +258,11 @@ impl MailNow for MailAtOnce {
                 builder = builder.reply_to(reply_to.clone());
             }
             let message = builder.body(body.to_owned()).map_err(|e| e.to_string())?;
-            let transport = self
-                .settings
-                .transport_within(Some(PATIENCE))
-                .map_err(|e| e.to_string())?;
-            self.settings
-                .send(&transport, &message)
-                .map_err(|e| e.to_string())
+            let transport = self.settings.transport_within(Some(PATIENCE))?;
+            self.settings.send(&transport, &message)?;
+            Ok(())
         })();
-        sent.map_err(|reason: String| {
-            logging::emit(&self.instance, self.failed);
-            MailNowError(reason)
-        })
+        sent.map_err(|unsent: Unsent| unsent.logged(&self.instance, self.failed))
     }
 }
 
@@ -370,15 +400,11 @@ impl VendorMailer {
                 subject,
                 body,
             )?;
-            let transport = self.settings.transport().map_err(|e| e.to_string())?;
-            self.settings
-                .send(&transport, &message)
-                .map_err(|e| e.to_string())
+            let transport = self.settings.transport()?;
+            self.settings.send(&transport, &message)?;
+            Ok(())
         })();
-        sent.map_err(|reason: String| {
-            logging::emit(&self.instance, self.failed);
-            MailNowError(reason)
-        })
+        sent.map_err(|unsent: Unsent| unsent.logged(&self.instance, self.failed))
     }
 }
 
@@ -522,15 +548,18 @@ fn deliver_copied(
     };
     match settings.send(transport, &message) {
         Ok(()) => Delivery::Done(NoticeOutcome::Sent),
-        Err(error) => {
-            let said = std::error::Error::source(&error).map(ToString::to_string);
-            let code = error.status().map(u16::from);
-            if error.is_permanent() {
-                refused(code, said.as_deref())
-            } else {
-                refused_for_now(code, said.as_deref())
-            }
-        }
+        Err(error) => answered(&error),
+    }
+}
+
+/// What the answer `error` of the mail server means.
+fn answered(error: &SmtpError) -> Delivery {
+    let said = std::error::Error::source(error).map(ToString::to_string);
+    let code = error.status().map(u16::from);
+    if error.is_permanent() {
+        refused(code, said.as_deref())
+    } else {
+        refused_for_now(code, said.as_deref())
     }
 }
 
@@ -561,8 +590,9 @@ fn refused(code: Option<u16>, said: Option<&str>) -> Delivery {
 /// account's: every notice waits (docs/specs/circulation/notices.md, item 21b).
 fn refused_for_now(code: Option<u16>, said: Option<&str>) -> Delivery {
     match (code, said.and_then(|said| enhanced('4', said))) {
+        (None, _) => Delivery::NoAnswer,
         // The sign-in (RFC 4954, sections 4 and 6), which the server could not check now.
-        (None | Some(421 | 432 | 454), _)
+        (Some(421 | 432 | 454), _)
         // The mail system itself (`x.3.x`), the messages it takes in a while, and who sends.
         | (_, Some((3, _) | (4, 5) | (7, 0 | 8 | 28))) => Delivery::Stop,
         (code, _) => Delivery::Postponed(code),
@@ -778,7 +808,9 @@ fn tell_branch(
         Delivery::Done(outcome) => outcome,
         // One mailbox does not keep the other branches from being told.
         Delivery::Postponed(_) => return Some(Told::Waits),
-        Delivery::Waits | Delivery::Stop | Delivery::KeyRefused => return None,
+        Delivery::Waits | Delivery::NoAnswer | Delivery::Stop | Delivery::KeyRefused => {
+            return None;
+        }
     };
     let told = if outcome == NoticeOutcome::Sent {
         Told::Sent
@@ -834,7 +866,9 @@ fn tell(
         Delivery::Done(NoticeOutcome::Sent) => (1, 0),
         Delivery::Done(_) => (0, 1),
         Delivery::Postponed(_) => return Some((0, 0)),
-        Delivery::Waits | Delivery::Stop | Delivery::KeyRefused => return None,
+        Delivery::Waits | Delivery::NoAnswer | Delivery::Stop | Delivery::KeyRefused => {
+            return None;
+        }
     };
     // Refused for good, it is not tried again: the list still has everything.
     let marked = store.submit(told).map(elzevir_store::Pending::wait);
@@ -927,7 +961,7 @@ pub(crate) async fn run(
                 send_pending(&store_now, how, &t_now, &zone_now, &mut turn)?
             };
             // A server that takes no notice takes no report: they wait for the next run too.
-            let others = if notices.stopped {
+            let others = if notices.stopped.is_some() {
                 None
             } else {
                 send_others(&store_now, &settings_now, t_now.own(), &zone_now)
@@ -935,13 +969,14 @@ pub(crate) async fn run(
             Some((notices, others, uncopied, turn))
         })
         .await;
-        let (mut sent, mut failed, mut reached) = (0, 0, false);
+        let (mut sent, mut failed) = (0, 0);
+        let mut stopped = Some(Stopped::Unreachable);
         if let Ok(Some((notices, others, copies, next))) = done {
             turn = next;
             let others_done = others.unwrap_or_default();
             sent = notices.sent + others_done.0;
             failed = notices.failed + others_done.1;
-            reached = others.is_some();
+            stopped = (notices.stopped).or(others.is_none().then_some(Stopped::Unavailable));
             if copies > 0 {
                 logging::emit(&instance, Event::NoticeCopiesFailed { copies });
             }
@@ -957,8 +992,9 @@ pub(crate) async fn run(
                 },
             );
         }
-        if !reached {
-            logging::emit(&instance, Event::NoticesSendFailed { by: "email" });
+        if let Some(stopped) = stopped {
+            let (by, cause) = ("email", stopped.cause());
+            logging::emit(&instance, Event::NoticesSendFailed { by, cause });
         }
         tokio::select! {
             () = tokio::time::sleep(EVERY) => {}
@@ -2040,7 +2076,7 @@ pub(crate) mod tests {
                 "{code} {said}"
             );
         }
-        assert_eq!(refused_for_now(None, None), Delivery::Stop);
+        assert_eq!(refused_for_now(None, None), Delivery::NoAnswer);
     }
 
     /// docs/specs/circulation/patrons.md, item 76: `both` is one message to the two.
@@ -2117,8 +2153,33 @@ pub(crate) mod tests {
         let transport = settings.transport().unwrap();
         assert_eq!(
             deliver(&transport, &settings, ID, text(), &notice(), false),
-            Delivery::Stop
+            Delivery::NoAnswer
         );
+    }
+
+    /// Operational logs, item 13: the family of the cause, and never what the server said.
+    #[test]
+    fn a_mail_that_cannot_wait_says_why_it_did_not_go() {
+        let message = || {
+            let to: Mailbox = "ana@example.org".parse().unwrap();
+            let from = "library@example.org".parse().unwrap();
+            new_message(&from, None)
+                .to(to)
+                .subject("s")
+                .body("b".to_owned())
+                .unwrap()
+        };
+        let (port, server) = mail_server(true);
+        let settings = settings(port);
+        let cause = || {
+            let transport = settings.transport().unwrap();
+            let refused = settings.send(&transport, &message()).unwrap_err();
+            Unsent::from(refused).cause
+        };
+        assert_eq!(cause(), "refused");
+        server.join().unwrap();
+        assert_eq!(cause(), "no_connection");
+        assert_eq!(Unsent::from("no address".to_owned()).cause, "not_written");
     }
 
     #[test]

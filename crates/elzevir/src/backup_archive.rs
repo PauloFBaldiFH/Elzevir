@@ -27,6 +27,11 @@ pub(crate) enum Phase {
     Catalog,
 }
 impl Phase {
+    /// Its name in the log.
+    pub(crate) fn as_str(self) -> &'static str {
+        self.label().trim_start_matches("backup-phase-")
+    }
+
     pub(crate) fn label(self) -> &'static str {
         match self {
             Self::Snapshot => "backup-phase-snapshot",
