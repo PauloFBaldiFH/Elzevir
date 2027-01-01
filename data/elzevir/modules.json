@@ -276,6 +276,34 @@
       "choices": [
         "technical.staff_api."
       ]
+    },
+    {
+      "key": "self_service",
+      "starts_on": false,
+      "hub": null,
+      "sources": [
+        "self_service/"
+      ],
+      "routes": [
+        "/equipe/admin/estacoes",
+        "/equipe/admin/estacoes/historico",
+        "/equipe/admin/estacoes/nova",
+        "/equipe/admin/estacoes/{id}",
+        "/autoatendimento",
+        "/autoatendimento/autorizar",
+        "/autoatendimento/entrar",
+        "/autoatendimento/exemplar",
+        "/autoatendimento/exemplares",
+        "/autoatendimento/sair",
+        "/conta/emprestar"
+      ],
+      "commands": [
+        "self_service."
+      ],
+      "choices": [
+        "circulation.self_service."
+      ],
+      "permissions": []
     }
   ]
 }

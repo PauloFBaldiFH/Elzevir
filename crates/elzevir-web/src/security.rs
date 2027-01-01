@@ -2,7 +2,7 @@
 //! Security headers and anti-forgery helpers.
 
 use axum::extract::Request;
-use axum::http::{HeaderName, HeaderValue, Method, header};
+use axum::http::{HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::Response;
 use elzevir_app::accounts::SendId;
@@ -134,7 +134,7 @@ impl RouteClass {
 const FILE_CAME: &str = "elzevir_file_came=1; Path=/equipe; Max-Age=30; SameSite=Strict";
 
 /// The addresses that end a session (docs/specs/circulation/lgpd.md, item 18).
-const SIGN_OUT: [&str; 2] = ["/equipe/logout", "/conta/sair"];
+const SIGN_OUT: [&str; 3] = ["/equipe/logout", "/conta/sair", "/autoatendimento/sair"];
 
 /// Keeps the answers of the private areas out of the browser's caches: `no-store` on each
 /// one that did not set a policy of its own, and `Clear-Site-Data: "cache"` on signing
@@ -145,6 +145,8 @@ pub(crate) async fn keep_private(request: Request, next: Next) -> Response {
     let posted = request.method() == Method::POST;
     let leaving = posted && SIGN_OUT.contains(&request.uri().path());
     let mut response = next.run(request).await;
+    // The address of a module that is off answers as one that never existed.
+    let leaving = leaving && response.status() != StatusCode::NOT_FOUND;
     let headers = response.headers_mut();
     if class == RouteClass::Private {
         headers

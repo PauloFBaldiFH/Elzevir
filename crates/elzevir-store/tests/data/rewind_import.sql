@@ -1,3 +1,9 @@
+-- Undo migration 524 (the self-service stations).
+DROP TABLE self_service_acts;
+DROP TABLE self_service_several;
+DROP TABLE self_service_stations;
+ALTER TABLE circulation_settings DROP COLUMN own_device_with_debt;
+ALTER TABLE circulation_settings DROP COLUMN own_device_loans;
 -- Undo migration 523 (what other systems asked to write).
 DROP TABLE system_requests;
 -- Undo migration 522 (the accounts of other systems).

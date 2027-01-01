@@ -1,0 +1,16 @@
+{# The browser is no station yet (docs/specs/circulation/self-service.md, item 3). #}
+{% extends "station_base.html" %}
+{% block title %}{{ t.get("station-title") }}{% endblock %}
+{% block station %}
+<h1>{{ t.get("station-title") }}</h1>
+{% if let Some(said) = said %}<p class="station-said{% if !off %} station-refused{% endif %}" role="{% if off %}status{% else %}alert{% endif %}" id="station-said">{{ said }}</p>{% endif %}
+{% if !off %}
+<p>{{ t.get("station-code-hint") }}</p>
+<form class="station-form" method="post" action="/autoatendimento/autorizar">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="station-code">{{ t.get("station-code") }}</label>
+  <input id="station-code" type="text" name="codigo" maxlength="20" required autofocus autocomplete="off" autocapitalize="characters" spellcheck="false"{% if said.is_some() %} aria-invalid="true" aria-describedby="station-said"{% endif %}>
+  <button type="submit">{{ t.get("station-code-send") }}</button>
+</form>
+{% endif %}
+{% endblock %}

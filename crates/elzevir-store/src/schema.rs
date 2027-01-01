@@ -1928,6 +1928,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("system_accounts.sql"),
     // 523: what other systems asked to write, for a day (the same, item 15).
     include_str!("system_requests.sql"),
+    // 524: the stations where patrons serve themselves, and the choice of who borrows on a
+    // device of their own (self-service.md, items 2 to 5 and 19).
+    include_str!("self_service.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2291,6 +2294,9 @@ const OPENING_HOURS_VERSION: i64 = 501;
 const VOLUME_HOLDS_VERSION: i64 = 513;
 /// The migration of the Items kept in a kit, and of the choice of who holds one.
 const KIT_ITEMS_VERSION: i64 = 519;
+/// The migration of the self-service stations, and of the choice of who borrows on a device of
+/// their own.
+const SELF_SERVICE_VERSION: i64 = 524;
 /// The migration that links the hosts and parts again by the rules of today.
 const HOSTS_AGAIN_VERSION: i64 = 489;
 /// The migration of the notes and the records the public does not see.

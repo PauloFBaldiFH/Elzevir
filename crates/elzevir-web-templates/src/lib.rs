@@ -18,6 +18,7 @@ mod report_schedules;
 mod report_statement;
 mod search_feed;
 mod self_renewal;
+mod self_service;
 mod staff_interlibrary;
 mod staff_invoices;
 mod staff_repository;
@@ -103,6 +104,11 @@ pub use self_check_bins::{
 pub use self_check_terminals::{
     BroughtTerminal, TerminalChoice, TerminalField, TerminalImportPage, TerminalLeftOut,
     TerminalPage, TerminalPreview, TerminalRow, TerminalsPage,
+};
+pub use self_service::{
+    OpacOwnDevice, StationAnswer, StationAsk, StationBatch, StationBook, StationBrowser,
+    StationCode, StationEnd, StationField, StationHold, StationPage, StationRow, StationStart,
+    StationVisit, StationsPage,
 };
 mod found_by;
 mod opac_authors;

@@ -108,6 +108,7 @@ pub mod return_claim;
 pub mod rule_branch;
 pub mod search_order;
 pub mod self_renewal;
+pub mod self_service;
 pub mod serial;
 pub mod service_idle;
 pub mod shelf_order;

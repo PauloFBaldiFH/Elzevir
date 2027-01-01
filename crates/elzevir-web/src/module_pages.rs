@@ -72,6 +72,7 @@ const fn name_key(module: Module) -> &'static str {
         Module::Recalls => "module-recalls",
         Module::Bookings => "module-bookings",
         Module::StaffApi => "module-staff-api",
+        Module::SelfService => "module-self-service",
     }
 }
 
@@ -87,6 +88,7 @@ const fn about_key(module: Module) -> &'static str {
         Module::Recalls => "module-recalls-about",
         Module::Bookings => "module-bookings-about",
         Module::StaffApi => "module-staff-api-about",
+        Module::SelfService => "module-self-service-about",
     }
 }
 
@@ -107,6 +109,7 @@ fn changes(t: &I18n, kept: &ModuleUse, on: bool) -> Vec<String> {
         ModuleUse::Recalls(open) => return recall_changes(t, open, on),
         ModuleUse::Bookings(open) => return booking_changes(t, open, on),
         ModuleUse::StaffApi(kept) => return api_changes(t, kept, on),
+        ModuleUse::SelfService(stations) => return station_changes(t, stations, on),
     };
     let either = |if_on, if_off| if on { if_on } else { if_off };
     let mut lines = vec![t.get_numbers(
@@ -248,6 +251,14 @@ fn open_bookings(t: &I18n, open: u64) -> Option<String> {
     (open > 0).then(|| t.get_numbers("module-bookings-open", &[("open", open)]))
 }
 
+/// The same for the stations (docs/specs/circulation/self-service.md, item 1).
+fn station_changes(t: &I18n, stations: u64, on: bool) -> Vec<String> {
+    if on {
+        return vec![t.get("module-self-service-on")];
+    }
+    vec![t.get_numbers("module-self-service-off", &[("stations", stations)])]
+}
+
 /// The page where what keeps a module from being switched off is settled.
 fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
     match kept {
@@ -272,6 +283,7 @@ fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
         }
         ModuleUse::Offline(_)
         | ModuleUse::Bookings(_)
+        | ModuleUse::SelfService(_)
         | ModuleUse::Repository(_)
         | ModuleUse::Cash(_)
         | ModuleUse::Courses(_)

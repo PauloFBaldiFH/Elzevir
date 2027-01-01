@@ -54,6 +54,7 @@ const BRANCHES: Table = Table {
                  + (SELECT count(*) FROM interlibrary_requests WHERE branch_id = ?1)
                  + (SELECT count(*) FROM interlibrary_batches WHERE branch_id = ?1)
                  + (SELECT count(*) FROM sip_terminals WHERE branch_id = ?1)
+                 + (SELECT count(*) FROM self_service_stations WHERE branch_id = ?1)
                  + (SELECT count(*) FROM sip_sort_rules
                     WHERE branch_id = ?1 OR home_branch = ?1)
                  + (SELECT count(*) FROM circulation_rules WHERE branch_id = ?1)

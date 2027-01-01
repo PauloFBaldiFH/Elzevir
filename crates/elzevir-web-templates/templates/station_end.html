@@ -1,0 +1,11 @@
+{# What was lent, to look at or print, without the patron's name (docs/specs/circulation/self-service.md, items 13 and 14). #}
+{% extends "station_base.html" %}
+{% block title %}{{ t.get("station-title") }}{% endblock %}
+{% block clears %}<noscript><meta http-equiv="refresh" content="{{ idle_seconds }};url=/autoatendimento"></noscript>{% endblock %}
+{% block station_name %} · {{ name }}{% endblock %}
+{% block station %}
+<h1 role="status">{{ total }}</h1>
+<p>{{ day }}</p>
+<ul class="station-books">{% for book in lent %}<li><span class="station-book-title">{{ book.title }}</span> <span>{{ t.get_with("station-until", "due", &book.due) }}</span></li>{% endfor %}</ul>
+<div class="station-buttons" data-station-idle="{{ idle_seconds }}"><a class="station-next" href="/autoatendimento" autofocus>{{ t.get("station-next") }}</a><button type="button" class="station-second" data-station-print hidden>{{ t.get("station-print") }}</button></div>
+{% endblock %}

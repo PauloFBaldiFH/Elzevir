@@ -195,6 +195,8 @@ INSERT INTO staff_profiles (id, name) VALUES (1, 'Fictional profile');
 INSERT INTO sip_terminals (id, name, staff_id, branch_id, terminator, encoding, keeps_excess, active)
   VALUES (1, 'Fictional terminal', 2, 1, 'cr', 'utf-8', 0, 1);
 INSERT INTO sip_sort_rules (id, position, branch_id, bin) VALUES (1, 1, 1, 'A');
+INSERT INTO self_service_stations (id, name, branch_id, lends, takes_back, card_alone, shows_loans, shows_holds, renews_owing, idle_seconds, active)
+  VALUES (1, 'Fictional station', 1, 1, 0, 0, 0, 0, 1, 60, 1);
 -- The login of a fictional institution, not tested yet.
 INSERT INTO sign_in_providers (id, name, issuer, client_id, domains, own_network) VALUES (1, 'Fictional university', 'https://login.example.edu', 'library', '', 0);
 UPDATE sign_in_providers SET secret_file = 'fictional', tested_at = '2026-01-02T12:00:00Z' WHERE id = 1;

@@ -320,6 +320,7 @@ pub(crate) async fn account(
             .then_some("/conta/sugestoes"),
         interlibrary: crate::interlibrary::portal::link(&state, patron).await,
         bookings: crate::bookings::own::link(&state),
+        own_device: crate::self_service::own_device::link(&state, &policy),
         discharges: crate::opac_discharges::link(&state, patron, &policy).await,
         lists: state.patron_lists.is_some().then_some("/conta/listas"),
         serial_alerts: serial_alerts_link(&state),

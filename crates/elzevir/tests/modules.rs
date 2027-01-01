@@ -23,6 +23,9 @@ use elzevir::partner_answers::PartnerDoor;
 use elzevir::partner_systems::PartnerDirectory;
 use elzevir_app::cash::{CashCommand, CashDesk as _, CashOutput, CashRegisterId, RegisterDetails};
 use elzevir_app::catalog::CatalogReader as _;
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, OptionName,
+};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteRefusal};
 use elzevir_app::courses::{
     CourseCommand, CourseDesk as _, CourseDetails, CourseId, OfferingDetails,
@@ -43,7 +46,7 @@ use elzevir_domain::catalog::Money;
 use elzevir_domain::interlibrary::RequestKind;
 use elzevir_domain::offline::{OfflineAct, OfflineLine, identified};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
-use elzevir_web::{AppState, OpacPorts, StaffPorts, WebConfig, router};
+use elzevir_web::{AppState, OpacPorts, SelfServiceDesk, StaffPorts, WebConfig, router};
 use elzevir_web_templates::I18n;
 use fictional_catalog::{BOOKS, stock};
 use http_body_util::BodyExt as _;
@@ -153,6 +156,32 @@ async fn site() -> Site {
     site
 }
 
+/// Patrons borrow on their own device, so that its address is there while the module is on.
+fn lend_on_own_devices(store: &ElzevirStore) {
+    let own_device = ChoiceValue::Option(OptionName("item_branch"));
+    let choices = CirculationSettingsCommand::MigrateKoha {
+        values: [(Choice(ChoiceKey::OwnDeviceLoans), own_device)].into(),
+    };
+    let choices = WriteCommand::CirculationSettings(choices);
+    store.submit(choices).unwrap().wait().unwrap();
+}
+
+/// An account with every permission.
+fn administrator(store: &ElzevirStore) -> StaffIdentity {
+    let create = WriteCommand::Staff(StaffCommand::Create {
+        login: "fictional-admin".into(),
+        password_hash: hash_password("s3cret").unwrap(),
+        permissions: Permission::ALL.into(),
+    });
+    store.submit(create).unwrap().wait().unwrap();
+    let account = store.by_login("fictional-admin").unwrap().unwrap();
+    StaffIdentity {
+        id: account.id,
+        login: account.login,
+        permissions: account.permissions,
+    }
+}
+
 fn built() -> Site {
     let dir = tempfile::tempdir().unwrap();
     let store = ElzevirStore::open(
@@ -162,20 +191,9 @@ fn built() -> Site {
     );
     let store = Arc::new(store.unwrap());
     let index = Arc::new(stock(dir.path(), &store, &BOOKS));
-    let create = WriteCommand::Staff(StaffCommand::Create {
-        login: "fictional-admin".into(),
-        password_hash: hash_password("s3cret").unwrap(),
-        permissions: Permission::ALL.into(),
-    });
-    store.submit(create).unwrap().wait().unwrap();
-    let account = store.by_login("fictional-admin").unwrap().unwrap();
+    let account = administrator(&store);
     let desk = files_desk::files_desk(&store);
-    let identity = StaffIdentity {
-        id: account.id,
-        login: account.login.clone(),
-        permissions: account.permissions.clone(),
-    };
-    let instance = publish(&*desk, &identity);
+    let instance = publish(&*desk, &account);
     let modules = store.module_switches();
     modules.set(Module::Offline, true);
     receive_offline(&store, account.id);
@@ -185,6 +203,7 @@ fn built() -> Site {
     keep_course(&store, account.id);
     modules.set(Module::InterlibraryLoan, true);
     keep_partner(&store, account.id);
+    lend_on_own_devices(&store);
     let line = partner_systems::Line::default();
     let partners = partner_systems::directory(&store, dir.path(), &line);
     let state = AppState::new(
@@ -222,6 +241,11 @@ fn built() -> Site {
     .with_circulation_settings(Arc::clone(&store) as _)
     .with_offline_desk(Arc::clone(&store) as _)
     .with_cash_desk(Arc::clone(&store) as _)
+    .with_self_service(SelfServiceDesk::new(
+        Arc::clone(&store) as _,
+        Arc::clone(&store) as _,
+        Arc::clone(&store) as _,
+    ))
     .with_course_desk(Arc::clone(&store) as _)
     .with_online_collection(Arc::clone(&store) as _)
     .with_staff_api(
@@ -429,6 +453,9 @@ impl Site {
         }
         if route.starts_with("/equipe/circulacao/pedidos-de-devolucao") {
             return route.replace("{hold}", "1");
+        }
+        if route.starts_with("/equipe/admin/estacoes") {
+            return route.replace("{id}", "1");
         }
         if route.starts_with("/equipe/circulacao/parceiras") {
             return route.replace("{partner}", "1");

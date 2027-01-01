@@ -1911,6 +1911,16 @@
     `technical.staff_api.staff_api_call_days` to `technical_settings`, empty at
     first: from 30 to 730 days (90). Koha has no preference for it. It has no
     key in the file. Its effect is in [staff API](staff-api.md), item 29.
+162. **Borrowing on the patron's own device, in the group "Self-service terminals"**
+    (evolution roadmap item `H-02`). Migration 524 adds
+    `circulation.self_service.own_device_loans`, off, empty at first: no, at the
+    branch of the Item, or at the patron's branch (Koha: `OpacTrustedCheckout`,
+    `0`; its `1` is the last one). It also adds
+    `circulation.self_service.own_device_with_debt`, no, empty at first: whether who
+    owes more than the limit may borrow there by confirming it. Koha has no
+    preference for it and always lets them confirm (Paulo, 2027-01-01). Neither has a
+    key in the file. Their effect is in
+    [self-service](../circulation/self-service.md), items 18 to 21.
 
 ## 2. Koha origins
 

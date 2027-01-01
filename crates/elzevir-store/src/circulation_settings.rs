@@ -298,6 +298,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PreviousLoanDays => "previous_loan_days",
         ChoiceKey::YoungerThanAudience => "younger_than_audience",
         ChoiceKey::TerminalLendsHeldItems => "terminal_lends_held_items",
+        ChoiceKey::OwnDeviceLoans => "own_device_loans",
+        ChoiceKey::OwnDeviceWithDebt => "own_device_with_debt",
         ChoiceKey::TerminalLendsLentItems => "terminal_lends_lent_items",
         ChoiceKey::TerminalAsksToCancel => "terminal_asks_to_cancel",
         ChoiceKey::TerminalTellsMessages => "terminal_tells_messages",

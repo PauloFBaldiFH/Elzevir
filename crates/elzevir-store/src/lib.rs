@@ -321,6 +321,7 @@ mod role_said;
 mod second_factor;
 mod self_registration;
 mod self_renewal;
+mod self_service;
 mod sent_once;
 mod serial_issues;
 mod serial_item_making;

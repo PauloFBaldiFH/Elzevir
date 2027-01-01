@@ -1,0 +1,27 @@
+{# The first screen of a station (docs/specs/circulation/self-service.md, items 6, 7 and 12). #}
+{% extends "station_base.html" %}
+{% block title %}{{ t.get("station-title") }}{% endblock %}
+{% block clears %}{% if let Some(seconds) = idle_seconds %}<noscript><meta http-equiv="refresh" content="{{ seconds }};url=/autoatendimento"></noscript>{% endif %}{% endblock %}
+{% block station_name %} · {{ name }}{% endblock %}
+{% block station %}
+<h1>{% if lends && takes_back %}{{ t.get("station-does-both") }}{% else if lends %}{{ t.get("station-does-lend") }}{% else %}{{ t.get("station-does-take-back") }}{% endif %}</h1>
+{% include "station_answer.html" %}
+<div class="station-ways"{% if let Some(seconds) = idle_seconds %} data-station-idle="{{ seconds }}"{% endif %}>
+{% if lends %}<form class="station-form" method="post" action="/autoatendimento/entrar">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>{{ t.get("station-lend-heading") }}</h2>
+  <label for="station-card">{{ t.get("station-card") }}</label>
+  <input id="station-card" type="text" name="cartao" maxlength="100" required autocomplete="off" autocapitalize="none" spellcheck="false"{% if !starts_at_book %} autofocus{% endif %}>
+  {% if asks_password %}<label for="station-password">{{ t.get("station-password") }}</label>
+  <input id="station-password" type="password" name="senha" maxlength="200" required autocomplete="off">{% endif %}
+  <button type="submit">{{ t.get("station-enter") }}</button>
+</form>{% endif %}
+{% if takes_back %}<form class="station-form" method="post" action="/autoatendimento/exemplar">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>{{ t.get("station-back-heading") }}</h2>
+  <label for="station-back">{{ t.get("station-book") }}</label>
+  <input id="station-back" type="text" name="exemplar" maxlength="100" required autocomplete="off" autocapitalize="none" spellcheck="false"{% if starts_at_book %} autofocus{% endif %}>
+  <button type="submit" name="acao" value="devolver">{{ t.get("station-give-back") }}</button>
+</form>{% endif %}
+</div>
+{% endblock %}

@@ -3988,6 +3988,7 @@ koha-switch-secret = A password or a key: never copied.
 koha-switch-not-in-version = Not a Koha 26.05 preference; kept in [koha_legacy] as text.
 koha-switch-fixed = Elzevir behaves one fixed way.
 koha-switch-interface = Elzevir's interface does this its own way.
+koha-switch-add-station = No preference takes its place: under Administration, Self-service stations, authorize the computer where patrons serve themselves.
 koha-switch-platform = The platform takes care of this.
 koha-switch-decides = Applied: it decides at the desk, in the OPAC and in the protocols.
 koha-switch-note = Applied: the note of the rule line.
@@ -5481,6 +5482,14 @@ choice-terminal-lends-held-items-queue = Only while it was not yet set aside for
 choice-terminal-lends-held-items-all = Yes, even set aside and waiting for the patron
 choice-terminal-lends-lent-items = Does a self-service terminal lend an Item that is still on loan to another patron? With "Yes", the Item is returned from that patron first, with any fine for the delay.
 choice-terminal-lends-lent-items-search = on loan, another patron, return, forgotten, loan, terminal, self-service, SIP2, AllowItemsOnLoanCheckoutSIP
+choice-own-device-loans = Can patrons borrow by themselves on their own phone or computer, signed in to their account? Nothing checks that they are inside the library. It works while the module “Self-service” is on.
+choice-own-device-loans-search = phone, mobile, own device, self-service, borrow alone, account, checkout, OPAC, OpacTrustedCheckout
+choice-own-device-loans-off = No
+choice-own-device-loans-item_branch = Yes, and the loan is made at the branch where the Item is
+choice-own-device-loans-patron_branch = Yes, and the loan is made at the patron's branch
+choice-own-device-with-debt = Can someone who owes more than the limit of the loans borrow on their own phone or computer, by confirming it? With “No”, they go to the desk. It never lets through a debt that the desk may not let through either.
+choice-own-device-with-debt-search = debt, fine, owes, limit, phone, mobile, own device, self-service, confirm
+choice-own-device-with-debt-no-origin = Koha has no preference for it. It always lets the patron confirm.
 choice-terminal-asks-to-cancel = Does a hold the patron cancels at a self-service terminal wait for the staff to cancel it?
 choice-terminal-asks-to-cancel-search = hold, cancel, cancellation, request, set aside, waiting, queue, terminal, self-service, SIP2, HoldCancellationRequestSIP
 choice-terminal-asks-to-cancel-no = No, it is cancelled at once
@@ -9960,6 +9969,7 @@ trail-summary = { $total ->
 }, page { $page } of { $pages }, newest first.
 trail-pages = Pages of the History
 trail-no-account = no staff account (OPAC, API or automatic run)
+trail-own-device = the patron, on their own device
 trail-blank = (blank)
 trail-change = { $part }: { $was } → { $became }
 trail-change-unshown = { $part } changed
@@ -18434,6 +18444,167 @@ terminal-bins-error-many = Nothing was saved: the library already has { $limit }
 terminal-bins-error-gone = Nothing was saved: someone deleted this rule meanwhile.
 terminal-bins-error-stale = Nothing was saved: someone changed this rule meanwhile. What you typed is still here; save again to keep yours.
 terminal-bins-error-moved = Nothing was moved: someone changed this rule meanwhile. The order below is the one kept.
+
+# The self-service stations (docs/specs/circulation/self-service.md): the screens of a station.
+station-title = Self-service
+station-code-hint = This computer is not a self-service station yet. Type the code the library staff gave for it.
+station-code = Station code
+station-code-send = Continue
+station-code-wrong = No station waits for this code. It works once and for a few minutes: check it, or ask the staff for another.
+station-code-wait = Too many wrong codes from here. Wait 15 minutes and try again.
+station-off = This station is closed for now. Go to the library desk.
+station-does-both = Borrow or return books here
+station-does-lend = Borrow books here
+station-does-take-back = Return books here
+station-lend-heading = Borrow
+station-back-heading = Return
+station-card = Your library card
+station-password = Password
+station-enter = Enter
+station-book = Barcode of the book
+station-book-lend = Barcode of the book you want to borrow
+station-lend = Borrow
+station-give-back = Return
+station-renew = Renew
+station-renew-one = Renew { $title }
+station-hello = Hello, { $name }
+station-finish = Finish
+station-next = Start again
+station-print = Print
+station-clears = This screen is about to clear. Press any key to continue.
+station-visit-over = Time ran out and the screen was cleared. Enter your card again.
+station-card-wrong = Card or password not recognized. Try again, or go to the library desk.
+station-card-unknown = Card not recognized. Try again, or go to the library desk.
+station-card-wait = Too many tries. Wait a few minutes, or go to the library desk.
+station-unavailable = It did not work this time, and nothing was recorded. Try again, or go to the library desk.
+station-until = until { $due }
+station-late-since = late, it was due { $due }
+station-lent-heading = Borrowed now
+station-loans-heading = Your loans
+station-loans-none = You have nothing on loan.
+station-loans-show = See my loans
+station-holds-heading = Your holds
+station-holds-none = You have no holds.
+station-holds-show = See my holds
+station-several = Borrow several books in one go
+station-several-hint = Read the barcodes one after the other, then choose “Borrow them all”
+station-several-lend = Borrow them all
+station-several-many = Nothing was borrowed: read at most { $limit } books in one go.
+station-several-costs = The books that cost something come to { $amount }. Do you want to borrow them?
+opac-own-device-title = Borrow a book here
+opac-own-device-hint = With the book in your hands, inside the library, type or read its barcode. The loan goes to your card at once.
+opac-own-device-loans = See or renew it in my account
+station-lent = { $title }: borrowed, until { $due }
+station-lent-shorter = The time is shorter because many patrons want this title.
+station-lent-before = You have borrowed this title before.
+station-yours = { $title } is already with you, until { $due }
+station-costs = Borrowing { $title } costs { $amount }. Do you want to borrow it?
+station-debt = You owe more than the library lets for a loan. Do you want to borrow { $title } anyway? What you owe stays on your account.
+station-debt-costs = You owe more than the library lets for a loan, and borrowing { $title } costs { $amount } more. Do you want to borrow it anyway? What you owe stays on your account.
+station-costs-yes = Yes, borrow
+station-costs-no = No
+station-not-lent = { $title } was not borrowed
+station-renewed = { $title }: renewed, until { $due }
+station-not-renewed = It was not renewed
+station-renew-not-yours = This book is not on loan to you.
+station-renew-too-many = It has been renewed as many times as it can be.
+station-renew-too-soon = It is too soon to renew it.
+station-renew-waited = Somebody is waiting for this title.
+station-back = { $title }: returned
+station-back-to-staff = Give this book to the library staff.
+station-back-to-shelf = Put this book where returned books go.
+station-back-elsewhere = This book cannot be returned here. Return it at { $branch }.
+station-back-staff = This book cannot be returned here. Take it to the library desk.
+station-why-unknown = No book has this barcode. Read it again, or take the book to the desk.
+station-why-on-loan = This book is still recorded as on loan. Take it to the desk.
+station-why-held = This book is on hold. Take it to the desk.
+station-why-not-for-loan = This book is not for loan.
+station-why-in-kit = This book is part of a kit and goes with it only. Take it to the desk.
+station-why-limit = You have reached the limit of loans.
+station-why-owes = There is a debt on your account. Go to the desk.
+station-why-late = There is a late loan on your account. Return it, or go to the desk.
+station-why-blocked = Your card cannot borrow now. Go to the desk.
+station-why-staff = Only the staff can lend this book. Take it to the desk.
+station-end-total = { $count ->
+    [one] You borrowed { $count } book
+   *[other] You borrowed { $count } books
+}
+
+# The stations under Administration (items 2 to 5 and 16 there).
+stations-title = Self-service stations
+stations-hint = A self-service station is a computer or tablet with a browser where patrons borrow, renew, and return books without going to the desk. The library authorizes each one, and no staff account stays signed in on it.
+stations-new = New station
+stations-one = Station { $name }
+stations-back = Back to the stations
+stations-total = { $count ->
+    [0] No stations
+    [one] { $count } station
+   *[other] { $count } stations
+}
+stations-name = Name
+stations-branch = Branch
+stations-does = What it does
+stations-does-both = Lends, renews, and takes books back
+stations-does-lend = Lends and renews
+stations-does-take-back = Takes books back
+stations-lends = Lends and renews
+stations-takes-back = Takes books back
+stations-browser = Browser
+stations-last = Last used
+stations-never = Never used
+stations-off = Off
+stations-authorized = Authorized since { $when }
+stations-waiting = Waiting for the code, until { $when }
+stations-no-browser = No browser authorized
+stations-identifies = How patrons identify themselves
+stations-card-password = Card and password
+stations-card-alone = Card alone
+stations-card-hint = With the card alone, anybody who finds a card can borrow with it and see its loans.
+stations-shows-loans = Show the patron's loans without being asked
+stations-shows-holds = Show the patron's holds without being asked
+stations-renews-owing = Renew even when the patron owes more than the library lets for a renewal
+stations-several = Who can read several books in one go
+stations-several-hint = Patrons of the categories chosen here read many barcodes and borrow them all at once. Everybody can borrow one by one.
+stations-idle = Seconds without use until the screen clears
+stations-active = On
+stations-code-is = Code of this station:
+stations-code-hint = { $minutes ->
+    [one] It shows only now, works once, and for { $minutes } minute. On the computer of the station, open this library's catalog address followed by
+   *[other] It shows only now, works once, and for { $minutes } minutes. On the computer of the station, open this library's catalog address followed by
+}
+stations-give-code = Give a code
+stations-give-code-hint = A new code takes the station from the browser it has now.
+stations-revoke = Take the authorization away
+stations-added = Station added. Now give a code to authorize its browser.
+stations-saved = Station saved.
+stations-revoked = The browser is no longer this station.
+stations-removed = Station removed.
+stations-remove = Remove this station
+stations-remove-warning = Its browser stops working as a station. What was borrowed and returned at it stays in the History, with its name.
+stations-remove-confirm = Remove the station
+stations-error-name = Nothing was saved: the name has 1 to { $limit } characters.
+stations-error-name-taken = Nothing was saved: another station is named { $name }.
+stations-error-idle = Nothing was saved: the time is from { $from } to { $to } seconds.
+stations-error-nothing = Nothing was saved: choose at least one thing for the station to do.
+stations-error-branch = Nothing was saved: choose the branch of the station.
+stations-error-category = Nothing was saved: somebody removed a category of patrons meanwhile. Check who can read several books in one go.
+stations-error-many = Nothing was saved: the library already has { $limit } stations, the most it keeps. Remove one first.
+stations-error-gone = Nothing was saved: somebody removed this station meanwhile.
+stations-error-stale = Nothing was saved: somebody changed this station meanwhile. What you typed is still here; save again to keep yours.
+trail-self-service-add = Self-service station “{ $name }” added
+trail-self-service-change = Self-service station “{ $name }” saved
+trail-self-service-remove = Self-service station “{ $name }” removed
+trail-self-service-give-code = Code given for the self-service station “{ $name }”
+trail-self-service-revoke = Authorization of the self-service station “{ $name }” taken away
+trail-self-service-authorize = A browser was authorized as a self-service station
+module-self-service = Self-service in the browser
+module-self-service-about = A computer or tablet of the library where patrons borrow, renew, and return books by themselves.
+module-self-service-on = Administration gains “Self-service stations”. Nothing opens to patrons until somebody adds a station and authorizes its browser.
+module-self-service-off = { $stations ->
+    [0] “Self-service stations” leaves Administration.
+    [one] “Self-service stations” leaves Administration, and { $stations } station stops at once. It stays stored.
+   *[other] “Self-service stations” leaves Administration, and { $stations } stations stop at once. They stay stored.
+}
 
 # The self-check terminals under Administration (docs/specs/circulation/sip2.md, items 40 to 42).
 terminals-title = Self-check terminals

@@ -211,6 +211,8 @@ pub enum PreferenceFate {
     Interface,
     /// Not brought: the platform takes care of it.
     Platform,
+    /// Not brought: the library authorizes a computer for it (self-service.md, item 17).
+    AddStation,
 }
 
 impl PreferenceFate {
@@ -231,7 +233,8 @@ impl PreferenceFate {
             | Self::NotInVersion
             | Self::Fixed
             | Self::Interface
-            | Self::Platform => Outcome::NotBrought,
+            | Self::Platform
+            | Self::AddStation => Outcome::NotBrought,
         }
     }
 
@@ -247,6 +250,10 @@ impl PreferenceFate {
         }
         if let Some(field) = syspref.field {
             return Self::FieldRefuses(field.to_owned());
+        }
+        // Both are off in a new Koha, so one that is left here is on.
+        if matches!(syspref.name, "WebBasedSelfCheck" | "SelfCheckInModule") {
+            return Self::AddStation;
         }
         match syspref.destination {
             SysprefDestination::Config => Self::NoFieldYet,

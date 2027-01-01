@@ -2021,6 +2021,26 @@ pub(crate) fn add_hold_item_in_kit_column(connection: &Connection) -> rusqlite::
     add_missing(connection, &HOLD_ITEM_IN_KIT_COLUMNS)
 }
 
+/// Whether patrons borrow on a device of their own, and with a debt over the limit
+/// (migration 524; docs/specs/circulation/self-service.md, items 19 and 20), empty at first.
+const OWN_DEVICE_COLUMNS: [(&str, &str); 2] = [
+    (
+        "own_device_loans",
+        "ALTER TABLE circulation_settings ADD COLUMN own_device_loans TEXT
+         CHECK (own_device_loans IN ('off', 'item_branch', 'patron_branch'))",
+    ),
+    (
+        "own_device_with_debt",
+        "ALTER TABLE circulation_settings ADD COLUMN own_device_with_debt INTEGER
+         CHECK (own_device_with_debt IN (0, 1))",
+    ),
+];
+
+/// Migration 524: adds the columns of the choices above.
+pub(crate) fn add_own_device_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &OWN_DEVICE_COLUMNS)
+}
+
 /// The choices about the fees of loans (migration 389; policy-choices.md, item 79), empty at
 /// first.
 const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [
