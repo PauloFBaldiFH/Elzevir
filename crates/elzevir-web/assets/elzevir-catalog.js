@@ -3037,6 +3037,7 @@ class ItemGridElement extends HTMLElement {
       name: marker.dataset.col,
       list: marker.dataset.list,
       inherited: marker.hasAttribute("data-inherited") && !(this.callTools && marker.dataset.col === "call_number"),
+      out: marker.hasAttribute("data-out"),
     }));
     this.body = this.querySelector("tbody");
     // Each list: code → name and name or code → code (item 29).
@@ -3053,6 +3054,7 @@ class ItemGridElement extends HTMLElement {
       this.lists[datalist.id.replace(/^grid-list-/, "")] = { names, codes };
     }
     for (const cell of this.querySelectorAll("tbody td[role=gridcell]")) cell.dataset.orig = this.value(cell);
+    this.tellOutside();
     this.startBatch();
     this.saved = false;
     this.addEventListener("keydown", (event) => this.key(event));
@@ -3062,9 +3064,43 @@ class ItemGridElement extends HTMLElement {
       const cell = event.target instanceof Element ? event.target.closest("td[role=gridcell]") : null;
       if (cell && !this.input) this.edit(cell);
     });
-    const first = this.querySelector("tbody td[role=gridcell]");
+    const first = this.active;
     if (first) first.tabIndex = 0;
     else this.addRows(1);
+  }
+
+  // Whether a column is on the screen: the record template may leave it out, until every
+  // column is asked for (record-templates.md, items 27 and 28).
+  shows(column) {
+    return !column?.out || this.classList.contains("shows-all");
+  }
+
+  // The places, in the row, of the columns on the screen.
+  shown() {
+    return this.columns.flatMap((column, index) => (this.shows(column) ? [index] : []));
+  }
+
+  showColumns(all) {
+    this.classList.toggle("shows-all", all);
+    this.querySelector("[data-grid=columns]")?.setAttribute("aria-pressed", String(all));
+    this.tellOutside();
+    // The cell that had the grid's place may have gone out of sight.
+    const cell = this.active;
+    if (cell) {
+      for (const other of this.querySelectorAll("tbody td[tabindex='0']")) other.tabIndex = -1;
+      cell.tabIndex = 0;
+    }
+  }
+
+  // Names the columns out of sight that hold a value (record-templates.md, item 28).
+  tellOutside() {
+    const line = this.querySelector(".grid-outside");
+    if (!line) return;
+    const rows = [...this.body.rows].map((row) => this.cells(row));
+    const held = this.columns.filter((column, index) => !this.shows(column) && rows.some((cells) => cells[index] && this.value(cells[index])));
+    const names = held.map((column) => this.querySelector(`th[data-col="${column.name}"] .grid-column-name`)?.textContent ?? column.name);
+    line.textContent = line.dataset.text.replace("{columns}", () => names.join(", "));
+    line.hidden = names.length === 0;
   }
 
   cells(row) {
@@ -3109,7 +3145,7 @@ class ItemGridElement extends HTMLElement {
     }
     for (const each of this.batch) {
       const index = this.columns.findIndex((column) => column.name === each.dataset.col);
-      if (index < 0 || !each.value) continue;
+      if (index < 0 || !each.value || !this.shows(this.columns[index])) continue;
       for (const row of this.body.rows) {
         if (row.dataset.id) continue;
         this.setValue(this.cells(row)[index], each.value);
@@ -3129,6 +3165,8 @@ class ItemGridElement extends HTMLElement {
 
   // Marks a cell as refused, with its reason in text (items.md, item 33).
   refuse(cell, reason) {
+    // What is refused is never out of sight.
+    if (!this.shows(this.columns[this.at(cell).column])) this.showColumns(true);
     cell.classList.add("invalid");
     cell.title = reason;
     cell.dataset.reason = reason;
@@ -3210,7 +3248,10 @@ class ItemGridElement extends HTMLElement {
   }
 
   get active() {
-    return this.querySelector("tbody td[role=gridcell][tabindex='0']") ?? this.querySelector("tbody td[role=gridcell]");
+    const inSight = (cell) => this.shows(this.columns[this.at(cell).column]);
+    const last = this.querySelector("tbody td[role=gridcell][tabindex='0']");
+    if (last && inSight(last)) return last;
+    return this.cells(last?.parentElement ?? this.body ?? this).find(inSight) ?? null;
   }
 
   get dirty() {
@@ -3239,8 +3280,8 @@ class ItemGridElement extends HTMLElement {
   move(cell, down, right) {
     const { row, rows, column } = this.at(cell);
     const target = rows[Math.min(Math.max(rows.indexOf(row) + down, 0), rows.length - 1)];
-    const cells = this.cells(target);
-    this.place(cells[Math.min(Math.max(column + right, 0), cells.length - 1)]);
+    const shown = this.shown();
+    this.place(this.cells(target)[shown[Math.min(Math.max(shown.indexOf(column) + right, 0), shown.length - 1)]]);
   }
 
   edit(cell, typed) {
@@ -3337,7 +3378,10 @@ class ItemGridElement extends HTMLElement {
       const cell = document.createElement("td");
       cell.setAttribute("role", "gridcell");
       cell.tabIndex = -1;
+      if (column.out) cell.dataset.out = "";
       row.append(cell);
+      // Nothing is written where nobody sees it.
+      if (!this.shows(column)) return;
       this.start(cell, column, column.inherited && above[index] && !covers(index) ? this.value(above[index]) : "");
       // The save gives an empty barcode the automatic one (automatic-barcodes.md, item 8).
       if (column.name === "barcode" && this.dataset.automatic) cell.dataset.placeholder = this.dataset.automatic;
@@ -3364,7 +3408,7 @@ class ItemGridElement extends HTMLElement {
       if (countsCopies) cells[copy].textContent = nextInventory(lastCopy, row + 1);
       first ??= last;
     }
-    if (first) this.place(this.cells(first)[0]);
+    if (first) this.place(this.cells(first)[this.shown()[0]]);
   }
 
   // A block copied from a spreadsheet fills the grid from the focused cell (items.md,
@@ -3386,7 +3430,9 @@ class ItemGridElement extends HTMLElement {
       this.place(cell);
       return;
     }
-    const covers = (index) => index >= column && index < column + width;
+    const shown = this.shown();
+    const block = shown.slice(shown.indexOf(column), shown.indexOf(column) + width);
+    const covers = (index) => block.includes(index);
     const filled = [];
     let created = 0;
     lines.forEach((line, index) => {
@@ -3396,7 +3442,7 @@ class ItemGridElement extends HTMLElement {
         target = this.newRow(this.body.rows[this.body.rows.length - 1], covers);
         created += 1;
       }
-      this.fill(target, column, width, line);
+      this.fill(target, block, line);
       filled.push(target);
     });
     if (filled.some((each) => each.querySelector("td[data-unusable]"))) return this.showRefusals(this.dataset.pastedRefused);
@@ -3406,7 +3452,8 @@ class ItemGridElement extends HTMLElement {
 
   // Why a block does not fit: too many columns, or too many rows left to save (item 41).
   tooMuch(lines, width, below, column) {
-    const room = this.columns.length - column;
+    const shown = this.shown();
+    const room = shown.length - shown.indexOf(column);
     if (width > room) return this.dataset.pasteWide.replace("{columns}", width).replace("{room}", room);
     const waiting = new Set(this.body.querySelectorAll("tr.row-new, tr.row-changed"));
     let added = 0;
@@ -3421,14 +3468,14 @@ class ItemGridElement extends HTMLElement {
 
   // One line of the block over one row, in the grid's order, so the home branch is known
   // before its places.
-  fill(row, from, width, line) {
+  fill(row, block, line) {
     const cells = this.cells(row);
     delete row.dataset.auto;
-    for (let index = from; index < from + width; index += 1) {
-      const text = line[index - from] ?? "";
+    block.forEach((index, at) => {
+      const text = line[at] ?? "";
       if (text) this.pasteInto(cells[index], this.columns[index], text);
       else if (!row.dataset.id) this.start(cells[index], this.columns[index]);
-    }
+    });
     this.mark(row);
   }
 
@@ -3495,6 +3542,8 @@ class ItemGridElement extends HTMLElement {
   // A row waiting for the first barcode of a book of the pile (pile-cataloging.md, item 5).
   // With automatic barcodes the row is an Item already, numbered by the save.
   awaitScan() {
+    // A scan needs the barcode, also where the template leaves it out.
+    if (!this.shows(this.columns.find((column) => column.name === "barcode"))) this.showColumns(true);
     let row = this.body.rows[this.body.rows.length - 1] ?? null;
     if (!row || row.dataset.id) {
       row = this.newRow(row);
@@ -3742,7 +3791,7 @@ class ItemGridElement extends HTMLElement {
       this.active?.focus();
       return;
     }
-    if (this.callTools && event.altKey && event.key.toLowerCase() === "g") {
+    if (this.callTools && event.altKey && event.key.toLowerCase() === "g" && this.shows(this.columns.find((column) => column.name === "call_number"))) {
       event.preventDefault();
       event.stopPropagation();
       this.generateNumbers(false);
@@ -3898,6 +3947,9 @@ class ItemGridElement extends HTMLElement {
       this.save();
     } else if (action === "add") {
       this.add();
+    } else if (action === "columns") {
+      this.commit();
+      this.showColumns(!this.classList.contains("shows-all"));
     } else if (action === "describe") {
       this.describe();
     } else if (action === "delete") {

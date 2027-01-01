@@ -250,6 +250,9 @@ fn item_member_refusals_name_the_row() {
     assert_eq!(refusal(6, "T5,1899,7"), item(6, ItemRowProblem::Width));
 }
 
+/// Only the number of a copy may be a list, one copy for each (spec
+/// `import-recipe.md`, "Values for every copy and rows left out", point 4);
+/// two branches are still a refusal.
 #[test]
 fn an_invalid_copy_refuses_its_subject_row() {
     let mut recipe = on_subject();
@@ -257,7 +260,7 @@ fn an_invalid_copy_refuses_its_subject_row() {
         .source
         .members
         .first_mut()
-        .and_then(|titles| titles.columns.get_mut(2))
+        .and_then(|titles| titles.columns.get_mut(3))
     {
         column.separator = Some('|');
     }
@@ -266,7 +269,7 @@ fn an_invalid_copy_refuses_its_subject_row() {
     };
     assert_eq!(
         projector
-            .project(4, &cells("9,Lucíola,0001|0002,Central,"))
+            .project(4, &cells("9,Lucíola,0001,Central|Norte,"))
             .err(),
         Some(ProjectionError::Item {
             row: 4,

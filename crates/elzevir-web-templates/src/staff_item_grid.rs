@@ -30,7 +30,10 @@ pub struct ItemGrid<'a> {
     /// (docs/specs/catalog/labels.md, item 56).
     pub can_label: bool,
     /// The columns, in order.
-    pub columns: &'static [GridColumn],
+    pub columns: Vec<GridColumn>,
+    /// What the button that shows every column says, when the record template leaves some
+    /// out (docs/specs/catalog/record-templates.md, item 28).
+    pub show_all: Option<String>,
     /// The stored Items, in creation order.
     pub rows: Vec<GridRow>,
     /// What the courses change about them, one line each
@@ -54,6 +57,15 @@ pub struct ItemGrid<'a> {
     pub people: Vec<String>,
 }
 
+impl ItemGrid<'_> {
+    /// Whether the record template leaves the column `name` out of sight.
+    fn out(&self, name: &str) -> bool {
+        self.columns
+            .iter()
+            .any(|column| column.name == name && column.out)
+    }
+}
+
 /// A call number suggested from the classification and the author table.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SuggestedCallNumber {
@@ -64,7 +76,7 @@ pub struct SuggestedCallNumber {
 }
 
 /// One editable column.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GridColumn {
     /// The column's name in the batch's JSON.
     pub name: &'static str,
@@ -74,6 +86,22 @@ pub struct GridColumn {
     pub list: Option<&'static str>,
     /// Whether a new row copies it from the row above (item 19).
     pub inherited: bool,
+    /// Whether the record template leaves it out of sight.
+    pub out: bool,
+    /// The library's name for it, in place of its header.
+    pub named: Option<String>,
+    /// The library's help.
+    pub help: Option<String>,
+    /// Message key of what the template asks of it.
+    pub demand: Option<&'static str>,
+}
+
+impl GridColumn {
+    /// Its header.
+    #[must_use]
+    pub fn label(&self, t: &I18n) -> String {
+        self.named.clone().unwrap_or_else(|| t.get(self.label_key))
+    }
 }
 
 /// One stored Item.

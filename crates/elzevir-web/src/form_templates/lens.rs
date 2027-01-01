@@ -11,6 +11,7 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::form_demands::in_force;
+use elzevir_app::form_items::speaks_of_copies;
 use elzevir_app::form_templates::{
     FormChoice, FormLens, FormTemplateCommand, FormTemplateError, FormTemplateId, KeptList,
     KeptTemplate, lens, lens_by_kind,
@@ -119,6 +120,14 @@ impl Lenses {
         in_force(&self.templates, self.choice, kinds)
     }
 
+    /// The template that draws the form of a record of `kinds`; none when it is "Complete".
+    pub(super) fn shows(&self, kinds: &RecordKinds) -> Option<&KeptTemplate> {
+        match lens(&self.templates, self.choice, kinds) {
+            FormLens::Template(kept) => Some(kept),
+            FormLens::Complete | FormLens::Tied(_) => None,
+        }
+    }
+
     /// Whether no template is on.
     pub(super) fn is_empty(&self) -> bool {
         self.templates.is_empty()
@@ -145,9 +154,11 @@ impl Lenses {
         sections: Vec<FormSection>,
         kinds: &RecordKinds,
     ) -> Vec<FormSection> {
-        let mut drawn = match lens(&self.templates, self.choice, kinds) {
-            FormLens::Template(kept) => arranged(entity, sections, &kept.template),
-            FormLens::Complete | FormLens::Tied(_) => sections,
+        let mut drawn = match self.shows(kinds) {
+            Some(kept) if entity != EntityKind::Item || speaks_of_copies(&kept.template) => {
+                arranged(entity, sections, &kept.template)
+            }
+            _ => sections,
         };
         // "Complete" shows every field and asks for the same ones (item 8a).
         if let Some(kept) = self.in_force(kinds) {

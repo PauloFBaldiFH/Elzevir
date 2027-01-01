@@ -8,10 +8,12 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::staff::Permission;
+use elzevir_domain::catalog::ItemId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use elzevir_web_templates::RecordForm;
 
 use crate::form_sections::described_sections;
+use crate::form_templates::copies::Copies;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
@@ -25,13 +27,8 @@ pub(crate) async fn hub_form(
         entity: EntityKind::Hub,
         id,
     };
-    form(
-        &state,
-        &headers,
-        subject,
-        format!("/equipe/acervo/matriz/{id}"),
-    )
-    .await
+    let endpoint = format!("/equipe/acervo/matriz/{id}");
+    form(&state, &headers, subject, endpoint).await
 }
 
 /// `GET /equipe/acervo/exemplar/{id}/campos`.
@@ -44,13 +41,8 @@ pub(crate) async fn item_form(
         entity: EntityKind::Item,
         id,
     };
-    form(
-        &state,
-        &headers,
-        subject,
-        format!("/equipe/acervo/exemplar/{id}"),
-    )
-    .await
+    let endpoint = format!("/equipe/acervo/exemplar/{id}");
+    form(&state, &headers, subject, endpoint).await
 }
 
 async fn form(
@@ -66,30 +58,42 @@ async fn form(
         return crate::refusal::lacks(&[Permission::Cataloguing]);
     }
     let statements = Arc::clone(&state.inner.staff_ports.statements);
+    let drawing = state.clone();
     let read = tokio::task::spawn_blocking(move || {
         let version = statements.version(subject)?;
         let statements = statements.statements(subject)?;
+        let copy = match subject.entity {
+            EntityKind::Item => Copies::of_item(&drawing, ItemId(subject.id))?,
+            _ => None,
+        };
         Ok::<_, elzevir_app::catalog::CatalogReadError>(
-            version.map(|version| (version, statements)),
+            version.map(|version| (version, statements, copy)),
         )
     })
     .await;
-    let (version, statements) = match read {
+    let (version, statements, copy) = match read {
         Ok(Ok(Some(read))) => read,
         Ok(Ok(None)) => return (StatusCode::NOT_FOUND, "no such entity").into_response(),
         Ok(Err(_)) | Err(_) => {
             return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
         }
     };
+    let t = &state.inner.i18n;
+    let sections = described_sections(t, subject.entity.bibframe(), &statements);
+    // A copy follows the template of its record (record-templates.md, item 31).
+    let (sections, lens) = match copy {
+        Some(copy) => copy.form(t, sections),
+        None => (sections, None),
+    };
     render(&RecordForm {
         borrowed: None,
-        t: &state.inner.i18n,
+        t,
         endpoint,
         version,
-        sections: described_sections(&state.inner.i18n, subject.entity.bibframe(), &statements),
+        sections,
         history: None,
         authority: None,
         missing: None,
-        lens: None,
+        lens,
     })
 }
