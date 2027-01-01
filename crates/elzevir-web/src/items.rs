@@ -196,6 +196,26 @@ fn place_list<Id: Copy>(
     }
 }
 
+/// The lists the cells choose from.
+fn lists(codes: &CodeLists) -> Vec<GridList> {
+    vec![
+        grid_list("branches", &codes.branches, |id| id.0, |_| false),
+        grid_list(
+            "policies",
+            &codes.policies,
+            |id| id.0,
+            |id| codes.not_lent_in_koha.contains(&id),
+        ),
+        place_list(
+            "locations",
+            &codes.locations,
+            |id| id.0,
+            |place| codes.new_item_places.get(&place.branch) == Some(&place.id),
+        ),
+        place_list("collections", &codes.collections, |id| id.0, |_| false),
+    ]
+}
+
 /// `GET /equipe/acervo/instancia/{id}/exemplares` (item 12).
 pub(crate) async fn item_grid(
     State(state): State<AppState>,
@@ -287,22 +307,7 @@ pub(crate) async fn item_grid(
             .flat_map(|row| crate::courses::of_item(&state.inner.i18n, row, &codes))
             .collect(),
         rows: rows.into_iter().map(|row| grid_row(row, &codes)).collect(),
-        lists: vec![
-            grid_list("branches", &codes.branches, |id| id.0, |_| false),
-            grid_list(
-                "policies",
-                &codes.policies,
-                |id| id.0,
-                |id| codes.not_lent_in_koha.contains(&id),
-            ),
-            place_list(
-                "locations",
-                &codes.locations,
-                |id| id.0,
-                |place| codes.new_item_places.get(&place.branch) == Some(&place.id),
-            ),
-            place_list("collections", &codes.collections, |id| id.0, |_| false),
-        ],
+        lists: lists(&codes),
         not_lent: !codes.not_lent_in_koha.is_empty(),
         has_scopes: profiles.values().any(|p| !p.scope.is_empty()),
         profiles: profiles.into_keys().collect(),
