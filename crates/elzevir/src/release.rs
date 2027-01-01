@@ -207,6 +207,15 @@ pub(crate) fn stage(
     let base = format!("{REPOSITORY}/releases/download/{version}");
     let mut sums = Vec::new();
     source.fetch(&format!("{base}/SHA256SUMS"), &mut sums, 65_536)?;
+    let mut signature = Vec::new();
+    source
+        .fetch(
+            &format!("{base}/{}", crate::release_signature::FILE),
+            &mut signature,
+            crate::release_signature::LIMIT,
+        )
+        .map_err(|_| "this version has no signature of the project; nothing was installed")?;
+    crate::release_signature::check(&sums, &signature, version)?;
     let expected = checksum(
         std::str::from_utf8(&sums).map_err(|_| "invalid release checksums")?,
         &name,
