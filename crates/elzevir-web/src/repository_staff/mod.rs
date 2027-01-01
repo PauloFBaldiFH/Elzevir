@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Cataloguer-only interface for a single institution.
 mod canvas;
+pub(crate) mod terms;
 mod transfer;
 use crate::{AppState, render, security::tokens_match, staff::current_session};
 use axum::{
@@ -216,6 +217,7 @@ async fn view(
     let state_key = state_key(data.deposit.state);
     let published = data.deposit.state == r::DepositState::Published;
     let t = &state.inner.i18n;
+    let terms = terms::view(t, &data.deposit, crate::patrons::today(&state));
     let zone = &state.inner.config.time_zone;
     let mut versions: BTreeMap<r::FileId, Vec<r::DeskVersion>> = BTreeMap::new();
     for version in data.versions {
@@ -273,6 +275,7 @@ async fn view(
         files,
         collections,
         filter: q.filter,
+        terms: Some(terms),
     }))
 }
 /// For each supplement that may be the text of a recording of the deposit, the recordings and
@@ -416,9 +419,11 @@ struct Change {
     /// The recording a file is the text of, empty for none, and what the text is to it.
     recording: Option<String>,
     kind: Option<String>,
+    #[serde(flatten)]
+    terms: terms::Terms,
 }
 impl Change {
-    fn edit(self) -> Result<r::DeskEdit, Failure> {
+    fn edit(self, today: jiff::civil::Date) -> Result<r::DeskEdit, Failure> {
         let name = || {
             self.name
                 .filter(|s| !s.trim().is_empty() && s.chars().count() <= 256)
@@ -446,6 +451,9 @@ impl Change {
                 .collection
                 .as_deref()
                 .ok_or_else(bad)?)?)),
+            "embargo" => self.terms.embargo(today)?,
+            "lift" => self.terms.lift()?,
+            "licence" => self.terms.licence()?,
             "publish" => r::DeskEdit::Publish,
             "withdraw" => r::DeskEdit::Withdraw,
             "earlier" | "later" => r::DeskEdit::Move(
@@ -486,7 +494,7 @@ async fn change(
     let (desk, actor, token) = authorized(&state, &headers)?;
     csrf(&token, &f.csrf)?;
     let deposit = r::DepositId(id(&key)?);
-    let edit = f.edit()?;
+    let edit = f.edit(crate::patrons::today(&state))?;
     let location = match &edit {
         r::DeskEdit::Collection(_, name) => Some(format!(
             "{ROOT}/{key}?filter={}",

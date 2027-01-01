@@ -23,6 +23,7 @@
     </form>
   </div>
 </header>
+{% if let Some(terms) = terms %}{% include "staff_deposit_terms.html" %}{% endif %}
 <h2>{{ t.get("desk-files") }}</h2>
 {% for f in files %}
 <article class="desk-card desk-file" id="file-{{ f.id }}">

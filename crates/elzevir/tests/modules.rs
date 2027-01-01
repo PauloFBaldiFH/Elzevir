@@ -99,6 +99,9 @@ impl r::PublicRepository for Public {
         self.0.readers().published_deposit(instance)
     }
 
+    fn opens_on(&self, instance: r::InstanceId) -> r::Result<Option<jiff::civil::Date>> {
+        self.0.readers().embargoed_until(instance)
+    }
     fn page(&self, id: r::DepositId) -> r::Result<r::DepositPage> {
         let (deposit, visible) = self.0.readers().repository_snapshot(id)?;
         deposit.public_page(visible, |_| true)

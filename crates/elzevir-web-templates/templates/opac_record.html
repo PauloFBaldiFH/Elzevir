@@ -85,7 +85,7 @@
   {% endfor %}
   <p class="record-subscriptions-more"><a href="/record/{{ id }}/issues">{{ t.get("opac-subscriptions-more") }}</a></p>
 </section>{% endif %}
-{% if deposit_url.is_some() || !access.is_empty() %}{% include "opac_online.html" %}{% endif %}
+{% if deposit_url.is_some() || opens_on.is_some() || !access.is_empty() %}{% include "opac_online.html" %}{% endif %}
 {% if deposit_url.is_some() %}{# "View" opens the file over the record; without scripts the link opens it in a new tab (deposit.md, stage 5, item 13). #}
 <dialog class="file-viewer" id="file-viewer" aria-labelledby="file-viewer-title">
   <div class="file-viewer-head">

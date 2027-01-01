@@ -1934,7 +1934,10 @@ const MIGRATIONS: &[&str] = &[
     // 525: the format of the values of an additional patron field, columns added by
     // `patron_fields::add_format_columns`.
     "",
-    // 526: what an additional patron field of sensitive data is needed for, a column added by
+    // 526: until when a deposit does not reach the public, and its licence
+    // (academic-output.md, sections 2 and 3), a column added by `repository::add_licence`.
+    include_str!("repository/embargo.sql"),
+    // 527: what an additional patron field of sensitive data is needed for, a column added by
     // `patron_fields::add_purpose_column`.
     "",
 ];
@@ -1951,7 +1954,7 @@ const PATRON_TEMPLATE_VERSION: i64 = 521;
 /// The migration of the format of an additional patron field.
 const FIELD_FORMATS_VERSION: i64 = 525;
 /// The migration of the mark of sensitive data.
-const SENSITIVE_FIELDS_VERSION: i64 = 526;
+const SENSITIVE_FIELDS_VERSION: i64 = 527;
 
 /// The migration that creates `instance_notes`.
 const NOTES_VERSION: i64 = 6;
@@ -2334,6 +2337,9 @@ const SECOND_FACTOR_VERSION: i64 = 520;
 
 /// The migration that creates `system_accounts`.
 const SYSTEM_ACCOUNTS_VERSION: i64 = 522;
+
+/// The migration of the embargo and the licence of a deposit.
+const EMBARGO_VERSION: i64 = 526;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;

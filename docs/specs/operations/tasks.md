@@ -29,6 +29,7 @@ Fines, notices, automatic renewals, retention and other work run while nobody as
    | `patrons.retention` | Retention periods ([LGPD](../circulation/lgpd.md), item 15) | daily | never |
    | `serials.late` | [Late serial issues](../serials/late-issues.md) | daily | never |
    | `serials.batches` | [Batches of subscriptions](../serials/subscription-batches.md) left for a day that came (item 18 there) | hourly | never |
+   | `embargoes` | Works of the repository whose [embargo](../repository/academic-output.md) is over open to the public (item 4 there) | hourly, and when the server starts | never |
    | `unused_images` | Images no text mentions ([news and pages](../interface/news-and-pages.md), item 19) | hourly | never |
    | `bin_purge` | The bin past its period ([record bin](../catalog/record-bin.md), item 56) | daily | the library did not choose it |
    | `import_batches` | Staged import batches past their retention ([import recipe](../catalog/import-recipe.md)) | daily | never |

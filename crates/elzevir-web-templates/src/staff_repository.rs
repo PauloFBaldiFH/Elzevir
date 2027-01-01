@@ -27,6 +27,45 @@ pub struct StaffDeposit<'a> {
     pub collections: Vec<(String, String, bool)>,
     /// Current collection name filter.
     pub filter: String,
+    /// The embargo and the licence, of an open deposit.
+    pub terms: Option<DepositTerms>,
+}
+
+/// Until when a deposit does not reach the public, and what others may do with it
+/// (docs/specs/repository/academic-output.md, sections 2 and 3).
+pub struct DepositTerms {
+    /// The embargo, while there is one.
+    pub embargo: Option<EmbargoView>,
+    /// Every reason: its code, its name and whether it is the one of the embargo.
+    pub reasons: Vec<(&'static str, String, bool)>,
+    /// Today, the earliest last day.
+    pub today: String,
+    /// Every licence.
+    pub licences: Vec<LicenceChoice>,
+    /// Whether the deposit is public now, which takes no embargo.
+    pub published: bool,
+}
+
+/// The embargo of a deposit.
+pub struct EmbargoView {
+    /// Its last day, as people read it.
+    pub until: String,
+    /// The same, for the field.
+    pub last_day: String,
+    /// What was written beside it.
+    pub words: Option<String>,
+    /// Whether the record shows meanwhile.
+    pub shows_record: bool,
+}
+
+/// A licence of the list.
+pub struct LicenceChoice {
+    /// Its code.
+    pub code: &'static str,
+    /// Its name.
+    pub name: String,
+    /// Whether the deposit has it.
+    pub chosen: bool,
 }
 
 /// One logical file of the deposit screen, as a card (docs/specs/repository/deposit.md,

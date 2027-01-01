@@ -5,6 +5,7 @@ use super::{
     FileRole, InstanceId, ObjectInfo, Playing, RepositoryError, Result, Seekable, UploadReceipt,
     VersionRef,
 };
+use jiff::civil::Date;
 use std::io::Read;
 
 /// The public HTTP interface can only request an authorized view or exact version.
@@ -14,6 +15,12 @@ pub trait PublicRepository: super::DiscoveryReader {
     /// # Errors
     /// Metadata unavailable.
     fn for_instance(&self, instance: InstanceId) -> Result<Option<DepositId>>;
+    /// The day the work of a visible record opens, while an embargo that shows the record
+    /// runs (academic-output.md, item 3).
+    ///
+    /// # Errors
+    /// Metadata unavailable.
+    fn opens_on(&self, instance: InstanceId) -> Result<Option<Date>>;
     /// # Errors
     /// Concealed, withdrawn or unavailable deposit.
     fn page(&self, deposit: DepositId) -> Result<DepositPage>;
@@ -89,6 +96,7 @@ impl Deposit {
             id: self.id,
             instance: self.instance,
             state: self.state,
+            licence: self.licence,
             collections: self.collections.into_iter().collect(),
             files,
             texts,
