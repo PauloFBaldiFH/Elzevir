@@ -6,9 +6,11 @@
 use std::collections::BTreeMap;
 
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
+use elzevir_domain::hold::{Found, HoldId};
 use elzevir_domain::patron::{Cpf, PatronCategoryId, PatronId};
 use jiff::civil::Date;
 
+use crate::holds::Suspension;
 use crate::staff::StaffId;
 
 /// The most lines of a list (item 17).
@@ -97,6 +99,72 @@ pub struct PatronsFound {
     pub total: u64,
 }
 
+/// Where a hold stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HoldState {
+    /// In the queue.
+    Pending,
+    /// Set aside, waiting for the patron or on its way to the pickup branch.
+    SetAside(Found),
+}
+
+/// Which holds a page lists: those of a patron, of a record or of a pickup branch.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct HoldsAsked {
+    /// This one alone.
+    pub hold: Option<HoldId>,
+    /// Of this patron.
+    pub patron: Option<PatronId>,
+    /// On this record.
+    pub instance: Option<InstanceId>,
+    /// To pick up at this branch.
+    pub pickup: Option<BranchId>,
+    /// Standing so.
+    pub state: Option<HoldState>,
+}
+
+/// A hold of the list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HoldLine {
+    /// The hold.
+    pub id: HoldId,
+    /// Whose it is.
+    pub patron: PatronId,
+    /// The record held.
+    pub instance: InstanceId,
+    /// Its title.
+    pub title: String,
+    /// The Item it asks for, or that is set aside for it.
+    pub item: Option<ItemId>,
+    /// Whether it asks for that Item, and not for any of the record.
+    pub item_only: bool,
+    /// The pickup branch.
+    pub pickup: BranchId,
+    /// Its name.
+    pub pickup_name: String,
+    /// The day it was placed.
+    pub placed_on: Date,
+    /// The day it enters the queue, when that was asked for.
+    pub starts_on: Option<Date>,
+    /// Where it stands.
+    pub state: HoldState,
+    /// Its place in the queue; 0 when set aside.
+    pub position: u32,
+    /// The last day to pick it up, while it is set aside.
+    pub expires_on: Option<Date>,
+    /// Whether it is suspended, and until when.
+    pub suspended: Option<Suspension>,
+}
+
+/// A page of holds.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct HoldsFound {
+    /// The holds, by record and place in the queue.
+    pub lines: Vec<HoldLine>,
+    /// How many there are in every page.
+    pub total: u64,
+}
+
 /// Why a read failed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("the staff API cannot read: {0}")]
@@ -138,6 +206,18 @@ pub trait StaffApiReads: Send + Sync {
         asked: &PatronsAsked,
         page: (usize, usize),
     ) -> Result<PatronsFound, StaffApiReadError>;
+
+    /// Up to `limit` of the holds asked for whose patrons `actor` sees, after the first
+    /// `offset`.
+    ///
+    /// # Errors
+    /// When storage fails.
+    fn holds(
+        &self,
+        actor: StaffId,
+        asked: &HoldsAsked,
+        page: (usize, usize),
+    ) -> Result<HoldsFound, StaffApiReadError>;
 }
 
 #[cfg(test)]

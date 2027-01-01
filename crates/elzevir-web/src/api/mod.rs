@@ -31,7 +31,7 @@ mod hosts;
 mod patron;
 mod reading_lists;
 mod recalls;
-pub(crate) use patron::{bearer, bearer_text, unauthorized};
+pub(crate) use patron::{PlacedFee, bearer, bearer_text, hold_reason, unauthorized};
 
 /// The `OpenAPI` document, written by hand and checked against the routes by the tests.
 pub(crate) const OPENAPI: &str = include_str!("openapi.json");

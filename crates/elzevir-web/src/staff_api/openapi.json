@@ -42,7 +42,10 @@
               "busy",
               "invalid_client",
               "invalid_request",
-              "unsupported_grant_type"
+              "unsupported_grant_type",
+              "idempotency_key",
+              "if_match",
+              "changed"
             ]
           },
           "permission": {
@@ -425,6 +428,547 @@
           "owed": {
             "type": "integer",
             "description": "What is owed in all, in cents."
+          }
+        }
+      },
+      "Written": {
+        "type": "object",
+        "required": [
+          "patron",
+          "card",
+          "expires"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "patron": {
+            "type": "integer",
+            "description": "The number of the patron."
+          },
+          "card": {
+            "type": "string"
+          },
+          "expires": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "fee": {
+            "type": "integer",
+            "description": "What was charged for the enrolment, in cents; only when something was."
+          }
+        }
+      },
+      "Refused": {
+        "type": "object",
+        "required": [
+          "error",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "refused"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why. With `field`: `required`, `invalid`, `format` (an additional field that does not accept the value), `taken`, `length`, `unknown`, `unknown_field`, `one_value_only`, `age_limit`, `category_ages` or `out_of_reach`. Without it: `possible_duplicate`, `idempotency_key_reused`, `guarantors` or `not_accepted`."
+          },
+          "field": {
+            "type": "string",
+            "description": "The field of the body it is about, or the name of the additional field."
+          },
+          "rule": {
+            "type": "string",
+            "description": "The key of the library's choice that decided, when it was one."
+          },
+          "patrons": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "With `possible_duplicate`, the ones alike that the account sees."
+          }
+        }
+      },
+      "PatronChange": {
+        "type": "object",
+        "required": [],
+        "additionalProperties": false,
+        "properties": {
+          "card": {
+            "type": "string"
+          },
+          "external_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "id_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "The CPF, with or without its punctuation."
+          },
+          "surname": {
+            "type": "string"
+          },
+          "first_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "preferred_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "date_of_birth": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Written and never given back."
+          },
+          "branch_id": {
+            "type": "integer",
+            "description": "Or `branch`, and not both."
+          },
+          "branch": {
+            "type": "string",
+            "description": "The name of the branch."
+          },
+          "category_id": {
+            "type": "integer",
+            "description": "Or `category`, and not both."
+          },
+          "category": {
+            "type": "string",
+            "description": "The name of the category."
+          },
+          "expires": {
+            "type": "string",
+            "format": "date",
+            "description": "Without it, a new patron has the period of the category."
+          },
+          "contacts": {
+            "type": "object",
+            "required": [],
+            "additionalProperties": false,
+            "properties": {
+              "email": {
+                "type": "string",
+                "nullable": true
+              },
+              "second_email": {
+                "type": "string",
+                "nullable": true
+              },
+              "phone": {
+                "type": "string",
+                "nullable": true
+              },
+              "mobile_number": {
+                "type": "string",
+                "nullable": true
+              },
+              "address": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "fields": {
+            "type": "array",
+            "description": "Additional fields. The values sent of one take the place of all it had.",
+            "items": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "The text, the day, or the label of the option; null empties the field."
+                }
+              }
+            }
+          }
+        },
+        "description": "What is not sent stays as it is, and null empties a field that may be empty."
+      },
+      "NewPatron": {
+        "type": "object",
+        "required": [
+          "card",
+          "surname"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "card": {
+            "type": "string"
+          },
+          "external_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "id_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "The CPF, with or without its punctuation."
+          },
+          "surname": {
+            "type": "string"
+          },
+          "first_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "preferred_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "date_of_birth": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Written and never given back."
+          },
+          "branch_id": {
+            "type": "integer",
+            "description": "Or `branch`, and not both."
+          },
+          "branch": {
+            "type": "string",
+            "description": "The name of the branch."
+          },
+          "category_id": {
+            "type": "integer",
+            "description": "Or `category`, and not both."
+          },
+          "category": {
+            "type": "string",
+            "description": "The name of the category."
+          },
+          "expires": {
+            "type": "string",
+            "format": "date",
+            "description": "Without it, a new patron has the period of the category."
+          },
+          "contacts": {
+            "type": "object",
+            "required": [],
+            "additionalProperties": false,
+            "properties": {
+              "email": {
+                "type": "string",
+                "nullable": true
+              },
+              "second_email": {
+                "type": "string",
+                "nullable": true
+              },
+              "phone": {
+                "type": "string",
+                "nullable": true
+              },
+              "mobile_number": {
+                "type": "string",
+                "nullable": true
+              },
+              "address": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "fields": {
+            "type": "array",
+            "description": "Additional fields. The values sent of one take the place of all it had.",
+            "items": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "The text, the day, or the label of the option; null empties the field."
+                }
+              }
+            }
+          },
+          "accept_duplicate": {
+            "type": "object",
+            "required": [
+              "reason"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "description": "Registers though somebody alike is on file; the reason stays in the History."
+          }
+        }
+      },
+      "NewHold": {
+        "type": "object",
+        "required": [
+          "patron"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "patron": {
+            "type": "integer"
+          },
+          "instance": {
+            "type": "integer",
+            "description": "Or `item`, and not both: any Item of the record serves."
+          },
+          "item": {
+            "type": "integer",
+            "description": "Only this Item serves."
+          },
+          "pickup_id": {
+            "type": "integer",
+            "description": "Or `pickup`, and not both."
+          },
+          "pickup": {
+            "type": "string",
+            "description": "The name of the branch."
+          },
+          "first_day": {
+            "type": "string",
+            "format": "date",
+            "description": "The day it enters the queue."
+          },
+          "last_day": {
+            "type": "string",
+            "format": "date",
+            "description": "The last day the patron wants it."
+          },
+          "note": {
+            "type": "string"
+          },
+          "exception": {
+            "type": "object",
+            "required": [],
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "type": "string",
+                "description": "The name of one of the library's reasons for an exception."
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "description": "Places it against the rules, where the library lets the desk do so and the account has the permission `desk_exception`."
+          }
+        }
+      },
+      "PlacedHold": {
+        "type": "object",
+        "required": [
+          "hold",
+          "patron",
+          "position",
+          "pickup_id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "hold": {
+            "type": "integer"
+          },
+          "patron": {
+            "type": "integer"
+          },
+          "position": {
+            "type": "integer",
+            "description": "Its place in the queue."
+          },
+          "pickup_id": {
+            "type": "integer"
+          },
+          "fee": {
+            "type": "object",
+            "required": [
+              "amount",
+              "charged"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "amount": {
+                "type": "integer",
+                "description": "In cents."
+              },
+              "charged": {
+                "type": "string",
+                "enum": [
+                  "now",
+                  "at_pickup"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "Hold": {
+        "type": "object",
+        "required": [
+          "hold",
+          "patron",
+          "instance",
+          "title",
+          "item",
+          "item_only",
+          "pickup_id",
+          "pickup",
+          "placed_on",
+          "starts_on",
+          "status",
+          "position",
+          "expires_on",
+          "suspended",
+          "suspended_until"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "hold": {
+            "type": "integer"
+          },
+          "patron": {
+            "type": "integer"
+          },
+          "instance": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "item": {
+            "type": "integer",
+            "description": "The Item it asks for, or that is set aside for it.",
+            "nullable": true
+          },
+          "item_only": {
+            "type": "boolean",
+            "description": "Whether only that Item serves."
+          },
+          "pickup_id": {
+            "type": "integer"
+          },
+          "pickup": {
+            "type": "string"
+          },
+          "placed_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date",
+            "description": "The day it enters the queue, when that was asked for.",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "in_transit",
+              "waiting"
+            ]
+          },
+          "position": {
+            "type": "integer",
+            "description": "Its place in the queue; 0 when set aside."
+          },
+          "expires_on": {
+            "type": "string",
+            "format": "date",
+            "description": "The last day to pick it up, while it is set aside.",
+            "nullable": true
+          },
+          "suspended": {
+            "type": "boolean"
+          },
+          "suspended_until": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        }
+      },
+      "Holds": {
+        "type": "object",
+        "required": [
+          "total",
+          "page",
+          "has_next",
+          "holds"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "has_next": {
+            "type": "boolean"
+          },
+          "holds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Hold"
+            }
+          }
+        }
+      },
+      "HoldRefused": {
+        "type": "object",
+        "required": [
+          "error",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "refused"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "description": "The codes of the patron's own holds in the public API, and `position`, `reason` and `exception_reason`."
+          },
+          "field": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string",
+            "description": "What decided, when it was one thing: the key of the library's choice, or `circulation_rules.` with the name of the circulation rule."
+          },
+          "exception": {
+            "type": "string",
+            "enum": [
+              "possible",
+              "not_permitted"
+            ],
+            "description": "Whether this account may place it with an exception; only when an exception would."
           }
         }
       }
@@ -1084,6 +1628,141 @@
             }
           }
         }
+      },
+      "post": {
+        "summary": "Registers a patron",
+        "description": "With the rules of the form of the desk. Somebody alike on file, in name and date of birth, refuses it with `possible_duplicate`; `accept_duplicate` registers anyway.",
+        "x-elzevir-permission": "edit_patrons",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "1 to 100 visible characters, the same each time the same is asked. For 24 hours it gives the first answer again and writes nothing. A refused request can be sent again with its key.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPatron"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new patron.",
+            "headers": {
+              "ETag": {
+                "description": "The version of the record.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "Where the record is.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Written"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: a field is unknown or cannot be read. idempotency_key: the header is missing or cannot be a key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: ask for another token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden: the account lacks the permission `edit_patrons`, or the call came from another address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The module is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "refused, with the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds to try again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/staff/patrons/lookup": {
@@ -1276,6 +1955,1171 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds to try again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Changes the fields sent and no other",
+        "x-elzevir-permission": "edit_patrons",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The number of the patron.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "description": "The ETag of the record the change was made over.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatronChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The record was changed.",
+            "headers": {
+              "ETag": {
+                "description": "The version of the record.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Written"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: a field is unknown or cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: ask for another token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden: the account lacks the permission `edit_patrons`, or the call came from another address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such patron, the account does not see the branch of the patron, or the module is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "refused, with the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "changed: the record is not the one of `If-Match` any more. Nothing was written.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "if_match: the header is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds to try again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/patrons/{id}/enrolment": {
+      "post": {
+        "summary": "Renews the enrolment by the category, or ends it on a day",
+        "description": "Nothing is deleted when it ends: loans and debts stay.",
+        "x-elzevir-permission": "edit_patrons",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The number of the patron.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "1 to 100 visible characters, the same each time the same is asked. For 24 hours it gives the first answer again and writes nothing. A refused request can be sent again with its key.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "until": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The last day. Without it, the period of the category, counted as the library chose."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "How the enrolment was left.",
+            "headers": {
+              "ETag": {
+                "description": "The version of the record.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Written"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: a field is unknown or cannot be read. idempotency_key: the header is missing or cannot be a key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: ask for another token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden: the account lacks the permission `edit_patrons`, or the call came from another address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such patron, the account does not see the branch of the patron, or the module is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "refused, with the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds to try again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/holds": {
+      "get": {
+        "summary": "A page of holds of a patron, of a record or of a pickup branch",
+        "description": "One of the three at least. Only the holds of patrons the account may see. Each patron of the page counts as one read in a list.",
+        "x-elzevir-permission": "holds",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patron",
+            "in": "query",
+            "description": "Of this patron.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "instance",
+            "in": "query",
+            "description": "On this record.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pickup_id",
+            "in": "query",
+            "description": "To pick up at this branch.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Standing so.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "in_transit",
+                "waiting"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "From 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "description": "How many to a page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Holds"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: a parameter is unknown or cannot be read, or none of the three was sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: ask for another token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden: the account lacks the permission `holds`, or the call came from another address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The module is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds to try again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Places a hold for a patron, on a record or on an Item",
+        "description": "With the rules of the desk.",
+        "x-elzevir-permission": "holds",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "1 to 100 visible characters, the same each time the same is asked. For 24 hours it gives the first answer again and writes nothing. A refused request can be sent again with its key.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewHold"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new hold.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacedHold"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: a field is unknown or cannot be read. idempotency_key: the header is missing or cannot be a key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: ask for another token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden: the account lacks the permission `holds`, or the call came from another address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such patron, record or Item, the account does not see the branch of the patron, or the module is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "refused, with the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldRefused"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds to try again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/holds/{id}": {
+      "delete": {
+        "summary": "Cancels a hold",
+        "x-elzevir-permission": "holds",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The number of the hold.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "reason",
+            "in": "query",
+            "description": "The name of one of the library's reasons.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "bad_request: a parameter is unknown.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: ask for another token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden: the account lacks the permission `holds`, or the call came from another address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such hold, the account does not see the branch of its patron, or the module is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "refused, with the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldRefused"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds to try again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/holds/{id}/suspension": {
+      "put": {
+        "summary": "Suspends a hold, or changes until when",
+        "x-elzevir-permission": "holds",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The number of the hold.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "additionalProperties": false,
+                "properties": {
+                  "until": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The day it goes on. Without it, until somebody resumes it."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "bad_request: a field is unknown or cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: ask for another token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden: the account lacks the permission `holds`, or the call came from another address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such hold, the account does not see the branch of its patron, or the module is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "refused, with the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldRefused"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds to try again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Resumes a hold",
+        "x-elzevir-permission": "holds",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The number of the hold.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "unauthorized: ask for another token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden: the account lacks the permission `holds`, or the call came from another address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such hold, the account does not see the branch of its patron, or the module is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "refused, with the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldRefused"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds to try again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/holds/{id}/pickup": {
+      "put": {
+        "summary": "Changes where a hold is picked up",
+        "x-elzevir-permission": "holds",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The number of the hold.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "additionalProperties": false,
+                "properties": {
+                  "pickup_id": {
+                    "type": "integer",
+                    "description": "Or `pickup`, and not both."
+                  },
+                  "pickup": {
+                    "type": "string",
+                    "description": "The name of the branch."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "bad_request: a field is unknown or cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: ask for another token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden: the account lacks the permission `holds`, or the call came from another address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such hold, the account does not see the branch of its patron, or the module is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "refused, with the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldRefused"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds to try again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/holds/{id}/position": {
+      "put": {
+        "summary": "Moves a hold in the queue of its record",
+        "x-elzevir-permission": "reorder_holds",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The number of the hold.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "position",
+                  "reason"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "position": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "Why, which stays in the History."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "bad_request: a field is unknown or cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: ask for another token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden: the account lacks the permission `reorder_holds`, or the call came from another address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such hold, the account does not see the branch of its patron, or the module is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "refused, with the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldRefused"
                 }
               }
             }

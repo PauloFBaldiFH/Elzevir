@@ -160,7 +160,8 @@ pub struct TitleQueue {
 }
 
 /// When the patron pays the fee of a hold placed now.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum HoldFeeDue {
     /// As it is placed.
     Now,

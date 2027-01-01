@@ -46,6 +46,7 @@ pub const SECTIONS: &[&str] = &[
     "telegram_links",
     "sign_in_links",
     "system_access",
+    "system_requests",
     "suggestions",
     "interlibrary_requests",
     "record_reports",

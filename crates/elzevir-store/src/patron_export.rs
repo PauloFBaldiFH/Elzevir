@@ -291,6 +291,13 @@ const LISTS: &[(&str, &str)] = &[
          JOIN staff_accounts a ON a.id = c.staff_id
          WHERE p.patron_id = ?1 ORDER BY c.id",
     ),
+    // What another system wrote about them in the last day, by its number.
+    (
+        "system_requests",
+        "SELECT r.at, a.login AS system, r.made
+         FROM system_requests r JOIN staff_accounts a ON a.id = r.staff_id
+         WHERE r.patron_id = ?1 ORDER BY r.at",
+    ),
     // The new-issue alert requests (docs/specs/serials/history-and-alerts.md, item 24).
     ("serial_alerts", crate::serial_alerts::EXPORTED),
     // The card batches that name them, by number, description and position

@@ -29,6 +29,7 @@
    - `notice_requests`: what a message about a request to another library says of it, until the message goes ([interlibrary loan](interlibrary-loan.md), item 65);
    - `notice_placed_holds`: the title and the pickup branch of a hold just placed, until its message goes ([notices of a renewal and of a hold placed](renewal-and-hold-placed-notices.md), item 6);
    - `system_access`: each time another system of the institution opened their record, with when and which system ([staff API](../operations/staff-api.md), item 27);
+   - `system_requests`: what another system wrote about them in the last day, by its number ([staff API](../operations/staff-api.md), item 15);
    - `former_cards`: the numbers of the patron's replaced cards, with the day of each replacement ([patrons](patrons.md), item 30);
    - `offline_lines`: what they borrowed, returned, or paid at a desk without the server, while the line names them ([offline circulation](offline.md), item 26);
    - `detail_request`: the patron's request to change their details that waits, with the fields asked and when ([patron account](../opac/patron-account.md), item 52);
