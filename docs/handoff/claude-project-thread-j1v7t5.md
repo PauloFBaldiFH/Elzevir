@@ -12,11 +12,13 @@ that opens only after Paulo's approval:
 
 ## Done
 
-Nothing committed yet.
+All three, with specs and tests (`git log origin/main..`): relationships, unread records, never-done
+tasks, and the browser check of one-field forms. Merged with main after PR 2312.
 
 ## Next
 
-Specs, failing tests, fixes, all the checks, the explanation for Paulo.
+Clippy, `xtask ci` and the whole suite on the merged tree; the explanation for Paulo; his approval;
+delete this file; the pull request.
 
 ## Decisions
 
@@ -28,7 +30,8 @@ Specs, failing tests, fixes, all the checks, the explanation for Paulo.
 
 ## Dead ends
 
-None yet.
+The staff catalog listing (`/equipe/acervo`) answers 503 when it shows a title whose loan cannot be
+read. It is older than this batch and outside what was approved: told to Paulo, not fixed here.
 
 ## How to check
 
