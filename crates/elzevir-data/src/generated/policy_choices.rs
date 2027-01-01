@@ -6305,7 +6305,7 @@ const WRONG_PASSWORDS_BEFORE_WAIT: ChoiceInfo = ChoiceInfo {
     search_words: "choice-wrong-passwords-before-wait-search",
     permission: ChoicePermission::System,
     sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
 };
 
 /// `staff.catalog.organization_code`.

@@ -5,6 +5,9 @@
 //! Koha: `C4::SIP::ILS::Patron::new`, `C4::SIP::Sip::MsgType::handle_patron_status` and
 //! `handle_patron_info`.
 
+use std::time::Instant;
+
+use elzevir_app::card_tries::Place;
 use elzevir_app::holds::PatronHold;
 use elzevir_app::loans::PatronLoan;
 use elzevir_app::patron_account;
@@ -74,7 +77,7 @@ impl FoundPatron {
 
     /// Whether `password` is the patron's OPAC password, also when it is still Koha's
     /// hash from the migration.
-    pub(crate) fn password_matches(&self, password: &str) -> bool {
+    fn password_matches(&self, password: &str) -> bool {
         self.password_hash
             .as_deref()
             .is_some_and(|hash| patron_account::password_matches(password, hash))
@@ -227,6 +230,32 @@ fn over_limit(found: &FoundPatron) -> PatronFlags {
     }
 }
 
+/// Whether `password` is the password of the patron `found`. A wrong one counts as a refused
+/// sign-in of that card on the OPAC, from the address of the terminal; while the card waits
+/// there, or everywhere, the password is not looked at and is told wrong, for SIP2 has no
+/// other word (spec, item 21b). An empty one is no guess, and some terminals always send it.
+///
+/// Koha: `C4::SIP::ILS::Patron::check_password`, by `C4::Auth::checkpw`, which counts in
+/// `borrowers.login_attempts`.
+fn proves(session: &Session<'_>, found: &FoundPatron, password: &str) -> bool {
+    if password.is_empty() {
+        return found.password_matches(password);
+    }
+    let attempts = &session.desk.attempts;
+    let (card, place) = (
+        &found.patron.fields.cardnumber,
+        Place::Network(session.address),
+    );
+    if !attempts.begin_from(card, place, Instant::now()) {
+        return false;
+    }
+    let right = found.password_matches(password);
+    if right {
+        attempts.succeeded_from(card, place);
+    }
+    right
+}
+
 /// What the `24` and the `64` say of a patron found, with `password_ok` as the message
 /// checks it.
 fn known(session: &Session<'_>, found: &FoundPatron, password_ok: Option<bool>) -> KnownPatron {
@@ -312,7 +341,7 @@ pub(crate) fn status(
         .as_deref()
         .filter(|password| !password.is_empty() && *password != "0");
     let patron = found.as_ref().map(|found| {
-        let ok = password.map(|password| found.password_matches(password));
+        let ok = password.map(|password| proves(session, found, password));
         known(session, found, ok)
     });
     Ok(Response::PatronStatus(PatronStatusResponse {
@@ -366,7 +395,7 @@ pub(crate) fn enable(
 ) -> Result<Response, Unavailable> {
     let patron = find(session, asked.patron.as_deref(), now)?.map(|found| {
         let ok =
-            (asked.patron_password.as_deref()).map(|password| found.password_matches(password));
+            (asked.patron_password.as_deref()).map(|password| proves(session, &found, password));
         let mut patron = known(session, &found, ok);
         if ok != Some(false) {
             patron.flags = over_limit(&found);
@@ -394,7 +423,7 @@ pub(crate) fn information(
         let ok = asked
             .patron_password
             .as_deref()
-            .map(|password| found.password_matches(password));
+            .map(|password| proves(session, found, password));
         (known(session, found, ok), details(found, asked, now))
     });
     Ok(Response::PatronInformation(PatronInformationResponse {

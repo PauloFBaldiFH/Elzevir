@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use elzevir_app::card_tries::Attempts;
 use elzevir_app::sign_in_guard::SignInGuard;
 use elzevir_app::sip_terminals::{
     Encoding, FileEntered, FiledTerminal, LeftOut, SipTerminals, TerminalCommand, TerminalOutput,
@@ -209,8 +210,9 @@ impl Drop for Listener {
     }
 }
 
-/// What the terminals share with the screens: what each is doing, and the refused passwords.
-pub(crate) type Shared = (Arc<TerminalBoard>, Arc<SignInGuard>);
+/// What the terminals share with the screens: what each is doing, and the refused passwords,
+/// theirs and the patrons'.
+pub(crate) type Shared = (Arc<TerminalBoard>, Arc<SignInGuard>, Arc<Attempts>);
 
 /// Opens the listener when `[sip2]` is set, and says where.
 pub(crate) fn open(
@@ -231,9 +233,9 @@ pub(crate) fn open(
 }
 
 /// Opens the listener of `settings` on `store`; what the terminals do goes to `board`, and
-/// their refused passwords to `sign_ins`.
+/// the refused passwords to `sign_ins` and, those of patrons, to `attempts`.
 pub(crate) fn start(
-    (settings, (board, sign_ins)): (&Sip2Settings, &Shared),
+    (settings, (board, sign_ins, attempts)): (&Sip2Settings, &Shared),
     store: &Arc<ElzevirStore>,
     time_zone: TimeZone,
     instance: &str,
@@ -265,6 +267,7 @@ pub(crate) fn start(
         currency: settings.currency.clone(),
         terminals: Arc::clone(store) as _,
         sign_ins: Arc::clone(sign_ins),
+        attempts: Arc::clone(attempts),
         clock: Arc::new(move || jiff::Timestamp::now().to_zoned(time_zone.clone())),
         board: Arc::clone(board),
         log: Arc::new(move |event: SipEvent| {
