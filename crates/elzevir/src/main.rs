@@ -39,6 +39,7 @@ mod diagnostics;
 mod discovery_run;
 mod draft_search;
 mod due_notices_koha_cli;
+mod export_output;
 mod failure_log;
 mod file_owner;
 mod first_use;
@@ -399,6 +400,8 @@ fn main() -> ExitCode {
     } = Cli::parse();
     // Daily use needs no command: the bare program opens the panel.
     let command = command.unwrap_or_else(|| Command::Start(server_config::ServeArgs::default()));
+    // Only an export has another way to end well.
+    let mut ending = ExitCode::SUCCESS;
     let result = match command {
         Command::HostJob(args) => host_jobs::run(&args),
         Command::Tools(args) => tools_cli::run(args),
@@ -457,8 +460,10 @@ fn main() -> ExitCode {
         Command::Import(args) => import_batch_cli::run(args),
         Command::ImportModel { tsv } => import_batch_cli::model(tsv),
         Command::StartingServers(args) => starting_servers_cli::run(args),
-        Command::Export(args) => catalog_cli::export(&args),
-        Command::ExportAuthorities(args) => authority_export_cli::run(&args),
+        Command::Export(args) => catalog_cli::export(&args).map(|code| ending = code),
+        Command::ExportAuthorities(args) => {
+            authority_export_cli::run(&args).map(|code| ending = code)
+        }
         Command::KohaCodes(args) => koha_codes::koha_codes(&args),
         Command::DraftSearch(args) => draft_search::run(&args),
         Command::AuthoritySearch(args) => draft_search::run_authorities(&args),
@@ -476,7 +481,7 @@ fn main() -> ExitCode {
         Command::AutoRenewKoha(args) => auto_renew_koha_cli::run(&args),
     };
     match result {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(()) => ending,
         Err(message) => {
             eprintln!("elzevir: {message}");
             ExitCode::FAILURE
