@@ -6,6 +6,7 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_data::RuleKind;
 use elzevir_data::library_profile::LibraryProfile;
+use elzevir_domain::staff_password::{self, StaffPasswordRefusal};
 use elzevir_domain::starting_rules::StartingRules;
 use elzevir_panel::Messages;
 use std::io::{self, BufRead, IsTerminal, Write};
@@ -103,6 +104,7 @@ impl InitArgs {
             config: paths.config,
             directory: paths.data_dir,
             listen: self.listen,
+            password_rule: password_message,
             loan_rules: elzevir_panel::SetupProfile::ALL
                 .map(|profile| setup_rule(from_screen(profile))),
             fixed_profile: self.profile.map(on_screen),
@@ -194,9 +196,7 @@ pub(crate) fn initialize(
         .find(|path| path.is_dir())
         .ok_or("data directory needs an existing ancestor")?;
     crate::local_disk::check(existing)?;
-    if password.chars().count() < 8 || password.len() > 1024 {
-        return Err("password must have at least 8 characters and at most 1024 bytes".to_owned());
-    }
+    staff_password::check(&password, &login, &name).map_err(|refusal| refusal.to_string())?;
     let hash = hash_password(&password).map_err(|error| error.to_string())?;
     if using_default {
         std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
@@ -443,15 +443,25 @@ fn read_password_line(reader: impl BufRead) -> Result<String, String> {
         .to_owned())
 }
 
+/// What the panel says of a password that the rule refuses.
+pub(crate) fn password_message(password: &str, login: &str, name: &str) -> Option<&'static str> {
+    staff_password::check(password, login, name)
+        .err()
+        .map(|refusal| match refusal {
+            StaffPasswordRefusal::Length => "setup-short",
+            StaffPasswordRefusal::Login => "setup-password-is-login",
+            StaffPasswordRefusal::Library => "setup-password-is-library",
+            StaffPasswordRefusal::Common => "setup-password-common",
+        })
+}
+
 pub(crate) fn create_administrator(
     store: &elzevir_store::ElzevirStore,
     login: &str,
     password: &str,
 ) -> Result<(), ()> {
     validate_login(login).map_err(|_| ())?;
-    if password.len() > 1024 || password.chars().count() < 8 {
-        return Err(());
-    }
+    staff_password::check(password, login, "").map_err(|_| ())?;
     let hash = hash_password(password).map_err(|_| ())?;
     write_administrator(store, login, hash).map_err(|_| ())
 }

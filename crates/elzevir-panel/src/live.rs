@@ -21,6 +21,8 @@ pub struct Institution {
     /// Run by the system's service manager; otherwise a personal
     /// installation whose server the panel starts and stops itself.
     pub managed: bool,
+    /// The program's rule for the password of a new account.
+    pub password_rule: Option<crate::PasswordRule>,
 }
 
 /// Last observed component state.

@@ -927,6 +927,36 @@ fn wrong_passwords_in_a_row_make_that_machine_wait_and_no_other() {
     assert_eq!(outcomes, expected.concat());
 }
 
+/// Item 18a: the machines of the library come back at the same moment, all behind one address
+/// and with one login, and none waits for the others.
+#[test]
+fn machines_that_come_back_together_all_sign_in() {
+    let dir = tempfile::tempdir().unwrap();
+    let setup = library(&dir);
+    keep_terminal(&setup, "term1", &TerminalWays::default());
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let desk = desk(&setup, "2026-11-26T14:30:05", &log);
+    let together = std::sync::Barrier::new(24);
+    let entered = std::thread::scope(|scope| {
+        let machines: Vec<_> = (0..24)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut wire = Wire {
+                        sent: Cursor::new(b"9300CNterm1|COterminal-secret|\r".to_vec()),
+                        answered: Vec::new(),
+                    };
+                    together.wait();
+                    serve(&mut wire, Some([192, 0, 2, 1].into()), &desk).unwrap();
+                    String::from_utf8(wire.answered).unwrap().contains("941")
+                })
+            })
+            .collect();
+        let entered = machines.into_iter().map(|machine| machine.join().unwrap());
+        entered.filter(|entered| *entered).count()
+    });
+    assert_eq!(entered, 24);
+}
+
 /// Item 18a: a login that no terminal has and a right password refused for what the account
 /// may do do not count.
 #[test]
