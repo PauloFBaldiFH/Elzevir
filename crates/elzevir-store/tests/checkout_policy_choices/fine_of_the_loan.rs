@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A fine left growing by an older loan of the same Item, as the switch from Koha may bring, is
-//! not taken for the fine of the loan that ends (docs/specs/circulation/account.md, item 7a).
+//! not taken for the fine of the loan that ends (docs/specs/circulation/account.md, item 7a), and
+//! the days a loss is counted from (docs/specs/circulation/lost-items.md, item 16).
 
+use elzevir_app::item_status::NoRefund;
+use elzevir_domain::account::{Reduction, RefundTo};
+use jiff::ToSpan;
+
+use super::super::checkout_reductions::{asked, reduce};
 use super::lost_items::{lose, overdue, saved};
 use super::*;
 
@@ -131,4 +137,82 @@ fn paying_the_fine_of_an_older_loan_does_not_renew_this_one() {
         let paid = pay(&library, PaymentKind::Payment, amount, &[line]).unwrap();
         assert_eq!(paid.renewals.len(), renewed, "{amount}");
     }
+}
+
+/// A return kept by a desk without a server, made before the loss and sent after it, came on
+/// time.
+#[test]
+fn an_item_returned_before_it_was_lost_is_not_late_for_the_refund() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = overdue(&dir);
+    saved(
+        &library,
+        ChoiceKey::LostRefundDays,
+        ChoiceValue::WholeNumber(30),
+    );
+    let lost_at = "2027-02-10T10:00:00-03:00";
+    set_status(&library, "0001", (StatusKind::Lost, 0, 1), lost_at).unwrap();
+    let back = library
+        .give_back("0001", library.central, "2026-12-28T10:00:00-03:00")
+        .unwrap();
+    assert_eq!(back.found.no_refund, None);
+    assert_eq!(back.found.lost_refunded, Some(Money(4500)));
+}
+
+/// The term of a loss paid whole is counted from the last movement of the charge, so money given
+/// back at the account starts it again, as in Koha; what had been given back does not go twice
+/// (DEV-0059), where Koha gives the whole charge.
+#[test]
+fn the_term_of_a_paid_loss_counts_from_its_last_movement_as_in_koha() {
+    let mut compared = 0;
+    for line in RECORDED.lines().filter(|line| line.starts_with("refund\t")) {
+        let row: Vec<&str> = line.split('\t').collect();
+        let [_, paid_ago, back, back_ago, _, after] = row[..] else {
+            panic!("{line}");
+        };
+        let days = |text: &str| text.parse::<i64>().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let library = overdue(&dir);
+        saved(
+            &library,
+            ChoiceKey::PaidLostRefundDays,
+            ChoiceValue::WholeNumber(60),
+        );
+        lose(&library);
+        let lost = debit_of(&library, "0001", "LOST");
+        // Paid on 2026-12-22.
+        let paid: Zoned = "2026-12-22T12:00:00-03:00[America/Sao_Paulo]"
+            .parse()
+            .unwrap();
+        pay(&library, PaymentKind::Payment, 4500, &[lost]).unwrap();
+        let found_at = paid.checked_add(days(paid_ago).days()).unwrap();
+        let (back, to) = match back.strip_suffix(" paid out") {
+            Some(back) => (back, RefundTo::Patron),
+            None => (back, RefundTo::Credit),
+        };
+        let given = days(back) * 100;
+        if given > 0 {
+            let mut refund = asked(&library, lost, Reduction::Refund(to), given, 1);
+            refund.at = found_at.checked_sub(days(back_ago).days()).unwrap();
+            reduce(&library, refund).unwrap();
+        }
+        let at = found_at.strftime("%Y-%m-%dT%H:%M:%S-03:00").to_string();
+        let found = library
+            .give_back("0001", library.central, &at)
+            .unwrap()
+            .found;
+        let koha_gives = after.contains("LOST_FOUND");
+        assert_eq!(
+            found.lost_refunded,
+            koha_gives.then_some(Money(4500 - given)),
+            "{line}"
+        );
+        assert_eq!(
+            matches!(found.no_refund, Some(NoRefund::PaidLongAgo { .. })),
+            !koha_gives,
+            "{line}"
+        );
+        compared += 1;
+    }
+    assert_eq!(compared, 8);
 }

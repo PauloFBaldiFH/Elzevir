@@ -81,14 +81,11 @@ fn day_of(text: &str, at: &Zoned) -> rusqlite::Result<Date> {
 }
 
 /// How many days there are from `day` to the day of `at`, as Koha counts them: whole days
-/// of the calendar, never below zero.
+/// of the calendar, and none when `at` comes before `day`, as a return kept by a desk without a
+/// server may.
 fn days_since(day: Date, at: &Zoned) -> u32 {
-    day.duration_until(at.date())
-        .as_hours()
-        .unsigned_abs()
-        .checked_div(24)
-        .and_then(|days| u32::try_from(days).ok())
-        .unwrap_or(u32::MAX)
+    let days = day.duration_until(at.date()).as_hours().max(0) / 24;
+    u32::try_from(days).unwrap_or(u32::MAX)
 }
 
 /// A charge of the loss, as the refund needs it.
