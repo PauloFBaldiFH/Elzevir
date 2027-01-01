@@ -58,6 +58,7 @@ fn held(data: &Path, statuses: &str, waits: bool) -> (Server, SocketAddr, i64) {
             level: HoldLevel::Record,
             pickup: central,
             at: jiff::Zoned::now(),
+            send: None,
             by_patron: false,
             from: None,
             until: None,

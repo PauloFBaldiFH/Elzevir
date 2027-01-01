@@ -9,6 +9,7 @@
   {% if let Some(any) = any_edition %}<p class="any-edition-offer">{{ t.get_numbers("opac-any-edition-offer", [("count", any.editions)]) }} <a href="{{ any.url }}">{{ t.get("opac-any-edition-title") }}</a></p>{% endif %}
   <form method="post" action="{{ action }}" class="patron-login-form">
     <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="send" value="{{ send }}">
     {% if let Some(branch) = library_pickup %}<p>{{ t.get_with("opac-hold-library-chooses", "branch", branch) }}{% if !items.is_empty() %} {{ t.get("opac-hold-library-chooses-item") }}{% endif %}</p>
     {% else %}<label for="pickup">{{ t.get("holds-pickup-label") }}</label>
     <select id="pickup" name="pickup">

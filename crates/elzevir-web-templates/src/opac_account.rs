@@ -665,6 +665,8 @@ pub struct OpacHoldForm<'a> {
     pub t: &'a I18n,
     /// Anti-forgery token of the patron's session.
     pub csrf: &'a str,
+    /// Names this sending of the form, so that one sent twice is done once.
+    pub send: String,
     /// Where the form posts.
     pub action: String,
     /// The record's page, to go back.
@@ -725,6 +727,8 @@ pub struct OpacSeveralHolds<'a> {
     pub t: &'a I18n,
     /// Anti-forgery token of the patron's session.
     pub csrf: &'a str,
+    /// Names this sending of the form, so that one sent twice is done once.
+    pub send: String,
     /// The titles still to hold; empty when the reader selected none.
     pub titles: Vec<HoldTitle>,
     /// How many holds were placed just now, as shown.
@@ -819,6 +823,8 @@ pub struct OpacAnyEditionForm<'a> {
     pub t: &'a I18n,
     /// Anti-forgery token of the patron's session.
     pub csrf: &'a str,
+    /// Names this sending of the form, so that one sent twice is done once.
+    pub send: String,
     /// Where the form posts.
     pub action: String,
     /// The hold form of the record it was opened from, to go back.

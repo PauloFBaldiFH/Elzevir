@@ -275,6 +275,8 @@ impl<R: Runner> Backend for Systemd<R> {
                 Some("active") => "running",
                 Some("inactive") => "stopped",
                 Some("failed") => "failed",
+                // The server fell right after it started, and systemd waits to try again.
+                Some("activating") if field("SubState=") == Some("auto-restart") => "failed",
                 Some("activating") => "starting",
                 Some("deactivating") => "stopping",
                 _ => "unavailable",
@@ -295,6 +297,7 @@ mod tests {
     struct Fake {
         calls: RefCell<Vec<Vec<String>>>,
         fail_enable: bool,
+        state: &'static str,
     }
     impl Runner for Fake {
         fn run(&self, program: &str, args: &[&str]) -> Result<Output, String> {
@@ -306,7 +309,7 @@ mod tests {
                 stdout: if program.ends_with("/id") {
                     "1000\n".to_owned()
                 } else {
-                    "ActiveState=active\nMainPID=42\n".to_owned()
+                    self.state.to_owned()
                 },
             })
         }
@@ -347,6 +350,7 @@ mod tests {
             runner: Fake {
                 calls: RefCell::default(),
                 fail_enable: true,
+                state: "",
             },
         };
         let mut plan = plan();
@@ -377,6 +381,7 @@ mod tests {
             runner: Fake {
                 calls: RefCell::default(),
                 fail_enable: false,
+                state: "ActiveState=active\nMainPID=42\n",
             },
         };
         let mut plan = plan();
@@ -390,5 +395,25 @@ mod tests {
             std::fs::read_to_string(root.path().join("institution.db")).unwrap(),
             "preserve"
         );
+    }
+
+    #[test]
+    fn a_server_that_fell_and_waits_for_another_try_is_not_starting() {
+        let root = tempfile::tempdir().unwrap();
+        for (said, state) in [
+            ("ActiveState=activating\nSubState=auto-restart\n", "failed"),
+            ("ActiveState=activating\nSubState=start\n", "starting"),
+        ] {
+            let backend = Systemd {
+                directory: root.path().to_owned(),
+                runner: Fake {
+                    calls: RefCell::default(),
+                    fail_enable: false,
+                    state: said,
+                },
+            };
+            std::fs::write(backend.file("elzevir"), MARKER).unwrap();
+            assert_eq!(backend.status("elzevir").unwrap()["state"], state);
+        }
     }
 }

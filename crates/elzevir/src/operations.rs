@@ -76,7 +76,55 @@ pub(crate) enum StorageFailure {
     NoCopies,
 }
 
+/// The family of the failure a job ended with, for the log: the words can name a file.
+fn cause(error: &str) -> &'static str {
+    match error {
+        "database snapshot failed" | "backup database integrity failed" => "database",
+        "cannot prepare operation directory"
+        | "operation directory unavailable"
+        | "cannot prepare backup"
+        | "cannot prepare backup output"
+        | "cannot publish backup without replacement" => "folder_unwritable",
+        _ if error.starts_with("backup checksum mismatch") => "copy_damaged",
+        _ => "other",
+    }
+}
+
+impl Task {
+    /// What the log calls it.
+    fn kind(&self) -> &'static str {
+        match self {
+            Self::Backup { .. } => "backup",
+            Self::ConfigureCloud | Self::RecoverWebdav { .. } => "cloud_settings",
+            Self::ManualWebdav { .. } | Self::ScheduledWebdav { .. } | Self::CloudBackup { .. } => {
+                "cloud_copy"
+            }
+            Self::Verify { .. } => "verify",
+        }
+    }
+}
+
 impl StorageFailure {
+    /// Its name in the log, which does not change.
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Occupied => "name_taken",
+            Self::Integrity => "copy_damaged",
+            Self::ReadInterrupted => "no_connection",
+            Self::RemoteMissing => "remote_missing",
+            Self::RemoteDenied => "remote_denied",
+            Self::UploadLimit => "upload_limit",
+            Self::DestinationUnavailable => "folder_missing",
+            Self::DestinationUnwritable => "folder_unwritable",
+            Self::DestinationFull => "disk_full",
+            Self::PublicationUncertain => "publication_uncertain",
+            Self::AuthorizationRefused | Self::AuthorizationKey => "key_refused",
+            Self::AuthorizationExpired => "key_expired",
+            Self::RemoteFull => "remote_full",
+            Self::NoCopies => "no_copies",
+        }
+    }
+
     fn from_error(error: &str) -> Option<Self> {
         match error {
             crate::object_storage::OCCUPIED => Some(Self::Occupied),
@@ -423,6 +471,7 @@ impl Worker {
             }
         }
         save_history(&directory, &history)?;
+        crate::logging::leftovers_removed(&crate::backup_leftovers::remove(&directory));
         let client = Client(Arc::new(Shared {
             store: Arc::clone(&store),
             account_slot: Arc::new(tokio::sync::Semaphore::new(1)),
@@ -620,8 +669,15 @@ impl Client {
             entry.storage_failure = archive::short_of_space(&self.0.directory)
                 .then_some(StorageFailure::DestinationFull);
         }
-        if result.is_err() && matches!(job.task, Task::Backup { .. }) {
-            tracing::warn!(target: "elzevir::ops",event="backup.failed",job_id=%job.id,phase=?entry.phase);
+        if entry.state == State::Failed
+            && let Err(error) = result
+        {
+            let cause = entry
+                .storage_failure
+                .or_else(|| StorageFailure::from_error(error))
+                .map_or_else(|| cause(error), StorageFailure::as_str);
+            let phase = entry.phase.map(archive::Phase::as_str);
+            crate::logging::copy_failed(&job.id, job.task.kind(), phase, cause);
         }
         problems.report("history", save_history(&self.0.directory, &state.history));
         Ok(())

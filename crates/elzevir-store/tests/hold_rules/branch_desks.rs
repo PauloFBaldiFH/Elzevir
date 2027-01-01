@@ -202,6 +202,7 @@ fn the_next_hold_waits_at_the_desk_of_the_one_that_expired() {
         until: None,
         note: None,
         at: day(2),
+        send: None,
         by_patron: false,
     }));
     network.aside_at(hold, Some(ground));

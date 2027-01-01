@@ -282,6 +282,7 @@ pub(crate) async fn run(
                 &instance,
                 crate::logging::Event::NoticesSendFailed {
                     by: "telegram_link",
+                    cause: "unavailable",
                 },
             ),
         }

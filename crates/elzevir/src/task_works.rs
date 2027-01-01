@@ -34,8 +34,8 @@ use crate::import_config::ImportRetention;
 use crate::task_copies::Copies;
 use crate::task_runs::{Tasks, Tried};
 use crate::{
-    age_run, cover_run, harvest_run, import_expiry_run, late_issues_run, online_access_run,
-    overdue_run, report_schedule_run, restore_rehearsal, subscription_batch_run,
+    age_run, cover_run, database_check, harvest_run, import_expiry_run, late_issues_run,
+    online_access_run, overdue_run, report_schedule_run, restore_rehearsal, subscription_batch_run,
 };
 
 /// How long between the tries of a task.
@@ -79,13 +79,14 @@ const ROUND: [Task; 17] = [
 
 /// The tasks that wait [`FIRST`] after the start, each in a loop of its own: a slow outside
 /// source of covers holds no other task.
-const LATER: [Task; 7] = [
+const LATER: [Task; 8] = [
     Task::LateIssues,
     Task::SubscriptionBatches,
     Task::BinPurge,
     Task::ImportBatches,
     Task::Harvests,
     Task::Covers,
+    Task::DatabaseCheck,
     Task::RestoreRehearsal,
 ];
 
@@ -323,6 +324,7 @@ impl Works {
             }
             Task::Harvests => harvest_run::ask_daily(store, at.timestamp()).await,
             Task::Covers => cover_run::look(store, &settings.covers, instance).await,
+            Task::DatabaseCheck => database_check::run(store, self.closing.clone(), instance).await,
             Task::RestoreRehearsal => {
                 let directory = settings.data_dir.clone();
                 restore_rehearsal::run(directory, self.closing.clone(), instance).await

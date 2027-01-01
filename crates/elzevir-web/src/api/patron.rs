@@ -605,10 +605,16 @@ pub(super) const fn hold_reason(refusal: &HoldRefused) -> &'static str {
     match refusal {
         // Setting aside is the desk's; its refusals never reach a patron.
         HoldRefused::UnknownPatron
+        // The API has no form to send twice.
+        | HoldRefused::AlreadySent
         | HoldRefused::UnknownBarcode
         | HoldRefused::WrongItem
         | HoldRefused::OfPartner
         | HoldRefused::ItemOnLoan
+        | HoldRefused::ItemForAnother
+        | HoldRefused::ItemWithdrawn
+        | HoldRefused::ItemLost
+        | HoldRefused::ItemOutOfUse
         | HoldRefused::OtherEdition
         // The list of waiting holds and the order of a queue are the desk's too.
         | HoldRefused::Move(_)
@@ -753,6 +759,7 @@ pub(crate) async fn place_hold(
             until: body.last_day,
             note: body.note,
             at,
+            send: None,
             by_patron: true,
         });
         Ok::<_, ()>(Some(match desk.patron_hold(command) {
@@ -883,6 +890,7 @@ pub(crate) async fn renew(
             by_patron: Some(patron),
             as_shown: None,
             self_check: false,
+            at_desk: false,
             through_api: true,
             chosen_due: None,
         };

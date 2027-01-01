@@ -46,6 +46,7 @@ mod on_shelf;
 mod opac_item;
 mod pickup_change;
 mod recalls;
+mod sent_twice;
 mod sent_when_cancelled;
 mod suggester_hold;
 mod volumes;
@@ -240,6 +241,7 @@ impl Library {
                 until: None,
                 note: None,
                 at: AT.parse().unwrap(),
+                send: None,
                 by_patron,
             })),
         ) {

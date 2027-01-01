@@ -343,6 +343,7 @@ impl Library {
                 until: None,
                 note: None,
                 at: zoned("2026-12-01 09:00:00"),
+                send: None,
                 by_patron: false,
             }))
         else {

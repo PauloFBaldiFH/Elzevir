@@ -206,7 +206,8 @@ fn write_notes(
 }
 
 /// Writes one Item that passed its checks: the fields that differ, what a change of the
-/// lost status does by the circulation rules (item 16), then its loan marked returned
+/// lost status does by the circulation rules (item 16), the hold of an Item that leaves
+/// circulation put back in the queue (item 16b), then its loan marked returned
 /// when the change says so (item 18), as Koha's `batch_update` does in that order.
 fn apply(
     connection: &Connection,
@@ -234,6 +235,9 @@ fn apply(
                 (change.desk, lost_on),
                 (moment, policy),
             )?;
+        }
+        if columns.contains(&ListColumn::Withdrawn) || columns.contains(&ListColumn::NotForLoan) {
+            circulation.hold_back |= crate::holds::put_back_out_of_use(connection, item, policy)?;
         }
     }
     let returned = match (change.loans, &change.at) {

@@ -3,8 +3,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use elzevir_app::accounts::SendId;
+use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::branch_desks::BranchDeskId;
-use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
+use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::holds::{
@@ -478,6 +480,42 @@ fn check_rules(
     given
         .check(&offered)
         .map_err(|refusal| exception(HoldExceptionRefusal::Reason(refusal)))
+}
+
+/// Refuses a hold that the same sending of a form already placed (holds.md, item 3c). When that
+/// hold is gone since, or its number is of a later one, the form is done again.
+pub(crate) fn sent_before(
+    tx: &crate::WriteTx<'_>,
+    command: &CirculationCommand,
+    (patron, send): (PatronId, Option<&SendId>),
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let path = match command {
+        CirculationCommand::HoldAnyEdition(_) => "$.Circulation.HoldAnyEdition.send",
+        _ => "$.Circulation.PlaceHold.send",
+    };
+    let Some(seq) = crate::sent_once::earlier(tx, (command.kind(), path), send).map_err(storage)?
+    else {
+        return Ok(());
+    };
+    let there: bool = tx
+        .connection()
+        .query_row(
+            "SELECT EXISTS (
+                 SELECT 1 FROM audit_entities e JOIN holds h ON h.id = e.entity_id
+                 WHERE e.audit_seq = ?1 AND e.entity_kind = ?2 AND h.patron_id = ?3
+                   AND NOT EXISTS (
+                       SELECT 1 FROM audit_entities later JOIN audit_log l ON l.seq = later.audit_seq
+                       WHERE later.entity_kind = ?2 AND later.entity_id = h.id AND l.seq > ?1
+                         AND l.kind IN ('circ.place_hold', 'circ.hold_any_edition')))",
+            params![seq, AuditEntity::Hold.number(), patron.0],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    if there {
+        Err(refused(HoldRefused::AlreadySent))
+    } else {
+        Ok(())
+    }
 }
 
 /// Applies `circ.place_hold`: checks the hold as Koha's REST API does and puts it at the end
@@ -1092,6 +1130,23 @@ pub(crate) fn put_back(
     Ok(Some(Box::new(was)))
 }
 
+/// The hold set aside with an Item whose statuses were just written goes back to the head of the
+/// queue when the Item is withdrawn or not for loan, so that it fills no hold; whether one did
+/// (docs/specs/circulation/holds.md, item 16b). A damaged Item keeps its hold, and a
+/// transfer on its way goes on.
+pub(crate) fn put_back_out_of_use(
+    connection: &Connection,
+    item: ItemId,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<bool> {
+    let out_of_use: bool = connection.query_row(
+        "SELECT withdrawn <> 0 OR not_for_loan > 0 FROM items WHERE id = ?1",
+        [item.0],
+        |row| row.get(0),
+    )?;
+    Ok(out_of_use && put_back(connection, item.0, None, policy)?.is_some())
+}
+
 /// The hold to set aside, with what deciding needs.
 struct Aside {
     instance: i64,
@@ -1197,18 +1252,11 @@ pub(crate) fn set_item_aside(
     if !crate::hold_volumes::answers(connection, id, ItemId(item)).map_err(storage)? {
         return Err(refused(HoldRefused::WrongItem));
     }
-    // Another desk may have lent the Item between the check-in and this confirmation: the
-    // hold then keeps its place in the queue. A hold already waiting is confirmed again.
-    // Koha: `C4::Reserves::ModReserveAffect` (`return 0 if $item->checkout && !$already_on_shelf`).
-    let on_loan: bool = connection
-        .query_row(
-            "SELECT EXISTS (SELECT 1 FROM items_out WHERE item_id = ?1)",
-            [item],
-            |row| row.get(0),
-        )
-        .map_err(storage)?;
-    if on_loan && !hold.waiting {
-        return Err(refused(HoldRefused::ItemOnLoan));
+    if !hold.waiting
+        && let Some(refusal) =
+            no_longer_serves(connection, (id, ItemId(item)), circulation).map_err(storage)?
+    {
+        return Err(refused(refusal));
     }
     // Another desk may have set aside an Item of another edition for the same request: the
     // first one written is the request's (any-edition.md, item 8).
@@ -1269,6 +1317,42 @@ pub(crate) fn set_item_aside(
     };
     fix_priority(connection, instance).map_err(storage)?;
     Ok(set_aside)
+}
+
+/// Why the Item may no longer be set aside for a hold that does not wait yet: another desk lent
+/// it, set it aside for someone else or took it out of use between the check-in and this
+/// confirmation (holds.md, item 15). The hold then keeps its place in the queue.
+///
+/// Koha: `C4::Reserves::ModReserveAffect` (`return 0 if $item->checkout && !$already_on_shelf`),
+/// which looks at the loan alone.
+fn no_longer_serves(
+    connection: &Connection,
+    (hold, item): (HoldId, ItemId),
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<Option<HoldRefused>> {
+    let (on_loan, for_another, withdrawn, lost): (bool, bool, bool, bool) = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM items_out WHERE item_id = i.id),
+                EXISTS (SELECT 1 FROM holds
+                        WHERE item_id = i.id AND found IS NOT NULL AND id <> ?2),
+                i.withdrawn <> 0, i.lost <> 0
+         FROM items i WHERE i.id = ?1",
+        params![item.0, hold.0],
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+    )?;
+    Ok(if on_loan {
+        Some(HoldRefused::ItemOnLoan)
+    } else if for_another {
+        Some(HoldRefused::ItemForAnother)
+    } else if withdrawn {
+        Some(HoldRefused::ItemWithdrawn)
+    } else if lost && !policy.checkin().block_lost {
+        // A library whose return keeps an Item lost reads it in, and holds it, as it is.
+        Some(HoldRefused::ItemLost)
+    } else if kept_out(connection, item, policy)? {
+        Some(HoldRefused::ItemOutOfUse)
+    } else {
+        None
+    })
 }
 
 /// The last day the Item waits for its patron, from the day it began to wait.

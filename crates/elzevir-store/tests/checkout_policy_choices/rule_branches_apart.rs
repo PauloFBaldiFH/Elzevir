@@ -128,6 +128,7 @@ impl Apart {
             until: None,
             note: None,
             at: moment(DAY),
+            send: None,
             by_patron: staff.is_none(),
         });
         let answer = match staff {

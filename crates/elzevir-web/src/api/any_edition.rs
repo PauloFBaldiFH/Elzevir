@@ -152,6 +152,7 @@ pub(super) async fn place(
             until: body.last_day,
             note: body.note,
             at,
+            send: None,
             by_patron: true,
             without: body.without.into_iter().map(InstanceId).collect(),
         });

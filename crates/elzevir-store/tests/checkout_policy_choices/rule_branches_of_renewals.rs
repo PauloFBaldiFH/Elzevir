@@ -25,6 +25,7 @@ fn renewed_by_patron(library: &Library, through_api: bool) -> (Option<i64>, i64)
             by_patron: Some(library.patron),
             as_shown: None,
             self_check: false,
+            at_desk: false,
             through_api,
             chosen_due: None,
         })),

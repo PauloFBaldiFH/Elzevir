@@ -32,9 +32,11 @@ pub(crate) enum Delivery {
     Postponed(Option<u16>),
     /// Not tried, because the channel it needs is down in this run: the others go on.
     Waits,
-    /// The server could not be reached, or the fault is of the library's own account: every
+    /// The channel takes nothing now, or the fault is of the library's own account: every
     /// notice waits for the next run.
     Stop,
+    /// The same, because nobody answered.
+    NoAnswer,
     /// The same, because the library's password or key is not accepted any more.
     KeyRefused,
 }
@@ -87,8 +89,36 @@ pub(crate) struct Done {
     pub(crate) failed: u64,
     /// How many were refused for now.
     pub(crate) postponed: u64,
-    /// Whether the run ended before its time: the channel took nothing.
-    pub(crate) stopped: bool,
+    /// Why the run ended before its time, when it did: the channel took nothing.
+    pub(crate) stopped: Option<Stopped>,
+}
+
+/// Why nothing more goes out by a channel in a run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Stopped {
+    /// The password or the key of the library was refused.
+    KeyRefused,
+    /// Nobody answered.
+    NoAnswer,
+    /// It takes nothing for now, or not from the library.
+    Unavailable,
+    /// It refused one notice after another.
+    RefusesAll,
+    /// The queue of the notices could not be read or written.
+    Unreachable,
+}
+
+impl Stopped {
+    /// Its name in the log (docs/specs/operations/operational-logs.md, item 13).
+    pub(crate) const fn cause(self) -> &'static str {
+        match self {
+            Self::KeyRefused => "key_refused",
+            Self::NoAnswer => "no_connection",
+            Self::Unavailable => "unavailable",
+            Self::RefusesAll => "refused",
+            Self::Unreachable => "database",
+        }
+    }
 }
 
 /// Where a run is, and what it did so far.
@@ -116,8 +146,12 @@ impl Run<'_> {
         let tried =
             match delivery {
                 Delivery::Waits => return Ok(true),
-                Delivery::Stop | Delivery::KeyRefused => {
-                    self.done.stopped = true;
+                Delivery::Stop | Delivery::NoAnswer | Delivery::KeyRefused => {
+                    self.done.stopped = Some(match delivery {
+                        Delivery::KeyRefused => Stopped::KeyRefused,
+                        Delivery::NoAnswer => Stopped::NoAnswer,
+                        _ => Stopped::Unavailable,
+                    });
                     return Ok(false);
                 }
                 Delivery::Postponed(code) => Err(code),
@@ -172,8 +206,8 @@ impl Run<'_> {
 
     /// Whether the channel still seems to take something, or may.
     fn goes_on(&mut self) -> bool {
-        self.done.stopped = self.in_a_row >= REFUSALS_IN_A_ROW;
-        !self.done.stopped
+        self.done.stopped = (self.in_a_row >= REFUSALS_IN_A_ROW).then_some(Stopped::RefusesAll);
+        self.done.stopped.is_none()
     }
 }
 
@@ -328,12 +362,13 @@ mod tests {
     const FULL: Delivery = Delivery::Postponed(Some(450));
     const SPAM: Delivery = failed(NoticeFailure::NotAccepted { code: 554 });
 
-    fn done(sent: u64, failed: u64, postponed: u64, stopped: bool) -> Done {
+    /// A run that reached its end.
+    fn done(sent: u64, failed: u64, postponed: u64) -> Done {
         Done {
             sent,
             failed,
             postponed,
-            stopped,
+            stopped: None,
         }
     }
 
@@ -345,7 +380,7 @@ mod tests {
             let mut library = Library::with(12);
             let answer = |id| if id == full { FULL } else { SENT };
             let (first, asked) = library.run(answer);
-            assert_eq!(first, done(11, 0, 1, false));
+            assert_eq!(first, done(11, 0, 1));
             assert_eq!(asked, (1..=12).collect::<Vec<_>>(), "each one once");
             let waits = library.statuses();
             assert_eq!(
@@ -353,8 +388,8 @@ mod tests {
                 1
             );
             // The next run asks only for it, and it goes when the mailbox has room.
-            assert_eq!(library.run(answer), (done(0, 0, 1, false), vec![full]));
-            assert_eq!(library.run(|_| SENT), (done(1, 0, 0, false), vec![full]));
+            assert_eq!(library.run(answer), (done(0, 0, 1), vec![full]));
+            assert_eq!(library.run(|_| SENT), (done(1, 0, 0), vec![full]));
         }
     }
 
@@ -363,13 +398,13 @@ mod tests {
     fn a_mailbox_that_never_has_room_is_given_up_after_five_days() {
         let mut library = Library::with(2);
         let answer = |id| if id == 1 { FULL } else { SENT };
-        assert_eq!(library.run(answer).0, done(1, 0, 1, false));
+        assert_eq!(library.run(answer).0, done(1, 0, 1));
         library.days_later(DAYS_OF_TRIES - 1);
         // The other notice went out in the meantime.
         library.write("UPDATE notices SET sent_at = '2199-01-01T00:00:00Z' WHERE id = 2");
-        assert_eq!(library.run(answer).0, done(0, 0, 1, false));
+        assert_eq!(library.run(answer).0, done(0, 0, 1));
         library.days_later(DAYS_OF_TRIES);
-        assert_eq!(library.run(answer).0, done(0, 1, 0, false));
+        assert_eq!(library.run(answer).0, done(0, 1, 0));
         assert_eq!(library.statuses(), ["failed", "sent"]);
         assert_eq!(library.run(answer), (Done::default(), vec![]));
     }
@@ -381,14 +416,33 @@ mod tests {
         for answer in [FULL, SPAM] {
             // It is not asked for every notice that waits.
             let (now, asked) = library.run(|_| answer);
-            assert!(now.stopped && asked.len() == 5, "{now:?} {asked:?}");
+            let stopped = Some(Stopped::RefusesAll);
+            assert!(
+                now.stopped == stopped && asked.len() == 5,
+                "{now:?} {asked:?}"
+            );
             library.days_later(DAYS_OF_TRIES * 2);
             for _ in 0..4 {
                 assert_eq!(library.run(|_| answer).0.failed, 0);
             }
         }
         assert!(library.statuses().iter().all(|status| status == "pending"));
-        assert_eq!(library.run(|_| SENT).0, done(12, 0, 0, false));
+        assert_eq!(library.run(|_| SENT).0, done(12, 0, 0));
+    }
+
+    /// Operational logs, item 13: the log says why nothing goes, by a name that stays.
+    #[test]
+    fn a_channel_that_takes_nothing_says_why() {
+        for (answer, cause) in [
+            (Delivery::KeyRefused, "key_refused"),
+            (Delivery::NoAnswer, "no_connection"),
+            (Delivery::Stop, "unavailable"),
+        ] {
+            let mut library = Library::with(3);
+            let (now, asked) = library.run(|_| answer);
+            assert_eq!(now.stopped.map(Stopped::cause), Some(cause));
+            assert_eq!(asked, [1], "the others wait");
+        }
     }
 
     /// Item 21b: one message taken for spam among others that go does fail.
@@ -396,13 +450,13 @@ mod tests {
     fn a_message_refused_while_the_others_go_fails() {
         let mut library = Library::with(3);
         let answer = |id| if id == 2 { SPAM } else { SENT };
-        assert_eq!(library.run(answer).0, done(2, 1, 0, false));
+        assert_eq!(library.run(answer).0, done(2, 1, 0));
         // The first of the queue is known only once the others went.
         let mut library = Library::with(3);
         let answer = |id| if id == 1 { SPAM } else { SENT };
-        assert_eq!(library.run(answer).0, done(2, 0, 1, false));
+        assert_eq!(library.run(answer).0, done(2, 0, 1));
         library.write("UPDATE notices SET sent_at = '2199-01-01T00:00:00Z' WHERE status = 'sent'");
-        assert_eq!(library.run(answer).0, done(0, 1, 0, false));
+        assert_eq!(library.run(answer).0, done(0, 1, 0));
     }
 
     /// Item 21: the server is away, or the library's password was refused.
@@ -410,9 +464,10 @@ mod tests {
     fn a_server_that_is_away_is_asked_once() {
         let mut library = Library::with(3);
         for answer in [Delivery::Stop, Delivery::KeyRefused] {
-            assert_eq!(library.run(|_| answer), (done(0, 0, 0, true), vec![1]));
+            let (now, asked) = library.run(|_| answer);
+            assert!(now.stopped.is_some() && now.failed == 0 && asked == [1]);
         }
-        assert_eq!(library.run(|_| SENT).0, done(3, 0, 0, false));
+        assert_eq!(library.run(|_| SENT).0, done(3, 0, 0));
     }
 
     /// Those that wait for a channel that is down take no one's place, however many.
@@ -420,7 +475,7 @@ mod tests {
     fn a_channel_that_is_down_holds_only_its_own() {
         let mut library = Library::with(130);
         let answer = |id| if id <= 110 { Delivery::Waits } else { SENT };
-        assert_eq!(library.run(answer).0, done(20, 0, 0, false));
+        assert_eq!(library.run(answer).0, done(20, 0, 0));
     }
 
     /// Those refused before take turns, so that a few at the head never hide the others.
