@@ -15,6 +15,7 @@ use elzevir_app::sign_in_providers::{
     LinkedBy, NamedProvider, Person, StaffLinks,
 };
 use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::staff_profiles::ProfileRefusal;
 use elzevir_web_templates::{
     AccountSignIn, I18n, InvitationPage, LinkConfirmation, LinkedRow, Notice, OwnSignIn,
 };
@@ -95,6 +96,16 @@ fn rows(t: &I18n, links: &AccountLinks) -> Vec<LinkedRow> {
 #[serde(default)]
 pub(super) struct OwnParams {
     feito: String,
+}
+
+/// The words of a refusal.
+pub(crate) fn why(t: &I18n, refusal: LinkRefusal) -> String {
+    match refusal {
+        LinkRefusal::BeyondOwn(missing) => {
+            crate::staff_profiles::refusal_text(t, &ProfileRefusal::BeyondOwn(missing))
+        }
+        _ => t.get(refusal.message_key()),
+    }
 }
 
 /// `GET /equipe/minha-entrada` (item 17).
@@ -198,7 +209,7 @@ pub(super) async fn undo_own(
     match change(&state, staff, LinkCommand::UnlinkOwn { staff, provider }).await {
         Ok(()) => done,
         Err(NotChanged::Refused(refusal)) => {
-            let text = refused(state.inner.i18n.get(refusal.message_key()));
+            let text = refused(why(&state.inner.i18n, refusal));
             own_page(&state, &session, Some(text), StatusCode::CONFLICT).await
         }
         Err(NotChanged::Ended(response)) => *response,
@@ -440,7 +451,7 @@ pub(super) async fn confirm(
     match change(&state, staff, command).await {
         Ok(()) => {}
         Err(NotChanged::Refused(refusal)) => {
-            let text = state.inner.i18n.get(refusal.message_key());
+            let text = why(&state.inner.i18n, refusal);
             return confirmation_page(&state, &of, Some(&text), StatusCode::CONFLICT);
         }
         Err(NotChanged::Ended(response)) => return *response,

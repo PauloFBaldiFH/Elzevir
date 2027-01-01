@@ -36,7 +36,7 @@ mod testing;
 use attempts::{Going, Proved, Waiting};
 pub(crate) use door::ways;
 use form::{Problem, Typed};
-pub(crate) use linking::{change_account, part_of};
+pub(crate) use linking::{change_account, part_of, why};
 pub(crate) use testing::Tested;
 
 /// The address of the list.

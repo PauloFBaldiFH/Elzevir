@@ -385,6 +385,50 @@ fn a_mail_server_that_says_nothing_delays_neither_the_pages_nor_the_end() {
         };
         assert!(ended.success(), "{ended}");
     }
+    #[cfg(not(unix))]
+    drop(server);
+}
+
+#[test]
+fn the_answer_does_not_wait_for_the_mail_server() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    // It takes the connection and says nothing.
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    configure(data.path(), listener.local_addr().unwrap().port());
+    let (_server, address) = start(data.path());
+    let (cookie, token) = form(address, "/conta/senha");
+    let answered = |who: &str| {
+        let started = Instant::now();
+        let answer = request(
+            address,
+            "POST",
+            "/conta/senha",
+            &format!("{cookie}{FORM}"),
+            &format!("csrf={token}&who={who}"),
+        );
+        assert_status(&answer, 200);
+        started.elapsed()
+    };
+    answered("999999");
+    assert!(answered("000123") < Duration::from_secs(2));
+    let (_visit, _) = listener.accept().unwrap();
+}
+
+#[test]
+fn an_address_that_asks_for_many_links_waits() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (mail_port, mail) = mail_server();
+    configure(data.path(), mail_port);
+    let (_server, address) = start(data.path());
+    let first = ask(address, "000000");
+    for card in 1..20 {
+        ask(address, &format!("99{card:04}"));
+    }
+    let ana = ask(address, "000123");
+    assert_eq!(body(&first), body(&ana), "and is not told");
+    assert!(mail.recv_timeout(Duration::from_millis(500)).is_err());
 }
 
 #[test]

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 
 use super::{ProviderError, ProviderId};
-use crate::staff::{StaffAccount, StaffId};
+use crate::staff::{Permission, StaffAccount, StaffId};
 
 /// How long an invitation is valid (item 18).
 pub const INVITATION_LASTS: SignedDuration = SignedDuration::from_hours(7 * 24);
@@ -162,6 +162,13 @@ pub enum LinkRefusal {
     /// The account has the system permission, and who changes it does not.
     #[error("only an account with the system permission changes one that has it")]
     SystemProtected,
+    /// Who changes it works at some branches only, and the account reaches others
+    /// (staff-profiles.md, item 48b).
+    #[error("the account reaches branches where who changes it does not work")]
+    BeyondReach,
+    /// The same, and the account has this permission, which who changes it lacks.
+    #[error("the account has the permission {0:?}, and who changes it does not")]
+    BeyondOwn(Permission),
 }
 
 impl LinkRefusal {
@@ -175,6 +182,8 @@ impl LinkRefusal {
             Self::PersonTaken => "staff-link-person-taken",
             Self::AccountTaken => "staff-link-account-taken",
             Self::SystemProtected => "staff-system-protected",
+            Self::BeyondReach => "staff-beyond-reach",
+            Self::BeyondOwn(_) => "staff-beyond-own",
         }
     }
 }

@@ -302,16 +302,34 @@ fn unfinished(t: &I18n, path: &str, wanted: &Wanted, failure: &AnswerFailure) ->
     let status = StatusCode::from_u16(failure.status).ok()?;
     // Only what trying again can solve is called busy.
     let passes = matches!(failure.cause, None | Some(FailureCause::DatabaseBusy));
-    let fact = t.get(if passes && status == StatusCode::SERVICE_UNAVAILABLE {
+    // Only the staff can have space freed; a visitor is not told about the server.
+    let disk_full = failure.cause == Some(FailureCause::DiskFull) && of_the_staff(path);
+    let fact = t.get(if disk_full {
+        "staff-busy-disk"
+    } else if passes && status == StatusCode::SERVICE_UNAVAILABLE {
         "staff-busy-fact"
     } else {
         "staff-failed-fact"
     });
     let code = t.get_with("staff-failed-code", "code", &failure.code);
     let html = match wanted {
-        Wanted::Page if of_the_staff(path) => StaffBusy { t, fact, code }.render().ok()?,
+        Wanted::Page if of_the_staff(path) => StaffBusy {
+            t,
+            fact,
+            disk_full,
+            code,
+        }
+        .render()
+        .ok()?,
         Wanted::Page => OpacBusy { t, fact, code }.render().ok()?,
-        Wanted::Part => alert(&format!("{fact} {} {code}", t.get("staff-busy-check"))),
+        Wanted::Part => {
+            let next = t.get(if disk_full {
+                "staff-busy-disk-next"
+            } else {
+                "staff-busy-check"
+            });
+            alert(&format!("{fact} {next} {code}"))
+        }
     };
     Some((status, [(header::RETRY_AFTER, "5")], Html(html)).into_response())
 }
@@ -576,6 +594,24 @@ mod tests {
             let body = read(unfinished(&t, "/conta", &Wanted::Page, &failure).unwrap());
             assert_eq!(body.contains("is busy"), busy, "{failure:?}");
             assert_eq!(body.contains("went wrong inside"), !busy, "{failure:?}");
+        }
+    }
+
+    #[test]
+    fn the_staff_is_told_that_the_disk_is_full() {
+        let t = I18n::english().unwrap();
+        for (path, wanted, told) in [
+            ("/equipe/circulacao", Wanted::Page, true),
+            ("/equipe/circulacao", Wanted::Part, true),
+            ("/conta", Wanted::Page, false),
+        ] {
+            let failure = failure(503, Some(FailureCause::DiskFull));
+            let body = read(unfinished(&t, path, &wanted, &failure).unwrap());
+            assert!(body.contains("K3F9QZ"), "{body}");
+            for said in ["disk of the server is full", "free some space"] {
+                assert_eq!(body.contains(said), told, "{said}: {body}");
+            }
+            assert_eq!(body.contains("try again"), !told, "{body}");
         }
     }
 

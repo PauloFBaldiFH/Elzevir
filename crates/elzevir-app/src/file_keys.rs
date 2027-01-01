@@ -26,6 +26,8 @@ pub enum Why {
     Network,
     /// It connects to a service outside the library.
     Service,
+    /// It connects to services outside the library, and some of them see who views the catalog.
+    Viewers,
     /// It is, or leads to, a password or a key: only whether it is set is shown.
     Secret,
     /// It decides what is deleted for good.
@@ -46,6 +48,7 @@ impl Why {
             Self::Disk => "disk",
             Self::Network => "network",
             Self::Service => "service",
+            Self::Viewers => "viewers",
             Self::Secret => "secret",
             Self::Deletes => "deletes",
             Self::Task => "task",
@@ -653,7 +656,7 @@ pub const FILE_KEYS: &[FileKey] = &[
     },
     FileKey {
         path: "covers.sources",
-        kept: Kept::Server(Why::Service),
+        kept: Kept::Server(Why::Viewers),
         unset: Unset::Said("open_library, google, amazon"),
     },
     FileKey {

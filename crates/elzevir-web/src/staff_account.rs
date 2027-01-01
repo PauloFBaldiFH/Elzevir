@@ -98,7 +98,10 @@ pub(crate) async fn refused_link(
     let shown = Shown {
         ticked: None,
         revoking: Vec::new(),
-        notices: vec![refused(state.inner.i18n.get(refusal.message_key()))],
+        notices: vec![refused(crate::institutional_login::why(
+            &state.inner.i18n,
+            refusal,
+        ))],
         invitation: None,
         status: StatusCode::CONFLICT,
     };

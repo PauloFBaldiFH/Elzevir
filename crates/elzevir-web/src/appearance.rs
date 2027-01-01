@@ -412,6 +412,9 @@ pub(crate) async fn send_logo(
             ImageBytes::new(image)
                 .map_err(|error| match error {
                     ImageError::TooBig => logo_too_big(),
+                    ImageError::TooManyPixels => {
+                        (StatusCode::UNPROCESSABLE_ENTITY, "contents-image-pixels")
+                    }
                     ImageError::NotAnImage => (
                         StatusCode::UNPROCESSABLE_ENTITY,
                         "appearance-error-logo-kind",

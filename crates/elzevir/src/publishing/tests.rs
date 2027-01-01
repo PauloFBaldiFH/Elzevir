@@ -242,3 +242,17 @@ async fn a_choice_is_kept_before_it_takes_effect_and_a_refused_one_changes_nothi
     control.request();
     running.await.unwrap();
 }
+
+#[tokio::test]
+async fn the_browser_is_asked_to_use_https_alone_on_the_published_name() {
+    use tower::ServiceExt as _;
+    let site = axum::Router::new()
+        .route("/", axum::routing::get(|| async { "ok" }))
+        .layer(axum::middleware::map_response(only_https));
+    for path in ["/", "/nothing"] {
+        let request = axum::http::Request::get(path).body(axum::body::Body::empty());
+        let answer = site.clone().oneshot(request.unwrap()).await.unwrap();
+        let header = answer.headers().get("strict-transport-security");
+        assert_eq!(header.unwrap(), "max-age=2592000");
+    }
+}

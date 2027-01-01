@@ -8,9 +8,11 @@ use elzevir_app::sign_in_providers::{
     NamedProvider, ProviderError, ProviderId, StaffLinks,
 };
 use elzevir_app::staff::{Permission, StaffAccount, StaffDirectory, StaffId};
+use elzevir_app::staff_profiles::ProfileRefusal;
 use jiff::Timestamp;
 use rusqlite::{Connection, ErrorCode, OptionalExtension, params, types::Type};
 
+use crate::staff_delegation::guard_account;
 use crate::staff_profiles::{Standing, guards_account, standing};
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
@@ -80,13 +82,22 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LinkCommand) -> Result<WriteOutp
     Ok(WriteOutput::StaffLinks)
 }
 
-/// Refuses who may not change an account that administers the system (item 18): whoever has
-/// an invitation of it enters by it.
+/// Refuses who may not change an account that administers the system, or that is beyond the
+/// branches and the permissions of who asks (item 18): whoever has an invitation of it enters
+/// by it.
 fn guard(tx: &WriteTx<'_>, staff: StaffId) -> Result<(), Failed> {
     if guards_account(tx, staff)? {
         return Err(refused(LinkRefusal::SystemProtected));
     }
-    Ok(())
+    guard_account(tx, staff).map_err(|failed| match failed {
+        CommandFailed::Rejected(WriteRefusal::Profile(ProfileRefusal::BeyondReach)) => {
+            refused(LinkRefusal::BeyondReach)
+        }
+        CommandFailed::Rejected(WriteRefusal::Profile(ProfileRefusal::BeyondOwn(missing))) => {
+            refused(LinkRefusal::BeyondOwn(missing))
+        }
+        other => other,
+    })
 }
 
 /// Refuses a command about an account that is not the one that sends it.

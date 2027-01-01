@@ -2204,7 +2204,9 @@ fn the_live_preview_is_a_frame_only_the_editor_may_show() {
     assert_status(&frame, 200);
     let lower = frame.to_ascii_lowercase();
     assert!(
-        lower.contains("content-security-policy: default-src 'self'; frame-ancestors 'self'"),
+        lower.contains(
+            "content-security-policy: default-src 'self'; base-uri 'self'; frame-ancestors 'self'"
+        ),
         "{frame}"
     );
     assert!(lower.contains("x-frame-options: sameorigin"), "{frame}");

@@ -436,6 +436,7 @@ impl Publisher {
         let (closing, closed) = watch::channel(false);
         let router = self
             .public(settings, &names)
+            .layer(axum::middleware::map_response(only_https))
             .layer(axum::middleware::map_request(known_peer));
         let server = axum::serve(
             incoming,
@@ -617,6 +618,17 @@ pub(crate) async fn known_peer(mut request: axum::extract::Request) -> axum::ext
         request.extensions_mut().insert(ConnectInfo(address));
     }
     request
+}
+
+/// Asks the browser to open this name by HTTPS alone from now on, so that a later visit typed
+/// without `https://` never leaves unencrypted. Thirty days, renewed at each visit: a library
+/// that gives its name to a site without HTTPS is not locked out for long.
+async fn only_https(mut response: axum::response::Response) -> axum::response::Response {
+    response.headers_mut().insert(
+        axum::http::header::STRICT_TRANSPORT_SECURITY,
+        axum::http::HeaderValue::from_static("max-age=2592000"),
+    );
+    response
 }
 
 /// The certificate in use and the attempts for the next one.

@@ -509,8 +509,7 @@ pub(crate) fn open_store_with(data_dir: &Path, choices: FileChoices) -> Result<D
         );
     }
     lost_database::refuse(data_dir)?;
-    std::fs::create_dir_all(data_dir)
-        .map_err(|e| format!("cannot create {}: {e}", data_dir.display()))?;
+    private_folder(data_dir)?;
     let lock = lock_data(data_dir)?;
     let store = ElzevirStore::open(
         &data_dir.join("elzevir.db"),
@@ -598,6 +597,25 @@ fn open_index_for(
         batch: INDEX_BATCH,
     };
     Ok((index, options))
+}
+
+/// Makes `folder` when there is none, open only to the account the server runs with: what is
+/// in it is of the library's patrons. A folder that exists keeps the access it has.
+fn private_folder(folder: &Path) -> Result<(), String> {
+    #[cfg(unix)]
+    let builder = {
+        use std::os::unix::fs::DirBuilderExt as _;
+        let mut builder = std::fs::DirBuilder::new();
+        builder.mode(0o700);
+        builder
+    };
+    #[cfg(not(unix))]
+    let builder = std::fs::DirBuilder::new();
+    let mut builder = builder;
+    builder
+        .recursive(true)
+        .create(folder)
+        .map_err(|e| format!("cannot create {}: {e}", folder.display()))
 }
 
 /// The catalog's, the acquisitions', the subscriptions', the authorities', the pages' and
