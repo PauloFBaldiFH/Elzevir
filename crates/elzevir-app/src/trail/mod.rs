@@ -10,6 +10,7 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronFieldId;
 use serde_json::Value;
 
+use crate::accounts::AccountLineId;
 use crate::audit_entities::AuditEntity;
 use crate::catalog::CatalogReadError;
 use crate::circulation_rules::CirculationCommand;
@@ -21,11 +22,13 @@ use crate::restrictions::StaffRestrictionCommand;
 use crate::return_claims::{ClaimSettlement, ReturnClaimCommand};
 use crate::sip_terminals::{TerminalCommand, TerminalEntry};
 
+mod profiles;
 mod records;
 pub mod registers;
 mod servers;
 mod sign_in;
 
+pub use profiles::{PROFILE_RECORD_KINDS, ProfilePart};
 pub use records::{AGENT_HEADING_KINDS, SUBJECT_HEADING_KINDS, VENDOR_RECORD_KINDS, VendorPart};
 pub use servers::{SERVER_RECORD_KINDS, ServerPart, server_changes, server_parts};
 pub use sign_in::{PROVIDER_RECORD_KINDS, ProviderPart, provider_changes};
@@ -78,9 +81,15 @@ impl TrailEntry {
             .or_else(|| command.get("Offline"))
             .or_else(|| command.get("Cash"))?;
         let (name, request) = family.as_object()?.iter().next()?;
+        // The charge about a request to another library holds the manual charge it is.
+        let request = match name.as_str() {
+            "ChargeRequest" => request.get("entry")?,
+            _ => request,
+        };
         let field = match name.as_str() {
-            "Checkout" | "Checkin" | "Renew" | "Pay" | "VoidCredit" | "SetHoldAside" | "Apply"
-            | "AddRegister" | "ChangeRegister" | "Open" | "Move" | "Count" | "Explain" => "desk",
+            "Checkout" | "Checkin" | "Renew" | "Pay" | "VoidCredit" | "PostManual"
+            | "ReduceCharge" | "SetHoldAside" | "Apply" | "ChargeRequest" | "AddRegister"
+            | "ChangeRegister" | "Open" | "Move" | "Count" | "Explain" => "desk",
             "Transfer" => "from",
             _ => return None,
         };
@@ -159,6 +168,16 @@ pub trait TrailReader: Send + Sync {
     /// When storage fails.
     fn item(&self, id: i64) -> Result<Option<TrailItem>, CatalogReadError>;
 
+    /// How much a line of an account was of, when it still exists.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn account_amount(
+        &self,
+        line: AccountLineId,
+    ) -> Result<Option<elzevir_domain::catalog::Money>, CatalogReadError>;
+
     /// The name of an entity of the History pages of section 8 with this id, if it still
     /// exists; `None` for any other entity.
     ///
@@ -207,6 +226,7 @@ pub fn record_kinds(entity: AuditEntity) -> &'static [&'static str] {
         AuditEntity::Vendor => &VENDOR_RECORD_KINDS,
         AuditEntity::SourceServer => &SERVER_RECORD_KINDS,
         AuditEntity::SignInProvider => &PROVIDER_RECORD_KINDS,
+        AuditEntity::StaffProfile => &PROFILE_RECORD_KINDS,
         AuditEntity::Agent => &AGENT_HEADING_KINDS,
         AuditEntity::Subject => &SUBJECT_HEADING_KINDS,
         _ => &[],
@@ -281,6 +301,8 @@ pub enum Part {
     Server(ServerPart),
     /// A part of what the library wrote about a provider of the institution's sign-in.
     Provider(ProviderPart),
+    /// A part of a staff profile.
+    Profile(ProfilePart),
 }
 
 /// What a part was and became; `values` is `None` where the trail does not show them.
@@ -349,6 +371,28 @@ pub enum What {
         kind: elzevir_domain::account::PaymentKind,
         /// How much.
         amount: elzevir_domain::catalog::Money,
+    },
+    /// A discount, a refund or a manual entry changed what a patron owes
+    /// (docs/specs/circulation/account.md, items 38 to 49).
+    Charged {
+        /// How much.
+        amount: elzevir_domain::catalog::Money,
+        /// Why.
+        reason: String,
+    },
+    /// A credit was voided (docs/specs/circulation/account.md, items 28 to 33).
+    Voided {
+        /// The credit, whose line has the amount.
+        line: AccountLineId,
+        /// Whether a refund was voided with its payout.
+        no_money_left: bool,
+        /// Why, when it was said.
+        note: String,
+    },
+    /// A staff profile was saved, with no earlier save in the trail to compare it with.
+    ProfileSaved {
+        /// What it allows.
+        permissions: BTreeSet<crate::staff::Permission>,
     },
     /// What a desk did while the server was out was recorded later, from its file
     /// (docs/specs/circulation/offline.md, item 29).
@@ -602,14 +646,13 @@ pub struct AuthorityEdited {
 /// A loan or a hold whose patron left the log is said without one.
 #[must_use]
 pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
-    let named = |barcode: Option<&String>, patron: Option<i64>| What::Done {
+    let done = |barcode: Option<&String>| What::Done {
         kind: entry.kind.clone(),
         barcode: barcode.cloned(),
-        patron,
+        patron: None,
         exception: None,
         chosen_due: None,
     };
-    let done = |barcode: Option<&String>| named(barcode, None);
     if let Some(line) = ai_line(entry).or_else(|| report_line(entry)) {
         return line;
     }
@@ -695,7 +738,9 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::Catalog(crate::catalog::CatalogCommand::ChangeRegistry(change)) => {
             records::registry(&entry.kind, change)
         }
-        WriteCommand::Staff(staff) => staff_line(&entry.kind, staff).unwrap_or_else(|| done(None)),
+        WriteCommand::Staff(staff) => {
+            staff_line(&entry.kind, staff, earlier).unwrap_or_else(|| done(None))
+        }
         WriteCommand::Cash(command) => What::Cash(command.clone()),
         WriteCommand::Courses(command) => What::Courses(command.clone()),
         WriteCommand::Interlibrary(command) => What::Interlibrary(command.clone()),
@@ -869,8 +914,15 @@ fn updated(update: &crate::patrons::PatronUpdate, earlier: Option<&TrailEntry>) 
 
 /// The line of a change of a staff account or profile that says more than its kind; `None`
 /// for the others.
-fn staff_line(kind: &str, staff: &crate::commands::StaffCommand) -> Option<What> {
+fn staff_line(
+    kind: &str,
+    staff: &crate::commands::StaffCommand,
+    earlier: Option<&TrailEntry>,
+) -> Option<What> {
     use crate::commands::StaffCommand;
+    if let Some(saved) = profiles::line(staff, earlier) {
+        return Some(saved);
+    }
     let plain = |kind: &str| What::Done {
         kind: kind.to_owned(),
         barcode: None,
@@ -1237,11 +1289,6 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             kind: payment.kind,
             amount: payment.amount,
         },
-        // Whether a refund handed to the patron was voided with its payout.
-        CirculationCommand::VoidCredit(void) => What::Turned {
-            kind: entry.kind.clone(),
-            on: void.no_money_left,
-        },
         CirculationCommand::Recall(crate::recalls::RecallCommand::Ask(asked)) => {
             What::Recalled { hold: asked.hold.0 }
         }
@@ -1281,8 +1328,31 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             from: change.from,
             to: change.to,
         },
-        _ => done(None),
+        command => debt_line(command).unwrap_or_else(|| done(None)),
     }
+}
+
+/// The line of what changed a debt besides a payment: how much and why.
+fn debt_line(circulation: &CirculationCommand) -> Option<What> {
+    Some(match circulation {
+        CirculationCommand::VoidCredit(void) => What::Voided {
+            line: void.line,
+            no_money_left: void.no_money_left,
+            note: void.note.clone().unwrap_or_default(),
+        },
+        CirculationCommand::ReduceCharge(asked) => What::Charged {
+            amount: asked.amount,
+            reason: asked.reason.trim().to_owned(),
+        },
+        CirculationCommand::PostManual(manual)
+        | CirculationCommand::ChargeRequest(crate::accounts::RequestCharge {
+            entry: manual, ..
+        }) => What::Charged {
+            amount: manual.amount,
+            reason: manual.reason.trim().to_owned(),
+        },
+        _ => return None,
+    })
 }
 
 /// The line of a change of the circulation choices: the choices and values it saved, or
@@ -1477,6 +1547,8 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
         Part::Vendor(part) => part as u8,
         Part::Server(part) => part as u8,
         Part::Provider(part) => part as u8,
+        // A profile's changes are never among a patron's.
+        Part::Profile(_) => 0,
     });
     parts
 }

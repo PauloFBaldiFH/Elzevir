@@ -234,7 +234,7 @@ fn a_patron_searches_copies_and_forgets_their_history() {
     );
     let body = copy.split_once("\r\n\r\n").unwrap().1;
     assert!(
-        body.starts_with("Title,Author,Lent on,Returned on\r\n"),
+        body.starts_with("\u{feff}Title,Author,Lent on,Returned on\r\n"),
         "{body}"
     );
     assert_eq!(body.matches("Dom Casmurro").count(), 25, "{body}");

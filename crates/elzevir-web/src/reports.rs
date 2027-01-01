@@ -21,8 +21,8 @@ use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::circulation::money;
+use crate::csv_file::csv_file;
 use crate::icons::content_badge;
-use crate::inventory::cell;
 use crate::patrons::{shown, today};
 use crate::return_when::moment;
 use crate::session::ActiveSession;
@@ -158,7 +158,7 @@ pub(crate) async fn page(
     };
     if params.formato == "csv" {
         return match table {
-            Some(table) => csv(&params.relatorio, &table),
+            Some(table) => csv(t, &params.relatorio, &table),
             None => StatusCode::BAD_REQUEST.into_response(),
         };
     }
@@ -654,19 +654,7 @@ fn csv_url(params: &ReportParams) -> String {
 }
 
 /// Item 13: the table as CSV, as the inventory writes it.
-pub(super) fn csv(report: &str, table: &ReportTable) -> Response {
-    let line = |values: &[String]| {
-        values
-            .iter()
-            .map(|value| cell(value))
-            .collect::<Vec<_>>()
-            .join(",")
-    };
-    let mut body = format!("{}\r\n", line(&table.headers));
-    for row in &table.rows {
-        body.push_str(&line(row));
-        body.push_str("\r\n");
-    }
+pub(super) fn csv(t: &I18n, report: &str, table: &ReportTable) -> Response {
     let name = match report {
         "circulacao" => "circulacao",
         "circulacao-diaria" => "circulacao-diaria",
@@ -680,18 +668,12 @@ pub(super) fn csv(report: &str, table: &ReportTable) -> Response {
         "leitores-unidades" => "leitores-unidades",
         _ => "leitores",
     };
-    (
-        [
-            (header::CONTENT_TYPE, "text/csv; charset=utf-8".to_owned()),
-            (
-                header::CONTENT_DISPOSITION,
-                format!("attachment; filename=\"relatorio-{name}.csv\""),
-            ),
-            (header::CACHE_CONTROL, "no-store".to_owned()),
-        ],
-        body,
+    csv_file(
+        t,
+        &format!("relatorio-{name}.csv"),
+        &table.headers,
+        &table.rows,
     )
-        .into_response()
 }
 
 #[cfg(test)]

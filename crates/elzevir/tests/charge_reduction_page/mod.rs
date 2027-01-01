@@ -134,7 +134,8 @@ fn a_charge_is_discounted_paid_and_refunded_and_who_only_receives_does_neither()
     assert!(again.contains("Already recorded: 8.00"), "{again}");
     let history = get(&format!("/equipe/leitores/{ana}/historico"));
     assert!(
-        history.contains("Discount on a charge") && history.contains("Refund of a charge"),
+        history.contains("Discount on a charge (2.00). Reason: ")
+            && history.contains("Refund of a charge (8.00). Reason: "),
         "{history}"
     );
     let voided = post(&account, &format!("{fixed}&void-unpaid={unpaid}"));

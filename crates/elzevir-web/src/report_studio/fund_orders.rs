@@ -182,7 +182,7 @@ async fn page(state: AppState, headers: HeaderMap, input: Option<Filters>) -> Re
         Some(FundOrders::Complete(funds)) => {
             let table = table(t, funds);
             if export {
-                return crate::reports::csv("pedidos-por-fundo", &table);
+                return crate::reports::csv(t, "pedidos-por-fundo", &table);
             }
             page.table = Some(table);
         }

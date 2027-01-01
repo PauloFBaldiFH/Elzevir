@@ -38,16 +38,7 @@ pub(in crate::report_studio) fn csv_options(t: &I18n, typed: &Typed) -> CsvOptio
             bom: ticked("csv_bom"),
         };
     }
-    first_csv(t)
-}
-
-/// How a CSV file is written until somebody says otherwise.
-pub(in crate::report_studio) fn first_csv(t: &I18n) -> CsvOptions {
-    CsvOptions {
-        // Where the comma is the decimal mark, Excel takes the semicolon between cells.
-        semicolon: t.decimal_separator() == ',',
-        bom: true,
-    }
+    crate::csv_file::first_csv(t)
 }
 
 /// The kind of file one of the buttons asks for.

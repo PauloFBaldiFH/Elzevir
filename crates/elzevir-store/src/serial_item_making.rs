@@ -86,6 +86,7 @@ pub(crate) fn arriving<'b>(
                     problems.push(ItemsProblem::Place { column, problem });
                 })
                 .map_err(storage)?;
+                problems.extend(number_problem(connection, block, blocks)?);
                 arriving.push(block);
             }
             // The form shows a block only while its issue is arrived.
@@ -108,6 +109,35 @@ pub(crate) fn arriving<'b>(
             IssueRefusal::Items(refused),
         )))
     }
+}
+
+/// Why `block`'s copies cannot get the inventory number typed (quality-rules.md, item 35):
+/// another Item has it, or several copies of the change would. An issue that has its Items
+/// gets no other, so its block asks for nothing.
+fn number_problem(
+    connection: &Connection,
+    block: &IssueItems,
+    blocks: &[IssueItems],
+) -> Result<Option<ItemsProblem>, Failed> {
+    let number = block.fields.inventory_number.as_deref();
+    let mut copies = 0;
+    for other in blocks {
+        if other.fields.inventory_number.as_deref() != number {
+            continue;
+        }
+        let made = match other.issue {
+            ItemsFor::Listed(issue) => has_items(connection, issue)?,
+            ItemsFor::Added => false,
+        };
+        if !made {
+            copies += usize::from(other.copies);
+        } else if other.issue == block.issue {
+            return Ok(None);
+        }
+    }
+    let refused =
+        crate::cataloging_rules::new_copies_number(connection, number, copies).map_err(storage)?;
+    Ok(refused.map(|(column, problem)| ItemsProblem::Place { column, problem }))
 }
 
 /// Makes the copies of each block whose issue has no Item yet (items 22.4 to 22.6), as

@@ -252,6 +252,12 @@ fn sheet_name(title: &str) -> String {
     if name.is_empty() { "-" } else { name }.to_owned()
 }
 
+/// Whether a spreadsheet would take `text` for a formula: some skip the spaces and tabs
+/// before its sign.
+pub(crate) fn reads_as_formula(text: &str) -> bool {
+    text.trim_start().starts_with(['=', '+', '-', '@']) || text.starts_with(['\t', '\r', '\n'])
+}
+
 /// Adds a line of cells to `out`, each with whether it is text. A text a spreadsheet would
 /// take for a formula gets an apostrophe before it.
 pub fn delimited<'a>(
@@ -267,10 +273,7 @@ pub fn delimited<'a>(
         if quoted {
             out.push('"');
         }
-        if text
-            && (value.trim_start().starts_with(['=', '+', '-', '@'])
-                || value.starts_with(['\t', '\r', '\n']))
-        {
+        if text && reads_as_formula(value) {
             out.push('\'');
         }
         out.push_str(&value.replace('"', "\"\""));

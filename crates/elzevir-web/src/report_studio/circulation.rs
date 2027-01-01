@@ -269,7 +269,7 @@ async fn page(
             return StatusCode::FORBIDDEN.into_response();
         };
         if export {
-            return csv(filename, &table);
+            return csv(t, filename, &table);
         }
         Some(table)
     } else {

@@ -383,6 +383,8 @@ impl World for Document {
 
 #[cfg(test)]
 mod tests {
+    use typst::layout::{Abs, FrameItem, Point};
+
     use super::*;
 
     fn label(call_number: &str) -> SpineLabel {
@@ -638,6 +640,107 @@ mod tests {
             TypstPrinter::default().basket_group_order(&crowded),
             Err(PrintError::TooMany { .. })
         ));
+    }
+
+    /// Each run of text of a page: its words, where it starts and ends, and its baseline.
+    fn runs(frame: &typst::layout::Frame, at: Point, into: &mut Vec<Run>) {
+        for (point, item) in frame.items() {
+            let start = at + *point;
+            match item {
+                FrameItem::Group(group) => runs(&group.frame, start, into),
+                FrameItem::Text(text) => into.push(Run {
+                    text: text.text.to_string(),
+                    from: start.x,
+                    to: start.x + text.width(),
+                    baseline: start.y,
+                }),
+                _ => {}
+            }
+        }
+    }
+
+    struct Run {
+        text: String,
+        from: Abs,
+        to: Abs,
+        baseline: Abs,
+    }
+
+    #[test]
+    fn a_long_title_is_read_across_in_an_order_with_or_without_taxes() {
+        use elzevir_app::printing::{GroupOrderBasket, GroupOrderLine, GroupOrderTexts};
+        let title = "Introdução à história fictícia das bibliotecas escolares e dos seus \
+                     leitores no interior do país, segundo os documentos da época";
+        assert!(title.chars().count() > 120);
+        let isbn = "9788535914849";
+        let order = |taxes| GroupOrder {
+            title: "Pedido".to_owned(),
+            day: "17/12/2026".to_owned(),
+            vendor: "Livraria Fictícia".to_owned(),
+            billing: None,
+            delivery: None,
+            comment: None,
+            baskets: vec![GroupOrderBasket {
+                name: "Cesta".to_owned(),
+                lines: vec![GroupOrderLine {
+                    title: title.to_owned(),
+                    isbn: isbn.to_owned(),
+                    quantity: "1000".to_owned(),
+                    price: "R$ 1.045,90".to_owned(),
+                    total: "R$ 1.045.900,00".to_owned(),
+                    discount: "12,5".to_owned(),
+                    tax_rate: "10,25".to_owned(),
+                    untaxed: "R$ 948.662,13".to_owned(),
+                }],
+                total: "R$ 1.045.900,00".to_owned(),
+                untaxed: "R$ 948.662,13".to_owned(),
+            }],
+            notice: None,
+            taxes,
+            total: "R$ 1.045.900,00".to_owned(),
+            texts: GroupOrderTexts {
+                title: "Título".to_owned(),
+                isbn: "ISBN".to_owned(),
+                quantity: "Quantidade".to_owned(),
+                price: "Preço".to_owned(),
+                discount: "Desconto (%)".to_owned(),
+                tax_rate: "Imposto (%)".to_owned(),
+                untaxed: "Total sem imposto".to_owned(),
+                total: "Total".to_owned(),
+                ..GroupOrderTexts::default()
+            },
+        };
+        for (taxes, most) in [(false, 3), (true, 3)] {
+            let data = json!({ "order": order(taxes) });
+            let document = TypstPrinter::default()
+                .compile(BASKET_GROUP_ORDER, &data)
+                .unwrap();
+            let mut read = Vec::new();
+            runs(&document.pages()[0].frame, Point::zero(), &mut read);
+            let mut lines: Vec<Abs> = read
+                .iter()
+                .filter(|run| {
+                    let words = run.text.trim();
+                    words.chars().count() > 3 && title.contains(words)
+                })
+                .map(|run| run.baseline)
+                .collect();
+            lines.sort_unstable();
+            lines.dedup();
+            assert!(
+                !lines.is_empty() && lines.len() <= most,
+                "{taxes}: {lines:?}"
+            );
+            assert!(read.iter().any(|run| run.text.contains(isbn)));
+            for (position, one) in read.iter().enumerate() {
+                for other in read.iter().skip(position + 1) {
+                    let over = one.baseline == other.baseline
+                        && one.from < other.to
+                        && other.from < one.to;
+                    assert!(!over, "{taxes}: {:?} over {:?}", one.text, other.text);
+                }
+            }
+        }
     }
 
     #[test]

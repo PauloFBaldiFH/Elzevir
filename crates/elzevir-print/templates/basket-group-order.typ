@@ -11,7 +11,8 @@
 #let data = json(bytes(sys.inputs.data)).order
 #let texts = data.texts
 
-#set page(paper: "a4", margin: (x: 18mm, y: 16mm), numbering: "1 / 1")
+// With the columns of the taxes the sheet lies down, so that the title keeps its room.
+#set page(paper: "a4", flipped: data.taxes, margin: (x: 18mm, y: 16mm), numbering: "1 / 1")
 #set text(font: "Libertinus Serif", size: 10pt)
 
 #text(size: 16pt, weight: "bold", data.title) \
@@ -39,22 +40,24 @@
   v(5mm)
   text(size: 12pt, weight: "bold", basket.name)
   table(
-    columns: (1fr, ..range(if taxed { 7 } else { 4 }).map(_ => auto)),
+    // The ISBN goes under the title, which has the room that the amounts leave.
+    columns: (1fr, ..range(if taxed { 6 } else { 3 }).map(_ => auto)),
     stroke: (x: none, y: 0.4pt),
     inset: (x: 1.5mm, y: 1.5mm),
-    align: (column, _) => if column < 2 { left } else { right },
+    align: (column, _) => if column < 1 { left } else { right },
     table.header(
-      strong(texts.title), strong(texts.isbn), strong(texts.quantity), strong(texts.price),
+      strong(texts.title), strong(texts.quantity), strong(texts.price),
       ..if taxed { (strong(texts.discount), strong(texts.tax_rate), strong(texts.untaxed)) },
       strong(texts.total),
     ),
     ..basket.lines.map(line => (
-      line.title, line.isbn, line.quantity, line.price,
+      if line.isbn == "" { line.title } else [#line.title \ #text(size: 9pt)[#texts.isbn #line.isbn]],
+      line.quantity, line.price,
       ..if taxed { (line.discount, line.tax_rate, line.untaxed) },
       line.total,
     )).flatten(),
     table.footer(
-      table.cell(colspan: if taxed { 6 } else { 4 }, align: right, strong(texts.total)),
+      table.cell(colspan: if taxed { 5 } else { 3 }, align: right, strong(texts.total)),
       ..if taxed { (strong(basket.untaxed),) },
       strong(basket.total),
     ),

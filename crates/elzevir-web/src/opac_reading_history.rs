@@ -4,7 +4,7 @@
 //! one, a page at a time, never stored by a cache.
 
 use axum::extract::{Query, State};
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{MethodRouter, get};
 use elzevir_app::patron_account::{HistoryAsk, HistoryOrder, ReadLoan, ReadingHistoryPage};
@@ -13,6 +13,7 @@ use jiff::Span;
 use jiff::civil::Date;
 use serde::Deserialize;
 
+use crate::csv_file::CsvFile;
 use crate::patron_login::{current_patron, no_store};
 use crate::patrons::{shown, today};
 use crate::{AppState, render};
@@ -113,44 +114,24 @@ pub(crate) async fn export(State(state): State<AppState>, headers: HeaderMap) ->
 
 /// The loans as CSV, with the header in the page's language (item 72).
 fn csv(t: &I18n, loans: &[ReadLoan]) -> Response {
-    use crate::inventory::cell;
     let header_row = [
         "opac-history-column-title",
         "opac-history-column-author",
         "opac-history-column-issued",
         "opac-history-column-returned",
     ]
-    .map(|key| cell(&t.get(key)))
-    .join(",");
-    let mut body = header_row;
-    body.push_str("\r\n");
+    .map(|key| t.get(key));
+    let mut file = CsvFile::new(t, &header_row);
     for loan in loans {
-        let title = loan
-            .title
-            .clone()
-            .unwrap_or_else(|| t.get("opac-history-untitled"));
-        let row = [
-            cell(&title),
-            cell(loan.author.as_deref().unwrap_or_default()),
+        let title = loan.title.clone();
+        file.line(&[
+            title.unwrap_or_else(|| t.get("opac-history-untitled")),
+            loan.author.clone().unwrap_or_default(),
             loan.issued.to_string(),
             loan.returned.to_string(),
-        ]
-        .join(",");
-        body.push_str(&row);
-        body.push_str("\r\n");
+        ]);
     }
-    (
-        [
-            (header::CONTENT_TYPE, "text/csv; charset=utf-8"),
-            (
-                header::CONTENT_DISPOSITION,
-                "attachment; filename=\"historico-de-leitura.csv\"",
-            ),
-            (header::CACHE_CONTROL, "no-store"),
-        ],
-        body,
-    )
-        .into_response()
+    file.response("historico-de-leitura.csv")
 }
 
 /// The address of `page` in `order`, keeping the search (spec, item 71).

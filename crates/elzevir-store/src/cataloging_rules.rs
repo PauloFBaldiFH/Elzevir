@@ -86,6 +86,39 @@ pub(crate) fn rows_numbers(
     Ok(refusals)
 }
 
+/// Why `copies` new Items cannot all get `number` (item 35): an Item has it, or more than
+/// one of them would.
+pub(crate) fn new_copies_number(
+    connection: &Connection,
+    number: Option<&str>,
+    copies: usize,
+) -> rusqlite::Result<Option<(ItemColumn, RowProblem)>> {
+    let Some(number) = number else {
+        return Ok(None);
+    };
+    if !unique_inventory_numbers(connection)? {
+        return Ok(None);
+    }
+    let problem = if numbered(connection, number, None)?.is_some() {
+        Some(RowProblem::InventoryNumberTaken)
+    } else {
+        (copies > 1).then_some(RowProblem::InventoryNumberShared)
+    };
+    Ok(problem.map(|problem| (ItemColumn::InventoryNumber, problem)))
+}
+
+/// The inventory number a copy of an Item that has `number` is born with (item 35): none
+/// while each number belongs to one Item.
+pub(crate) fn copied_number(
+    connection: &Connection,
+    number: Option<String>,
+) -> rusqlite::Result<Option<String>> {
+    if unique_inventory_numbers(connection)? {
+        return Ok(None);
+    }
+    Ok(number)
+}
+
 /// How many Items share their inventory number with another one (item 36).
 pub(crate) fn shared_numbers(connection: &Connection) -> rusqlite::Result<u64> {
     let items: i64 = connection.query_row(
