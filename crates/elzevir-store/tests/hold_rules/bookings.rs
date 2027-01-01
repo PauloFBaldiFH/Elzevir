@@ -589,6 +589,7 @@ fn a_renewal_stops_at_the_booking_of_somebody_else_as_on_the_oracle() {
             by_patron: None,
             as_shown: None,
             self_check: false,
+            at_desk: false,
             through_api: false,
         }));
         match reason {

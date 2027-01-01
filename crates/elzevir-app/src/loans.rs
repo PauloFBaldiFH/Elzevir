@@ -385,6 +385,10 @@ impl CheckinRefusal {
 
 /// A renewal at the desk.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one independent fact of where the renewal came from"
+)]
 pub struct RenewRequest {
     /// The Item's barcode, as typed or scanned.
     pub barcode: String,
