@@ -18,7 +18,7 @@ use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::account_reductions::reducible;
-use crate::accounts::{close_overdue, reconcile};
+use crate::accounts::{LoanOfFine, close_overdue, reconcile};
 use crate::course_rules::current_policy;
 use crate::lost_credits::{CreditOn, credit_debit, take_back_forgiven, tie};
 use crate::overdue_fines::{FineMoment, LateLoan, update_overdue_fine};
@@ -544,8 +544,7 @@ fn charge_last_loan(
     let fine = update_overdue_fine(connection, rules, &late, at, (FineMoment::Return, policy))?;
     close_overdue(
         connection,
-        patron,
-        item,
+        LoanOfFine { loan, patron, item },
         OverdueStatus::Returned,
         &at.to_string(),
     )?;

@@ -30,7 +30,7 @@ use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::accounts::owed_for_loans;
-use crate::accounts::{FineNow, close_overdue};
+use crate::accounts::{FineNow, LoanOfFine, close_overdue};
 use crate::calendar::{read_calendar, read_hours};
 use crate::circulation_rules::read_rules;
 use crate::course_rules::current_policy;
@@ -588,6 +588,12 @@ pub(crate) fn renew_paid(
              FROM account_lines a JOIN account_lines c ON c.id = ?1
                                   JOIN loans l ON l.item_id = a.item_id
                                               AND l.patron_id = a.patron_id
+                                              AND (a.loan_id = l.id OR a.loan_id IS NULL
+                                                   AND NOT EXISTS (
+                                                       SELECT 1 FROM account_lines own
+                                                       WHERE own.loan_id = l.id
+                                                         AND own.debit_type = ?3
+                                                         AND own.status = ?4))
                                   JOIN items i ON i.id = a.item_id
                                   JOIN instances n ON n.id = i.instance_id
              WHERE a.id = ?2 AND a.outstanding = 0 AND a.debit_type = ?3 AND a.status = ?4
@@ -897,8 +903,11 @@ fn settle_fine(
     }
     close_overdue(
         connection,
-        loan.patron,
-        loan.item.0,
+        LoanOfFine {
+            loan: loan.id,
+            patron: loan.patron,
+            item: loan.item.0,
+        },
         OverdueStatus::Renewed,
         &now.to_string(),
     )?;

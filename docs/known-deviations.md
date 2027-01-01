@@ -1452,3 +1452,16 @@ date: 2027-01-01
 ```
 
 Koha's renewal desk renews at each reading, so a book read twice by mistake takes two periods from the patron's renewals and, where the library charges for a loan, two fees. At the staff's desk Elzevir answers that the loan had already been renewed, and writes nothing, when the staff renewed it in the last 5 minutes, as it answers a checkout or a return read twice (DEV-0015; [operating by code](specs/catalog/barcode-scan.md), item 30). The button of the loan on the patron's record renews each time, the patron's own renewal is not counted as the desk's, and self-service terminals keep the 60 seconds of DEV-0086.
+
+## DEV-0108: What ends a loan closes the fine of that loan
+
+```deviation
+id: DEV-0108
+area: multas
+koha: C4::Circulation::_FixOverduesOnReturn
+scenarios: crates/elzevir-store/tests/data/koha-audit-code-cases.tsv, crates/elzevir-store/tests/checkout_policy_choices/fine_of_the_loan.rs
+decided_by: Paulo
+date: 2027-01-01
+```
+
+A patron may have two fines still growing for the same Item: the one of the loan they have, and an older one that an import or an earlier mistake left open. At the return Koha closes the line with the lowest number, whatever its loan, and leaves the other with the state of a fine that grows, though the Item is back (recorded cases `line`). Elzevir closes the fine of the loan that ended, and the older one stops growing too, as returned. No amount changes: the patron owes the same in both systems ([account](specs/circulation/account.md), item 7a).

@@ -318,47 +318,89 @@ fn give_back_overpaid(
     Ok(Some(back))
 }
 
-/// Stops the growing fine of the patron's Item: it gets `status` (`RETURNED` or `LOST`),
-/// or is gone when it was zero and nothing was paid on it.
+/// The loan that stops being late: its `loans.id`, who has it and the Item.
+#[derive(Clone, Copy)]
+pub(crate) struct LoanOfFine {
+    /// `loans.id`.
+    pub(crate) loan: i64,
+    /// Who borrowed.
+    pub(crate) patron: PatronId,
+    /// The Item.
+    pub(crate) item: i64,
+}
+
+impl From<&OverdueLoan> for LoanOfFine {
+    fn from(about: &OverdueLoan) -> Self {
+        Self {
+            loan: about.loan,
+            patron: about.patron,
+            item: about.item,
+        }
+    }
+}
+
+/// The fines still growing of the patron and the Item, the one of the loan first. One of no loan,
+/// as the switch from Koha brings, may be of it when it has none of its own.
+pub(crate) fn growing_fines(connection: &Connection, of: LoanOfFine) -> rusqlite::Result<Vec<i64>> {
+    connection
+        .prepare_cached(
+            "SELECT id FROM account_lines
+             WHERE patron_id = ?1 AND item_id = ?2 AND debit_type = ?3 AND status = ?4
+             ORDER BY CASE WHEN loan_id = ?5 THEN 0 WHEN loan_id IS NULL THEN 1 ELSE 2 END, id",
+        )?
+        .query_map(
+            params![
+                of.patron.0,
+                of.item,
+                DebitType::Overdue.code(),
+                OverdueStatus::Unreturned.code(),
+                of.loan
+            ],
+            |row| row.get(0),
+        )?
+        .collect()
+}
+
+/// Stops the growing fine of the loan: it gets `status` (`RETURNED`, `RENEWED` or `LOST`), or is
+/// gone when it was zero and nothing was paid on it. Any other still growing for the same patron
+/// and Item is of a loan that ended before, and becomes `RETURNED`.
 ///
-/// Koha: `C4::Circulation::_FixOverduesOnReturn` (without forgiving the fine).
+/// Koha: `C4::Circulation::_FixOverduesOnReturn` (without forgiving the fine), which takes the
+/// line with the lowest number, whatever loan it is of (docs/known-deviations.md).
 pub(crate) fn close_overdue(
     connection: &Connection,
-    patron: PatronId,
-    item: i64,
+    of: LoanOfFine,
     status: OverdueStatus,
     at: &str,
 ) -> rusqlite::Result<()> {
-    let line: Option<(i64, i64)> = connection
-        .query_row(
-            "SELECT id, amount FROM account_lines
-             WHERE patron_id = ?1 AND item_id = ?2 AND debit_type = ?3 AND status = ?4
-             ORDER BY id LIMIT 1",
-            params![
-                patron.0,
-                item,
-                DebitType::Overdue.code(),
-                OverdueStatus::Unreturned.code()
-            ],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )
-        .optional()?;
-    let Some((id, amount)) = line else {
-        return Ok(());
-    };
-    let paid: bool = connection.query_row(
-        "SELECT EXISTS (SELECT 1 FROM account_offsets
-                        WHERE debit_id = ?1 AND credit_id IS NOT NULL)",
-        [id],
+    let mut status = status;
+    for line in growing_fines(connection, of)? {
+        stop_growing(connection, line, status, at)?;
+        status = OverdueStatus::Returned;
+    }
+    Ok(())
+}
+
+fn stop_growing(
+    connection: &Connection,
+    line: i64,
+    status: OverdueStatus,
+    at: &str,
+) -> rusqlite::Result<()> {
+    let worthless: bool = connection.query_row(
+        "SELECT amount = 0 AND NOT EXISTS (SELECT 1 FROM account_offsets
+                                           WHERE debit_id = ?1 AND credit_id IS NOT NULL)
+         FROM account_lines WHERE id = ?1",
+        [line],
         |row| row.get(0),
     )?;
-    if amount == 0 && !paid {
-        connection.execute("DELETE FROM account_offsets WHERE debit_id = ?1", [id])?;
-        connection.execute("DELETE FROM account_lines WHERE id = ?1", [id])?;
+    if worthless {
+        connection.execute("DELETE FROM account_offsets WHERE debit_id = ?1", [line])?;
+        connection.execute("DELETE FROM account_lines WHERE id = ?1", [line])?;
     } else {
         connection.execute(
             "UPDATE account_lines SET status = ?2, updated_at = ?3 WHERE id = ?1",
-            params![id, status.code(), at],
+            params![line, status.code(), at],
         )?;
     }
     Ok(())

@@ -37,6 +37,7 @@ mod expired_hold_next;
 mod expired_patron;
 mod file_values;
 mod fixed_pickup;
+mod fine_of_the_loan;
 mod held_items;
 mod high_holds;
 mod hold_closed_days;

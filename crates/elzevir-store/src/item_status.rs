@@ -335,7 +335,7 @@ fn lose(
         if choices.forgives_fine {
             done.forgiven = forgive_growing_fine(connection, &about, change.desk, at)?;
         }
-        close_overdue(connection, patron, change.item.0, OverdueStatus::Lost, at)?;
+        close_overdue(connection, (&about).into(), OverdueStatus::Lost, at)?;
         done.not_charged = not_charged(connection, loan, item, change.price, policy)?;
         if choices.charges {
             let rules = read_rules(connection)?;

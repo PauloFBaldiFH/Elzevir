@@ -30,7 +30,7 @@ use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::accounts::{OverdueLoan, close_overdue};
+use crate::accounts::{LoanOfFine, OverdueLoan, close_overdue};
 use crate::circulation_rules::read_rules;
 use crate::long_overdue::{charged_for_loss, not_yet_charged, post_charges, processing_fee};
 use crate::lost_credits::{forgive_growing_fine, take_back_forgiven};
@@ -171,14 +171,7 @@ fn make(
         if choices.forgives_fine {
             forgiven = forgive_growing_fine(connection, &about, desk, &at).map_err(storage)?;
         }
-        close_overdue(
-            connection,
-            asked.patron,
-            asked.item.0,
-            OverdueStatus::Lost,
-            &at,
-        )
-        .map_err(storage)?;
+        close_overdue(connection, (&about).into(), OverdueStatus::Lost, &at).map_err(storage)?;
     }
     let charged = if choices.charges {
         not_yet_charged(connection, asked.loan.0, made.charges).map_err(storage)?
@@ -478,7 +471,12 @@ pub(crate) fn item_found(
     };
     close(connection, claim.id, ClaimOutcome::FoundHere, &at)?;
     if let Some(holding) = still_out(connection, claim.loan)? {
-        close_overdue(connection, claim.patron, item, OverdueStatus::Returned, &at)?;
+        let of = LoanOfFine {
+            loan: claim.loan,
+            patron: claim.patron,
+            item,
+        };
+        close_overdue(connection, of, OverdueStatus::Returned, &at)?;
         let end = LoanEnd {
             returned: now,
             now,
