@@ -15,7 +15,7 @@ CREATE INDEX IF NOT EXISTS patron_field_categories_by_category
 -- the original one.
 CREATE TABLE IF NOT EXISTS patron_templates (
     id          INTEGER PRIMARY KEY,
-    category_id INTEGER UNIQUE REFERENCES patron_categories (id),
+    category_id INTEGER UNIQUE REFERENCES patron_categories (id) ON DELETE CASCADE,
     row_version INTEGER NOT NULL DEFAULT 1
 ) STRICT;
 CREATE UNIQUE INDEX IF NOT EXISTS patron_templates_standard
