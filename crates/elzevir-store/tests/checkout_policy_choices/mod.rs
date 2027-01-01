@@ -16,6 +16,7 @@ use elzevir_domain::policy::Source;
 use super::*;
 
 mod acquisitions;
+mod anonymized;
 mod authorized_exceptions;
 mod auto_return;
 mod automatic_by_hand;
@@ -36,8 +37,8 @@ mod exception_reasons;
 mod expired_hold_next;
 mod expired_patron;
 mod file_values;
-mod fixed_pickup;
 mod fine_of_the_loan;
+mod fixed_pickup;
 mod held_items;
 mod high_holds;
 mod hold_closed_days;

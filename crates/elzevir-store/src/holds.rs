@@ -80,7 +80,8 @@ pub(crate) fn hold_patron(
 ) -> rusqlite::Result<Option<HoldPatron>> {
     let Some((branch, category)) = connection
         .query_row(
-            "SELECT branch_id, category_id FROM patrons WHERE id = ?1",
+            "SELECT branch_id, category_id FROM patrons
+             WHERE id = ?1 AND anonymized_at IS NULL",
             [patron.0],
             |row| Ok((BranchId(row.get(0)?), PatronCategoryId(row.get(1)?))),
         )

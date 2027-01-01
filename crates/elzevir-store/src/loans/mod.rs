@@ -1210,6 +1210,9 @@ fn checked(
     known_branch(connection, request.desk)?;
     let (who, place) = (Borrower::of(request), (request.desk, &request.at));
     item.facts.on_loan = holder(connection, &item, who, place, policy).map_err(storage)?;
+    if !crate::patrons::on_file(connection, request.patron).map_err(storage)? {
+        return Err(refused(CheckoutRefusal::UnknownPatron));
+    }
     let rules = read_rules(connection).map_err(storage)?;
     let (rules_branch, excepted) = lent_by(connection, &item, (request, category), policy)?;
     let of = (policy.loan_branches(), request.at.date());

@@ -26,6 +26,14 @@ pub(crate) const fn refused(refusal: PatronRefusal) -> CommandFailed<WriteRefusa
     CommandFailed::Rejected(WriteRefusal::Patrons(refusal))
 }
 
+/// Whether the patron is on file: known, and not anonymized. An old page may still name one who was
+/// anonymized since (docs/specs/circulation/lgpd.md, item 7).
+pub(crate) fn on_file(connection: &Connection, patron: PatronId) -> rusqlite::Result<bool> {
+    connection
+        .prepare_cached("SELECT 1 FROM patrons WHERE id = ?1 AND anonymized_at IS NULL")?
+        .exists([patron.0])
+}
+
 /// An opening of the record, its ID number shown or its data copied: only logged, for a
 /// patron who exists (docs/specs/circulation/lgpd.md, items 8 and 10).
 fn opening(
@@ -33,11 +41,7 @@ fn opening(
     command: &PatronCommand,
     patron: PatronId,
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
-    if !crate::catalog::exists(
-        connection,
-        "SELECT 1 FROM patrons WHERE id = ?1 AND anonymized_at IS NULL",
-        patron.0,
-    )? {
+    if !on_file(connection, patron).map_err(StoreError::from)? {
         return Err(refused(PatronRefusal::UnknownPatron));
     }
     Ok(if matches!(command, PatronCommand::Export(_)) {

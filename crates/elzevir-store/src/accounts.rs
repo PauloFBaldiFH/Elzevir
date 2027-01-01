@@ -783,11 +783,7 @@ pub(crate) fn post_manual(
     };
     let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
     let entry = entry.checked().map_err(refused)?;
-    if !exists(
-        connection,
-        "SELECT 1 FROM patrons WHERE id = ?1",
-        entry.patron.0,
-    )? {
+    if !crate::patrons::on_file(connection, entry.patron).map_err(storage)? {
         return Err(refused(ManualEntryRefusal::UnknownPatron));
     }
     let (debit, credit, amount) = match entry.kind {
