@@ -266,7 +266,7 @@ fn the_desk_is_the_one_the_command_holds() {
     assert_eq!(desk(paid), Some(BranchId(6)));
     let voided = CirculationCommand::VoidCredit(crate::accounts::VoidRequest {
         patron: PatronId(5),
-        line: crate::accounts::AccountLineId(9),
+        line: AccountLineId(9),
         note: None,
         desk: BranchId(7),
         at: at.clone(),
@@ -580,7 +580,7 @@ fn what_changes_a_debt_says_how_much_and_why() {
     use elzevir_domain::account::{ManualKind, Reduction, RefundTo};
     use elzevir_domain::catalog::Money;
 
-    use crate::accounts::{AccountLineId, ManualEntry, ReduceCharge, SendId, VoidRequest};
+    use crate::accounts::{ManualEntry, ReduceCharge, SendId, VoidRequest};
 
     let at: jiff::Zoned = "2026-03-05T10:00:00[America/Sao_Paulo]".parse().unwrap();
     let send = || SendId::try_from("a".repeat(64)).unwrap();

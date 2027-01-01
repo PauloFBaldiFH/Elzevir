@@ -645,14 +645,13 @@ pub struct AuthorityEdited {
 /// A loan or a hold whose patron left the log is said without one.
 #[must_use]
 pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
-    let named = |barcode: Option<&String>, patron: Option<i64>| What::Done {
+    let done = |barcode: Option<&String>| What::Done {
         kind: entry.kind.clone(),
         barcode: barcode.cloned(),
-        patron,
+        patron: None,
         exception: None,
         chosen_due: None,
     };
-    let done = |barcode: Option<&String>| named(barcode, None);
     if let Some(line) = ai_line(entry).or_else(|| report_line(entry)) {
         return line;
     }
@@ -737,9 +736,9 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::Catalog(crate::catalog::CatalogCommand::ChangeRegistry(change)) => {
             records::registry(&entry.kind, change)
         }
-        WriteCommand::Staff(staff) => profiles::line(staff, earlier)
-            .or_else(|| staff_line(&entry.kind, staff))
-            .unwrap_or_else(|| done(None)),
+        WriteCommand::Staff(staff) => {
+            staff_line(&entry.kind, staff, earlier).unwrap_or_else(|| done(None))
+        }
         WriteCommand::Cash(command) => What::Cash(command.clone()),
         WriteCommand::Courses(command) => What::Courses(command.clone()),
         WriteCommand::Interlibrary(command) => What::Interlibrary(command.clone()),
@@ -895,8 +894,15 @@ fn updated(update: &crate::patrons::PatronUpdate, earlier: Option<&TrailEntry>) 
 
 /// The line of a change of a staff account or profile that says more than its kind; `None`
 /// for the others.
-fn staff_line(kind: &str, staff: &crate::commands::StaffCommand) -> Option<What> {
+fn staff_line(
+    kind: &str,
+    staff: &crate::commands::StaffCommand,
+    earlier: Option<&TrailEntry>,
+) -> Option<What> {
     use crate::commands::StaffCommand;
+    if let Some(saved) = profiles::line(staff, earlier) {
+        return Some(saved);
+    }
     let plain = |kind: &str| What::Done {
         kind: kind.to_owned(),
         barcode: None,
@@ -1263,22 +1269,6 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             kind: payment.kind,
             amount: payment.amount,
         },
-        CirculationCommand::VoidCredit(void) => What::Voided {
-            line: void.line,
-            no_money_left: void.no_money_left,
-            note: void.note.clone().unwrap_or_default(),
-        },
-        CirculationCommand::ReduceCharge(asked) => What::Charged {
-            amount: asked.amount,
-            reason: asked.reason.trim().to_owned(),
-        },
-        CirculationCommand::PostManual(manual)
-        | CirculationCommand::ChargeRequest(crate::accounts::RequestCharge {
-            entry: manual, ..
-        }) => What::Charged {
-            amount: manual.amount,
-            reason: manual.reason.trim().to_owned(),
-        },
         CirculationCommand::Recall(crate::recalls::RecallCommand::Ask(asked)) => {
             What::Recalled { hold: asked.hold.0 }
         }
@@ -1318,8 +1308,31 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             from: change.from,
             to: change.to,
         },
-        _ => done(None),
+        command => debt_line(command).unwrap_or_else(|| done(None)),
     }
+}
+
+/// The line of what changed a debt besides a payment: how much and why.
+fn debt_line(circulation: &CirculationCommand) -> Option<What> {
+    Some(match circulation {
+        CirculationCommand::VoidCredit(void) => What::Voided {
+            line: void.line,
+            no_money_left: void.no_money_left,
+            note: void.note.clone().unwrap_or_default(),
+        },
+        CirculationCommand::ReduceCharge(asked) => What::Charged {
+            amount: asked.amount,
+            reason: asked.reason.trim().to_owned(),
+        },
+        CirculationCommand::PostManual(manual)
+        | CirculationCommand::ChargeRequest(crate::accounts::RequestCharge {
+            entry: manual, ..
+        }) => What::Charged {
+            amount: manual.amount,
+            reason: manual.reason.trim().to_owned(),
+        },
+        _ => return None,
+    })
 }
 
 /// The line of a change of the circulation choices: the choices and values it saved, or

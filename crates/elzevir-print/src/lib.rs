@@ -383,6 +383,8 @@ impl World for Document {
 
 #[cfg(test)]
 mod tests {
+    use typst::layout::{Abs, FrameItem, Point};
+
     use super::*;
 
     fn label(call_number: &str) -> SpineLabel {
@@ -641,17 +643,16 @@ mod tests {
     }
 
     /// Each run of text of a page: its words, where it starts and ends, and its baseline.
-    fn runs(frame: &typst::layout::Frame, at: (f64, f64), into: &mut Vec<Run>) {
-        use typst::layout::FrameItem;
+    fn runs(frame: &typst::layout::Frame, at: Point, into: &mut Vec<Run>) {
         for (point, item) in frame.items() {
-            let (x, y) = (at.0 + point.x.to_pt(), at.1 + point.y.to_pt());
+            let start = at + *point;
             match item {
-                FrameItem::Group(group) => runs(&group.frame, (x, y), into),
+                FrameItem::Group(group) => runs(&group.frame, start, into),
                 FrameItem::Text(text) => into.push(Run {
                     text: text.text.to_string(),
-                    from: x,
-                    to: x + text.width().to_pt(),
-                    baseline: y,
+                    from: start.x,
+                    to: start.x + text.width(),
+                    baseline: start.y,
                 }),
                 _ => {}
             }
@@ -660,9 +661,9 @@ mod tests {
 
     struct Run {
         text: String,
-        from: f64,
-        to: f64,
-        baseline: f64,
+        from: Abs,
+        to: Abs,
+        baseline: Abs,
     }
 
     #[test]
@@ -715,14 +716,14 @@ mod tests {
                 .compile(BASKET_GROUP_ORDER, &data)
                 .unwrap();
             let mut read = Vec::new();
-            runs(&document.pages()[0].frame, (0.0, 0.0), &mut read);
-            let mut lines: Vec<i64> = read
+            runs(&document.pages()[0].frame, Point::zero(), &mut read);
+            let mut lines: Vec<Abs> = read
                 .iter()
                 .filter(|run| {
                     let words = run.text.trim();
                     words.chars().count() > 3 && title.contains(words)
                 })
-                .map(|run| run.baseline.round() as i64)
+                .map(|run| run.baseline)
                 .collect();
             lines.sort_unstable();
             lines.dedup();
@@ -733,9 +734,9 @@ mod tests {
             assert!(read.iter().any(|run| run.text.contains(isbn)));
             for (position, one) in read.iter().enumerate() {
                 for other in read.iter().skip(position + 1) {
-                    let over = (one.baseline - other.baseline).abs() < 1.0
-                        && one.from + 0.5 < other.to
-                        && other.from + 0.5 < one.to;
+                    let over = one.baseline == other.baseline
+                        && one.from < other.to
+                        && other.from < one.to;
                     assert!(!over, "{taxes}: {:?} over {:?}", one.text, other.text);
                 }
             }
