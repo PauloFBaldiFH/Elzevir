@@ -128,6 +128,7 @@ impl Typed {
                     ProviderProblem::Domain => ("dominios", "signin-refused-domain"),
                     // Of the offer to the patrons, which has a form of its own.
                     ProviderProblem::PatronField => ("", "signin-refused-patron-field"),
+                    ProviderProblem::NewcomerPlace => ("", "signin-refused-newcomer-place"),
                 },
                 ProviderRefusal::NameTaken => ("nome", "signin-refused-name-taken"),
                 ProviderRefusal::ClientTaken => ("cliente", "signin-refused-client-taken"),

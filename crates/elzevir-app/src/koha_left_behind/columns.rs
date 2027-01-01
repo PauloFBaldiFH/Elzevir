@@ -229,6 +229,21 @@ pub(super) const COLUMNS: &[(&str, Fate, &[&str])] = &[
         OfKoha,
         &["hold_cancellation_request_id"],
     ),
+    (
+        "identity_provider_domains",
+        OfKoha,
+        &["identity_provider_domain_id"],
+    ),
+    (
+        "identity_provider_domains",
+        StaysThere,
+        &["default_library_id", "default_category_id"],
+    ),
+    (
+        "identity_providers",
+        StaysThere,
+        &["protocol", "mapping", "icon_url"],
+    ),
     ("illbatch_statuses", OfKoha, &["id", "is_system"]),
     ("erm_agreement_licenses", OfKoha, &["agreement_license_id"]),
     ("erm_agreement_periods", OfKoha, &["agreement_period_id"]),

@@ -89,6 +89,7 @@ mod search_filters;
 mod serials;
 mod shelf_pickup;
 mod shelf_rules;
+mod sign_in_providers;
 mod sort_rules;
 mod source_servers;
 mod spelling;
@@ -242,6 +243,7 @@ pub use serials::{
     KohaSerialsBatch, KohaSerialsMigrated, NamedRow, PatternTarget, SerialsRead,
 };
 pub use shelf_rules::{KohaItemPassing, KohaPlaceGiven, KohaPlaceHad, KohaShelfRule};
+pub use sign_in_providers::{ProviderLeftOut, ProviderNote, SignInProvidersRead};
 pub use sort_rules::{KohaSortRule, KohaTest};
 pub use source_servers::{
     KohaServer, ServerLeftOut, ServerNote, SourceServersRead, koha_server, koha_servers,
@@ -965,6 +967,8 @@ pub struct KohaPlan {
     pub harvest_servers: HarvestServersRead,
     /// The servers records are copied from (copy-cataloging.md, item 9).
     pub source_servers: SourceServersRead,
+    /// The providers of the institution's sign-in (institutional-login.md, section 8).
+    pub sign_in_providers: SignInProvidersRead,
     /// The acquisitions modules' letters (koha-cutover.md, item 9d).
     pub letters: Vec<KohaLetter>,
     /// `TranslateNotices` was on: the letters of a language and the patrons' choices had
@@ -1113,7 +1117,7 @@ pub fn plan_with(
     labels_and_cards(&tables.rows, &mut plan);
     kept_searches(&tables.rows, &mut plan);
     report_groups::read(&tables.rows, &mut plan);
-    source_servers::read(&tables.rows, &mut plan);
+    outside_servers(&tables.rows, &mut plan);
     letters::read(&tables.rows, &mut plan);
     notice_languages::read(&tables.rows, &mut plan);
     desk(&tables.rows, zone, &mut plan);
@@ -1193,6 +1197,13 @@ fn kept_searches(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
         .map(|rows| overlay_rules::read(rows));
     oai_sets::read(rows, plan);
     harvest_servers::read(rows, plan);
+}
+
+/// The servers of others the library talks to: where records are copied from, and where the
+/// people of its institution sign in.
+fn outside_servers(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    source_servers::read(rows, plan);
+    sign_in_providers::read(rows, plan);
 }
 
 /// Reads what the modules that are off in a new library keep. After the staff, for a partner

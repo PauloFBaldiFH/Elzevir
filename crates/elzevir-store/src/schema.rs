@@ -1908,6 +1908,9 @@ const MIGRATIONS: &[&str] = &[
     // 516: what the messages about a booking say (bookings.md, item 27), and the numbers of
     // those that came from Koha.
     include_str!("booking_notices.sql"),
+    // 517: what a provider does with who has no record, and what it brings of who has one (the
+    // same, section 7), columns added by `patron_links::add_newcomer_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2285,6 +2288,8 @@ const GOING_BACK_VERSION: i64 = 482;
 const OVERLAY_VERSION: i64 = 483;
 /// The migration of entering by the institution's sign-in alone.
 const INSTITUTION_ONLY_VERSION: i64 = 515;
+/// The migration of who has no record at the library.
+const NEWCOMERS_VERSION: i64 = 517;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;

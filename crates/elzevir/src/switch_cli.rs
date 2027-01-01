@@ -520,6 +520,9 @@ fn migrate_files(
         &plan.source_servers,
         &servers,
     ));
+    let logins = crate::koha_sign_in_providers_cli::run(store, plan)
+        .map_err(|e| format!("institution's logins: {e}"))?;
+    report.push(logins);
 
     let started = Instant::now();
     let uploads = crate::koha_uploads_cli::migrate(

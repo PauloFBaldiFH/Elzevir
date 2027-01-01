@@ -11,7 +11,7 @@ use elzevir_app::patrons::{
 };
 use elzevir_app::self_registration::{
     Known, REQUEST_LIFE, Registered, RegistrationOffer, RegistrationRequest, SelfRegistration,
-    SelfRegistrations, WAITING_PAGE, WaitingPage, WaitingPatron, may_be, same_person,
+    SelfRegistrations, WAITING_PAGE, WaitingPage, WaitingPatron, same_person,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::staff_profiles::Reach;
@@ -166,10 +166,27 @@ pub(crate) fn delete_ended(connection: &Connection, at: Timestamp) -> Result<usi
 /// Refuses who may be a patron on file (item 37) and, when the library asks for it, an e-mail
 /// address that a patron has (item 37a).
 fn check_new(connection: &Connection, registration: &SelfRegistration) -> Result<(), Failed> {
-    if possible_duplicate(connection, registration).map_err(StoreError::from)? {
+    let typed = Known {
+        surname: &registration.surname,
+        first_name: Some(&registration.first_name),
+        date_of_birth: registration.date_of_birth,
+    };
+    check_person(connection, typed, None, registration.email.as_deref())
+}
+
+/// The same for the person `typed`, with the number `external_id` of the institution when it
+/// is known: a patron who has another number there is somebody else (institutional-login.md,
+/// item 40).
+pub(crate) fn check_person(
+    connection: &Connection,
+    typed: Known<'_>,
+    external_id: Option<&str>,
+    email: Option<&str>,
+) -> Result<(), Failed> {
+    if possible_duplicate(connection, typed, external_id).map_err(StoreError::from)? {
         return Err(refused(PatronRefusal::PossibleDuplicate));
     }
-    if email_taken(connection, registration).map_err(StoreError::from)? {
+    if email_taken(connection, email).map_err(StoreError::from)? {
         return Err(refused(PatronRefusal::EmailTaken));
     }
     Ok(())
@@ -179,8 +196,8 @@ fn check_new(connection: &Connection, registration: &SelfRegistration) -> Result
 ///
 /// Koha: `CheckForInvalidFields` in `opac-memberentry.pl`, which looks at the first address
 /// only and whose collation ignores case.
-fn email_taken(connection: &Connection, registration: &SelfRegistration) -> rusqlite::Result<bool> {
-    let Some(email) = &registration.email else {
+fn email_taken(connection: &Connection, email: Option<&str>) -> rusqlite::Result<bool> {
+    let Some(email) = email else {
         return Ok(false);
     };
     let policy = crate::registration_mails::policy(connection)?;
@@ -198,14 +215,21 @@ fn email_taken(connection: &Connection, registration: &SelfRegistration) -> rusq
 /// SQLite folds the case of ASCII letters only.
 fn possible_duplicate(
     connection: &Connection,
-    registration: &SelfRegistration,
+    typed: Known<'_>,
+    external_id: Option<&str>,
 ) -> rusqlite::Result<bool> {
     let mut statement = connection.prepare(
-        "SELECT surname, first_name, date_of_birth, preferred_name FROM patrons
+        "SELECT surname, first_name, date_of_birth, preferred_name, external_id FROM patrons
          WHERE anonymized_at IS NULL",
     )?;
     let mut rows = statement.query([])?;
     while let Some(row) = rows.next()? {
+        let on_file: Option<String> = row.get(4)?;
+        if let (Some(on_file), Some(external_id)) = (&on_file, external_id)
+            && on_file != external_id
+        {
+            continue;
+        }
         let surname: String = row.get(0)?;
         let first_name: Option<String> = row.get(1)?;
         let born: Option<String> = row.get(2)?;
@@ -220,8 +244,7 @@ fn possible_duplicate(
             first_name: Some(name),
             ..known
         });
-        if may_be(known, registration) || called.is_some_and(|called| may_be(called, registration))
-        {
+        if same_person(known, typed) || called.is_some_and(|called| same_person(called, typed)) {
             return Ok(true);
         }
     }

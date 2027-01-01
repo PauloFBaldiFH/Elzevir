@@ -1,6 +1,6 @@
 # Institution's login
 
-A university or a city often has a sign-in of its own. This specification says how a library registers it in Elzevir and proves that it works. It carries out [ADR 0049](../../adr/0049-institutional-identity.md) (card `U-01`), and how the staff enter by it. The [emergency access](staff-profiles.md) (items 62 to 67) is what lets the library back in when it fails. What to do with a person who has no record comes in the part that follows.
+A university or a city often has a sign-in of its own. This specification says how a library registers it in Elzevir and proves that it works. It carries out [ADR 0049](../../adr/0049-institutional-identity.md) (card `U-01`), and how the staff enter by it. The [emergency access](staff-profiles.md) (items 62 to 67) is what lets the library back in when it fails.
 
 The protocol is OpenID Connect, by the authorization code flow. "Provider" here is the institution's sign-in; the screen calls it "institution's login".
 
@@ -77,7 +77,28 @@ The protocol is OpenID Connect, by the authorization code flow. "Provider" here 
 37. **What a confirmation is worth:** one act, the one it was asked for, in the session that asked, for 5 minutes. It opens no session and is kept in no file. The box of the erasure left blank does not spend it. A provider that does not say when the password was typed confirms nothing, and the page sends the patron to the desk.
 38. **A desk exception is authorized at the provider** ([desk exceptions](../circulation/desk-exceptions.md), items 39 to 41) by whoever has the permission. The form has a link that opens in another tab, that person signs in there, and the page says that the next exception of this desk is authorized. The time, the use and `auth_time` are those of items 36 and 37. The session of the desk stays as it was, and the page goes on to the provider's way out after 8 seconds, so that the sign-in of who authorized does not stay at the desk. A username and a password typed in the form count before an authorization that waits.
 
-## 7. Edge cases
+## 7. Who has no record at the library
+
+39. **The library chooses, for each provider**, what happens when a person of the institution enters the public site and no record is found (Koha: `auto_register_opac`, `default_library_id` and `default_category_id` of the provider's domain):
+    - **refuse**, and say to ask at the desk: the start;
+    - **ask for the registration**: the record is made in the branch chosen here and in the category where new patrons wait ([patron account](../opac/patron-account.md), item 35), and the staff confirm it in the list they already answer (item 40a there). It is refused while no category is marked for that;
+    - **register at once**, in the branch and the category chosen here.
+
+    It is for the patrons alone. A provider never makes a staff account (ADR 0049, item 8), which Koha allows (`auto_register_staff`).
+40. **Only when nobody can be that person.** A record is made only when the field of item 26 finds none. More than one record, a record of another person of the provider, a record with the same names (by the rule of the self-registration, patron account, item 37), or an e-mail address that a patron has, where the library takes each once (item 37a there), makes none: the page says to ask at the desk, and never which of these it was. With the external identifier as the field, a record of the same names with another identifier is of somebody else and does not stop it, because an institution has people with the same name.
+41. **What the record has.** The names come from `family_name` and `given_name`. A provider that gives only the whole name has it put in the surname, for the staff to part; one that gives no name makes no record. The number goes to the field it was looked for in, the external identifier or the card number, and otherwise the card number is the next one, as in the self-registration. The e-mail is kept only when the provider says it is verified. The enrolment begins today and ends by the category. There is no password. The fee of the category is charged, as it is to whoever registers with a password. Fields that the library requires on its form and the institution does not send stay blank, for the desk to ask.
+42. **The person enters at once** in both cases, as whoever registers with a password does, and what the category allows is what they may do. Whatever is asked of a patron who enters, such as accepting the privacy policy, is asked of them.
+43. **Bringing changes at each sign-in** (Koha: `update_on_auth`) is off at first. The library ticks the **names** and the **e-mail** apart. At each sign-in, the first included, what came different replaces what is on file. A part that did not come changes nothing, the names change only when both came apart, the e-mail only when it is verified, and what the rules of the patron form refuse stays as it was. The person enters all the same. The preferred name, the second e-mail, the category, the branch, the dates, the restrictions and the number are never touched.
+44. **History.** The patron's says that the record was made by the login of this name, and each change it brought, by the names of the fields and never by what they had. The provider's says what the library chose.
+
+## 8. The providers of a Koha
+
+45. **What comes.** The switch from Koha registers each provider of `identity_providers`, in the order Koha numbered them, up to the 5 of item 1: the description as the name, the client identifier, and as the issuer the address of its configuration (`well_known_url`) without the ending `/.well-known/openid-configuration`, which is what the standard adds to the one to make the other. From Google come also the domains that let somebody in. Two providers with the same description get their codes, and a name too long is cut.
+46. **Nobody enters by it yet.** A provider that comes is offered to nobody, is not tested and has no secret. The secret is not read into anything the switch keeps, shows or records, so the library types it again, registers the new address of return at the institution, and tests. What the library had chosen in `identity_provider_domains` is not turned on: the report names, for each provider, how the patron was found, whether the staff entered, whether records were made or changed at the sign-in, and whether only some domains entered, each with what to choose here in its place. The offer is a choice about who may be somebody else, and finding the patron is not the same here (item 27).
+47. **What stays, by name and with the reason:** a provider without that address, as one of plain OAuth, LDAP or CAS, because nothing it sends proves who somebody is (ADR 0049); an address that is not `https` or does not have the ending; one that serves many institutions; Google for every domain; one without a client identifier; and the sixth on. Koha's single sign-on by the web server (`staffShibOnly`, `OPACShibOnly`) is told by the preferences.
+48. **History.** The provider's begins with having come from Koha.
+
+## 9. Edge cases
 
 1. Two people change the same provider: the second is refused, sees which fields differ, and what was typed stays.
 2. The provider is removed while its page is open: the list says so, and nothing changes.
@@ -107,7 +128,12 @@ The protocol is OpenID Connect, by the authorization code flow. "Provider" here 
 25. The session of the desk ended, or another account entered, while the other person was at the provider: nothing is authorized.
 26. The permission is taken from whoever authorized before the form is sent: refused, because the writer reads it again.
 
-## 8. Origin in Koha
+27. The category where new patrons wait stops being marked after the choice: nobody is registered, the person is told to ask at the desk, and the page of the provider says what is missing.
+28. The branch or the category chosen is deleted: refused while a provider names it.
+29. The number is longer than a card number may be: no record is made.
+30. Two pages of a person without a record arrive at once: one record is made, and both enter.
+
+## 10. Origin in Koha
 
 `admin/identity_providers.pl` and `Koha::Auth::Identity::Provider` (OAuth and OpenID Connect), with `Koha::Auth::Client`. Differences, each for a reason:
 
@@ -115,12 +141,10 @@ The protocol is OpenID Connect, by the authorization code flow. "Provider" here 
 - Koha keeps the secret in the database, inside that configuration; here it is in a private file and never shown.
 - Koha trusts the connection to the provider for the identity token and also accepts plain OAuth, which is not made to say who somebody is; here only a whole and signed answer counts.
 - Koha has no test.
-- Koha finds the person at each sign-in by e-mail, user name or card number, and may create the account. Here the link is stored: a person makes it for the staff, and the first sign-in for the patrons (ADR 0049, items 6 to 9), because each of those may be given to somebody else.
+- Koha finds the person at each sign-in by e-mail, user name or card number, takes the first when several match, and creates the account when none does. Here the link is stored: a person makes it for the staff, and the first sign-in for the patrons (ADR 0049, items 6 to 9), because each of those may be given to somebody else.
 - `staffShibOnly` and `OPACShibOnly` close every password kept in Koha, for Shibboleth alone, and the way back is on the server. Here they close the password of who is linked to a provider, and an emergency account goes on entering (ADR 0049, items 11 and 12).
 - Koha's session by a provider lasts as any other. Here it lasts 12 hours at most (ADR 0049, item 14).
 
-## 9. Out of scope
+## 11. Out of scope
 
-- Registering a person of the institution who has no record, and bringing changes of name or address at each sign-in: the next part of `U-01`.
-- Bringing the providers of a Koha: the last part of `U-01`.
 - SAML, CAS and LDAP (ADR 0049, item 17).

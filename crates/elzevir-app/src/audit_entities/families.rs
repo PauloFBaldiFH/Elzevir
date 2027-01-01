@@ -250,10 +250,12 @@ pub(super) fn sign_in_provider(command: &ProviderCommand, output: &WriteOutput) 
         | ProviderCommand::Tested { id, .. }
         | ProviderCommand::OfferToPatrons { id, .. }
         | ProviderCommand::OfferToStaff { id, .. } => Some(*id),
-        ProviderCommand::Add(_) => match as_variant!(output, WriteOutput::SignInProviders) {
-            Some(ProviderOutput::Saved { id, .. }) => Some(*id),
-            Some(ProviderOutput::Removed) | None => None,
-        },
+        ProviderCommand::Add(_) | ProviderCommand::BringFromKoha(_) => {
+            match as_variant!(output, WriteOutput::SignInProviders) {
+                Some(ProviderOutput::Saved { id, .. }) => Some(*id),
+                Some(ProviderOutput::Removed) | None => None,
+            }
+        }
     };
     id.map_or(Touched::Nothing(Untouched::Run), |id| {
         one(E::SignInProvider, id.0)

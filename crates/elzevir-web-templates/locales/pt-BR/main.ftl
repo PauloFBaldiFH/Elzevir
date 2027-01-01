@@ -7831,6 +7831,10 @@ trail-patrons-anonymize = Anonimizado
 trail-patrons-delete = Cadastro apagado
 trail-patrons-export = Dados exportados
 trail-patrons-link-sign-in = Ligado ao login { $name }
+trail-patrons-register-by-sign-in = Cadastrado pelo login { $name } e ligado a ele
+trail-patrons-bring-by-sign-in-names = Nome mudado pelo login { $name }
+trail-patrons-bring-by-sign-in-email = E-mail mudado pelo login { $name }
+trail-patrons-bring-by-sign-in-both = Nome e e-mail mudados pelo login { $name }
 trail-patrons-unlink-sign-in = Ligação com o login { $name } desfeita
 trail-patrons-set-password = Senha alterada
 trail-patrons-change-own-password = Senha alterada pelo leitor
@@ -16646,7 +16650,7 @@ signin-patrons-return-address = Para os leitores, a instituição cadastra tamb�
 signin-patrons-no-address = Os leitores ainda não podem entrar por ele, porque o servidor não sabe o endereço do site público. Próximo passo: peça a quem cuida do servidor que escreva server.public_address no arquivo de configuração do servidor.
 signin-patrons-needs-test = Para oferecer aos leitores, faça o teste antes.
 signin-patrons-find = Como achar o cadastro do leitor na primeira vez
-signin-patrons-find-hint = Da segunda vez em diante a pessoa entra direto, mesmo que este número mude. Quem não for achado recebe o aviso de procurar o balcão.
+signin-patrons-find-hint = Da segunda vez em diante a pessoa entra direto, mesmo que este número mude. O que acontece com quem não for achado é escolhido abaixo.
 signin-find-external-id = Pelo identificador externo (recomendado)
 signin-find-card-number = Pelo número da carteirinha
 signin-find-email = Pelo e-mail, quando a instituição diz que o conferiu. O endereço de quem sai pode ser dado a outra pessoa.
@@ -16657,11 +16661,27 @@ signin-patrons-found = { $count ->
 }
 signin-patrons-field = Campo do login da instituição que traz esse número
 signin-patrons-field-hint = O teste, acima, mostra os nomes dos campos que vieram. Para o e-mail, deixe em branco.
+signin-newcomers = Quem não tem cadastro na biblioteca
+signin-newcomers-refuse = Não deixar entrar e mandar procurar o balcão
+signin-newcomers-ask = Deixar entrar e deixar o cadastro esperando a equipe confirmar
+signin-newcomers-ask-needs = Precisa de uma categoria de leitor marcada para os novos esperarem, na página das categorias.
+signin-newcomers-register = Cadastrar na hora, na unidade e na categoria abaixo
+signin-newcomers-stopped = Ninguém novo é cadastrado agora: nenhuma categoria de leitor está marcada para os novos esperarem. Próximo passo: marque uma na página das categorias ou escolha outra opção aqui.
+signin-newcomers-hint = O cadastro tem o nome, o número e o e-mail conferido que a instituição manda. Quem talvez já tenha cadastro não é cadastrado de novo e é mandado ao balcão. A categoria só serve para cadastrar na hora.
+signin-newcomers-branch = Unidade dos cadastros novos
+signin-newcomers-category = Categoria de quem é cadastrado na hora
+signin-newcomers-choose = Escolha
+signin-brings = O que cada entrada muda no cadastro
+signin-brings-hint = Quando a instituição manda algo diferente do que está no cadastro, fica o que veio. A categoria, a unidade, as datas e o número nunca mudam por ela.
+signin-brings-names = Sobrenome e nome
+signin-brings-email = E-mail, quando a instituição diz que foi conferido
 signin-patrons-offer = Oferecer aos leitores
-signin-patrons-save = Salvar como achar o cadastro
+signin-patrons-save = Salvar o que foi escolhido para os leitores
 signin-patrons-take-back = Parar de oferecer aos leitores
 signin-patrons-refused-not-tested = Nada foi mudado: este login foi mudado depois do último teste. Faça o teste e depois ofereça aos leitores.
 signin-refused-patron-field = Nada foi mudado: o nome do campo está em branco ou tem espaço no meio. Digite exatamente como o teste mostra.
+signin-refused-newcomer-place = Nada foi mudado: escolha a unidade dos cadastros novos e, para cadastrar na hora, também a categoria.
+signin-refused-no-waiting-category = Nada foi mudado: nenhuma categoria de leitor está marcada para os novos esperarem. Próximo passo: marque uma na página das categorias ou escolha outra opção.
 opac-by-provider = Entrar com { $provider }
 opac-by-provider-nobody = A instituição confirmou quem você é, mas a biblioteca não achou o seu cadastro por ela. Procure o balcão, ou entre com o número da carteirinha e a senha.
 opac-by-provider-down = O login da instituição não respondeu como devia. Tente mais tarde, ou entre com o número da carteirinha e a senha.
@@ -16742,6 +16762,7 @@ trail-sign-in-about = Login da instituição { $name }
 trail-sign-in-gone = Login da instituição número { $number }, apagado
 trail-sign-in-back = Voltar ao login
 trail-sign-in-add-provider = Login cadastrado
+trail-sign-in-bring-provider = Login trazido do Koha, sem a chave secreta
 trail-sign-in-edit-provider = Login alterado:
 trail-sign-in-edit-provider-whole = Login alterado (não há versão anterior no Histórico para comparar)
 trail-sign-in-remove-provider = Login apagado
@@ -16755,6 +16776,17 @@ trail-sign-in-offer-to-patrons = { $how ->
     [email] Oferecido aos leitores, com o cadastro achado pelo e-mail
     [card_number] Oferecido aos leitores, com o número da carteirinha vindo no campo { $field }
    *[external_id] Oferecido aos leitores, com o identificador externo vindo no campo { $field }
+}
+trail-sign-in-newcomers = { $newcomers ->
+    [ask] Quem não tem cadastro: o pedido espera a equipe.
+    [register] Quem não tem cadastro: cadastrado na hora.
+   *[refuse] Quem não tem cadastro: recusado.
+}
+trail-sign-in-brings = { $brings ->
+    [names] Cada entrada traz o nome.
+    [email] Cada entrada traz o e-mail.
+    [both] Cada entrada traz o nome e o e-mail.
+   *[nothing] A entrada não muda nada no cadastro.
 }
 trail-staff-invite-to-link = Convite para ligar a conta ao login da instituição
 trail-staff-take-invitation-back = Convite cancelado

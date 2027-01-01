@@ -11,12 +11,16 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::sign_in_providers::{
-    Answer, Arrival, Attempt, FindBy, FlowFailure, PatronLinkError, PatronLinkRefusal, PatronOffer,
-    ProviderCommand, ProviderId, ProviderProblem, ProviderRefusal, SignInProvider, Unfit,
+    Answer, Arrival, Attempt, Brings, FindBy, FlowFailure, Names, Newcomers, PatronLinkError,
+    PatronLinkRefusal, PatronOffer, ProviderCommand, ProviderId, ProviderProblem, ProviderRefusal,
+    SignInProvider, Unfit,
 };
 use elzevir_app::staff::{Permission, StaffId};
-use elzevir_domain::patron::PatronId;
-use elzevir_web_templates::{FindByChoice, OpacLeaving, PatronOfferPart, PatronWay};
+use elzevir_domain::catalog::BranchId;
+use elzevir_domain::patron::{PatronCategoryId, PatronId};
+use elzevir_web_templates::{
+    FindByChoice, I18n, NewcomerPart, OpacLeaving, PatronOfferPart, PatronWay, PlaceChoice,
+};
 use jiff::Timestamp;
 use serde::Deserialize;
 
@@ -26,6 +30,7 @@ use super::door::{self, Back, NotProved, NotSent};
 use super::form::Typed;
 use super::{InstitutionalLogin, Said, change, find, gone, open, page, page_of, read};
 use crate::patron_login::{current_patron, entered, login_page, return_path, visitor};
+use crate::patron_registration::waiting_category;
 use crate::security::tokens_match;
 use crate::session::OpenedBy;
 use crate::staff::{cookie, current_session, expired_cookie, session_cookie, set_cookie};
@@ -264,13 +269,20 @@ async fn arrive(
         provider: before.id,
         leaves_at: leave_address(&answer, &before),
     };
+    let waiting = match offer.newcomers {
+        Newcomers::Ask { .. } => waiting_category(state).await,
+        Newcomers::Refuse | Newcomers::Register { .. } => None,
+    };
     let arrival = Arrival {
         provider: before.named(),
         offer,
+        names: Names::of(&answer.person),
         subject: answer.person.subject,
         number: answer.person.number,
         verified_email: Arrival::verified(answer.person.email),
         at: now,
+        waiting,
+        today: crate::patrons::today(state),
     };
     match tokio::task::spawn_blocking(move || links.sign_in(arrival)).await {
         Ok(Ok(identity)) => Ok((identity, by)),
@@ -453,6 +465,7 @@ pub(super) async fn part_of(
     let (linked, found) = counts.unwrap_or((0, FindBy::ALL.map(|way| (way, 0))));
     let refused = typed.is_some();
     let typed = typed.unwrap_or_else(|| OfferTyped::of(provider.for_patrons.as_ref()));
+    let newcomers = newcomer_part(state, &typed).await;
     let address = state.inner.config.public_address.as_deref();
     let only = crate::policy_in_force::read_opac(state)
         .await
@@ -474,9 +487,57 @@ pub(super) async fn part_of(
             })
             .collect(),
         field: typed.campo,
-        wrong_field: refused,
+        wrong_field: refused && typed.wrong == Wrong::Field,
+        newcomers,
         linked: (linked > 0)
             .then(|| t.get_numbers("signin-patrons-linked", &[("count", u64::from(linked))])),
+    }
+}
+
+/// The lines of the History about an offer, from what [`PatronOffer::told`] put apart; an
+/// offer taken back tells nothing more.
+pub(crate) fn offer_said(t: &I18n, told: &str, said: impl Fn(&[(&str, &str)]) -> String) -> String {
+    let mut parts = told.splitn(4, ' ');
+    let mut part = || parts.next().unwrap_or_default();
+    let (how, newcomers, brings, field) = (part(), part(), part(), part());
+    if how.is_empty() {
+        return said(&[("how", "off"), ("field", "")]);
+    }
+    let offered = said(&[("how", how), ("field", field)]);
+    let newcomers = t.get_with("trail-sign-in-newcomers", "newcomers", newcomers);
+    let brings = t.get_with("trail-sign-in-brings", "brings", brings);
+    format!("{offered}. {newcomers} {brings}")
+}
+
+/// The part of the form about who has no record, and about what each sign-in brings.
+async fn newcomer_part(state: &AppState, typed: &OfferTyped) -> NewcomerPart {
+    let (catalog, desk) = (Arc::clone(&state.inner.opac.catalog), state.patrons.clone());
+    let places = tokio::task::spawn_blocking(move || {
+        let branches = catalog.codes().map(|codes| codes.branches);
+        let categories = desk.map(|desk| desk.categories().unwrap_or_default());
+        (branches.unwrap_or_default(), categories.unwrap_or_default())
+    })
+    .await;
+    let (branches, categories) = places.unwrap_or_default();
+    let place = |id: i64, name: String, chosen: &str| PlaceChoice {
+        id,
+        name,
+        chosen: chosen == id.to_string(),
+    };
+    NewcomerPart {
+        chosen: typed.sem_cadastro.clone(),
+        branches: branches
+            .into_iter()
+            .map(|branch| place(branch.id.0, branch.name, &typed.unidade))
+            .collect(),
+        categories: categories
+            .into_iter()
+            .map(|category| place(category.id.0, category.name, &typed.categoria))
+            .collect(),
+        waiting: waiting_category(state).await.is_some(),
+        wrong: typed.wrong == Wrong::Place,
+        names: !typed.traz_nomes.is_empty(),
+        email: !typed.traz_email.is_empty(),
     }
 }
 
@@ -501,12 +562,44 @@ pub(super) struct OfferTyped {
     achar: String,
     /// The field of the provider that has the number.
     campo: String,
+    /// The name of a [`Newcomers`].
+    sem_cadastro: String,
+    /// The branch and the category of the new records, blank where none is chosen.
+    unidade: String,
+    categoria: String,
+    /// What each sign-in brings, when it is ticked.
+    traz_nomes: String,
+    traz_email: String,
+    /// What was refused of it.
+    #[serde(skip)]
+    wrong: Wrong,
+}
+
+/// The part of the form of an offer that was refused.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum Wrong {
+    #[default]
+    Nothing,
+    Field,
+    Place,
 }
 
 impl OfferTyped {
     fn of(offer: Option<&PatronOffer>) -> Self {
         let recommended = FindBy::ExternalId.as_str();
+        let newcomers = offer.map_or(Newcomers::Refuse, |offer| offer.newcomers);
+        let brings = offer.map_or_else(Brings::default, |offer| offer.brings);
+        let ticked = |on: bool| if on { "sim" } else { "" }.to_owned();
         Self {
+            sem_cadastro: newcomers.as_str().to_owned(),
+            unidade: newcomers
+                .branch()
+                .map_or_else(String::new, |branch| branch.0.to_string()),
+            categoria: newcomers
+                .category()
+                .map_or_else(String::new, |category| category.0.to_string()),
+            traz_nomes: ticked(brings.names),
+            traz_email: ticked(brings.email),
             achar: offer
                 .map_or(recommended, |offer| offer.find_by.as_str())
                 .to_owned(),
@@ -518,7 +611,44 @@ impl OfferTyped {
     }
 }
 
-/// `POST /equipe/admin/login-da-instituicao/{id}/leitores` (item 26).
+impl OfferTyped {
+    /// The offer that the form makes; what is wrong with it otherwise, and `None` for a form
+    /// that no page of this server has.
+    fn offer(&self, waits: bool) -> Option<Result<Option<PatronOffer>, (&'static str, Wrong)>> {
+        match self.leitores.as_str() {
+            "nao" => return Some(Ok(None)),
+            "sim" => {}
+            _ => return None,
+        }
+        let find_by = FindBy::parse(&self.achar)?;
+        // Whoever leaves it out says nothing of who has no record, which is to refuse them.
+        let chosen = match self.sem_cadastro.as_str() {
+            "" => Newcomers::Refuse.as_str(),
+            chosen @ ("refuse" | "ask" | "register") => chosen,
+            _ => return None,
+        };
+        let branch = self.unidade.parse().ok().map(BranchId);
+        let category = self.categoria.parse().ok().map(PatronCategoryId);
+        let newcomers = Newcomers::of(chosen, branch, category);
+        Some(match newcomers {
+            None => Err(("signin-refused-newcomer-place", Wrong::Place)),
+            Some(Newcomers::Ask { .. }) if !waits => {
+                Err(("signin-refused-no-waiting-category", Wrong::Place))
+            }
+            Some(newcomers) => Ok(Some(PatronOffer {
+                find_by,
+                field: Some(self.campo.clone()),
+                newcomers,
+                brings: Brings {
+                    names: !self.traz_nomes.is_empty(),
+                    email: !self.traz_email.is_empty(),
+                },
+            })),
+        })
+    }
+}
+
+/// `POST /equipe/admin/login-da-instituicao/{id}/leitores` (items 26, 39 and 43).
 pub(super) async fn offer(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -532,32 +662,42 @@ pub(super) async fn offer(
     if !tokens_match(&session.csrf, &typed.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let offer = match (typed.leitores.as_str(), FindBy::parse(&typed.achar)) {
-        ("nao", _) => None,
-        ("sim", Some(find_by)) => Some(PatronOffer {
-            find_by,
-            field: Some(typed.campo.clone()),
-        }),
-        _ => return StatusCode::BAD_REQUEST.into_response(),
+    let waits = waiting_category(&state).await.is_some();
+    let Some(offer) = typed.offer(waits) else {
+        return StatusCode::BAD_REQUEST.into_response();
     };
     let id = ProviderId(id);
-    let command = ProviderCommand::OfferToPatrons {
-        id,
-        row_version: typed.row_version,
-        offer,
+    let mistaken = |wrong| {
+        Some(OfferTyped {
+            wrong,
+            ..typed.clone()
+        })
     };
-    let (why, kept) = match change(&login, &session, command, None).await {
-        Ok(Ok(_)) => {
-            let done = format!("{}?salvo=leitores#leitores", page_of(id));
-            return Redirect::to(&done).into_response();
+    let (why, kept) = match offer {
+        Err((why, wrong)) => (why, mistaken(wrong)),
+        Ok(offer) => {
+            let command = ProviderCommand::OfferToPatrons {
+                id,
+                row_version: typed.row_version,
+                offer,
+            };
+            match change(&login, &session, command, None).await {
+                Ok(Ok(_)) => {
+                    let done = format!("{}?salvo=leitores#leitores", page_of(id));
+                    return Redirect::to(&done).into_response();
+                }
+                Ok(Err(ProviderRefusal::Gone)) => return gone(),
+                Ok(Err(ProviderRefusal::NotTested)) => ("signin-patrons-refused-not-tested", None),
+                Ok(Err(ProviderRefusal::Invalid(ProviderProblem::PatronField))) => {
+                    ("signin-refused-patron-field", mistaken(Wrong::Field))
+                }
+                Ok(Err(ProviderRefusal::Invalid(ProviderProblem::NewcomerPlace))) => {
+                    ("signin-refused-newcomer-place", mistaken(Wrong::Place))
+                }
+                Ok(Err(_)) => ("signin-not-offered", None),
+                Err(response) => return *response,
+            }
         }
-        Ok(Err(ProviderRefusal::Gone)) => return gone(),
-        Ok(Err(ProviderRefusal::NotTested)) => ("signin-patrons-refused-not-tested", None),
-        Ok(Err(ProviderRefusal::Invalid(ProviderProblem::PatronField))) => {
-            ("signin-refused-patron-field", Some(typed))
-        }
-        Ok(Err(_)) => ("signin-not-offered", None),
-        Err(response) => return *response,
     };
     match find(&login, id.0).await {
         Ok(Some(now)) => {

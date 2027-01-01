@@ -309,6 +309,8 @@ fn person(
         issuer: provider.entry.issuer.clone(),
         subject: subject.to_owned(),
         name: told("name"),
+        family_name: told("family_name"),
+        given_name: told("given_name"),
         email,
         username: told("preferred_username"),
         number: provider
