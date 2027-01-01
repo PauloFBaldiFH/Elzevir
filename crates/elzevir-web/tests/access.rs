@@ -8,7 +8,7 @@ use axum::{
     http::{Request, StatusCode},
     routing::get,
 };
-use elzevir_web::{AccessPolicy, encrypted_access, restrict_access};
+use elzevir_web::{AccessPolicy, encrypted_access, encrypted_network, restrict_access};
 use tower::ServiceExt;
 
 fn app(policy: AccessPolicy) -> Router {
@@ -460,4 +460,95 @@ async fn a_visitor_of_the_local_address_cannot_claim_encryption() {
         .unwrap();
     let body = axum::body::to_bytes(answer.into_body(), 16).await.unwrap();
     assert_eq!(&body[..], b"false");
+}
+
+#[tokio::test]
+async fn beside_a_protected_address_the_staff_enters_by_it_or_on_this_computer() {
+    let router = app(AccessPolicy::staff_here_only().with_listener_addresses(
+        "0.0.0.0:7390".parse().unwrap(),
+        "0.0.0.0:7391".parse().unwrap(),
+    ));
+    let ask = |method: &str, peer: &str, path: &str, by: Option<&str>| {
+        let mut request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("host", "192.168.0.10:7390");
+        if let Some(by) = by {
+            request = request.header("x-forwarded-for", by);
+        }
+        let mut request = request.body(Body::empty()).unwrap();
+        let peer: std::net::SocketAddr = peer.parse().unwrap();
+        request.extensions_mut().insert(ConnectInfo(peer));
+        router.clone().oneshot(request)
+    };
+    let protected = Some("https://192.168.0.10:7391/equipe/login?next=1");
+    for (method, peer, path, by, status, place) in [
+        ("GET", "127.0.0.1:9", "/equipe/login", None, 200, None),
+        ("POST", "[::1]:9", "/equipe/login", None, 200, None),
+        ("GET", "192.168.0.20:9", "/", None, 200, None),
+        (
+            "GET",
+            "192.168.0.20:9",
+            "/static/style.css",
+            None,
+            200,
+            None,
+        ),
+        (
+            "GET",
+            "192.168.0.20:9",
+            "/equipe/login?next=1",
+            None,
+            307,
+            protected,
+        ),
+        (
+            "HEAD",
+            "192.168.0.20:9",
+            "/equipe/login?next=1",
+            None,
+            307,
+            protected,
+        ),
+        // A password sent without protection is not even read.
+        ("POST", "192.168.0.20:9", "/equipe/login", None, 404, None),
+        // A program of this computer that brings someone else is not this computer.
+        (
+            "POST",
+            "127.0.0.1:9",
+            "/equipe/login",
+            Some("192.168.0.20"),
+            404,
+            None,
+        ),
+    ] {
+        let answer = ask(method, peer, path, by).await.unwrap();
+        assert_eq!(answer.status(), status, "{method} {peer} {path}");
+        let said = answer
+            .headers()
+            .get("location")
+            .map(|place| place.to_str().unwrap());
+        assert_eq!(said, place, "{method} {peer} {path}");
+    }
+}
+
+#[tokio::test]
+async fn the_protected_address_keeps_cookies_from_travelling_in_the_open() {
+    let routes = Router::new().route(
+        "/equipe/login",
+        get(|headers: axum::http::HeaderMap| async move {
+            let marks = headers.get_all("x-elzevir-encrypted").iter().count();
+            ([("set-cookie", "a=1; Path=/; HttpOnly")], marks.to_string())
+        }),
+    );
+    let answer = restrict_access(encrypted_network(routes), AccessPolicy::default())
+        .oneshot(visit("192.168.0.10:7391", "/equipe/login").unwrap())
+        .await
+        .unwrap();
+    assert_eq!(
+        answer.headers()["set-cookie"],
+        "a=1; Path=/; HttpOnly; Secure"
+    );
+    let body = axum::body::to_bytes(answer.into_body(), 16).await.unwrap();
+    assert_eq!(&body[..], b"1");
 }

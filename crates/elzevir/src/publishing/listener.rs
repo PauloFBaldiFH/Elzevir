@@ -23,11 +23,11 @@ use tokio_rustls::{TlsAcceptor, server::TlsStream};
 
 /// Limits of the listener (docs/specs/operations/publishing.md, §1, item 8).
 #[derive(Clone, Copy)]
-pub(super) struct Limits {
-    pub(super) connections: usize,
-    pub(super) per_address: usize,
-    pub(super) handshake: Duration,
-    pub(super) silence: Duration,
+pub(crate) struct Limits {
+    pub(crate) connections: usize,
+    pub(crate) per_address: usize,
+    pub(crate) handshake: Duration,
+    pub(crate) silence: Duration,
 }
 
 impl Default for Limits {
@@ -188,7 +188,7 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for Connection<S> {
 type Encrypted = Connection<TlsStream<TcpStream>>;
 
 /// Encrypted connections, ready for the application.
-pub(super) struct Incoming {
+pub(crate) struct Incoming {
     ready: mpsc::Receiver<(Encrypted, SocketAddr)>,
     local: SocketAddr,
     // Dropping the set ends the accept loops and the handshakes in progress.
@@ -196,7 +196,7 @@ pub(super) struct Incoming {
 }
 
 impl Incoming {
-    pub(super) fn new(
+    pub(crate) fn new(
         listeners: Vec<TcpListener>,
         config: &Arc<rustls::ServerConfig>,
         limits: Limits,
@@ -290,7 +290,7 @@ impl axum::serve::Listener for Incoming {
 
 /// The real address of the visitor, as the other listeners provide it.
 #[derive(Clone, Copy)]
-pub(super) struct Peer(pub(super) SocketAddr);
+pub(crate) struct Peer(pub(crate) SocketAddr);
 
 impl axum::extract::connect_info::Connected<axum::serve::IncomingStream<'_, Incoming>> for Peer {
     fn connect_info(stream: axum::serve::IncomingStream<'_, Incoming>) -> Self {

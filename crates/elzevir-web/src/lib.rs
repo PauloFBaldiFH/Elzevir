@@ -448,7 +448,8 @@ use elzevir_app::staff::StaffDirectory;
 use elzevir_web_templates::I18n;
 
 pub use access::{
-    AccessError, AccessPolicy, encrypted_access, normalize_hostname, restrict_access,
+    AccessError, AccessPolicy, encrypted_access, encrypted_network, normalize_hostname,
+    restrict_access,
 };
 pub use catalog::StaffPorts;
 pub use importing::harvest_message;

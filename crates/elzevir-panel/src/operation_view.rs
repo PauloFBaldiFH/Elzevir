@@ -293,8 +293,12 @@ pub(crate) fn form(
         let rows = summary.line_count(width);
         (summary, rows)
     };
-    let (popup, header_rows, button_height) =
-        form_layout(area, rows, form.field_count(), read_only);
+    let (popup, header_rows, button_height) = form_layout(
+        area,
+        rows,
+        (form.field_count(), field_rows(form)),
+        read_only,
+    );
     frame.render_widget(Clear, popup);
     let action = messages.get(if personal_review {
         "restore-review"
@@ -358,14 +362,35 @@ pub(crate) fn form(
     form_buttons(frame, form, messages, scene, buttons);
 }
 
-fn form_layout(area: Rect, header_len: usize, fields: usize, read_only: bool) -> (Rect, u16, u16) {
-    let field_count = u16::try_from(fields).unwrap_or(8);
+/// The rows of the fields, each with its name above it. Answers too long to stand side by
+/// side are one below the other.
+fn field_rows(form: &crate::Form) -> u16 {
+    let fields = u16::try_from(form.field_count()).unwrap_or(8);
+    form.labels.iter().fold(2 * fields, |rows, label| {
+        rows + answer_rows(label).saturating_sub(1)
+    })
+}
+
+fn answer_rows(label: &str) -> u16 {
+    if label == crate::network_view::REACH {
+        u16::try_from(crate::network_view::CHOICES.len()).unwrap_or(1)
+    } else {
+        1
+    }
+}
+
+fn form_layout(
+    area: Rect,
+    header_len: usize,
+    (fields, field_rows): (usize, u16),
+    read_only: bool,
+) -> (Rect, u16, u16) {
     let button_height = if area.height >= 24 { 3 } else { 1 };
     let reserved = if read_only {
         3 + button_height
     } else if fields == 1 {
         // Keep the input, folder picker, help and buttons visible when a URL wraps.
-        5 + 2 * field_count + button_height
+        5 + field_rows + button_height
     } else {
         8
     };
@@ -375,7 +400,7 @@ fn form_layout(area: Rect, header_len: usize, fields: usize, read_only: bool) ->
     let height = if read_only {
         header_rows + reserved
     } else {
-        header_rows + 2 * field_count + 5 + button_height
+        header_rows + field_rows + 5 + button_height
     }
     .min(area.height);
     let popup = Rect::new(
@@ -452,6 +477,7 @@ fn form_buttons(
         crate::Operation::RemoveExpiredCopies => ("previous-remove", Variant::Danger),
         crate::Operation::Settings { .. }
         | crate::Operation::Network { .. }
+        | crate::Operation::NetworkCertificate { .. }
         | crate::Operation::Policy { .. }
         | crate::Operation::Cloud(crate::CloudOperation::Plan { .. }) => {
             ("op-save", Variant::Primary)
@@ -744,11 +770,9 @@ fn form_header(
     if let crate::Operation::Publication(action) = &form.operation {
         crate::publication::form_header(panel, form, action, messages, &mut header);
     }
-    if let Some(warning) = crate::network_view::warning(form) {
-        header.push(Line::styled(
-            messages.get(warning),
-            Style::new().fg(theme::WARNING),
-        ));
+    if let Some((warning, danger)) = crate::network_view::warning(form) {
+        let color = if danger { theme::WARNING } else { theme::TEXT };
+        header.push(Line::styled(messages.get(warning), Style::new().fg(color)));
     }
     if matches!(form.operation, crate::Operation::Restore { .. }) {
         source_header(form, messages, &mut header);
@@ -895,7 +919,8 @@ pub(crate) fn fields(
             }),
             Rect::new(area.x, y, area.width, 1),
         );
-        let mut input = Rect::new(area.x, y + 1, area.width, 1);
+        let rows = answer_rows(key).min(area.bottom() - y - 1);
+        let mut input = Rect::new(area.x, y + 1, area.width, rows);
         if matches!(
             form.operation,
             crate::Operation::Cloud(crate::CloudOperation::RecoverObject { .. })
@@ -949,7 +974,7 @@ pub(crate) fn fields(
                 input,
             );
         }
-        y += 2;
+        y += 1 + rows;
     }
 }
 
@@ -970,11 +995,14 @@ fn choice_buttons(
     messages: &Messages,
     scene: &mut crate::ui::Scene,
 ) {
-    let slots = ratatui::layout::Layout::horizontal(
-        choices.iter().map(|_| ratatui::layout::Constraint::Fill(1)),
-    )
-    .spacing(1)
-    .split(area);
+    let parts = choices.iter().map(|_| ratatui::layout::Constraint::Fill(1));
+    let slots = if area.height > 1 {
+        ratatui::layout::Layout::vertical(parts).split(area)
+    } else {
+        ratatui::layout::Layout::horizontal(parts)
+            .spacing(1)
+            .split(area)
+    };
     for ((choice, key), slot) in choices.iter().zip(slots.iter().copied()) {
         let several = label == crate::operations::DAYS;
         let selected = if several {
