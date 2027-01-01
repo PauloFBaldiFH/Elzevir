@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block library_style %}{% include "library_style.html" %}{% endblock %}
 {% block title %}{{ title }}{% endblock %}
 {% block head %}{# docs/specs/opac/found-by-search-engines.md, items 1 to 6. #}
   {% if !told.description.is_empty() %}<meta name="description" content="{{ told.description }}">

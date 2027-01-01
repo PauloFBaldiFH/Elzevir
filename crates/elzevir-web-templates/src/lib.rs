@@ -68,6 +68,7 @@ mod covers;
 mod photo_subjects;
 pub use covers::{ChoiceRow, CoverRow, LinkRow, StaffCoverChoices, StaffCovers};
 pub use photo_subjects::{PhotoSubject, StaffPhotoSubjects};
+mod library_style;
 mod link_lines;
 mod list_choices;
 pub use link_lines::{LinkLines, TitleLine};
@@ -299,6 +300,9 @@ pub use contents::{
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, NoticeLanguageChoice};
 pub use found_by::{DiscoveryGroup, OpenSearch, SiteMap, SiteMapIndex, SiteMapRecord};
 pub use full_text::{ElsewhereLink, FullTextGroup, FullTextKind, ResolverLink};
+pub use library_style::{
+    LibraryStyleSample, StaffLibraryStyle, StyleFormer, StyleLeftOut, StylePart,
+};
 pub use list_choices::{ListChoices, ListColumn};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use marc_left_out::{MarcLeftOutNote, MarcLeftOutPage, MarcLeftOutRecord, MarcLeftOutRow};
@@ -951,6 +955,9 @@ struct Site {
     // The address of the help for the fields of the catalog's forms, empty for the
     // ontology's own pages (docs/specs/catalog/editing.md, item 70).
     field_help: RwLock<String>,
+    // The address of the library's own style, for the public pages that take one
+    // (docs/specs/interface/library-style.md, item 1).
+    library_style: RwLock<Option<String>>,
 }
 
 impl Site {
@@ -974,6 +981,7 @@ impl Site {
             own_searches: AtomicBool::default(),
             page_problems: AtomicBool::default(),
             field_help: RwLock::default(),
+            library_style: RwLock::default(),
         }
     }
 }
@@ -1182,6 +1190,25 @@ impl I18n {
             .brand
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = brand;
+    }
+
+    /// The address of the library's own style, when it has one.
+    #[must_use]
+    pub fn library_style(&self) -> Option<String> {
+        self.site
+            .library_style
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Gives the public pages the style at `address` from now on, or none.
+    pub fn set_library_style(&self, address: Option<String>) {
+        *self
+            .site
+            .library_style
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = address;
     }
 
     /// The blocks every reader sees, as the pages show them now.

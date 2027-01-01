@@ -1,3 +1,8 @@
+-- Undo migration 514 (the library's own style).
+DROP TABLE library_style;
+DROP TABLE library_style_versions;
+DELETE FROM staff_permissions WHERE permission = 'opac_style';
+DELETE FROM staff_profile_permissions WHERE permission = 'opac_style';
 -- Undo migration 513 (the holds by volume).
 ALTER TABLE circulation_settings DROP COLUMN hold_by_volume;
 ALTER TABLE ended_holds DROP COLUMN volume;

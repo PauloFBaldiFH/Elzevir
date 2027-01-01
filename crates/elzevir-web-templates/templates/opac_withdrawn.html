@@ -1,5 +1,6 @@
 {# A record withdrawn from the catalog: nothing says what it was (docs/specs/catalog/record-bin.md, item 57). #}
 {% extends "base.html" %}
+{% block library_style %}{% include "library_style.html" %}{% endblock %}
 {% block title %}{{ t.get("opac-withdrawn-title") }}{% endblock %}
 {% block content %}
 <h1>{{ t.get("opac-withdrawn-title") }}</h1>

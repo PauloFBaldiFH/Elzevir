@@ -117,12 +117,8 @@ pub fn typed_image(typed: &str) -> Result<Option<ImageId>, BlockFieldError> {
     if typed.is_empty() {
         return Ok(None);
     }
-    typed
-        .strip_prefix("/media/")
-        .filter(|digits| !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit()))
-        .and_then(|digits| digits.parse().ok())
-        .filter(|number| *number > 0)
-        .map(|number| Some(ImageId(number)))
+    ImageId::from_url(typed)
+        .map(Some)
         .ok_or(BlockFieldError::Image)
 }
 

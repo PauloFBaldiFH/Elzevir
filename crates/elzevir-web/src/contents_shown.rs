@@ -391,6 +391,15 @@ fn blocks_html(t: &I18n, blocks: &[PageBlock], pages: &PageAddresses, drawn: Dra
             PageBlock::Links(links) => drawn_links(t, links, pages),
             PageBlock::Cards(cards) => drawn_cards(t, cards, pages),
             PageBlock::Columns(columns) => Some(drawn_columns(t, columns)),
+            PageBlock::Html(html) => Some(DrawnBlock::Html {
+                html: html.clean().to_owned(),
+                left_out: if pages.preview {
+                    crate::content_blocks::left_out(t, html)
+                } else {
+                    Vec::new()
+                },
+                left_out_title: t.get("contents-html-left"),
+            }),
             PageBlock::Showcase(showcase) => content_showcase::drawn(
                 t,
                 showcase,

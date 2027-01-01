@@ -87,6 +87,7 @@ const PAGES: &[(Permission, &[&[&str]])] = &[
     ),
     (Permission::PrivacyPolicy, &[&["3:manage_sysprefs"]]),
     (Permission::OpacAppearance, &[&["3:manage_sysprefs"]]),
+    (Permission::OpacStyle, &[&["3:manage_sysprefs"]]),
 ];
 
 /// The answers of one case, by page.

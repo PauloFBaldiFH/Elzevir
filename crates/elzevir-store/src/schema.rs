@@ -1900,6 +1900,8 @@ const MIGRATIONS: &[&str] = &[
     // 513: the volume of each Item (volume-holds.md, item 1); the volume of a hold and the choice
     // of taking them are columns added in code when missing.
     include_str!("volume_holds.sql"),
+    // 514: the library's own style for the public pages.
+    include_str!("library_style.sql"),
 ];
 
 /// The migration that creates `match_keys`.

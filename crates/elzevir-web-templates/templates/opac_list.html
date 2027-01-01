@@ -1,5 +1,6 @@
 {# docs/specs/opac/lists.md, items 3, 5, 6, 7 and 12. #}
 {% extends "base.html" %}
+{% block library_style %}{% include "library_style.html" %}{% endblock %}
 {% block title %}{{ name }}{% endblock %}
 {% block content %}
 <p class="contents-back"><a href="/listas">{{ t.get("opac-lists-all") }}</a></p>

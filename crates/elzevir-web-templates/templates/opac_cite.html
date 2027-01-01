@@ -1,5 +1,6 @@
 {# "Cite": the ABNT reference of a record or of a list (docs/specs/catalog/citation-and-interchange.md, items 13 to 18). #}
 {% extends "base.html" %}
+{% block library_style %}{% include "library_style.html" %}{% endblock %}
 {% block title %}{{ t.get("opac-cite-title") }}{% if let Some(name) = list %}: {{ name }}{% endif %}{% endblock %}
 {% block content %}
 <p class="contents-back"><a href="{{ back }}">{% if list.is_some() %}{{ t.get("opac-cite-back-list") }}{% else %}{{ t.get("opac-cite-back") }}{% endif %}</a></p>

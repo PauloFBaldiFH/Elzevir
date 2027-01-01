@@ -1,5 +1,6 @@
 {# A reading list (docs/specs/circulation/course-reserves.md, item 26a). #}
 {% extends "base.html" %}
+{% block library_style %}{% include "library_style.html" %}{% endblock %}
 {% block title %}{{ list.course }} · {{ list.period }}{% endblock %}
 {% block content %}
 <p class="contents-back"><a href="/bibliografias">{{ t.get("opac-reading-lists-all") }}</a></p>

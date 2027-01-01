@@ -11,6 +11,7 @@ use crate::page_cards::{Card, Cards, WrittenCard};
 use crate::page_columns::{Cell, CellKind, ColumnRatio, Columns, TypedCell};
 use crate::page_destination::{Destination, DestinationError, DestinationKind};
 use crate::page_hero::{Hero, PageButton};
+use crate::page_html::PageHtml;
 use crate::page_links::{LinkItem, Links};
 use crate::page_showcase::{Showcase, ShowcaseSource};
 use crate::popular::Use;
@@ -36,17 +37,20 @@ pub enum BlockType {
     Columns,
     /// A strip of covers from the catalog (spec, item 33).
     Showcase,
+    /// A piece of HTML of the library, cleaned (spec, item 38).
+    Html,
 }
 
 impl BlockType {
     /// Every type, in the order "Add block" offers them.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Text,
         Self::Hero,
         Self::Links,
         Self::Cards,
         Self::Columns,
         Self::Showcase,
+        Self::Html,
     ];
 
     /// Its name in the document and in the form.
@@ -59,6 +63,7 @@ impl BlockType {
             Self::Cards => "cards",
             Self::Columns => "columns",
             Self::Showcase => "showcase",
+            Self::Html => "html",
         }
     }
 
@@ -84,6 +89,8 @@ pub enum PageBlock {
     Columns(Columns),
     /// A strip of covers.
     Showcase(Showcase),
+    /// A piece of HTML.
+    Html(PageHtml),
 }
 
 impl PageBlock {
@@ -97,13 +104,15 @@ impl PageBlock {
             Self::Cards(_) => BlockType::Cards,
             Self::Columns(_) => BlockType::Columns,
             Self::Showcase(_) => BlockType::Showcase,
+            Self::Html(_) => BlockType::Html,
         }
     }
 
-    /// Characters of Markdown it holds, counted against the document's limit.
+    /// Characters of Markdown or HTML it holds, counted against the document's limit.
     fn markdown_chars(&self) -> usize {
         match self {
             Self::Text(text) => text.as_str().chars().count(),
+            Self::Html(html) => html.source().chars().count(),
             Self::Cards(cards) => cards.markdown_chars(),
             Self::Columns(columns) => columns.markdown_chars(),
             Self::Hero(_) | Self::Links(_) | Self::Showcase(_) => 0,
@@ -117,7 +126,7 @@ impl PageBlock {
 pub struct TypedBlock {
     /// The type's name.
     pub kind: String,
-    /// The Markdown text of a Text block.
+    /// The Markdown text of a Text block, or the HTML of an HTML block.
     pub text: String,
     /// The title of a Hero.
     pub title: String,
@@ -227,6 +236,11 @@ impl From<&PageBlock> for TypedBlock {
                 ..Self::default()
             },
             PageBlock::Showcase(showcase) => Self::from(showcase),
+            PageBlock::Html(html) => Self {
+                kind: BlockType::Html.as_str().to_owned(),
+                text: html.source().to_owned(),
+                ..Self::default()
+            },
         }
     }
 }
@@ -410,6 +424,12 @@ pub enum BlockFieldError {
     /// An image cell without an image.
     #[error("the cell has no image")]
     NoImage,
+    /// A piece of HTML new or changed by who may not write one.
+    #[error("writing HTML needs its own permission")]
+    HtmlNotAllowed,
+    /// An HTML block of which a page would show nothing.
+    #[error("nothing of the HTML would show")]
+    HtmlEmpty,
     /// A Showcase's count outside 4 to 24.
     #[error("a Showcase shows 4 to 24 titles")]
     ShowcaseCount,
@@ -556,6 +576,7 @@ impl PageDocument {
                 let images: Vec<ImageId> = match block {
                     PageBlock::Hero(hero) => hero.image.into_iter().collect(),
                     PageBlock::Columns(columns) => columns.images().collect(),
+                    PageBlock::Html(html) => html.images().to_vec(),
                     PageBlock::Text(_)
                     | PageBlock::Links(_)
                     | PageBlock::Cards(_)
@@ -580,6 +601,7 @@ impl PageDocument {
                     | PageBlock::Hero(_)
                     | PageBlock::Links(_)
                     | PageBlock::Columns(_)
+                    | PageBlock::Html(_)
                     | PageBlock::Showcase(_) => Vec::new(),
                 };
                 branches.into_iter().map(move |branch| (index + 1, branch))
@@ -616,6 +638,7 @@ impl PageDocument {
                     }
                 }
                 PageBlock::Showcase(showcase) => words.push(showcase.heading.as_str()),
+                PageBlock::Html(html) => words.push(html.text()),
                 PageBlock::Columns(columns) => {
                     for cell in &columns.cells {
                         match cell {
@@ -630,6 +653,39 @@ impl PageDocument {
         }
         words.retain(|word| !word.is_empty());
         words
+    }
+
+    /// The pieces of HTML its blocks hold, each with its block's number from 1, in order.
+    fn html(&self) -> impl Iterator<Item = (usize, &str)> {
+        self.blocks
+            .iter()
+            .enumerate()
+            .filter_map(|(index, block)| match block {
+                PageBlock::Html(html) => Some((index + 1, html.source())),
+                _ => None,
+            })
+    }
+
+    /// Refuses the first piece of HTML that none of `kept`, the texts already stored for the
+    /// same content, has as it is: who may not write HTML moves and removes the pieces of
+    /// others, and does not change them (spec, item 38).
+    ///
+    /// # Errors
+    /// [`DocumentRefusal`] naming the block.
+    pub fn without_new_html(&self, kept: &[&Self]) -> Result<(), DocumentRefusal> {
+        let new = self.html().find(|(_, typed)| {
+            !kept
+                .iter()
+                .any(|document| document.html().any(|(_, source)| source == *typed))
+        });
+        match new {
+            Some((number, _)) => Err(DocumentRefusal {
+                block: Some((number, BlockType::Html)),
+                item: None,
+                problem: DocumentProblem::Block(BlockFieldError::HtmlNotAllowed),
+            }),
+            None => Ok(()),
+        }
     }
 
     /// The document as stored: `{"v": 1, "blocks": [...]}`.
@@ -702,6 +758,14 @@ fn checked(number: usize, typed: &TypedBlock) -> Result<PageBlock, DocumentRefus
         BlockType::Showcase => Showcase::typed(typed)
             .map(PageBlock::Showcase)
             .map_err(|(item, problem)| refused(item, problem)),
+        BlockType::Html => {
+            let html = PageHtml::new(&typed.text);
+            if html.shows_nothing() {
+                let problem = BlockFieldError::HtmlEmpty;
+                return Err(refused(None, DocumentProblem::Block(problem)));
+            }
+            Ok(PageBlock::Html(html))
+        }
     }
 }
 
@@ -752,6 +816,10 @@ enum WireBlock {
         heading: String,
         source: WireSource,
         count: u8,
+    },
+    /// The HTML as typed: it is cleaned again each time it is read.
+    Html {
+        text: String,
     },
 }
 
@@ -1007,6 +1075,9 @@ impl From<&PageBlock> for WireBlock {
                 ratio: columns.ratio.as_str().to_owned(),
                 cells: columns.cells.iter().map(WireCell::from).collect(),
             },
+            PageBlock::Html(html) => Self::Html {
+                text: html.source().to_owned(),
+            },
             PageBlock::Showcase(showcase) => Self::Showcase {
                 heading: showcase.heading.clone(),
                 source: match showcase.source {
@@ -1121,6 +1192,11 @@ impl From<WireBlock> for TypedBlock {
                 kind: BlockType::Columns.as_str().to_owned(),
                 ratio,
                 cells: cells.into_iter().map(TypedCell::from).collect(),
+                ..Self::default()
+            },
+            WireBlock::Html { text } => Self {
+                kind: BlockType::Html.as_str().to_owned(),
+                text,
                 ..Self::default()
             },
             WireBlock::Showcase {
@@ -1395,5 +1471,37 @@ mod tests {
         let document = PageDocument::from_markdown(markdown.clone());
         assert_eq!(document.blocks(), [PageBlock::Text(markdown)]);
         assert!(PageDocument::from_json(&document.to_json()).is_ok());
+    }
+
+    #[test]
+    fn a_piece_of_html_is_kept_as_typed_and_only_who_may_changes_it() {
+        let block = |text: &str| TypedBlock {
+            text: text.to_owned(),
+            ..TypedBlock::empty(BlockType::Html)
+        };
+        let typed = "<p onclick=x>Horário <img src=\"/media/4\" alt=Sede>";
+        let page = PageDocument::typed(&[block(typed)]).unwrap();
+        let read = PageDocument::from_json(&page.to_json()).unwrap();
+        assert_eq!(read, page);
+        assert_eq!(TypedBlock::from(&read.blocks()[0]).text, typed);
+        assert_eq!(read.images(), [(1, ImageId(4))]);
+        assert_eq!(read.words(), ["Horário"]);
+
+        let empty = PageDocument::typed(&[block("<script>x</script>")]).unwrap_err();
+        let problem = DocumentProblem::Block(BlockFieldError::HtmlEmpty);
+        assert_eq!(
+            (empty.block, empty.problem),
+            (Some((1, BlockType::Html)), problem)
+        );
+
+        let text = TypedBlock {
+            text: "Aviso".to_owned(),
+            ..TypedBlock::empty(BlockType::Text)
+        };
+        let moved = PageDocument::typed(&[text, block(typed)]).unwrap();
+        assert_eq!(moved.without_new_html(&[&page]), Ok(()));
+        let changed = PageDocument::typed(&[block(typed), block("<p>Novo")]).unwrap();
+        let refusal = changed.without_new_html(&[&page]).unwrap_err();
+        assert_eq!(refusal.block, Some((2, BlockType::Html)));
     }
 }

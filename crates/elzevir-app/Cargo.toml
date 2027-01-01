@@ -32,6 +32,8 @@ jiff = { workspace = true, features = ["serde"] }
 md-5 = "0.11"
 sha2 = "0.10"
 html5ever = { version = "0.40", default-features = false }
+# Reads the style a library writes (docs/specs/interface/library-style.md); MPL-2.0.
+cssparser = "0.38"
 base64 = "0.23"
 zeroize = "1"
 # Reads the barcode in a picture of the phone's camera (docs/specs/interface/camera.md), a port of
