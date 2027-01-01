@@ -40,7 +40,9 @@ use crate::title_holds::{For, Typed, patron_of, served};
 use crate::{AppState, render};
 
 mod bookable;
+mod calendar;
 mod copies;
+pub(crate) mod own;
 
 /// The address of the list.
 pub(crate) const PATH: &str = "/equipe/circulacao/agendamentos";
@@ -74,6 +76,7 @@ pub(crate) fn routes() -> Router<AppState> {
             get(of_title).post(make),
         )
         .merge(bookable::routes())
+        .merge(own::routes())
 }
 
 /// Whether the operator keeps Items for patrons: the module is on, and the account works at the
@@ -280,6 +283,8 @@ pub(crate) async fn list(
 /// What the page of a title shows besides what it reads.
 #[derive(Default)]
 struct Answer {
+    /// The first day of the calendar; today when it is not said.
+    from: Option<Date>,
     status: StatusCode,
     notices: Vec<Notice>,
     typed: Typed,
@@ -304,11 +309,13 @@ async fn title_page(
         Ok(Ok(None)) => return (StatusCode::NOT_FOUND, "no such title").into_response(),
         Ok(Err(_)) | Err(_) => return unavailable(),
     };
+    let t = &state.inner.i18n;
+    let days = (answer.from, at.date());
+    let calendar = calendar::of(t, &title, &title_address(instance), days);
     let rows = match rows(state, session, title.bookings).await {
         Ok(rows) => rows,
         Err(status) => return status.into_response(),
     };
-    let t = &state.inner.i18n;
     let typed = answer.typed;
     let copies = copies::rows(t, title.copies, typed.items.first().copied());
     let form = if copies.iter().any(|copy| copy.bookable) {
@@ -340,6 +347,7 @@ async fn title_page(
         picks: answer.picks,
         form,
         copies,
+        calendar,
         rows,
     }));
     *response.status_mut() = answer.status;
@@ -364,6 +372,7 @@ pub(crate) async fn of_title(
         None => Vec::new(),
     };
     let answer = Answer {
+        from: field(&pairs, "desde").parse().ok(),
         notices: said(&state, &headers, &session, &title_address(instance)),
         typed,
         picks,

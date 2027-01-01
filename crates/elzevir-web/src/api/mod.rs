@@ -26,6 +26,7 @@ use crate::AppState;
 use crate::opac_rules::Viewer;
 
 mod any_edition;
+mod bookings;
 mod hosts;
 mod patron;
 mod reading_lists;
@@ -72,13 +73,20 @@ const PICKUP_PATH: &str = "/api/v1/patron/holds/{id}/pickup";
 /// Path of a hold's request that its book is returned sooner.
 const RECALL_PATH: &str = "/api/v1/patron/holds/{id}/recall";
 
+/// Path of the patron's bookings.
+const BOOKINGS_PATH: &str = "/api/v1/patron/bookings";
+/// Path of one booking.
+const BOOKING_PATH: &str = "/api/v1/patron/bookings/{id}";
+
 /// Largest body of a request, in bytes (an explicit input limit, spec item 8).
 const MAX_BODY: usize = 4 * 1024;
 
 /// Every operation the router answers under `/api/v1`, as path and method, each of which
 /// the document describes (spec, item 2).
 #[cfg(test)]
-const OPERATIONS: [(&str, &str); 23] = [
+const OPERATIONS: [(&str, &str); 25] = [
+    (BOOKINGS_PATH, "get"),
+    (BOOKING_PATH, "delete"),
     (RECALL_PATH, "put"),
     (RECALL_PATH, "delete"),
     (reading_lists::LISTS, "get"),
@@ -127,6 +135,8 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(NOTE_PATH, put(patron::write_note))
         .route(PICKUP_PATH, put(patron::change_pickup))
         .route(RECALL_PATH, put(recalls::ask).delete(recalls::withdraw))
+        .route(BOOKINGS_PATH, get(bookings::list))
+        .route(BOOKING_PATH, delete(bookings::cancel))
         .route(REQUESTS_PATH, post(any_edition::place))
         .route(REQUEST_PATH, delete(any_edition::take_out))
         .layer(DefaultBodyLimit::max(MAX_BODY))

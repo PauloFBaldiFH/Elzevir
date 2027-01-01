@@ -1905,6 +1905,9 @@ const MIGRATIONS: &[&str] = &[
     // 515: whether it is the only one accepted, for the staff and the patrons apart (the same,
     // item 33), columns added by `circulation_columns::add_institution_only_columns`.
     "",
+    // 516: what the messages about a booking say (bookings.md, item 27), and the numbers of
+    // those that came from Koha.
+    include_str!("booking_notices.sql"),
 ];
 
 /// The migration that creates `match_keys`.

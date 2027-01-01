@@ -514,6 +514,20 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         statement: None,
     },
     PersonalTable {
+        table: "notice_bookings",
+        links: &[],
+        through: Some("notices"),
+        personal: &["title", "reason"],
+        other: &["notice_id", "starts", "ends"],
+        export: &["notice_bookings"],
+        anonymized: Anonymized::Custom,
+        movement: &[],
+        why: Some(
+            "What a message says of a booking, only until it goes; anonymizing deletes the rows (bookings.md, item 27).",
+        ),
+        statement: None,
+    },
+    PersonalTable {
         table: "notice_loan_notes",
         links: &[],
         through: Some("notices"),

@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 
 use elzevir_app::accounts::{AccountLine, AccountLineId, CreditReceipt};
+use elzevir_app::bookings::BookingCommand;
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
@@ -823,7 +824,10 @@ impl LoanDesk for ElzevirStore {
             | CirculationCommand::CancelHold(_)
             | CirculationCommand::RequestHoldCancellation(_)
             | CirculationCommand::SuspendHold(_)
-            | CirculationCommand::ChangeHoldPickup(_) => self.patron_command(command),
+            | CirculationCommand::ChangeHoldPickup(_)
+            | CirculationCommand::Booking(BookingCommand::OwnCancel {
+                patron: Some(_), ..
+            }) => self.patron_command(command),
             CirculationCommand::Recall(ref recall) if recall.by_patron().is_some() => {
                 self.patron_command(command)
             }

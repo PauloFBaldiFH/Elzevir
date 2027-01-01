@@ -15,6 +15,7 @@ pub mod barcode_filter;
 pub mod barcode_format;
 pub mod bin_period;
 pub mod booking;
+pub mod booking_notices;
 pub mod branch_group;
 pub mod calendar;
 pub mod call_number;

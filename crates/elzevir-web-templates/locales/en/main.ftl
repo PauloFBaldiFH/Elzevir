@@ -3842,6 +3842,7 @@ koha-switch-step-notice-languages = Read by the switch for the language of the n
 koha-switch-step-cash-registers = Read by the switch to turn on the module Cash register.
 koha-switch-step-interlibrary = Read by the switch to bring the partner libraries and the requests, and to turn on the module Interlibrary loan.
 koha-switch-step-course-reserves = Read by the switch to turn on the module Course reserves.
+koha-switch-step-bookings = Read by the switch to turn on the module Bookings, when Koha had something to book.
 koha-switch-step-recalls = Read by the switch to turn on the module Books asked back, and to write how many days a book waits as a circulation rule.
 koha-switch-step-new-items = Read by the switch for the location where the new items of each branch start.
 koha-switch-step-fine-values = Read by the switch: fine values come only when Koha charges fines (production).
@@ -4195,7 +4196,6 @@ koha-left-topic-item-types-checkin-message = circulation policies with a message
 koha-left-topic-item-types-returned-alone = circulation policies whose items Koha returned by itself at the end of the loan; here the staff return them
 koha-left-topic-branches-reply-to = branches with their own address for replies to e-mail; here replies go to the branch's e-mail
 koha-left-topic-interlibrary-loans = messages other library systems sent about interlibrary loans
-koha-left-topic-bookings = item bookings
 koha-left-topic-article-requests = article requests
 koha-left-topic-clubs = patron clubs
 koha-left-topic-curbside-pickups = curbside pickups
@@ -5864,6 +5864,9 @@ notices-text-hold = Hold waiting notice
 notices-text-holdplaced-patron = Confirmation of a new hold
 notices-text-holdplaced = New hold, to the library
 notices-text-hold-cancellation = Hold cancelled by the library
+notices-text-booking-confirmation = Booking made
+notices-text-booking-modification = Booking changed
+notices-text-booking-cancellation = Booking cancelled
 notices-text-hold-reminder = Reminder of a hold still waiting
 notices-text-welcome = Welcome to a new patron
 notices-text-password-change = Warning that the password changed
@@ -8279,6 +8282,14 @@ booking-make = Book
 booking-nothing-to-book = No copy of this title may be booked now. Who sets the circulation policy chooses what may be booked, in “What may be booked”.
 booking-open-ones = Open bookings
 booking-none = No open booking for this title.
+booking-calendar = Calendar
+booking-calendar-hint = What each copy is on each day. The days of preparation between two bookings are not drawn; the booking counts them.
+booking-calendar-free = Free
+booking-calendar-booked = Booked
+booking-calendar-out = On loan
+booking-calendar-not = Not for booking
+booking-calendar-previous = Days before
+booking-calendar-next = Days after
 booking-copies = Copies
 booking-copy-state = May be booked
 booking-copy-yes = Yes
@@ -8296,6 +8307,12 @@ booking-no-reason = No reason
 booking-made = The booking was made.
 booking-changed = The booking was changed.
 booking-cancelled = The booking was cancelled.
+opac-bookings-title = My bookings
+opac-bookings-none = You have no booking. To book a title for given days, ask at the library.
+opac-bookings-hint = What the library keeps for you, and on which days. Whoever cancels gives the days to somebody else.
+opac-booking-cancel-named = Cancel the booking of { $title }
+opac-booking-cancelled = The booking was cancelled.
+opac-booking-not-open = This booking is no longer open: it was picked up or cancelled, or its last day is over.
 booking-of-patron = Bookings
 bookable-title = What may be booked
 bookable-hint = Mark the circulation policies whose items may be booked. An item may say otherwise for itself. An item that is lost, withdrawn, not for loan or damaged cannot be booked while it is so.
@@ -10649,6 +10666,33 @@ notice-asked-back-body =
     They cannot be renewed. Please return them by that date.
 
     { $library }
+notice-booking-made-subject = Your booking is made: { $title }
+notice-booking-made-body =
+    Dear { $name },
+
+    “{ $title }” is booked for you from { $first } to { $last }.
+
+    Pick it up at { $library }.
+
+    { $library }
+notice-booking-changed-subject = Your booking has changed: { $title }
+notice-booking-changed-body =
+    Dear { $name },
+
+    Your booking of “{ $title }” has changed. It is now from { $first } to { $last }.
+
+    Pick it up at { $library }.
+
+    { $library }
+notice-booking-cancelled-subject = Your booking was cancelled: { $title }
+notice-booking-cancelled-body =
+    Dear { $name },
+
+    Your booking of “{ $title }” from { $first } to { $last } was cancelled.
+
+    Reason: { $reason }
+
+    { $library }
 notice-checkout-subject = Items checked out at { $library }
 notice-checkout-body =
     Dear { $name },
@@ -11026,6 +11070,7 @@ opac-privacy-kept-notice-serial-issues = New issues named in your alerts
 opac-privacy-kept-notice-cancelled-holds = Cancelled holds named in your notices
 opac-privacy-kept-notice-placed-holds = New holds named in your notices
 opac-privacy-kept-notice-requests = Your requests to other libraries in the messages about them
+opac-privacy-kept-notice-bookings = Your bookings in the messages about them
 opac-privacy-kept-notice-payments = Payments named in your receipts by e-mail
 opac-privacy-kept-notice-payment-lines = Charges listed in your receipts by e-mail
 opac-privacy-kept-message-preferences = Your choices of messages

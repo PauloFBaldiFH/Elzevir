@@ -308,6 +308,7 @@ fn take_off(
                          nullif(json_extract(command,
                              '$.Circulation.Recall.OwnWithdraw.patron'), ?2),
                      '$.Circulation.Booking.Make.patron', NULL,
+                     '$.Circulation.Booking.OwnCancel.patron', NULL,
                      {more}
                      '$.Circulation.Renew.by_patron', NULL,
                      '$.Circulation.UndoCheckout.patron', NULL,

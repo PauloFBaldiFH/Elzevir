@@ -231,7 +231,8 @@
         "/equipe/circulacao/agendamentos",
         "/equipe/circulacao/agendamentos/{booking}",
         "/equipe/circulacao/agendamentos/titulo/{instance}",
-        "/equipe/circulacao/agendamentos/materiais"
+        "/equipe/circulacao/agendamentos/materiais",
+        "/conta/agendamentos"
       ],
       "commands": [
         "bookings."

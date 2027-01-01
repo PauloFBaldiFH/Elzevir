@@ -87,6 +87,28 @@ pub struct BookingCopyRow {
     pub state: String,
 }
 
+/// A copy in the calendar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BookingCalendarRow {
+    /// Its barcode.
+    pub barcode: String,
+    /// What it is on each day, and whether it is free.
+    pub days: Vec<(String, bool)>,
+}
+
+/// The days of a title, copy by copy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BookingCalendar {
+    /// The days shown.
+    pub days: Vec<String>,
+    /// The copies.
+    pub rows: Vec<BookingCalendarRow>,
+    /// The days before, if any is not over.
+    pub previous_url: Option<String>,
+    /// The days after.
+    pub next_url: Option<String>,
+}
+
 /// The days, the copy and the branch, as the forms ask for them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BookingForm {
@@ -138,6 +160,8 @@ pub struct StaffBookingTitle<'a> {
     pub form: Option<BookingForm>,
     /// The copies.
     pub copies: Vec<BookingCopyRow>,
+    /// Their next days; `None` when there is no copy.
+    pub calendar: Option<BookingCalendar>,
     /// Its open bookings.
     pub rows: Vec<BookingRow>,
 }
