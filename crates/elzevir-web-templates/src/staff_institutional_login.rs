@@ -311,6 +311,8 @@ pub struct OwnSignIn<'a> {
     pub page: &'static str,
     /// The providers.
     pub rows: Vec<LinkedRow>,
+    /// The second factor; `None` when the library asks nobody for one.
+    pub code: Option<crate::OwnCode>,
     /// What was just done.
     pub notice: Option<Notice>,
 }

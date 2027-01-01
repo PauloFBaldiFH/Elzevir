@@ -317,6 +317,7 @@ mod purchase_suggestions;
 mod quality_rules;
 mod registration_mails;
 mod role_said;
+mod second_factor;
 mod self_registration;
 mod self_renewal;
 mod sent_once;

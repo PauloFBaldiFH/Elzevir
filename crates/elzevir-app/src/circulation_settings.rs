@@ -59,7 +59,7 @@ use elzevir_domain::rule_branch::{
 };
 use elzevir_domain::search_order::Sort;
 use elzevir_domain::serial::history::IssueCount;
-use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
+use elzevir_domain::staff_policy::{FirstWeekday, SecondFactorUse, StaffPolicy, StaffRow};
 use elzevir_domain::suggestion::{FieldUse, SuggestionMail};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::symbology::CardCode;
@@ -885,6 +885,15 @@ pub enum Impact {
         /// How many accounts or patrons.
         passwords: u64,
     },
+    /// The second factor of the staff: how many enabled accounts would be asked for a code, and
+    /// how many of them have to turn it on first (docs/specs/operations/second-factor.md,
+    /// item 3).
+    SecondFactorAsked {
+        /// Asked for a code.
+        accounts: u64,
+        /// Of those, without a second factor yet.
+        without: u64,
+    },
     /// `ReturnBeforeExpiry` turned on: the open loans due after their patron's enrolment
     /// ends, whose next renewal will stop at that end.
     LoansPastEnrolment {
@@ -1461,6 +1470,10 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::RecordSignIns => boolean(policies.staff.record_sign_ins()),
         ChoiceKey::WrongPasswordsBeforeWait => whole(policies.staff.wrong_passwords_before_wait()),
         ChoiceKey::StaffByInstitutionOnly => boolean(policies.staff.staff_by_institution_only()),
+        ChoiceKey::SecondFactor => named_by(policies.staff.second_factor(), SecondFactorUse::name),
+        ChoiceKey::SecondFactorAfterInstitution => {
+            boolean(policies.staff.second_factor_after_institution())
+        }
         ChoiceKey::PatronsByInstitutionOnly => boolean(policies.opac.patrons_by_institution_only()),
         ChoiceKey::SessionMinutes => whole(policies.staff.session_minutes()),
         ChoiceKey::AskBranch => boolean(policies.staff.ask_branch()),

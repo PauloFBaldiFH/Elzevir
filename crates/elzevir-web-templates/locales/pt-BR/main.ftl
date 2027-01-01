@@ -2913,6 +2913,14 @@ choice-wrong-passwords-before-wait = Depois de quantas senhas erradas seguidas a
 choice-wrong-passwords-before-wait-search = senha, errada, tentativas, entrada, login, espera, bloqueio, equipe, leitor, FailedLoginAttempts
 choice-session-minutes = Depois de quantos minutos sem uso a sessão da equipe termina? Zero vale dez.
 choice-session-minutes-search = sessão, minutos, tempo, parada, entrada, equipe, balcão, timeout
+choice-second-factor = A equipe digita um código do celular, além da senha, para entrar?
+choice-second-factor-search = segundo fator, dois fatores, duas etapas, código, celular, autenticador, aplicativo, entrada, senha, segurança, equipe, TwoFactorAuthentication
+choice-second-factor-disabled = Não
+choice-second-factor-enabled = Quem quiser, e os perfis que exigem
+choice-second-factor-enforced = Todos
+choice-second-factor-after-institution = O código é pedido também depois do login da instituição?
+choice-second-factor-after-institution-search = segundo fator, dois fatores, código, celular, instituição, google, microsoft, universidade, entrada, equipe
+choice-second-factor-after-institution-no-origin = O Koha sempre pede o código também depois do login da instituição.
 choice-staff-by-institution-only = A equipe ligada ao login da instituição entra só por ele?
 choice-staff-by-institution-only-search = senha, login, entrada, entrar, instituição, google, microsoft, universidade, só, emergência, equipe, staffShibOnly
 choice-ask-branch = Cada pessoa precisa escolher, ao entrar, a unidade em que vai trabalhar?
@@ -3480,6 +3488,15 @@ choice-preview-patron-passwords-end = { $passwords ->
     [0] Nenhum leitor com senha está ligado ao login da instituição ainda, então todas as senhas continuam valendo. Quem for ligado depois entra só por aquele login.
     [one] A senha de um leitor, ligado ao login da instituição, deixa de abrir no site público. Quem não está ligado continua com a sua.
    *[other] As senhas de { $passwords } leitores, ligados ao login da instituição, deixam de abrir no site público. Quem não está ligado continua com a sua.
+}
+choice-preview-second-factor = { $accounts ->
+    [0] Ninguém precisa de código na próxima entrada.
+    [one] Uma conta precisa de código na próxima entrada.
+   *[other] { $accounts } contas precisam de código na próxima entrada.
+} { $without ->
+    [0] {""}
+    [one] Uma delas precisa ativar o segundo fator nessa hora, com o celular na mão.
+   *[other] { $without } delas precisam ativar o segundo fator nessa hora, com o celular na mão.
 }
 choice-patron-hidden-fields = Quais campos a biblioteca deixa fora do formulário de leitor? O que já está no cadastro fica, e um campo deixado de fora nunca é obrigatório.
 choice-patron-hidden-fields-search = formulário de leitor, cadastro, campos, esconder, oculto, deixar de fora, BorrowerUnwantedField
@@ -16858,6 +16875,70 @@ trail-staff-take-invitation-back = Convite cancelado
 trail-staff-link-sign-in = Conta ligada ao login { $name }
 trail-staff-unlink-sign-in = Ligação com o login { $name } desfeita
 trail-staff-signed-in-by = Entrou pelo login { $name }
+
+# O segundo fator da equipe (docs/specs/operations/second-factor.md)
+second-factor-title = Segundo fator
+second-factor-hint = Além da senha, a entrada pede um código que um aplicativo do seu celular mostra. Quem descobrir a sua senha não entra sem o celular.
+second-factor-required-hint = Ele é obrigatório para esta conta: dá para trocar de celular, mas não para desativar.
+second-factor-off = Está desativado.
+second-factor-owed = Está desativado. A conta ativa na próxima entrada.
+second-factor-since = Ativado desde { $when }.
+second-factor-codes-left = { $codes ->
+    [0] Não resta nenhum código de recuperação.
+    [one] Resta um código de recuperação.
+   *[other] Restam { $codes } códigos de recuperação.
+}
+second-factor-few = Crie novos agora, para não ficar de fora se perder o celular.
+second-factor-begin = Ativar
+second-factor-new-codes = Criar novos códigos de recuperação
+second-factor-change-phone = Trocar de celular
+second-factor-turn-off = Desativar
+second-factor-code = Código do celular, ou um código de recuperação
+second-factor-app-code = Código que o aplicativo mostra
+second-factor-new-key = Ativar o segundo fator
+second-factor-new-key-hint = Só passa a valer depois de um código certo. Esta página vale por 10 minutos.
+second-factor-step-app = No celular, abra um aplicativo autenticador (qualquer um serve) e escolha adicionar uma conta.
+second-factor-step-read = Aponte a câmera para o quadrado abaixo, ou digite as letras que estão embaixo dele.
+second-factor-step-code = Digite aqui os 6 números que o aplicativo mostrar.
+second-factor-square = Quadrado para o aplicativo do celular ler
+second-factor-letters = Sem câmera, digite esta chave no aplicativo:
+second-factor-turn-on = Ativar
+second-factor-turn-on-enter = Ativar e entrar
+second-factor-ask = Conta { $login }: digite o código que o aplicativo do celular mostra agora.
+second-factor-required = A biblioteca exige o segundo fator da conta { $login }. Ative agora para entrar.
+second-factor-enter = Entrar
+second-factor-no-phone = Sem o celular? Digite um dos seus códigos de recuperação. Sem eles também, peça a quem cuida das contas da equipe para retirar o segundo fator da sua conta.
+second-factor-again = Começar de novo
+second-factor-codes = Códigos de recuperação
+second-factor-codes-hint = Imprima ou anote estes códigos e guarde em lugar seguro, longe do celular. Cada um abre a sua conta uma vez, se você perder o celular. Eles não aparecem de novo.
+second-factor-kept-enter = Já guardei os códigos: entrar
+second-factor-turned-on = O segundo fator está ativado.
+second-factor-turned-off = O segundo fator está desativado.
+second-factor-codes-made = Há novos códigos de recuperação. Os anteriores não valem mais.
+second-factor-key-lost = Nada foi ativado: passou de 10 minutos. Tente de novo.
+second-factor-lost = A entrada passou de 10 minutos, já foi usada, ou a conta mudou. Digite a senha de novo.
+second-factor-wrong = O código não foi aceito. Digite o que o aplicativo mostra agora e veja se o relógio do celular está certo.
+second-factor-used = Este código já foi usado. Espere o aplicativo mostrar o próximo.
+second-factor-waiting = Houve códigos errados demais nesta conta.
+second-factor-keys-gone = Este servidor não consegue conferir os códigos do aplicativo, porque o arquivo com a chave dele falta ou está danificado. Entre com um código de recuperação, ou peça a quem cuida das contas da equipe para retirar o segundo fator da sua conta.
+second-factor-no-account = Nada mudou: a conta está desativada ou não existe mais.
+second-factor-not-on = Nada mudou: a conta não tem segundo fator.
+second-factor-not-used = Nada mudou: a biblioteca não usa o segundo fator. Isso se escolhe na Administração, em Escolhas de política.
+second-factor-is-required = Nada mudou: a biblioteca exige o segundo fator desta conta.
+second-factor-own = O seu próprio segundo fator se desativa na página da sua entrada.
+second-factor-emergency = Esta é uma conta de emergência: guarde os códigos de recuperação dela impressos em um lugar seguro da biblioteca.
+second-factor-remove = Retirar o segundo fator
+second-factor-remove-hint = Para quem perdeu o celular e os códigos de recuperação. Quem estiver dentro com esta conta precisa entrar de novo. Se o celular foi roubado, dê também uma senha nova à conta.
+second-factor-removed = O segundo fator foi retirado da conta.
+staff-profiles-second-factor = Exige o segundo fator (código do celular) para entrar
+trail-staff-second-factor-on = Segundo fator ativado
+trail-staff-second-factor-codes = Novos códigos de recuperação criados
+trail-staff-second-factor-recovered = Código de recuperação usado
+trail-staff-second-factor-off = Segundo fator desativado
+trail-staff-second-factor-removed = Segundo fator retirado por quem cuida das contas
+trail-staff-code-refused = Entrada recusada: código do segundo fator errado, depois da senha certa ou do login da instituição
+trail-staff-signed-in-with-code = Entrou, com o código do segundo fator
+trail-staff-signed-in-by-with-code = Entrou pelo login { $name }, com o código do segundo fator
 
 # Os servidores de onde se copiam registros (docs/specs/catalog/copy-cataloging.md, itens 6b a 6h)
 sources-title = Servidores de outros catálogos

@@ -102,6 +102,41 @@ const fn koha_first_weekday() -> FirstWeekday {
     }
 }
 
+/// Whether the staff sign in with a second factor (docs/specs/operations/second-factor.md,
+/// item 1; Koha: `TwoFactorAuthentication`, whose values these are).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SecondFactorUse {
+    /// Nobody does.
+    #[default]
+    Disabled,
+    /// Whoever turned it on, and the profiles that require it.
+    Enabled,
+    /// Everybody.
+    Enforced,
+}
+
+impl SecondFactorUse {
+    /// Every answer, in the order of the page.
+    pub const ALL: [Self; 3] = [Self::Disabled, Self::Enabled, Self::Enforced];
+
+    /// The name of the answer, which is Koha's.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Disabled => "disabled",
+            Self::Enabled => "enabled",
+            Self::Enforced => "enforced",
+        }
+    }
+
+    /// The answer named `name`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|answer| answer.name() == name)
+    }
+}
+
 /// The most patrons a session offers to go back to, whatever number the library typed: more
 /// than a desk goes back to, and few enough to read in a menu.
 pub const MOST_LAST_PATRONS: u32 = 50;
@@ -118,6 +153,10 @@ pub struct StaffRow {
     pub wrong_passwords_before_wait: Option<u32>,
     /// `staff.accounts.staff_by_institution_only` (Koha: `staffShibOnly`).
     pub staff_by_institution_only: Option<bool>,
+    /// `staff.accounts.second_factor` (Koha: `TwoFactorAuthentication`).
+    pub second_factor: Option<SecondFactorUse>,
+    /// `staff.accounts.second_factor_after_institution`, which Koha does not ask.
+    pub second_factor_after_institution: Option<bool>,
     /// `staff.accounts.session_minutes` (Koha: `timeout`).
     pub session_minutes: Option<u32>,
     /// `staff.accounts.ask_branch` (Koha: `ForceLibrarySelection`).
@@ -177,6 +216,8 @@ impl StaffRow {
         record_sign_ins: None,
         wrong_passwords_before_wait: None,
         staff_by_institution_only: None,
+        second_factor: None,
+        second_factor_after_institution: None,
         session_minutes: None,
         ask_branch: None,
         branch_by_network: None,
@@ -231,6 +272,8 @@ pub struct StaffPolicy {
     record_sign_ins: Resolved<bool>,
     wrong_passwords_before_wait: Resolved<u32>,
     staff_by_institution_only: Resolved<bool>,
+    second_factor: Resolved<SecondFactorUse>,
+    second_factor_after_institution: Resolved<bool>,
     session_minutes: Resolved<u32>,
     ask_branch: Resolved<bool>,
     branch_by_network: Resolved<bool>,
@@ -306,6 +349,11 @@ impl StaffPolicy {
             staff_by_institution_only: row.saved_or(
                 row.staff_by_institution_only,
                 koha_boolean(ChoiceKey::StaffByInstitutionOnly),
+            ),
+            second_factor: row.saved_or(row.second_factor, SecondFactorUse::Disabled),
+            second_factor_after_institution: row.saved_or(
+                row.second_factor_after_institution,
+                koha_boolean(ChoiceKey::SecondFactorAfterInstitution),
             ),
             branches_kept_apart: row.saved_or(
                 row.branches_kept_apart,
@@ -440,6 +488,20 @@ impl StaffPolicy {
     #[must_use]
     pub const fn staff_by_institution_only(&self) -> Resolved<bool> {
         self.staff_by_institution_only
+    }
+
+    /// Whether the staff sign in with a second factor
+    /// (docs/specs/operations/second-factor.md, item 1; Koha: `TwoFactorAuthentication`, off).
+    #[must_use]
+    pub const fn second_factor(&self) -> Resolved<SecondFactorUse> {
+        self.second_factor
+    }
+
+    /// Whether it is asked after the institution's sign-in too (the same, item 13), as Koha
+    /// does.
+    #[must_use]
+    pub const fn second_factor_after_institution(&self) -> Resolved<bool> {
+        self.second_factor_after_institution
     }
 
     /// Whether the accounts that chose nothing hear the sounds of the desk

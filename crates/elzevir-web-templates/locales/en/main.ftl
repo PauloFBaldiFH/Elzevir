@@ -4884,6 +4884,14 @@ choice-wrong-passwords-before-wait = After how many wrong passwords in a row mus
 choice-wrong-passwords-before-wait-search = password, wrong, attempts, sign-in, login, wait, lock, staff, patron, FailedLoginAttempts
 choice-session-minutes = After how many minutes without use does a staff session end? Zero is ten.
 choice-session-minutes-search = session, minutes, time, idle, sign-in, staff, desk, timeout
+choice-second-factor = Does the staff type a code from the phone, besides the password, to sign in?
+choice-second-factor-search = second factor, two factors, code, phone, authenticator, app, sign-in, password, security, staff, TwoFactorAuthentication
+choice-second-factor-disabled = No
+choice-second-factor-enabled = Who wants to, and the profiles that require it
+choice-second-factor-enforced = Everybody
+choice-second-factor-after-institution = Is the code asked after the institution’s login too?
+choice-second-factor-after-institution-search = second factor, two factors, code, phone, institution, google, microsoft, university, sign-in, staff
+choice-second-factor-after-institution-no-origin = Koha always asks for the code after the institution’s login too.
 choice-staff-by-institution-only = Do the staff linked to the institution’s login enter only by it?
 choice-staff-by-institution-only-search = password, login, sign-in, institution, google, microsoft, university, only, emergency, staff, staffShibOnly
 choice-ask-branch = Must each person choose the branch where they will work when signing in?
@@ -5449,6 +5457,15 @@ choice-preview-patron-passwords-end = { $passwords ->
     [0] No patron with a password is linked to the institution’s login yet, so every password goes on opening. Whoever is linked later enters only by that login.
     [one] The password of one patron, linked to the institution’s login, stops opening on the public site. Whoever is not linked keeps theirs.
    *[other] The passwords of { $passwords } patrons, linked to the institution’s login, stop opening on the public site. Whoever is not linked keeps theirs.
+}
+choice-preview-second-factor = { $accounts ->
+    [0] Nobody is asked for a code at the next sign-in.
+    [one] One account is asked for a code at its next sign-in.
+   *[other] { $accounts } accounts are asked for a code at their next sign-in.
+} { $without ->
+    [0] {""}
+    [one] One of them has to turn it on then, with the phone at hand.
+   *[other] { $without } of them have to turn it on then, with the phone at hand.
 }
 choice-patron-hidden-fields = Which fields does the library leave out of the patron form? What is already on file stays, and a field left out is never required.
 choice-patron-hidden-fields-search = patron form, registration, fields, hidden, leave out, unwanted, BorrowerUnwantedField
@@ -16864,6 +16881,70 @@ trail-staff-take-invitation-back = Invitation cancelled
 trail-staff-link-sign-in = Account linked to the login { $name }
 trail-staff-unlink-sign-in = Link to the login { $name } undone
 trail-staff-signed-in-by = Signed in by the login { $name }
+
+# The second factor of the staff (docs/specs/operations/second-factor.md)
+second-factor-title = Second factor
+second-factor-hint = Besides the password, signing in asks for a code that an app on your phone shows. Who learns your password does not enter without the phone.
+second-factor-required-hint = It is required of this account: it can change phones, and cannot be turned off.
+second-factor-off = It is off.
+second-factor-owed = It is off. The account turns it on at its next sign-in.
+second-factor-since = On since { $when }.
+second-factor-codes-left = { $codes ->
+    [0] No recovery code is left.
+    [one] One recovery code is left.
+   *[other] { $codes } recovery codes are left.
+}
+second-factor-few = Make new ones now, so that a lost phone does not keep you out.
+second-factor-begin = Turn on
+second-factor-new-codes = Make new recovery codes
+second-factor-change-phone = Change the phone
+second-factor-turn-off = Turn off
+second-factor-code = Code from the phone, or a recovery code
+second-factor-app-code = Code that the app shows
+second-factor-new-key = Turn on the second factor
+second-factor-new-key-hint = It counts only after a right code. This page is good for 10 minutes.
+second-factor-step-app = On the phone, open an authenticator app (any will do) and choose to add an account.
+second-factor-step-read = Point the camera at the square below, or type the letters under it.
+second-factor-step-code = Type here the 6 numbers that the app shows.
+second-factor-square = Square to be read by the phone’s app
+second-factor-letters = Without a camera, type this key in the app:
+second-factor-turn-on = Turn on
+second-factor-turn-on-enter = Turn on and enter
+second-factor-ask = Account { $login }: type the code that the app on your phone shows now.
+second-factor-required = The library asks for a second factor from the account { $login }. Turn it on now to enter.
+second-factor-enter = Enter
+second-factor-no-phone = Without the phone? Type one of your recovery codes. Without them too, ask whoever manages staff accounts to remove the second factor of your account.
+second-factor-again = Begin again
+second-factor-codes = Recovery codes
+second-factor-codes-hint = Print or write down these codes and keep them in a safe place, away from the phone. Each opens your account once if the phone is lost. They are not shown again.
+second-factor-kept-enter = I kept the codes: enter
+second-factor-turned-on = The second factor is on.
+second-factor-turned-off = The second factor is off.
+second-factor-codes-made = There are new recovery codes. The ones before no longer count.
+second-factor-key-lost = Nothing was turned on: it took more than 10 minutes. Try again.
+second-factor-lost = The sign-in took more than 10 minutes, was already used, or the account changed. Type the password again.
+second-factor-wrong = The code was not accepted. Type the one that the app shows now, and see whether the phone’s clock is right.
+second-factor-used = This code was already used. Wait for the app to show the next one.
+second-factor-waiting = There were too many wrong codes for this account.
+second-factor-keys-gone = This server cannot check the codes of the app, because the file with its key is missing or damaged. Enter with a recovery code, or ask whoever manages staff accounts to remove the second factor of your account.
+second-factor-no-account = Nothing was changed: the account is disabled or no longer exists.
+second-factor-not-on = Nothing was changed: the account has no second factor.
+second-factor-not-used = Nothing was changed: the library does not use the second factor. It is chosen under Administration, in Policy choices.
+second-factor-is-required = Nothing was changed: the library requires the second factor of this account.
+second-factor-own = You turn off your own second factor on the page of your sign-in.
+second-factor-emergency = This is an emergency access account: keep its recovery codes printed in a safe place of the library.
+second-factor-remove = Remove the second factor
+second-factor-remove-hint = For who lost the phone and the recovery codes. Whoever is in with this account has to sign in again. If the phone was stolen, give the account a new password too.
+second-factor-removed = The second factor was removed from the account.
+staff-profiles-second-factor = Requires the second factor (code from the phone) to sign in
+trail-staff-second-factor-on = Second factor turned on
+trail-staff-second-factor-codes = New recovery codes made
+trail-staff-second-factor-recovered = Recovery code used
+trail-staff-second-factor-off = Second factor turned off
+trail-staff-second-factor-removed = Second factor removed by whoever manages the accounts
+trail-staff-code-refused = Sign-in refused: wrong code of the second factor, after the right password or the institution’s login
+trail-staff-signed-in-with-code = Signed in, with the code of the second factor
+trail-staff-signed-in-by-with-code = Signed in by the login { $name }, with the code of the second factor
 
 # The servers records are copied from (docs/specs/catalog/copy-cataloging.md, items 6b to 6h)
 sources-title = Servers of other catalogs

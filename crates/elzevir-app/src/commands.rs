@@ -41,6 +41,7 @@ use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, Suggestio
 use crate::quality_rules::{QualityRulesCommand, QualityRulesRefusal};
 use crate::record_defaults::{RecordDefaultsCommand, RecordDefaultsRefusal};
 use crate::record_reports::{RecordReportCommand, ReportRefusal};
+use crate::second_factor::{SecondFactorCommand, SecondFactorRefusal};
 use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
 use crate::serials::{SerialCommand, SerialOutput, SerialRefusal};
 use crate::sign_in_providers::{
@@ -379,6 +380,9 @@ pub enum StaffCommand {
     /// Links an account to a person of the institution's sign-in, or undoes it
     /// (docs/specs/operations/institutional-login.md, section 4).
     Link(LinkCommand),
+    /// Turns the second factor of an account on or off, or uses a recovery code
+    /// (docs/specs/operations/second-factor.md).
+    SecondFactor(SecondFactorCommand),
     /// Records a change of a session's active branch; it changes nothing else
     /// (docs/specs/operations/staff-profiles.md, item 52).
     ActiveBranch(crate::staff::ActiveBranchChanged),
@@ -761,6 +765,8 @@ pub enum WriteOutput {
     SignInProviders(ProviderOutput),
     /// The links of the staff to them changed.
     StaffLinks,
+    /// The second factor of a staff account changed.
+    SecondFactor,
     /// A module was switched on or off.
     Modules,
     /// A file or a line of an offline desk was dealt with.
@@ -965,6 +971,9 @@ pub enum WriteRefusal {
     /// A change to the links of the staff to them was refused.
     #[error("{0}")]
     StaffLinks(#[from] LinkRefusal),
+    /// A change to a second factor was refused.
+    #[error("{0}")]
+    SecondFactor(#[from] SecondFactorRefusal),
     /// A patron was not linked at the institution's sign-in, or not unlinked.
     #[error(transparent)]
     PatronLinks(#[from] PatronLinkRefusal),
@@ -1256,6 +1265,7 @@ const fn staff_kind(command: &StaffCommand) -> &'static str {
         StaffCommand::SearchCombination(_) => "staff.search_combination",
         StaffCommand::Profile(command) => command.kind(),
         StaffCommand::Link(command) => command.kind(),
+        StaffCommand::SecondFactor(command) => command.kind(),
     }
 }
 
@@ -1483,14 +1493,7 @@ impl WriteCommand {
             Self::MissedSearches(_) => AuditPayload::MissedSearches {},
             Self::Donors(command) => AuditPayload::Donor(command.audited()),
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
-            Self::Staff(
-                StaffCommand::Create { login, .. }
-                | StaffCommand::Profile(ProfileCommand::Open { login, .. }),
-            ) => AuditPayload::Staff { target: login },
-            Self::Staff(StaffCommand::Profile(
-                ProfileCommand::SetPassword { staff, .. }
-                | ProfileCommand::ChangeOwnPassword { staff, .. },
-            )) => AuditPayload::StaffAccount { staff: *staff },
+            Self::Staff(command) if let Some(payload) = staff_audit(command) => payload,
             Self::Patrons(command) if let Some(payload) = patron_audit(command) => payload,
             Self::PatronLists(command) => {
                 let (patron, list, change) = command.audited();
@@ -1984,6 +1987,25 @@ fn circulation_audit(command: &CirculationCommand) -> Option<AuditPayload<'_>> {
     }
 }
 
+/// What the log keeps of a change of a staff account in the place of the command: never a
+/// password, not even its hash, nor the key of a second factor, nor a digest of its codes.
+fn staff_audit(command: &StaffCommand) -> Option<AuditPayload<'_>> {
+    Some(match command {
+        StaffCommand::Create { login, .. }
+        | StaffCommand::Profile(ProfileCommand::Open { login, .. }) => {
+            AuditPayload::Staff { target: login }
+        }
+        StaffCommand::Profile(
+            ProfileCommand::SetPassword { staff, .. }
+            | ProfileCommand::ChangeOwnPassword { staff, .. },
+        ) => AuditPayload::StaffAccount { staff: *staff },
+        StaffCommand::SecondFactor(command) => AuditPayload::StaffAccount {
+            staff: command.staff(),
+        },
+        _ => return None,
+    })
+}
+
 /// The audit payload of the patron commands that carry personal data, which stays out
 /// (patron-account.md, items 33, 38 and 52; guarantors.md, item 8).
 fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
@@ -2182,7 +2204,14 @@ const fn staff_permission(command: &StaffCommand) -> Permission {
         | StaffCommand::ListView(_)
         | StaffCommand::SearchCombination(_)
         // Its own links too; the writer checks that it is its own.
-        | StaffCommand::Link(LinkCommand::Link { .. } | LinkCommand::UnlinkOwn { .. }) => {
+        | StaffCommand::Link(LinkCommand::Link { .. } | LinkCommand::UnlinkOwn { .. })
+        // Its own second factor, by the same rule.
+        | StaffCommand::SecondFactor(
+            SecondFactorCommand::TurnOn { .. }
+            | SecondFactorCommand::NewCodes { .. }
+            | SecondFactorCommand::Recover { .. }
+            | SecondFactorCommand::TurnOff(_),
+        ) => {
             Permission::StaffInterface
         }
         // Koha: `permissions` and `staffaccess`.

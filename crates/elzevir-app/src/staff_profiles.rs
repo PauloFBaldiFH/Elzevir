@@ -80,13 +80,16 @@ pub struct StaffProfile {
     pub permissions: BTreeSet<Permission>,
     /// How many accounts follow it.
     pub accounts: u32,
+    /// Whether its accounts enter only with a second factor, while the library uses it
+    /// (docs/specs/operations/second-factor.md, item 2).
+    pub requires_second_factor: bool,
 }
 
 impl StaffProfile {
     /// The mark of what its form shows, without the accounts that follow it.
     #[must_use]
     pub fn mark(&self) -> ReadMark {
-        ReadMark::of(&(&self.name, &self.permissions))
+        ReadMark::of(&(&self.name, &self.permissions, self.requires_second_factor))
     }
 }
 
@@ -195,6 +198,10 @@ pub enum ProfileCommand {
         /// What the form had read, so that someone else's change is not undone.
         #[serde(default)]
         read: Option<ReadMark>,
+        /// Whether it requires a second factor
+        /// (docs/specs/operations/second-factor.md, item 2); `None` leaves it as it is.
+        #[serde(default)]
+        second_factor: Option<bool>,
     },
     /// Removes a profile no account follows.
     Remove(ProfileId),

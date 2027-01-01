@@ -1,0 +1,15 @@
+{# The recovery codes of who turned it on to enter (docs/specs/operations/second-factor.md, item 12). #}
+{% extends "base.html" %}
+{% block accent %}{% endblock %}
+{% block backdrop %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block title %}{{ t.get("second-factor-codes") }}{% endblock %}
+{% block header %}{% include "staff_sign_in_bar.html" %}{% endblock %}
+{% block content %}
+<section class="staff-welcome" aria-labelledby="codes-title">
+  <h1 id="codes-title">{{ t.get("second-factor-codes") }}</h1>
+  <p class="welcome-lead" role="status">{{ t.get("second-factor-turned-on") }}</p>
+{% include "second_factor_codes.html" %}
+<p><a class="tool-btn" href="{{ next }}" autofocus>{{ t.get("second-factor-kept-enter") }}</a></p>
+</section>
+{% endblock %}

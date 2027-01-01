@@ -1943,20 +1943,26 @@ fn uploads_dump() -> String {
     )
 }
 
-/// `switch_dump` with these rows more in `systempreferences`, switched; the report and the
-/// barcodes the public does not see, then the records.
-fn switched_with(preferences: &str) -> (String, Vec<String>, Vec<String>) {
+/// `switch_dump` with these rows more in `systempreferences`, switched into `folder`; the
+/// report and the new library.
+fn switched_into(folder: &Path, preferences: &str) -> (String, rusqlite::Connection) {
     let (dump, _) = switch_dump();
     let first = "('PatronAnonymizeDelay','1095')";
     assert!(dump.contains(first));
     let dump = dump.replace(first, &format!("{first},{preferences}"));
-    let dir = tempfile::tempdir().unwrap();
-    let sql = path(dir.path(), "library.sql");
+    let sql = path(folder, "library.sql");
     std::fs::write(&sql, dump).unwrap();
-    let data = path(dir.path(), "data");
+    let data = path(folder, "data");
     let switch = elzevir(&["switch-from-koha", "--rehearsal", "--data-dir", &data, &sql]);
     assert!(switch.status.success(), "{}", text(&switch.stderr));
     let database = rusqlite::Connection::open(Path::new(&data).join("elzevir.db")).unwrap();
+    (text(&switch.stdout), database)
+}
+
+/// The same, with the report and the barcodes the public does not see, then the records.
+fn switched_with(preferences: &str) -> (String, Vec<String>, Vec<String>) {
+    let dir = tempfile::tempdir().unwrap();
+    let (report, database) = switched_into(dir.path(), preferences);
     let column = |sql: &str| -> Vec<String> {
         let mut statement = database.prepare(sql).unwrap();
         let rows = statement.query_map([], |row| row.get(0)).unwrap();
@@ -1986,10 +1992,26 @@ fn switched_with(preferences: &str) -> (String, Vec<String>, Vec<String>) {
         .collect();
     titles.sort();
     (
-        text(&switch.stdout),
+        report,
         column("SELECT barcode FROM items JOIN opac_hidden_items h ON h.id = items.id ORDER BY 1"),
         titles,
     )
+}
+
+#[test]
+fn the_switch_keeps_what_koha_asked_of_the_staff_besides_the_password() {
+    // docs/specs/operations/second-factor.md, item 22.
+    for answer in ["disabled", "enabled", "enforced"] {
+        let dir = tempfile::tempdir().unwrap();
+        let preference = format!("('TwoFactorAuthentication','{answer}')");
+        let (_, database) = switched_into(dir.path(), &preference);
+        let saved: Option<String> = database
+            .query_row("SELECT second_factor FROM staff_settings", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(saved.as_deref(), Some(answer));
+    }
 }
 
 #[test]
